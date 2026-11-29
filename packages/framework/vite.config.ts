@@ -8,6 +8,7 @@ import { cossackSecurityPlugin } from './src/vite-security-plugin.ts';
 import { cossackSsg } from './src/vite-ssg-plugin.ts';
 import { processMarkdown } from './src/markdown-processor.ts';
 import { fileURLToPath } from 'node:url';
+import { availableParallelism } from 'node:os';
 import { workspaceDependencies } from './dev/workspace-dependencies.ts';
 import { cossackDevTools } from './dev/devtools.ts';
 
@@ -56,12 +57,20 @@ const sharedDevelopmentDependencies = [
   ...demoIconDependencies,
 ];
 
+// Vitest starts one worker for each core but one. On a machine with many cores, the
+// test files then load it so much that a test of 2 s takes 4 to 5 s and reaches the
+// 5 s limit when another suite runs beside this one. On 80 cores, sixteen workers
+// finish as fast and leave the most room. A machine with fewer cores keeps Vitest's
+// own count. `--maxWorkers` and `VITEST_MAX_WORKERS` still replace this value.
+const testWorkerLimit = 16;
+
 export default defineConfig({
   test: {
     // Playwright owns e2e/**/*.spec.ts. Keeping Vitest on the unit-test tree
     // prevents Playwright suites from being imported outside its runner.
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    ...(availableParallelism() - 1 > testWorkerLimit ? { maxWorkers: testWorkerLimit } : {}),
   },
   plugins: [
     workspaceDependencies(['@cossackframework/core', '@cossackframework/renderer', '@cossackframework/ui']
