@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
@@ -7,7 +8,7 @@ import { defineConfig } from 'vitest/config';
  * Two projects:
  *
  * - `unit` (default `pnpm test`): fast tests that run in-process. They use
- *   default timeouts and full parallelism.
+ *   default timeouts and at most 16 workers.
  * - `integration` (`pnpm test:integration`): tests that scaffold and build
  *   real apps, run Vite/tsc/Wrangler/workerd/Chromium, install packages, or
  *   spawn the CLI as a subprocess for most cases. They compete for CPU, so
@@ -65,6 +66,12 @@ const isIntegration = (file: string) =>
   !UNIT_FILES.includes(file) && INTEGRATION_FILES.some(pattern => path.matchesGlob(file, pattern));
 const toInclude = (files: string[]) => files.map(file => `tests/${file}`);
 
+// Vitest starts one worker for each core but one. On 80 cores, sixteen workers finish
+// the unit project as fast (10 to 13 s) and take less from the suites that `test:unit`
+// runs beside it. A machine with fewer cores keeps Vitest's own count. `--maxWorkers`
+// and `VITEST_MAX_WORKERS` still replace this value.
+const unitWorkerLimit = 16;
+
 export default defineConfig({
   test: {
     environment: 'node',
@@ -74,6 +81,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: toInclude(testFiles.filter(file => !isIntegration(file))),
+          ...(availableParallelism() - 1 > unitWorkerLimit ? { maxWorkers: unitWorkerLimit } : {}),
         },
       },
       {
