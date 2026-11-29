@@ -4,6 +4,14 @@ Add Desktop beside any Cloudflare or Node web adapter with
 `cossack add desktop`. Routes remain in `src/pages/`; Electron's Node-based
 main entry lives at `src/desktop/index.ts` and packages with Forge.
 
+Add Desktop only when the application needs local files, native menus, a tray,
+native notifications, or a local server. It ships Chromium and Node.js: about
+90 MB to download and about 300 MB of memory. For a window and an icon only,
+use a web app manifest on the web application. For native memory use or speed,
+build a separate native client that calls the application's API routes. The
+package scope is fixed: Electron stays, and new native needs use the exported
+Electron APIs directly.
+
 Desktop pages must use HTTP transport. Ordinary undecorated or `@Server()`
 methods run through local Cossack RPC over `cossack://app`. Native code accesses
 the window-scoped `this.env.COSSACK_DESKTOP`; there is no renderer Desktop

@@ -8,6 +8,25 @@ description: Add a secure Electron Desktop side target to a Cossack application 
 Add Electron as an independent side target. Preserve the existing web adapter
 and shared `src/pages/` tree.
 
+## Decide first
+
+Add Desktop only when the application needs the user's computer. Examples are
+local files, native menus, a tray, native notifications, and a server that runs
+without a network. Desktop ships Chromium and Node.js: about 90 MB to download
+and about 300 MB of memory.
+
+- If the user wants only a window and an icon, propose a web app manifest on
+  the web application. Do not add Desktop.
+- If the user wants the memory use or speed of a native client, say that
+  Desktop cannot give it. A native client is a separate program that calls the
+  application's API routes.
+- If the user asks for a different runtime (Tauri, Wails, Electrobun), do not
+  build one. The package scope is fixed and Electron stays. `docs/desktop.md`
+  gives the measurements.
+
+Do not write wrappers for new native features. Call the exported Electron APIs
+directly.
+
 ## Inspect and scaffold
 
 Read `package.json` (the recipe is in `package.json#cossack`), `vite.config.ts` (a

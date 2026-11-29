@@ -174,6 +174,8 @@ Add the independent Electron target without changing the web adapter. The
 command writes `src/desktop/index.ts`, `forge.config.ts`, platform icons,
 Electron/Forge dependencies, and `build:desktop`, `desktop:dev`, `desktop:package`, and
 `desktop:make` scripts. Electron installers are built on their native host.
+Read [When to use Desktop](./desktop.md#when-to-use-desktop) before you add
+the target.
 
 ### `cossack inspect routes` and `cossack check routes`
 

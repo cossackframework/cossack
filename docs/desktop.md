@@ -9,6 +9,46 @@ Cossack Desktop adds Electron to a Cloudflare or Node.js web project.
 Run `cossack add desktop`. Electron runs on Node.js and uses the same page tree
 as the web application.
 
+## When to use Desktop
+
+Use Desktop when the application needs the user's computer. Examples are local
+files, native menus, a tray icon, native notifications, and a server that runs
+without a network. The application keeps one set of pages and server methods
+for the web and for Desktop.
+
+Desktop has the footprint of an Electron application, because it ships Chromium
+and Node.js. The example in `examples/desktop-counter` builds an 88 MB DEB that
+uses 318 MB on disk. In our Linux test without a GPU, it used about 300 MB of
+memory and started in less than one second.
+
+If the application needs only its own window and an icon, do not add Desktop.
+Add a web app manifest to the web application, and the user can install it from
+the browser. This adds no runtime. See
+[Customizing the HTML template](./customizing-html-template.md) for the
+manifest link.
+
+If the application needs the memory use and speed of a native client, Desktop
+cannot give that result, because every Cossack page is HTML. Build the native
+client as a separate program in a native toolkit, and connect it to the
+application through [API routes](./api-routes.md).
+
+## Scope
+
+The scope of the Desktop package is fixed. The package gets fixes, security
+updates and new Electron versions. It gets no new native features and no second
+runtime. For a native capability that the package does not wrap, call the
+Electron API directly. The package exports `app`, `BrowserWindow`, `dialog`,
+`Menu`, `Tray`, `Notification`, `nativeImage` and `shell`.
+
+Electron stays as the runtime. A Desktop application runs its server code in
+the application, so it must ship a JavaScript runtime. In November 2026 we
+compared Electron with a Tauri shell that runs the server in a Node.js sidecar
+(a second process). Both ran the example application on Linux. The Tauri build
+used 8% to 28% more memory and started 1.6 to 2.2 times slower. Only its
+download was smaller: about 30 MB by our estimate.
+
+## Runtime
+
 Desktop requests use the private `cossack://app` origin for assets, SSR, and
 RPC. `@Page({ transport: 'http' })` is required. Native APIs stay in
 the main process and are available to server methods through
