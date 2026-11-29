@@ -16,6 +16,11 @@ it('captures and inspects in Chromium without invoking an application action or 
     await fs.symlink(fileURLToPath(new URL('../node_modules', import.meta.url)), path.join(root, 'node_modules'), 'dir');
     const server = await createServer({
         root, base: '/debug/',
+        // The fixture's `node_modules` is a link to this package's, where Vite would keep its pre-bundled
+        // dependencies by default. Other test files start dev servers in this package at the same time, and
+        // each one replaces that folder: the page then gets "504 Outdated Optimize Dep" for the core and
+        // never loads, because no reload follows. The fixture keeps its own cache.
+        cacheDir: path.join(root, '.vite'),
         configFile: false, logLevel: 'error', mode: 'development',
         resolve: { alias: { '@cossackframework/framework/client/devtools': fileURLToPath(new URL('../src/client/devtools.ts', import.meta.url)) } },
         server: { host: '127.0.0.1', port: 0, fs: { allow: [root, fileURLToPath(new URL('../../../', import.meta.url))] } },
@@ -58,15 +63,16 @@ it('captures and inspects in Chromium without invoking an application action or 
         await server.listen();
         browser = await chromium.launch({ headless: true });
         const page = await browser.newPage();
-        const errors: string[] = [], editorRequests: string[] = [], logs: string[] = [], publications: string[] = [];
+        const errors: string[] = [], refused: string[] = [], editorRequests: string[] = [], logs: string[] = [], publications: string[] = [];
         page.on('websocket', socket => socket.on('framesent', ({ payload }) => {
             try { const message = JSON.parse(String(payload)); if (message.event === 'cossack:development-trace') publications.push(message.data.id); } catch { /* Vite handshake. */ }
         }));
         page.on('pageerror', error => errors.push(error.message));
+        page.on('response', response => { if (response.status() >= 400) refused.push(`${response.status()} ${response.statusText()} ${response.url()}`); });
         page.on('request', request => { if (request.url().includes('localhost:3333')) editorRequests.push(request.url()); });
         page.on('console', message => { if (message.type() === 'info') logs.push(message.text()); });
         await page.goto(server.resolvedUrls!.local[0]);
-        await page.waitForFunction(() => !!(window as any).fixture, undefined, { timeout: 10000 }).catch(async error => { throw new Error(`${error.message}\n${page.url()}\n${await page.content()}\n${errors.join('\n')}`); });
+        await page.waitForFunction(() => !!(window as any).fixture, undefined, { timeout: 10000 }).catch(async error => { throw new Error(`${error.message}\n${page.url()}\n${await page.content()}\n${[...refused, ...errors].join('\n')}`); });
         expect(await page.evaluate(() => (window as any).fixture.tools.snapshot())).toBeNull();
         await page.locator('#action').click({ modifiers: ['Control', 'Shift'] });
         const result = await page.evaluate(() => ({
