@@ -91,7 +91,7 @@ The Update button in the CMS dashboard runs the same steps in your pipeline. See
 1. It sets the dependencies the recipe owns to the new release's versions. The ones you added or pinned stay.
 2. It puts the release's keys into `pnpm-workspace.yaml` (build approvals, overrides) and keeps yours.
 3. It installs.
-4. It writes a file a mounted package needs and your project does not have (`src/cms.config.ts`, `src/dashboard.config.ts`, `src/stores.client.ts`), and the files a release adds to projects like yours, such as a CMS project's account models in 0.9.3. It writes a folder only when your project has none, and never replaces a file.
+4. It writes a file a mounted package needs and your project does not have (`src/cms.config.ts`, `src/dashboard.config.ts`, `src/stores.client.ts`), and the files a release adds to projects like yours, such as a CMS project's account models in 0.9.3. It writes a folder when your project has none, or when the folder holds only files of that release that you did not change. It never replaces a file.
 5. It merges ejected pages and plugins, as described below.
 
 Your `vite.config.ts` and `src/index.ts` call into the packages (`cossackApp()`, `nodeApplication()`, `cmsAppOptions`), and the `typecheck` script is `cossack typecheck`. A release changes what those calls do, not your files.
@@ -197,6 +197,29 @@ The browser entry of the renderer no longer has `renderToString`: import it from
 typed `(event: InputEvent) => void` no longer checks: type it `(event: Event)` and read
 the value from `event.currentTarget` or `event.target`.
 
+### Changes in 0.9.6
+
+Nothing to change in a project, except a CMS project that came from 0.9.2 (see the first
+item).
+
+- `cossack upgrade` completes a folder that holds only unchanged files of the release. With
+  0.9.4 and 0.9.5, a CMS project on 0.9.2 got `src/models/` without `index.ts` and
+  `CacheItem.ts`, and it did not type-check or build. The project's 0.9.2 CLI wrote some model
+  files in its run, and the second run then treated the folder as the project's own. If your
+  project is in that state and `cossack.template` is below `0.9.3`, run `cossack upgrade`
+  until it installs 0.9.6, then one more time. If you already set `cossack.template`, copy
+  the two files from a new CMS project.
+- A `404` or `error` page reads `this.boundary` for the `type`, the `status` and the
+  `requestId` of the response
+  ([Error Handling](./errors-handling.md#what-the-page-is-told)).
+- A middleware that throws now renders the nearest `error` page with status 500 when a
+  browser asked for a page. Other requests get the JSON answer as before. The failed
+  middleware does not run again for the `error` page, so that page must not need what the
+  middleware sets.
+- `createAuth({ sessionFailure: 'fail' })` fails the request when the session read throws,
+  instead of continuing without a user
+  ([Authentication](./authentication.md#when-the-session-read-fails)).
+
 ### Changes in 0.9.5
 
 Nothing to change in a project.
@@ -222,7 +245,8 @@ Nothing to change in a project.
 - A CMS project on 0.9.2 upgrades with two runs of `cossack upgrade`. The first runs the
   project's 0.9.2 CLI, and the build then stops with the CMS's host steps. The second runs the
   new CLI and writes the account files (see "Changes in 0.9.3" below). Then set
-  `cossack.template` to `0.9.3`.
+  `cossack.template` to `0.9.3`. In 0.9.4 and 0.9.5 the second run leaves two model files
+  out: upgrade to 0.9.6 (see "Changes in 0.9.6" above).
 - CMS: `cms.mail.before-send` filters get the real `kind` of account emails (verification,
   reset, magic link, invitation) instead of `other`.
 - CMS themes: `templates/members.ts` fills the `members` template. `{{ pattern name /}}`

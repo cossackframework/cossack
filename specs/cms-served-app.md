@@ -72,7 +72,10 @@ Built the same day, from the first open item of `NOTES.md` ("no tracked files").
     build and `cossack typecheck` stop with them (`COSSACK_PACKAGE_HOST_OUTDATED`),
     and the project sets `cossack.template` when they are done. Nothing else raises
     `template`. New files go in `cossack.hostFiles`: the upgrade writes those the
-    project lacks (a folder only when it has none) and never replaces one.
+    project lacks and never replaces one. It writes a folder when the project has
+    none, or when the folder holds only unchanged files of the release: a CLI from
+    before `hostFiles` (0.9.2) writes the host modules into a new folder and
+    leaves the rest out.
   - A CMS manifest from before (schema 4 with `files`) is read without its file
     records; the next add, remove or upgrade moves the recipe and deletes them.
 - **Projects without the CMS** followed the same day: their sign-in pages and
