@@ -219,6 +219,9 @@ item).
 - `createAuth({ sessionFailure: 'fail' })` fails the request when the session read throws,
   instead of continuing without a user
   ([Authentication](./authentication.md#when-the-session-read-fails)).
+- Desktop: the scope of `@cossackframework/desktop` is fixed, and Electron stays as its
+  runtime. [Desktop](./desktop.md#when-to-use-desktop) says when to use the target and what
+  to use in its place.
 
 ### Changes in 0.9.5
 
