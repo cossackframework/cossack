@@ -197,6 +197,25 @@ The browser entry of the renderer no longer has `renderToString`: import it from
 typed `(event: InputEvent) => void` no longer checks: type it `(event: Event)` and read
 the value from `event.currentTarget` or `event.target`.
 
+### Changes in 0.9.7
+
+This release has a security fix. Update every project that has the `auth` or `dashboard`
+feature, or the CMS.
+
+- Security: a password reset link now opens on the site's own address. Before, the
+  forgot-password page built the link from the request's `Host` header, which the client
+  chooses. On Node, a reset requested with a forged host sent the victim a link to another
+  server, and one click there gave the reset token away. The link now comes from `APP_URL`,
+  like the links that confirm an email or sign in. Make sure that `APP_URL` is set in
+  production. Without it, only a request to this machine gets a reset mail, and no token is
+  made for other requests.
+- Jobs: a job can be saved in the same write as the data and sent after the commit
+  ([Jobs in the same write as the data](./jobs.md#jobs-in-the-same-write-as-the-data)).
+  Give `createJobRuntime` an `outbox` (`createSqlJobOutbox`), then use `prepare()`,
+  `deliver()` and `deliverPending()`. `rqlStatement()` from `@cossackframework/romedb` puts
+  the statements of the job in a RomeDB batch. A project that does not use it changes
+  nothing.
+
 ### Changes in 0.9.6
 
 Nothing to change in a project, except a CMS project that came from 0.9.2 (see the first
