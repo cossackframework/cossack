@@ -314,6 +314,18 @@ describe.each(['node', 'cloudflare'])('generated %s dashboard session app', adap
     root = await shared(adapter, ['dashboard'], { dashboardModules: ['sessions'] });
     await writeAuthSseAcceptance(root);
     await writeAuthFormsAcceptance(root);
+    // A reset makes its token only when a mail sender and the site address exist. The Cloudflare
+    // app has its EMAIL binding; the Node app gets a sender that drops the mail.
+    if (adapter === 'node') {
+      const entryFile = path.join(root, 'src/index.ts');
+      const entry = await fs.readFile(entryFile, 'utf8');
+      const mailbox = 'const mailbox = { send: async (_message: unknown) => {} };\n';
+      const patched = entry.includes('bindings: variables => ({')
+        ? entry.replace('bindings: variables => ({', 'bindings: variables => ({ EMAIL: mailbox,')
+        : entry.replace('  dev: import.meta.env?.DEV,', '  dev: import.meta.env?.DEV,\n  bindings: () => ({ EMAIL: mailbox }),');
+      expect(patched).not.toBe(entry);
+      await fs.writeFile(entryFile, mailbox + patched);
+    }
     generatedConfig = await cossack(root, ['config', '--generate', '--json']);
     if (adapter === 'cloudflare') await run('pnpm', ['exec', 'wrangler', 'types', '--env-interface', 'CloudflareBindings'],
       { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 });
