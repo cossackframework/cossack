@@ -274,7 +274,7 @@ describe('a project\'s own files', () => {
     expect(JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).cossack.template).toBe(before);
   });
 
-  it('writes the files a newer template adds when the project lacks them, and a folder only when it has none', async () => {
+  it('writes the files a newer template adds when the project lacks them, and nothing into a folder of the project\'s own', async () => {
     const root = await cmsProject();
     for (const relative of ['orm.config.ts', 'src/orm', 'src/models', 'src/seeders']) await fs.rm(path.join(root, relative), { recursive: true });
     // A folder the project has is its own: nothing goes into it.
@@ -302,6 +302,40 @@ describe('a project\'s own files', () => {
     const [, again] = await upgradeJson(root, []);
     expect(again.data.applied.hostSteps[0].files).toEqual([]);
     expect(await fs.readFile(path.join(root, 'src/models/User.ts'), 'utf8')).toBe('// The project\'s own model.\n');
+  });
+
+  it('completes a folder that holds only files of the release, as the first run of a 0.9.2 project leaves it', async () => {
+    const root = await cmsProject();
+    const cms = { host: ['cms.config.ts', 'stores.client.ts', 'orm/factory.ts', 'models/User.ts', 'models/Role.ts'], hostTemplate: '99.0.0',
+      hostFiles: { '99.0.0': ['src/orm/', 'src/models/'] } };
+    // 0.9.2 knew no hostFiles: its run wrote the host modules into new folders and nothing else.
+    const hostModules = ['src/orm/factory.ts', 'src/models/User.ts', 'src/models/Role.ts'];
+    const afterFirstRun = async () => {
+      const kept = await Promise.all(hostModules.map(file => fs.readFile(path.join(root, file))));
+      for (const folder of ['src/orm', 'src/models']) await fs.rm(path.join(root, folder), { recursive: true });
+      for (const [index, file] of hostModules.entries()) await write(root, file, kept[index]);
+    };
+    await afterFirstRun();
+    await installCms(root, cms);
+
+    const [code, output] = await upgradeJson(root, []);
+    expect(code).toBe(0);
+    const [steps] = output.data.applied.hostSteps;
+    expect(steps.files).toContain('src/models/index.ts');
+    expect(steps.files).toContain('src/models/Session.ts');
+    expect(steps.files.filter(file => hostModules.includes(file))).toEqual([]);
+    expect(await exists(path.join(root, 'src/models/index.ts'))).toBe(true);
+
+    // A file the project changed, or one of its own, makes the folder the project's: nothing goes into it.
+    for (const own of [{ file: 'src/models/Role.ts', text: '// The project\'s own model.\n' }, { file: 'src/models/Own.ts', text: 'export {};\n' }]) {
+      await afterFirstRun();
+      await write(root, own.file, own.text);
+      const [, next] = await upgradeJson(root, []);
+      expect(next.data.applied.hostSteps[0].files.filter(file => file.startsWith('src/models/'))).toEqual([]);
+      expect(await exists(path.join(root, 'src/models/index.ts'))).toBe(false);
+      await fs.rm(path.join(root, 'src/models'), { recursive: true });
+      await upgradeJson(root, []);
+    }
   });
 
   const older = text => String(text).replaceAll(`^${installedVersion}`, '^0.9.2');

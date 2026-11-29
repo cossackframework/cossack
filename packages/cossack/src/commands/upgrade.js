@@ -252,11 +252,13 @@ async function upgradeCommandInner(args, ctx) {
         for (const entry of mounted) {
           const behind = versionBelow(template, entry.hostTemplate);
           // The files a newer template adds come first, so a folder the project lacks is written
-          // whole before a host module goes into it. A folder the project has is its own.
+          // whole before a host module goes into it. A folder the project has is its own, unless
+          // it holds only files of this release, unchanged: a release that knew no `hostFiles`
+          // (0.9.2) wrote the host modules into it and left the rest of the folder out.
           const wanted = [];
           if (behind) for (const file of hostFilesSince(entry, template)) {
             if (!file.endsWith('/')) wanted.push(file);
-            else if (!await fs.access(path.join(root, file)).then(() => true, () => false)) {
+            else if (await holdsOnlyRendered(root, file, rendered)) {
               wanted.push(...[...rendered.keys()].filter(relative => relative.startsWith(file)).sort());
             }
           }
@@ -317,6 +319,23 @@ async function upgradeCommandInner(args, ctx) {
 }
 
 /** The release a project's dependencies declare (`^0.9.0` gives 0.9.0), or undefined for a link or a tag. */
+/**
+ * True when the release may write the whole of a folder: the project has none, or the folder
+ * holds nothing but files this release renders, with the same bytes.
+ */
+async function holdsOnlyRendered(root, folder, rendered) {
+  let entries;
+  try { entries = await fs.readdir(path.join(root, folder), { recursive: true, withFileTypes: true }); }
+  catch (error) { if (error.code === 'ENOENT') return true; throw error; }
+  for (const entry of entries) {
+    if (entry.isDirectory()) continue;
+    const absolute = path.join(entry.parentPath, entry.name);
+    const file = rendered.get(path.relative(root, absolute).split(path.sep).join('/'));
+    if (!file || !entry.isFile() || !Buffer.from(file.content).equals(await fs.readFile(absolute))) return false;
+  }
+  return true;
+}
+
 function declaredRelease(pkg) {
   const range = pkg.dependencies?.['@cossackframework/framework'] ?? pkg.dependencies?.cossack ?? pkg.devDependencies?.cossack;
   return /^[~^]?(\d+\.\d+\.\d+(?:[-+][\w.-]+)?)$/.exec(range ?? '')?.[1];
