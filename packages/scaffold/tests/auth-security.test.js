@@ -21,6 +21,9 @@ async function generatedAuth() {
   let provider;
   const createSession = vi.fn();
   const setCookie = vi.fn();
+  // Tests that send mail set `mail.sender`; `request.context` stands for the request being answered.
+  const mail = { sender: null };
+  const request = { context: undefined };
   const security = {
     signInBegin: vi.fn(async () => ({ ok: true })), signInSucceeded: vi.fn(), attempt: vi.fn(async () => true), release: vi.fn(),
     sha256Hex: async text => `hash:${text}`, randomToken: () => 'T'.repeat(43), RESET_REQUESTS: { windowMs: 3_600_000, perEmail: 3, perAddress: 10 },
@@ -33,10 +36,10 @@ async function generatedAuth() {
       createCredentialVerifier, createSessionManager, hashPassword, verifyPassword, totpUri: vi.fn() },
     '@cossackframework/auth/passkeys': {},
     '@cossackframework/database': { MoreThan: (value) => value, LessThan: (value) => value, In: (values) => values, sql },
-    '@cossackframework/core': { ClientVisibleError: Error, getClientIp: () => '203.0.113.7', getRequestContext: () => undefined },
+    '@cossackframework/core': { ClientVisibleError: Error, getClientIp: () => '203.0.113.7', getRequestContext: () => request.context },
     uqr: { renderSVG: vi.fn() },
     './brand': { siteName: async () => 'Test', mainSiteName: async () => 'Test' },
-    './mail': { mailer: () => null },
+    './mail': { mailer: () => mail.sender },
     './avatars': { avatarUploads: false, storeAvatar: vi.fn() },
     './auth-events': { authEvents: { beforeRegister: async draft => ({ name: draft.name }), registered: async () => {}, signedIn: async () => {} } },
     './lib/permissions': { ALL_PERMISSIONS: [] },
@@ -69,7 +72,7 @@ async function generatedAuth() {
     if (!(name in modules)) throw new Error(`Unexpected dependency: ${name}`);
     return modules[name];
   }, module, module.exports);
-  return { api: module.exports, provider, Session, User, OAuthAccount, createSession, setCookie, sql, files, security, authOptions: modules['./auth-options'].authOptions };
+  return { api: module.exports, provider, Session, User, OAuthAccount, createSession, setCookie, sql, files, security, mail, request, authOptions: modules['./auth-options'].authOptions };
 }
 
 const ownerContext = () => ({ cookie: 'CURRENT_PRIVATE_BEARER', get: () => ({ id: 'member' }),
@@ -463,6 +466,32 @@ describe('generated auth security', () => {
     expect(api.linkOrigin()).toBe('https://site.example');
     delete variables.APP_URL;
     expect(api.linkOrigin()).toBeNull();
+  });
+
+  it('puts a reset link on the site address, never on the Host header the client sent', async () => {
+    const { api, User, Session, mail, request } = await generatedAuth();
+    const sent = [];
+    mail.sender = { send: vi.fn(async message => { sent.push(message); }) };
+    User.findOne.mockResolvedValue({ id: 'member', email: 'member@example.test', status: 'active' });
+    // A request that names another server as its host.
+    request.context = { req: { url: 'https://attacker.example/crpc', header: () => undefined } };
+    const variables = { APP_URL: 'https://site.example/' };
+    vi.stubGlobal('env', (name, fallback) => variables[name] ?? fallback);
+    // The page once passed the request's own origin: whatever a caller passes, the link ignores it.
+    await api.requestPasswordReset('member@example.test', 'https://attacker.example');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toContain('https://site.example/auth/reset-password?token=');
+    expect(sent[0].text).not.toContain('attacker.example');
+    // Without APP_URL, only a request to this machine has an address for links: no token is made.
+    delete variables.APP_URL;
+    Session.insert.mockClear();
+    await api.requestPasswordReset('member@example.test');
+    expect(sent).toHaveLength(1);
+    expect(Session.insert).not.toHaveBeenCalled();
+    request.context = { req: { url: 'http://localhost:5173/crpc', header: () => undefined } };
+    await api.requestPasswordReset('member@example.test');
+    expect(sent).toHaveLength(2);
+    expect(sent[1].text).toContain('http://localhost:5173/auth/reset-password?token=');
   });
 
   it('does not link an unrecognized OAuth identity to an existing email account', async () => {
