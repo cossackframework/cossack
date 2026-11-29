@@ -7,6 +7,9 @@ import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 const compiler = join(dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin/tsc');
+// The limit for one `tsc` child process. A test that runs the compiler gets this limit for each run, so that
+// a slow compiler fails with its own output and not with the 5 s default of the test.
+const compilerTimeout = 30000;
 import { generateConfigTypes } from '../src/config-codegen';
 import { cossackConfig } from '../src/vite-plugin';
 const roots: string[] = [];
@@ -56,7 +59,7 @@ const explicit: string = config('override.value');
     module: 'ESNext', moduleResolution: 'bundler', allowImportingTsExtensions: true,
     paths: { '@cossackframework/framework/config': [join(process.cwd(), 'src/config.ts')] },
   }, files: ['consumer.ts', '.cossack/config.d.ts'] }));
-  const check = () => { try { execFileSync(process.execPath, [compiler, '-p', join(root, 'tsconfig.json')], { timeout: 30000, stdio: 'pipe' }); } catch (error: any) { throw new Error(String(error.stdout) + String(error.stderr)); } };
+  const check = () => { try { execFileSync(process.execPath, [compiler, '-p', join(root, 'tsconfig.json')], { timeout: compilerTimeout, stdio: 'pipe' }); } catch (error: any) { throw new Error(String(error.stdout) + String(error.stderr)); } };
   check();
   writeFileSync(consumer, `import { config } from '@cossackframework/framework/config';
 declare module '@cossackframework/framework/config' { interface CossackConfigRegistry { custom: { flag: 'explicit' } } }
@@ -65,7 +68,7 @@ const flag: 'explicit' = config('custom.flag');
 config('custom.nested.count');
 `);
   check();
-});
+}, 2 * compilerTimeout + 5000);
 it('generates empty registries and refreshes development additions and removals', async () => {
   const root = project(); const plugin = cossackConfig() as any;
   await plugin.configResolved({ root });
