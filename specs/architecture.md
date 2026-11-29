@@ -538,6 +538,30 @@ or generic IPC channel. Native calls run in bootstrap modules or server-only
 component methods. The Desktop package can use Node/Electron APIs. Core and
 shared library packages remain Web Standard compatible.
 
+### Desktop scope
+
+The Desktop package is a packaging target with a frozen scope. Accept fixes,
+security updates and Electron upgrades. Reject new native features, wrappers
+for Electron APIs that applications can call directly, and a second runtime.
+
+Electron stays. A Desktop application runs its JavaScript server in the
+application, so every shell ships a JavaScript runtime. A shell in Rust or Go
+replaces Chromium with another web engine and adds a process for Node. A test
+on 2026-11-29 ran `examples/desktop-counter` on both runtimes in one Ubuntu
+24.04 container without a GPU. The figures are medians of five runs, with
+memory as the proportional set size of the process tree.
+
+| Build | Startup | Memory |
+| --- | --- | --- |
+| Electron 43.8.4 | 718 ms | 299 MB |
+| Electron 43.8.4, `--disable-gpu` | 789 ms | 238 MB |
+| Tauri 2.13.0, Node 24 sidecar | 1563 ms | 382 MB |
+| Tauri 2.13.0, Node 24 sidecar, compositing off | 1301 ms | 258 MB |
+
+Windows and macOS were not measured. Reopen the runtime decision only with new
+measurements there. Native toolkits that do not render HTML (GPUI, Slint)
+cannot run a Cossack page and are out of scope.
+
 ### Desktop Vite development boundary
 
 The Node CLI supervises one Electron child. A separate development entry runs

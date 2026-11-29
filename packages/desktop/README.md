@@ -5,6 +5,14 @@ the renderer and local Cossack SSR/RPC over the private `cossack://app` origin,
 injecting `ASSETS` and a window-scoped `COSSACK_DESKTOP` shell into request
 bindings.
 
+The scope of this package is fixed. It gets fixes, security updates and new
+Electron versions, and no new native features. Use it when the application
+needs local files, native menus, a tray, native notifications or a local
+server. It ships Chromium and Node.js, so it has the footprint of an Electron
+application. See
+[When to use Desktop](https://github.com/cossackframework/cossack/blob/master/docs/desktop.md#when-to-use-desktop)
+for the other routes.
+
 The generated `src/desktop/index.ts` exports its application and bootstrap so
 `desktop:dev` can load server modules through Vite inside Electron:
 
