@@ -1149,17 +1149,19 @@ export async function apiTokenUser(token: string): Promise<{ user: PublicUser; s
  * `MAIL_FROM` via the global helpers — no `Context` parameter needed. If the
  * send_email binding is not configured, this is a graceful no-op.
  */
-export async function requestPasswordReset(email: string, resetBaseUrl: string): Promise<void> {
+export async function requestPasswordReset(email: string): Promise<void> {
   return accountByEmail(email, () => accounts(async () => {
   // Beyond the limits per email and per address nothing is sent, and the answer is the same.
   const key = await security.sha256Hex(email.trim().toLowerCase());
   if (!(await security.attempt('reset', `e:${key}`, security.RESET_REQUESTS.perEmail, security.RESET_REQUESTS.windowMs))
     || !(await security.attempt('reset', `a:${clientAddress()}`, security.RESET_REQUESTS.perAddress, security.RESET_REQUESTS.windowMs))) return;
+  // The link opens on the site's own address. A link built from the request's Host header
+  // would send the token to whatever server the client named.
+  const [mail, origin] = [mailer(), linkOrigin()];
+  if (!mail || !origin) return; // no mail sender or no site address: nothing is sent
   const token = await createPasswordResetToken(email);
   if (!token) return; // silently no-op for unknown emails
-  const mail = mailer();
-  if (!mail) return; // send_email not configured: graceful no-op
-  const resetUrl = `${resetBaseUrl.replace(/\/$/, '')}/auth/reset-password?token=${token}`;
+  const resetUrl = `${origin}/auth/reset-password?token=${token}`;
   await mail.send({ kind: 'reset', to: email, subject: 'Reset your password',
     text: `We received a request to reset your password. Choose a new one here; the link works for one hour:\n${resetUrl}\n\nIf you did not ask for it, ignore this email.` });
   }), undefined);
@@ -1365,7 +1367,7 @@ export async function deleteOwnAccount(c: Context, userId: string, password: str
  * Email a one-time sign-in link to an active account. Nothing says whether the email exists; a
  * flood for one address or from one client stops after a few. Without a mail sender, nothing is sent.
  */
-export async function requestMagicLink(email: string, _requestOrigin?: string): Promise<void> {
+export async function requestMagicLink(email: string): Promise<void> {
   return accountByEmail(email, () => accounts(async () => {
   const [mail, origin] = [mailer(), linkOrigin()];
   if (!origin) return;

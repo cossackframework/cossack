@@ -52,10 +52,8 @@ export default class ForgotPasswordPage extends Cossack {
         const { email, turnstile } = await resetRequestInput.parse(submitted);
         // Before anything else, so a failed check says nothing about the account.
         if (!(await passesBotCheck(turnstile, 'reset'))) throw new ClientVisibleError(BOT_CHECK_FAILED);
-        // Build the reset base URL from the request origin.
-        const origin = new URL(this.c.req.url).origin;
         try {
-            await requestPasswordReset(email, origin);
+            await requestPasswordReset(email);
         } catch {
             throw new ClientVisibleError('Could not send the reset link. Try again.');
         }

@@ -127,7 +127,7 @@ export default class LoginPage extends Cossack {
     async sendLink(email: string, turnstile = '') {
         this.error = '';
         if (!(await passesBotCheck(turnstile, 'login'))) { this.error = BOT_CHECK_FAILED; return; }
-        try { await requestMagicLink(String(email).trim().toLowerCase().slice(0, 254), new URL(this.c.req.url).origin); } catch { /* the page says the same either way */ }
+        try { await requestMagicLink(String(email).trim().toLowerCase().slice(0, 254)); } catch { /* the page says the same either way */ }
         this.linkSent = true;
     }
 
