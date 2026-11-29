@@ -105,8 +105,10 @@ hydrate(template(current()),container);window.retained=initial.every(node=>node=
     await page.evaluate(()=>window.fresh());await page.evaluate(()=>window.update({throwChange:true}));await drag('split',20,0,false);expect(await page.evaluate(()=>window.blurs.size)).toBe(baseline);await page.mouse.up();expect(errors).toEqual(['Expected resize callback failure']);errors.length=0;
     await page.evaluate(()=>window.fresh());await handle.scrollIntoViewIfNeeded();
     const cdp=await page.context().newCDPSession(page),box=await handle.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:7}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+40,y,id:7}]});expect(await value()).toBeCloseTo(40,1);
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});expect(await page.evaluate(()=>window.blurs.size)).toBe(baseline);await cdp.detach();
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:7}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+40,y,id:7}]});
+    // A touch command returns before Chromium dispatches its pointer events to the page, so wait for their effect.
+    await expect.poll(()=>value()).toBeCloseTo(40,1);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});await expect.poll(()=>page.evaluate(()=>window.blurs.size)).toBe(baseline);await cdp.detach();
     await page.emulateMedia({reducedMotion:'reduce'});expect(await handle.evaluate(el=>getComputedStyle(el).transitionProperty)).toBe('none');
     await page.evaluate(()=>window.unmount());await page.evaluate(()=>window.fresh());await expectValue(30);expect(await page.evaluate(()=>window.blurs.size)).toBe(baseline);expect(await page.evaluate(()=>({cursor:document.body.style.cursor,select:document.body.style.userSelect}))).toEqual({cursor:'crosshair',select:'text'});expect(errors).toEqual([]);
   } finally {
