@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { numberPlaceholders, rqlDatabase, type RomeDB, type Statement } from '../src/index';
+import { numberPlaceholders, rqlDatabase, rqlStatement, type RomeDB, type Statement } from '../src/index';
 
 /** A binding stand-in that records each statement and answers with one empty result. */
 function recording(fail?: (rql: string) => boolean) {
@@ -16,6 +16,12 @@ function recording(fail?: (rql: string) => boolean) {
 describe('rqlDatabase', () => {
     it('numbers positional placeholders outside quoted text', () => {
         expect(numberPlaceholders("SELECT ? FROM t WHERE a = '?' AND b = ?")).toBe("SELECT $p1 FROM t WHERE a = '?' AND b = $p2");
+    });
+
+    it('turns a statement with positional placeholders into a batch statement', () => {
+        expect(rqlStatement({ sql: "INSERT INTO t (a, b) VALUES (?, ?) ON CONFLICT(a) DO NOTHING", params: ['x', 2] }))
+            .toEqual({ rql: 'INSERT INTO t (a, b) VALUES ($p1, $p2) ON CONFLICT(a) DO NOTHING', params: { $p1: 'x', $p2: 2 } });
+        expect(rqlStatement({ sql: 'DELETE FROM t', params: [] })).toEqual({ rql: 'DELETE FROM t' });
     });
 
     it('creates its tables once, before the first statement', async () => {

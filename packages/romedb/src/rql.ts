@@ -1,4 +1,4 @@
-import type { RomeDB, WriteCallOptions } from './database';
+import type { RomeDB, Statement, WriteCallOptions } from './database';
 import { Float64, Record, type Value } from '@romedb/client';
 
 type Bindable = string | number | null | bigint | boolean;
@@ -74,6 +74,17 @@ export function rqlDatabase(db: RomeDB, options: RqlDatabaseOptions = {}): RqlDa
             };
         },
     };
+}
+
+/**
+ * One SQL statement with `?` placeholders, such as a statement of the job outbox, as a statement
+ * of a RomeDB batch. Each statement keeps its own parameters, so it joins any batch.
+ */
+export function rqlStatement(statement: { readonly sql: string; readonly params: readonly Bindable[] }): Statement {
+    const params: { [key: string]: Value } = {};
+    statement.params.forEach((value, index) => { params[`$p${index + 1}`] = value as Value; });
+    const rql = numberPlaceholders(statement.sql);
+    return statement.params.length ? { rql, params } : { rql };
 }
 
 /** Rewrite positional `?` placeholders to `$p1..$pn`, leaving quoted text alone. */
