@@ -52,6 +52,29 @@ export interface JobAdapter {
     readonly durability: 'process' | 'durable';
     publish(envelope: JobEnvelope, options: { delaySeconds: number }): Promise<void>;
 }
+/** One SQL statement with `?` placeholders, for the application's own batch or transaction. */
+export interface JobStatement { readonly sql: string; readonly params: readonly (string | number | null)[]; }
+/** A job that waits in the outbox. `runAt` is the time before which the job must not run. */
+export interface JobOutboxEntry { key: string; envelope: JobEnvelope; runAt: number; }
+/** A job that `prepare()` made. It exists when the application commits `statements`. */
+export interface PreparedJob { readonly id: string; readonly key: string; readonly statements: readonly JobStatement[]; }
+export interface JobOutboxClaimOptions {
+    now: number; leaseMs: number; limit: number;
+    /** Lease these jobs only. Without it: the oldest jobs saved at or before `before`. */
+    keys?: readonly string[];
+    before?: number;
+}
+/** Jobs saved with the application's data and not yet sent to the adapter. A claim leases
+ * rows under a token, so two deliveries never hold the same row at once. */
+export interface JobOutbox {
+    readonly durability: 'process' | 'durable';
+    /** The statements that save one job. They change nothing when the key is already saved. */
+    statements(entry: JobOutboxEntry & { createdAt: number }): readonly JobStatement[];
+    claim(options: JobOutboxClaimOptions): Promise<{ token: string; entries: readonly JobOutboxEntry[] }>;
+    /** Removes a job that was sent under this token. */
+    sent(key: string, token: string): Promise<boolean>;
+}
+export interface JobDelivery { sent: number; failed: number; }
 export type JobResult = { status: 'completed' | 'duplicate' | 'failed'; code?: JobFailureCode } | { status: 'retry'; delaySeconds: number; code?: JobFailureCode };
 export class PermanentJobError extends Error { constructor() { super('The job failed permanently.'); this.name = 'PermanentJobError'; } }
 export class TransientJobError extends Error { constructor() { super('The job requires another attempt.'); this.name = 'TransientJobError'; } }

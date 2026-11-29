@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createD1JobStore, jobStateSchema, type JobStateDatabase } from '../src/jobs/d1-store';
+import { createD1JobStore, createSqlJobOutbox, jobOutboxSchema, jobStateSchema, type JobStateDatabase } from '../src/jobs/d1-store';
 const key = 'a'.repeat(64);
 function binding(database: DatabaseSync): JobStateDatabase {
     return { prepare(sql) { return { bind(...values) { const statement = database.prepare(sql); return {
@@ -76,4 +76,58 @@ it('retains retry backoff through fresh connections and does not count early dup
         expect((await store.inspect())[0]?.attempt).toBe(1);
         expect(await store.claim(key, { ...claim, now: 7001 })).toMatchObject({ status: 'acquired', attempt: 2 });
     } finally { db.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+describe('durable job outbox SQL', () => {
+    const envelope = (id: string, k: string) => ({ version: 1 as const, namespace: 'staging', id, job: 'send-report', key: k, scope: {}, payload: { value: id }, createdAt: 1000 });
+    const keys = ['a', 'b', 'c'].map(letter => letter.repeat(64));
+    function save(db: DatabaseSync, outbox: ReturnType<typeof createSqlJobOutbox>, k: string, createdAt: number, runAt = createdAt) {
+        for (const statement of outbox.statements({ key: k, envelope: envelope(k.slice(0, 4), k), runAt, createdAt })) db.prepare(statement.sql).run(...statement.params);
+    }
+    it('commits or rolls back a job with the data of the same transaction', async () => {
+        const db = new DatabaseSync(':memory:'); db.exec(jobOutboxSchema); db.exec('CREATE TABLE orders (id TEXT PRIMARY KEY)');
+        try {
+            const outbox = createSqlJobOutbox(binding(db));
+            db.exec('BEGIN'); db.prepare('INSERT INTO orders (id) VALUES (?)').run('lost'); save(db, outbox, keys[0]!, 1000); db.exec('ROLLBACK');
+            expect((await outbox.claim({ now: 2000, leaseMs: 1000, limit: 10, keys: [keys[0]!] })).entries).toEqual([]);
+            db.exec('BEGIN'); db.prepare('INSERT INTO orders (id) VALUES (?)').run('kept'); save(db, outbox, keys[0]!, 1000, 31_000); db.exec('COMMIT');
+            // The same key saved again changes nothing.
+            save(db, outbox, keys[0]!, 5000);
+            const claim = await outbox.claim({ now: 2000, leaseMs: 1000, limit: 10, keys: [keys[0]!] });
+            expect(claim.entries).toEqual([{ key: keys[0], envelope: envelope('aaaa', keys[0]!), runAt: 31_000 }]);
+            expect(await outbox.sent(keys[0]!, 'another-token')).toBe(false);
+            expect(await outbox.sent(keys[0]!, claim.token)).toBe(true);
+            expect(db.prepare('SELECT count(*) AS rows FROM cossack_job_outbox').get()).toEqual({ rows: 0 });
+        } finally { db.close(); }
+    });
+    it('gives each row to one claimant until its lease ends, oldest first', async () => {
+        const db = new DatabaseSync(':memory:'); db.exec(jobOutboxSchema);
+        try {
+            const outbox = createSqlJobOutbox(binding(db));
+            save(db, outbox, keys[2]!, 1000); save(db, outbox, keys[0]!, 2000); save(db, outbox, keys[1]!, 3000);
+            const [first, second] = await Promise.all([outbox.claim({ now: 4000, leaseMs: 1000, limit: 2 }), outbox.claim({ now: 4000, leaseMs: 1000, limit: 2 })]);
+            expect(first.entries.map(entry => entry.key)).toEqual([keys[2], keys[0]]);
+            expect(second.entries.map(entry => entry.key)).toEqual([keys[1]]);
+            expect((await outbox.claim({ now: 4999, leaseMs: 1000, limit: 10 })).entries).toEqual([]);
+            expect((await outbox.claim({ now: 4999, leaseMs: 1000, limit: 10, keys })).entries).toEqual([]);
+            // A lease that ended gives the row to the next claimant and fences the old token.
+            const third = await outbox.claim({ now: 5000, leaseMs: 1000, limit: 10, before: 2000 });
+            expect(third.entries.map(entry => entry.key)).toEqual([keys[2], keys[0]]);
+            expect(await outbox.sent(keys[2]!, first.token)).toBe(false);
+            expect(await outbox.sent(keys[2]!, third.token)).toBe(true);
+        } finally { db.close(); }
+    });
+    it('reads only when nothing is due, and validates its input', async () => {
+        const db = new DatabaseSync(':memory:'); db.exec(jobOutboxSchema);
+        try {
+            const writes: string[] = [];
+            const inner = binding(db);
+            const outbox = createSqlJobOutbox({ prepare(sql) { if (!/^SELECT/.test(sql)) writes.push(sql); return inner.prepare(sql); } });
+            expect((await outbox.claim({ now: 1000, leaseMs: 1000, limit: 10 })).entries).toEqual([]);
+            expect(writes).toEqual([]);
+            await expect(outbox.claim({ now: 1000, leaseMs: 1000, limit: 101 })).rejects.toThrow('Invalid job outbox claim');
+            await expect(outbox.claim({ now: 1000, leaseMs: 1000, limit: 1, keys: ['not-a-key'] })).rejects.toThrow('runtime-generated');
+            expect(() => outbox.statements({ key: 'not-a-key', envelope: envelope('x', keys[0]!), runAt: 1, createdAt: 1 })).toThrow('runtime-generated');
+        } finally { db.close(); }
+    });
 });

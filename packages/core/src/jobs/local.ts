@@ -1,4 +1,4 @@
-import type { JobAdapter, JobClaim, JobClaimOptions, JobEnvelope, JobInspection, JobResult, JobStore } from './contracts';
+import type { JobAdapter, JobClaim, JobClaimOptions, JobEnvelope, JobInspection, JobOutbox, JobOutboxClaimOptions, JobOutboxEntry, JobResult, JobStatement, JobStore } from './contracts';
 
 interface RecordState { inspection: JobInspection; token?: string; expiresAt?: number; }
 /** Process-only test ledger. Snapshot/restore simulates a restart; it is not durable infrastructure. */
@@ -32,6 +32,38 @@ export class MemoryJobStore implements JobStore {
         const limit = options.limit ?? 100;
         if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error('[Cossack] Job inspection limit must be between 1 and 1000.');
         return [...this.records.values()].map(record => ({ ...record.inspection })).filter(record => !options.status || record.status === options.status).sort((a, b) => b.updatedAt - a.updatedAt || a.key.localeCompare(b.key)).slice(0, limit);
+    }
+}
+interface Saved { entry: JobOutboxEntry; createdAt: number; leaseUntil: number; token?: string; }
+/** Process-only test outbox. `apply()` stands for the commit of the application's write:
+ * a prepared job whose statements are not applied was never saved. */
+export class MemoryJobOutbox implements JobOutbox {
+    readonly durability = 'process' as const;
+    private rows = new Map<string, Saved>();
+    statements(entry: JobOutboxEntry & { createdAt: number }): readonly JobStatement[] {
+        return [{ sql: 'MEMORY_JOB_OUTBOX', params: [entry.key, JSON.stringify(entry.envelope), entry.runAt, entry.createdAt] }];
+    }
+    apply(statements: readonly JobStatement[]): void {
+        for (const statement of statements) {
+            const [key, envelope, runAt, createdAt] = statement.params as [string, string, number, number];
+            if (statement.sql !== 'MEMORY_JOB_OUTBOX') throw new Error('[Cossack] Not a statement of the memory job outbox.');
+            if (!this.rows.has(key)) this.rows.set(key, { entry: { key, envelope: JSON.parse(envelope) as JobEnvelope, runAt }, createdAt, leaseUntil: 0 });
+        }
+    }
+    keys(): readonly string[] { return [...this.rows.keys()]; }
+    async claim(options: JobOutboxClaimOptions): Promise<{ token: string; entries: readonly JobOutboxEntry[] }> {
+        const token = crypto.randomUUID();
+        const wanted = options.keys ? new Set(options.keys) : undefined;
+        const before = options.before ?? options.now;
+        const due = [...this.rows.values()]
+            .filter(row => row.leaseUntil <= options.now && (wanted ? wanted.has(row.entry.key) : row.createdAt <= before))
+            .sort((a, b) => a.createdAt - b.createdAt || a.entry.key.localeCompare(b.entry.key)).slice(0, options.limit);
+        for (const row of due) { row.token = token; row.leaseUntil = options.now + options.leaseMs; }
+        return { token, entries: structuredClone(due.map(row => row.entry)) };
+    }
+    async sent(key: string, token: string): Promise<boolean> {
+        if (this.rows.get(key)?.token !== token) return false;
+        return this.rows.delete(key);
     }
 }
 interface Pending { envelope: JobEnvelope; availableAt: number; attempt: number; order: number; }

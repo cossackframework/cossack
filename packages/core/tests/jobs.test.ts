@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { input } from '../src/input';
-import { createJobRuntime, defineJob, LocalJobAdapter, MemoryJobStore, PermanentJobError, TransientJobError, createCloudflareJobAdapter } from '../src/jobs';
+import { createJobRuntime, defineJob, LocalJobAdapter, MemoryJobOutbox, MemoryJobStore, PermanentJobError, TransientJobError, createCloudflareJobAdapter } from '../src/jobs';
 
 const schema = input.object({ value: input.string({ required: true }) });
 function fixture(handle: (payload: { value: string }, context: any) => void | Promise<void>, settings: { maxAttempts?: number; retryDelaySeconds?: number } = {}) {
@@ -152,3 +152,86 @@ function payloadTypeContract() {
     void f.runtime.dispatch('notify', { value: 'valid' }, {});
 }
 void payloadTypeContract;
+
+function outboxFixture(handle: (payload: { value: string }) => void | Promise<void> = () => {}) {
+    const adapter = new LocalJobAdapter(); const store = new MemoryJobStore(); const outbox = new MemoryJobOutbox();
+    const jobs = { notify: defineJob({ schema, handle }) };
+    const runtime = createJobRuntime({ jobs, adapter, store, outbox, namespace: 'staging', now: adapter.now });
+    return { adapter, store, outbox, jobs, runtime };
+}
+it('sends a prepared job only after its statements are committed, and once', async () => {
+    let effects = 0; const f = outboxFixture(() => { effects++; });
+    const rolledBack = await f.runtime.prepare('notify', { value: 'lost write' }, { scope });
+    const saved = await f.runtime.prepare('notify', { value: 'kept write' }, { scope });
+    expect(saved.key).toMatch(/^[a-f0-9]{64}$/); expect(saved.statements).toHaveLength(1);
+    // Nothing reaches the adapter before the commit, and nothing for a write that did not commit.
+    expect(f.adapter.snapshot()).toEqual([]);
+    f.outbox.apply(saved.statements);
+    expect(await f.runtime.deliver([rolledBack, saved])).toEqual({ sent: 1, failed: 0 });
+    expect(f.adapter.snapshot().map(item => item.envelope)).toMatchObject([{ id: saved.id, key: saved.key, job: 'notify', payload: { value: 'kept write' } }]);
+    expect(f.outbox.keys()).toEqual([]);
+    expect(await f.runtime.deliver(saved)).toEqual({ sent: 0, failed: 0 });
+    expect(await f.adapter.drain(f.runtime)).toEqual([{ status: 'completed' }]); expect(effects).toBe(1);
+});
+it('sends the jobs that a stopped request left in the outbox, oldest first and within the limit', async () => {
+    const f = outboxFixture();
+    const prepared = [];
+    for (const value of ['first', 'second', 'third']) { const job = await f.runtime.prepare('notify', { value }, { scope }); f.outbox.apply(job.statements); prepared.push(job); f.adapter.advance(1); }
+    // The request stopped before deliver(): the rows stay.
+    expect(f.outbox.keys()).toHaveLength(3);
+    expect(await f.runtime.deliverPending({ limit: 2 })).toEqual({ sent: 2, failed: 0 });
+    expect(f.adapter.snapshot().map(item => item.envelope.id)).toEqual([prepared[0]!.id, prepared[1]!.id]);
+    expect(await f.runtime.deliverPending()).toEqual({ sent: 1, failed: 0 });
+    expect(await f.runtime.deliverPending()).toEqual({ sent: 0, failed: 0 });
+    await expect(f.runtime.deliverPending({ limit: 101 })).rejects.toThrow('Invalid job configuration');
+});
+it('keeps a job whose send failed and sends it again when the lease ends', async () => {
+    const adapter = new LocalJobAdapter(); const outbox = new MemoryJobOutbox(); let refuse = true;
+    const publish = adapter.publish.bind(adapter);
+    adapter.publish = async (envelope, options) => { if (refuse) throw Error('PRIVATE_QUEUE_FAILURE'); await publish(envelope, options); };
+    const runtime = createJobRuntime({ jobs: { notify: defineJob({ schema, handle() {} }) }, adapter, store: new MemoryJobStore(), outbox, namespace: 'staging', now: adapter.now });
+    const job = await runtime.prepare('notify', { value: 'test' }, { scope }); outbox.apply(job.statements);
+    expect(await runtime.deliver(job)).toEqual({ sent: 0, failed: 1 }); expect(outbox.keys()).toEqual([job.key]);
+    refuse = false;
+    // The failed delivery still holds the row.
+    expect(await runtime.deliverPending()).toEqual({ sent: 0, failed: 0 });
+    adapter.advance(60);
+    expect(await runtime.deliverPending()).toEqual({ sent: 1, failed: 0 }); expect(outbox.keys()).toEqual([]);
+});
+it('sends a delayed job with the delay that is left, and a job from an earlier request with a later one', async () => {
+    const f = outboxFixture();
+    const left = await f.runtime.prepare('notify', { value: 'left behind' }, { scope, delaySeconds: 90 }); f.outbox.apply(left.statements);
+    f.adapter.advance(30);
+    const fresh = await f.runtime.prepare('notify', { value: 'fresh' }, { scope }); f.outbox.apply(fresh.statements);
+    // A job saved less than a minute ago belongs to a request that can still deliver it.
+    expect(await f.runtime.deliver(fresh)).toEqual({ sent: 1, failed: 0 }); expect(f.outbox.keys()).toEqual([left.key]);
+    f.adapter.advance(30);
+    const next = await f.runtime.prepare('notify', { value: 'next' }, { scope }); f.outbox.apply(next.statements);
+    expect(await f.runtime.deliver(next)).toEqual({ sent: 2, failed: 0 });
+    const pending = f.adapter.snapshot().find(item => item.envelope.id === left.id)!;
+    expect(pending.availableAt - f.adapter.now()).toBe(30_000);
+});
+it('saves one job for one idempotency key and treats a second send as a duplicate', async () => {
+    let effects = 0; const f = outboxFixture(() => { effects++; });
+    const first = await f.runtime.prepare('notify', { value: 'one' }, { scope, idempotencyKey: 'order-1' });
+    const again = await f.runtime.prepare('notify', { value: 'two' }, { scope, idempotencyKey: 'order-1' });
+    expect(again.key).toBe(first.key);
+    f.outbox.apply(first.statements); f.outbox.apply(again.statements);
+    expect(await f.runtime.deliver([first, again])).toEqual({ sent: 1, failed: 0 });
+    expect(f.adapter.snapshot()[0]!.envelope).toMatchObject({ id: first.id, payload: { value: 'one' } });
+    await f.adapter.drain(f.runtime);
+    // The same key saved after the job ran is sent again and ends as a duplicate.
+    f.outbox.apply(again.statements); await f.runtime.deliver(again);
+    expect(await f.adapter.drain(f.runtime)).toEqual([{ status: 'duplicate' }]); expect(effects).toBe(1);
+});
+it('requires an outbox for prepared jobs, and a durable one beside a durable adapter', async () => {
+    const f = fixture(() => {});
+    await expect(f.runtime.prepare('notify', { value: 'test' }, { scope })).rejects.toThrow('Invalid job configuration');
+    await expect(f.runtime.deliverPending()).rejects.toThrow('Invalid job configuration');
+    const adapter = createCloudflareJobAdapter({ async send() {} });
+    const store = Object.assign(new MemoryJobStore(), { durability: 'durable' as const });
+    expect(() => createJobRuntime({ jobs: f.jobs, adapter, store, outbox: new MemoryJobOutbox(), namespace: 'staging' })).toThrow('Invalid job configuration');
+    const g = outboxFixture();
+    await expect(g.runtime.prepare('notify', { value: 1 as unknown as string }, { scope })).rejects.toThrow('payload validation failed');
+    await expect(g.runtime.deliver({ key: 'not-a-key' })).rejects.toThrow('Invalid job configuration');
+});

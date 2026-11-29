@@ -100,6 +100,82 @@ Persist an effect receipt transactionally with database writes, or pass
 an external effect but before `complete` can repeat that effect. A queue ack
 does not provide exactly-once external execution.
 
+## Jobs in the same write as the data
+
+`dispatch()` sends the job to the queue in a request of its own. If the process
+stops between the database commit and the send, the job is lost. If the send
+comes first and the commit then fails, the job runs for data that does not exist.
+To prevent both, save the job in the batch or the transaction that writes the
+data, and send it after the commit. The saved job is an outbox row: a row in the
+table `cossack_job_outbox`, in the same database as the data.
+
+Give the runtime an outbox in the database that holds the data:
+
+```ts
+import { createJobRuntime, createSqlJobOutbox } from '@cossackframework/core/jobs';
+
+const jobs = createJobRuntime({ jobs: registry, adapter, store, namespace, outbox: createSqlJobOutbox(env.DB) });
+```
+
+Create the table with `jobOutboxSchema`, in a migration or in the `schema` list of
+`rqlDatabase`. `createSqlJobOutbox` takes the same `prepare().bind()` database as
+`createSqlJobStore`. Beside a durable adapter, the outbox must be durable too.
+
+A write that dispatches a job has three steps:
+
+1. Call `jobs.prepare(name, payload, { scope, idempotencyKey, delaySeconds })`. It
+   checks the payload as `dispatch()` does and returns `{ id, key, statements }`.
+   Nothing is saved or sent yet.
+2. Run `statements` in the same batch as the data. A batch that fails saves no job.
+3. After the commit, call `jobs.deliver(job)`. It sends the job, removes its row,
+   and also sends up to ten jobs that earlier requests left behind.
+
+On D1, the statements join `env.DB.batch()`:
+
+```ts
+const job = await jobs.prepare('sendReceipt', { orderId }, { scope, idempotencyKey: `order:${orderId}` });
+await env.DB.batch([
+    env.DB.prepare('INSERT INTO orders (id, total) VALUES (?, ?)').bind(orderId, total),
+    ...job.statements.map(statement => env.DB.prepare(statement.sql).bind(...statement.params)),
+]);
+ctx.waitUntil(jobs.deliver(job));
+```
+
+On RomeDB, `rqlStatement()` from `@cossackframework/romedb` turns each statement into
+a statement of `db.write()`:
+
+```ts
+import { rqlStatement } from '@cossackframework/romedb';
+
+await db.write([
+    { rql: 'INSERT INTO orders (id, total) VALUES ($id, $total)', params: { $id: orderId, $total: total } },
+    ...job.statements.map(rqlStatement),
+]);
+ctx.waitUntil(jobs.deliver(job));
+```
+
+Make sure that `deliver()` runs past the response: on Workers, pass it to
+`ctx.waitUntil()`. A delivery that does not finish leaves the job in the outbox.
+Call `jobs.deliverPending({ limit })` from the Worker's `scheduled` handler to send
+those jobs. It reads only when there is nothing to send, so a database that can
+sleep is not kept awake:
+
+```ts
+async scheduled(controller, env, ctx) {
+    ctx.waitUntil(createJobs(env).deliverPending({ limit: 50 }));
+}
+```
+
+Delivery stays at least once. A job can reach the queue twice: for example, when a
+send succeeded and the process stopped before it removed the row. The consumer then
+finds the key in the ledger and acknowledges the second delivery as a duplicate.
+A delayed job is sent with the delay that is left. The same idempotency key saves
+one row, and the first payload wins.
+
+An outbox row holds the payload, the scope and the envelope until the job is sent,
+and then the row is deleted. The ledger rules in the section above do not apply to
+it, so keep secrets out of job payloads.
+
 ## Retries and failure inspection
 
 `PermanentJobError` ends retries. `TransientJobError` and other handler errors

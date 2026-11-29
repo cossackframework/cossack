@@ -78,4 +78,4 @@ export {
 export { organizationDatabases, type DatabaseDirectory } from './directory';
 
 // D1-shaped facade for portable SQL ledgers
-export { rqlDatabase, numberPlaceholders, type RqlDatabase, type RqlStatement, type RqlBound, type RqlDatabaseOptions } from './rql';
+export { rqlDatabase, rqlStatement, numberPlaceholders, type RqlDatabase, type RqlStatement, type RqlBound, type RqlDatabaseOptions } from './rql';

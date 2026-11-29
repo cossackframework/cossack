@@ -1,4 +1,4 @@
-import type { JobClaim, JobClaimOptions, JobFailureCode, JobInspection, JobStore } from './contracts';
+import type { JobClaim, JobClaimOptions, JobEnvelope, JobFailureCode, JobInspection, JobOutbox, JobOutboxEntry, JobStore } from './contracts';
 
 /**
  * Narrow structural SQL interface with D1's `prepare().bind()` shape. D1 bindings satisfy
@@ -77,3 +77,59 @@ export function createSqlJobStore(database: JobStateDatabase): JobStore {
 
 /** The same ledger on a D1 binding. */
 export const createD1JobStore = createSqlJobStore;
+
+/** The outbox table. Create it in the database that holds the application's data: a job
+ * commits with the data only when both are in one database. Apply it during setup or in
+ * a migration. A row holds the job's payload until the job is sent, then the row is deleted. */
+export const jobOutboxSchema = `CREATE TABLE IF NOT EXISTS cossack_job_outbox (
+    key TEXT PRIMARY KEY, envelope TEXT NOT NULL,
+    run_at INTEGER NOT NULL, created_at INTEGER NOT NULL,
+    lease_until INTEGER NOT NULL, token TEXT
+);
+CREATE INDEX IF NOT EXISTS cossack_job_outbox_due ON cossack_job_outbox(lease_until, created_at);`;
+interface OutboxRow { key: string; envelope: string; run_at: number; }
+/** The outbox on a D1 binding, or on `rqlDatabase()` from `@cossackframework/romedb`. */
+export function createSqlJobOutbox(database: JobStateDatabase): JobOutbox {
+    if (!database || typeof database.prepare !== 'function') throw new TypeError('A job outbox database is required.');
+    return {
+        durability: 'durable',
+        statements(entry) {
+            assertKey(entry.key);
+            if (!Number.isSafeInteger(entry.runAt) || !Number.isSafeInteger(entry.createdAt)) throw new TypeError('Invalid job outbox entry.');
+            return [{
+                sql: 'INSERT INTO cossack_job_outbox (key,envelope,run_at,created_at,lease_until) VALUES (?,?,?,?,0) ON CONFLICT(key) DO NOTHING',
+                params: [entry.key, JSON.stringify(entry.envelope), entry.runAt, entry.createdAt],
+            }];
+        },
+        async claim(options) {
+            if (!Number.isSafeInteger(options.now) || !Number.isSafeInteger(options.leaseMs) || options.leaseMs <= 0 ||
+                !Number.isInteger(options.limit) || options.limit < 1 || options.limit > 100) throw new TypeError('Invalid job outbox claim.');
+            const token = crypto.randomUUID();
+            const until = options.now + options.leaseMs;
+            let changes: number | undefined;
+            if (options.keys) {
+                if (!options.keys.length || options.keys.length > 100) throw new TypeError('Invalid job outbox claim.');
+                options.keys.forEach(assertKey);
+                changes = (await database.prepare(`UPDATE cossack_job_outbox SET token=?, lease_until=? WHERE lease_until<=? AND key IN (${options.keys.map(() => '?').join(',')})`)
+                    .bind(token, until, options.now, ...options.keys).run()).meta.changes;
+            } else {
+                const before = options.before ?? options.now;
+                // A run with nothing to send reads only.
+                const due = await database.prepare('SELECT 1 AS due FROM cossack_job_outbox WHERE lease_until<=? AND created_at<=? LIMIT 1').bind(options.now, before).first<{ due: number }>();
+                if (!due) return { token, entries: [] };
+                changes = (await database.prepare(`UPDATE cossack_job_outbox SET token=?, lease_until=? WHERE key IN
+                    (SELECT key FROM cossack_job_outbox WHERE lease_until<=? AND created_at<=? ORDER BY created_at, key LIMIT ?)`)
+                    .bind(token, until, options.now, before, options.limit).run()).meta.changes;
+            }
+            if (changes === 0) return { token, entries: [] };
+            const rows = await database.prepare('SELECT key,envelope,run_at FROM cossack_job_outbox WHERE token=? ORDER BY created_at, key').bind(token).all<OutboxRow>();
+            const entries: JobOutboxEntry[] = rows.results.map(row => ({ key: row.key, envelope: JSON.parse(row.envelope) as JobEnvelope, runAt: Number(row.run_at) }));
+            return { token, entries };
+        },
+        async sent(key, token) {
+            assertKey(key);
+            const result = await database.prepare('DELETE FROM cossack_job_outbox WHERE key=? AND token=?').bind(key, token).run();
+            return result.meta.changes === 1;
+        },
+    };
+}
