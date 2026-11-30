@@ -114,11 +114,12 @@ export function createSqlJobOutbox(database: JobStateDatabase): JobOutbox {
                     .bind(token, until, options.now, ...options.keys).run()).meta.changes;
             } else {
                 const before = options.before ?? options.now;
-                // A run with nothing to send reads only.
+                // A run with nothing to send reads only. Rows that no delivery tried yet
+                // (lease_until 0) go first, so rows whose send keeps failing do not hold them back.
                 const due = await database.prepare('SELECT 1 AS due FROM cossack_job_outbox WHERE lease_until<=? AND created_at<=? LIMIT 1').bind(options.now, before).first<{ due: number }>();
                 if (!due) return { token, entries: [] };
                 changes = (await database.prepare(`UPDATE cossack_job_outbox SET token=?, lease_until=? WHERE key IN
-                    (SELECT key FROM cossack_job_outbox WHERE lease_until<=? AND created_at<=? ORDER BY created_at, key LIMIT ?)`)
+                    (SELECT key FROM cossack_job_outbox WHERE lease_until<=? AND created_at<=? ORDER BY lease_until, created_at, key LIMIT ?)`)
                     .bind(token, until, options.now, before, options.limit).run()).meta.changes;
             }
             if (changes === 0) return { token, entries: [] };
@@ -126,10 +127,17 @@ export function createSqlJobOutbox(database: JobStateDatabase): JobOutbox {
             const entries: JobOutboxEntry[] = rows.results.map(row => ({ key: row.key, envelope: JSON.parse(row.envelope) as JobEnvelope, runAt: Number(row.run_at) }));
             return { token, entries };
         },
-        async sent(key, token) {
-            assertKey(key);
-            const result = await database.prepare('DELETE FROM cossack_job_outbox WHERE key=? AND token=?').bind(key, token).run();
-            return result.meta.changes === 1;
+        async sent(keys, token) {
+            keys.forEach(assertKey);
+            let removed = 0;
+            // 50 keys and the token stay under D1's 100 bound parameters, so a claim of 100
+            // rows takes two writes at most.
+            for (let start = 0; start < keys.length; start += 50) {
+                const part = keys.slice(start, start + 50);
+                const result = await database.prepare(`DELETE FROM cossack_job_outbox WHERE token=? AND key IN (${part.map(() => '?').join(',')})`).bind(token, ...part).run();
+                removed += result.meta.changes ?? 0;
+            }
+            return removed;
         },
     };
 }

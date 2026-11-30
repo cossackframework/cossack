@@ -57,13 +57,14 @@ export class MemoryJobOutbox implements JobOutbox {
         const before = options.before ?? options.now;
         const due = [...this.rows.values()]
             .filter(row => row.leaseUntil <= options.now && (wanted ? wanted.has(row.entry.key) : row.createdAt <= before))
-            .sort((a, b) => a.createdAt - b.createdAt || a.entry.key.localeCompare(b.entry.key)).slice(0, options.limit);
+            .sort((a, b) => a.leaseUntil - b.leaseUntil || a.createdAt - b.createdAt || a.entry.key.localeCompare(b.entry.key)).slice(0, options.limit);
         for (const row of due) { row.token = token; row.leaseUntil = options.now + options.leaseMs; }
         return { token, entries: structuredClone(due.map(row => row.entry)) };
     }
-    async sent(key: string, token: string): Promise<boolean> {
-        if (this.rows.get(key)?.token !== token) return false;
-        return this.rows.delete(key);
+    async sent(keys: readonly string[], token: string): Promise<number> {
+        let removed = 0;
+        for (const key of keys) if (this.rows.get(key)?.token === token && this.rows.delete(key)) removed++;
+        return removed;
     }
 }
 interface Pending { envelope: JobEnvelope; availableAt: number; attempt: number; order: number; }

@@ -156,15 +156,36 @@ ctx.waitUntil(jobs.deliver(job));
 
 Make sure that `deliver()` runs past the response: on Workers, pass it to
 `ctx.waitUntil()`. A delivery that does not finish leaves the job in the outbox.
-Call `jobs.deliverPending({ limit })` from the Worker's `scheduled` handler to send
-those jobs. It reads only when there is nothing to send, so a database that can
-sleep is not kept awake:
+Each `deliver()` also sends up to ten jobs that earlier requests left, so on a busy
+site those jobs leave with the next write. Call `jobs.deliverPending({ limit })`
+from the Worker's `scheduled` handler to send the jobs that no later request took:
 
 ```ts
 async scheduled(controller, env, ctx) {
     ctx.waitUntil(createJobs(env).deliverPending({ limit: 50 }));
 }
 ```
+
+A sweep with nothing to send reads one row and writes nothing. A read still counts
+as use on a database that stops when it is idle: RomeDB Cloud stops a database 10
+minutes after its last request, so a sweep every minute keeps it running all day.
+Run the sweep less often than the idle time of the database, for example every 15
+minutes on RomeDB Cloud (`*/15 * * * *` in `triggers.crons`).
+
+A delivery claims the jobs of a write in parts of 50 rows. Each part costs one
+write to claim its rows, one read, and one write to remove the rows that were sent.
+The time a delivery takes grows with the number of jobs, because each job is one
+send to the queue. Save no more jobs in one request than a delivery sends within
+`ctx.waitUntil()` (30 seconds after the response). On a hosted database far from
+the Worker, measure it. The jobs left over wait for the next delivery or sweep.
+
+A send that the queue refuses stays in the outbox. The runtime's `logger` receives
+an event with the job's key, the code `JOB_SEND_FAILED`, the status `retrying` and
+attempt 0. A send that reached the queue but whose row was not removed gives
+`JOB_OUTBOX_FAILED`: the job is sent again later, and the ledger acknowledges the
+second copy. The next delivery tries the row again after its lease of 60 seconds.
+A sweep claims rows that no delivery tried before rows whose lease ended, so rows
+that keep failing do not hold back new jobs.
 
 Delivery stays at least once. A job can reach the queue twice: for example, when a
 send succeeded and the process stopped before it removed the row. The consumer then
