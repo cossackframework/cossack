@@ -197,6 +197,23 @@ The browser entry of the renderer no longer has `renderToString`: import it from
 typed `(event: InputEvent) => void` no longer checks: type it `(event: Event)` and read
 the value from `event.currentTarget` or `event.target`.
 
+### Changes in 0.9.8
+
+Nothing to change in a project, except one that has its own `JobOutbox`.
+
+- Jobs: after a delivery, one statement removes the rows of the sent jobs, for each 50
+  rows. A delivery of 100 jobs now costs four writes after the commit. `JobOutbox.sent()`
+  takes a list of keys and returns the number of rows it removed: change a custom outbox
+  to match. `createSqlJobOutbox` and `MemoryJobOutbox` need no change.
+- Jobs: a send that the queue refuses now reaches the runtime's `logger`, with the job's
+  key and the code `JOB_SEND_FAILED`. A send whose row was not removed gives
+  `JOB_OUTBOX_FAILED`. A sweep claims jobs that no delivery tried before jobs whose send
+  failed, so failing jobs no longer hold back new ones.
+- Jobs: run `deliverPending()` less often than the idle time of a database that sleeps. A
+  sweep with nothing to send still reads, and on RomeDB Cloud a read keeps the database
+  running. Every 15 minutes is enough on RomeDB Cloud
+  ([Jobs in the same write as the data](./jobs.md#jobs-in-the-same-write-as-the-data)).
+
 ### Changes in 0.9.7
 
 This release has a security fix. Update every project that has the `auth` or `dashboard`

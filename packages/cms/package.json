@@ -1,6 +1,6 @@
 {
   "name": "@cossackframework/cms",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "type": "module",
   "description": "Cossack CMS: resources, schema planning, repositories, auth and stores on RomeDB",
   "license": "MIT",
