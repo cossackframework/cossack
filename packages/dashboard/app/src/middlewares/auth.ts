@@ -69,10 +69,15 @@ export const requireDashboardUser = defineServerMiddleware(async (c, next) => {
  * their own account.
  *
  * A page of something the project turned off (src/dashboard.config.ts) answers 404:
- * the password pages without `credentials`, a dashboard module that is not chosen,
- * the whole dashboard when the project has none.
+ * the password pages without `credentials`, the sign-in link without `magic-link`, the
+ * second step without either, a dashboard module that is not chosen, the whole dashboard
+ * when the project has none.
  */
-const PASSWORD_PAGES = /^\/auth\/(?:register|forgot-password|reset-password|two-factor)(?:\/|$)/;
+const PASSWORD_PAGES = /^\/auth\/(?:register|forgot-password|reset-password)(?:\/|$)/;
+/** The sign-in link from the email, with `magic-link`. */
+const MAGIC_PAGE = /^\/auth\/magic(?:\/|$)/;
+/** The second step after a password or a link. */
+const TWO_FACTOR_PAGE = /^\/auth\/two-factor(?:\/|$)/;
 const OAUTH_ROUTE = /^\/auth\/[^/]+\/(?:redirect|callback)$/;
 /** Sign-in pages that also serve people who are signed in. */
 const SIGNED_IN_PAGES = /^\/auth\/register-site\/?$/;
@@ -85,7 +90,10 @@ const MODULE_PAGES: Record<string, RegExp> = {
 };
 
 function turnedOff(path: string): boolean {
-    if (PASSWORD_PAGES.test(path)) return !authOptions.authMethods.includes('credentials');
+    const methods = authOptions.authMethods as readonly string[];
+    if (PASSWORD_PAGES.test(path)) return !methods.includes('credentials');
+    if (MAGIC_PAGE.test(path)) return !methods.includes('magic-link');
+    if (TWO_FACTOR_PAGE.test(path)) return !methods.includes('credentials') && !methods.includes('magic-link');
     if (!path.startsWith('/dashboard')) return false;
     if (!authOptions.dashboard) return true;
     return Object.entries(MODULE_PAGES).some(([module, pages]) => pages.test(path) && !(authOptions.modules as readonly string[]).includes(module));

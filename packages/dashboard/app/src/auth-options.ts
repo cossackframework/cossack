@@ -19,7 +19,7 @@ export const authOptions: Required<Omit<DashboardConfig, 'security' | 'registrat
     /** The environment variable that holds the recovery code. */
     recoveryCodeVariable: string;
 } = {
-    authMethods: dashboard.authMethods ?? ['credentials'],
+    authMethods: dashboard.authMethods ?? ['credentials', 'magic-link'],
     oauth: dashboard.oauth ?? [],
     modules: dashboard.modules ?? ['users', 'sessions', 'settings', 'roles'],
     dashboard: showsDashboard,

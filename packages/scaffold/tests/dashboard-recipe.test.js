@@ -42,7 +42,7 @@ describe('dashboard recipe', () => {
   it('writes the recipe\'s choices as values in src/dashboard.config.ts', async () => {
     const all = text(await render({ features: ['dashboard'] }), 'src/dashboard.config.ts');
     expect(all).toContain(`import type { DashboardConfig } from '${DASHBOARD_PACKAGE}';`);
-    expect(all).toContain("  authMethods: ['credentials'],");
+    expect(all).toContain("  authMethods: ['credentials', 'magic-link'],");
     expect(all).toContain('  oauth: [],');
     expect(all).toContain(`  modules: [${DASHBOARD_MODULES.map(module => `'${module}'`).join(', ')}],`);
     expect(all).not.toContain('dashboard: false');

@@ -50,7 +50,7 @@ async function generatedAuth() {
     './services/api-tokens': { revokeAll: vi.fn() },
     './lib/uuid': { uuidv7: () => 'generated-id' },
     // The project's choices, as src/dashboard.config.ts states them for this recipe.
-    './auth-options': { authOptions: { authMethods: ['credentials', 'oauth'], oauth: ['github'], modules: ['sessions'], dashboard: true, redirectAfterLogin: '/dashboard',
+    './auth-options': { authOptions: { authMethods: ['credentials', 'magic-link', 'oauth'], oauth: ['github'], modules: ['sessions'], dashboard: true, redirectAfterLogin: '/dashboard',
       registration: { open: true, verifyEmail: false, approve: false, defaultRole: '' },
       security: { requireTwoFactor: false, twoFactorRoles: [] }, tenants: { enabled: false, signIn: 'host' }, tokenPrefix: 'app', setupCodeVariable: 'SETUP_CODE', recoveryCodeVariable: 'RECOVERY_CODE', accountLabels: { shared: 'Shared account', sharedNotice: 'Shared.' } } },
     '@/models/User': { User },
@@ -101,7 +101,7 @@ function generatedSessionsPage(files, api) {
   return new module.exports.default();
 }
 
-function generatedFormPage(files, name, api, bot = { passes: true }) {
+function generatedFormPage(files, name, api, bot = { passes: true }, authMethods = ['credentials', 'magic-link', 'oauth']) {
   const module = { exports: {} };
   const schemaModule = { exports: {} };
   const schemaCode = transformSync(files.get('src/auth-input.ts').content.toString(), { loader: 'ts', format: 'cjs' }).code;
@@ -119,7 +119,7 @@ function generatedFormPage(files, name, api, bot = { passes: true }) {
     if (name === '#app/auth-bot-check') return { botCheckKey: () => null, passesBotCheck: async () => bot.passes };
     if (name === '#app/auth-bot-token') return { botCheckToken: () => '', BOT_CHECK_FAILED: 'The check against bots failed. Try again.' };
     if (name === '#app/passkeys.client') return { usePasskey: vi.fn() };
-    if (name === '#app/auth-options') return { authOptions: { authMethods: ['credentials', 'oauth'], oauth: ['github'] } };
+    if (name === '#app/auth-options') return { authOptions: { authMethods, oauth: ['github'] } };
     if (name === '#app/auth-providers') return { OAUTH_PROVIDER_ICONS: {}, OAUTH_PROVIDER_LABELS: {} };
     if (name === 'hono/cookie') return { setCookie: vi.fn(), getCookie: vi.fn(), deleteCookie: vi.fn() };
     if (name === '@cossackframework/ui' || name === '@cossackframework/renderer') return {};
@@ -554,5 +554,128 @@ describe('generated auth security', () => {
     // The unverified address was never looked up or stored.
     expect(User.findOne).not.toHaveBeenCalledWith({ where: { email: 'victim@example.com' } });
     expect(User.insert).toHaveBeenCalledWith(expect.objectContaining({ email: 'microsoft-attacker@oauth.invalid' }));
+  });
+});
+
+/** The generated guard (src/middlewares/auth.ts), with the sign-in code around it stubbed. */
+function generatedGuard(files, authMethods) {
+  const code = transformSync(files.get('src/middlewares/auth.ts').content.toString(), { loader: 'ts', format: 'cjs' }).code;
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', code)(name => {
+    if (name === '@cossackframework/core') return { defineServerMiddleware: handler => handler };
+    if (name === '@cossackframework/core/transport-routes') return { isTransportPath: () => false, transportAction: () => null, transportGuardPath: () => null, transportTargetPath: () => null };
+    if (name === '@cossackframework/auth') return { createAuthorizer: () => ({}) };
+    if (name === '../auth') return { auth: { middleware: vi.fn() }, secondFactorRequired: async () => false, setupRequired: async () => false };
+    if (name === '../auth-options') return { authOptions: { authMethods, oauth: [], modules: [], dashboard: true } };
+    throw new Error(`Unexpected guard dependency: ${name}`);
+  }, module, module.exports);
+  return async path => {
+    const next = vi.fn();
+    const answer = await module.exports.authGuard({ req: { path, method: 'GET' }, get: () => null, notFound: () => 404, redirect: to => `redirect ${to}` }, next);
+    return next.mock.calls.length ? 'next' : answer;
+  };
+}
+
+describe('sign-in links (magic-link)', () => {
+  const served = () => renderRecipe(resolveRecipe({ adapter: 'node', preset: 'auth', features: ['dashboard'] }), { servedFiles: true });
+
+  it('answers 404 for each sign-in page whose method is off', async () => {
+    const files = await served();
+    const both = generatedGuard(files, ['credentials', 'magic-link']);
+    for (const path of ['/auth/magic', '/auth/two-factor', '/auth/register', '/auth/forgot-password']) expect(await both(path), path).toBe('next');
+    const passwordOnly = generatedGuard(files, ['credentials']);
+    expect(await passwordOnly('/auth/magic')).toBe(404);
+    expect(await passwordOnly('/auth/two-factor')).toBe('next');
+    // A link alone: no password pages, but an account with a second factor still gets its step.
+    const linkOnly = generatedGuard(files, ['magic-link']);
+    expect(await linkOnly('/auth/magic')).toBe('next');
+    expect(await linkOnly('/auth/two-factor')).toBe('next');
+    expect(await linkOnly('/auth/register')).toBe(404);
+    expect(await linkOnly('/auth/reset-password')).toBe(404);
+    const providersOnly = generatedGuard(files, ['oauth']);
+    expect(await providersOnly('/auth/magic')).toBe(404);
+    expect(await providersOnly('/auth/two-factor')).toBe(404);
+  });
+
+  it('sends no link and spends none with magic-link off', async () => {
+    const { api, User, Session, mail, authOptions } = await generatedAuth();
+    const sent = [];
+    mail.sender = { send: vi.fn(async message => { sent.push(message); }) };
+    User.findOne.mockResolvedValue({ id: 'member', email: 'member@example.test', status: 'active' });
+    vi.stubGlobal('env', (name, fallback) => (name === 'APP_URL' ? 'https://site.example' : fallback));
+    authOptions.authMethods = ['credentials'];
+    await api.requestMagicLink('member@example.test');
+    expect(sent).toHaveLength(0);
+    expect(Session.insert).not.toHaveBeenCalled();
+    expect(await api.consumeMagicLink('T'.repeat(43))).toBeNull();
+    expect(Session.findOne).not.toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: expect.stringContaining('magic') }) }));
+    authOptions.authMethods = ['credentials', 'magic-link'];
+    await api.requestMagicLink('member@example.test');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('carries the return path in the link the email holds', async () => {
+    const { api, User, mail } = await generatedAuth();
+    const sent = [];
+    mail.sender = { send: vi.fn(async message => { sent.push(message); }) };
+    User.findOne.mockResolvedValue({ id: 'member', email: 'member@example.test', status: 'active' });
+    vi.stubGlobal('env', (name, fallback) => (name === 'APP_URL' ? 'https://site.example' : fallback));
+    await api.requestMagicLink('member@example.test', '/members/report?year=2026');
+    expect(sent[0].text).toContain(`https://site.example/auth/magic?token=${'T'.repeat(43)}&redirect=%2Fmembers%2Freport%3Fyear%3D2026`);
+    await api.requestMagicLink('member@example.test');
+    expect(sent[1].text).toContain(`/auth/magic?token=${'T'.repeat(43)}\n`);
+  });
+
+  it('asks for a link that returns to a local path only, and not with magic-link off', async () => {
+    const files = await served();
+    const requestMagicLink = vi.fn(async () => {});
+    const page = generatedFormPage(files, 'login', { requestMagicLink });
+    page.returnTo = '/members/report';
+    await page.sendLink('Member@Example.test');
+    expect(requestMagicLink).toHaveBeenLastCalledWith('member@example.test', '/members/report');
+    expect(page.linkSent).toBe(true);
+    // The state comes back from the browser: a path to another site is dropped, not sent.
+    page.returnTo = '//attacker.example/';
+    await page.sendLink('member@example.test');
+    expect(requestMagicLink).toHaveBeenLastCalledWith('member@example.test', '');
+    const off = generatedFormPage(files, 'login', { requestMagicLink }, { passes: true }, ['credentials']);
+    await off.sendLink('member@example.test');
+    expect(requestMagicLink).toHaveBeenCalledTimes(2);
+    expect(off.linkSent).not.toBe(true);
+  });
+
+  it('signs in from the link and goes to the path it carries, through the second step when there is one', async () => {
+    const files = await served();
+    vi.stubGlobal('config', key => (key === 'auth.redirectAfterLogin' ? '/dashboard' : undefined));
+    const headers = new Headers({ 'set-cookie': 'session=1' });
+    const api = { consumeMagicLink: vi.fn(async () => 'member'), linkAccountEmail: vi.fn(async () => 'member@example.test'),
+      authSessions: { create: vi.fn(async () => ({ headers })) }, SignInPasskeyError: class extends Error {} };
+    const open = (query, extra = {}) => {
+      const page = generatedFormPage(files, 'magic', { ...api, ...extra });
+      page.c.req.query = name => query[name];
+      page.c.status = vi.fn();
+      return page;
+    };
+    let page = open({ token: 'fixture-token', redirect: '/members/report' });
+    await page.init();
+    expect(page.email).toBe('member@example.test');
+    await page.signIn(page.token);
+    expect(page.redirect).toHaveBeenLastCalledWith('/members/report');
+    page = open({ token: 'fixture-token', redirect: 'https://attacker.example/' });
+    await page.init();
+    await page.signIn(page.token);
+    expect(page.redirect).toHaveBeenLastCalledWith('/dashboard');
+    page = open({ token: 'fixture-token', redirect: '/members/report' }, { beginTwoFactor: async () => 'pending-sign-in' });
+    await page.init();
+    await page.signIn(page.token);
+    expect(page.redirect).toHaveBeenLastCalledWith('/auth/two-factor?redirect=%2Fmembers%2Freport');
+    expect(api.authSessions.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the link form alone when the project signs in by link only', async () => {
+    const files = await served();
+    const login = files.get('src/pages/auth/login/index.ts').content.toString();
+    expect(login).toContain("this.magicLink = authOptions.authMethods.includes('magic-link');");
+    expect(login).toMatch(/if \(!this\.credentials\) return html`[\s\S]*this\.magicLink \? html`<form @submit="\$\{\(e: Event\) => this\.emailLink\(e\)\}"/);
   });
 });

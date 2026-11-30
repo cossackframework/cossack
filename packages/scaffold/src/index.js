@@ -544,7 +544,7 @@ function wranglerConfig(recipe, projectName) {
     database = `,\n  // Replace this placeholder with a real Hyperdrive configuration ID before deploying.\n  "hyperdrive": [{\n    "binding": "HYPERDRIVE",\n    "id": "00000000000000000000000000000000"\n  }]`;
   }
   const email = recipe.resolvedFeatures.includes('notifications') || (recipe.resolvedFeatures.includes('auth') &&
-      recipe.config.authMethods.includes('credentials'))
+      sendsAuthMail(recipe))
     ? `,\n  "send_email": [{ "name": "EMAIL" }]`
     : '';
   // Distributed SSE coordination for `@Page({ transport: 'sse' })` pages, and the live instances
@@ -1584,7 +1584,7 @@ function nodeEnvironmentValues(recipe, projectName, example = false) {
       recipe.resolvedFeatures.includes('dashboard') ? '/dashboard'
         : recipe.resolvedFeatures.includes('protected-route') ? '/protected-route' : '/']);
     values.push(['AUTH_REDIRECT_AFTER_LOGOUT', '/auth/login']);
-    if (recipe.config.authMethods.includes('credentials')) {
+    if (sendsAuthMail(recipe)) {
       values.push(['MAIL_FROM', 'no-reply@localhost']);
       values.push(['SMTP_HOST', '']);
       values.push(['SMTP_PORT', '587']);
@@ -2391,12 +2391,23 @@ function databaseChoices(adapter, includeAll = false) {
     }));
 }
 
+/** Sign-in by password and sign-in by link both send email (reset, verification, the link). */
+function sendsAuthMail(recipe) {
+  return recipe.config.authMethods.includes('credentials') || recipe.config.authMethods.includes('magic-link');
+}
+
 function authMethodChoices() {
   return [
     {
       title: 'Username/password',
       value: 'credentials',
       description: 'Email/password login, registration, and password reset.',
+      selected: true,
+    },
+    {
+      title: 'Sign-in link by email',
+      value: 'magic-link',
+      description: 'A one-time link sent by email, with no password.',
       selected: true,
     },
     {
@@ -2418,8 +2429,8 @@ async function promptCreationOptions(options, previous = {}, startAtLast = false
   const initialAuthMethods = options.authMethods ??
     previous.authMethods ??
     (options.oauth !== undefined && parseList(options.oauth).length
-      ? ['credentials', 'oauth']
-      : ['credentials']);
+      ? ['credentials', 'magic-link', 'oauth']
+      : ['credentials', 'magic-link']);
   const questions = [
     !options.adapter && {
       type: 'select', name: 'adapter', message: 'Runtime adapter',
@@ -3068,7 +3079,7 @@ async function promptAddOptions(
       (!current.resolvedFeatures.includes('auth') &&
        options.oauth !== undefined &&
        parseList(options.oauth).length
-        ? ['credentials', 'oauth']
+        ? ['credentials', 'magic-link', 'oauth']
         : current.config.authMethods);
     return { ...options, runtime, database, authMethods };
   }
@@ -3130,8 +3141,8 @@ async function promptAddOptions(
   const initialAuthMethods = options.authMethods ??
     previous.authMethods ??
     (options.oauth !== undefined && parseList(options.oauth).length
-      ? ['credentials', 'oauth']
-      : current.config.authMethods ?? ['credentials']);
+      ? ['credentials', 'magic-link', 'oauth']
+      : current.config.authMethods ?? ['credentials', 'magic-link']);
   const answers = await promptWizard(questions, {
     ...previous,
     ...options,

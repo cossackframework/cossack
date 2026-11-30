@@ -160,7 +160,7 @@ Options:
 | `--preset <minimal\|database\|auth\|full-stack>` | Application preset (default: `full-stack`, or `minimal` with `--features cms`). |
 | `--features <list>` | Features to add to the preset, comma separated (see [`cossack add`](#cossack-add-feature)). |
 | `--database <provider>` | `d1`, `sqlite`, `turso`, `postgres`, `mysql`, `hyperdrive-postgres`, `hyperdrive-mysql` or `romedb`, validated against the adapter (default: `d1` on Cloudflare, `sqlite` on Node, `romedb` with `cms`). |
-| `--auth-methods <list>` | `credentials`, `oauth`, or both. |
+| `--auth-methods <list>` | `credentials`, `magic-link` and `oauth`, in any mix (default: `credentials,magic-link`). |
 | `--oauth <list>` | OAuth providers: `github`, `google`, `gitlab`, `facebook`, `microsoft`. |
 | `--theme <name>` | UI theme: `default`, `neutral`, `zinc`, `stone`, `gray`, `slate`, `blue`, `green` or `red`. |
 | `--dashboard-features <list>` | Dashboard modules: `users`, `sessions`, `settings`, `roles` (default: all). |
@@ -635,7 +635,7 @@ Options:
 
 | Option | Description |
 | --- | --- |
-| `--auth-methods <methods>` | `credentials`, `oauth`, or both. |
+| `--auth-methods <methods>` | `credentials`, `magic-link` and `oauth`, in any mix (default: `credentials,magic-link`). |
 | `--oauth <providers>` | OAuth providers: `github`, `google`, `gitlab`, `facebook`, `microsoft`. |
 | `--database <d1\|sqlite\|turso\|postgres\|mysql\|hyperdrive-postgres\|hyperdrive-mysql\|romedb>` | Database provider, validated against the runtime. A CMS project's database is RomeDB: another one is refused (`COSSACK_CMS_DATABASE`). |
 

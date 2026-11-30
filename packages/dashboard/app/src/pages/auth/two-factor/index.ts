@@ -7,7 +7,7 @@ import { returnPath } from '#app/auth-input';
 
 /**
  * The second step of signing in: a code from the authenticator app, or a recovery code. The
- * password step left a pending sign-in in a cookie; it lasts five minutes and five tries.
+ * password or the sign-in link left a pending sign-in in a cookie; it lasts five minutes and five tries.
  */
 @Page({ transport: 'http' })
 export default class TwoFactorPage extends Cossack {
@@ -19,7 +19,7 @@ export default class TwoFactorPage extends Cossack {
 
     async init() {
         this.returnTo = returnPath(this.c.req.query('redirect')) ?? '';
-        if (!getCookie(this.c, TWO_FACTOR_COOKIE)) this.error = __('Enter your email and password first.');
+        if (!getCookie(this.c, TWO_FACTOR_COOKIE)) this.error = __('Sign in first: this step follows your password or sign-in link.');
     }
 
     @Client()

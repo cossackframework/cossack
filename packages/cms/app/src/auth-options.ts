@@ -18,7 +18,8 @@ function settings(): Partial<SiteSettings> {
 }
 
 export const authOptions = {
-    get authMethods(): ('credentials' | 'oauth')[] { return providers().length ? ['credentials', 'oauth'] : ['credentials']; },
+    /** A CMS signs in with a password and with a link by email, and with the site's OAuth providers. */
+    get authMethods(): ('credentials' | 'magic-link' | 'oauth')[] { return providers().length ? ['credentials', 'magic-link', 'oauth'] : ['credentials', 'magic-link']; },
     get oauth(): string[] { return providers(); },
     modules: ['users', 'sessions', 'settings', 'roles'],
     dashboard: true,

@@ -1,7 +1,11 @@
 import type { IconEntry } from '@cossackframework/solar-icons/types';
 
-/** A sign-in method: email and password (with reset, registration and two-step sign-in), or OAuth providers. */
-export type AuthMethod = 'credentials' | 'oauth';
+/**
+ * A sign-in method: email and password (with reset and registration), a one-time link sent by
+ * email (`magic-link`), or OAuth providers. An account with a second factor is asked for it after
+ * a password or a link.
+ */
+export type AuthMethod = 'credentials' | 'magic-link' | 'oauth';
 /** An OAuth provider the sign-in page can offer. */
 export type OAuthProviderName = 'github' | 'google' | 'gitlab' | 'facebook' | 'microsoft';
 /** A dashboard module: its pages and its link in the navigation. */
@@ -15,7 +19,11 @@ export type DashboardModuleName = 'users' | 'sessions' | 'settings' | 'roles';
  * The package serves every page; a page of something that is off answers 404.
  */
 export interface DashboardConfig {
-    /** Default: `['credentials']`. Without `credentials` the sign-in page shows the providers only. */
+    /**
+     * Default: `['credentials', 'magic-link']`. Without `credentials` the sign-in page has no
+     * password field, and registration and password reset answer 404. Without `magic-link`,
+     * `/auth/magic` answers 404. A link needs an email sender and APP_URL.
+     */
     authMethods?: AuthMethod[];
     /** The providers, when `authMethods` has `oauth`. Each reads `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET`. */
     oauth?: OAuthProviderName[];

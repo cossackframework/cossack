@@ -3,7 +3,7 @@ import { checkCapabilityRequirements } from '@cossackframework/core/runtime-capa
 
 export const ADAPTERS = ['cloudflare', 'node'];
 export const FEATURES = ['ui', 'database', 'studio', 'auth', 'dashboard', 'markdown', 'examples', 'desktop', 'resource', 'mutation', 'scoped-service', 'protected-route', 'jobs', 'turnstile', 'schedules', 'notifications', 'workflows', 'cms'];
-export const AUTH_METHODS = ['credentials', 'oauth'];
+export const AUTH_METHODS = ['credentials', 'magic-link', 'oauth'];
 export const OAUTH_PROVIDERS = ['github', 'google', 'gitlab', 'facebook', 'microsoft'];
 export const UI_THEMES = ['default', 'neutral', 'zinc', 'stone', 'gray', 'slate', 'blue', 'green', 'red'];
 export const DASHBOARD_MODULES = ['users', 'sessions', 'settings', 'roles'];
@@ -180,7 +180,7 @@ export function resolveRecipe(options = {}) {
   const oauth = parseList(options.oauth);
   assertKnown(oauth, OAUTH_PROVIDERS, 'OAuth provider');
   const authMethods = options.authMethods === undefined
-    ? (oauth.length ? ['credentials', 'oauth'] : ['credentials'])
+    ? (oauth.length ? ['credentials', 'magic-link', 'oauth'] : ['credentials', 'magic-link'])
     : parseList(options.authMethods);
   assertKnown(authMethods, AUTH_METHODS, 'auth method');
   if (resolvedFeatures.includes('auth') && authMethods.length === 0) {
