@@ -3,6 +3,7 @@ import { Alert, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { setCookie } from 'hono/cookie';
 import { authSessions, beginTwoFactor, consumeMagicLink, linkAccountEmail, SignInPasskeyError, TWO_FACTOR_COOKIE } from '#app/auth';
+import { returnPath } from '#app/auth-input';
 
 /**
  * A sign-in link from the email. Opening it signs nobody in: a button does, so a mail scanner
@@ -10,6 +11,7 @@ import { authSessions, beginTwoFactor, consumeMagicLink, linkAccountEmail, SignI
  * pressing it on a link another person sent would be signed into that person's account, so the
  * page names the account first. Spent once, the link signs the account in, or starts the second
  * factor's step for an account with one, as a password does; a spent or expired link says so.
+ * The link carries the page the sign-in page was asked to return to (`redirect`), checked again here.
  */
 @Page({ transport: 'http' })
 export default class MagicLinkPage extends Cossack {
@@ -19,9 +21,12 @@ export default class MagicLinkPage extends Cossack {
     @State() message = '';
     /** The account the link signs into, shown before the button. */
     @State() email = '';
+    /** Where to go once signed in: the `redirect` the link carries. Checked again on use. */
+    @State() returnTo = '';
 
     async init() {
         this.token = (this.c.req.query('token') ?? '').trim();
+        this.returnTo = returnPath(this.c.req.query('redirect')) ?? '';
         const email = await linkAccountEmail('magic', this.token);
         if (!email) { this.failed = true; this.c.status(400); return; }
         this.email = email;
@@ -46,12 +51,13 @@ export default class MagicLinkPage extends Cossack {
         }
         if (pending) {
             setCookie(this.c, TWO_FACTOR_COOKIE, pending, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure: new URL(this.c.req.url).protocol === 'https:' });
-            this.redirect('/auth/two-factor');
+            const back = returnPath(this.returnTo);
+            this.redirect(back ? `/auth/two-factor?redirect=${encodeURIComponent(back)}` : '/auth/two-factor');
             return;
         }
         const { headers } = await authSessions.create(userId, this.c);
         headers.forEach((value, key) => this.c.header(key, value));
-        this.redirect(config('auth.redirectAfterLogin'));
+        this.redirect(returnPath(this.returnTo) ?? config('auth.redirectAfterLogin'));
     }
 
     render() {

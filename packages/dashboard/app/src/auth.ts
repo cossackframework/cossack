@@ -1363,11 +1363,19 @@ export async function deleteOwnAccount(c: Context, userId: string, password: str
   });
 }
 
+/** The project offers sign-in links (src/dashboard.config.ts: `authMethods` has `magic-link`). */
+export function magicLinksOn(): boolean {
+  return (authOptions.authMethods as readonly string[]).includes('magic-link');
+}
+
 /**
  * Email a one-time sign-in link to an active account. Nothing says whether the email exists; a
- * flood for one address or from one client stops after a few. Without a mail sender, nothing is sent.
+ * flood for one address or from one client stops after a few. Without a mail sender, or with
+ * `magic-link` off, nothing is sent. `returnTo` is the local path the sign-in page was asked to
+ * return to; the link carries it, and its page checks it again before it goes there.
  */
-export async function requestMagicLink(email: string): Promise<void> {
+export async function requestMagicLink(email: string, returnTo = ''): Promise<void> {
+  if (!magicLinksOn()) return;
   return accountByEmail(email, () => accounts(async () => {
   const [mail, origin] = [mailer(), linkOrigin()];
   if (!origin) return;
@@ -1379,13 +1387,15 @@ export async function requestMagicLink(email: string): Promise<void> {
   if (!account || account.status !== 'active') return;
   const token = await createLink('magic', account.id, MAGIC_LINK_TTL_MS);
   const title = await siteName().catch(() => '');
+  const back = returnTo ? `&redirect=${encodeURIComponent(returnTo)}` : '';
   await mail.send({ kind: 'magic-link', to: account.email, subject: `Sign in to ${title || 'the site'}`,
-    text: `Open this link to sign in; it works once, for fifteen minutes:\n${origin}/auth/magic?token=${token}\n\nIf you did not ask for it, ignore this email.` });
+    text: `Open this link to sign in; it works once, for fifteen minutes:\n${origin}/auth/magic?token=${token}${back}\n\nIf you did not ask for it, ignore this email.` });
   }), undefined);
 }
 
-/** Spend a sign-in link: the account's ID, or null for a link that is unknown, spent or expired. */
+/** Spend a sign-in link: the account's ID, or null for a link that is unknown, spent or expired, or with `magic-link` off. */
 export async function consumeMagicLink(token: string): Promise<string | null> {
+  if (!magicLinksOn()) return null;
   return accountByToken(() => accounts(async () => {
   const userId = await takeLink('magic', token);
   if (!userId) return null;

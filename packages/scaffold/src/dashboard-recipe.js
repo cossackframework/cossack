@@ -63,7 +63,7 @@ export function dashboardConfigFile(recipe) {
   const list = values => `[${values.map(value => `'${value}'`).join(', ')}]`;
   const showsDashboard = recipe.resolvedFeatures.includes('dashboard');
   const lines = [
-    `  // How people sign in: 'credentials' (email and password) and 'oauth'.`,
+    `  // How people sign in: 'credentials' (email and password), 'magic-link' (a link by email) and 'oauth'.`,
     `  authMethods: ${list(recipe.config.authMethods)},`,
     `  // The OAuth providers. Each reads <PROVIDER>_CLIENT_ID and <PROVIDER>_CLIENT_SECRET.`,
     `  oauth: ${list(recipe.config.authMethods.includes('oauth') ? recipe.config.oauth : [])},`,

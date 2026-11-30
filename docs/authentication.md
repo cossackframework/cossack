@@ -28,7 +28,7 @@ You provide an auth provider. The library returns an auth kit.
 
 | Key | Default | Effect |
 | --- | --- | --- |
-| `authMethods` | `['credentials']` | `'credentials'` (email and password) and/or `'oauth'`. |
+| `authMethods` | `['credentials', 'magic-link']` | `'credentials'` (email and password), `'magic-link'` (a one-time link by email) and `'oauth'`, in any mix. See [Sign-in links](#sign-in-links). |
 | `oauth` | `[]` | `github`, `google`, `gitlab`, `facebook`, `microsoft`. See [OAuth](./oauth.md). |
 | `modules` | every module | `users`, `sessions`, `settings`, `roles`. A page of a module that is not listed answers 404. |
 | `dashboard` | `true` | `false` keeps sign-in without `/dashboard`. |
@@ -37,6 +37,24 @@ You provide an auth provider. The library returns an auth kit.
 | `registration` | `{ open: true, verifyEmail: false, approve: false }` | `open` allows `/auth/register`; `verifyEmail` needs the `EMAIL` sender and `APP_URL`; `approve` holds new accounts for an administrator; `defaultRole` names a role for new accounts. |
 | `security` | `{ requireTwoFactor: false }` | `requireTwoFactor` requires an authenticator app or a passkey, for every user or only the roles in `twoFactorRoles`. |
 | `tenants` | off | See [Tenants](./tenants.md). |
+
+### Sign-in links
+
+With `'magic-link'` in `authMethods`, the sign-in page offers *Email me a sign-in link*. An
+active account gets a link to `/auth/magic` that works once, for fifteen minutes. The page
+answers the same whether the account exists, and requests have the limits of a password
+reset. The link needs the `EMAIL` sender and `APP_URL` (a `localhost` request works in
+development). Opening the link signs nobody in: a button on the page does, so a mail scanner
+that fetches the link does not spend it. An account with an authenticator app still enters
+its code after the link.
+
+When the sign-in page was opened with `?redirect=/some/path`, the link carries that path,
+and the sign-in ends there. Only a path on the same site is used.
+
+`authMethods: ['magic-link']` signs in without passwords: the sign-in page asks for the email
+only, and `/auth/register`, `/auth/forgot-password` and `/auth/reset-password` answer 404.
+Without `'magic-link'`, `/auth/magic` answers 404. Without `'credentials'` and
+`'magic-link'`, `/auth/two-factor` also answers 404.
 
 Read the values through `config('auth.redirectAfterLogin')` and
 `config('auth.redirectAfterLogout')`. With `SETUP_CODE` set and no administrator

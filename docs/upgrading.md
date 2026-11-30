@@ -197,6 +197,18 @@ The browser entry of the renderer no longer has `renderToString`: import it from
 typed `(event: InputEvent) => void` no longer checks: type it `(event: Event)` and read
 the value from `event.currentTarget` or `event.target`.
 
+### Changes in 0.9.9
+
+- Sign-in links have their own key in `authMethods`: `'magic-link'`. A project that lists
+  `authMethods` in `src/dashboard.config.ts` without it no longer offers *Email me a sign-in
+  link*, and `/auth/magic` answers 404. To keep the links, add it:
+  `authMethods: ['credentials', 'magic-link']`. A project without `authMethods` and the CMS
+  keep them.
+- A sign-in link returns to the page that sent the visitor to sign in (`?redirect=`), as a
+  password sign-in does.
+- `authMethods: ['magic-link']` signs in without passwords
+  ([Sign-in links](./authentication.md#sign-in-links)).
+
 ### Changes in 0.9.8
 
 Nothing to change in a project, except one that has its own `JobOutbox`.

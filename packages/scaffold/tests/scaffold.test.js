@@ -88,7 +88,7 @@ describe('recipe resolution', () => {
     ]);
     expect(recipe.dashboardModules).toEqual(DASHBOARD_MODULES);
     expect(recipe.config.database).toBe('d1');
-    expect(recipe.config.authMethods).toEqual(['credentials']);
+    expect(recipe.config.authMethods).toEqual(['credentials', 'magic-link']);
   });
 
   it('resolves prerequisites in stable order', () => {

@@ -7,7 +7,7 @@ export type Feature = 'ui' | 'database' | 'studio' | 'auth' | 'dashboard' | 'mar
 export declare const FEATURE_CONFLICTS: readonly { features: readonly Feature[]; reason: string }[];
 /** Where auth keeps users, roles and sessions: the CMS on RomeDB, or the ORM `database` feature. */
 export declare function authStore(features: readonly Feature[]): 'cms' | 'database';
-export type AuthMethod = 'credentials' | 'oauth';
+export type AuthMethod = 'credentials' | 'magic-link' | 'oauth';
 export type DatabaseProvider = 'd1' | 'sqlite' | 'turso' | 'postgres' | 'mysql' | 'hyperdrive-postgres' | 'hyperdrive-mysql';
 export type OAuthProvider = 'github' | 'google' | 'gitlab' | 'facebook' | 'microsoft';
 export type UITheme = 'default' | 'neutral' | 'zinc' | 'stone' | 'gray' | 'slate' | 'blue' | 'green' | 'red';
