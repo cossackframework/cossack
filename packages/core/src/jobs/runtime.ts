@@ -1,4 +1,4 @@
-import { PermanentJobError, type JobAdapter, type JobContext, type JobDelivery, type JobEnvelope, type JobFailureCode, type JobInspection, type JobOutbox, type JobPayload, type JobRegistry, type JobResult, type JobScope, type JobStore, type PreparedJob } from './contracts';
+import { PermanentJobError, type JobAdapter, type JobContext, type JobDelivery, type JobEnvelope, type JobFailureCode, type JobInspection, type JobOutbox, type JobOutboxEntry, type JobPayload, type JobRegistry, type JobResult, type JobScope, type JobStore, type PreparedJob } from './contracts';
 
 function configuration(): never { throw new Error('[Cossack] Invalid job configuration. Check the registry, adapter, atomic store, and namespace.'); }
 function integer(value: number, min: number, max: number): number { if (!Number.isInteger(value) || value < min || value > max) configuration(); return value; }
@@ -88,15 +88,27 @@ export function createJobRuntime<J extends JobRegistry>(options: JobRuntimeOptio
         const statements = store.statements({ key: envelope.key, envelope, runAt: envelope.createdAt + delaySeconds * 1000, createdAt: envelope.createdAt });
         return { id: envelope.id, key: envelope.key, statements };
     }
+    // An outbox event: the row stays and a later delivery sends the job again.
+    const outboxFailure = (entry: JobOutboxEntry, code: 'JOB_SEND_FAILED' | 'JOB_OUTBOX_FAILED'): void =>
+        emit({ key: entry.key, job: entry.envelope.job, status: 'retrying', attempt: 0, updatedAt: now(), code, action: 'inspect-handler-and-provider' });
     async function send(claim: Awaited<ReturnType<JobOutbox['claim']>>, report: JobDelivery): Promise<void> {
+        const published: JobOutboxEntry[] = [];
         for (const entry of claim.entries) {
             // The adapter holds a delayed job for the time that is left.
             const delaySeconds = Math.max(0, Math.min(86400, Math.ceil((entry.runAt - now()) / 1000)));
-            try {
-                await options.adapter.publish(entry.envelope, { delaySeconds });
-                await outbox().sent(entry.key, claim.token);
-                report.sent++;
-            } catch { report.failed++; /* The lease ends and a later delivery sends the job again. */ }
+            try { await options.adapter.publish(entry.envelope, { delaySeconds }); published.push(entry); }
+            catch { report.failed++; outboxFailure(entry, 'JOB_SEND_FAILED'); }
+        }
+        if (!published.length) return;
+        try {
+            // One removal for the claim. A row that another delivery leased since stays to it.
+            await outbox().sent(published.map(entry => entry.key), claim.token);
+            report.sent += published.length;
+        } catch {
+            // The jobs are in the queue, but their rows stay: a later delivery sends them again
+            // and the ledger acknowledges the second copy as a duplicate.
+            report.failed += published.length;
+            for (const entry of published) outboxFailure(entry, 'JOB_OUTBOX_FAILED');
         }
     }
     /** Sends up to `limit` saved jobs, oldest first. Call it from a schedule: it sends the

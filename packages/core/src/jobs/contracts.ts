@@ -27,11 +27,12 @@ export interface JobEnvelope {
     payload: unknown;
     createdAt: number;
 }
-export type JobFailureCode = 'JOB_PAYLOAD_INVALID' | 'JOB_PERMANENT_FAILURE' | 'JOB_RETRY_EXHAUSTED' | 'JOB_TRANSIENT_FAILURE' | 'JOB_CLEANUP_FAILED' | 'JOB_STORE_FAILED';
+export type JobFailureCode = 'JOB_PAYLOAD_INVALID' | 'JOB_PERMANENT_FAILURE' | 'JOB_RETRY_EXHAUSTED' | 'JOB_TRANSIENT_FAILURE' | 'JOB_CLEANUP_FAILED' | 'JOB_STORE_FAILED' | 'JOB_SEND_FAILED' | 'JOB_OUTBOX_FAILED';
 export interface JobInspection {
     key: string;
     job: string;
     status: 'running' | 'retrying' | 'completed' | 'failed';
+    /** 0 for an outbox event (`JOB_SEND_FAILED`, `JOB_OUTBOX_FAILED`): the job did not run. */
     attempt: number;
     updatedAt: number;
     code?: JobFailureCode;
@@ -71,8 +72,9 @@ export interface JobOutbox {
     /** The statements that save one job. They change nothing when the key is already saved. */
     statements(entry: JobOutboxEntry & { createdAt: number }): readonly JobStatement[];
     claim(options: JobOutboxClaimOptions): Promise<{ token: string; entries: readonly JobOutboxEntry[] }>;
-    /** Removes a job that was sent under this token. */
-    sent(key: string, token: string): Promise<boolean>;
+    /** Removes the jobs that were sent under this token, in as few writes as it can, and
+     * returns how many rows it removed. A row that another delivery leased since stays. */
+    sent(keys: readonly string[], token: string): Promise<number>;
 }
 export interface JobDelivery { sent: number; failed: number; }
 export type JobResult = { status: 'completed' | 'duplicate' | 'failed'; code?: JobFailureCode } | { status: 'retry'; delaySeconds: number; code?: JobFailureCode };

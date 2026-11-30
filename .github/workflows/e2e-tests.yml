@@ -161,3 +161,57 @@ jobs:
             packages/framework/test-results/
             packages/studio/test-results/
           retention-days: 30
+
+  # The RomeDB client and CMS suites against a real `romedb serve`. Without a
+  # RomeDB executable these suites skip their live cases, so the job above says
+  # nothing about the SQL that the CMS and the job outbox send to RomeDB.
+  romedb-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Update both together: the .sha256 file of the release holds the digest.
+      ROMEDB_VERSION: 0.2.33
+      ROMEDB_SHA256: f13e808685900bebab9d596015c82b9894edb3f6191edf5ad0b6035083627f6a
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install RomeDB
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/romedb.tar.gz"
+          curl -sSfL --retry 3 -o "$archive" \
+            "https://github.com/romedb/romedb/releases/download/romedb-v$ROMEDB_VERSION/romedb-$ROMEDB_VERSION-linux-x64.tar.gz"
+          echo "$ROMEDB_SHA256  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          binary="$RUNNER_TEMP/romedb-$ROMEDB_VERSION-linux-x64/bin/romedb"
+          "$binary" --version
+          echo "COSSACK_TEST_ROMEDB_BIN=$binary" >> "$GITHUB_ENV"
+
+      - name: Build workspace libraries
+        run: pnpm run build
+
+      # COSSACK_TEST_REQUIRE_LIVE=1 makes a live case fail instead of skip when
+      # it cannot start RomeDB.
+      - name: Run the RomeDB client tests on RomeDB
+        run: pnpm --filter @cossackframework/romedb run test --watch=false
+        env:
+          COSSACK_TEST_REQUIRE_LIVE: '1'
+
+      - name: Run the CMS tests on RomeDB
+        run: pnpm --filter @cossackframework/cms run test --watch=false
+        env:
+          COSSACK_TEST_REQUIRE_LIVE: '1'

@@ -95,8 +95,8 @@ describe('durable job outbox SQL', () => {
             save(db, outbox, keys[0]!, 5000);
             const claim = await outbox.claim({ now: 2000, leaseMs: 1000, limit: 10, keys: [keys[0]!] });
             expect(claim.entries).toEqual([{ key: keys[0], envelope: envelope('aaaa', keys[0]!), runAt: 31_000 }]);
-            expect(await outbox.sent(keys[0]!, 'another-token')).toBe(false);
-            expect(await outbox.sent(keys[0]!, claim.token)).toBe(true);
+            expect(await outbox.sent([keys[0]!], 'another-token')).toBe(0);
+            expect(await outbox.sent([keys[0]!], claim.token)).toBe(1);
             expect(db.prepare('SELECT count(*) AS rows FROM cossack_job_outbox').get()).toEqual({ rows: 0 });
         } finally { db.close(); }
     });
@@ -113,8 +113,36 @@ describe('durable job outbox SQL', () => {
             // A lease that ended gives the row to the next claimant and fences the old token.
             const third = await outbox.claim({ now: 5000, leaseMs: 1000, limit: 10, before: 2000 });
             expect(third.entries.map(entry => entry.key)).toEqual([keys[2], keys[0]]);
-            expect(await outbox.sent(keys[2]!, first.token)).toBe(false);
-            expect(await outbox.sent(keys[2]!, third.token)).toBe(true);
+            expect(await outbox.sent([keys[2]!], first.token)).toBe(0);
+            expect(await outbox.sent([keys[2]!, keys[0]!], third.token)).toBe(2);
+        } finally { db.close(); }
+    });
+    it('removes the rows of a claim in one write for each 50 rows', async () => {
+        const db = new DatabaseSync(':memory:'); db.exec(jobOutboxSchema);
+        try {
+            const writes: string[] = [];
+            const inner = binding(db);
+            const outbox = createSqlJobOutbox({ prepare(sql) { if (sql.startsWith('DELETE')) writes.push(sql); return inner.prepare(sql); } });
+            const many = Array.from({ length: 100 }, (_, index) => index.toString(16).padStart(64, '0'));
+            many.forEach((k, index) => save(db, outbox, k, 1000 + index));
+            const claim = await outbox.claim({ now: 5000, leaseMs: 1000, limit: 100 });
+            expect(claim.entries).toHaveLength(100);
+            expect(await outbox.sent(many, claim.token)).toBe(100);
+            expect(writes).toHaveLength(2);
+            expect(db.prepare('SELECT count(*) AS rows FROM cossack_job_outbox').get()).toEqual({ rows: 0 });
+        } finally { db.close(); }
+    });
+    it('claims rows that no delivery tried before rows whose lease ended', async () => {
+        const db = new DatabaseSync(':memory:'); db.exec(jobOutboxSchema);
+        try {
+            const outbox = createSqlJobOutbox(binding(db));
+            save(db, outbox, keys[0]!, 1000);
+            // The oldest row was claimed and its send failed: its lease ends at 3000.
+            expect((await outbox.claim({ now: 2000, leaseMs: 1000, limit: 1 })).entries).toHaveLength(1);
+            save(db, outbox, keys[1]!, 2500);
+            const next = await outbox.claim({ now: 4000, leaseMs: 1000, limit: 1 });
+            expect(next.entries.map(entry => entry.key)).toEqual([keys[1]]);
+            expect((await outbox.claim({ now: 4000, leaseMs: 1000, limit: 1 })).entries.map(entry => entry.key)).toEqual([keys[0]]);
         } finally { db.close(); }
     });
     it('reads only when nothing is due, and validates its input', async () => {
