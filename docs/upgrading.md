@@ -208,6 +208,14 @@ the value from `event.currentTarget` or `event.target`.
   password sign-in does.
 - `authMethods: ['magic-link']` signs in without passwords
   ([Sign-in links](./authentication.md#sign-in-links)).
+- Database on Workers (D1 and Hyperdrive): each request's queries now always run on its own
+  ORM. Before, when requests overlapped in one isolate, a request that waited (a stream, a
+  long call) could run its next query on the ORM of a request that started later. On D1
+  both ORMs use the same binding, so the query still reached the right database. On
+  Hyperdrive each ORM has its own connection, and Workers refuse I/O on another request's
+  connection, so the query failed. Tenant databases are on RomeDB, which kept each request
+  apart already. Nothing to change in a project: generated apps already have the
+  `nodejs_compat` or `nodejs_als` flag that this needs.
 
 ### Changes in 0.9.8
 

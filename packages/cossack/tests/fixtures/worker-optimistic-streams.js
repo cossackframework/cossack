@@ -84,7 +84,11 @@ export async function writeWorkerOptimisticStreams(root) {
   await write('src/pages/api/rpc-check/optimistic-streams.ts', `
     import type {Context} from 'hono';
     import {audit,release} from '../../../private-optimistic-streams';
-    export const GET=async(c:Context)=>c.json(await audit(c.req.query('scope')!));
+    // A failed read answers with its error, so a failure in CI names its cause.
+    export const GET=async(c:Context)=>{
+      try { return c.json(await audit(c.req.query('scope')!)); }
+      catch(error) { return c.json({error:String((error as Error)?.stack ?? error)},500); }
+    };
     export const POST=async(c:Context)=>{await release(c.req.query('scope')!);return c.json({released:true});};
   `);
   await write('src/pages/resource-check/optimistic-streams/example/index.ts',
@@ -151,7 +155,7 @@ export async function checkWorkerOptimisticStreams(server,serverUrl,cookie) {
   const origin=serverUrl.origin,browser=await chromium.launch({headless:true});
   const audit=async scope=>{
     const response=await server.fetch('/api/rpc-check/optimistic-streams?scope='+encodeURIComponent(scope),{headers:{cookie}});
-    expect(response.status).toBe(200);return response.json();
+    expect(response.status, response.status===200?'':await response.clone().text()).toBe(200);return response.json();
   };
   try {
     for(const transport of ['http','sse','durable-object']) {

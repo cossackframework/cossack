@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createAsyncLocalScope } from "../adapter/scope.js";
 import type {
   Adapter,
   BatchStatement,
@@ -97,8 +99,19 @@ class D1Driver implements Driver {
   async close(): Promise<void> {}
 }
 
+/**
+ * A Worker answers several requests at once in one isolate, and each request makes its own ORM.
+ * The ORM's scope must follow the request through every `await`, so a query reaches its own
+ * request's database: async context storage, which generated apps have through `nodejs_compat`
+ * or `nodejs_als`. Without it, a request that waits could run its next query on the ORM of a
+ * request that started later.
+ */
+function requestScope() {
+  return createAsyncLocalScope(new AsyncLocalStorage<unknown>());
+}
+
 export async function d1(binding: D1DatabaseBinding): Promise<Adapter> {
-  return { driver: new D1Driver(binding) };
+  return { driver: new D1Driver(binding), scope: requestScope() };
 }
 
 export interface HyperdriveBinding {
@@ -288,6 +301,7 @@ export async function hyperdrivePostgres(binding: HyperdriveBinding): Promise<Ad
   const types = imported.types ? postgresTypes(imported.types as PostgresTypes) : undefined;
   return {
     driver: new HyperdrivePostgresDriver(() => new Client({ connectionString: binding.connectionString, types })),
+    scope: requestScope(),
   };
 }
 
@@ -305,6 +319,7 @@ export async function hyperdriveMySQL(binding: HyperdriveBinding): Promise<Adapt
       timezone: "Z",
       disableEval: true,
     }) as Promise<MySQLConnection>),
+    scope: requestScope(),
   };
 }
 
