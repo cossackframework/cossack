@@ -50,7 +50,7 @@ export default class CachePage extends Cossack {
             await cms.outbox.dispatch({ limit: 10 });
             const failed = cms.purge.recent.filter(record => record.eventId === event.eventId && !record.ok);
             if (failed.length) flash('cache.error', `${failed[0]!.purger}: ${failed[0]!.message}`);
-            else flash('cache.message', cms.purge.configured || this.plugins.length ? __('Purged every page of the site.') : __('Queued. No purger is set up, so nothing was told; pages refresh when their hold ends.'));
+            else flash('cache.message', cms.purge.configured || this.plugins.length ? __('Purged every page of the site.') : __('No purger is set up, so nothing was told; pages refresh when their hold ends.'));
         } catch (error) {
             flash('cache.error', isCmsError(error) || error instanceof Error ? (error as Error).message : __('The purge could not be queued.'));
         }

@@ -55,7 +55,9 @@ on the site queues its own purge with the host's `purge.queue(reason, { tags, ur
 
 Purges ride the outbox like webhooks and IndexNow pings: a change queues a `CachePurgeEvent`
 (`tags`, `urls`, `reason`), the dispatcher runs the `cms.cache.purge` action after the
-request, and a purger that fails retries with backoff, each on its own.
+request, and a purger that fails retries with backoff, each on its own. A site with no purger
+and no plugin that handles the action queues nothing: its writes do no work for a purge
+nobody hears.
 
 ## Cloudflare
 

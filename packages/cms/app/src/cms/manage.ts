@@ -747,7 +747,8 @@ export async function settingsApply(c: Context, document: unknown): Promise<{ do
 /**
  * Purge the caches in front of the site: the tags and URLs given, or every page. The purge is
  * queued like any other and the outbox run at once, so the answer carries each purger's result;
- * a purger that failed retries from the outbox.
+ * a purger that failed retries from the outbox. With no purger and no plugin's handler nothing
+ * is queued, and the answer has no results.
  */
 export async function cachePurge(c: Context, input: Body): Promise<{ event: CachePurgeEvent; purgers: string[]; results: PurgeRecord[] }> {
     const cms = c.get('cms');
