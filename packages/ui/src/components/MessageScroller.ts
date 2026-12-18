@@ -55,6 +55,9 @@ export class MessageScroller extends Cossack {
     private focusedBeforeRender?: HTMLElement;
 
     render() {
+        // A reader's scroll, key or focus measures anchors on the next frame. Measure now:
+        // after this render the rows can already have moved, and the move would be recorded.
+        if (this.anchorFrame !== undefined && this.disposeObservers) this.measureAnchors();
         // Finish pending geometry reconciliation before the next render can remove
         // our primary anchor. Otherwise a surviving sibling can retain its offset
         // from before a resize even though the reader now sees a different one.
