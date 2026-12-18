@@ -199,6 +199,11 @@ the value from `event.currentTarget` or `event.target`.
 
 ### Changes in 0.9.9
 
+- Password reset links and invitations sent before the update stop working: ask for a new
+  reset link, or send the invitation again from **Users**. The token of such a link is now
+  kept as its hash, like confirmation and sign-in links, so a row read from the database, a
+  backup or an export no longer resets the account's password. Old rows are not converted;
+  they expire within seven days.
 - Sign-in links have their own key in `authMethods`: `'magic-link'`. A project that lists
   `authMethods` in `src/dashboard.config.ts` without it no longer offers *Email me a sign-in
   link*, and `/auth/magic` answers 404. To keep the links, add it:

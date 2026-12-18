@@ -28,7 +28,10 @@ export const POST = async (c: Context) => {
   if (operation === 'reset' || operation === 'expired-reset') {
     const user = await User.findOne({ where: { email } });
     const token = crypto.randomUUID();
-    await Session.insert({ id: token, userId: user!.id, publicId: null, data: null,
+    // A reset link's row is kept under the hash of its token, as the served auth module stores it.
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+    const id = 'password_reset:' + Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+    await Session.insert({ id, userId: user!.id, publicId: null, data: null,
       kind: 'password_reset', meta: null, createdAt: new Date(),
       expiresAt: new Date(operation === 'reset' ? Date.now() + 3600000 : 0),
       location: null, userAgent: null, ipAddress: null });

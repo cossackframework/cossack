@@ -99,11 +99,18 @@ async function registration(database) {
   await fs.writeFile(entryFile, mailbox + (entry.includes('bindings: variables => ({')
     ? entry.replace('bindings: variables => ({', 'bindings: variables => ({ EMAIL: mailbox,')
     : entry.replace('  dev: import.meta.env?.DEV,', '  dev: import.meta.env?.DEV,\n  bindings: () => ({ EMAIL: mailbox }),')));
+  // What someone who can read the database sees of the reset links: the stored rows, as they are.
+  await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
+  await fs.writeFile(path.join(root, 'src/pages/api/reset-rows.ts'), `import type { Context } from 'hono';
+import { Session } from '../../models/Session';
+export const GET = async (c: Context) => c.json((await Session.find({ where: { kind: 'password_reset' } })).map(row => ({ id: row.id, userId: row.userId })));
+`);
   if (database === 'sqlite') await cossack(root, ['migration', 'up', '--json']);
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
   const routeIds = Object.fromEntries(PAGES.map(page => [`/src/pages/${page}`, servedRouteId(manifest, `/src/pages/${page}`)]));
+  const resetRows = async () => (await fetch(`${server.origin}/api/reset-rows`)).json();
   const mails = async () => (await fs.readFile(path.join(root, 'mails.jsonl'), 'utf8').catch(() => '')).split('\n').filter(Boolean).map(line => JSON.parse(line));
   const tokenOf = mail => /token=([A-Za-z0-9_-]+)/.exec(mail.text)[1];
   const server = await productionServer(root, { APP_SECRET: 'generated-account-security-test-secret', SETUP_CODE: 'setup-code-for-tests', RECOVERY_CODE: 'recovery-code-for-the-tests-0123' });
@@ -172,6 +179,14 @@ async function registration(database) {
     const invitation = (await mails())[3];
     expect(invitation).toMatchObject({ to: invited.email, subject: expect.stringContaining('You are invited to') });
     expect(invitation.text).toContain('within seven days');
+    // The database holds the hash of the invitation's token: its row does not open the reset page.
+    const [stored] = await resetRows();
+    expect(stored.id).toMatch(/^password_reset:[0-9a-f]{64}$/);
+    expect(stored.id).not.toContain(tokenOf(invitation));
+    for (const token of [stored.id, stored.id.slice('password_reset:'.length)]) {
+      expect((await client().action('auth/reset-password/index.ts', 'doReset', [{ token, password: invited.password, confirm: invited.password }])).error).toBe('Invalid or expired reset link');
+    }
+    expect(await resetRows()).toEqual([stored]);
     const reset = await client().action('auth/reset-password/index.ts', 'doReset', [{ token: tokenOf(invitation), password: invited.password, confirm: invited.password }]);
     expect(reset.error ?? '').toBe('');
     expect((await client().action(login, 'login', [invited])).error ?? '').toBe('');
@@ -185,6 +200,11 @@ async function registration(database) {
     const { resetUrl, secondFactorsCleared } = await recovered.json();
     expect([resetUrl.startsWith(`${origin}/auth/reset-password?token=`), secondFactorsCleared]).toEqual([true, false]);
     const fresh = 'a-new-password-456';
+    // The invitation was spent; the recovery link is stored as a hash too.
+    const [recoveryRow] = await resetRows();
+    expect(await resetRows()).toHaveLength(1);
+    expect(recoveryRow.id).toMatch(/^password_reset:[0-9a-f]{64}$/);
+    expect((await client().action('auth/reset-password/index.ts', 'doReset', [{ token: recoveryRow.id, password: fresh, confirm: fresh }])).error).toBe('Invalid or expired reset link');
     expect((await client().action('auth/reset-password/index.ts', 'doReset', [{ token: new URL(resetUrl).searchParams.get('token'), password: fresh, confirm: fresh }])).error ?? '').toBe('');
     expect((await client().action(login, 'login', [{ email: admin.email, password: fresh }])).error ?? '').toBe('');
     // The new password ended the administrator's other sessions.

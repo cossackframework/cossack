@@ -421,12 +421,70 @@ describe('generated auth security', () => {
 
   it('allows only one reset when the same token is consumed concurrently and revokes sessions', async () => {
     const { api, Session, User } = await generatedAuth();
-    Session.findOne.mockResolvedValue({ userId: 'member', kind: 'password_reset' });
+    const token = 'R'.repeat(43);
+    Session.findOne.mockResolvedValue({ id: `password_reset:hash:${token}`, userId: 'member', kind: 'password_reset' });
     Session.delete.mockResolvedValueOnce({ meta: { rowsAffected: 1 } }).mockResolvedValueOnce({ meta: { rowsAffected: 0 } });
-    const results = await Promise.all([api.resetPassword('reset', 'password-one'), api.resetPassword('reset', 'password-two')]);
+    const results = await Promise.all([api.resetPassword(token, 'password-one'), api.resetPassword(token, 'password-two')]);
     expect(results.sort()).toEqual([false, true]);
     expect(User.update).toHaveBeenCalledOnce();
+    expect(Session.delete).toHaveBeenCalledWith({ id: `password_reset:hash:${token}`, expiresAt: expect.any(Date) });
     expect(Session.delete).toHaveBeenCalledWith({ userId: 'member' });
+  });
+
+  /** The sessions table as a map, so that what is stored is what a lookup reads back. */
+  function sessionTable(Session) {
+    const rows = new Map();
+    Session.insert.mockImplementation(async row => { rows.set(row.id, row); });
+    Session.findOne.mockImplementation(async ({ where }) => {
+      const row = rows.get(where.id);
+      return row && (!where.expiresAt || row.expiresAt > where.expiresAt) ? row : null;
+    });
+    Session.delete.mockImplementation(async where => {
+      if (!where.id) return { meta: { rowsAffected: 0 } };
+      const row = rows.get(where.id);
+      const live = row && (!where.expiresAt || row.expiresAt > where.expiresAt);
+      if (live) rows.delete(where.id);
+      return { meta: { rowsAffected: live ? 1 : 0 } };
+    });
+    return rows;
+  }
+
+  it('keeps a reset link as the hash of its token, so a row read from the database opens nothing', async () => {
+    const { api, Session, User, security, mail } = await generatedAuth();
+    vi.stubGlobal('env', (name, fallback) => (name === 'APP_URL' ? 'https://site.example' : fallback));
+    mail.sender = { send: vi.fn() };
+    // Real SHA-256: the mock's 'hash:<token>' would contain the token itself.
+    security.sha256Hex = async text => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))),
+      byte => byte.toString(16).padStart(2, '0')).join('');
+    const rows = sessionTable(Session);
+    User.findOne.mockResolvedValue({ id: 'member', email: 'member@example.com', status: 'active' });
+    await api.requestPasswordReset('member@example.com');
+    const token = /reset-password\?token=([A-Za-z0-9_-]+)/.exec(mail.sender.send.mock.calls[0][0].text)[1];
+    expect(Session.insert).toHaveBeenCalledOnce();
+    const [row] = rows.values();
+    expect(row).toMatchObject({ id: `password_reset:${await security.sha256Hex(token)}`, userId: 'member', kind: 'password_reset' });
+    expect(JSON.stringify(row)).not.toContain(token);
+    // The stored ID, and the hash without its prefix, are not tokens.
+    expect(await api.resetPassword(row.id, 'new-password-1')).toBe(false);
+    expect(await api.resetPassword(row.id.slice('password_reset:'.length), 'new-password-1')).toBe(false);
+    expect(User.update).not.toHaveBeenCalled();
+    expect(rows.size).toBe(1);
+    // The token from the email works once.
+    expect(await api.resetPassword(token, 'new-password-1')).toBe(true);
+    expect(rows.size).toBe(0);
+    expect(await api.resetPassword(token, 'new-password-2')).toBe(false);
+    expect(User.update).toHaveBeenCalledOnce();
+  });
+
+  it('does not take a confirmation or sign-in link as a reset link', async () => {
+    const { api, Session, User } = await generatedAuth();
+    const rows = sessionTable(Session);
+    const token = 'V'.repeat(43);
+    for (const kind of ['verify', 'magic']) {
+      rows.set(`${kind}:hash:${token}`, { id: `${kind}:hash:${token}`, userId: 'member', kind, expiresAt: new Date(Date.now() + 60_000) });
+    }
+    expect(await api.resetPassword(token, 'new-password-1')).toBe(false);
+    expect([rows.size, User.update.mock.calls.length]).toEqual([2, 0]);
   });
 
   it('counts wrong current passwords per account, and gives the try back for the right one', async () => {
