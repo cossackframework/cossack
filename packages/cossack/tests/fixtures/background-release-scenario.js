@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { createTestHarness } from 'wrangler';
+import { createTestHarness } from './test-harness.js';
 const execute = promisify(execFile);
 const repository = path.resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 

@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { parseSync } from 'vite';
 import { createApp } from '@cossackframework/scaffold';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { createTestHarness } from 'wrangler';
+import { createTestHarness } from './fixtures/test-harness.js';
 const execute = promisify(execFile);
 const repository = fileURLToPath(new URL('../../../', import.meta.url));
 async function writeAcceptance(root) {

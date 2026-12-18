@@ -87,7 +87,7 @@ describe.skipIf(!liveRomeDBTests())('isolated CMS plugins', () => {
         'APP_SECRET=isolation-test-secret-0123456789abcdef', `ROMEDB_URL=${database.url}`, `ROMEDB_TOKEN=${database.token}`, 'CMS_SETUP_CODE=setup',
       ].join('\n') + '\n');
       const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
-      const { createTestHarness } = await import('wrangler');
+      const { createTestHarness } = await import('./fixtures/test-harness.js');
       const runtime = createTestHarness({ root, workers: [{ configPath }] });
       try {
         const { url } = await runtime.listen();

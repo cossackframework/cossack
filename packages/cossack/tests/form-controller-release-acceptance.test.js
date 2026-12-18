@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { parseSync } from 'vite';
 import { createApp } from '@cossackframework/scaffold';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { createTestHarness } from 'wrangler';
+import { createTestHarness } from './fixtures/test-harness.js';
 import { writeFormControllerAcceptance, checkFormControllerAcceptance } from './fixtures/form-controller-acceptance.js';
 
 const execute=promisify(execFile);

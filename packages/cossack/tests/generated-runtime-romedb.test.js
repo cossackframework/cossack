@@ -83,7 +83,7 @@ it('runs ORM sign-in on a RomeDB file and applies migrations when the server sta
     const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
     const routeId = manifest.filePathToId['/src/pages/protected-route/index.ts'];
     const registerId = servedRouteId(manifest, '/src/pages/auth/register/index.ts');
-    const { createTestHarness } = await import('wrangler');
+    const { createTestHarness } = await import('./fixtures/test-harness.js');
     const runtime = createTestHarness({ root, workers: [{ configPath }] });
     try {
       const origin = new URL((await runtime.listen()).url).origin;
