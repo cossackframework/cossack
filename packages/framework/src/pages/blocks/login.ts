@@ -180,7 +180,7 @@ export default class LoginBlocks extends Cossack {
                     </form>
                 </div>
                 <div class="hidden lg:block bg-muted relative">
-                    <img src="https://images.unsplash.com/photo-1551434678-e076c223a692?q=80&w=1200&auto=format&fit=crop" class="w-full h-full object-cover" alt="" />
+                    <img src="/demo/landscape.svg" class="w-full h-full object-cover" alt="" />
                     <div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
                     <div class="absolute bottom-8 left-8 right-8 text-white">
                         <p class="text-xl font-semibold">"Cossack transformed how we build apps."</p>

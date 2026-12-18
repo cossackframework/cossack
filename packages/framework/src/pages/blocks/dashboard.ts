@@ -197,7 +197,7 @@ export default class DashboardBlocks extends Cossack {
                         align: 'end',
                         trigger: html`
                             <span class="flex items-center gap-2.5 w-full px-1.5 py-1 rounded-md text-left group-[.is-collapsed]:justify-center">
-                                ${component(Avatar, { src: 'https://avatars.githubusercontent.com/u/9004445?v=4', alt: 'Tan Nguyen', size: 32 })}
+                                ${component(Avatar, { src: '/demo/avatar-tan.svg', alt: 'Tan Nguyen', size: 32 })}
                                 <span class="flex-1 min-w-0 group-[.is-collapsed]:hidden">
                                     <span class="block text-sm font-medium text-foreground truncate">Tan Nguyen</span>
                                     <span class="block text-xs text-muted-foreground truncate">hi@tan.ng</span>
@@ -304,7 +304,7 @@ export default class DashboardBlocks extends Cossack {
             { name: 'Bob Smith', role: 'CTO', email: 'bob@acme.dev', status: 'Active', img: 8 },
             { name: 'Carol White', role: 'Designer', email: 'carol@acme.dev', status: 'Away', img: 9 },
             { name: 'Dan Brown', role: 'Engineer', email: 'dan@acme.dev', status: 'Active', img: 11 },
-            { name: 'Eve Davis', role: 'Marketing', email: 'eve@acme.dev', status: 'Offline', img: 16 },
+            { name: 'Eve Davis', role: 'Marketing', email: 'eve@acme.dev', status: 'Offline', img: 12 },
         ];
 
         return html`
@@ -320,7 +320,7 @@ export default class DashboardBlocks extends Cossack {
                     <div class="divide-y divide-border">
                         ${team.map(m => html`
                             <div class="flex items-center gap-3 p-4 first:rounded-t-lg last:rounded-b-lg">
-                                ${component(Avatar, { src: 'https://i.pravatar.cc/80?img=' + m.img, alt: m.name, size: 40 })}
+                                ${component(Avatar, { src: '/demo/avatar-' + m.img + '.svg', alt: m.name, size: 40 })}
                                 <div class="flex-1 min-w-0">
                                     <div class="text-sm font-medium text-foreground">${m.name}</div>
                                     <div class="text-xs text-muted-foreground">${m.email}</div>
