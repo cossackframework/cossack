@@ -47,7 +47,7 @@ export interface RomeDBWorkLimits {
 export interface RomeDBRetryOptions {
     /** Attempts for one call, including the first. Default 3. */
     attempts?: number;
-    /** Upper bound for one backpressure delay. Default 2000 ms. */
+    /** Upper bound for one backpressure delay, and for one wait after a write conflict. Default 2000 ms. */
     maxDelayMs?: number;
 }
 
@@ -105,7 +105,9 @@ export interface WriteCallOptions extends ReadCallOptions {
     /**
      * Re-run a batch the engine rolled back for a concurrent write to the same rows
      * (`RDB_WRITE_CONFLICT`), up to this many times, as a new request. Use only when
-     * re-evaluating the statements against newer data is correct. Default 0.
+     * re-evaluating the statements against newer data is correct. Default 0. Before each run
+     * it waits about as long as the failed attempt took, then twice as long each time, up to
+     * `retry.maxDelayMs`.
      */
     retryConflicts?: number;
 }
@@ -186,6 +188,9 @@ export class UncertainWriteError extends Error {
 export function isClientFull(error: unknown): boolean {
     return error instanceof ClientError && error.code === 'RDB_LIMIT' && (error.limit === 'client-requests' || error.limit === 'client-bytes');
 }
+
+/** The first wait after a write conflict is at least this long, whatever the attempt took. */
+const CONFLICT_WAIT_MS = 20;
 
 const DEFAULT_LIMITS: RomeDBWorkLimits = {
     read: { rowsRead: 50_000, vmSteps: 2_000_000 },
@@ -284,6 +289,7 @@ export class RomeDB {
         let refusals = 0;
         for (;;) {
             const client = await this.#connection();
+            const started = this.#now();
             try {
                 // A batch refused for lack of places was never sent: it keeps its request ID.
                 return await this.#writeOnce(client, statements, conflicts === 0 ? call : { ...call, requestId: undefined });
@@ -295,10 +301,22 @@ export class RomeDB {
                     continue;
                 }
                 if (conflicts >= retries || !(error instanceof ClientError) || error.outcome !== 'rolled-back' || error.code !== 'RDB_WRITE_CONFLICT') throw error;
-                conflicts++;
-                await this.#sleep(Math.floor(Math.random() * 10 * conflicts), call.signal).catch(() => {});
+                await this.#sleep(this.#conflictDelay(++conflicts, this.#now() - started), call.signal).catch(() => {});
             }
         }
+    }
+
+    /**
+     * How long a batch waits before it runs again after a conflict. The other write keeps the
+     * rows until its commit, and a commit on this database takes about as long as the attempt
+     * that just failed, so the first wait is about that long. Each later wait is twice the one
+     * before, so writers to one row spread out instead of meeting again; a shorter wait meets
+     * the same commit, and the service answers each conflict with a commit of its own (the
+     * failed request's receipt), which holds back the write that would have ended the wait.
+     */
+    #conflictDelay(conflicts: number, attemptMs: number): number {
+        const span = Math.min(this.#maxDelay, Math.max(CONFLICT_WAIT_MS, attemptMs) * 2 ** (conflicts - 1));
+        return Math.ceil(span / 2 + Math.random() * span / 2);
     }
 
     async #writeOnce(client: DatabaseClient, statements: Statement[], options: WriteCallOptions): Promise<BatchResult> {
