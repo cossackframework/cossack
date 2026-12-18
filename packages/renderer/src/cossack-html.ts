@@ -2867,13 +2867,12 @@ const getTemplateElement = (result: TemplateResult, { strings, bindings }: Templ
     // Parsing through an SVG element gives every fragment child the correct
     // namespace while allowing the HTML parser to switch back inside
     // <foreignObject>. Only the wrapper's children become template output.
+    // They stay in the template's inert document: adopted into the page's
+    // document, even in an unconnected fragment, a <use> fetches its href,
+    // which is still the `__CRP_i__` placeholder here.
     template.innerHTML = `<svg>${htmlString}</svg>`;
     const svgRoot = template.content.firstElementChild as SVGSVGElement | null;
-    const fragment = document.createDocumentFragment();
-    if (svgRoot) {
-      while (svgRoot.firstChild) fragment.appendChild(svgRoot.firstChild);
-    }
-    template.content.replaceChildren(fragment);
+    template.content.replaceChildren(...(svgRoot ? Array.from(svgRoot.childNodes) : []));
   } else {
     template.innerHTML = htmlString;
   }
