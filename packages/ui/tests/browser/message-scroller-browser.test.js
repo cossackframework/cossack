@@ -93,6 +93,8 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
     const vp=page.getByRole('region',{name:'Conversation'}),jump=page.getByRole('button',{name:'Scroll to latest messages'});
     const bottom=()=>browserExpect.poll(()=>vp.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThan(1);
     const anchor=()=>vp.evaluate(el=>{const top=el.getBoundingClientRect().top;const rows=[...el.querySelectorAll('[data-row]')].filter(row=>row.getBoundingClientRect().bottom>top&&row.getBoundingClientRect().top<top+el.clientHeight);return rows.map(row=>({id:row.dataset.row,offset:row.getBoundingClientRect().top-top}));});
+    // Reduced motion gives every element a 0.01ms transition, so a new width applies a frame later.
+    const wide=width=>browserExpect.poll(()=>vp.evaluate(el=>el.offsetWidth)).toBe(width);
     const anchored=entry=>browserExpect.poll(()=>vp.evaluate((el,entry)=>Math.abs(el.querySelector('[data-row="'+entry.id+'"]').getBoundingClientRect().top-el.getBoundingClientRect().top-entry.offset),entry)).toBeLessThan(1);
     await bottom();await browserExpect(jump).toHaveCount(0);await browserExpect(vp).toHaveAttribute('data-viewport','messages');
     const oldHeight=await vp.evaluate(el=>el.scrollHeight);await page.evaluate(()=>window.update({ids:Array.from({length:24},(_,i)=>i),text:'Streaming text '.repeat(100)}));await browserExpect.poll(()=>vp.evaluate(el=>el.scrollHeight)).toBeGreaterThan(oldHeight);await bottom();
@@ -103,7 +105,7 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
     await vp.evaluate(el=>{window.targets=[];el.scrollTop=650;});await browserExpect.poll(()=>page.evaluate(()=>window.targets.includes('DIV#transcript-viewport'))).toBe(true);
     const saved=(await anchor())[0];await page.evaluate(()=>window.update({ids:[-2,-1,...Array.from({length:24},(_,i)=>i)]}));await anchored(saved);
     await page.evaluate(()=>window.update({image:true}));await page.waitForFunction(()=>document.querySelector('#late-image')?.complete);await anchored(saved);
-    await page.evaluate(()=>window.update({height:'220px',width:'290px',dir:'rtl'}));await anchored(saved);
+    await page.evaluate(()=>window.update({height:'220px',width:'290px',dir:'rtl'}));await wide(290);await anchored(saved);
     // Resize then remove the first visible row before another animation frame.
     // The fallback sibling must retain its current geometry, not a stale pre-resize offset.
     const visible=await page.evaluate(async()=>{
@@ -113,7 +115,18 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
       const entries=rows.map(row=>({id:row.dataset.row,offset:row.getBoundingClientRect().top-top}));
       window.update({ids:[-2,-1,...Array.from({length:24},(_,i)=>i)].filter(value=>String(value)!==entries[0].id)});
       return entries;
-    }),second=visible[1];await anchored(second);
+    }),second=visible[1];await wide(310);await anchored(second);
+    // A reader's wheel, key or focus asks for a measurement on the next frame. Rows that
+    // arrive before that frame must not become part of the recorded reading position.
+    const shifted=await page.evaluate(async()=>{
+      await window.settle();await window.settle();
+      const el=document.querySelector('#transcript-viewport'),offset=row=>row.getBoundingClientRect().top-el.getBoundingClientRect().top;
+      const row=[...el.querySelectorAll('[data-row]')].find(row=>offset(row)>=0),before=offset(row);
+      el.dispatchEvent(new WheelEvent('wheel',{deltaY:-1}));
+      window.update({ids:[-6,-5,-2,-1,...Array.from({length:24},(_,i)=>i)]});
+      await window.settle();await window.settle();
+      return offset(row)-before;
+    });expect(Math.abs(shifted)).toBeLessThan(1);
     const focused=page.locator('#draft-'+second.id);await focused.focus();await focused.fill('Unsaved');const beforeFocused=(await anchor())[0];
     await page.evaluate(()=>window.update({ids:[-4,-3,-2,-1,...Array.from({length:24},(_,i)=>i)]}));await browserExpect(focused).toBeFocused();await browserExpect(focused).toHaveValue('Unsaved');await anchored(beforeFocused);
     await page.evaluate(()=>window.update({text:'More streaming text '.repeat(300)}));await browserExpect(focused).toBeFocused();await anchored(beforeFocused);
