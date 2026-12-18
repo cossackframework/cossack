@@ -70,3 +70,60 @@ describe.skipIf(!live)('round trips', () => {
         expect(cms.collections().map(collection => collection.name)).toContain('posts');
     });
 });
+
+/** Every request the database gets, by its first statement. */
+function recorded(db: RomeDB): { db: RomeDB; requests: string[] } {
+    const requests: string[] = [];
+    const wrapped = new Proxy(db, {
+        get(target, property) {
+            const value = Reflect.get(target, property, target) as unknown;
+            if (typeof value !== 'function') return value;
+            const bound = (value as (...args: unknown[]) => unknown).bind(target);
+            if (property !== 'read' && property !== 'write') return bound;
+            return (statements: Parameters<RomeDB['read']>[0], ...rest: unknown[]) => {
+                requests.push(`${String(property)}: ${statements[0]!.rql.replace(/\s+/g, ' ')}`);
+                return bound(statements, ...rest);
+            };
+        },
+    });
+    return { db: wrapped, requests };
+}
+
+/**
+ * Every entry write queues an event, and its delivery runs the host's handlers: webhooks, cache
+ * purges, automations. On a site that has none of them a handler asks once and stops: it reads
+ * nothing for a message nobody gets, and queues no row that no handler takes.
+ */
+describe.skipIf(!live)('round trips of an entry event nothing listens to', () => {
+    const service = romedbService();
+    let cms: CmsHost;
+    let log: ReturnType<typeof recorded>;
+
+    beforeAll(async () => {
+        log = recorded(service.database());
+        cms = createCMS({ people: memoryPeople(), db: log.db, modules: [contentModule], siteUrl: 'https://quiet.example' });
+        expect((await cms.migrate()).failed).toBeUndefined();
+        for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
+        while ((await cms.outbox.dispatch({ limit: 100 })).delivered.length) { /* the first search build */ }
+    }, 60_000);
+
+    it('asks for automations once, reads nothing for them and queues no purge', async () => {
+        const editor = (await cms.users.principal((await cms.users.create({ email: 'editor@example.com', name: 'Editor', roles: ['editor'] })).id))!;
+        expect(cms.purge.heard).toBe(false);
+        for (const title of ['One', 'Two', 'Three']) await cms.resource('cms/posts').create({ title, status: 'published' }, { principal: editor });
+        log.requests.length = 0;
+        const report = await cms.outbox.dispatch({ limit: 100 });
+        expect(report.delivered).toHaveLength(3);
+        const count = (pattern: RegExp) => log.requests.filter(request => pattern.test(request)).length;
+        // Created and published are two automation events of one delivery: one read answers for both.
+        expect(count(/^read: .* FROM cms_automations /)).toBe(3);
+        // The user who acted and their author page are for an automation's message.
+        expect(count(/cms_authors|user_fields/)).toBe(0);
+        expect(count(/^write: INSERT INTO cms_outbox /)).toBe(0);
+        // A purge asked for by hand is told to nobody either.
+        await cms.purge.everything('manual');
+        expect(count(/^write: INSERT INTO cms_outbox /)).toBe(0);
+        const waiting = await log.db.read([{ rql: 'SELECT count(*) FROM cms_outbox WHERE delivered_at IS NULL' }]);
+        expect(Number(waiting.results[0]!.rows[0]![0])).toBe(0);
+    });
+});

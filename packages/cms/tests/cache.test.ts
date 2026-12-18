@@ -34,6 +34,7 @@ describe.skipIf(!live)('cache purges', () => {
 
     it('is configured by its purgers and tags the site', () => {
         expect(cms.purge.configured).toBe(true);
+        expect(cms.purge.heard).toBe(true);
         expect(cms.purge.purgers.map(entry => entry.name)).toEqual(['fake']);
         expect(cms.purge.tag.site()).toBe('cms:main');
         expect(cms.purge.tag.entry('posts', 'p1')).toBe('cms:main:e:posts:p1');

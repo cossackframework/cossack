@@ -26,7 +26,8 @@ default two hours, and two routes would have leaked behind it.
   network under one domain, so the site is in every tag.
 - **Purges ride the outbox.** A change queues a `CachePurgeEvent` (`tags`, `urls`, `reason`)
   as an outbox row of topic `cache.purge`; the dispatcher runs the `cms.cache.purge` action,
-  whose handlers are purgers. Failures retry per handler like webhooks and IndexNow. What
+  whose handlers are purgers. Failures retry per handler like webhooks and IndexNow. With no
+  handler registered (no purger, no plugin's), `purge.queue` writes no row. What
   purges what:
 
   | Change | Purges |

@@ -96,15 +96,25 @@ export class CmsAutomations {
     }
 
     /**
-     * Run every active automation of the event whose conditions hold. Each failure is recorded on
-     * its automation; the first error is thrown after the rest ran, so the outbox retries the
+     * The active automations of these events whose conditions hold, in one read. Conditions name
+     * a collection or a form only, so a caller asks before it gathers what an automation sends
+     * (the entry's address, the site, the user who acted) and gathers nothing when none matches.
+     */
+    async matching(events: readonly AutomationEvent[], vars: { readonly collection?: string; readonly form?: string }): Promise<Automation[]> {
+        return (await this.list()).filter(entry => entry.active && events.some(event => automationMatches(entry, event, vars)));
+    }
+
+    /**
+     * Run every active automation of the event whose conditions hold: of all of them, or of
+     * `among` (what `matching` answered for this delivery). Each failure is recorded on its
+     * automation; the first error is thrown after the rest ran, so the outbox retries the
      * delivery (an email sent before a failure is sent again then: keep actions idempotent at the receiver).
      */
-    async run(event: AutomationEvent, vars: Record<string, unknown>, scopes: Omit<BindingScopes, 'entry'> = {}, delivery?: string): Promise<{ ran: string[]; failed: string[] }> {
+    async run(event: AutomationEvent, vars: Record<string, unknown>, scopes: Omit<BindingScopes, 'entry'> = {}, delivery?: string, among?: readonly Automation[]): Promise<{ ran: string[]; failed: string[] }> {
         const ran: string[] = [];
         const failed: string[] = [];
         let first: unknown;
-        const matching = (await this.list()).filter(entry => entry.active && automationMatches(entry, event, vars));
+        const matching = (among ?? await this.list()).filter(entry => entry.active && automationMatches(entry, event, vars));
         // On a retry of the same delivery, the automations that sent already are done.
         const done = delivery && matching.length ? await this.#done(matching.map(entry => doneKey(entry.id, delivery))) : new Set<string>();
         for (const automation of matching) {

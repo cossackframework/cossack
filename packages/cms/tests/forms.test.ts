@@ -242,7 +242,8 @@ describe.skipIf(!live)('forms', () => {
         const { submission } = await cms.forms.submit('ping', { email: 'g@example.com' }, { principal: ANONYMOUS, ip: '10.0.1.1' });
         const form = (await cms.forms.get('ping'))!;
         expect(await cms.forms.counts(form, editor)).toEqual({ new: 0, read: 0, spam: 0, trash: 0 });
-        await cms.outbox.dispatch();
+        // Earlier tests left more events waiting than one dispatch takes by default.
+        await cms.outbox.dispatch({ limit: 100 });
         expect(sent.slice(before).map(mail => [mail.to, mail.subject])).toEqual([['team@example.com', 'Ping g@example.com']]);
         const deliveries = await cms.webhooks.deliveries(hook.id);
         expect(deliveries.map(delivery => delivery.event)).toContain('form.submitted');

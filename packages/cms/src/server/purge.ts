@@ -63,6 +63,7 @@ export interface CmsPurgeOptions {
 
 export class CmsPurge {
     readonly #outbox: Outbox;
+    readonly #hooks: HookRegistry;
     readonly #cache: CmsCache;
     readonly #site: string;
     readonly #now: () => number;
@@ -81,6 +82,7 @@ export class CmsPurge {
 
     constructor(options: CmsPurgeOptions) {
         this.#outbox = options.outbox;
+        this.#hooks = options.hooks;
         this.#cache = options.cache;
         this.#site = options.site;
         this.#now = options.now ?? Date.now;
@@ -112,9 +114,16 @@ export class CmsPurge {
         return this.purgers.length > 0;
     }
 
+    /** Whether a purge would be told to anything: a configured purger, or a plugin's handler of `cms.cache.purge`. */
+    get heard(): boolean {
+        return this.#hooks.handlers(cachePurge).length > 0;
+    }
+
     /**
      * Queue a purge: the tags and URLs given, or the whole site when neither is. Delivered after
-     * this request by the outbox, with retries.
+     * this request by the outbox, with retries. With nothing to tell (`heard` is false) nothing
+     * is queued: every published entry's write comes here, and the row would cost a write now
+     * and a delivery to no handler when the request ends.
      */
     async queue(reason: string, input: { tags?: readonly string[]; urls?: readonly string[] } = {}): Promise<CachePurgeEvent> {
         const tags = [...new Set(input.tags ?? [])];
@@ -123,6 +132,7 @@ export class CmsPurge {
             eventId: crypto.randomUUID(), topic: 'cache.purge', at: this.#now(), site: this.#site, reason,
             tags: tags.length || urls.length ? tags : [this.tag.site()], urls,
         };
+        if (!this.heard) return event;
         await this.#outbox.enqueue('cache.purge', event);
         this.#queued?.();
         return event;

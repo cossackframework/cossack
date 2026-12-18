@@ -1159,7 +1159,8 @@ export class CmsHost {
      * resources purge nothing: the plugin knows which pages show them (`cms.purge.queue`).
      */
     async #queuePurge(event: ResourceEvent): Promise<void> {
-        if (!event.resource.startsWith('cms/')) return;
+        // No purger and no plugin's handler: nothing to tell, so nothing to look up either.
+        if (!event.resource.startsWith('cms/') || !this.purge.heard) return;
         const name = event.resource.slice(4);
         const collection = this.#collections.get(name);
         if (!collection) {
@@ -2841,12 +2842,18 @@ export class CmsHost {
         const collection = this.#collections.get(name);
         if (!collection) return;
         const record = event.record;
+        const kind = event.topic === 'resource.deleted' ? 'entry.deleted' : event.topic === 'resource.created' ? 'entry.created' : 'entry.updated';
+        const published = collection.publishable !== false && event.topic !== 'resource.deleted' && record?.status === 'published' && event.previousStatus !== 'published';
+        // Every entry write comes here, and most sites have no automation for it: one read says
+        // so, before the entry's address and the user who acted are read for nobody.
+        const matching = await this.automations.matching(published ? [kind, 'entry.published'] : [kind], { collection: name });
+        if (!matching.length) return;
         const path = record ? (await this.entryUrls(collection, [record]).catch(() => new Map<string, string | null>())).get(record.id) ?? '' : '';
         const origin = this.indexnow.origin() ?? '';
         const vars = { collection: name, collectionLabel: collection.label, id: event.id, title: record ? recordTitle(record, 'title') : '', status: record?.status ?? '', path, url: path ? `${origin}${path}` : '', actor: event.actor.id, record };
         const scopes = await this.#automationScopes(event.actor);
-        await this.automations.run(event.topic === 'resource.deleted' ? 'entry.deleted' : event.topic === 'resource.created' ? 'entry.created' : 'entry.updated', vars, scopes, event.eventId);
-        if (collection.publishable !== false && event.topic !== 'resource.deleted' && record?.status === 'published' && event.previousStatus !== 'published') await this.automations.run('entry.published', vars, scopes, `${event.eventId}:published`);
+        await this.automations.run(kind, vars, scopes, event.eventId, matching);
+        if (published) await this.automations.run('entry.published', vars, scopes, `${event.eventId}:published`, matching);
     }
 
     /** What `$site` and `$user` read in an automation's templates: the site's public settings and the account that acted, when a user did. */
