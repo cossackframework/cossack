@@ -56,6 +56,7 @@ async function serveDatabase(binary: string, version: string, port: number, opti
     const tokenFile = path.join(directory, 'token');
     const database = options.file ? [options.file] : [path.join(directory, 'test.romedb'), '--create'];
     const child = spawn(binary, ['serve', ...database, '--port', String(port), '--token-file', tokenFile], { stdio: ['ignore', 'pipe', 'pipe'] });
+    track(child);
     let output = '';
     child.stdout?.on('data', chunk => { output += chunk; });
     child.stderr?.on('data', chunk => { output += chunk; });
@@ -102,6 +103,7 @@ async function serveDirectory(binary: string, port: number, options: { timeoutMs
     const directory = options.directory ?? await mkdtemp(path.join(os.tmpdir(), 'cossack-romedb-dir-'));
     const tokenFile = path.join(directory, 'romedb.token');
     const child = spawn(binary, ['serve', '--directory', directory, '--create', '--port', String(port), '--token-file', tokenFile], { stdio: ['ignore', 'pipe', 'pipe'] });
+    track(child);
     let output = '';
     child.stdout?.on('data', chunk => { output += chunk; });
     child.stderr?.on('data', chunk => { output += chunk; });
@@ -134,6 +136,35 @@ async function reachable(url: string, token: string): Promise<boolean> {
         await response.body?.cancel();
         return response.ok;
     } catch { return false; }
+}
+
+/**
+ * Services this process started and has not stopped. They get SIGTERM when the process exits,
+ * including on SIGINT/SIGTERM (an interrupted vitest run), so no `romedb serve` outlives its test.
+ */
+const running = new Set<ChildProcess>();
+
+function track(child: ChildProcess): void {
+    running.add(child);
+    child.once('exit', () => running.delete(child));
+    if (running.size === 1 && !exitHandlersInstalled) {
+        exitHandlersInstalled = true;
+        process.once('exit', terminateAll);
+        for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, onSignal);
+    }
+}
+
+let exitHandlersInstalled = false;
+
+function terminateAll(): void {
+    for (const child of running) if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+}
+
+/** Stop the services, then let the signal end the process unless another handler owns it. */
+function onSignal(signal: NodeJS.Signals): void {
+    terminateAll();
+    process.removeListener(signal, onSignal);
+    if (process.listenerCount(signal) === 0) process.kill(process.pid, signal);
 }
 
 async function stop(child: ChildProcess, directory: string | undefined): Promise<void> {

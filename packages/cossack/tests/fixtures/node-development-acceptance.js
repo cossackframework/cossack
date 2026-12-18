@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {WebSocket} from 'ws';
 import {expect} from '@playwright/test';
+import { ownProcessGroup } from './process-group.js';
 
 /** Exercise the installed app/configuration, without injecting a runtime bridge. */
 export async function verifyNodeDevelopmentApplication(root, mode = 'vite') {
@@ -29,9 +30,11 @@ export async function verifyNodeDevelopmentApplication(root, mode = 'vite') {
     console.log('dev server → http://localhost:' + server.httpServer.address().port);
     process.once('SIGTERM', async () => { await server.close(); process.exit(0); });
   `];
+  // Its own process group: the dev server starts `romedb serve` children, which the SIGKILL fallback must reach too.
   const child = spawn(process.execPath, args, {
-    cwd: root, env: { ...process.env, PORT: '0', VITEST: '', COSSACK_LOCAL: '', APP_URL: '', NODE_DEV_OVERRIDE: 'process-value' }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root, env: { ...process.env, PORT: '0', VITEST: '', COSSACK_LOCAL: '', APP_URL: '', NODE_DEV_OVERRIDE: 'process-value' }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32',
   });
+  const killGroup = ownProcessGroup(child);
   let output = '';
   child.stdout.on('data', data => { output += data; });
   child.stderr.on('data', data => { output += data; });
@@ -85,8 +88,10 @@ export async function verifyNodeDevelopmentApplication(root, mode = 'vite') {
   } finally {
     for (const socket of sockets) socket.terminate();
     child.kill('SIGTERM');
-    const kill = setTimeout(() => child.kill('SIGKILL'), 10000);
+    const kill = setTimeout(() => killGroup('SIGKILL'), 10000);
     const [code, signal] = await exited;
+    // Normally the dev server stopped its romedb children itself; this reaches any it left.
+    killGroup('SIGTERM');
     clearTimeout(kill);
     expect(signal, output).toBeNull();
     expect([0, 143], output).toContain(code);

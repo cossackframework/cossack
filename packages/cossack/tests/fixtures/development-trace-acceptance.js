@@ -9,6 +9,7 @@ import {once} from 'node:events';
 import {promisify} from 'node:util';
 import {chromium,expect} from '@playwright/test';
 import {useAppDurableObject} from './generated-app.js';
+import { ownProcessGroup } from './process-group.js';
 
 const browserExpect=expect;
 
@@ -123,7 +124,9 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
     console.log('TRACE_ORIGIN=${https?'https':'http'}://127.0.0.1:'+server.httpServer.address().port);
     process.once('message',async()=>{await server.close();process.exit(0);});
   `];
-  const child=spawn(process.execPath,cliArgs??viteArgs,{cwd:root,env:{...process.env,PATH:(launcher?.binDirectory??path.join(root,'node_modules/.bin'))+path.delimiter+process.env.PATH,NODE_ENV:'development',VITEST:'',WRANGLER_SEND_METRICS:'false'},stdio:['ignore','pipe','pipe',...(launcher?[]:['ipc'])]});
+  const child=spawn(process.execPath,cliArgs??viteArgs,{cwd:root,env:{...process.env,PATH:(launcher?.binDirectory??path.join(root,'node_modules/.bin'))+path.delimiter+process.env.PATH,NODE_ENV:'development',VITEST:'',WRANGLER_SEND_METRICS:'false'},stdio:['ignore','pipe','pipe',...(launcher?[]:['ipc'])],detached:process.platform!=='win32'});
+  // Its own process group: `cossack dev` starts `romedb serve` children, which the SIGKILL fallback and the final SIGTERM reach too.
+  const killGroup=ownProcessGroup(child);
   let output='',stdout='';child.stdout.on('data',data=>{output+=data;stdout+=data;});child.stderr.on('data',data=>{output+=data;});
   const exited=once(child,'exit');let browser;
   try {
@@ -207,7 +210,7 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
   finally {
     await browser?.close();
     if(child.exitCode===null){if(launcher)child.kill(launcher.json?'SIGINT':'SIGTERM');else child.send('stop');}
-    const kill=setTimeout(()=>child.kill('SIGKILL'),10000);const [exitCode,signal]=await exited;clearTimeout(kill);
+    const kill=setTimeout(()=>killGroup('SIGKILL'),10000);const [exitCode,signal]=await exited;clearTimeout(kill);killGroup('SIGTERM');
     expect({exitCode,signal},output).toEqual({exitCode:0,signal:null});
     if(launcher?.json){
       const events=stdout.trim().split('\n').map(line=>JSON.parse(line));
