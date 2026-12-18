@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const folders = ['renderer', 'typescript-plugin', 'core', 'ui', 'database', 'auth', 'framework', 'node-adapter', 'test-utils', 'studio'];
 const manifests = Object.fromEntries(await Promise.all(folders.map(async name => [name, JSON.parse(await fs.readFile(path.join(root, 'packages', name, 'package.json'), 'utf8'))])));
 
-describe('non-Desktop release build command', () => {
+describe('release build command', () => {
   it('preserves native root stages in serial dependency order and builds test-utils', () => {
     const plan = createReleaseBuildPlan(manifests);
     expect(plan.map(stage => stage.directory)).toEqual(['renderer', 'typescript-plugin', 'core', 'ui', 'database', 'framework', 'node-adapter', 'test-utils', 'studio']);
@@ -17,7 +17,6 @@ describe('non-Desktop release build command', () => {
     before('framework', 'node-adapter');
     before('core', 'test-utils'); before('database', 'studio'); before('ui', 'studio'); before('framework', 'studio');
     expect(plan.find(stage => stage.directory === 'framework').script).toBe('build:types');
-    expect(plan.some(stage => stage.packageName.includes('desktop'))).toBe(false);
   });
 
   it('includes Auth when its manifest supplies a build and refuses missing required scripts', () => {
@@ -26,7 +25,7 @@ describe('non-Desktop release build command', () => {
     expect(() => createReleaseBuildPlan({ ...manifests, studio: { ...manifests.studio, scripts: {} } })).toThrow('Missing release build script: studio/build');
   });
 
-  it('executes pnpm arguments without overlap and labels Desktop as waived', async () => {
+  it('executes pnpm arguments without overlap and says that Auth publishes its source', async () => {
     let active = false;
     const calls = [], logs = [];
     const runner = async (command, args, options) => {
@@ -35,7 +34,6 @@ describe('non-Desktop release build command', () => {
     };
     expect(await buildRelease({ root, manifests, runner, log: line => logs.push(line) })).toBe(0);
     expect(calls).toEqual(createReleaseBuildPlan(manifests).map(stage => ({ command: 'pnpm', args: ['--filter', stage.packageName, 'run', stage.script], options: { cwd: root } })));
-    expect(logs[0]).toBe('Desktop build excluded by the release waiver; not reported as passed.');
     expect(logs.some(line => line.includes('Auth has no build script'))).toBe(true);
   });
 

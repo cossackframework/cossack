@@ -49,15 +49,12 @@ async function buildFixture(runtime: Exclude<RuntimeName, 'unknown'>, transport:
   } })], build: { write: false, minify: false, lib: { entry: path.join(root, 'entry.js'), formats: ['es'] } } });
 }
 
-it('fails Desktop SSE before emitting a bundle and identifies the selected feature and source', async () => {
-  await expect(buildFixture('desktop', 'sse')).rejects.toMatchObject({
-    message: expect.stringMatching(/src\/pages\/chat\/index.ts:3: page transport requires transports on desktop/),
+it('fails Cloudflare SSE without its binding before emitting a bundle and identifies the selected feature and source', async () => {
+  await expect(buildFixture('cloudflare', 'sse')).rejects.toMatchObject({
+    message: expect.stringMatching(/src\/pages\/chat\/index.ts:3: page transport requires.*COSSACK_SSE/),
   });
 });
-it('fails Cloudflare SSE without its binding', async () => {
-  await expect(buildFixture('cloudflare', 'sse')).rejects.toMatchObject({ message: expect.stringContaining('COSSACK_SSE') });
-});
-it.each(['cloudflare', 'node', 'desktop'] as const)('builds portable HTTP for %s without pulling optional Cloudflare imports', async runtime => {
+it.each(['cloudflare', 'node'] as const)('builds portable HTTP for %s without pulling optional Cloudflare imports', async runtime => {
   const result = await buildFixture(runtime, 'http');
   const outputs = (Array.isArray(result) ? result : [result]).flatMap(output => 'output' in output ? output.output : []);
   expect(outputs.some(output => output.type === 'chunk')).toBe(true);
@@ -75,11 +72,6 @@ it.each(['node'] as const)('rejects scheduled dispatch without an integration on
     .rejects.toMatchObject({ message: expect.stringContaining('requires an adapter integration') });
 });
 
-it('discovers a Desktop-incompatible page without repeating its transport in config', async () => {
-  await expect(buildFixture('desktop', 'http', [], {},
-    "@Page({ transport: 'sse' }) export default class Chat {}"))
-    .rejects.toMatchObject({ message: expect.stringMatching(/chat\/index.ts:1: page transport requires transports on desktop/) });
-});
 it('uses the shared aliased decorator parser for discovered Cloudflare requirements', async () => {
   const source = "import { Page as Route } from '@cossackframework/core'; @Route({ transport: 'sse' }) export default class Chat {}";
   await expect(buildFixture('cloudflare', 'http', [], {}, source))
@@ -87,11 +79,11 @@ it('uses the shared aliased decorator parser for discovered Cloudflare requireme
   await expect(buildFixture('cloudflare', 'http', ['COSSACK_SSE'], {}, source)).resolves.toBeDefined();
 });
 it('fails unknown discovered options rather than defaulting them to HTTP', async () => {
-  await expect(buildFixture('desktop', 'http', [], {}, '@Page(config) export default class Chat {}'))
+  await expect(buildFixture('node', 'http', [], {}, '@Page(config) export default class Chat {}'))
     .rejects.toMatchObject({ message: expect.stringContaining('page transport requirements are unknown') });
 });
 it('does not instantiate a discovered page to determine its requirements', async () => {
-  await expect(buildFixture('desktop', 'http', [], {},
+  await expect(buildFixture('node', 'http', [], {},
     '@Page() export default class Chat { constructor() { throw new Error("must not execute"); } }')).resolves.toBeDefined();
 });
 
@@ -105,7 +97,7 @@ it('discovers bindings through the project Wrangler parser and honors environmen
 });
 
 it('accepts discovered named HTTP handler modules without component decorators', async () => {
-  await expect(buildFixture('desktop', 'http', [], {},
+  await expect(buildFixture('node', 'http', [], {},
     'export const POST = factory(); export async function GET(c) { return c.json({ ok: true }); }', undefined, 'src/pages/api/chat.ts')).resolves.toBeDefined();
 });
 
@@ -127,23 +119,23 @@ it('checks native database bindings before modules are bundled', async () => {
   await expect(buildFixture('cloudflare', 'http', [], { cloudflareBindings: ['DB'] }))
     .rejects.toThrow('missing binding(s) DB');
   await expect(buildFixture('cloudflare', 'http', ['DB'], { cloudflareBindings: ['DB'] })).resolves.toBeDefined();
-  await expect(buildFixture('desktop', 'http', ['DB'], { cloudflareBindings: ['DB'] }))
-    .rejects.toThrow('cloudflareBindings on desktop');
+  await expect(buildFixture('node', 'http', ['DB'], { cloudflareBindings: ['DB'] }))
+    .rejects.toThrow('cloudflareBindings on node');
 });
 
 it('keeps syntax-broken development source repairable while builds still reject unknown requirements', async () => {
   const broken='@Page({ transport: \'http\' }) export default class Chat { invalid syntax';
-  await expect(buildFixture('desktop','http',[],{},broken)).rejects.toThrow('requirements are unknown');
+  await expect(buildFixture('node','http',[],{},broken)).rejects.toThrow('requirements are unknown');
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'cossack-capability-dev-'));
   roots.push(root);
   const file=path.join(root,'src/pages/index.ts');
   await fs.mkdir(path.dirname(file),{recursive:true});
   await fs.writeFile(file,broken);
-  const server=await createServer({root,configFile:false,logLevel:'silent',server:{middlewareMode:true},plugins:[cossackPages({capabilities:{runtime:'desktop'}})]});
+  const server=await createServer({root,configFile:false,logLevel:'silent',server:{middlewareMode:true},plugins:[cossackPages({capabilities:{runtime:'cloudflare',bindings:[]}})]});
   try {
     await expect(server.transformRequest('/src/pages/index.ts')).rejects.toThrow();
     for (const [source, message] of [
-      ["@Page({transport:'sse'}) export default class Chat {}", 'requires transports on desktop'],
+      ["@Page({transport:'sse'}) export default class Chat {}", 'COSSACK_SSE'],
       ['@Page(config) export default class Chat {}', 'requirements are unknown'],
     ]) {
       await fs.writeFile(file, source);
@@ -164,7 +156,7 @@ it('still rejects dynamic transport options when starting development', async ()
   try {
     await expect(createServer({root,configFile:false,logLevel:'silent',server:{middlewareMode:true},plugins:[
       {name:'capture-failed-server',configureServer(server){started=server;}},
-      cossackPages({capabilities:{runtime:'desktop'}}),
+      cossackPages({capabilities:{runtime:'node'}}),
     ]})).rejects.toThrow('requirements are unknown');
   } finally {await started?.close();}
 });
@@ -187,8 +179,8 @@ it('requires the Durable Object binding for realtime layouts and realtime compon
   await expect(run(['COSSACK_OBJECT'])).resolves.toBeDefined();
 });
 it('accepts discovered HTTP handler modules outside /api', async () => {
-  await expect(buildFixture('desktop', 'http', [], {},
+  await expect(buildFixture('node', 'http', [], {},
     "export async function GET(c) { return c.text('<rss/>'); }", undefined, 'src/pages/feed.xml/index.ts')).resolves.toBeDefined();
-  await expect(buildFixture('desktop', 'http', [], {},
+  await expect(buildFixture('node', 'http', [], {},
     'export default (c) => c.text("ok");', undefined, 'src/pages/webhooks/crm/index.ts')).resolves.toBeDefined();
 });

@@ -114,12 +114,12 @@ export function mergeWorkerConfigs(customizers, workerConfig, context, serving =
  * the Worker. On Node, RomeDB's native addon loads with Node, not through Vite, and shares
  * @romedb/client's value classes with the URL client.
  */
-async function romedbPart(root, { mode, command, runtime }) {
+async function romedbPart(root, { runtime }) {
   const { romedbDev, romedbDevVars } = await projectImport(root, '@cossackframework/romedb/dev');
   return {
     setup: [romedbDev()],
     cloudflare: { config: () => romedbDevVars() },
-    ...(runtime === 'node' && !(mode === 'desktop' && command === 'build')
+    ...(runtime === 'node'
       ? { config: { environments: { ssr: { resolve: { external: ['@romedb/client', '@romedb/node'] } } } } }
       : {}),
   };
@@ -133,7 +133,7 @@ async function projectRecipe(root) {
     if (!manifest) return null;
     const recipe = resolveManifestRecipe(manifest);
     return { runtime: recipe.adapter, features: recipe.resolvedFeatures, ormOnRomeDB: ormOnRomeDB(recipe),
-      requirements: target => recipeCapabilityRequirements(recipe, target) };
+      requirements: recipeCapabilityRequirements(recipe) };
   } catch { return null; }
 }
 
@@ -162,7 +162,6 @@ export function cossackApp(options = {}) {
     const recipe = await projectRecipe(root);
     const runtime = options.runtime ?? recipe?.runtime ?? manifest.cossack?.runtime ?? 'cloudflare';
     const features = new Set(recipe?.features ?? []);
-    const desktop = mode === 'desktop';
 
     const framework = await projectImport(root, '@cossackframework/framework/vite-plugin');
     const { cossackSecurityPlugin } = await projectImport(root, '@cossackframework/framework/vite-security-plugin');
@@ -182,19 +181,19 @@ export function cossackApp(options = {}) {
     // source and mounts nothing, so it names the package's part itself.
     for (const part of options.parts ?? []) parts.push(await part({ root, mode, command, runtime }) ?? {});
     // A project whose ORM is on RomeDB, without the CMS (which brings the same in its part).
-    if (recipe?.ormOnRomeDB && !features.has('cms')) parts.push(await romedbPart(root, { mode, command, runtime }));
+    if (recipe?.ormOnRomeDB && !features.has('cms')) parts.push(await romedbPart(root, { runtime }));
     const partOptions = key => Object.assign({}, ...parts.map(part => part[key] ?? {}));
 
     const wrangler = options.configPath ? { configPath: options.configPath } : {};
     const plugins = [];
     for (const part of parts) plugins.push(...(part.setup ?? []));
-    if (runtime === 'node' && !desktop) {
+    if (runtime === 'node') {
       const { cossackNode } = await projectImport(root, '@cossackframework/node-adapter/vite');
       plugins.push(cossackNode({ ...options.node }));
     }
     const tailwind = await projectImport(root, '@tailwindcss/vite', false);
     if (tailwind) plugins.push(tailwind.default());
-    if (runtime === 'cloudflare' && !desktop) {
+    if (runtime === 'cloudflare') {
       const { cloudflare } = await projectImport(root, '@cloudflare/vite-plugin');
       const given = { ...partOptions('cloudflare'), ...options.cloudflare };
       // Every part's Worker configuration and the project's own add up, in that order: one does
@@ -216,16 +215,13 @@ export function cossackApp(options = {}) {
     }
     // What the project's features need from the runtime; the build fails when it lacks one.
     const capabilities = recipe || options.pages?.capabilities ? {
-      ...(recipe ? { runtime: desktop ? 'desktop' : runtime, requirements: recipe.requirements(desktop ? 'desktop' : 'web') } : {}),
+      ...(recipe ? { runtime, requirements: recipe.requirements } : {}),
       ...options.pages?.capabilities,
     } : undefined;
     plugins.push(framework.cossackPages({
       ...partOptions('pages'),
       ...wrangler,
       ...(markdownProcessor ? { markdownProcessor } : {}),
-      // Desktop imports every page before its window opens: a window that opened on a page
-      // that failed to load has nothing to reload it once the page is repaired.
-      ...(desktop ? { deferPages: false } : {}),
       ...options.pages,
       ...(capabilities ? { capabilities } : {}),
     }));
@@ -248,8 +244,8 @@ export function cossackApp(options = {}) {
     // on every start. Every entry is listed, so all of their users (the bundled packages, the
     // application's files and the served ones) share the one copy in the bundle: an entry left
     // out would load from its files beside it, and a second renderer prints repeat() as text.
-    // A build and Desktop keep them out of the bundle, as before.
-    const sharedEntries = command === 'serve' && !desktop
+    // A build keeps them out of the bundle, as before.
+    const sharedEntries = command === 'serve'
       ? ['@cossackframework/core', '@cossackframework/renderer'].flatMap(name => packageEntries(root, name)) : [];
     const base = {
       // Runtime files are not source code and must never reach Vite's watcher: local D1
@@ -290,23 +286,18 @@ export function cossackApp(options = {}) {
         ssr: {
           build: {
             // Keep authored server locations in private build artifacts for diagnosis.
-            // Client maps remain opt-in; Desktop keeps its existing build defaults.
-            sourcemap: !desktop,
+            // Client maps remain opt-in.
+            sourcemap: true,
             // Asset URLs the server renders, such as a theme's stylesheet, name the files the
             // client build emits, so both builds name assets alike, and make stylesheets for
             // the same browsers: otherwise each build hashes its own copy and the page loads both.
             cssTarget: 'esnext',
             rolldownOptions: { output: { assetFileNames: 'assets/[name].[hash][extname]' } },
           },
-          resolve: desktop && command === 'build'
-            // Forge omits node_modules from packaged applications. Bundle the complete
-            // main-process graph while preserving Electron's native runtime module and Node
-            // built-ins as external imports.
-            ? { external: ['electron'], noExternal: true }
-            // Solar Icons publishes TypeScript runtime entry points. Transform UI and its icon
-            // dependency in Vite's SSR graph rather than passing raw TypeScript to Node's
-            // native module loader.
-            : { noExternal: ['hono', 'css-tree', ...optional.filter(name => /\/(ui|solar-icons)$/.test(name))] },
+          // Solar Icons publishes TypeScript runtime entry points. Transform UI and its icon
+          // dependency in Vite's SSR graph rather than passing raw TypeScript to Node's
+          // native module loader.
+          resolve: { noExternal: ['hono', 'css-tree', ...optional.filter(name => /\/(ui|solar-icons)$/.test(name))] },
           // Cloudflare starts the SSR worker eagerly in development. Pre-bundling the large
           // shared packages avoids transforming their full dependency graphs one module at a
           // time on every cold start. Route API handlers and page inspectors load these entries
@@ -314,9 +305,8 @@ export function cossackApp(options = {}) {
           // SSR cache under the worker. The framework's plugin adds the dependencies that the
           // application's and the mounted packages' files import.
           // Vite transforms a module's imports while the server evaluates the module, not one
-          // request at a time as the server reaches each. Desktop keeps Vite's default: its
-          // window reports a startup error from the request that met it.
-          ...(desktop ? {} : { dev: { preTransformRequests: true } }),
+          // request at a time as the server reaches each.
+          dev: { preTransformRequests: true },
           optimizeDeps: {
             include: [
               '@cossackframework/renderer > parse5',
@@ -330,7 +320,7 @@ export function cossackApp(options = {}) {
               '@cossackframework/framework/client/devtools',
               'hono/cookie',
             ],
-            // Without their bundle (a build, Desktop), pre-bundled packages import core and the
+            // Without their bundle (a build), pre-bundled packages import core and the
             // renderer rather than embedding copies: one of each keeps directive classes and
             // request state shared with application code.
             ...(sharedEntries.length ? {} : { exclude: ['@cossackframework/core', '@cossackframework/renderer'] }),

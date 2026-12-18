@@ -10,7 +10,7 @@
 //   adapter-required A separate integration is needed; the built-in adapter does not provide it.
 //   unsupported      The current runtime profile does not support it.
 
-export type RuntimeName = 'cloudflare' | 'node' | 'desktop' | 'unknown';
+export type RuntimeName = 'cloudflare' | 'node' | 'unknown';
 
 export type CapabilityStatus = 'available' | 'missing-binding' | 'adapter-required' | 'unsupported';
 
@@ -45,8 +45,6 @@ type RequirementSet = Required<Pick<CapabilityRequirement,
     'transports' | 'realtimeCoordination' | 'processLocalRealtime' | 'scheduledHandlers'
     | 'serverlessStorage' | 'filesystem' | 'durableState' | 'cloudflareBindings'>>;
 
-const HTTP_ONLY: readonly ('http' | 'sse' | 'durable-object')[] = ['http'];
-
 const PROFILES: Record<Exclude<RuntimeName, 'unknown'>, RuntimeProfile> = {
     cloudflare: {
         cloudflareBindings: true,
@@ -71,18 +69,6 @@ const PROFILES: Record<Exclude<RuntimeName, 'unknown'>, RuntimeProfile> = {
         processLocalRealtime: true,
         durableState: false,
         scheduledHandlers: true,
-        serverlessStorage: false,
-        filesystem: true,
-        bindingRequirements: {},
-    },
-    desktop: {
-        cloudflareBindings: false,
-        // Desktop keeps an HTTP-only native boundary by design.
-        transports: HTTP_ONLY,
-        realtimeCoordination: false,
-        processLocalRealtime: false,
-        durableState: false,
-        scheduledHandlers: false,
         serverlessStorage: false,
         filesystem: true,
         bindingRequirements: {},

@@ -7,7 +7,7 @@ import { cloudflareConfigCandidates } from './cloudflare-config-path.js';
 import { inspectConfigRequirements } from './config-inspection.js';
 import { checkConfigRequirements, type BindingKind, type ConfigRuntime, type ConfigRequirementDiagnostic } from './config-requirements.js';
 
-const RUNTIMES = ['cloudflare', 'node', 'desktop'] as const;
+const RUNTIMES = ['cloudflare', 'node'] as const;
 export class ConfigPreflightError extends Error {
   constructor(readonly code: string, message: string) { super(message); this.name = 'ConfigPreflightError'; }
 }

@@ -22,7 +22,6 @@ describe('runtime capability model (RT-25)', () => {
             expect(describeRuntimeCapabilities(runtime, {}).scheduledHandlers).toEqual(result);
         }
         expect(evaluateCapability('cloudflare', 'scheduledHandlers', {})).toMatchObject({ status: 'available' });
-        expect(evaluateCapability('desktop', 'scheduledHandlers', {})).toMatchObject({ status: 'unsupported' });
     });
     it('cloudflare gains durable coordination only with the COSSACK_SSE binding', () => {
         const without = evaluateCapability('cloudflare', 'realtimeCoordination', {});
@@ -37,13 +36,6 @@ describe('runtime capability model (RT-25)', () => {
             expect(evaluateCapability(runtime, 'processLocalRealtime', {})).toMatchObject({ status: 'available' });
             expect(evaluateCapability(runtime, 'filesystem', {})).toMatchObject({ status: 'available' });
         }
-    });
-
-    it('desktop keeps its HTTP-only boundary', () => {
-        expect(supportsTransport('desktop', 'http')).toBe(true);
-        expect(supportsTransport('desktop', 'sse')).toBe(false);
-        expect(supportsTransport('desktop', 'durable-object')).toBe(false);
-        expect(evaluateCapability('desktop', 'scheduledHandlers', {})).toMatchObject({ status: 'unsupported' });
     });
 
     it('transport support differs per runtime', () => {
@@ -64,7 +56,6 @@ describe('runtime capability model (RT-25)', () => {
     });
 
     it('evaluates requested transports instead of accepting every request', () => {
-        expect(evaluateCapability('desktop', 'transports', {}, ['sse'])).toMatchObject({ status: 'unsupported' });
         expect(evaluateCapability('cloudflare', 'transports', {}, ['sse', 'durable-object'])).toMatchObject({ status: 'missing-binding', missingBindings: ['COSSACK_SSE', 'COSSACK_OBJECT'] });
         expect(evaluateTransportCapability('node', 'not-a-transport', {})).toMatchObject({ status: 'unsupported' });
     });
@@ -84,9 +75,7 @@ describe('runtime capability model (RT-25)', () => {
 });
 
 it('distinguishes durable page storage from process-local WebSocket support', () => {
-  for (const runtime of ['node', 'desktop'] as const) {
-    expect(evaluateCapability(runtime, 'durableState', {})).toMatchObject({ status: 'unsupported' });
-  }
+  expect(evaluateCapability('node', 'durableState', {})).toMatchObject({ status: 'unsupported' });
   expect(evaluateCapability('cloudflare', 'durableState', {})).toMatchObject({ status: 'missing-binding', missingBindings: ['COSSACK_OBJECT'] });
   expect(evaluateCapability('cloudflare', 'durableState', { COSSACK_OBJECT: {} })).toMatchObject({ status: 'available' });
 });
@@ -96,7 +85,5 @@ it('requires native named bindings and rejects process runtime polyfill assumpti
     .toMatchObject({ status: 'missing-binding', missingBindings: ['DB', 'HYPERDRIVE'] });
   expect(evaluateCapability('cloudflare', 'cloudflareBindings', { DB: 'private' }, ['DB']))
     .toEqual({ capability: 'cloudflareBindings', status: 'available', missingBindings: [] });
-  for (const runtime of ['node', 'desktop'] as const) {
-    expect(evaluateCapability(runtime, 'cloudflareBindings', { DB: {} }, ['DB'])).toMatchObject({ status: 'unsupported' });
-  }
+  expect(evaluateCapability('node', 'cloudflareBindings', { DB: {} }, ['DB'])).toMatchObject({ status: 'unsupported' });
 });

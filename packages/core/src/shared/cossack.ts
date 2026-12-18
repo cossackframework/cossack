@@ -551,7 +551,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     protected get env(): Env { return this._env || this.consume(EnvContext) as Env; }
     protected set env(val: Env) { this._env = val; }
 
-    /** Runtime target for shared server code (`web` or local `desktop`). */
+    /** Runtime adapter and platform for shared server code. */
     protected get runtime(): CossackRuntimeInfo {
         return this._runtimeInfo || this.consume(RuntimeContext) || { platform: 'web' };
     }
@@ -570,9 +570,6 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         const root = this.consume(RootContext) as Cossack | undefined;
         return root && root !== this ? root.boundary : undefined;
     }
-
-    /** True when this component is executing in a local Cossack Desktop target. */
-    protected get isDesktop(): boolean { return this.runtime.platform === 'desktop'; }
 
     public props: Record<string, any> = {};
 

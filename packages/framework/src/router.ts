@@ -681,7 +681,7 @@ export function createApp(options: CreateAppOptions = {}) {
   // request, not once at module load.
   app.use('*', async (c, next) => {
     const envBindings = c.env as unknown as Record<string, unknown>;
-    const configContext = { runtime: (options.runtimeAdapter ? ['cloudflare', 'node', 'desktop'].includes(options.runtimeAdapter.name) ? options.runtimeAdapter.name : 'unknown' : 'cloudflare') as ConfigRuntime,
+    const configContext = { runtime: (options.runtimeAdapter ? ['cloudflare', 'node'].includes(options.runtimeAdapter.name) ? options.runtimeAdapter.name : 'unknown' : 'cloudflare') as ConfigRuntime,
       ...(configEnvironment ? { environment: configEnvironment } : {}) };
     const store = prepareConfigStore(configFactories as Record<string, unknown>, envBindings, {
       requirements: configRequirements, context: configContext,

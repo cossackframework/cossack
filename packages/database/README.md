@@ -12,7 +12,7 @@ pnpm add @cossackframework/database reflect-metadata
 ```
 
 Install only the optional driver used by the application (`pg`, `mysql2`,
-`@tursodatabase/database` for embedded/Desktop, `@tursodatabase/serverless`
+`@tursodatabase/database` for embedded use, `@tursodatabase/serverless`
 for remote Turso, or `better-sqlite3`). Node 22's built-in `node:sqlite`, Bun
 SQL, and Cloudflare D1 need no third-party database driver.
 

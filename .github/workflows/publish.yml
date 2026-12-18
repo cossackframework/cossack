@@ -68,10 +68,9 @@ jobs:
     needs: verify-release
     uses: ./.github/workflows/integration-tests.yml
 
-  # Typecheck and unit tests of every package (Desktop included), the
-  # generated-app run against local tarballs, and the Framework (including
-  # SSG output) and Studio Playwright suites. The Linux Desktop runtime gate
-  # (pnpm test:desktop) and the platform installers (desktop.yml) stay manual.
+  # Typecheck and unit tests of every package, the generated-app run against
+  # local tarballs, and the Framework (including SSG output) and Studio
+  # Playwright suites.
   e2e:
     needs: verify-release
     uses: ./.github/workflows/e2e-tests.yml
@@ -117,7 +116,7 @@ jobs:
       # pnpm -r publish publishes every non-private workspace package in
       # topological order (dependencies first) and skips versions that are
       # already on the registry, so a failed run can simply be re-run.
-      # Private packages (root, @cossackframework/test-utils, examples/*) are skipped.
+      # Private packages (root, @cossackframework/test-utils) are skipped.
       #
       # cossack is published in a second pass: framework devDepends on cossack
       # and cossack depends on framework, so pnpm breaks that cycle arbitrarily

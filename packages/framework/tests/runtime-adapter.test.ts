@@ -43,13 +43,13 @@ describe('runtime adapter contract', () => {
     const app = createApp({
       runtimeAdapter: {
         name: 'node',
-        getClientMetadata: () => ({ platform: 'desktop', capability: 'test-token' }),
+        getClientMetadata: () => ({ platform: 'embedded', capability: 'test-token' }),
       },
     });
 
     const response = await app.request('/this-page-does-not-exist');
     const html = await response.text();
 
-    expect(html).toContain('"runtime":{"platform":"desktop","capability":"test-token","adapter":"node"}');
+    expect(html).toContain('"runtime":{"platform":"embedded","capability":"test-token","adapter":"node"}');
   });
 });

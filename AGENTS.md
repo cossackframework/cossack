@@ -16,7 +16,7 @@ Cossack is a modern, full-stack TypeScript framework. The core goal is to enable
 
 -   **Web Standard APIs Preferred**: Code intended for the core library or shared components should avoid Node.js-specific APIs (`fs`, `path`, etc.) to maintain edge compatibility. However, the framework now supports a Node.js runtime adapter, so Node.js APIs can be used within that specific context or in user applications targeting Node.js.
 -   **Cloudflare-First Ecosystem**: Prioritize Cloudflare products for infrastructure needs (Durable Objects for state/WebSockets, D1 for database, R2 for storage, etc.), but the framework is architected to be runtime-agnostic via adapters.
--   **Strict Separation of Concerns**: The project is a monorepo with a clear distinction between the reusable **library** packages (`core`, `renderer`, `node-adapter`, `database`, `auth`, `romedb`, `ui`, `studio`, `desktop`, `typescript-plugin`, and the served packages `dashboard` and `cms`) and the **application** package (`framework`). The libraries must *never* depend on the application.
+-   **Strict Separation of Concerns**: The project is a monorepo with a clear distinction between the reusable **library** packages (`core`, `renderer`, `node-adapter`, `database`, `auth`, `romedb`, `ui`, `studio`, `typescript-plugin`, and the served packages `dashboard` and `cms`) and the **application** package (`framework`). The libraries must *never* depend on the application.
 
 ## 3. Monorepo Package Architecture
 
@@ -33,7 +33,6 @@ The project is a `pnpm` workspace. All packages are located in the `packages` di
 -   **`cossack`**: The Cossack CLI. It consumes `scaffold` directly. `cossack/vite` is the Vite preset: a project's `vite.config.ts` is `cossackApp()`, and a mounted package adds its part through `cossack.vite` (`docs/vite-plugins.md`).
 -   **`ui`**: UI components package. shadcn-ui inspired components.
 -   **`studio`**: Local, browser-based database inspector for Cossack applications.
--   **`desktop`**: Secure Electron desktop runtime for Cossack applications. Its scope is frozen: fixes, security updates and Electron upgrades only. Add no native features and do not change the runtime (`specs/architecture.md`: Desktop scope).
 -   **`typescript-plugin`**: TypeScript language service plugin for `html` templates (diagnostics, completions).
 -   **`romedb`**: RomeDB request bindings with exact write recovery, on RomeDB's own `@romedb/client` (Workers and Node), with `@romedb/node` to open files on Node.
 -   **`dashboard`**: The sign-in pages and the dashboard on the database ORM, served from the package like the CMS (`specs/dashboard-package.md`). A project with `auth` or `dashboard` mounts it and keeps `src/dashboard.config.ts` (sign-in methods, OAuth providers, modules) and its schema (`src/models`, `src/migrations`, `src/seeders`). The served sources are tracked in `packages/dashboard/app/src` (pages, dashboard kit, `auth.ts`, services): edit them there. The rest of `packages/dashboard/app` is a development application that `pnpm sync` writes; `pnpm dev:dashboard` runs it. The CMS ships a copy of the shell, which its own `pnpm sync` takes from the dashboard package. Tenants (`tenants` in `src/dashboard.config.ts`, off by default) give each organization its own database with shared accounts: `specs/dashboard-tenants.md`, `docs/tenants.md`.
@@ -63,13 +62,12 @@ pnpm run test:e2e
 Run them through pnpm, for example `pnpm --filter cossack run test:integration tests/deploy-integration.test.js`.
 Never run them with vitest directly: outside `pnpm run`, generated test apps can install packages through their linked folders and corrupt the repository's `node_modules`.
 
-### Slow Suites: Run Locally Before a Release
-CI skips these suites because they are slow or need Docker or a display. Run both locally before every release, and report the results in the release PR:
+### Slow Suite: Run Locally Before a Release
+CI skips this suite because it is slow and needs Docker. Run it locally before every release, and report the results in the release PR:
 
 - `pnpm test:databases`: live PostgreSQL and MySQL suites, plus Studio introspection against both, and the RomeDB client and CMS suites. Needs Docker, or set `COSSACK_TEST_POSTGRES_URL` and `COSSACK_TEST_MYSQL_URL`; the RomeDB suites need a RomeDB 0.2.14+ executable through `COSSACK_TEST_ROMEDB_BIN` or `PATH`.
-- `pnpm test:desktop`: packages and runs the Desktop app, including its dev restart check.
 
-Also run them after changing `packages/database`, `packages/studio`, `packages/desktop`, `packages/romedb` or `packages/cms`.
+Also run it after changing `packages/database`, `packages/studio`, `packages/romedb` or `packages/cms`.
 
 ## Docs References
 Use Cloudflare skills and MCP server, however, if you still need to find docs for solutions, you can use the following links:

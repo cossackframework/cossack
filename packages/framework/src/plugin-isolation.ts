@@ -167,7 +167,7 @@ function isolationCause(error: unknown): PluginIsolationError | undefined {
 }
 
 function runtimeLabel(runtime: string): string {
-  return ({ node: 'Node.js', deno: 'Deno', desktop: 'The Desktop app' } as Record<string, string>)[runtime] ?? 'This runtime';
+  return ({ node: 'Node.js', deno: 'Deno' } as Record<string, string>)[runtime] ?? 'This runtime';
 }
 
 function packageRoot(file: string): string {

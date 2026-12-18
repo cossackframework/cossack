@@ -97,7 +97,6 @@ mutations, redirects, session/flash writes, broadcasts, and client actions. See
 | Add auth | `cossack add auth` mounts `@cossackframework/dashboard` (served sign-in pages; project keeps `src/dashboard.config.ts` and its schema) | No hand-rolled sessions or login pages; see `references/auth.md`, `references/dashboard-cms.md` |
 | Add a dashboard, CMS or tenants | `cossack add dashboard --features …`, `cossack add cms`, `tenants` in `src/dashboard.config.ts` | Served from packages; see `references/dashboard-cms.md` |
 | Upgrade, eject, type-check, Vite config | `cossack upgrade`, `cossack eject`, `cossack typecheck`, `cossackApp()` | See `references/project-upkeep.md` |
-| Add a native desktop target | `cossack add desktop` with any web adapter | Keep routes shared; normal server methods run in the Electron main process through local RPC; see `references/desktop.md` |
 | Real-time state sync | `@Page({ transport: 'sse' \| 'durable-object' })` + `channels`/`scope` | Default to `sse`; see `references/realtime.md` |
 | Broadcast a stateless event | `@Server() broadcastEvent(name)` + `@OnEvent(name)` | |
 | Register server middleware | `defineServerMiddleware()` + `@Page({ middlewares })` | No route-wrapper hacks |
@@ -258,7 +257,6 @@ for each.
 - **Forgetting to unsubscribe a `connectStore()`.** Call the returned unsubscribe function in `onCleanup()`, or you'll leak a subscriber after the component is destroyed. See `references/reactive-store.md`.
 - **Using `focusTrap` on a native `<dialog>` (Modal/Sheet).** The `<dialog>` element traps focus automatically — `focusTrap` is only for custom overlays that DON'T use `<dialog>`. See `references/ui.md#focus-management`.
 - **Hand-rolling list/conditional/memoization logic in `render()`.** Use the renderer directives instead: `repeat`/`map`/`join`/`range` (lists), `when`/`choose` (conditionals), `classMap`/`styleMap`, `ifDefined`, `guard`/`cache` (memoization), `bind` (two-way binding). They handle SSR, hydration, and dirty-checking correctly. See `references/directives.md`.
-- **Adding renderer IPC for normal Desktop actions.** Leave the method undecorated (or use `@Server()`): Cossack proxies it to the web runtime or Electron automatically. Use the window-scoped `COSSACK_DESKTOP` binding in server code. See `references/desktop.md`.
 
 ## References
 
@@ -278,5 +276,4 @@ for each.
 - `references/auth.md` — `cossack add auth` (dashboard mount), hand-wired `createAuth()`, guards, `this.user`
 - `references/dashboard-cms.md` — `src/dashboard.config.ts`, dashboard modules, the CMS, `cossack cms`, tenants
 - `references/project-upkeep.md` — `cossack upgrade`, `cossack eject`, `cossack typecheck`, `cossackApp()` and `cossack.vite`
-- `references/desktop.md` — independent Electron target, shared routes, automatic local server RPC, secure native APIs, persistence, and Forge packaging
 - `references/errors.md` — `404/index.ts` and `error/index.ts` hierarchical boundaries

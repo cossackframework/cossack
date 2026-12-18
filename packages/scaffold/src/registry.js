@@ -2,7 +2,7 @@ import { builtinModules } from 'node:module';
 import { checkCapabilityRequirements } from '@cossackframework/core/runtime-capabilities';
 
 export const ADAPTERS = ['cloudflare', 'node'];
-export const FEATURES = ['ui', 'database', 'studio', 'auth', 'dashboard', 'markdown', 'examples', 'desktop', 'resource', 'mutation', 'scoped-service', 'protected-route', 'jobs', 'turnstile', 'schedules', 'notifications', 'workflows', 'cms'];
+export const FEATURES = ['ui', 'database', 'studio', 'auth', 'dashboard', 'markdown', 'examples', 'resource', 'mutation', 'scoped-service', 'protected-route', 'jobs', 'turnstile', 'schedules', 'notifications', 'workflows', 'cms'];
 export const AUTH_METHODS = ['credentials', 'magic-link', 'oauth'];
 export const OAUTH_PROVIDERS = ['github', 'google', 'gitlab', 'facebook', 'microsoft'];
 export const UI_THEMES = ['default', 'neutral', 'zinc', 'stone', 'gray', 'slate', 'blue', 'green', 'red'];
@@ -34,7 +34,6 @@ export const FEATURE_REGISTRY = {
   dashboard: { requires: ['auth'] },
   markdown: { requires: [] },
   examples: { requires: ['ui', 'markdown'] },
-  desktop: { requires: [] },
   resource: { requires: [] },
   mutation: { requires: [] },
   'scoped-service': { requires: [] },
@@ -235,21 +234,15 @@ export function jobLedger(recipe) {
   return recipe.resolvedFeatures.includes('cms') ? 'romedb' : 'd1';
 }
 
-/** Host support for all selected targets. Recorded recipes remain inspectable. */
+/** Host support for what the recipe selects. Recorded recipes remain inspectable. */
 export function recipeCapabilityDiagnostics(recipe) {
-  return ['web', ...(recipe.resolvedFeatures.includes('desktop') ? ['desktop'] : [])]
-    .flatMap(target => checkCapabilityRequirements(
-      target === 'desktop' ? 'desktop' : recipe.adapter,
-      recipeCapabilityRequirements(recipe, target),
-    )
-      // Binding configuration/remote readiness remain build/deploy checks.
-      .filter(result => result.code !== 'COSSACK_CAPABILITY_BINDING_MISSING')
-      .map(result => ({ ...result, target })));
+  return checkCapabilityRequirements(recipe.adapter, recipeCapabilityRequirements(recipe))
+    // Binding configuration/remote readiness remain build/deploy checks.
+    .filter(result => result.code !== 'COSSACK_CAPABILITY_BINDING_MISSING');
 }
 
 /** Requirements selected by the recipe, separate from discovered page transports. */
-export function recipeCapabilityRequirements(recipe, target = 'web') {
-  if (target !== 'web' && target !== 'desktop') throw new Error(`Unknown recipe target: ${target}`);
+export function recipeCapabilityRequirements(recipe) {
   const requirements = [];
   const add = (feature, requires) => requirements.push({
     // Where the recipe is recorded.
@@ -278,9 +271,6 @@ export function recipeCapabilityRequirements(recipe, target = 'web') {
     if (recipe.config.database === 'romedb') {
       add('database/romedb', recipe.adapter === 'cloudflare' ? { cloudflareBindings: ['ROMEDB_PENDING'] } : { filesystem: true });
     }
-  }
-  if (target === 'desktop' && recipe.resolvedFeatures.includes('desktop')) {
-    add('desktop', { filesystem: true });
   }
   return requirements;
 }

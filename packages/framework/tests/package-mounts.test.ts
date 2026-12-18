@@ -277,9 +277,8 @@ describe('mounted packages', () => {
     const entries: string[] = config.environments.ssr.optimizeDeps.entries;
     expect(entries.some(entry => entry.endsWith('app/src/pages/\\(site\\)/edit/index.ts'))).toBe(true);
     expect(entries.join(' ')).not.toMatch(/index\.test\.ts/);
-    // Not for a build, Desktop, or a project that imports every page up front.
+    // Not for a build, or a project that imports every page up front.
     expect((cossackPages().config as Function)({ root }, { command: 'build' }).environments.ssr.optimizeDeps.entries).toBeUndefined();
-    expect((cossackPages().config as Function)({ root }, { command: 'serve', mode: 'desktop' }).environments.ssr.optimizeDeps.entries).toBeUndefined();
     expect((cossackPages({ deferPages: false }).config as Function)({ root }, { command: 'serve' }).environments.ssr.optimizeDeps.entries).toBeUndefined();
     // The server bundles the editor and icon subpaths up front, and keeps the framework's own packages as one copy.
     expect(config.environments.ssr.optimizeDeps.include).toEqual(expect.arrayContaining(['@acme/kit > @tiptap/core', '@cossackframework/solar-icons/outline/pen']));
@@ -317,11 +316,10 @@ describe('mounted packages', () => {
     const linked = project({}, { linked: true });
     expect((cossackPages().config as Function)({ root: linked.root }, { command: 'serve' }).server.fs.allow).toContain(linked.kit);
     // The development server leaves CORS to the application: Vite's own would answer API
-    // preflights ahead of it. A project's own setting, a build and Desktop are left alone.
+    // preflights ahead of it. A project's own setting and a build are left alone.
     const hook = cossackPages().config as Function;
     expect(hook({ root: linked.root }, { command: 'serve', mode: 'development' }).server.cors).toBe(false);
     expect(hook({ root: linked.root, server: { cors: true } }, { command: 'serve', mode: 'development' }).server.cors).toBeUndefined();
-    expect(hook({ root: linked.root }, { command: 'serve', mode: 'desktop' }).server.cors).toBeUndefined();
     expect(hook({ root: own.root }, { command: 'build', mode: 'production' }).server).toBeUndefined();
     expect((cossackPages().config as Function)({ root: linked.root }, { command: 'build' }).server).toBeUndefined();
   });

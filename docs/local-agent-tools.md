@@ -149,7 +149,7 @@ See [setup, interpretation and limits](./test-results.md).
 Use `read_documentation` with an optional `package` name. The allowed names are
 `cossack`, `@cossackframework/core`, `@cossackframework/renderer`,
 `@cossackframework/framework`, `@cossackframework/node-adapter`,
-`@cossackframework/desktop`, `@cossackframework/solar-icons`,
+`@cossackframework/solar-icons`,
 `@cossackframework/database`, `@cossackframework/auth`,
 `@cossackframework/scaffold`, `@cossackframework/ui`, `@cossackframework/studio`,
 `@cossackframework/typescript-plugin`, `@cossackframework/romedb`, `@cossackframework/cms` and `@cossackframework/dashboard`. Without `package`, the catalog covers

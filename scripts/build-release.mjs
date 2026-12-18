@@ -47,7 +47,6 @@ export async function buildRelease({ root = repository, manifests, runner = runB
     ])));
   }
   const plan = createReleaseBuildPlan(manifests);
-  log('Desktop build excluded by the release waiver; not reported as passed.');
   if (!plan.some(stage => stage.directory === 'auth')) log('Auth has no build script; its published source is checked by the release typecheck.');
   for (const stage of plan) {
     log(`Building ${stage.packageName} (${stage.script})`);

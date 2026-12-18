@@ -158,4 +158,4 @@ Embedded Vite servers (`server.middlewareMode`) retain ownership of their listen
 and lifecycle and are not installed by this plugin.
 
 This plugin applies only to development. Production keeps the generated Node
-server and static-file middleware. The plugin is omitted from Desktop mode.
+server and static-file middleware.

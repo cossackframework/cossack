@@ -27,11 +27,6 @@ application/OAuth secrets, plus a tracked `.env.example` containing documented
 placeholder values. Their generated pnpm configuration allows the trusted
 native build dependencies used by SQLite and Vite.
 
-The `desktop` feature is an independent Electron side target for every web
-adapter. It generates the main-process entry, Forge configuration, native icon
-set, host package scripts, and pnpm configuration required by Forge. Adding or
-removing the feature owns those files without changing the selected web runtime.
-
 ```js
 import {
   createApp,
@@ -59,8 +54,6 @@ await switchAdapter(project.projectDir, 'node', {
   database: 'sqlite',
   interactive: false,
 });
-
-await addFeature(project.projectDir, 'desktop', { interactive: false });
 ```
 
 `switchAdapter()` requires a schema-v3 scaffold manifest and re-renders the
@@ -86,31 +79,24 @@ Retain the generated app for inspection when you diagnose a failure:
 COSSACK_KEEP_SMOKE=1 pnpm run test:scaffold:local
 ```
 
-`recipeCapabilityRequirements(recipe, target)` returns serializable selected
-requirements for `web` (the default) or `desktop`. Generated Vite configurations
+`recipeCapabilityRequirements(recipe)` returns serializable selected
+requirements. Generated Vite configurations
 include these declarations, and CLI inspection exposes them without reading
 secret values. SQLite contributes a filesystem requirement only when database
-support is selected. Desktop contributes one only to its side target. Source
-locations point to `.cossack/scaffold.json`, where the recipe selection is
-recorded. D1 declares the native `DB` binding. Hyperdrive providers declare
-`HYPERDRIVE`. These requirements apply to both targets because the generated
-database code is shared. Creation and composition reject either provider with
-Desktop during planning, before writing application files. Builds also enforce
-these requirements. Select a portable provider, or provide a separate
-target-specific database setup.
+support is selected. Source locations point to `package.json`, where the recipe
+selection is recorded. D1 declares the native `DB` binding. Hyperdrive providers declare
+`HYPERDRIVE`. Creation and composition reject a feature that the runtime does not
+support during planning, before writing application files. Builds also enforce
+these requirements.
 Page transports and durable-state requirements remain discovered from page code.
 The pure `@cossackframework/core/runtime-capabilities` checker evaluates
 availability, and the framework re-exports the same model. This registry does
 not copy runtime capability profiles or depend on framework.
-`recipeCapabilityDiagnostics(recipe)` reports host support for selected
-targets. Binding configuration remains a build/deploy check.
+`recipeCapabilityDiagnostics(recipe)` reports host support for the
+selected features. Binding configuration remains a build/deploy check.
 Recorded unsupported recipes remain inspectable with source-bearing diagnostics.
 Requirements for other features must be added as
 those features acquire runtime dependencies.
-
-Generated Cloudflare projects disable the Workers Vite plugin in Desktop mode.
-The web build still uses that plugin. The Desktop build uses Electron's runtime
-boundary and evaluates its own selected capability requirements.
 
 ## Read-only resource recipe
 

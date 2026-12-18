@@ -239,5 +239,5 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
       ? page.middlewareStack.reduce((total, entry) => total + entry.count, 0) : null;
   }
   return { pages, layouts, scaffold, manifest: model.manifest, routeModel: model, discovery: { includeMarkdown }, runtime: await inspectRuntimeMetadata(projectRoot, pages, options.environment,
-    scaffold.recipe?.capabilityRequirements?.web ?? []) };
+    scaffold.recipe?.capabilityRequirements ?? []) };
 }

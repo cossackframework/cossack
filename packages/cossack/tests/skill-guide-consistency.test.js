@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const repository=fileURLToPath(new URL('../../../',import.meta.url));const execute=promisify(execFile);
-async function files(folder){const result=[];for(const item of await fs.readdir(folder,{withFileTypes:true})){if(item.name==='create-desktop-app'||item.name==='desktop.md')continue;const file=path.join(folder,item.name);if(item.isDirectory())result.push(...await files(file));else if(item.name.endsWith('.md'))result.push(file);}return result;}
+async function files(folder){const result=[];for(const item of await fs.readdir(folder,{withFileTypes:true})){const file=path.join(folder,item.name);if(item.isDirectory())result.push(...await files(file));else if(item.name.endsWith('.md'))result.push(file);}return result;}
 it('strictly checks every public named snippet import and executes portable ownership examples',async()=>{
  const scratch=await fs.mkdtemp(path.join(os.tmpdir(),'cossack-skill-guides-'));
  try{

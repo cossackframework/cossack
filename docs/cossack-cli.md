@@ -129,7 +129,7 @@ The directory name becomes the package name and the Cloudflare Worker name. It m
 ```bash
 cossack create my-app
 cossack create my-app --adapter node --preset full-stack
-cossack create my-app --adapter cloudflare --preset minimal --features desktop
+cossack create my-app --adapter cloudflare --preset minimal --features database
 ```
 
 `cossack create` records the project's recipe in `package.json#cossack` (`features`,
@@ -167,15 +167,6 @@ Options:
 | `--package-manager <npm\|pnpm\|yarn\|bun>` | Package manager for the printed next steps (default: the one that ran the CLI). |
 | `--yes`, `-y` | Accept defaults without prompting. |
 | `--force`, `--dry-run`, `--json` | See [Global options](#global-options). |
-
-### `cossack add desktop`
-
-Add the independent Electron target without changing the web adapter. The
-command writes `src/desktop/index.ts`, `forge.config.ts`, platform icons,
-Electron/Forge dependencies, and `build:desktop`, `desktop:dev`, `desktop:package`, and
-`desktop:make` scripts. Electron installers are built on their native host.
-Read [When to use Desktop](./desktop.md#when-to-use-desktop) before you add
-the target.
 
 ### `cossack inspect routes` and `cossack check routes`
 
@@ -504,7 +495,6 @@ cossack add <feature> [options]
 | `dashboard` | `auth` |
 | `markdown` | |
 | `examples` | `ui`, `markdown` |
-| `desktop` | |
 | `resource` | |
 | `mutation` | |
 | `scoped-service` | |

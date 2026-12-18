@@ -3,9 +3,6 @@ import { verifyBudgetBuildModes } from './verify-budget-build-modes.mjs';
 import { verifyBuildBudgets } from './verify-build-budgets.mjs';
 import { verifyCmsApplications } from './verify-cms-applications.mjs';
 import { verifyConfigHydration } from './verify-config-hydration.mjs';
-import { verifyDesktopTraceReaders } from '../packages/cossack/tests/fixtures/desktop-trace-readers.js';
-import { writeDesktopRuntimeAcceptance, verifyDesktopRuntimeApplication, verifyDesktopDevelopmentApplication } from '../packages/cossack/tests/fixtures/desktop-runtime-acceptance.js';
-import { verifyDesktopPackage } from './verify-desktop-package.mjs';
 import { verifyPublishedRelease } from './verify-published-release.mjs';
 import { verifyDeploymentGuide } from './verify-deployment-guide.mjs';
 import { verifyGeneratedMigrationPlans } from './verify-generated-migration-plans.mjs';
@@ -28,7 +25,6 @@ const packageDirectories = [
   'typescript-plugin',
   'core',
   'node-adapter',
-  'desktop',
   'auth',
   'romedb',
   'cms',
@@ -52,20 +48,19 @@ async function run(command, args, options = {}) {
   if (result.stderr) process.stderr.write(result.stderr);
 }
 
-async function buildPublishablePackages({ includeDesktop = false } = {}) {
+async function buildPublishablePackages() {
   await run('pnpm', ['--filter', '@cossackframework/renderer', 'build']);
   await run('pnpm', ['--filter', '@cossackframework/core', 'build']);
   await run('pnpm', ['--filter', '@cossackframework/node-adapter', 'build']);
   await run('pnpm', ['--filter', '@cossackframework/ui', 'build']);
   await run('pnpm', ['--filter', '@cossackframework/framework', 'build:types']);
-  if (includeDesktop) await run('pnpm', ['--filter', '@cossackframework/desktop', 'build']);
   await run('pnpm', ['--filter', '@cossackframework/database', 'build']);
   await run('pnpm', ['--filter', '@cossackframework/studio', 'build']);
 }
 
-async function packPackages(destination, { includeDesktop = false } = {}) {
+async function packPackages(destination) {
   const tarballs = new Map();
-  for (const directory of packageDirectories.filter(name => includeDesktop || name !== 'desktop')) {
+  for (const directory of packageDirectories) {
     const packageRoot = path.join(repositoryRoot, 'packages', directory);
     const pkg = JSON.parse(await fs.readFile(path.join(packageRoot, 'package.json'), 'utf8'));
     const before = new Set(await fs.readdir(destination));
@@ -639,14 +634,12 @@ if (resumeNodeProject) {
 const temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-local-pack-'));
 const keep = process.env.COSSACK_KEEP_SMOKE === '1';
 const nodeDevelopmentOnly = process.argv.includes('--node-dev-only');
-const desktopRuntimeOnly = process.argv.includes('--desktop-runtime-only');
 const agentDocsOnly = process.argv.includes('--agent-docs-only');
 const publishedReleaseOnly = process.argv.includes('--published-release-only');
 const deploymentGuideOnly = process.argv.includes('--deployment-guide-only');
 const scaffoldOnly = process.argv.includes('--scaffold-only');
 const cmsOnly = process.argv.includes('--cms-only');
 const reuseDirectory = process.argv.find(argument => argument.startsWith('--reuse-artifacts='))?.slice('--reuse-artifacts='.length);
-const includeDesktop = desktopRuntimeOnly;
 
 try {
   const tarballDirectory = path.join(temporaryRoot, 'tarballs');
@@ -654,7 +647,7 @@ try {
   let tarballs;
   if (reuseDirectory) {
     tarballs = new Map();
-    for (const directory of packageDirectories.filter(name => includeDesktop || name !== 'desktop')) {
+    for (const directory of packageDirectories) {
       const pkg = JSON.parse(await fs.readFile(path.join(repositoryRoot, 'packages', directory, 'package.json'), 'utf8'));
       const filename = `${pkg.name.replace(/^@/, '').replaceAll('/', '-')}-${pkg.version}.tgz`;
       const tarball = path.resolve(reuseDirectory, filename);
@@ -663,21 +656,20 @@ try {
     }
     console.log(`Reusing artifact set: ${path.resolve(reuseDirectory)}`);
   } else {
-    await buildPublishablePackages({ includeDesktop });
-    tarballs = await packPackages(tarballDirectory, { includeDesktop });
+    await buildPublishablePackages();
+    tarballs = await packPackages(tarballDirectory);
   }
 
   await run(process.execPath, [
     path.join(repositoryRoot, 'packages/cossack/bin/cossack.js'),
     'create',
     'minimal-production',
-    (nodeDevelopmentOnly || desktopRuntimeOnly) ? '--adapter=node' : '--adapter=cloudflare',
+    nodeDevelopmentOnly ? '--adapter=node' : '--adapter=cloudflare',
     '--preset=minimal',
-    ...(desktopRuntimeOnly ? ['--features=desktop'] : []),
     '--yes',
   ], { cwd: temporaryRoot });
   const minimalProjectDir = path.join(temporaryRoot, 'minimal-production');
-  await useTarballs(minimalProjectDir, tarballs, { documentation: !desktopRuntimeOnly });
+  await useTarballs(minimalProjectDir, tarballs, { documentation: true });
   await installGeneratedProject(minimalProjectDir);
   if (cmsOnly) {
     await verifyCmsApplications(temporaryRoot, tarballs, { run, useTarballs, install: installGeneratedProject });
@@ -687,16 +679,6 @@ try {
     await verifyPublishedRelease(minimalProjectDir);
   } else if (scaffoldOnly) {
     await verifyScaffoldApplications(temporaryRoot, minimalProjectDir, tarballs);
-  } else if (desktopRuntimeOnly) {
-    await writeDesktopRuntimeAcceptance(minimalProjectDir);
-    const configFile = path.join(minimalProjectDir, 'vite.config.ts');
-    await fs.writeFile(configFile, (await fs.readFile(configFile, 'utf8')).replace('cossackApp({', 'cossackApp({ pages: { developmentTraces: true },'));
-    await run('pnpm', ['exec', 'tsc', '--noEmit'], { cwd: minimalProjectDir });
-    await run('pnpm', ['run', 'build:desktop'], { cwd: minimalProjectDir });
-    await verifyDesktopRuntimeApplication(minimalProjectDir);
-    await verifyDesktopPackage(minimalProjectDir);
-    await verifyDesktopDevelopmentApplication(minimalProjectDir, { launcher: true, startupError: true,
-      onRecorded: record => verifyDesktopTraceReaders(minimalProjectDir, record) });
   } else {
     if (!nodeDevelopmentOnly && !agentDocsOnly) console.log(JSON.stringify(await verifyDeploymentGuide(minimalProjectDir), null, 2));
     await verifyPublishedRelease(minimalProjectDir);
@@ -709,7 +691,7 @@ try {
       await verifyAuxiliaryBuildBudgets(minimalProjectDir);
     }
   }
-  if (!cmsOnly && !deploymentGuideOnly && !publishedReleaseOnly && !scaffoldOnly && !desktopRuntimeOnly && !nodeDevelopmentOnly && !agentDocsOnly) {
+  if (!cmsOnly && !deploymentGuideOnly && !publishedReleaseOnly && !scaffoldOnly && !nodeDevelopmentOnly && !agentDocsOnly) {
     await verifyScaffoldApplications(temporaryRoot, minimalProjectDir, tarballs);
     await verifyCmsApplications(temporaryRoot, tarballs, { run, useTarballs, install: installGeneratedProject });
   }

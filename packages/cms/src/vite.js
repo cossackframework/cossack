@@ -187,7 +187,7 @@ export async function cossackVite({ root, runtime, mode, command }) {
         // The token of the local romedb serve that romedbDev started.
         cloudflare: { config: workerConfig => ({ ...romedbDevVars(), ...developmentExports(root, command, workerConfig) }) },
         // RomeDB's native addon loads with Node, not through Vite, and shares @romedb/client's classes.
-        config: runtime === 'node' && !(mode === 'desktop' && command === 'build')
+        config: runtime === 'node'
             ? { environments: { ssr: { resolve: { external: ['@romedb/client', '@romedb/node'] } } } }
             // The Workers development server fetches the server entry one module at a time. The
             // CMS library and the RomeDB bindings are over a hundred modules that every start

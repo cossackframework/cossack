@@ -3,7 +3,7 @@ import type { CapabilityDiagnostic } from '@cossackframework/core/runtime-capabi
 
 export type Adapter = 'cloudflare' | 'node';
 export type Preset = 'minimal' | 'database' | 'auth' | 'full-stack';
-export type Feature = 'ui' | 'database' | 'studio' | 'auth' | 'dashboard' | 'markdown' | 'examples' | 'desktop' | 'resource' | 'mutation' | 'scoped-service' | 'protected-route' | 'jobs' | 'turnstile' | 'schedules' | 'notifications' | 'workflows' | 'cms';
+export type Feature = 'ui' | 'database' | 'studio' | 'auth' | 'dashboard' | 'markdown' | 'examples' | 'resource' | 'mutation' | 'scoped-service' | 'protected-route' | 'jobs' | 'turnstile' | 'schedules' | 'notifications' | 'workflows' | 'cms';
 export declare const FEATURE_CONFLICTS: readonly { features: readonly Feature[]; reason: string }[];
 /** Where auth keeps users, roles and sessions: the CMS on RomeDB, or the ORM `database` feature. */
 export declare function authStore(features: readonly Feature[]): 'cms' | 'database';
@@ -69,10 +69,7 @@ export interface RecipeCapabilityUse {
   source: { file: string };
   requires: { transports?: readonly ('http' | 'sse' | 'durable-object')[]; filesystem?: boolean; cloudflareBindings?: readonly string[] };
 }
-export declare function recipeCapabilityRequirements(recipe: ScaffoldRecipe, target?: 'web' | 'desktop'): RecipeCapabilityUse[];
+export declare function recipeCapabilityRequirements(recipe: ScaffoldRecipe): RecipeCapabilityUse[];
 /** Where jobs, schedules and notifications keep their ledger: the CMS's RomeDB database in a CMS project, otherwise the `JOB_STATE` D1 database. */
 export declare function jobLedger(recipe: ScaffoldRecipe): 'romedb' | 'd1';
-export interface RecipeCapabilityDiagnostic extends CapabilityDiagnostic {
-  target: 'web' | 'desktop';
-}
-export declare function recipeCapabilityDiagnostics(recipe: ScaffoldRecipe): RecipeCapabilityDiagnostic[];
+export declare function recipeCapabilityDiagnostics(recipe: ScaffoldRecipe): CapabilityDiagnostic[];

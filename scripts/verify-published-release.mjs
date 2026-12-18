@@ -6,8 +6,7 @@ import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
 const execFileAsync = promisify(execFile);
-// Every non-private workspace package except Desktop, whose Linux runtime gate
-// is scripts/test-desktop-runtime.mjs. @cossackframework/test-utils is private.
+// Every non-private workspace package. @cossackframework/test-utils is private.
 export const publishedPackageNames = [
   'renderer', 'core', 'node-adapter', 'auth', 'ui',
   'framework', 'database', 'studio', 'scaffold', 'typescript-plugin', 'romedb', 'cms', 'dashboard',

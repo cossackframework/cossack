@@ -93,7 +93,7 @@ describe('Cossack Core: Client-Side', () => {
       routePath: '/test',
       channels: ['global', 'private'],
       realtimeTarget: 'durable-object-id-123',
-      runtime: { adapter: 'node', platform: 'desktop' },
+      runtime: { adapter: 'node', platform: 'embedded' },
   };
 
   beforeEach(() => {
@@ -130,7 +130,7 @@ describe('Cossack Core: Client-Side', () => {
 
   it('hydrates runtime identity for shared rendering decisions', async () => {
       await component.bootstrap();
-      expect(component.runtimePlatform()).toBe('desktop');
+      expect(component.runtimePlatform()).toBe('embedded');
   });
 
   it('should setup context with params from initial state', async () => {

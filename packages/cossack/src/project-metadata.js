@@ -24,10 +24,7 @@ export async function inspectScaffoldMetadata(root) {
         explicitFeatures: recipe.explicitFeatures,
         features: recipe.resolvedFeatures.map(name => ({ name, requires: FEATURE_REGISTRY[name].requires })),
         dashboardModules: recipe.dashboardModules,
-        capabilityRequirements: {
-          web: recipeCapabilityRequirements(recipe),
-          ...(recipe.resolvedFeatures.includes('desktop') ? { desktop: recipeCapabilityRequirements(recipe, 'desktop') } : {}),
-        },
+        capabilityRequirements: recipeCapabilityRequirements(recipe),
         config: recipe.config,
       },
       diagnostics: recipeCapabilityDiagnostics(recipe).map(diagnostic => ({

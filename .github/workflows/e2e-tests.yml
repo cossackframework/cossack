@@ -39,7 +39,6 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          desktop=false
           generated_app=false
           studio=false
 
@@ -47,20 +46,15 @@ jobs:
              [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]] || ! git cat-file -e "$BASE_SHA^{commit}"; then
             # Releases and manual runs test everything. Also be conservative
             # when GitHub does not provide a usable base commit.
-            desktop=true
             generated_app=true
             studio=true
           else
             # Shared dependencies and CI changes affect every optional suite.
             if ! git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- \
               package.json pnpm-lock.yaml pnpm-workspace.yaml .github/workflows; then
-              desktop=true
               generated_app=true
               studio=true
             fi
-            git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- \
-              examples/desktop-counter \
-              packages/desktop || desktop=true
             git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- \
               packages/core \
               packages/renderer \
@@ -85,7 +79,6 @@ jobs:
           fi
 
           {
-            echo "desktop=$desktop"
             echo "generated_app=$generated_app"
             echo "studio=$studio"
           } >> "$GITHUB_OUTPUT"
@@ -105,8 +98,6 @@ jobs:
       - name: Build workspace libraries
         run: pnpm run build
 
-      # Includes Desktop: its typecheck and unit tests mock Electron and run on
-      # Linux. Only the platform installers (desktop.yml) stay manual.
       - name: Check package types
         run: pnpm run typecheck
 
