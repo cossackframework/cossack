@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { createTestHarness } from 'wrangler';
+import { createTestHarness } from './fixtures/test-harness.js';
 import { readRpcStream } from '../../core/dist/index.js';
 
 let directory;

@@ -10,7 +10,7 @@ import { once } from 'node:events';
 import { promisify } from 'node:util';
 import { createApp } from '@cossackframework/scaffold';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { createTestHarness } from 'wrangler';
+import { createTestHarness } from './fixtures/test-harness.js';
 import { parseSync } from 'vite';
 import { writeRpcConcurrencyAcceptance, checkRpcConsumers, checkDurableLifecycle } from './fixtures/rpc-concurrency-acceptance.js';
 import { writeRpcDisconnectAcceptance } from './fixtures/rpc-disconnect-acceptance.js';

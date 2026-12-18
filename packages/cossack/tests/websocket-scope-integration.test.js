@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createTestHarness } from 'wrangler';
+import { createTestHarness } from './fixtures/test-harness.js';
 
 // A `durable-object` page with a per-user scope, served through the real
 // Cloudflare WebSocket proxy and Durable Objects in workerd.

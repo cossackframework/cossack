@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createApp } from '@cossackframework/scaffold';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { createTestHarness } from 'wrangler';
+import { createTestHarness } from './fixtures/test-harness.js';
 const execute = promisify(execFile);
 async function project() {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-notifications-release-'));

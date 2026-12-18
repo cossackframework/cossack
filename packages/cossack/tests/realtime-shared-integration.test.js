@@ -4,7 +4,7 @@
 import { afterEach, beforeAll, describe, it } from 'vitest';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
-import { createTestHarness } from 'wrangler';
+import { createTestHarness } from './fixtures/test-harness.js';
 import { cleanupRoots, productionServer, sharedApps, vite } from './fixtures/generated-app.js';
 import { checkRealtimeSharedBrowser, checkRealtimeSharedProtocol, writeRealtimeSharedAcceptance } from './fixtures/realtime-shared-acceptance.js';
 

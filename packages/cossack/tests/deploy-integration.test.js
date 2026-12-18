@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
 import { useAppDurableObject } from './fixtures/generated-app.js';
 import { deployCommand } from '../src/commands/deploy.js';
-import { createTestHarness } from 'wrangler';
+import { createTestHarness } from './fixtures/test-harness.js';
 import { readRpcStream } from '../../core/dist/index.js';
 import { writeWorkerRpcAcceptance, checkWorkerRpcAcceptance } from './fixtures/worker-rpc-acceptance.js';
 import { writeWorkerOptimisticSocket, checkWorkerOptimisticSocket } from './fixtures/worker-optimistic-socket.js';

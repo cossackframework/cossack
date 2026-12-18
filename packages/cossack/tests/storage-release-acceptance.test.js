@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { createTestHarness } from 'wrangler';
+import { createTestHarness } from './fixtures/test-harness.js';
 import { writeStorageAcceptance, checkStorageAcceptance } from './fixtures/storage-acceptance.js';
 const repository=fileURLToPath(new URL('../../../',import.meta.url));
 it('proves authorized R2 CRUD, signed access, cancellation and streamed transfers in actual workerd',async()=>{

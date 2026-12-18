@@ -9,7 +9,7 @@ import { once } from 'node:events';
 import { promisify } from 'node:util';
 import { createApp } from '@cossackframework/scaffold';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { createTestHarness } from 'wrangler';
+import { createTestHarness } from './fixtures/test-harness.js';
 import { writeSessionConcurrencyAcceptance, checkSessionConcurrency } from './fixtures/session-concurrency-acceptance.js';
 
 const repository=fileURLToPath(new URL('../../../',import.meta.url));const execute=promisify(execFile);
