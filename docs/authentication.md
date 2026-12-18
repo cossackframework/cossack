@@ -377,5 +377,11 @@ shared caches do not store personalized HTML.
 The auth recipe stores login sessions and one-use tokens in the `sessions`
 table. Its `kind` column names the purpose (`auth`, `password_reset`, `verify`,
 `magic`, `oauth_state`, `data`). Login accepts only `kind = 'auth'` rows, and
-password reset only `kind = 'password_reset'` rows. A reset consumes the token
-once and revokes the user's existing sessions.
+password reset only `kind = 'password_reset'` rows. An invitation is a reset link
+that lives seven days.
+
+A link's token (reset, invitation, confirmation, sign-in) is kept as its hash: the
+row's `id` is `<kind>:<SHA-256 of the token>`, so someone who reads the table, a
+backup or an export cannot use a row as a link. The link is spent in one conditional
+delete: two requests with the same link cannot both use it. A reset revokes the
+user's existing sessions.

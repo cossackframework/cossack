@@ -559,8 +559,9 @@ export function linkOrigin(): string | null {
 }
 
 
-// A link's token is kept as its hash, in the sessions table like reset tokens, with its own purpose.
-type LinkKind = Extract<SessionKind, 'verify' | 'magic'>;
+// A link's token is kept as its hash, in the sessions table under its own kind: the row's ID is
+// `<kind>:<sha256 of the token>`, so a row read from the database opens nothing.
+type LinkKind = Extract<SessionKind, 'verify' | 'magic' | 'password_reset'>;
 const LINK_TOKEN = /^[A-Za-z0-9_-]{20,128}$/;
 /** How long a confirmation link lives. */
 const VERIFICATION_TTL_MS = 48 * 60 * 60_000;
@@ -762,42 +763,19 @@ export async function updateUserProfile(userId: string, patch: ProfileUpdate): P
   });
 }
 
-// --- Password reset (uses the sessions table for tokens) -------------------
-function randomToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+// --- Password reset (a link, like confirmation and sign-in links) ----------
+/** How long a reset link lives. */
+const RESET_TTL_MS = 60 * 60_000;
+/** How long an invitation, which is a reset link, lives. */
+const INVITATION_TTL_MS = 7 * 24 * 60 * 60_000;
 
-async function createPasswordResetToken(email: string, ttlMs = 60 * 60 * 1000): Promise<string | null> {
+/** A reset link's token for the account with this email, or null when there is none. */
+async function createPasswordResetToken(email: string, ttlMs = RESET_TTL_MS): Promise<string | null> {
   const user = await User.findOne({ where: { email } });
   if (!user) return null; // do NOT leak whether the email exists
-  // A secret: 256 random bits, never a UUIDv7, whose time part is readable and leaves 74 random bits.
-  const token = randomToken();
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + ttlMs); // one hour, or an invitation's seven days
-  await Session.insert({
-    id: token,
-    userId: user.id,
-    data: null,
-    expiresAt,
-    createdAt: now,
-    kind: 'password_reset',
-    meta: null,
-    location: null,
-    userAgent: null,
-    ipAddress: null,
-  });
-  return token;
+  return createLink('password_reset', user.id, ttlMs);
 }
 
-async function consumePasswordResetToken(token: string): Promise<string | null> {
-  const row = await Session.findOne({
-    where: { id: token, expiresAt: MoreThan(new Date()) },
-  });
-  if (!row || row.kind !== 'password_reset') return null;
-  const deleted = await Session.delete({ id: token, expiresAt: MoreThan(new Date()) });
-  return deleted.meta.rowsAffected === 1 ? row.userId : null;
-}
 // --- Second factors ----------------------------------------------------------
 /** This store keeps authenticator apps, recovery codes and passkeys (src/services/security.ts). */
 export const twoFactorAvailable = true;
@@ -1169,7 +1147,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
 
 export async function resetPassword(token: string, newPassword: string): Promise<boolean> {
   return accountByToken(() => accounts(async () => {
-  const userId = await consumePasswordResetToken(token);
+  const userId = await takeLink('password_reset', token);
   if (!userId) return false;
   const passwordHash = await hashPassword(newPassword);
   await User.update({ id: userId }, { passwordHash });
@@ -1605,7 +1583,7 @@ export async function issueTenantHandoff(c: Context, host: string, state: string
   if (!tenant || tenant.status !== 'active') return { error: 'There is no such site.', status: 404 as const };
   const member = await TenantMember.exists({ tenantId: tenant.id, userId: user.id });
   if (!member && !user.networkAdmin) return { error: `This account is not a member of ${tenant.name}.`, status: 403 as const };
-  const code = randomToken();
+  const code = security.randomToken(32);
   await TenantHandoff.delete({ expiresAt: LessThan(new Date()) });
   await TenantHandoff.insert({ id: await handoffId(code), sessionId, userId: user.id, tenantId: tenant.id, expiresAt: new Date(Date.now() + HANDOFF_MS) });
   // The tenant's host, with the scheme and port of this request.
@@ -1700,7 +1678,7 @@ export async function sendInvitation(userId: string): Promise<boolean> {
   return accountOf(userId, async () => {
   const [user, mail, origin] = [await User.findOne({ where: { id: userId } }), mailer(), linkOrigin()];
   if (!user || !mail || !origin) return false;
-  const token = await createPasswordResetToken(user.email, 7 * 24 * 60 * 60 * 1000);
+  const token = await createPasswordResetToken(user.email, INVITATION_TTL_MS);
   if (!token) return false;
   const title = currentTenant()?.name ?? await siteName().catch(() => '');
   await mail.send({ kind: 'invitation', to: user.email, subject: `You are invited to ${title || 'the site'}`,
@@ -1748,7 +1726,7 @@ export async function recoverAccount(code: unknown, email: unknown, clearSecondF
   console.warn(`[Cossack Auth] recovery mode made a reset link for ${user.id}${clearSecondFactors ? ' and removed its second factors' : ''}`);
   await mailer()?.send({ to: user.email, subject: 'A password reset link was made for your account',
     text: `Someone with access to the site's settings used recovery mode to make a password reset link for your account${clearSecondFactors ? ', and removed its second factors' : ''}. If this was not you or your administrator, tell the site's owner.` }).catch(() => undefined);
-  return { email: user.email, resetUrl: `${origin}/auth/reset-password?token=${token}`, expiresAt: Date.now() + 60 * 60 * 1000, secondFactorsCleared: clearSecondFactors };
+  return { email: user.email, resetUrl: `${origin}/auth/reset-password?token=${token}`, expiresAt: Date.now() + RESET_TTL_MS, secondFactorsCleared: clearSecondFactors };
   }), { error: 'Recover a main account on the main host.', status: 400 as const });
 }
 
