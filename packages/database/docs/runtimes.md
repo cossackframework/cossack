@@ -94,7 +94,7 @@ your own `types` option to keep different parsers.
 Turso (choose the client matching the connection):
 
 ```sh
-pnpm add @tursodatabase/database   # embedded SQLite / Desktop
+pnpm add @tursodatabase/database   # embedded SQLite
 pnpm add @tursodatabase/serverless # remote Turso
 ```
 

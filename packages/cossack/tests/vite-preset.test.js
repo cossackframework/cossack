@@ -63,8 +63,8 @@ describe('cossack/vite preset', () => {
     expect(config.server.watch.ignored).toEqual(['**/.wrangler/**', '**/storage/**', '**/.cossack/*-pending/**']);
   });
 
-  it('gives the build what the recorded features need from the runtime, for the web and for Desktop', async () => {
-    const root = await project({ adapter: 'node', preset: 'database', features: ['desktop'] });
+  it('gives the build what the recorded features need from the runtime', async () => {
+    const root = await project({ adapter: 'node', preset: 'database' });
     const source = { file: 'package.json' };
     const web = await configOf(root);
     expect(names(web)).toContain('cossackNode');
@@ -73,13 +73,6 @@ describe('cossack/vite preset', () => {
     expect(web.environments.ssr.resolve.noExternal).toEqual(expect.arrayContaining(['hono', 'css-tree']));
     expect(web.environments.ssr.optimizeDeps.include).toContain('@cossackframework/database');
     expect(web.environments.ssr.build.sourcemap).toBe(true);
-
-    const desktop = await configOf(root, {}, { mode: 'desktop', command: 'build' });
-    expect(names(desktop)).not.toContain('cossackNode');
-    expect(plugin(desktop, 'cossackPages').options.capabilities).toEqual({ runtime: 'desktop', requirements: [
-      { feature: 'database/sqlite', source, requires: { filesystem: true } }, { feature: 'desktop', source, requires: { filesystem: true } }] });
-    expect(desktop.environments.ssr.resolve).toEqual({ external: ['electron'], noExternal: true });
-    expect(desktop.environments.ssr.build.sourcemap).toBe(false);
     // A project can state other capabilities; they are merged with the recorded ones.
     const stated = await configOf(root, { pages: { capabilities: { bindings: [], runtime: 'cloudflare' } } });
     expect(plugin(stated, 'cossackPages').options.capabilities).toMatchObject({ bindings: [], runtime: 'cloudflare', requirements: [expect.objectContaining({ feature: 'database/sqlite' })] });
@@ -142,7 +135,7 @@ describe('cossack/vite preset', () => {
     expect(build.config({ name: 'app' })).toEqual({ vars: { ROMEDB_URL: 'http://127.0.0.1:1', ROMEDB_TOKEN: 'project', PART: '1' }, exports: { PluginBridge: { type: 'worker-entrypoint' } }, compatibility_flags: ['a', 'b'] });
   });
 
-  it('bundles every entry of core and the renderer for the development server, and neither for a build or Desktop', async () => {
+  it('bundles every entry of core and the renderer for the development server, and neither for a build', async () => {
     const root = await project({ adapter: 'cloudflare' });
     await install(root, '@cossackframework/core', { 'package.json': { name: '@cossackframework/core', exports: {
       '.': './dist/index.js', './hooks': './dist/hooks/index.js', './package.json': './package.json', './theme/*': './dist/theme/*.css' } } });
@@ -155,13 +148,9 @@ describe('cossack/vite preset', () => {
     expect(serve.optimizeDeps.include).toEqual(expect.arrayContaining(entries));
     expect(serve.optimizeDeps.exclude).toBeUndefined();
     expect(serve.dev).toEqual({ preTransformRequests: true });
-    for (const env of [{ mode: 'production', command: 'build' }, { mode: 'desktop', command: 'serve' }]) {
-      const environment = (await configOf(root, {}, env)).environments.ssr;
-      if (env.mode === 'desktop') expect(environment.dev).toBeUndefined();
-      const other = environment.optimizeDeps;
-      expect(other.exclude).toEqual(['@cossackframework/core', '@cossackframework/renderer']);
-      for (const entry of entries) expect(other.include).not.toContain(entry);
-    }
+    const built = (await configOf(root)).environments.ssr.optimizeDeps;
+    expect(built.exclude).toEqual(['@cossackframework/core', '@cossackframework/renderer']);
+    for (const entry of entries) expect(built.include).not.toContain(entry);
   });
 
   it('adds the part of a mounted package: its plugins, its options and its configuration', async () => {

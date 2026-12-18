@@ -208,6 +208,11 @@ the value from `event.currentTarget` or `event.target`.
   password sign-in does.
 - `authMethods: ['magic-link']` signs in without passwords
   ([Sign-in links](./authentication.md#sign-in-links)).
+- Cossack no longer has a Desktop target. `@cossackframework/desktop`, the `desktop` feature
+  and `isDesktop` are removed. If `package.json#cossack.features` lists `desktop`, run
+  `pnpm cossack remove desktop` before you upgrade. It removes the Electron entry, the Forge
+  configuration and their dependencies, and keeps the web application. To continue with a
+  Desktop application, stay on 0.9.8.
 
 ### Changes in 0.9.8
 
@@ -267,9 +272,6 @@ item).
 - `createAuth({ sessionFailure: 'fail' })` fails the request when the session read throws,
   instead of continuing without a user
   ([Authentication](./authentication.md#when-the-session-read-fails)).
-- Desktop: the scope of `@cossackframework/desktop` is fixed, and Electron stays as its
-  runtime. [Desktop](./desktop.md#when-to-use-desktop) says when to use the target and what
-  to use in its place.
 
 ### Changes in 0.9.5
 

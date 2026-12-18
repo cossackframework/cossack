@@ -37,26 +37,26 @@ function detectChange(filename, missingBase = false, eventName = 'pull_request')
 
 it.each(['pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json', '.github/workflows/e2e-tests.yml'])(
   'runs optional acceptance for shared changes in %s', filename => {
-    expect(detectChange(filename)).toEqual({ desktop: 'true', generated_app: 'true', studio: 'true' });
+    expect(detectChange(filename)).toEqual({ generated_app: 'true', studio: 'true' });
   },
 );
 
 it.each(['packages/renderer/src/css.ts', 'packages/database/src/index.ts', 'packages/framework/src/client.ts'])(
   'runs Studio when an upstream dependency changes: %s', filename => {
-    expect(detectChange(filename)).toEqual({ desktop: 'false', generated_app: 'true', studio: 'true' });
+    expect(detectChange(filename)).toEqual({ generated_app: 'true', studio: 'true' });
   },
 );
 
 it('skips optional suites for unrelated docs and runs them when the base is unavailable', () => {
-  expect(detectChange('README.md')).toEqual({ desktop: 'false', generated_app: 'false', studio: 'false' });
-  expect(detectChange('README.md', false, 'push')).toEqual({ desktop: 'false', generated_app: 'false', studio: 'false' });
-  expect(detectChange('README.md', true)).toEqual({ desktop: 'true', generated_app: 'true', studio: 'true' });
+  expect(detectChange('README.md')).toEqual({ generated_app: 'false', studio: 'false' });
+  expect(detectChange('README.md', false, 'push')).toEqual({ generated_app: 'false', studio: 'false' });
+  expect(detectChange('README.md', true)).toEqual({ generated_app: 'true', studio: 'true' });
 });
 
 it.each(['release', 'workflow_dispatch'])('runs every optional suite when called for %s', eventName => {
   // publish.yml calls this workflow; the caller's event reaches the step.
   expect(workflow.on).toHaveProperty('workflow_call');
-  expect(detectChange('README.md', false, eventName)).toEqual({ desktop: 'true', generated_app: 'true', studio: 'true' });
+  expect(detectChange('README.md', false, eventName)).toEqual({ generated_app: 'true', studio: 'true' });
 });
 
 it('pins the runner, installs only Chromium and uploads existing reports after test failures', () => {

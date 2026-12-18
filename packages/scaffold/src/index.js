@@ -399,26 +399,6 @@ const EXAMPLE_PATHS = new Set([
   'src/pages/(public)/index.ts',
   'src/pages/(public)/layout.ts',
 ]);
-const DESKTOP_PATHS = new Set([
-  'patches/appdmg@0.6.6.patch',
-  'src/desktop/index.ts',
-  'forge.config.ts',
-  'desktop-assets/icon.icns',
-  'desktop-assets/icon.ico',
-  'desktop-assets/linux.desktop.ejs',
-  'desktop-assets/icon-16.png',
-  'desktop-assets/icon-32.png',
-  'desktop-assets/icon-64.png',
-  'desktop-assets/icon-128.png',
-  'desktop-assets/icon-256.png',
-  'desktop-assets/icon-512.png',
-  'desktop-assets/tray-linux-22.png',
-  'desktop-assets/tray-linux-44.png',
-  'desktop-assets/tray-macosTemplate.png',
-  'desktop-assets/tray-macosTemplate@2x.png',
-  'desktop-assets/tray-windows-16.png',
-  'desktop-assets/tray-windows-32.png',
-]);
 
 function capabilityFor(rel, recipe) {
   if (rel === '.github/workflows/preview.yml') return recipe.adapter === 'cloudflare' ? 'base' : null;
@@ -450,7 +430,6 @@ function capabilityFor(rel, recipe) {
     if (paths.includes(rel)) return recipe.resolvedFeatures.includes('dashboard') ? 'dashboard' : null;
   }
   if (EXAMPLE_PATHS.has(rel)) return recipe.resolvedFeatures.includes('examples') ? 'examples' : null;
-  if (DESKTOP_PATHS.has(rel)) return recipe.resolvedFeatures.includes('desktop') ? 'desktop' : null;
   return null;
 }
 
@@ -652,9 +631,6 @@ function packageJson(recipe, projectName) {
     dependencies['@hono/node-server'] = dependencyVersion('@hono/node-server');
     dependencies.ws = dependencyVersion('ws');
   }
-  if (recipe.resolvedFeatures.includes('desktop')) {
-    dependencies['@cossackframework/desktop'] = `^${templateVersion}`;
-  }
   const devDependencies = {
     '@cossackframework/typescript-plugin': `^${templateVersion}`,
     '@types/node': dependencyVersion('@types/node'),
@@ -666,16 +642,6 @@ function packageJson(recipe, projectName) {
     vite: dependencyVersion('vite'),
     vitest: dependencyVersion('vitest'),
   };
-  if (recipe.resolvedFeatures.includes('desktop')) {
-    devDependencies.electron = dependencyVersion('electron');
-    for (const name of [
-      '@electron-forge/cli',
-      '@electron-forge/maker-deb',
-      '@electron-forge/maker-dmg',
-      '@electron-forge/maker-wix',
-      '@electron-forge/shared-types',
-    ]) devDependencies[name] = dependencyVersion(name);
-  }
   if (recipe.resolvedFeatures.includes('studio')) {
     devDependencies['@cossackframework/studio'] = `^${templateVersion}`;
   }
@@ -711,13 +677,6 @@ function packageJson(recipe, projectName) {
   scripts.typecheck = 'cossack typecheck';
   scripts['check:templates'] = 'cossack check templates';
   scripts.format = 'prettier --write "src/**/*.ts"';
-  if (recipe.resolvedFeatures.includes('desktop')) {
-    scripts['build:desktop'] = 'vite build && vite build --mode desktop --ssr src/desktop/index.ts --outDir dist/desktop --minify false';
-    scripts['desktop:dev'] = 'cossack-desktop';
-    scripts['desktop:package'] = 'pnpm run build:desktop && electron-forge package';
-    scripts['desktop:make'] = 'pnpm run build:desktop && electron-forge make';
-    scripts['desktop:build'] = 'pnpm run desktop:make';
-  }
   if (recipe.resolvedFeatures.includes('database')) {
     scripts.migrate = recipe.adapter === 'node'
       ? 'node --env-file-if-exists=.env ./node_modules/cossack/bin/cossack.js migration up'
@@ -731,39 +690,18 @@ function packageJson(recipe, projectName) {
     name: projectName,
     version: '0.1.0',
     type: 'module',
-    ...(recipe.resolvedFeatures.includes('desktop') ? { engines: { node: '>=22' } } : {}),
     description: 'The Borderless TypeScript Framework',
     // The packages whose pages the application mounts (specs/package-routes.md).
     cossack: { runtime: recipe.adapter, ...(recipe.resolvedFeatures.includes('cms') ? { packages: [CMS_PACKAGE] } : mountsDashboard(recipe) ? { packages: [DASHBOARD_PACKAGE] } : {}), ...recipeRecord(recipe) },
     scripts,
     dependencies,
     devDependencies,
-    ...(recipe.resolvedFeatures.includes('desktop') ? { main: 'dist/desktop/index.js' } : {}),
   }, null, 2) + '\n';
 }
 
-function pnpmWorkspace(recipe) {
-  // Forge's packager and native makers use these transitive packages during
-  // installation. pnpm requires each build script to be approved explicitly.
-  const desktopBuilds = [
-    '@bitdisaster/exe-icon-extractor',
-    'electron',
-    'fs-xattr',
-    'macos-alias',
-  ];
-  const builds = [
-    ...(recipe.resolvedFeatures.includes('desktop') ? desktopBuilds : []),
-    'esbuild',
-    'sharp',
-    'workerd',
-  ];
-  const overrides = recipe.resolvedFeatures.includes('desktop')
-    // appdmg's callback API needs a compatibility patch for image-size 2.
-    // Key the patch by range: generated apps have no lockfile, and an exact
-    // key fails with ERR_PNPM_UNUSED_PATCH once maker-dmg resolves 0.6.7.
-    ? `\n\noverrides:\n  '@electron/rebuild': ${dependencyVersion('@electron/rebuild')}\n  'image-size@<2.0.3': 2.0.4\n\npatchedDependencies:\n  appdmg@^0.6.6: patches/appdmg@0.6.6.patch\n`
-    : '\n';
-  return `${recipe.resolvedFeatures.includes('desktop') ? 'nodeLinker: hoisted\n\n' : ''}allowBuilds:\n${builds.map((name) => `  ${name.startsWith('@') ? `'${name}'` : name}: true`).join('\n')}${overrides}`;
+function pnpmWorkspace() {
+  // pnpm requires each dependency's build script to be approved explicitly.
+  return `allowBuilds:\n${['esbuild', 'sharp', 'workerd'].map(name => `  ${name}: true`).join('\n')}\n`;
 }
 
 /**
@@ -1327,145 +1265,6 @@ export const { app, createEnv, env } = await nodeApplication({
 `;
 }
 
-function desktopIdentifier(projectName) {
-  const slug = path.basename(projectName)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return `dev.cossack.${slug || 'app'}`;
-}
-
-function desktopEntry(projectName) {
-  return `import { app as electronApp, configureDesktopClose, createDesktopApp, electronRuntimeAdapter } from '@cossackframework/desktop';
-import { createApp } from '@cossackframework/framework/router';
-import { fileURLToPath } from 'node:url';
-import { App } from '../App';
-import { template } from '../root';
-
-// Decide here which variables become application bindings. desktop:dev calls
-// createEnv with the .env files and process variables; production uses env.
-export function createEnv(variables: Record<string, string | undefined> = process.env): Record<string, unknown> {
-  return { ...variables };
-}
-export const env: Record<string, unknown> = import.meta.env.DEV ? {} : createEnv();
-export const frameworkApp = createApp({
-  AppComponent: App,
-  htmlTemplate: template,
-  runtimeAdapter: electronRuntimeAdapter,
-});
-
-export async function startDesktop(createApplication = createDesktopApp) {
-  const desktop = await createApplication({
-    identifier: ${JSON.stringify(desktopIdentifier(projectName))},
-    productName: ${JSON.stringify(projectName)},
-    assetsRoot: fileURLToPath(new URL('../client/', import.meta.url)),
-    env,
-    fetch: (request, requestEnv) => frameworkApp.fetch(request, requestEnv),
-    window: {
-      title: ${JSON.stringify(projectName)},
-      icon: fileURLToPath(new URL('../../desktop-assets/icon-256.png', import.meta.url)),
-    },
-  });
-  configureDesktopClose({
-    window: desktop.mainWindow,
-    behavior: 'quit',
-    onQuit: () => desktop.quit(),
-  });
-  return desktop;
-}
-
-if (!import.meta.env.DEV) void startDesktop().catch((error) => {
-  console.error('Cossack Desktop failed to start.', error);
-  electronApp.exit(1);
-});
-`;
-}
-
-function forgeConfiguration(projectName) {
-  const identifier = desktopIdentifier(projectName);
-  const executableName = identifier.slice('dev.cossack.'.length);
-  const name = JSON.stringify(projectName);
-  const description = JSON.stringify(`${projectName} desktop application`);
-  const bin = JSON.stringify(executableName);
-  const bundleId = JSON.stringify(identifier);
-  return `import path from 'node:path';
-import { MakerDeb } from '@electron-forge/maker-deb';
-import { MakerDMG } from '@electron-forge/maker-dmg';
-import { MakerWix } from '@electron-forge/maker-wix';
-import type { ForgeConfig } from '@electron-forge/shared-types';
-
-const config: ForgeConfig = {
-  packagerConfig: {
-    asar: true,
-    prune: false,
-    // Package only runtime artifacts; never copy project secrets or web-server output.
-    ignore: (file) => file !== '' && !/^\\/(?:package\\.json$|dist$|dist\\/(?:client|desktop)(?:\\/|$)|desktop-assets(?:\\/|$))/.test(file),
-    name: ${name},
-    executableName: ${bin},
-    appBundleId: ${bundleId},
-    appCategoryType: 'public.app-category.developer-tools',
-    icon: process.platform === 'darwin'
-      ? 'desktop-assets/icon.icns'
-      : process.platform === 'win32'
-        ? 'desktop-assets/icon.ico'
-        : 'desktop-assets/icon-512.png',
-    ...(process.env.APPLE_IDENTITY ? { osxSign: { identity: process.env.APPLE_IDENTITY } } : {}),
-    ...(process.env.APPLE_ID && process.env.APPLE_PASSWORD && process.env.APPLE_TEAM_ID ? {
-      osxNotarize: {
-        appleId: process.env.APPLE_ID,
-        appleIdPassword: process.env.APPLE_PASSWORD,
-        teamId: process.env.APPLE_TEAM_ID,
-      },
-    } : {}),
-  },
-  makers: [
-    new MakerDeb({
-      options: {
-        name: ${bin},
-        productName: ${name},
-        genericName: ${name},
-        description: ${description},
-        bin: ${bin},
-        maintainer: 'Cossack Framework <maintainers@cossack.dev>',
-        homepage: 'https://cossack.dev',
-        desktopTemplate: path.resolve('desktop-assets/linux.desktop.ejs'),
-        icon: 'desktop-assets/icon-512.png',
-        categories: ['Utility'],
-        section: 'utils',
-      },
-    }),
-    new MakerWix({
-      name: ${name},
-      manufacturer: 'Cossack Framework',
-      appUserModelId: ${bundleId},
-      icon: 'desktop-assets/icon.ico',
-      exe: ${JSON.stringify(`${executableName}.exe`)},
-    }),
-    new MakerDMG({
-      name: ${name},
-      format: 'ULFO',
-    }),
-  ],
-};
-
-export default config;
-`;
-}
-
-function linuxDesktopTemplate(projectName) {
-  return `[Desktop Entry]
-Name=<%= productName %>
-Comment=<%= description %>
-GenericName=<%= genericName %>
-Exec=<%= name %> --ozone-platform=x11 %U
-Icon=<%= name %>
-Type=Application
-StartupNotify=true
-StartupWMClass=${desktopIdentifier(projectName)}
-Categories=<%= categories.join(';') %>;
-`;
-}
-
 function blankSeeder() {
   return `import { defineSeeder } from '@cossackframework/database';
 
@@ -1750,7 +1549,7 @@ export async function renderRecipe(recipe, options = {}) {
     capability: 'base',
   });
   files.set('pnpm-workspace.yaml', {
-    content: text(pnpmWorkspace(recipe)),
+    content: text(pnpmWorkspace()),
     capability: 'base',
   });
   files.set('tsconfig.json', {
@@ -1875,20 +1674,6 @@ export { RomeDBPendingWrites } from '@cossackframework/romedb/cloudflare';`)) })
       const entry = files.get('src/index.ts');
       files.set('src/index.ts', { ...entry, content: text(patchCmsWorkerEntry(entry.content.toString('utf8'), { schedules: recipe.resolvedFeatures.includes('schedules') })) });
     }
-  }
-  if (recipe.resolvedFeatures.includes('desktop')) {
-    files.set('src/desktop/index.ts', {
-      content: text(desktopEntry(options.projectName ?? 'my-cossack-app')),
-      capability: 'desktop',
-    });
-    files.set('forge.config.ts', {
-      content: text(forgeConfiguration(options.projectName ?? 'my-cossack-app')),
-      capability: 'desktop',
-    });
-    files.set('desktop-assets/linux.desktop.ejs', {
-      content: text(linuxDesktopTemplate(options.projectName ?? 'my-cossack-app')),
-      capability: 'desktop',
-    });
   }
   if (recipe.adapter === 'node') {
     const projectName = options.projectName ?? 'my-cossack-app';

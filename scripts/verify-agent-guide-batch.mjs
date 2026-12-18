@@ -40,7 +40,7 @@ require('node:module').syncBuiltinESMExports();
     assert.equal(catalog.ok, true);
     const files = [], selected = [];
     let totalGuides = 0, totalExamples = 0;
-    for (const pkg of catalog.data.packages.filter(item => item.installed && item.name !== '@cossackframework/desktop' && item.name !== 'cossack' && item.name !== '@cossackframework/solar-icons')) {
+    for (const pkg of catalog.data.packages.filter(item => item.installed && item.name !== 'cossack' && item.name !== '@cossackframework/solar-icons')) {
       assert.equal(pkg.guidance.status, 'available', `${pkg.name} guidance ${JSON.stringify(pkg.guidance)}`);
       assert.equal(pkg.guidance.version, pkg.version);
       assert.equal(pkg.guidance.exampleExecution, 'not-performed');

@@ -74,15 +74,4 @@ describe('generated files escape the project name', () => {
     expect(config.workflows[0].name).toBe(`${name}-approval`);
     expect(config.vars.JOB_NAMESPACE).toBe(`${name}-jobs-default`);
   });
-
-  it('keeps desktop TypeScript entries syntactically valid', async () => {
-    const recipe = resolveRecipe({ adapter: 'node', preset: 'minimal', features: 'desktop' });
-    const files = await renderRecipe(recipe, { projectName: name });
-    for (const [file, entry] of files) {
-      if (!/desktop|forge/.test(file) || !/\.ts$/.test(file)) continue;
-      const text = entry.content.toString('utf8');
-      expect(syntaxErrors(file, text), file).toEqual([]);
-      if (text.includes('productName')) expect(text).toContain(JSON.stringify(name));
-    }
-  });
 });

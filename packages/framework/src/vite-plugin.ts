@@ -310,16 +310,15 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       // (a page then read `config()` from a second, empty copy of the framework's config
       // module, in an installed project). Every page and layout is an entry of the scan, so
       // their dependencies are in the first bundle. Each is a file path, written as a glob.
-      const scanEntries = env.command === 'serve' && env.mode !== 'desktop' && options.deferPages !== false
+      const scanEntries = env.command === 'serve' && options.deferPages !== false
         ? scanEntryFiles(root, markdownEnabled) : [];
       const devServer = {
         // CORS is the application's (src/config/cors.ts), in development as in production.
         // Vite's own CORS runs ahead of the application and answers every preflight itself, for
         // localhost origins only: an origin in CORS_ORIGINS never reached the application.
         // Turned off, Vite's own files carry no CORS headers, so another origin cannot read
-        // them. A project that sets `server.cors` keeps its setting, and Desktop, whose window
-        // loads its assets across origins, keeps Vite's default.
-        ...(env.command === 'serve' && env.mode !== 'desktop' && userConfig.server?.cors === undefined ? { cors: false } : {}),
+        // them. A project that sets `server.cors` keeps its setting.
+        ...(env.command === 'serve' && userConfig.server?.cors === undefined ? { cors: false } : {}),
         ...(linkedRoots.length && env.command === 'serve' ? { fs: { allow: [searchForWorkspaceRoot(root), ...linkedRoots] } } : {}),
       };
       return {

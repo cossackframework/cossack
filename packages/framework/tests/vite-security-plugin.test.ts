@@ -2105,8 +2105,8 @@ export class Page extends Cossack {
 
   @Server()
   async showNativeMenu(x, y) {
-    const { Menu } = await import('@cossackframework/desktop');
-    Menu.buildFromTemplate([]).popup({ window: this.env.COSSACK_DESKTOP.window, x, y });
+    const { Menu } = await import('server-only-menu');
+    Menu.buildFromTemplate([]).popup({ window: this.env.MENU_WINDOW, x, y });
   }
 
   render() { return html\`<main @contextmenu=\"\${this.openMenu}\"></main>\`; }
@@ -2114,7 +2114,7 @@ export class Page extends Cossack {
     const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
 
     expect(result).toContain("__cossack_proxies?.get('showNativeMenu')");
-    expect(result).not.toContain('@cossackframework/desktop');
+    expect(result).not.toContain('server-only-menu');
     expect(result).not.toContain('Menu.buildFromTemplate');
   });
 

@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
  * @cossackframework/test-utils are never published, so they are not listed.
  */
 export const COSSACK_PACKAGES = Object.freeze(['cossack', ...[
-  'core', 'renderer', 'framework', 'node-adapter', 'desktop', 'solar-icons', 'database', 'auth', 'scaffold', 'ui', 'studio',
+  'core', 'renderer', 'framework', 'node-adapter', 'solar-icons', 'database', 'auth', 'scaffold', 'ui', 'studio',
   'typescript-plugin', 'romedb', 'cms', 'dashboard',
 ].map(name => '@cossackframework/' + name)]);
 

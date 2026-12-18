@@ -72,7 +72,7 @@ Some Node and Workers adapters require an optional peer driver:
 # Install only what the application uses.
 pnpm add pg
 pnpm add mysql2
-pnpm add @tursodatabase/database   # embedded SQLite / Desktop
+pnpm add @tursodatabase/database   # embedded SQLite
 pnpm add @tursodatabase/serverless # remote Turso / edge runtimes
 pnpm add better-sqlite3
 ```

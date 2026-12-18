@@ -44,7 +44,6 @@ Libraries never import `framework` or any application. Detailed design lives in 
 | `cms` | Served CMS on RomeDB, a library plus `packages/cms/app` ([cms-served-app](cms-served-app.md), [cms-package-app](cms-package-app.md), [cms-on-dashboard](cms-on-dashboard.md), [invariants](cms-invariants.md)). |
 | `ui` | shadcn-inspired components ([Native UI contracts](#native-ui-contracts)). |
 | `studio` | Local browser-based database inspector. |
-| `desktop` | Secure Electron runtime ([Desktop runtime boundary](#desktop-runtime-boundary)). |
 | `typescript-plugin` | TS language service plugin: `html` template diagnostics and completions. |
 | `scaffold` | Node-only recipe engine (above). |
 | `cossack` | The CLI; consumes `scaffold`. |
@@ -78,8 +77,7 @@ selection with its feature, target, and manifest source instead of discarding it
 
 The shared `CossackRuntimeAdapter` and `RuntimeWebSocketUpgrade` type contracts
 live in core. Framework re-exports them and owns transport policy enforcement.
-Desktop consumes core directly. It does not depend on framework to define
-an adapter.
+An adapter package depends on core only.
 
 The storage capability model lives at
 `@cossackframework/core/storage-capabilities`, also re-exported by framework.
@@ -517,73 +515,6 @@ conditional write or transaction.
 The compiler removes authorization metadata and dead private policy dependencies,
 including those used only by server read methods. Shared client helpers survive.
 Static core typed-decorator factory aliases use the same classification/stripping.
-
-## Desktop runtime boundary
-
-`@cossackframework/desktop` is the sole native application runtime. Its
-Electron main process serves renderer assets and framework SSR/RPC through the
-private `cossack://app` protocol and injects `ASSETS` plus a window-scoped
-`COSSACK_DESKTOP` binding. It is a side target independent of the Cloudflare
-or Node web adapter and supports HTTP page transport only.
-
-Managed windows share a Cossack-owned persistent Electron session. Before
-dispatch, the runtime makes sure that the native initiator origin and
-webContents ownership are correct. Then it removes private proof headers and
-supplies the framework's internal HTTPS
-origin. Renderer headers, referrers and query IDs cannot grant native access.
-The session's request hook is reserved to the runtime.
-
-Renderer code has no Electron client entry, preload bridge, Node integration,
-or generic IPC channel. Native calls run in bootstrap modules or server-only
-component methods. The Desktop package can use Node/Electron APIs. Core and
-shared library packages remain Web Standard compatible.
-
-### Desktop scope
-
-The Desktop package is a packaging target with a frozen scope. Accept fixes,
-security updates and Electron upgrades. Reject new native features, wrappers
-for Electron APIs that applications can call directly, and a second runtime.
-
-Electron stays. A Desktop application runs its JavaScript server in the
-application, so every shell ships a JavaScript runtime. A shell in Rust or Go
-replaces Chromium with another web engine and adds a process for Node. A test
-on 2026-11-29 ran `examples/desktop-counter` on both runtimes in one Ubuntu
-24.04 container without a GPU. The figures are medians of five runs, with
-memory as the proportional set size of the process tree.
-
-| Build | Startup | Memory |
-| --- | --- | --- |
-| Electron 43.8.4 | 718 ms | 299 MB |
-| Electron 43.8.4, `--disable-gpu` | 789 ms | 238 MB |
-| Tauri 2.13.0, Node 24 sidecar | 1563 ms | 382 MB |
-| Tauri 2.13.0, Node 24 sidecar, compositing off | 1301 ms | 258 MB |
-
-Windows and macOS were not measured. Reopen the runtime decision only with new
-measurements there. Native toolkits that do not render HTML (GPUI, Slint)
-cannot run a Cossack page and are out of scope.
-
-### Desktop Vite development boundary
-
-The Node CLI supervises one Electron child. A separate development entry runs
-Vite in Electron's main process, evaluates `frameworkApp` through its SSR module
-runner and invokes `startDesktop(factory)` once. Native bootstrap changes restart
-the child. Application source changes invalidate the SSR graph and reload managed
-windows. Configuration and root environment-file changes restart the child too.
-Module replacement resets in-memory state and cannot roll back external effects.
-
-An optional structural asset provider proxies transformed client assets to a
-loopback Vite middleware listener. This listener has no native application
-handler. SSR/RPC still enter through the private protocol's verified request
-ownership path. Custom asset 404 bodies are canceled before router fallback.
-The runner preserves the request-owned `ASSETS` and `COSSACK_DESKTOP` bindings.
-The Desktop library defines the application contract structurally. It does not
-import framework. Production Desktop modules do not import Vite.
-
-The SSR graph includes core/renderer/framework to retain development capture and
-one trace owner. Native response evidence uses the existing environment hot
-channel and shared storage. No renderer IPC bridge or Desktop trace schema is
-introduced. Malformed source can keep a development watcher alive, but module
-transformation still fails. Production capability checks remain strict.
 
 ## Request Lifecycle
 

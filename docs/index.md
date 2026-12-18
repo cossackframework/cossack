@@ -126,7 +126,6 @@ description: 'Documentation for getting started with Cossack and learning its fe
 - [Deployment](/docs/deployment.md)
 - [Cloudflare Resources](/docs/cloudflare-resources.md)
 - [Cloudflare Previews](/docs/cloudflare-previews.md)
-- [Desktop](/docs/desktop.md)
 - [Upgrading](/docs/upgrading.md)
 - [Framework Context](/docs/framework-context.md)
 - [Helpers](/docs/helpers.md)

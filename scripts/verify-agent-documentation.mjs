@@ -334,7 +334,7 @@ export default {
     // fall outside the installed CI gate's original curated runtime fixtures.
     const additional = Object.fromEntries(catalog.data.packages.filter(pkg => pkg.installed &&
       // Auth, RomeDB and the CMS publish TypeScript source; romedb-cms-guide-coverage.test.js type-checks their examples.
-      !['cossack', '@cossackframework/desktop', '@cossackframework/solar-icons', '@cossackframework/auth', '@cossackframework/romedb', '@cossackframework/cms'].includes(pkg.name))
+      !['cossack', '@cossackframework/solar-icons', '@cossackframework/auth', '@cossackframework/romedb', '@cossackframework/cms'].includes(pkg.name))
       .map(pkg => [pkg.name, pkg.guidance.guides.filter(guide => !testedGuides.has(pkg.name + ':' + guide.id)).map(guide => guide.id)])
       .filter(([, ids]) => ids.length));
     if (Object.keys(additional).length) await verifyAgentGuideBatch(projectDir, additional);

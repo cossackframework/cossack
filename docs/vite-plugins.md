@@ -71,7 +71,7 @@ project's win over the parts'.
 The development server does not import every page when it starts. It registers each route
 from its file path and imports a page's module with the first request, RPC call or realtime
 connection that names it. Layouts, 404 and error pages and Markdown pages are imported at the
-start. Builds and the Desktop target import every page, as before.
+start. A build imports every page.
 
 A page with an error therefore fails when it is first opened, not when the server starts:
 that page answers 500, the terminal prints the error, and the other pages keep working.
@@ -83,8 +83,8 @@ On Workers, the development server fetches the server's modules from Vite one at
 the preset keeps their number low:
 
 - Core and the renderer are bundled with the packages that import them, every entry in one
-  pass, so the application and the packages share one copy. A build and the Desktop target
-  keep them as separate modules.
+  pass, so the application and the packages share one copy. A build keeps them
+  as separate modules.
 - Vite transforms a module's imports ahead of the server asking for them.
 - Vite's own requests do not go through the Worker. With `run_worker_first` rules (the
   generated `["/*", "!/assets/*"]`, or `true`), the Cloudflare plugin sends every request to
@@ -135,8 +135,7 @@ local placeholder interface for it.
 Select a runtime in `cossackPages` to check page transports before a build emits
 bundles. Build checks and route inspection use the same source parser and
 capability model. Generated recipes enable this selection automatically, using
-Desktop in desktop mode and their web adapter otherwise. For Cloudflare, the
-plugin reads the project Wrangler configuration through its installed Wrangler
+their adapter. For Cloudflare, the plugin reads the project Wrangler configuration through its installed Wrangler
 parser, including selected-environment inheritance rules.
 
 ```ts
@@ -181,7 +180,7 @@ Optional `line` and `column` fields improve diagnostic locations. Missing bindin
 produce `COSSACK_CAPABILITY_BINDING_MISSING`. Unsupported requirements produce
 `COSSACK_CAPABILITY_UNSUPPORTED`. Requirements needing a separate integration
 produce `COSSACK_CAPABILITY_ADAPTER_REQUIRED`. For example, the built-in Node
-adapter does not dispatch scheduled handlers. Desktop supports HTTP transport only.
+adapter does not dispatch scheduled handlers.
 
 These checks do not validate remote resources or install adapters. Runtime selection is explicit. Cloudflare uses `capabilities.environment` or
 `CLOUDFLARE_ENV` to choose bindings. An unknown environment fails the build.
@@ -190,12 +189,11 @@ excerpts. Provide `bindings: ['COSSACK_SSE']` to override discovery for
 custom tooling. Pass names only, never values. Keep the names aligned with the
 environment being built.
 Unused provider-specific modules outside the route set do not make portable
-code unsupported. Generated recipes declare selected SQLite filesystem needs
-and, only for Desktop builds, native filesystem needs. Their diagnostic source is
-`package.json`, where the recipe is recorded. Unselected recipe defaults contribute no requirements.
+code unsupported. Generated recipes declare selected SQLite filesystem needs.
+Their diagnostic source is `package.json`, where the recipe is recorded. Unselected recipe defaults contribute no requirements.
 Generated D1/Hyperdrive recipes also declare `cloudflareBindings: ['DB']` or
 `['HYPERDRIVE']`. The shared model requires their names in the selected Cloudflare
-configuration and rejects them on process runtimes, including Desktop. The check
+configuration and rejects them on process runtimes. The check
 proves binding configuration presence, not remote resource readiness.
 Other feature requirements still need explicit declarations.
 `checkCapabilityRequirements` is exported from

@@ -1,9 +1,8 @@
-// Generated feature recipes: mutation/resource UI, database and Desktop targets,
+// Generated feature recipes: mutation/resource UI, database targets,
 // capability diagnostics, typed task commits and packaged application guidance.
 // Split from one file so the four groups run in parallel; shared helpers live in
 // fixtures/generated-app.js.
 import { writeTestUtilitiesAcceptance, checkTestUtilitiesAcceptance } from './fixtures/test-utils-acceptance.js';
-import { verifyDesktopTraceReaders } from './fixtures/desktop-trace-readers.js';
 import { writeAuthPrimitivesAcceptance, checkAuthPrimitives } from './fixtures/auth-primitives-acceptance.js';
 import { writeSessionDashboardAcceptance, checkSessionDashboard } from './fixtures/session-dashboard-acceptance.js';
 import { writeOldInputAcceptance, checkOldInputAcceptance } from './fixtures/old-input-acceptance.js';
@@ -36,19 +35,6 @@ import { writeNavigationOwnershipAcceptance, checkNavigationOwnershipBrowser } f
 import { cleanupRoots, project, sharedApps, run, cossack, typecheck, vite, assertPortableChunks, productionServer, repository, trackRoot } from './fixtures/generated-app.js';
 
 afterEach(cleanupRoots);
-
-it('builds the generated Node application Desktop side target with its HTTP boundary', async () => {
-  const root = await project('node', ['desktop']);
-  await vite(root, []);
-  await vite(root, ['--mode', 'desktop', '--ssr', 'src/desktop/index.ts', '--outDir', 'dist/desktop', '--minify', 'false']);
-  const output = await fs.readFile(path.join(root, 'dist/desktop/index.js'), 'utf8');
-  expect(output).toContain('electron');
-  await assertPortableChunks(path.join(root, 'dist/desktop'));
-  await fs.mkdir(path.join(root, 'src/pages/live'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/pages/live/index.ts'), `import { Cossack, Page } from '@cossackframework/core'; @Page({ transport: 'sse' }) export default class Live extends Cossack {}`);
-  await expect(vite(root, ['--mode', 'desktop', '--ssr', 'src/desktop/index.ts', '--outDir', 'dist/desktop', '--minify', 'false']))
-    .rejects.toThrow(/page transport requires transports on desktop/);
-}, 120000);
 
 it('runs generated mutation contracts and hydrated resource/mutation UI with failure recovery', async () => {
   const root = await project('node', ['resource', 'mutation']);
@@ -233,13 +219,6 @@ it('enforces selected database recipe requirements before compiling its modules'
   await fs.writeFile(file, config.replace('cossackApp({', "cossackApp({ pages: { capabilities: { bindings: [], runtime: 'cloudflare' } },"));
   await expect(vite(root, [])).rejects.toThrow(/package\.json: database\/sqlite requires filesystem on cloudflare/);
 }, 30000);
-it('rejects a generated Desktop target that retains a native Cloudflare database', async () => {
-  const root = await project('cloudflare', ['database']);
-  // Defense in depth for manually configured targets: ordinary scaffold
-  // planning already rejects adding Desktop to a native database recipe.
-  await expect(vite(root, ['--mode', 'desktop', '--ssr', 'src/desktop/index.ts', '--outDir', 'dist/desktop']))
-    .rejects.toThrow(/package\.json: database\/d1 requires cloudflareBindings on desktop/);
-}, 30000);
 
 it('returns source-bearing capability diagnostics from CLI create/add before unsupported recipes change files', async () => {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-recipe-plan-'));
@@ -252,26 +231,20 @@ it('returns source-bearing capability diagnostics from CLI create/add before uns
       expect(error.stderr).toBe('');
       const result = JSON.parse(error.stdout);
       expect(result).toMatchObject({ ok: false, diagnostics: [{ code: 'COSSACK_CAPABILITY_UNSUPPORTED',
-        message: expect.stringContaining('package.json: database/d1 requires cloudflareBindings on desktop') }] });
+        message: expect.stringContaining('package.json: workflows/cloudflare requires cloudflareBindings on node') }] });
       return;
     }
     throw new Error('Unsupported recipe unexpectedly passed');
   };
-  await rejected(parent, ['create', 'bad', '--adapter=cloudflare', '--preset=minimal', '--features=protected-route,desktop']);
+  await rejected(parent, ['create', 'bad', '--adapter=node', '--preset=minimal', '--features=protected-route,workflows']);
   expect(await fs.readdir(parent)).toEqual([]);
-  const root = await project('cloudflare', ['protected-route']);
+  const root = await project('node', ['protected-route']);
   const original = await fs.readFile(path.join(root, 'package.json'), 'utf8');
-  await rejected(root, ['add', 'desktop']);
+  await rejected(root, ['add', 'workflows']);
   expect(await fs.readFile(path.join(root, 'package.json'), 'utf8')).toBe(original);
-  await expect(fs.access(path.join(root, 'src/desktop/index.ts'))).rejects.toThrow();
+  await expect(fs.access(path.join(root, 'src/workflows'))).rejects.toThrow();
 }, 30000);
 
-it('builds a portable Cloudflare application Desktop target without the Workers Vite plugin', async () => {
-  const root = await project('cloudflare', ['desktop']);
-  await vite(root, ['--mode', 'desktop', '--ssr', 'src/desktop/index.ts', '--outDir', 'dist/desktop']);
-  await assertPortableChunks(path.join(root, 'dist/desktop'));
-  expect(await fs.readFile(path.join(root, 'dist/desktop/index.js'), 'utf8')).toContain('electron');
-}, 30000);
 it('builds the resource recipe and executes SSR, filtered reads, empty results, and failures through RPC', async () => {
   const root = await project('node', ['resource']);
   try { await promisify(execFile)('pnpm', ['exec', 'tsc', '--noEmit'], { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 }); }
@@ -404,30 +377,6 @@ it('gates typed task commits across rapid changes, sibling navigation and layout
     expect(errors).toEqual([]);
   } finally { await browser?.close(); await server.close(); }
 }, 120000);
-
-it.skipIf(process.env.COSSACK_DESKTOP_ACCEPTANCE!=='1')('executes a generated Desktop application in Electron with native RPC and persistence',async()=>{
-  const {writeDesktopRuntimeAcceptance,verifyDesktopRuntimeApplication}=await import('./fixtures/desktop-runtime-acceptance.js');
-  const root=await project('node',['desktop']);
-  await writeDesktopRuntimeAcceptance(root);
-  try{await promisify(execFile)('pnpm',['exec','tsc','--noEmit'],{cwd:root,timeout:30000});}
-  catch(error){throw new Error(`${error.stdout}\n${error.stderr}`);}
-  await vite(root,[]);
-  await vite(root,['--mode','desktop','--ssr','src/desktop/index.ts','--outDir','dist/desktop']);
-  await assertPortableChunks(path.join(root,'dist/desktop'));
-  await verifyDesktopRuntimeApplication(root);
-},120000);
-
-it.skipIf(process.env.COSSACK_DESKTOP_ACCEPTANCE!=='1').each([false,true])('executes Desktop development with the native Vite runner and shared traces (CLI: %s)',async launcher=>{
-  const {writeDesktopRuntimeAcceptance,verifyDesktopDevelopmentApplication}=await import('./fixtures/desktop-runtime-acceptance.js');
-  const root=await project('node',['desktop']);
-  await writeDesktopRuntimeAcceptance(root);
-  const config=path.join(root,'vite.config.ts');
-  const source=await fs.readFile(config,'utf8');
-  await fs.writeFile(config,source.replace('cossackApp({',`cossackApp({ pages: { developmentTraces: true }, plugins: [{name:'acceptance-fs',config:()=>({server:{fs:{allow:${JSON.stringify([repository,root])}}}})}],`));
-  await verifyDesktopDevelopmentApplication(root,{launcher,startupError:launcher,crash:launcher,
-    onRecorded: record => verifyDesktopTraceReaders(root,record,path.join(repository,'packages/cossack')),
-  });
-},120000);
 
 it.each(['cloudflare', 'node'])('executes packaged application guidance on %s', async runtime => {
   const root = await project(runtime);

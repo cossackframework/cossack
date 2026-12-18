@@ -75,57 +75,6 @@ afterEach(async () => {
 });
 
 describe('adapter switching', () => {
-  it('keeps the independent Electron Desktop target while switching web adapters', async () => {
-    const project = await create('cloudflare');
-    const added = await addFeature(project.projectDir, 'desktop', {
-      interactive: false,
-    });
-    expect(added.status).toBe('added');
-    await expect(fs.access(path.join(project.projectDir, 'src/desktop/index.ts'))).resolves.toBeUndefined();
-    await expect(fs.access(path.join(project.projectDir, 'forge.config.ts'))).resolves.toBeUndefined();
-    const switched = await switchAdapter(project.projectDir, 'node', { interactive: false });
-    expect(switched.status).toBe('changed');
-    await expect(fs.access(path.join(project.projectDir, 'src/desktop/index.ts'))).resolves.toBeUndefined();
-    expect(JSON.parse(await fs.readFile(path.join(project.projectDir, 'package.json'), 'utf8'))
-      .dependencies['@cossackframework/desktop']).toBeDefined();
-
-    const removed = await removeFeatureFromProject(project.projectDir, 'desktop', {
-      interactive: false,
-    });
-    expect(removed.status).toBe('removed');
-    await expect(fs.access(path.join(project.projectDir, 'src/desktop/index.ts'))).rejects.toThrow();
-    await expect(fs.access(path.join(project.projectDir, 'forge.config.ts'))).rejects.toThrow();
-    expect((await switchAdapter(project.projectDir, 'cloudflare', { interactive: false })).status)
-      .toBe('changed');
-  });
-
-  it('generates stable Desktop identifiers for direct creation, later addition, and unusual names', async () => {
-    const direct = await create('node', 'minimal', { features: 'desktop' });
-    expect(await fs.readFile(path.join(direct.projectDir, 'forge.config.ts'), 'utf8'))
-      .toContain('appBundleId: "dev.cossack.app"');
-
-    // New projects must use valid names; existing projects keep whatever
-    // directory name they have when a feature is added later.
-    const root = await temporaryDirectory();
-    const renamed = async (name, adapter) => {
-      const project = await createApp('app', { cwd: root, adapter, preset: 'minimal', interactive: false });
-      const target = path.join(root, name);
-      await fs.rename(project.projectDir, target);
-      await addFeature(target, 'desktop', { interactive: false });
-      return target;
-    };
-    const unusual = await renamed('My SUPER__App!!!', 'cloudflare');
-    const forge = await fs.readFile(path.join(unusual, 'forge.config.ts'), 'utf8');
-    expect(forge).toContain('appBundleId: "dev.cossack.my-super-app"');
-    expect(forge).toContain('name: "My SUPER__App!!!"');
-    expect(await fs.readFile(path.join(unusual, 'desktop-assets/linux.desktop.ejs'), 'utf8'))
-      .toContain('StartupWMClass=dev.cossack.my-super-app');
-
-    const fallback = await renamed('___', 'node');
-    expect(await fs.readFile(path.join(fallback, 'forge.config.ts'), 'utf8'))
-      .toContain('appBundleId: "dev.cossack.app"');
-  });
-
   it.each(['minimal', 'database', 'auth', 'full-stack'])(
     'matches direct Node creation for the %s recipe',
     async (preset) => {

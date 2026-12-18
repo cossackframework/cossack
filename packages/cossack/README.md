@@ -142,7 +142,7 @@ Available presets are `minimal`, `database`, `auth`, and `full-stack` (the
 default; with `--features cms` the default is `minimal`, because the CMS
 cannot be combined with `examples`).
 Composable features are `ui`, `database`, `studio`, `auth`, `dashboard`,
-`markdown`, `examples`, `desktop`, `resource`, `mutation`, `scoped-service`,
+`markdown`, `examples`, `resource`, `mutation`, `scoped-service`,
 `protected-route`, `jobs`, `turnstile`, `schedules`, `notifications`,
 `workflows`, and `cms`. `cossack add` installs missing prerequisites first: for example,
 `studio` requires `database`, `auth` requires `ui` and `database`, and

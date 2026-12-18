@@ -104,10 +104,10 @@ describe('Cossack Core: Server-Side', () => {
     const mockContext = { req: { param: vi.fn() } } as unknown as Context;
     await component.bootstrap({
       context: mockContext,
-      runtime: { adapter: 'node', platform: 'desktop' },
+      runtime: { adapter: 'node', platform: 'embedded' },
     });
 
-    expect(component.runtimePlatform()).toBe('desktop');
+    expect(component.runtimePlatform()).toBe('embedded');
   });
 
   it('should initialize state with default values', async () => {

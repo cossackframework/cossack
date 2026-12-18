@@ -133,11 +133,10 @@ export interface CossackOptions {
   Resources?: string;
 }
 
-export type CossackRuntimePlatform = 'web' | 'desktop';
-
 /** Runtime identity available to component server methods and hydrated clients. */
 export interface CossackRuntimeInfo extends Record<string, unknown> {
-  platform: CossackRuntimePlatform;
+  /** `web`, unless a custom runtime adapter names another platform. */
+  platform: string;
   adapter?: string;
 }
 

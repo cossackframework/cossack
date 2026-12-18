@@ -28,23 +28,23 @@ it('uses registry dependencies and excludes arbitrary recorded secrets', async (
     { name: 'auth', requires: ['ui', 'database'] },
   ]);
   expect(result.recipe.runtime).toBe('node');
-  expect(result.recipe.capabilityRequirements.web).toEqual([{ feature: 'database/sqlite', source: { file: 'package.json' }, requires: { filesystem: true } }]);
+  expect(result.recipe.capabilityRequirements).toEqual([{ feature: 'database/sqlite', source: { file: 'package.json' }, requires: { filesystem: true } }]);
   expect(JSON.stringify(result)).not.toContain('PRIVATE_VALUE');
 });
 it('rejects provider/runtime conflicts using the scaffold registry', async () => {
   await write({ schemaVersion: 3, runtime: 'node', explicitFeatures: ['database'], config: { database: 'd1' } });
   expect((await inspectScaffoldMetadata(root)).status).toBe('invalid');
 });
-it('keeps an older unsupported target recipe inspectable with a capability diagnostic', async () => {
-  await write({ schemaVersion: 3, runtime: 'cloudflare', explicitFeatures: ['database', 'desktop'],
-    config: { database: 'd1', appSecret: 'PRIVATE_VALUE' } });
+it('keeps a recorded recipe that its runtime does not support inspectable with a capability diagnostic', async () => {
+  await write({ schemaVersion: 3, runtime: 'node', explicitFeatures: ['database', 'workflows'],
+    config: { database: 'sqlite', appSecret: 'PRIVATE_VALUE' } });
   const result = await inspectScaffoldMetadata(root);
   expect(result.status).toBe('recorded');
-  expect(result.recipe.config.database).toBe('d1');
-  expect(result.recipe.features.map(feature => feature.name)).toEqual(['database', 'desktop']);
+  expect(result.recipe.config.database).toBe('sqlite');
+  expect(result.recipe.features.map(feature => feature.name)).toEqual(['database', 'workflows']);
   expect(result.diagnostics).toEqual([expect.objectContaining({
-    code: 'COSSACK_CAPABILITY_UNSUPPORTED', severity: 'error', target: 'desktop',
-    feature: 'database/d1', source: 'package.json',
+    code: 'COSSACK_CAPABILITY_UNSUPPORTED', severity: 'error',
+    feature: 'workflows/cloudflare', source: 'package.json',
   })]);
   expect(JSON.stringify(result)).not.toContain('PRIVATE_VALUE');
 });

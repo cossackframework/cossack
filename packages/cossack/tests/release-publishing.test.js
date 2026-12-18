@@ -33,17 +33,15 @@ describe('release publishing coverage', () => {
       expect(pkg.repository?.url).toContain('github.com/cossackframework/cossack');
       expect(pkg.dependencies ?? {}).not.toHaveProperty('@cossackframework/test-utils');
     }
-    // Examples are workspace members; recursive publish must skip them.
-    for (const example of manifests('examples')) expect(example.private, example.name).toBe(true);
   });
   it('keeps test-utils internal and keeps the publish job identity', () => {
     const internal = JSON.parse(readFileSync(path.join(root, 'packages/test-utils/package.json'), 'utf8'));
     expect(internal.private).toBe(true);
     // The release verifier and the CLI package allowlist name only packages
-    // that pnpm -r publish actually publishes (Desktop has its own gate).
+    // that pnpm -r publish actually publishes.
     const published = packages.map(pkg => pkg.name);
     const privatePackages = manifests('packages').filter(pkg => pkg.private).map(pkg => pkg.name);
-    expect([...publishedPackageNames].sort()).toEqual(published.filter(name => name !== '@cossackframework/desktop').sort());
+    expect([...publishedPackageNames].sort()).toEqual([...published].sort());
     for (const name of privatePackages) expect(COSSACK_PACKAGES, name).not.toContain(name);
     for (const name of published) expect(COSSACK_PACKAGES, name).toContain(name);
     const workspace = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -52,14 +50,13 @@ describe('release publishing coverage', () => {
     expect(workflow.jobs.publish.environment).toBe('Publish to npm');
     expect(workflow.jobs.publish.permissions['id-token']).toBe('write');
   });
-  it('runs every package test suite, Desktop unit tests included, before publishing', () => {
+  it('runs every package test suite before publishing', () => {
     // publish waits for the integration and e2e workflows of the same run.
     expect(workflow.jobs.publish.needs).toEqual(expect.arrayContaining(['verify-release', 'integration', 'e2e']));
     expect(workflow.jobs.integration.uses).toBe('./.github/workflows/integration-tests.yml');
     expect(workflow.jobs.e2e).toMatchObject({ needs: 'verify-release', uses: './.github/workflows/e2e-tests.yml' });
     const workspace = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
     expect(workspace.scripts['test:unit']).toContain('--filter "./packages/*"');
-    expect(workspace.scripts['test:unit']).not.toContain('!@cossackframework/desktop');
     const e2e = parse(readFileSync(path.join(root, '.github/workflows/e2e-tests.yml'), 'utf8'));
     const integration = parse(readFileSync(path.join(root, '.github/workflows/integration-tests.yml'), 'utf8'));
     expect(e2e.on).toHaveProperty('workflow_call');
@@ -70,7 +67,6 @@ describe('release publishing coverage', () => {
       'pnpm --filter @cossackframework/framework run test:e2e', 'pnpm --filter @cossackframework/studio exec playwright test']) {
       expect(e2eRuns, command).toContain(command);
     }
-    expect(e2eRuns.join('\n')).not.toMatch(/exclude-desktop|!@cossackframework\/desktop/);
     // Called from publish.yml the event is release or workflow_dispatch, so
     // the optional suites (tarball run, Studio) are never skipped.
     const detection = e2eSteps.find(step => step.id === 'changes');

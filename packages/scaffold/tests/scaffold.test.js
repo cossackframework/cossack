@@ -595,58 +595,6 @@ describe('composition', () => {
     }
   });
 
-  it('adds an Electron Desktop target beside every web adapter', async () => {
-    for (const adapter of ['cloudflare', 'node']) {
-      const target = resolveRecipe({ adapter, preset: 'minimal', features: 'desktop' });
-      const targetFiles = await renderRecipe(target, { projectName: `${adapter}-desktop` });
-      const targetPackage = JSON.parse(targetFiles.get('package.json').content.toString());
-      expect(targetPackage.dependencies['@cossackframework/desktop']).toBeDefined();
-      expect(targetPackage.devDependencies.electron).toBeDefined();
-      for (const name of ['cli', 'maker-deb', 'maker-dmg', 'maker-wix', 'shared-types']) {
-        expect(targetPackage.devDependencies[`@electron-forge/${name}`]).toBe('^8.0.1');
-      }
-      expect(targetPackage.main).toBe('dist/desktop/index.js');
-      expect(targetPackage.engines.node).toBe('>=22');
-      expect(targetPackage.scripts['build:desktop']).toContain('src/desktop/index.ts');
-      expect(targetPackage.scripts['build:desktop']).toContain('--mode desktop');
-      expect(targetPackage.scripts['desktop:dev']).toBe('cossack-desktop');
-      expect(targetPackage.scripts['desktop:package']).toContain('electron-forge package');
-      expect(targetPackage.scripts['desktop:make']).toContain('electron-forge make');
-      expect(targetPackage.scripts['desktop:build']).toBe('pnpm run desktop:make');
-      expect(targetFiles.has('.npmrc')).toBe(false);
-      const pnpmWorkspace = targetFiles.get('pnpm-workspace.yaml').content.toString();
-      expect(pnpmWorkspace).toContain('nodeLinker: hoisted');
-      expect(pnpmWorkspace).toContain("'@bitdisaster/exe-icon-extractor': true");
-      expect(pnpmWorkspace).toContain('electron: true');
-      expect(pnpmWorkspace).toContain('fs-xattr: true');
-      expect(pnpmWorkspace).toContain('macos-alias: true');
-      expect(pnpmWorkspace).toContain("'image-size@<2.0.3': 2.0.4");
-      // A range key: generated apps have no lockfile, and an exact key fails
-      // with ERR_PNPM_UNUSED_PATCH as soon as maker-dmg resolves appdmg 0.6.7.
-      expect(parseYaml(pnpmWorkspace).patchedDependencies).toEqual({ 'appdmg@^0.6.6': 'patches/appdmg@0.6.6.patch' });
-      expect(targetFiles.get('patches/appdmg@0.6.6.patch').capability).toBe('desktop');
-      expect(targetFiles.has('src/desktop/index.ts')).toBe(true);
-      expect(targetFiles.get('src/desktop/index.ts').content.toString())
-        .toContain('startDesktop(createApplication = createDesktopApp)');
-      expect(targetFiles.get('src/desktop/index.ts').content.toString())
-        .not.toContain('export const desktop = await');
-      expect(targetFiles.get('src/desktop/index.ts').content.toString())
-        .toContain('if (!import.meta.env.DEV) void startDesktop().catch');
-      expect(targetFiles.get('src/desktop/index.ts').content.toString())
-        .toContain("behavior: 'quit'");
-      expect(targetFiles.get('forge.config.ts').content.toString())
-        .toContain(`appBundleId: "dev.cossack.${adapter}-desktop"`);
-      expect(targetFiles.get('desktop-assets/linux.desktop.ejs').content.toString())
-        .toContain('Exec=<%= name %> --ozone-platform=x11 %U');
-      for (const icon of ['icon.icns', 'icon.ico', 'icon-512.png', 'tray-macosTemplate@2x.png']) {
-        expect(targetFiles.has(`desktop-assets/${icon}`)).toBe(true);
-      }
-      const trayPng = Buffer.from(targetFiles.get('desktop-assets/tray-linux-22.png').content);
-      expect(trayPng.readUInt8(24)).toBe(8);
-      expect(trayPng.readUInt8(25)).toBe(6);
-    }
-  });
-
   it('copies project guidance files and scaffolds actionable auth/database metadata', async () => {
     const root = await temporaryDirectory();
     const project = await createApp('app', {
@@ -856,31 +804,6 @@ describe('composition', () => {
     const preservedWorkspace = await fs.readFile(workspacePath, 'utf8');
     expect(preservedWorkspace).toContain('sharp: false');
     expect(preservedWorkspace).toContain('customSetting: kept');
-  });
-
-  it('adds and removes Desktop dependency fixes during feature composition', async () => {
-    const root = await temporaryDirectory();
-    const project = await createApp('app', {
-      cwd: root, adapter: 'node', preset: 'minimal', interactive: false,
-    });
-    const workspacePath = path.join(project.projectDir, 'pnpm-workspace.yaml');
-    await fs.appendFile(workspacePath, '\noverrides:\n  lodash: 4.18.1\n');
-    await addFeature(project.projectDir, 'desktop', { interactive: false });
-    const workspace = await fs.readFile(workspacePath, 'utf8');
-    expect(workspace).toContain('nodeLinker: hoisted');
-    expect(workspace).toContain('lodash: 4.18.1');
-    expect(workspace).toContain('image-size@<2.0.3');
-    expect(parseYaml(workspace).patchedDependencies).toEqual({ 'appdmg@^0.6.6': 'patches/appdmg@0.6.6.patch' });
-    const patchPath = path.join(project.projectDir, 'patches/appdmg@0.6.6.patch');
-    expect(await fs.readFile(patchPath, 'utf8')).toContain('imageSizeFromFile');
-
-    await removeFeatureFromProject(project.projectDir, 'desktop', { interactive: false });
-    const remaining = await fs.readFile(workspacePath, 'utf8');
-    expect(remaining).toContain('lodash: 4.18.1');
-    expect(remaining).not.toContain('nodeLinker');
-    expect(remaining).not.toContain('image-size');
-    expect(remaining).not.toContain('patchedDependencies');
-    await expect(fs.access(patchPath)).rejects.toThrow();
   });
 
   it('protects user-owned collisions before writing', async () => {
@@ -1115,42 +1038,34 @@ describe('prompt navigation and cancellation', () => {
   });
 });
 
-it('derives capability requirements only from selected recipe features and targets', () => {
+it('derives capability requirements only from selected recipe features', () => {
   const minimal = resolveRecipe({ adapter: 'node', preset: 'minimal' });
   expect(recipeCapabilityRequirements(minimal)).toEqual([]); // Default sqlite choice is inactive.
-  const recipe = resolveRecipe({ adapter: 'node', preset: 'database', features: ['desktop'] });
+  const recipe = resolveRecipe({ adapter: 'node', preset: 'database' });
   const source = { file: 'package.json' };
   expect(recipeCapabilityRequirements(recipe)).toEqual([{ feature: 'database/sqlite', source, requires: { filesystem: true } }]);
-  expect(recipeCapabilityRequirements(recipe, 'desktop')).toEqual([
-    { feature: 'database/sqlite', source, requires: { filesystem: true } },
-    { feature: 'desktop', source, requires: { filesystem: true } },
-  ]);
-  expect(recipeCapabilityRequirements(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: ['desktop'] }))).toEqual([]);
-  expect(() => recipeCapabilityRequirements(recipe, 'invalid')).toThrow('Unknown recipe target');
+  expect(recipeCapabilityRequirements(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal' }))).toEqual([]);
 });
-it.each([['d1', 'DB'], ['hyperdrive-postgres', 'HYPERDRIVE'], ['hyperdrive-mysql', 'HYPERDRIVE']])('declares native %s requirements for both targets', (database, binding) => {
+it.each([['d1', 'DB'], ['hyperdrive-postgres', 'HYPERDRIVE'], ['hyperdrive-mysql', 'HYPERDRIVE']])('declares native %s requirements', (database, binding) => {
   const recipe = resolveRecipe({ adapter: 'cloudflare', preset: 'database', database });
-  for (const target of ['web', 'desktop']) {
-    expect(recipeCapabilityRequirements(recipe, target)).toContainEqual({
-      feature: `database/${database}`, source: { file: 'package.json' }, requires: { cloudflareBindings: [binding] },
-    });
-  }
+  expect(recipeCapabilityRequirements(recipe)).toContainEqual({
+    feature: `database/${database}`, source: { file: 'package.json' }, requires: { cloudflareBindings: [binding] },
+  });
   expect(recipeCapabilityRequirements(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', database }))).toEqual([]);
 });
 
-it.each(['d1', 'hyperdrive-postgres', 'hyperdrive-mysql'])('rejects native %s Desktop combinations during creation and composition before files change', async database => {
+it.each([['jobs', 'jobs/cloudflare-queues'], ['workflows', 'workflows/cloudflare']])('rejects %s on Node during creation and composition before files change', async (feature, requirement) => {
   const root = await temporaryDirectory();
-  await expect(createApp('unsupported', { cwd: root, adapter: 'cloudflare', preset: 'minimal',
-    features: ['protected-route', 'desktop'], database, interactive: false }))
+  await expect(createApp('unsupported', { cwd: root, adapter: 'node', preset: 'minimal',
+    features: ['protected-route', feature], interactive: false }))
     .rejects.toMatchObject({ code: 'COSSACK_CAPABILITY_UNSUPPORTED' });
   await expect(fs.access(path.join(root, 'unsupported'))).rejects.toThrow();
-  const { projectDir } = await createApp('app', { cwd: root, adapter: 'cloudflare', preset: 'minimal',
-    features: ['protected-route'], database, interactive: false });
+  const { projectDir } = await createApp('app', { cwd: root, adapter: 'node', preset: 'minimal',
+    features: ['protected-route'], interactive: false });
   const manifest = await fs.readFile(path.join(projectDir, 'package.json'), 'utf8');
-  await expect(addFeature(projectDir, 'desktop', { interactive: false }))
-    .rejects.toThrow(`package.json: database/${database} requires cloudflareBindings on desktop`);
+  await expect(addFeature(projectDir, feature, { interactive: false }))
+    .rejects.toThrow(`package.json: ${requirement} requires cloudflareBindings on node`);
   expect(await fs.readFile(path.join(projectDir, 'package.json'), 'utf8')).toBe(manifest);
-  await expect(fs.access(path.join(projectDir, 'src/desktop/index.ts'))).rejects.toThrow();
 });
 it.each(['resource', 'mutation', 'scoped-service', 'protected-route'])('composes the %s recipe predictably and preserves edited pages', async feature => {
   const root = await temporaryDirectory();

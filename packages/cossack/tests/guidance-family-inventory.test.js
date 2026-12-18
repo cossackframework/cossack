@@ -15,7 +15,7 @@ async function catalog() {
   for (const pkg of Object.keys(GUIDANCE_FAMILIES)) await fs.symlink(path.join(repository, 'packages', pkg), path.join(modules, pkg), 'junction');
   return (await readDocumentation(root)).data.packages.filter(pkg => pkg.installed);
 }
-it('all maintained non-Desktop API families have discoverable usage and executable examples', async () => {
+it('all maintained API families have discoverable usage and executable examples', async () => {
   const packages = await catalog();
   expect(packages).toHaveLength(Object.keys(GUIDANCE_FAMILIES).length);
   for (const pkg of packages) {
@@ -40,5 +40,5 @@ it('missing or removed guidance stays visibly partial rather than claiming runti
   expect(coverage.status).toBe('partial');
   expect(coverage.families[0].missing).toEqual(['notification-smtp-adapter','authorized-local-storage']);
   expect(coverage.behaviorVerification).toBe('not-performed');
-  expect(describeGuidanceCoverage('@cossackframework/desktop', {guides:[]}).status).toBe('not-enumerated');
+  expect(describeGuidanceCoverage('@cossackframework/unlisted', {guides:[]}).status).toBe('not-enumerated');
 });
