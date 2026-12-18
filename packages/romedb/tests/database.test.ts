@@ -147,6 +147,68 @@ describe('RomeDB binding', () => {
         expect(await pending.list()).toHaveLength(0);
     });
 
+    describe('a batch rolled back for a concurrent write to the same rows', () => {
+        /** A service on a clock of its own: a write takes `attemptMs`, and the rows are another write's until `heldUntil`. */
+        function contended(options: { attemptMs: number; heldUntil: number; maxDelayMs?: number }) {
+            let clock = 0;
+            const delays: number[] = [];
+            const fake = service({ onQuery: (body) => {
+                const arrived = clock;
+                clock += options.attemptMs;
+                // A rolled-back request has a receipt too, so it takes a sequence like a commit.
+                const sequence = (body.afterSequence as number) + 1;
+                return arrived < options.heldUntil
+                    ? json({ requestId: body.requestId, sequence, error: { code: 'RDB_WRITE_CONFLICT', message: 'engine: Write-write conflict' } }, 409)
+                    : json({ requestId: body.requestId, sequence, results: [{ columns: [], rows: [], affected: '1' }] });
+            } });
+            const pending = new MemoryPendingWriteStore();
+            const db = createRomeDB({
+                url: LOCAL, token: 't', pending, fetch: fake.fetch, now: () => clock,
+                sleep: async ms => { delays.push(ms); clock += ms; },
+                ...(options.maxDelayMs === undefined ? {} : { retry: { maxDelayMs: options.maxDelayMs } }),
+            });
+            return { db, fake, pending, delays };
+        }
+
+        it('is not sent again unless the call asks for it', async () => {
+            const { db, fake, delays } = contended({ attemptMs: 40, heldUntil: Infinity });
+            await expect(db.write([{ rql: 'UPDATE x SET y = 1' }])).rejects.toMatchObject({ outcome: 'rolled-back', code: 'RDB_WRITE_CONFLICT' });
+            expect(fake.queries).toBe(1);
+            expect(delays).toEqual([]);
+        });
+
+        // Five saves of one setting sent together failed with the conflict: five waits of at
+        // most 10 ms times the attempt ended before the commits ahead of the last save did.
+        it('outlasts writes that hold the rows for many times one attempt', async () => {
+            const { db, fake, pending } = contended({ attemptMs: 40, heldUntil: 600 });
+            const result = await db.write([{ rql: 'UPDATE x SET y = 1' }], { requestId: 'op-held', retryConflicts: 5 });
+            expect(result.results[0]!.affected).toBe(1n);
+            // Each attempt is a request of its own: a rolled-back request ID is spent.
+            expect(new Set(fake.bodies.map(body => (JSON.parse(body) as { requestId: string }).requestId)).size).toBe(fake.queries);
+            expect((JSON.parse(fake.bodies[0]!) as { requestId: string }).requestId).toBe('op-held');
+            expect(await pending.list()).toHaveLength(0);
+        });
+
+        it('waits about as long as the attempt took, then twice as long each time, up to the limit', async () => {
+            const { db, fake, delays } = contended({ attemptMs: 100, heldUntil: Infinity, maxDelayMs: 1000 });
+            await expect(db.write([{ rql: 'UPDATE x SET y = 1' }], { retryConflicts: 6 })).rejects.toMatchObject({ outcome: 'rolled-back', code: 'RDB_WRITE_CONFLICT' });
+            expect(fake.queries).toBe(7);
+            const spans = [100, 200, 400, 800, 1000, 1000];
+            expect(delays).toHaveLength(spans.length);
+            for (const [index, span] of spans.entries()) {
+                expect(delays[index]).toBeGreaterThanOrEqual(span / 2);
+                expect(delays[index]).toBeLessThanOrEqual(span);
+            }
+        });
+
+        it('waits for a commit even when its own attempt took no time', async () => {
+            const { db, delays } = contended({ attemptMs: 0, heldUntil: Infinity });
+            await expect(db.write([{ rql: 'UPDATE x SET y = 1' }], { retryConflicts: 2 })).rejects.toMatchObject({ code: 'RDB_WRITE_CONFLICT' });
+            expect(delays[0]).toBeGreaterThanOrEqual(10);
+            expect(delays[1]).toBeGreaterThanOrEqual(20);
+        });
+    });
+
     it('stops retrying when the request is cancelled after dispatch', async () => {
         const controller = new AbortController();
         const fake = service({ onQuery: () => { controller.abort(); throw new DOMException('aborted', 'AbortError'); } });
