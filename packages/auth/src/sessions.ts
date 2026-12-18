@@ -45,6 +45,12 @@ export interface AuthSessionManager {
 }
 
 const maxTime = 8_640_000_000_000_000;
+/**
+ * How far ahead of this server's clock a stored `createdAt` may be. Clocks step back, and
+ * another server may have created the session. `createdAt` only detects damaged records;
+ * `expiresAt` limits the session and has no tolerance.
+ */
+const createdAtToleranceMs = 60_000;
 const identifier = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,191}$/.test(value);
 
 /** Persistent session lifecycle. The application supplies atomic storage; this kit owns expiry and cookie policy. */
@@ -84,7 +90,7 @@ export function createSessionManager(options: AuthSessionOptions): AuthSessionMa
     const valid = (value: AuthSessionRecord | null, id: string, now: number): AuthSessionRecord | null => {
         if (!value || value.id !== id || value.kind !== 'auth' || typeof value.userId !== 'string' || !value.userId.trim() ||
             !Number.isSafeInteger(value.createdAt) || !Number.isSafeInteger(value.expiresAt) ||
-            value.createdAt < 0 || value.createdAt > now || value.expiresAt <= now || value.expiresAt > maxTime ||
+            value.createdAt < 0 || value.createdAt > now + createdAtToleranceMs || value.expiresAt <= now || value.expiresAt > maxTime ||
             value.expiresAt <= value.createdAt) return null;
         return Object.freeze({ id, userId: value.userId, kind: 'auth', createdAt: value.createdAt, expiresAt: value.expiresAt });
     };

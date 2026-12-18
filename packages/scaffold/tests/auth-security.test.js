@@ -152,7 +152,7 @@ describe('generated auth security', () => {
     const { provider, Session } = await generatedAuth(); const row = sessionRow();
     Session.findOne.mockResolvedValue(row); const captured = await provider.realtime.capture(row.id, row.userId, ownerContext());
     for (const stored of [null, { ...row, expiresAt: new Date(0) }, { ...row, expiresAt: new Date(NaN) },
-      { ...row, createdAt: new Date(Date.now() + 10000) }, { ...row, createdAt: new Date(NaN) }, { ...row, kind: 'password_reset' },
+      { ...row, createdAt: new Date(Date.now() + 120_000), expiresAt: new Date(Date.now() + 240_000) }, { ...row, createdAt: new Date(NaN) }, { ...row, kind: 'password_reset' },
       { ...row, kind: 'oauth_state', data: { provider: 'github' } }]) {
       Session.findOne.mockResolvedValue(stored); expect(await provider.realtime.validate(captured, ownerContext())).toBeNull();
     }

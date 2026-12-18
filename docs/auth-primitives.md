@@ -69,7 +69,9 @@ request ORM scope.
 milliseconds. New tokens use 32 random bytes encoded as 64 lowercase hex digits.
 
 The default lifetime is seven days (`ttlSeconds`, at most 400 days). Validation
-rejects exact expiry and never refreshes it. Rotation explicitly starts a new lifetime. The storage contract is:
+rejects exact expiry and never refreshes it. It accepts a `createdAt` up to 60
+seconds ahead of the server's clock, because clocks differ between servers and
+can step back. Expiry has no such tolerance. Rotation explicitly starts a new lifetime. The storage contract is:
 
 | Callback | Required behavior |
 | --- | --- |
