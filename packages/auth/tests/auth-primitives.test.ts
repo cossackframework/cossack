@@ -227,6 +227,36 @@ it('issues frozen opaque session records and validates exact expiry without refr
     expect(store.replace).not.toHaveBeenCalled();
 });
 
+it.each([1, 600, 60_000])('accepts and rotates a session created %i ms ahead of this clock', async ahead => {
+    const c = await context(); const { manager, setTime, time } = sessions();
+    const issued = await manager.create('fixture-user', c);
+    setTime(time() - ahead);
+    expect(await manager.validate(issued.session.id, c)).toEqual(issued.session);
+    const rotated = await manager.rotate(issued.session.id, c);
+    expect(rotated!.session).toMatchObject({ userId: 'fixture-user', createdAt: time(), expiresAt: time() + 10_000 });
+    expect(await manager.validate(rotated!.session.id, c)).toEqual(rotated!.session);
+});
+
+it.each([60_001, 24 * 60 * 60 * 1000])('rejects a session created %i ms ahead of this clock', async ahead => {
+    const c = await context(); const { manager, store, setTime, time } = sessions();
+    const issued = await manager.create('fixture-user', c);
+    setTime(time() - ahead);
+    expect(await manager.validate(issued.session.id, c)).toBeNull();
+    expect(await manager.rotate(issued.session.id, c)).toBeNull();
+    expect(store.replace).not.toHaveBeenCalled();
+});
+
+it('gives expiry no clock tolerance, also for a session created ahead of this clock', async () => {
+    const c = await context(); const { manager, rows, setTime, time } = sessions();
+    const issued = await manager.create('fixture-user', c);
+    setTime(issued.session.expiresAt);
+    expect(await manager.validate(issued.session.id, c)).toBeNull();
+    rows.set(issued.session.id, { ...issued.session, createdAt: time() + 1000, expiresAt: time() });
+    expect(await manager.validate(issued.session.id, c)).toBeNull();
+    rows.set(issued.session.id, { ...issued.session, createdAt: time() + 1000, expiresAt: time() + 500 });
+    expect(await manager.validate(issued.session.id, c)).toBeNull();
+});
+
 it('rotates through one atomic winner and invalidates the old token without duplicate sessions', async () => {
     const c = await context(); const { manager, rows, store } = sessions();
     const original = await manager.create('fixture-user', c);
