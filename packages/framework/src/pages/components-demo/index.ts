@@ -292,7 +292,7 @@ export class ComponentsDemo extends Cossack {
                 <section class="space-y-3">
                     <h2 class="text-lg font-semibold">Avatar · Separator · Skeleton</h2>
                     <div class="flex items-center gap-4">
-                        ${component(Avatar, { src: 'https://avatars.githubusercontent.com/u/9919?v=4', alt: 'GitHub', size: 48 })}
+                        ${component(Avatar, { src: '/demo/avatar-org.svg', alt: 'GitHub', size: 48 })}
                         ${component(Avatar, { alt: 'Tan Nguyen', size: 48 })}
                         ${component(Separator, { orientation: 'vertical' })}
                         ${component(Skeleton, { width: '120px', height: '12px' })}
@@ -309,12 +309,12 @@ export class ComponentsDemo extends Cossack {
                                 max: 4,
                                 size: 36,
                                 items: [
-                                    { value: 'alice', src: 'https://i.pravatar.cc/80?img=1', alt: 'Alice' },
-                                    { value: 'bob', src: 'https://i.pravatar.cc/80?img=2', alt: 'Bob' },
-                                    { value: 'carol', src: 'https://i.pravatar.cc/80?img=3', alt: 'Carol' },
-                                    { value: 'dan', src: 'https://i.pravatar.cc/80?img=4', alt: 'Dan' },
-                                    { value: 'eve', src: 'https://i.pravatar.cc/80?img=5', alt: 'Eve' },
-                                    { value: 'frank', src: 'https://i.pravatar.cc/80?img=6', alt: 'Frank' },
+                                    { value: 'alice', src: '/demo/avatar-1.svg', alt: 'Alice' },
+                                    { value: 'bob', src: '/demo/avatar-2.svg', alt: 'Bob' },
+                                    { value: 'carol', src: '/demo/avatar-3.svg', alt: 'Carol' },
+                                    { value: 'dan', src: '/demo/avatar-4.svg', alt: 'Dan' },
+                                    { value: 'eve', src: '/demo/avatar-5.svg', alt: 'Eve' },
+                                    { value: 'frank', src: '/demo/avatar-6.svg', alt: 'Frank' },
                                 ],
                             })}
                             <span class="text-sm text-muted-foreground">6 members, max 4 shown</span>
@@ -326,10 +326,10 @@ export class ComponentsDemo extends Cossack {
                                 size: 28,
                                 shape: 'square',
                                 items: [
-                                    { value: 'grace', src: 'https://i.pravatar.cc/80?img=7', alt: 'Grace' },
-                                    { value: 'henry', src: 'https://i.pravatar.cc/80?img=8', alt: 'Henry' },
-                                    { value: 'ivy', src: 'https://i.pravatar.cc/80?img=9', alt: 'Ivy' },
-                                    { value: 'jack', src: 'https://i.pravatar.cc/80?img=10', alt: 'Jack' },
+                                    { value: 'grace', src: '/demo/avatar-7.svg', alt: 'Grace' },
+                                    { value: 'henry', src: '/demo/avatar-8.svg', alt: 'Henry' },
+                                    { value: 'ivy', src: '/demo/avatar-9.svg', alt: 'Ivy' },
+                                    { value: 'jack', src: '/demo/avatar-10.svg', alt: 'Jack' },
                                     { value: 'kl', alt: 'KL' },
                                 ],
                             })}
@@ -806,7 +806,7 @@ export class ComponentsDemo extends Cossack {
                                 align: 'end',
                                 trigger: html`
                                     <span class="flex items-center gap-2.5 w-full px-1.5 py-1 rounded-md text-left group-[.is-collapsed]:justify-center">
-                                        ${component(Avatar, { src: 'https://avatars.githubusercontent.com/u/9004445?v=4', alt: 'Tan Nguyen', size: 32 })}
+                                        ${component(Avatar, { src: '/demo/avatar-tan.svg', alt: 'Tan Nguyen', size: 32 })}
                                         <span class="flex-1 min-w-0 group-[.is-collapsed]:hidden">
                                             <span class="block text-sm font-medium text-foreground truncate">Tan Nguyen</span>
                                             <span class="block text-xs text-muted-foreground truncate">hi@tan.ng</span>
@@ -819,7 +819,7 @@ export class ComponentsDemo extends Cossack {
                             }, html`
                                 <!-- Identity header -->
                                 <div class="flex items-center gap-2.5 px-3 py-2">
-                                    ${component(Avatar, { src: 'https://avatars.githubusercontent.com/u/9004445?v=4', alt: 'Tan Nguyen', size: 36 })}
+                                    ${component(Avatar, { src: '/demo/avatar-tan.svg', alt: 'Tan Nguyen', size: 36 })}
                                     <div class="min-w-0">
                                         <div class="text-sm font-medium text-foreground truncate">Tan Nguyen</div>
                                         <div class="text-xs text-muted-foreground truncate">hi@tan.ng</div>
@@ -907,12 +907,12 @@ export class ComponentsDemo extends Cossack {
                     <h2 class="text-lg font-semibold">Item</h2>
                     <div class="border border-border rounded-lg divide-y divide-border max-w-sm">
                         ${component(Item, {
-                            media: component(Avatar, { src: 'https://i.pravatar.cc/80?img=5', alt: 'Alice', size: 36 }),
+                            media: component(Avatar, { src: '/demo/avatar-5.svg', alt: 'Alice', size: 36 }),
                             trailing: component(Badge, { variant: 'default' }, 'Admin'),
                             divider: false,
                         }, html`<div><p class="text-sm font-medium text-foreground">Alice Johnson</p><p class="text-xs text-muted-foreground">alice@cossack.dev</p></div>`)}
                         ${component(Item, {
-                            media: component(Avatar, { src: 'https://i.pravatar.cc/80?img=8', alt: 'Bob', size: 36 }),
+                            media: component(Avatar, { src: '/demo/avatar-8.svg', alt: 'Bob', size: 36 }),
                             trailing: html`<svg class="w-4 h-4 text-muted-foreground" viewBox="0 0 24 24" fill="none"><path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
                             divider: false,
                             hoverable: true,
@@ -935,7 +935,7 @@ export class ComponentsDemo extends Cossack {
                                     name: 'Alice',
                                     time: '10:30 AM',
                                     variant: 'received',
-                                    avatar: component(Avatar, { src: 'https://i.pravatar.cc/80?img=5', alt: 'Alice', size: 28 }),
+                                    avatar: component(Avatar, { src: '/demo/avatar-5.svg', alt: 'Alice', size: 28 }),
                                 }, component(Bubble, {
                                     variant: 'received',
                                     reactions: [{ emoji: '👀', label: 'Watching', count: 2 }],
@@ -949,7 +949,7 @@ export class ComponentsDemo extends Cossack {
                                     name: 'Alice',
                                     time: '10:32 AM',
                                     variant: 'received',
-                                    avatar: component(Avatar, { src: 'https://i.pravatar.cc/80?img=5', alt: 'Alice', size: 28 }),
+                                    avatar: component(Avatar, { src: '/demo/avatar-5.svg', alt: 'Alice', size: 28 }),
                                 }, html`
                                     ${component(Bubble, { variant: 'received' }, 'I attached the design file.')}
                                     ${component(Attachment, { name: 'design-system.fig', size: '8.2 MB', type: 'file' })}
@@ -963,7 +963,7 @@ export class ComponentsDemo extends Cossack {
                                     name: 'Alice',
                                     time: '10:34 AM',
                                     variant: 'received',
-                                    avatar: component(Avatar, { src: 'https://i.pravatar.cc/80?img=5', alt: 'Alice', size: 28 }),
+                                    avatar: component(Avatar, { src: '/demo/avatar-5.svg', alt: 'Alice', size: 28 }),
                                 }, component(Bubble, { variant: 'received' }, html`Nice! 🎉 Let me check it out.`))}
                             `)}
                     </div>

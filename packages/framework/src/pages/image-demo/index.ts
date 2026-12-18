@@ -11,7 +11,7 @@ export default class ImageDemo extends Cossack {
       
       <div class="max-w-150 border border-gray-300">
         ${Image({
-            src: 'https://images.unsplash.com/photo-1550989460-0adf9ea622e2?q=80&w=600&auto=format&fit=crop',
+            src: '/demo/landscape.svg',
             width: 600,
             height: 400,
             fit: 'cover',
@@ -22,7 +22,7 @@ export default class ImageDemo extends Cossack {
 
       <p>
         If <code>VITE_COSSACK_IMAGE_PROVIDER=cloudflare</code> is set, this will be served via Cloudflare Image Resizing.
-        Otherwise, it serves the original Unsplash URL.
+        Otherwise, it serves the original URL.
       </p>
 
       <hr>

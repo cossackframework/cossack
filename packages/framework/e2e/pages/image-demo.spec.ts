@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const SOURCE = 'https://images.unsplash.com/photo-1550989460-0adf9ea622e2?q=80&w=600&auto=format&fit=crop';
+const SOURCE = '/demo/landscape.svg';
 
 test.describe('Image Demo Page', () => {
   test.beforeEach(async ({ page }) => {
