@@ -163,6 +163,8 @@ not survive a restart.
 
 By default, `transport: 'durable-object'` creates a stateless DO that acts as a WebSocket hub only. State lives in memory during the session. The framework does not persist it to DO storage. This fits applications that use a database (D1, R2) as the source of truth.
 
+Cloudflare removes an object from memory after about ten seconds without traffic, and keeps its connections open. The next call starts the component again on the same connection: `init()` runs, and the state has its first values again.
+
 To persist state in DO storage (survives reconnections and DO eviction), add `stateful: true`:
 
 ```typescript

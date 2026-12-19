@@ -56,7 +56,7 @@ export async function writeWorkerOptimisticStreams(root) {
       @Optimistic('streamService') preview() {
         const edits=optimistic<StreamCounter>(this); edits.increment('serviceCount',1); edits.increment('previewCount',1);
       }
-      @Server({timeout:1500,input:input.object({scope:input.string()})})
+      @Server({timeout:31000,input:input.object({scope:input.string()})})
       async *timedStreamService(value:{scope:string}) {
         this.serviceCount=(await commit(value.scope)).count; yield {scope:value.scope,count:this.serviceCount};
         await waitForRelease(value.scope); return this.serviceCount;
@@ -123,7 +123,7 @@ export async function writeWorkerOptimisticStreams(root) {
       @Optimistic('streamComponent') preview() {
         const edits=optimistic<StreamPage>(this);edits.increment('count',1);edits.increment('previewCount',1);
       }
-      @Server({timeout:1500,input:input.object({scope:input.string()})})
+      @Server({timeout:31000,input:input.object({scope:input.string()})})
       async *timedStreamComponent(value:{scope:string}) {
         this.count=(await commitBound(this.env.DB,value.scope)).count; yield {scope:value.scope,count:this.count};
         await waitForReleaseBound(this.env.DB,value.scope); return this.count;
@@ -229,16 +229,26 @@ export async function checkWorkerOptimisticStreams(server,serverUrl,cookie) {
         expect(await audit(scope)).toMatchObject({count:1,mutations:1});expect(errors).toEqual([]);
         await page.unroute('**/crpc**');
       }
+      // Cloudflare removes an idle object from memory after ten seconds and keeps its sockets.
+      // The next call wakes it on the same connection.
+      if(transport==='durable-object')await page.waitForTimeout(12000);
       for (const useService of [false,true]) {
         const scope=transport+':'+(useService?'service':'component')+':paused-deadline';
         const first=await page.evaluate(async({scope,useService})=>{
           const host=window.__optimisticStreams;
-          const call=useService?host.service.timedStreamService({scope}):host.timedStreamComponent({scope});
+          // The deadline also covers the writes before the first yield, and a busy disk can make them
+          // slow. So hold this call's deadline timer, and let the test fire it after the yield.
+          const setTimer=window.setTimeout; window.__expireCall=undefined;
+          window.setTimeout=(run,delay,...args)=>{if(delay===31000)window.__expireCall=run; return setTimer(run,delay,...args);};
+          let call;
+          try { call=useService?host.service.timedStreamService({scope}):host.timedStreamComponent({scope}); }
+          finally { window.setTimeout=setTimer; }
           window.__pausedCall=call; window.__pausedIterator=call[Symbol.asyncIterator](); window.__pausedError=undefined;
           void call.catch(error=>{window.__pausedError={code:error.code,requestId:error.requestId};});
           return window.__pausedIterator.next();
         },{scope,useService});
         expect(first).toMatchObject({done:false,value:{scope,count:1}});
+        await page.evaluate(()=>window.__expireCall());
         await page.waitForFunction(()=>!!window.__pausedError);
         expect(await page.evaluate(()=>window.__pausedError)).toMatchObject({code:'COSSACK_RPC_TIMEOUT',requestId:expect.any(String)});
         await browserExpect(page.locator('#stream-page-loading')).toHaveText('0');

@@ -21,7 +21,8 @@ Cloudflare Workers is the default runtime. It uses Workers and Durable Objects.
   route params) or per scope key. See [scope](./websockets.md#scope--controlling-which-durable-object-instance-a-page-connects-to).
 - SSE transport: the `SseDurableObject` coordinator (`COSSACK_SSE` binding)
 - State persistence: Durable Object storage for `stateful: true` pages. Other
-  pages keep state in memory while clients are connected.
+  pages keep state in memory until Cloudflare removes the idle object, after about ten
+  seconds without traffic. The next call runs `init()` again.
 
 ### Usage
 

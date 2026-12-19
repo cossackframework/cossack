@@ -45,19 +45,19 @@
     "@cossackframework/core": "workspace:*",
     "@hono/node-server": "^2.1.6",
     "nodemailer": "^10.4.0",
-    "ws": ">=8.21.0"
+    "ws": ">=8.23.0"
   },
   "devDependencies": {
     "@types/nodemailer": "^8.0.1",
     "@types/ws": "^8.18.0",
     "hono": "^4.13.18",
     "typescript": "^7.0.2",
-    "vite": "^8.1.6",
+    "vite": "^8.1.7",
     "vitest": "^4.1.12"
   },
   "peerDependencies": {
     "hono": "^4.13.18",
-    "vite": "^8.1.6"
+    "vite": "^8.1.7"
   },
   "peerDependenciesMeta": {
     "vite": {
