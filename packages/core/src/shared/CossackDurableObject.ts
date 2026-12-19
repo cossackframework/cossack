@@ -127,6 +127,55 @@ export abstract class CossackDurableObject {
         });
     }
 
+    /** Build, initialize and publish the component for its first peer. The caller holds the initialization. */
+    private async startComponent(request: DurableObjectComponentRequest, search: string): Promise<void> {
+        const component = await this.createAndBootstrapComponent(request);
+        if (!component) return;
+        try {
+            await component.init();
+            // Render once, as the Node runtime and restoration do, so
+            // child components exist to receive their socket actions.
+            component._render();
+            const options: PageOptions | undefined = Reflect.getMetadata('page:options', component.constructor);
+            if (options?.stateful === true) {
+                const { componentPath, page, params, scopeKey } = request;
+                await this.state.storage.put({ componentPath, url: `${page}${search}`, params,
+                    ...(scopeKey === undefined ? {} : { scopeKey }),
+                    componentState: component.getInitialState(), stateful: true });
+            }
+            this.publishComponent(component);
+        } catch (error) { await this.disposeComponent(component); throw error; }
+    }
+
+    /**
+     * Cloudflare removes an idle object from memory and keeps its sockets open.
+     * Storage restores a stateful page. Any other owner starts again from the
+     * peer whose message woke the object, as it does when a browser reconnects,
+     * so the call in that message still runs. Returns false for a peer that is
+     * no longer authorized; its socket is then closed.
+     */
+    private async wakeComponent(ws: WebSocket): Promise<boolean> {
+        const peer = ws.deserializeAttachment() as SocketPeerAttachment | null;
+        if (!peer?.request || !peer.componentPath) return true;
+        const { componentPath, scopeKey, owner, request: { url: address, params } } = peer;
+        const url = new URL(address);
+        const page = url.searchParams.get('pathname');
+        if (!page) return true;
+        let started = false;
+        const authorized = await this.authorizeWebSocketPeer(ws, peer, context => this.initializeComponent(async () => {
+            if (this.componentInstance) return;
+            await this.startComponent({ componentPath, page, params, scopeKey, owner, context, user: context.get('user') }, url.search);
+            started = !!this.componentInstance;
+        }));
+        if (!authorized) {
+            closeUnauthorizedSocket(ws);
+            return false;
+        }
+        // The peers of a layout or a realtime component show its live state, which started again.
+        if (started && owner !== undefined && owner !== 'page') this.runtime!.broadcastState(this.componentInstance!.getInitialState().public);
+        return true;
+    }
+
     async fetch(request: Request) {
         const url = new URL(request.url);
 
@@ -253,23 +302,8 @@ export abstract class CossackDurableObject {
                 this.runtime = undefined;
                 await this.disposeComponent(previous);
             }
-            if (!this.componentInstance) {
-                const component = await this.createAndBootstrapComponent(request);
-                if (!component) return;
-                try {
-                    await component.init();
-                    // Render once, as the Node runtime and restoration do, so
-                    // child components exist to receive their socket actions.
-                    component._render();
-                    const options: PageOptions | undefined = Reflect.getMetadata('page:options', component.constructor);
-                    if (options?.stateful === true) {
-                        await this.state.storage.put({ componentPath, url: `${page}${url.search}`, params,
-                            ...(scopeKey === undefined ? {} : { scopeKey }),
-                            componentState: component.getInitialState(), stateful: true });
-                    }
-                    this.publishComponent(component);
-                } catch (error) { await this.disposeComponent(component); throw error; }
-            }
+            if (!this.componentInstance) await this.startComponent(request, url.search);
+            if (!this.componentInstance) return;
             // Accept before releasing ownership: otherwise an overlapping join
             // can mistake a newly initialized stateless component for idle state.
             this.state.acceptWebSocket(server);
@@ -343,6 +377,10 @@ export abstract class CossackDurableObject {
 
     async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
         await this.ensureComponentInstance();
+        if (!this.componentInstance) {
+            try { if (!await this.wakeComponent(ws)) return; }
+            catch { logRuntimeFailure({ runtime: 'cloudflare' }, 'initialization'); }
+        }
         if (!this.componentInstance || !this.runtime) {
             ws.close(1011, 'Component not available, please reconnect');
             return;

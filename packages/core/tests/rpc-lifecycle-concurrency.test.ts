@@ -201,3 +201,51 @@ it('runs a fresh create after a concurrent restore instead of adopting the resto
     await other;
     expect(inits).toBe(1); expect(f.peers).toHaveLength(1); expect(f.object.componentInstance).toBeDefined();
 });
+// Cloudflare drops an idle object from memory and keeps its sockets: a new object, no component, the same peers.
+function sleepingPeer(owner?: string) {
+    return { ...socket(), deserializeAttachment: () => ({ componentPath: '/src/pages/live/index.ts', scopeKey: 'room', ...(owner ? { owner } : {}),
+        request: { url: 'https://fixture.test/ws/owner?pathname=/live&params={}', headers: [], params: { room: 'a' } } }) };
+}
+const action = (requestId: string, name = 'increment') => JSON.stringify({ type: 'action', requestId, action: name, payload: [] });
+const framesOf = (peer: Pick<ReturnType<typeof socket>, 'send'>) => peer.send.mock.calls.map(([data]) => JSON.parse(data));
+it('runs the calls that wake an object without stored state, on one new component', async () => {
+    const initialization = gate(); let inits = 0; const rooms: unknown[] = [];
+    @Page({ transport: 'durable-object' })
+    class Live extends Cossack { @State() count = 0; async init() { inits++; rooms.push(this.c.req.param('room')); await initialization.wait; this.count = 5; } @Server() increment() { return ++this.count; } }
+    const f = objectFixture(Live), first = sleepingPeer(), second = sleepingPeer();
+    f.peers.push(first, second);
+    const calls = [f.object.webSocketMessage(first as unknown as WebSocket, action('first'))];
+    await vi.waitFor(() => expect(inits).toBe(1));
+    calls.push(f.object.webSocketMessage(second as unknown as WebSocket, action('second')));
+    initialization.release(); await Promise.all(calls);
+    expect(inits).toBe(1); expect(rooms).toEqual(['a']);
+    const done = [...framesOf(first), ...framesOf(second)].filter(frame => frame.type === 'done');
+    expect(done.map(frame => [frame.requestId, frame.value]).sort()).toEqual([['first', 6], ['second', 7]]);
+    expect(first.close).not.toHaveBeenCalled(); expect(second.close).not.toHaveBeenCalled();
+    expect(f.state.storage.put).not.toHaveBeenCalled();
+});
+it('sends the restarted state of a layout to every peer that stayed connected', async () => {
+    @Page({ transport: 'durable-object' })
+    class Live extends Cossack { @State() count = 0; async init() { this.count = 5; } @Server() read() { return this.count; } }
+    const f = objectFixture(Live), caller = sleepingPeer('layout'), other = sleepingPeer('layout');
+    f.peers.push(caller, other);
+    await f.object.webSocketMessage(caller as unknown as WebSocket, action('read', 'read'));
+    await vi.waitFor(() => expect(framesOf(other)).toEqual([expect.objectContaining({ type: 'state-update', state: expect.objectContaining({ count: 5 }) })]));
+});
+it('does not wake a component for a peer that lost its access', async () => {
+    let instances = 0;
+    @Page({ transport: 'durable-object' })
+    class Live extends Cossack { constructor() { super(); instances++; } @Server() increment() { return 1; } }
+    const f = objectFixture(Live), peer = sleepingPeer();
+    vi.spyOn(f.object as any, 'authorizeWebSocketPeer').mockResolvedValue(false);
+    await f.object.webSocketMessage(peer as unknown as WebSocket, action('denied'));
+    expect(instances).toBe(0); expect(peer.close.mock.calls).toEqual([[1008, 'Realtime authorization changed']]);
+});
+it('asks the peer to reconnect when the component cannot start again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    @Page({ transport: 'durable-object' })
+    class Live extends Cossack { async init() { throw new Error('private'); } @Server() increment() { return 1; } }
+    const f = objectFixture(Live), peer = sleepingPeer();
+    await f.object.webSocketMessage(peer as unknown as WebSocket, action('failed'));
+    expect(peer.close).toHaveBeenCalledWith(1011, 'Component not available, please reconnect');
+});

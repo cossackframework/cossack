@@ -203,6 +203,9 @@ the value from `event.currentTarget` or `event.target`.
   Vite 8.1.7, someone who could reach a dev server started with `--host` could run code on
   that machine. Before `ws` 8.23.0, one client could use up the memory of a server with
   WebSockets. `cossack upgrade` raises both.
+- On Cloudflare, the first call on a realtime connection that was idle for about ten seconds
+  now runs. Before, a page, layout or component without `stateful: true` lost that call with
+  *The realtime connection closed before the call finished*, and the browser reconnected.
 - Password reset links and invitations sent before the update stop working: ask for a new
   reset link, or send the invitation again from **Users**. The token of such a link is now
   kept as its hash, like confirmation and sign-in links, so a row read from the database, a
