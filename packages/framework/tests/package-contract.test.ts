@@ -139,7 +139,7 @@ describe('framework publication contract', () => {
     }
     expect(frameworkPackage.peerDependencies).toMatchObject({
       hono: '^4.13.18',
-      vite: '^8.1.6',
+      vite: '^8.1.7',
     });
   });
 });
