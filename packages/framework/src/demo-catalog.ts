@@ -84,6 +84,7 @@ const entries: readonly DemoCatalogEntry[] = [
   { label: 'DOM refs', url: '/refs', category: 'Lifecycle & Reactivity' },
 
   { label: 'Dynamic hello route', url: '/hello/Cossack', category: 'Rendering & Navigation' },
+  { label: 'Optional route segment', url: '/optional-segment', category: 'Rendering & Navigation' },
   { label: 'Renderer directives', url: '/renderer/directives', category: 'Rendering & Navigation' },
   { label: 'Lit compatibility', url: '/renderer/lit-compat', category: 'Rendering & Navigation' },
   { label: 'Component tags', url: '/renderer/component-tags', category: 'Rendering & Navigation' },

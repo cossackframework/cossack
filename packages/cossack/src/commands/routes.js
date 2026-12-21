@@ -74,7 +74,7 @@ export async function routesCommand(args, ctx) {
   if (ctx.flags.verbose) {
     for (const page of effective.pages) {
       if (page.params.length) {
-        console.log(formatRow('PARAM', page.route, page.params.map(p => p.name + (p.catchAll ? '*' : '')).join(', ')));
+        console.log(formatRow('PARAM', page.route, page.params.map(p => p.name + (p.catchAll ? '*' : p.optional ? '?' : '')).join(', ')));
       }
     }
     console.log(`\n${model.pages.length} page(s), ${model.layouts.length} layout(s).`);

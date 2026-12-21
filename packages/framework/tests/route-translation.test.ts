@@ -151,10 +151,10 @@ describe('duplicate public page routes', () => {
   });
 
   it('rejects optional catch-all segments with a clear error', () => {
-    for (const file of ['/src/pages/docs/[[...slug]]/index.ts', '/src/pages/[[id]].ts']) {
-      expect(() => filePathToHttpRoute(file)).toThrow(/COSSACK_ROUTE_PATTERN_UNSUPPORTED/);
-      expect(() => resolvePageRouteFiles([file])).toThrow(/only \[name\] and \[\.\.\.name\]/);
-    }
+    // Other optional forms: tests/optional-route-segments.test.ts.
+    const file = '/src/pages/docs/[[...slug]]/index.ts';
+    expect(() => filePathToHttpRoute(file)).toThrow(/COSSACK_ROUTE_PATTERN_UNSUPPORTED/);
+    expect(() => resolvePageRouteFiles([file])).toThrow(/optional catch-all segment/);
   });
 });
 

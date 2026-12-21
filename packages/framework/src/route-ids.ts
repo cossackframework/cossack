@@ -80,8 +80,18 @@ export function classifyRouteModule(pattern: string, functionalHandler: boolean)
   return kind === 'page' && functionalHandler ? 'api' : kind;
 }
 
-/** Substitute both ordinary and catch-all static parameters without replacement-string expansion. */
+/**
+ * Substitute both ordinary and catch-all static parameters without replacement-string expansion.
+ * An optional last segment (`[[name]]`, `:name?`) is left out when `params` has no such key.
+ */
 export function resolveStaticRoutePath(pattern: string, params: Record<string, string>): string {
+  const optional = /\/(?:\[\[([^\]]+)\]\]|:([A-Za-z0-9_-]+)\?)$/.exec(pattern);
+  if (optional) {
+    const key = (optional[1] ?? optional[2])!;
+    const base = pattern.slice(0, optional.index);
+    if (Object.hasOwn(params, key)) return resolveStaticRoutePath(`${base}/[${key}]`, params);
+    return base ? resolveStaticRoutePath(base, params) : '/';
+  }
   return pattern.replace(/\[(?:\.\.\.)?([^\]]+)\]|:([A-Za-z0-9_]+)/g, (_token, bracket: string | undefined, colon: string | undefined) => {
     const key = (bracket ?? colon)!;
     const value = params[key];
@@ -119,36 +129,59 @@ export function filePathToRoutePath(filePath: string): string {
  * Translates dynamic segments and catch-alls:
  *   `/src/pages/docs/[...slug]/index.ts` -> `/docs/:slug{.+}`
  *   `/src/pages/hello/[name]/index.ts`   -> `/hello/:name`
+ *   `/src/pages/posts/[[id]]/index.ts`   -> `/posts/:id?`
  * Route groups `(group)` are removed, and `/index` collapses to `/`.
+ *
+ * One optional segment `[[name]]` is supported, as the last segment: the route
+ * answers the URL with and without it. Other optional forms are refused here,
+ * because they would translate to a pattern that silently never matches.
  *
  * Catch-all handling MUST run before single-segment handling so `[...slug]`
  * becomes `:slug{.+}` (a parameter spanning path segments).
  */
 export function filePathToHttpRoute(filePath: string): string {
-  // Optional segments (`[[...slug]]`, `[[id]]`) would otherwise translate to a
-  // broken `::slug{.+}` pattern that silently never matches.
-  if (filePath.includes('[[')) {
-    throw Object.assign(new Error(
-      `[Cossack] COSSACK_ROUTE_PATTERN_UNSUPPORTED: ${filePath} uses an optional segment ([[...]]). ` +
-      'Page routes support only [name] and [...name]. Add a sibling index page for the empty case instead.',
-    ), { code: 'COSSACK_ROUTE_PATTERN_UNSUPPORTED' });
-  }
-  const route = filePath
+  let route = filePath
     .replace('/src/pages', '')
     .replace(/\.(ts|js|md|mdx)$/, '')
     .replace(/\/index$/, '')
-    .replace(/\/\([^)]+\)/g, '') // route groups, e.g. /(auth)/login -> /login
+    .replace(/\/\([^)]+\)/g, ''); // route groups, e.g. /(auth)/login -> /login
+  if (route.includes('[[')) {
+    const unsupported = (reason: string): never => {
+      throw Object.assign(new Error(
+        `[Cossack] COSSACK_ROUTE_PATTERN_UNSUPPORTED: ${filePath} ${reason}. ` +
+        'Page routes support [name], [...name] and one optional [[name]] as the last segment. ' +
+        'Use a sibling index page for the empty case instead.',
+      ), { code: 'COSSACK_ROUTE_PATTERN_UNSUPPORTED' });
+    };
+    const segments = route.split('/');
+    const optional = segments.filter(segment => segment.includes('[['));
+    if (optional.length > 1) unsupported('has more than one optional segment ([[...]])');
+    if (optional[0]!.includes('[[...')) unsupported('uses an optional catch-all segment ([[...name]])');
+    const last = /^\[\[([^\[\]]+)\]\]$/.exec(segments[segments.length - 1]!);
+    if (!last) {
+      unsupported(/^\[\[[^\[\]]+\]\]$/.test(optional[0]!)
+        ? 'has an optional segment ([[name]]) that is not the last segment'
+        : `has a malformed optional segment (${optional[0]})`);
+    }
+    route = `${segments.slice(0, -1).join('/')}/:${last![1]}?`;
+  }
+  route = route
     .replace(/\[\.\.\.([^\]]+)\]/g, ':$1{.+}') // catch-all includes slashes
     .replace(/\[([^\]]+)\]/g, ':$1'); // dynamic [name] -> :name
   if (route === '/index') return '/';
   return route || '/';
 }
 
+/** A pattern without the mark of its optional last segment: `/posts/:id?` -> `/posts/:id`. */
+export function requiredRoutePattern(pattern: string): string {
+  return pattern.endsWith('?') ? pattern.slice(0, -1) : pattern;
+}
+
 /**
  * Specificity rank of a single path segment, used to order route registration.
  * Lower = more specific (registered first so it wins during matching).
  *   - literal segment (e.g. `users`):  0
- *   - param segment    (e.g. `:id`):   1
+ *   - param segment    (e.g. `:id`, `:id?`): 1
  *   - catch-all        (e.g. `:x{.+}`): 2
  *
  * Hono's RegExpRouter lets an earlier-registered param route shadow a later
@@ -173,7 +206,8 @@ function segmentSpecificity(segment: string): number {
  * one with the lower specificity rank wins; ties fall back to lexicographic
  * order (stable, deterministic regardless of glob insertion order). Shorter
  * paths sort before longer ones when all shared segments are equal, so
- * `/dashboard/users` precedes `/dashboard/users/:id`.
+ * `/dashboard/users` precedes `/dashboard/users/:id`. For the same reason an
+ * index page at `/posts` precedes `/posts/:id?` and answers `/posts`.
  */
 export function compareHttpRoutes(a: string, b: string): number {
   const sa = a.split('/');
@@ -199,7 +233,8 @@ function routeGroupCount(filePath: string): number {
  */
 function pageRouteCollisionKey(filePath: string): string {
   // `[...slug]` becomes `:slug{.+}` and `[id]` becomes `:id`; they match
-  // different requests, so only same-kind parameters collide.
+  // different requests, so only same-kind parameters collide. An optional
+  // `[[id]]` (`:id?`) collides with a sibling `[id]`: both answer `/x/42`.
   return filePathToHttpRoute(filePath).replace(/:[^/]+/g, (param) =>
     param.endsWith('{.+}') ? ':*' : ':param');
 }
@@ -254,18 +289,22 @@ function prefixMatcher(pattern: string) {
   const names: string[] = [];
   const ranks: number[] = [];
   const segments = pattern === '/' ? [] : pattern.slice(1).split('/');
-  const expression = segments.map(segment => {
-    if (!segment.startsWith(':')) { ranks.push(0); return segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  const expression = segments.map((segment, index) => {
+    if (!segment.startsWith(':')) { ranks.push(0); return `/${segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`; }
     const catchAll = segment.endsWith('{.+}');
-    names.push(segment.slice(1, catchAll ? -4 : undefined)); ranks.push(catchAll ? 2 : 1);
-    return catchAll ? '(.+)' : '([^/]+)';
-  }).join('/');
-  const regex = expression ? new RegExp(`^/${expression}(?=/|$)`) : /^/;
-  return { ranks, expression: expression ? `^/${expression}` : '^/', match(pathname: string) {
+    const optional = segment.endsWith('?');
+    names.push(segment.slice(1, catchAll ? -4 : optional ? -1 : undefined)); ranks.push(catchAll ? 2 : 1);
+    // An optional segment (always the last) also matches the path without it; at the root that path is `/`.
+    if (optional) return index === 0 ? '/([^/]+)?' : '(?:/([^/]+))?';
+    return catchAll ? '/(.+)' : '/([^/]+)';
+  }).join('');
+  const regex = expression ? new RegExp(`^${expression}(?=/|$)`) : /^/;
+  return { ranks, expression: expression ? `^${expression}` : '^/', match(pathname: string) {
     const matched = regex.exec(pathname);
     if (!matched) return null;
     const params: Record<string, string> = Object.create(null);
     names.forEach((name, index) => {
+      if (matched[index + 1] === undefined) return; // an absent optional segment
       try { params[name] = decodeURIComponent(matched[index + 1]!); }
       catch { params[name] = matched[index + 1]!; } // Like Hono, retain malformed escapes for the owning guard.
     });

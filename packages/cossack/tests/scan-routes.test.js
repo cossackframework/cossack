@@ -177,6 +177,27 @@ describe('effective route metadata (RT-07)', () => {
     }
   });
 
+  it('describes an optional last segment and refuses the other optional forms', async () => {
+    expect(extractRouteParams('/posts/:id?')).toEqual([{ name: 'id', catchAll: false, optional: true }]);
+    write('src/pages/posts/[[id]]/index.ts', "@Page({ transport: 'http' })\nexport default class Posts {}");
+    write('src/pages/posts/layout.ts', 'export default class PostsLayout {}');
+    write('src/pages/notes/[[id]].ts', "@Page({ transport: 'http' })\nexport default class Notes {}");
+    write('src/pages/notes/index.ts', "@Page({ transport: 'http' })\nexport default class NotesIndex {}");
+    const model = await buildEffectiveRouteModel(project());
+    expect(model.pages.find(page => page.route === '/posts/:id?')).toMatchObject({
+      name: '/posts/[[id]]', filePath: '/src/pages/posts/[[id]]/index.ts', kind: 'page', addressable: true,
+      params: [{ name: 'id', catchAll: false, optional: true }], layouts: ['/src/pages/posts/layout.ts'],
+    });
+    // A sibling index page is its own route; it answers the URL without the segment.
+    expect(model.pages.map(page => page.route)).toEqual(expect.arrayContaining(['/notes', '/notes/:id?']));
+
+    write('src/pages/posts/[id].ts', "@Page({ transport: 'http' })\nexport default class Post {}");
+    await expect(buildEffectiveRouteModel(project())).rejects.toThrow(/Duplicate page route/);
+    fs.rmSync(path.join(project(), 'src/pages/posts/[id].ts'));
+    write('src/pages/docs/[[...slug]].ts', 'export default class Docs {}');
+    await expect(buildEffectiveRouteModel(project())).rejects.toMatchObject({ code: 'COSSACK_ROUTE_PATTERN_UNSUPPORTED' });
+  });
+
   it('reads plugin pages from their plugin folder and handlers at any path', async () => {
     write('src/pages/feed.xml/index.ts', "export async function GET(c) { return c.text('<rss/>'); }");
     write('src/plugins/shop/pages/shop/index.ts', "@Page({ transport: 'sse' })\nexport default class Shop {}");

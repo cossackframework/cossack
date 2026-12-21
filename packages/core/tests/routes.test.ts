@@ -52,12 +52,34 @@ describe('URL parameter contracts', () => {
         expect(() => untyped('missing')).toThrowError(expect.objectContaining({ code: 'COSSACK_ROUTE_UNKNOWN', route: 'missing' }));
     });
 
-    it.each(['/a/:id?', '/a/:id{[0-9]+}', '/:id/:id', '/a/*', '/a/foo:id', '/a/../b', '/a/./b', '/a/%2e%2E/b', '/a?x', '//a', '/a\\b', '/a b'])('rejects unsupported patterns %s', pattern => {
+    it.each(['/a/b?', '/a/:id?/b', '/:a?/:b?', '/a/:id{.+}?', '/a/:id{[0-9]+}', '/:id/:id', '/a/*', '/a/foo:id', '/a/../b', '/a/./b', '/a/%2e%2E/b', '/a?x', '//a', '/a\\b', '/a b'])('rejects unsupported patterns %s', pattern => {
         const create = createRouteBuilder as (registry: Record<string, string>) => unknown;
         expect(() => create({ invalid: pattern })).toThrowError(expect.objectContaining({ code: 'COSSACK_ROUTE_PATTERN_UNSUPPORTED' }));
     });
 
     it('exposes parameter metadata in path order', () => {
         expect(routeParameters(registry.docs)).toEqual([{ name: 'language', catchAll: false }, { name: 'path', catchAll: true }]);
+    });
+
+    it('builds both URLs of an optional last parameter', async () => {
+        const optional = { posts: '/posts/:id?', team: '/teams/:team/:tab?', any: '/:page?' } as const;
+        const build = createRouteBuilder(optional);
+        const loose = build as (...args: any[]) => string;
+        expect(routeParameters(optional.posts)).toEqual([{ name: 'id', catchAll: false, optional: true }]);
+        expect(build('posts')).toBe('/posts');
+        expect(build('posts', {})).toBe('/posts');
+        expect(build('posts', { id: undefined })).toBe('/posts');
+        expect(build('posts', { id: 'a/b' })).toBe('/posts/a%2Fb');
+        expect(build('team', { team: 'core' })).toBe('/teams/core');
+        expect(build('team', { team: 'core', tab: 'members' })).toBe('/teams/core/members');
+        expect(build('any')).toBe('/');
+        expect(build('any', { page: 'about' })).toBe('/about');
+        for (const args of [['team'], ['team', { tab: 'members' }], ['posts', { id: '' }], ['posts', { id: null }], ['posts', { other: 'x' }], ['posts', {}, {}]]) {
+            expect(() => loose(...args)).toThrowError(expect.objectContaining({ code: 'COSSACK_ROUTE_PARAMETER_INVALID' }));
+        }
+        const app = new Hono();
+        app.get(optional.posts, c => c.json({ id: c.req.param('id') ?? null }));
+        expect(await (await app.request(build('posts'))).json()).toEqual({ id: null });
+        expect(await (await app.request(build('posts', { id: '42' }))).json()).toEqual({ id: '42' });
     });
 });

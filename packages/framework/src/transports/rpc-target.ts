@@ -122,14 +122,15 @@ export function checkRouteParams(componentPath: string, value: unknown, layout =
         params[key] = descriptor.value;
     }
     // The router never produces a dot segment: URL parsing removes them.
-    for (const { name, catchAll } of declared) {
+    for (const { name, catchAll, optional } of declared) {
         const param = params[name];
-        if (param === undefined) return undefined;
+        // An optional last segment is absent on the URL without it.
+        if (param === undefined) { if (optional) continue; return undefined; }
         if (catchAll && param.split('/').some(isDotSegment)) return undefined;
     }
     const kind = classifyRoute(pattern);
     if (kind === 'api') return undefined;
-    if (kind === 'page' && !layout && supplied.length !== declared.length) return undefined;
+    if (kind === 'page' && !layout && supplied.some(key => !declared.some(({ name }) => name === key))) return undefined;
     return { ...params };
 }
 
@@ -164,12 +165,13 @@ function pageMatcher(pages: Record<string, unknown>): TrieRouter<string> {
 function routePathFor(pattern: string, params: Record<string, string>): string | undefined {
     const encode = (value: string) => decodeURI(encodeURIComponent(value));
     try {
-        return pattern.split('/').map(segment => {
-            const match = /^:([^{}]+)(\{\.\+\})?$/.exec(segment);
-            if (!match) return segment;
+        return pattern.split('/').flatMap(segment => {
+            const match = /^:([^{}?]+)(\{\.\+\}|\?)?$/.exec(segment);
+            if (!match) return [segment];
             const value = params[match[1]];
-            return match[2] ? value.split('/').map(encode).join('/') : encode(value);
-        }).join('/');
+            if (value === undefined) return []; // an absent optional segment
+            return [match[2] === '{.+}' ? value.split('/').map(encode).join('/') : encode(value)];
+        }).join('/') || '/';
     } catch { return undefined; }
 }
 

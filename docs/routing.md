@@ -42,9 +42,37 @@ To create a dynamic route, put a URL segment in square brackets `[]` in a direct
 
 For example, a page at `src/pages/users/[id]/index.ts` will match URLs like `/users/123` or `/users/alice`. A file name works too: `src/pages/users/[id].ts`.
 
-A catch-all segment `[...name]` matches one or more segments, slashes included: `src/pages/docs/[...path]/index.ts` matches `/docs/guide/first-steps`. Optional segments (`[[id]]`, `[[...slug]]`) are not supported and fail with `COSSACK_ROUTE_PATTERN_UNSUPPORTED`; add a sibling `index.ts` for the empty case.
-
+A catch-all segment `[...name]` matches one or more segments, slashes included: `src/pages/docs/[...path]/index.ts` matches `/docs/guide/first-steps`. 
 Literal segments win over parameters, and parameters win over catch-alls, so `src/pages/users/new/index.ts` answers `/users/new` before `users/[id]`.
+
+### Optional Segments
+
+Put the last segment in double brackets to make it optional. `src/pages/posts/[[id]].ts` (or `src/pages/posts/[[id]]/index.ts`) matches `/posts` and `/posts/42`. The parameter is `undefined` on the URL without the segment:
+
+```ts
+@Page({ transport: 'http' })
+export default class PostsPage extends Cossack {
+  render() {
+    const id = this.c.req.param('id'); // '42' for /posts/42, undefined for /posts
+    return id ? html`<article>Post ${id}</article>` : html`<ul>All posts</ul>`;
+  }
+}
+```
+
+The page's middlewares, its layouts (a `layout.ts` in `[[id]]/` included) and its server methods run for both URLs.
+
+Rules:
+
+- **A sibling index page wins the short URL.** With `posts/index.ts` next to `posts/[[id]].ts`, the index page answers `/posts` and the optional page answers only `/posts/42`. A literal sibling such as `posts/new.ts` also wins its URL.
+- **A sibling `[id]` is a conflict.** `posts/[id].ts` and `posts/[[id]].ts` answer the same URL, so route discovery fails with `Duplicate page route`, as for any two pages at one URL. Remove one, or put the lower-priority one in a route group.
+- **Only one optional segment, and only as the last segment.** These fail with `COSSACK_ROUTE_PATTERN_UNSUPPORTED`, and the message names the file and the reason:
+  - an optional segment that is not last (`[[lang]]/about.ts`, `posts/[[id]]/edit.ts`, and a `404` or `error` page inside `[[id]]/`);
+  - more than one optional segment (`[[a]]/[[b]].ts`);
+  - an optional catch-all (`[[...slug]]`): use `[...slug]` with a sibling `index.ts` for the empty case.
+- **Static generation.** `generateStaticParams` returns `{}` for the URL without the segment and `{ id: '42' }` for the URL with it. Without `generateStaticParams`, only the URL without the segment is generated. If a sibling index page generates the same file, the build fails with `COSSACK_SSG_DUPLICATE_OUTPUT`.
+- **Reserved paths.** `src/pages/crpc/[[id]].ts` also answers `/crpc`, so it conflicts like `src/pages/crpc.ts` (see below).
+
+`cossack inspect routes` and `cossack check routes` show the route as `/posts/:id?`. `cossack routes --verbose` lists the parameter as `id?`.
 
 ### Reserved paths
 
@@ -95,6 +123,7 @@ src/pages/index.ts
 src/pages/(account)/users/[id]/index.ts
 src/pages/docs/[...path]/index.ts
 src/pages/api/items/[id].ts
+src/pages/posts/[[id]].ts
 ```
 
 Use these calls:
@@ -107,10 +136,13 @@ routes('/users/[id]', { id: 'alice' });
 routes('/docs/[...path]', { path: ['guide', 'first steps'] });
 routes('/api/items/[id]', { id: '雪/a?b#c' });
 // /api/items/%E9%9B%AA%2Fa%3Fb%23c
+routes('/posts/[[id]]');               // /posts
+routes('/posts/[[id]]', { id: '42' }); // /posts/42
 ```
 
 An ordinary parameter requires a string. A catch-all requires a nonempty array
-of strings. Each string becomes one encoded path segment. Missing parameters,
+of strings. Each string becomes one encoded path segment. An optional parameter
+can be left out; when it is the only parameter, the whole argument can be left out. Missing parameters,
 extra parameters, incorrect types, and unknown names fail TypeScript checks.
 Narrow a union of route names before passing its parameters.
 The module also exports `routePatterns`, the name-to-pattern map behind `routes`.
@@ -125,7 +157,8 @@ const link = createRouteBuilder({ user: '/users/:id', docs: '/docs/:path{.+}' } 
 link('user', { id: 'alice' }); // /users/alice
 ```
 
-`routeParameters(pattern)` from the same module lists a pattern's parameters as `{ name, catchAll }`.
+An optional last parameter is `:name?` (`/posts/:id?`).
+`routeParameters(pattern)` from the same module lists a pattern's parameters as `{ name, catchAll }`, with `optional: true` for an optional one.
 Widened strings and runtime-selected pattern unions cannot establish parameter types.
 
 The runtime also rejects empty strings, dot segments, invalid Unicode, sparse
