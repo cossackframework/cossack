@@ -112,6 +112,22 @@ export class CmsTaxonomies {
         return new Map((await this.#terms(rows)).map(term => [term.id, term]));
     }
 
+    /**
+     * The terms whose field values name this media file, 50 at most. One statement per taxonomy
+     * that has fields, read together; a site without term fields costs no read.
+     */
+    async usingFile(fileId: string): Promise<TermShape[]> {
+        const stores = [...this.#taxonomies().keys()].map(name => this.#fields?.(name)).filter((store): store is FieldValues => store !== null && store !== undefined);
+        const ids: string[] = [];
+        for (const batch of readBatches(stores)) {
+            const read = await this.#db.read(batch.map(store => store.usingFileStatement(fileId)));
+            for (const result of read.results) ids.push(...result.rows.map(row => String(row[0])));
+        }
+        if (!ids.length) return [];
+        const terms = await this.getMany(ids.slice(0, 50));
+        return ids.map(id => terms.get(id)).filter((term): term is TermShape => term !== undefined);
+    }
+
     async bySlug(taxonomy: string, slug: string): Promise<TermShape | null> {
         this.declaration(taxonomy);
         if (!SLUG.test(slug)) return null;

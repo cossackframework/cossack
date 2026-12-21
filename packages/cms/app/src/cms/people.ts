@@ -102,6 +102,11 @@ export const ormPeople: PeoplePort = {
         if (roles.length) await UserRole.insert(roles.map(roleId => ({ userId: id, roleId, createdAt: new Date() })));
         return (await people([(await User.findOne({ where: { id } }))!]))[0]!;
     },
+    async withAvatar(prefix) {
+        // `_` in a file ID matches any character in LIKE: the rows are checked again here.
+        const found = await sql<{ id: string; avatar: string | null }>`SELECT id, avatar FROM users WHERE avatar LIKE ${`${prefix}%`} LIMIT 50`;
+        return found.rows.filter(row => row.avatar?.startsWith(prefix) === true).map(row => row.id);
+    },
     async update(id, patch) {
         const user = await User.findOne({ where: { id } });
         if (!user) return false;

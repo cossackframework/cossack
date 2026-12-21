@@ -74,6 +74,11 @@ export interface PeoplePort {
     /** False when there is no such user. */
     delete(id: string): Promise<boolean>;
     /**
+     * The IDs of the users here whose picture's address starts with this, 50 at most: the media
+     * library asks who uses a file as a profile picture. Without it, pictures are not counted.
+     */
+    withAvatar?(prefix: string): Promise<readonly string[]>;
+    /**
      * Make an account that the whole network shares a member of this site, with these roles, when
      * the application has such accounts. Null when there is no such account.
      */
@@ -140,6 +145,7 @@ export function memoryPeople(options: { now?: () => number; /** The accounts a n
             return { users: matching.slice(offset, offset + limit).map(user => person(user.id)!), total: matching.length };
         },
         async count() { return users.size; },
+        async withAvatar(prefix) { return [...users.values()].filter(user => user.avatar?.startsWith(prefix) === true).slice(0, 50).map(user => user.id); },
         async roles() { return [...roles.values()].sort((a, b) => a.id < b.id ? -1 : 1); },
         async role(id) { return roles.get(id) ?? null; },
         async defineRole(role) {

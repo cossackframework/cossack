@@ -232,7 +232,8 @@ What the rest of the CMS calls on the stores today (inventory of 2026-11-22):
   time; on PostgreSQL and MySQL the write follows a row lock in the same transaction. The read
   before it only gives the reason. Tests: `packages/scaffold/tests/admin-guard-live.test.js`
   (SQLite, PostgreSQL, MySQL), `packages/romedb/tests/admin-guard.test.ts`.
-- Media "in use" no longer counts a user's avatar: `cms.users.usingFile` reads profile
-  fields only.
+- Media "in use" counts a user's avatar again: `cms.users.usingFile` asks the people port
+  (`withAvatar`, optional) for the accounts whose picture is `/media/<id>/…`, beside the users
+  whose fields name the file.
 - Without the application, an import does not carry users (`PeoplePort.adopt` is the
   application's); the CMS app's adoption is covered by the runtime suite only.
