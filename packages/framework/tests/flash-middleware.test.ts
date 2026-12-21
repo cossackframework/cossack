@@ -2,7 +2,7 @@
 import 'reflect-metadata';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Hono } from 'hono';
-import { flash, flashed, flashedAll, flashInput, old, signValue } from '@cossackframework/core';
+import { flash, flashed, flashedAll, flashInput, old, reflash, signValue } from '@cossackframework/core';
 import { __resetProcessFlashClaimsForTests, createFlashMiddleware } from '../src/middlewares/flash';
 import { isCloudflareRuntime } from '../src/transports/sse';
 
@@ -424,5 +424,81 @@ describe('flash middleware — secret enforcement', () => {
         const res = await dispatch(app, '/form', { cookie: `cossack_flash=${token}` });
         expect(await res.json()).toMatchObject({ success: null, oldName: null });
         expect(getSetCookie(res, 'cossack_flash')).toBe('');
+    });
+});
+
+describe('flash middleware: keep and reflash', () => {
+    /** The cookie a browser holds after the response: the last Set-Cookie for the name wins. */
+    function nextCookie(res: Response): string | undefined {
+        const values = res.headers.getSetCookie().filter(c => c.startsWith('cossack_flash=')).map(c => c.split(';')[0]!);
+        const last = values.at(-1);
+        return last && last !== 'cossack_flash=' ? last : undefined;
+    }
+    function keepApp() {
+        const app = makeApp();
+        app.post('/two', c => { flash({ success: 'one', warning: 'two' }); return c.redirect('/form'); });
+        app.get('/reflash', c => { reflash(); return c.redirect('/form'); });
+        app.get('/keep-all', c => { flash().keep(); return c.redirect('/form'); });
+        app.get('/keep-success', c => { flash().keep('success'); return c.json({ success: flashed('success') ?? null }); });
+        app.get('/keep-and-flash', c => { reflash(); flash('success', 'replaced'); return c.redirect('/form'); });
+        app.get('/all', c => c.json({ all: flashedAll(), oldName: old('name') ?? null }));
+        app.all('/crpc', c => {
+            reflash();
+            if (c.req.query('flash')) flash('notice', 'from rpc');
+            return c.text('ok');
+        });
+        return app;
+    }
+    const start = async (app: ReturnType<typeof keepApp>, path = '/submit') => nextCookie(await dispatch(app, path, { method: 'POST' }))!;
+
+    it.each(['/reflash', '/keep-all'])('%s carries all flash data, old input included, to one more request', async path => {
+        const app = keepApp();
+        const kept = await dispatch(app, path, { cookie: await start(app) });
+        const cookie = nextCookie(kept);
+        expect(cookie).toBeDefined();
+        const page = await dispatch(app, '/all', { cookie });
+        expect(await page.json()).toEqual({ all: { success: 'Saved successfully!' }, oldName: 'Alice' });
+        // One more request only: the page that read it did not keep it again.
+        expect(nextCookie(page)).toBeUndefined();
+    });
+
+    it('keeps only the named keys, and still serves all of them to the current request', async () => {
+        const app = keepApp();
+        const kept = await dispatch(app, '/keep-success', { cookie: await start(app, '/two') });
+        expect(await kept.json()).toEqual({ success: 'one' });
+        const page = await dispatch(app, '/all', { cookie: nextCookie(kept) });
+        expect(await page.json()).toEqual({ all: { success: 'one' }, oldName: null });
+    });
+
+    it('a value flashed in the keeping request replaces the kept one', async () => {
+        const app = keepApp();
+        const kept = await dispatch(app, '/keep-and-flash', { cookie: await start(app, '/two') });
+        const page = await dispatch(app, '/all', { cookie: nextCookie(kept) });
+        expect(await page.json()).toEqual({ all: { success: 'replaced', warning: 'two' }, oldName: null });
+    });
+
+    it('sets no cookie when there was nothing to keep', async () => {
+        const res = await dispatch(keepApp(), '/reflash');
+        expect(res.headers.getSetCookie()).toEqual([]);
+    });
+
+    it('a kept cookie is a new single-use token', async () => {
+        const app = keepApp();
+        const cookie = await start(app);
+        const kept = nextCookie(await dispatch(app, '/reflash', { cookie }))!;
+        expect(kept).not.toBe(cookie);
+        expect(await (await dispatch(app, '/all', { cookie })).json()).toEqual({ all: {}, oldName: null });
+        expect(await (await dispatch(app, '/all', { cookie: kept })).json()).toMatchObject({ all: { success: 'Saved successfully!' } });
+        expect(await (await dispatch(app, '/all', { cookie: kept })).json()).toEqual({ all: {}, oldName: null });
+    });
+
+    it('a background transport leaves the cookie alone, and adds kept values when it flashes', async () => {
+        const app = keepApp();
+        const cookie = await start(app);
+        const quiet = await dispatch(app, '/crpc', { method: 'POST', cookie });
+        expect(quiet.headers.getSetCookie()).toEqual([]);
+        const flashedRpc = await dispatch(app, '/crpc?flash=1', { method: 'POST', cookie });
+        const page = await dispatch(app, '/all', { cookie: nextCookie(flashedRpc) });
+        expect(await page.json()).toEqual({ all: { success: 'Saved successfully!', notice: 'from rpc' }, oldName: 'Alice' });
     });
 });

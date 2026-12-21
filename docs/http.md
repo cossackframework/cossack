@@ -372,7 +372,45 @@ option on `getFormData()`, and the persistent DB-backed `session()`.
 | `flashed(key)` / `flashedAll()` / `hasFlashed(key)` | Read previously-flashed values during this request. |
 | `flashInput(formData, { fields: ['name'] })` | Copy selected public leaves for repopulation. The namespace keeps input separate from messages. |
 | `old(key)` | Read a stashed input field for repopulating the form. |
+| `flash().keep()` / `reflash()` | Keep all the flash data of this request, old input included, for one more request. |
+| `flash().keep('success', 'errors')` | Keep only the named keys for one more request. |
 | `this.back(fallback)` | Redirect to the request's same-origin `Referer` (otherwise to `fallback`). |
+
+### Keep flash data for one more request
+
+Flash data lasts for one page request. If that request redirects again, or
+shows a step that the next request also needs, keep the data:
+
+```typescript
+import { flash, reflash } from '@cossackframework/core';
+
+async get() {
+  reflash();                        // keep everything, old input included
+  return this.c.redirect('/dashboard');
+}
+
+async render() {
+  flash().keep('success');          // keep only these keys
+  flash().keep(['success', 'errors']);
+  // ...
+}
+```
+
+- `reflash()` and `flash().keep()` without keys do the same thing.
+- The current request still reads all its flash data. Keeping changes only the
+  next request.
+- The data lasts for one more page request, not for the rest of the visit. Call
+  `keep()` again in that request to keep it longer.
+- A value that you `flash()` in the same request under a kept key replaces the
+  kept value. The order of the two calls does not matter.
+- A key that is not in the flash data of this request is ignored.
+- Old input has no key of its own: only `reflash()` or `flash().keep()` without
+  keys keeps it.
+- Call these functions before you return a stream, like `flash()`.
+- A background request (`/crpc`, `/upload`, `/sse`, `/ws/`) does not consume
+  flash data, so you do not need to keep it there. If such a request writes new
+  flash data, it replaces the cookie; `reflash()` in that request adds the
+  current data to the new cookie.
 
 ### How it works
 
@@ -406,7 +444,7 @@ flash is actually used.
 - The cookie holds about 4 KB. That size fits messages and small form input. For larger
  payloads, use a database-backed session (`session()`) instead.
 - Flash is read-once. The framework consumes it on the next page request. A page
- refresh clears it. (`flash().keep()` / `reflash()` are not implemented yet.)
+ refresh clears it, unless the page called `flash().keep()` or `reflash()`.
 - Header timing. Write flash before you return a stream. Lazy generator
  bodies run after headers are finalized and reject writes with
  `COSSACK_RESPONSE_HEADERS_COMMITTED`. RPC redirects preserve flash cookies

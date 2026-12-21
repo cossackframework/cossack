@@ -23,7 +23,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { isTransportPath } from '../transport-routes.js';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
-import { assertResponseHeadersMutable, signValue, verifyValue } from '@cossackframework/core';
+import { assertResponseHeadersMutable, keptFlash, signValue, verifyValue, type FlashStore } from '@cossackframework/core';
 import { ensureFlashAlsWired, runWithFlash } from '../flash-context.js';
 import { getSseCoordinator, isCloudflareRuntime } from '../transports/sse.js';
 
@@ -197,7 +197,7 @@ export function createFlashMiddleware(
 
         // 2. Run the whole request inside the flash scope. Writes via flash()
         //    accumulate in `outgoing`; reads via flashed() pull from `incoming`.
-        const store = { outgoing: {} as Record<string, unknown>, incoming,
+        const store: FlashStore = { outgoing: {}, incoming,
             assertWritable: () => {
                 assertResponseHeadersMutable(c, 'write flash data');
                 if (isCloudflareRuntime() && !getSseCoordinator(c.env)) {
@@ -208,10 +208,18 @@ export function createFlashMiddleware(
 
         // 3. OUTGOING: if the handler flashed anything, sign + set the cookie
         //    so it survives the redirect to the next request.
-        const outgoingKeys = Object.keys(store.outgoing);
         // An RPC validation/application failure must not replace unrelated
         // incoming flash data with partially accumulated outgoing state.
         if (transport && c.res.status >= 400) return;
+        // flash().keep() / reflash(): carry the marked incoming values to one
+        // more request. A page request consumed them, so they need a new
+        // cookie. A background transport left the cookie in place: it is
+        // rewritten only when this request also flashed, and then the kept
+        // values join the new cookie instead of being replaced by it.
+        if (!transport || Object.keys(store.outgoing).length > 0) {
+            Object.assign(store.outgoing, keptFlash(store));
+        }
+        const outgoingKeys = Object.keys(store.outgoing);
         if (outgoingKeys.length > 0) {
             const secret = resolveSecret(c, secretEnvName);
             if (!secret) {
