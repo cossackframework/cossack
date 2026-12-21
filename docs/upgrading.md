@@ -197,6 +197,28 @@ The browser entry of the renderer no longer has `renderToString`: import it from
 typed `(event: InputEvent) => void` no longer checks: type it `(event: Event)` and read
 the value from `event.currentTarget` or `event.target`.
 
+### Changes in 0.9.10
+
+Nothing in this release needs a change in a project.
+
+- `flash().keep()` and `reflash()` keep the flash data of a request for one more page request
+  ([Keep flash data for one more request](./http.md#keep-flash-data-for-one-more-request)).
+- The last segment of a route may be optional: `src/pages/posts/[[id]].ts` answers `/posts`
+  and `/posts/42` ([Optional Segments](./routing.md#optional-segments)). An optional segment that is not last
+  is still refused.
+- Two changes sent at once can no longer remove or disable the last administrator, or the
+  last network administrator.
+- The dashboard removes expired sessions, sign-in steps, links and attempt counters itself,
+  at most once an hour for each database.
+- In the CMS, a file that is a user's avatar, or that a term's field values hold, counts as
+  used in the media library.
+- With tenants, `cossack migration up --tenants` migrates the main database and every
+  tenant's ([Migrating every tenant](./tenants.md#migrating-every-tenant)). A project made
+  before this release adds `tenants` to `orm.config.ts` first. A tenant's database that an
+  earlier release migrated can read as changed: run
+  `cossack migration rehash <names> --tenants` once.
+- Every package ships the MIT license text.
+
 ### Changes in 0.9.9
 
 - Security: projects need Vite 8.1.7 or newer, and `ws` 8.23.0 or newer on Node. Before

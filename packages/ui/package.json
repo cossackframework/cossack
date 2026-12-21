@@ -1,6 +1,6 @@
 {
   "name": "@cossackframework/ui",
-  "version": "0.9.9",
+  "version": "0.9.10",
   "type": "module",
   "sideEffects": false,
   "description": "UI component library for the Cossack Framework — token-driven, themeable components and Solar icons",
@@ -75,8 +75,8 @@
     "palettes": "node scripts/build-palettes.mjs"
   },
   "peerDependencies": {
-    "@cossackframework/core": "^0.9.9",
-    "@cossackframework/renderer": "^0.9.9",
+    "@cossackframework/core": "^0.9.10",
+    "@cossackframework/renderer": "^0.9.10",
     "@cossackframework/solar-icons": "^0.7.1"
   },
   "devDependencies": {
