@@ -199,8 +199,13 @@ the value from `event.currentTarget` or `event.target`.
 
 ### Changes in 0.9.10
 
-Nothing in this release needs a change in a project.
+No change in a project is required. One is recommended for Cloudflare projects with static
+pages:
 
+- On Cloudflare, a static page answered its own address with a redirect to the address with
+  a trailing slash (`/guide` to `/guide/`). New projects set `html_handling` so that the
+  page answers at `/guide`. In an existing project, add it to `assets` in `wrangler.jsonc`:
+  `"assets": { "binding": "ASSETS", "run_worker_first": ["/*", "!/assets/*"], "html_handling": "drop-trailing-slash" }`.
 - `flash().keep()` and `reflash()` keep the flash data of a request for one more page request
   ([Keep flash data for one more request](./http.md#keep-flash-data-for-one-more-request)).
 - The last segment of a route may be optional: `src/pages/posts/[[id]].ts` answers `/posts`
