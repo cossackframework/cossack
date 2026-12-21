@@ -1,7 +1,7 @@
 import { defineServerMiddleware } from '@cossackframework/core';
 import { isTransportPath, transportAction, transportGuardPath, transportTargetPath } from '@cossackframework/core/transport-routes';
 import { createAuthorizer } from '@cossackframework/auth';
-import { auth, secondFactorRequired, setupRequired, type PublicUser } from '../auth';
+import { auth, purgeExpiredInTurn, secondFactorRequired, setupRequired, type PublicUser } from '../auth';
 import { authOptions } from '../auth-options';
 
 const dashboardAuthorizer = createAuthorizer({
@@ -123,6 +123,8 @@ export const authGuard = defineServerMiddleware(async (c, next) => {
         }
     }
     await next();
+    // Once an hour: expired sessions, links and sign-in steps leave this request's database.
+    await purgeExpiredInTurn();
 });
 
 /** The middleware of sign-in, in order, for src/bootstrap/middlewares.ts: the session, then the guard. */

@@ -1319,6 +1319,47 @@ export async function revokeAllUserSessions(c: Context, keepCurrent = false): Pr
   });
 }
 
+// --- Upkeep ------------------------------------------------------------------
+/** How often one process purges one database. */
+const PURGE_EVERY_MS = 60 * 60 * 1000;
+/** When this process last purged each database: `` is the main one, a tenant's by its database name. */
+const purged = new Map<string, number>();
+
+/**
+ * Remove what expired from the database the code runs in (the main one, or a tenant's on its
+ * host): sessions and the one-time links kept beside them (password reset, email
+ * confirmation, sign-in links, invitations, OAuth state), pending second steps, ended attempt
+ * counts and, in the main database, sign-in codes between hosts. Nothing reads an expired
+ * row, so this only frees space. Application passwords stay: their owner sees an expired one
+ * in their list and removes it.
+ */
+export async function purgeExpired(now = new Date()): Promise<void> {
+  await Session.delete({ expiresAt: LessThan(now) });
+  await security.purgeExpired();
+  await security.purgeAttempts();
+  if (!currentTenant()) await TenantHandoff.delete({ expiresAt: LessThan(now) });
+}
+
+/**
+ * `purgeExpired()` at most once an hour per process and database. The auth guard calls it
+ * after a request was answered, inside the request's database scope, so every project purges
+ * without a schedule, and each tenant's database is purged by its own requests. A failure is
+ * logged and tried again an hour later.
+ */
+export async function purgeExpiredInTurn(now = Date.now()): Promise<boolean> {
+  const database = currentTenant()?.database ?? '';
+  if (now - (purged.get(database) ?? 0) < PURGE_EVERY_MS) return false;
+  if (purged.size > 5000) purged.clear();
+  purged.set(database, now);
+  try {
+    await purgeExpired();
+    return true;
+  } catch (error) {
+    console.error('[Cossack Auth] could not purge expired sessions and sign-in steps', error);
+    return false;
+  }
+}
+
 /** The session cookie name, exported so pages/middleware can read it. */
 export const SESSION_COOKIE_NAME = SESSION_COOKIE;
 

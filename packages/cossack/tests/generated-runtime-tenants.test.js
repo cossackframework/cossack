@@ -19,6 +19,20 @@ async function tenants(database) {
     'export const dashboard: DashboardConfig = {\n  tenants: { enabled: true },'));
   // SQLite takes its migrations from the command; a RomeDB project applies them itself.
   if (database === 'sqlite') await cossack(root, ['migration', 'up', '--json']);
+  // Rows whose time ended, for the hourly purge: nothing schedules it, the first request of each database runs it.
+  const expired = file => {
+    const db = new DatabaseSync(path.join(root, file));
+    try {
+      db.prepare("INSERT INTO sessions (id, user_id, kind, created_at, expires_at) VALUES ('expired-session', 'nobody', 'auth', '2020-01-01T00:00:00.000Z', '2020-01-02T00:00:00.000Z')").run();
+      db.prepare("INSERT INTO auth_challenges (id, kind, challenge, attempts, expires_at) VALUES ('expired-step', 'totp', 'x', 0, '2020-01-02T00:00:00.000Z')").run();
+      db.prepare("INSERT INTO auth_attempts (id, attempts, expires_at) VALUES ('attempt:expired', 3, '2020-01-02T00:00:00.000Z')").run();
+    } finally { db.close(); }
+  };
+  const leftExpired = file => {
+    const db = new DatabaseSync(path.join(root, file), { readOnly: true });
+    try { return ['sessions', 'auth_challenges', 'auth_attempts'].map(table => db.prepare(`SELECT COUNT(*) AS total FROM ${table} WHERE expires_at < '2021'`).get().total); } finally { db.close(); }
+  };
+  if (database === 'sqlite') expired('database.sqlite');
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
@@ -47,7 +61,14 @@ async function tenants(database) {
 
     // Its host has its own sign-in; the account is the shared one.
     const acme = on('acme.app.test');
+    if (database === 'sqlite') {
+      // The main host's requests purged the main database. The tenant's database waits for a request of its own.
+      expect(leftExpired('database.sqlite')).toEqual([0, 0, 0]);
+      expired('tenants/acme.sqlite');
+      expect(leftExpired('tenants/acme.sqlite')).toEqual([1, 1, 1]);
+    }
     expect((await acme.request('/auth/login')).status).toBe(200);
+    if (database === 'sqlite') expect(leftExpired('tenants/acme.sqlite')).toEqual([0, 0, 0]);
     expect((await acme.action(login, 'login', [{ email: admin.email, password: admin.password }])).error ?? '').toBe('');
     expect(acme.jar.has('session_id')).toBe(true);
     expect(await acme.page('/dashboard/users')).toContain(admin.email);

@@ -215,8 +215,16 @@ What the rest of the CMS calls on the stores today (inventory of 2026-11-22):
   packed run found six shell files the CMS package did not ship (`app/.npmignore`).
 - Not run: the Workers variants of the dashboard's tenants, PostgreSQL, MySQL and Turso tenants.
 - Nothing purges deleted tenants of a plain dashboard project on a schedule or drops their
-  databases; no command migrates every tenant; the dashboard's `security.purgeExpired()` is
-  not scheduled.
+  databases; no command migrates every tenant.
+- Expired rows are purged without a schedule: the auth guard calls `purgeExpiredInTurn()`
+  (`auth.ts`) after a request, at most once an hour per process and database, inside the
+  request's database scope. It deletes expired `sessions` rows (sessions and the links kept
+  beside them), `auth_challenges`, `auth_attempts` and, in the main database,
+  `tenant_handoffs`. A tenant's database (a CMS site's too) is purged by its own requests.
+  It runs before the request ends, not in `waitUntil`: a request's ORM is closed with the
+  request (`ormMiddleware`). The `schedules` feature is not used: its runtime dispatches jobs
+  without a request, so without the ORM scope and the tenant of a host. Expired application
+  passwords stay for their owner to remove.
 - A tenant's own accounts have no passkey or OAuth sign-in.
 - The last administrator and the last network administrator stay when two changes arrive at
   once: the write that removes the role, disables the account or deletes its row carries the
