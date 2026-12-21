@@ -88,8 +88,7 @@ RomeDB array index on the path into the rows, so filters on rows seek through it
   `where: { 'team.links.kind': { contains: 'site' } }` (or `containsAny`, 1-50 values)
   rewrites to `array::contains("team".*."links".*."kind", $v)`; ranges and sorting on row
   fields are not offered. Path indexes need RomeDB 0.2.11 or later; on an older engine the
-  schema planner blocks a collection that has them
-  ([the RomeDB plan](../../fastdb/plan-array-path-indexes.md)).
+  schema planner blocks a collection that has them.
   Until 2026-10-28 the host kept a derived list (`team__links__kind`) beside the
   document instead; collections created then keep those fields and indexes, which the
   planner reports as no longer declared.

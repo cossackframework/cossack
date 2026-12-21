@@ -2,7 +2,7 @@
 
 Builds on `specs/cms-app-builder.md` (plugins as trusted build-time modules, grants in
 `cms_grants`) and `specs/cms-cache.md` (the outbox as the durable after-commit path). The gap
-found on 2026-11-07 (`plan-cms-feature-gaps.md`, group C1): a plugin reaches hooks, commands,
+found on 2026-11-07: a plugin reaches hooks, commands,
 its own resources, its settings and a fenced `fetch`, so a generated store, booking, membership
 or notification plugin cannot store a file, send an email, run work later or on a schedule, read
 the site's members, keep a cache or hold a key. The Platform generates plugins against this
@@ -60,7 +60,7 @@ surface, so its shape comes before its first business app.
 - **Realtime is not a capability.** A plugin ships a realtime component of its own
   (`@Component({ transport: 'durable-object' })` in its files), as the CMS does for co-editing;
   plugin files are application source. Documented, not built.
-- **Not built.** An AI provider (`plan-cms-feature-gaps.md` C7, its own spec); a payments provider
+- **Not built.** An AI provider (its own spec); a payments provider
   (C4); mail quotas; a jobs screen (group B's jobs view lists outbox rows, plugin jobs among them).
 
 ## Order

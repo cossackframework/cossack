@@ -325,7 +325,7 @@ export default class ContactForm extends Cossack {
 }
 ```
 
-> The `flash` / `old` state options cover the common case and bind a value as-is. Keep an `init()` method when you need to compute or merge values, for example when you combine several flashed fields or read defaults from the configuration. The manual `flashed()` / `old()` helpers still work alongside the options. See [Session & Flash → Auto-binding](/docs/session.md#auto-binding-flash--old-input-into-state).
+> The `flash` / `old` state options cover the common case and bind a value as-is. Keep an `init()` method when you need to compute or merge values, for example when you combine several flashed fields or read defaults from the configuration. The manual `flashed()` / `old()` helpers still work alongside the options. See [Session & Flash → Auto-binding](/docs/session.md#flash-and-old-input).
 
 ## Complex Form
 

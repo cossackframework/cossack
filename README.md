@@ -108,6 +108,8 @@ Full documentation is available in the [Cossack Documentation](https://cossack.d
 
 ## Contributing
 
+Thank you for considering a contribution to Cossack. The contribution guide is in the [Cossack documentation](https://cossack.dev/docs/contributions).
+
 This is a pnpm monorepo. To get started:
 
 ```sh
@@ -131,6 +133,14 @@ pnpm run typecheck
 ## E2E tests
 pnpm run test:e2e
 ```
+
+## Code of Conduct
+
+To keep the Cossack community welcoming to all, please review and abide by the [Code of Conduct](https://cossack.dev/docs/contributions#code-of-conduct).
+
+## Security Vulnerabilities
+
+If you discover a security vulnerability within Cossack, please report it through [a private security advisory](https://github.com/cossackframework/cossack/security/advisories/new). Do not open a public issue.
 
 ## Credits
 

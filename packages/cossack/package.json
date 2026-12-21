@@ -4,6 +4,18 @@
   "type": "module",
   "description": "The Cossack Framework CLI — scaffolding, code generation, lifecycle, and upgrades for Cossack projects.",
   "license": "MIT",
+  "keywords": [
+    "cossack",
+    "typescript",
+    "cli",
+    "scaffold",
+    "create-app"
+  ],
+  "homepage": "https://cossack.dev",
+  "bugs": {
+    "url": "https://github.com/cossackframework/cossack/issues"
+  },
+  "author": "Tan Nguyen",
   "repository": {
     "type": "git",
     "url": "https://github.com/cossackframework/cossack",
@@ -44,9 +56,6 @@
     "vitest": "^4.1.12",
     "yaml": "^2.9.0"
   },
-  "engines": {
-    "node": ">=22"
-  },
   "exports": {
     "./vitest-reporter": {
       "types": "./src/vitest-reporter.d.ts",
@@ -60,5 +69,8 @@
     "./package.json": "./package.json",
     "./src/*": "./src/*",
     "./bin/*": "./bin/*"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

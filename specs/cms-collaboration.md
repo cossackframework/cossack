@@ -1,7 +1,6 @@
 # Co-editing: entries edited together through their room
 
-Status: implemented on branch `cms-foundation`, 2026-11-05. The proposal and the review it
-answers are in the gitignored `plan-cms-collaboration.md`. User guide: `docs/cms/collaboration.md`.
+Status: implemented on branch `cms-foundation`, 2026-11-05. User guide: `docs/cms/collaboration.md`.
 
 Several editors open one entry and edit it together, as in Google Docs: live text with
 carets, every change visible to everyone, no lock. The entry's **room** is a realtime

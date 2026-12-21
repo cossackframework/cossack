@@ -1,8 +1,7 @@
 # CMS updates: the update notice, the Update button, and the update server
 
 Status: built 2026-11-15. The update server (a separate, private repository since 2026-11-16) is deployed at `cms.cossack.dev/update` since 2026-11-15. Part 4 of 4, after `specs/package-routes.md`,
-`specs/cms-served-app.md` and `specs/upgrade-merges.md`. The update server is a
-separate service that is built later; this spec fixes its contract.
+`specs/cms-served-app.md` and `specs/upgrade-merges.md`.
 
 ## Why
 

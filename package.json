@@ -26,5 +26,8 @@
   "workspaces": [
     "packages/*"
   ],
-  "version": "0.9.9"
+  "version": "0.9.9",
+  "engines": {
+    "node": ">=22"
+  }
 }

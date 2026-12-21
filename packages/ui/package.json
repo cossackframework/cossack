@@ -5,6 +5,23 @@
   "sideEffects": false,
   "description": "UI component library for the Cossack Framework — token-driven, themeable components and Solar icons",
   "license": "MIT",
+  "keywords": [
+    "cossack",
+    "typescript",
+    "ui",
+    "components",
+    "tailwindcss",
+    "design-system",
+    "icons"
+  ],
+  "homepage": "https://cossack.dev",
+  "bugs": {
+    "url": "https://github.com/cossackframework/cossack/issues"
+  },
+  "author": "Tan Nguyen",
+  "engines": {
+    "node": ">=22"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/cossackframework/cossack",

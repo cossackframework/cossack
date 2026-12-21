@@ -1,8 +1,7 @@
 # Editor layout: tabs, sections and boxes of the entry editor
 
 Status: implemented on branch `cms-foundation`, 2026-10-30. Follows [the collection
-manager](cms-collection-manager.md) and [field groups](cms-meta-boxes.md). The proposal and
-the feedback it answers are in the gitignored `plan-cms-improvements.md` ("Organizer").
+manager](cms-collection-manager.md) and [field groups](cms-meta-boxes.md).
 
 The entry editor was one fixed composition: the title, tabs Edit / Settings (forms) / JSON,
 a main column (content, excerpt, main field groups, the SEO box) and a sidebar (Publish,

@@ -4,6 +4,19 @@
   "type": "module",
   "description": "A local, browser-based database inspector for Cossack applications",
   "license": "MIT",
+  "keywords": [
+    "cossack",
+    "typescript",
+    "database",
+    "studio",
+    "inspector",
+    "sql"
+  ],
+  "homepage": "https://cossack.dev",
+  "bugs": {
+    "url": "https://github.com/cossackframework/cossack/issues"
+  },
+  "author": "Tan Nguyen",
   "repository": {
     "type": "git",
     "url": "https://github.com/cossackframework/cossack",

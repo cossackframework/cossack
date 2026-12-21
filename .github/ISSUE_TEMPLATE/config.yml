@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature request
+    url: https://github.com/cossackframework/cossack/discussions
+    about: 'For ideas or feature requests, start a new discussion'
+  - name: Support Questions & Other
+    url: https://cossack.dev/docs/contributions#support-questions
+    about: 'This repository is only for reporting bugs. If you have a question or need help using the framework, click:'
+  - name: Security vulnerability
+    url: https://github.com/cossackframework/cossack/security/advisories/new
+    about: 'Do not report a security vulnerability in a public issue. Report it privately here:'

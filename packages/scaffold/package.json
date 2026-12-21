@@ -4,6 +4,18 @@
   "type": "module",
   "description": "Recipe-driven scaffolding engine for Cossack applications",
   "license": "MIT",
+  "keywords": [
+    "cossack",
+    "typescript",
+    "scaffold",
+    "generator",
+    "recipes"
+  ],
+  "homepage": "https://cossack.dev",
+  "bugs": {
+    "url": "https://github.com/cossackframework/cossack/issues"
+  },
+  "author": "Tan Nguyen",
   "repository": {
     "type": "git",
     "url": "https://github.com/cossackframework/cossack",

@@ -4,19 +4,29 @@
   "description": "Serverless-first Active Record ORM for Cossack",
   "type": "module",
   "license": "MIT",
+  "keywords": [
+    "cossack",
+    "typescript",
+    "orm",
+    "active-record",
+    "d1",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "turso",
+    "migrations"
+  ],
+  "homepage": "https://cossack.dev",
+  "bugs": {
+    "url": "https://github.com/cossackframework/cossack/issues"
+  },
+  "author": "Tan Nguyen",
   "repository": {
     "type": "git",
     "url": "https://github.com/cossackframework/cossack",
     "directory": "packages/database"
   },
-  "homepage": "https://github.com/cossackframework/cossack/tree/main/packages/database#readme",
-  "bugs": {
-    "url": "https://github.com/cossackframework/cossack/issues"
-  },
   "sideEffects": false,
-  "engines": {
-    "node": ">=22"
-  },
   "bin": {
     "cossack-orm": "dist/cli.js"
   },
@@ -125,5 +135,8 @@
     "reflect-metadata": "^0.2.2",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
