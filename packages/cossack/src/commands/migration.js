@@ -26,5 +26,8 @@ Subcommands:
   rehash <name...>   Accept current checksums without running migrations.
   check             Fail unless all migrations are applied and checksums match.
   baseline          Record an existing schema after a clean drift check.
-  plan              Preview pending migration SQL without applying it.`);
+  plan              Preview pending migration SQL without applying it.
+
+With --tenants, up, status, check and rehash then run on every tenant's database
+(tenants in orm.config.ts). A tenant that fails does not stop the others.`);
 }

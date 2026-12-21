@@ -319,6 +319,7 @@ const AUTH_ORM_PATHS = new Set([
   'src/services/admin-guard.ts',
   'src/services/tenants.ts',
   'src/tenants.ts',
+  'src/lib/tenant-storage.ts',
   'src/mail.ts',
   'src/avatars.ts',
   'src/auth-events.ts',
@@ -726,7 +727,7 @@ function romedbOrmFactory(recipe) {
     return `import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { applyPendingMigrations, createORM, createTenantORMs, tenantUrl, type ORM, type TenantDatabase, type TenantORM } from '@cossackframework/database';
+import { applyPendingMigrations, createORM, createTenantORMs, ${!cms && recipe.resolvedFeatures.includes('auth') ? 'sql, ' : ''}tenantUrl, type ORM, type TenantDatabase, type TenantORM } from '@cossackframework/database';
 import { createRomeDB, type RomeDB } from '@cossackframework/romedb';
 import { connectNode, FilePendingWriteStore, isServiceUrl } from '@cossackframework/romedb/node';
 import { romedb } from '@cossackframework/romedb/orm';
@@ -793,9 +794,11 @@ const tenants = createTenantORMs({
 export function tenantORM(env: unknown, tenant: TenantDatabase): Promise<TenantORM> {
   return tenantEnvironment.run((env ?? process.env) as ORMEnvironment, () => tenants.open(tenant));
 }
-` : `const tenants = createTenantORMs({
-  // A file beside the main one, or TENANT_DATABASE_URL with {tenant} in it for a service.
-  adapter: (tenant) => {
+` : `/**
+ * The adapter of a tenant's database: a file beside the main one, or TENANT_DATABASE_URL with
+ * {tenant} in it for a service. Commands open it too (orm.config.ts: \`tenants\`).
+ */
+export function createTenantAdapter(tenant: TenantDatabase) {
     const main = process.env.ROMEDB_URL || 'storage/romedb/app.romedb';
     const service = isServiceUrl(main);
     const url = service ? tenantUrl(process.env.TENANT_DATABASE_URL, tenant) : join(dirname(main), 'tenants', \`\${tenant.database}.romedb\`);
@@ -807,7 +810,10 @@ export function tenantORM(env: unknown, tenant: TenantDatabase): Promise<TenantO
       connect: () => connectNode({ url, ...(token ? { token } : {}) }),
       pending: new FilePendingWriteStore(join(process.env.ROMEDB_PENDING_DIR ?? '.cossack/romedb-pending', 'tenants', tenant.database)),
     }));
-  },
+}
+
+const tenants = createTenantORMs({
+  adapter: createTenantAdapter,
   entities: models,
   migrations,
 });
@@ -816,7 +822,7 @@ export function tenantORM(env: unknown, tenant: TenantDatabase): Promise<TenantO
 export function tenantORM(_env: unknown, tenant: TenantDatabase): Promise<TenantORM> {
   return tenants.open(tenant);
 }
-`}`;
+${recipe.resolvedFeatures.includes('auth') ? TENANT_LIST : ''}`}`;
   }
   const instance = cms
     ? `import { cmsFor, siteDatabase, type CmsBindings } from '${CMS_PACKAGE}/app/cms/index';
@@ -927,6 +933,15 @@ export function tenantORM(env: unknown, tenant: TenantDatabase): Promise<TenantO
 `;
 }
 
+/** In a Node project's src/orm/factory.ts with sign-in: which tenants there are, for commands. */
+const TENANT_LIST = `
+/** The tenants' databases, for \`cossack migration up --tenants\` (orm.config.ts). It runs in the main database's scope. */
+export async function tenantDatabases(): Promise<TenantDatabase[]> {
+  const found = await sql<TenantDatabase>\`SELECT \${sql.id('database')}, slug FROM tenants WHERE status <> 'deleted' ORDER BY slug\`;
+  return found.rows.map(row => ({ database: row.database, slug: row.slug }));
+}
+`;
+
 function ormFactory(recipe) {
   const provider = recipe.config.database;
   if (provider === 'romedb') return romedbOrmFactory(recipe);
@@ -948,20 +963,21 @@ function ormFactory(recipe) {
           : "mysql(required(env.DATABASE_URL, 'DATABASE_URL'))";
     // A tenant's database: a file beside the main one, or TENANT_DATABASE_URL with {tenant} in it.
     const tenantAdapter = provider === 'sqlite'
-      ? `(tenant) => {
+      ? `(tenant: TenantDatabase) => {
     const directory = join(dirname(process.env.DB_PATH ?? './database.sqlite'), 'tenants');
     mkdirSync(directory, { recursive: true });
     return nodeSQLite({ filename: join(directory, \`\${tenant.database}.sqlite\`) });
   }`
       : provider === 'turso'
-        ? `(tenant) => turso({
+        ? `(tenant: TenantDatabase) => turso({
     url: tenantUrl(process.env.TENANT_DATABASE_URL, tenant),
     authToken: process.env.TENANT_DATABASE_TOKEN ?? process.env.TURSO_AUTH_TOKEN,
   })`
-        : `(tenant) => ${provider}(tenantUrl(process.env.TENANT_DATABASE_URL, tenant))`;
+        : `(tenant: TenantDatabase) => ${provider}(tenantUrl(process.env.TENANT_DATABASE_URL, tenant))`;
+    const listTenants = recipe.resolvedFeatures.includes('auth');
     const tenantImports = provider === 'sqlite'
-      ? "import { mkdirSync } from 'node:fs';\nimport { dirname, join } from 'node:path';\nimport { createORM, createTenantORMs, type ORM, type TenantDatabase, type TenantORM } from '@cossackframework/database';"
-      : "import { createORM, createTenantORMs, tenantUrl, type ORM, type TenantDatabase, type TenantORM } from '@cossackframework/database';";
+      ? `import { mkdirSync } from 'node:fs';\nimport { dirname, join } from 'node:path';\nimport { createORM, createTenantORMs, ${listTenants ? 'sql, ' : ''}type ORM, type TenantDatabase, type TenantORM } from '@cossackframework/database';`
+      : `import { createORM, createTenantORMs, ${listTenants ? 'sql, ' : ''}tenantUrl, type ORM, type TenantDatabase, type TenantORM } from '@cossackframework/database';`;
     return `${tenantImports}
 import { ${adapterImport} } from '@cossackframework/database/node';
 import { migrations } from '../migrations';
@@ -985,8 +1001,11 @@ export function getORM(env: ORMEnvironment = process.env): Promise<ORM> {
     createORM({ adapter, entities: models }));
 }
 
+/** The adapter of a tenant's database. Commands open it too (orm.config.ts: \`tenants\`). */
+export const createTenantAdapter = ${tenantAdapter};
+
 const tenants = createTenantORMs({
-  adapter: ${tenantAdapter},
+  adapter: createTenantAdapter,
   entities: models,
   migrations,
 });
@@ -995,7 +1014,7 @@ const tenants = createTenantORMs({
 export function tenantORM(_env: unknown, tenant: TenantDatabase): Promise<TenantORM> {
   return tenants.open(tenant);
 }
-`;
+${listTenants ? TENANT_LIST : ''}`;
   }
 
   const runtimeImport = provider === 'd1'
@@ -1153,8 +1172,11 @@ export async function createToolingAdapter(context: ORMToolingContext): Promise<
 }
 
 function ormConfiguration(recipe) {
+  // A Node project with sign-in names its tenants' databases, so one command migrates them all.
+  // A CMS project's sites are the CMS's to open, and a Workers project's are bindings.
+  const tenants = recipe.adapter === 'node' && recipe.resolvedFeatures.includes('auth') && !recipe.resolvedFeatures.includes('cms');
   const toolingImport = recipe.adapter === 'node'
-    ? "import { createToolingAdapter } from './src/orm/factory';"
+    ? `import { ${tenants ? 'createTenantAdapter, createToolingAdapter, tenantDatabases' : 'createToolingAdapter'} } from './src/orm/factory';`
     : "import { createToolingAdapter } from './src/orm/tooling';";
   return `import { defineConfig } from '@cossackframework/database';
 ${toolingImport}
@@ -1167,7 +1189,9 @@ export default defineConfig({
   entities: models,
   migrations,
   migrationDirectory: './src/migrations',
-  seeds,
+  seeds,${tenants ? `
+  // \`cossack migration up --tenants\` (also status and check) runs on each tenant's database.
+  tenants: { list: tenantDatabases, adapter: createTenantAdapter },` : ''}
 });
 `;
 }

@@ -27,6 +27,7 @@ const commonDatabase = {
   target: choices('Database target (default: local).', ['local', 'remote']),
   local: bool('Select the local database.'), remote: bool('Select the remote database.'),
 };
+const tenants = bool('Then the same on every tenant\'s database (orm.config.ts: tenants).');
 const mutations = ['force', 'dry-run', 'json', 'help'];
 const readonly = ['json', 'help'];
 const dbGlobals = ['dry-run', 'json', 'help'];
@@ -143,8 +144,8 @@ export const commandSpecs = {
       snapshot: { flags: { force: bool('Replace the model snapshot.') } },
       squash: { positionals: ['name'], flags: { output: str('Migration output path.'),
         prune: bool('Replace the migration files and barrel.') } },
-      up: {}, latest: {}, down: {}, status: {}, check: {}, baseline: {},
-      rehash: { positionals: ['name...'], minPositionals: 1, variadic: true },
+      up: { flags: { tenants } }, latest: { flags: { tenants } }, down: {}, status: { flags: { tenants } }, check: { flags: { tenants } }, baseline: {},
+      rehash: { positionals: ['name...'], minPositionals: 1, variadic: true, flags: { tenants } },
       plan: { flags: { direction: choices('Plan direction (default: up).', ['up', 'down']) } },
     }, check: targetDiagnostics }),
   seeder: new CommandSpec({ name: 'seeder', aliases: ['seed'], globals: dbGlobals,

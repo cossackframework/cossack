@@ -215,7 +215,8 @@ What the rest of the CMS calls on the stores today (inventory of 2026-11-22):
   packed run found six shell files the CMS package did not ship (`app/.npmignore`).
 - Not run: the Workers variants of the dashboard's tenants, PostgreSQL, MySQL and Turso tenants.
 - Nothing purges deleted tenants of a plain dashboard project on a schedule or drops their
-  databases; no command migrates every tenant.
+  databases. `cossack migration up --tenants` migrates every tenant of a Node project
+  (`docs/tenants.md`).
 - Expired rows are purged without a schedule: the auth guard calls `purgeExpiredInTurn()`
   (`auth.ts`) after a request, at most once an hour per process and database, inside the
   request's database scope. It deletes expired `sessions` rows (sessions and the links kept

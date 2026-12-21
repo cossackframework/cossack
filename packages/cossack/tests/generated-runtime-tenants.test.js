@@ -150,9 +150,17 @@ async function tenants(database) {
     // Each of the two takes the flag from the other at the same moment: the database lets one through, and one of them keeps it.
     await Promise.all([owner.action(screen, 'networkAdmin', [grace.email, false]).catch(() => null), second.action(screen, 'networkAdmin', [admin.email, false]).catch(() => null)]);
     const kept = { owner: (await owner.request('/dashboard/tenants')).status, second: (await second.request('/dashboard/tenants')).status };
+    // Whoever lost it has no Tenants screen, also the first account, which is still an administrator of the main host.
     expect([kept.owner, kept.second].sort()).toEqual([200, 302]);
     const restored = kept.owner === 200 ? await owner.action(screen, 'networkAdmin', [grace.email, true]) : await second.action(screen, 'networkAdmin', [admin.email, true]);
     expect(restored.admins.map(entry => entry.email).sort()).toEqual([admin.email, grace.email]);
+    // The first account without the flag is still an administrator of the main host: its dashboard answers, the Tenants screen does not.
+    expect((await second.action(screen, 'networkAdmin', [admin.email, false])).error).toBe('');
+    expect([(await owner.request('/dashboard')).status, (await owner.request('/dashboard/tenants')).status]).toEqual([200, 302]);
+    // Nor do its actions: the account cannot give itself the flag back.
+    await owner.action(screen, 'networkAdmin', [admin.email, true]).catch(() => null);
+    expect((await second.action(screen, 'open', [''])).admins.map(entry => entry.email)).toEqual([grace.email]);
+    expect((await second.action(screen, 'networkAdmin', [admin.email, true])).admins.map(entry => entry.email).sort()).toEqual([admin.email, grace.email]);
     // Now she signs in on Acme's host without being its member, with every permission.
     const reach = on('acme.app.test');
     expect((await reach.action(login, 'login', [{ email: grace.email, password: grace.password }])).error ?? '').toBe('');
@@ -160,6 +168,17 @@ async function tenants(database) {
     expect((await second.request('/dashboard/tenants')).status).toBe(200);
     expect((await owner.action(screen, 'networkAdmin', [grace.email, false])).error).toBe('');
     expect((await reach.request('/dashboard')).status).toBe(302);
+
+    // One command reads, and applies, the migrations of the main database and of every tenant's.
+    if (database === 'sqlite') {
+      const status = JSON.parse((await cossack(root, ['migration', 'status', '--tenants', '--json'])).stdout);
+      expect(status).toMatchObject({ ok: true, data: { tenants: [{ database: 'acme', slug: 'acme' }] } });
+      expect(status.data.migrations.length).toBeGreaterThan(5);
+      // The application migrated the tenant when it opened it; the command finds the same migrations applied.
+      expect(status.data.tenants[0].migrations.map(migration => [migration.name, migration.state])).toEqual(status.data.migrations.map(migration => [migration.name, 'applied']));
+      expect((await cossack(root, ['migration', 'up', '--tenants'])).stdout).toContain('[acme] No pending migrations.');
+      expect((await cossack(root, ['migration', 'check', '--tenants'])).stdout).toContain('[acme] All migrations are applied and checksums match.');
+    }
 
     // An archived tenant answers 503 and comes back.
     expect((await owner.action(screen, 'archive', [made.tenants[0].id, true])).error).toBe('');

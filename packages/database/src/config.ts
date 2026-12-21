@@ -3,6 +3,7 @@ import type { EntityTarget } from "./metadata/types.js";
 import type { Migration } from "./migration/types.js";
 import type { NamingStrategy } from "./metadata/naming.js";
 import type { SeederInput } from "./seeding/types.js";
+import type { TenantDatabase } from "./tenants.js";
 
 export interface ORMConfig {
   readonly entities: readonly EntityTarget[];
@@ -15,6 +16,19 @@ export interface ORMConfig {
   readonly seeds?: readonly SeederInput[];
   readonly namingStrategy?: NamingStrategy;
   readonly logger?: ORMLogger;
+  /**
+   * The databases of the application's tenants, each with the same schema as the main one.
+   * `migration up`, `status` and `check` run on each of them after the main database with
+   * `--tenants`.
+   */
+  readonly tenants?: ORMTenantsConfig;
+}
+
+export interface ORMTenantsConfig {
+  /** Which tenants there are. It runs in the main database's ORM scope, so it can read them from a table. */
+  list(): readonly TenantDatabase[] | Promise<readonly TenantDatabase[]>;
+  /** Open the adapter of one tenant's database. */
+  adapter(tenant: TenantDatabase, context: ORMToolingContext): Adapter | Promise<Adapter>;
 }
 
 /** Node-only tooling passes this context to the application's adapter factory. */

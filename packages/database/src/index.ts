@@ -75,7 +75,7 @@ export {
 } from "./query/types.js";
 export { ExpressionBuilder } from "./query/expression.js";
 export { RecordLink, isRecordLink, type RecordKey } from "./record-link.js";
-export { defineConfig, type ORMConfig, type ORMToolingContext } from "./config.js";
+export { defineConfig, type ORMConfig, type ORMTenantsConfig, type ORMToolingContext } from "./config.js";
 export { SchemaBuilder } from "./schema/builder.js";
 export { diffSchemas, describeOperation, reverseSchemaOperations } from "./schema/diff.js";
 export { renderOperation, createTableDDL, columnDDL } from "./schema/ddl.js";

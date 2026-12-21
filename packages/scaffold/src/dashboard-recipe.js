@@ -28,6 +28,7 @@ export const SERVED_DASHBOARD_PATHS = [
   'src/services/security.ts',
   'src/services/api-tokens.ts',
   'src/services/admin-guard.ts',
+  'src/lib/tenant-storage.ts',
   'src/services/tenants.ts',
   'src/lib/permissions.ts',
   'src/lib/uuid.ts',

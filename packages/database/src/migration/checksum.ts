@@ -122,20 +122,32 @@ function callbackSource(migration: Migration, normalize: (source: string) => str
     `${normalize(Function.prototype.toString.call(migration.up))}\n${normalize(Function.prototype.toString.call(migration.down))}`;
 }
 
-/**
- * The checksum recorded for a migration. Operation-based migrations hash their
- * declared operations (unchanged from earlier releases). Callback migrations
- * hash their normalized `up`/`down` source text.
- */
-export async function migrationChecksum(migration: Migration): Promise<string> {
-  if (callbackOnly(migration)) return sha256(callbackSource(migration, normalizeSource));
+/** What earlier releases recorded for a migration that is not callback-only: its operations with the source text of its callbacks. */
+function withCallbackSource(migration: Migration): Promise<string> {
   return digestEvidence({ name: migration.name, replaces: migration.replaces ?? [], operations: migration.operations,
     up: migration.up ? Function.prototype.toString.call(migration.up) : null,
     down: migration.down ? Function.prototype.toString.call(migration.down) : null });
 }
 
-/** Whether a stored checksum matches, accepting the raw-source hash older releases stored for callback migrations. */
+/**
+ * The checksum recorded for a migration. A migration with declared operations hashes them
+ * and nothing else: its callbacks are never run, and their source text differs between the
+ * tools that load the file (a command reads the file, a server runs a bundle that may rename
+ * what the callback refers to), so one database would read as changed from the other tool.
+ * Callback migrations hash their normalized `up`/`down` source text.
+ */
+export async function migrationChecksum(migration: Migration): Promise<string> {
+  if (callbackOnly(migration)) return sha256(callbackSource(migration, normalizeSource));
+  if (migration.operations) return digestEvidence({ name: migration.name, replaces: migration.replaces ?? [], operations: migration.operations, up: null, down: null });
+  return withCallbackSource(migration);
+}
+
+/**
+ * Whether a stored checksum matches, accepting what older releases stored: the raw-source hash
+ * for callback migrations, and the operations with the callbacks' source for the others.
+ */
 export async function checksumMatches(migration: Migration, stored: string, current: string): Promise<boolean> {
   if (stored === current) return true;
-  return callbackOnly(migration) && stored === await sha256(callbackSource(migration, (source) => source));
+  if (callbackOnly(migration)) return stored === await sha256(callbackSource(migration, (source) => source));
+  return Boolean(migration.operations) && stored === await withCallbackSource(migration);
 }
