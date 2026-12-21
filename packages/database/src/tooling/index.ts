@@ -2,7 +2,8 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ORMConfig, ORMToolingContext } from "../config.js";
-import type { ORM } from "../orm.js";
+import { createORM, type ORM } from "../orm.js";
+import { TENANT_DATABASE, type TenantDatabase } from "../tenants.js";
 import { planTarget } from "../migration/plan.js";
 import { createORMFromConfig, inspectDatabase } from "./inspection.js";
 export { createORMFromConfig, inspectDatabase, inspectConfiguredDatabase, type DatabaseInspection } from "./inspection.js";
@@ -40,7 +41,7 @@ export interface ORMCommandOptions {
   readonly stderr?: (message: string) => void;
 }
 
-const BOOLEAN_FLAGS = new Set(["help", "force", "prune", "allow-destructive", "json", "dry-run", "remote", "local"]);
+const BOOLEAN_FLAGS = new Set(["help", "force", "prune", "allow-destructive", "json", "dry-run", "remote", "local", "tenants"]);
 function parse(argv: readonly string[]): Arguments {
   const positional: string[] = [];
   const flags = new Map<string, string | boolean>();
@@ -140,7 +141,7 @@ export async function runORMCommandInProcess(
     const common = ["config", "env", "target", "remote", "local", "json", "dry-run", "help"];
     const actions: Record<string, Record<string, readonly string[]>> = {
       migration: { generate: ["output", "allow-destructive"], snapshot: ["force"],
-        squash: ["output", "prune"], up: [], down: [], status: [], rehash: [], check: [], baseline: [], plan: ["direction"] },
+        squash: ["output", "prune"], up: ["tenants"], down: [], status: ["tenants"], rehash: ["tenants"], check: ["tenants"], baseline: [], plan: ["direction"] },
       schema: { inspect: [], pull: ["output", "force"], diff: ["allow-destructive"], check: ["allow-destructive"] },
       seed: { list: [], run: ["only"] },
     };
@@ -187,7 +188,7 @@ export async function runORMCommandInProcess(
     try {
       phase = "operation";
       data = await orm.run(async () => {
-        if (args!.command === "migration") return migrationCommand(orm, config, args!, cwd, print);
+        if (args!.command === "migration") return migrationCommand(orm, config, args!, cwd, print, context!);
         if (args!.command === "schema") return schemaCommand(orm, config, args!, cwd, print);
         return seedCommand(orm, config, args!, print);
       });
@@ -250,15 +251,92 @@ async function seedCommand(
   return { results };
 }
 
+/** What `up`, `status` or `check` did on one database, and what it printed. */
+async function migrateOne(
+  orm: ORM, config: ORMConfig, action: string, out: (message: string) => void,
+): Promise<Record<string, unknown>> {
+  const runner = new MigrationRunner(orm, config.migrations ?? []);
+  if (action === "up") {
+    const names = await runner.up();
+    out(names.length ? `Applied: ${names.join(", ")}` : "No pending migrations.");
+    return { applied: names };
+  }
+  const statuses = await runner.status({ readOnly: true });
+  if (action === "check") {
+    const invalid = statuses.filter(status => status.state !== "applied");
+    if (invalid.length) throw new MigrationError(`Migration check failed: ${invalid.map(status => `${status.migration.name} (${status.state})`).join(", ")}.`);
+    out("All migrations are applied and checksums match.");
+    return { checked: true };
+  }
+  for (const status of statuses) {
+    out(`${status.state.padEnd(8)} ${status.migration.name}`);
+    if (status.state === "changed") {
+      out(`  stored:  ${status.applied!.checksum}`);
+      out(`  current: ${status.checksum}`);
+    }
+  }
+  return { migrations: statuses.map(({ migration, ...status }) => ({ name: migration.name, ...status })) };
+}
+
+/**
+ * The same action on every tenant's database, one after another. A tenant that fails does not
+ * stop the others: the command fails at the end and names each one.
+ */
+async function migrateTenants(
+  config: ORMConfig, action: string, context: ORMToolingContext, out: (message: string) => void,
+  work: (orm: ORM, out: (message: string) => void) => Promise<Record<string, unknown>> = (orm, say) => migrateOne(orm, config, action, say),
+): Promise<Record<string, unknown>[]> {
+  if (!config.tenants) {
+    throw new ConfigurationError("--tenants needs `tenants` in orm.config.ts: `list` names the tenants' databases and `adapter` opens one.");
+  }
+  const tenants: readonly TenantDatabase[] = await config.tenants.list();
+  if (!tenants.length) out("No tenants.");
+  const results: Record<string, unknown>[] = [];
+  const failed: string[] = [];
+  for (const tenant of tenants) {
+    const result: Record<string, unknown> = { database: tenant.database, slug: tenant.slug };
+    results.push(result);
+    try {
+      if (!TENANT_DATABASE.test(tenant.database)) throw new ConfigurationError(`"${tenant.database}" is not a tenant database name.`);
+      const adapter = await config.tenants.adapter(tenant, context);
+      let orm: ORM;
+      try {
+        orm = createORM({ adapter, entities: config.entities,
+          ...(config.namingStrategy === undefined ? {} : { namingStrategy: config.namingStrategy }),
+          ...(config.logger === undefined ? {} : { logger: config.logger }) });
+      } catch (error) {
+        await adapter.driver.close();
+        throw error;
+      }
+      try {
+        Object.assign(result, await orm.run(() => work(orm, message => out(`[${tenant.slug}] ${message}`))));
+      } finally {
+        await orm.close();
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      result.error = message;
+      failed.push(tenant.slug);
+      out(`[${tenant.slug}] failed: ${message}`);
+    }
+  }
+  if (failed.length) {
+    throw new MigrationError(`Migration ${action} failed for ${failed.length} of ${tenants.length} tenant${tenants.length === 1 ? "" : "s"}: ${failed.join(", ")}.`);
+  }
+  return results;
+}
+
 async function migrationCommand(
   orm: ORM,
   config: ORMConfig,
   args: Arguments,
   cwd: string,
   out: (message: string) => void,
+  context: ORMToolingContext,
 ): Promise<Record<string, unknown>> {
   const runner = new MigrationRunner(orm, config.migrations ?? []);
   if (args.action === "plan" || (enabled(args, "dry-run") && ["up", "down"].includes(args.action ?? ""))) {
+    if (enabled(args, "tenants")) throw new ConfigurationError("--tenants applies to migration up, status, check and rehash.");
     const direction = args.flags.get("direction") ?? (args.action === "down" ? "down" : "up");
     if (direction !== "up" && direction !== "down") throw new ConfigurationError("--direction must be up or down.");
     const migrations = await runner.plan(direction);
@@ -269,35 +347,23 @@ async function migrationCommand(
     }
     return { dryRun: true, direction, complete: migrations.every(migration => migration.complete), migrations };
   }
-  if (args.action === "up") {
-    const names = await runner.up();
-    out(names.length ? `Applied: ${names.join(", ")}` : "No pending migrations.");
-    return { applied: names };
+  if (args.action === "up" || args.action === "status" || args.action === "check") {
+    // The main database first: the tenants are read from it, and a tenant never runs ahead of it.
+    const main = await migrateOne(orm, config, args.action, out);
+    return enabled(args, "tenants") ? { ...main, tenants: await migrateTenants(config, args.action, context, out) } : main;
   } else if (args.action === "down") {
     const names = await runner.down();
     out(names.length ? `Reverted: ${names.join(", ")}` : "No applied migrations.");
     return { reverted: names };
-  } else if (args.action === "status") {
-    const statuses = await runner.status({ readOnly: true });
-    for (const status of statuses) {
-      out(`${status.state.padEnd(8)} ${status.migration.name}`);
-      if (status.state === "changed") {
-        out(`  stored:  ${status.applied!.checksum}`);
-        out(`  current: ${status.checksum}`);
-      }
-    }
-    return { migrations: statuses.map(({ migration, ...status }) => ({ name: migration.name, ...status })) };
   } else if (args.action === "rehash") {
     const dryRun = enabled(args, "dry-run");
-    const migrations = await runner.rehash(args.rest, { dryRun });
-    for (const migration of migrations) out(`${dryRun ? "Would rehash" : "Rehashed"}: ${migration.name} (${migration.previousChecksum} -> ${migration.checksum})`);
-    return { dryRun, migrations };
-  } else if (args.action === "check") {
-    const statuses = await runner.status({ readOnly: true });
-    const invalid = statuses.filter(status => status.state !== "applied");
-    if (invalid.length) throw new MigrationError(`Migration check failed: ${invalid.map(status => `${status.migration.name} (${status.state})`).join(", ")}.`);
-    out("All migrations are applied and checksums match.");
-    return { checked: true };
+    const rehash = async (database: ORM, say: (message: string) => void) => {
+      const migrations = await new MigrationRunner(database, config.migrations ?? []).rehash(args.rest, { dryRun });
+      for (const migration of migrations) say(`${dryRun ? "Would rehash" : "Rehashed"}: ${migration.name} (${migration.previousChecksum} -> ${migration.checksum})`);
+      return { migrations };
+    };
+    const main = { dryRun, ...await rehash(orm, out) };
+    return enabled(args, "tenants") ? { ...main, tenants: await migrateTenants(config, "rehash", context, out, rehash) } : main;
   } else if (args.action === "baseline") {
     const actual = await orm.introspect();
     const diff = diffSchemas(actual, orm.schema(), { allowDestructive: true });
@@ -562,7 +628,8 @@ function help(): string {
   migration snapshot [--force]
   migration squash <name> [--output path] [--prune]
   migration up | down | status | check | baseline
-  migration rehash <name...>
+  migration up | status | check --tenants
+  migration rehash <name...> [--tenants]
   migration plan [--direction up|down]
   schema pull [--output path] [--force]
   schema diff | check [--allow-destructive]
@@ -576,5 +643,6 @@ Options:
   --target local|remote    Explicit database target (default: local)
   --local | --remote       Target aliases
   --dry-run                Preview without applying database/file changes
+  --tenants                Then the same on every tenant's database (orm.config.ts: tenants)
   --json                   Emit one versioned structured result`;
 }

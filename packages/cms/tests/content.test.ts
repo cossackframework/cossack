@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { StorageProvider } from '@cossackframework/core/storage';
 import { contentModule, createCMS, DEFAULT_ROLES, type CmsHost, type Principal } from '../src/server/index';
+import type { Block } from '../src/index';
 import type { RomeDB } from '@cossackframework/romedb';
 import { romedbService, live } from './helpers';
 
@@ -235,5 +236,48 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         await expect(cms.uploadAvatar(id, { ...body(new TextEncoder().encode('plain')), name: 'a.txt', contentType: 'text/plain' }, { principal: subscriber })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         const admin = { kind: 'user' as const, id: 'admin-1', roles: ['admin'], permissions: ['*'] };
         expect(await cms.uploadAvatar(id, body(gif), { principal: admin })).toMatch(/^\/media\//);
+    });
+
+    it('counts a file as used by the user whose picture it is, and by users and terms whose fields name it', async () => {
+        const admin = { kind: 'user' as const, id: 'admin-1', roles: ['admin'], permissions: ['*'] };
+        const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 64, 0, 0, 0, 48, 8, 6, 0, 0, 0]);
+        const upload = async (name: string) => (await cms.files!.upload({ name, contentType: 'image/png', size: png.length, body: new Response(png.slice().buffer as ArrayBuffer).body! }, { principal: admin })).id;
+        const [portrait, cover, unused] = [await upload('portrait.png'), await upload('cover.png'), await upload('unused.png')];
+        const using = async (file: string) => ({ users: (await cms.users.usingFile(file)).map(user => user.email).sort(), terms: (await cms.taxonomies.usingFile(file)).map(term => term.name).sort() });
+        // Without term fields, terms cost no read and name no file.
+        expect(await using(portrait)).toEqual({ users: [], terms: [] });
+
+        // A picture from the media library: the account's avatar is the file's address.
+        const pictured = await cms.users.create({ email: 'pictured@example.com', name: 'Pictured' });
+        await cms.users.update(pictured.id, { avatar: `/media/${portrait}/portrait.png` });
+        expect(await using(portrait)).toEqual({ users: ['pictured@example.com'], terms: [] });
+        // The address of another file, or of another site, is not this file.
+        await cms.users.update(pictured.id, { avatar: `https://example.com/media/${unused}/a.png` });
+        expect(await using(unused)).toEqual({ users: [], terms: [] });
+        await cms.users.update(pictured.id, { avatar: `/media/${portrait}/portrait.png` });
+
+        // Field groups on users and on two taxonomies, each with an image.
+        const image = (id: string): Block => ({ _id: id, type: 'field/media', data: { name: id, label: id } });
+        await cms.saveFieldGroup({ id: 'usage-users', title: 'Portrait', targets: [{ kind: 'users' }], blocks: [image('portrait')] }, admin);
+        await cms.saveFieldGroup({ id: 'usage-terms', title: 'Cover', targets: [{ kind: 'taxonomy', name: 'categories' }, { kind: 'taxonomy', name: 'tags' }], blocks: [image('cover')] }, admin);
+        const fielded = await cms.users.create({ email: 'fielded@example.com', name: 'Fielded', meta: { portrait } });
+        const category = await cms.taxonomies.create('categories', { name: 'Travel', meta: { cover } }, { principal: admin });
+        const tag = await cms.taxonomies.create('tags', { name: 'Beach', meta: { cover } }, { principal: admin });
+        await cms.taxonomies.create('tags', { name: 'Plain' }, { principal: admin });
+        // Both ways of using the file as a user, once each; both taxonomies in one answer.
+        expect(await using(portrait)).toEqual({ users: ['fielded@example.com', 'pictured@example.com'], terms: [] });
+        expect(await using(cover)).toEqual({ users: [], terms: ['Beach', 'Travel'] });
+        expect(await using(unused)).toEqual({ users: [], terms: [] });
+        // A cleared field and a removed picture free the file.
+        await cms.taxonomies.update(tag.id, { meta: { cover: null } }, { principal: admin });
+        await cms.users.update(pictured.id, { avatar: null });
+        expect(await using(cover)).toEqual({ users: [], terms: ['Travel'] });
+        expect(await using(portrait)).toEqual({ users: ['fielded@example.com'], terms: [] });
+
+        await cms.taxonomies.delete(category.id, { principal: admin });
+        await cms.users.delete(fielded.id);
+        await cms.users.delete(pictured.id);
+        await cms.deleteFieldGroup('usage-users', admin);
+        await cms.deleteFieldGroup('usage-terms', admin);
     });
 });

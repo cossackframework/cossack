@@ -8,6 +8,25 @@ const render = (options, renderOptions) => renderRecipe(resolveRecipe({ adapter:
 // Sign-in and the dashboard on the database ORM are served from @cossackframework/dashboard
 // (specs/dashboard-package.md). A project holds its choices and its schema, not the shell.
 describe('dashboard recipe', () => {
+  it('names the tenants\' databases in orm.config.ts for a Node project with sign-in, so one command migrates them all', async () => {
+    for (const database of ['sqlite', 'postgres', 'mysql', 'turso', 'romedb']) {
+      const files = await render({ features: ['dashboard'], database });
+      expect(text(files, 'orm.config.ts'), database).toContain('tenants: { list: tenantDatabases, adapter: createTenantAdapter },');
+      const factory = text(files, 'src/orm/factory.ts');
+      // The application and the commands open a tenant's database the same way.
+      expect(factory, database).toMatch(/export (?:const|function) createTenantAdapter\b/);
+      expect(factory, database).toContain('adapter: createTenantAdapter,');
+      // A deleted tenant's database may be gone.
+      expect(factory, database).toContain("FROM tenants WHERE status <> 'deleted' ORDER BY slug");
+    }
+    // Without sign-in there is no table of tenants; on Workers a tenant's database is a binding.
+    const plain = await render({ features: ['database'] });
+    expect(text(plain, 'orm.config.ts')).not.toContain('tenants');
+    expect(text(plain, 'src/orm/factory.ts')).not.toContain('tenantDatabases');
+    const worker = await renderRecipe(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: ['dashboard'] }));
+    expect(text(worker, 'orm.config.ts')).not.toContain('tenants');
+  });
+
   it('mounts the package and holds no sign-in page, dashboard, service or auth module', async () => {
     const files = await render({ features: ['dashboard'] });
     const pkg = JSON.parse(text(files, 'package.json'));

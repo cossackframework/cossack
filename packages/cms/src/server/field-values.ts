@@ -199,9 +199,14 @@ export class FieldValues {
         return this.decode(await readByIds(this.#db, keys, slice => this.readStatement(slice)));
     }
 
+    /** The statement that reads the keys of the rows whose values name this media file, 50 at most, for a read the caller batches. */
+    usingFileStatement(fileId: string): Statement {
+        return { rql: `SELECT record::id(id) FROM ${this.storage} WHERE array::contains("_media", $file) LIMIT 50`, params: { $file: fileId } };
+    }
+
     /** The keys of the rows whose values name this media file, 50 at most. */
     async usingFile(fileId: string): Promise<string[]> {
-        const result = await this.#db.read([{ rql: `SELECT record::id(id) FROM ${this.storage} WHERE array::contains("_media", $file) LIMIT 50`, params: { $file: fileId } }]);
+        const result = await this.#db.read([this.usingFileStatement(fileId)]);
         return result.results[0]!.rows.map(row => String(row[0]));
     }
 }

@@ -153,11 +153,97 @@ for tenant in acme globex initech; do createdb --host db.example.com --username 
 
 The database user needs the right to create tables in each tenant's database.
 
+## Migrating every tenant
+
+The application applies a tenant's pending migrations when it first opens that tenant's
+database in a process. To apply them before the application serves a request, for example in
+a deploy step, run one command:
+
+```bash
+cossack migration up --tenants       # the main database, then each tenant's
+cossack migration status --tenants   # what is applied and pending in each
+cossack migration check --tenants    # fails unless every database is up to date
+```
+
+The command migrates the main database first and then reads the tenants from it: every
+tenant that is not deleted, in the order of their addresses. Each line of a tenant starts with
+its address (`[acme] Applied: 0010_create_orders`). A tenant that fails does not stop the
+others; the command then exits with an error that names each failed tenant. With `--json`
+the result has one entry per tenant under `data.tenants`.
+
+It reads `tenants` in `orm.config.ts`, which a new Node project with sign-in has:
+
+```ts
+// orm.config.ts
+import { createTenantAdapter, createToolingAdapter, tenantDatabases } from './src/orm/factory';
+
+export default defineConfig({
+  adapter: createToolingAdapter,
+  // …
+  tenants: { list: tenantDatabases, adapter: createTenantAdapter },
+});
+```
+
+`list` runs in the main database's scope and returns `{ database, slug }` for each tenant;
+`adapter` opens one tenant's database. In a project made before this command, add both to
+`src/orm/factory.ts`: export the function that `createTenantORMs` takes as `adapter` under
+the name `createTenantAdapter`, and add
+
+```ts
+import { sql, type TenantDatabase } from '@cossackframework/database';
+
+export async function tenantDatabases(): Promise<TenantDatabase[]> {
+  const found = await sql<TenantDatabase>`SELECT ${sql.id('database')}, slug FROM tenants WHERE status <> 'deleted' ORDER BY slug`;
+  return found.rows.map(row => ({ database: row.database, slug: row.slug }));
+}
+```
+
+A tenant's database that the application migrated with a release before this command can
+read as changed (`[acme] failed: Applied migration … has a changed checksum`): that release
+recorded the built server's text of the migration with its operations. Record the current
+checksums once, in every database that reads so:
+
+```bash
+cossack migration status --tenants
+cossack migration rehash 0001_create_users 0002_create_sessions --tenants
+```
+
+One process owns a RomeDB file: with RomeDB files, stop the server before the command. On
+Workers (D1, Hyperdrive) a tenant's database is a binding, which the command does not open:
+there a tenant is migrated when the application first opens it.
+
+## Files of a tenant
+
+The dashboard stores no files itself. For the application's own uploads, keep each tenant's
+files under its own key prefix and let the storage refuse every other key:
+
+```ts
+import { Storage } from '@cossackframework/core/storage';
+import { inTenantStorage, tenantStoragePrefix } from '@cossackframework/dashboard/app/tenants';
+
+const storage = new Storage({
+  provider,
+  // Every read, write and delete: only keys of the tenant the request is for.
+  authorize: ({ key }) => inTenantStorage(key),
+});
+
+const key = `${tenantStoragePrefix()}invoices/${crypto.randomUUID()}`;
+```
+
+`tenantStoragePrefix()` is `tenants/<name>/` on a tenant's host (`<name>` as in the table
+above) and `main/` on the main host, so a request for one tenant cannot read, replace or
+delete a file of another, or of the main tenant. Files stored before, without a prefix, stay
+where they are: move them, or keep serving them with a rule of your own.
+
 ## Limits today
 
 - A member's email and name in a tenant are copied when they join and are not updated when
   the account changes.
 - Nothing purges deleted tenants on a schedule or drops their databases: call
   `purgeDeletedTenants()` from a schedule of yours and drop each returned database.
-- Uploaded files are not separated by tenant.
+- The dashboard gives the key prefix and the check for a tenant's files (above); it does not
+  move files stored without a prefix, and a deleted tenant's files stay until you delete the
+  prefix.
+- `cossack migration up --tenants` does not open the tenants of a Workers project (D1 and
+  Hyperdrive bindings).
 - The Workers bindings (D1, Hyperdrive, RomeDB Cloud) are written and not yet run in a test.

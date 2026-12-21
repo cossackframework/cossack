@@ -41,8 +41,8 @@ const SUITES = [
     args: ['--filter', '@cossackframework/database', 'run', 'test', '--watch=false'],
   },
   {
-    name: 'account migrations on PostgreSQL and MySQL',
-    args: ['--filter', '@cossackframework/scaffold', 'run', 'test', '--watch=false', 'tests/account-migrations-live.test.js'],
+    name: 'account migrations and last-administrator writes on PostgreSQL and MySQL',
+    args: ['--filter', '@cossackframework/scaffold', 'run', 'test', '--watch=false', 'tests/account-migrations-live.test.js', 'tests/admin-guard-live.test.js'],
   },
   {
     name: 'Studio live introspection tests',

@@ -79,9 +79,14 @@ user's meta at once (a profile save and `_recent_blocks`) can lose one.
 - Tests: two cases in `packages/cms/tests/field-groups.test.ts`.
 - Workarounds that go with a RomeDB release: two statements for set and unset (Q3), unset
   in place of `null` (Q2), guards kept on relational rows (Q4).
-- Not done: `usingFile` for terms (media in a term's fields is not counted as a use, as
-  before); a taxonomy's leftover documents after its last group is detached stay until the
-  taxonomy is deleted; a user's document writes carry no guard on the member row.
+- Media in a term's fields counts as a use: `cms.taxonomies.usingFile` reads the `_media`
+  list of every taxonomy that has fields in one request, then the terms. The media page lists
+  them with the users (`app/src/cms/media-usage.ts`).
+- Not done: a taxonomy's leftover documents after its last group is detached stay until the
+  taxonomy is deleted, and are not counted as a use. They are kept on purpose: a group that a
+  plugin brought, or one that stops validating, detaches without anyone asking to lose the
+  values, and they return when a group is attached again. A user's document writes carry no
+  guard on the member row.
 
 ## Open
 

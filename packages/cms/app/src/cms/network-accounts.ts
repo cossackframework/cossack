@@ -7,7 +7,7 @@ import { MAIN_SITE, NETWORK_ADMIN } from '@cossackframework/cms';
 import { accounts, asMainAccount } from '#app/tenants';
 import { uuidv7 } from '#app/lib/uuid';
 import { changeUserPassword, deleteUser, setUserStatus } from '#app/services/users';
-import { requireAnotherNetworkAdmin } from '#app/services/tenants';
+import { releaseNetworkAdmin } from '#app/services/tenants';
 import { User } from '@/models/User';
 import { TenantMember } from '@/models/TenantMember';
 
@@ -100,8 +100,8 @@ export const networkAccounts = {
     }),
     setPassword: (id: string, password: string) => main(() => changeUserPassword(id, password)),
     setNetworkRole: (id: string, role: typeof NETWORK_ADMIN | null) => main(async () => {
-        if (role === null) await requireAnotherNetworkAdmin(id, 'left without the role');
-        await User.update({ id }, { networkAdmin: role === NETWORK_ADMIN });
+        if (role === null) await releaseNetworkAdmin(id);
+        else await User.update({ id }, { networkAdmin: true });
     }),
     /** Suspending ends the account's sessions on the network host; a suspended account is a guest on every site. */
     setStatus: (id: string, status: 'active' | 'disabled') => main(() => setUserStatus(id, status)),

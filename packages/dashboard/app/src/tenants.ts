@@ -13,6 +13,7 @@ import { authOptions } from './auth-options';
 import { Tenant } from '@/models/Tenant';
 import { TenantDomain } from '@/models/TenantDomain';
 import { TenantNetwork } from '@/models/TenantNetwork';
+import { inStorage, storagePrefix } from './lib/tenant-storage';
 
 /** The tenant a request is for. */
 export interface TenantInfo {
@@ -63,6 +64,22 @@ export function currentTenant(c: Context | undefined = getRequestContext()): Ten
   const scope = tenantScope.getStore();
   if (scope) return scope.tenant;
   return (c?.get(TENANT as never) as TenantInfo | undefined) ?? null;
+}
+
+/**
+ * The key prefix of this request's files in the project's storage: `tenants/<database>/` on a
+ * tenant's host, `main/` on the main host. Inside `withTenant()`: that tenant's.
+ */
+export function tenantStoragePrefix(): string {
+  return storagePrefix(currentTenant());
+}
+
+/**
+ * Whether a storage key is a file of this request's tenant: the `authorize` of a project's
+ * `Storage`, so a request cannot read, replace or delete a file of another tenant.
+ */
+export function inTenantStorage(key: string): boolean {
+  return inStorage(currentTenant(), key);
 }
 
 /** The request's marks, or those of the `withTenant()` the caller is in. */

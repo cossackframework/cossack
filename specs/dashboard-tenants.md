@@ -78,12 +78,19 @@ CMS, and the CMS could later run on the dashboard's accounts (`specs/romedb-orm.
   to the main host with a state cookie, and brings a visitor who signed in there back
   (`tenant_return` cookie). A session made from a code has `parent_id`; revoking any session
   of the family ends all of it, and rotation moves `parent_id` along.
-- Not built: a command that migrates every tenant; a script that creates
-  databases (the docs have the commands). Not run: the Workers variants, PostgreSQL, MySQL,
-  Turso.
+- `cossack migration up|status|check --tenants` runs on the main database and then on every
+  tenant's: `tenants` in `orm.config.ts` (`list`, `adapter`), which a Node project with
+  sign-in gets from `tenantDatabases` and `createTenantAdapter` in `src/orm/factory.ts`. A
+  Workers project's tenants are bindings and are not opened by the command.
+- A tenant's files: `tenantStoragePrefix()` and `inTenantStorage(key)` in `src/tenants.ts`,
+  for the `authorize` of the project's `Storage`. The dashboard stores no files itself.
+- The Tenants screen sends an administrator of the main host who is not a network
+  administrator to the dashboard (it answered 500).
+- Not built: a script that creates databases (the docs have the commands). Not run: the
+  Workers variants, PostgreSQL, MySQL, Turso.
 
 ## Later
 
 - Tenant-only accounts, self-service tenant
-  registration, deleting a tenant's database, per-tenant file storage.
+  registration, deleting a tenant's database and its files.
 - The CMS on this model.

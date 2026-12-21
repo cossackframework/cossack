@@ -148,6 +148,10 @@ cossack-orm migration check
 ```
 
 - `up` applies pending migrations in deterministic name order.
+- `up`, `status`, `check` and `rehash` take `--tenants`: after the main database, the same runs on each
+  database that `tenants` in `orm.config.ts` names (`list()` returns `{ database, slug }`,
+  `adapter(tenant)` opens one). A tenant that fails does not stop the others, and the command
+  fails at the end.
 - `down` reverts the most recently applied migration by default.
 - `status` reports pending, applied, or checksum-changed migrations.
 - `check` fails unless all configured migrations are applied and unchanged.

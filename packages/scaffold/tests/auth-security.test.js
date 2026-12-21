@@ -28,6 +28,7 @@ async function generatedAuth() {
     signInBegin: vi.fn(async () => ({ ok: true })), signInSucceeded: vi.fn(), attempt: vi.fn(async () => true), release: vi.fn(),
     sha256Hex: async text => `hash:${text}`, randomToken: () => 'T'.repeat(43), RESET_REQUESTS: { windowMs: 3_600_000, perEmail: 3, perAddress: 10 },
     requiresCode: vi.fn(async () => false), hasSecondFactor: vi.fn(async () => false), reset: vi.fn(),
+    purgeExpired: vi.fn(), purgeAttempts: vi.fn(),
     createChallenge: vi.fn(async () => 'pending-sign-in'),
   };
   const modules = {
@@ -48,6 +49,7 @@ async function generatedAuth() {
     // Second factors and sign-in limits have their own tests; here every attempt is allowed.
     './services/security': security,
     './services/api-tokens': { revokeAll: vi.fn() },
+    './services/admin-guard': { deleteAccountRow: vi.fn(async () => true) },
     './lib/uuid': { uuidv7: () => 'generated-id' },
     // The project's choices, as src/dashboard.config.ts states them for this recipe.
     './auth-options': { authOptions: { authMethods: ['credentials', 'magic-link', 'oauth'], oauth: ['github'], modules: ['sessions'], dashboard: true, redirectAfterLogin: '/dashboard',
@@ -61,7 +63,7 @@ async function generatedAuth() {
     './tenants': { accounts: work => work(), inTenant: work => work(), currentTenant: () => null, tenantOrigin: () => null,
       sharedSignIn: false, hostName: () => '', mainHost: () => '', tenantOfHost: async () => null, withTenant: (_tenant, work) => work(),
       asMainAccount: work => work(), asTenantAccount: work => work(), markTenantAccountRequest: () => {}, tenantAccountHome: () => false },
-    '@/models/TenantHandoff': { TenantHandoff: {} },
+    '@/models/TenantHandoff': { TenantHandoff: { delete: vi.fn() } },
     '@/models/TenantSession': { TenantSession: { find: async () => [], delete: vi.fn(), upsert: vi.fn() } },
     '@/models/Tenant': { Tenant: { findOne: async () => null } },
     './services/tenants': {},
@@ -615,6 +617,49 @@ describe('generated auth security', () => {
   });
 });
 
+describe('expired rows', () => {
+  it('leave the database once an hour, without a schedule', async () => {
+    const { api, Session, security } = await generatedAuth();
+    const start = Date.now();
+    expect(await api.purgeExpiredInTurn(start)).toBe(true);
+    // Sessions and the links kept beside them, pending second steps, ended attempt counts.
+    expect(Session.delete).toHaveBeenCalledTimes(1);
+    expect(Session.delete.mock.calls[0][0].expiresAt).toBeInstanceOf(Date);
+    expect(security.purgeExpired).toHaveBeenCalledTimes(1);
+    expect(security.purgeAttempts).toHaveBeenCalledTimes(1);
+    // The requests of the next hour purge nothing.
+    expect(await api.purgeExpiredInTurn(start + 59 * 60_000)).toBe(false);
+    expect(Session.delete).toHaveBeenCalledTimes(1);
+    expect(await api.purgeExpiredInTurn(start + 61 * 60_000)).toBe(true);
+    expect(Session.delete).toHaveBeenCalledTimes(2);
+  });
+
+  it('a failed purge does not fail the request, and waits for the next hour', async () => {
+    const { api, Session } = await generatedAuth();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    Session.delete.mockRejectedValueOnce(new Error('database is away'));
+    const start = Date.now();
+    expect(await api.purgeExpiredInTurn(start)).toBe(false);
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(await api.purgeExpiredInTurn(start + 1000)).toBe(false);
+    expect(Session.delete).toHaveBeenCalledTimes(1);
+    logged.mockRestore();
+  });
+
+  it('are purged by the guard after the request, not before it', async () => {
+    const files = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'auth', features: ['dashboard'] }), { servedFiles: true });
+    purgeExpiredInTurn.mockClear();
+    const guard = generatedGuard(files, ['credentials']);
+    // A request the guard turns away purges nothing.
+    expect(await guard('/auth/magic')).toBe(404);
+    expect(purgeExpiredInTurn).not.toHaveBeenCalled();
+    expect(await guard('/about')).toBe('next');
+    expect(purgeExpiredInTurn).toHaveBeenCalledTimes(1);
+  });
+});
+
+const purgeExpiredInTurn = vi.fn(async () => false);
+
 /** The generated guard (src/middlewares/auth.ts), with the sign-in code around it stubbed. */
 function generatedGuard(files, authMethods) {
   const code = transformSync(files.get('src/middlewares/auth.ts').content.toString(), { loader: 'ts', format: 'cjs' }).code;
@@ -623,7 +668,7 @@ function generatedGuard(files, authMethods) {
     if (name === '@cossackframework/core') return { defineServerMiddleware: handler => handler };
     if (name === '@cossackframework/core/transport-routes') return { isTransportPath: () => false, transportAction: () => null, transportGuardPath: () => null, transportTargetPath: () => null };
     if (name === '@cossackframework/auth') return { createAuthorizer: () => ({}) };
-    if (name === '../auth') return { auth: { middleware: vi.fn() }, secondFactorRequired: async () => false, setupRequired: async () => false };
+    if (name === '../auth') return { auth: { middleware: vi.fn() }, secondFactorRequired: async () => false, setupRequired: async () => false, purgeExpiredInTurn };
     if (name === '../auth-options') return { authOptions: { authMethods, oauth: [], modules: [], dashboard: true } };
     throw new Error(`Unexpected guard dependency: ${name}`);
   }, module, module.exports);

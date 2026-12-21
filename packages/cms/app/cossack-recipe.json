@@ -39,7 +39,8 @@
     "src/tenants.ts",
     "src/services/",
     "src/middlewares/tenant.ts",
-    "src/lib/uuid.ts"
+    "src/lib/uuid.ts",
+    "src/lib/tenant-storage.ts"
   ],
   "rendered": [
     "src/cms.config.ts"

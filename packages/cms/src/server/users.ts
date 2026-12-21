@@ -154,9 +154,10 @@ export class CmsUsers {
 
     async count(): Promise<number> { return this.#people.count(); }
 
-    /** The file IDs users' profile fields name. A picture a user uploaded as an avatar is the application's to find. */
+    /** The users whose profile fields name the media file, or whose profile picture it is (`/media/<id>/…`), 50 at most. */
     async usingFile(fileId: string): Promise<CmsUser[]> {
-        const ids = (await this.#fields.usingFile(fileId)).slice(0, 50);
+        const pictures = /^[A-Za-z0-9_-]{1,80}$/.test(fileId) ? await this.#people.withAvatar?.(`/media/${fileId}/`) ?? [] : [];
+        const ids = [...new Set([...pictures, ...await this.#fields.usingFile(fileId)])].slice(0, 50);
         const users = await this.getMany(ids);
         return ids.map(id => users.get(id)).filter((user): user is CmsUser => user !== undefined);
     }

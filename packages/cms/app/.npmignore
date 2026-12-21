@@ -28,6 +28,7 @@
 /src/lib/*
 !/src/lib/permissions.ts
 !/src/lib/uuid.ts
+!/src/lib/tenant-storage.ts
 !/src/middlewares/
 /src/middlewares/*
 !/src/middlewares/auth.ts

@@ -8,6 +8,16 @@ import {
     networkRunning, setNetworkAdmin, setNetworkRunning, setPrimaryTenantDomain, setTenantRegistration, setTenantStatus, tenantRegistrationOpen, tenantOrigin, tenantsAvailable, verifyTenantDomain, type NetworkAdminSummary, type PublicUser, type TenantMemberSummary, type TenantSummary,
 } from '#app/auth';
 import { guard } from '#app/services/rbac';
+import type { MiddlewareHandler } from 'hono';
+
+/**
+ * An administrator of the main host who is not a network administrator has the role and not
+ * this screen: to the dashboard, like an account without the role.
+ */
+const networkAdminOnly: MiddlewareHandler = async (c, next) => {
+    const user = c.get('user' as never) as { networkAdmin?: boolean } | undefined;
+    return tenantsAvailable && user?.networkAdmin !== true ? c.redirect('/dashboard') : next();
+};
 
 const text = (max: number) => input.string({ maxLength: max });
 const FIELD = 'h-9 rounded-md border border-input bg-background px-3 text-sm';
@@ -17,7 +27,7 @@ const FIELD = 'h-9 rounded-md border border-input bg-background px-3 text-sm';
  * `tenants`). Network administrators make and archive them here, give them domains
  * and choose their members. A tenant's own Users and Roles screens are on its host.
  */
-@Page({ transport: 'http', middlewares: [guard.requireRole('admin')] })
+@Page({ transport: 'http', middlewares: [guard.requireRole('admin'), networkAdminOnly] })
 export default class TenantsPage extends Cossack {
     @State() tenants: (TenantSummary & { address: string | null })[] = [];
     @State() selected = '';

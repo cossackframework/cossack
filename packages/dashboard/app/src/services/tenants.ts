@@ -5,6 +5,7 @@ import { sql, TENANT_DATABASE } from '@cossackframework/database';
 import { uuidv7 } from '../lib/uuid';
 import { accounts, asMainAccount, currentTenant, forgetTenantHosts, inTenant, mainHost, RESERVED_SLUGS, setTenantRegistrationOn, setTenantsRunning, TENANT_SLUG, tenantRegistrationOn, tenantsEnabled, tenantsRunning, withTenant, type TenantInfo } from '../tenants';
 import * as security from './security';
+import { removeNetworkAdmin } from './admin-guard';
 import { authOptions } from '../auth-options';
 import { Tenant } from '@/models/Tenant';
 import { TenantDomain } from '@/models/TenantDomain';
@@ -60,8 +61,18 @@ export async function setNetworkAdmin(email: string, admin: boolean): Promise<vo
   required();
   const account = await User.findOne({ where: { email: email.trim().toLowerCase() } });
   if (!account) throw new ClientVisibleError('No account has this email.');
-  if (!admin) await requireAnotherNetworkAdmin(account.id, 'left without the role');
-  await User.update({ id: account.id }, { networkAdmin: admin });
+  if (admin) await User.update({ id: account.id }, { networkAdmin: true });
+  else await releaseNetworkAdmin(account.id);
+}
+
+/** In the main database: stop an account being a network administrator, unless nobody else active would be one. */
+export async function releaseNetworkAdmin(userId: string): Promise<void> {
+  const change = 'left without the role';
+  await requireAnotherNetworkAdmin(userId, change);
+  // The write carries the condition too: of two changes at once, the database refuses the second.
+  if (await removeNetworkAdmin(userId) || !(await User.findOne({ where: { id: userId } }))?.networkAdmin) return;
+  await requireAnotherNetworkAdmin(userId, change);
+  throw new ClientVisibleError('The administrators changed at the same time. Try again.');
 }
 
 /** In the main database: refuse a change that would leave no active network administrator. */

@@ -284,6 +284,19 @@ updating the account and revoking sessions. Later failures can leave partial
 writes and require a new reset link. A failed response does not establish that
 nothing changed. Do not automatically repeat a mutation based on that assumption.
 
+### Expired sessions and links
+
+Nothing needs a schedule. After a request, the sign-in guard deletes the rows whose time
+ended: sessions, the one-time links kept beside them (password reset, email confirmation,
+sign-in links, invitations), pending second steps and ended attempt counts. It does this at
+most once an hour per server process (per isolate on Workers) and per database. With
+[tenants](./tenants.md), each tenant's database is purged by the requests to its own hosts.
+An expired row is never read, so the purge only frees space. Expired application passwords
+stay in their owner's list until the owner removes them.
+
+To purge at a time of your own, call `purgeExpired()` from `@cossackframework/dashboard/app/auth`
+inside an ORM scope.
+
 ### Alternative: Login via a Hono Route
 
 For a raw endpoint, for example for an API consumer, use `auth.createLoginHandler(...)` and mount it in `src/index.ts` (example below).
