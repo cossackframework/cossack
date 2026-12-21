@@ -181,6 +181,11 @@ Node claims each signed nonce once in a bounded, module-local store in
 the current JavaScript process. Expired claims are
 purged. If the store is full, flash reads fail closed with a 503 instead of
 evicting a live claim. This guard does not coordinate across processes and does not survive a restart.
+
+`reflash()` (or `flash().keep()`) keeps all the flash data of this request,
+old input included, for one more page request. `flash().keep('success')` keeps
+only the named keys. See [Keep flash data for one more request](./http.md#keep-flash-data-for-one-more-request).
+
 Valid incoming flash survives background RPC/upload/realtime requests. Failed
 outgoing RPC writes preserve unrelated incoming flash.
 

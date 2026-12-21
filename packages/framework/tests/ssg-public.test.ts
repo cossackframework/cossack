@@ -160,4 +160,18 @@ describe('public-only SSG requests', () => {
     expect(output.replace(/<!--[\s\S]*?-->/g, '')).toContain('<main>one/two</main>');
     await expect(render(DocsPage, { path: '/docs/[...slug]' })).rejects.toThrow('Missing static parameter slug');
   });
+
+  it('renders an optional last segment with and without its parameter', async () => {
+    const seen: (string | undefined)[] = [];
+    const guard: MiddlewareHandler = async (c, next) => { seen.push(c.req.param('id')); await next(); };
+    @Page({ ssg: true, middlewares: [guard] })
+    class PostsPage extends Cossack {
+      render() { return html`<main>${this.c.req.param('id') ?? 'all posts'}</main>`; }
+    }
+    const file = '/src/pages/posts/[[id]]/index.ts';
+    const plain = (output: string) => output.replace(/<!--[\s\S]*?-->/g, '');
+    expect(plain(await render(PostsPage, { path: '/posts/[[id]]', file }))).toContain('<main>all posts</main>');
+    expect(plain(await render(PostsPage, { path: '/posts/[[id]]', file, params: { id: '42' } }))).toContain('<main>42</main>');
+    expect(seen).toEqual([undefined, '42']);
+  });
 });

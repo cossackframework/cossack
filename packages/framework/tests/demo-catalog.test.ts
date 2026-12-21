@@ -46,7 +46,7 @@ describe('demo catalog', () => {
     const routes = (readdirSync(pagesDirectory, { recursive: true }) as string[])
       .filter(file => /\.(?:ts|md|mdx)$/.test(file) && !/(?:^|\/)layout\.ts$/.test(file))
       .map(file => filePathToHttpRoute(`/src/pages/${file.replace(/\\/g, '/')}`))
-      .map(route => new RegExp(`^${route.replace(/:[^/{]+\{\.\+\}/g, '.+').replace(/:[^/]+/g, '[^/]+')}$`));
+      .map(route => new RegExp(`^${route.replace(/\/:[^/]+\?$/, '(?:/[^/]+)?').replace(/:[^/{]+\{\.\+\}/g, '.+').replace(/:[^/]+/g, '[^/]+')}$`));
     for (const entry of demoEntries) {
       expect(routes.some(route => route.test(entry.url)), entry.url).toBe(true);
     }

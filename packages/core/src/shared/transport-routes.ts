@@ -68,8 +68,10 @@ export const RESERVED_TRANSPORT_PATHS: readonly ReservedTransportPath[] = Object
  */
 export function findReservedTransportPath(pattern: string): ReservedTransportPath | undefined {
   const path = pattern.length > 1 ? pattern.replace(/\/+$/, '') : pattern;
+  // An optional last segment (`/crpc/:id?`) also answers the path without it.
+  const base = path.replace(/\/:[^/]+\?$/, '') || '/';
   return RESERVED_TRANSPORT_PATHS.find(reserved =>
-    reserved.match === 'exact' ? path === reserved.path : path.startsWith(`${reserved.path}/`));
+    reserved.match === 'exact' ? path === reserved.path || base === reserved.path : path.startsWith(`${reserved.path}/`));
 }
 
 /**

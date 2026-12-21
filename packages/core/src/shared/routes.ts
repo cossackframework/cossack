@@ -2,9 +2,12 @@
 export interface RouteParameter {
     name: string;
     catchAll: boolean;
+    /** Present, and true, for the optional last segment (`[[name]]`, `:name?`). */
+    optional?: true;
 }
 
 type ParameterToken<Segment extends string> = Segment extends `:${infer Name}{.+}` ? Name
+    : Segment extends `:${infer Name}?` ? Name
     : Segment extends `:${infer Name}` ? Name : never;
 type SegmentTokens<Path extends string> = Path extends `${infer Head}/${infer Tail}`
     ? ParameterToken<Head> | SegmentTokens<Tail> : ParameterToken<Path>;
@@ -12,10 +15,14 @@ type CatchAllTokens<Path extends string> = Path extends `${infer Head}/${infer T
     ? (Head extends `:${infer Name}{.+}` ? Name : never) | CatchAllTokens<Tail>
     : Path extends `:${infer Name}{.+}` ? Name : never;
 
-/** Ordinary parameters are strings; catch-alls are nonempty ordered path segments. */
+/** Only the last segment can be optional. */
+type OptionalToken<Path extends string> = Path extends `${string}/${infer Tail}` ? OptionalToken<Tail>
+    : Path extends `:${infer Name}?` ? Name : never;
+
+/** Ordinary parameters are strings; catch-alls are nonempty ordered path segments; an optional parameter may be left out. */
 export type RouteParameters<Path extends string> = {
-    [Name in SegmentTokens<Path>]: Name extends CatchAllTokens<Path> ? readonly [string, ...string[]] : string;
-};
+    [Name in Exclude<SegmentTokens<Path>, OptionalToken<Path>>]: Name extends CatchAllTokens<Path> ? readonly [string, ...string[]] : string;
+} & { [Name in OptionalToken<Path>]?: string };
 type KeysOfUnion<Value> = Value extends unknown ? keyof Value : never;
 type IsUnion<Value, Whole = Value> = Value extends Whole ? ([Whole] extends [Value] ? false : true) : never;
 type LiteralPatterns<Registry extends Readonly<Record<string, string>>> = {
@@ -26,6 +33,8 @@ type CheckRouteArguments<Registry extends Readonly<Record<string, string>>, Args
     Args extends [infer Name extends keyof Registry & string, ...infer Rest]
         ? IsUnion<Name> extends true ? never
         : keyof RouteParameters<Registry[Name]> extends never ? Rest extends [] ? unknown : never
+        // Every parameter is optional: the parameters argument may be left out.
+        : Rest extends [] ? ({} extends RouteParameters<Registry[Name]> ? unknown : never)
         : Rest extends [infer Params]
             ? [Params] extends [RouteParameters<Registry[Name]>]
                 ? Exclude<KeysOfUnion<Params>, keyof RouteParameters<Registry[Name]>> extends never ? unknown : never
@@ -44,26 +53,31 @@ export class RouteUrlError extends Error {
     }
 }
 
-/** Only the router's literal, :name and :name{.+} segment forms are supported. */
+/** Only the router's literal, :name and :name{.+} segment forms, and :name? as the last segment, are supported. */
 export function routeParameters(pattern: string): RouteParameter[] {
-    if (typeof pattern !== 'string' || !pattern.startsWith('/') || /[?#\\]/.test(pattern) || pattern.includes('//')) {
+    if (typeof pattern !== 'string' || !pattern.startsWith('/') || /[#\\]/.test(pattern) || pattern.slice(0, -1).includes('?') || pattern.includes('//')) {
         throw new RouteUrlError('COSSACK_ROUTE_PATTERN_UNSUPPORTED', `Unsupported route pattern ${String(pattern)}.`, String(pattern));
     }
     const result: RouteParameter[] = [];
-    for (const segment of pattern.split('/')) {
+    const segments = pattern.split('/');
+    for (const [index, segment] of segments.entries()) {
         if (!segment.startsWith(':')) {
             // URL parsing removes dot segments; Hono treats these symbols as patterns.
             const normalized = segment.replace(/%2e/gi, '.');
-            if (normalized === '.' || normalized === '..' || /[:*{}\[\]\s]/.test(segment)) {
+            if (normalized === '.' || normalized === '..' || /[:*{}\[\]?\s]/.test(segment)) {
                 throw new RouteUrlError('COSSACK_ROUTE_PATTERN_UNSUPPORTED', `Unsupported literal segment in ${pattern}.`, pattern);
             }
             continue;
         }
-        const match = /^:([A-Za-z_][A-Za-z0-9_-]*)(\{\.\+\})?$/.exec(segment);
+        const match = /^:([A-Za-z_][A-Za-z0-9_-]*)(\{\.\+\}|\?)?$/.exec(segment);
         if (!match || result.some(parameter => parameter.name === match[1])) {
             throw new RouteUrlError('COSSACK_ROUTE_PATTERN_UNSUPPORTED', `Unsupported or repeated parameter in ${pattern}.`, pattern);
         }
-        result.push({ name: match[1], catchAll: Boolean(match[2]) });
+        const optional = match[2] === '?';
+        if (optional && index !== segments.length - 1) {
+            throw new RouteUrlError('COSSACK_ROUTE_PATTERN_UNSUPPORTED', `Only the last segment can be optional in ${pattern}.`, pattern);
+        }
+        result.push({ name: match[1], catchAll: match[2] === '{.+}', ...(optional ? { optional: true as const } : {}) });
     }
     return result;
 }
@@ -78,13 +92,16 @@ export function createRouteBuilder<const Registry extends Readonly<Record<string
             throw new RouteUrlError('COSSACK_ROUTE_PARAMETER_INVALID', `Invalid parameters for route ${name}${parameter ? `: ${parameter}` : ''}.`, name, parameter);
         };
         if (!entry.parameters.length) { if (args.length) invalid(); return entry.pattern; }
-        const params = args[0];
-        if (args.length !== 1 || !params || typeof params !== 'object' || Array.isArray(params)) invalid();
+        // The parameters argument may be left out when the only parameter is optional.
+        const params = args.length === 0 && entry.parameters.every(parameter => parameter.optional) ? {} : args[0];
+        if (args.length > 1 || !params || typeof params !== 'object' || Array.isArray(params)) invalid();
         const fields = Reflect.ownKeys(params as object);
-        if (fields.length !== entry.parameters.length || fields.some(key => typeof key !== 'string' || !entry.parameters.some(parameter => parameter.name === key))) invalid();
+        if (fields.some(key => typeof key !== 'string' || !entry.parameters.some(parameter => parameter.name === key))) invalid();
         const values = new Map<string, string>();
         for (const parameter of entry.parameters) {
             const descriptor = Object.getOwnPropertyDescriptor(params, parameter.name);
+            // An optional parameter that is absent or undefined leaves its segment out.
+            if (parameter.optional && (!descriptor || ('value' in descriptor && descriptor.value === undefined))) continue;
             if (!descriptor || !('value' in descriptor)) return invalid(parameter.name);
             const segments = parameter.catchAll ? descriptor.value : [descriptor.value];
             if (!Array.isArray(segments) || !segments.length) invalid(parameter.name);
@@ -98,11 +115,12 @@ export function createRouteBuilder<const Registry extends Readonly<Record<string
             }
             values.set(parameter.name, encoded.join('/'));
         }
-        return entry.pattern.split('/').map(segment => {
-            if (!segment.startsWith(':')) return segment;
-            const name = /^:([^{}]+)/.exec(segment)![1];
-            return values.get(name)!;
+        const path = entry.pattern.split('/').flatMap(segment => {
+            if (!segment.startsWith(':')) return [segment];
+            const name = /^:([^{}?]+)/.exec(segment)![1];
+            return values.has(name) ? [values.get(name)!] : [];
         }).join('/');
+        return path || '/';
     };
     return build as RouteBuilder<Registry>;
 }

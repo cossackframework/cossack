@@ -29,6 +29,12 @@ import { isServer } from './environment';
 export interface FlashStore {
     outgoing: Record<string, unknown>;
     incoming: Record<string, unknown>;
+    /**
+     * Incoming keys to carry to one more request: `true` for all of them
+     * (`reflash()`, `flash().keep()`), or the named keys. The flash middleware
+     * merges them into the outgoing cookie; a value flashed in this request wins.
+     */
+    kept?: true | Set<string>;
     /** Framework checks response timing before a write changes this store. */
     assertWritable?: () => void;
 }
@@ -145,7 +151,17 @@ export function flash(key: string, value: unknown): void;
  *   flash({ success: 'Saved!', errors: { name: 'required' } });
  */
 export function flash(values: Record<string, unknown>): void;
-export function flash(keyOrValues: string | Record<string, unknown>, value?: unknown): void {
+/**
+ * Without arguments: the handle that keeps this request's flash data for one
+ * more request.
+ *
+ *   flash().keep();                    // everything, old input included
+ *   flash().keep('success', 'errors'); // only these keys
+ */
+export function flash(): FlashHandle;
+export function flash(...args: [] | [string | Record<string, unknown>, unknown?]): void | FlashHandle {
+    if (args.length === 0) return flashHandle;
+    const [keyOrValues, value] = args;
     const store = requestStore();
     if (!store) {
         // No flash scope (e.g. client, or middleware not registered). Silently
@@ -180,6 +196,64 @@ export function flashInput(data: Record<string, unknown>, options: FlashInputOpt
     if (!store) return;
     store.assertWritable?.();
     store.outgoing[INPUT_NAMESPACE] = selectInput(data, options);
+}
+
+// ---------------------------------------------------------------------------
+// Keeping (carry `incoming` to one more request)
+// ---------------------------------------------------------------------------
+
+/** Returned by `flash()` without arguments. */
+export interface FlashHandle {
+    /**
+     * Keep the data flashed to this request for one more request: all of it
+     * (old input included) without arguments, or only the named keys. A key
+     * that was not flashed to this request is ignored. A value flashed again
+     * in this request under the same key replaces the kept one.
+     */
+    keep(...keys: (string | readonly string[])[]): void;
+}
+
+const flashHandle: FlashHandle = Object.freeze({
+    keep(...keys: (string | readonly string[])[]): void {
+        const store = requestStore();
+        if (!store) return;
+        store.assertWritable?.();
+        const names = keys.flat();
+        if (names.some(name => typeof name !== 'string')) throw new TypeError('[Cossack] flash().keep() takes flash keys.');
+        if (names.includes(INPUT_NAMESPACE)) {
+            throw new TypeError('[Cossack] Old input is kept with flash().keep() or reflash(), not by name.');
+        }
+        if (store.kept === true) return;
+        if (names.length === 0) { store.kept = true; return; }
+        store.kept ??= new Set();
+        for (const name of names) store.kept.add(name);
+    },
+});
+
+/**
+ * Keep all the data flashed to this request for one more request. The same as
+ * `flash().keep()` without keys.
+ *
+ *   reflash();
+ *   return this.c.redirect('/next');
+ */
+export function reflash(): void {
+    flashHandle.keep();
+}
+
+/**
+ * The incoming values that `flash().keep()` / `reflash()` marked and that this
+ * request did not flash again: what the middleware adds to the outgoing cookie.
+ * @internal
+ */
+export function keptFlash(store: FlashStore): Record<string, unknown> {
+    const result: Record<string, unknown> = {};
+    if (!store.kept) return result;
+    for (const key of Object.keys(store.incoming)) {
+        if (store.kept !== true && !store.kept.has(key)) continue;
+        if (!Object.prototype.hasOwnProperty.call(store.outgoing, key)) result[key] = store.incoming[key];
+    }
+    return result;
 }
 
 // ---------------------------------------------------------------------------

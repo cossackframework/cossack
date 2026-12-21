@@ -53,3 +53,20 @@ routes(name);
 declare const unknownName: string;
 // @ts-expect-error arbitrary strings do not name a generated route
 routes(unknownName);
+
+const optional = createRouteBuilder({ posts: '/posts/:id?', team: '/teams/:team/:tab?' });
+optional('posts');
+optional('posts', {});
+optional('posts', { id: '42' });
+optional('team', { team: 'core' });
+optional('team', { team: 'core', tab: 'members' });
+const optionalParams: RouteParameters<'/posts/:id?'> = {};
+optional('posts', optionalParams);
+// @ts-expect-error optional parameters are strings
+optional('posts', { id: 42 });
+// @ts-expect-error extra parameter beside an optional one
+optional('posts', { id: '42', extra: 'x' });
+// @ts-expect-error a required parameter stays required beside an optional one
+optional('team');
+// @ts-expect-error a required parameter stays required beside an optional one
+optional('team', { tab: 'members' });

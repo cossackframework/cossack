@@ -75,6 +75,25 @@ describe('Worker-first static assets', () => {
     expect(catchAll.headers.get('x-policy-param')).toBe('one/two');
   });
 
+  it('applies the policy of an optional-segment page to its URLs and to files below them', async () => {
+    const optional = '/src/pages/posts/[[id]]/index.ts';
+    const seen: string[] = [];
+    const policy: MiddlewareHandler = async (c, next) => { seen.push(c.req.param('id') ?? 'none'); await next(); };
+    const files = [optional, '/src/pages/notes/[[id]].ts', '/src/pages/notes/index.ts'];
+    const ctx: RouterContext = {
+      ...computeRouteIds(files, []), pages: Object.fromEntries(files.map(file => [file, {}])), layouts: {},
+      getMiddlewares: file => file === optional || file === files[1] ? [policy] : [],
+    };
+    const app = new Hono();
+    app.use('*', createAssetsMiddleware(ctx));
+    const env = { ASSETS: { fetch: async () => new Response('asset-content') } };
+    for (const path of ['/posts', '/posts/42', '/posts/42/photo.png', '/notes', '/notes/7']) {
+      expect((await app.request(path, undefined, env)).status).toBe(200);
+    }
+    // `/notes` belongs to the sibling index page, which has no policy.
+    expect(seen).toEqual(['none', '42', '42', '7']);
+  });
+
   it('uses the literal page policy ahead of a dynamic sibling', async () => {
     const { app, env, policies } = harness();
     const response = await app.request('/users/new', undefined, env);
