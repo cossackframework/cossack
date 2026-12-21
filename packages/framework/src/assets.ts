@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import { TrieRouter } from 'hono/router/trie-router';
-import { compareHttpRoutes, filePathToHttpRoute, resolvePageRouteFiles, type RouterContext } from './route-ids.js';
+import { compareHttpRoutes, filePathToHttpRoute, requiredRoutePattern, resolvePageRouteFiles, type RouterContext } from './route-ids.js';
 import { withRuntimeRouteParams } from './runtime-websocket.js';
 import { isBuildMetadataPath } from './runtime-constants.js';
 
@@ -20,7 +20,8 @@ export function createAssetsMiddleware(ctx: RouterContext): MiddlewareHandler {
   // Descendants use the nearest page namespace. A root page does not own
   // every public file; source-directory layout policies still apply below.
   for (const owner of [...owners].sort((a, b) => b.pattern.split('/').length - a.pattern.split('/').length || compareHttpRoutes(a.pattern, b.pattern))) {
-    if (owner.pattern !== '/') namespaces.add('GET', `${owner.pattern}/*`, owner);
+    // Files below an optional segment are below the URL that has it.
+    if (owner.pattern !== '/') namespaces.add('GET', `${requiredRoutePattern(owner.pattern)}/*`, owner);
   }
 
   return async (c, next) => {

@@ -15,6 +15,8 @@ import {
     hasFlashed,
     flashInput,
     old,
+    reflash,
+    keptFlash,
     setFlashStoreGetter,
     __resetFlashForTests,
     type FlashStore,
@@ -218,6 +220,68 @@ describe('flash — old input (namespaced)', () => {
     it('flashInput is omitted from flashedAll', () => {
         setFlashStoreGetter(() => makeStore({ success: 'x', __input: { name: 'A' } }));
         expect(flashedAll()).toEqual({ success: 'x' });
+    });
+});
+
+describe('flash — keep and reflash', () => {
+    beforeEach(() => { __resetFlashForTests(); setEnv(true); });
+
+    function withStore(seed: Record<string, unknown>) {
+        const store = makeStore(seed);
+        setFlashStoreGetter(() => store);
+        return store;
+    }
+
+    it('keeps nothing unless asked', () => {
+        expect(keptFlash(withStore({ success: 'x' }))).toEqual({});
+    });
+
+    it('reflash() and flash().keep() keep every incoming value, old input included', () => {
+        const first = withStore({ success: 'x', __input: { name: 'A' } });
+        reflash();
+        expect(keptFlash(first)).toEqual({ success: 'x', __input: { name: 'A' } });
+        const second = withStore({ success: 'x', __input: { name: 'A' } });
+        flash().keep();
+        expect(keptFlash(second)).toEqual({ success: 'x', __input: { name: 'A' } });
+    });
+
+    it('flash().keep(...keys) keeps only the named keys and ignores unknown ones', () => {
+        const store = withStore({ success: 'x', warning: 'y', errors: { name: 'required' } });
+        flash().keep('success');
+        flash().keep(['errors', 'missing']);
+        expect(keptFlash(store)).toEqual({ success: 'x', errors: { name: 'required' } });
+    });
+
+    it('a value flashed in this request wins over the kept one, in either order', () => {
+        const before = withStore({ success: 'old', warning: 'y' });
+        flash('success', 'new');
+        reflash();
+        expect({ ...before.outgoing, ...keptFlash(before) }).toEqual({ success: 'new', warning: 'y' });
+        const after = withStore({ success: 'old', warning: 'y' });
+        reflash();
+        flash('success', 'new');
+        expect({ ...after.outgoing, ...keptFlash(after) }).toEqual({ success: 'new', warning: 'y' });
+    });
+
+    it('named keys do not narrow an earlier keep of everything', () => {
+        const store = withStore({ success: 'x', warning: 'y' });
+        reflash();
+        flash().keep('success');
+        expect(keptFlash(store)).toEqual({ success: 'x', warning: 'y' });
+    });
+
+    it('refuses the reserved old-input namespace by name and checks response timing', () => {
+        withStore({ __input: { name: 'A' } });
+        expect(() => flash().keep('__input')).toThrow(/Old input/);
+        const committed = { ...makeStore({ success: 'x' }), assertWritable: () => { throw new Error('committed'); } };
+        setFlashStoreGetter(() => committed);
+        expect(() => reflash()).toThrow('committed');
+        expect(() => flash().keep('success')).toThrow('committed');
+    });
+
+    it('is a no-op without a store', () => {
+        setEnv(false);
+        expect(() => { reflash(); flash().keep('success'); }).not.toThrow();
     });
 });
 

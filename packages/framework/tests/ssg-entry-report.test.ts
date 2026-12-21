@@ -46,6 +46,19 @@ it('rejects duplicate parameter outputs before rendering', async () => {
   expect(result.failed).toHaveLength(2); expect(result.outcomes.filter(item => item.diagnostic?.code === 'COSSACK_SSG_DUPLICATE_OUTPUT')).toHaveLength(2);
   expect(fixture.render).not.toHaveBeenCalled(); expect(drainRenderedHtml()).toEqual([]);
 });
+it('writes both outputs of an optional last segment and rejects the output of a sibling index page', async () => {
+  defaults(); route('/posts/[[id]]', '/src/pages/posts/[[id]]/index.ts', [{}, { id: '42' }]);
+  const result = await runSsg(args);
+  expect(result.failed).toEqual([]); expect(result.rendered).toEqual(['/posts', '/posts/42']);
+  expect(result.outcomes.map(item => item.outputPath)).toEqual(['/tmp/cossack-ssg-report/posts/index.html', '/tmp/cossack-ssg-report/posts/42/index.html']);
+  expect(fixture.render.mock.calls.map(call => [call[1], call[2]])).toEqual([['/posts', {}], ['/posts/42', { id: '42' }]]);
+  drainRenderedHtml(); fixture.render.mockClear();
+  route('/posts', '/src/pages/posts/index.ts');
+  const clash = await runSsg(args);
+  expect(clash.outcomes.filter(item => item.diagnostic?.code === 'COSSACK_SSG_DUPLICATE_OUTPUT').map(item => item.sourceFile).sort())
+    .toEqual(['/src/pages/posts/[[id]]/index.ts', '/src/pages/posts/index.ts']);
+  expect(fixture.render).not.toHaveBeenCalled();
+});
 it('drains all successful public outputs once and resets between runs', async () => {
   defaults(); route('/one', '/src/pages/one/index.ts');
   const result = await runSsg(args); expect(result.failed).toEqual([]); expect(result.outcomes[0].status).toBe('rendered');

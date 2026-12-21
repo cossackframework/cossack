@@ -39,7 +39,7 @@ export function explainRoute(effective, route) {
   }
   if (page.ssg !== null) reasons.push(`SSG ${page.ssg ? 'enabled' : 'disabled'} by @Page({ ssg: ${page.ssg} })`);
   if (page.params.length) {
-    reasons.push(`Parameters: ${page.params.map(param => param.name + (param.catchAll ? ' (catch-all)' : '')).join(', ')}`);
+    reasons.push(`Parameters: ${page.params.map(param => param.name + (param.catchAll ? ' (catch-all)' : param.optional ? ' (optional)' : '')).join(', ')}`);
   }
   const ownedServices = page.layouts
     .map(filePath => effective.layouts.find(layout => layout.filePath === filePath))
