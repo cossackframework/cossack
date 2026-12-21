@@ -4,6 +4,22 @@
   "type": "module",
   "description": "Cossack CMS: resources, schema planning, repositories, auth and stores on RomeDB",
   "license": "MIT",
+  "keywords": [
+    "cossack",
+    "typescript",
+    "cms",
+    "headless-cms",
+    "romedb",
+    "content-management"
+  ],
+  "homepage": "https://cossack.dev",
+  "bugs": {
+    "url": "https://github.com/cossackframework/cossack/issues"
+  },
+  "author": "Tan Nguyen",
+  "engines": {
+    "node": ">=22"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/cossackframework/cossack",

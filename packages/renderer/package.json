@@ -5,6 +5,22 @@
   "sideEffects": false,
   "description": "The rendering engine for Cossack Framework. Lit inspired, light dom, ssr",
   "license": "MIT",
+  "keywords": [
+    "cossack",
+    "typescript",
+    "renderer",
+    "templates",
+    "ssr",
+    "hydration"
+  ],
+  "homepage": "https://cossack.dev",
+  "bugs": {
+    "url": "https://github.com/cossackframework/cossack/issues"
+  },
+  "author": "Tan Nguyen",
+  "engines": {
+    "node": ">=22"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/cossackframework/cossack",

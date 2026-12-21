@@ -86,8 +86,8 @@ Built the same day, from the first open item of `NOTES.md` ("no tracked files").
 
 ## Why
 
-A CMS project today holds about 240 copied CMS files: in gif84
-(`~/Sites/gif84-cossack-cms`), 89 under `src/cms`, 135 under `src/pages` and 14 in
+A CMS project today holds about 240 copied CMS files: in gif84 (a
+converted site), 89 under `src/cms`, 135 under `src/pages` and 14 in
 `src/plugins/default-theme`. Upgrades must merge each one, and an edited file
 stops getting fixes. gif84 shows what really happens. Its 40 changed core files
 and 6 new API routes were not customisation. They were features and fixes

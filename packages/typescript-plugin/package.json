@@ -3,6 +3,20 @@
   "version": "0.9.9",
   "description": "TypeScript language service plugin for Cossack html templates: template diagnostics and completions in the editor",
   "license": "MIT",
+  "keywords": [
+    "cossack",
+    "typescript",
+    "language-service",
+    "templates"
+  ],
+  "homepage": "https://cossack.dev",
+  "bugs": {
+    "url": "https://github.com/cossackframework/cossack/issues"
+  },
+  "author": "Tan Nguyen",
+  "engines": {
+    "node": ">=22"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/cossackframework/cossack",

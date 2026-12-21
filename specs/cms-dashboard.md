@@ -20,8 +20,7 @@ features and adds the WordPress-style content tools a site needs.
   for the RomeDB store.
 - **No RomeDB driver in `auth`.** The package already takes stores. The CMS
   supplies the session store, the credential verifier, reset tokens and the
-  OAuth state store. OAuth sign-in on the RomeDB store is a follow-up; the recipe
-  rejects `--auth-methods oauth` with `cms` until then.
+  OAuth state store.
 - **Routes.** Management lives under `/dashboard`; `/cms` is removed. First-run
   setup is `/auth/setup`. Plugins add pages under `src/pages/dashboard/`.
   Resources without a dedicated screen use `/dashboard/content/<owner>/<name>`.

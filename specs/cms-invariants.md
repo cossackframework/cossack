@@ -51,7 +51,7 @@ An entry is **locked** when it has a password (`protected`) or is members-only.
 
 ## 5. Request budget
 
-**Owner:** the RomeDB binding (`maxRequestBytes()`, `MAX_STATEMENTS`, and a new `maxResultBytes()`), which follows the limits the client reports (see `~/Sites/fastdb/requests.md`).
+**Owner:** the RomeDB binding (`maxRequestBytes()`, `MAX_STATEMENTS`, and a new `maxResultBytes()`), which follows the limits the client reports.
 
 **Decisions:**
 - No package hardcodes 32 statements, 48/60/64 KiB or 1 MiB: site import, settings, schema chunks, comments, redirects, taxonomies and forms batching read the binding's limits.

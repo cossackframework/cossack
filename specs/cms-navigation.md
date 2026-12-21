@@ -6,7 +6,7 @@ Builds on `specs/cms-appearance.md` (menus, locations, the menu editor), `specs/
 
 The user's decisions (2026-11-06): the menu builder stays simple and gains no second system; mega
 menus reuse blocks and patterns; templates stay code, so the theme lays a menu out and the model
-only supplies the data. Not built yet.
+only supplies the data.
 
 Today a menu is one JSON tree per menu whose items point at a URL, an entry, an archive or a
 term and carry `meta` from field groups. Two things make a mega menu expensive: the server

@@ -169,18 +169,12 @@ Limits found:
 ## Open
 
 - **Whether `romedb` becomes the default database** for new projects, or stays a choice.
-- `generated-runtime-cms-access.test.js` fails on the last commit too, with about 520
-  problems: its signed-in principals are answered as guests. Not caused by this work, and
-  not fixed here; it cannot confirm the session step until it passes again.
-- `generated-runtime-cms-essentials.test.js` fails on Node at its Health check ("No email
-  sender") on the last commit too: with a local `APP_URL` the development mail transport is
-  always set. Not changed here.
 - Not checked: `pnpm dev` of a `--database romedb` project on either runtime, the deploy
   preflight for `ROMEDB_URL`/`ROMEDB_TOKEN`, and `cossack adapter` on such a project.
 
 ## Requests for RomeDB
 
-Filed 2026-11-21 in `~/Sites/fastdb/requests.md` as Q1 to Q6. None blocks work here: each
+Filed 2026-11-21 with RomeDB as Q1 to Q6. None blocks work here: each
 has a workaround that goes when a release lifts the limit.
 
 - Q1: a record link and a graph edge that point at a relational row.

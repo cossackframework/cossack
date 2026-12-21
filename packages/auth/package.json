@@ -4,6 +4,22 @@
   "type": "module",
   "description": "Authentication utilities for the Cossack Framework",
   "license": "MIT",
+  "keywords": [
+    "cossack",
+    "typescript",
+    "authentication",
+    "session",
+    "oauth",
+    "passkeys"
+  ],
+  "homepage": "https://cossack.dev",
+  "bugs": {
+    "url": "https://github.com/cossackframework/cossack/issues"
+  },
+  "author": "Tan Nguyen",
+  "engines": {
+    "node": ">=22"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/cossackframework/cossack",

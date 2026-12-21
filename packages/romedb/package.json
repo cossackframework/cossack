@@ -4,6 +4,21 @@
   "type": "module",
   "description": "RomeDB request bindings for Cossack on Workers and Node.js, on RomeDB's own client",
   "license": "MIT",
+  "keywords": [
+    "cossack",
+    "typescript",
+    "romedb",
+    "database",
+    "cloudflare-workers"
+  ],
+  "homepage": "https://cossack.dev",
+  "bugs": {
+    "url": "https://github.com/cossackframework/cossack/issues"
+  },
+  "author": "Tan Nguyen",
+  "engines": {
+    "node": ">=22"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/cossackframework/cossack",

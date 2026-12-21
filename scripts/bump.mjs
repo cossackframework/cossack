@@ -15,6 +15,7 @@
  *      the nested `scaffold.dependencyVersions` map uniformly.
  *   3. Sets `CMS_VERSION` in packages/cms/src/version.ts, which the CMS sends
  *      to the update server.
+ *   4. Sets `version` in skills/.claude-plugin/plugin.json.
  *
  * What it deliberately does NOT do:
  *   - Touch `workspace:*` specifiers. pnpm rewrites those to real ranges at
@@ -34,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 const PACKAGES_DIR = fileURLToPath(new URL('../packages/', import.meta.url));
 const ROOT_PACKAGE = fileURLToPath(new URL('../package.json', import.meta.url));
 const CMS_VERSION_FILE = fileURLToPath(new URL('../packages/cms/src/version.ts', import.meta.url));
+const SKILLS_PLUGIN = fileURLToPath(new URL('../skills/.claude-plugin/plugin.json', import.meta.url));
 const KEYWORDS = new Set(['patch', 'minor', 'major']);
 
 function log(...args) {
@@ -208,6 +210,12 @@ async function main() {
     const next = source.replace(/(export const CMS_VERSION = ')[^']*(';)/, `$1${newVersion}$2`);
     if (next === source && !source.includes(`'${newVersion}'`)) throw new Error('packages/cms/src/version.ts has no CMS_VERSION to set.');
     await writeFile(CMS_VERSION_FILE, next, 'utf8');
+  }
+
+  log(`  ${'(skills) plugin.json'.padEnd(32)} ${newVersion}`);
+  if (!dryRun) {
+    const plugin = JSON.parse(await readFile(SKILLS_PLUGIN, 'utf8'));
+    await writeFile(SKILLS_PLUGIN, `${JSON.stringify({ ...plugin, version: newVersion }, null, 2)}\n`, 'utf8');
   }
 
   log(`\nDone. ${totalRangeBumps} scoped range(s) rewritten across ${packages.length} packages.`);
