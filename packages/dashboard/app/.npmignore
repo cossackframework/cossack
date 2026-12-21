@@ -35,6 +35,7 @@
 !/src/services/rbac.ts
 !/src/services/security.ts
 !/src/services/api-tokens.ts
+!/src/services/admin-guard.ts
 !/src/services/tenants.ts
 !/src/pages/
 /src/pages/*

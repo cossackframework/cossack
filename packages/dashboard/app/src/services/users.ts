@@ -6,6 +6,7 @@ import { accounts, currentTenant } from '../tenants';
 import { forgetMemberships, joinCurrentTenant, leaveCurrentTenant, requireAnotherNetworkAdmin, tenantOwnAccount } from './tenants';
 import * as security from './security';
 import * as apiTokens from './api-tokens';
+import * as adminGuard from './admin-guard';
 import { defaultRole } from './roles';
 import { authOptions } from '../auth-options';
 import { User } from '@/models/User';
@@ -247,11 +248,8 @@ export async function updateUser(id: string, patch: UpdateUserInput): Promise<vo
  */
 export async function setUserStatus(id: string, status: 'active' | 'disabled'): Promise<void> {
   if (currentTenant() && !await tenantOwnAccount(id)) throw new ClientVisibleError(SHARED_ACCOUNT);
-  if (status === 'disabled') {
-    await requireAnotherAdmin(id, 'disabled');
-    if (!currentTenant()) await requireAnotherNetworkAdmin(id, 'disabled');
-  }
-  await User.update({ id }, { status });
+  if (status === 'disabled') await leaveActive(id, 'disabled', network => adminGuard.disableAccount(id, network), user => user.status === 'disabled');
+  else await User.update({ id }, { status });
   if (status === 'disabled') await sql`DELETE FROM sessions WHERE user_id = ${id} AND kind = 'auth'`;
 }
 
@@ -264,6 +262,8 @@ export async function changeUserPassword(id: string, newPassword: string): Promi
 /**
  * Refuse a change that would leave nobody active with the admin role here (in this tenant, or
  * in the application without tenants). `keeps` says whether the user still has the role after it.
+ * It reads, so it gives the reason; the write that follows carries the same condition
+ * (`admin-guard.ts`), which is what holds when two changes arrive at once.
  */
 async function requireAnotherAdmin(userId: string, change: string, keeps = false): Promise<void> {
   if (keeps) return;
@@ -276,21 +276,45 @@ async function requireAnotherAdmin(userId: string, change: string, keeps = false
   if (!Number(others?.total ?? 0)) throw new ClientVisibleError(`The last administrator cannot be ${change}.`);
 }
 
+const CHANGED_MEANWHILE = 'The administrators changed at the same time. Try again.';
+
+/**
+ * Take an account out of the active ones (disable it or delete its row) with a write that the
+ * database refuses for the last administrator and, on the main host, the last network
+ * administrator. `done` says whether a row the write left alone needs no change.
+ */
+async function leaveActive(id: string, change: string, write: (network: boolean) => Promise<boolean>, done: (user: User) => boolean = () => false): Promise<void> {
+  const network = !currentTenant();
+  const refuse = async () => {
+    await requireAnotherAdmin(id, change);
+    if (network) await requireAnotherNetworkAdmin(id, change);
+  };
+  await refuse();
+  if (await write(network)) return;
+  const user = await User.findOne({ where: { id } });
+  if (!user || done(user)) return;
+  // The write found the last administrator where the check above saw another one: say which.
+  await refuse();
+  throw new ClientVisibleError(CHANGED_MEANWHILE);
+}
+
 export async function deleteUser(id: string): Promise<void> {
-  await requireAnotherAdmin(id, 'removed');
   // In a tenant: a member leaves, and the account stays. The tenant's own account goes, with what belongs to it.
   if (currentTenant() && await tenantOwnAccount(id)) {
+    await leaveActive(id, 'removed', network => adminGuard.deleteAccountRow(id, network));
     await sql`DELETE FROM sessions WHERE user_id = ${id}`;
     await apiTokens.revokeAll(id);
     await security.reset(id);
     await UserRole.delete({ userId: id });
-    await User.delete({ id });
     return;
   }
-  if (currentTenant()) return leaveCurrentTenant(id);
-  await requireAnotherNetworkAdmin(id, 'removed');
+  if (currentTenant()) {
+    // The member's row here goes first, guarded; `leaveCurrentTenant` removes the rest.
+    await leaveActive(id, 'removed', network => adminGuard.deleteAccountRow(id, network));
+    return leaveCurrentTenant(id);
+  }
+  await leaveActive(id, 'removed', network => adminGuard.deleteAccountRow(id, network));
   await UserRole.delete({ userId: id });
-  await User.delete({ id });
   await forgetMemberships(id);
 }
 
@@ -301,17 +325,31 @@ export async function assignRole(userId: string, roleId: string): Promise<void> 
   );
 }
 
+/** Take the admin role from a user, unless nobody else active would have it. */
+async function releaseAdminRole(userId: string, change: string): Promise<void> {
+  await requireAnotherAdmin(userId, change);
+  if (await adminGuard.removeAdminRole(userId) || !await UserRole.exists({ userId, roleId: 'admin' })) return;
+  await requireAnotherAdmin(userId, change);
+  throw new ClientVisibleError(CHANGED_MEANWHILE);
+}
+
 export async function removeRole(userId: string, roleId: string): Promise<void> {
-  if (roleId === 'admin') await requireAnotherAdmin(userId, 'left without the admin role');
+  if (roleId === 'admin') return releaseAdminRole(userId, 'left without the admin role');
   await UserRole.delete({ userId, roleId });
 }
 
 export async function syncUserRoles(userId: string, roleIds: string[]): Promise<void> {
-  const admin = await Role.findOne({ where: { id: 'admin' } });
-  await requireAnotherAdmin(userId, 'left without the admin role', !!admin && roleIds.includes(admin.id));
-  await UserRole.delete({ userId });
-  if (roleIds.length) {
-    const createdAt = new Date();
-    await UserRole.insert(roleIds.map((roleId) => ({ userId, roleId, createdAt })));
+  const keepsAdmin = roleIds.includes('admin');
+  // The admin role goes first, by itself, so a refusal leaves the user's roles as they were.
+  if (!keepsAdmin) await releaseAdminRole(userId, 'left without the admin role');
+  const createdAt = new Date();
+  if (keepsAdmin) {
+    // The admin row is never absent on the way: another change at this moment still counts this administrator.
+    await sql`DELETE FROM user_roles WHERE user_id = ${userId} AND role_id <> 'admin'`;
+    await UserRole.upsert({ userId, roleId: 'admin', createdAt }, ['userId', 'roleId']);
+  } else {
+    await UserRole.delete({ userId });
   }
+  const rest = roleIds.filter(roleId => roleId !== 'admin');
+  if (rest.length) await UserRole.insert(rest.map((roleId) => ({ userId, roleId, createdAt })));
 }

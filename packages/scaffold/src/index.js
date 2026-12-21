@@ -316,6 +316,7 @@ const AUTH_ORM_PATHS = new Set([
   'src/migrations/0008_create_api_tokens.ts',
   'src/migrations/0009_create_tenants.ts',
   'src/services/api-tokens.ts',
+  'src/services/admin-guard.ts',
   'src/services/tenants.ts',
   'src/tenants.ts',
   'src/mail.ts',

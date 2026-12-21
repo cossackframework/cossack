@@ -126,6 +126,12 @@ async function tenants(database) {
     // Grace is no member of Acme any more, and no administrator anywhere: the Tenants screen is not hers.
     expect((await second.request('/dashboard/tenants')).status).toBe(302);
     expect((await owner.action(screen, 'networkAdmin', [grace.email, true])).admins.map(entry => entry.email).sort()).toEqual([admin.email, grace.email]);
+    // Each of the two takes the flag from the other at the same moment: the database lets one through, and one of them keeps it.
+    await Promise.all([owner.action(screen, 'networkAdmin', [grace.email, false]).catch(() => null), second.action(screen, 'networkAdmin', [admin.email, false]).catch(() => null)]);
+    const kept = { owner: (await owner.request('/dashboard/tenants')).status, second: (await second.request('/dashboard/tenants')).status };
+    expect([kept.owner, kept.second].sort()).toEqual([200, 302]);
+    const restored = kept.owner === 200 ? await owner.action(screen, 'networkAdmin', [grace.email, true]) : await second.action(screen, 'networkAdmin', [admin.email, true]);
+    expect(restored.admins.map(entry => entry.email).sort()).toEqual([admin.email, grace.email]);
     // Now she signs in on Acme's host without being its member, with every permission.
     const reach = on('acme.app.test');
     expect((await reach.action(login, 'login', [{ email: grace.email, password: grace.password }])).error ?? '').toBe('');

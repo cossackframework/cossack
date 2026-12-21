@@ -218,7 +218,12 @@ What the rest of the CMS calls on the stores today (inventory of 2026-11-22):
   databases; no command migrates every tenant; the dashboard's `security.purgeExpired()` is
   not scheduled.
 - A tenant's own accounts have no passkey or OAuth sign-in.
-- The last-administrator check reads, then writes.
+- The last administrator and the last network administrator stay when two changes arrive at
+  once: the write that removes the role, disables the account or deletes its row carries the
+  condition (`services/admin-guard.ts`). SQLite, D1, Turso and RomeDB run one statement at a
+  time; on PostgreSQL and MySQL the write follows a row lock in the same transaction. The read
+  before it only gives the reason. Tests: `packages/scaffold/tests/admin-guard-live.test.js`
+  (SQLite, PostgreSQL, MySQL), `packages/romedb/tests/admin-guard.test.ts`.
 - Media "in use" no longer counts a user's avatar: `cms.users.usingFile` reads profile
   fields only.
 - Without the application, an import does not carry users (`PeoplePort.adopt` is the

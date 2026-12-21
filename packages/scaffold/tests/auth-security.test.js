@@ -48,6 +48,7 @@ async function generatedAuth() {
     // Second factors and sign-in limits have their own tests; here every attempt is allowed.
     './services/security': security,
     './services/api-tokens': { revokeAll: vi.fn() },
+    './services/admin-guard': { deleteAccountRow: vi.fn(async () => true) },
     './lib/uuid': { uuidv7: () => 'generated-id' },
     // The project's choices, as src/dashboard.config.ts states them for this recipe.
     './auth-options': { authOptions: { authMethods: ['credentials', 'magic-link', 'oauth'], oauth: ['github'], modules: ['sessions'], dashboard: true, redirectAfterLogin: '/dashboard',

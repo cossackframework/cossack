@@ -78,7 +78,9 @@ The command does the following:
      including `test/live-dialects.test.ts` on SQLite, Turso, D1, PostgreSQL,
      MySQL and the Hyperdrive drivers;
    - the account migrations on PostgreSQL and MySQL
-     (`packages/scaffold/tests/account-migrations-live.test.js`);
+     (`packages/scaffold/tests/account-migrations-live.test.js`), and the
+     writes that keep the last administrator, sent at once
+     (`packages/scaffold/tests/admin-guard-live.test.js`);
    - the Studio live introspection tests
      (`packages/studio/tests/live-introspection.test.ts`);
    - the RomeDB client tests (`pnpm --filter @cossackframework/romedb run test`);

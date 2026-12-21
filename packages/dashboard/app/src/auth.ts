@@ -35,6 +35,7 @@ import { ALL_PERMISSIONS } from './lib/permissions';
 import { mainSiteName, siteName } from './brand';
 import * as security from './services/security';
 import * as apiTokens from './services/api-tokens';
+import * as adminGuard from './services/admin-guard';
 import type { ApiToken } from './services/api-tokens';
 // The models are the project's: its schema, its migrations.
 import { User, type RoleAssignment } from '@/models/User';
@@ -1334,6 +1335,11 @@ export async function deleteOwnAccount(c: Context, userId: string, password: str
     WHERE r.id = 'admin' AND u.status = 'active' AND ur.user_id <> ${userId}
   `).rows[0];
   if ((await rolesHere(userId)).some((role) => role.id === 'admin') && !Number(lastAdmin?.total ?? 0)) throw new ClientVisibleError('The last administrator cannot delete their account. Give someone else the admin role first.');
+  // The account's row goes first, with the same conditions in the statement: of two administrators
+  // who delete their accounts at once, the database refuses the second.
+  if (!await adminGuard.deleteAccountRow(userId, true) && await User.exists({ id: userId })) {
+    throw new ClientVisibleError('The last administrator cannot delete their account. Give someone else the role first.');
+  }
   await revokeSessionsOf(c, userId);
   const { headers } = await logout(c);
   await removeAccount(userId);
