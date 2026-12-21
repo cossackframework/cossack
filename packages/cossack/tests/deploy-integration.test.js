@@ -333,6 +333,8 @@ it('builds a generated staging app and validates deployment without uploading', 
   expect(await fs.readFile(path.join(projectDir, 'worker-configuration.d.ts'), 'utf8')).toContain('APP_SECRET');
   // The generated pattern survives the Cloudflare Vite plugin's artifact copy.
   expect(artifact.assets.run_worker_first).toEqual(['/*', '!/assets/*']);
+  // A static page answers at its route, without a redirect to a trailing slash.
+  expect(artifact.assets.html_handling).toBe('drop-trailing-slash');
   const staticHome = await fs.readFile(path.join(projectDir, 'dist/client/index.html'), 'utf8');
   const clientScripts=await fs.readdir(path.join(projectDir,'dist/client/assets'));
   for(const file of clientScripts.filter(file=>file.endsWith('.js'))){
@@ -556,6 +558,12 @@ it('builds a generated staging app and validates deployment without uploading', 
     }
     const authorized = await server.fetch('/private/', { headers: { 'x-role': 'admin', 'x-group-access': 'yes' } });
     expect(authorized.status).toBe(200);
+    // The route's own address answers with the page: only the trailing slash redirects.
+    const allowed = { 'x-role': 'admin', 'x-group-access': 'yes' };
+    expect((await server.fetch('/private', { redirect: 'manual', headers: allowed })).status).toBe(200);
+    const slash = await server.fetch('/private/', { redirect: 'manual', headers: allowed });
+    expect(slash.status).toBe(307);
+    expect(new URL(slash.headers.get('location'), serverUrl).pathname).toBe('/private');
     expect(await authorized.text()).toContain('private static body');
     expect(authorized.headers.get('x-worker-pipeline')).toBe('ran');
     expect(authorized.headers.get('x-page-policy')).toBe('ran');
