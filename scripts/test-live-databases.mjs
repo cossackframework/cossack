@@ -42,7 +42,8 @@ const SUITES = [
   },
   {
     name: 'account migrations and last-administrator writes on PostgreSQL and MySQL',
-    args: ['--filter', '@cossackframework/scaffold', 'run', 'test', '--watch=false', 'tests/account-migrations-live.test.js', 'tests/admin-guard-live.test.js'],
+    // One file at a time: both create the account tables in the same two databases.
+    args: ['--filter', '@cossackframework/scaffold', 'run', 'test', '--watch=false', '--no-file-parallelism', 'tests/account-migrations-live.test.js', 'tests/admin-guard-live.test.js'],
   },
   {
     name: 'Studio live introspection tests',
