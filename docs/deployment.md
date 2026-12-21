@@ -47,9 +47,15 @@ Generated applications configure assets as follows:
 ```jsonc
 "assets": {
   "binding": "ASSETS",
-  "run_worker_first": ["/*", "!/assets/*"]
+  "run_worker_first": ["/*", "!/assets/*"],
+  "html_handling": "drop-trailing-slash"
 }
 ```
+
+`html_handling` gives a static page the address of its route. The build writes the
+page `/guide` to `guide/index.html`. With Cloudflare's default, `/guide` answers with a
+redirect to `/guide/`. With `drop-trailing-slash`, `/guide` answers with the page and
+`/guide/` redirects to it, which is the address in `sitemap.xml` and in links.
 
 Vite writes hashed client JavaScript, CSS, and imported files to `assets/`.
 Every visitor downloads these files, and the security plugin removes server
