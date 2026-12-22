@@ -69,7 +69,7 @@
   },
   "dependencies": {
     "css-tree": "^3.2.1",
-    "parse5": "8.0.1"
+    "parse5": "8.1.1"
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",
