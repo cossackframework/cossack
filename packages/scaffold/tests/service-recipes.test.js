@@ -95,7 +95,6 @@ it('keeps the ledger of a CMS project in its RomeDB database, with no D1 binding
     await expect(transform(source, { loader: 'ts' })).resolves.toBeDefined();
   }
   await expect(transform(ledger, { loader: 'ts' })).resolves.toBeDefined();
-  // The ledger runs on the CMS's own storage: its connection and pending store.
   const made = [];
   const module = await moduleFrom(ledger, {
     '@cossackframework/romedb': { createRomeDB: options => { made.push(options); return { binding: true }; }, rqlDatabase: (db, options) => ({ db, options }) },

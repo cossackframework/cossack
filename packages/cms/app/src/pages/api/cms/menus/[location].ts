@@ -2,7 +2,6 @@ import type { Context } from 'hono';
 import { apiError, apiHeaders } from '#app/cms/content-api';
 import { menuViews } from '#app/cms/site';
 
-/** The menu assigned to a theme location, resolved for visitors with typed fields and rendered panels: `GET /api/cms/menus/primary`. */
 export const GET = async (c: Context) => {
     try {
         const location = c.req.param('location') ?? '';

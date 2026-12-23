@@ -143,7 +143,6 @@ it('passes explicit staging secrets only in private prepared native deployment c
  const prior = provider.deploy.getMockImplementation(); let preparedPath; const signalListeners = process.listenerCount('SIGTERM');
  provider.deploy.mockImplementation(async (filename, ...args) => {
   preparedPath = filename; expect((await fs.stat(filename)).mode & 0o777).toBe(0o600);
-  // Secrets never land in the project or build output, even if the process is killed.
   expect(path.relative(root, filename).startsWith('..')).toBe(true);
   expect((await fs.stat(path.dirname(filename))).mode & 0o777).toBe(0o700);
   const prepared = JSON.parse(await fs.readFile(filename, 'utf8'));
@@ -254,4 +253,17 @@ it('does not replace creation proof with a different native deployment preview',
  const saved = JSON.parse(await fs.readFile(path.join(root, '.cossack/preview.json'), 'utf8'));
  expect(saved.preview.id).toBe('original-id'); expect(saved.deployment).toBeUndefined();
  expect(dependencies.fetch).not.toHaveBeenCalled();
+});
+
+it('lets one of two processes replace the lock of a stopped process', async () => {
+ await created();
+ const lock = path.join(root, '.cossack/preview.json.lock');
+ const live = JSON.stringify({ pid: process.pid, host: os.hostname() });
+ await fs.writeFile(lock, JSON.stringify({ pid: 2147483647, host: os.hostname() }));
+ const rename = fs.rename;
+ const spy = vi.spyOn(fs, 'rename').mockImplementationOnce(async (from, to) => { await fs.writeFile(lock, live); return rename(from, to); });
+ try { await expect(cleanupPreview(root, { accountId }, dependencies)).rejects.toMatchObject({ code: 'COSSACK_PREVIEW_STATE_BUSY' }); }
+ finally { spy.mockRestore(); }
+ expect(await fs.readFile(lock, 'utf8')).toBe(live);
+ expect((await fs.readdir(path.dirname(lock))).filter(name => name.includes('.lock.'))).toEqual([]);
 });

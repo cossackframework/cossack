@@ -1,11 +1,9 @@
 import { renderToString, CossackElement, pushCurrentInstance, popCurrentInstance } from 'cossack-renderer';
 import { App } from './main'; 
 
-// Helper to render the app
 export function renderApp() {
     const app = new App();
     
-    // Simulate Root Context for SSR
     pushCurrentInstance(app);
     const template = app.render();
     let html = '';

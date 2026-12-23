@@ -15,21 +15,17 @@ const hailFile = () => ({ type: 'FeatureCollection', features: 'x'.repeat(600 * 
 @Page({ transport: 'http' })
 class StormPage extends Cossack {
     @State() note = '';
-    /** The browser keeps the hail file; calls do not send it back. */
     @State({ send: false }) storm: { type: string; features: string } | null = null;
     @Store({ send: false }) layers = { names: [] as string[] };
     async init() { this.storm = hailFile(); }
-    /** Reads only its arguments, and the field it was not sent. */
     @Server() impacted(stormRowId: number, page: number) { return { stormRowId, page, storm: this.storm }; }
     @Server() rename(note: string) { this.note = note; }
     @Server() reload() { this.storm = { type: 'FeatureCollection', features: 'fresh' }; }
-    /** Assigns the initial value: the browser still gets it. */
     @Server() clear() { this.storm = null; }
     @Server() addLayer(name: string) { this.layers.names.push(name); }
     render() { return html`storm`; }
 }
 
-/** The same state without `send: false`: calls carry it, and SSR warns. */
 @Page({ transport: 'http' })
 class HeavyPage extends Cossack {
     @State() storm: { type: string; features: string } | null = null;
@@ -58,7 +54,6 @@ describe('state fields that calls do not send', () => {
 
     it('leaves a send: false field at its initial value in the method and out of the reply', async () => {
         const app = createApp();
-        // A crafted request that sends the field anyway changes nothing.
         const response = await call(app, stormPath, 'impacted', { note: 'n', storm: { type: 'forged', features: '' } }, [7, 2]);
         expect(response.status).toBe(200);
         const body = await response.json() as Record<string, unknown>;
@@ -99,7 +94,6 @@ describe('server method request limit', () => {
         expect(logged).toHaveBeenCalledWith(expect.objectContaining({ event: 'cossack.rpc.failure', stage: 'request',
             code: 'COSSACK_RPC_REQUEST_TOO_LARGE', route: '/crpc', limitBytes: KIB * KIB }));
 
-        // A declared length is known before reading, so the message and the log line name it.
         const declared = JSON.stringify({ componentRouteId: routeIds.get(heavyPath), action: 'impacted', state: big, payload: [1] });
         const bytes = new TextEncoder().encode(declared).byteLength;
         const sized = await call(app, heavyPath, 'impacted', big, [1], { 'Content-Length': String(bytes) });
@@ -110,7 +104,6 @@ describe('server method request limit', () => {
 
     it('takes rpc.maxRequestBytes up to 16 MiB', async () => {
         vi.spyOn(console, 'warn').mockImplementation(() => {});
-        // The reply echoes the state, so it needs the larger response limit too.
         const app = createApp({ rpc: { maxRequestBytes: 2 * KIB * KIB, maxResponseBytes: 2 * KIB * KIB } });
         const big = { storm: { type: 'FeatureCollection', features: 'x'.repeat(1100 * KIB) } };
         expect((await call(app, heavyPath, 'impacted', big, [1])).status).toBe(200);
@@ -138,7 +131,6 @@ describe('development warning for large call state', () => {
         const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const response = await createApp().request('/storm');
         expect(response.status).toBe(200);
-        // The browser still gets the field at SSR.
         expect(await response.text()).toContain('"features":"xxxx');
         expect(warned.mock.calls.map(([message]) => String(message)).filter(message => message.includes('request limit'))).toEqual([]);
     });

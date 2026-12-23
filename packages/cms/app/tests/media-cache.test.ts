@@ -5,7 +5,6 @@ import type { CmsHost } from '@cossackframework/cms/server';
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
 const { default: MediaFile } = await import('../src/pages/(site)/media/[id]/[name]/index');
 
-/** A host with one uploaded image and its resized variant. */
 function app() {
     const file = { id: 'f1', name: 'photo.jpg', contentType: 'image/jpeg', size: 3, updatedAt: 1700 };
     const cms = {
@@ -35,9 +34,7 @@ describe('media answers', () => {
 
     it('keep an original for an hour, not for good; a resized copy at its current version for a year', async () => {
         expect((await app().request('/media/f1/photo.jpg')).headers.get('cache-control')).toBe('public, max-age=3600');
-        // The version the site's srcsets write: an edit makes a new one, so this URL never answers differently.
         expect((await app().request('/media/f1/photo.jpg?w=320&v=1700')).headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
-        // No version, or one the file no longer has: what answers there can change.
         expect((await app().request('/media/f1/photo.jpg?w=320')).headers.get('cache-control')).toBe('public, max-age=3600');
         expect((await app().request('/media/f1/photo.jpg?w=320&v=1699')).headers.get('cache-control')).toBe('public, max-age=3600');
     });

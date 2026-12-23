@@ -1,13 +1,7 @@
 import { Float64, Record, Vector, type Value } from '@romedb/client/values';
 
-/** Version of the JSON transport representation. */
 export const TRANSPORT_VERSION = 1;
 
-/**
- * JSON-safe form of a RomeDB value for SSR state, hydration, RPC and plugin boundaries.
- * JSON scalars and arrays pass through; other values become `{ $fdb: 1, t, v }` objects, and
- * plain objects that contain a `$fdb` key are wrapped so they cannot be mistaken for a tag.
- */
 export type TransportValue =
     | null | boolean | string | number
     | TransportValue[]
@@ -94,7 +88,6 @@ function int64(text: string): bigint {
     return value;
 }
 
-/** An own data property, so a `__proto__` key stays a field instead of replacing the prototype. */
 function setOwn<T>(target: { [key: string]: T }, key: string, value: T): void {
     Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
 }

@@ -117,7 +117,7 @@ export class InsertRowSheet extends Cossack {
                         data-testid="insert-value-${column.name}"
                         ?disabled="${mode !== 'value'}"
                         .value="${value}"
-                        @change="${(event: InputEvent) => this.props.onValueChange(
+                        @change="${(event: Event) => this.props.onValueChange(
                           column.name,
                           (event.target as HTMLSelectElement).value,
                         )}"
@@ -176,7 +176,7 @@ export class InsertRowSheet extends Cossack {
                     data-testid="insert-option-${column.name}"
                     aria-label="Value type or insert mode for ${column.name}"
                     .value="${selection}"
-                    @change="${(event: InputEvent) => this.props.onSelectionChange(
+                    @change="${(event: Event) => this.props.onSelectionChange(
                       column.name,
                       (event.target as HTMLSelectElement).value as InsertSelection,
                     )}"

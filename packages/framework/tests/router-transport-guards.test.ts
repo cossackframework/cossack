@@ -15,7 +15,6 @@ const pagePath = '/src/pages/private/index.ts';
 const layoutPath = '/src/pages/layout.ts';
 class PrivatePage extends Cossack { constructor() { super(); constructed(); } }
 class RootLayout {}
-// A realtime page, so WebSocket upgrades can address it.
 Reflect.defineMetadata('page:options', { transport: 'durable-object', middlewares: [async (c: any, next: any) => {
   if (c.req.header('x-test-role') !== 'admin') return c.text('page guard', 403);
   await next();
@@ -48,19 +47,15 @@ describe('router transport guard wiring', () => {
     expect(response.status).toBe(401);
     expect(await response.text()).toBe('layout guard');
     expect(constructed).not.toHaveBeenCalled();
-    // A layout service runs under the page the browser is on, so that page's guard applies too.
     const member = await app.request(url, {
       method: post ? 'POST' : 'GET', headers: { origin: 'http://localhost', 'x-test-role': 'member' }, ...(post ? { body } : {}),
     });
     expect(member.status).toBe(403);
     expect(await member.text()).toBe('page guard');
     expect(constructed).not.toHaveBeenCalled();
-    // The layout guard sees /crpc, /upload, /sse or /ws, and learns the page from the transport,
-    // and whose code runs: a layout service is the layout's.
     const probe = await app.request(url, {
       method: post ? 'POST' : 'GET', headers: { origin: 'http://localhost', 'x-test-role': 'probe' }, ...(post ? { body } : {}),
     });
-    // An RPC call or upload also names its action, so a guard can exempt one action of one file.
     expect(await probe.text()).toBe(`${pagePath}|${transport === 'service' ? layoutPath : pagePath}|${['rpc', 'upload'].includes(transport) ? 'secret' : 'none'}`);
   });
 

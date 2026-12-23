@@ -73,7 +73,6 @@ export async function checkTurnstileAcceptance(browser, origin) {
     await browserExpect(page.locator('#contact-verification-status')).toHaveText('Verification unavailable. Please retry.');
     await page.getByRole('button',{name:'Retry verification'}).press('Enter');await waitWidgets(1);expect(loads).toBe(2);
     await page.getByRole('button',{name:'Send',exact:true}).click();await browserExpect(page.locator('#outcome')).toHaveText('invalid');await waitWidgets(2);expect(await audit()).toEqual({mutations:0,requests:0});
-    // A forged success event must still be rejected by authoritative Siteverify.
     await emit(1,'success','forged-success');await browserExpect(field).toHaveValue('forged-success');
     await page.getByRole('button',{name:'Send',exact:true}).click();await waitWidgets(3);expect(await audit()).toEqual({mutations:0,requests:1});
     await emit(2,'success','expired');await page.getByRole('button',{name:'Send',exact:true}).click();await waitWidgets(4);expect(await audit()).toEqual({mutations:0,requests:2});

@@ -19,7 +19,6 @@ export class OptimisticCounter extends Cossack {
 
     @Server()
     async increment() {
-        // Simulate a slow network/DB write (500ms)
         await new Promise(resolve => setTimeout(resolve, 1000));
         this.count++;
     }

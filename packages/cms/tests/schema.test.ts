@@ -37,7 +37,6 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
         const db = service.database();
         const cms = createCMS({ db, resources: [tickets] });
         const plan = await cms.plan();
-        // The host's own document table for users' field values is planned beside the resource.
         expect(plan.steps.map(step => [step.kind, step.resource])).toEqual([...HOST_STEPS.map(() => ['host', null]), ['additive', 'app/tickets'], ['additive', 'cms/user_fields']]);
         expect(plan.steps.every(step => step.statements.length <= 30)).toBe(true);
         expect(plan.blocked).toEqual([]);
@@ -105,11 +104,9 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
                     return fetch(input, init);
                 },
             });
-            // A write before every table read: the old check started over each time and gave up.
             const busy = await readCatalog(reading('rows'), ['r__app__tickets']);
             expect(busy.tables.get('r__app__tickets')).toBeDefined();
             expect(noise).toBeGreaterThan(0);
-            // A new table between reads is a schema change: the catalog is read again and holds it.
             const changed = await readCatalog(reading('table-once'), ['r__app__tickets']);
             expect(ledgerChanges).toBeGreaterThan(1);
             expect(changed.tables.has('noise_table')).toBe(true);
@@ -122,7 +119,6 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
         const fresh = await service.fresh();
         try {
             expect((await createCMS({ db: fresh.db, resources: [tickets] }).migrate()).failed).toBeUndefined();
-            // A database before host step 11 guards migrations on the global sequence alone.
             await fresh.db.write([{ rql: 'DROP TABLE cms_schema_generations' }]);
             const writer = fresh.db;
             let noise = 0;
@@ -143,7 +139,6 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
             expect(once.generation).toBeNull();
             const settled = await fresh.db.read([{ rql: 'SELECT 1' }]);
             expect(once.sequence).toBe(settled.sequence);
-            // A busy site's writes during ten reads still let a later attempt through.
             noise = 0;
             expect((await readCatalog(reading(10), ['r__app__tickets'])).generation).toBeNull();
         } finally {
@@ -162,7 +157,6 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
                 const body = String(init?.body);
                 if (String(input).endsWith('/query') && (body.includes('r__app__notes') || body.includes('r__app__remarks'))) {
                     if (change === 'rows') {
-                        // Before every migration write: a busy site.
                         noise++;
                         await other.write([{ rql: `INSERT INTO cms_audit (id, actor, action, resource, record_id, at) VALUES ('noise-${noise}', 'x', 'noise', 'x', 'x', 0)` }]);
                     } else if (!interfered) {

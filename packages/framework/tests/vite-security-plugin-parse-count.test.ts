@@ -1,9 +1,4 @@
 import 'reflect-metadata';
-/**
- * Pins how often the security plugin reads and Oxc-parses modules. Behaviour
- * is covered by vite-security-plugin.test.ts; these tests only guard the
- * work done per module, so they count calls instead of timing them.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -33,7 +28,6 @@ vi.mock('node:fs', async (importOriginal) => {
 
 const { cossackSecurityPlugin, inspectCompilerMethods } = await import('../src/vite-security-plugin');
 
-/** Valid TypeScript that load() would treat as server-only if it parsed it. */
 const SERVER_ONLY_TEXT = `import { readFileSync } from 'node:fs';\nexport const leaked = readFileSync;\n`;
 
 let root: string;
@@ -155,7 +149,6 @@ describe('security plugin load() parses each module once', () => {
   });
 });
 
-/** A page without server-only members: the client transform leaves it as is. */
 const CLIENT_ONLY_PAGE = `
   import { Cossack, Page, Client, html } from '@cossackframework/core';
   @Page()
@@ -166,7 +159,6 @@ const CLIENT_ONLY_PAGE = `
   }
 `;
 
-/** A page whose @Server bodies are stubbed and whose helper import is then unused. */
 const SERVER_PAGE = `
   import { Cossack, Page, Server, html } from '@cossackframework/core';
   import { listUsers } from '../../services/users';
@@ -195,9 +187,6 @@ describe('security plugin transform() parses each module once', () => {
   });
 
   it('parses a stripped module once, plus once for its stubbed source', () => {
-    // Stubs move every later offset, and the unused-dependency pass must see
-    // the stubbed bodies' references, so it parses the stubbed source. Typed
-    // @Server return types are classified from the module AST, not re-parsed.
     const result = transform(SERVER_PAGE, id);
     expect(result.code).not.toContain('listUsers');
     expect(result.code).toContain('RpcCall');
@@ -210,7 +199,6 @@ describe('security plugin transform() parses each module once', () => {
       .replace('return listUsers();', 'return sql`select name from users`;');
     const result = transform(page, id);
     expect(result.code).not.toContain('@cossackframework/database');
-    // Original, stubbed source, and the source after unused imports were removed.
     expect(result.parses).toBe(3);
   });
 

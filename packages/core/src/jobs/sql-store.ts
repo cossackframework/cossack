@@ -1,9 +1,5 @@
 import type { JobClaim, JobClaimOptions, JobEnvelope, JobFailureCode, JobInspection, JobOutbox, JobOutboxEntry, JobStore } from './contracts';
 
-/**
- * Narrow structural SQL interface with D1's `prepare().bind()` shape. D1 bindings satisfy
- * it, and so does `rqlDatabase()` from `@cossackframework/romedb`.
- */
 export interface JobStateDatabase {
     prepare(sql: string): {
         bind(...values: (string | number | null)[]): {
@@ -13,7 +9,7 @@ export interface JobStateDatabase {
         };
     };
 }
-/** Apply explicitly during setup/migration, never during read-only inspection. */
+/** Run it in a migration or during setup. */
 export const jobStateSchema = `CREATE TABLE IF NOT EXISTS cossack_jobs (
     key TEXT PRIMARY KEY, job TEXT NOT NULL,
     status TEXT NOT NULL CHECK(status IN ('running','retrying','completed','failed')),
@@ -29,9 +25,7 @@ interface StateRow {
 function assertKey(key: string): void {
     if (!/^[a-f0-9]{64}$/.test(key)) throw new TypeError('Job state requires a runtime-generated key.');
 }
-/** Durable atomic ledger shared across Worker instances. Terminal keys persist until
- * an application-owned retention migration removes them. Expired running leases
- * can be reclaimed; external side effects must independently honor idempotency. */
+/** Finished job keys stay in the table until the application deletes them. */
 export function createSqlJobStore(database: JobStateDatabase): JobStore {
     if (!database || typeof database.prepare !== 'function') throw new TypeError('A job state database is required.');
     return {
@@ -75,12 +69,9 @@ export function createSqlJobStore(database: JobStateDatabase): JobStore {
     };
 }
 
-/** The same ledger on a D1 binding. */
 export const createD1JobStore = createSqlJobStore;
 
-/** The outbox table. Create it in the database that holds the application's data: a job
- * commits with the data only when both are in one database. Apply it during setup or in
- * a migration. A row holds the job's payload until the job is sent, then the row is deleted. */
+/** Create this table in the database that holds the application's data. */
 export const jobOutboxSchema = `CREATE TABLE IF NOT EXISTS cossack_job_outbox (
     key TEXT PRIMARY KEY, envelope TEXT NOT NULL,
     run_at INTEGER NOT NULL, created_at INTEGER NOT NULL,
@@ -88,7 +79,6 @@ export const jobOutboxSchema = `CREATE TABLE IF NOT EXISTS cossack_job_outbox (
 );
 CREATE INDEX IF NOT EXISTS cossack_job_outbox_due ON cossack_job_outbox(lease_until, created_at);`;
 interface OutboxRow { key: string; envelope: string; run_at: number; }
-/** The outbox on a D1 binding, or on `rqlDatabase()` from `@cossackframework/romedb`. */
 export function createSqlJobOutbox(database: JobStateDatabase): JobOutbox {
     if (!database || typeof database.prepare !== 'function') throw new TypeError('A job outbox database is required.');
     return {
@@ -114,8 +104,7 @@ export function createSqlJobOutbox(database: JobStateDatabase): JobOutbox {
                     .bind(token, until, options.now, ...options.keys).run()).meta.changes;
             } else {
                 const before = options.before ?? options.now;
-                // A run with nothing to send reads only. Rows that no delivery tried yet
-                // (lease_until 0) go first, so rows whose send keeps failing do not hold them back.
+                // New rows go first, so rows that keep failing do not hold them back.
                 const due = await database.prepare('SELECT 1 AS due FROM cossack_job_outbox WHERE lease_until<=? AND created_at<=? LIMIT 1').bind(options.now, before).first<{ due: number }>();
                 if (!due) return { token, entries: [] };
                 changes = (await database.prepare(`UPDATE cossack_job_outbox SET token=?, lease_until=? WHERE key IN
@@ -130,8 +119,7 @@ export function createSqlJobOutbox(database: JobStateDatabase): JobOutbox {
         async sent(keys, token) {
             keys.forEach(assertKey);
             let removed = 0;
-            // 50 keys and the token stay under D1's 100 bound parameters, so a claim of 100
-            // rows takes two writes at most.
+            // D1 allows 100 bound parameters in a statement.
             for (let start = 0; start < keys.length; start += 50) {
                 const part = keys.slice(start, start + 50);
                 const result = await database.prepare(`DELETE FROM cossack_job_outbox WHERE token=? AND key IN (${part.map(() => '?').join(',')})`).bind(token, ...part).run();

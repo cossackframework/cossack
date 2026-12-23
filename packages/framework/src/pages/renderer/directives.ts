@@ -18,33 +18,25 @@ import {
 } from '@cossackframework/renderer';
 import { Button } from '@cossackframework/ui';
 
-/**
- * Directives demo. One section per directive showing a visible/live example.
- * Served at /renderer/directives (file-based routing picks this up).
- */
 @Page({
     transport: 'http',
 })
 export default class DirectivesDemo extends Cossack {
-    // --- `when` / `choose` toggle -----------------------------------------
     @ClientState()
     whenOn: boolean = true;
 
     @ClientState()
     status: 'idle' | 'loading' | 'error' = 'idle';
 
-    // --- `classMap` / `styleMap` ------------------------------------------
     @ClientState()
     active: boolean = true;
 
     @ClientState()
     hasErrors: boolean = false;
 
-    // --- `ifDefined` ------------------------------------------------------
     @ClientState()
     href: string | undefined = 'https://cossack.dev';
 
-    // --- `repeat` / `map` / `join` / `range` ------------------------------
     @ClientState()
     items: Array<{ id: number; text: string }> = [
         { id: 1, text: 'First' },
@@ -52,11 +44,9 @@ export default class DirectivesDemo extends Cossack {
         { id: 3, text: 'Third' },
     ];
 
-    // --- `key` remount counter --------------------------------------------
     @ClientState()
     keyCount: number = 0;
 
-    // --- `cache` toggle (preserve state across template swaps) ------------
     @ClientState()
     showA: boolean = true;
 
@@ -89,8 +79,6 @@ export default class DirectivesDemo extends Cossack {
 
     @Client()
     toggleHref() {
-        // Switch between a defined href and undefined to show `ifDefined`
-        // dropping/restoring the attribute.
         this.href = this.href === undefined ? 'https://cossack.dev' : undefined;
     }
 
@@ -109,7 +97,6 @@ export default class DirectivesDemo extends Cossack {
 
     @Client()
     shuffleItems() {
-        // Reverse to demonstrate keyed reordering with `repeat`.
         this.items = [...this.items].reverse();
     }
 

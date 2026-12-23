@@ -19,9 +19,6 @@ export default class ClientOnlyModulesExample extends Cossack {
     private disconnectTheme?: () => void;
 
     onMount() {
-        // Client-only exports are first accessed after hydration. Importing
-        // them above is safe during SSR because the module is replaced by lazy
-        // placeholders on the server.
         this.disconnectTheme = connectStore(themeStore, this, 'theme');
         this.browser = describeBrowser();
     }

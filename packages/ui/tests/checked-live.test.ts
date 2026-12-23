@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// A controlled parent rejects a check change by re-rendering its own value.
-// That value equals the last committed one, so the binding must compare with
-// the live DOM state (live()) or the DOM stays toggled.
 import { afterEach, expect, it, vi } from 'vitest';
 import { component, html, render, type TemplateResult } from '@cossackframework/renderer';
 import { Checkbox } from '../src/components/Checkbox';

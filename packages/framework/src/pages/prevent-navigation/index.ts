@@ -19,7 +19,6 @@ export default class PreventNavigationDemo extends Cossack {
 
     @PreventNavigation()
     checkNavigation() {
-        // Return true to PREVENT navigation (has unsaved changes)
         return this.isDirty;
     }
 

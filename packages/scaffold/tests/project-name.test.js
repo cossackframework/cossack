@@ -11,7 +11,6 @@ afterEach(async () => {
   await Promise.all(temporaryDirectories.splice(0).map(directory => fs.rm(directory, { recursive: true, force: true })));
 });
 
-/** JSONC is a JavaScript expression; evaluate our own generated output to read it. */
 function parseJsonc(text) {
   return new Function(`return (${text});`)();
 }
@@ -61,7 +60,6 @@ describe('project name validation', () => {
 });
 
 describe('generated files escape the project name', () => {
-  // Existing projects keep their directory name, which may hold any character.
   const name = 'we"ird\'s \\ app';
 
   it('keeps wrangler.jsonc valid JSONC for every feature', async () => {

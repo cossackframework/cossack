@@ -29,7 +29,6 @@ const COSSACK_PKG_PATTERN = /^(@cossackframework\/.+|cossack)$/;
 import { runWithSpec, createCommandOutput } from '../command-spec.js';
 
 const spec = commandSpecs.upgrade;
-// Schema 3 and 4 manifests held file records; only their recipe is read now.
 const supportedManifest = manifest => manifest.schemaVersion === 3 || manifest.schemaVersion === MANIFEST_SCHEMA_VERSION;
 const safeRelative = value => typeof value === 'string' && value.length > 0 &&
   !path.isAbsolute(value) && !/^(?:[a-z]:|\\)/i.test(value) && !value.includes('\0') && !value.includes('\\') &&
@@ -65,12 +64,6 @@ export async function upgradeCommand(args, ctx) {
   }, upgradeHelp);
 }
 
-/**
- * A project's files are its own: the packages it mounts serve what a release changes. The
- * upgrade sets the dependencies the recipe owns to the release's versions, installs, writes
- * a host module a package needs and the project lacks, lists the changes a package asks of
- * the project's files, and merges the copies `cossack eject` made and the npm plugins.
- */
 async function upgradeCommandInner(args, ctx) {
   const tag = flagString(ctx.flags.tag) || 'latest';
   const root = await findProjectRoot(args[0] || ctx.cwd);
@@ -89,13 +82,10 @@ async function upgradeCommandInner(args, ctx) {
         { code: 'COSSACK_UPGRADE_MANIFEST_INVALID' });
     });
   if (stored && !supportedManifest(stored)) throw unsupportedManifestError(stored);
-  // Releases before the served CMS copied the CMS application into the project. Those copies are
-  // not migrated (specs/upgrade-merges.md): the project is created again on the served CMS.
   if (stored?.files && Object.hasOwn(stored.files, 'src/cms/index.ts')) throw Object.assign(new Error(
     'This project holds a copied CMS (src/cms/, src/pages/dashboard/(cms)/, ...), which this release no longer updates. ' +
     'Create a new project with cossack create --features cms, then copy your plugins (src/plugins/<name>), content and seed scripts into it. ' +
     'See docs/upgrading.md.'), { code: 'COSSACK_UPGRADE_CMS_COPIED' });
-  // The recipe: in package.json#cossack, or still in a manifest from before it moved there.
   const found = await readManifest(root);
   const record = found?.recordsFiles === false ? found : null;
   const expected = new Map();
@@ -107,15 +97,12 @@ async function upgradeCommandInner(args, ctx) {
     let rendered = null;
     let merged = null;
     if (record) {
-      // The dependencies were last set by the release the project declares: what that release
-      // renders for the recipe is what the recipe owns, and everything else is the project's.
       const declared = declaredRelease(projectPkg) ?? record.templateVersion;
       if (!/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(declared ?? '')) throw Object.assign(
         new Error('The project must declare an exact Cossack release (its @cossackframework/framework dependency, or cossack.template) before its dependencies can be planned.'),
         { code: 'COSSACK_UPGRADE_BASELINE_MISSING' });
       original = declared === target.version ? target : await loadUpgradeScaffold(declared);
-      // The declared release reads the recipe itself: this release's reading fills in its own
-      // defaults (a CMS project's database became romedb in 0.9.3), which an older release refuses.
+      // An older release refuses a recipe that holds this release's defaults.
       const baseline = original === target ? record : await ownReading(original.api, root) ?? record;
       const prior = await renderRelease(original, baseline, projectName);
       rendered = await renderRelease(target, record, projectName);
@@ -127,7 +114,6 @@ async function upgradeCommandInner(args, ctx) {
     const resolved = merged ?? await resolveVersions(collectCossackDeps(projectPkg), tag);
     const unresolved = resolved.updates.filter(update => !update.to);
     const markers = flagString(ctx.flags.conflicts) === 'markers';
-    // Ejected copies are merged after the install; this is the merge against the package installed now.
     const ejectedPreview = await mergeEjected(root, { markers, dryRun: true });
     const unresolvedConflicts = ejectedPreview.filter(entry => entry.status === 'unresolved').map(entry => entry.path);
     if (unresolvedConflicts.length) return {
@@ -138,8 +124,6 @@ async function upgradeCommandInner(args, ctx) {
     const migration = record
       ? await target.api.migratePnpmBuildSettings(root, recipeFromManifest(record, target.api.resolveRecipe), { dryRun: true })
       : { changed: false, packageChanged: false, workspaceChanged: false };
-    // The release's keys of pnpm-workspace.yaml (build approvals, overrides) go over the project's
-    // file; its own stay. The build-settings migration writes the file itself when it runs.
     let workspace = null;
     if (record && !migration.workspaceChanged && rendered.has('pnpm-workspace.yaml') && typeof target.api.upgradedPnpmWorkspace === 'function') {
       const next = Buffer.from(await target.api.upgradedPnpmWorkspace(root, rendered.get('pnpm-workspace.yaml').content));
@@ -154,7 +138,6 @@ async function upgradeCommandInner(args, ctx) {
     const packageManager = await detectPackageManager(root);
     const dependencyChanges = dependencies.updates.some(update => update.changed) ||
       dependencies.additions.length > 0 || dependencies.removals.length > 0;
-    // A recipe still in a manifest moves to package.json, and the manifest's file records go.
     const recordMoves = !!record && (!Array.isArray(projectPkg.cossack?.features) || (!!stored && (stored.files !== undefined || stored.explicitFeatures !== undefined)));
     const nextActions = [
       ...(dependencies.conflicts.length ? ['Review preserved dependency edits in package.json before changing their versions.'] : []),
@@ -163,9 +146,7 @@ async function upgradeCommandInner(args, ctx) {
     const plan = {
       root, tag, templateVersion: target.version, adapter: record?.runtime ?? null,
       hasRecipe: !!record, dependencies, pnpmBuildSettings: migration,
-      // The project's own files are never compared or changed. `writes` is pnpm-workspace.yaml at most.
       files: { writes: workspace ? [{ path: 'pnpm-workspace.yaml', merged: true }] : [] },
-      // Copies made by cossack eject: `status` is what merging the installed package's version does to each.
       ejected: ejectedPreview.map(({ text: _text, ...entry }) => entry),
       recipe: { moves: recordMoves, path: 'package.json' },
       install: { packageManager, required: dependencyChanges }, nextActions,
@@ -193,8 +174,6 @@ async function upgradeCommandInner(args, ctx) {
       return ctx.out.data({ status: 'dry-run', plan });
     }
 
-    // Registry resolution can take time. Refuse a stale plan before any effect
-    // rather than overwrite edits made while versions were being resolved.
     for (const [relative, baseline] of expected) {
       await assertOwnedPath(root, relative);
       if (await hashFile(path.join(root, relative)) !== baseline) return {
@@ -231,7 +210,6 @@ async function upgradeCommandInner(args, ctx) {
         const current = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
         const recipe = recipeFromManifest(record);
         current.cossack = { ...current.cossack, runtime: recipe.adapter, ...recipeRecord(recipe),
-          // The project's files are as old as its last template, not as new as this release.
           template: record.templateVersion ?? recipeRecord(recipe).template };
         await fs.writeFile(path.join(root, 'package.json'), JSON.stringify(current, null, 2) + '\n');
         await dropFileRecords(root, record);
@@ -244,17 +222,12 @@ async function upgradeCommandInner(args, ctx) {
         applied.installed = true;
       }
       if (record) {
-        // With the target installed: a host module a package needs and the project lacks is written,
-        // and the changes a package asks of the project's own files are listed, never made.
         let mounted = [];
         try { mounted = mountedPackages(root); } catch (error) { ctx.out.warn(error.message); }
         const template = projectTemplate(root).version;
         for (const entry of mounted) {
           const behind = versionBelow(template, entry.hostTemplate);
-          // The files a newer template adds come first, so a folder the project lacks is written
-          // whole before a host module goes into it. A folder the project has is its own, unless
-          // it holds only files of this release, unchanged: a release that knew no `hostFiles`
-          // (0.9.2) wrote the host modules into it and left the rest of the folder out.
+          // Template files go first, because a host module makes a missing folder look owned by the project.
           const wanted = [];
           if (behind) for (const file of hostFilesSince(entry, template)) {
             if (!file.endsWith('/')) wanted.push(file);
@@ -282,8 +255,6 @@ async function upgradeCommandInner(args, ctx) {
           ctx.out.warn(`  Then set cossack.template to "${entry.hostTemplate}" in package.json. The build stops until then.`);
         }
       }
-      // With the target installed: merge the package's new text into each ejected copy, and
-      // render each plugin that came from an npm package again from its installed version.
       applied.ejected = (await mergeEjected(root, { markers })).map(({ text: _text, ...entry }) => entry);
       for (const entry of applied.ejected) {
         if (['updated', 'merged', 'markers'].includes(entry.status)) ctx.out.file('overwritten', path.join(root, entry.path));
@@ -318,11 +289,6 @@ async function upgradeCommandInner(args, ctx) {
   }
 }
 
-/** The release a project's dependencies declare (`^0.9.0` gives 0.9.0), or undefined for a link or a tag. */
-/**
- * True when the release may write the whole of a folder: the project has none, or the folder
- * holds nothing but files this release renders, with the same bytes.
- */
 async function holdsOnlyRendered(root, folder, rendered) {
   let entries;
   try { entries = await fs.readdir(path.join(root, folder), { recursive: true, withFileTypes: true }); }
@@ -377,7 +343,6 @@ async function runInstall(pm, cwd) {
   }
 }
 
-/** A release's own reading of the project's recipe, or null when it has none to give. */
 async function ownReading(api, root) {
   if (typeof api.readManifest !== 'function') return null;
   try {
@@ -386,7 +351,6 @@ async function ownReading(api, root) {
   } catch { return null; }
 }
 
-/** What a release renders for the recipe; a refusal names the release. */
 async function renderRelease(release, manifest, projectName) {
   try { return await release.api.renderRecipe(recipeFromManifest(manifest, release.api.resolveRecipe), { projectName }); }
   catch (error) {

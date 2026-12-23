@@ -10,8 +10,7 @@ export interface CloudflareWorkflowInstance {
 }
 export function createCloudflareWorkflowProvider(binding: CloudflareWorkflowBinding): WorkflowProvider {
     const unavailable = () => new WorkflowError('WORKFLOW_PROVIDER_UNAVAILABLE');
-    // `get()` rejects for unknown instance ids. Local workerd accepts a create() for an
-    // existing id, so duplicates are rejected here instead of relying on the runtime.
+    // The local runtime accepts a second create() with the same id, so check here.
     const exists = async (id: string) => { try { await (await binding.get(id)).status(); return true; } catch { return false; } };
     return {
         durability: 'durable',

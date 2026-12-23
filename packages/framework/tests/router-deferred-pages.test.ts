@@ -5,8 +5,6 @@ import { html } from '@cossackframework/renderer';
 import type { MiddlewareHandler as Middleware } from 'hono';
 import { computeRouteIds } from '../src/route-ids';
 
-// The development server's registry: every key from the start, a module only once it is asked
-// for. The router must answer exactly as it does with every page imported up front.
 const { registry, modules, loaded, log } = vi.hoisted(() => {
   const modules: Record<string, any> = {};
   const loaded: string[] = [];
@@ -56,7 +54,6 @@ modules['/src/pages/webhooks/crm/index.ts'] = { POST: async (c: any) => c.json({
 modules['/src/pages/downloads/[file]/index.ts'] = { default: (c: any) => c.text(`download ${c.req.param('file')}`) };
 modules['/src/pages/private/report/index.ts'] = { GET: () => { throw Object.assign(new Error('no'), { authorizationCode: 'COSSACK_AUTH_FORBIDDEN' }); } };
 for (const key of Object.keys(modules)) registry.pages[key] = undefined;
-// Boundaries are imported up front, as the generated registry does.
 registry.pages['/src/pages/404/index.ts'] = { default: NotFound };
 
 const { createApp } = await import('../src/router');

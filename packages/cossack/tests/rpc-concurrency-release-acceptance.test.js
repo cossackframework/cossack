@@ -47,11 +47,7 @@ async function serveDirectWorker(root){
 const require=createRequire(import.meta.url);const module=await import(pathToFileURL(require.resolve('miniflare',{paths:[require.resolve('wrangler/package.json')]})).href);const directory=path.join(root,'dist/ssr');const config=JSON.parse(await fs.readFile(path.join(directory,'wrangler.json'),'utf8'));
 const durableObjects=Object.fromEntries((config.durable_objects?.bindings??[]).map(binding=>[binding.name,{className:binding.class_name,useSQLite:(config.migrations??[]).some(migration=>migration.new_sqlite_classes?.includes(binding.class_name))}]));
 const main=path.resolve(directory,config.main);const modules=[{type:'ESModule',path:main}];const collect=async folder=>{for(const entry of await fs.readdir(folder,{withFileTypes:true})){const file=path.join(folder,entry.name);if(entry.isDirectory())await collect(file);else if(file!==main&&entry.name.endsWith('.js'))modules.push({type:'ESModule',path:file});}};await collect(directory);
-// The direct socket targets the generated application service itself. Miniflare's
-// service-entry/Wrangler proxy lacks incoming-signal passthrough before headers.
-// Registering Miniflare assets replaces its default direct socket with another RPC
-// proxy, losing the bypass. ASSETS is a service over dist/client instead: pages need
-// the client manifest, and this test requests no other static file.
+// The Miniflare proxy does not forward an abort before the headers, so connect directly.
 const client=path.join(root,'dist/client');
 const assets=async request=>{const file=path.join(client,new URL(request.url).pathname);if(!file.startsWith(client+path.sep))return new module.Response(null,{status:404});try{return new module.Response(await fs.readFile(file));}catch{return new module.Response(null,{status:404});}};
 const worker=new module.Miniflare({name:config.name,modules,modulesRoot:directory,compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,bindings:config.vars,durableObjects,serviceBindings:{ASSETS:assets},unsafeDirectSockets:[{host:'127.0.0.1',port:0}]});
@@ -61,8 +57,6 @@ async function preHeaderSocket(origin,body,key){const url=new URL(origin);const 
 
 it('generates parseable pre-header disconnect fixture without mocked request signals',async()=>{const root=await fs.mkdtemp(path.join(os.tmpdir(),'cossack-disconnect-source-'));try{await writeRpcDisconnectAcceptance(root);const visit=async directory=>{for(const entry of await fs.readdir(directory,{withFileTypes:true})){const file=path.join(directory,entry.name);if(entry.isDirectory())await visit(file);else expect(parseSync(file,await fs.readFile(file,'utf8'),{lang:'ts'}).errors,file).toEqual([]);}};await visit(root);}finally{await fs.rm(root,{recursive:true,force:true});}});
 
-// One generated app per adapter carries both the duplicate-consumer/lifecycle
-// and the pre-header disconnect fixtures: one scaffold and one build.
 describe.each(['node','cloudflare'])('native RPC concurrency and disconnect on %s',adapter=>{
  let root,parent;
  beforeAll(async()=>{
@@ -89,7 +83,6 @@ try{await expect.poll(async()=>(await audit(key))?.starts,{timeout:3000}).toBe(1
 await expect.poll(async()=>{const entry=await audit(key);return{native:entry?.nativeAborts,action:entry?.actionAborts,settled:entry?.settled,service:entry?.serviceDisposed,middleware:entry?.middlewareDisposed};},{timeout:4500}).toEqual({native:1,action:1,settled:1,service:1,middleware:1});
 const entry=await audit(key);expect(entry).toMatchObject({starts:1,mutations:0,timeouts:0,pageDisposed:service?0:1});expect(entry.cleanupContext.every(item=>item.key===key&&item.path==='/crpc')).toBe(true);
 }catch(error){call.socket.destroy();failures.push({case:key,error:String(error),audit:await audit(key)});}
-// Independent normal request proves recovery and single execution after each disconnect.
 const recovery=key+'-recovery';const saved=await fetch(runtime.origin+'/crpc',{method:'POST',headers:{'content-type':'application/json','Origin':runtime.origin,'X-Disconnect-Case':recovery},body:JSON.stringify({...envelope,payload:[recovery,'fast']})});expect(saved.status).toBe(200);await saved.text();await expect.poll(async()=>(await audit(recovery))?.middlewareDisposed,{timeout:3000}).toBe(1);expect(await audit(recovery)).toMatchObject({starts:1,mutations:1,settled:1,timeouts:0,serviceDisposed:1});}}
 expect(failures,'native pre-header signal/cleanup acceptance failures with bounded audit evidence').toEqual([]);
 }finally{sockets.forEach(socket=>socket.destroy());await runtime?.close();}},240000);

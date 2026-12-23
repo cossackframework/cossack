@@ -14,7 +14,6 @@ export function decodeRuntimeRouteParams(encoded: string | undefined): Record<st
   return params;
 }
 
-/** Give a custom page scope the original page params while retaining the live request context. */
 export function withRuntimeRouteParams(
   context: Context,
   params: Record<string, string>,

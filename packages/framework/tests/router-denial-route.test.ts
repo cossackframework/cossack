@@ -18,13 +18,10 @@ class CatchAll extends Cossack { render() { return html`<main>site page</main>`;
 class RootError extends Cossack { render() { return html`<h1>Root error page</h1>`; } }
 @Page({ transport: 'http' })
 class DashboardError extends Cossack { render() { return html`<h1>Dashboard error page</h1>`; } }
-// The dashboard layout's guard denies: the dashboard's own error page answers, not the root one
-// the catch-all would pick.
 @Page({ transport: 'http', middlewares: [async () => { throw forbidden(); }] })
 class DashboardLayout extends Cossack { render() { return html`<section>${this.children}</section>`; } }
 @Page({ transport: 'http' })
 class Settings extends Cossack { render() { return html`<p>settings</p>`; } }
-// The catch-all's layout denies /private/*: an inactive plugin's endpoint at the same path only matched.
 @Page({ transport: 'http', middlewares: [async (c: any, next: any) => { if (c.req.path.startsWith('/private')) throw forbidden(); await next(); }] })
 class SiteLayout extends Cossack { render() { return html`<div>${this.children}</div>`; } }
 const feed = vi.fn((c: any) => c.text('plugin feed'));

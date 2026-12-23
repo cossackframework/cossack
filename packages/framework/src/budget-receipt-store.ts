@@ -1,4 +1,3 @@
-/** Private atomic storage for invocation-signed budget receipts. */
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';

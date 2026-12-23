@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { processMarkdown } from '../src/markdown-processor';
 import { cossackPages } from '../src/vite-plugin';
 
-/** A project with one TypeScript page and two Markdown pages. */
 function markdownProject(): string {
   const root = mkdtempSync(join(tmpdir(), 'cossack-markdown-'));
   mkdirSync(join(root, 'src/pages'), { recursive: true });
@@ -17,7 +16,6 @@ function markdownProject(): string {
 
 describe('Markdown processor', () => {
   it('omits Markdown routes and warns once when no processor is configured', async () => {
-    // Template checks run in buildStart too; they would check this whole package.
     const plugin = cossackPages({ templateDiagnostics: false });
     const load = plugin.load as Function;
     const root = markdownProject();
@@ -45,7 +43,6 @@ describe('Markdown processor', () => {
       { environment: { name: 'ssr' } },
       '\0virtual:cossack-pages',
     ) as string;
-    // The server imports every page eagerly, Markdown pages included.
     expect(source).toMatch(/import \* as (\w+) from "\/src\/pages\/guide\.md";[\s\S]*"\/src\/pages\/guide\.md": \1,/);
     expect(source).toMatch(/import \* as \w+ from "\/src\/pages\/notes\.mdx";/);
     expect(source).not.toContain('() => import(');
@@ -155,13 +152,11 @@ const five = 5;
       line => line.startsWith(' sh__line--highlighted"') && line.includes(`>${text}<`),
     );
 
-    // Numeric metadata addresses the final, visible code lines. Directive
-    // comments are authoring controls and do not consume a rendered line.
-    expect(highlighted('one')).toBe(true);   // fence metadata {1}
-    expect(highlighted('two')).toBe(true);   // highlight-next-line
-    expect(highlighted('three')).toBe(true); // highlight-start/end
-    expect(highlighted('four')).toBe(true);  // highlight-start/end
-    expect(highlighted('five')).toBe(true);  // fence metadata {5}
+    expect(highlighted('one')).toBe(true);
+    expect(highlighted('two')).toBe(true);
+    expect(highlighted('three')).toBe(true);
+    expect(highlighted('four')).toBe(true);
+    expect(highlighted('five')).toBe(true);
     expect(renderedLines.filter(line => line.startsWith(' sh__line--highlighted"'))).toHaveLength(5);
     expect(html).toContain('sh__token--keyword');
     expect(html).toContain('&#x3C;tag>');

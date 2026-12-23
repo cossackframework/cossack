@@ -1,7 +1,6 @@
 import { Cossack, Page } from '@cossackframework/core';
 import { isCmsError } from '@cossackframework/cms';
 
-/** The IndexNow key file, `/indexnow/<key>.txt`: engines fetch it to check that a ping came from the site. */
 @Page({ transport: 'http' })
 export default class IndexNowKey extends Cossack {
     async get() {

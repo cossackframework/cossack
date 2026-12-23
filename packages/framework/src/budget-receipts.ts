@@ -1,4 +1,3 @@
-/** Node-only, invocation-bound budget results. Never persist the signing key or tool output. */
 import path from 'node:path';
 import { constants } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
@@ -40,7 +39,6 @@ export async function assertBudgetSettings(root: string, budgets: BuildBudgets) 
   if (settings(await readBuildBudgets(root)) !== settings(budgets)) throw failure('COSSACK_BUILD_BUDGET_SETTINGS_CHANGED', 'Build budgets changed during the build. Rebuild with the current settings.');
 }
 
-/** Conservative no-bundle module inventory; unsupported graphs must be measured again. */
 export async function fingerprintBudgetArtifact(root: string, artifact: string, budgets: BuildBudgets, environment?: string): Promise<string | undefined> {
   try {
     const redirectFile = path.join(root, '.wrangler/deploy/config.json');
@@ -70,7 +68,6 @@ export async function fingerprintBudgetArtifact(root: string, artifact: string, 
   } catch { return undefined; }
 }
 
-/** Sign only safe metrics; before/after identity prevents caching changed artifacts. */
 export async function writeBudgetReceipt(root: string, artifact: string, budgets: BuildBudgets, environment: string | undefined,
   key: string | undefined, before: string | undefined, result: BudgetResult) {
   if (!key || !validBudgetKey(key) || !before || before !== await fingerprintBudgetArtifact(root, artifact, budgets, environment)) return false;
@@ -97,13 +94,11 @@ export async function readBudgetReceipt(root: string, artifact: string, budgets:
     const values = body.values;
     const sizeMetrics = ['uploadKiB', 'gzipUploadKiB'].filter(metric => Object.hasOwn(budgets, metric));
     if (sizeMetrics.some(metric => Object.hasOwn(values, metric)) && sizeMetrics.some(metric => !Object.hasOwn(values, metric))) return;
-    // An unconfigured counterpart is immaterial to evaluation; never expose it as a measurement.
     return evaluateBuildBudgets(budgets, (values.uploadKiB !== undefined || values.gzipUploadKiB !== undefined) ? `Total Upload: ${(values.uploadKiB ?? 0).toFixed(2)} KiB / gzip: ${(values.gzipUploadKiB ?? 0).toFixed(2)} KiB` : '', { localStartupProfileMs: values.localStartupProfileMs, localStartupActiveMs: values.localStartupActiveMs });
   } catch { return undefined; }
 }
 
 
-/** One identity for every measured Worker. Unselected auxiliary graphs decline reuse. */
 export async function fingerprintBudgetBatch(root: string, artifact: string, budgets: BuildBudgets, environment: string | undefined,
   targets: AuxiliaryBudgetTarget[]): Promise<string | undefined> {
   try {
@@ -128,9 +123,6 @@ export async function fingerprintBudgetBatch(root: string, artifact: string, bud
     }
     const context = JSON.stringify({ version: 2, settings: settings(budgets), environment: selected(environment),
       targets: targets.map(target => ({ path: target.policy.configPath, settings: settings(target.policy.budgets),
-        // Wrangler records explicit default selection as an empty string in Vite,
-        // and omitted default selection as undefined in the CLI. Both select the
-        // same source environment, already bound independently in this context.
         expected: { ...target.expected, targetEnvironment: selected(environment) } })), artifacts });
     const startup = [budgets, ...targets.map(target => target.policy.budgets)].some(policy =>
       Object.keys(policy).some(metric => metric === 'localStartupProfileMs' || metric === 'localStartupActiveMs'));
@@ -178,7 +170,6 @@ function storeBudgetResult(budgets: BuildBudgets, result: BudgetResult): SafeRes
   return stored;
 }
 
-/** Write only a complete batch after its entire identity remains unchanged. */
 export async function writeBudgetBatchReceipt(root: string, artifact: string, budgets: BuildBudgets, environment: string | undefined,
   key: string | undefined, before: string | undefined, batch: BudgetBatchResult, targets: AuxiliaryBudgetTarget[]) {
   if (!key || !validBudgetKey(key) || !before || batch.auxiliary.workers.length !== targets.length) return false;
@@ -191,7 +182,6 @@ export async function writeBudgetBatchReceipt(root: string, artifact: string, bu
   return true;
 }
 
-/** Reconstruct diagnostics from current policies, never from stored tool output. */
 export async function readBudgetBatchReceipt(root: string, artifact: string, budgets: BuildBudgets, environment: string | undefined,
   key: string, targets: AuxiliaryBudgetTarget[]): Promise<BudgetBatchResult | undefined> {
   await assertBudgetSettings(root, budgets);

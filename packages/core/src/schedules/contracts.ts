@@ -10,7 +10,6 @@ export interface ScheduleDefinition<Name extends string = string, Payload = unkn
 export interface ScheduleOccurrence { readonly scheduledTime: number; }
 export interface ScheduleEvent extends ScheduleOccurrence { readonly cron: string; }
 declare const VALIDATED_SCHEDULES: unique symbol;
-/** JSON registries cross the static job-name boundary only after pure validation. */
 export type ValidatedScheduleDefinitions = readonly ScheduleDefinition[] & { readonly [VALIDATED_SCHEDULES]: true };
 export interface ScheduleInspection {
     readonly name: string;

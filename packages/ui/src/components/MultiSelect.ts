@@ -4,34 +4,24 @@ import type { GlobalAttributes, ControlEvent } from "../native-attributes";
 import { ControlledValue } from "../native-attributes";
 
 export type MultiSelectProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'role' | 'aria-expanded' | 'aria-controls' | 'aria-activedescendant' | 'aria-autocomplete' | 'aria-haspopup' | 'aria-required' | 'aria-invalid' | 'aria-describedby'> & {
-    /** Stable page-unique input ID. Associate a label with for=id or aria-label. */
     id: string;
     options?: readonly string[];
-    /** Controlled selection. Accept the fresh array in onValueChange to retain an edit. */
     value?: readonly string[];
-    /** Initial uncontrolled selection. */
     defaultValue?: readonly string[];
-    /** Each selected value is submitted under this name. Read with FormData.getAll(). */
+    /** The form sends one field for each value. Read them with FormData.getAll(). */
     name?: string;
     form?: string;
     disabled?: boolean;
     readonly?: boolean;
     required?: boolean;
     placeholder?: string;
-    /** Allow adding trimmed values outside options. Default true. */
     allowCreate?: boolean;
-    /** Maximum number of selections. Integer >= 0; zero means unlimited. */
+    /** 0 means no limit. */
     max?: number;
-    /**
-     * Selected values the user cannot remove: their tag has no remove button, Backspace skips
-     * them, and every list sent to onValueChange keeps them. A locked value that is not
-     * selected has no effect.
-     */
+    /** The user cannot remove these values. */
     lockedValues?: readonly string[];
     onValueChange?: (value: string[]) => unknown;
-    /** Validate every proposed addition, predefined or custom. Return a displayed error or null. */
     validate?: (value: string) => string | null;
-    /** Parent-owned validation error. Blocks submission until the parent clears it. */
     error?: string;
     'aria-describedby'?: string;
     emptyLabel?: string;
@@ -52,7 +42,6 @@ function compose<E extends Event>(own: (event: E) => void, supplied: Listener<E>
     return supplied instanceof PreventDefaultResult ? preventDefault(listener, { novalidate: supplied.novalidate }) : listener;
 }
 
-/** Tag input with a single-choice suggestion popup and repeated native form values. */
 @Component()
 export class MultiSelect extends Cossack {
     declare props: MultiSelectProps;
@@ -66,8 +55,6 @@ export class MultiSelect extends Cossack {
     private popup?: HTMLElement;
     private cleanup?: () => void;
     private searchOwner?: string;
-    // A parent applies onValueChange in a later render. Until it replaces props,
-    // the next edit builds on the last emitted list, not the stale value prop.
     private controlled = new ControlledValue<readonly string[]>();
 
     private get selected(): readonly string[] {
@@ -150,8 +137,6 @@ export class MultiSelect extends Cossack {
                 class="cs-multiselect__dropdown bg-popover text-popover-foreground border rounded-md shadow-lg p-1 overflow-y-auto"
                 style="position:fixed;margin:0;max-height:200px;"
                 @toggle=${(event: Event) => {
-                    // A programmatic close queues its toggle event. Do not let
-                    // that older event clear validation set after the close.
                     if ((event as ToggleEvent).newState === 'closed' && this.open && this.popup && !this.popup.matches(':popover-open')) this.close();
                 }}>
                 ${!candidates.length || this.atMax ? html`<div role="status" class="px-3 py-2 text-sm text-muted-foreground">${this.atMax ? this.limitMessage : emptyLabel}</div>`

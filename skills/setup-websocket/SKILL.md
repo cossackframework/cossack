@@ -1,327 +1,96 @@
 ---
 name: setup-websocket
-description: Set up real-time features in a Cossack page (Durable Object/WebSocket or SSE)
+description: Set up real-time features in a Cossack page with SSE or Durable Objects (WebSocket). Use when the user asks for live updates, chat, streaming or multiplayer state.
 disable-model-invocation: true
 user-invocable: true
 ---
 
-# Set Up Real-Time Features
+# Set up real-time features
 
-You are setting up real-time features for a Cossack application. First, pick the right transport with the user.
+Read `realtime.md` in `cossack-best-practices` for the rules and more examples.
 
-## Step 1: Choose a Transport
+## 1. Choose a transport
 
-| Transport | When | Persistent state | Setup |
-|---|---|---|---|
-| `sse` | Default choice. Live counters, chat, streaming text, multi-tab sync on Workers. | Coordinator-backed | `COSSACK_SSE` + `SseDurableObject` |
-| `durable-object` | Multi-user coordination across users, persistent state in the DO itself, or full bidirectional comms. | Optional (`stateful: true`) | Requires `COSSACK_OBJECT` binding + `AppDurableObject` export |
+| Transport | Use |
+|---|---|
+| `sse` | Default choice: live counters, chat, streamed text, several tabs of one user |
+| `durable-object` | Two-way WebSocket, or state that many users share, such as a whiteboard |
 
-**Default to `sse`** unless the user needs cross-user coordination or DO-persisted state. If they only want real-time updates of their own data, multi-tab sync, or streaming, SSE is simpler.
-
-> Full details for both: the `cossack-best-practices` skill's `references/realtime.md`.
-
-### If the user chose `sse`
-
-```typescript
-@Page({ transport: 'sse' }) // per-user scope by default
-export class LiveCounter extends Cossack {
-    @State() private count: number = 0;
-
-    @Server()
-    private increment() { this.count++; } // auto-synced to all the user's tabs
-}
-```
-
-SSE supports per-user / per-team / per-room / shared scoping via `scope: (c) => '...'`, and async-generator streaming methods (`async *`). Cloudflare requires the generated `COSSACK_SSE` binding and `SseDurableObject` export. Inspect the generated scaffold wiring; SQLite-backed migrations use `new_sqlite_classes`. Node SSE uses process-local coordination. Skip to Step 8 (Verify).
-
-### If the user chose `durable-object`
-
-Continue with the steps below.
-
-## Step 2: Prerequisites (Durable Object only)
-
-- The page must use `transport: 'durable-object'`
-- A `COSSACK_OBJECT` Durable Object binding must be configured in `wrangler.jsonc`
-- The `AppDurableObject` must be exported from `src/index.ts`
-
-## Step 3: Understand the Two Patterns
-
-### Stateless vs Stateful
-
-By default, `transport: 'durable-object'` creates a **stateless** DO — it acts as a WebSocket hub without persisting state to DO storage. State is ephemeral and resets when the DO is evicted. This is ideal for DB-backed apps.
-
-Add `stateful: true` to persist state in DO storage (survives reconnections and eviction):
-
-```typescript
-// Stateless (default) — ephemeral state
-@Page({ transport: 'durable-object' })
-
-// Stateful — state persists in DO storage
-@Page({ transport: 'durable-object', stateful: true })
-```
-
-By default each URL gets its own DO instance. To make multiple users (or rooms) share the **same** DO instance — the mechanism for multiplayer, chat rooms, shared whiteboards — add the `scope` option. It works for both DO and SSE; only the default differs (DO defaults to per-URL, SSE to per-user).
-
-```typescript
-// All team members share one DO instance
-@Page({ transport: 'durable-object', stateful: true, scope: (c) => `team:${c.get('user').teamId}` })
-```
-
-A page's instance belongs to that page file. For live state that several page
-files share (a per-user cart count, a notification feed), put
-`transport: 'durable-object'` and a `scope` on a **layout** (every page below it
-shares one instance and the layout stays connected across navigation) or on a
-**component** with `@Component({ transport: 'durable-object', scope })` (every
-page that embeds it shares one instance, over its own connection). A realtime
-component must be exported with a literal options object and a `scope` that
-throws for anonymous users. See the `realtime.md` reference of
-`cossack-best-practices` and `docs/websockets.md#share-live-state-across-page-files`.
-
-Cossack supports two patterns for real-time state. Choose based on the use case:
-
-### Pattern 1: Automatic State Synchronization
-
-Best for: Simple UI state, counters, toggles, shared whiteboards.
-
-When a `@Server()` method modifies a `@State()` property, the framework automatically detects the change and broadcasts the new value to all connected clients.
-
-### Pattern 2: Event-Driven Re-fetch
-
-Best for: Database mutations, permission-sensitive data, complex state changes.
-
-A `@Server()` method broadcasts a simple event. Clients listen with `@OnEvent()` and re-fetch data within their own security context.
-
-## Step 4: Implement Pattern 1 — Automatic Sync
+## 2. Set it on the page
 
 ```typescript
 import { Cossack, Page, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
-@Page({ transport: 'durable-object' })
+@Page({ transport: 'sse' }) // or 'durable-object'
 export class LiveCounter extends Cossack {
-    @State()
-    private count: number = 0;
+    @State() count = 0;
 
     @Server()
-    private increment() {
-        // This single line triggers a UI update on ALL connected clients
-        this.count++;
-    }
+    increment() { this.count++; } // sent to every connected browser
 
     render() {
-        return html`
-            <div>
-                <p>Count: ${this.count}</p>
-                <button @click=${this.increment}>Increment</button>
-            </div>
-        `;
+        return html`<button @click=${this.increment}>${this.count}</button>`;
     }
 }
 ```
 
-### With Multi-Channel Updates
+With `durable-object`, state is lost when the object is idle. If no database holds the data, add `stateful: true` (Cloudflare only).
 
-For fine-grained partial updates, use channels:
+## 3. Decide who shares the state
+
+By default, `sse` has one state per user, and `durable-object` has one per page and its route params. For a room or team, set `scope` and check membership in a middleware:
 
 ```typescript
 @Page({
     transport: 'durable-object',
-    channels: ['feeds', 'notifications'],
+    middlewares: [requireRoomMember],
+    scope: (c) => `room:${c.req.param('roomId')}`,
 })
-export class Dashboard extends Cossack {
-    @State({ channel: 'feeds' })
-    private feedCount: number = 0;
-
-    @State({ channel: 'notifications' })
-    private notificationCount: number = 0;
-
-    @Server({ channel: 'feeds' })
-    incrementFeeds() {
-        this.feedCount++;
-        // Only feedCount is broadcast — not notificationCount
-    }
-
-    @Server({ channel: 'notifications' })
-    incrementNotifications() {
-        this.notificationCount++;
-        // Only notificationCount is broadcast — not feedCount
-    }
-
-    render() {
-        return html`
-            <div>
-                <p>Feeds: ${this.feedCount}</p>
-                <p>Notifications: ${this.notificationCount}</p>
-                <button @click=${this.incrementFeeds}>+Feed</button>
-                <button @click=${this.incrementNotifications}>+Notification</button>
-            </div>
-        `;
-    }
-}
 ```
 
-## Step 5: Implement Pattern 2 — Event-Driven Re-fetch
+The scope key does not check access. Check records in each `@Server` method too.
+
+For state that several page files share, set the transport and `scope` on a layout or on an exported `@Component`.
+
+## 4. Data from a database
+
+If users may see different data, do not put it in shared `@State`. Broadcast an event, and let each browser load its own data:
 
 ```typescript
-import { Cossack, Page, Server, State, OnEvent, Client } from '@cossackframework/core';
-import { html, component } from '@cossackframework/renderer';
+import { Cossack, Page, Server, ClientState, OnEvent } from '@cossackframework/core';
 
-interface Task {
-    id: number;
-    text: string;
-}
-
-@Page({
-    transport: 'durable-object',
-    channels: ['tasks'],
-})
+@Page({ transport: 'durable-object' })
 export class Tasks extends Cossack {
-    @State({ channel: 'tasks' })
-    private tasks: Task[] = [];
+    @ClientState() tasks: Task[] = [];
 
     @Server()
-    async init() {
-        // Fetch from database, applying user permissions
-        if (this.tasks.length === 0) {
-            this.tasks = [
-                { id: 1, text: 'Learn Cossack' },
-                { id: 2, text: 'Build real-time app' },
-            ];
-        }
-    }
+    async loadTasks() { return await listTasks(this.user!.id); }
 
-    @Server({ channel: 'tasks' })
-    private async deleteTask(taskId: number) {
-        // 1. Modify the source of truth
-        this.tasks = this.tasks.filter(task => task.id !== taskId);
-
-        // 2. Broadcast an event (NOT the new state directly)
+    @Server()
+    async deleteTask(id: number) {
+        await removeTask(this.user!.id, id);
         this.broadcastEvent('tasks:changed');
-
-        // 3. Optionally call client methods
-        this.showAlert('Task deleted!');
     }
 
-    // 4. Event handler triggers re-fetch on all clients
+    async onMount() { this.tasks = await this.loadTasks(); }
+
     @OnEvent('tasks:changed')
-    private async onTasksChanged() {
-        await this.init(); // Re-fetch data within each client's permission context
-    }
-
-    @Client({ channel: 'tasks' })
-    private showAlert(message: string) {
-        alert(message);
-    }
-
-    @Client()
-    private confirmDelete = (taskId: number) => {
-        if (window.confirm('Delete this task?')) {
-            this.loading = { ...this.loading, [`deleteTask_${taskId}`]: 1 };
-            this.deleteTask(taskId);
-        }
-    }
-
-    render() {
-        return html`
-            <div>
-                <h1>Tasks</h1>
-                <ul>
-                    ${this.tasks.map(task => html`
-                        <li>
-                            <span>${task.text}</span>
-                            <button @click="${() => this.confirmDelete(task.id)}"
-                                ?disabled="${!!this.loading[`deleteTask_${task.id}`]}">
-                                Delete
-                            </button>
-                        </li>
-                    `)}
-                </ul>
-            </div>
-        `;
-    }
+    async onTasksChanged() { this.tasks = await this.loadTasks(); }
 }
 ```
 
-## Step 6: Server-to-Client Method Calls
+## 5. Check the Cloudflare bindings
 
-From a `@Server()` method, you can directly invoke `@Client()` methods:
+Generated apps have them. `wrangler.jsonc` needs:
 
-```typescript
-@Server()
-async updateData() {
-    // ... update state ...
+- `COSSACK_SSE` with the class `SseDurableObject`, or `COSSACK_OBJECT` with the class `AppDurableObject`
+- a migration that lists the class in `new_sqlite_classes`
 
-    // Call a client method (runs on ALL connected clients)
-    this.showNotification('Data updated!');
-}
+`src/index.ts` must export the class. See "Cloudflare bindings" in `realtime.md`. Node needs no binding, but its state is in the memory of one process.
 
-@Client()
-private showNotification(message: string) {
-    // This runs on every connected client's browser
-    console.log(message);
-}
-```
+## 6. Verify
 
-## Step 7: Configure Durable Object Binding
-
-Ensure `wrangler.jsonc` has the binding:
-
-```jsonc
-{
-    "durable_objects": {
-        "bindings": [
-            {
-                "name": "COSSACK_OBJECT",
-                "class_name": "AppDurableObject"
-            }
-        ]
-    },
-    "migrations": [
-        {
-            "tag": "v1",
-            "new_classes": ["AppDurableObject"]
-        }
-    ]
-}
-```
-
-And `src/index.ts` exports the Durable Object:
-
-```typescript
-import { AppDurableObject } from './DurableObject';
-
-export { AppDurableObject };
-export default { fetch: app.fetch };
-```
-
-## Step 8: Verify
-
-**For SSE transport:**
-1. Page uses `@Page({ transport: 'sse' })`
-2. `scope` option set if a non-default scope (per-team/per-room/shared) is needed
-3. For streaming, `@Server()` methods use `async *` generators and `yield`
-4. Run type checks: `pnpm tsc --noEmit`
-
-**For Durable Object transport:**
-1. Page uses `@Page({ transport: 'durable-object' })`
-2. Add `stateful: true` if state must persist in DO storage
-3. Add `scope: (c) => '...'` if multiple users/rooms should share one DO instance
-4. For state shared across page files, use a realtime layout or an exported `@Component({ transport: 'durable-object', scope })`, rendered during SSR
-5. `COSSACK_OBJECT` binding exists in `wrangler.jsonc`
-6. `AppDurableObject` is exported from `src/index.ts`
-7. For multi-channel: channels are declared in `@Page({ channels: [...] })`
-8. For events: `@OnEvent('event-name')` handler calls `this.init()` or equivalent
-9. `@Client()` methods are used for client-side-only logic
-10. Run type checks: `pnpm tsc --noEmit`
-
-## Ownership and authorization limits
-
-Scope keys identify a backend; they do not authorize access. Derive tenant/user
-ownership from trusted context and recheck record access for RPC and delivered
-socket operations. Do not treat browser scope/state or an open socket as authority.
-Cloudflare durable state requires actual bindings and native restart acceptance;
-Node realtime state is process-local and resets with its process. Read the
-installed Core `rpc-streams-and-transport-policy` and
-`server-action-access-policy` guides in `cossack docs --package @cossackframework/core --json`, selecting
-`guidance.guides` by ID. This is offline guidance, not a
-remote readiness probe.
+1. `cossack typecheck` passes.
+2. Open the page in two browsers that share the scope. A change in one shows in the other.
+3. A user outside the scope does not see the change and cannot call the actions.

@@ -1,5 +1,4 @@
 import { Client, Cossack, Page, Server, State, html, server$ } from '@cossackframework/core';
-// A module the application provides: the host contract.
 import { hostName } from '@/kit/host';
 import { readSecret } from '../../lib/server-only';
 import { Counter } from '../../components/Counter';

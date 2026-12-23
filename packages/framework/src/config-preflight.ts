@@ -1,4 +1,3 @@
-/** Node-only configuration tooling. Public inspection results never contain values. */
 import { readFile, access } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
@@ -16,7 +15,6 @@ async function json(file: string): Promise<any> { try { return JSON.parse(await 
 export async function findCloudflareConfig(root: string, explicit?: string): Promise<string | undefined> {
   for (const file of cloudflareConfigCandidates(root, explicit)) if (await exists(file)) return file;
 }
-/** Match project metadata priority without importing the Node-only scaffold package. */
 export async function resolveConfigRuntime(root: string, explicit?: ConfigRuntime): Promise<ConfigRuntime> {
   if (explicit) return explicit;
   const manifest = await json(join(root, '.cossack/scaffold.json'));
@@ -29,10 +27,7 @@ export async function resolveConfigRuntime(root: string, explicit?: ConfigRuntim
   if (dependencies['@cloudflare/vite-plugin'] || dependencies.wrangler || await findCloudflareConfig(root)) return 'cloudflare';
   return 'unknown';
 }
-/**
- * PRIVATE VALUE BOUNDARY: normalized Wrangler config is returned only to Node
- * deployment/check internals. Never serialize it or expose it in diagnostics.
- */
+/** The result can contain secret values, so do not print it. */
 export async function readCloudflareDeclarationConfig(root: string, configPath: string, environment?: string): Promise<Record<string, any>> {
   let wrangler: typeof import('wrangler');
   try {
@@ -64,10 +59,8 @@ function bindingKinds(config: Record<string, any>): Record<string, BindingKind> 
   for (const field of ['ai', 'browser', 'assets', 'images', 'version_metadata']) add(config[field]?.binding, 'object');
   return kinds;
 }
-/** Names only, for existing build capability checks. */
 export function cloudflareBindingNames(config: Record<string, any>): string[] { return Object.keys(bindingKinds(config)).sort(); }
 export interface ConfigInspectionOptions { runtime?: ConfigRuntime; environment?: string; configPath?: string; check?: boolean; }
-/** Static catalog/declaration check. Does not import application modules or inspect runtime variable values. */
 export async function inspectConfigurationRequirements(root: string, { runtime: explicit, environment, configPath: selectedPath, check = false }: ConfigInspectionOptions = {}) {
   const inspection = await inspectConfigRequirements(root);
   const diagnostics: (Pick<ConfigRequirementDiagnostic, 'code' | 'severity' | 'message'> & Partial<ConfigRequirementDiagnostic>)[] = [...inspection.diagnostics];
@@ -91,7 +84,6 @@ export async function inspectConfigurationRequirements(root: string, { runtime: 
   }
   return { ...data, diagnostics, valid: !diagnostics.some(diagnostic => diagnostic.severity === 'error') };
 }
-/** Build-time metadata checks outside Workers leave supplied runtime values unknown. */
 export async function checkConfigBuildRequirements(root: string, options: Omit<ConfigInspectionOptions, 'check'> = {}) {
   const runtime = await resolveConfigRuntime(root, options.runtime);
   const result = await inspectConfigurationRequirements(root, { ...options, runtime, check: runtime === 'cloudflare' });

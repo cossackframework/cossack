@@ -1,20 +1,5 @@
-/**
- * Put a new workspace package on npm, ready for publish.yml.
- *
- * publish.yml publishes with npm trusted publishing (GitHub OIDC), and npm sets a trusted
- * publisher only on a package that exists. A package that was never published therefore
- * needs one publish by a person first. This script makes that publish a placeholder
- * (version 0.0.0, no code, no dependencies), then names publish.yml as the package's
- * trusted publisher, as the existing packages have it. The release workflow publishes the
- * first real version.
- *
- * Usage (signed in with `npm login`; npm asks for two-factor confirmation in the browser):
- *   node scripts/first-publish.mjs             what it would do
- *   node scripts/first-publish.mjs --publish   do it
- *
- * Packages already on npm are left alone, so a run that stopped half-way can be repeated.
- * For those it prints the command that sets the trusted publisher, in case one lacks it.
- */
+/** npm trusts a workflow only for a package that exists, so publish an empty 0.0.0 first.
+Run with --publish after `npm login`. Without it, nothing changes. */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PACKAGES = fileURLToPath(new URL('../packages/', import.meta.url));
-// Must equal publish.yml: its file name, this repository and the job's `environment`.
+// Must match publish.yml.
 const WORKFLOW = 'publish.yml';
 const REPOSITORY = 'cossackframework/cossack';
 const ENVIRONMENT = 'Publish to npm';
@@ -73,7 +58,6 @@ for (const manifest of missing) {
     }, null, 2)}\n`);
     writeFileSync(path.join(directory, 'README.md'), `# ${manifest.name}\n\n${manifest.description}\n\nThis version reserves the name. Install a released version instead.\n`);
     console.log(`\n== ${manifest.name}: placeholder ${PLACEHOLDER}`);
-    // stdio is inherited: npm prints the browser link for the two-factor confirmation and waits.
     if (npm(['publish', '--access', 'public'], { cwd: directory, stdio: 'inherit' }).status !== 0) process.exit(1);
     console.log(`== ${manifest.name}: trusted publisher`);
     if (npm(trustArguments(manifest.name), { stdio: 'inherit' }).status !== 0) process.exit(1);

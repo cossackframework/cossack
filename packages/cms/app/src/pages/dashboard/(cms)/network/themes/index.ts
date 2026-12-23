@@ -17,7 +17,6 @@ interface NetworkThemeRow {
     problems: string[];
 }
 
-/** Network → Themes: which themes sites may choose under Appearance. */
 @Page({ transport: 'http', middlewares: [requireNetworkAdmin()] })
 export default class NetworkThemes extends Cossack {
     @State() themes: NetworkThemeRow[] = [];

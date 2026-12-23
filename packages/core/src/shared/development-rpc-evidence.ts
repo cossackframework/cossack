@@ -1,4 +1,3 @@
-/** Bounded response-carried development evidence. It is not an authenticated audit log. */
 export const DEVELOPMENT_RPC_HEADER = 'X-Cossack-Development-Trace';
 export interface DevelopmentRpcEvidence {
     schemaVersion: 1;
@@ -14,7 +13,6 @@ export interface DevelopmentRpcEvidence {
 }
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const time = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
-/** Parsed JSON only; unknown fields are rejected so payloads cannot enter stored traces. */
 export function parseDevelopmentRpcEvidence(json: string | null): DevelopmentRpcEvidence | undefined {
     if (!json || json.length > 1024) return;
     try {
@@ -29,7 +27,6 @@ export function parseDevelopmentRpcEvidence(json: string | null): DevelopmentRpc
     } catch { return; }
 }
 
-/** A delivered RPC terminal frame, after request cleanup was attempted. */
 export interface DevelopmentStreamEvidence {
     schemaVersion: 1;
     callId: string;
@@ -52,7 +49,6 @@ export function parseDevelopmentStreamEvidence(json: unknown): DevelopmentStream
     } catch { return; }
 }
 
-/** Socket response preparation, not HTTP status or post-send/iterator cleanup evidence. */
 export interface DevelopmentSocketEvidence extends Omit<DevelopmentRpcEvidence, 'status'> {
     frame: 'yield' | 'done' | 'error';
 }
@@ -69,7 +65,6 @@ export function parseDevelopmentSocketEvidence(json: unknown): DevelopmentSocket
     } catch { return; }
 }
 
-/** Native body outcome reported separately after request cleanup was attempted. */
 export interface DevelopmentNativeEvidence extends Omit<DevelopmentStreamEvidence, 'outcome'> {
     outcome: 'succeeded' | 'failed' | 'cancelled';
 }
@@ -78,7 +73,6 @@ export function parseDevelopmentNativeEvidence(json: unknown): DevelopmentNative
     try {
         const e = JSON.parse(json);
         if (!e || typeof e !== 'object' || Array.isArray(e)) return;
-        // Reuse the strict terminal shape, including rejection of unknown fields.
         if (!parseDevelopmentStreamEvidence(JSON.stringify({ ...e, outcome: e.outcome === 'cancelled' ? 'failed' : e.outcome }))) return;
         return e;
     } catch { return; }

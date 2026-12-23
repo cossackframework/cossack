@@ -22,7 +22,6 @@ async function persistedRunner(fixture, state) {
  let stopped = false, bytes = 0;
  const closed = new Promise(resolve => { child.once('close', () => { stopped = true; resolve(); }); child.once('error', () => { stopped = true; resolve(); }); });
  const kill = () => { try { if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL'); } catch {} };
- // Capture no application/provider values; drain and bound both streams.
  for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { bytes += chunk.length; if (bytes > 2 * 1024 * 1024) kill(); });
  const deadline = setTimeout(kill, 120000); deadline.unref();
  const stop = async () => { if (!stopped) kill(); await closed; clearTimeout(deadline); };
@@ -44,7 +43,6 @@ it('preserves native paused state and completed steps across an actual process i
   const invoked = await call('invoke', { key: 'restart-one' }); expect(invoked.status).toBe(200); const identity = invoked.value;
   await expect.poll(async () => (await call('audit', { identity })).value, { timeout: 30000 }).toEqual([{ kind: 'attempt', n: 2 }, { kind: 'first', n: 1 }]);
   expect((await call('pause', { identity })).status).toBe(200);
-  // Do not mistake waitingForPause for fully paused, or Running for Waiting.
   await expect.poll(async () => (await call('nativeStatus', { identity })).value.status, { timeout: 30000 }).toBe('paused');
   await runtime.stop(); await runtime.closed;
   expect(await fs.readdir(state)).not.toHaveLength(0);

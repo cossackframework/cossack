@@ -10,7 +10,6 @@ const { registry } = vi.hoisted(() => ({
 vi.mock('virtual:cossack-pages', () => ({ default: registry }));
 vi.mock('virtual:cossack-lang', () => ({ supportedLocales: [], defaultLocale: 'en', loadCatalog: async () => ({}) }));
 
-/** The latest instance of each component class, and the user its render saw. */
 const live = new Map<string, Cossack>();
 const rendered = new Map<string, unknown>();
 function track(name: string, component: Cossack, user: unknown) {
@@ -53,7 +52,6 @@ const { computeRouteIds } = await import('../src/route-ids');
 const { routePathToIdMap } = computeRouteIds(Object.keys(registry.pages), Object.keys(registry.layouts));
 const { createClientApp } = await import('../src/client/app');
 
-/** The SSR payload shape: the user appears once, at the root. */
 function payload(route: 'account' | 'settings', user?: Record<string, unknown>) {
   const pathname = `/area/${route}`;
   const metadata = (componentId: string) => ({ componentId, pathname, url: pathname, params: {} });
@@ -69,7 +67,6 @@ function payload(route: 'account' | 'settings', user?: Record<string, unknown>) 
     runtime: { platform: 'web' },
   };
 }
-/** Serve the next document. Like a sign-in RPC, it drops cached route documents. */
 function serve(state: ReturnType<typeof payload>) {
   (globalThis as any).__cossack_invalidatePageCache();
   vi.stubGlobal('fetch', vi.fn(async () => new Response(
@@ -95,7 +92,6 @@ describe('user hydration from the payload root', () => {
     expect(document.querySelector('main')?.textContent).toBe('account');
     const [firstApp, firstRoot, firstArea] = ['app', 'root', 'area'].map(name => live.get(name));
 
-    // Same user: layouts and the App are retained and keep the destination user.
     serve(payload('settings', { id: 'u1', name: 'Taras' }));
     expect((await app.navigate('/area/settings')).outcome).toBe('completed');
     expect(document.querySelector('main')?.textContent).toBe('settings');
@@ -104,7 +100,6 @@ describe('user hydration from the payload root', () => {
     expect(live.get('app') === firstApp, 'app retained').toBe(true);
     expect(users()).toEqual({ app: signedIn, root: signedIn, area: signedIn, page: signedIn });
 
-    // Another user: the ownership change replaces layouts and the App.
     const other = { id: 'u2', name: 'Lesya' };
     serve(payload('account', other));
     expect((await app.navigate('/area/account')).outcome).toBe('completed');
@@ -113,7 +108,6 @@ describe('user hydration from the payload root', () => {
     expect(users()).toEqual({ app: other, root: other, area: other, page: other });
     expect(Object.fromEntries(rendered)).toEqual({ app: other, root: other, area: other, page: other });
 
-    // Signed out: no component keeps the previous user.
     serve(payload('settings'));
     expect((await app.navigate('/area/settings')).outcome).toBe('completed');
     expect(users()).toEqual({ app: undefined, root: undefined, area: undefined, page: undefined });

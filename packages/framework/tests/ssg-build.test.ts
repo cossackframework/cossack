@@ -5,15 +5,7 @@ import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { getOutputFilePath } from '../src/vite-ssg-plugin';
 
-/**
- * Use createRequire to obtain the real, unshimmed `node:fs`.
- *
- * The framework's vitest configuration inherits the Cloudflare SSR/Workers
- * environment, which replaces `node:fs` with an unenv shim that does not
- * implement `existsSync` against the host filesystem. Going through
- * `createRequire` bypasses Vite's SSR resolver so we get the real Node.js
- * built-in, letting these tests inspect on-disk build artifacts.
- */
+/** The Workers test environment replaces `node:fs`. createRequire gets the real one. */
 const require = createRequire(import.meta.url);
 const fs = require('node:fs') as typeof import('node:fs');
 
@@ -58,7 +50,6 @@ describeOrSkip('SSG build output (requires `pnpm run build:ssg`)', () => {
   });
 });
 
-// Always-running sanity check so the file always reports at least one test.
 describe('SSG build test guard', () => {
   it('skips integration checks when the build has not run', () => {
     if (!manifestExists) {
@@ -108,7 +99,6 @@ describe('getOutputFilePath (path-traversal guard)', () => {
   });
 
   it('throws when a substituted param value escapes the output dir', () => {
-    // Simulates a malicious generateStaticParams value spliced into the route.
     expect(() => getOutputFilePath('/users/../../../etc/passwd', out)).toThrow();
   });
 });

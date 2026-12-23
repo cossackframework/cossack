@@ -1,8 +1,3 @@
-// `cossack cms` and the MCP server against a generated CMS application on Node: the CLI signs in
-// and keeps an application password; entries go through draft, publish, schedule, unpublish,
-// revisions and the trash; notes, users, roles, settings, terms and media follow; a read-only
-// password reads only; the official MCP client lists and runs the same operations; and with a
-// directory service the network adds a site that --site and ?site= reach through the network host.
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -39,7 +34,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       const web = browserless(origin, routeIds, () => server.diagnostics());
       expect((await web.post('/auth/setup', SETUP)).headers.get('location')).toBe('/dashboard');
 
-      // The CLI's envelope for `cossack cms …`. The generated app's .env names another APP_URL, so the address comes from the environment, as in CI.
       const env = { ...process.env, COSSACK_CONFIG_DIR: config, CMS_PASSWORD: SETUP.password, COSSACK_CMS_URL: origin };
       const cli = async (args, options = {}) => {
         const result = await run(process.execPath, [bin, 'cms', ...args, '--json'], { cwd: options.cwd ?? root, env: { ...env, ...options.env }, timeout: 60_000, maxBuffer: 4 * 1024 * 1024 }).catch(error => error);
@@ -52,7 +46,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
         return envelope;
       };
 
-      // Sign in: a session creates the application password, which is kept for the user alone and never printed.
       const login = await cli(['login', '--url', origin, '--email', SETUP.email, '--name', 'robot'], { env: { COSSACK_CMS_URL: '' } });
       expect(login.data).toMatchObject({ url: origin, user: { email: SETUP.email, networkAdmin: true }, token: { name: 'robot', scope: 'write' }, site: { id: 'main', name: 'Managed' } });
       const stored = JSON.parse(await fs.readFile(path.join(config, 'cms-logins.json'), 'utf8'));
@@ -60,10 +53,8 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       expect(token).toMatch(/^cms_[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{43}$/);
       expect(JSON.stringify(login)).not.toContain(token);
       expect((await fs.stat(path.join(config, 'cms-logins.json'))).mode & 0o777).toBe(0o600);
-      // Outside a project the stored login is the default address.
       expect((await cli(['whoami'], { cwd: config, env: { COSSACK_CMS_URL: '' } })).data).toMatchObject({ user: { email: SETUP.email }, site: { id: 'main' }, token: { scope: 'write' }, network: { enabled: false, main: true } });
 
-      // Collections, then an entry through its life.
       const collections = await cli(['collections', 'list']);
       expect(collections.data.items.map(entry => entry.name)).toEqual(expect.arrayContaining(['posts', 'pages']));
       expect(collections.data.items.find(entry => entry.name === 'posts').fields.map(field => field.name)).toEqual(expect.arrayContaining(['title', 'slug', 'status', 'publishedAt', 'content']));
@@ -79,7 +70,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       const published = await cli(['entries', 'publish', 'posts', id]);
       expect(published.data.item.status).toBe('published');
       expect(published.data.item.publishedAt).toBeGreaterThan(0);
-      // The slug came from the first title and stays.
       expect(published.data.item.url).toBe('/posts/from-the-cli');
       expect((await cli(['entries', 'list', 'posts'])).data.items.map(entry => entry.id)).toContain(id);
       expect((await cli(['entries', 'list', 'posts', '--status', 'draft'])).data.items.map(entry => entry.id)).not.toContain(id);
@@ -97,7 +87,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       const reverted = await cli(['entries', 'revert', 'posts', id, '1']);
       expect(reverted.data.item).toMatchObject({ title: 'From the CLI', status: 'draft' });
 
-      // Notes: a thread on the title, resolved, seen across the site.
       const note = await cli(['notes', 'add', 'posts', id, '--body', 'Shorter title?', '--target', 'field:title']);
       expect(note.data.note).toMatchObject({ target: 'field:title', status: 'open', recordId: id });
       await cli(['notes', 'add', 'posts', id, '--body', 'Agreed.', '--reply-to', note.data.note.id]);
@@ -109,7 +98,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       expect(across.data.items).toEqual([expect.objectContaining({ collection: 'posts', entryId: id, title: 'From the CLI' })]);
       expect((await cli(['notes', 'list', '--status', 'open'])).data.items).toEqual([]);
 
-      // Users and roles.
       const grace = await cli(['users', 'create', '--email', 'grace@example.com', '--password', 'grace password 1', '--name', 'Grace', '--role', 'editor']);
       expect(grace.data).toMatchObject({ email: 'grace@example.com', name: 'Grace', roles: [{ id: 'editor' }] });
       expect((await cli(['users', 'list', '--q', 'grace'])).data.items.map(user => user.email)).toEqual(['grace@example.com']);
@@ -118,7 +106,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       expect((await cli(['roles', 'list'])).data.items.map(role => role.id)).toEqual(expect.arrayContaining(['admin', 'editor', 'author']));
       await cli(['users', 'delete', grace.data.id], { failure: 'COSSACK_CMS_CONFIRM_REQUIRED' });
 
-      // Settings, terms, media.
       expect((await cli(['settings', 'get', 'general'])).data).toMatchObject({ group: 'general', values: { siteTitle: 'Managed' } });
       expect((await cli(['settings', 'set', 'general', '--set', 'siteTitle=Managed by the CLI'])).data.values.siteTitle).toBe('Managed by the CLI');
       expect((await cli(['settings', 'get'])).data.document.general.siteTitle).toBe('Managed by the CLI');
@@ -134,18 +121,15 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       expect(uploaded.data.files).toHaveLength(1);
       expect((await cli(['media', 'list', '--kind', 'image'])).data.items.map(file => file.id)).toContain(uploaded.data.files[0].id);
 
-      // A read-only password reads only; a bad one is refused.
       const session = await web.request('/api/cms/me/tokens', { method: 'POST', headers: { 'content-type': 'application/json', origin, 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ name: 'reader', scope: 'read' }) });
       expect(session.status, await session.clone().text()).toBe(201);
       const reader = (await session.json()).token;
       expect((await cli(['whoami'], { env: { COSSACK_CMS_TOKEN: reader } })).data.token.scope).toBe('read');
       await cli(['entries', 'create', 'posts', '--set', 'title=Not allowed'], { env: { COSSACK_CMS_TOKEN: reader }, failure: 'COSSACK_CMS_FORBIDDEN' });
       await cli(['whoami'], { env: { COSSACK_CMS_TOKEN: `cms_0123456789abcdef.${'x'.repeat(43)}` }, failure: 'COSSACK_CMS_UNAUTHENTICATED' });
-      // A password cannot make passwords.
       const forged = await fetch(`${origin}/api/cms/me/tokens`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'more' }) });
       expect(forged.status).toBe(403);
 
-      // Appearance: a mega menu built from the CLI, its panel a synced pattern, shown at the theme's primary location.
       const promo = await cli(['entries', 'create', 'patterns', '--set', 'title=Promo', '--data', JSON.stringify({ synced: true, content: [{ _id: 'promo-text', type: 'core/paragraph', data: { text: 'Try it free for 30 days' } }] })]);
       expect(promo.data.item).toMatchObject({ title: 'Promo', synced: true });
       const locations = await cli(['locations', 'list']);
@@ -160,7 +144,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       ];
       const menu = await cli(['menus', 'create', 'Main', '--location', 'primary', '--data', JSON.stringify({ items: megaItems })]);
       expect(menu.data.item).toMatchObject({ name: 'Main', rev: 1, locations: ['primary'] });
-      // IDs left out are made; the archive item's empty label uses the collection's label on the site.
       expect(menu.data.item.items[0].children[0].children[1].id).toMatch(/^[A-Za-z0-9_-]{1,40}$/);
       expect(menu.data.item.items[1]).toMatchObject({ kind: 'archive', collection: 'posts', label: '' });
       const menuId = menu.data.item.id;
@@ -180,7 +163,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       expect(home).toContain('class=cms-mega-box');
       expect(home).toContain('Close deals faster');
       expect(home).toContain('Try it free for 30 days');
-      // Widget areas: the header shows the theme's blocks until the site saves its own, which the API does at revision 0.
       const header = await cli(['areas', 'get', 'header']);
       expect(header.data.item).toMatchObject({ name: 'header', active: true, rev: 0, saved: false });
       expect(header.data.item.blocks.length).toBeGreaterThan(0);
@@ -197,12 +179,10 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       expect((await (await fetch(`${origin}/api/cms/menus/primary`)).json()).assigned).toBe(false);
       expect((await cli(['locations', 'set', 'primary', menuId])).data.item.menu).toBe(menuId);
       await cli(['locations', 'set', 'primary', 'no-such-menu'], { failure: 'COSSACK_CMS_NOT_FOUND' });
-      // A read-only password lists menus but cannot change them.
       const readerFor = { env: { COSSACK_CMS_TOKEN: reader } };
       expect((await cli(['menus', 'list'], readerFor)).data.items.map(entry => entry.id)).toEqual([menuId]);
       await cli(['menus', 'update', menuId, '--name', 'Nope'], { ...readerFor, failure: 'COSSACK_CMS_FORBIDDEN' });
 
-      // MCP: the official client against the site's endpoint, with the same password.
       const mcpConfig = await cli(['mcp']);
       expect(mcpConfig.data.config.mcpServers[mcpConfig.data.name]).toEqual({ type: 'http', url: `${origin}/api/cms/mcp`, headers: { Authorization: `Bearer ${token}` } });
       const connect = async (bearer, query = '') => {
@@ -231,7 +211,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       expect(missing).toMatchObject({ isError: true, structuredContent: { code: 'CMS_NOT_FOUND' } });
       await expect(mcp.callTool({ name: 'update_entry', arguments: { collection: 'posts' } })).rejects.toThrow(/id is required/);
       expect((await cli(['entries', 'get', 'posts', 'from-mcp'])).data.item.title).toBe('From MCP');
-      // The menu the CLI built, read and changed over MCP: a second menu takes the footer, the header menu gains a column.
       const menuOverMcp = await mcp.callTool({ name: 'get_menu', arguments: { id: menuId } });
       expect(menuOverMcp.structuredContent.item).toMatchObject({ name: 'Header', rev: 2, locations: ['primary'] });
       const footerMenu = await mcp.callTool({ name: 'create_menu', arguments: { name: 'Footer', items: [{ kind: 'link', label: 'Privacy', url: '/privacy' }], locations: ['footer'] } });
@@ -242,7 +221,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       const staleMenu = await mcp.callTool({ name: 'update_menu', arguments: { id: menuId, rev: 2, name: 'Stale' } });
       expect(staleMenu).toMatchObject({ isError: true, structuredContent: { code: 'CMS_CONFLICT' } });
       expect((await mcp.callTool({ name: 'list_widget_areas', arguments: {} })).structuredContent.items.find(area => area.name === 'header')).toMatchObject({ rev: 0, saved: false });
-      // Read-only passwords see the reading tools; sessions and visitors are refused.
       const reading = await connect(reader);
       expect((await reading.listTools()).tools.every(tool => tool.annotations.readOnlyHint)).toBe(true);
       await expect(reading.callTool({ name: 'create_entry', arguments: { collection: 'posts', fields: { title: 'No' } } })).rejects.toThrow(/only read/);
@@ -252,14 +230,12 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       const cookie = await web.request('/api/cms/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }) });
       expect(cookie.status).toBe(401);
 
-      // The trash, then a permanent delete, which needs --yes.
       expect((await cli(['entries', 'trash', 'posts', id])).data.item.status).toBe('trash');
       await cli(['entries', 'delete', 'posts', id], { failure: 'COSSACK_CMS_CONFIRM_REQUIRED' });
       expect((await cli(['entries', 'delete', 'posts', id, '--yes'])).data).toBeNull();
       await cli(['entries', 'get', 'posts', id], { failure: 'COSSACK_CMS_NOT_FOUND' });
 
       if (sites) {
-        // A network: the CLI adds a site, and --site (the X-Cossack-Site header) and ?site= reach it through the network host.
         await cli(['sites', 'list'], { failure: 'COSSACK_CMS_FORBIDDEN' });
         const network = { enabled: true, name: 'Managed network', subdomainSuffix: '', defaultTheme: '', defaultPlugins: [], defaultLanguage: '', siteExports: 'request', siteRegistration: false };
         expect((await web.action(SETTINGS, 'saveAll', [{ document: null, languages: null, permalinks: null, network, groups: {} }]))._cossack_return.error).toBe('');
@@ -281,7 +257,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
         expect((await cli(['sites', 'get', 'blog'])).data.status).toBe('active');
       }
 
-      // Logout revokes the password; the environment's address alone is not a login.
       expect((await cli(['logout'])).data).toMatchObject({ revoked: true, forgotten: true });
       await cli(['whoami'], { failure: 'COSSACK_CMS_LOGIN_REQUIRED' });
       await cli(['whoami'], { env: { COSSACK_CMS_TOKEN: token }, failure: 'COSSACK_CMS_UNAUTHENTICATED' });

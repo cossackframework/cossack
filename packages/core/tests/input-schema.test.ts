@@ -167,7 +167,6 @@ it('maps cancellation to the RPC contract and skips later validation callbacks',
 it('rejects unmigrated rule maps without running legacy coercion or callbacks', async () => {
     const callback=vi.fn(()=>true);
     class Legacy {save(value:unknown, extra:unknown) {return [value,extra];} }
-    // Simulate stale JavaScript metadata, bypassing both new TypeScript guards.
     (Server as any)({input:{age:{coerce:'number',min:1,custom:callback}}})(Legacy.prototype,'save');
     await expect(enforceActionInput(Legacy,'save',[{age:'3',unlisted:true},'extra'])).rejects.toThrow(/rule maps must migrate/);
     expect(callback).not.toHaveBeenCalled();

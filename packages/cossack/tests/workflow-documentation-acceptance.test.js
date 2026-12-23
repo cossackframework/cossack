@@ -29,7 +29,6 @@ it('strictly compiles the unchanged Workflow guide examples against public gener
    const filename=path.join(root,files[index]);await fs.mkdir(path.dirname(filename),{recursive:true});
    await fs.writeFile(filename,snippets[index]);expect(await fs.readFile(filename,'utf8')).toBe(snippets[index]);
   }
-  // Application-owned contract fixtures only: this test does not implement receipt transactions or authentication.
   await fs.writeFile(path.join(root,'src/workflows/operations.ts'),`export async function prepareRecord(env: Env, reference: string, workflowId: string): Promise<void> { void [env,reference,workflowId]; }
 export async function finishRecord(env: Env, reference: string, approved: boolean, workflowId: string): Promise<void> { void [env,reference,approved,workflowId]; }
 `);
@@ -63,7 +62,6 @@ void eventChecks;
   await fs.writeFile(path.join(root,'tsconfig.workflow-guide.json'),JSON.stringify({compilerOptions:{strict:true,noEmit:true,target:'ES2022',module:'ESNext',moduleResolution:'Bundler',skipLibCheck:true,experimentalDecorators:true,types:[],lib:['ES2022','DOM']},files:[...files,'src/workflows/operations.ts','src/auth/authorize-workflow.ts','src/workflows/guide-negative.ts','workflow-guide-context.d.ts','worker-configuration.d.ts']}));
   try {await execute(process.execPath,[compiler,'--project','tsconfig.workflow-guide.json'],{cwd:root,timeout:30000,maxBuffer:1024*1024});}
   catch(error) {throw new Error(error.stdout+'\n'+error.stderr);}
-  // Extensionless authored guide modules use Bundler resolution; this separate consumer checks package export declarations in NodeNext.
   await fs.writeFile(path.join(root,'workflow-public-contract.mts'),`import { input } from '@cossackframework/core/input';
 import { defineWorkflow, createWorkflowClient, type WorkflowContext } from '@cossackframework/core/workflows';
 import { createCloudflareWorkflow } from '@cossackframework/framework/workflows';

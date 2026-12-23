@@ -2,11 +2,6 @@ import type { Context } from 'hono';
 import { apiError } from '#app/cms/content-api';
 import { exportEntries, routeResource } from '#app/cms/content';
 
-/**
- * Every entry of a content type the caller may read, whatever its status, as a JSON document
- * `{ collection, exportedAt, items }` that `/api/cms/import/<collection>` takes back:
- * `GET /api/cms/export/posts`. For a session or an application password that may read them.
- */
 export const GET = async (c: Context) => {
     const cms = c.get('cms');
     const principal = c.get('principal');
@@ -15,7 +10,7 @@ export const GET = async (c: Context) => {
         const { resource } = routeResource(cms, route);
         if (principal.kind !== 'user') return c.json({ error: 'Sign in, or send an application password.', code: 'CMS_UNAUTHENTICATED' }, 401, { 'www-authenticate': 'Bearer' });
         const pages = exportEntries(cms, route, principal);
-        // The first page checks the permission before anything is sent.
+        // Read the first page before the response starts, so a permission error can still set the status.
         const first = await pages.next();
         const encoder = new TextEncoder();
         let count = 0;

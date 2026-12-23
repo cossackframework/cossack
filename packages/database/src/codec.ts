@@ -1,12 +1,7 @@
 import type { ColumnMetadata } from "./metadata/types.js";
 import { isRecordLink, RecordLink, type RecordKey } from "./record-link.js";
 
-/**
- * SQLite and MySQL store datetimes as text without an offset, the same
- * `YYYY-MM-DD HH:MM:SS` shape `CURRENT_TIMESTAMP` produces, always in UTC. That
- * keeps application values and database defaults comparable and sortable.
- * PostgreSQL `timestamptz` receives an ISO string with an explicit `Z`.
- */
+/** SQLite and MySQL store UTC text in the format of `CURRENT_TIMESTAMP`, so values compare and sort. */
 export function encodeDateTime(value: Date, dialect: string): string {
   const iso = value.toISOString();
   return dialect === "postgres" ? iso : `${iso.slice(0, 10)} ${iso.slice(11, 23)}`;
@@ -14,7 +9,6 @@ export function encodeDateTime(value: Date, dialect: string): string {
 
 const TIMESTAMP = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/i;
 
-/** Parses database timestamps; values without an offset are UTC, never local time. */
 function decodeDateTime(value: unknown): Date {
   if (value instanceof Date) return value;
   if (typeof value === "number" || typeof value === "bigint") return new Date(Number(value));
@@ -27,7 +21,6 @@ function decodeDateTime(value: unknown): Date {
   return new Date(`${match[1]}T${match[2]}${zone.toUpperCase()}`);
 }
 
-/** A document field keeps its type: booleans, numbers, nested objects and arrays are stored as they are. */
 function encodeDocumentValue(column: ColumnMetadata, value: unknown, dialect: string): unknown {
   if (column.recordTable) return isRecordLink(value) ? value : new RecordLink(column.recordTable, value as RecordKey);
   switch (column.logicalType) {
@@ -72,7 +65,6 @@ export function encodeValue(column: ColumnMetadata, value: unknown, dialect: str
 
 export function decodeValue(column: ColumnMetadata, value: unknown): unknown {
   if (value === undefined || value === null) return value ?? null;
-  // An entity holds the key of a linked record; the table is in the column's metadata.
   if (column.recordTable && isRecordLink(value)) {
     const key = value.key;
     return typeof key === "bigint" && key >= BigInt(Number.MIN_SAFE_INTEGER) && key <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(key) : key;
@@ -84,7 +76,6 @@ export function decodeValue(column: ColumnMetadata, value: unknown): unknown {
     case "date":
       return decodeDateTime(value);
     case "json":
-      // A document field is already the value: a stored string is a string, not encoded JSON.
       return typeof value === "string" && !column.document ? JSON.parse(value) : value;
     case "bigint":
       return typeof value === "bigint" ? value : BigInt(String(value));

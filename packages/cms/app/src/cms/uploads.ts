@@ -2,7 +2,6 @@ import { isCmsError, mediaUrl, type Principal } from '@cossackframework/cms';
 import type { CmsHost } from '@cossackframework/cms/server';
 import type { MediaPreview } from './content';
 
-/** Store uploaded files, one at a time, within the Media settings' size limit. */
 export async function uploadFiles(cms: CmsHost, files: readonly File[], principal: Principal, signal?: AbortSignal): Promise<{ files: MediaPreview[]; errors: string[] }> {
     const service = cms.files;
     if (!service) return { files: [], errors: ['File storage is not configured.'] };
@@ -20,7 +19,6 @@ export async function uploadFiles(cms: CmsHost, files: readonly File[], principa
     return { files: uploaded, errors };
 }
 
-/** Files from a submitted form's `file` fields. */
 export function formFiles(form: FormData): File[] {
     return form.getAll('file').filter((entry): entry is File => typeof entry === 'object' && entry !== null && 'stream' in entry && (entry as File).size > 0);
 }

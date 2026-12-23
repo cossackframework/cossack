@@ -3,18 +3,10 @@ import { html, classMap, live } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type SwitchProps = CheckControlAttributes & {
-    /** Controlled on state; re-applied on every render. Omit for a native uncontrolled switch. */
+    /** Omit it to let the browser keep the state. */
     checked?: boolean;
 }
 
-/**
- * Cossack UI Switch — a native `<input type="checkbox">` restyled as a toggle,
- * wrapped in a `<label>` for accessible naming. The switch role stays on the
- * native checkbox, avoiding nested interactive semantics. Pure CSS; the native
- * checkbox is visually hidden and drives a styled track/thumb.
- *
- *   <${Switch} checked=${this.on} @change=${handler} />
- */
 @Component()
 export class Switch extends Cossack {
     declare props: SwitchProps;

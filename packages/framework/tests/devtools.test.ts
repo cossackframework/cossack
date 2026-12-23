@@ -44,7 +44,7 @@ it('does not select a completed sibling range and opens source only on the sourc
     const fetcher = vi.fn().mockResolvedValue(new Response()); vi.stubGlobal('fetch', fetcher);
     outside.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true })); expect(fetcher).not.toHaveBeenCalled();
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
-    expect(fetcher).toHaveBeenCalledExactlyOnceWith('http://localhost:3333/open?file=%2Fproject%2Fpage.ts');
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith('/__open-in-editor?file=%2Fproject%2Fpage.ts');
 });
 it('unregisters by identity without deleting a newer committed instance', () => {
     const first = component(); const second = component(); first.unregister(); tools = enableDevTools(); tools!.startCapture();

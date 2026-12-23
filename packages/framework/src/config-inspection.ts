@@ -1,4 +1,3 @@
-/** Node-only metadata inspection. Never imports or evaluates application modules. */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { discoverConfigSources } from './config-codegen.js';
@@ -17,7 +16,6 @@ const unwrap = (input: AstNode): AstNode => {
   for (let count = 0; count < 32 && ['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression', 'ParenthesizedExpression'].includes(node?.type); count++) node = node.expression;
   return node;
 };
-/** Binding names, not property keys, determine runtime named exports. */
 function bindsRequirements(pattern: AstNode): boolean {
   if (pattern?.type === 'Identifier') return pattern.name === 'requirements';
   if (pattern?.type === 'AssignmentPattern') return bindsRequirements(pattern.left);
@@ -27,7 +25,6 @@ function bindsRequirements(pattern: AstNode): boolean {
     bindsRequirements(entry.type === 'RestElement' ? entry.argument : entry.value));
   return false;
 }
-/** Only data syntax is accepted, with bounded depth and size. */
 function literal(input: AstNode, budget = { nodes: 0 }, depth = 0): unknown {
   const node = unwrap(input);
   if (++budget.nodes > 4096 || depth > 16) throw new Error('dynamic');
@@ -46,7 +43,6 @@ function literal(input: AstNode, budget = { nodes: 0 }, depth = 0): unknown {
   return result;
 }
 
-/** Mutations, escaped objects and top-level effects invalidate literal initializers. */
 function stableModule(program: AstNode): boolean {
   return program.body.every((statement: AstNode) => {
     if (statement.type === 'ImportDeclaration') return true;
@@ -66,7 +62,7 @@ function stableModule(program: AstNode): boolean {
 
 export async function inspectConfigRequirements(root: string): Promise<{ factories: ConfigFactoryInspection[]; diagnostics: ConfigRequirementDiagnostic[] }> {
   let parser: typeof import('vite').parseSync | undefined;
-  try { parser = (await import('vite')).parseSync; } catch { /* unavailable is explicit */ }
+  try { parser = (await import('vite')).parseSync; } catch { }
   const factories: ConfigFactoryInspection[] = [];
   for (const { key, source: file } of discoverConfigSources(root)) {
     const row: ConfigFactoryInspection = { key, source: file, status: 'none', diagnostics: [] };

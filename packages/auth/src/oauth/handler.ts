@@ -31,8 +31,6 @@ interface HandlerDeps {
 }
 
 async function resolveSecret(config: CreateOAuthConfig, c: Context): Promise<string> {
-    // Static secrets are validated once by createOAuth(). Resolvers must be
-    // checked per request because their value may vary with the context.
     return runOAuthStage('COSSACK_OAUTH_SECRET_INVALID', async () => {
         const secret = typeof config.secret === 'function' ? await config.secret(c) : config.secret;
         if (typeof secret !== 'string' || secret.length < 16) throw new OAuthError('COSSACK_OAUTH_SECRET_INVALID');
@@ -43,7 +41,6 @@ async function resolveSecret(config: CreateOAuthConfig, c: Context): Promise<str
 function defaultRequestIsSecure(c: Context): boolean {
     const url = new URL(c.req.raw.url);
     if (url.protocol === 'https:') return true;
-    // Cloudflare and many proxies set this.
     const cf = c.req.raw.headers.get('x-forwarded-proto');
     return cf === 'https';
 }
@@ -57,12 +54,6 @@ function defaultErrorHandler(err: OAuthError, c: Context): Response {
     return c.json({ error: message, ...diagnostic }, err.status);
 }
 
-/**
- * Build the redirect + callback Hono handlers for a given provider.
- *
- * Both are returned as {@link MiddlewareHandler}s so they can be passed
- * directly to `app.get(path, handler)` or `@Page({ middlewares })`-style use.
- */
 export function createOAuthHandlers(
     providerId: string,
     deps: HandlerDeps,
@@ -94,8 +85,6 @@ export function createOAuthHandlers(
                 const createdAt = Date.now();
                 const expiresAt = createdAt + (deps.cookieOptions.maxAge ?? 600) * 1000;
                 const prepared = await runOAuthStage('COSSACK_OAUTH_REDIRECT_FAILED', async () => {
-                    // Stateless mode has no cookie or store, so the state itself
-                    // carries a signed, provider-bound, expiring nonce.
                     const state = usePkce ? generateState() : await signStatelessState(providerId, secret, expiresAt);
                     const redirectUrl = resolveRedirectUrl(config.redirectUrl, c);
                     const pkce = usePkce ? await createPkcePair() : null;
@@ -163,20 +152,14 @@ export function createOAuthHandlers(
                     storedVerifier = stored.codeVerifier;
                     storedExpiry = stored.expiresAt;
                 } else {
-                    // Signed state proves this server started the flow recently
-                    // for this provider. It is not browser-bound or single-use.
+                    // This state is not bound to the browser and works more than once until it expires.
                     const secret = await resolveSecret(deps.config, c);
                     const expiresAt = await runOAuthStage('COSSACK_OAUTH_STATE_INVALID', () => verifyStatelessState(state, providerId, secret));
                     if (expiresAt === null) throw new OAuthError('COSSACK_OAUTH_STATE_INVALID');
                     storedExpiry = expiresAt;
                 }
-                // In stateless mode there is no verifier to recover (PKCE was
-                // not sent on the redirect). `exchangeCode` omits the
-                // `code_verifier` field when `storedVerifier` is undefined.
 
                 const redirectUrl = await runOAuthStage('COSSACK_OAUTH_CONFIGURATION_INVALID', () => resolveRedirectUrl(config.redirectUrl, c));
-                // Storage may await queued I/O. Recheck the signed absolute
-                // deadline before any provider request, even if consumption won.
                 if (storedExpiry !== undefined && storedExpiry <= Date.now()) throw new OAuthError('COSSACK_OAUTH_STATE_UNAVAILABLE');
                 const tokens = await exchangeCode({
                     definition,

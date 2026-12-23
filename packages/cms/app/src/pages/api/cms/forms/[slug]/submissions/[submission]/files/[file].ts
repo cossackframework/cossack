@@ -1,12 +1,6 @@
 import type { Context } from 'hono';
 import { apiError } from '#app/cms/content-api';
 
-/**
- * A file sent with a form submission: `GET /api/cms/forms/<form>/submissions/<id>/files/<file>`,
- * for a session or an application password with `cms:submissions`, as the submissions screen
- * links it. Form files are private: the public `/media/` route never serves them. Always a
- * download, never shown in the site's origin.
- */
 export const GET = async (c: Context) => {
     const cms = c.get('cms');
     try {

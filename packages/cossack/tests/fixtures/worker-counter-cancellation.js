@@ -2,8 +2,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect, vi } from 'vitest';
 
-// Test-only provider: deliberately ignores cancellation and replies only after
-// another real HTTP request releases it. The production router owns the race.
 export async function writeCounterCancellation(root) {
   await fs.writeFile(path.join(root, 'src/rpc-counter-store.ts'), `
     import { InMemoryRateLimitStore, setRateLimitStore, type RateLimitHitOptions } from '@cossackframework/core';
@@ -74,10 +72,6 @@ export async function checkCounterCancellation(server, serverUrl, cookie, readHy
       return fetch(new URL('/upload', serverUrl), { method: 'POST', signal,
         headers: { origin: headers.origin, cookie, 'X-Counter-Case': key, ...(signal ? { 'X-Counter-Abort': 'explicit' } : {}) }, body: form });
     };
-    // Real TCP requests to the built Worker, for page/service JSON and multipart
-    // actions. A server middleware explicitly aborts its request signal. Native
-    // workerd does not report the pre-header TCP disconnect on this baseline;
-    // this test proves the router bridge, not incoming disconnect delivery.
     for (const service of [false, true]) for (const upload of [false, true]) {
       const key = `counter-${transport}-${service}-${upload}`;
       await command(key, 'arm');

@@ -21,8 +21,6 @@ function breadcrumbFor(pathname: string): { postTitle: string; items: Breadcrumb
 @Page({ transport: 'http' })
 export default class BlogLayout extends Cossack {
     render() {
-        // Persistent layouts are re-rendered after SPA navigation and Cossack
-        // updates their hydrated request path before composing the new page.
         const breadcrumb = breadcrumbFor(this.c.req.path);
         return html`
             <div class="mx-auto max-w-3xl px-4 py-12 sm:py-16">

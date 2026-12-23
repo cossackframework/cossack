@@ -2,13 +2,6 @@ import { Miniflare } from 'miniflare';
 import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-/**
- * The platform behaviour isolated plugins rely on (specs/cms-plugin-isolation.md), checked in
- * workerd through Miniflare: a stub passed with a call, an isolate with no bindings and no
- * network, AsyncLocalStorage per call, loading once per ID, limits, tails and errors. When
- * COSSACK_WORKER_LOADER_REPORT names a file, the measured timings are written there.
- */
-
 const PLUGIN = String.raw`
 import { WorkerEntrypoint, env as importedEnv } from 'cloudflare:workers';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -193,8 +186,7 @@ describe('Worker Loader, as isolated plugins use it', () => {
         expect(failed).toMatchObject({ message: 'refused here', code: 'CMS_FORBIDDEN' });
     });
 
-    // Miniflare 4.20260722 enforces none of these: CPU and subrequest limits and the four
-    // Dynamic Workers in flight per request hold on Cloudflare only. Recorded, not asserted.
+    // Miniflare does not enforce these limits, so the test only records them.
     it('records whether limits hold locally', async () => {
         report.bridgeCallsUnderSubrequestLimit2 = await get(`/calls?count=5&id=sub@1&limits=${encodeURIComponent(JSON.stringify({ subRequests: 2 }))}`);
         report.fetchesUnderSubrequestLimit2 = await get(`/fetches?count=5&id=sub@1&limits=${encodeURIComponent(JSON.stringify({ subRequests: 2 }))}`);

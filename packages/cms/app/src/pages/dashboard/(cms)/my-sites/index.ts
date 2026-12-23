@@ -16,7 +16,6 @@ interface MySite {
     current: boolean;
 }
 
-/** The sites the signed-in account is a member of, with their dashboards: the Start menu's and the sidebar's My sites. */
 @Page({ transport: 'http' })
 export default class MySitesPage extends Cossack {
     @State() sites: MySite[] = [];

@@ -1,4 +1,3 @@
-// tests/validation.test.ts
 import 'reflect-metadata';
 import { describe, it, expect, vi } from 'vitest';
 import { validateValue, validateValueAsync, validateProperty, validateAll, getValidationRules, validateObject, flattenRuleTree, ValidationRule, ValidationConfig, storeRules, getError, hasError } from '../src/shared/validation';
@@ -211,9 +210,7 @@ describe('Validation', () => {
             });
 
             it('feeds the coerced value to min/max', () => {
-                // "20" coerced to 20, passes min: 18.
                 expect(validateValue('20', { coerce: 'number', min: 18 }).valid).toBe(true);
-                // "15" coerced to 15, fails min: 18.
                 expect(validateValue('15', { coerce: 'number', min: 18 }).valid).toBe(false);
                 expect(validateValue('30', { coerce: 'number', max: 25 }).valid).toBe(false);
             });
@@ -301,7 +298,6 @@ describe('Validation', () => {
                 customAsync: async () => false
             };
             const result = await validateValueAsync('', rules);
-            // Should fail on required first (sync)
             expect(result.valid).toBe(false);
         });
     });
@@ -335,7 +331,7 @@ describe('Validation', () => {
             class TestClass {
                 @Validate({
                     rules: { required: true },
-                    config: { trigger: 'blur', runOn: 'client', errorProperty: 'validationErrors', debounce: 300 }
+                    config: { trigger: 'blur', runOn: 'client', errorProperty: 'validationErrors' }
                 })
                 field = '';
             }
@@ -344,7 +340,6 @@ describe('Validation', () => {
             expect(rules.field.config.trigger).toBe('blur');
             expect(rules.field.config.runOn).toBe('client');
             expect(rules.field.config.errorProperty).toBe('validationErrors');
-            expect(rules.field.config.debounce).toBe(300);
         });
 
         it('should allow chaining @Validate on same property', () => {
@@ -356,23 +351,15 @@ describe('Validation', () => {
 
             const rules = getValidationRules(new TestClass());
             expect(rules.field).toBeDefined();
-            // Last decorator wins for rules, but should merge
             expect(rules.field.rules.required || rules.field.rules.email).toBe(true);
         });
     });
 
     describe('validateProperty / validateAll', () => {
-        /**
-         * Build a minimal component mock that has the methods touched by
-         * validateProperty/validateAll (getProperty, setProperty,
-         * requestUpdate, isServer) and the `cossack:validation` metadata
-         * populated via the real @Validate decorator.
-         */
         function makeComponent<T extends new (...args: any[]) => any>(
             Klass: T,
             initialValues: Record<string, any> = {}
         ): InstanceType<T> & {
-            // Backed by a Record<string, any> store, so values are loosely typed.
             getProperty(name: string): any;
             setProperty(name: string, value: any): void;
             requestUpdate(): void;
@@ -380,8 +367,6 @@ describe('Validation', () => {
         } {
             const comp = new Klass() as any;
             const store: Record<string, any> = { errors: {}, ...initialValues };
-            // @Validate decorates properties on the prototype; copy initial
-            // values onto the instance so getProperty returns them.
             comp.getProperty = (name: string) => store[name];
             comp.setProperty = (name: string, value: any) => { store[name] = value; };
             comp.requestUpdate = vi.fn();
@@ -412,10 +397,8 @@ describe('Validation', () => {
         describe('trigger config', () => {
             it('skips validation when trigger hint does not match config trigger', async () => {
                 const comp = makeComponent(ValidationComponent, { blurField: '' });
-                // blurField is configured for 'blur'; 'input' hint should skip it.
                 const result = await validateProperty(comp, 'blurField', 'input');
                 expect(result).toBe(true);
-                // No error should have been set (required would have failed otherwise).
                 expect(comp.getProperty('errors').blurField).toBeUndefined();
             });
 
@@ -428,16 +411,13 @@ describe('Validation', () => {
 
             it('validates when config trigger is "all" regardless of hint', async () => {
                 const comp = makeComponent(ValidationComponent, { allField: '' });
-                // 'input' hint
                 expect(await validateProperty(comp, 'allField', 'input')).toBe(false);
-                // 'blur' hint
                 const comp2 = makeComponent(ValidationComponent, { allField: '' });
                 expect(await validateProperty(comp2, 'allField', 'blur')).toBe(false);
             });
 
             it('always validates when no trigger hint is provided (backward compat)', async () => {
                 const comp = makeComponent(ValidationComponent, { blurField: '' });
-                // No trigger hint: should validate even though config trigger is 'blur'.
                 const result = await validateProperty(comp, 'blurField');
                 expect(result).toBe(false);
                 expect(comp.getProperty('errors').blurField).toBeDefined();
@@ -450,7 +430,6 @@ describe('Validation', () => {
                     allField: ''
                 });
                 const result = await validateAll(comp);
-                // All three required fields are empty -> invalid.
                 expect(result).toBe(false);
                 const errors = comp.getProperty('errors');
                 expect(errors.blurField).toBeDefined();
@@ -464,12 +443,11 @@ describe('Validation', () => {
                     inputField: '',
                     allField: ''
                 });
-                // With 'blur' hint: inputField (trigger 'input') should be skipped.
                 await validateAll(comp, 'blur');
                 const errors = comp.getProperty('errors');
-                expect(errors.blurField).toBeDefined(); // matched
-                expect(errors.inputField).toBeUndefined(); // skipped
-                expect(errors.allField).toBeDefined(); // 'all' matches anything
+                expect(errors.blurField).toBeDefined();
+                expect(errors.inputField).toBeUndefined();
+                expect(errors.allField).toBeDefined();
             });
         });
 
@@ -497,29 +475,17 @@ describe('Validation', () => {
 
                 const comp = makeComponent(AsyncComponent, { field: 'x' });
 
-                // Start the first validation (will hang on firstCall).
                 const p1 = validateProperty(comp, 'field');
-                // Start the second validation before the first resolves.
                 const p2 = validateProperty(comp, 'field');
 
-                // Resolve the FIRST (now stale) validation as invalid.
                 resolveFirst(false);
-                // Resolve the SECOND (current) validation as valid.
                 resolveSecond(true);
 
-                // Wait for both to complete.
                 const [r1, r2] = await Promise.all([p1, p2]);
 
-                // The stale (first) result must be ignored: no error state
-                // mutation, returns its own isValid (true, since sync passed
-                // and async was discarded before being applied).
-                // The current (second) result applies: valid.
                 const errors = comp.getProperty('errors');
                 expect(errors.field).toBeUndefined();
                 expect(r2).toBe(true);
-                // r1 also returns true because it bailed out before applying
-                // its own invalid result (and sync validation passed).
-                // We mainly assert no error was set from the stale call.
                 void r1;
             });
 
@@ -549,13 +515,11 @@ describe('Validation', () => {
                 const p1 = validateProperty(comp, 'field');
                 const p2 = validateProperty(comp, 'field');
 
-                // First (stale) resolves valid, second (current) resolves invalid.
                 resolveFirst(true);
                 resolveSecond(false);
 
-                await Promise.all([p1, p2]);
+                expect(await Promise.all([p1, p2])).toEqual([false, false]);
 
-                // The current (invalid) result should be the one applied.
                 const errors = comp.getProperty('errors');
                 expect(errors.field).toBe('Invalid value');
             });
@@ -563,10 +527,6 @@ describe('Validation', () => {
     });
 
     describe('store / dot-path validation', () => {
-        /**
-         * Build a minimal component mock backed by a Record store, with
-         * nested stores materialized so resolveStatePath can walk them.
-         */
         function makeStoreComponent<T extends new (...args: any[]) => any>(
             Klass: T,
             initialValues: Record<string, any> = {},
@@ -612,7 +572,6 @@ describe('Validation', () => {
             const comp = makeStoreComponent(StoreValidationComponent, {
                 form: { email: 'good@example.com', address: { zip: '' }, tags: [] },
             });
-            // Seed an error, then validate a passing value to confirm it clears.
             comp.getProperty('errors')['form.email'] = 'stale';
             const valid = await validateProperty(comp, 'form.email');
             expect(valid).toBe(true);
@@ -693,7 +652,6 @@ describe('Validation', () => {
             });
             const valid = await validateProperty(comp, 'form.unknown');
             expect(valid).toBe(true);
-            // No error set for the unknown path.
             expect(comp.getProperty('errors')['form.unknown']).toBeUndefined();
         });
 
@@ -727,8 +685,6 @@ describe('Validation', () => {
             const comp = makeStoreComponent(StoreRulesComponent, {
                 form: { email: 'not-an-email', address: { zip: 'abc' } },
             });
-            // Relative keys are registered under full prefixed paths, so
-            // validateProperty must use the full path.
             const emailValid = await validateProperty(comp, 'form.email');
             expect(emailValid).toBe(false);
             expect(comp.getProperty('errors')['form.email']).toBe('Bad email');
@@ -737,7 +693,6 @@ describe('Validation', () => {
             expect(zipValid).toBe(false);
             expect(comp.getProperty('errors')['form.address.zip']).toBe('Bad ZIP');
 
-            // validateAll covers the storeRules-registered paths.
             const allValid = await validateAll(comp);
             expect(allValid).toBe(false);
         });
@@ -765,7 +720,6 @@ describe('Validation', () => {
             });
             expect(valid).toBe(true);
             expect(errors).toEqual({});
-            // data is echoed back, unchanged.
             expect(out).toBe(data);
         });
 
@@ -782,11 +736,9 @@ describe('Validation', () => {
                 address: { zip: { required: true, pattern: /^\d{5}$/, message: 'Bad ZIP' } },
             });
             expect(valid).toBe(false);
-            // Nested shape: option-chaining / destructuring friendly.
             expect((errors as any).name).toBe('Name is required');
             expect((errors as any).email).toBe('Bad email');
             expect((errors as any).address.zip).toBe('Bad ZIP');
-            // Flat shape: dot-path keyed (for rule-key lookup).
             expect(flatErrors['name']).toBe('Name is required');
             expect(flatErrors['email']).toBe('Bad email');
             expect(flatErrors['address.zip']).toBe('Bad ZIP');
@@ -799,9 +751,7 @@ describe('Validation', () => {
             const { errors } = await validateObject(data, {
                 address: { zip: { required: true, message: 'ZIP required' } },
             });
-            // errors.address.zip — not errors['address.zip'].
             expect((errors as any)?.address?.zip).toBe('ZIP required');
-            // Top-level keys without rules are absent.
             expect((errors as any)?.name).toBeUndefined();
         });
 
@@ -832,12 +782,10 @@ describe('Validation', () => {
                 name: { customAsync: check, message: 'must be ok' },
             });
             expect(valid).toBe(false);
-            // customAsync was invoked with the value and no component.
             expect(check).toHaveBeenCalledWith('x', undefined);
         });
 
         it('works on null-proto objects (from parseFormData)', async () => {
-            // Simulate a parsed form result: null-proto containers.
             const data = Object.assign(Object.create(null), {
                 name: 'Alice',
                 address: Object.assign(Object.create(null), { zip: '12345' }),
@@ -855,7 +803,6 @@ describe('Validation', () => {
             const { valid, data: out } = await validateObject(data, {
                 age: { coerce: 'number', min: 18 },
                 active: { coerce: 'boolean' },
-                // No rule on `name` — echoed unchanged.
             });
             expect(valid).toBe(true);
             expect(out.age).toBe(25);
@@ -881,7 +828,6 @@ describe('Validation', () => {
                 age: { coerce: 'number' },
             });
             expect(valid).toBe(false);
-            // The failed field keeps its original (un-coerced) value.
             expect(out.age).toBe('abc');
         });
 
@@ -892,17 +838,11 @@ describe('Validation', () => {
                 age: { coerce: 'number' },
             });
             expect(valid).toBe(true);
-            // Empty string is not coerced to 0.
             expect(out.age).toBe('');
         });
     });
 
     describe('coerce on the reactive path (@Validate)', () => {
-        /**
-         * The reactive path uses validateValueAsync for checks but must NOT
-         * write the coerced value back into the store. Build a minimal mock and
-         * assert the store value is unchanged after validation.
-         */
         function makeStoreComponent<T extends new (...args: any[]) => any>(
             Klass: T,
             initialValues: Record<string, any> = {},
@@ -932,7 +872,6 @@ describe('Validation', () => {
             const comp = makeStoreComponent(CoerceComponent, { form: { age: '20' } });
             const valid = await validateProperty(comp, 'form.age');
             expect(valid).toBe(true);
-            // The store still holds the original string — coercion is not written back.
             expect(comp.getProperty('form').age).toBe('20');
             expect(typeof comp.getProperty('form').age).toBe('string');
         });
@@ -948,7 +887,6 @@ describe('Validation', () => {
             const comp = makeStoreComponent(CoerceComponent, { form: { age: 'abc' } });
             const valid = await validateProperty(comp, 'form.age');
             expect(valid).toBe(false);
-            // Still not mutated.
             expect(comp.getProperty('form').age).toBe('abc');
         });
     });
@@ -981,7 +919,6 @@ describe('Validation', () => {
                 code: { required: true, pattern: /^[a-z]+$/ },
             }, 'form');
             expect(out['form.code']).toEqual({ required: true, pattern: /^[a-z]+$/ });
-            // The leaf rule is NOT split into per-key entries.
             expect(out['form.code.required']).toBeUndefined();
             expect(out['form.code.pattern']).toBeUndefined();
         });
@@ -1019,12 +956,6 @@ describe('Validation', () => {
     });
 
     describe('getError / hasError', () => {
-        /**
-         * Minimal component mock backed by a Record store. Used to exercise the
-         * free-function getError/hasError against both error shapes (flat
-         * dot-path keys written by @Validate, and nested objects returned by
-         * validateObject/getFormData).
-         */
         function makeComponent<T extends new (...args: any[]) => any>(
             Klass: T,
             initialValues: Record<string, any> = {},
@@ -1067,8 +998,6 @@ describe('Validation', () => {
         });
 
         it('reads a nested field from a nested errors object (getFormData/validateObject shape)', () => {
-            // This is the shape produced by validateObject and flashed across a
-            // redirect: { address: { zip: '...' } }, NOT { 'address.zip': '...' }.
             const comp = makeComponent(FlatErrorComponent, {
                 errors: { address: { zip: 'Bad ZIP' }, email: 'Bad email' },
             });
@@ -1105,7 +1034,6 @@ describe('Validation', () => {
             const comp = makeComponent(FlatErrorComponent, {
                 errors: { address: { zip: 'Bad ZIP' } },
             });
-            // 'address' is the intermediate object, not an error string.
             expect(getError(comp, 'address')).toBeUndefined();
             expect(hasError(comp, 'address')).toBe(false);
         });

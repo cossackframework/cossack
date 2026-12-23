@@ -13,7 +13,6 @@ const PAGE_SIZE = 20;
 interface AccountRow { id: string; name: string; email: string; status: 'active' | 'disabled'; admin: boolean; sites: string[]; lastSignInAt: number | null; createdAt: number; self: boolean }
 type AccountAction = 'make-admin' | 'remove-admin' | 'suspend' | 'activate' | 'delete';
 
-/** Network → Users: every account as a list table, with the sites it belongs to, network admins and suspension. */
 @Page({ transport: 'http', middlewares: [requireNetworkAdmin()] })
 export default class NetworkUsers extends Cossack {
     @State() rows: AccountRow[] = [];
@@ -21,11 +20,9 @@ export default class NetworkUsers extends Cossack {
     @State() page = 1;
     @State() search = '';
     @State() admins = false;
-    /** All accounts and network admins, for the links above the list. */
     @State() counts = { all: 0, admins: 0 };
     @State() message = '';
     @State() error = '';
-    /** The account waiting for the delete confirmation. */
     @State() pendingDelete: AccountRow | null = null;
 
     head(): HeadValue {
@@ -62,7 +59,6 @@ export default class NetworkUsers extends Cossack {
         }));
     }
 
-    /** Change an account; your own stays as it is, so the network keeps an admin who can act. */
     @Server()
     async change(id: string, action: AccountAction) {
         this.message = '';
@@ -75,7 +71,6 @@ export default class NetworkUsers extends Cossack {
                 await networkAccounts.setNetworkRole(id, action === 'make-admin' ? NETWORK_ADMIN : null);
                 this.message = __('Saved.');
             } else if (action === 'suspend' || action === 'activate') {
-                // Suspension signs the account out of every site.
                 await networkAccounts.setStatus(id, action === 'suspend' ? 'disabled' : 'active');
                 this.message = action === 'suspend' ? __('Suspended and signed out everywhere.') : __('Active again.');
             } else if (action === 'delete') {

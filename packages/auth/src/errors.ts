@@ -18,11 +18,7 @@ const diagnostics = {
 export type AuthErrorCode = keyof typeof diagnostics;
 export type AuthErrorStage = typeof diagnostics[AuthErrorCode][0];
 
-/**
- * Fixed diagnostics without credential values or storage errors. The message and `toJSON()`
- * never hold the exception that caused it. The session middleware's `sessionFailure: 'fail'`
- * keeps that exception as `cause`, for the application's failure handler alone.
- */
+/** The message and `toJSON()` leave out the original exception. Read `cause` for it. */
 export class AuthError extends Error {
     readonly code: AuthErrorCode;
     readonly stage: AuthErrorStage;
@@ -40,7 +36,6 @@ export class AuthError extends Error {
     toJSON() { return { code: this.code, stage: this.stage, message: this.message }; }
 }
 
-/** Keep only the operation stage when application/runtime code throws. */
 export async function authOperation<T>(code: AuthErrorCode, operation: () => T | Promise<T>): Promise<T> {
     try { return await operation(); }
     catch { throw new AuthError(code); }

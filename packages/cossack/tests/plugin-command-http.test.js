@@ -21,7 +21,6 @@ async function project() {
   await fs.writeFile(path.join(root, 'src/plugins/seo/plugin.json'), JSON.stringify({
     name: 'seo', commands: [{ name: 'reindex', description: 'Rebuild the index.', options: {} }],
   }));
-  // Never the developer's own stored logins.
   vi.stubEnv('COSSACK_CONFIG_DIR', path.join(root, '.config'));
   vi.stubEnv('COSSACK_CMS_TOKEN', '');
   vi.stubEnv('COSSACK_CMS_URL', '');
@@ -45,11 +44,9 @@ it('takes --allow-http, like cossack cms commands, for a plain-HTTP development 
   }));
   const found = await findPluginCommand('seo:reindex', root);
 
-  // Without the flag, plain HTTP to another machine is refused before anything is sent.
   expect(await runPluginCommand('seo:reindex', ['--url', 'http://myapp.test'], found)).toBe(1);
   expect(requests).toEqual([]);
 
-  // With it, the flag is the CLI's, not refused as an unknown plugin option.
   expect(await runPluginCommand('seo:reindex', ['--url', 'http://myapp.test', '--allow-http'], found)).toBe(0);
   expect(requests).toEqual([
     'POST http://myapp.test/api/auth/session',
@@ -100,7 +97,6 @@ it('says why a password sign-in was refused: the bot check or required two-step 
 
 it('sends shell credentials to an APP_URL only when --url or COSSACK_CMS_URL confirms it', async () => {
   const root = await project();
-  // A project's .env loaded into the shell (direnv, dotenv --) sets APP_URL there too.
   vi.stubEnv('APP_URL', 'https://elsewhere.example');
   vi.stubEnv('COSSACK_CMS_TOKEN', 'cms_tttttttttttttttt.secret');
   vi.stubEnv('CMS_EMAIL', '');
@@ -117,13 +113,11 @@ it('sends shell credentials to an APP_URL only when --url or COSSACK_CMS_URL con
   expect(await runPluginCommand('seo:reindex', [], found)).toBe(1);
   expect(requests).toEqual([]);
   expect(errors.join('\n')).toMatch(/COSSACK_CMS_TOKEN is not sent to https:\/\/elsewhere\.example.*--url/s);
-  // A shell CMS_PASSWORD is held back the same way.
   vi.stubEnv('COSSACK_CMS_TOKEN', '');
   vi.stubEnv('CMS_EMAIL', 'ada@example.com');
   vi.stubEnv('CMS_PASSWORD', 'long password');
   expect(await runPluginCommand('seo:reindex', [], found)).toBe(1);
   expect(requests).toEqual([]);
-  // COSSACK_CMS_URL confirms an address, and wins over APP_URL.
   vi.stubEnv('CMS_PASSWORD', '');
   vi.stubEnv('COSSACK_CMS_TOKEN', 'cms_tttttttttttttttt.secret');
   vi.stubEnv('COSSACK_CMS_URL', 'https://cms.example');

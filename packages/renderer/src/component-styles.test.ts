@@ -6,8 +6,6 @@ import { collectComponentStyles, renderComponentStyles } from './style-runtime';
 
 const headStyles = (scopeId: string, root: ParentNode = document.head) =>
   root.querySelectorAll(`style[data-cossack-style="${scopeId}"]`);
-// Component updates run in microtasks that may schedule the deferred style
-// release after a first timer; two macrotask turns let both settle.
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const settle = async () => { await nextTask(); await nextTask(); };
 const scopeOf = (clazz: new () => CossackElement) => new clazz()._getStyleScopeId()!;
@@ -67,7 +65,6 @@ describe('component styles on SSR', () => {
       static styles = css`.unused { color: red; }`;
       render() { return 'plain text' as unknown as TemplateResult; }
     }
-    // The projected template belongs to the (unstyled) Page, not to Wrapper.
     class Page extends CossackElement {
       render() { return html`${component(Wrapper, {}, html`<p>projected</p>`)}${component(Text)}`; }
     }
@@ -121,7 +118,6 @@ describe('component styles on the client', () => {
     expect(headStyles(scopeOf(Card))[0]).toBe(style);
 
     render(cards([]), container);
-    // Removal waits for a macrotask, after nested components re-rendered.
     await Promise.resolve();
     expect(headStyles(scopeOf(Card))[0]).toBe(style);
     await settle();
@@ -148,7 +144,6 @@ describe('component styles on the client', () => {
     expect(headStyles(scopeOf(Card))[0]).toBe(ssrCard);
     expect(headStyles(scopeOf(Badge))[0]).toBe(ssrBadge);
 
-    // The adopted elements are counted: the last teardown removes them.
     render(html`<p>next page</p>`, container);
     await settle();
     expect(ssrCard.isConnected).toBe(false);
@@ -178,7 +173,6 @@ describe('component styles on the client', () => {
       }
     });
     observer.observe(document.head, { childList: true });
-    // The next page keeps Card, drops Note and adds Badge.
     render(app(html`${cards(['b', 'c'])}${component(Badge, { label: 'new' } as any)}`), container);
     await settle();
     observer.disconnect();
@@ -204,7 +198,6 @@ describe('component styles on the client', () => {
     const shadowStyle = headStyles(scopeOf(Card), shadow)[0];
     expect(shadow.firstChild).toBe(shadowStyle);
 
-    // Re-rendering the shadow root keeps its style while cards remain.
     render(html`<ol>${component(Card, { label: 'other' } as any)}</ol>`, shadow);
     await settle();
     expect(headStyles(scopeOf(Card), shadow)[0]).toBe(shadowStyle);

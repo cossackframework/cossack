@@ -91,7 +91,6 @@ describe('durable job outbox SQL', () => {
             db.exec('BEGIN'); db.prepare('INSERT INTO orders (id) VALUES (?)').run('lost'); save(db, outbox, keys[0]!, 1000); db.exec('ROLLBACK');
             expect((await outbox.claim({ now: 2000, leaseMs: 1000, limit: 10, keys: [keys[0]!] })).entries).toEqual([]);
             db.exec('BEGIN'); db.prepare('INSERT INTO orders (id) VALUES (?)').run('kept'); save(db, outbox, keys[0]!, 1000, 31_000); db.exec('COMMIT');
-            // The same key saved again changes nothing.
             save(db, outbox, keys[0]!, 5000);
             const claim = await outbox.claim({ now: 2000, leaseMs: 1000, limit: 10, keys: [keys[0]!] });
             expect(claim.entries).toEqual([{ key: keys[0], envelope: envelope('aaaa', keys[0]!), runAt: 31_000 }]);
@@ -110,7 +109,6 @@ describe('durable job outbox SQL', () => {
             expect(second.entries.map(entry => entry.key)).toEqual([keys[1]]);
             expect((await outbox.claim({ now: 4999, leaseMs: 1000, limit: 10 })).entries).toEqual([]);
             expect((await outbox.claim({ now: 4999, leaseMs: 1000, limit: 10, keys })).entries).toEqual([]);
-            // A lease that ended gives the row to the next claimant and fences the old token.
             const third = await outbox.claim({ now: 5000, leaseMs: 1000, limit: 10, before: 2000 });
             expect(third.entries.map(entry => entry.key)).toEqual([keys[2], keys[0]]);
             expect(await outbox.sent([keys[2]!], first.token)).toBe(0);
@@ -137,7 +135,6 @@ describe('durable job outbox SQL', () => {
         try {
             const outbox = createSqlJobOutbox(binding(db));
             save(db, outbox, keys[0]!, 1000);
-            // The oldest row was claimed and its send failed: its lease ends at 3000.
             expect((await outbox.claim({ now: 2000, leaseMs: 1000, limit: 1 })).entries).toHaveLength(1);
             save(db, outbox, keys[1]!, 2500);
             const next = await outbox.claim({ now: 4000, leaseMs: 1000, limit: 1 });

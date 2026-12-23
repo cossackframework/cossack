@@ -1,19 +1,16 @@
-/** Versioned, response-local RPC stream protocol. Each UTF-8 line is one frame. */
+/** One JSON frame on each line. */
 import { isLeavingPage } from './page-exit';
 import { validateRpcTimeout } from './server-method-metadata';
 
 export const RPC_STREAM_CONTENT_TYPE = 'application/x-cossack-rpc+ndjson';
 export const RPC_STREAM_MAX_FRAME_BYTES = 1024 * 1024;
-/** Identifies an action-owned HTTP response rather than an RPC state envelope. */
 export const RPC_NATIVE_RESPONSE_HEADER = 'X-Cossack-Rpc-Response';
 export const RPC_NATIVE_RESPONSE_MAX_BYTES = 1024 * 1024;
 
-/** Optional development evidence is ignored by the production protocol consumer. */
 export type RpcStreamFrame = { developmentTrace?: unknown } & (
     | { v: 1; type: 'yield' | 'done'; requestId: string; state: Record<string, unknown>; value?: unknown; scopeState?: Record<string, unknown> }
     | { v: 1; type: 'error'; requestId: string; code: string; message: string; fieldErrors?: Record<string, unknown> });
 
-/** Stable transport diagnostics. Application failures reject the RPC call. */
 export class RpcError extends Error {
     readonly code: string;
     readonly requestId?: string;
@@ -30,15 +27,13 @@ export class RpcError extends Error {
     }
 }
 
-/** Failures whose diagnostics cannot establish whether server writes finished. */
+/** True when the server can have done the work, although the call failed. */
 export function isUncertainRpcError(error: unknown): error is RpcError {
     if (!(error instanceof RpcError)) return false;
     if (['COSSACK_RPC_NETWORK_FAILED', 'COSSACK_RPC_TRANSPORT_CLOSED', 'COSSACK_RPC_TIMEOUT',
         'COSSACK_RPC_CANCELLED', 'COSSACK_RPC_RESPONSE_INVALID', 'COSSACK_RPC_RESPONSE_TOO_LARGE',
         'COSSACK_RPC_STREAM_INVALID', 'COSSACK_RPC_STREAM_TOO_LARGE', 'COSSACK_RPC_STREAM_TRUNCATED',
         'COSSACK_RPC_BUFFER_EXCEEDED', 'COSSACK_RPC_INTERNAL_ERROR'].includes(error.code)) return true;
-    // Pre-dispatch serialization and send errors have no correlated server
-    // reply. A server-side serialization failure can follow a committed write.
     if (error.code === 'COSSACK_RPC_SERIALIZATION_FAILED') return error.requestId !== undefined || (error.status ?? 0) >= 500;
     return error.code === 'COSSACK_RPC_FAILED' && (error.status ?? 0) >= 500;
 }
@@ -53,7 +48,6 @@ function parseFrame(bytes: Uint8Array): RpcStreamFrame {
     return validateRpcFrame(frame);
 }
 
-/** Validate the same correlated protocol on HTTP and WebSocket transports. */
 export function validateRpcFrame(frame: any): RpcStreamFrame {
     if (!frame || typeof frame !== 'object' || Array.isArray(frame) || frame.v !== 1 ||
         typeof frame.requestId !== 'string' || !frame.requestId.trim() ||
@@ -69,7 +63,6 @@ export function validateRpcFrame(frame: any): RpcStreamFrame {
     return frame;
 }
 
-/** Incremental byte-bounded parsing, independent of network chunk boundaries. */
 export async function* readRpcStream(
     response: Response,
     signal?: AbortSignal,
@@ -96,7 +89,6 @@ export async function* readRpcStream(
             grown.set(buffer.subarray(0, size));
             buffer = grown;
         }
-        // A single bounded buffer also bounds overhead for one-byte network chunks.
         buffer.set(part, size);
         size = nextSize;
     };
@@ -130,8 +122,7 @@ export async function* readRpcStream(
         }
         if (size) throw new RpcError('COSSACK_RPC_STREAM_TRUNCATED', 'RPC stream ended inside a frame.', { requestId });
         if (!terminal) throw new RpcError('COSSACK_RPC_STREAM_TRUNCATED', 'RPC stream ended without a result.', { requestId });
-        // Consumers return on done/error. Withhold that frame until EOF so
-        // trailing data or a body failure cannot masquerade as completion.
+        // Hold the last frame until the body ends, because the body can still fail.
         yield completion!;
     } catch (cause) {
         if (cause instanceof RpcError) throw new RpcError(cause.code, cause.message,
@@ -140,18 +131,12 @@ export async function* readRpcStream(
             'RPC stream failed. The server outcome is unknown and is never retried.', { cause, requestId });
     } finally {
         signal?.removeEventListener('abort', cancelReader);
-        // Cancellation hooks may ignore abort or never settle. Do not retain the
-        // reader lock and local call lifetime while waiting for producer cleanup.
+        // Do not wait, because `cancel()` can stay pending.
         void reader.cancel().catch(() => {});
         reader.releaseLock();
     }
 }
 
-/**
- * Finish the native body before completing a call, preserving deadlines and
- * request cleanup even for unobserved calls. The returned local Response has
- * a readable body; it is not the server's Response instance or a live stream.
- */
 export async function readRpcNativeResponse(response: Response, signal?: AbortSignal): Promise<Response> {
     const requestId = response.headers.get('X-Cossack-Request-Id') ?? undefined;
     if (signal?.aborted) {
@@ -180,13 +165,10 @@ export async function readRpcNativeResponse(response: Response, signal?: AbortSi
             }
             buffer.set(next.value, size - next.value.byteLength);
         }
-        // Some browser/runtime bridges expose an empty stream for bodyless HTTP
-        // statuses. A locally constructed Response must still have a null body.
+        // These statuses need a null body, but some runtimes give an empty stream.
         return new Response(size === 0 && [204, 205, 304].includes(response.status) ? null : buffer.slice(0, size), response);
     } finally {
         signal?.removeEventListener('abort', abort);
-        // Producer cleanup cannot hold local failure settlement or the reader
-        // lock indefinitely. Observe rejection without waiting for the hook.
         void reader.cancel().catch(() => {});
         reader.releaseLock();
     }
@@ -198,9 +180,6 @@ export interface RpcCall<Result = unknown, Yield = unknown> extends PromiseLike<
     cancel(): Promise<void>;
 }
 
-// Successful HTTP control-flow bodies resolve to a local buffered Response;
-// redirects resolve to undefined. Native Responses cannot be stream values.
-/** The JSON representation of a server value, without native prototypes. */
 export type RpcSerialized<T> = 0 extends (1 & T) ? any
     : T extends string | number | boolean | null | undefined | void ? T
     : T extends symbol | bigint ? never
@@ -228,7 +207,6 @@ type RpcSerializedOptionalHook<T> = 'toJSON' extends keyof T
 type RpcClientValue<T> = T extends Response ? Response | undefined : RpcSerialized<T>;
 type RpcTerminal<T> = RpcClientValue<Awaited<T>>;
 
-/** Final client result inferred from an authored server method's return type. */
 export type RpcResult<T> = T extends RpcCall<infer Result, any> ? RpcTerminal<Result>
     : T extends PromiseLike<infer Value> ? RpcResult<Value>
     : T extends AsyncIterable<unknown> & AsyncIterator<unknown, infer Result, any> ? RpcSerialized<Awaited<Result>>
@@ -236,7 +214,6 @@ export type RpcResult<T> = T extends RpcCall<infer Result, any> ? RpcTerminal<Re
     : T extends Response ? Response | undefined
     : RpcSerialized<T>;
 
-/** Client stream values; ordinary server methods have no yielded values. */
 export type RpcYield<T> = T extends RpcCall<any, infer Yield> ? RpcSerialized<Yield>
     : T extends PromiseLike<infer Value> ? RpcYield<Value>
     : T extends AsyncIterable<infer Yield> ? RpcSerialized<Awaited<Yield>>
@@ -247,9 +224,8 @@ type RpcCallControl = { setTimeout?: (timeoutMs: number) => void; addSignal: (si
 const rpcCallControls = new WeakMap<object, RpcCallControl>();
 
 export interface RpcCallOptions {
-    /** Override the method's default client deadline for this one call. */
+    /** Milliseconds, for this call only. */
     timeout?: number;
-    /** Cancel this call when the owning client operation is aborted. */
     signal?: AbortSignal;
 }
 
@@ -262,14 +238,7 @@ function validateRpcSignal(value: unknown): asserts value is AbortSignal | undef
     }
 }
 
-/**
- * View a browser server-method call with its inferred RPC result/yield types.
- * TypeScript decorators cannot change the authored method signature. This
- * helper exposes the proxy contract to the editor without wrapping the call or
- * relying on Vite's signature rewrite. Pass a factory with options to validate
- * call deadlines before dispatch: `rpc$(() => this.save(), { timeout: 500 })`.
- * Use synchronously in client code, before awaiting or iterating.
- */
+/** Gives the type of a server call as the browser sees it. Call it before any `await`. */
 export function rpc$<ServerReturn>(call: ServerReturn): RpcCall<RpcResult<ServerReturn>, RpcYield<ServerReturn>>;
 export function rpc$<Factory extends () => unknown>(
     factory: Factory,
@@ -302,12 +271,6 @@ export function rpc$<ServerReturn>(
     return call as unknown as RpcCall<RpcResult<ServerReturn>, RpcYield<ServerReturn>>;
 }
 
-/**
- * Locate the first RPC-unsupported value in a tree and describe it by path:
- * functions, symbols, bigints, cyclic structures, and weak collections cannot
- * cross the RPC boundary. Returns null when the value is transportable.
- * Paths use dot/bracket notation from the root (e.g. `items[2].onChange`).
- */
 export function describeUnsupportedValue(
     value: unknown,
     path = '',
@@ -318,7 +281,6 @@ export function describeUnsupportedValue(
     catch (error) { if (error instanceof UnsupportedRpcValue) return error.description; throw error; }
 }
 
-/** Inspect known data properties without running serialization hooks or getters. */
 export function describeUnsupportedStateValue(value: unknown, path = 'state'): string | null {
     try {
         snapshotValue(value, path, new WeakSet(), { inspection: { remaining: 10000 } }, 0, '', true);
@@ -337,7 +299,6 @@ type SnapshotOptions = {
     inspection?: { remaining: number };
 };
 
-/** Find a property descriptor without invoking its getter. */
 function inheritedDescriptor(value: object, key: PropertyKey): PropertyDescriptor | undefined {
     let depth = 0;
     for (let current: object | null = value; current; current = Object.getPrototypeOf(current)) {
@@ -348,7 +309,6 @@ function inheritedDescriptor(value: object, key: PropertyKey): PropertyDescripto
     return undefined;
 }
 
-/** Snapshot once, then stringify this plain value; never evaluate toJSON twice. */
 export function snapshotRpcValue(value: unknown, path = '', options: { handled?: (value: object) => boolean } = {}): unknown {
     try { return snapshotValue(value, path, new WeakSet(), { handled: options.handled }, 0, '', true); }
     catch (cause) {
@@ -358,7 +318,6 @@ export function snapshotRpcValue(value: unknown, path = '', options: { handled?:
     }
 }
 
-/** Values use a root JSON key on every transport, independent of its envelope. */
 export function snapshotRpcFrame(frame: RpcStreamFrame): unknown {
     if (frame.type === 'error') return snapshotRpcValue(frame);
     const metadata = snapshotRpcValue({ ...frame, value: undefined, state: undefined, scopeState: undefined }) as Record<string, unknown>;
@@ -395,7 +354,6 @@ function snapshotValue(value: unknown, path: string, seen: WeakSet<object>,
         let toJSON: unknown;
         if (options.inspection && applyToJSON) {
             const descriptor = inheritedDescriptor(object, 'toJSON');
-            // A custom representation or getter is unknown until the real serializer runs.
             if (descriptor && (!('value' in descriptor) || typeof descriptor.value === 'function')) return undefined;
         }
         try { toJSON = applyToJSON && !options.inspection ? object.toJSON : undefined; }
@@ -405,8 +363,7 @@ function snapshotValue(value: unknown, path: string, seen: WeakSet<object>,
             try { representation = toJSON.call(value, key); }
             catch { return fail('toJSON failed'); }
             if (representation === value) seen.delete(object);
-            // JSON invokes this value's hook once, not a second hook on its
-            // returned representation. Nested properties get their own hooks.
+            // `toJSON()` runs once for a value, as in `JSON.stringify`.
             return snapshotValue(representation, path, seen, options, depth + 1, key, false);
         }
         if (Array.isArray(value)) {
@@ -434,8 +391,7 @@ function snapshotValue(value: unknown, path: string, seen: WeakSet<object>,
         try { tag = Object.prototype.toString.call(value); }
         catch { return fail('object tag access failed'); }
         if (tag !== '[object Object]') return fail('native object');
-        // Data/model instances cross as own enumerable fields, never methods
-        // or prototypes. A null prototype also preserves an own __proto__ key.
+        // A null prototype also keeps an own `__proto__` key.
         const result = Object.create(null) as Record<string, unknown>;
         let keys: string[];
         try { keys = Object.keys(object); }
@@ -458,10 +414,8 @@ function snapshotValue(value: unknown, path: string, seen: WeakSet<object>,
     } finally { seen.delete(object); }
 }
 
-/** Minimal structural socket used by the correlated WebSocket RPC protocol. */
 export type RpcSocket = { readyState?: number; send: (data: string) => void };
 
-/** Send one correlated RPC frame over a client socket when it is open. */
 export function sendRpcFrame(client: unknown, frame: RpcStreamFrame, development?: (type: RpcStreamFrame['type']) => string | undefined): void {
     const socket = client as RpcSocket | null | undefined;
     if (socket && socket.readyState === 1) {
@@ -473,8 +427,6 @@ export function sendRpcFrame(client: unknown, frame: RpcStreamFrame, development
         if (new TextEncoder().encode(serialized).length > RPC_STREAM_MAX_FRAME_BYTES) {
             throw new RpcError('COSSACK_RPC_STREAM_TOO_LARGE', 'RPC frame exceeds the byte limit.', { requestId: frame.requestId });
         }
-        // Evidence never changes application serialization or turns an otherwise
-        // valid frame into an oversized failure. Snapshot application values once.
         if (import.meta.env?.DEV && development) {
             const evidence = development(frame.type);
             if (evidence) {
@@ -482,23 +434,17 @@ export function sendRpcFrame(client: unknown, frame: RpcStreamFrame, development
                 if (new TextEncoder().encode(withEvidence).length <= RPC_STREAM_MAX_FRAME_BYTES) serialized = withEvidence;
             }
         }
-        try { socket.send(serialized); } catch { /* the socket died mid-send */ }
+        try { socket.send(serialized); } catch { }
     }
 }
 
-/** Per-socket cancellation hooks for request-scoped WebSocket calls. */
 export function rpcCancellations(client: unknown): Map<string, () => void> {
     const socket = client as { __cossack_rpc_cancellations?: Map<string, () => void> } | null | undefined;
     if (!socket || typeof socket !== 'object') return new Map();
     return socket.__cossack_rpc_cancellations ??= new Map();
 }
 
-/**
- * One operation, one response, one iterator. Await drains the stream and returns
- * its final result. Iteration yields values with backpressure. A discarded call
- * drains automatically so event-handler calls still execute and clean up.
- * An optional cancellation signal closes paused consumers with the supplied error.
- */
+/** Await it for the result, or iterate it for the streamed values. */
 export function createRpcCall<Result, Yield>(
     operation: AsyncGenerator<Yield, Result>,
     abort: () => void,
@@ -506,7 +452,6 @@ export function createRpcCall<Result, Yield>(
     getRequestId?: () => string | undefined,
     cancellation?: { signal: AbortSignal; error: () => RpcError; setTimeout?: (timeoutMs: number) => void },
 ): RpcCall<Result, Yield> {
-    // A call cut off by leaving the page is no failure to report.
     const report = onUnobservedError;
     if (report) onUnobservedError = error => {
         if (error instanceof RpcError && error.code === 'COSSACK_RPC_CANCELLED' && isLeavingPage()) return;
@@ -515,7 +460,6 @@ export function createRpcCall<Result, Yield>(
     let resolve!: (value: Result) => void;
     let reject!: (error: unknown) => void;
     const completion = new Promise<Result>((yes, no) => { resolve = yes; reject = no; });
-    // Observe internally without swallowing rejections returned to callers.
     void completion.catch(() => {});
     let mode: 'promise' | 'iterator' | undefined;
     let settled = false;
@@ -539,7 +483,6 @@ export function createRpcCall<Result, Yield>(
     const next = (): Promise<IteratorResult<Yield, Result>> => {
         const pending = queue.then(async () => {
             if (settled) {
-                // A paused iterator must observe the deadline instead of silently ending.
                 if (interruption && !interruptionDelivered) { interruptionDelivered = true; throw interruption; }
                 return { done: true as const, value: undefined as Result };
             }
@@ -563,7 +506,7 @@ export function createRpcCall<Result, Yield>(
         if (mode) return;
         mode = 'promise';
         void (async () => {
-            try { while (!(await next()).done) { /* apply state and drain yields */ } }
+            try { while (!(await next()).done) { } }
             catch (error) { if (!observed) onUnobservedError?.(error); }
         })();
     };
@@ -576,10 +519,9 @@ export function createRpcCall<Result, Yield>(
         reject(interruption);
         let closed!: () => void, failed!: (error: unknown) => void;
         closing = new Promise<void>((resolve, reject) => { closed = resolve; failed = reject; });
-        // Install the latch before abort: transport callbacks can reenter cancel.
+        // Set this before the abort, because an abort listener can cancel again.
         let abortFailure: unknown, abortFailed = false;
         try { abort(); } catch (error) { abortFailed = true; abortFailure = error; }
-        // Closing a parked generator runs its finally blocks without another consumer pull.
         void queue.then(() => operation.return(undefined as Result)).then(() => {
             if (abortFailed) failed(abortFailure); else closed();
         }, failed);

@@ -16,7 +16,6 @@ it('turns a request the browser cuts off while the page leaves into a cancellati
     expect(isLeavingPage()).toBe(true);
     await expect(awaitRpcResponse(Promise.reject(new TypeError('Failed to fetch')), new AbortController().signal, () => 'r2'))
         .rejects.toMatchObject({ code: 'COSSACK_RPC_CANCELLED', requestId: 'r2' });
-    // Restored from the back/forward cache: failures count again.
     window.dispatchEvent(new Event('pageshow'));
     expect(isLeavingPage()).toBe(false);
 });

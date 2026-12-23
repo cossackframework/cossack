@@ -13,7 +13,6 @@ type Predicate<T extends object> =
   | SQLFragment
   | ((expressions: ExpressionBuilder<T>) => SQLFragment);
 
-/** True when a structured predicate has no conditions, so it would match every row. */
 export function matchesEveryRow(predicate: unknown): boolean {
   if (predicate === undefined || predicate === null) return true;
   if (predicate instanceof SQLFragment) return false;
@@ -21,7 +20,6 @@ export function matchesEveryRow(predicate: unknown): boolean {
   return typeof predicate === "object" && Object.keys(predicate).length === 0;
 }
 
-/** Text for a validated LIMIT/OFFSET value; refuses anything but a safe non-negative integer. */
 function integerLiteral(value: number): string {
   if (!Number.isSafeInteger(value) || value < 0) throw new ConfigurationError("Pagination requires a non-negative integer.");
   return String(value);
@@ -34,11 +32,6 @@ interface JoinClause {
   readonly on: SQLFragment;
 }
 
-/**
- * Columns a query loads when it does not name its own selection. `select: false`
- * columns are omitted, except primary, version and owned relation join columns,
- * which identity, optimistic locking and relation loading depend on.
- */
 export function defaultSelectColumns(metadata: EntityMetadata): readonly ColumnMetadata[] {
   const required = new Set<string>();
   for (const relation of metadata.relations) {
@@ -51,7 +44,6 @@ export function defaultSelectColumns(metadata: EntityMetadata): readonly ColumnM
 
 export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
   private selections: SQLFragment[] = [];
-  /** Entity properties named by select()/addSelect(); undefined for default or raw selections. */
   private selectedProperties: string[] | undefined;
   private predicate?: SQLFragment;
   private joins: JoinClause[] = [];
@@ -77,10 +69,7 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
     return this as unknown as SelectQueryBuilder<T, Pick<EntityShape<T>, K>>;
   }
 
-  /**
-   * Adds properties to the current selection. Without a prior select(), this
-   * extends the default columns, so it is the way to load `select: false` columns.
-   */
+  /** Adds to the default columns. Use it to load `select: false` columns. */
   addSelect(...properties: readonly (keyof EntityShape<T> & string)[]): this {
     if (this.selections.length && !this.selectedProperties) {
       this.selections = [...this.selections, ...properties.map((property) => this.expression().column(property))];
@@ -101,10 +90,6 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
 
   distinct(value = true): this { this.distinctValue = value; return this; }
 
-  /**
-   * Include soft-deleted rows. An entity with a `@DeleteDateColumn` hides rows whose
-   * delete date is set unless a query asks for them.
-   */
   withDeleted(value = true): this { this.includeDeleted = value; return this; }
 
   where(predicate: Predicate<T>): this {
@@ -192,8 +177,6 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
     if (predicate) nodes.push({ kind: "text", value: " WHERE " }, { kind: "fragment", value: predicate });
     if (this.groups.length) nodes.push({ kind: "text", value: " GROUP BY " }, { kind: "fragment", value: sql.join(this.groups) });
     const paginated = this.limitValue !== undefined || this.offsetValue !== undefined;
-    // Plain column selections can be ordered by the primary key without
-    // selecting it (no DISTINCT or GROUP BY here), so they paginate like entities.
     const entityRows = !this.selections.length || this.selectedProperties !== undefined;
     const simple = !this.joins.length && !this.groups.length && !this.distinctValue && entityRows;
     if (paginated && !simple && !this.aggregateMode && !this.orders.length) {
@@ -216,9 +199,7 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
       });
       nodes.push({ kind: "text", value: " ORDER BY " }, { kind: "fragment", value: new SQLFragment(orderNodes) });
     }
-    // LIMIT and OFFSET are inlined: limit() and offset() only accept safe
-    // non-negative integers. The Node MySQL driver binds JavaScript numbers as DOUBLE, and
-    // MySQL 8.0.22+ rejects a DOUBLE LIMIT in a prepared statement.
+    // MySQL 8.0.22+ rejects a bound LIMIT, because the driver sends numbers as DOUBLE.
     if (this.limitValue !== undefined) nodes.push({ kind: "text", value: ` LIMIT ${integerLiteral(this.limitValue)}` });
     if (this.offsetValue !== undefined && this.limitValue === undefined) {
       if (this.orm.driver.dialect === "mysql") nodes.push({ kind: "text", value: " LIMIT 18446744073709551615" });
@@ -228,7 +209,6 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
     return new SQLFragment(nodes);
   }
 
-  /** The WHERE predicate plus the soft-delete guard, unless withDeleted() lifted it. */
   private effectivePredicate(): SQLFragment | undefined {
     const deleteDate = this.includeDeleted ? undefined : this.metadata.columns.find((column) => column.deleteDate);
     if (!deleteDate) return this.predicate;
@@ -243,7 +223,6 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
   async getMany(): Promise<readonly T[]> {
     const rows = await this.getRawMany() as readonly Record<string, unknown>[];
     const entities: T[] = [];
-    // Hydrate in order so `@AfterLoad` hooks finish (or throw) before entities are returned.
     for (const row of rows) entities.push(await this.orm.hydrate<T>(this.metadata, row));
     return entities;
   }
@@ -377,8 +356,6 @@ export class MutationQueryBuilder<T extends BaseEntity> {
     }
     const rows = this.values ?? [];
     if (rows.length === 0) throw new ConfigurationError(`${this.kind} requires at least one value object.`);
-    // A document has no field for a value that is not set, so an insert names only the fields
-    // some row gives. (A null under an indexed nested path is refused by RomeDB.)
     const document = this.metadata.model === "document" && this.kind !== "update";
     const properties = [...new Set(rows.flatMap((row) => document
       ? Object.keys(row).filter((key) => (row as Record<string, unknown>)[key] !== null && (row as Record<string, unknown>)[key] !== undefined)
@@ -398,7 +375,6 @@ export class MutationQueryBuilder<T extends BaseEntity> {
       if (this.kind !== "insert") throw new ConfigurationError(`${this.kind} requires at least one column value.`);
       return this.defaultValuesInsert(rows.length);
     }
-    // An upsert inserts every given column but only overwrites updatable ones on conflict.
     const updatable = columns.filter((column) => column.update);
     if (this.kind === "insert" || this.kind === "upsert") {
       const nodes: SQLNode[] = [
@@ -496,7 +472,6 @@ export class MutationQueryBuilder<T extends BaseEntity> {
     const rows = this.values ?? [];
     if (this.kind === "insert" && rows.length > 1 && this.orm.driver.dialect !== "mysql" &&
       rows.every((row) => Object.keys(row).length === 0)) {
-      // SQLite and PostgreSQL insert all-default rows with one DEFAULT VALUES statement each.
       const results: QueryResult<Row>[] = [];
       for (let index = 0; index < rows.length; index++) {
         results.push(await this.orm.executeFragment<Row>(this.defaultValuesInsert(1), "insert"));
@@ -510,7 +485,6 @@ export class MutationQueryBuilder<T extends BaseEntity> {
     return this.orm.executeFragment<Row>(this.toSQL(), this.kind === "upsert" ? "insert" : this.kind);
   }
 
-  /** `INSERT ... DEFAULT VALUES` (SQLite, PostgreSQL) or `INSERT ... () VALUES ()` (MySQL). */
   private defaultValuesInsert(count: number): SQLFragment {
     const nodes: SQLNode[] = [
       { kind: "text", value: "INSERT INTO " },
@@ -519,7 +493,6 @@ export class MutationQueryBuilder<T extends BaseEntity> {
     if (this.orm.driver.dialect === "mysql") {
       nodes.push({ kind: "text", value: ` () VALUES ${Array.from({ length: count }, () => "()").join(", ")}` });
     } else if (this.metadata.model === "document") {
-      // A document table takes no DEFAULT VALUES: an empty document gets a generated id.
       if (count !== 1) throw new ConfigurationError("Inserting several empty documents needs one statement per document; use execute().");
       nodes.push({ kind: "text", value: " DOCUMENT " }, { kind: "value", value: {} as never });
     } else {

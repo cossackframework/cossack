@@ -7,11 +7,6 @@ import { RpcError } from '../src/shared/rpc-stream';
 
 afterEach(() => vi.restoreAllMocks());
 
-/**
- * The applier before it was merged into one pass: advance published fields,
- * collect applicable fields, apply, then advance the request snapshot. Kept
- * here as the reference the single pass must match.
- */
 function referenceApplier(component: any, requestState: Record<string, any>, call: OptimisticCall) {
     const cursors = new WeakMap<object, number>();
     const transportForm = (value: unknown, key: string) => {
@@ -66,9 +61,7 @@ type Scenario = {
     frames: Record<string, unknown>[];
     published?: Record<string, string>;
     fields?: string[];
-    /** Values a setter stores instead of the frame value, by key. */
     stores?: Record<string, () => unknown>;
-    /** Keys whose setter throws. */
     throws?: string[];
 };
 
@@ -163,8 +156,6 @@ describe('createStateApplier single pass', () => {
         const apply = createStateApplier(component, snapshotTransportState(value(0)), call);
         const stringify = vi.spyOn(JSON, 'stringify');
         apply(value(1));
-        // Per field: the live value and the request snapshot, each once. Before
-        // the merge each field was stringified six times across three walks.
         expect(stringify).toHaveBeenCalledTimes(2 * keys.length);
         expect(component.field3).toEqual({ seed: 1, rows: [{ id: 1, tags: ['a'] }] });
     });

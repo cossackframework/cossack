@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createTurnstileVerifier, TurnstileConfigurationError } from '../src/turnstile';
-import { validateObject } from '../../core/src/shared/validation';
+import { validateObject } from '@cossackframework/core';
 const options = { secret: 'PRIVATE_SECRET', expectedHostname: 'forms.example.test', expectedAction: 'submit' };
 const ok = () => Response.json({ success: true, hostname: options.expectedHostname, action: options.expectedAction });
 const fetcher = (fn: (...args: any[]) => any) => vi.fn(fn) as unknown as typeof fetch;
@@ -34,7 +34,6 @@ describe('server Turnstile verification', () => {
   ])('blocks protected mutations after provider rejection or wrong context', async payload => {
     let mutations = 0;
     const verifier = createTurnstileVerifier({ ...options, fetch: fetcher(() => Response.json(payload)) });
-    // A forged client success flag never replaces Siteverify.
     const submission = { token: 'PRIVATE_TOKEN', success: true };
     const result = await verifier.verify(submission);
     if (result.success) mutations++;

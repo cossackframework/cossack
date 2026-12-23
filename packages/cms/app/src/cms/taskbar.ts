@@ -1,13 +1,3 @@
-/**
- * The taskbar signed-in users see along the bottom of every site page, as WordPress's toolbar
- * sits along the top: the site's logo opens the dashboard's navigation, the middle holds what
- * the current page offers (editing the entry, its SEO, managing its collection), then plugins'
- * links, a New menu and the user's menu. An entry its editor may change offers Live Edit (in place,
- * at `?edit`) and Edit (the dashboard's editor). Desktop and tablet only; the site editor's own bar
- * takes over in edit mode. The site layout renders it from a `server$` resource that
- * `site-taskbar.ts` builds; pages describe themselves through `c.set('cms.taskbar', …)`.
- * Client-safe: visitors never get it, signed-in users' pages ship it.
- */
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Avatar, DropdownMenu, Icon, Popover } from '@cossackframework/ui';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
@@ -15,54 +5,38 @@ import type { SeoView } from './seo-head';
 import { icon } from './icons';
 import { initials, STATUS_LABELS } from './ui';
 
-/** What a page tells the taskbar about itself, in its `init()`, before the layout renders. */
+/** Set this in the page's `init()`, before the layout renders. */
 export interface TaskbarPage {
-    /** The entry shown, when the user may edit it; `inPlace` when the page opens its editor on `?edit`. */
     entry?: { collection: string; id: string; status: string; dashboard: string; inPlace: boolean } | null;
-    /** No entry of theirs, but the user may change the theme's areas: `?edit` opens the frame alone. */
     frame?: boolean;
-    /** What engines see on the page, for the SEO inspector. */
     seo?: SeoView | null;
 }
 
 declare module 'hono' {
     interface ContextVariableMap {
-        /** The page's context for the site taskbar, set by a site page's `init()`. */
         'cms.taskbar': TaskbarPage | undefined;
     }
 }
 
 export interface TaskbarLink { label: string; href: string; icon?: IconEntry }
 
-/** The taskbar's view, built on the server for the signed-in user and the page they are on. */
 export interface TaskbarView {
-    /** `logoOnly`: the site set its own logo, which shows without the title. */
     site: { title: string; logo: string; logoOnly: boolean };
-    /** The start menu: Dashboard, then the user's navigation modules. */
     start: TaskbarLink[];
-    /** The current page's tools: the entry's status, the in-place editor's address, and links. */
     context: { status: string | null; edit: string | null; links: TaskbarLink[] };
-    /** The New menu: an entry of every collection the user may create, and uploads. */
     create: TaskbarLink[];
-    /** Links active plugins add through `ui.slots['site.taskbar']`. */
     plugins: TaskbarLink[];
     seo: SeoView | null;
     user: { name: string; email: string; avatar: string | null; links: TaskbarLink[] };
 }
 
 const ITEM = 'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground no-underline hover:bg-muted hover:text-foreground [&_svg]:size-4';
-/**
- * Hidden while the page's editor is open: the bar keeps its first item (the start menu) and its
- * last (the user), and the editor's own controls take the middle (`SiteEditor.bar`, placed
- * between `[data-taskbar-start]` and `[data-taskbar-end]`). Leaving edit mode shows them again.
- */
 const EDITING = '[body:has([data-site-editing])_&]:hidden';
 const SEPARATOR = html`<span aria-hidden="true" class="mx-1 h-5 w-px bg-border"></span>`;
 
 const menuLink = (link: TaskbarLink) => html`<a role="menuitem" tabindex="-1" href=${link.href} class="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-sm text-foreground no-underline hover:bg-muted">
     ${link.icon ? html`<span class="inline-flex text-muted-foreground [&_svg]:size-4">${component(Icon, { entry: link.icon, size: 16 })}</span>` : null}<span class="min-w-0 truncate">${__(link.label)}</span></a>`;
 
-/** The entry's status as underlined text in the status's color, quieter than a badge on the bar. */
 const STATUS_LINE: Record<string, string> = { published: 'decoration-emerald-500', scheduled: 'decoration-sky-500', pending: 'decoration-amber-500', draft: 'decoration-muted-foreground/60', trash: 'decoration-destructive' };
 const statusText = (status: string) => STATUS_LABELS[status] ? html`<span data-taskbar-status=${status} class=${`inline-flex h-8 items-center px-2 text-xs font-medium text-muted-foreground underline decoration-2 underline-offset-[5px] ${STATUS_LINE[status] ?? ''}`}>${__(STATUS_LABELS[status]!)}</span>` : null;
 
@@ -113,10 +87,9 @@ export function taskbar(view: TaskbarView, handlers: { logout(): void; error?: s
     </nav>`;
 }
 
-/** What engines see on this page: the resolved title, description, robots, canonical and the structured data types. */
 function seoInspector(seo: SeoView): TemplateResult {
     let types: string[] = [];
-    try { types = ((JSON.parse(seo.jsonLd) as { '@graph'?: { '@type'?: string }[] })['@graph'] ?? []).map(node => node['@type'] ?? '').filter(Boolean); } catch { /* no graph */ }
+    try { types = ((JSON.parse(seo.jsonLd) as { '@graph'?: { '@type'?: string }[] })['@graph'] ?? []).map(node => node['@type'] ?? '').filter(Boolean); } catch { }
     const row = (label: string, value: string) => value ? html`<div class="grid grid-cols-[6rem_minmax(0,1fr)] gap-2"><dt class="text-muted-foreground">${label}</dt><dd class="min-w-0 break-words text-foreground">${value}</dd></div>` : null;
     return component(Popover, {
         id: 'cms-taskbar-seo', side: 'top', align: 'start', class: ITEM,

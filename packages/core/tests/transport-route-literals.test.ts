@@ -5,20 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { RESERVED_TRANSPORT_PATHS, TRANSPORT_ROUTES, isTransportPath, transportPath } from '../src/shared/transport-routes';
 
-/**
- * The transport endpoints live in one module. Package code that spells a
- * transport path itself can drift from the router (a renamed endpoint would
- * leave a proxy, middleware or the Node upgrade listener behind), so source
- * code imports `TRANSPORT_ROUTES`, `isTransportPath` or `transportPath`.
- * Docs, tests and comments may still name the paths.
- */
 const packagesRoot = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../..');
 const SHARED_MODULE = path.join('core', 'src', 'shared', 'transport-routes.ts');
 const SOURCE_ROOTS = ['src', 'bin', path.join('template', 'src')];
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'tests', 'test', '__tests__', 'e2e', 'fixtures', '.cossack', '.wrangler']);
 
-/** A quoted transport path: `/crpc` or `/upload` exactly, or anything below `/sse/` or `/ws/`. */
 const LITERAL = /(['"`])\/(?:(?:crpc|upload)(?=['"`?#/]|\$\{)|(?:sse|ws)(?=[/'"`]))/;
 
 function stripComments(source: string): string {

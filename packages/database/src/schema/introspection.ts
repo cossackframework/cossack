@@ -74,10 +74,6 @@ const IDENTIFIER = /"(?:[^"]|"")+"|`(?:[^`]|``)+`|\[[^\]]+\]|[A-Za-z_][\w$]*/.so
 const LITERAL = /(?:_\w+)?'(?:[^'\\]|''|\\.)*'/.source;
 const LITERAL_LIST = `${LITERAL}(?:\\s*,\\s*${LITERAL})*`;
 
-/**
- * Finds the enum checks the ORM's own DDL emits, `CHECK ("column" IN ('a', 'b'))`,
- * in a SQLite `CREATE TABLE` statement or a MySQL check clause.
- */
 function enumChecks(definition: string): Map<string, string[]> {
   const result = new Map<string, string[]>();
   const pattern = new RegExp(String.raw`CHECK\s*\(\s*(${IDENTIFIER})\s+IN\s*\(\s*(${LITERAL_LIST})\s*\)\s*\)`, "gi");
@@ -85,7 +81,6 @@ function enumChecks(definition: string): Map<string, string[]> {
   return result;
 }
 
-/** Recognizes PostgreSQL's rendering of the ORM's enum check; other checks return undefined. */
 function postgresEnumCheck(definition: string): { column: string; values: string[] } | undefined {
   const cast = String.raw`(?:::[\w\s"]+(?:\[\])?)?`;
   const column = String.raw`\(*\s*(${IDENTIFIER})\s*\)?${cast}\s*`;
@@ -106,14 +101,12 @@ function postgresIndexColumn(value: string): string | undefined {
 
 export interface SQLiteTableCatalog {
   readonly name: string;
-  /** The table's CREATE TABLE text, read for enum CHECK constraints. */
   readonly sql: string;
   readonly columns: readonly { name: string; type: string; notnull: number | boolean; dflt_value: unknown; pk: number | boolean }[];
   readonly indexes: readonly { name: string; columns: readonly string[]; unique: boolean; origin?: string }[];
   readonly foreignKeys: readonly { table: string; from: string; to: string; on_delete?: "CASCADE" | "SET NULL" | "RESTRICT" | "NO ACTION" }[];
 }
 
-/** One table of a SQLite-dialect catalog as an entity schema, from rows shaped like SQLite's PRAGMA results. */
 export function sqliteEntitySchema(table: SQLiteTableCatalog): EntitySchema {
     const indexes = table.indexes
       .filter((index) => !index.name.startsWith("sqlite_autoindex_"))
@@ -130,10 +123,8 @@ export function sqliteEntitySchema(table: SQLiteTableCatalog): EntitySchema {
         databaseType: column.type,
         nullable: !column.notnull && !column.pk,
         primary: Boolean(column.pk),
-        // Only a single-column `INTEGER PRIMARY KEY` is a rowid alias that SQLite fills in.
+        // Only a single `INTEGER PRIMARY KEY` column is a rowid alias that SQLite fills.
         generated: column.pk && primaryCount === 1 && column.type.trim().toLowerCase() === "integer" ? "increment" : false,
-        // Only UNIQUE constraints (origin "u") make a column unique; explicit
-        // CREATE UNIQUE INDEX statements stay in `indexes`.
         unique: table.indexes.some((index) =>
           index.unique &&
           index.origin === "u" &&
@@ -176,8 +167,7 @@ export async function introspectSQLite(
   options: { readonly excludedTablePrefixes?: readonly string[] } = {},
 ): Promise<OrmSchema> {
   const tables = await execute<{ name: string; sql?: string | null }>(
-    // Keep catalog filtering outside SQL: workerd's SQLite authorizer rejects
-    // some filtered catalog queries used by D1. This query also works on Node.
+    // D1 rejects some catalog queries with a filter, so filter the rows in JavaScript.
     "SELECT name, sql FROM sqlite_master WHERE type = 'table'",
   );
   const entities = [];
@@ -265,8 +255,7 @@ export async function introspectPostgres(execute: Execute): Promise<OrmSchema> {
       AND NOT attribute.attisdropped
     ORDER BY table_class.relname, attribute.attnum
   `);
-  // A foreign key also records the referenced unique index in conindid. Only the
-  // table's own primary, unique or exclusion constraint owns an index.
+  // A foreign key also sets conindid, so check the constraint type.
   const indexesResult = await execute<Record<string, unknown>>(`
     SELECT
       table_class.relname AS table_name,
@@ -437,7 +426,7 @@ function mysqlLogicalType(columnType: string): LogicalType {
 function mysqlDefault(value: unknown, logicalType: LogicalType, extra: string): unknown {
   if (typeof value !== "string") return value;
   const trimmed = value.trim();
-  // MariaDB quotes literal defaults and reports a missing default as NULL.
+  // MariaDB reports a missing default as the text NULL.
   if (/^null$/i.test(trimmed)) return null;
   if (trimmed.length >= 2 && trimmed.startsWith("'") && trimmed.endsWith("'")) {
     return trimmed.slice(1, -1).replaceAll("''", "'").replace(/\\(.)/g, "$1");
@@ -451,7 +440,6 @@ function mysqlDefault(value: unknown, logicalType: LogicalType, extra: string): 
 }
 
 export async function introspectMySQL(execute: Execute): Promise<OrmSchema> {
-  // MySQL 8 labels information_schema columns in upper case unless they are aliased.
   const columnsResult = await execute<Record<string, unknown>>(`
     SELECT
       table_name AS table_name,
@@ -507,7 +495,7 @@ export async function introspectMySQL(execute: Execute): Promise<OrmSchema> {
       ORDER BY table_constraint.table_name, table_constraint.constraint_name
     `)).rows;
   } catch {
-    // Servers before MySQL 8.0.16 have no check constraint catalog (and do not enforce checks).
+    // MySQL before 8.0.16 has no check constraint catalog.
   }
 
   const unsupported: string[] = [];
@@ -522,7 +510,6 @@ export async function introspectMySQL(execute: Execute): Promise<OrmSchema> {
   const enums = new Map<string, string[]>();
   for (const check of checkRows) {
     const clause = String(check["check_clause"] ?? "").replaceAll("\\'", "'");
-    // Only a clause that is exactly `column IN ('a', 'b')` is the ORM's enum check.
     const match = new RegExp(`^\\(*\\s*(${IDENTIFIER})\\s+IN\\s*\\(\\s*(${LITERAL_LIST})\\s*\\)\\s*\\)*$`, "i").exec(clause.trim());
     const column = match ? unquoteIdentifier(match[1]!) : undefined;
     if (match && column && columnKeys.has(key(check["table_name"], column))) {
@@ -570,13 +557,11 @@ export async function introspectMySQL(execute: Execute): Promise<OrmSchema> {
       continue;
     }
     const columns = index.columns as string[];
-    // A column-level UNIQUE creates a unique index named after its column.
     if (index.unique && columns.length === 1 && index.name === columns[0]) {
       uniqueColumns.add(key(index.table, columns[0]));
       continue;
     }
-    // MySQL creates an index for a foreign key that has none, named after the
-    // constraint or its column. It is not part of the model.
+    // MySQL creates an index for a foreign key that has none.
     const foreignKeyIndex = !index.unique && [...foreignKeys.entries()].some(([id, foreignKey]) =>
       id.startsWith(`${index.table}\0`) &&
       (index.name === foreignKey.name || index.name === foreignKey.columns[0]) &&

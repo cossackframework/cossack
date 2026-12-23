@@ -9,7 +9,6 @@ import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { renderSsgPage } from '../src/ssg-renderer';
-// CLI is a JavaScript package; these integration-only imports have no declarations.
 // @ts-expect-error JS CLI entry point
 import { buildEffectiveRouteModel } from '../../cossack/src/scan-routes.js';
 // @ts-expect-error JS CLI entry point
@@ -61,8 +60,6 @@ it('matches inspected layout declarations with executed service sharing, shadowi
     await fs.mkdir(path.dirname(absolute), { recursive: true });
     await fs.writeFile(absolute, `${source}\nexport default ${name};`);
   }
-  // Emit these source fixtures with real legacy decorators. Runtime dependencies
-  // are supplied below so both inspection and rendering use the same declarations.
   const require = createRequire(import.meta.url);
   const tsc = path.join(path.dirname(require.resolve('typescript/package.json')), 'bin/tsc');
   await promisify(execFile)(process.execPath, [tsc, '--noCheck', '--experimentalDecorators', '--useDefineForClassFields', 'false',
@@ -95,7 +92,6 @@ it('matches inspected layout declarations with executed service sharing, shadowi
   expect(await inspectCommand(['routes', '/users/:id'], ctx)).toBe(0);
   expect(JSON.parse(String(log.mock.calls.at(-1)![0])).data.reasons.join(' ')).toContain('Counter (/src/pages/(account)/layout.ts)');
 
-  // A page option is syntactically valid but does not establish a service scope.
   Page({ ssg: true, services: [PageOnly] })(classes[page.filePath]);
   const pagePath = path.join(root, page.filePath.slice(1));
   await fs.writeFile(pagePath, (await fs.readFile(pagePath, 'utf8')).replace('ssg: true', 'ssg: true, services: [PageOnly]'));

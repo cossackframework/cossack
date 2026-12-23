@@ -1,16 +1,8 @@
-/**
- * The table of a user's signed-in sessions, shared by the Sessions page and the Sessions tab
- * of the user screen. The caller's own session is marked current and cannot be ended here.
- */
 import { Badge, Button, Icon, Tooltip } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { shellIcons } from './icons';
 import type { SessionInfo } from '../auth';
 
-/**
- * Parses a User-Agent string into device type + human-readable browser/OS.
- * Intentionally lightweight (no dep) — good enough for a sessions list tooltip.
- */
 export function parseUserAgent(ua: string | null): {
     device: 'mobile' | 'tablet' | 'desktop';
     browser: string;
@@ -18,20 +10,18 @@ export function parseUserAgent(ua: string | null): {
 } {
     if (!ua) return { device: 'desktop', browser: 'Unknown', os: 'Unknown' };
     const lower = ua.toLowerCase();
-    // OS
     let os = 'Unknown';
     if (/windows/.test(lower)) os = 'Windows';
     else if (/mac os|macintosh|iphone|ipad/.test(lower)) os = /ipad|iphone/.test(lower) ? 'iOS' : 'macOS';
     else if (/android/.test(lower)) os = 'Android';
     else if (/linux/.test(lower)) os = 'Linux';
-    // Browser (order matters — check specific ones first)
+    // The order matters, because Edge and Opera also name Chrome.
     let browser = 'Unknown';
     if (/edg\//.test(lower)) browser = 'Edge';
     else if (/opr\/|opera/.test(lower)) browser = 'Opera';
     else if (/chrome/.test(lower) && !/chromium/.test(lower)) browser = 'Chrome';
     else if (/firefox/.test(lower)) browser = 'Firefox';
     else if (/safari/.test(lower)) browser = 'Safari';
-    // Device type
     let device: 'mobile' | 'tablet' | 'desktop' = 'desktop';
     if (/ipad|tablet/.test(lower)) device = 'tablet';
     else if (/mobi|iphone|android.*mobile/.test(lower)) device = 'mobile';
@@ -46,7 +36,6 @@ function formatDate(iso: string): string {
     }
 }
 
-/** The sessions, the current one first, each with a button that ends it. */
 export function sessionTable(sessions: readonly SessionInfo[], options: { id: string; onRevoke(reference: string): unknown }): TemplateResult {
     const iconBtn = 'inline-flex items-center justify-center [&_svg]:size-4';
     const ordered = [...sessions.filter((s) => s.current), ...sessions.filter((s) => !s.current)];

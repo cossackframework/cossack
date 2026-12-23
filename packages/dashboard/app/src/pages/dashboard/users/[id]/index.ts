@@ -30,55 +30,37 @@ export default class EditUserPage extends Cossack {
 
     @State() assignedRoleIds: string[] = [];
     @State() allRoles: RoleDetail[] = [];
-    /** Only role managers (administrators by default) see and change roles. */
     @State() canAssignRoles = false;
-    /** Accounts that can manage roles are read-only for other user managers. */
     @State() readOnly = false;
-    /** Someone else's account whose profile, password and sign-in methods are managed elsewhere (`lockedProfile`); its roles are this site's. */
     @State() locked = false;
     @State() avatarUploads = false;
     @ClientState() uploading = false;
     @ClientState() avatarError = '';
-    /** The chosen picture while it uploads; browser-only, so server state never echoes it back. */
     @ClientState() avatarPreview = '';
-    // Renamed from `user` — `this.user` is a base-class accessor for the
-    // logged-in user; redeclaring it would shadow that and break auth checks.
+    // Do not name a field `user`, because it hides `this.user`, the signed-in user.
 
-    /** New password typed in the "Change password" section (empty = unchanged). */
     @State() newPassword = '';
-    /** Your own password before you change it; another user's needs none. */
     @State() currentPassword = '';
-    /** Your own password, when you change your own email: a session alone cannot move the account. */
     @State() emailPassword = '';
-    /** The email the account had when the page loaded, so the form asks for the password only for a change. */
     @State() savedEmail = '';
 
-    /** The last action's outcome above the tabs: what it did, or why it failed (`failed`). */
     @State() message = '';
     @State() failed = '';
     @State() confirmPassword = '';
-    /** The Change password card's outcome, shown above its form; `passwordFailed` makes it an error. */
     @State() passwordMessage = '';
     @State() passwordFailed = false;
-    /** Messages under the new password fields, by field: `password` or `confirm`. */
     @State() passwordErrors: Record<string, string> = {};
     @State() error = '';
-    /** The user's second factors: an authenticator app and how many passkeys. */
     @State() security: { available: boolean; totp: boolean; passkeys: number } = { available: false, totp: false, passkeys: 0 };
-    /** The Sessions and Application passwords tabs show to the user and to administrators only. */
     @State() canSeeAccess = false;
     @State() sessions: SessionInfo[] = [];
     @State() sessionsError = '';
     @State() tokensAvailable = false;
     @State() tokens: ApiToken[] = [];
-    /** A password just created for this user, shown once. */
     @State() newToken = '';
     @State() tokensError = '';
-    /** The open tab; `?tab=security`, `?tab=sessions` or `?tab=passwords` opens that one. */
     @State() tab = 'profile';
     @State() tabs: string[] = ['profile', 'security'];
-    /** Sections features add, such as the CMS's field groups. */
-    /** What a feature adds to the Profile tab, such as the CMS's field groups; null for nothing. */
     @State() fields: UserFieldsData | null = null;
 
     @Server()
@@ -113,9 +95,6 @@ export default class EditUserPage extends Cossack {
         if (!this.readOnly) this.fields = await userFields(this.c, id);
     }
 
-    // --- Sessions ----------------------------------------------------------------
-
-    /** Server methods check again who may see the sessions and passwords; the caller's own session stays. */
     private async accessOwner(): Promise<string> {
         const id = this.c.req.param('id')!;
         const target = await getUser(id);
@@ -138,9 +117,7 @@ export default class EditUserPage extends Cossack {
         this.sessions = await sessionsOf(this.c, id);
     }
 
-    // --- Application passwords -------------------------------------------------------
-
-    /** An administrator's password for another user acts as that user. Returns whether it was created. */
+    /** The password acts as this user, not as the administrator who creates it. */
     @Server()
     async addToken(name: string, scope: 'read' | 'write', expiresInDays: number): Promise<boolean> {
         const id = await this.accessOwner();
@@ -168,7 +145,6 @@ export default class EditUserPage extends Cossack {
         rememberTab(value, this.tabs);
     }
 
-    /** For someone who lost their phone or security key: they sign in with the password alone again. */
     @Server()
     async resetSecurity() {
         const id = await this.editable();
@@ -176,7 +152,6 @@ export default class EditUserPage extends Cossack {
         this.security = { ...this.security, totp: false, passkeys: 0 };
     }
 
-    /** Server methods load the account again and refuse when the signed-in user may not change it. */
     private async editable(): Promise<string> {
         const id = this.c.req.param('id')!;
         const target = await getUser(id);
@@ -237,7 +212,7 @@ export default class EditUserPage extends Cossack {
             throw new ClientVisibleError(__('User not found'));
         }
         if (user.id !== await this.editable()) throw new ClientVisibleError(__('User not found'));
-        // Your own email moves your password resets with it, so changing it needs your password, as changing the password does.
+        // Password resets go to this address, so a change needs the current password.
         if (user.id === this.user?.id) {
             const saved = await getUser(user.id);
             if (saved && saved.email.trim().toLowerCase() !== String(user.email ?? '').trim().toLowerCase()
@@ -248,16 +223,13 @@ export default class EditUserPage extends Cossack {
 
         await updateUser(user.id, { name: user.name, email: user.email, avatar: user.avatar || null });
         this.savedEmail = user.email;
-        // The client sends its roles with every save; only a role manager's are applied, and only roles they could hold themselves.
         if (canAssignRoles(this.user as PublicUser | undefined)) {
             const chosen = (await listRoles()).filter(role => this.assignedRoleIds.includes(role.id));
             if (!canGrantRoles(this.user as PublicUser | undefined, chosen)) throw new ClientVisibleError(__('You cannot give a role with permissions you do not have.'));
-            // Only roles the site has: the client's list may name others.
             await syncUserRoles(user.id, chosen.map(role => role.id));
         }
     }
 
-    /** Upload a picture for this user: it shows at once and is saved when the upload finishes. */
     @Client()
     async chooseAvatar(file: File) {
         if (!this.userDetail) return;
@@ -278,7 +250,6 @@ export default class EditUserPage extends Cossack {
         }
     }
 
-    /** The stored picture's URL comes back as state. */
     @Server()
     async storeAvatar(file: File) {
         const url = await uploadAvatar(await this.editable(), file);
@@ -300,7 +271,6 @@ export default class EditUserPage extends Cossack {
         if (this.userDetail) this.userDetail.avatar = null;
     }
 
-    /** Changing your own password asks for the current one, so an open session alone cannot take the account. */
     @Server()
     async applyPasswordChange(password: string, current: string, confirm: string) {
         const id = await this.editable();
@@ -309,7 +279,7 @@ export default class EditUserPage extends Cossack {
             const target = await getUser(id);
             if (!target || !current || !(await passwordMatches(id, current))) throw new ClientVisibleError(__('The current password is incorrect.'));
         }
-        await changeUserPassword(id, password);
+        await changeUserPassword(id, password, id === this.user?.id ? this.c : undefined);
     }
 
     render() {

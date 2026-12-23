@@ -5,39 +5,17 @@ import { Cossack, Component } from "@cossackframework/core";
 export type RadioGroupItem = { value: string; label?: unknown; disabled?: boolean; id?: string };
 
 export type RadioGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-orientation'> & {
-    /** Shared `name` for the radio inputs (required for native grouping). */
     name: string;
-    /** Controlled selected value; re-applied on every render. Omit for native uncontrolled radios. */
+    /** Omit it to let the browser keep the state. */
     value?: string;
-    /** Layout direction. */
     orientation?: "horizontal" | "vertical";
-    /** Items: [{ value, label }]. */
     items?: readonly RadioGroupItem[];
-    /** Disable every input. A disabled enclosing fieldset also works. */
     disabled?: boolean;
-    /** Require one checked radio through native form validation. */
     required?: boolean;
-    /** Associate every input with an external form by ID. */
     form?: string;
-    /** Native input callback. Root @change remains a bubbling event on the div. */
     onValueChange?: (value: string, event: ControlEvent<HTMLInputElement>) => unknown;
 }
 
-/**
- * Cossack UI Radio Group — native `<input type="radio">` group.
- *
- * Native radios handle form participation, keyboard (Arrow Up/Down), and
- * accessibility. We theme the label/control wrapper with tokens.
- *
- *   <${RadioGroup}
- *       name="plan"
- *       value="pro"
- *       items=${[
- *           { value: 'free', label: 'Free' },
- *           { value: 'pro', label: 'Pro' },
- *       ]}
- *   />
- */
 @Component()
 export class RadioGroup extends Cossack {
     declare props: RadioGroupProps;

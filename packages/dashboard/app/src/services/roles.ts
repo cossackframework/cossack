@@ -32,7 +32,6 @@ export interface ListRolesResult {
 
 export interface CreateRoleInput {
   name: string;
-  /** Permissions of the list, `*`, or patterns over the list such as `user:*`. */
   permissions?: string[];
 }
 
@@ -41,10 +40,8 @@ export interface UpdateRoleInput {
   permissions?: string[];
 }
 
-/** Who changes a role: with one, the role gets only permissions the actor holds. */
 export interface RoleActor { roles: readonly { name: string; permissions: readonly string[] }[] }
 
-/** The signed-in user of this request changes the role, unless the caller names another actor. A seeder or a command has none. */
 function requestActor(): RoleActor | undefined {
   return getRequestContext()?.get('user' as never) as RoleActor | undefined;
 }
@@ -54,7 +51,6 @@ function validatePermissions(permissions: string[], actor?: RoleActor): string[]
   if (invalid.length) {
     throw new ClientVisibleError(`Unknown permission(s): ${invalid.join(', ')}`);
   }
-  // A role manager gives only permissions they hold.
   const missing = actor ? permissions.filter((permission) => !holdsAll(permissionsOf(actor), [permission])) : [];
   if (missing.length) throw new ClientVisibleError(`You cannot give a role permissions you do not have: ${missing.join(', ')}.`);
   return [...new Set(permissions)].sort();
@@ -104,7 +100,6 @@ export async function listRoles(options: ListRolesOptions = {}): Promise<RoleDet
   return { items, total, page: safePage, pageSize: safeSize };
 }
 
-/** The role new accounts get (`registration.defaultRole`: a role's ID or name), or null when none is set. */
 export async function defaultRole(): Promise<RoleDetail | null> {
   const wanted = authOptions.registration.defaultRole;
   if (!wanted) return null;
@@ -117,13 +112,9 @@ export async function getRole(id: string): Promise<RoleDetail | null> {
   return role ? toDetail(role) : null;
 }
 
-/**
- * A role's ID, from its name: "User manager" is `user-manager`. Rules and settings name roles by
- * it, so it reads as the role does and stays when the role is renamed.
- */
+/** Settings name a role by its ID, so the ID stays when the role gets a new name. */
 async function roleId(name: string): Promise<string> {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
-  // `admin` is the administrators' role.
   if (!base || base === ADMIN_ROLE) return uuidv7();
   if (!await Role.exists({ id: base })) return base;
   for (let n = 2; n < 100; n++) if (!await Role.exists({ id: `${base}-${n}` })) return `${base}-${n}`;
@@ -152,9 +143,7 @@ export async function updateRole(id: string, patch: UpdateRoleInput, actor: Role
   const values: Partial<Role> = {};
   const current = await Role.findOne({ where: { id } });
   if (!current) throw new ClientVisibleError('Role not found.');
-  // The admin role holds everything and stays as it is: changing it could lock everyone out.
   if (current.id === ADMIN_ROLE) throw new ClientVisibleError('The admin role cannot be changed.');
-  // Nobody weakens or renames a role that holds permissions they lack.
   if (actor && !holdsAll(permissionsOf(actor), current.permissions ?? [])) throw new ClientVisibleError('This role has permissions you do not have, so you cannot change it.');
   if (patch.name !== undefined) {
     if (typeof patch.name !== 'string' || !patch.name.trim() || patch.name.length > 120) throw new ClientVisibleError('Enter a role name of at most 120 characters.');
@@ -169,7 +158,6 @@ export async function updateRole(id: string, patch: UpdateRoleInput, actor: Role
   if (Object.keys(values).length) await Role.update({ id }, values);
 }
 
-/** The admin role, found by its stored name: deleting it would lock everyone out of these screens. */
 export async function deleteRole(id: string): Promise<void> {
   const role = await Role.findOne({ where: { id } });
   if (!role) throw new ClientVisibleError('Role not found.');

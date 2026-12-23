@@ -155,7 +155,6 @@ describe('deployment inspection with project Wrangler', () => {
       code: 'COSSACK_ENV_BINDING_NOT_INHERITED',
       message: expect.stringContaining('env.staging'),
     }));
-    // Re-declaring the binding in the environment clears the diagnostic.
     const fixed = await project({
       compatibility_flags: ['enable_request_signal'],
       durable_objects: { bindings: [{ name: 'COSSACK_SSE', class_name: 'SseDurableObject' }] },

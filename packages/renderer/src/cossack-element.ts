@@ -15,38 +15,21 @@ export interface PropertyDeclarations {
 
 export type PropertyValues = Map<string | number | symbol, unknown>;
 
-/**
- * @internal Framework-only. The comment markers that bracket a `component()`
- * child's rendered output. Children have no host element, so this is how the
- * framework scopes DOM work (such as `@On` delegation) to exactly their nodes.
- * `start` and `end` always reflect the renderer's current markers.
- */
+/** A child component has no host element. Two comment nodes mark its output. */
 export interface ComponentRange {
   readonly start: Comment;
   readonly end: Comment;
 }
 
-/**
- * @internal Framework-only. Registered-symbol key under which the client
- * renderer stores a component instance's {@link ComponentRange}. A symbol key
- * (instead of a declared field) keeps DOM types out of the component's
- * public field types, and `Symbol.for` lets core read it without importing.
- */
+/** `Symbol.for` lets core read it without an import. */
 export const COMPONENT_RANGE: unique symbol = Symbol.for('@cossackframework/renderer/component-range') as any;
 
-/**
- * @internal Framework-only. The DOM range of a client-rendered `component()`
- * child; undefined for root-mounted components and on the server.
- */
 export const getComponentRange = (instance: object): ComponentRange | undefined =>
   (instance as { [COMPONENT_RANGE]?: ComponentRange })[COMPONENT_RANGE];
 
-/** @internal */
 export const setComponentRange = (instance: object, range: ComponentRange | undefined): void => {
   (instance as { [COMPONENT_RANGE]?: ComponentRange })[COMPONENT_RANGE] = range;
 };
-
-// --- Reactive Controllers ---
 
 export interface ReactiveController {
   hostConnected?(): void;
@@ -62,49 +45,42 @@ export interface ReactiveControllerHost {
   readonly updateComplete: Promise<boolean>;
 }
 
-// Global stack to track the current rendering component
 export const instanceStack: CossackElement[] = [];
 
 export const pushCurrentInstance = (instance: CossackElement) => instanceStack.push(instance);
 export const popCurrentInstance = () => instanceStack.pop();
 
-// Stable strings for wrapping output a styled component does not own, so the
-// template analysis is cached like any tagged template.
 const OUTPUT_STRINGS = Object.assign(['', ''], { raw: ['', ''] }) as unknown as TemplateStringsArray;
 
 const isEmptyOutput = (value: unknown): boolean =>
   value === null || value === undefined || value === false || value === '' || value === nothing;
 
+const MAX_RERUNS = 25;
+
 export class CossackElement implements ReactiveControllerHost {
-  /** Development-only boundary hints; override to mark intentional client differences. */
   public get hydrationMetadata(): HydrationDiagnosticMetadata | undefined { return undefined; }
   static properties: PropertyDeclarations = {};
   static readonly _isCossackElement = true;
   static components: Record<string, typeof CossackElement> = {};
   static styles?: CSSResultGroup;
 
-  // Holds content projected from the parent
   public children: unknown = null;
   public props: Record<string, unknown> = {};
 
-  // Context Support
   public __parent: CossackElement | null = null;
   public _id: string = '';
   public _childCounter: number = 0;
-  /**
-   * @internal Live client-rendered children by `_id`. The counter restarts
-   * every render while retained children keep their ids, so a newly created
-   * child skips any id a live sibling still holds.
-   */
+  /** Children keep their ids between renders, so a new child skips the ids in use. */
   public _liveChildIds: Map<string, CossackElement> = new Map();
 
+  private __committing = false;
+  private __rerun = false;
   private __providedContexts: Map<Context<unknown>, unknown> = new Map();
   private __properties: Map<string, unknown> = new Map();
   private __updatePromise: Promise<boolean> | null = null;
   private __changedProperties: PropertyValues = new Map();
   private __renderListeners: Set<(template: TemplateResult | unknown | null) => void> = new Set();
   
-  // Controllers
   private __controllers: Set<ReactiveController> = new Set();
   
   private __hasConnected = false;
@@ -114,7 +90,6 @@ export class CossackElement implements ReactiveControllerHost {
     this.initialize();
   }
 
-  // --- Static Stack Access for cossack-html ---
   static get currentRenderingInstance(): CossackElement | null {
       return instanceStack.length > 0 ? instanceStack[instanceStack.length - 1] : null;
   }
@@ -123,8 +98,6 @@ export class CossackElement implements ReactiveControllerHost {
       this._childCounter = 0;
   }
 
-  // --- Controller API ---
-  
   addController(controller: ReactiveController) {
       this.__controllers.add(controller);
       if (this.__hasConnected && controller.hostConnected) {
@@ -192,6 +165,7 @@ export class CossackElement implements ReactiveControllerHost {
              this.__changedProperties.set(name, oldValue);
         }
     }
+    if (this.__committing) this.__rerun = true;
     if (!this.__updatePromise) {
       this.__updatePromise = this.performUpdate();
     }
@@ -200,14 +174,30 @@ export class CossackElement implements ReactiveControllerHost {
 
   protected async performUpdate() {
     await Promise.resolve();
+    let rendered = false;
+    for (let reruns = 0; ; reruns++) {
+        this.__rerun = false;
+        if (this.__updateOnce()) rendered = true;
+        if (!this.__rerun) break;
+        if (reruns >= MAX_RERUNS) {
+            console.warn(`${this.constructor.name} changes a property in updated() on every render. Stopped after ${MAX_RERUNS} renders.`);
+            break;
+        }
+    }
+    this.__changedProperties = new Map();
+    this.__updatePromise = null;
+    return rendered;
+  }
+
+  private __updateOnce(): boolean {
+    const changed = this.__changedProperties;
     let shouldUpdate = false;
     try {
-        shouldUpdate = this.shouldUpdate(this.__changedProperties);
+        shouldUpdate = this.shouldUpdate(changed);
         if (shouldUpdate) {
-            // Controller hostUpdate
             this.__controllers.forEach(c => c.hostUpdate && c.hostUpdate());
 
-            this.willUpdate(this.__changedProperties);
+            this.willUpdate(changed);
 
             this.resetRenderState();
             pushCurrentInstance(this);
@@ -218,9 +208,10 @@ export class CossackElement implements ReactiveControllerHost {
 
             popCurrentInstance();
 
-            this.updated(this.__changedProperties);
+            this.__changedProperties = new Map();
+            this.__committing = true;
+            this.updated(changed);
 
-            // Controller hostUpdated
             this.__controllers.forEach(c => c.hostUpdated && c.hostUpdated());
         }
     } catch (e) {
@@ -228,10 +219,9 @@ export class CossackElement implements ReactiveControllerHost {
         if (instanceStack[instanceStack.length - 1] === this) {
             popCurrentInstance();
         }
+    } finally {
+        this.__committing = false;
     }
-
-    this.__changedProperties = new Map();
-    this.__updatePromise = null;
     return shouldUpdate;
   }
 
@@ -247,23 +237,13 @@ export class CossackElement implements ReactiveControllerHost {
       this.__renderListeners.delete(listener);
   }
 
-  /** @internal Return the deterministic Light DOM style scope for this class. */
   public _getStyleScopeId(): string | undefined {
       return getFinalizedStyles(this.constructor as typeof CossackElement)?.scopeId;
   }
 
-  /**
-   * @internal Shared output finalizer used by standalone elements, nested
-   * component() rendering, and the core Cossack page/layout/app path.
-   */
   public _finalizeRenderOutput(value: TemplateResult | unknown | null): TemplateResult | unknown | null {
       const styles = getFinalizedStyles(this.constructor as typeof CossackElement);
       this._claimTemplateOwnership(value, styles?.scopeId);
-      // Styles are not inlined: every template rendered in a style scope
-      // claims that scope's single stylesheet (in <head> on SSR, through the
-      // client style registry after). Output the component does not own
-      // (text, lists, child components, projected templates) is wrapped in
-      // an owned template so the claim still exists while it is rendered.
       if (!styles || styles.cssText === '' || isEmptyOutput(value)) return value;
       if (isTemplateResult(value) && value.__cossackOwner === this) return value;
       const wrapped = new TemplateResult(OUTPUT_STRINGS, [value]);
@@ -297,14 +277,11 @@ export class CossackElement implements ReactiveControllerHost {
       this.requestUpdate();
   }
 
-  /** @internal Attach an owned root without scheduling an unowned initial render. */
   _frameworkAttachRenderRoot(container: HTMLElement, isCurrent: () => boolean, hydrateFirst = false): () => void {
       let firstRender = hydrateFirst;
       const listener = (template: TemplateResult | unknown | null) => {
           if (!isCurrent()) return;
           const result = isTemplateResult(template) ? template : html`${template}`;
-          // Empty output must retire the previous owner's DOM too.
-          // Hydrate once, then reconcile through the container cache.
           if (firstRender) {
               firstRender = false;
               hydrate(result, container, (import.meta as any).env?.DEV ? this.hydrationMetadata : undefined);

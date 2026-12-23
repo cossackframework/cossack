@@ -15,7 +15,6 @@ describe('repeat() with duplicate keys', () => {
       render(list(['a', 'a']), container);
       expect(container.querySelectorAll('li').length).toBe(2);
     }
-    // Comment anchors are not leaked either.
     const ul = container.querySelector('ul')!;
     const comments = [...ul.childNodes].filter((n) => n.nodeType === Node.COMMENT_NODE).length;
     render(list(['a', 'a']), container);
@@ -68,5 +67,19 @@ describe('repeat() with duplicate keys', () => {
     render(list(['a', 'a']), container);
     render(list(['a', 'a']), container);
     expect(container.querySelectorAll('li').length).toBe(2);
+  });
+});
+
+describe('repeat() removals', () => {
+  it('leaves the remaining rows in place when earlier rows are removed', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    render(list(['a', 'b', 'c', 'd']), container);
+    const kept = [...container.querySelectorAll('li')].slice(1);
+    const insert = vi.spyOn(Node.prototype, 'insertBefore');
+    render(list(['b', 'c', 'd']), container);
+    expect(insert).not.toHaveBeenCalled();
+    expect([...container.querySelectorAll('li')]).toEqual(kept);
+    container.remove();
   });
 });

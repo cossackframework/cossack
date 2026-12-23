@@ -21,7 +21,6 @@ export default class JsonSettingsPage extends Cossack {
         const principal = this.c.get('principal');
         const groups = cms.settings.catalog({ principal });
         const snapshot = await settingsEditorSnapshot(cms, principal);
-        // The Network section's link, as on Settings.
         const network = isNetworkAdmin(principal) && this.c.get('site')?.id === MAIN_SITE;
         return { links: settingsLinks(cms, { network }), entries: settingsSearchEntries(cms, { network }), snapshot: snapshot.document, invalid: snapshot.errors, schema: settingsJsonSchema(groups),
             references: groups.flatMap(group => Object.entries(group.fields).filter(([, field]) => field.control === 'file' || field.source && ['roles', 'pages', 'categories', 'media'].includes(field.source)).map(([name]) => `${group.id}.${name}`)) };
@@ -92,7 +91,6 @@ export default class JsonSettingsPage extends Cossack {
         this.message = '';
         const source = this.draft.rawJson;
         try {
-            // Parse on both sides: immediate local size/syntax feedback and an authoritative server check.
             parseSettingsDocument(text);
             const result = await this.preview(text, imported);
             if (source !== this.draft.rawJson) { this.error = __('The draft changed while it was checked. Preview the current changes again.'); return; }
@@ -109,7 +107,6 @@ export default class JsonSettingsPage extends Cossack {
     @Client()
     openError(event: MouseEvent) {
         settingsNavigation(event);
-        // Keep the link's DOM intact until the document router consumes the click.
         if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setTimeout(() => this.draft.setSearch(''), 0);
     }
 

@@ -1,11 +1,6 @@
 import { sql, type Migration } from '@cossackframework/database';
 
-// Tenants: each has its own database. These tables are used in the main database; a tenant's
-// database has them too, empty, because every database gets every migration. A domain is
-// verified before it serves and one may be primary; a deleted tenant can be restored for a
-// while; `tenant_network` holds the network's settings; `tenant_handoffs` the one-time codes of
-// sign-in between hosts; `tenant_sessions` which tenants a main session reached. `database` and
-// `key` are reserved words on MySQL, so they are written as identifiers.
+// Only the main database uses these tables. `database` and `key` are reserved words in MySQL.
 const up = [
   sql.fragment`
     CREATE TABLE tenants (
@@ -70,7 +65,6 @@ const up = [
 
 export default {
   name: '0009_create_tenants',
-  // Operations are authoritative for read-only plans and migration execution.
   operations: {
     up,
     down: [

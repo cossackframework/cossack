@@ -1,7 +1,3 @@
-/**
- * Revision comparison: a word-level diff of text, and a field-by-field comparison of two
- * record snapshots. Client-safe; the revisions screen renders the parts.
- */
 import type { FieldDeclaration } from './fields';
 import type { RecordShape } from './records';
 import { richTextPlain, type RichTextDoc } from './richtext';
@@ -14,24 +10,17 @@ export interface DiffPart {
 export interface FieldChange {
     readonly name: string;
     readonly label: string;
-    /** Text fields are diffed by word; other values are shown before and after. */
     readonly kind: 'text' | 'value';
-    /** JSON fields: the texts are JSON documents, best compared line by line. Blocks keep the word diff, since their text is prose. */
     readonly structured: boolean;
     readonly before: string;
     readonly after: string;
     readonly parts: readonly DiffPart[];
 }
 
-/** Tokens: words, runs of spaces, and line breaks, so a diff keeps the text's layout. */
 function tokens(text: string): string[] {
     return text.match(/\n|[^\S\n]+|[^\s]+/g) ?? [];
 }
 
-/**
- * The word-level difference between two texts (Myers' algorithm). Texts over `limit` tokens,
- * or with more than `maxEdits` changed tokens, are reported as replaced, to bound the work.
- */
 export function diffWords(before: string, after: string, limit = 20_000, maxEdits = 4_000): DiffPart[] {
     const replaced = () => merge([...(before ? [{ kind: 'removed' as const, text: before }] : []), ...(after ? [{ kind: 'added' as const, text: after }] : [])]);
     const a = tokens(before);
@@ -40,7 +29,6 @@ export function diffWords(before: string, after: string, limit = 20_000, maxEdit
     const max = Math.min(a.length + b.length, maxEdits);
     const offset = max + 1;
     const frontier = new Int32Array(2 * max + 3);
-    // trace[d] holds the frontier before round d, for diagonals -d-1..d+1.
     const trace: Int32Array[] = [];
     let found = -1;
     for (let d = 0; d <= max && found < 0; d++) {
@@ -54,7 +42,6 @@ export function diffWords(before: string, after: string, limit = 20_000, maxEdit
         }
     }
     if (found < 0) return replaced();
-    // Walk the trace back from the end, collecting edits in reverse.
     const parts: DiffPart[] = [];
     let x = a.length;
     let y = b.length;
@@ -74,7 +61,6 @@ export function diffWords(before: string, after: string, limit = 20_000, maxEdit
     return merge(parts.reverse());
 }
 
-/** Join neighbouring parts of the same kind. */
 function merge(parts: readonly DiffPart[]): DiffPart[] {
     const merged: DiffPart[] = [];
     for (const part of parts) {
@@ -85,7 +71,6 @@ function merge(parts: readonly DiffPart[]): DiffPart[] {
     return merged;
 }
 
-/** A value as the comparison shows it: rich text as its plain text, lists one per line. */
 export function comparableValue(declaration: FieldDeclaration, value: unknown): string {
     if (value === null || value === undefined) return '';
     if (declaration.kind === 'richtext') return richTextPlain(value as RichTextDoc);
@@ -96,7 +81,6 @@ export function comparableValue(declaration: FieldDeclaration, value: unknown): 
     return String(value);
 }
 
-/** Fields that differ between two snapshots, in declaration order. */
 export function compareRecords(fields: { readonly [name: string]: FieldDeclaration }, before: RecordShape | null, after: RecordShape): FieldChange[] {
     const changes: FieldChange[] = [];
     for (const [name, declaration] of Object.entries(fields)) {

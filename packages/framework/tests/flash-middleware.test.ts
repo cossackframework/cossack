@@ -1,4 +1,3 @@
-// tests/flash-middleware.test.ts
 import 'reflect-metadata';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Hono } from 'hono';
@@ -19,25 +18,16 @@ type FlashCoordinator = {
 };
 type TestBindings = { APP_SECRET?: string; COSSACK_SSE?: FlashCoordinator };
 
-/**
- * Build a Hono app with the flash middleware + a couple of test routes that
- * exercise the two-phase cookie lifecycle. Env (with the secret) is passed via
- * app.fetch's second argument so the middleware's `c.env.APP_SECRET` resolves.
- */
 function makeApp(name = 'Alice') {
     const app = new Hono<{ Bindings: TestBindings }>();
     app.use('*', createFlashMiddleware());
 
-    // POST handler: accumulates flash data, then redirects.
     app.post('/submit', async (c) => {
         flash('success', 'Saved successfully!');
         flashInput({ name }, { fields: ['name'] });
         return c.redirect('/form');
     });
 
-    // GET handler: reads flash data and renders it as JSON. Coerce undefined →
-    // null so the keys are always present in the response (JSON.stringify omits
-    // undefined values, which would make test assertions ambiguous).
     app.get('/form', async (c) => {
         return c.json({
             success: flashed<string>('success') ?? null,
@@ -46,8 +36,6 @@ function makeApp(name = 'Alice') {
         });
     });
 
-    // POST handler that redirects to the Referer (regression for the `back()`
-    // returning `{}` bug — back() must return a Response, not void).
     app.post('/back', async (c) => {
         flash('success', 'from-back');
         return c.redirect(c.req.header('referer') || '/');
@@ -56,7 +44,6 @@ function makeApp(name = 'Alice') {
     return app;
 }
 
-/** Dispatch a request, optionally with a Cookie header and the secret env. */
 async function dispatch(
     app: ReturnType<typeof makeApp>,
     path: string,
@@ -91,7 +78,6 @@ function makeFlashCoordinator() {
     return { namespace, claimed, names, errors };
 }
 
-/** Extract the Set-Cookie value for a given name from a Response. */
 function getSetCookie(res: Response, name: string): string | undefined {
     const all = res.headers.getSetCookie?.() ?? [];
     for (const c of all) {
@@ -130,7 +116,6 @@ describe('flash middleware — two-phase cookie lifecycle', () => {
         expect(res.status).toBe(302);
         const cookie = getSetCookie(res, 'cossack_flash');
         expect(cookie).toBeDefined();
-        // The cookie value is signed: base64url(payload).base64url(sig)
         expect(cookie!.split('.')).toHaveLength(2);
     });
 
@@ -142,8 +127,6 @@ describe('flash middleware — two-phase cookie lifecycle', () => {
     });
 
     it('back() returns a redirect Response to the Referer (not {})', async () => {
-        // Regression: back() used to return void, so the API handler serialized
-        // public state as `{}` instead of redirecting. Now it returns a Response.
         const app = makeApp();
         const req = new Request('https://test/back', {
             method: 'POST',
@@ -152,7 +135,6 @@ describe('flash middleware — two-phase cookie lifecycle', () => {
         const res = await app.fetch(req, { APP_SECRET: SECRET });
         expect(res.status).toBe(302);
         expect(res.headers.get('Location')).toBe('https://test/form');
-        // Flash cookie was set (the whole point of the redirect-with-flash flow).
         const cookie = getSetCookie(res, 'cossack_flash');
         expect(cookie).toBeDefined();
     });
@@ -160,23 +142,19 @@ describe('flash middleware — two-phase cookie lifecycle', () => {
     it('the signed cookie round-trips: POST sets it, GET reads it, GET-again is empty', async () => {
         const app = makeApp();
 
-        // 1. POST → sets the flash cookie.
         const postRes = await dispatch(app, '/submit', { method: 'POST' });
         const cookie = getSetCookie(postRes, 'cossack_flash');
         expect(cookie).toBeDefined();
 
-        // 2. GET with the cookie → flash data is available.
         const getRes = await dispatch(app, '/form', { cookie: `cossack_flash=${cookie}` });
         const body = (await getRes.json()) as any;
         expect(body.success).toBe('Saved successfully!');
         expect(body.oldName).toBe('Alice');
-        expect(body.allFlashed).toEqual(['success']); // __input excluded
+        expect(body.allFlashed).toEqual(['success']);
 
-        // The GET response deletes the flash cookie (single-use).
         const deleteCookieHeader = getSetCookie(getRes, 'cossack_flash');
         expect(deleteCookieHeader).toMatch(/^(|Max-Age=0)/);
 
-        // 3. A follow-up GET without the cookie → nothing (already consumed).
         const getRes2 = await dispatch(app, '/form');
         const body2 = (await getRes2.json()) as any;
         expect(body2).toEqual({ success: null, oldName: null, allFlashed: [] });
@@ -189,7 +167,6 @@ describe('flash middleware — two-phase cookie lifecycle', () => {
         const token = getSetCookie(post, 'cossack_flash')!;
         const copiedCookie = `cossack_flash=${token}`;
 
-        // Background work must leave the token available for the page request.
         const background = await dispatch(app, '/crpc', { cookie: copiedCookie });
         expect(background.status).toBe(200);
         expect(background.headers.getSetCookie()).toEqual([]);
@@ -243,8 +220,6 @@ describe('flash middleware — two-phase cookie lifecycle', () => {
             const stillClaimed = await request(shortApp, '/read', shortToken);
             expect(await stillClaimed.json()).toEqual({ notice: null });
 
-            // The first claim is now expired, while the second token is still
-            // live. Expiry cleanup must free the slot without evicting a live claim.
             now += 901;
             const accepted = await request(longApp, '/read', longToken);
             expect(accepted.status).toBe(200);
@@ -263,7 +238,7 @@ describe('flash middleware — two-phase cookie lifecycle', () => {
         expect(token).toBeTruthy();
 
         const background = await dispatch(app, '/crpc', { cookie: `cossack_flash=${token}`, coordinator: coordinator.namespace });
-        expect(background.status).toBe(404); // no route; middleware still preserves the redirect cookie
+        expect(background.status).toBe(404);
         expect(coordinator.claimed.size).toBe(0);
 
         const reads = await Promise.all([
@@ -397,18 +372,14 @@ describe('flash middleware — secret enforcement', () => {
         });
         app.get('/form', async (c) => c.text('ok'));
 
-        // GET without secret + no cookie → works fine (flash not exercised).
         const getRes = await app.fetch(new Request('https://test/form'), {});
         expect(getRes.status).toBe(200);
 
-        // POST without secret + outgoing flash → middleware throws (Hono
-        // surfaces unhandled errors as 500).
         const postRes = await app.fetch(new Request('https://test/submit', { method: 'POST' }), {});
         expect(postRes.status).toBe(500);
     });
 
     it('drops an unverifiable incoming cookie silently (no crash)', async () => {
-        // Cookie signed with a different secret → verification fails → treated as empty.
         const app = makeApp();
         const res = await dispatch(app, '/form', {
             cookie: 'cossack_flash=invalid.token',
@@ -428,7 +399,6 @@ describe('flash middleware — secret enforcement', () => {
 });
 
 describe('flash middleware: keep and reflash', () => {
-    /** The cookie a browser holds after the response: the last Set-Cookie for the name wins. */
     function nextCookie(res: Response): string | undefined {
         const values = res.headers.getSetCookie().filter(c => c.startsWith('cossack_flash=')).map(c => c.split(';')[0]!);
         const last = values.at(-1);
@@ -458,7 +428,6 @@ describe('flash middleware: keep and reflash', () => {
         expect(cookie).toBeDefined();
         const page = await dispatch(app, '/all', { cookie });
         expect(await page.json()).toEqual({ all: { success: 'Saved successfully!' }, oldName: 'Alice' });
-        // One more request only: the page that read it did not keep it again.
         expect(nextCookie(page)).toBeUndefined();
     });
 

@@ -1,13 +1,11 @@
 ---
 title: 'ORM queries'
-description: 'Active Record, entity query builders, scoped SQL, and transactions.'
+description: 'Read and write data with models, the query builder, SQL and transactions.'
 ---
 
 # ORM queries
 
-Decorated models extend `BaseEntity` and can be used anywhere inside an
-`orm.run()` scope. The generated ORM middleware establishes that scope for each
-request.
+Models work inside a request, because the generated middleware opens the ORM scope. In a script or a job, wrap the code in `orm.run(() => ...)`.
 
 ```ts
 const users = await User.find({
@@ -21,6 +19,8 @@ const admins = await User.findBy({ role: 'admin' });
 const exists = await User.exists({ email });
 const total = await User.count();
 ```
+
+Use these operators in `where`: `Equal`, `Not`, `MoreThan`, `MoreThanOrEqual`, `LessThan`, `LessThanOrEqual`, `Like`, `In`, `NotIn`, `IsNull` and `IsNotNull`.
 
 ## Writes
 
@@ -37,12 +37,9 @@ await User.delete({ id });
 await UserRole.upsert({ userId, roleId, createdAt }, ['userId', 'roleId']);
 ```
 
-`update()` and `delete()` reject an empty `where` such as `{}`. To change every
-row on purpose, use `User.updateAll(values)` or `User.deleteAll()`. A `where`
-property set to `undefined` also throws. Use `null` to match `NULL`.
+`update()` and `delete()` throw for an empty `where` and for an `undefined` value. To match `NULL`, use `null`. To change all rows, use `User.updateAll(values)` or `User.deleteAll()`.
 
-Call `Entity.create(values)` plus `entity.save()` when lifecycle hooks or a
-mutable entity instance are useful.
+These methods do not run lifecycle hooks. For hooks, call `User.create(values)` and then `save()` on the result.
 
 ## Query builder
 
@@ -58,19 +55,12 @@ const page = await User.query()
   .getMany();
 ```
 
-The builder also has `andWhere`, `orWhere`, `innerJoin`, `leftJoin`,
-`groupBy`, `select`, `distinct` and `withDeleted`. Besides `getMany()`, it ends
-with `getOne()`, `getRawMany()`, `count()`, `exists()`, `sum()`, `average()`,
-`minimum()` and `maximum()`.
-
-`Equal`, `Not`, `MoreThan`, `MoreThanOrEqual`, `LessThan`, `LessThanOrEqual`,
-`Like`, `In`, `NotIn`, `IsNull`, and `IsNotNull` are available for object
-predicates.
+- Build: `andWhere`, `orWhere`, `innerJoin`, `leftJoin`, `groupBy`, `select`, `distinct`, `withDeleted`
+- Run: `getMany()`, `getOne()`, `getRawMany()`, `count()`, `exists()`, `sum()`, `average()`, `minimum()`, `maximum()`
 
 ## Parameterized SQL
 
-Use the scoped `sql` tag for joins or database-specific operations. Values are
-always parameters. Name identifiers explicitly.
+The `sql` tag sends every value as a parameter:
 
 ```ts
 import { sql } from '@cossackframework/database';
@@ -84,31 +74,20 @@ const result = await sql<{ id: string; role: string }>`
 `;
 ```
 
-The tag also builds pieces: `sql.fragment` (a statement that is not run yet),
-`sql.id('table', 'column')` (a quoted identifier), `sql.join(values)`,
-`sql.values(rows)`, `sql.json(value)` (a value for a `json` column),
-`sql.type('json')` (a column type per dialect, for DDL) and `sql.unsafe(text)`
-(trusted, static text only). `currentDialect()` returns `'sqlite'`,
-`'postgres'` or `'mysql'` for the few statements that differ.
+| Helper | Use |
+| --- | --- |
+| `sql.fragment` | A statement that does not run yet |
+| `sql.id('table', 'column')` | A quoted name |
+| `sql.join(values)`, `sql.values(rows)` | Lists |
+| `sql.json(value)` | A value for a `json` column |
+| `sql.type('json')` | A column type for each database |
+| `sql.unsafe(text)` | Raw text. Never pass user input |
 
-Arbitrary SQL in Studio is an explicitly trusted local developer operation.
-Studio still binds parameters and uses safe row locators for edits.
+`currentDialect()` returns `'sqlite'`, `'postgres'` or `'mysql'`.
 
 ## Transactions
 
-Node SQLite, PostgreSQL, and MySQL support interactive transactions:
-
-```ts
-await sql.transaction(async () => {
-  await User.insert(user);
-  await AuditEvent.insert(event);
-});
-```
-
-D1 and RomeDB do not emulate interactive transactions: `sql.transaction()`
-throws `UnsupportedCapabilityError` there. For multi-statement atomic work on
-any provider, pass fragments to `atomic()`. It runs them in one transaction, or
-in one native batch on D1 and RomeDB, and returns each statement's result:
+`atomic()` works on every database. It runs all statements or none, and returns their results:
 
 ```ts
 import { atomic, sql } from '@cossackframework/database';
@@ -119,10 +98,15 @@ const [created] = await atomic([
 ]);
 ```
 
-A batch rolls back when a statement fails, but it cannot branch on a result:
-guard a write in its own `WHERE` and read its `meta.rowsAffected`. Prefer a single
-idempotent statement when possible. `isWriteConflict(error)` tells whether a
-write lost to a concurrent write of the same rows and may be retried.
+Node SQLite, PostgreSQL and MySQL also have interactive transactions, where the code can read a result and then decide:
 
-Calling a model or the global `sql` tag outside an ORM scope throws a clear
-scope error. Run standalone jobs inside `orm.run(() => ...)`.
+```ts
+await sql.transaction(async () => {
+  await User.insert(user);
+  await AuditEvent.insert(event);
+});
+```
+
+On D1 and RomeDB, `sql.transaction()` throws `UnsupportedCapabilityError`. There, put the condition in the `WHERE` of the write and read `meta.rowsAffected`.
+
+If `isWriteConflict(error)` is `true`, another write changed the same rows first, and you can try again.

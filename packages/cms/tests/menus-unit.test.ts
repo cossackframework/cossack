@@ -5,7 +5,6 @@ import type { MenuItem, ResolvedMenuItem } from '../src/menus';
 
 const link = (id: string, label: string, url: string): MenuItem => ({ id, kind: 'link', label, url, children: [] } as unknown as MenuItem);
 
-/** A database holding three menu locations, counting the reads it is asked for. */
 function database(reads: Statement[][]): RomeDB {
     const rows = [
         ['footer', JSON.stringify([link('f1', 'Privacy', '/privacy')])],
@@ -29,18 +28,15 @@ describe('menus for visitors', () => {
         let now = 1_000;
         const menus = new CmsMenus(database(reads), { resolve, now: () => now });
         expect((await menus.forLocation('primary'))?.map(item => item.label)).toEqual(['Home', 'About']);
-        // The page's other menus are resolved already: no read, no waiting on one another.
         expect((await menus.forLocation('footer'))?.map(item => item.label)).toEqual(['Privacy']);
         expect((await menus.forLocation('legal'))?.map(item => item.label)).toEqual(['Terms']);
         expect(await menus.forLocation('mobile')).toBeNull();
         expect(reads).toHaveLength(1);
         expect(most).toBe(3);
-        // Cached until the time to live passes; then one read again for all of them.
         now += 31_000;
         await menus.forLocation('footer');
         await menus.forLocation('primary');
         expect(reads).toHaveLength(2);
-        // A write anywhere forgets both the locations and the resolved menus.
         menus.refresh();
         await menus.forLocation('legal');
         expect(reads).toHaveLength(3);

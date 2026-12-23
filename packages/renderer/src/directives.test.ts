@@ -112,20 +112,15 @@ describe('Directives', () => {
 
   it('key rebuilds subtree when key changes', () => {
     const container = document.createElement('div');
-    // Reuse the same `html` tagged template across renders so the engine
-    // would normally take the in-place update path (cache hit). `key` must
-    // force a rebuild when the key changes, producing a new DOM node.
     const tpl = (k: string) => html`<div>${key(k, html`<span class="marker">child</span>`)}</div>`;
 
     render(tpl('a'), container);
     const first = container.querySelector('.marker');
     expect(first).toBeInstanceOf(HTMLSpanElement);
 
-    // Same key -> in-place update, same node identity preserved.
     render(tpl('a'), container);
     expect(container.querySelector('.marker')).toBe(first);
 
-    // New key -> rebuild, new node identity.
     render(tpl('b'), container);
     const rebuilt = container.querySelector('.marker');
     expect(rebuilt).not.toBe(first);
@@ -139,7 +134,6 @@ describe('Directives', () => {
     render(tpl(), container);
     const first = container.querySelector('.m');
     render(tpl(), container);
-    // Same key (undefined) -> no rebuild, same node.
     expect(container.querySelector('.m')).toBe(first);
   });
 });
@@ -148,7 +142,6 @@ describe('pure directives (when, choose, map, join, range)', () => {
   describe('when', () => {
     it('returns the true case when the condition is truthy', () => {
       expect(when(true, () => 'yes', () => 'no')).toBe('yes');
-      // The truthy value is forwarded to the case function.
       expect(when('x', (c) => c)).toBe('x');
     });
 
@@ -170,7 +163,6 @@ describe('pure directives (when, choose, map, join, range)', () => {
       const container = document.createElement('div');
       render(tpl(true), container);
       expect(container.querySelector('.on')).toBeInstanceOf(HTMLSpanElement);
-      // Toggle to the other branch on the same template site.
       render(tpl(false), container);
       expect(container.querySelector('.on')).toBeNull();
       expect(container.querySelector('.off')).toBeInstanceOf(HTMLSpanElement);
@@ -301,8 +293,6 @@ describe('preventDefault directive', () => {
   it('is transparent in SSR (event attr is stripped)', () => {
     const handler = vi.fn();
     const template = html`<form @submit="${preventDefault(handler)}"></form>`;
-    // `@submit` is always stripped during SSR; the directive value must not be
-    // serialized and must not throw.
     expect(renderToString(template).trim()).toBe('<form></form>');
   });
 
@@ -319,10 +309,8 @@ describe('preventDefault directive', () => {
     const event = new SubmitEvent('submit', { bubbles: true, cancelable: true });
     const dispatched = form.dispatchEvent(event);
 
-    // preventDefault() was called, so dispatchEvent returns false.
     expect(dispatched).toBe(false);
     expect(event.defaultPrevented).toBe(true);
-    // Inner handler ran exactly once, with the event.
     expect(handler).toHaveBeenCalledTimes(1);
     expect(handler.mock.calls[0][0]).toBe(event);
 
@@ -354,8 +342,6 @@ describe('preventDefault directive', () => {
       container,
     );
     const form = container.querySelector('form')!;
-    // Native validation kept: no novalidate attribute, but default still
-    // prevented (that part of the directive is unconditional).
     expect(form.hasAttribute('novalidate')).toBe(false);
 
     const event = new SubmitEvent('submit', { bubbles: true, cancelable: true });
@@ -367,26 +353,17 @@ describe('preventDefault directive', () => {
   });
 
   it('removes novalidate on re-render when switching to { novalidate: false }', () => {
-    // Regression: a form rendered with the default (novalidate: true) then
-    // re-rendered with { novalidate: false } must end up WITHOUT the attribute,
-    // so native validation is actually restored. The renderer rebuilds form
-    // elements across re-renders, so we re-query the form each time and assert
-    // the resulting DOM reflects the latest directive option. This pins both
-    // the "set when true" and "remove when false" branches.
     const container = document.createElement('div');
     document.body.appendChild(container);
     const handler = vi.fn();
     const query = () => container.querySelector('form')!;
 
-    // First render: default → novalidate set.
     render(html`<form @submit="${preventDefault(handler)}"></form>`, container);
     expect(query().hasAttribute('novalidate')).toBe(true);
 
-    // Re-render with novalidate explicitly false → attribute absent.
     render(html`<form @submit="${preventDefault(handler, { novalidate: false })}"></form>`, container);
     expect(query().hasAttribute('novalidate')).toBe(false);
 
-    // Switching back re-applies it (idempotent toggle both ways).
     render(html`<form @submit="${preventDefault(handler)}"></form>`, container);
     expect(query().hasAttribute('novalidate')).toBe(true);
 

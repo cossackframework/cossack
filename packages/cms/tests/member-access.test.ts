@@ -41,7 +41,6 @@ describe('membership access rules', () => {
         const declared = (id: string): ResourceDeclaration | undefined => ({ 'app/branches': branches, 'app/assignments': assignments, 'app/shifts': shifts } as Record<string, ResourceDeclaration>)[id];
         expect(memberRuleProblems(branches, 'app', declared)).toEqual([]);
         expect(memberRuleProblems(shifts, 'app', declared)).toEqual([]);
-        // The record itself needs a reference to this resource; another owner's resource is refused.
         expect(memberRuleProblems({ ...shifts, access: { read: { memberOf: member } } }, 'app', declared)).toEqual([expect.stringContaining('must be a reference to app/shifts')]);
         expect(memberRuleProblems({ ...branches, access: { read: { memberOf: { ...member, resource: 'shop/assignments' } } } }, 'app', declared)).toEqual([expect.stringContaining('must be a resource of app')]);
         expect(memberRuleProblems({ ...branches, access: { read: { memberOf: { ...member, user: 'branch' } } } }, 'app', declared)).toEqual([expect.stringContaining('not a single string field')]);
@@ -92,7 +91,6 @@ describe.skipIf(!live)('membership access on the database', () => {
         expect(await repository.count({}, { principal: ada })).toBe(1);
         expect((await repository.search('morning', {}, { principal: bob })).map(record => record.id)).toEqual(['s1']);
         expect([...(await repository.getMany(['n1', 's1'], { principal: ada })).keys()]).toEqual(['n1']);
-        // The record itself: the branches a member is assigned to.
         expect((await cms.resource('app/branches').list({}, { principal: ada })).records.map(record => record.id)).toEqual(['north']);
         await expect(repository.list({}, { principal: { kind: 'anonymous' } })).rejects.toMatchObject({ code: 'CMS_UNAUTHENTICATED' });
     });
@@ -107,11 +105,9 @@ describe.skipIf(!live)('membership access on the database', () => {
         expect(await repository.canRead(north, { principal: { kind: 'anonymous' } })).toBe(false);
         expect(await repository.editable([north, south], { principal: ada })).toEqual(new Set(['n1']));
         expect(await repository.readable([north, south], { principal: system })).toEqual(new Set(['n1', 's1']));
-        // The record itself: a branch is read by its members.
         const branches = cms.resource('app/branches');
         const [northBranch, southBranch] = [(await branches.get('north', { principal: system }))!, (await branches.get('south', { principal: system }))!];
         expect(await branches.readable([northBranch, southBranch], { principal: bob })).toEqual(new Set(['south']));
-        // Those who may update the record read its history as editors.
         expect((await repository.revisions('n1', { principal: ada })).length).toBeGreaterThan(0);
         await expect(repository.revisions('s1', { principal: ada })).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
     });
@@ -140,7 +136,6 @@ describe.skipIf(!live)('membership access on the database', () => {
         const north = (await repository.get('n1', { principal: ada }))!;
         const renamed = await repository.update('n1', { title: 'North early' }, { principal: ada, expectedRevision: north.rev });
         expect(renamed.title).toBe('North early');
-        // Moving a shift to a branch Ada is not assigned to is refused, and nothing is written.
         await expect(repository.update('n1', { branch: 'south' }, { principal: ada, expectedRevision: renamed.rev })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         expect((await repository.get('n1', { principal: system }))!.branch).toBe('north');
         await repository.delete('n2', { principal: ada, expectedRevision: (await repository.get('n2', { principal: ada }))!.rev });

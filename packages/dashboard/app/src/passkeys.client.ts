@@ -1,7 +1,4 @@
-/**
- * Passkey ceremonies in the browser. This auth store signs in with passwords only; the CMS
- * auth store renders a version backed by SimpleWebAuthn.
- */
+/** The CMS replaces this module. */
 export const passkeysSupported = false;
 
 export async function createPasskey(_options: unknown): Promise<unknown> {

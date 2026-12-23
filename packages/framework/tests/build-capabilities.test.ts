@@ -42,7 +42,6 @@ async function buildFixture(runtime: Exclude<RuntimeName, 'unknown'>, transport:
     await fs.mkdir(path.dirname(path.join(root, pagePath)), { recursive: true });
     await fs.writeFile(path.join(root, pagePath), pageSource);
   }
-  // An unselected optional module must not change the portable build's result.
   await fs.writeFile(path.join(root, 'unused-cloudflare.js'), "import { DurableObject } from 'cloudflare:workers'; export class Optional extends DurableObject {}");
   return build({ root, configFile: false, logLevel: 'silent', plugins: [cossackPages({ capabilities: {
     runtime, bindings: bindings ?? undefined, environment, requirements: [{ feature: 'page transport', source: { file: path.join(root, 'src/pages/chat/index.ts'), line: 3 }, requires }],

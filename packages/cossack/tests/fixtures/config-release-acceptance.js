@@ -59,7 +59,6 @@ import {config,requireConfigVariable} from '@cossackframework/framework/config';
 `);
 }
 
-/** Exercise the generated application through its real native adapter. */
 export async function startConfigReleaseServer(root) {
   const profiles = {
     alpha: { RT24_PROFILE: 'alpha', RT24_PRIVATE_TOKEN: CONFIG_RELEASE_MARKERS[0], RT24_LIMIT: '7', RT24_FLAG: 'true' },
@@ -189,7 +188,6 @@ export async function checkConfigReleaseAcceptance(root, server) {
   absent(server.diagnostics(), 'native process logs');
 }
 
-/** Static metadata inspection never executes factories or reads local environment files. */
 export async function checkConfigReleaseTooling(root, cliFile) {
   const run = promisify(execFile);
   const inspect = await run(process.execPath, [cliFile, 'config', '--json'], { cwd: root, timeout: 30000, maxBuffer: 4 * 1024 * 1024 });

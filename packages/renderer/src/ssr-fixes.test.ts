@@ -43,13 +43,11 @@ describe('SSR Fixes & Regressions', () => {
         const template = html`<div id="1" @click=${() => {}} class="foo"></div>`;
         expect(renderToString(template)).toBe('<div id="1" class="foo"></div>');
         
-        // Test adjacent suppressions
         const template2 = html`<div @click=${1} ?hidden=${false} id="2"></div>`;
         expect(renderToString(template2)).toBe('<div id="2"></div>');
     });
 
     it('handles quotes correctly in attribute replacement', () => {
-        // This was the bug where it produced value="""
         const template = html`<input .value="${""}" />`;
         expect(renderToString(template)).toBe('<input value="" />');
         

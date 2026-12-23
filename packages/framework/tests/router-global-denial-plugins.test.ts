@@ -13,7 +13,6 @@ vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, 
 
 const forbidden = () => Object.assign(new Error('PRIVATE'), { authorizationCode: 'COSSACK_AUTH_FORBIDDEN' });
 
-// An app middleware that denies the shop before any route runs.
 globals.push(async (c: any, next: any) => {
     if (c.req.path.startsWith('/shop')) throw forbidden();
     if (c.req.path.startsWith('/broken')) throw new Error('database down');
@@ -33,7 +32,6 @@ registry.pages['/src/pages/[...path]/index.ts'] = { default: CatchAll };
 registry.pages['/src/pages/error/index.ts'] = { default: RootError };
 registry.pages['/src/pages/shop/[...rest]/index.ts'] = { default: ShopPage };
 registry.pages['/src/pages/shop/error/index.ts'] = { default: ShopError };
-// A plugin endpoint the same URL also matches.
 registry.pages['/src/pages/shop/feed/index.ts'] = { GET: () => new Response('feed') };
 registry.owners['/src/pages/shop/[...rest]/index.ts'] = 'shop';
 registry.owners['/src/pages/shop/error/index.ts'] = 'shop';
@@ -65,7 +63,6 @@ describe('denials from an app-wide middleware with an inactive plugin on the URL
         const throwing = createApp({ isPluginActive: (plugin: string) => { asked.push(plugin); throw new Error('state unreadable'); } } as any);
         const response = await throwing.request('/shop/cart', { headers: { accept: 'text/html' } }, {} as any);
         expect(response.status).toBe(403);
-        // A hook that throws counts as off: the app's page, not the plugin's.
         expect(await response.text()).toContain('Root error page');
         expect(asked.filter(plugin => plugin === 'shop').length).toBe(1);
     });

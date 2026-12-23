@@ -6,7 +6,6 @@ import { commandSpecs } from './command-specs.js';
 const EVENTS = new Set(['dev', 'start', 'studio']);
 const MAX_TIMEOUT = 86_400_000;
 
-/** Own the command process and its machine protocol, never raw project stdio. */
 export function runJSONCommand(argv) {
   const raw = argv[0] ?? 'cossack';
   const head = raw.split(':')[0];
@@ -31,9 +30,9 @@ export function runJSONCommand(argv) {
     const killGroup = () => {
       try {
         if (process.platform === 'win32') execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'],
-          { windowsHide: true }, () => { try { child.kill('SIGKILL'); } catch { /* Already closed. */ } });
+          { windowsHide: true }, () => { try { child.kill('SIGKILL'); } catch { } });
         else process.kill(-child.pid, 'SIGKILL');
-      } catch { /* The group may already have closed. */ }
+      } catch { }
     };
     const stop = () => {
       if (interrupted) { killGroup(); return; }
@@ -43,10 +42,6 @@ export function runJSONCommand(argv) {
     };
     process.on('SIGINT', stop);
     process.on('SIGTERM', stop);
-    // Finite commands have a wall deadline. Event commands have a startup deadline;
-    // their supervised lifecycle may then continue until explicitly stopped.
-    // Studio owns its configurable readiness timer (up to five minutes).
-    // Its outer bound must not silently shorten an explicit --timeout.
     const startupLimit = command === 'studio' ? 300_000 : 30_000;
     const timer = setTimeout(() => { deadlineExpired = true; killGroup(); }, EVENTS.has(command) ? Math.min(timeout, startupLimit) : timeout);
     child.on('message', message => {
@@ -60,7 +55,6 @@ export function runJSONCommand(argv) {
       const ongoing = EVENTS.has(command) && ['started', 'ready'].includes(event);
       if (!ongoing) terminal = result;
       else clearTimeout(timer);
-      // Reformat only validated envelopes; child console/process output is discarded.
       if (ongoing) writeResult(result.command, result);
     });
     child.once('error', () => { badProtocol = true; });
@@ -69,7 +63,7 @@ export function runJSONCommand(argv) {
       clearTimeout(killTimer);
       process.removeListener('SIGINT', stop);
       process.removeListener('SIGTERM', stop);
-      killGroup(); // Also reclaim subprocess descendants left by project code.
+      killGroup();
       const validExit = terminal && Number.isInteger(code) && (terminal.ok ? code === 0 : code !== 0);
       if (!badProtocol && !deadlineExpired && validExit) {
         writeResult(terminal.command, terminal);

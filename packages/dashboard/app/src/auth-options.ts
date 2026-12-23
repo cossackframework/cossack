@@ -1,6 +1,4 @@
-// What the project chose for sign-in and the dashboard (src/dashboard.config.ts), with the
-// defaults. The sign-in pages, the guard and the dashboard read their choices here. The CMS
-// has its own version of this module.
+// The CMS replaces this module.
 import type { DashboardConfig } from '@cossackframework/dashboard';
 import { dashboard } from '@/dashboard.config';
 
@@ -10,13 +8,9 @@ export const authOptions: Required<Omit<DashboardConfig, 'security' | 'registrat
     tenants: Required<NonNullable<DashboardConfig['tenants']>>;
     registration: Required<NonNullable<DashboardConfig['registration']>>;
     security: Required<NonNullable<DashboardConfig['security']>>;
-    /** What an application password starts with: `app_…`. */
     tokenPrefix: string;
-    /** In a tenant: how a member whose account every tenant shares is marked, and why others cannot change it. */
     accountLabels: { shared: string; sharedNotice: string };
-    /** The environment variable that holds the setup code. */
     setupCodeVariable: string;
-    /** The environment variable that holds the recovery code. */
     recoveryCodeVariable: string;
 } = {
     authMethods: dashboard.authMethods ?? ['credentials', 'magic-link'],

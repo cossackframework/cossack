@@ -70,7 +70,7 @@ describe('optimized workspace dependency cache', () => {
                 if (!refreshedUrl) return '';
                 const refreshedDependency = await fetch(new URL(refreshedUrl, origin));
                 return refreshedDependency.status === 200 ? await refreshedDependency.text() : '';
-              } catch { return ''; } // Restart may have resolved config before listening.
+              } catch { return ''; }
             }, { timeout: 10_000 }).toContain('LIVE_WORKSPACE_REBUILD');
           }
         } finally { await server.close(); }

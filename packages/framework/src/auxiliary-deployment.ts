@@ -1,4 +1,3 @@
-/** Node-only verification of explicitly budgeted auxiliary build artifacts. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -16,7 +15,6 @@ async function regular(root: string, file: string) {
     fail('COSSACK_AUXILIARY_BUILD_ARTIFACT_INVALID', 'Auxiliary Worker configuration must be a regular project file.');
   }
 }
-/** Capture source targets before building without evaluating application config. */
 export async function prepareAuxiliaryBudgetTargets(root: string, policies: AuxiliaryBuildBudget[], environment?: string): Promise<AuxiliaryBudgetTarget[]> {
   const result = [];
   try {
@@ -29,7 +27,6 @@ export async function prepareAuxiliaryBudgetTargets(root: string, policies: Auxi
     return result;
   } catch { return fail('COSSACK_AUXILIARY_BUILD_SOURCE_INVALID', 'Cannot validate an auxiliary Worker source configuration for the selected environment.'); }
 }
-/** Reject changed policies/source targets before trusting artifact measurements. */
 export async function assertAuxiliaryBudgetTargets(root: string, targets: AuxiliaryBudgetTarget[], environment?: string) {
   if (!isDeepStrictEqual(await readAuxiliaryBuildBudgets(root), targets.map(target => target.policy))) {
     fail('COSSACK_AUXILIARY_BUILD_BUDGET_SETTINGS_CHANGED', 'Auxiliary Worker budget settings changed during the build. Run the build again.');
@@ -42,7 +39,6 @@ export async function assertAuxiliaryBudgetTargets(root: string, targets: Auxili
     } catch { fail('COSSACK_AUXILIARY_BUILD_SOURCE_CHANGED', 'An auxiliary Worker source target changed during the build. Run the build again.'); }
   }
 }
-/** Match exact source identities, then verify every selected artifact before returning any. */
 export async function inspectAuxiliaryBudgetArtifacts(root: string, targets: AuxiliaryBudgetTarget[], environment?: string) {
   await assertAuxiliaryBudgetTargets(root, targets, environment);
   if (!targets.length) return [];
@@ -76,7 +72,6 @@ export async function inspectAuxiliaryBudgetArtifacts(root: string, targets: Aux
     return result;
   } catch { return fail('COSSACK_AUXILIARY_BUILD_ARTIFACT_INVALID', 'Auxiliary deployment metadata must identify exactly one matching built Worker for each policy. Check the Cloudflare Vite configuration.'); }
 }
-/** Local validation only. This does not upload auxiliary Workers. */
 export async function checkAuxiliaryBuildBudgets(root: string, targets: AuxiliaryBudgetTarget[], environment?: string,
   options: BudgetToolOptions & { run?: BudgetToolRunner } = {}) {
   const artifacts = await inspectAuxiliaryBudgetArtifacts(root, targets, environment);
@@ -84,7 +79,6 @@ export async function checkAuxiliaryBuildBudgets(root: string, targets: Auxiliar
   for (const target of artifacts) {
     workers.push({ configPath: target.policy.configPath, buildBudgets: await checkBuildBudgets(root, target.artifact, target.policy.budgets, options) });
   }
-  // Measurement can execute application initialization; revalidate before returning.
   await inspectAuxiliaryBudgetArtifacts(root, targets, environment);
   const diagnostics = workers.flatMap(worker => worker.buildBudgets.diagnostics);
   return { workers, diagnostics, valid: workers.every(worker => worker.buildBudgets.valid) };

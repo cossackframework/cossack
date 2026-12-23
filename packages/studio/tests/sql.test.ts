@@ -34,7 +34,6 @@ describe('single-statement SQL parsing', () => {
     expect(() => parseSingleStatement('SELECT $x$ unterminated;', 'postgres'))
       .toThrow('unterminated');
     expect(() => parseSingleStatement('SELECT 1; SELECT $$;$$', 'postgres')).toThrow('exactly one');
-    // Dollar quotes are PostgreSQL-only; elsewhere the scanner stays conservative.
     expect(() => parseSingleStatement('SELECT $$ a; b $$', 'sqlite')).toThrow('exactly one');
     expect(() => parseSingleStatement('SELECT $$ a; b $$')).toThrow('exactly one');
   });

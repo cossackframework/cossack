@@ -44,5 +44,4 @@ Task<Search>({ track: ['search'] });
 Task<Search>({ track: ['query.toString'] });
 const privateShape: readonly TaskDependencyPath<{ hidden: { query: string } }>[] = ['hidden.query'];
 Task<{ hidden: { query: string } }>({ track: privateShape });
-// Legacy untyped paths remain runtime validated.
 Task({ track: ['anything.nested'] });

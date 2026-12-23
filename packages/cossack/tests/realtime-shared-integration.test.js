@@ -1,6 +1,3 @@
-// Realtime state shared across different page files, in generated production
-// apps on Node and in workerd: a realtime layout with a per-user scope and a
-// realtime child component embedded in several pages.
 import { afterEach, beforeAll, describe, it } from 'vitest';
 import path from 'node:path';
 import { chromium } from '@playwright/test';

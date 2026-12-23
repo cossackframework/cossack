@@ -1,9 +1,3 @@
-/**
- * JSON Schema (draft 2020-12) for a resource's records as the content API answers and takes
- * them: one property per declared field, typed from its declaration. Editors use it for
- * completion and linting in the JSON tab; imports and API clients validate against it.
- * Client-safe.
- */
 import type { FieldDeclaration } from './fields';
 
 export type JsonSchema = { [keyword: string]: unknown };
@@ -29,7 +23,6 @@ const RICH_TEXT_SCHEMA: JsonSchema = {
     required: ['type', 'content'],
 };
 
-/** The schema of one value of the declaration's kind, before `multiple` and `nullable` apply. */
 function valueSchema(declaration: FieldDeclaration): JsonSchema {
     switch (declaration.kind) {
         case 'string': return {
@@ -67,7 +60,6 @@ function valueSchema(declaration: FieldDeclaration): JsonSchema {
     }
 }
 
-/** A field's schema: the value, a list of them for multiple fields, null allowed when nullable. */
 export function fieldSchema(declaration: FieldDeclaration): JsonSchema {
     const value = valueSchema(declaration);
     const shaped = declaration.multiple
@@ -85,11 +77,6 @@ function requiredOf(fields: { readonly [name: string]: FieldDeclaration }): stri
     return Object.entries(fields).filter(([, declaration]) => declaration.required).map(([name]) => name);
 }
 
-/**
- * The schema of a resource's records: its fields, and the read-only properties every record
- * carries (`id`, `rev`, the dates, `owner`, `url`). Unknown properties are rejected, as a
- * write would reject them.
- */
 export function recordSchema(resource: { readonly id: string; readonly label?: string; readonly fields: { readonly [name: string]: FieldDeclaration } }): JsonSchema {
     return {
         $schema: 'https://json-schema.org/draft/2020-12/schema',

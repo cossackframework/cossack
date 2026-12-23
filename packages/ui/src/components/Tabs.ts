@@ -8,7 +8,6 @@ export type TabsItem = { value: string; icon?: unknown; content?: unknown; disab
 export type TabsListProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'aria-label' | 'aria-labelledby' | 'aria-orientation' | 'tabindex'>;
 export type TabsProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & {
     id: string;
-    /** Accessible name of the tab list. */
     label: string;
     value?: string;
     defaultValue?: string;
@@ -28,7 +27,6 @@ function tabsKeydown(supplied: TabsListProps['@keydown'], own: (event: KeyboardE
     return supplied instanceof PreventDefaultResult ? preventDefault(listener, { novalidate: supplied.novalidate }) : listener;
 }
 
-/** Named tab list with controlled selection, keyed panels and automatic or manual activation. */
 @Component()
 export class Tabs extends Cossack {
     declare props: TabsProps;
@@ -39,7 +37,6 @@ export class Tabs extends Cossack {
     private root?: HTMLDivElement;
     private indicator?: HTMLSpanElement;
     private resize?: ResizeObserver;
-    /** The list and tabs the observer watches, and what the indicator was last placed for: a render that changes neither reads no layout. */
     private observed: Element[] = [];
     private placed = '';
     private focusRepair?: Element;
@@ -86,7 +83,6 @@ export class Tabs extends Cossack {
             if (generation !== this.generation || !root.isConnected) return;
             this.root = root;
             this.resize ??= new ResizeObserver(() => this.updateIndicator());
-            // A resize of the list or a tab moves the indicator, so they are watched again only when they changed.
             const elements = [...(this.tablistRef.value ? [this.tablistRef.value] : []), ...this.buttons()];
             const watched = elements.length === this.observed.length && elements.every((element, index) => element === this.observed[index]);
             if (!watched) {
@@ -103,11 +99,10 @@ export class Tabs extends Cossack {
                 const button = retained ?? buttons.find(button => button.dataset.value === this.current() && !button.matches(':disabled'));
                 (button ?? this.tablistRef.value)?.focus({ preventScroll: true });
             }
-            // Placing it reads the tab's offsets, which lays out the page: a render that only changed a panel skips it.
             if (!watched || this.placed !== this.placement()) this.updateIndicator();
         });
     }
-    // Direction moves the tabs without resizing them, which the observer would not see.
+    // A change of text direction moves the tabs without a resize event.
     private placement() { return `${this.current()}|${this.props.variant}|${this.props.orientation}|${String(this.props.dir)}`; }
     private updateIndicator() {
         const list = this.tablistRef.value, indicator = this.indicator;
@@ -118,8 +113,7 @@ export class Tabs extends Cossack {
         if (!active) return;
         this.placed = this.placement();
         const underline = this.props.variant === 'underline', vertical = this.props.orientation === 'vertical';
-        // Forced colors drops backgrounds and shadows but forces border colors: the underline is a border, and the pill
-        // keeps a transparent border that becomes visible there, so the selected tab is never marked by text color alone.
+        // Forced colors removes backgrounds and shadows but keeps borders, so the selected tab needs a border.
         const color = 'var(--color-primary, #2563eb)';
         const pill = 'box-sizing:border-box;border:1px solid transparent;background:var(--color-background, #fff);border-radius:0.25rem;box-shadow:0 1px 2px rgb(0 0 0 / 0.06);';
         if (vertical) {

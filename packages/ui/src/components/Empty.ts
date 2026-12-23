@@ -3,21 +3,11 @@ import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type EmptyProps = Omit<GlobalAttributes<HTMLDivElement>, 'title'> & {
-    /** Icon or illustration (template or string). */
     icon?: unknown;
-    /** Title text. */
     title?: string;
-    /** Description text. */
     description?: string;
 }
 
-/**
- * Cossack UI Empty — placeholder for empty states (no data, no results).
- *
- *   <${Empty} title="No results" description="Try a different search.">
- *       <${Button}>Clear filters</${Button}>
- *   </${Empty}>
- */
 @Component()
 export class Empty extends Cossack {
     declare props: EmptyProps;

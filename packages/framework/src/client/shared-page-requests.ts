@@ -1,4 +1,3 @@
-/** Shared fetches have independent, bounded consumers (navigation or prefetch). */
 export class SharedPageRequests<T> {
   private entries = new Map<string, { controller: AbortController; promise: Promise<T>; readers: number }>();
 
@@ -6,7 +5,6 @@ export class SharedPageRequests<T> {
 
   has(key: string): boolean { return this.entries.has(key); }
 
-  // Invalidation detaches existing work without changing its readers' result.
   clear(): void { this.entries.clear(); }
 
   read(key: string, load: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
@@ -44,7 +42,6 @@ export class SharedPageRequests<T> {
         { code: 'COSSACK_NAVIGATION_FETCH_TIMEOUT' },
       )), this.timeoutMs);
       signal?.addEventListener('abort', cancel, { once: true });
-      // Observe late failure even when every reader has already left.
       void owned.promise.then(value => finish(true, value), error => finish(false, error));
     });
   }

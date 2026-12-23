@@ -3,7 +3,6 @@ import { Readable } from 'node:stream';
 import { expect } from 'vitest';
 import { expect as browserExpect } from '@playwright/test';
 
-// Route one browser origin to real built runtimes. SSR metadata is untouched.
 export async function createRuntimeProxy(initialOrigin) {
   let target = initialOrigin;
   const server = createServer(async (request, response) => {

@@ -11,10 +11,7 @@ import {
 } from '@cossackframework/database';
 import { User } from './User';
 
-/**
- * What a row of `sessions` is: a sign-in session, a single-use token kept beside them, or
- * `data`, the column's default: a row of the database session store (`session()`, flash messages).
- */
+/** `auth` is a sign-in. `data` holds flash messages and session() values. The others are tokens. */
 export type SessionKind = 'auth' | 'password_reset' | 'verify' | 'magic' | 'oauth_state' | 'data';
 
 @Entity({ tableName: 'sessions' })
@@ -23,7 +20,6 @@ export class Session extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })
   declare id: string;
 
-  /** Independent public reference for account session management. */
   @Index('sessions_public_id_unique', { unique: true })
   @Column({ type: 'varchar', name: 'public_id', length: 36, nullable: true, unique: true })
   declare publicId: string | null;
@@ -34,11 +30,10 @@ export class Session extends BaseEntity {
   @Column({ type: 'varchar', name: 'kind', length: 32, default: 'data' })
   declare kind: SessionKind;
 
-  /** The framework's own data for the row, such as the provider of an OAuth state. */
   @Column({ type: 'json', name: 'data', nullable: true })
   declare data: Record<string, unknown> | null;
 
-  /** The project's own data about the session. The framework does not read it. */
+  /** Your own data. The framework does not use it. */
   @Column({ type: 'json', name: 'meta', nullable: true })
   declare meta: Record<string, unknown> | null;
 
@@ -51,11 +46,10 @@ export class Session extends BaseEntity {
   @Column({ type: 'text', name: 'ip_address', nullable: true })
   declare ipAddress: string | null;
 
-  /** The sign-in used a second factor: an authenticator or recovery code, or a passkey. */
   @Column({ type: 'boolean', name: 'second_factor', default: false })
   declare secondFactor: boolean;
 
-  /** In a tenant's database: the public ID of the main host's session this one was made from (shared sign-in). */
+  /** In a tenant's database: the main session that made this one. */
   @Index('sessions_parent_id')
   @Column({ type: 'varchar', name: 'parent_id', length: 191, nullable: true })
   declare parentId: string | null;

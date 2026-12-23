@@ -36,7 +36,6 @@ describe('resolved webhook addresses', () => {
     });
 
     it('refuses to connect to a name that resolves to this machine', async () => {
-        // localhost passes no name check at send time: only the resolved address gives it away.
         await expect(publicOnlyFetch(`http://localhost:${port}/hook`, { method: 'POST', body: '{}' })).rejects.toBeInstanceOf(PrivateAddressError);
         await expect(publicOnlyFetch(`http://127.0.0.1:${port}/hook`)).rejects.toBeInstanceOf(PrivateAddressError);
         expect(hits).toBe(0);

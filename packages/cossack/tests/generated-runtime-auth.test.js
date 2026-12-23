@@ -1,7 +1,3 @@
-// Generated auth and session recipes: scoped services, protected routes, dashboard
-// session revalidation and authentication/OAuth primitives.
-// Split from one file so the four groups run in parallel; shared helpers live in
-// fixtures/generated-app.js.
 import { writeTestUtilitiesAcceptance, checkTestUtilitiesAcceptance } from './fixtures/test-utils-acceptance.js';
 import { writeAuthPrimitivesAcceptance, checkAuthPrimitives } from './fixtures/auth-primitives-acceptance.js';
 import { writeSessionDashboardAcceptance, checkSessionDashboard } from './fixtures/session-dashboard-acceptance.js';
@@ -39,8 +35,6 @@ afterEach(cleanupRoots);
 it('runs the scoped-service recipe across sibling navigation, nested injection, RPC, and disposal', async () => {
   const root = await project('node', ['scoped-service']);
   const serviceFile = path.join(root, 'src/services/scoped-counter.ts');
-  // Observe the framework's actual disposal hook without shipping test counters
-  // in the application recipe or replacing its service/ownership declarations.
   await fs.writeFile(serviceFile, (await fs.readFile(serviceFile, 'utf8'))
     .replace('CossackService, Server,', 'CossackService, optimistic, Optimistic, Server,')
     .replace('  @Server()', `
@@ -126,8 +120,6 @@ it('runs the scoped-service recipe across sibling navigation, nested injection, 
     await page.getByRole('button', { name: 'Increment', exact: true }).click();
     await browserExpect(layoutCount).toHaveText('Count: 2');
 
-    // The originating page exits while its service invocation stays pending.
-    // Reused layout, newly injected sibling and nested consumer share ownership.
     let releaseRetained;
     const retainedGate = new Promise(resolve => { releaseRetained = resolve; });
     await page.route('**/crpc', async route => { await retainedGate; await route.continue(); });
@@ -192,7 +184,6 @@ it('runs the scoped-service recipe across sibling navigation, nested injection, 
 }, 120000);
 it('runs the protected-route recipe with real sessions, nested guards, forged state, and expiry', async () => {
   const root = await project('node', ['protected-route']);
-  // Served configuration (auth) is typed by .cossack/config.d.ts, as `cossack typecheck` writes it.
   await cossack(root, ['config', '--generate']);
   try { await promisify(execFile)('pnpm', ['exec', 'tsc', '--noEmit'], { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 }); }
   catch (error) { throw new Error(`Generated protected route types: ${error.stdout}\n${error.stderr}`); }
@@ -257,7 +248,6 @@ it('runs the protected-route recipe with real sessions, nested guards, forged st
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(origin + '/protected-route');
     await browserExpect(page).toHaveURL(origin + '/auth/login');
-    // A click before hydration submits the form natively and stays on the login page.
     await page.waitForFunction(() => window.__cossackReady === true);
     await page.getByPlaceholder('user@example.com').fill('agent@example.test');
     await page.locator('input[type="password"]').fill('test-password-123');
@@ -278,8 +268,6 @@ it('runs the protected-route recipe with real sessions, nested guards, forged st
     await page.getByRole('link', { name: 'Account', exact: true }).click();
     await browserExpect(page.getByRole('button', { name: 'Verify session', exact: true })).toBeVisible();
 
-    // Revoke the real persisted session; the already-hydrated page must reject
-    // its next action instead of trusting the user's cached identity/state.
     const browserSession = (await context.cookies()).find(cookie => cookie.name === 'session_id');
     expect(browserSession?.httpOnly).toBe(true);
     expect(browserSession?.secure).toBe(true);
@@ -303,8 +291,6 @@ it('runs the protected-route recipe with real sessions, nested guards, forged st
   }
 }, 120000);
 
-// Session-auth dashboard apps carry both the SSE and form fixtures; each case
-// restores the freshly migrated database (Node) or applies the plan to fresh bindings (workerd).
 describe.each(['node', 'cloudflare'])('generated %s dashboard session app', adapter => {
   const shared = sharedApps();
   const environment = { APP_SECRET: 'fixture-auth-forms-secret-0123456789' };
@@ -313,8 +299,6 @@ describe.each(['node', 'cloudflare'])('generated %s dashboard session app', adap
     root = await shared(adapter, ['dashboard'], { dashboardModules: ['sessions'] });
     await writeAuthSseAcceptance(root);
     await writeAuthFormsAcceptance(root);
-    // A reset makes its token only when a mail sender and the site address exist. The Cloudflare
-    // app has its EMAIL binding; the Node app gets a sender that drops the mail.
     if (adapter === 'node') {
       const entryFile = path.join(root, 'src/index.ts');
       const entry = await fs.readFile(entryFile, 'utf8');
@@ -438,8 +422,6 @@ it.each(['node', 'cloudflare'])('serves generated authentication primitives and 
         const { url } = await harness.listen();
         const origin = new URL(url).origin;
         request = (url, options = {}) => fetch(origin + url, { redirect: 'manual', ...options });
-        // The harness deliberately uses fresh in-memory bindings, separate from
-        // the CLI's persistent database. Apply the generated CLI SQL plan here.
         const bindings = await harness.getWorker().getEnv();
         expect(bindings.APP_SECRET).toBe(environment.APP_SECRET);
         for (const migration of migrationPlan) for (const statement of migration.statements) {

@@ -138,8 +138,6 @@ it('re-evaluates the entry after a binding factory failure instead of reusing it
     } finally { delete (globalThis as any)[key]; }
 });
 it('accepts a runnable SSR environment created by another Vite copy', async () => {
-    // Linked packages resolve their own Vite, so the application's environment
-    // is not an instance of this copy's RunnableDevEnvironment class.
     const plugin = cossackNode();
     const logger = { info() {}, warn() {}, error() {} };
     const middlewares: Array<(request: unknown, response: unknown, next: (error?: unknown) => void) => void> = [];
@@ -172,7 +170,6 @@ it('keeps Vite HMR upgrades working beside an attached createNodeAdapter runtime
         export const runtime = createNodeAdapter({ destroyUnmatchedUpgrades: true });
         export const app = { fetch() { return new Response('ready'); } };
     `);
-    // Loading the entry attaches the runtime before the HMR client connects.
     expect(await (await fetch(origin)).text()).toBe('ready');
     const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/?token=${server.config.webSocketToken}`, 'vite-hmr');
     const frame = await new Promise<{ type: string }>((resolve, reject) => {
@@ -181,7 +178,6 @@ it('keeps Vite HMR upgrades working beside an attached createNodeAdapter runtime
         socket.once('unexpected-response', (_request, response) => reject(new Error(`HMR upgrade rejected with ${response.statusCode}`)));
     });
     expect(frame.type).toBe('connected');
-    // The connection must survive: a late rejection would close it after the greeting.
     await new Promise(resolve => setTimeout(resolve, 100));
     await new Promise<void>((resolve, reject) => {
         socket.once('pong', () => resolve());

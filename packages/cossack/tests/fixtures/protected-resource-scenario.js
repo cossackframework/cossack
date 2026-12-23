@@ -11,7 +11,6 @@ import { chromium, expect as browserExpect } from '@playwright/test';
 
 const execute = promisify(execFile);
 
-/** Installed public packages; provider and browser are local, identity is fixture-owned. */
 export async function verifyProtectedResourceScenario(installedRoot) {
   const retained = await fs.realpath(installedRoot);
   const repository = path.resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
@@ -88,8 +87,6 @@ export async function verifyProtectedResourceScenario(installedRoot) {
       ],
       { cwd: root, timeout: 30000 },
     );
-    // Package links borrow immutable installed payloads; cache directories and
-    // scoped parents are private so Vite cannot write into the retained tree.
     const modules = path.join(app, 'node_modules');
     await fs.mkdir(modules);
     for (const item of await fs.readdir(path.join(retained, 'node_modules'), { withFileTypes: true })) {
@@ -285,7 +282,6 @@ const editInput=input.object({id:input.number({integer:true,min:1}),name:input.s
     return verified;
   } finally {
     const results = await Promise.allSettled([browser?.close(), harness?.close()]);
-    // Detach borrowed dependencies even if either native owner failed to close.
     await fs.rm(path.join(app, 'node_modules'), { recursive: true, force: true });
     await fs.writeFile(
       path.join(root, 'cleanup.json'),

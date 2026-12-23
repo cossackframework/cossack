@@ -4,7 +4,6 @@ import { pathToFileURL } from 'node:url';
 import type { ORMConfig, ORMToolingContext } from '@cossackframework/database';
 import { inspectConfiguredDatabase, type DatabaseInspection } from '@cossackframework/database/tooling';
 
-/** Studio and CLI use the same read-only service and connection ownership. */
 export function inspectStudioDatabase(config: ORMConfig, context: ORMToolingContext): Promise<DatabaseInspection> {
   return inspectConfiguredDatabase(config, context);
 }

@@ -1,6 +1,5 @@
 import { NotificationDeliveryError, type EmailDeliveryProvider } from '@cossackframework/core/notifications';
 import type { NodeEmailSender } from './email';
-/** Adapt createNodeEmailSender() or another explicit structural SMTP sender. */
 export function createSmtpNotificationEmailProvider(sender: NodeEmailSender): EmailDeliveryProvider {
   return Object.freeze({ idempotency: 'none' as const,
     async send(message: Parameters<EmailDeliveryProvider['send']>[0]) {

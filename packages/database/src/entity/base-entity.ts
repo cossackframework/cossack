@@ -76,7 +76,7 @@ export abstract class BaseEntity {
     return manager(this).upsert(values, conflict);
   }
 
-  /** Updates rows matching `where`; an empty `where` throws. Use updateAll() for every row. */
+  /** An empty `where` throws. Use updateAll() for every row. */
   static update<T extends BaseEntity>(
     this: EntityTarget<T>,
     where: FindWhere<T> | readonly FindWhere<T>[],
@@ -85,7 +85,6 @@ export abstract class BaseEntity {
     return manager(this).update(where, values);
   }
 
-  /** Updates every row in the table. */
   static updateAll<T extends BaseEntity>(
     this: EntityTarget<T>,
     values: Partial<EntityShape<T>>,
@@ -93,10 +92,7 @@ export abstract class BaseEntity {
     return manager(this).updateAll(values);
   }
 
-  /**
-   * Deletes rows matching `where`; an empty `where` throws. Use deleteAll() for every row.
-   * With a `@DeleteDateColumn` this stamps the column instead; `{ force: true }` deletes for real.
-   */
+  /** An empty `where` throws. With a `@DeleteDateColumn` this is a soft delete unless `force` is set. */
   static delete<T extends BaseEntity>(
     this: EntityTarget<T>,
     where: FindWhere<T> | readonly FindWhere<T>[],
@@ -105,12 +101,10 @@ export abstract class BaseEntity {
     return manager(this).delete(where, options);
   }
 
-  /** Deletes every row in the table. With a `@DeleteDateColumn` this is a soft delete unless `force` is set. */
   static deleteAll<T extends BaseEntity>(this: EntityTarget<T>, options?: DeleteOptions): Promise<QueryResult> {
     return manager(this).deleteAll(options);
   }
 
-  /** Soft-deletes the live rows matching `where`. Requires a `@DeleteDateColumn`. */
   static softDelete<T extends BaseEntity>(
     this: EntityTarget<T>,
     where: FindWhere<T> | readonly FindWhere<T>[],
@@ -118,7 +112,6 @@ export abstract class BaseEntity {
     return manager(this).softDelete(where);
   }
 
-  /** Restores the soft-deleted rows matching `where`. Requires a `@DeleteDateColumn`. */
   static restore<T extends BaseEntity>(
     this: EntityTarget<T>,
     where: FindWhere<T> | readonly FindWhere<T>[],
@@ -136,14 +129,12 @@ export abstract class BaseEntity {
     return orm.save(this);
   }
 
-  /** Removes this row. With a `@DeleteDateColumn` it is soft-deleted unless `{ force: true }`. */
   async remove(options?: DeleteOptions): Promise<this> {
     const orm = currentORM();
     if (!orm) throw new ScopeError("entity.remove() requires an active ORM.run() scope.");
     return orm.remove(this, options);
   }
 
-  /** Clears this row's `@DeleteDateColumn`. */
   async restore(): Promise<this> {
     const orm = currentORM();
     if (!orm) throw new ScopeError("entity.restore() requires an active ORM.run() scope.");

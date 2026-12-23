@@ -1,13 +1,7 @@
-/*
- * @cossackframework/ui — public barrel
- *
- * Components + Icon system. Import the CSS separately in your style.css:
- *
- *   @import "@cossackframework/ui/theme/base.css";
- *   @import "@cossackframework/ui/theme/theme.css";
- */
+// Import the styles in your CSS file:
+// @import "@cossackframework/ui/theme/base.css";
+// @import "@cossackframework/ui/theme/theme.css";
 
-// Components
 export { Button, type ButtonProps } from "./components/Button";
 export { Input, type InputProps } from "./components/Input";
 export {
@@ -94,11 +88,7 @@ export { Attachment, type AttachmentProps, type AttachmentType, type AttachmentS
 export { PasswordInput, type PasswordInputProps } from "./components/PasswordInput";
 export { MultiSelect, type MultiSelectProps } from "./components/MultiSelect";
 
-// Icons — components live here; data/types come from @cossackframework/solar-icons.
-// Use `Icon` with a direct `entry` import (tree-shakeable). There is no
-// name-based/icon-registry component: it pulled the full ~1,200-icon registry
-// (~9MB of SVG paths) into the client bundle. Import the icon you need by name
-// and pass it to Icon:  <${Icon} entry=${ArrowRightIcon} />
+// Import each icon by name. A list of all icons makes the browser bundle much larger.
 export { Icon, normalizeStyle, isSpriteEntry, type IconProps, type SpriteIconEntry } from "./icons/Icon";
 export type { IconStyle, IconEntry, IconRegistry } from "@cossackframework/solar-icons/types";
 

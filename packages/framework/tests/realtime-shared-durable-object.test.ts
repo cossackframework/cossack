@@ -5,12 +5,6 @@ import { component, html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
 import { transportTargetPath } from '../src/transport-routes';
 
-/**
- * Realtime layouts and realtime child components on Cloudflare: SSR emits the
- * Durable Object of each owner, the Worker proxy recomputes it and forwards
- * the owner, its kind and whose guards run, and the Durable Object runs those
- * guards and the owner's scope again for every operation.
- */
 const { registry, realtime, session, guardLog } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} },
   realtime: { components: {} as Record<string, any> },
@@ -19,7 +13,6 @@ const { registry, realtime, session, guardLog } = vi.hoisted(() => ({
 }));
 vi.mock('virtual:cossack-pages', () => ({ default: registry }));
 vi.mock('virtual:cossack-realtime-components', () => ({ default: realtime }));
-// Test-only authentication: the request header (upgrades) or the session (replayed checks).
 vi.mock('virtual:cossack-middlewares', () => ({ default: [async (c: any, next: () => Promise<void>) => {
   const id = c.req.header('x-test-user') ?? (c.req.header('x-replayed') ? session.userId : undefined);
   if (id) {
@@ -98,7 +91,6 @@ async function upgrade(target: string, owner: Record<string, string>, page: stri
   const query = new URLSearchParams({ ...owner, page, pathname: '/x', params: JSON.stringify(params) });
   const response = await createApp().request(`/ws/${encodeURIComponent(target)}?${query}`, {
     headers: { origin: 'http://localhost', ...(user ? { 'x-test-user': user } : {}),
-      // A client cannot supply the proxy's internal assertions.
       'X-Component-Path': inboxPath, 'X-Cossack-Realtime-Owner': 'page', 'X-Cossack-Realtime-Guard': inboxPath },
   }, env);
   const forwarded = (forward.mock.calls[0] as unknown as [Request] | undefined)?.[0];
@@ -138,7 +130,6 @@ describe('Cloudflare realtime layout and component targets', () => {
     const target = scoped('component', cartId, 'user:alice');
     targets.length = 0;
     const result = await upgrade(target, { component: cartId }, ids.get(itemPath)!, { item: 'one' }, 'alice');
-    // The page the client names selects guards only; the code that runs is the component's.
     expect(targets).toEqual([cartId]);
     expect(result.status).toBe(200);
     expect(result.header('X-Component-Path')).toBe(cartId);
@@ -176,14 +167,11 @@ describe('Durable Object authorization of layout and component peers', () => {
     targets.length = 0;
     expect(await object().authorizeWebSocketPeer(undefined, componentPeer, operation)).toBe(true);
     expect(guardLog).toEqual(['layout:one', 'page:one', 'cart']);
-    // Guards see the component itself as the code that runs, as the upgrade and Node record it,
-    // never the page the client names.
     expect(targets).toEqual([cartId]);
     session.userId = 'bob';
     expect(await object().authorizeWebSocketPeer(undefined, componentPeer, operation)).toBe(false);
     expect(operation).toHaveBeenCalledOnce();
     session.userId = 'alice';
-    // A scope that no longer resolves denies (fail closed).
     expect(await object().authorizeWebSocketPeer(undefined, peer({ componentPath: emptyId, owner: 'component', guardPath: inboxPath }), operation)).toBe(false);
   });
 

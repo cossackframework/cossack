@@ -1,11 +1,3 @@
-/**
- * The editor layout editor of the collection manager: the main column's tabs and the sidebar
- * as one block tree of editor layout blocks (tabs, sections, meta boxes, columns, grids,
- * notes), so a meta box drags between a tab and the sidebar; the sidebar is the tree's last
- * row and stays there. A side panel edits the open block (a tab's label, ID and icon), a card
- * lists the meta boxes with where each sits, and a reset restores the default arrangement. The
- * Edit tab stays first and cannot be removed. Client-safe: the screen saves the layout.
- */
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input } from '@cossackframework/ui';
@@ -18,51 +10,38 @@ import { plainBlocks } from './field-group-view';
 import { styleValues } from './style-controls';
 import { iconSelect } from './term-icons';
 
-/** A layout as the editor holds it: block data as control values. */
 export interface EditorLayoutDraft { tabs: EditorBlock[]; sidebar: EditorBlock[] }
 
 export type EditorLayoutEditorProps = {
-    /** Page-unique prefix for control IDs. */
     id: string;
     layout: EditorLayoutDraft;
-    /** The editor layout block types, with the meta boxes as the Meta box block's choices. */
     options: BlockOption[];
-    /** The meta boxes the collection's editor has. */
     boxes: EditorBox[];
-    /** Meta boxes the layout names that are not available now, such as a detached group's. */
     missing: string[];
-    /** Tabs plugins added, by tab ID. */
     added: Record<string, string>;
-    /** What active plugins add, so a reset shows what the editor shows with nothing stored. */
     additions: EditorLayoutAddition[];
-    /** The screen's validation message, for the tree to open and flash the block it names. */
     error?: string;
     onChange(layout: EditorLayoutDraft): void;
 };
 
 interface Dialog { id: string; values: Record<string, unknown>; errors: Record<string, string> }
 
-/** The sidebar's row in the layout tree. Never stored: the layout keeps the sidebar's blocks apart. */
 export const SIDEBAR_ROW = 'sidebar';
 
-/** The Edit tab first, whatever the tree did; one is made when it is gone. */
 export function withEditTab(tabs: readonly EditorBlock[], label = 'Edit'): EditorBlock[] {
     const edit = tabs.find(tab => tab._id === EDIT_TAB) ?? { _id: EDIT_TAB, type: 'editor/tab', data: { label, icon: '' }, children: [] };
     return [edit, ...tabs.filter(tab => tab !== edit)];
 }
 
-/** The tabs and the sidebar as one tree, the sidebar last, so a block drags between them. */
 export function layoutTree(layout: EditorLayoutDraft): EditorBlock[] {
     return [...layout.tabs, { _id: SIDEBAR_ROW, type: 'editor/sidebar', data: {}, children: layout.sidebar }];
 }
 
-/** The layout a tree holds: its tabs, the Edit tab first, and the sidebar row's blocks. */
 export function layoutOfTree(blocks: readonly EditorBlock[]): EditorLayoutDraft {
     const sidebar = blocks.find(block => block._id === SIDEBAR_ROW);
     return { tabs: withEditTab(blocks.filter(block => block._id !== SIDEBAR_ROW)), sidebar: [...(sidebar?.children ?? [])] };
 }
 
-/** A new block's generated ID (`blockId`), which a tab replaces with its label's slug. */
 const GENERATED_ID = /^[0-9a-f]{12}$/;
 
 @Component()
@@ -74,7 +53,6 @@ export class EditorLayoutEditor extends Cossack {
         return layoutTree(this.props.layout);
     }
 
-    /** The block types the tree knows: the layout's, and the sidebar row. */
     private treeOptions(): BlockOption[] {
         return [...this.props.options, {
             name: 'editor/sidebar', label: __('Sidebar'), description: __('Beside every tab, under the Publish box.'), icon: 'sidebar-minimalistic', category: 'design', fields: [],
@@ -82,7 +60,6 @@ export class EditorLayoutEditor extends Cossack {
         }];
     }
 
-    /** A meta box's label, from the Meta box block's choices (which name the ones that are not available too). */
     private boxLabel(id: string): string {
         const choice = this.props.options.find(option => option.name === 'editor/box')?.fields.find(field => field.name === 'box')?.choices.find(entry => entry.value === id);
         return choice?.label ?? this.props.boxes.find(box => box.id === id)?.label ?? id;
@@ -109,12 +86,10 @@ export class EditorLayoutEditor extends Cossack {
         this.dialog = { id, errors: {}, values: block.type === 'editor/tab' ? { ...values, id: block._id } : values };
     }
 
-    /** IDs a tab may not take: every other block's in the tree. */
     private takenIds(blocks: readonly EditorBlock[], own: string): string[] {
         return flattenBlocks(blocks).map(block => block._id).filter(id => id !== own);
     }
 
-    /** Why a tab cannot take this ID; empty when it can. */
     private idProblem(id: string, blocks: readonly EditorBlock[], own: string): string {
         if (!EDITOR_TAB_ID.test(id)) return __('Use lowercase letters, digits and single hyphens, at most 40 characters.');
         if (EDITOR_TAB_RESERVED.includes(id)) return __('The editor keeps this ID for itself.');
@@ -122,14 +97,12 @@ export class EditorLayoutEditor extends Cossack {
         return '';
     }
 
-    /** A tab whose ID is set by the layout itself: the Edit tab's, or a plugin's. */
     private fixedId(block: EditorBlock): string {
         if (block._id === EDIT_TAB) return __('The first tab\'s ID stays edit.');
         const plugin = this.props.added[block._id];
         return plugin ? `${__('Set by the plugin')} ${plugin}.` : '';
     }
 
-    /** The panel's values go into the block at once; a value its field cannot take stays in the panel with its message. */
     @Client()
     private setValue(name: string, value: unknown) {
         const dialog = this.dialog;
@@ -143,7 +116,6 @@ export class EditorLayoutEditor extends Cossack {
         const { input, errors } = editorInput(option.fields, values);
         let next = updateBlock(blocks, dialog.id, entry => ({ ...entry, data: { ...entry.data, ...input } }));
         let id = dialog.id;
-        // A tab's ID follows its label while it is the generated one or the old label's slug.
         const label = String(value ?? '');
         if (block.type === 'editor/tab' && name === 'label' && label.trim() && !this.fixedId(block)) {
             const taken = this.takenIds(blocks, block._id);
@@ -157,7 +129,6 @@ export class EditorLayoutEditor extends Cossack {
         this.change(next);
     }
 
-    /** A tab's ID typed by hand: taken when it is a free slug, kept in the panel with its message otherwise. */
     @Client()
     private rename(block: EditorBlock, value: string) {
         const dialog = this.dialog;
@@ -169,7 +140,6 @@ export class EditorLayoutEditor extends Cossack {
         if (!problem && id !== block._id) this.change(updateBlock(blocks, block._id, entry => ({ ...entry, _id: id })));
     }
 
-    /** Where each meta box sits: the tab's label, the sidebar, or nowhere. */
     private places(): Map<string, string> {
         const places = new Map<string, string>();
         for (const tab of this.props.layout.tabs) for (const entry of layoutBoxes(plainBlocks(tab.children ?? []))) places.set(entry.id, String(tab.data.label ?? tab._id));
@@ -177,7 +147,6 @@ export class EditorLayoutEditor extends Cossack {
         return places;
     }
 
-    /** A meta box's row shows its label; a plugin's tab says which plugin added it; the sidebar says where it shows. Called from `layoutCard()`, so the client build keeps it. */
     private summary(block: EditorBlock): string | undefined {
         if (block.type === 'editor/box') return this.boxLabel(String(block.data.box ?? ''));
         if (block.type === 'editor/tab' && this.props.added[block._id]) return `${String(block.data.label ?? '')} · ${__('added by')} ${this.props.added[block._id]}`;
@@ -185,7 +154,6 @@ export class EditorLayoutEditor extends Cossack {
         return undefined;
     }
 
-    /** A tab's panel: its label, the ID the editor's address names, and its icon. */
     private tabFields(block: EditorBlock, option: BlockOption, dialog: Dialog, prefix: string): TemplateResult {
         const fixed = this.fixedId(block);
         const media = () => ({ previews: {}, choose: () => undefined });
@@ -215,7 +183,6 @@ export class EditorLayoutEditor extends Cossack {
         const found = this.props.options.find(entry => entry.name === block?.type) ?? null;
         const prefix = `${this.props.id}-block`;
         const places = this.places();
-        // A meta box goes in one place: the panel offers the ones not placed yet, and the block's own.
         const current = block?.type === 'editor/box' ? String(block.data.box ?? '') : '';
         const option = found?.name === 'editor/box'
             ? { ...found, fields: found.fields.map(field => field.name === 'box' ? { ...field, choices: field.choices.filter(choice => choice.value === current || !places.has(choice.value)) } : field) }

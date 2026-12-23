@@ -24,7 +24,6 @@ describe('template drift', () => {
   });
 
   it('gives Node apps the CORS variables their starter config reads', async () => {
-    // Cloudflare apps rely on the starter config's defaults (CORS on, no extra origins).
     const rendered = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'minimal' }));
     for (const file of ['.env', '.env.example']) {
       const content = rendered.get(file).content.toString();

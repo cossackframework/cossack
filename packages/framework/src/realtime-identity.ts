@@ -3,7 +3,6 @@ import type { ConfigRequirementContext } from './config-requirements.js';
 import { getLocale } from '@cossackframework/core';
 import { transportGuardPath, transportTargetPath } from './transport-routes.js';
 
-/** Structural auth protocol: the framework does not depend on the auth package. */
 export interface RealtimeIdentity {
     version: 1;
     provider: string;
@@ -17,13 +16,11 @@ export interface RealtimeRequestSnapshot {
     env: unknown;
     params: Record<string, string>;
     locale: string;
-    /** The transport's guard and target paths, which guards read again on each revalidation. */
     guardPath?: string;
     targetPath?: string;
     configContext?: Pick<ConfigRequirementContext, 'runtime' | 'environment'>;
 }
 
-/** Configuration failures differ from temporary provider/storage failures. */
 export class RealtimeIdentityConfigurationError extends TypeError {}
 
 export function cloneRealtimeIdentity(value: unknown, depth = 0, budget = { visits: 0 }): unknown {
@@ -65,7 +62,6 @@ export async function captureRealtimeIdentity(c: Context): Promise<RealtimeIdent
     return identity;
 }
 
-/** Retain only request facts needed for later checks. Credential headers are discarded immediately. */
 export function snapshotRealtimeRequest(c: Context, params: Record<string, string>, locale = getLocale()): RealtimeRequestSnapshot {
     const headers = new Headers(c.req.raw.headers);
     for (const name of ['cookie', 'authorization', 'proxy-authorization', 'set-cookie', 'x-user-id', 'x-user-data',

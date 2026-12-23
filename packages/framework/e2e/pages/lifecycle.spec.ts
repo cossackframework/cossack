@@ -16,7 +16,6 @@ test.describe('Lifecycle Page', () => {
     await page.goto('/lifecycle');
     await waitForHydration(page);
 
-    // init() sleeps 2s on the server before resolving.
     await expect(page.getByRole('heading', { name: 'Data Loaded!' })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('heading', { name: 'Loading Data...' })).toHaveCount(0);
     for (const item of ITEMS) {

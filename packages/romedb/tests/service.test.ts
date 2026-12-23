@@ -5,10 +5,7 @@ import {
 } from '../src/index';
 import { liveRomeDBTests, startRomeDBService, type RomeDBTestService } from '../src/testing';
 
-/**
- * Live contract against a real RomeDB service. Uses COSSACK_TEST_ROMEDB_URL/TOKEN when set
- * (for example a Cloud database), otherwise starts `romedb serve` from COSSACK_TEST_ROMEDB_BIN or PATH.
- */
+/** Uses COSSACK_TEST_ROMEDB_URL and TOKEN, or starts `romedb serve`. */
 const external = process.env.COSSACK_TEST_ROMEDB_URL && process.env.COSSACK_TEST_ROMEDB_TOKEN;
 const live = external || liveRomeDBTests() ? describe : describe.skip;
 
@@ -143,7 +140,6 @@ live('RomeDB service contract', () => {
         drop = false;
         expect(await flaky.recover(`recover-${suffix}`)).toBe('confirmed');
         expect(await flaky.recover(`recover-${suffix}`)).toBe('missing');
-        // A fresh client replays the saved request: the receipt answers and nothing runs twice.
         const replay = await connect({ url, token });
         const again = await replay.recover(error.request);
         expect(again.requestId).toBe(`recover-${suffix}`);

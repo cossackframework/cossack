@@ -24,9 +24,6 @@ function previewRecord(value) {
 }
 function deploymentRecord(value, previewId, name) {
   const id = data(value, 'id'), tag = data(data(value, 'annotations'), 'workers/tag');
-  // Native output pairs this body with a validated preview; REST reads are
-  // scoped to its immutable ID. The provider does not always repeat scope
-  // fields, but any explicit field must agree with that trusted context.
   const hasPreviewId = value && Object.hasOwn(value, 'preview_id');
   const hasPreviewName = value && Object.hasOwn(value, 'preview_name');
   if (!valid(id) || typeof tag !== 'string' || tag.length < 1 || tag.length > 128 || /[^\x20-\x7e]/.test(tag)
@@ -50,10 +47,7 @@ function providerUrl(preview, deployment) {
 }
 
 function nativeDeploymentOutput(stdout) {
-  try { return JSON.parse(stdout); } catch { /* Asset-upload progress can precede --json output. */ }
-  // Only a complete trailing object on its own line is accepted. Reject an
-  // earlier object/array start in the prefix rather than choosing between
-  // competing envelopes. Parsing the whole suffix also rejects trailing junk.
+  try { return JSON.parse(stdout); } catch { }
   const match = /^[\t ]*\{/m.exec(stdout);
   if (!match || /^[\t ]*\[/m.test(stdout.slice(0, match.index))) return undefined;
   try { return JSON.parse(stdout.slice(match.index)); } catch { return undefined; }
@@ -89,7 +83,6 @@ function nativeRunner(binary) {
   });
 }
 
-/** Native Wrangler deployments/deletion and bounded account-scoped preview REST operations. */
 export function createWranglerPreviewProvider(projectRoot, options = {}) {
   const accountId = typeof options.accountId === 'string' ? options.accountId.toLowerCase() : undefined;
   const token = options.token ?? process.env.CLOUDFLARE_API_TOKEN;
@@ -127,7 +120,6 @@ export function createWranglerPreviewProvider(projectRoot, options = {}) {
     let logDirectory, finished = false;
     try { return await bounded(async ownedSignal => {
       logDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-preview-private-log-'));
-      // Late filesystem completion after a deadline must never start a tool.
       if (finished || ownedSignal.aborted) {
         await fs.rm(logDirectory, { recursive: true, force: true });
         return unknown('COSSACK_CF_PREVIEW_CANCELLED');
@@ -167,8 +159,6 @@ export function createWranglerPreviewProvider(projectRoot, options = {}) {
       const response = await fetcher(endpoint, { method, headers: { authorization: 'Bearer ' + token, accept: 'application/json',
         ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'error', signal: ownedSignal });
-      // Native fetch refuses redirects. Also reject substituted response URLs
-      // from injected transports before trusting any identity in the envelope.
       if (response.redirected || (response.url && response.url !== endpoint)) {
         await response.body?.cancel(); return unknown('COSSACK_CF_PREVIEW_RESPONSE_SCOPE_INVALID');
       }
@@ -248,10 +238,6 @@ export function createWranglerPreviewProvider(projectRoot, options = {}) {
       } catch { return unknown('COSSACK_CF_PREVIEW_VERIFICATION_FAILED'); }
       finally { if (directory) await fs.rm(directory, { recursive: true, force: true }).catch(() => {}); }
     },
-    // Wrangler 4.147 uses this endpoint and ignore_base_config option internally.
-    // Its preview command also uploads a deployment; no native create-only
-    // command exists. Request no settings/resources to persist creation proof
-    // before any potentially failing deployment or resource reconciliation.
     async createEmptyPreview(worker, name, { signal } = {}) {
       if (!verified) return unknown('COSSACK_CF_PREVIEW_ACCOUNT_UNVERIFIED');
       if (!auth()) return unknown('COSSACK_CF_PREVIEW_AUTH_REQUIRED');
@@ -274,8 +260,6 @@ export function createWranglerPreviewProvider(projectRoot, options = {}) {
       if (!value.result || typeof value.result !== 'object' || Array.isArray(value.result)) return unknown('COSSACK_CF_PREVIEW_OUTPUT_INVALID');
       let name;
       if (Object.hasOwn(value.result, 'preview_name')) {
-        // An explicit name needs independent identity proof as this entry
-        // point receives only the saved immutable preview ID.
         const current = await read(worker, [previewId], signal);
         if (current.status !== 'ok') return current.status === 'absent' ? unknown('COSSACK_CF_PREVIEW_OUTPUT_INVALID') : current;
         const preview = previewRecord(current.result);
@@ -292,8 +276,6 @@ export function createWranglerPreviewProvider(projectRoot, options = {}) {
       if (value.status !== 'ok') return value;
       const preview = previewRecord(value.result);
       if (!preview || preview.name !== previewName) return unknown('COSSACK_CF_PREVIEW_OUTPUT_INVALID');
-      // Read independently after identifying the native preview. Intent and
-      // name alone cannot establish ownership of an indeterminate deployment.
       const latest = await read(worker, [preview.id, 'latest'], signal);
       if (latest.status === 'absent') return { status: 'absent', code: 'COSSACK_CF_PREVIEW_DEPLOYMENT_ABSENT', preview };
       if (latest.status !== 'ok') return latest;
@@ -316,8 +298,6 @@ export function createWranglerPreviewProvider(projectRoot, options = {}) {
       return preview && preview.name === name && deployment?.tag === tag && url
         ? { status: 'deployed', preview, deployment, url } : unknown('COSSACK_CF_PREVIEW_OUTPUT_INVALID');
     },
-    // The native API accepts name or immutable ID. Ownership-aware cleanup
-    // supplies the verified receipt ID to avoid replacing-by-name races.
     async remove(configPath, worker, identifier, { signal } = {}) {
       if (!verified) return unknown('COSSACK_CF_PREVIEW_ACCOUNT_UNVERIFIED');
       if (!valid(worker) || !valid(identifier, NAME)) return unknown('COSSACK_CF_PREVIEW_REFERENCE_INVALID');

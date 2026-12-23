@@ -1,6 +1,3 @@
-// Login failures for unknown users and wrong passwords must cost the same, so
-// response time does not reveal which accounts exist. Wall-clock timing is too
-// noisy to test; the cost is the PBKDF2 key derivation, so count derivations.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import { createAuth, createCredentialVerifier, createPasswordHasher } from '../src/index';
@@ -14,7 +11,6 @@ async function fixture() {
     const hasher = createPasswordHasher({ iterations: 1000 });
     const accounts = new Map<string, Account>([
         ['ada@example.com', { id: 'u1', email: 'ada@example.com', hash: await hasher.hash(password) }],
-        // An account that only signs in through OAuth.
         ['oauth@example.com', { id: 'u2', email: 'oauth@example.com', hash: null }],
     ]);
     const verifier = createCredentialVerifier({
@@ -24,7 +20,6 @@ async function fixture() {
         hasher,
     });
     const derive = vi.spyOn(crypto.subtle, 'deriveBits');
-    /** Key derivations performed by one call. */
     const derivations = async (run: () => Promise<unknown>) => {
         derive.mockClear();
         await run();
@@ -40,8 +35,6 @@ describe('credential verification cost', () => {
         ['a wrong password', 'ada@example.com', 'wrong-password'],
         ['the right password', 'ada@example.com', password],
     ])('derives one key for %s, including the first request of a fresh verifier', async (_label, identifier, attempt) => {
-        // A fresh verifier models a cold Worker isolate: its first miss must not
-        // also pay for creating the dummy hash it compares against.
         const { verifier, derivations } = await fixture();
         expect(await derivations(() => verifier.verify(identifier, attempt))).toBe(1);
         expect(await derivations(() => verifier.verify(identifier, attempt))).toBe(1);

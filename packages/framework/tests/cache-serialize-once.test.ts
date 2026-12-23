@@ -4,7 +4,6 @@ import {
     type CacheDurableObjectNamespace, type CacheEntry, type CacheKvNamespace, type CacheStore,
 } from '../src/cache';
 
-/** Count serializer work done on one value during a facade write. */
 function watchSerializer(value: object) {
     const stringify = vi.spyOn(JSON, 'stringify');
     const parse = vi.spyOn(JSON, 'parse');
@@ -118,7 +117,7 @@ describe('cache facade writes serialize each value once', () => {
     it('Durable Object batches over 2 MiB still reject before any request', async () => {
         const { ns, bodies } = durableObjectBinding();
         cache.setDefaultStore(new DurableObjectCacheStore(ns));
-        const big = 'é'.repeat(250_000); // 500 000 UTF-8 bytes per value
+        const big = 'é'.repeat(250_000);
         const entries = Array.from({ length: 5 }, (_, index) => ({ key: `k${index}`, value: big }));
         await expect(cache.setMany(entries)).rejects.toThrow(/2 MiB/);
         expect(bodies).toHaveLength(0);

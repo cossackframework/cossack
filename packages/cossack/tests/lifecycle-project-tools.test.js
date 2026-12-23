@@ -10,7 +10,6 @@ let root;
 let nested;
 let originalPath;
 
-/** A fake project-local tool that records how it was invoked. */
 function installTool(name) {
   const directory = path.join(root, 'node_modules', name);
   fs.mkdirSync(path.join(directory, 'bin'), { recursive: true });
@@ -31,7 +30,6 @@ beforeEach(() => {
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app', cossack: { runtime: 'cloudflare' } }));
   installTool('vite');
   installTool('wrangler');
-  // Nothing may be resolved from PATH: a globally installed CLI has no project tools there.
   originalPath = process.env.PATH;
   process.env.PATH = path.join(root, 'empty-path');
   vi.spyOn(console, 'log').mockImplementation(() => {});

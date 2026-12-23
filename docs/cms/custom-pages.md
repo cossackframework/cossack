@@ -1,50 +1,28 @@
 ---
 title: 'Your Own Pages in a CMS Project'
-description: 'Add pages and API routes under src/pages in a CMS project, and read the CMS from them: the user, collections, settings and the database.'
+description: 'Add pages and API routes under src/pages, and read the CMS from them.'
 ---
 
 # Your Own Pages in a CMS Project
 
-A CMS project is a Cossack project. A file under `src/pages/` is a route, exactly as in
-[Routing](/docs/routing.md): pages, layouts, loading states, API routes and Markdown pages.
-A new CMS project has no `src/pages/` folder, because the CMS's own pages come from the
-package. Create the folder when you need a page of your own.
+A file under `src/pages/` is a route, as in every Cossack project. See [Routing](/docs/routing.md). A new CMS project has no `src/pages/` folder, because the CMS pages come from the package. Create the folder when you need it.
 
-Use a page of your own for a screen that is not content: a calculator, a checkout, a member
-area, an endpoint for another service. For content that editors manage, use a collection.
-For something you want to reuse in other projects, write a [plugin](/docs/cms/plugins.md).
+Use your own page for a screen that is not content, such as a calculator or a member area. Use a collection for content that editors manage, and a [plugin](/docs/cms/plugins.md) for something that you want to reuse.
 
 ## Where the file goes
 
 | File | Address | Frame |
 | --- | --- | --- |
-| `src/pages/custom-route/index.ts` | `/custom-route` | None: the page renders alone. |
-| `src/pages/(site)/custom-route/index.ts` | `/custom-route` | The active theme's header and footer. |
-| `src/pages/dashboard/reports/index.ts` | `/dashboard/reports` | The dashboard, for signed-in users. |
-| `src/pages/api/custom/titles.ts` | `/api/custom/titles` | An [API route](/docs/api-routes.md). |
+| `src/pages/custom-route/index.ts` | `/custom-route` | None |
+| `src/pages/(site)/custom-route/index.ts` | `/custom-route` | The header and footer of the theme |
+| `src/pages/dashboard/reports/index.ts` | `/dashboard/reports` | The dashboard, for signed-in users |
+| `src/pages/api/custom/titles.ts` | `/api/custom/titles` | An [API route](/docs/api-routes.md) |
 
-- **Your page wins over an entry.** The CMS serves entries through a catch-all page, and a
-  page file is more specific. The CMS also reserves the address: an entry that an editor
-  names `custom-route` is saved as `custom-route-2`.
-- **Only `/dashboard/*` asks for sign-in.** Every other address is public until you add a
-  guard (see [Guards](#guards)).
-- **A file at a CMS page's path replaces that page.** `src/pages/dashboard/index.ts`
-  replaces the CMS's dashboard home, and the build prints the override. The replaced page
-  stops receiving the package's fixes. See [Routing](/docs/routing.md).
+- Only `/dashboard/*` requires sign-in. Every other address is public until you add a [guard](#guards).
+- Your page wins over an entry with the same address.
+- A file at the path of a CMS page replaces that page. The replaced page no longer gets fixes from the package.
 
-## What the request holds
-
-The CMS's middleware runs before every page, yours included. It puts these on the request,
-typed, for `init()`, `@Server` methods and API handlers:
-
-| Read | What it is |
-| --- | --- |
-| `this.c.get('cms')` | The CMS host of the site the request reached. Everything below comes from it. |
-| `this.c.get('principal')` | Who is acting, for permission checks. A visitor is the anonymous principal. |
-| `this.c.get('user')` | The signed-in user (`id`, `email`, `name`, `avatar`, `roles`), or `undefined`. |
-| `this.c.get('site')` | The current site. With [multisite](/docs/cms/multisite.md), each site has its own database. |
-
-In an API handler the request is the argument: `c.get('cms')`.
+Do not put your API routes under `/api/cms/`. The CMS uses that prefix for its own [API](/docs/cms/api.md).
 
 ## A page
 
@@ -56,13 +34,11 @@ import { html } from '@cossackframework/renderer';
 @Page({ transport: 'http' })
 export default class CustomRoute extends Cossack {
   @State() site = '';
-  @State() visitor = 'Guest';
   @State() titles: string[] = [];
 
   async init() {
     const cms = this.c.get('cms');
     this.site = String(await cms.settings.get('general.siteTitle'));
-    this.visitor = this.c.get('user')?.name ?? 'Guest';
     const posts = await cms.resource('cms/posts').list({ limit: 10 }, { principal: this.c.get('principal') });
     this.titles = posts.records.map(record => String(record.title));
   }
@@ -74,57 +50,55 @@ export default class CustomRoute extends Cossack {
 
   render() {
     return html`<main>
-      <h1>Custom route on ${this.site}</h1>
-      <p>Hello, ${this.visitor}</p>
+      <h1>${this.site}</h1>
       <ul>${this.titles.map(title => html`<li>${title}</li>`)}</ul>
     </main>`;
   }
 }
 ```
 
-A visitor who opens this page sees the published posts. An administrator sees the drafts
-too, from the same code, because the repository answers for the principal you pass.
+A visitor sees the published posts. An administrator also sees the drafts, because the result depends on the principal that you pass.
+
+## What the request holds
+
+In an API route, use `c.get(…)` instead of `this.c.get(…)`.
+
+| Read | Value |
+| --- | --- |
+| `this.c.get('cms')` | The CMS of the current site. |
+| `this.c.get('principal')` | Who is acting, for permission checks. |
+| `this.c.get('user')` | The signed-in user (`id`, `email`, `name`, `avatar`, `roles`), or `undefined`. |
+| `this.c.get('site')` | The current site of a [network](/docs/cms/multisite.md). |
+
+| CMS member | Use |
+| --- | --- |
+| `cms.resource(id)` | Entries and records. See below. |
+| `cms.collections()` | The collection definitions. |
+| `cms.settings.get('general.siteTitle')`, `cms.settings.all()` | [Settings](/docs/cms/settings.md). |
+| `cms.menus`, `cms.taxonomies`, `cms.areas` | Menus, terms, widget areas. |
+| `cms.files` | Media, or `null` without file storage. |
+| `cms.siteSearch`, `cms.comments`, `cms.forms` | Search, comments, forms. |
+| `cms.mail` | The mail sender, or `null`. |
+| `cms.db` | The RomeDB database. It checks no permissions and runs no hooks. Use it only for your own tables. |
 
 ## Collections and entries
 
-`cms.resource(id)` gives the repository of a collection. The built-in collections are
-`cms/posts` and `cms/pages`; a collection defined in the dashboard is `cms/<name>`, and a
-plugin's resource is `<plugin>/<name>`.
+The ID is `cms/posts`, `cms/pages`, `cms/<name>` for a collection from the dashboard, or `<plugin>/<name>` for a resource of a plugin.
 
-| Call | Result |
+| Call on `cms.resource(id)` | Result |
 | --- | --- |
-| `list({ where, order, limit, offset, after }, { principal })` | `{ records, next?, more? }`. `limit` is 1 to 100, default 20. |
-| `get(id, { principal })` | The record, or `null`. |
-| `count({ where }, { principal })` | The number of records the principal may read. |
+| `list({ where, order, limit, offset, after }, { principal })` | `{ records, next?, more? }`. `limit` is 1 to 100, and the default is 20. |
+| `get(id, { principal })` | The record or `null`. |
+| `count({ where }, { principal })` | A number. |
 | `create(input, { principal })` | The new record. |
-| `update(id, patch, { principal, expectedRevision })` | The saved record. `expectedRevision` is the record's `rev` when you read it. |
+| `update(id, patch, { principal, expectedRevision })` | The saved record. `expectedRevision` is the `rev` that you read. |
 | `delete(id, { principal, expectedRevision })` | Nothing. |
 
-`where` compares declared fields: a value for equality, or `{ ne }`, `{ in }`, a range
-(`{ gte, lt }`), `{ contains }` or `{ containsAny }` for list fields such as terms. Every call checks the principal's permissions and throws
-when the principal may not do it.
-
-`cms.collections()` lists the collection definitions.
-
-## Settings, menus and the other services
-
-| Read | For |
-| --- | --- |
-| `cms.settings.get('general.siteTitle')`, `cms.settings.all()` | [Settings](/docs/cms/settings.md), your plugins' groups included. |
-| `cms.menus`, `cms.taxonomies`, `cms.areas` | Menus, terms, widget areas. |
-| `cms.files` | Media. `null` when the project has no file storage. |
-| `cms.siteSearch`, `cms.comments`, `cms.forms` | Search, comments, forms. |
-| `cms.mail` | The mail sender, or `null` when none is configured. |
-| `cms.db` | The site's RomeDB database, for statements of your own. |
-
-`cms.db` does not check permissions and does not run hooks, revisions or the search
-index. Use a repository for entries, and `cms.db` for tables of your own.
+A value in `where` means equality. You can also use `{ ne }`, `{ in }`, a range such as `{ gte, lt }`, and `{ contains }` or `{ containsAny }` for lists such as terms. A call throws an error if the principal does not have the permission.
 
 ## Guards
 
-`requireAny()` lets in holders of at least one permission. A visitor is sent to the
-sign-in page, and a signed-in user without the permission is sent to the dashboard. A
-server method or an upload answers 401 or 403 instead.
+`requireAny()` lets in users who have at least one of the permissions. A visitor goes to the sign-in page, and a user without the permission goes to the dashboard. Server methods answer 401 or 403.
 
 ```ts
 // src/pages/members/index.ts
@@ -141,16 +115,9 @@ export default class Members extends Cossack {
 }
 ```
 
-For a check of your own, read the user in `init()`, or test one permission with
-`hasPermission(this.c.get('principal'), PERMISSIONS.manageSettings)` from
-`@cossackframework/cms`.
+To test one permission in code, use `hasPermission(principal, PERMISSIONS.manageSettings)` from `@cossackframework/cms`.
 
-## Sessions and accounts
-
-The sign-in pages (`/auth/login`, `/auth/register`) and the accounts behind them are the
-shared ones of `@cossackframework/dashboard`, which the CMS package ships and serves. A page of
-your own that needs more imports the functions those pages use, from `@cossackframework/cms/app/auth`:
-`logout(c)`, `listUserSessions(c)`, `revokeSession(c, reference)`, `updateUserProfile(id, patch)`.
+For your own account pages, import `logout(c)`, `listUserSessions(c)`, `revokeSession(c, reference)` and `updateUserProfile(id, patch)` from `@cossackframework/cms/app/auth`.
 
 ## An API route
 
@@ -163,18 +130,3 @@ export async function GET(c: Context) {
   return c.json({ titles: posts.records.map(record => record.title) });
 }
 ```
-
-The CMS's own content API is under `/api/cms/` ([Management API](/docs/cms/api.md)).
-Choose another prefix for yours.
-
-## What a page does not get
-
-- **Theme helpers.** `helpers.menu`, `helpers.layout` and the template data are passed to a
-  theme's templates. A page under `(site)` gets the theme's header and footer from the site
-  layout, and nothing else from the theme.
-- **Plugin capabilities.** `context.files`, `context.mail` and the granted permissions belong
-  to a plugin's `server.ts`. A page of the project is trusted code: it reads the host.
-- **Updates.** The file is yours. `cossack upgrade` does not change it.
-
-The pages on this page are built and requested by
-`packages/cossack/tests/generated-runtime-cms-project-pages.test.js`.

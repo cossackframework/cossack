@@ -10,23 +10,14 @@ import { ICON_CATALOG } from '#app/cms/icons';
 
 interface Row { id: string; label: string; href: string; link: boolean }
 
-/** Icons a custom link may carry, from the dashboard's set. */
-/**
- * Appearance → Dashboard menu: administrators arrange the dashboard's navigation for everyone.
- * Modules can be hidden and reordered, and links added (to a dashboard screen, a page of the site
- * or another address). Stored in the `dashboard.menu` setting; each user still sees only the
- * modules their permissions allow, in this order. The account menu is not part of it.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageAppearance)] })
 export default class DashboardMenuPage extends Cossack {
-    /** The default modules of the administrator editing, as the sidebar would show them without a menu. */
     @State() modules: Row[] = [];
     @State() menu: DashboardMenu = { order: [], hidden: [], links: [] };
     @State() draft: { label: string; href: string; icon: string } = { label: '', href: '', icon: 'link' };
     @State() error = '';
     @State() message = '';
     @State() dirty = false;
-    /** A drag in progress: the row dragged, where it would land (an index among the rows), the drop line's offset, and whether the pointer moved. */
     @ClientState() drag: { from: number; to: number; y: number; moved: boolean } | null = null;
     private pointer: { id: number; x: number; y: number; tops: number[]; bottoms: number[] } | null = null;
     private list?: HTMLElement;
@@ -44,7 +35,6 @@ export default class DashboardMenuPage extends Cossack {
     async load() {
         const cms = this.c.get('cms');
         const [modules, stored] = await Promise.all([defaultNavigation(this.c), cms.settings.get('dashboard.menu').catch(() => null)]);
-        // As the sidebar lists them: no account modules, and a module nested in its parent's menu (Roles under Users) is not a row of its own.
         const top = modules.filter(module => module.placement !== 'account');
         this.modules = top.filter(module => !module.parent || !top.some(other => other.id === module.parent)).map(module => ({ id: module.id, label: module.label, href: module.href, link: false }));
         this.menu = dashboardMenuOf(stored);
@@ -66,7 +56,6 @@ export default class DashboardMenuPage extends Cossack {
         }
     }
 
-    /** Every row in the menu's order, hidden ones included, so they can be shown again. */
     private rows(): Row[] {
         return applyDashboardMenu(this.modules, { ...this.menu, hidden: [] }, link => ({ id: dashboardLinkModuleId(link), label: link.label, href: link.href, link: true }));
     }
@@ -89,7 +78,6 @@ export default class DashboardMenuPage extends Cossack {
         requestAnimationFrame(() => (this.rowElements.get(id)?.querySelector('[data-handle]') as HTMLElement | null)?.focus());
     }
 
-    /** Place the row at `from` before the row at `to` (counting without the dragged row). */
     @Client()
     private place(from: number, to: number) {
         const ids = this.rows().map(row => row.id);
@@ -121,7 +109,6 @@ export default class DashboardMenuPage extends Cossack {
         if (!pointer || !drag || event.pointerId !== pointer.id || !this.list) return;
         if (!drag.moved && Math.abs(event.clientY - pointer.y) < 4 && Math.abs(event.clientX - pointer.x) < 4) return;
         const y = event.clientY - this.list.getBoundingClientRect().top;
-        // The rows other than the dragged one, in order; the drop goes before the first whose middle is below the pointer.
         const rest = pointer.tops.map((_, index) => index).filter(index => index !== drag.from);
         let to = 0;
         while (to < rest.length && (pointer.tops[rest[to]!]! + pointer.bottoms[rest[to]!]!) / 2 < y) to++;
@@ -181,7 +168,6 @@ export default class DashboardMenuPage extends Cossack {
         const problems = dashboardMenuProblems({ links: [link] });
         if (problems.length) { this.error = problems.join(' '); return; }
         this.error = '';
-        // New links take their place at the end of the current order.
         this.update({ ...this.menu, order: [...this.rows().map(row => row.id), dashboardLinkModuleId(link)], links: [...this.menu.links, link] });
         this.draft = { label: '', href: '', icon: 'link' };
     }

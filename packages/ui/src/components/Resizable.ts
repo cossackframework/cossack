@@ -9,27 +9,21 @@ export type ResizableHandleProps = Omit<GlobalAttributes<HTMLDivElement>,
     'aria-orientation' | 'aria-valuemin' | 'aria-valuemax' | 'aria-valuenow' | 'aria-disabled' |
     '@keydown' | '@pointerdown' | '@pointermove' | '@pointerup' | '@pointercancel' | '@lostpointercapture'>;
 export type ResizableProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & {
-    /** Stable, document-unique ID; panel and handle IDs derive from it. */
     id: string;
-    /** Name shared by the primary panel and adjustable separator. */
     label: string;
     primary: unknown;
     secondary: unknown;
     primaryProps?: Omit<ResizablePanelProps, 'role' | 'aria-label' | 'aria-labelledby'>;
     secondaryProps?: ResizablePanelProps;
     handleProps?: ResizableHandleProps;
-    /** Controlled primary-panel percentage of space left after the handle. */
+    /** Percent of the space without the handle. */
     size?: number;
-    /** Captured once. Defaults to 50, clamped to the current bounds. */
     defaultSize?: number;
-    /** Minimum percentage for each panel, from 0 to 50. Defaults to 10. */
     minSize?: number;
-    /** Panel layout direction; the separator's ARIA orientation is perpendicular. */
     orientation?: 'horizontal' | 'vertical';
-    /** Arrow-key percentage step. Shift multiplies it by ten. Defaults to 1. */
+    /** Percent for one arrow key. Shift makes it ten times larger. Defaults to 1. */
     step?: number;
     disabled?: boolean;
-    /** Proposes a clamped percentage. Controlled callers must update size. */
     onSizeChange?: (size: number) => unknown;
 };
 
@@ -39,9 +33,6 @@ type DragSession = {
     minSize: number; id: string; stopBlur: () => void;
 };
 
-/** Two explicit panels with a keyboard- and pointer-operated native separator.
- * Give the root a usable height. Native root, panel and handle props have separate targets.
- */
 @Component()
 export class Resizable extends Cossack {
     declare props: ResizableProps;
@@ -105,7 +96,6 @@ export class Resizable extends Cossack {
         </div>`;
     }
 
-    /** Size the next keyboard edit builds on, including a proposal the parent has not rendered yet. */
     private baseSize() { return this.controlled.base(this.props, this.currentSize()); }
     @Client()
     private propose(value: number) {
@@ -141,7 +131,6 @@ export class Resizable extends Cossack {
         const handle = this.handleElement, root = this.rootElement;
         if (!handle || !root) return;
         const orientation = this.props.orientation ?? 'horizontal', vertical = orientation === 'vertical';
-        // Sum the two actual panel tracks: excludes the handle, border and padding.
         const first = root.querySelector(':scope > .cs-resizable__panel--first')?.getBoundingClientRect();
         const second = root.querySelector(':scope > .cs-resizable__panel--second')?.getBoundingClientRect();
         if (!first || !second) return;
@@ -178,7 +167,7 @@ export class Resizable extends Cossack {
         const drag = this.dragSession;
         if (!drag) return;
         this.dragSession = undefined; drag.stopBlur();
-        try { if (drag.handle.hasPointerCapture(drag.pointerId)) drag.handle.releasePointerCapture(drag.pointerId); } catch { /* The pointer may already have ended. */ }
+        try { if (drag.handle.hasPointerCapture(drag.pointerId)) drag.handle.releasePointerCapture(drag.pointerId); } catch { }
     }
     onCleanup() { this.endDrag(); this.rootElement = undefined; this.handleElement = undefined; }
 }

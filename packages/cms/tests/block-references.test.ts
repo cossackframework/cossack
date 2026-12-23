@@ -50,7 +50,6 @@ describe('block references', () => {
         expect(columns.children?.map(child => child.type)).toEqual(['core/column', 'core/column']);
         expect(columns.children?.[0]?.children?.map(child => [child.type, child.data])).toEqual([['core/paragraph', { text: 'From {{ $.price }}' }], ['core/button', { label: 'Buy', url: '/cart' }]]);
         expect(columns.children?.[1]?.children?.map(child => child.data)).toEqual([{ text: 'Free shipping' }]);
-        // Every ID is distinct across the tree.
         const ids: string[] = [];
         const walk = (list: readonly Block[]) => list.forEach(block => { ids.push(block._id); walk(block.children ?? []); });
         walk(tree);

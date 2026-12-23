@@ -39,7 +39,7 @@ export async function render<T extends Cossack>(
             if (instance) await instance.destroyAsync();
             else if (ownsServiceScope) await serviceScope?.disposeAsync();
         }
-        catch { /* Preserve the primary construction/bootstrap error. */ }
+        catch { }
         finally { container.remove(); }
         throw error;
     }
@@ -56,10 +56,7 @@ export async function render<T extends Cossack>(
             const el = container.querySelector(selector);
             if (!el) throw new Error(`Element not found: ${selector}`);
             if (el instanceof HTMLElement) {
-                // Activate like a user: a disabled form control (including one
-                // inside a disabled fieldset) ignores the click. The explicit
-                // `:disabled` check keeps this true on DOM implementations whose
-                // `click()` does not apply that rule.
+                // A disabled control ignores a user's click, but not every DOM library does this.
                 if (!el.matches(':disabled')) el.click();
             } else {
                 el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));

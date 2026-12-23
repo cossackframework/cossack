@@ -44,10 +44,8 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         const second = await posts.create({ title: 'Hello world!' }, { principal: author });
         const typed = await posts.create({ title: 'Other', slug: 'hello-world' }, { principal: author });
         expect([first.slug, second.slug, typed.slug]).toEqual(['hello-world', 'hello-world-2', 'hello-world-3']);
-        // Clearing the slug derives it again from the current title.
         const renamed = await posts.update(second.id, { title: 'Renamed post', slug: '' }, { principal: author, expectedRevision: 1 });
         expect(renamed.slug).toBe('renamed-post');
-        // A record keeps its own slug on update.
         expect((await posts.update(first.id, { title: 'Hello World', slug: 'hello-world' }, { principal: author, expectedRevision: 1 })).slug).toBe('hello-world');
         expect((await posts.create({ title: '日本語' }, { principal: author })).slug).toBe('untitled');
     });
@@ -68,7 +66,6 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         expect(published.publishedAt).toEqual(expect.any(Number));
         expect(await posts.get(draft.id, { principal: anonymous })).toMatchObject({ title: 'Secret draft' });
         expect((await posts.search('Secret', {}, { principal: anonymous })).map(record => record.id)).toEqual([draft.id]);
-        // Subscribers and visitors cannot write posts.
         await expect(posts.create({ title: 'Nope' }, { principal: anonymous })).rejects.toMatchObject({ code: 'CMS_UNAUTHENTICATED' });
     });
 
@@ -88,7 +85,6 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         expect(next.more).toBeUndefined();
         await expect(pages.list({ order: { field: 'content' } }, context)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         expect(await pages.count({ owner: editor.kind === 'user' ? editor.id : '' }, context)).toBeGreaterThanOrEqual(4);
-        // A null among the values matches an unset field too.
         await pages.create({ title: 'Locked', password: 'x' }, { principal: editor });
         await pages.create({ title: 'Open', password: '' }, { principal: editor });
         const named = { in: ['Locked', 'Open', 'Filter 0'] } as const;
@@ -102,14 +98,12 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         await expect(pages.update(parent.id, { parent: child.id }, { principal: editor, expectedRevision: 1 })).rejects.toMatchObject({ code: 'CMS_VALIDATION', fields: { parent: 'would make a cycle.' } });
         await expect(pages.update(parent.id, { parent: parent.id }, { principal: editor, expectedRevision: 1 })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         await expect(pages.create({ title: 'Lost', parent: 'missing-page' }, { principal: editor })).rejects.toMatchObject({ fields: { parent: 'names a missing record.' } });
-        // Ancestor chains come through the parent link in one request; an ancestor a visitor cannot read cuts the chain and hides the URL.
         const grandchild = await pages.create({ title: 'Leads', parent: child.id, status: 'published' }, { principal: editor });
         expect((await pages.ancestors([grandchild.id, parent.id], 'parent', { principal: editor })).get(grandchild.id)!.map(entry => entry.id)).toEqual([child.id, parent.id]);
         expect((await pages.ancestors([parent.id], 'parent', { principal: editor })).get(parent.id)).toEqual([]);
         expect((await pages.ancestors([grandchild.id], 'parent', { principal: { kind: 'anonymous' } })).get(grandchild.id)).toEqual([]);
         expect((await cms.entryUrls(cms.collection('pages'), [grandchild], { principal: editor })).get(grandchild.id)).toBe('/about/team/leads');
         expect((await cms.entryUrls(cms.collection('pages'), [grandchild])).get(grandchild.id)).toBeNull();
-        // Authors cannot create pages.
         await expect(pages.create({ title: 'Mine' }, { principal: author })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
     });
 
@@ -134,7 +128,6 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         expect(await under(news.id)).toEqual(['Council meets']);
         expect((await terms.counts('categories', [city.id, sports.id, news.id])).get(city.id)).toBe(1);
 
-        // Move Local under Sports: the subtree's paths change in one batch.
         await expect(terms.update(news.id, { parent: city.id }, { principal: editor })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         const moved = await terms.update(local.id, { parent: sports.id }, { principal: editor });
         expect(moved).toMatchObject({ parent: sports.id, depth: 1, path: `/${sports.id}/${local.id}/` });
@@ -142,7 +135,6 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         expect(await under(news.id)).toEqual([]);
         expect((await under(sports.id)).sort()).toEqual(['Council meets', 'Match day']);
 
-        // Deleting Local moves City Hall up to Sports.
         await terms.delete(local.id, { principal: editor });
         expect(await terms.get(city.id)).toMatchObject({ parent: sports.id, depth: 1, path: `/${sports.id}/${city.id}/` });
         expect((await posts.get(report.id, { principal: editor }))!.categories).toEqual([city.id]);
@@ -167,7 +159,6 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         await expect(cms.settings.update('reading', { unknown: 1 }, { principal: system })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         const values = await cms.settings.update('general', { siteTitle: 'The Daily', usersCanRegister: true }, { principal: system });
         expect(values).toMatchObject({ 'general.siteTitle': 'The Daily', 'general.usersCanRegister': true, 'reading.postsPerPage': 10 });
-        // Another host reads the stored values.
         const other = createCMS({ db: service.database(), modules: [contentModule] });
         expect(await other.settings.get('general.siteTitle')).toBe('The Daily');
     });
@@ -179,7 +170,6 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         expect(page).toMatchObject({ total: 1, items: [{ email: 'grace@example.com', roles: ['subscriber'] }] });
         expect((await users.list({ role: 'author' })).total).toBe(2);
         expect((await users.list({ search: '%' })).total).toBe(0);
-        // Going through every user pages by ID, with no offset cap.
         const all = (await users.list({ limit: 100 })).items.map(user => user.id).sort();
         const first = await users.after(null, 2);
         const rest = await users.after(first.next, 100);
@@ -226,7 +216,6 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         const body = (bytes: Uint8Array) => ({ name: 'me.gif', contentType: 'image/gif', size: bytes.length, body: new Response(bytes.slice().buffer as ArrayBuffer).body! });
         const subscriber = (await cms.users.principal((await cms.users.create({ email: 'reader@example.com', name: 'Reader', roles: ['subscriber'] })).id))!;
         const id = subscriber.kind === 'user' ? subscriber.id : '';
-        // A subscriber cannot upload media, but may set their own picture.
         const url = await cms.uploadAvatar(id, body(gif), { principal: subscriber });
         expect(url).toMatch(/^\/media\/[0-9a-f-]{36}\/me\.gif$/);
         expect((await cms.users.get(id))!.avatar).toBe(url);
@@ -244,19 +233,15 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         const upload = async (name: string) => (await cms.files!.upload({ name, contentType: 'image/png', size: png.length, body: new Response(png.slice().buffer as ArrayBuffer).body! }, { principal: admin })).id;
         const [portrait, cover, unused] = [await upload('portrait.png'), await upload('cover.png'), await upload('unused.png')];
         const using = async (file: string) => ({ users: (await cms.users.usingFile(file)).map(user => user.email).sort(), terms: (await cms.taxonomies.usingFile(file)).map(term => term.name).sort() });
-        // Without term fields, terms cost no read and name no file.
         expect(await using(portrait)).toEqual({ users: [], terms: [] });
 
-        // A picture from the media library: the account's avatar is the file's address.
         const pictured = await cms.users.create({ email: 'pictured@example.com', name: 'Pictured' });
         await cms.users.update(pictured.id, { avatar: `/media/${portrait}/portrait.png` });
         expect(await using(portrait)).toEqual({ users: ['pictured@example.com'], terms: [] });
-        // The address of another file, or of another site, is not this file.
         await cms.users.update(pictured.id, { avatar: `https://example.com/media/${unused}/a.png` });
         expect(await using(unused)).toEqual({ users: [], terms: [] });
         await cms.users.update(pictured.id, { avatar: `/media/${portrait}/portrait.png` });
 
-        // Field groups on users and on two taxonomies, each with an image.
         const image = (id: string): Block => ({ _id: id, type: 'field/media', data: { name: id, label: id } });
         await cms.saveFieldGroup({ id: 'usage-users', title: 'Portrait', targets: [{ kind: 'users' }], blocks: [image('portrait')] }, admin);
         await cms.saveFieldGroup({ id: 'usage-terms', title: 'Cover', targets: [{ kind: 'taxonomy', name: 'categories' }, { kind: 'taxonomy', name: 'tags' }], blocks: [image('cover')] }, admin);
@@ -264,11 +249,9 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         const category = await cms.taxonomies.create('categories', { name: 'Travel', meta: { cover } }, { principal: admin });
         const tag = await cms.taxonomies.create('tags', { name: 'Beach', meta: { cover } }, { principal: admin });
         await cms.taxonomies.create('tags', { name: 'Plain' }, { principal: admin });
-        // Both ways of using the file as a user, once each; both taxonomies in one answer.
         expect(await using(portrait)).toEqual({ users: ['fielded@example.com', 'pictured@example.com'], terms: [] });
         expect(await using(cover)).toEqual({ users: [], terms: ['Beach', 'Travel'] });
         expect(await using(unused)).toEqual({ users: [], terms: [] });
-        // A cleared field and a removed picture free the file.
         await cms.taxonomies.update(tag.id, { meta: { cover: null } }, { principal: admin });
         await cms.users.update(pictured.id, { avatar: null });
         expect(await using(cover)).toEqual({ users: [], terms: ['Travel'] });

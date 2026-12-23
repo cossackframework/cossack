@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
 
-// Inline copy of the uuidv7 implementation from src/stubs/uuid.ts.stub so the
-// test does not depend on fs scaffolding. Keep in sync with the stub.
 const HEX = '0123456789abcdef';
 function uuidv7() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -48,7 +46,6 @@ describe('uuidv7', () => {
     const ids = [];
     for (let i = 0; i < 10; i++) {
       ids.push(uuidv7());
-      // Sleep > 1ms so each id lands in a distinct millisecond.
       await new Promise((r) => setTimeout(r, 3));
     }
     const sorted = [...ids].sort();

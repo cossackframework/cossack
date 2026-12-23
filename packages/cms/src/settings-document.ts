@@ -1,4 +1,3 @@
-/** The portable, two-level settings format shared by dashboard forms and JSON editing. */
 import { CmsError } from './errors';
 import type { SettingDeclaration, SettingsGroup } from './settings';
 import { settingControlPattern } from './settings-controls';
@@ -20,7 +19,6 @@ function record(value: unknown): value is Record<string, unknown> {
         && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 }
 
-/** Check structure and limits, without using application declarations or permissions. Returns detached data. */
 export function checkSettingsDocument(input: unknown): SettingsDocument {
     if (!record(input)) throw new CmsError('CMS_VALIDATION', 'Settings must be an object of namespaces and fields.');
     const document: SettingsDocument = {};
@@ -42,14 +40,13 @@ export function checkSettingsDocument(input: unknown): SettingsDocument {
     return document;
 }
 
-/** Strict JSON with duplicate-key detection, including keys written with Unicode escapes. */
 export function parseSettingsDocument(text: string): SettingsDocument {
     if (typeof text !== 'string') throw new CmsError('CMS_VALIDATION', 'Settings JSON must be text.');
     if (encoder.encode(text).byteLength > SETTINGS_DOCUMENT_MAX_BYTES) throw new CmsError('CMS_LIMIT', 'Settings documents must not exceed 48 KiB.');
     let input: unknown;
     try { input = JSON.parse(text); }
     catch { throw new CmsError('CMS_VALIDATION', 'Enter valid JSON without comments or trailing commas.'); }
-    // JSON.parse establishes syntax. This token pass retains keys that JSON.parse would overwrite.
+    // JSON.parse drops duplicate keys, so this pass finds them.
     const stack: { keys: Set<string>; key: boolean }[] = [];
     for (const match of text.matchAll(/"(?:\\[\s\S]|[^"\\])*"|[{}:,\[\]]/g)) {
         const token = match[0];
@@ -67,7 +64,6 @@ export function parseSettingsDocument(text: string): SettingsDocument {
     return checkSettingsDocument(input);
 }
 
-/** Stable export formatting. The resulting file obeys the same import limit. */
 export function stringifySettingsDocument(input: SettingsDocument): string {
     const document = checkSettingsDocument(input);
     const sorted = Object.fromEntries(Object.keys(document).sort().map(namespace => [namespace,
@@ -78,7 +74,7 @@ export function stringifySettingsDocument(input: SettingsDocument): string {
     return text;
 }
 
-/** Schema for a patch document: missing fields preserve values, so no field is required here. */
+/** Missing fields keep their values, so no field is required. */
 export function settingsJsonSchema(groups: readonly SettingsGroup[]): object {
     const properties: Record<string, unknown> = {};
     for (const group of groups) {

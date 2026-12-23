@@ -1,4 +1,3 @@
-/** Local test evidence. Reads never execute tests or application modules. */
 import fs from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
@@ -36,7 +35,6 @@ export const testReportSchema = z.object({ schemaVersion: z.literal(1), id: test
 const fail = (code, message) => Object.assign(new Error(message), { code });
 const invalidReport = () => fail('COSSACK_TEST_REPORT_INVALID', 'Stored test evidence is invalid or incomplete JSON. Run tests with the Cossack reporter again.');
 
-/** Free-form failures/stdout/expected/actual values are deliberately never stored. */
 export function testTextRedactor(...environments) {
   if (!environments.length) environments = [process.env];
   const secrets = environments.flatMap(environment => Object.entries(environment ?? {})).filter(([key, value]) => /secret|token|password|credential|private.?key|access.?key|database.?url/i.test(key) && typeof value === 'string' && value.length)
@@ -62,7 +60,6 @@ async function regularFile(file, maxBytes) {
   try {
     const stat = await handle.stat();
     if (!stat.isFile() || stat.dev !== before.dev || stat.ino !== before.ino || stat.size > maxBytes) throw invalidReport();
-    // Bound reads even if another process grows the opened file after stat().
     const buffer = Buffer.alloc(Math.min(maxBytes + 1, stat.size + 1));
     let length = 0;
     while (length < buffer.length) {
@@ -89,7 +86,6 @@ async function directory(root, create = false) {
 
 const excludedDirectories = new Set(['node_modules', '.git', '.vitest', '.cossack', '.wrangler', '.cache', '.turbo', '.next', '.output', 'dist', 'build', 'coverage', 'test-results', 'playwright-report']);
 export const TEST_SNAPSHOT_SCOPE = 'Project files excluding dependencies, generated/build/test artifacts and .env/.dev.vars/key files; no environment or external-service verification.';
-/** Conservative bounded endpoint snapshot, not proof that all inputs stayed constant during a run. */
 export async function testSourceSnapshot(root) {
   const hash = createHash('sha256'); let files = 0, bytes = 0, entries = 0;
   const unknown = reason => ({ status: 'unknown', digest: null, files, reason });
@@ -154,7 +150,6 @@ export async function beginTestReport(root, producer, selectedModules) {
   await writeTestReport(root, report); return report;
 }
 
-/** Read the most recently started run (including unfinished runs), or one explicit UUID. */
 export async function readTestResults(root, { run } = {}) {
   if (run !== undefined && !UUID.test(run)) throw fail('COSSACK_TEST_RUN_INVALID', 'Use a test run UUID, not a file path.');
   const folder = await directory(root);

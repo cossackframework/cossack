@@ -50,7 +50,6 @@ describe('demo catalog', () => {
     for (const entry of demoEntries) {
       expect(routes.some(route => route.test(entry.url)), entry.url).toBe(true);
     }
-    // Removed with its R2 binding; Storage examples live in docs/storage.md.
     expect(demoEntries.map(entry => entry.url)).not.toContain('/r2-upload');
   });
 

@@ -29,7 +29,7 @@ it('removes the browser inspector, editor endpoint and capture controls from pro
     const code = bundles.flatMap(bundle => 'output' in bundle ? bundle.output : [])
         .filter(chunk => chunk.type === 'chunk').map(chunk => chunk.code).join('\n');
     expect(code).toContain('enableDevTools');
-    for (const marker of ['Cossack developer tools', 'localhost:3333', 'Record trace',
+    for (const marker of ['Cossack developer tools', '__open-in-editor', 'Record trace',
         'cossack-start:', 'startDevelopmentTrace', 'WeakRef', 'Component snapshot']) {
         expect(code).not.toContain(marker);
     }
@@ -45,7 +45,7 @@ it('removes the project trace publisher from production output', async () => {
     const code = bundles.flatMap(bundle => 'output' in bundle ? bundle.output : [])
         .filter(chunk => chunk.type === 'chunk').map(chunk => chunk.code).join('\n');
     expect(code).toContain('connectDevelopmentTraceBridge');
-    for (const marker of ['cossack:development-trace', 'setInterval', 'Record trace', 'startDevelopmentTrace', 'localhost:3333']) expect(code).not.toContain(marker);
+    for (const marker of ['cossack:development-trace', 'setInterval', 'Record trace', 'startDevelopmentTrace', '__open-in-editor']) expect(code).not.toContain(marker);
 }, 30000);
 
 it('removes server development evidence instrumentation from production output', async () => {

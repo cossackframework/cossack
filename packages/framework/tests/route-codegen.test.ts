@@ -98,7 +98,7 @@ describe('shared structural route model', () => {
     const manifestRoot = project(); write(manifestRoot, 'src/pages/index.ts');
     const plugin = cossackPages(); (plugin.configResolved as Function)({ root: manifestRoot });
     write(manifestRoot, 'dist/client/.vite/manifest.json', '{}');
-    mkdirSync(join(manifestRoot, 'dist/client/cossack-manifest.json'), { recursive: true }); // unwritable target
+    mkdirSync(join(manifestRoot, 'dist/client/cossack-manifest.json'), { recursive: true });
     const context = (error = vi.fn(fail), warn = vi.fn()) =>
       ({ environment: { name: 'client', config: { build: { outDir: 'dist/client' } } }, error, warn });
     const first = context();
@@ -116,7 +116,6 @@ describe('shared structural route model', () => {
 
   it('updates additions and deletions under the selected root and releases watcher listeners', () => {
     const root = project(); write(root, 'src/pages/home.ts');
-    // Template diagnostics add their own watcher listeners; they have their own test.
     const plugin = cossackPages({ templateDiagnostics: false }); (plugin.configResolved as Function)({ root });
     const watcher = new EventEmitter(); const httpServer = new EventEmitter(); const module = {};
     const invalidateModule = vi.fn(); const error = vi.fn();
@@ -148,7 +147,6 @@ describe('functional handlers outside /api', () => {
     expect(generated.manifest.handlers).toEqual([
       '/src/pages/downloads/[file]/index.ts', '/src/pages/feed.xml/index.ts', '/src/pages/webhooks/crm/index.ts', '/src/pages/webhooks/stripe/index.ts',
     ]);
-    // Generated URL helpers and API types include the endpoints, through their real sources.
     expect(generated.source).toContain('"/feed.xml": "/feed.xml"');
     expect(generated.source).toContain('"/feed.xml": typeof import("../src/pages/feed.xml/index.ts")');
     expect(generated.source).toContain('"/downloads/[file]": typeof import("../src/pages/downloads/[file]/index.ts")');

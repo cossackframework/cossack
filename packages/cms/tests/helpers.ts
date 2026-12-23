@@ -6,12 +6,7 @@ import type { StorageProvider } from '@cossackframework/core/storage';
 
 export const live = liveRomeDBTests();
 
-/** One local RomeDB service per test file. Each `database()` call opens a new binding to it. */
-/**
- * The database as one with small budgets (64 KiB requests and 256 KiB of results, what an
- * engine that reports no limits has): the suites that test batching, size caps and paged reads
- * need requests and results to fill up. RomeDB 0.2.23 or later takes 8 MiB of each.
- */
+/** Small request and result budgets, so that tests can reach the limits. */
 export function smallRequests(db: RomeDB, bytes = LOCAL_REQUEST_BYTES, resultBytes = RESULT_BYTES): RomeDB {
     return new Proxy(db, {
         get(target, property) {
@@ -28,7 +23,6 @@ export function smallRequests(db: RomeDB, bytes = LOCAL_REQUEST_BYTES, resultByt
                 return (target.write as (...args: unknown[]) => ReturnType<RomeDB['write']>).call(target, statements, ...rest);
             };
             const value = Reflect.get(target, property, target) as unknown;
-            // The binding keeps private fields: its methods run on it, not on the proxy.
             return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
         },
     });
@@ -50,7 +44,6 @@ export function romedbService() {
             bindings.push(db);
             return db;
         },
-        /** A separate fresh service, for comparing plans across databases. */
         async fresh(): Promise<{ db: RomeDB; url: string; token: string; stop(): Promise<void> }> {
             const other = await startRomeDBService();
             const db = createRomeDB({ url: other.url, token: other.token, pending: new MemoryPendingWriteStore() });
@@ -59,7 +52,6 @@ export function romedbService() {
     };
 }
 
-/** An in-memory storage provider for file tests. */
 export function memoryStorage(): StorageProvider & { objects: Map<string, Uint8Array> } {
     const objects = new Map<string, Uint8Array>();
     return {
@@ -71,7 +63,6 @@ export function memoryStorage(): StorageProvider & { objects: Map<string, Uint8A
     };
 }
 
-/** A PNG header of the given size: enough for the signature check and the dimensions. */
 export function pngBytes(width: number, height: number): Uint8Array<ArrayBuffer> {
     const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 0, 0, 0, 0, 0, 8, 2, 0, 0, 0]);
     new DataView(bytes.buffer).setUint32(16, width);
@@ -79,10 +70,6 @@ export function pngBytes(width: number, height: number): Uint8Array<ArrayBuffer>
     return bytes;
 }
 
-/**
- * The users of a test network: the accounts the network shares are the main site's users, and
- * each added site has members of its own, which `join` copies from those accounts.
- */
 export function networkPeople() {
     const main = memoryPeople();
     const sites = new Map<string, ReturnType<typeof memoryPeople>>();
@@ -93,13 +80,11 @@ export function networkPeople() {
     };
     return {
         main, of,
-        /** The added sites an account is a member of, in ID order. */
         async memberSites(accountId: string): Promise<string[]> {
             const ids: string[] = [];
             for (const [site, people] of [...sites].sort(([a], [b]) => a < b ? -1 : 1)) if ((await people.getMany([accountId])).has(accountId)) ids.push(site);
             return ids;
         },
-        /** An account on the main site that administers the network. */
         async admin(host: CmsHost, input: { email: string; name: string; roles?: readonly string[] }): Promise<string> {
             const user = await host.users.create(input);
             main.set(user.id, { networkAdmin: true });

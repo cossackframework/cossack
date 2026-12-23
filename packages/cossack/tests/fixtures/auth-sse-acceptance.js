@@ -143,8 +143,6 @@ export async function checkAuthSseAcceptance(request, manifest, browser, origin)
     } finally { await subscriber.close(); await peer.close(); }
   }
 
-  // A second tab rotates the shared cookie. Both old subscriptions terminate;
-  // reloading that tab establishes a fresh subscription with the replacement.
   const team = 'room-rotation'; const first = cookieOf(await operate('create', undefined, team));
   const other = cookieOf(await operate('create', undefined, team)); const context = await browser.newContext();
   try {
@@ -168,8 +166,6 @@ export async function checkAuthSseAcceptance(request, manifest, browser, origin)
       await browserExpect(page.locator('#live-error')).toHaveText('Realtime authorization changed. Reload the page to reconnect.');
       await browserExpect(page.locator('#live-value')).not.toHaveText('PRIVATE_AFTER_ROTATION');
     }
-    // EventSource normally retries after EOF. Its default retry interval is
-    // allowed to pass to verify that the terminal event stopped those retries.
     await new Promise(resolve => setTimeout(resolve, 3500)); expect(subscriptions).toHaveLength(2);
     await tabs[1].reload(); await tabs[1].waitForFunction(() => window.__cossackReady);
     await browserExpect(tabs[1].locator('#live-status')).toHaveText('open');
@@ -179,8 +175,6 @@ export async function checkAuthSseAcceptance(request, manifest, browser, origin)
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 
-  // An idle subscription must revalidate before its next heartbeat, even when
-  // no other authenticated client can publish because storage has disappeared.
   const idleTeam = 'room-storage'; const idleCookie = cookieOf(await operate('create', undefined, idleTeam));
   const idle = await subscribe(idleCookie, idleTeam);
   try {

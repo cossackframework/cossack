@@ -1,18 +1,11 @@
-/**
- * The avatar control of the profile and user screens: a preview with Upload and Remove when
- * the auth store keeps files (the CMS keeps them in its media library), otherwise an image URL
- * with a live preview. Clicking the picture opens the file dialog too.
- */
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { Avatar, Button, Field, Input } from '@cossackframework/ui';
 
-/** Still and animated images: animated GIF, APNG, WebP and AVIF play in the preview too. */
 export const AVATAR_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,image/avif';
 
 export interface AvatarFieldOptions {
     id: string;
     value: string;
-    /** Alternative text: the user's name. */
     name: string;
     uploads: boolean;
     uploading: boolean;

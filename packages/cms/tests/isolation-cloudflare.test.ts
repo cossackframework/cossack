@@ -4,11 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ISOLATE_PROTOCOL } from '../src/isolation';
 import { bundleFixturePlugin, bundleModule } from './isolate-bundle';
 
-/**
- * `@cossackframework/cms/cloudflare` in workerd: the runner reads the Worker Loader binding and
- * the application's exports, and the application's `PluginBridge` (made by `createPluginBridge`)
- * serves the plugin from a host. The host here is a stand-in that answers like one.
- */
 const CLOUDFLARE = fileURLToPath(new URL('../src/cloudflare.ts', import.meta.url));
 
 const entry = (plugin: string) => `

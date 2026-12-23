@@ -9,11 +9,9 @@ interface DashboardStat {
 
 @Page({ transport: 'http' })
 export default class DashboardPage extends Cossack {
-    /** Display name for the greeting card (seeded server-side so it serializes). */
     @State() userName = '';
     @State() userEmail = '';
     @State() userAvatar: string | null = null;
-    /** Stats derived from the user's roles — computed in init(), not render(). */
     @State() stats: DashboardStat[] = [];
 
     async init() {

@@ -18,7 +18,6 @@ async function write(root, files) {
   }
 }
 
-/** A project that mounts @acme/kit 1.0.0. */
 async function project() {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-eject-')));
   roots.push(root);
@@ -43,11 +42,9 @@ async function project() {
 
 const read = (root, file) => fs.readFile(path.join(root, file), 'utf8');
 const manifestOf = async root => JSON.parse(await read(root, '.cossack/scaffold.json'));
-/** A new version of the package: its files change, and so does its version. */
 async function release(root, version, files) {
   const file = path.join(root, 'node_modules/@acme/kit/package.json');
   const manifest = JSON.parse(await fs.readFile(file, 'utf8'));
-  // The package manifest is cached by its size and time: a new version has both.
   await fs.writeFile(file, JSON.stringify({ ...manifest, version, released: Date.now() }));
   await write(path.join(root, 'node_modules/@acme/kit'), files);
 }
@@ -59,15 +56,12 @@ describe('cossack eject', () => {
     expect(target).toMatchObject({ kind: 'page', unit: 'pages/kit/index.ts', files: ['pages/kit/index.ts'] });
     expect(await ejectFiles(root, target)).toEqual({ files: ['src/pages/kit/index.ts'], dryRun: false });
     const copy = await read(root, 'src/pages/kit/index.ts');
-    // Imports that stay in the package are named by the package: the copy and the package share each module.
     expect(copy).toContain("import { helper } from '@acme/kit/app/lib/helper';");
     expect(copy).toContain("import { format } from '@acme/kit/app/pages/kit/format';");
-    // The application's own modules are still the application's.
     expect(copy).toContain("import type { Host } from '@/kit/host';");
     const record = (await manifestOf(root)).ejected['src/pages/kit/index.ts'];
     expect(record).toMatchObject({ package: '@acme/kit', version: '1.0.0', source: 'pages/kit/index.ts' });
     expect((await readBase(root, record.base)).toString()).toBe(copy);
-    // The copy now serves the route, and the build says so.
     const sources = scanPageSources(root);
     expect(sources.origins['/src/pages/kit/index.ts']).toEqual({ kind: 'app', file: path.join(root, 'src/pages/kit/index.ts') });
     expect(overrideReport(root, sources.overrides)).toEqual(['[cossack] src/pages/kit/index.ts overrides @acme/kit']);
@@ -87,14 +81,12 @@ describe('cossack eject', () => {
     await expect(resolveEjectTarget(root, 'kit', 'src/lib/helper.ts')).rejects.toMatchObject({ code: 'COSSACK_EJECT_NOT_OVERRIDABLE', message: expect.stringContaining('would never use a copy') });
     await expect(resolveEjectTarget(root, 'kit', '../outside.ts')).rejects.toMatchObject({ code: 'COSSACK_EJECT_PATH_UNSAFE' });
     await write(root, { 'src/pages/kit/index.ts': '// mine\n' });
-    // The route is the application's now, so the file is named by its path.
     await expect(resolveEjectTarget(root, 'kit', '/kit')).rejects.toMatchObject({ code: 'COSSACK_EJECT_NOT_SERVED' });
     const target = await resolveEjectTarget(root, 'kit', 'src/pages/kit/index.ts');
     await expect(ejectFiles(root, target)).rejects.toMatchObject({ code: 'COSSACK_EJECT_EXISTS', files: ['src/pages/kit/index.ts'] });
     expect(await read(root, 'src/pages/kit/index.ts')).toBe('// mine\n');
     await ejectFiles(root, target, { force: true });
     expect(await read(root, 'src/pages/kit/index.ts')).toContain('export default class Page');
-    // A dry run writes nothing.
     await fs.rm(path.join(root, 'src/config'), { recursive: true, force: true });
     expect(await ejectFiles(root, await resolveEjectTarget(root, 'kit', 'src/config/kit.ts'), { dryRun: true })).toEqual({ files: ['src/config/kit.ts'], dryRun: true });
     await expect(fs.access(path.join(root, 'src/config/kit.ts'))).rejects.toMatchObject({ code: 'ENOENT' });
@@ -110,11 +102,9 @@ describe('cossack eject', () => {
     expect(entry).toContain("import { part } from '../parts/part';");
     expect(entry).toContain("import { helper } from '@acme/kit/app/lib/helper';");
     expect(await read(root, 'src/plugins/kit-theme/assets/logo.svg')).toBe('<svg/>');
-    // The application's plugin replaces the package's as a whole.
     const sources = scanPageSources(root);
     expect(overrideReport(root, sources.overrides)).toEqual(['[cossack] src/plugins/kit-theme overrides @acme/kit']);
     expect(Object.keys((await manifestOf(root)).ejected)).toHaveLength(4);
-    // Restoring the plugin's folder removes every file of it.
     expect((await restoreEjected(root, 'src/plugins/kit-theme')).files).toHaveLength(4);
     await expect(fs.access(path.join(root, 'src/plugins'))).rejects.toMatchObject({ code: 'ENOENT' });
     expect((await manifestOf(root)).ejected).toBeUndefined();
@@ -125,17 +115,14 @@ describe('cossack eject', () => {
     await ejectFiles(root, await resolveEjectTarget(root, 'kit', '/kit'));
     await ejectFiles(root, await resolveEjectTarget(root, 'kit', 'src/config/kit.ts'));
     const first = (await manifestOf(root)).ejected['src/pages/kit/index.ts'].base;
-    // The project edits the page's last method; the config copy stays as it was.
     const edited = (await read(root, 'src/pages/kit/index.ts')).replace("format('footer')", "format('my footer')");
     await write(root, { 'src/pages/kit/index.ts': edited });
     expect((await mergeEjected(root)).map(entry => entry.status)).toEqual(['local', 'upToDate']);
 
-    // The package changes the page's body, and the config file.
     await release(root, '1.1.0', {
       'app/src/pages/kit/index.ts': page('second'),
       'app/src/config/kit.ts': "import { helper } from '../lib/helper';\nexport default () => ({ name: helper('kit'), color: 'blue' });\n",
     });
-    // pnpm up alone merges nothing, and the build says which override fell behind.
     expect(overrideReport(root, scanPageSources(root).overrides)).toEqual([
       '[cossack] src/pages/kit/index.ts overrides @acme/kit 1.1.0; the package changed it since 1.0.0: run cossack upgrade',
     ]);
@@ -155,7 +142,6 @@ describe('cossack eject', () => {
     const record = (await manifestOf(root)).ejected['src/pages/kit/index.ts'];
     expect(record.version).toBe('1.1.0');
     expect(record.base).not.toBe(first);
-    // The old base has no reference left, and a second run changes nothing.
     expect(await readBase(root, first)).toBeNull();
     expect((await mergeEjected(root)).map(entry => entry.status)).toEqual(['local', 'upToDate']);
     expect(overrideReport(root, scanPageSources(root).overrides)).toEqual(['[cossack] src/pages/kit/index.ts overrides @acme/kit']);
@@ -172,7 +158,6 @@ describe('cossack eject', () => {
     expect(kept.text).toContain('<<<<<<< yours');
     expect(kept.text).toContain('>>>>>>> @acme/kit 1.1.0');
     expect(await read(root, 'src/pages/kit/index.ts')).toBe(mine);
-    // Both sides, for a person or an agent to compare.
     const [diff] = await diffEjected(root, 'src/pages/kit/index.ts');
     expect(diff).toMatchObject({ file: 'src/pages/kit/index.ts', package: '@acme/kit', from: '1.0.0', to: '1.1.0' });
     expect(diff.package_changes).toContain('-    return helper("first");\n+    return helper("theirs");');

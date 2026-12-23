@@ -21,6 +21,10 @@ test.describe('Demo navigation shell', () => {
     }
   });
 
+  test('pads the demo cards', async ({ page }) => {
+    await expect(page.locator('[data-demo-url="/contact"] .cs-card')).toHaveCSS('padding', '24px');
+  });
+
   test('filters navigation by page and category and announces an empty state', async ({ page }) => {
     const search = page.getByRole('searchbox', { name: 'Filter demos' });
 
@@ -86,7 +90,6 @@ for (const route of ['/', '/config-demo']) {
       observer.observe(document, { childList: true, subtree: true });
     });
     const response = await page.goto(route);
-    // Production HTML is minified, so attribute quotes may be dropped.
     expect(await response!.text()).toMatch(/id="?app-wrapper\b/);
     await waitForHydration(page);
     expect(await page.evaluate(() => (window as any).__ssrAppShell === document.getElementById('app-wrapper'))).toBe(true);

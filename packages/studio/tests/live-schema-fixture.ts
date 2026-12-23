@@ -1,13 +1,3 @@
-// Fixture schema for the live PostgreSQL and MySQL introspection tests
-// (live-introspection.test.ts). Every object starts with `sl_` so the tests
-// can share a database with the database package's live suite.
-//
-// The schema covers composite primary keys, unique constraints and unique
-// indexes, multi-column, descending, expression and partial indexes,
-// self-referencing and composite foreign keys with referential actions,
-// tables without a primary key, enum columns and views. PostgreSQL also gets
-// foreign keys that share one name across tables, a foreign key to a
-// partitioned table and one to a unique index that is not a constraint.
 import type { StudioObject } from '../src/testing';
 
 export type LiveDialect = 'postgres' | 'mysql';
@@ -116,7 +106,6 @@ const POSTGRES_SCHEMA = [
     message text,
     created_at timestamp
   )`,
-  // Constraint names are unique per table in PostgreSQL, not per schema.
   `CREATE TABLE sl_dup_left (
     region char(2) NOT NULL,
     code varchar(10) NOT NULL,
@@ -133,14 +122,12 @@ const POSTGRES_SCHEMA = [
     account_id integer NOT NULL,
     CONSTRAINT sl_dup_fk FOREIGN KEY (account_id) REFERENCES sl_accounts (id)
   )`,
-  // PostgreSQL adds one derived constraint per partition to sl_part_refs.
   `CREATE TABLE sl_part (id integer PRIMARY KEY) PARTITION BY RANGE (id)`,
   `CREATE TABLE sl_part_low PARTITION OF sl_part FOR VALUES FROM (MINVALUE) TO (100)`,
   `CREATE TABLE sl_part_high PARTITION OF sl_part FOR VALUES FROM (100) TO (MAXVALUE)`,
   `CREATE TABLE sl_part_refs (
     part_id integer CONSTRAINT sl_part_refs_part_fk REFERENCES sl_part (id)
   )`,
-  // sl_employees_name_idx is a unique index, not a unique constraint.
   `CREATE TABLE sl_badges (
     employee_name varchar(80) CONSTRAINT sl_badges_employee_fk REFERENCES sl_employees (name)
   )`,
@@ -275,7 +262,6 @@ const MYSQL_SCHEMA = [
     JOIN sl_tags AS tags ON tags.id = product_tags.tag_id`,
 ];
 
-/** Referencing objects first. */
 const VIEWS = ['sl_product_tag_names', 'sl_open_orders'];
 const TABLES = [
   'sl_badges',
@@ -308,7 +294,6 @@ export function fixtureSchema(dialect: LiveDialect): string[] {
   return dialect === 'postgres' ? POSTGRES_SCHEMA : MYSQL_SCHEMA;
 }
 
-/** Tables and views the fixture creates; partitions count as tables. */
 export function fixtureCounts(dialect: LiveDialect): { tables: number; views: number } {
   return { tables: dialect === 'postgres' ? 23 : 15, views: 2 };
 }
@@ -323,7 +308,6 @@ export function dropFixtureSchema(dialect: LiveDialect): string[] {
   ];
 }
 
-/** Extra tables that must not change the number of introspection queries. */
 export function extraTables(dialect: LiveDialect): string[] {
   const reference = dialect === 'postgres'
     ? 'account_id integer REFERENCES sl_accounts (id)'
@@ -332,10 +316,6 @@ export function extraTables(dialect: LiveDialect): string[] {
     `CREATE TABLE sl_extra_${index} (id integer PRIMARY KEY, label varchar(20) UNIQUE, ${reference})`);
 }
 
-/**
- * The fixture objects as stable JSON: the database name and MySQL view
- * definers depend on the connection, not on Studio.
- */
 export function fixtureSnapshot(objects: StudioObject[], databaseName: string): string {
   const fixture = objects.filter((object) =>
     object.name.startsWith(FIXTURE_PREFIX) && !object.name.startsWith(`${FIXTURE_PREFIX}extra_`));

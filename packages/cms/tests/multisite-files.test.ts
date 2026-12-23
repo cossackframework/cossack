@@ -7,12 +7,10 @@ import { connectNode, fileDatabases } from '@cossackframework/romedb/node';
 import { CmsNetwork, contentModule, createCMS, formsModule, DEFAULT_ROLES, memorySites, siteExport, systemPrincipal, type CmsHost, type NetworkSite, type SitesStore } from '../src/server/index';
 import { networkPeople } from './helpers';
 
-/** Files open through `@romedb/node`'s native addon; without it, this suite skips. */
 const probe = await mkdtemp(path.join(os.tmpdir(), 'cossack-probe-'));
 const native = await connectNode({ url: path.join(probe, 'probe.romedb') }).then(client => client.close().then(() => true), () => false);
 await rm(probe, { recursive: true, force: true });
 
-/** A network on files, as the CMS app runs on Node: app.romedb, and a file per added site beside it. */
 function fileNetwork(directory: string, sites: SitesStore, people: ReturnType<typeof networkPeople>) {
     const files = fileDatabases(directory);
     const open = (url: string): RomeDB => createRomeDB({ url, connect: () => connectNode({ url }), pending: new MemoryPendingWriteStore() });
@@ -62,7 +60,6 @@ describe.skipIf(!native)('a network on database files', () => {
         expect(await shop.users.get(writer.id)).toBeNull();
         expect((await shop.resource('cms/posts').list({ limit: 5 }, { principal: (await shop.users.principal(owner))! })).records.length).toBeGreaterThan(0);
         expect((await blog.resource('cms/posts').list({ limit: 5 }, { principal: (await blog.users.principal(owner))! })).records).toEqual([]);
-        // The shop's export holds its starter post whole, with its record ID.
         let text = '';
         for await (const chunk of siteExport(shop.db, { site: { id: 'shop', name: 'Shop', host: 'shop.example.com' } })) text += chunk;
         const posts = (JSON.parse(text) as { tables: { name: string; model: string; rows: unknown[] }[] }).tables.find(table => table.name === 'r__cms__posts')!;

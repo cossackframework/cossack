@@ -47,7 +47,6 @@ describe.skipIf(!live)('a site as a .romedb file', () => {
         for (const role of DEFAULT_ROLES) await blog.users.defineRole({ ...role, permissions: [...role.permissions] });
         await blog.users.addMember(owner, { roles: ['admin'] });
         await seedStarterContent(blog, { principal: (await blog.users.principal(owner))! });
-        // The application's sign-in tables, as the dashboard package keeps them in a site's database.
         await blog.db.write([
             { rql: 'CREATE TABLE sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL)' },
             { rql: 'CREATE TABLE user_security (user_id TEXT PRIMARY KEY, totp_secret TEXT)' },
@@ -64,7 +63,6 @@ describe.skipIf(!live)('a site as a .romedb file', () => {
     });
 
     it('sends a whole database with no byte of its sign-in state, webhooks or pending work', async () => {
-        // A plain copy holds both values as they are, so the scan below can find them.
         const plain = await bytesOf((await blog.db.exportFile()).body);
         expect(plain.includes(TOKEN)).toBe(true);
         expect(plain.includes(SECRET)).toBe(true);
@@ -76,7 +74,6 @@ describe.skipIf(!live)('a site as a .romedb file', () => {
         expect(bytes.length).toBe(file.size);
         expect(bytes.includes(TOKEN)).toBe(false);
         expect(bytes.includes(SECRET)).toBe(false);
-        // Authenticator secrets are stored as they are: a copy would make valid codes.
         expect(bytes.includes(TOTP)).toBe(false);
         await writeFile(path.join(work, 'blog.romedb'), bytes);
         await writeFile(path.join(work, 'unopened.romedb'), bytes);
@@ -85,7 +82,6 @@ describe.skipIf(!live)('a site as a .romedb file', () => {
         const counts = await opened.read(FILE_EXPORT_EMPTIED_TABLES.map(table => ({ rql: `SELECT count(*) FROM ${table}` })));
         expect(counts.results.map(result => result.rows[0]![0])).toEqual(FILE_EXPORT_EMPTIED_TABLES.map(() => 0n));
 
-        // The application's sign-in tables are there and empty, and the file runs as its own install.
         const signIn = await opened.read([{ rql: 'SELECT count(*) FROM sessions' }, { rql: 'SELECT count(*) FROM user_security' }]);
         expect(signIn.results.map(result => result.rows[0]![0])).toEqual([0n, 0n]);
         const standalone = createCMS({ db: opened, modules });
@@ -93,7 +89,6 @@ describe.skipIf(!live)('a site as a .romedb file', () => {
         expect((await standalone.resource('cms/posts').list({}, { principal: systemPrincipal('tests') })).records.map(record => record.title)).toEqual(['Hello World!']);
         await opened.close();
 
-        // The site itself is unchanged.
         expect((await blog.db.read([{ rql: 'SELECT count(*) FROM sessions' }])).results[0]!.rows[0]![0]).toBe(1n);
         expect((await blog.db.read([{ rql: "SELECT count(*) FROM cms_webhooks WHERE id = 'hook'" }])).results[0]!.rows[0]![0]).toBe(1n);
     }, 60_000);
@@ -129,7 +124,6 @@ describe.skipIf(!live)('a site as a .romedb file', () => {
         try {
             expect((await db.read([{ rql: 'SELECT count(*) FROM sessions' }])).results[0]!.rows[0]![0]).toBe(0n);
             expect((await db.preflight()).id).not.toBe((await blog.db.preflight()).id);
-            // The organization route is the one Cloud has.
             await db.write([{ rql: 'INSERT INTO cms_cache (key, value) VALUES ($key, $value)', params: { $key: 'k', $value: TOKEN } }]);
             const copy = await siteFile(db);
             expect((await bytesOf(copy.body)).includes(TOKEN)).toBe(false);

@@ -8,7 +8,6 @@ function taskItems(page: Page) {
 }
 
 test.describe('Tasks Page', () => {
-  // All tests share one Durable Object task list and one test deletes from it.
   test.describe.configure({ mode: 'serial' });
 
   test.beforeEach(async ({ page }) => {
@@ -19,8 +18,6 @@ test.describe('Tasks Page', () => {
   test('renders the server-initialized task list', async ({ page }) => {
     await expect(page).toHaveTitle(/Task List/);
     await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
-    // The list lives in a shared Durable Object and the delete test removes
-    // entries, so assert membership in the seed rather than an exact list.
     const texts = await taskItems(page).locator('span').allTextContents();
     expect(texts.length).toBeGreaterThan(0);
     for (const text of texts) expect(SEED).toContain(text.trim());
@@ -42,8 +39,6 @@ test.describe('Tasks Page', () => {
 
     const first = taskItems(page).first();
     const text = (await first.locator('span').textContent())!.trim();
-    // Deleting the last task empties the list, and the tasks:changed handler's
-    // init() then re-seeds it.
     const wasLast = (await taskItems(page).count()) === 1;
     await expect(taskItems(other).filter({ hasText: text })).toHaveCount(1);
 
@@ -55,7 +50,6 @@ test.describe('Tasks Page', () => {
     other.on('dialog', dialog => void dialog.accept());
 
     await first.getByRole('button', { name: 'Delete' }).click();
-    // The per-task loading flag disables the button while the server works.
     await expect(taskItems(page).filter({ hasText: text }).getByRole('button')).toBeDisabled();
 
     for (const tab of [page, other]) {

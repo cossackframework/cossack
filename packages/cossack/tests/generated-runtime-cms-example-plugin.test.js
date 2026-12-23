@@ -1,7 +1,3 @@
-// The example plugin from packages/cms/app/src/plugins/example in a generated CMS app that has
-// Markdown pages: it passes the lints, the type check and the build, does nothing until it is
-// granted, then adds its menu link, screen, notice, taskbar count, quick action, Markdown page
-// and the note under every entry's Markdown.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -22,7 +18,6 @@ describe.skipIf(!liveRomeDBTests())('the example CMS plugin in a generated appli
 
   it('adds its screen, dashboard parts, Markdown page and Markdown note once granted', async () => {
     const root = await project('node', ['cms']);
-    // A rendered plugin is application source: the folder is what `cossack add plugin` writes.
     await fs.cp(EXAMPLE, path.join(root, 'src/plugins/example'), { recursive: true });
     expect(JSON.parse((await cossack(root, ['plugins', 'check', '--json'])).stdout).data.plugins).toContainEqual({ plugin: 'example', files: 8, errors: 0 });
     await cossack(root, ['config', '--generate']);
@@ -37,13 +32,11 @@ describe.skipIf(!liveRomeDBTests())('the example CMS plugin in a generated appli
       const web = browserless(server.origin, routeIds, () => server.diagnostics());
       expect((await web.post('/auth/setup', { code: 'setup', siteTitle: 'Example', name: 'Ada', email: 'ada@example.com', password: 'long password' })).headers.get('location')).toBe('/dashboard');
 
-      // Not granted yet: its routes answer like unknown ones, and the dashboard shows none of it.
       expect((await web.request('/example/guide')).status).toBe(404);
       lacks(await web.page('/dashboard'), 'href="/dashboard/example"');
       lacks(await web.page('/dashboard'), 'Reading list');
 
       await web.post('/dashboard/plugins', { plugin: 'example', _action: 'grant' });
-      // Its own records, written as the user through its screen; the data rule refuses a script address.
       const refused = await web.action(SCREEN, 'add', [{ title: 'Bad', url: 'javascript:alert(1)', note: '' }]);
       expect(refused.error).toMatch(/must start with https:\/\/, http:\/\/ or \//);
       expect((await web.action(SCREEN, 'add', [{ title: '  Read me  ', url: '/dashboard', note: 'Soon' }])).error).toBe('');
@@ -51,7 +44,6 @@ describe.skipIf(!liveRomeDBTests())('the example CMS plugin in a generated appli
       contains(screen, 'Read me');
       contains(screen, 'Posts by status');
 
-      // The dashboard: the menu link, the notice, the overview box and the taskbar count.
       const dashboard = await web.page('/dashboard');
       contains(dashboard, 'href="/dashboard/example"');
       expect(dashboard).toMatch(/data-notice-id="?example\.welcome"?/);
@@ -61,8 +53,6 @@ describe.skipIf(!liveRomeDBTests())('the example CMS plugin in a generated appli
       const statuses = [...taskbar.matchAll(/data-status="?([^" >]+)"?[^>]*>([^<]*)(?:<span[^>]*>(\d+))?/g)].map(match => match.slice(1).filter(Boolean).map(part => part.trim()).join('|'));
       expect(statuses).toContain('example.unread|Reading list|1');
 
-      // The Markdown page in the plugin's pages/(site) routes like one in src/pages/(site): inside the
-      // theme's frame, rendered per request, never at build time, since the plugin is active per request.
       const guide = await web.page('/example/guide');
       contains(guide, 'The example plugin');
       contains(guide, 'pages/(site)/example/guide.md');
@@ -71,7 +61,6 @@ describe.skipIf(!liveRomeDBTests())('the example CMS plugin in a generated appli
       expect(guide.indexOf('mdx-content')).toBeGreaterThan(guide.indexOf('<header'));
       await expect(fs.access(path.join(root, 'dist/client/example/guide/index.html'))).rejects.toThrow();
 
-      // A post: its list offers the quick action, and its Markdown ends with the plugin's note.
       const created = await web.request('/api/cms/content/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Hello', slug: 'hello', status: 'published', content: [] }) });
       expect(created.status, await created.clone().text()).toBe(201);
       const { url } = (await created.json()).item;

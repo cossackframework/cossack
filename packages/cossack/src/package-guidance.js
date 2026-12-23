@@ -17,7 +17,6 @@ const schema = z.object({
 }).strict();
 const limit = 256 * 1024;
 
-/** Read package-owned prose as data. Never evaluate example source or manifest hooks. */
 export async function readPackageGuidance(folder, name, version, exports) {
   let handle;
   try {
@@ -28,7 +27,6 @@ export async function readPackageGuidance(folder, name, version, exports) {
     if (!(await fs.stat(file)).isFile()) throw new Error('Invalid guide file');
     handle = await fs.open(file, 'r');
     if (!(await handle.stat()).isFile()) throw new Error('Invalid guide file');
-    // Bound the read itself, including files that grow after stat.
     const buffer = Buffer.alloc(limit + 1);
     let length = 0;
     while (length < buffer.length) {

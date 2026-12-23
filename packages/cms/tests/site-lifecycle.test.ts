@@ -117,7 +117,6 @@ describe.skipIf(!live)('adding, archiving and deleting sites', () => {
     it('exports a site\'s database without credentials, in pages, with its values intact', async () => {
         const blog = network.hostOf((await network.resolve('www.theblog.test') as { site: Parameters<CmsNetwork['hostOf']>[0] }).site);
         await blog.settings.update('general', { tagline: 'Notes' }, { principal: systemPrincipal('test') });
-        // The application's account tables, as the dashboard package keeps them in a site's database.
         await blog.db.write([
             { rql: 'CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL, password_hash TEXT)' },
             { rql: 'CREATE TABLE sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL)' },
@@ -133,7 +132,6 @@ describe.skipIf(!live)('adding, archiving and deleting sites', () => {
         for (const secret of ['sessions', 'cms_network', 'cms_attempts']) expect(names).not.toContain(secret);
         const users = exported.tables.find(table => table.name === 'users')!;
         expect((users.rows as unknown[][]).map(row => row.map(value => decodeValue(value)))).toEqual([['u1', 'reader@example.com', null]]);
-        // Rows come in key order across pages of two, as RomeDB's portable values.
         const settings = exported.tables.find(table => table.name === 'cms_settings')!;
         const rows = settings.rows.map(row => (row as unknown[]).map(value => decodeValue(value)));
         expect(rows.length).toBeGreaterThan(2);
@@ -156,7 +154,6 @@ describe.skipIf(!live)('adding, archiving and deleting sites', () => {
         now += 1_000;
         expect(await network.answerExport('the-blog', true, { principal: admin })).toMatchObject({ approvedBy: owner, approvedAt: now, expiresAt: now + 7 * 24 * 60 * 60_000 });
         expect((await network.exportAccess('the-blog')).allowed).toBe(true);
-        // An approval lasts 7 days.
         now += 7 * 24 * 60 * 60_000;
         expect(await network.exportAccess('the-blog')).toEqual({ allowed: false, request: null });
 
@@ -167,7 +164,6 @@ describe.skipIf(!live)('adding, archiving and deleting sites', () => {
         await network.withdrawExport('the-blog', { principal: siteAdmin });
         expect((await network.exportRequests()).size).toBe(0);
 
-        // Another site's request written between this change's read and its write is kept: the change reads again.
         await network.requestExport('the-blog', { principal: siteAdmin });
         const db = service.database();
         let raced = false;

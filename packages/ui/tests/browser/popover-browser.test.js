@@ -72,8 +72,6 @@ window.fresh=()=>{window.unmount();props={};draw();};
     expect(await page.evaluate(()=>window.retained)).toBe(true);
     const button=page.locator('#details'),panel=page.locator('#details-content');
     await button.focus();await page.keyboard.press('Enter');await browserExpect(panel).toBeVisible();await browserExpect(button).toBeFocused();
-    // Native toggle notifications are queued and may coalesce. Observe the
-    // opening callback before testing a separate closing notification.
     await browserExpect.poll(()=>page.evaluate(()=>window.events.filter(e=>e[0]==='toggle'))).toEqual([['toggle','details-content','open']]);
     const accessibility=await page.context().newCDPSession(page);
     const {root:documentNode}=await accessibility.send('DOM.getDocument');
@@ -92,7 +90,6 @@ window.fresh=()=>{window.unmount();props={};draw();};
     await page.locator('#scroller').evaluate(el=>{el.scrollTop=40;});
     await browserExpect.poll(()=>page.evaluate(()=>Math.abs(document.querySelector('#details-content').getBoundingClientRect().top-document.querySelector('#details').getBoundingClientRect().bottom-8))).toBeLessThan(2);
     await page.evaluate(()=>window.update({dir:'rtl',align:'start'}));
-    // Put the trigger far enough from the left boundary to observe RTL alignment.
     await page.locator('#scroller > div').evaluate(el=>{el.style.paddingLeft='500px';});await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
     await browserExpect.poll(()=>page.evaluate(()=>Math.abs(document.querySelector('#details-content').getBoundingClientRect().right-document.querySelector('#details').getBoundingClientRect().right))).toBeLessThan(2);
     await page.evaluate(()=>window.update({side:'top',contentProps:{style:'width:200px;'}}));

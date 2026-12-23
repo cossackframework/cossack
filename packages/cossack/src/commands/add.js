@@ -66,8 +66,6 @@ export async function addCommand(args, ctx) {
       if (status === 'skipped') throw Object.assign(new Error(`File already exists: ${target}. Use --force to overwrite.`),
         { code: 'COSSACK_FILE_EXISTS' });
       ctx.out.file(status === 'dry-run' ? 'planned' : 'created', target);
-      // Private helpers are shared by ejected components. A later ejection keeps an
-      // existing (possibly customized) helper; --force refreshes it with the component.
       for (const helper of uiComponent.helpers()) {
         const helperTarget = path.join(directory, helper.path);
         const helperStatus = await writeFile(helperTarget, helper.content, ctx);

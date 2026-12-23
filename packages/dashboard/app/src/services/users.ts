@@ -1,9 +1,10 @@
+import type { Context } from 'hono';
 import { In, sql } from '@cossackframework/database';
 import { ClientVisibleError } from '@cossackframework/core';
 import { uuidv7 } from '../lib/uuid';
-import { canInvite, hashPassword, sendInvitation, type PublicUser } from '../auth';
+import { canInvite, endUserSessions, hashPassword, removeAccount, sendInvitation, type PublicUser } from '../auth';
 import { accounts, currentTenant } from '../tenants';
-import { forgetMemberships, joinCurrentTenant, leaveCurrentTenant, requireAnotherNetworkAdmin, tenantOwnAccount } from './tenants';
+import { joinCurrentTenant, leaveCurrentTenant, requireAnotherNetworkAdmin, tenantOwnAccount } from './tenants';
 import * as security from './security';
 import * as apiTokens from './api-tokens';
 import * as adminGuard from './admin-guard';
@@ -20,18 +21,13 @@ export interface UserSummary {
   name: string;
   avatar: string | null;
   createdAt: string;
-  /** Start of the user's newest sign-in session; null when none is left. */
   lastSignedInAt: string | null;
   roles: RoleAssignment[];
-  /** A label beside the name in lists, such as the kind of account. */
   badge?: string;
+  networkAdmin?: boolean;
 }
 
 export interface UserDetail extends UserSummary {
-  /**
-   * Why only the user can change their profile, password and sign-in methods here, when others
-   * manage them elsewhere; this site still manages the user's roles.
-   */
   lockedProfile?: string;
 }
 
@@ -51,12 +47,9 @@ export interface ListUsersResult {
 
 export interface CreateUserInput {
   email: string;
-  /** Required unless `invite` is set. */
   password?: string;
-  /** Email a link to set the password instead of setting one here. It needs an email sender and APP_URL. */
   invite?: boolean;
   name?: string;
-  /** Roles chosen by someone who may assign them; otherwise none. */
   roleIds?: string[];
 }
 
@@ -68,7 +61,7 @@ export interface UpdateUserInput {
 
 type RoleRow = { userId?: string; id: string; name: string; permissions: string | string[] | null };
 
-// A JSON column arrives as text from SQLite and already parsed from PostgreSQL and MySQL.
+// SQLite returns JSON as text. PostgreSQL and MySQL return it parsed.
 function safeParseStrings(raw: string | string[] | null): string[] {
   if (!raw) return [];
   try {
@@ -87,10 +80,8 @@ function parseRoles(rows: readonly RoleRow[]): RoleAssignment[] {
   }));
 }
 
-/** Each user's newest auth session start. Sign-out deletes the session, and with it this time. */
 async function lastSignIns(userIds: readonly string[]): Promise<Map<string, string>> {
   if (!userIds.length) return new Map();
-  // The sessions of this host: a tenant's are in its own database.
   const rows = (await sql<{ userId: string; lastSignedInAt: string | null }>`
     SELECT user_id AS userId, MAX(created_at) AS lastSignedInAt
     FROM sessions
@@ -128,8 +119,8 @@ export async function listUsers(options: ListUsersOptions = {}): Promise<ListUse
     : sql.fragment``;
 
   const [pageResult, countResult] = await Promise.all([
-    sql<{ id: string; email: string; name: string | null; avatar: string | null; createdAt: string; tenantAccount: boolean | number }>`
-      SELECT u.id, u.email, u.name, u.avatar, u.created_at AS createdAt, u.tenant_account AS tenantAccount
+    sql<{ id: string; email: string; name: string | null; avatar: string | null; createdAt: string; tenantAccount: boolean | number; isNetworkAdmin: boolean | number }>`
+      SELECT u.id, u.email, u.name, u.avatar, u.created_at AS createdAt, u.tenant_account AS tenantAccount, u.network_admin AS isNetworkAdmin
       FROM users u
       WHERE 1 = 1 ${searchFilter} ${roleFilter}
       ORDER BY u.created_at DESC
@@ -140,10 +131,10 @@ export async function listUsers(options: ListUsersOptions = {}): Promise<ListUse
       WHERE 1 = 1 ${searchFilter} ${roleFilter}
     `,
   ]);
-  // In a tenant, members whose account every tenant shares are marked.
   const tenant = currentTenant() !== null;
-  const items: UserSummary[] = pageResult.rows.map(({ tenantAccount, ...row }) => ({
+  const items: UserSummary[] = pageResult.rows.map(({ tenantAccount, isNetworkAdmin, ...row }) => ({
     ...row,
+    ...(isNetworkAdmin ? { networkAdmin: true } : {}),
     ...(tenant && !tenantAccount ? { badge: authOptions.accountLabels.shared } : {}),
     name: row.name ?? '',
     lastSignedInAt: null,
@@ -182,22 +173,19 @@ export async function getUser(id: string): Promise<UserDetail | null> {
     createdAt: user.createdAt.toISOString(),
     lastSignedInAt: (await lastSignIns([id])).get(id) ?? null,
     roles: parseRoles(await roleRowsForUsers([id])),
-    // In a tenant a member's account is shared, so only its owner changes it. The tenant's own accounts are its to manage.
+    ...(user.networkAdmin ? { networkAdmin: true } : {}),
     ...(currentTenant() && !user.tenantAccount ? { lockedProfile: authOptions.accountLabels.sharedNotice } : {}),
   };
 }
 
-/** A password nobody knows, for an account that is invited to set its own. */
 function unknownPassword(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
 }
 
 export async function createUser(input: CreateUserInput): Promise<PublicUser> {
-  // In a tenant an existing main account joins without a password; only a new account needs one.
   if (!input.invite && !input.password && !currentTenant()) throw new ClientVisibleError('Set a password or send an invitation.');
   if (input.invite && !canInvite()) throw new ClientVisibleError('No email sender is configured, so invitations cannot be sent. Set a password instead.');
   if (input.invite) input = { ...input, password: unknownPassword() };
-  // In a tenant: the account with this email becomes a member; a new account is made when there is none.
   if (currentTenant()) {
     const joined = await joinCurrentTenant({ email: input.email, ...(input.name ? { name: input.name } : {}), passwordHash: input.password ? await hashPassword(input.password) : null });
     const roleIds = [...new Set(input.roleIds ?? [])];
@@ -206,7 +194,6 @@ export async function createUser(input: CreateUserInput): Promise<PublicUser> {
       if (known.length !== roleIds.length) throw new ClientVisibleError('Choose roles that exist.');
       await syncUserRoles(joined.id, roleIds);
     }
-    // A member with a main account has its password already.
     if (input.invite && joined.created) await sendInvitation(joined.id);
     return { id: joined.id, email: input.email, name: input.name ?? '', avatar: null, meta: null, roles: [] };
   }
@@ -223,7 +210,6 @@ export async function createUser(input: CreateUserInput): Promise<PublicUser> {
     meta: null,
     createdAt: new Date(),
   });
-  // Roles chosen by someone who may assign them; otherwise the default role, when one is set.
   const fallback = input.roleIds === undefined ? await defaultRole() : null;
   const roleIds = [...new Set(input.roleIds ?? (fallback ? [fallback.id] : []))];
   if (roleIds.length) {
@@ -242,29 +228,21 @@ export async function updateUser(id: string, patch: UpdateUserInput): Promise<vo
   if (Object.keys(patch).length) await User.update({ id }, patch);
 }
 
-/**
- * Let a user sign in, or stop them: a disabled account is a guest with every session it has.
- * In a tenant a member's account is shared, so only the tenant's own accounts change here.
- */
 export async function setUserStatus(id: string, status: 'active' | 'disabled'): Promise<void> {
   if (currentTenant() && !await tenantOwnAccount(id)) throw new ClientVisibleError(SHARED_ACCOUNT);
   if (status === 'disabled') await leaveActive(id, 'disabled', network => adminGuard.disableAccount(id, network), user => user.status === 'disabled');
   else await User.update({ id }, { status });
-  if (status === 'disabled') await sql`DELETE FROM sessions WHERE user_id = ${id} AND kind = 'auth'`;
+  if (status === 'disabled') await endUserSessions(id);
 }
 
-export async function changeUserPassword(id: string, newPassword: string): Promise<void> {
+/** Pass `keep` when users change their own password, so that they stay signed in here. */
+export async function changeUserPassword(id: string, newPassword: string, keep?: Context): Promise<void> {
   if (currentTenant() && !await tenantOwnAccount(id)) throw new ClientVisibleError(SHARED_ACCOUNT);
   if (!(await User.exists({ id }))) throw new ClientVisibleError('User not found.');
   await User.update({ id }, { passwordHash: await hashPassword(newPassword) });
+  await endUserSessions(id, keep);
 }
 
-/**
- * Refuse a change that would leave nobody active with the admin role here (in this tenant, or
- * in the application without tenants). `keeps` says whether the user still has the role after it.
- * It reads, so it gives the reason; the write that follows carries the same condition
- * (`admin-guard.ts`), which is what holds when two changes arrive at once.
- */
 async function requireAnotherAdmin(userId: string, change: string, keeps = false): Promise<void> {
   if (keeps) return;
   const admin = await Role.findOne({ where: { id: 'admin' } });
@@ -278,11 +256,6 @@ async function requireAnotherAdmin(userId: string, change: string, keeps = false
 
 const CHANGED_MEANWHILE = 'The administrators changed at the same time. Try again.';
 
-/**
- * Take an account out of the active ones (disable it or delete its row) with a write that the
- * database refuses for the last administrator and, on the main host, the last network
- * administrator. `done` says whether a row the write left alone needs no change.
- */
 async function leaveActive(id: string, change: string, write: (network: boolean) => Promise<boolean>, done: (user: User) => boolean = () => false): Promise<void> {
   const network = !currentTenant();
   const refuse = async () => {
@@ -293,13 +266,11 @@ async function leaveActive(id: string, change: string, write: (network: boolean)
   if (await write(network)) return;
   const user = await User.findOne({ where: { id } });
   if (!user || done(user)) return;
-  // The write found the last administrator where the check above saw another one: say which.
   await refuse();
   throw new ClientVisibleError(CHANGED_MEANWHILE);
 }
 
 export async function deleteUser(id: string): Promise<void> {
-  // In a tenant: a member leaves, and the account stays. The tenant's own account goes, with what belongs to it.
   if (currentTenant() && await tenantOwnAccount(id)) {
     await leaveActive(id, 'removed', network => adminGuard.deleteAccountRow(id, network));
     await sql`DELETE FROM sessions WHERE user_id = ${id}`;
@@ -309,13 +280,11 @@ export async function deleteUser(id: string): Promise<void> {
     return;
   }
   if (currentTenant()) {
-    // The member's row here goes first, guarded; `leaveCurrentTenant` removes the rest.
     await leaveActive(id, 'removed', network => adminGuard.deleteAccountRow(id, network));
     return leaveCurrentTenant(id);
   }
   await leaveActive(id, 'removed', network => adminGuard.deleteAccountRow(id, network));
-  await UserRole.delete({ userId: id });
-  await forgetMemberships(id);
+  await removeAccount(id);
 }
 
 export async function assignRole(userId: string, roleId: string): Promise<void> {
@@ -325,7 +294,6 @@ export async function assignRole(userId: string, roleId: string): Promise<void> 
   );
 }
 
-/** Take the admin role from a user, unless nobody else active would have it. */
 async function releaseAdminRole(userId: string, change: string): Promise<void> {
   await requireAnotherAdmin(userId, change);
   if (await adminGuard.removeAdminRole(userId) || !await UserRole.exists({ userId, roleId: 'admin' })) return;
@@ -340,11 +308,10 @@ export async function removeRole(userId: string, roleId: string): Promise<void> 
 
 export async function syncUserRoles(userId: string, roleIds: string[]): Promise<void> {
   const keepsAdmin = roleIds.includes('admin');
-  // The admin role goes first, by itself, so a refusal leaves the user's roles as they were.
   if (!keepsAdmin) await releaseAdminRole(userId, 'left without the admin role');
   const createdAt = new Date();
   if (keepsAdmin) {
-    // The admin row is never absent on the way: another change at this moment still counts this administrator.
+    // Keep the admin row, so a parallel change still counts this administrator.
     await sql`DELETE FROM user_roles WHERE user_id = ${userId} AND role_id <> 'admin'`;
     await UserRole.upsert({ userId, roleId: 'admin', createdAt }, ['userId', 'roleId']);
   } else {

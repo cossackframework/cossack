@@ -37,11 +37,9 @@ describe("migration commands for every tenant (--tenants)", () => {
   };
 
   it("applies, lists and checks the migrations of the main database and then of each tenant", async () => {
-    // Without tenants the main database is migrated and nothing else.
     expect(await run(["migration", "up", "--tenants"])).toMatchObject({ code: 0, stdout: ["Applied: 001_schema", "No tenants."] });
     addTenants([["acme", "acme", "active"], ["globex_inc", "globex-inc", "archived"], ["gone", "gone", "deleted"]]);
 
-    // A tenant whose database is behind fails the check, by name, and the others are still checked.
     const behind = await run(["migration", "check", "--tenants"]);
     expect(behind.code).toBe(1);
     expect(behind.stdout).toEqual(expect.arrayContaining(["All migrations are applied and checksums match.", expect.stringContaining("[acme] failed: Migration check failed: 001_schema (pending)"), expect.stringContaining("[globex-inc] failed:")]));
@@ -51,17 +49,14 @@ describe("migration commands for every tenant (--tenants)", () => {
     expect(up).toMatchObject({ code: 0, stdout: ["No pending migrations.", "[acme] Applied: 001_schema", "[globex-inc] Applied: 001_schema"] });
     expect(tables("acme")).toEqual(["notes", "tenants"]);
     expect(tables("globex_inc")).toEqual(["notes", "tenants"]);
-    // A deleted tenant is not in the list: its database may be gone.
     expect(existsSync(join(directory, "gone.sqlite"))).toBe(false);
 
     expect((await run(["migration", "status", "--tenants"])).stdout).toEqual(["applied  001_schema", "[acme] applied  001_schema", "[globex-inc] applied  001_schema"]);
     expect((await run(["migration", "check", "--tenants"])).code).toBe(0);
-    // Without the flag the command is about the main database only.
     expect((await run(["migration", "status"])).stdout).toEqual(["applied  001_schema"]);
   });
 
   it("gives one structured result with every tenant", async () => {
-    // The JSON commands run in a process of their own, which reads the migration's source its own way: every step here is one.
     expect((await run(["migration", "up", "--json"])).code).toBe(0);
     addTenants([["acme", "acme", "active"]]);
     const result = await run(["migration", "up", "--tenants", "--json"]);
@@ -85,7 +80,6 @@ describe("migration commands for every tenant (--tenants)", () => {
     await run(["migration", "up"]);
     addTenants([["acme", "acme", "active"], ["zeta", "zeta", "active"]]);
     await run(["migration", "up", "--tenants"]);
-    // What another tool recorded for the same migration.
     const stored = (name: string, set?: string) => {
       const db = new DatabaseSync(join(directory, `${name}.sqlite`));
       try {

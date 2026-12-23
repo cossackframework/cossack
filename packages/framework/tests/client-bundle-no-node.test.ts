@@ -1,15 +1,3 @@
-// tests/client-bundle-no-node.test.ts
-//
-// Regression guard: the client entry (`src/client/app.ts`) must NOT import
-// `config-globals` (or anything else that pulls in `node:async_hooks`).
-//
-// Background: `config`/`env`/`binding` read the request-scoped
-// AsyncLocalStorage, which only exists in Node/Workers. Registering those
-// globals on the client imported `node:async_hooks` into the browser bundle,
-// which crashed hydration (browser bundles externalize/throw on node: imports).
-// These globals are server-only; the client only needs `__`/`setLocale`/etc.
-// from i18n-globals.
-
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

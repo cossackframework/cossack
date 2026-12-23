@@ -5,15 +5,10 @@ import { proxyServerMethods } from '../src/shared/method-proxy';
 import { ServiceScope } from '../src/shared/service-scope';
 import { Server, Service, State } from '../src/shared/decorators';
 
-/**
- * WebSocket transport cleanup: keep-alive teardown and completion broadcasts
- * that must not settle request-scoped calls or explicit service subscribers.
- */
-
 class MockWebSocket {
     static OPEN = 1;
     static instances: MockWebSocket[] = [];
-    readyState = 1; // OPEN
+    readyState = 1;
     onmessage: ((ev: { data: string }) => void) | null = null;
     onclose: (() => void) | null = null;
     onerror: (() => void) | null = null;
@@ -28,7 +23,6 @@ class MockWebSocket {
         this.closed = true;
         this.onclose?.();
     }
-    // helper to inject a server message
     receive(obj: unknown) {
         this.onmessage?.({ data: JSON.stringify(obj) });
     }
@@ -81,7 +75,6 @@ describe('WebSocket transport cleanup', () => {
             connectWebSocket(component);
             const ws = MockWebSocket.instances[0];
 
-            // Simulate destroy() closing the websocket.
             ws.close();
             expect(cleared.length).toBe(1);
         } finally {

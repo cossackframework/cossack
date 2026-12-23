@@ -1,4 +1,3 @@
-// Isolate application/ORM logs from the CLI's machine-readable event stream.
 import { pathToFileURL } from 'node:url';
 
 const abort = new AbortController();
@@ -15,7 +14,6 @@ try {
   });
   process.exitCode = 0;
 } catch {
-  // Project code may include credentials in thrown messages or stacks.
   process.send?.({ event: 'failed' });
   process.exitCode = 1;
 } finally {

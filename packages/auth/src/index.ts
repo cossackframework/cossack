@@ -1,4 +1,3 @@
-// Session-based authentication
 export { AuthError, type AuthErrorCode, type AuthErrorStage } from './errors';
 export { createPasswordHasher, hashPassword, verifyPassword, type PasswordHasher, type PasswordHasherOptions } from './password';
 export { createCredentialVerifier, type CredentialVerifier, type CredentialVerifierOptions } from './credentials';
@@ -14,7 +13,6 @@ export {
     type AuthRealtimeProvider,
 } from './session';
 
-// OAuth 2.0 authentication
 export {
     createOAuth,
     defineOAuthProvider,
@@ -39,7 +37,6 @@ export type {
     MicrosoftProviderOptions,
 } from './oauth/providers';
 
-// Authorization (roles & permissions)
 export {
     createAuthorizer,
     type AuthorizerKit,
@@ -52,7 +49,6 @@ export {
     type ResourcePolicyContext, type ResourceLookupContext,
 } from './authz/resource-policy';
 
-// Second factors: authenticator-app codes and recovery codes. Passkeys: `@cossackframework/auth/passkeys`.
 export {
     base32Encode, base32Decode, generateTotpSecret, totpUri, totpStep, totpCode, verifyTotp, generateRecoveryCodes, normalizeRecoveryCode, hashRecoveryCode,
     type TotpOptions,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { numberPlaceholders, rqlDatabase, rqlStatement, type RomeDB, type Statement } from '../src/index';
 
-/** A binding stand-in that records each statement and answers with one empty result. */
 function recording(fail?: (rql: string) => boolean) {
     const sent: string[] = [];
     const answer = async (statements: Statement[]) => {
@@ -16,6 +15,11 @@ function recording(fail?: (rql: string) => boolean) {
 describe('rqlDatabase', () => {
     it('numbers positional placeholders outside quoted text', () => {
         expect(numberPlaceholders("SELECT ? FROM t WHERE a = '?' AND b = ?")).toBe("SELECT $p1 FROM t WHERE a = '?' AND b = $p2");
+    });
+
+    it('skips comments', () => {
+        expect(numberPlaceholders("SELECT a -- why? don't\nFROM t /* it's ? */ WHERE b = ? AND c = 5 - 3 / ?")).toBe("SELECT a -- why? don't\nFROM t /* it's ? */ WHERE b = $p1 AND c = 5 - 3 / $p2");
+        expect(numberPlaceholders('SELECT ? -- end?')).toBe('SELECT $p1 -- end?');
     });
 
     it('turns a statement with positional placeholders into a batch statement', () => {

@@ -1,15 +1,12 @@
-/** Rich settings controls keep portable scalar values and share validation across editors. */
 import { FIELD_MEDIA_KINDS, validateValue } from './fields';
 import type { SettingControl, SettingDeclaration } from './settings';
 
 const COLOR_PATTERN = '#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})';
-/** Values of a source joined by commas, such as role IDs. */
 const CHECKLIST_PATTERN = '[A-Za-z0-9_-]{1,80}(?:,[A-Za-z0-9_-]{1,80})*';
 const FILE_PATTERN = '(?:https?://[^\\s\\\\\\u0000-\\u001f\\u007f]+|/(?![/\\\\])[^\\s\\\\\\u0000-\\u001f\\u007f]*)';
 
-/** JSON Schema checks syntax; the server also parses absolute file URLs. */
 export function settingControlPattern(control: SettingControl): string {
-    // Unlike $, the final assertion does not permit a trailing line break.
+    // `$` would also permit a line break at the end.
     return `^(?:${control === 'color' ? COLOR_PATTERN : control === 'checklist' ? CHECKLIST_PATTERN : FILE_PATTERN})?(?![\\s\\S])`;
 }
 
@@ -29,17 +26,14 @@ function controlValueProblem(declaration: SettingDeclaration, value: unknown): s
     return;
 }
 
-/** Apply the same rules to form saves, JSON imports, stored overrides and defaults. */
 export function validateSettingValue(name: string, declaration: SettingDeclaration, value: unknown): string | undefined {
     return validateValue(name, declaration, value) ?? controlValueProblem(declaration, value);
 }
 
-/** Extra declaration rules for settings; resource media fields retain their ID contract. */
 export function settingControlProblems(name: string, declaration: SettingDeclaration): string[] {
     const problems: string[] = [];
     const at = `field ${name}`;
     const preview = declaration.control === 'icon-style' || declaration.control === 'palette';
-    // A checklist offers its source's choices; the other controls have none.
     const sourced = declaration.control === 'checklist' ? declaration.source !== undefined && declaration.source !== 'media' : declaration.source === undefined;
     if (declaration.control !== undefined && (!['color', 'file', 'icon-style', 'palette', 'checklist'].includes(declaration.control)
         || declaration.kind !== (preview ? 'enum' : 'string') || declaration.multiple || declaration.media || !sourced)) {

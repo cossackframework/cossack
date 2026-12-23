@@ -1,6 +1,5 @@
 import type { BrowserDevTools } from './devtools.js';
 
-/** Used only by the opt-in Vite virtual module. Acknowledgements bound outstanding snapshots. */
 export function connectDevelopmentTraceBridge(token: string, hot: ImportMeta['hot'], tools: BrowserDevTools | undefined): () => void {
     if (!import.meta.env.DEV || !hot) return () => {};
     let connected = true, request = 0, pending: string | undefined, pendingStopped: string | undefined, lastStopped: string | undefined, disposed = false;
@@ -13,7 +12,6 @@ export function connectDevelopmentTraceBridge(token: string, hot: ImportMeta['ho
         if (new TextEncoder().encode(json).length > 2 * 1024 * 1024) return;
         pending = String(++request); pendingStopped = snapshot.collecting ? undefined : snapshot.sessionId;
         hot.send(event, { token, id: pending, json });
-        // Only an acknowledged stopped record suppresses subsequent sends.
     };
     const ack = (data: { id: string; status: string }) => {
         if (data?.id !== pending) return;

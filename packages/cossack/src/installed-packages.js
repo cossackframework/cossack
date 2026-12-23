@@ -2,16 +2,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
-/**
- * Packages a project can install from npm. Private workspace packages such as
- * @cossackframework/test-utils are never published, so they are not listed.
- */
 export const COSSACK_PACKAGES = Object.freeze(['cossack', ...[
   'core', 'renderer', 'framework', 'node-adapter', 'solar-icons', 'database', 'auth', 'scaffold', 'ui', 'studio',
   'typescript-plugin', 'romedb', 'cms', 'dashboard',
 ].map(name => '@cossackframework/' + name)]);
 
-/** Locate manifests without requiring import-only entries or executing modules. */
 export async function readInstalledPackage(root, name) {
   if (!COSSACK_PACKAGES.includes(name)) throw Object.assign(new Error('Select a supported Cossack package.'), { code: 'COSSACK_DOCS_PACKAGE_UNKNOWN' });
   const require = createRequire(path.join(root, 'package.json'));

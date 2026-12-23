@@ -1,8 +1,3 @@
-/**
- * The MCP tools of a site: one per management operation, over the same functions the REST
- * routes and `cossack cms` use. A tool's input schema is what the client shows its model; the
- * operation checks the values and the principal's permissions.
- */
 import type { Context } from 'hono';
 import { CmsError, isCmsError } from '@cossackframework/cms';
 import { ClientVisibleError } from '@cossackframework/core';
@@ -38,7 +33,6 @@ const menuItems: JsonSchemaProperty = {
 const menuLocations: JsonSchemaProperty = { type: 'array', description: 'Theme location names the menu shows in, such as ["primary"] (see list_menu_locations); the complete list.', items: { type: 'string' } };
 const areaName = str('The widget area\'s name, such as header (see list_widget_areas).');
 
-/** Query strings for an operation that reads request parameters. */
 function query(input: Input, names: readonly string[]): { [key: string]: string } {
     const out: { [key: string]: string } = {};
     for (const name of names) if (input[name] !== undefined && input[name] !== null) out[name] = String(input[name]);
@@ -360,14 +354,12 @@ export const cmsTools: readonly Tool[] = [
     },
 ];
 
-/** A CMS refusal or validation problem becomes the tool's error result; anything else is a failure. */
 export function toolError(error: unknown): { message: string; data?: unknown } | null {
     if (isCmsError(error)) return { message: error.message, data: { error: error.message, code: error.code, ...(error.fields ? { fields: error.fields } : {}) } };
     if (error instanceof ClientVisibleError) return { message: error.message, data: { error: error.message, code: 'CMS_VALIDATION' } };
     return null;
 }
 
-/** What the client's model reads after connecting: how this site's content works. */
 export async function siteInstructions(c: Context): Promise<string> {
     const cms = c.get('cms');
     const title = String(await cms.settings.get('general.siteTitle').catch(() => '')) || 'this site';

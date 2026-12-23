@@ -1,5 +1,3 @@
-/** Human output for `cossack cms`: aligned columns for lists, pretty JSON for everything else. */
-
 export function formatTable(rows, columns) {
   if (!rows.length) return '(none)';
   const specs = columns.map(column => typeof column === 'string' ? { name: column, value: row => row[column] } : column);

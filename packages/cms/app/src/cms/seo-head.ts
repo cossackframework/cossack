@@ -1,40 +1,24 @@
-/**
- * Head tags of a site page from its SEO data: title, description, canonical link, robots,
- * Open Graph and Twitter cards, language alternates and JSON-LD. Client-safe; pages compute
- * the data on the server and keep it in state.
- */
 import type { HeadValue } from '@cossackframework/core';
 
 export interface SeoView {
-    /** The whole `<title>`, from the template. */
     title: string;
-    /** The title shared links carry: the page's own, without the site title. */
     ogTitle: string;
-    /** The description shared links carry; the meta description unless a social one is set. */
     ogDescription: string;
     description: string;
-    /** Absolute URL. */
     canonical: string;
-    /** Absolute image URL, or empty. */
     image: string;
     imageWidth: number | null;
     imageHeight: number | null;
     imageAlt: string;
-    /** Robots directives such as `noindex, max-image-preview:large`, or empty. */
     robots: string;
     type: 'website' | 'article' | 'profile';
     siteName: string;
-    /** BCP 47 language of the page, such as `en` or `pt-br`. */
     locale: string;
-    /** The site's X account, with `@`, or empty. */
     twitterSite: string;
     publishedTime: string;
     modifiedTime: string;
-    /** The page in other languages, absolute. */
     alternates: { hreflang: string; href: string }[];
-    /** Structured data as JSON text, or empty. */
     jsonLd: string;
-    /** The entry as Markdown (`?format=md`), absolute, or empty. */
     markdownUrl: string;
 }
 
@@ -49,7 +33,6 @@ export function seoHead(seo: SeoView): HeadValue {
         ...(seo.title ? { title: seo.title } : {}),
         ...(seo.image ? { image: seo.image } : {}),
         meta: [
-            // The meta description and the shared one apart, so a social description can differ.
             ...name('description', seo.description),
             ...meta('og:description', seo.ogDescription || seo.description),
             ...name('robots', seo.robots),

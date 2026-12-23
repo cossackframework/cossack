@@ -15,7 +15,6 @@ it('preserves off-page IDs and does not mutate the controlled selection', () => 
     table.selectVisible(true);
     expect(table.props.onSelectionChange).toHaveBeenLastCalledWith(new Set(['off-page','a','b']));
     expect(original).toEqual(new Set(['off-page']));
-    // A parent render assigns a new props object.
     table.props = { ...table.props, selection: new Set(['off-page','a','b']) };
     table.selectVisible(false);
     expect(table.props.onSelectionChange).toHaveBeenLastCalledWith(new Set(['off-page']));

@@ -1,7 +1,6 @@
 import { databaseSeeder } from "./database.seeder.js";
 
-// Configuration order is execution order. Keep dependent seeders after the data
-// they rely on.
+// Seeders run in this order.
 export const seeders = [databaseSeeder] as const;
 
 export { databaseSeeder };

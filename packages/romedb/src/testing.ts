@@ -11,10 +11,6 @@ export interface RomeDBTestService {
     stop(): Promise<void>;
 }
 
-/**
- * Locate a RomeDB executable: `COSSACK_TEST_ROMEDB_BIN`, then `romedb` on PATH.
- * Returns undefined when neither exists, so live suites can skip.
- */
 export function findRomeDBBinary(): string | undefined {
     const configured = process.env.COSSACK_TEST_ROMEDB_BIN;
     if (configured) return configured;
@@ -22,18 +18,10 @@ export function findRomeDBBinary(): string | undefined {
     return probe.status === 0 ? 'romedb' : undefined;
 }
 
-/**
- * True when live RomeDB suites should run: an executable exists, or
- * `COSSACK_TEST_REQUIRE_LIVE=1` demands them (they then fail instead of skipping).
- */
 export function liveRomeDBTests(): boolean {
     return findRomeDBBinary() !== undefined || process.env.COSSACK_TEST_REQUIRE_LIVE === '1';
 }
 
-/**
- * Run `start` on a free port. Another process can take the port before `romedb serve` binds it,
- * above all with test files running in parallel, so that failure tries another port.
- */
 export async function onFreePort<T>(start: (port: number) => Promise<T>, attempts = 5): Promise<T> {
     for (let attempt = 1; ; attempt++) {
         try { return await start(await freePort()); }
@@ -43,7 +31,6 @@ export async function onFreePort<T>(start: (port: number) => Promise<T>, attempt
     }
 }
 
-/** Start `romedb serve` on a free loopback port, on `file` or a new database in a temporary directory. */
 export function startRomeDBService(options: { binary?: string; timeoutMs?: number; file?: string } = {}): Promise<RomeDBTestService> {
     const binary = options.binary ?? findRomeDBBinary();
     if (!binary) throw new Error('No RomeDB executable: set COSSACK_TEST_ROMEDB_BIN or put romedb on PATH.');
@@ -76,23 +63,19 @@ async function serveDatabase(binary: string, version: string, port: number, opti
 }
 
 export interface RomeDBTestDirectory {
-    /** The organization URL, `http://127.0.0.1:PORT/v1/organizations/{org}`. */
     readonly url: string;
     readonly token: string;
     readonly directory: string;
-    /** Create a database (or return the one with this name) and return its URL. */
     createDatabase(name: string): Promise<string>;
     stop(): Promise<void>;
 }
 
-/** True when the executable has `romedb serve --directory` (RomeDB 0.2.12 and later). */
 export function servesDirectories(binary = findRomeDBBinary()): boolean {
     if (!binary) return false;
     const help = spawnSync(binary, ['serve', '--help'], { encoding: 'utf8' });
     return `${help.stdout}${help.stderr}`.includes('--directory');
 }
 
-/** Start `romedb serve --directory` on a free loopback port, over `directory` or a new temporary one. It is removed on stop. */
 export function startRomeDBDirectory(options: { binary?: string; timeoutMs?: number; directory?: string } = {}): Promise<RomeDBTestDirectory> {
     const binary = options.binary ?? findRomeDBBinary();
     if (!binary) throw new Error('No RomeDB executable: set COSSACK_TEST_ROMEDB_BIN or put romedb on PATH.');
@@ -125,7 +108,6 @@ async function serveDirectory(binary: string, port: number, options: { timeoutMs
         }
         await new Promise(resolve => setTimeout(resolve, 50));
     }
-    // A caller's folder stays for the next port; it goes on stop, once the service has started.
     await stop(child, options.directory ? undefined : directory);
     throw new Error(`RomeDB directory service did not start: ${output.slice(0, 2000)}`);
 }
@@ -138,10 +120,6 @@ async function reachable(url: string, token: string): Promise<boolean> {
     } catch { return false; }
 }
 
-/**
- * Services this process started and has not stopped. They get SIGTERM when the process exits,
- * including on SIGINT/SIGTERM (an interrupted vitest run), so no `romedb serve` outlives its test.
- */
 const running = new Set<ChildProcess>();
 
 function track(child: ChildProcess): void {
@@ -160,7 +138,6 @@ function terminateAll(): void {
     for (const child of running) if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
 }
 
-/** Stop the services, then let the signal end the process unless another handler owns it. */
 function onSignal(signal: NodeJS.Signals): void {
     terminateAll();
     process.removeListener(signal, onSignal);

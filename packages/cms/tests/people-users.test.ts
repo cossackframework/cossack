@@ -22,14 +22,12 @@ describe.skipIf(!live)('users over the people port', () => {
         const ada = await cms.users.create({ email: 'ada@example.com', name: 'Ada Lovelace', roles: ['editor'], meta: { handle: 'ada' } });
         expect(ada).toMatchObject({ email: 'ada@example.com', name: 'Ada Lovelace', status: 'active', roles: ['editor'], slug: 'ada-lovelace', meta: { handle: 'ada' }, account: 'site', createdAt: 5000 });
         expect(ada.permissions).toContain('cms/*');
-        // The account is the port's; the CMS keeps the slug.
         expect((await people.getMany([ada.id])).get(ada.id)).toMatchObject({ email: 'ada@example.com' });
         const own = await cms.db.read([{ rql: 'SELECT slug FROM cms_authors WHERE user_id = $id', params: { $id: ada.id } }]);
         expect(own.results[0]!.rows[0]![0]).toBe('ada-lovelace');
 
         const bob = await cms.users.create({ email: 'bob@example.com', name: 'Ada Lovelace', roles: ['author'] });
         expect(bob.slug).toBe('ada-lovelace-2');
-        // A unique field refuses the second user, and the account that was just made is taken back out.
         await expect(cms.users.create({ email: 'eve@example.com', name: 'Eve', meta: { handle: 'ada' } })).rejects.toMatchObject({ code: 'CMS_CONFLICT', fields: { handle: 'is taken.' } });
         expect(await people.findByEmail('eve@example.com')).toBeNull();
         await expect(cms.users.create({ email: 'ada@example.com', name: 'Twin' })).rejects.toMatchObject({ code: 'CMS_CONFLICT', fields: { email: 'is taken.' } });
@@ -45,7 +43,6 @@ describe.skipIf(!live)('users over the people port', () => {
     it('changes the profile through the port and the rest in the CMS, and resolves principals', async () => {
         const ada = (await cms.users.findByEmail('ada@example.com'))!;
         expect(await cms.users.update(ada.id, { name: 'Ada King', meta: { handle: 'countess' } })).toBe(true);
-        // The slug stays through a rename; the name is the port's.
         expect(await cms.users.get(ada.id)).toMatchObject({ name: 'Ada King', slug: 'ada-lovelace', meta: { handle: 'countess' } });
         expect((await people.getMany([ada.id])).get(ada.id)!.name).toBe('Ada King');
         expect(await cms.users.setSystemMeta(ada.id, '_recent_blocks', ['core/heading'])).toBe(true);
@@ -54,10 +51,8 @@ describe.skipIf(!live)('users over the people port', () => {
 
         const member = (await cms.users.resolve(ada.id))!;
         expect(member.principal).toMatchObject({ kind: 'user', id: ada.id, roles: ['editor'] });
-        // The principal writes content as any editor does.
         const post = await cms.resource('cms/posts').create({ title: 'From the port', status: 'published' }, { principal: member.principal });
         expect(post.title).toBe('From the port');
-        // A network administrator holds everything; a disabled user is nobody.
         people.set(ada.id, { networkAdmin: true });
         expect((await cms.users.principal(ada.id))).toMatchObject({ roles: ['editor', 'network_admin'], permissions: expect.arrayContaining(['*']) });
         people.set(ada.id, { networkAdmin: false, status: 'disabled' });

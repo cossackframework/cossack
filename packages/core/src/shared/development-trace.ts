@@ -2,7 +2,6 @@ import { parseDevelopmentNativeEvidence, type DevelopmentNativeEvidence, DEVELOP
 import { inspectDevelopmentComponent, type DevelopmentInspectionOptions, type DevelopmentComponentSnapshot } from './development-inspection';
 import type { NavigateOutcome, NavigationScrollBehavior, NavigationType } from '../client/navigation';
 
-/** Development-only lifecycle evidence. Never accepts application payloads or raw errors. */
 export type DevelopmentRpcOutcome = 'succeeded' | 'failed' | 'cancelled' | 'timeout' | 'disconnected';
 export interface DevelopmentRpcEvent {
     readonly sequence: number;
@@ -15,13 +14,11 @@ export interface DevelopmentRpcEvent {
     readonly phase: 'start' | 'response' | 'state-reconciled' | 'finish';
     readonly outcome: DevelopmentRpcOutcome | null;
 }
-/** Explicit layout-service calls have service identities, not component identities. */
 export interface DevelopmentServiceRpcEvent extends Omit<DevelopmentRpcEvent, 'kind' | 'componentId' | 'transport'> {
     readonly kind: 'service-rpc';
     readonly serviceId: number;
     readonly transport: 'http';
 }
-/** Fixed navigation decisions; never URLs, application state or error messages. */
 export type DevelopmentNavigationDiagnostic =
     | { phase: 'start'; navigationType: NavigationType }
     | { phase: 'cache'; decision: 'hit' | 'miss' | 'shared' }
@@ -40,7 +37,7 @@ export type DevelopmentNavigationEvent = {
 export interface DevelopmentServerRpcEvent extends DevelopmentRpcEvidence {
     readonly kind: 'server-rpc';
     readonly sequence: number;
-    /** Browser receipt time; server timestamps are a separate clock. */
+    /** Browser time. The server clock can differ. */
     readonly timestamp: number;
     readonly phase: 'response';
 }
@@ -99,11 +96,6 @@ interface Collector {
 let active: Collector | undefined;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
-/**
- * Start one opt-in capture per runtime realm. Starting another stops the previous
- * session; in-flight calls retain their original owner and never enter the new one.
- * Buffers retain only fixed lifecycle fields. They are not authoritative server logs.
- */
 export function startDevelopmentTrace(options: { capacity?: number } = {}): DevelopmentTraceSession {
     if (!import.meta.env?.DEV) throw Object.assign(new Error('Development trace capture is disabled outside development.'), { code: 'COSSACK_DEVTOOLS_DISABLED' });
     const capacity = options.capacity ?? 512;
@@ -146,7 +138,6 @@ function append(collector: Collector, event: DevelopmentTraceEvent): void {
     collector.events.push(event);
 }
 
-/** Framework integration: each callback retains its capture owner across awaits. */
 export interface DevelopmentNavigationTrace {
     record(event: DevelopmentNavigationDiagnostic): void;
     component(component: object, role: DevelopmentComponentRole): void;
@@ -161,7 +152,6 @@ export function createDevelopmentNavigationTrace(navigationId: number | null): D
     };
     return {
         record: event => {
-            // Copy only explicitly allowed primitives, even for JavaScript callers.
             const data = navigationDiagnostic(event);
             if (!data) return;
             emit(data);
@@ -193,14 +183,12 @@ function navigationDiagnostic(event: DevelopmentNavigationDiagnostic): Developme
     }
 }
 
-/** Accept a bounded out-of-band native terminal only for its original active capture. */
 export function recordDevelopmentNativeEvidence(json: unknown): void {
     if (!import.meta.env?.DEV || !active?.collecting) return;
     const evidence = parseDevelopmentNativeEvidence(json);
     if (evidence) active.nativeReceivers.get(evidence.callId)?.(evidence);
 }
 
-/** @internal Fixed operations keep arbitrary metadata out of the capture boundary. */
 export interface DevelopmentRpcTrace {
     readonly callId: string;
     socket(frame: { type: string; requestId: string; developmentTrace?: unknown }): void;
@@ -212,13 +200,11 @@ export interface DevelopmentRpcTrace {
     finish(outcome: DevelopmentRpcOutcome): void;
 }
 
-/** @internal No session means no event allocation or retained component reference. */
 export function beginDevelopmentRpcTrace(component: object, transport: 'http' | 'websocket', requestId: string): DevelopmentRpcTrace | undefined {
     if (!import.meta.env?.DEV || !active) return;
     const collector = active;
     return rpcTrace(collector, { kind: 'rpc', callId: crypto.randomUUID(), componentId: componentIdentity(collector, component), transport }, requestId);
 }
-/** @internal Service instances are held weakly and are not added to the component registry. */
 export function beginDevelopmentServiceRpcTrace(service: object, requestId: string): DevelopmentRpcTrace | undefined {
     if (!import.meta.env?.DEV || !active) return;
     const collector = active;
@@ -244,14 +230,13 @@ function rpcTrace(collector: Collector, identity:
     let pendingNative: DevelopmentNativeEvidence | undefined;
     const native = (evidence: DevelopmentNativeEvidence) => {
         if (!collector.collecting || collector.nativeReceivers.get(identity.callId) !== native) return;
-        // A bodyless response may finish cleanup before its headers reach the browser.
+        // A response without a body can finish before its headers reach the browser.
         if (!serverRecorded) { pendingNative ??= evidence; return; }
         if (serverRecorded.result !== 'native' || evidence.requestId !== wireId || evidence.dispatchId !== serverRecorded.dispatchId) return;
         collector.nativeReceivers.delete(identity.callId);
         append(collector, { ...evidence, kind: 'server-native', phase: 'finish', sequence: ++collector.sequence, timestamp: Date.now() });
     };
     if (collector.collecting && identity.transport === 'http') {
-        // Retain only recent correlation closures, never components or payloads.
         if (collector.nativeReceivers.size >= 256) collector.nativeReceivers.delete(collector.nativeReceivers.keys().next().value!);
         collector.nativeReceivers.set(identity.callId, native);
     }

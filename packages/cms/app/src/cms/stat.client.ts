@@ -1,17 +1,11 @@
-/**
- * The browser's part of a stat block: the number counts up from zero when the block scrolls
- * into view, in the digits and separators it was written with ("1,250", "4.9", "12 000").
- * Reduced motion, or a browser without observers, shows the number as it is.
- */
 const enhanced = new WeakSet<HTMLElement>();
 
-/** The parts of a written number: its digits, the grouping separator, and the decimal separator with its digits. */
 export function parseStat(value: string): { target: number; group: string; decimal: string; decimals: number } | null {
     const text = value.trim();
     if (!/^[0-9][0-9., ]*$/.test(text)) return null;
     const separators = [...text.matchAll(/[., ]/g)].map(match => ({ char: match[0], at: match.index! }));
     const last = separators.at(-1);
-    // The last separator is the decimal point when what follows it is not a group of three digits.
+    // A last separator before exactly three digits groups thousands. Otherwise it is the decimal point.
     const decimal = last && last.char !== ' ' && text.length - last.at - 1 !== 3 ? last.char : '';
     const integerPart = decimal ? text.slice(0, last!.at) : text;
     const fraction = decimal ? text.slice(last!.at + 1).replace(/\D/g, '') : '';
@@ -21,7 +15,6 @@ export function parseStat(value: string): { target: number; group: string; decim
     return Number.isFinite(target) ? { target, group: decimal && group === decimal ? '' : group, decimal, decimals: fraction.length } : null;
 }
 
-/** A number written like the original: grouped by threes with its separator, and its decimals. */
 export function formatStat(value: number, shape: { group: string; decimal: string; decimals: number }): string {
     const [whole, fraction = ''] = value.toFixed(shape.decimals).split('.');
     const grouped = shape.group ? whole!.replace(/\B(?=(\d{3})+(?!\d))/g, shape.group) : whole!;

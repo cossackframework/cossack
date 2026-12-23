@@ -3,8 +3,6 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import type { ORMCommandOptions } from "./index.js";
 
-// Only repository-owned code is evaluated. Command arguments and options travel
-// over IPC, so paths and values never become executable source or shell text.
 const BOOTSTRAP = `
 process.once("message", async ({ moduleURL, loaderURL, argv, options }) => {
   try {
@@ -43,7 +41,6 @@ function isResult(message: unknown): message is ProcessResult {
     result["ok"] === (value.exitCode === 0);
 }
 
-/** Execute configuration, adapters and callbacks with isolated stdout/stderr. */
 export async function runJSONORMCommand(
   moduleURL: string, argv: readonly string[], options: ORMCommandOptions,
 ): Promise<number> {
@@ -54,10 +51,7 @@ export async function runJSONORMCommand(
     const require = createRequire(import.meta.url);
     const loaderURL = pathToFileURL(require.resolve("tsx/esm/api")).href;
     exitCode = await new Promise<number | null>((resolve) => {
-      // Keep eval in its default CommonJS mode. Miniflare's synchronous binding
-      // bridge starts a CommonJS eval Worker which inherits these Node flags.
-      // --input-type=module makes that Worker fail before it can notify the
-      // blocked parent thread, so local D1 commands never return.
+      // Do not add --input-type=module: Miniflare's worker inherits the flag, fails, and blocks forever.
       const child = spawn(process.execPath, ["--eval", BOOTSTRAP], {
         cwd: options.cwd ?? process.cwd(),
         stdio: ["ignore", "ignore", "ignore", "ipc"],
@@ -72,7 +66,6 @@ export async function runJSONORMCommand(
       });
     });
   } catch {
-    // No configuration excerpts, connection logs, or child stack traces escape.
   }
   if (response && exitCode === response.exitCode) {
     out(JSON.stringify(response.result));

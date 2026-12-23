@@ -1,9 +1,3 @@
-/**
- * The panel a block is edited in: a sheet at the side of the screen with the block's General
- * tab (its fields, rendered by the screen) and its Style tab, so the block tree stays compact.
- * Every change applies to the block at once, as editing in place does; Done closes the panel.
- * Shared by the entry editor, Appearance → Widgets and the collection builder. Client-safe.
- */
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Button, Icon, Sheet } from '@cossackframework/ui';
 import type { ThemePresets } from '@cossackframework/cms';
@@ -13,27 +7,19 @@ import { presenceChip, type Someone } from './collab/presence';
 import { blockTabs, styleControls, type BlockTab, type StyleMediaHooks, type StyleValues } from './style-controls';
 
 export interface BlockPanelProps {
-    /** Page-unique prefix for control IDs. */
     id: string;
     open: boolean;
     option: BlockOption | null;
     tab: BlockTab;
-    /** The General tab's content: the block's fields as the screen renders them. */
     general: TemplateResult;
     style: StyleValues;
     presets: Required<ThemePresets>;
-    /** Without a Style tab, such as for blocks embedded in rich text. */
     styleTab?: boolean;
-    /** The closing button's label; "Done" by default. */
     doneLabel?: string;
-    /** The block and field the panel edits, for presence: focus in the panel counts as focus in the block. */
     block?: string;
     field?: string;
-    /** Other editors in this block right now. */
     editing?: readonly Someone[];
-    /** The IDs of the field's other blocks: with them, Advanced offers the block's ID, which may not repeat one. */
     taken?: ReadonlySet<string>;
-    /** The screen's media chooser for a background image or video; without it those controls stay out. */
     media?: StyleMediaHooks;
     onTab(tab: BlockTab): void;
     onStyle(values: StyleValues): void;

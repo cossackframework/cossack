@@ -11,9 +11,7 @@ export type ButtonProps = ButtonAttributes & {
         | "outline"
         | "ghost"
         | "link";
-    /** Control size. Defaults to "default". "icon" renders a square button. */
     size?: "default" | "sm" | "lg" | "icon";
-    /** Render as a block-level (full-width) button. */
     block?: boolean;
 }
 
@@ -36,11 +34,6 @@ const SIZES: Record<NonNullable<ButtonProps["size"]>, string> = {
     icon: "size-9",
 };
 
-/**
- * Cossack UI Button — token-driven, themeable.
- *
- * Use as a component tag: `<${Button} variant="default" @click=${handler}>Save</${Button}>`.
- */
 @Component()
 export class Button extends Cossack {
     declare props: ButtonProps;

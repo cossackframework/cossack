@@ -33,7 +33,6 @@ describe('extractImageCalls', () => {
     `;
     const calls = extractImageCalls(src);
     expect(calls).toHaveLength(2);
-    // template literal capture: the simple regex grabs the inner expression literally
     expect(calls[0].width).toBe(100);
     expect(calls[1].height).toBe(50);
   });

@@ -1,6 +1,8 @@
 # Notifications
 
-Notifications compose typed templates, preferences, a store, jobs, and an optional mail provider. Import the portable API from `@cossackframework/core/notifications`. Application code supplies authentication, recipient resolution, and persistence. Core does not retain a Request or import the framework.
+A notification is a message to one user, by email or in the app. You define templates, and the runtime checks the preferences of the user, stores the message and sends it through a [job](jobs.md).
+
+On Cloudflare, `cossack add notifications` creates `src/notifications/index.ts` with an example template, a store, an email provider and the job. It needs the `jobs` feature. `MAIL_FROM` is the sender address. Users receive nothing until their preference in `cossack_notification_preferences` is on.
 
 ```ts
 import { input } from '@cossackframework/core/input';
@@ -31,56 +33,61 @@ const notifications = createNotificationRuntime({
 });
 ```
 
-Register a job with the shared schema `input.object({ id: input.string() })` and a handler that awaits `notifications.deliver(payload.id)`. Safe delivery retries throw the existing `TransientJobError`, so the jobs runtime schedules them. Configure job retry limits to allow at least the notification runtime's `maxAttempts` (default three). `leaseMs` defaults to 60 seconds. Set it above the provider request timeout. Jobs and notification stores need compatible durable storage in production.
+Register the job `notification` with the schema `input.object({ id: input.string() })` and a handler that awaits `notifications.deliver(payload.id)`. See [providers](notification-providers.md) for the store and the email provider.
 
-Enqueue from server application code:
+| Option | Default | Rule |
+| --- | --- | --- |
+| `maxAttempts` | 3 | The `maxAttempts` of the job must be at least as high |
+| `leaseMs` | 60,000 | Must be longer than the timeout of the email provider |
+
+## Send
 
 ```ts
 await notifications.enqueue('welcome', { name: account.name }, {
   recipient: { tenantId: session.tenantId, userId: account.id, email: account.email },
-  channel: 'email',
+  channel: 'email', // or 'in-app'
   idempotencyKey: `account-created:${account.id}`,
 });
 ```
 
-Each enqueue targets one channel: `email` or `in-app`. The logical identity includes namespace, template, channel, tenant, user, and the authored idempotency key. Repeating the same intent returns the existing record and can republish the same job safely. Changing its content under the same key is rejected. Use a new intent key. If publishing fails, the queued record remains available: retry enqueue with the same key to recover publication. Without an idempotency key, each call creates a new intent.
+Take the recipient from the signed-in session or your database, never from the request body. A second call with the same key and content does not create a second message. The same key with other content is an error.
 
-Resolve recipient keys from authenticated server context. A client's claimed user or tenant ID is not authority. Do not expose `deliver`, inspection, or delivery-evidence APIs through unrestricted client methods. `list({ tenantId, userId })` returns only that recipient's delivered in-app records. `setRead(id, recipient, true)` marks a record as read. `false` marks it as unread. A record owned by another user or tenant cannot be changed. Authenticate first, then pass the resolved recipient. Do not accept a client-selected scope.
+The runtime asks `preferences` when you enqueue and again before it sends. If the user turned the channel off before, `enqueue` returns `suppressed`. If they turned it off later, the status becomes `failed` with `NOTIFICATION_PREFERENCE_DISABLED`.
 
-Preferences are checked at enqueue and again before delivery. Opt-out before enqueue returns `suppressed` without persistence or job publication. Opt-out while queued records a failed notification with `NOTIFICATION_PREFERENCE_DISABLED` and never invokes the provider. A preference lookup failure retries before sending, up to the configured limit. Opt-out cannot retract a provider's earlier acceptance. If a previous attempt is uncertain, the status remains `unknown`.
+## In-app list
 
-The `notificationHtml` tag escapes every interpolation, including `&`, `<`, `>`, quotes, and apostrophes. `escapeNotificationHtml(string)` also returns the branded `NotificationHtml` type. Literal markup and authored casts remain trusted application code. These helpers escape text. They do not validate URL schemes or make interpolation safe in script/style contexts. Template data must be bounded JSON-compatible values so stores can persist it consistently. Arrays must be plain and dense. Accessors, custom properties, symbols, sparse slots, and hidden object fields are rejected without reading accessor values. Enumerable object fields whose value is `undefined` are intentionally omitted, matching JSON object serialization. Preview validates and renders the same typed template:
+- `list({ tenantId, userId })` returns the delivered in-app messages of a user.
+- `setRead(id, recipient, true)` marks a message as read, and `false` as unread.
 
-```ts
-const preview = await notifications.preview('welcome', { name: '<Ada>' });
-// preview.html contains &lt;Ada&gt;. No store, job, or provider write occurs.
-```
+Both use only the recipient that you pass, so pass the signed-in user.
 
-Delivery states have distinct meanings:
+## Status
+
+`inspect(id)` returns the status, the attempts and the error code, without the message or the address.
 
 | Status | Meaning |
 | --- | --- |
-| `queued` | Intent persisted. Delivery is pending or safely retryable. |
-| `provider-accepted` | Provider explicitly accepted the message. Inbox delivery is not proven. |
-| `failed` | Known rejection, unavailable channel, or preference prevention. |
-| `unknown` | Delivery is uncertain. No blind resend is allowed. |
-| `delivered` | In-app publication committed, or authenticated provider evidence confirmed email delivery. |
+| `queued` | Stored, not sent yet |
+| `provider-accepted` | The email provider accepted the message |
+| `delivered` | The in-app message is visible, or the provider confirmed the email |
+| `failed` | The message was refused, or the user turned it off |
+| `unknown` | It is not clear whether the email was sent. The runtime does not send it again |
 
-`inspect(id)` returns only IDs, template/channel, status, attempts, timestamps, and fixed failure codes. It excludes recipient emails, message bodies, provider message IDs, and exception messages. Never print the private adapter record as a diagnostic.
+If your provider sends delivery webhooks, authenticate the webhook and then call `recordDelivered(id, { messageId })`.
 
-Mail adapters implement `EmailDeliveryProvider`: `idempotency` is `provider` only if the provider actually enforces the supplied stable `idempotencyKey` across retries and restarts. Otherwise declare `none`. `send(message, context)` returns `{ status: 'provider-accepted', messageId? }`. It must not claim final delivery. An explicit rejection before provider acceptance can throw `new NotificationDeliveryError('rejected', { retryable: true })`. Ambiguous connection loss must throw `NotificationDeliveryError('unknown')` or an ordinary error. Never classify it as a known rejection to trigger a retry. `isNotificationDeliveryError(error)` tests for an error built with the `NotificationDeliveryError` constructor. An object that only has the same fields does not pass.
+## Templates
 
-Before calling an external mail provider, the store persists a fenced sending marker. For non-idempotent SMTP or Cloudflare email, a crashed or expired sending claim becomes `unknown` instead of sending again. Explicit pre-accept rejection can reset retry eligibility when no earlier attempt is uncertain. A later rejection cannot disprove an earlier ambiguous acceptance: recovery preserves `unknown`, including after provider removal or a capability downgrade. An idempotent provider can safely retry uncertainty using the same key. Its capability marker persists across restart, so replacing it with a non-idempotent provider cannot trigger a blind resend. Durable adapters must implement every store mutation atomically and respect claim tokens and lease expiry.
+`notificationHtml` escapes every value. It does not check URLs, and it does not make values safe inside `<script>` or `<style>`. Template data must be plain JSON.
 
-After you authenticate a genuine provider webhook or delivery receipt, call `recordDelivered(id, { messageId })`. It succeeds only for an email in `provider-accepted` with the same stored message ID. Client events or an application's desire to mark a message delivered are not evidence. An accepted message without a provider message ID remains accepted unless the provider supplies a supported correlation mechanism.
+`await notifications.preview('welcome', { name: 'Ada' })` renders a template without storing or sending anything.
 
-`MemoryNotificationStore` is an explicit process-only adapter for local tests and previews. Its snapshot/restore API simulates restart for deterministic tests. It is not durable infrastructure. Production applications must supply a durable store when using a durable job queue. Raw storage records contain private recipient/content data and must remain server-side. Database persistence is optional and lives outside core.
+## Your own email provider
 
-## Generated Cloudflare applications
+Implement `EmailDeliveryProvider`:
 
-`cossack add notifications` requires the jobs feature and adds `src/notifications/index.ts`.
-Its `createNotifications(env)` composes one example template (`notice`), the D1 store on
-the job ledger, the Cloudflare email provider on the `EMAIL` binding with `MAIL_FROM` as
-the sender, opt-in preferences from `cossack_notification_preferences`, and a
-`deliverNotification` job (five attempts) that calls `deliver`. See
-[notification providers](notification-providers.md) for the store and the providers.
+- `send(message, context)` returns `{ status: 'provider-accepted', messageId? }`.
+- `idempotency` is `provider` only if the service never sends twice for the same `idempotencyKey`. Otherwise it is `none`.
+- If the service refused the message, throw `new NotificationDeliveryError('rejected', { retryable: true })`.
+- If you do not know the result, for example after a lost connection, throw `NotificationDeliveryError('unknown')`. Do not report it as `rejected`, or the user can receive the email twice.
+
+In tests, use `MemoryNotificationStore`.

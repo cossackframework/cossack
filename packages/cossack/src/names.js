@@ -1,22 +1,5 @@
-/**
- * Pure string helpers for deriving file/class/export names from CLI input.
- *
- * Input forms we accept:
- *   "my-page"            single name (kebab or Pascal)
- *   "/dashboard/foo"     explicit nested path under src/pages (leading slash)
- *   "UserWidget"         already PascalCase
- *   "my-page.md"         name + explicit extension
- *
- * Conventions (mirrored from the framework's own source):
- *   page dirs/layouts : kebab-case        (stateless-counter, (auth))
- *   components        : PascalCase files  (Button.ts)
- *   services          : PascalCase files  (CounterService.ts)
- *   middleware files  : kebab-case        (logging.ts), camelCase export (loggingMiddleware)
- */
-
 const SEG_SPLIT = /[/\\]+/;
 
-/** Split a raw input into path segments + leaf + extension. */
 export function parseName(raw) {
   if (raw == null) return { segments: [], leaf: '', name: '', ext: '' };
   const normalized = String(raw).replace(/\\/g, '/');
@@ -35,7 +18,6 @@ export function parseName(raw) {
   };
 }
 
-/** kebab-case: "UserWidget" / "user_widget" / "user widget" -> "user-widget". */
 export function toKebab(s) {
   return String(s || '')
     .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
@@ -45,7 +27,6 @@ export function toKebab(s) {
     .replace(/^-|-$/g, '');
 }
 
-/** PascalCase: "my-page" / "user_widget" -> "MyPage". */
 export function toPascal(s) {
   return String(s || '')
     .split(/[-_\s/.]+/)
@@ -54,7 +35,6 @@ export function toPascal(s) {
     .join('');
 }
 
-/** Title Case: "my-page" / "user_widget" -> "My Page" (words joined by spaces). */
 export function toTitle(s) {
   return String(s || '')
     .split(/[-_\s/.]+/)
@@ -63,22 +43,11 @@ export function toTitle(s) {
     .join(' ');
 }
 
-/** camelCase: "my-page" -> "myPage". */
 export function toCamel(s) {
   const p = toPascal(s);
   return p ? p.charAt(0).toLowerCase() + p.slice(1) : p;
 }
 
-/**
- * Resolve a page target from a raw input under `src/pages`.
- * Returns an absolute-ish project-relative path and class name parts.
- *
- *   "my-page"                          -> { dir: "src/pages/my-page", file: "index", full: "src/pages/my-page/index", ext: ".ts" }
- *   "/dashboard/foo"                   -> { dir: "src/pages/dashboard/foo", ... }
- *   "MyPage.md"                        -> ext: ".md"
- *   "my-page", { noIndex: true }       -> { dir: "src/pages", file: "my-page", full: "src/pages/my-page", ext: ".ts" }
- *   "/dashboard/foo", { noIndex: true }-> { dir: "src/pages/dashboard", file: "foo", full: "src/pages/dashboard/foo", ext: ".ts" }
- */
 export function resolvePageTarget(raw, { defaultExt = '.ts', noIndex = false } = {}) {
   const parsed = parseName(raw);
   const ext = parsed.ext || defaultExt;
@@ -108,7 +77,6 @@ export function resolvePageTarget(raw, { defaultExt = '.ts', noIndex = false } =
   };
 }
 
-/** Resolve a standalone file target (components / services / middleware). */
 export function resolveFileTarget(raw, baseDir, { suffix = '', pascal = true } = {}) {
   const parsed = parseName(raw);
   const ext = parsed.ext || '.ts';
@@ -127,10 +95,6 @@ export function resolveFileTarget(raw, baseDir, { suffix = '', pascal = true } =
   };
 }
 
-/**
- * `YYYY_MM_DD_HHMMSS` timestamp for migration file prefixes. Padded so files
- * sort chronologically. `d` defaults to now (injectable for tests).
- */
 export function migrationTimestamp(d = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
   return (
@@ -139,11 +103,6 @@ export function migrationTimestamp(d = new Date()) {
   );
 }
 
-/**
- * Resolve a migration file target: `src/migrations/<timestamp>_<snake>.ts`.
- * The name is snake_cased to match the default migration naming
- * (`0001_create_users.ts`). `timestamp` is injectable for deterministic tests.
- */
 export function resolveMigrationTarget(raw, timestamp = migrationTimestamp()) {
   const parsed = parseName(raw);
   const snake = toKebab(parsed.leaf || 'migration').replace(/-/g, '_');

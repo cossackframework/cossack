@@ -6,7 +6,6 @@ import { sitemapUrls, staticPages, xmlEscape } from '#app/cms/sitemaps';
 import { trackCrawler } from '#app/cms/traffic';
 import { cacheHeaders } from '#app/cms/cache';
 
-/** One sitemap: `/sitemaps/posts-1.xml` for entries, `/sitemaps/terms-categories.xml` for a taxonomy's archives. */
 @Page({ transport: 'http' })
 export default class Sitemap extends Cossack {
     async get() {

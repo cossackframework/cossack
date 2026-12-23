@@ -2,7 +2,6 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { analyticsTags, NO_ANALYTICS } from '../src/cms/analytics';
 
-/** Runs Google's tag as a page would, `times` over, and reports what it loaded. */
 function runGoogle(script: string, navigator: object, times = 1) {
     const loaded: { src?: string; async?: boolean }[] = [];
     const page: Record<string, unknown> = { navigator, document: { createElement: () => ({}), head: { appendChild: (element: { src?: string }) => loaded.push(element) } } };

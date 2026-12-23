@@ -1,4 +1,3 @@
-/** Navigation for the scrolling Settings page and its JSON editor. */
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Icon } from '@cossackframework/ui';
 import { PERMISSIONS } from '@cossackframework/cms';
@@ -13,11 +12,9 @@ export interface SettingsLink {
     href: string;
     parent?: string;
     icon?: string;
-    /** Matching settings in this group and its descendants. */
     count?: number;
 }
 
-/** Settings groups in page order. Plugins each get a child beneath Plugins; `network` adds the main site's Network section last. */
 export function settingsLinks(cms: CmsHost, options: { network?: boolean } = {}): SettingsLink[] {
     const groups = cms.settings.groups.filter(group => (group.permission ?? PERMISSIONS.manageSettings) === PERMISSIONS.manageSettings);
     return [
@@ -30,7 +27,6 @@ export function settingsLinks(cms: CmsHost, options: { network?: boolean } = {})
     ];
 }
 
-/** Keep matching groups and their ancestors, counting each matching field once per ancestor. */
 export function filterSettingsLinks(links: readonly SettingsLink[], entries: readonly SettingsSearchEntry[], query: string): SettingsLink[] {
     const byId = new Map(links.map(link => [link.id, link]));
     const counts = new Map<string, number>();
@@ -46,7 +42,6 @@ export function filterSettingsLinks(links: readonly SettingsLink[], entries: rea
     return links.filter(link => !query.trim() || counts.has(link.id)).map(link => ({ ...link, count: counts.get(link.id) ?? 0 }));
 }
 
-/** Error links target the persistent section shell, including sections whose controls are deferred. */
 export function settingsErrorSummary(errors: Readonly<Record<string, string>>, onNavigate: (event: MouseEvent) => void = settingsNavigation): TemplateResult | null {
     const entries = Object.entries(errors);
     if (!entries.length) return null;
@@ -64,7 +59,6 @@ export interface SettingsFrameOptions {
     onNavigate?: (event: MouseEvent) => void;
 }
 
-/** The navigation grows with the page and occupies at least a viewport on desktop. */
 export function settingsFrame(links: readonly SettingsLink[], current: string, body: TemplateResult, options: SettingsFrameOptions = {}): TemplateResult {
     const query = options.query ?? '';
     const menu = options.entries ? filterSettingsLinks(links, options.entries, query) : links;

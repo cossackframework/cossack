@@ -13,7 +13,6 @@ describe('camelCase property bindings', () => {
     expect(span.textContent).toBe('text');
     expect((div as any).innerhtml).toBeUndefined();
     expect(div.getAttributeNames()).toEqual(['class']);
-    // tabIndex reflects to the real attribute; no binding markers remain.
     expect(span.getAttributeNames()).toEqual(['tabindex']);
   });
 

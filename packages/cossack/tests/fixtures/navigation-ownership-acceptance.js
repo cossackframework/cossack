@@ -9,7 +9,6 @@ export async function writeNavigationOwnershipAcceptance(root) {
     const target = path.join(root, file);
     await fs.mkdir(path.dirname(target), { recursive: true }); await fs.writeFile(target, code);
   };
-  // Test-only identity source. This is not an authentication example.
   await write('src/bootstrap/middlewares.ts', `export default [async(c,next)=>{
     const user={id:c.req.query('viewer')??'alice'};
     c.set('user',user);
@@ -150,7 +149,6 @@ export async function writeNavigationOwnershipAcceptance(root) {
     import {Page} from '@cossackframework/core';import Owner from '../../index';
     @Page({transport:'durable-object',stateful:false,scope:c=>'space:'+c.req.param('space')}) export default class SocketOwner extends Owner {}
   `);
-  // Cloudflare: the generated COSSACK_OBJECT binding points at this fixture's class instead of adding a second binding.
   if(await useAppDurableObject(root,'NavigationObject')) {
     await fs.appendFile(path.join(root,'src/index.ts'), "\nexport { AppDurableObject as NavigationObject } from '@cossackframework/framework';\n");
   }
@@ -166,8 +164,6 @@ export async function writeNavigationOwnershipAcceptance(root) {
     }
     @Page({transport:'http'}) export default class InheritedApi extends BaseApi {}
   `);
-  // Decorated subclasses preserve supported route metadata while reusing the
-  // same child component classes and input structure under a different parent.
   await write('src/pages/other/layout.ts', `
     import {Page} from '@cossackframework/core';
     import Layout from '../owner/layout';import {LayoutService} from '../../Ownership';
@@ -193,8 +189,6 @@ export async function checkNavigationOwnershipBrowser(browser, origin, root) {
   const check = async label => { for (const id of fields) await browserExpect(page.locator('#'+id)).toHaveValue(label ? label+' '+id : ''); };
   const ids = async () => [await page.locator('#root-service-id').textContent(),await page.locator('#layout-service-id').textContent()];
   try {
-    // Overlapping production SSR requests must retain their own service facilities
-    // after awaits, and finish every service hook before publishing the response.
     const traces = ['alice','bob'].map(viewer=>({viewer,trace:crypto.randomUUID()}));
     const probes = await Promise.all(traces.map(async ({viewer,trace})=>{
       const response=await page.request.get(origin+'/probe/nested?'+new URLSearchParams({viewer,trace,cleanupFailure:'yes'}));
@@ -222,7 +216,6 @@ export async function checkNavigationOwnershipBrowser(browser, origin, root) {
     }
     expect(probes[0].result.snapshot.before.request).not.toBe(probes[1].result.snapshot.before.request);
     expect(probes[0].owners.some(marker=>probes[1].owners.includes(marker))).toBe(false);
-    // The server does not serve the route manifest; read the build file.
     expect((await page.request.get(origin+'/cossack-routes.json')).status()).toBe(404);
     const manifest=JSON.parse(await fs.readFile(path.join(root,'dist/client/cossack-routes.json'),'utf8'));
     const ownerRouteId=manifest.filePathToId['/src/pages/probe/nested/layout.ts'];

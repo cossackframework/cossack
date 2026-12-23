@@ -6,9 +6,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript-api';
 import { checkTemplates } from '@cossackframework/renderer/diagnostics';
 
-// Renderer and UI guides teach templates: their examples must typecheck, pass
-// the template check without hints (component tags, not component() with a
-// literal class) and run.
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const packages = ['renderer', 'ui'];
 let directory;

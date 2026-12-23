@@ -23,7 +23,6 @@ describe.skipIf(!live)('form file uploads', () => {
     const storage = memoryStorage();
     const sent: { to: string; subject: string; text: string }[] = [];
     const events: FormSubmittedEvent[] = [];
-    /** The values `cms.form.validate` saw. */
     const validated: FormValues[] = [];
     let clock = Date.UTC(2026, 10, 8, 9, 0);
     let cms: CmsHost;
@@ -63,13 +62,11 @@ describe.skipIf(!live)('form file uploads', () => {
             { id: expect.any(String), name: 'cv.pdf', size: 64, type: 'application/pdf' },
             { id: expect.any(String), name: 'me.png', size: 29, type: 'image/png' },
         ]);
-        // The bytes are under the submission's private keys, and the rows are ready with it.
         const keys = files.map(file => `cms/private/forms/${formId}/${submission.id}/${file.id}`);
         expect(privateKeys()).toEqual([...keys].sort());
         expect((await rows()).filter(row => keys.includes(row.key)).map(row => row.status)).toEqual(['ready', 'ready']);
         const form = (await cms.forms.get('jobs'))!;
         expect((await cms.forms.submission(form, submission.id, editor))?.values.files).toEqual(files);
-        // Hooks see the files' metadata, never the files.
         expect(validated.at(-1)?.files).toEqual([{ name: 'cv.pdf', size: 64, type: 'application/pdf' }, { name: 'me.png', size: 29, type: 'image/png' }]);
         expect((validated.at(-1)?.files as readonly object[])[0]).not.toBeInstanceOf(Blob);
     });
@@ -80,10 +77,8 @@ describe.skipIf(!live)('form file uploads', () => {
         expect(await refused({ files: [new File(['notes'], 'notes.txt', { type: 'text/plain' })] })).toEqual({ code: 'CMS_VALIDATION', fields: { files: 'notes.txt is not an allowed type. Choose .pdf, image/*.' } });
         expect(await refused({ files: [pdf('big.pdf', 1024 * 1024 + 1)] })).toEqual({ code: 'CMS_VALIDATION', fields: { files: 'big.pdf is larger than 1 MB.' } });
         expect(await refused({ files: [pdf(), pdf('b.pdf'), pdf('c.pdf')] })).toEqual({ code: 'CMS_VALIDATION', fields: { files: 'Choose at most 2 files.' } });
-        // The name and the declared type say PDF; the content is not one. The PNG stored before it goes too.
         expect(await refused({ files: [png(), new File(['<html><script>alert(1)</script>'], 'fake.pdf', { type: 'application/pdf' })] }))
             .toEqual({ code: 'CMS_VALIDATION', fields: { files: 'fake.pdf: The file is not a valid application/pdf file.' } });
-        // A JSON post can name files but not send them.
         expect(await refused({ files: [{ name: 'cv.pdf', size: 10, type: 'application/pdf' }] })).toEqual({ code: 'CMS_VALIDATION', fields: { files: 'Attach cv.pdf itself: send the form as multipart form data.' } });
         expect(privateKeys()).toEqual(before);
         expect((await rows()).filter(row => row.status !== 'ready')).toEqual([]);
@@ -94,7 +89,6 @@ describe.skipIf(!live)('form file uploads', () => {
         const [submission] = (await cms.forms.list(form, {}, editor)).items;
         const file = (submission!.values.files as readonly FormFile[])[1]!;
         const files = cms.files!;
-        // What `/media/<id>/<name>` and media references read.
         expect(await files.get(file.id!)).toBeNull();
         expect(await files.open(file.id!)).toBeNull();
         expect(await files.variant(file.id!, { width: 320 })).toBeNull();
@@ -102,7 +96,6 @@ describe.skipIf(!live)('form file uploads', () => {
         expect(await files.list()).toEqual({ items: [], total: 0 });
         expect((await files.summary()).files).toBe(0);
         await expect(files.delete(file.id!, { principal: admin })).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
-        // Library uploads stay public.
         const logo = await files.upload({ name: 'logo.png', contentType: 'image/png', size: 29, body: new Response(pngBytes(4, 3)).body! }, { principal: editor });
         expect((await files.get(logo.id))?.name).toBe('logo.png');
         expect((await files.list()).total).toBe(1);
@@ -118,7 +111,6 @@ describe.skipIf(!live)('form file uploads', () => {
         expect(await bytesOf(opened!.body)).toEqual(await bytesOf(pdf().stream()));
         await expect(cms.forms.file(form, submission!.id, file.id!, ANONYMOUS)).rejects.toMatchObject({ code: 'CMS_UNAUTHENTICATED' });
         await expect(cms.forms.file(form, submission!.id, file.id!, author)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        // Only through its own submission.
         const other = await submit({ name: 'Cy', files: [pdf('other.pdf')] });
         expect(await cms.forms.file(form, other.submission.id, file.id!, editor)).toBeNull();
         expect(await cms.forms.file(form, submission!.id, 'missing', editor)).toBeNull();
@@ -159,7 +151,6 @@ describe.skipIf(!live)('form file uploads', () => {
         expect(await cms.forms.delete(form, [doomed.id], editor)).toBe(1);
         expect(privateKeys().filter(key => keys.includes(key))).toEqual([]);
         expect((await rows()).filter(row => keys.includes(row.key))).toEqual([]);
-        // The others' files stay until the form goes.
         expect(privateKeys()).toHaveLength(items.length - 1);
         const latest = (await cms.resource('cms/forms').get(formId, { principal: editor }))!;
         await cms.resource('cms/forms').delete(formId, { principal: editor, expectedRevision: latest.rev });

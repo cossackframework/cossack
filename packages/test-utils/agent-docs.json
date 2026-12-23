@@ -3,12 +3,12 @@
   "guides": [
     {
       "id": "production-server-fixtures",
-      "title": "Test real runtime auth, policy, RPC and hydration",
-      "summary": "Inject production app.fetch or the generated Worker fetch into createServerApp. The helper sends real Request objects through that handler; it does not implement alternate routing, authorization, DI or cleanup. authFixture supplies headers/cookies only. Authentication middleware and policy must decide whether credentials are valid.",
+      "title": "Test requests, RPC and hydration",
+      "summary": "Send real requests to the fetch handler of your application in a test.",
       "imports": [
         "@cossackframework/test-utils/server"
       ],
-      "markdown": "Inject production app.fetch or the generated Worker fetch into createServerApp. The helper sends real Request objects through that handler; it does not implement alternate routing, authorization, DI or cleanup. authFixture supplies headers/cookies only. Authentication middleware and policy must decide whether credentials are valid.\n\ncomponentRpc sends the production /crpc envelope. serviceRpc identifies the declaring owner, service slot, and the page (componentRouteId plus pageParams) whose guards run before the service. Public state remains untrusted input. Use authorized and denied fixtures and assert actual effects/cleanup, not only HTTP status. readHydrationState parses the JSON assignment without evaluating JavaScript. Generated Node/workerd/browser acceptance verifies the compiler, real auth/policy, service cleanup, hydration and server-code stripping; a synthetic fetch closure cannot prove those behaviors.\n\nThis reusable contract test accepts the real generated fetch handler and fixture route IDs. Run it against an application whose protected /account route and ping RPC use the supplied test session.",
+      "markdown": "Pass `app.fetch` or the generated Worker `fetch` to `createServerApp`. Requests then go through your real routes, middleware and authorization. `authFixture` only adds headers or cookies: your middleware decides whether they are valid.\n\n`componentRpc` calls a page method. `serviceRpc` calls a service method and needs the owner, the slot, and the page (`componentRouteId` and `pageParams`) whose guards run first. `readHydrationState` reads the state from the HTML.\n\nTest one allowed and one denied user, and assert the effect, not only the status.",
       "examples": [
         {
           "id": "production-server-fixtures-example",
@@ -19,12 +19,12 @@
     },
     {
       "id": "request-scope-async-fixtures",
-      "title": "Control concurrent request scopes and cleanup",
-      "summary": "withRequestScope binds the core request/DI facilities and awaits scope disposal in finally. It does not scope the framework configuration store; inject the production fetch handler for config middleware acceptance. Declare service ownership rather than resolving arbitrary globals.",
+      "title": "Test request scopes and concurrency",
+      "summary": "Run code inside a request scope, and control when promises resolve.",
       "imports": [
         "@cossackframework/test-utils/server"
       ],
-      "markdown": "withRequestScope binds the core request/DI facilities and awaits scope disposal in finally. It does not scope the framework configuration store; inject the production fetch handler for config middleware acceptance. Declare service ownership rather than resolving arbitrary globals.\n\ncontrolledAsync gives tests deterministic resolve/reject/cancel controls and a finite timeout option. Attach the promise to the operation before cancelling it. This controls test scheduling, not an incoming TCP disconnect. Native disconnect acceptance must use the host's incoming Request.signal.\n\nThe example overlaps two explicit user scopes without real timers and waits for both finalizers.",
+      "markdown": "`withRequestScope` runs a function with a request and its services, and disposes them at the end. It does not provide the framework configuration. For code that reads `config()`, send a request to the application instead.\n\n`controlledAsync` returns a promise that the test resolves, rejects or cancels, with an optional timeout. Pass the promise to the operation before you cancel it. It does not simulate a client that disconnects.",
       "examples": [
         {
           "id": "request-scope-async-fixtures-example",
@@ -35,12 +35,12 @@
     },
     {
       "id": "browser-component-fixtures",
-      "title": "Render browser components and await asynchronous teardown",
-      "summary": "Use render in a browser or DOM test environment. Helpers click/type wait for component updates; unmount awaits destroyAsync and removes the container even on failed cleanup. Pass public hydration state and props explicitly. A service scope supplied without ownsServiceScope stays caller-owned.",
+      "title": "Test components in a DOM",
+      "summary": "Render a component in a browser or DOM test environment, interact with it and unmount it.",
       "imports": [
         "@cossackframework/test-utils/browser"
       ],
-      "markdown": "Use render in a browser or DOM test environment. Helpers click/type wait for component updates; unmount awaits destroyAsync and removes the container even on failed cleanup. Pass public hydration state and props explicitly. A service scope supplied without ownsServiceScope stays caller-owned.\n\nDOM simulations cover component behavior, not keyboard/native file controls, real navigation, hydration node identity, or compiler stripping. Use actual generated browser acceptance for those criteria. Keep the browser entry separate from the Node-only server helpers. The exported example function runs only when called in a DOM environment.",
+      "markdown": "`render` takes props and public hydration state. The click and type helpers wait for the component to update. `unmount` waits for `destroyAsync` and removes the container. A service scope that you pass stays yours, unless you set `ownsServiceScope`.\n\nA simulated DOM does not test keyboard behavior, file inputs, navigation or removed server code. Use an actual generated browser acceptance test for those. Do not import the server helpers in the browser entry.",
       "examples": [
         {
           "id": "browser-component-fixtures-example",

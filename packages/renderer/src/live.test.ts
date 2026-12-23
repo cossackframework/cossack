@@ -2,18 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { html, render, nothing } from './cossack-html';
 import { live, bind } from './directives';
 
-// These tests exercise the CLIENT-SIDE behavior of `live`, which was
-// previously uncovered (only SSR tests existed in ssr-fixes.test.ts).
-//
-// Lit semantics (the source of truth for this directive):
-//  - Plain `.value=${x}`: dirty-check against the LAST value the part
-//    committed. Re-rendering with the same x does NOT overwrite the DOM, so
-//    a user's in-progress edit is preserved.
-//  - `live(x)`: compare against the LIVE DOM. If the DOM differs from x, the
-//    write happens — so `live` is the opt-in for forcing the DOM back to the
-//    bound value (e.g. a Reset button), and it WILL overwrite a user edit.
-// The two directives differ in WHICH value they compare against; that is the
-// whole point of `live`.
 describe('live directive (client-side)', () => {
   it('plain .value preserves a user edit on re-render with the same bound value', () => {
     const container = document.createElement('div');
@@ -23,10 +11,8 @@ describe('live directive (client-side)', () => {
     const input = container.querySelector('input')!;
     expect(input.value).toBe('initial');
 
-    // Simulate the user typing.
     input.value = 'user-typed';
 
-    // Re-render with the SAME bound value: plain binding skips (dirty check).
     render(tpl('initial'), container);
     expect(input.value).toBe('user-typed');
   });
@@ -66,12 +52,8 @@ describe('live directive (client-side)', () => {
     const input = container.querySelector('input')!;
     expect(input.value).toBe('initial');
 
-    // Simulate the user typing.
     input.value = 'user-typed';
 
-    // Re-render with the SAME bound value: live() compares against the live
-    // DOM ('user-typed') !== 'initial', so it writes — resetting the field.
-    // This is the documented behavior and the reason `live` is the opt-in.
     render(tpl('initial'), container);
     expect(input.value).toBe('initial');
   });
@@ -89,8 +71,6 @@ describe('live directive (client-side)', () => {
   });
 
   it('live(.value) does NOT write when the DOM already matches the bound value', () => {
-    // This is the "skip redundant write" case: if the DOM already equals x,
-    // live() leaves it alone (no spurious reset / cursor jump).
     const container = document.createElement('div');
     const tpl = (v: string) => html`<input .value=${live(v)} />`;
 
@@ -98,7 +78,6 @@ describe('live directive (client-side)', () => {
     const input = container.querySelector('input')!;
     expect(input.value).toBe('synced');
 
-    // DOM already equals 'synced' — live() must skip the write.
     let writeCount = 0;
     const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
     Object.defineProperty(input, 'value', {
@@ -136,7 +115,6 @@ describe('live directive (client-side)', () => {
     const input = container.querySelector('input')!;
     expect(input.checked).toBe(false);
 
-    // User clicks the checkbox.
     input.checked = true;
 
     render(tpl(false), container);
@@ -151,11 +129,8 @@ describe('live directive (client-side)', () => {
     const input = container.querySelector('input')!;
     expect(input.checked).toBe(false);
 
-    // User clicks the checkbox.
     input.checked = true;
 
-    // Re-render with the SAME bound value (false): live() compares against
-    // the live DOM (true) !== false, so it writes — resetting the checkbox.
     render(tpl(false), container);
     expect(input.checked).toBe(false);
   });
@@ -174,7 +149,6 @@ describe('live directive (client-side)', () => {
 
   it('plain non-form property binding always assigns when the value changes', () => {
     const container = document.createElement('div');
-    // .title on a div is a real property; live() has no special meaning here.
     const tpl = (v: string) => html`<div .title=${v}></div>`;
 
     render(tpl('a'), container);

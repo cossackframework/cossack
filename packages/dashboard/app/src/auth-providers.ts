@@ -1,4 +1,3 @@
-/** The OAuth providers the sign-in page can offer: the name on the button and its mark. */
 export const OAUTH_PROVIDER_LABELS: Record<string, string> = {
   github: 'GitHub',
   google: 'Google',

@@ -46,3 +46,7 @@ it.each([
     { sections: [{ id: 'x', title: 'A', rows: [{ key: 'x', type: 'button', label: 'X' }] }] },
     { sections: [{ id: 'x', title: 'A', rows: [{ key: 'x', type: 'button', label: 'X', action: 'Run', variant: 'automatic' }] }] },
 ])('rejects invalid ownership or row contracts %j', props => expect(() => instance(props).render()).toThrow('SettingsPanel'));
+
+it('pads its section cards, which have no slots', () => {
+    expect(renderToString(instance().render())).toMatch(/class="cs-card[^"]*\bp-6\b/);
+});

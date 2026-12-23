@@ -12,8 +12,6 @@ export class LocalizationDemo extends Cossack {
     @ClientState()
     currentDisplayName = 'world';
 
-    // Updated when the `localechange` event fires so the "current locale"
-    // badge reflects runtime switches without a full reload.
     @ClientState()
     activeLocaleLabel = '';
 

@@ -20,7 +20,6 @@ export function isRpcStream(result: unknown): result is AsyncIterable<unknown> {
         typeof (result as AsyncIterable<unknown>)[Symbol.asyncIterator] === 'function';
 }
 
-/** Keep a custom Response's request facilities alive through body consumption. */
 export async function retainRpcResponseBody(
     response: Response, signal: AbortSignal, dispose: () => Promise<void>,
     onCompletion?: (outcome: 'succeeded' | 'failed' | 'cancelled', cleanup: 'completed' | 'failed') => void | Promise<void>,
@@ -31,11 +30,9 @@ export async function retainRpcResponseBody(
     const report = async (cleanup: 'completed' | 'failed') => {
         if (import.meta.env?.DEV) {
             try { await onCompletion?.(outcome === 'succeeded' && cleanup === 'failed' ? 'failed' : outcome, cleanup); }
-            catch { /* Observability cannot alter application body or cleanup behavior. */ }
+            catch { }
         }
     };
-    // Always override application-supplied protocol metadata. Native JSON or
-    // NDJSON content types must not be mistaken for framework envelopes.
     const headers = new Headers(response.headers);
     headers.set(RPC_NATIVE_RESPONSE_HEADER, 'native');
     response = new Response(response.body, { status: response.status, statusText: response.statusText, headers });
@@ -94,10 +91,8 @@ export async function retainRpcResponseBody(
     return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
 }
 
-/** A generator belongs to its action response, never a Worker-global store. */
 export function createRpcStreamResponse(options: RpcStreamOptions): Response {
-    // Pull/cancel callbacks may run after middleware has returned, or under a
-    // different caller's context. Capture all stores, including application ORM stores.
+    // Stream callbacks can run in the context of another request, so capture this one.
     const inRequest = AsyncLocalStorage.snapshot();
     const iterator = options.result[Symbol.asyncIterator]();
     const encoder = new TextEncoder();
@@ -124,8 +119,6 @@ export function createRpcStreamResponse(options: RpcStreamOptions): Response {
         }
         if (import.meta.env?.DEV && development) {
             const candidate = encoder.encode(`${JSON.stringify({ ...(frame as Record<string, unknown>), developmentTrace: development })}\n`);
-            // Observability must not turn an otherwise valid frame into a size failure.
-            // Leave room for the SSE coordinator to add its numeric state cursor.
             if (candidate.length - 1 + 64 <= RPC_STREAM_MAX_FRAME_BYTES) return candidate;
         }
         return bytes;

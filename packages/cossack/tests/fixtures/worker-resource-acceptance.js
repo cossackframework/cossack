@@ -114,7 +114,6 @@ export async function checkWorkerResourceAcceptance(server, serverUrl, sessionCo
         body:JSON.stringify({...calls[0],action:'readLocalState',payload:[],state:{inherited:9,id:999,local:{labels:['FORGED']}}})});
       expect(forged.status).toBe(200);
       expect((await forged.json())._cossack_return).toEqual({ownId:1,labels:['first'],inherited:transport === 'sse' ? 7 : 9});
-      // Reuse the browser's real compiled target/action for direct forged calls.
       for (const id of [4,5]) {
         const rejected = await server.fetch('/crpc', {method:'POST', headers:{origin,cookie:sessionCookie,'content-type':'application/json'},
           body:JSON.stringify({...calls[0],payload:[id]})});

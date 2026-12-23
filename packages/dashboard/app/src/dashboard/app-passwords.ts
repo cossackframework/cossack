@@ -1,8 +1,3 @@
-/**
- * Application passwords: tokens that apps and scripts send to the content API as
- * `Authorization: Bearer`, acting as their user with the user's roles. Shared by Profile →
- * Security and the user screen; the page owns the list and the new password, shown once.
- */
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { Badge, Button, Field, Input, NativeSelect, SecretNotice } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
@@ -10,9 +5,7 @@ import type { ApiToken } from '../auth';
 
 export type AppPasswordsProps = {
     tokens: ApiToken[];
-    /** The password just created; it is shown once. */
     newToken: string;
-    /** Resolves to false when the password was not created, keeping the form. */
     /** `expiresInDays` is 0 for a password that never expires. */
     onAdd(name: string, scope: 'read' | 'write', expiresInDays: number): unknown;
     onRevoke(id: string): unknown;
@@ -25,7 +18,6 @@ export class AppPasswords extends Cossack {
     declare props: AppPasswordsProps;
     @ClientState() private name = '';
     @ClientState() private scope: 'read' | 'write' = 'write';
-    /** Days until the password expires, as the select's value; '0' is never. */
     @ClientState() private expires = '0';
 
     @Client()

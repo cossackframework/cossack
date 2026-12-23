@@ -17,9 +17,7 @@ describe('createPkcePair', () => {
     });
 
     it('satisfies the RFC 7636 S256 reference vector', async () => {
-        // RFC 7636 Section B (workaround for the spec's example values):
-        // verifier "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
-        // challenge "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        // The example values of RFC 7636, Appendix B.
         const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
         const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
         const challenge = base64url(new Uint8Array(digest));

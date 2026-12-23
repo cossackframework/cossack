@@ -1,8 +1,3 @@
-/**
- * The CMS fields of a plugin manifest (`cossack-plugin.json`), validated as data. A plugin
- * package never executes during installation; the host trusts what the manifest declares
- * only after this check, the policy lints and an administrator's grant.
- */
 import { blockProblems, CORE_BLOCKS, flattenBlocks, validateBlocks, type Block, type BlockDeclaration } from './blocks';
 import { blocksShapeProblem } from './block-shape';
 import { collectionProblems, LOCALE, type CollectionDefinition } from './collections';
@@ -22,36 +17,28 @@ export interface CommandOption {
 }
 
 export interface PluginCommand {
-    /** Lowercase name: `cossack <plugin>:<name>`. */
     readonly name: string;
     readonly description: string;
     readonly options?: { readonly [name: string]: CommandOption };
-    /** Permission the operator needs, in addition to the dashboard. */
     readonly permission?: string;
 }
 
-/** What `permissions.users` lets a plugin do with the site's members. */
 export type UserAction = 'read' | 'write';
-/** Capabilities a manifest switches on in `permissions`; each is the grant `capability:<name>`. */
 export const CAPABILITIES = Object.freeze(['files', 'mail', 'jobs', 'cache', 'ai', 'payments', 'unrestricted'] as const);
 export type Capability = (typeof CAPABILITIES)[number];
-/** The grant that lifts every limit, from `permissions.unrestricted`. */
 export const UNRESTRICTED_GRANT = 'capability:unrestricted';
-/** A job the clock queues: `cron` is five UTC fields as Cloudflare reads them (1 = Sunday); `name` is the job handler. */
+/** `cron` has five UTC fields, with Sunday as 1. `name` is the job handler. */
 export interface PluginSchedule {
     readonly name: string;
     readonly cron: string;
     readonly description?: string;
 }
 
-/** An extension point a plugin defines. */
 export interface ProvidedPoint {
-    /** `<plugin>.<name>`, such as `shop.order-placed`. */
     readonly point: string;
     readonly kind: 'action' | 'filter';
-    /** Incremented for incompatible payload or value changes. */
     readonly version: number;
-    /** Per-handler deadline in milliseconds. Default 5000. */
+    /** Milliseconds. The default is 5000. */
     readonly timeoutMs?: number;
     readonly description?: string;
 }
@@ -60,21 +47,17 @@ export interface SlotLink {
     readonly label: string;
     readonly href: string;
     readonly permission?: string;
-    /** A Solar icon name for the link in the dashboard navigation, such as `chart`; a plug when the dashboard has no such icon. */
     readonly icon?: string;
 }
 
-/** A role a plugin's manifest defines, such as `{ id: 'acme-manager', name: 'Manager', permissions: ['cms:dashboard', 'acme:approve'] }`. */
 export interface PluginRole {
     readonly id: string;
     readonly name: string;
     readonly permissions: readonly string[];
 }
 
-/** CMS permissions a plugin's role may hold beside the plugin's own. */
 export const PLUGIN_ROLE_PERMISSIONS: ReadonlySet<string> = new Set(['cms:dashboard', 'cms:upload']);
 
-/** A plugin's maker as its manifest names them. */
 export interface PluginAuthor {
     readonly name: string;
     readonly url?: string;
@@ -86,130 +69,59 @@ export interface CmsPluginManifest {
     readonly name: string;
     readonly version: string;
     readonly description?: string;
-    /** Who made the plugin, shown on its card: a name, with a website and an email address. */
     readonly author?: PluginAuthor;
     readonly compatibility?: { readonly [pkg: string]: string };
     readonly dependencies?: { readonly [pkg: string]: string };
     readonly resources?: readonly ResourceDeclaration[];
-    /**
-     * Site collections, such as a portfolio theme's `projects`: entries with URLs, an archive
-     * and a dashboard section like posts, stored as `cms/<name>`. Migrated and granted with the plugin.
-     */
     readonly collections?: readonly Omit<CollectionDefinition, 'builtin' | 'plugin'>[];
-    /** Block types named `<plugin>/<name>`; `ui.ts` renders them through its `blocks` export. */
     readonly blocks?: readonly BlockDeclaration[];
-    /**
-     * Field groups the plugin ships, with IDs starting with `<plugin>-`: meta boxes attached to
-     * collections, taxonomies, users or menus. They are stored with the other groups when the
-     * plugin is granted (an upgrade replaces them), tagged with the plugin and read-only in the
-     * dashboard; their fields stay with the entries.
-     */
     readonly fieldGroups?: readonly Omit<FieldGroup, 'plugin'>[];
-    /**
-     * Patterns the plugin ships: sections of core blocks and its own, offered in the pattern
-     * picker and as starting layouts. Stored once as `<plugin>-<slug>` when the plugin is
-     * granted or the theme activated; a pattern the site already has is left as it is.
-     */
     readonly patterns?: readonly ManifestPattern[];
-    /**
-     * Tabs and sidebar boxes the plugin adds to a collection's entry editor while it is active:
-     * a partial editor layout per collection, its own or another's. Tab IDs are prefixed with the
-     * plugin's name; a layout the administrator saved keeps a tab it already placed.
-     */
     readonly editor?: readonly { readonly collection: string; readonly tabs?: readonly Block[]; readonly sidebar?: readonly Block[] }[];
-    /**
-     * Extension points the plugin's server code registers handlers for: the CMS's own, or those
-     * another installed plugin `provides`. Each needs the `hook:<point>` grant.
-     */
-    /**
-     * Extension points the plugin handles. `priority` places an isolated plugin's handlers for
-     * the point among other plugins' (lower first, default 10); its handlers' own priorities
-     * order them inside its Worker.
-     */
+    /** `priority` orders this plugin's handlers among other plugins'. Lower runs first. */
     readonly hooks?: readonly { readonly point: string; readonly version: number; readonly priority?: number }[];
-    /**
-     * Extension points the plugin defines for other plugins, named `<plugin>.<point>`. The host
-     * builds them from this list; the plugin invokes them through `context.hooks.doAction` and
-     * `applyFilters`, and a consumer looks one up by name with `context.hooks.point()`.
-     */
     readonly provides?: readonly ProvidedPoint[];
     readonly permissions?: {
-        /** Access to resources the plugin does not own: `{ "cms/posts": ["read"] }`. */
+        /** Example: `{ "cms/posts": ["read"] }`. */
         readonly resources?: { readonly [resource: string]: readonly ResourceAction[] };
-        /** Hosts the plugin's server code may contact, such as `api.example.com`. */
         readonly network?: readonly string[];
-        /** Permissions the plugin defines for roles, named `<plugin>:<name>`. */
         readonly define?: readonly string[];
-        /** Library files the plugin owns, through `context.files`. */
         readonly files?: boolean;
-        /** Email sent as the site, through `context.mail`. */
         readonly mail?: boolean;
-        /** Work queued for later, and the manifest's `schedules`, through `context.jobs`. */
         readonly jobs?: boolean;
-        /** A namespace in the site's cache, through `context.cache`. */
         readonly cache?: boolean;
-        /** The application's AI provider, through `context.ai`. */
         readonly ai?: boolean;
-        /** Checkouts with the application's payments provider, through `context.payments`; `cms.payment.event` brings the results. */
         readonly payments?: boolean;
-        /** No limits: `context.unrestricted()` gives the database, the host and every binding, and the policy lint steps aside. Installing and granting it each carry a danger warning. */
+        /** `context.unrestricted()` gives the database, the host and every binding. */
         readonly unrestricted?: boolean;
-        /** The site's members through `context.users`: `read` them; `write` creates members and keeps the plugin's meta on them. */
         readonly users?: readonly UserAction[];
-        /** Names of the application's bindings the plugin reads through `context.secrets`, such as `STRIPE_SECRET_KEY`. */
         readonly secrets?: readonly string[];
     };
     readonly ui?: {
-        /** Links shown in dashboard slots, such as `dashboard.nav`. */
         readonly slots?: { readonly [slot: string]: readonly SlotLink[] };
     };
     readonly commands?: readonly PluginCommand[];
-    /**
-     * Roles the host defines on each site where the plugin is active: when it is granted, and on
-     * every site, new ones included, while the network enables it. IDs start with `<plugin>-`; a
-     * role holds `cms:dashboard`, `cms:upload` and the plugin's own permissions. A role the site
-     * has is left as the site changed it.
-     */
+    /** IDs start with `<plugin>-`. A role that the site already has stays as it is. */
     readonly roles?: readonly PluginRole[];
-    /** Jobs the clock queues while the plugin is active; needs `permissions.jobs`. */
     readonly schedules?: readonly PluginSchedule[];
-    /** `false` keeps the plugin in the application where it could run isolated: what `cossack add plugin --in-app` renders. */
+    /** `false` keeps the plugin in the application instead of its own Worker. */
     readonly isolation?: false;
-    /** Scalar options rendered under Settings → Plugins in the plugin's own namespace. */
     readonly settings?: PluginSettingsDeclaration;
-    /** A site theme: its `templates/` files (or `ui.ts` `theme` export) are the site templates. */
     readonly theme?: ThemeManifest;
-    /** A square image in the plugin's `assets/` directory, such as `assets/logo.png`. Default: `assets/logo.*`. */
     readonly logo?: string;
-    /** A 4:3 image for the Plugins and Themes screens, such as `assets/cover.png`. Default: `assets/cover.*`. */
     readonly cover?: string;
-    /**
-     * The interface languages the plugin translates, such as `["vi"]`: a language pack's
-     * `translations/<code>.json` (the application's text) and `translations/<code>/<plugin>.json`
-     * (another plugin's). Each code needs its directory or file.
-     */
     readonly translations?: readonly string[];
-    /** Rendered by `cossack add plugin`: the npm package the plugin came from. */
     readonly package?: string;
     readonly [field: string]: unknown;
 }
 
-/**
- * Host slots plugins can fill with `ui.slots` links: the dashboard navigation, the dashboard's
- * taskbar and the site's taskbar signed-in users see. `dashboard.overview` takes components, from
- * the plugin's `ui.ts` `slots` export.
- */
 export const HOST_SLOTS = Object.freeze(['dashboard.nav', 'dashboard.overview', 'dashboard.taskbar', 'site.taskbar'] as const);
 export type HostSlot = (typeof HOST_SLOTS)[number];
 
-/** A pattern a plugin ships, stored as `<plugin>-<slug>` in the patterns collection. */
 export interface ManifestPattern {
-    /** 1 to 40 lowercase letters, digits and hyphens. */
     readonly slug: string;
     readonly title: string;
-    /** Changes to the stored pattern show everywhere it is used. Off by default: editors get a copy to change. */
     readonly synced?: boolean;
-    /** Collections whose new entries may start from the pattern. */
     readonly starter?: readonly string[];
     readonly blocks: readonly Block[];
 }
@@ -222,23 +134,18 @@ const HOST = /^(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$|
 const ACTIONS = new Set(['read', 'create', 'update', 'delete']);
 const USER_ACTIONS = new Set(['read', 'write']);
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{1,63}$/;
-/** Bindings the host and the application own; a plugin names its own. */
 const RESERVED_SECRET = /^(?:ROMEDB_|APP_|CMS_|CLOUDFLARE_|SMTP_|S3_|TURNSTILE_|OAUTH_|COSSACK_)|^(?:MAIL_FROM|EMAIL|AI|DB|KV|R2|STORAGE)$/;
 const SCHEDULE_NAME = /^[a-z][a-z0-9-]{0,40}$/;
-/** An extension point name, as `@cossackframework/core/hooks` accepts it. */
 const POINT = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
 
-/** Whether a point name belongs to a plugin rather than the CMS: `<plugin>.<name>` with a plugin prefix other than `cms`. */
 export function isPluginPoint(point: string): boolean {
     return POINT.test(point) && point.includes('.') && !point.startsWith('cms.');
 }
 
-/** The plugin a point name belongs to: the segment before its first dot. */
 export function pointOwner(point: string): string {
     return point.slice(0, point.indexOf('.'));
 }
 
-/** The extension points a manifest provides, built for the hook registry. Call on a valid manifest. */
 export function providedPoints(manifest: CmsPluginManifest): ExtensionPoint[] {
     return (manifest.provides ?? []).map(declaration => {
         const options = { version: declaration.version, ...(declaration.timeoutMs !== undefined ? { timeoutMs: declaration.timeoutMs } : {}) };
@@ -246,17 +153,9 @@ export function providedPoints(manifest: CmsPluginManifest): ExtensionPoint[] {
     });
 }
 
-/** List fields whose items are read without a shape check first; the others report a wrong shape item by item. */
 const LIST_FIELDS = ['hooks', 'commands'] as const;
 
-/** Problems with a manifest's CMS fields. Empty when it can be hosted. */
-/**
- * Names no plugin may take: the host's own owners (`cms/…` and `app/…` resources, `cms:…`
- * permissions, `system:` principals, the `form/…` and `editor/…` blocks) and the framework's. A plugin named like one would hold
- * their permissions as its own, such as assigning a role whose permissions are all `cms:…`.
- */
 export const RESERVED_PLUGIN_NAMES: ReadonlySet<string> = new Set(['cms', 'app', 'core', 'system', 'form', 'editor', 'cossack', 'framework']);
-/** The host's own hook owners (`cms-comments`, `cms-cache`, `cms-automations`, `cms-search`): a plugin of that name would share their outbox retries. */
 export const RESERVED_PLUGIN_PREFIX = 'cms-';
 
 export function manifestProblems(manifest: unknown): string[] {
@@ -268,7 +167,7 @@ export function manifestProblems(manifest: unknown): string[] {
     else if (RESERVED_PLUGIN_NAMES.has(value.name) || value.name.startsWith(RESERVED_PLUGIN_PREFIX)) problems.push(`name ${value.name} is reserved.`);
     if (typeof value.version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(value.version)) problems.push('version must be a semantic version.');
     for (const key of Object.keys(value)) if (!KNOWN_FIELDS.has(key)) problems.push(`${key} is not a manifest field.`);
-    // Lists are read item by item below; one of another shape would throw instead of being reported, and the host would not start.
+    // A value that is not a list would throw here, and then the host would not start.
     const lists = [...LIST_FIELDS.filter(key => value[key] !== undefined && !Array.isArray(value[key])),
         ...(['network', 'define'] as const).filter(key => value.permissions?.[key] !== undefined && !Array.isArray(value.permissions[key])).map(key => `permissions.${key}`)];
     if (value.permissions !== undefined && (value.permissions === null || typeof value.permissions !== 'object' || Array.isArray(value.permissions))) lists.push('permissions');
@@ -285,7 +184,6 @@ export function manifestProblems(manifest: unknown): string[] {
         if (resourceNames.has(resource.name)) problems.push(`resource ${resource.name} is declared twice.`);
         resourceNames.add(resource.name);
     }
-    // Membership rules name the plugin's own resources, checked once all are known.
     if (Array.isArray(value.resources) && typeof name === 'string') {
         const declared = (id: string) => (value.resources as ResourceDeclaration[]).find(resource => resource && typeof resource === 'object' && `${name}/${resource.name}` === id);
         for (const resource of value.resources) {
@@ -308,7 +206,6 @@ export function manifestProblems(manifest: unknown): string[] {
         if (blockNames.has(block.name)) problems.push(`block ${block.name} is declared twice.`);
         blockNames.add(block.name);
     }
-    // Groups are checked against the core and field blocks here; the host checks them against every block type when it stores them.
     const groupTypes = new Map([...CORE_BLOCKS, ...FIELD_BLOCKS].map(block => [block.name, block]));
     const groupIds = new Set<string>();
     for (const [index, group] of (Array.isArray(value.fieldGroups) ? value.fieldGroups : value.fieldGroups === undefined ? [] : [null]).entries()) {
@@ -320,7 +217,6 @@ export function manifestProblems(manifest: unknown): string[] {
         if (groupIds.has(id)) problems.push(`field group ${id} is declared twice.`);
         groupIds.add(id);
     }
-    // Patterns hold core blocks and the plugin's own; the host checks them against every active type when it stores them.
     const patternTypes = new Map([...CORE_BLOCKS, ...(Array.isArray(value.blocks) ? value.blocks as BlockDeclaration[] : [])].filter(block => block && typeof block.name === 'string').map(block => [block.name, block]));
     const patternSlugs = new Set<string>();
     const patterns = Array.isArray(value.patterns) ? value.patterns : value.patterns === undefined ? [] : [null];
@@ -364,14 +260,12 @@ export function manifestProblems(manifest: unknown): string[] {
     const points = new Map(EXTENSION_POINTS.map(point => [point.name, point.version]));
     for (const hook of value.hooks ?? []) {
         const point = hook?.point;
-        // A plugin's point is checked against its provider when the host loads both.
         if (typeof point === 'string' && isPluginPoint(point)) {
             if (!Number.isSafeInteger(hook.version) || hook.version < 1) problems.push(`hooks: ${point} needs a version of 1 or more.`);
         } else if (!points.has(point)) problems.push(`hooks: ${String(point)} is not a CMS extension point.`);
         else if (hook.version !== points.get(point)) problems.push(`hooks: ${point} is version ${points.get(point)}, not ${String(hook.version)}.`);
         if (hook?.priority !== undefined && (!Number.isSafeInteger(hook.priority) || hook.priority < -1000 || hook.priority > 1000)) problems.push(`hooks: ${String(point)} priority must be a whole number from -1000 to 1000.`);
     }
-    // A plugin can give isolation up; only its shape can give it.
     if (value.isolation !== undefined && value.isolation !== false) problems.push('isolation can only be false, which keeps the plugin in the application.');
     const permissions = value.permissions ?? {};
     for (const [resource, actions] of Object.entries(permissions.resources ?? {})) {
@@ -412,7 +306,6 @@ export function manifestProblems(manifest: unknown): string[] {
     }
     if (value.theme !== undefined) {
         problems.push(...themeProblems(value.theme));
-        // An area's default blocks: checked like a saved area against the core types. A plugin's block is checked when its plugin is active, so here it only has to be a block.
         for (const [area, entry] of Object.entries((value.theme as ThemeManifest | null)?.areas ?? {})) {
             const blocks = entry && typeof entry === 'object' ? entry.blocks : undefined;
             if (!Array.isArray(blocks) || blocksShapeProblem(blocks)) continue;
@@ -468,10 +361,6 @@ export function validateManifest(manifest: unknown): CmsPluginManifest {
     return manifest as CmsPluginManifest;
 }
 
-/**
- * The grants a manifest requests, as stable strings: `resource:<id>:<action>`,
- * `network:<host>` and `hook:<point>`. An upgrade that adds one needs a new grant.
- */
 export function requestedGrants(manifest: CmsPluginManifest): string[] {
     const grants: string[] = [];
     for (const [resource, actions] of Object.entries(manifest.permissions?.resources ?? {})) for (const action of actions) grants.push(`resource:${resource}:${action}`);
@@ -483,7 +372,6 @@ export function requestedGrants(manifest: CmsPluginManifest): string[] {
     return [...new Set(grants)].sort();
 }
 
-/** Validate command input against a manifest command. Returns typed values or problems. */
 export function commandInput(command: PluginCommand, input: { readonly [name: string]: unknown }): { values: { [name: string]: string | number | boolean }; problems: string[] } {
     const values: { [name: string]: string | number | boolean } = {};
     const problems: string[] = [];

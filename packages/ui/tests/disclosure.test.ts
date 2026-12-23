@@ -12,7 +12,6 @@ function fixture(initialOpen = false) {
         animations.push(animation);
         return animation;
     });
-    // The renderer sets the resting hidden attribute before the controller runs.
     const attributes = new Map<string, string>(initialOpen ? [] : [['hidden', 'until-found']]);
     const wrapper = {
         style: { height: '', overflow: '' },
@@ -60,7 +59,6 @@ describe('disclosure height animation', () => {
         f.animations[0].onfinish!();
         expect(f.animations[0].cancel).toHaveBeenCalledOnce();
         expect(f.wrapper.style.overflow).toBe('visible');
-        // Growing open content needs no new animation or persistent height clamp.
         f.resize(640);
         f.update(true);
         expect(f.animate).toHaveBeenCalledOnce();
@@ -147,7 +145,6 @@ describe('disclosure height animation', () => {
         expect(f.wrapper.style).toEqual({ height: 'auto', overflow: 'visible' });
         f.update(true);
         expect(f.animate).not.toHaveBeenCalled();
-        // A controlled owner that refuses: the browser removed the attribute, the renderer will not set it again.
         const g = fixture();
         g.attributes.delete('hidden');
         g.controller.revealed();

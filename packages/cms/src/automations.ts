@@ -1,12 +1,3 @@
-/**
- * Automations: "when this happens, do that", kept as data and run from the outbox events the
- * CMS already delivers. An automation names an event, optional conditions, and one action:
- * an email from the site. Templates use the site's bindings: `{{ $.title }}` reads the event's
- * variables, `{{ $site.title }}` the site and `{{ $user.name }}` the person who acted. Posting the
- * same events to a URL is what webhooks do, with a delivery log. Pure shapes and checks; the
- * server module runs them.
- */
-
 import { resolveBindings, type BindingScopes } from './bindings';
 
 export const AUTOMATION_EVENTS = Object.freeze(['entry.published', 'entry.created', 'entry.updated', 'entry.deleted', 'form.submitted', 'payment.completed'] as const);
@@ -18,9 +9,7 @@ export const AUTOMATION_EVENT_LABELS: Readonly<Record<AutomationEvent, string>> 
 });
 
 export interface AutomationConditions {
-    /** For entry events: only this collection. */
     readonly collection?: string;
-    /** For form events: only this form, by slug. */
     readonly form?: string;
 }
 
@@ -42,14 +31,13 @@ export interface Automation extends AutomationInput {
     readonly lastError: string;
     readonly createdAt: number;
     readonly updatedAt: number;
-    /** Who saved or last switched it on: it runs with their current permissions, and sends only what they may read. */
+    /** The automation runs with this user's current permissions. */
     readonly author: string | null;
 }
 
 const EMAIL = /^(?:[^\s@]+@[^\s@]+\.[^\s@]+|\{\{\s*\$[a-z]*\.[A-Za-z_][\w.#-]*\s*\}\})$/;
 const NAME = /^[a-z][a-z0-9_]{0,40}$/;
 
-/** What is wrong with an automation, as sentences; empty when it can be saved. */
 export function automationProblems(input: unknown): string[] {
     const problems: string[] = [];
     if (!input || typeof input !== 'object') return ['The automation must be an object.'];
@@ -76,16 +64,11 @@ export function automationProblems(input: unknown): string[] {
     return problems;
 }
 
-/**
- * Fill a template with the site's bindings: `{{ $.title }}` and `{{ $.values.email }}` read the
- * event's variables, `{{ $site.title }}` and `{{ $user.name }}` the other scopes. Unknown paths
- * become empty, as on a page; `{{ name }}` without a scope stays as written.
- */
+/** Fills `{{ $.title }}`, `{{ $site.title }}` and `{{ $user.name }}`. Unknown paths become empty. */
 export function renderAutomationTemplate(template: string, vars: Record<string, unknown>, scopes: Omit<BindingScopes, 'entry'> = {}): string {
     return resolveBindings(template, { ...scopes, entry: vars });
 }
 
-/** Whether the automation's conditions hold for the variables of an event. */
 export function automationMatches(automation: Pick<Automation, 'event' | 'conditions'>, event: AutomationEvent, vars: Record<string, unknown>): boolean {
     if (automation.event !== event) return false;
     const conditions = automation.conditions ?? {};

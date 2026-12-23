@@ -8,7 +8,6 @@ afterEach(cleanupRoots);
 it('loads the generated Node client manifest and inline CSS from its own output directory', async () => {
   const root = await project('node');
   await fs.writeFile(path.join(root, 'src/style.css'), 'body { color: rgb(1, 2, 3); }');
-  // The server builds before the manifest exists, as in the reported setup.
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   await vite(root, []);
   const clientRoot = path.join(root, 'dist/client');

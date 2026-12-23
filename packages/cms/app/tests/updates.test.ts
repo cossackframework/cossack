@@ -6,10 +6,8 @@ import { clearRequest, hookProgressUrl, pendingRequest, refreshUpdateCheck, requ
 const DAY = 24 * 3600 * 1000;
 const settings = { check: true, url: 'https://updates.test/update', channel: 'latest' };
 const hook = { url: 'https://api.github.com/repos/acme/site/dispatches', token: 'secret-token' };
-/** A version the update server names as newer than the installed one. */
 const NEWER = `${Number(CMS_VERSION.split('.')[0]) + 1}.0.0`;
 
-/** The network's key and value state, in memory. */
 function network() {
     const values = new Map<string, unknown>();
     return { values, network: { state: async (key: string) => values.get(key), setState: async (key: string, value: unknown) => { values.set(key, value); } } as unknown as CmsNetwork };
@@ -28,13 +26,11 @@ describe('the update notice', () => {
         const first = await refreshUpdateCheck(net, settings, { now: 1000, fetch: updates.fetch });
         expect(first?.available).toEqual({ latest: NEWER, security: true, notes: 'https://cossack.dev/releases/next' });
         expect(updates.requests.map(request => request.url)).toEqual([`https://updates.test/update?version=${CMS_VERSION}&channel=latest`]);
-        // Within the day the stored answer is used.
         await refreshUpdateCheck(net, settings, { now: 1000 + DAY - 1, fetch: updates.fetch });
         expect(updates.requests).toHaveLength(1);
         await refreshUpdateCheck(net, settings, { now: 1000 + DAY, fetch: updates.fetch });
         expect(updates.requests).toHaveLength(2);
         expect((await storedCheck(net, settings))?.checkedAt).toBe(1000 + DAY);
-        // Another channel is another question.
         expect(await storedCheck(net, { ...settings, channel: 'canary' })).toBeNull();
     });
 
@@ -67,13 +63,10 @@ describe('the update notice', () => {
         expect(sent.url).toBe(hook.url);
         expect(sent.init?.method).toBe('POST');
         expect(new Headers(sent.init?.headers).get('authorization')).toBe('Bearer secret-token');
-        // GitHub's repository_dispatch shape, which any pipeline can accept.
         expect(JSON.parse(String(sent.init?.body))).toEqual({ event_type: 'cossack-update', client_payload: { version: NEWER } });
         expect(await updateStatus(net, settings, hook, 2500)).toMatchObject({ request, hook: true, progressUrl: 'https://github.com/acme/site/actions' });
-        // A second press while one is pending sends nothing.
         await expect(requestUpdate(net, settings, hook, 'user:ada', { now: 3000, fetch: pipeline.fetch })).rejects.toThrow('already requested');
         expect(pipeline.requests).toHaveLength(1);
-        // The request ends after a day, or when a person clears it.
         expect(await pendingRequest(net, 2000 + DAY + 1)).toBeNull();
         await clearRequest(net);
         expect(await pendingRequest(net, 3000)).toBeNull();

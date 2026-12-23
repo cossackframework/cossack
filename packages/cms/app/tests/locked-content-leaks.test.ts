@@ -74,17 +74,13 @@ describe('locked entries stay locked outside their page', () => {
         expect(calls.at(-1)).toMatchObject({ price: 49, password: { in: [null, ''] }, membersOnly: { ne: true } });
         await list({ kind: 'anonymous' }, { sort: 'price' });
         expect(calls.at(-1)).toMatchObject({ password: { in: [null, ''] } });
-        // A core field tells nothing a locked entry hides.
         await list({ kind: 'anonymous' }, { 'filter[title]': 'Entry a' });
         expect(calls.at(-1)).not.toHaveProperty('password');
-        // Signed in, members-only entries stay in the query, and those for other roles leave the page.
         const member = { kind: 'user', id: 'u1', roles: ['subscriber'], permissions: [] };
         const page = await list(member, { 'filter[price]': '49' });
         expect(calls.at(-1)).not.toHaveProperty('membersOnly');
         expect(page.items.map(item => item.id)).toEqual(['a']);
-        // The count is of what the reader may open: the other role's entry adds nothing to it.
         expect(page).toMatchObject({ total: 1, pages: 1 });
-        // Those who edit the collection see everything.
         await list({ kind: 'user', id: 'e1', roles: ['editor'], permissions: ['cms/*'] }, { 'filter[price]': '49' });
         expect(calls.at(-1)).not.toHaveProperty('password');
         expect(page).not.toHaveProperty('truncated');
@@ -96,7 +92,6 @@ describe('locked entries stay locked outside their page', () => {
         const seen = await bindableEntry(host([locked]), 'posts', locked, anonymous, undefined);
         expect(seen).toMatchObject({ title: 'Entry b1' });
         expect(JSON.stringify(seen)).not.toMatch(/secret|hunter2/);
-        // A visitor who unlocked it reads the body, still without the password.
         const unlocked = await bindableEntry(host([locked]), 'posts', locked, anonymous, await unlockToken(locked));
         expect(unlocked).toMatchObject({ content: 'secret body' });
         expect(JSON.stringify(unlocked)).not.toContain('hunter2');
@@ -105,8 +100,6 @@ describe('locked entries stay locked outside their page', () => {
     });
 
     it('binds theme options on site pages only through bindableEntry', async () => {
-        // Theme options resolve in the layout and again in the catch-all page (its @State, sent to
-        // the browser): each binds `$` to the reader's view, never to the stored record.
         const { readFile } = await import('node:fs/promises');
         for (const file of ['../src/pages/(site)/layout.ts', '../src/pages/(site)/[...path]/index.ts']) {
             const source = await readFile(new URL(file, import.meta.url), 'utf8');
@@ -134,7 +127,6 @@ describe('locked entries stay locked outside their page', () => {
     it('says when a filter on withheld fields read only the first 1,000 matches', async () => {
         const offsets: number[] = [];
         const fields = { ...resource.fields, price: { kind: 'number', index: true } };
-        // Every batch is full and says more follow: the scan stops after 1,000 and says so.
         const shop = { ...host([]), resourceById: () => ({ ...resource, fields }),
             resource: () => ({ list: async (options: { offset: number; limit: number }) => {
                 offsets.push(options.offset);

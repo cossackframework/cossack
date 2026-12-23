@@ -1,34 +1,21 @@
-/**
- * Native attribute types for templates and component props.
- *
- * Template diagnostics check every attribute binding of an `html` or `svg`
- * template against these maps, and UI components declare their native props
- * with the same types. Attribute names are the HTML names (`tabindex`,
- * `readonly`), lowercase for HTML and as written for SVG (`viewBox`).
- */
 import type { BindResult, IfDefinedResult, LiveResult, PreventDefaultResult } from './directives';
 import type { nothing } from './cossack-html';
 import type { CossackElement } from './cossack-element';
 
-/** Native listener event. currentTarget is the control; target can be a descendant. */
+/** `currentTarget` is the control. `target` can be a child. */
 export type ControlEvent<Element extends HTMLElement | SVGElement, EventType extends Event = Event> = EventType & { readonly currentTarget: Element };
-/** Renderer spread listeners use @event, not onEvent attributes. */
 export type NativeEvents<Element extends HTMLElement | SVGElement> = {
     [Name in keyof HTMLElementEventMap as `@${Name}`]?:
         ((event: ControlEvent<Element, HTMLElementEventMap[Name]>) => unknown) | PreventDefaultResult | null | typeof nothing;
 };
-/** Attribute omission follows renderer semantics. Property bindings use their own contracts. */
 export type Attribute<Value> = Value | IfDefinedResult | null | typeof nothing;
-/** Attribute types for a shape of attribute values, with `?name` for boolean attributes. */
 export type Attributes<Shape> = { [Key in keyof Shape]?: Attribute<Shape[Key]> } & {
     [Key in keyof Shape as NonNullable<Shape[Key]> extends boolean ? `?${Key & string}` : never]?: boolean | null | typeof nothing;
 };
-/** ARIA names come from the DOM library. Boolean/number values serialize as text. */
 export type AriaAttributes = {
     [Name in keyof ARIAMixin as ARIAMixin[Name] extends string | null
         ? Name extends `aria${infer Suffix}` ? `aria-${Lowercase<Suffix>}` : never : never]?: Attribute<string | boolean | number>;
 } & {
-    // DOM reflection uses Element/Elements properties; HTML uses string ID references.
     [Name in keyof ARIAMixin as Name extends `aria${infer Suffix}Elements` ? `aria-${Lowercase<Suffix>}`
         : Name extends `aria${infer Suffix}Element` ? `aria-${Lowercase<Suffix>}` : never]?: Attribute<string>;
 };
@@ -36,7 +23,6 @@ type InputMode = 'none' | 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'e
 type EnterKeyHint = 'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send';
 type CrossOrigin = 'anonymous' | 'use-credentials' | '';
 type FetchPriority = 'high' | 'low' | 'auto';
-/** Attributes every HTML element accepts. */
 export type GlobalAttributes<Element extends HTMLElement = HTMLElement> = NativeEvents<Element> & AriaAttributes & Attributes<{
     id: string; class: string; style: string; title: string; role: string;
     lang: string; dir: 'ltr' | 'rtl' | 'auto'; tabindex: number;
@@ -59,7 +45,6 @@ export type ButtonAttributes = GlobalAttributes<HTMLButtonElement> & Attributes<
     formnovalidate: boolean; formtarget: string; popovertarget: string;
     popovertargetaction: 'hide' | 'show' | 'toggle'; command: string; commandfor: string;
 }>;
-/** Native links retain browser navigation, download and modifier-key behavior. */
 export type AnchorAttributes = GlobalAttributes<HTMLAnchorElement> & Attributes<{
     href: string; target: string; rel: string; download: string | boolean;
     hreflang: string; type: string; referrerpolicy: ReferrerPolicy; ping: string;
@@ -76,12 +61,11 @@ export type InputAttributes = GlobalAttributes<HTMLInputElement> & Attributes<{
     formnovalidate: boolean; formtarget: string; src: string; alt: string; width: number; height: number;
     popovertarget: string; popovertargetaction: 'hide' | 'show' | 'toggle';
 }> & {
-    /** Use .value for reactive DOM values, including bind()/live(). */
+    /** Use `.value` to control the value, also with `bind()` or `live()`. */
     '.value'?: ValueBinding<string | number>;
     '.checked'?: ValueBinding<boolean>;
     '.indeterminate'?: ValueBinding<boolean>;
 };
-/** Checked state is owned by the component's checked prop, not a competing spread. */
 export type CheckControlAttributes = Omit<GlobalAttributes<HTMLInputElement>, 'role' | 'aria-checked'> & Attributes<{
     name: string; value: string | number; disabled: boolean; required: boolean; form: string;
 }> & { '.value'?: ValueBinding<string | number> };
@@ -92,28 +76,25 @@ export type FormAttributes = GlobalAttributes<HTMLFormElement> & Attributes<{
     rel: string; novalidate: boolean;
 }>;
 
-/** Native range attributes; numeric state and disabled behavior belong to Slider. */
 export type RangeAttributes = Omit<GlobalAttributes<HTMLInputElement>, 'role' | 'aria-valuemin' | 'aria-valuemax' | 'aria-valuenow'> & Attributes<{
     name: string; form: string; list: string;
 }>;
 
-/** Multiline text uses .value; HTML has no textarea value attribute. */
+/** HTML has no `value` attribute here, so use `.value`. */
 export type TextareaAttributes = GlobalAttributes<HTMLTextAreaElement> & Attributes<{
     name: string; form: string; placeholder: string; disabled: boolean; readonly: boolean; required: boolean;
     autocomplete: string; cols: number; rows: number; minlength: number; maxlength: number; wrap: 'soft' | 'hard';
     dirname: string; inputmode: InputMode; enterkeyhint: EnterKeyHint;
 }> & { '.value'?: ValueBinding<string> };
-/** Selection uses .value or selected option children; HTML has no select value attribute. */
+/** HTML has no `value` attribute here, so use `.value`. */
 export type SelectAttributes = GlobalAttributes<HTMLSelectElement> & Attributes<{
     name: string; form: string; disabled: boolean; required: boolean; multiple: boolean; autocomplete: string;
 }> & { '.value'?: ValueBinding<string> };
 
-/** PasswordInput owns value, type and disabled state across its input and reveal button. */
 export type PasswordAttributes = Pick<InputAttributes, keyof GlobalAttributes<HTMLInputElement> |
     'name' | 'form' | 'placeholder' | 'readonly' | '?readonly' | 'required' | '?required' |
     'autocomplete' | 'minlength' | 'maxlength' | 'pattern' | 'inputmode' | 'enterkeyhint'>;
 
-/** Native SVG root attributes. HTML form and editable attributes do not apply. */
 export type SvgAttributes = NativeEvents<SVGSVGElement> & AriaAttributes & Attributes<{
     id: string; class: string; style: string; role: string; lang: string;
     tabindex: number; focusable: 'true' | 'false';
@@ -126,7 +107,6 @@ export type OrderedListAttributes = GlobalAttributes<HTMLOListElement> & Attribu
     start: number; reversed: boolean; type: '1' | 'a' | 'A' | 'i' | 'I';
 }>;
 
-/** Attributes shared by native data and header cells. */
 export type TableCellAttributes = GlobalAttributes<HTMLTableCellElement> & Attributes<{
     colspan: number; rowspan: number; headers: string;
 }>;
@@ -134,10 +114,7 @@ export type TableHeadAttributes = TableCellAttributes & Attributes<{
     scope: 'row' | 'col' | 'rowgroup' | 'colgroup'; abbr: string;
 }>;
 
-// --- Every other HTML element ---
-
-// UI components use `size` for their visual size, so the numeric HTML size is
-// only part of the element map.
+// UI components use `size` for their visual size.
 type InputElementAttributes = InputAttributes & Attributes<{ size: number }>;
 type SelectElementAttributes = SelectAttributes & Attributes<{ size: number }>;
 
@@ -212,10 +189,6 @@ export type TrackAttributes = GlobalAttributes<HTMLTrackElement> & Attributes<{
     default: boolean; kind: 'subtitles' | 'captions' | 'descriptions' | 'chapters' | 'metadata'; label: string; src: string; srclang: string;
 }>;
 
-/**
- * The attributes each HTML element accepts, by lowercase tag name. Reached
- * through TemplateTypeMap; not exported, since its expanded form is large.
- */
 interface HTMLElementAttributeMap {
     a: AnchorAttributes; abbr: GlobalAttributes; address: GlobalAttributes; area: AreaAttributes;
     article: GlobalAttributes; aside: GlobalAttributes; audio: AudioAttributes;
@@ -251,18 +224,11 @@ interface HTMLElementAttributeMap {
     var: GlobalAttributes; video: VideoAttributes; wbr: GlobalAttributes;
 }
 
-// --- SVG ---
-
 type SvgValue = string | number;
-/**
- * Attributes of SVG elements: core, presentation, geometry, paint server,
- * filter and animation attributes. One shape covers every SVG element.
- */
 export type SVGElementAttributes<Element extends SVGElement = SVGElement> = NativeEvents<Element> & AriaAttributes & Attributes<{
     id: string; class: string; style: string; lang: string; 'xml:lang': string; 'xml:space': string; tabindex: number;
     role: string; autofocus: boolean; nonce: string; focusable: 'true' | 'false'; xmlns: string; 'xmlns:xlink': string;
     version: string; requiredExtensions: string; systemLanguage: string;
-    // Presentation
     'alignment-baseline': string; 'baseline-shift': SvgValue; clip: string; 'clip-path': string; 'clip-rule': 'nonzero' | 'evenodd' | 'inherit';
     color: string; 'color-interpolation': string; 'color-interpolation-filters': string; cursor: string; direction: string;
     display: string; 'dominant-baseline': string; fill: string; 'fill-opacity': SvgValue; 'fill-rule': 'nonzero' | 'evenodd' | 'inherit';
@@ -277,20 +243,17 @@ export type SVGElementAttributes<Element extends SVGElement = SVGElement> = Nati
     'text-decoration': string; 'text-overflow': string; 'text-rendering': string; transform: string; 'transform-box': string;
     'transform-origin': string; 'unicode-bidi': string; 'vector-effect': string; visibility: string; 'white-space': string;
     'word-spacing': SvgValue; 'writing-mode': string; 'mix-blend-mode': string; isolation: string;
-    // Geometry and structure
     x: SvgValue; y: SvgValue; width: SvgValue; height: SvgValue; cx: SvgValue; cy: SvgValue; r: SvgValue; rx: SvgValue; ry: SvgValue;
     x1: SvgValue; y1: SvgValue; x2: SvgValue; y2: SvgValue; d: string; points: string; pathLength: SvgValue;
     viewBox: string; preserveAspectRatio: string; href: string; 'xlink:href': string; 'xlink:title': string;
     dx: SvgValue; dy: SvgValue; rotate: SvgValue; textLength: SvgValue; lengthAdjust: 'spacing' | 'spacingAndGlyphs';
     startOffset: SvgValue; method: 'align' | 'stretch'; spacing: 'auto' | 'exact'; side: 'left' | 'right'; path: string;
-    // Paint servers, markers, masks and clipping
     gradientUnits: 'userSpaceOnUse' | 'objectBoundingBox'; gradientTransform: string; spreadMethod: 'pad' | 'reflect' | 'repeat';
     fx: SvgValue; fy: SvgValue; fr: SvgValue; offset: SvgValue; patternUnits: 'userSpaceOnUse' | 'objectBoundingBox';
     patternContentUnits: 'userSpaceOnUse' | 'objectBoundingBox'; patternTransform: string; markerWidth: SvgValue;
     markerHeight: SvgValue; markerUnits: 'strokeWidth' | 'userSpaceOnUse'; refX: SvgValue; refY: SvgValue; orient: SvgValue;
     maskUnits: 'userSpaceOnUse' | 'objectBoundingBox'; maskContentUnits: 'userSpaceOnUse' | 'objectBoundingBox';
     clipPathUnits: 'userSpaceOnUse' | 'objectBoundingBox';
-    // Filters
     filterUnits: 'userSpaceOnUse' | 'objectBoundingBox'; primitiveUnits: 'userSpaceOnUse' | 'objectBoundingBox';
     in: string; in2: string; result: string; stdDeviation: SvgValue; mode: string; operator: string; values: string;
     type: string; k: SvgValue; k1: SvgValue; k2: SvgValue; k3: SvgValue; k4: SvgValue; kernelMatrix: string; order: SvgValue;
@@ -301,46 +264,32 @@ export type SVGElementAttributes<Element extends SVGElement = SVGElement> = Nati
     stitchTiles: 'stitch' | 'noStitch'; scale: SvgValue; xChannelSelector: 'R' | 'G' | 'B' | 'A';
     yChannelSelector: 'R' | 'G' | 'B' | 'A'; radius: SvgValue; tableValues: string; slope: SvgValue; intercept: SvgValue;
     amplitude: SvgValue; exponent: SvgValue;
-    // Animation
     attributeName: string; attributeType: string; begin: string; dur: string; end: string; min: string; max: string;
     repeatCount: SvgValue; repeatDur: string; restart: 'always' | 'whenNotActive' | 'never'; from: SvgValue; to: SvgValue;
     by: SvgValue; additive: 'replace' | 'sum'; accumulate: 'none' | 'sum'; calcMode: 'discrete' | 'linear' | 'paced' | 'spline';
     keyTimes: string; keySplines: string; keyPoints: string;
-    // Links and images
     target: string; download: string | boolean; hreflang: string; ping: string; rel: string; referrerpolicy: ReferrerPolicy;
     crossorigin: CrossOrigin; decoding: 'sync' | 'async' | 'auto'; media: string;
 }> & { [Name: `data-${string}`]: Attribute<string | number | boolean> | undefined };
 
-/** The attributes each SVG element accepts, by tag name as written. Reached through TemplateTypeMap. */
 type SVGElementAttributeMap = { [Tag in keyof SVGElementTagNameMap]: SVGElementAttributes<SVGElementTagNameMap[Tag]> };
 
-/** A `ref=${...}` value: a ref object or a callback that receives the element. */
 export type RefValue = { value?: unknown } | ((element: any) => unknown) | null | undefined | typeof nothing;
 
-/**
- * The types template diagnostics check bindings against. Exported with
- * `html` so a program that uses templates already contains them.
- */
 export interface TemplateTypeMap {
     html: HTMLElementAttributeMap;
     svg: SVGElementAttributeMap;
-    /** Attributes of unknown and custom HTML elements. */
     global: GlobalAttributes;
-    /** Attributes of unknown SVG elements. */
     svgGlobal: SVGElementAttributes;
     htmlElements: HTMLElementTagNameMap;
     svgElements: SVGElementTagNameMap;
-    /** Values that remove an attribute or leave it to the renderer. */
     omitted: null | undefined | typeof nothing;
     ifDefined: IfDefinedResult;
     live: LiveResult;
     bind: BindResult;
     preventDefault: PreventDefaultResult;
-    /** Values a `?name=${...}` binding takes. */
     boolean: boolean | null | undefined | typeof nothing;
-    /** Values an `@event=${...}` binding takes for an event the maps do not name. */
     listener: ((event: any) => unknown) | PreventDefaultResult | null | undefined | typeof nothing;
     ref: RefValue;
-    /** The instance type of a class a component tag may bind. */
     component: CossackElement;
 }

@@ -4,27 +4,11 @@ import { Cossack, Component } from "@cossackframework/core";
 import type { GlobalAttributes, TableCellAttributes, TableHeadAttributes } from "../native-attributes";
 
 export type TableProps = GlobalAttributes<HTMLTableElement> & {
-    /** Render a striped table (alternating row backgrounds). */
     striped?: boolean;
-    /** Attributes/events for the overflow wrapper; top-level props target the table. */
+    /** Attributes of the scroll wrapper. Other attributes go to the table. */
     wrapperProps?: GlobalAttributes<HTMLDivElement>;
 };
 
-/**
- * Cossack UI Table — token-styled wrapper around the native `<table>` element.
- *
- * Pass the full table markup (`<thead>`, `<tbody>`, `<tr>`, `<th>`, `<td>`) as
- * children. Top-level attributes and events target the table. Use wrapperProps
- * for overflow styling and optional named keyboard access. Name the table with
- * a caption or aria-label. Rows retain native table semantics, not grid behavior.
- *
- *   <${Table} striped>
- *     <thead><tr><th>Name</th><th>Email</th></tr></thead>
- *     <tbody>
- *       <tr><td>Tan</td><td>tan@ex.com</td></tr>
- *     </tbody>
- *   </${Table}>
- */
 @Component()
 export class Table extends Cossack {
     declare props: TableProps;
@@ -52,7 +36,6 @@ export class Table extends Cossack {
     }
 }
 
-/** Convenience: styled `<thead>`. */
 @Component()
 export class TableHeader extends Cossack {
     declare props: GlobalAttributes<HTMLTableSectionElement>;
@@ -61,7 +44,6 @@ export class TableHeader extends Cossack {
     }
 }
 
-/** Convenience: styled `<tbody>`. */
 @Component()
 export class TableBody extends Cossack {
     declare props: GlobalAttributes<HTMLTableSectionElement>;
@@ -70,7 +52,6 @@ export class TableBody extends Cossack {
     }
 }
 
-/** Convenience: styled `<tr>`. */
 @Component()
 export class TableRow extends Cossack {
     declare props: GlobalAttributes<HTMLTableRowElement>;
@@ -79,7 +60,6 @@ export class TableRow extends Cossack {
     }
 }
 
-/** Convenience: styled `<th>`. */
 @Component()
 export class TableHead extends Cossack {
     declare props: TableHeadAttributes;
@@ -88,7 +68,6 @@ export class TableHead extends Cossack {
     }
 }
 
-/** Convenience: styled `<td>`. */
 @Component()
 export class TableCell extends Cossack {
     declare props: TableCellAttributes;

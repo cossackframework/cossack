@@ -14,7 +14,6 @@ const initialCwd = process.cwd();
 let root;
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-contract-'));
-  // Any attempted project-code/config parsing is detectable and must not occur.
   await fs.writeFile(path.join(root, 'package.json'), '{private-parse-value');
   process.chdir(root);
 });
@@ -25,12 +24,6 @@ afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true });
 });
 
-/**
- * Dispatch in-process with the same result sink the JSON runner installs, and
- * report what would have reached stdout/stderr. Validation contracts do not
- * need a fresh Node process per command; `run()` below keeps real-subprocess
- * smoke coverage for the bin/JSON-runner path.
- */
 async function dispatchCaptured(argv) {
   const results = [];
   setResultSink(result => results.push(result));
@@ -72,7 +65,6 @@ describe('metadata-backed command validation', () => {
         Object.hasOwn(sub.flags ?? {}, definition.name))?.[0] ?? Object.keys(command.spec.subcommands ?? {})[0];
       const raw = [...(scope ? [scope] : []), ...(definition.type === 'boolean'
         ? [`--${option}=false`] : [`--${option}=--literal`])];
-      // Parse without executing or requiring positionals; validation may reject an enum/arity.
       try { parseFlags(raw, command.spec); }
       catch (error) { expect(error.code).not.toBe('COSSACK_OPTION_UNKNOWN'); }
     }

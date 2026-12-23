@@ -3,11 +3,10 @@ import { Cossack, Component, createRef, type RefObject } from "@cossackframework
 import { DialogController, type DialogControlProps } from "../internal/dialog";
 
 export type ModalProps = DialogControlProps & {
-    /** Max-width utility class for the panel. Default max-w-lg. */
     size?: string;
 };
 
-/** Native modal dialog. Supply aria-label or aria-labelledby for its accessible name. */
+/** Needs aria-label or aria-labelledby. */
 @Component()
 export class Modal extends Cossack {
     declare props: ModalProps;

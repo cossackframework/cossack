@@ -1,11 +1,4 @@
-/**
- * MCP (Model Context Protocol) over Streamable HTTP, stateless: each POST carries one JSON-RPC
- * message, or a batch, and gets its answers as JSON. There are no sessions and no
- * server-initiated streams, so GET and DELETE answer 405. The server speaks initialize, ping,
- * tools/list and tools/call, and acknowledges notifications with 202. It is the part of the
- * protocol the CMS needs, written here so applications take no SDK dependency; the official
- * client proves it in the CLI's tests.
- */
+/** MCP over Streamable HTTP without sessions or server streams, so GET and DELETE answer 405. */
 
 export type JsonSchemaType = 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array';
 
@@ -47,17 +40,13 @@ export interface McpTool<C> {
 export interface McpServerOptions<C> {
     readonly name: string;
     readonly version: string;
-    /** Guidance the client shows its model after initialize. */
     readonly instructions?: string;
     readonly tools: readonly McpTool<C>[];
     readonly context: C;
-    /** The caller may only read: writing tools are neither listed nor run. */
     readonly readOnly?: boolean;
-    /** Turns a tool's thrown error into the text and data of an `isError` result; others become "The tool failed." */
     readonly toolError?: (error: unknown) => { message: string; data?: unknown } | null;
 }
 
-/** Protocol revisions this server answers; a client's known revision is echoed, anything else gets the newest. */
 export const MCP_PROTOCOL_VERSIONS: readonly string[] = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
 type Id = string | number | null;
@@ -77,11 +66,9 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
 }
 
-/** The largest request body read, and the most messages one batch may carry (each runs in turn). */
 export const MCP_MAX_BYTES = 1024 * 1024;
 export const MCP_MAX_BATCH = 20;
 
-/** The body as text, read up to `MCP_MAX_BYTES`: null past it, declared or not. */
 async function boundedText(request: Request): Promise<string | null> {
     const declared = Number(request.headers.get('content-length'));
     if (Number.isFinite(declared) && declared > MCP_MAX_BYTES) return null;
@@ -127,7 +114,6 @@ export async function handleMcp<C>(request: Request, options: McpServerOptions<C
 async function handleMessage<C>(raw: unknown, options: McpServerOptions<C>): Promise<unknown> {
     const message = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Message : null;
     if (!message || message.jsonrpc !== '2.0') return failure(idOf(message), INVALID_REQUEST, 'Send JSON-RPC 2.0 messages.');
-    // A client's response to a server request: this server sends none.
     if (message.method === undefined) return undefined;
     if (typeof message.method !== 'string') return failure(idOf(message), INVALID_REQUEST, 'method is a string.');
     const notification = message.id === undefined;
@@ -185,7 +171,6 @@ async function callTool<C>(id: Id, params: { [name: string]: unknown }, options:
     }
 }
 
-/** Why the input does not fit the schema, or null. Checks presence, primitive types, enums and declared nested objects; the operations check values. */
 export function validateInput(schema: JsonSchemaProperty, input: unknown, path = 'arguments'): string | null {
     if (schema.type === 'object' || schema.properties) {
         if (!input || typeof input !== 'object' || Array.isArray(input)) return `${path} is an object.`;

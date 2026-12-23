@@ -9,7 +9,6 @@ import { field, submitButton } from '#app/cms/network-view';
 
 interface NewSiteForm { name: string; host: string; language: string; admin: string; starter: boolean }
 
-/** Add site: a name, an address under the network, a language, the first administrator and starter content. */
 @Page({ transport: 'http', middlewares: [requireNetworkAdmin()] })
 export default class NewNetworkSite extends Cossack {
     @State() form: NewSiteForm = { name: '', host: '', language: 'en', admin: '', starter: true };
@@ -26,7 +25,6 @@ export default class NewNetworkSite extends Cossack {
         const settings = await net.settings();
         this.suffix = settings.subdomainSuffix || net.subdomainSuffix;
         this.canAdd = net.canAddSites;
-        // A failed attempt comes back with what was typed.
         this.form = flashed<NewSiteForm>('network.site') ?? { ...this.form, language: settings.defaultLanguage || 'en' };
         this.error = flashed<string>('network.error') ?? '';
     }

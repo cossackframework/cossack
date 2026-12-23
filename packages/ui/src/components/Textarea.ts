@@ -3,11 +3,8 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type TextareaProps = TextareaAttributes & {
-    /** Visual style. "error" applies destructive borders/ring. */
     variant?: "default" | "error";
-    /** Control size. Defaults to "default". */
     size?: "default" | "sm" | "lg";
-    /** Number of visible text rows. */
     rows?: number;
 }
 
@@ -23,11 +20,6 @@ const SIZES: Record<NonNullable<TextareaProps["size"]>, string> = {
     lg: "rounded-md px-4 text-base",
 };
 
-/**
- * Cossack UI Textarea — token-driven multiline text control.
- *
- *   <${Textarea} rows=${4} placeholder="Write something…" />
- */
 @Component()
 export class Textarea extends Cossack {
     declare props: TextareaProps;

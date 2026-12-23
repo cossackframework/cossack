@@ -9,7 +9,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isNonnegativeInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
-/** Extract local CPU profile timings without retaining profile content. */
 export function parseStartupProfile(input: unknown): StartupProfileMeasurements | undefined {
   try {
     if (!isRecord(input)) return undefined;

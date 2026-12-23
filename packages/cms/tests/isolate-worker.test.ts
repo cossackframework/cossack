@@ -3,11 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ISOLATE_PROTOCOL } from '../src/isolation';
 import { bundleFixturePlugin } from './isolate-bundle';
 
-/**
- * `@cossackframework/cms/isolate` in a Worker of its own: a plugin bundled with it, loaded
- * through the Worker Loader and called with a bridge stub, as the host will (step 4).
- */
-
 const LOADER = (code: string) => `
 import { WorkerEntrypoint } from 'cloudflare:workers';
 const PLUGIN = ${JSON.stringify(code)};

@@ -6,9 +6,8 @@ import { parseDate, dateRange, dateLabel } from "../internal/date";
 import { ControlledValue } from "../native-attributes";
 
 export type DatePickerProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'role'> & {
-    /** Stable page-unique input ID. Label with for=id or aria-label. */
     id: string;
-    /** Controlled Gregorian date, yyyy-mm-dd or empty. Accept onValueChange to retain edits. */
+    /** yyyy-mm-dd, or empty. */
     value?: string;
     defaultValue?: string;
     min?: string;
@@ -18,9 +17,7 @@ export type DatePickerProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'r
     required?: boolean;
     disabled?: boolean;
     readonly?: boolean;
-    /** Called for a changed native input or calendar selection, including empty after clearing. */
     onValueChange?: (iso: string) => unknown;
-    /** Locale for the custom calendar; the native date field follows browser settings. */
     locale?: string;
     weekStartsOn?: number;
     today?: string;
@@ -31,7 +28,6 @@ export type DatePickerProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'r
 };
 type InputListener = ((event: ControlEvent<HTMLInputElement, InputEvent>) => unknown) | PreventDefaultResult | null | typeof nothing | undefined;
 
-/** Native date field with a shared Calendar in a nonmodal popover. */
 @Component()
 export class DatePicker extends Cossack {
     declare props: DatePickerProps;
@@ -88,7 +84,6 @@ export class DatePicker extends Cossack {
     private commit(event: ControlEvent<HTMLInputElement, InputEvent>) {
         if (!this.editable()) { event.currentTarget.value = this.currentValue; return; }
         const value = event.currentTarget.value, changed = this.controlled.changed(this.props, this.currentValue, value);
-        // Native date inputs provide either a real date or empty while incomplete.
         parseDate(value, 'value');
         this.draft = value;
         if (changed) this.props.onValueChange?.(this.controlled.emit(this.props, value));

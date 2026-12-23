@@ -5,7 +5,6 @@ const WORD = /[\w$\u0080-￿]/;
 const REGEX_PREFIX = /[(,=:[!&|?{};+\-*%<>~^]$/;
 const REGEX_KEYWORD = /(?:^|[^\w$])(?:return|typeof|case|do|else|in|of|new|delete|void|throw|yield|await)$/;
 
-/** Rewrites the body of a single-quoted string literal as a double-quoted literal. */
 function doubleQuoted(body: string): string {
   let result = "";
   for (let index = 0; index < body.length; index++) {
@@ -20,13 +19,6 @@ function doubleQuoted(body: string): string {
   return `"${result}"`;
 }
 
-/**
- * Normalizes function source text so build tools that only reformat code do not
- * change a migration checksum. Comments are removed, whitespace is collapsed to
- * what separates two identifiers, `;` counts as whitespace (automatic semicolon
- * insertion), trailing commas are dropped and single-quoted strings are
- * rewritten with double quotes. String, template and regex contents are kept.
- */
 export function normalizeSource(source: string): string {
   let output = "";
   let separate = false;
@@ -122,30 +114,19 @@ function callbackSource(migration: Migration, normalize: (source: string) => str
     `${normalize(Function.prototype.toString.call(migration.up))}\n${normalize(Function.prototype.toString.call(migration.down))}`;
 }
 
-/** What earlier releases recorded for a migration that is not callback-only: its operations with the source text of its callbacks. */
 function withCallbackSource(migration: Migration): Promise<string> {
   return digestEvidence({ name: migration.name, replaces: migration.replaces ?? [], operations: migration.operations,
     up: migration.up ? Function.prototype.toString.call(migration.up) : null,
     down: migration.down ? Function.prototype.toString.call(migration.down) : null });
 }
 
-/**
- * The checksum recorded for a migration. A migration with declared operations hashes them
- * and nothing else: its callbacks are never run, and their source text differs between the
- * tools that load the file (a command reads the file, a server runs a bundle that may rename
- * what the callback refers to), so one database would read as changed from the other tool.
- * Callback migrations hash their normalized `up`/`down` source text.
- */
+/** Build tools rename code in callbacks, so a migration with operations hashes only the operations. */
 export async function migrationChecksum(migration: Migration): Promise<string> {
   if (callbackOnly(migration)) return sha256(callbackSource(migration, normalizeSource));
   if (migration.operations) return digestEvidence({ name: migration.name, replaces: migration.replaces ?? [], operations: migration.operations, up: null, down: null });
   return withCallbackSource(migration);
 }
 
-/**
- * Whether a stored checksum matches, accepting what older releases stored: the raw-source hash
- * for callback migrations, and the operations with the callbacks' source for the others.
- */
 export async function checksumMatches(migration: Migration, stored: string, current: string): Promise<boolean> {
   if (stored === current) return true;
   if (callbackOnly(migration)) return stored === await sha256(callbackSource(migration, (source) => source));

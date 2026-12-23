@@ -4,7 +4,7 @@ export interface NotificationStateDatabase {
     first<T>(): Promise<T | null>; all<T>(): Promise<{ results: T[] }>; run(): Promise<{ meta: { changes?: number } }>;
   } };
 }
-/** Explicit migration/setup SQL. Contains private notification data; protect this database. */
+/** Run it in a migration or during setup. The table holds private data. */
 export const notificationStateSchema = `CREATE TABLE IF NOT EXISTS cossack_notifications (
  id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL,
  channel TEXT NOT NULL CHECK(channel IN ('email','in-app')), record_json TEXT NOT NULL,
@@ -29,7 +29,6 @@ function record(row: Row): NotificationRecord {
       ...(row.code ? { code: row.code } : {}), ...(row.message_id ? { messageId: row.message_id } : {}) };
   } catch { throw new NotificationPersistenceError(); }
 }
-/** Durable fenced delivery ledger; never automatically reclaim ambiguous non-idempotent sends. */
 export function createSqlNotificationStore(database: NotificationStateDatabase): NotificationStore {
   if (!database || typeof database.prepare !== 'function') throw new TypeError('A notification state database is required.');
   async function first(sql: string, values: (string | number | null)[]): Promise<Row | null> {
@@ -105,5 +104,4 @@ export function createSqlNotificationStore(database: NotificationStateDatabase):
   };
 }
 
-/** The same ledger on a D1 binding. */
 export const createD1NotificationStore = createSqlNotificationStore;

@@ -20,12 +20,10 @@ interface SubmitFormState {
     username: string;
     website: string;
     discountCode: string;
-    // Nested object field — exercises deep (multi-level) reactivity.
     address: {
         zip: string;
         country: string;
     };
-    // Array field — exercises array mutation reactivity (push/splice/etc.).
     tags: string[];
 }
 
@@ -35,11 +33,6 @@ interface SubmitFormState {
 export class StoreValidationDemo extends Cossack {
     @Store()
     @Validate({
-        // Type-safe store rules: a NESTED tree that mirrors the store shape.
-        // Object fields nest a sub-tree; primitive/array fields take a rule.
-        // The decorator flattens relative keys to full runtime paths
-        // ('submitFormStore.email', 'submitFormStore.address.zip', ...).
-        // A typo like `emial: { ... }` would fail to compile.
         rules: storeRules<SubmitFormState>({
             email: { required: true, email: true, message: 'Please enter a valid email address' },
             password: { required: true, minLength: 8, message: 'Password must be at least 8 characters' },
@@ -49,8 +42,6 @@ export class StoreValidationDemo extends Cossack {
             discountCode: {
                 required: false,
                 customAsync: async (value: string, component: any) => {
-                    // Skip validation if empty (not required). Demonstrates that
-                    // customAsync resolves the nested value correctly.
                     if (!value || value.trim() === '') return true;
                     try {
                         return await component.validateDiscountCode(value);
@@ -61,7 +52,6 @@ export class StoreValidationDemo extends Cossack {
                 },
                 message: 'Invalid discount code',
             },
-            // Nested object — rules mirror the field shape (relative: 'address.zip').
             address: {
                 zip: {
                     required: true,
@@ -74,7 +64,6 @@ export class StoreValidationDemo extends Cossack {
                     message: 'Please enter your country',
                 },
             },
-            // Array field — validated as a whole (arrays are addressable by key).
             tags: {
                 required: true,
                 minLength: 1,
@@ -94,7 +83,6 @@ export class StoreValidationDemo extends Cossack {
         tags: [],
     };
 
-    // A scalar field — @State is the appropriate choice (no nested mutation).
     @State()
     newTag: string = '';
 
@@ -107,10 +95,8 @@ export class StoreValidationDemo extends Cossack {
     @Store()
     formData: Record<string, unknown> = {};
 
-    // Server method to validate discount codes.
     @Server()
     async validateDiscountCode(code: string): Promise<boolean> {
-        // Simulate server-side validation (e.g., database lookup).
         await new Promise(resolve => setTimeout(resolve, 100));
         const validCodes = ['SAVE10', 'SAVE20', 'WELCOME', 'VIP50', 'FREESHIP'];
         return validCodes.includes(code.toUpperCase());
@@ -125,7 +111,6 @@ export class StoreValidationDemo extends Cossack {
     @Client()
     handleInput(field: string, event: Event) {
         const target = event.target as HTMLInputElement;
-        // Direct nested assignment — the store Proxy makes this reactive.
         (this.submitFormStore as any)[field] = target.value;
         this.validateProperty(`submitFormStore.${field}`, 'input');
     }
@@ -133,7 +118,6 @@ export class StoreValidationDemo extends Cossack {
     @Client()
     handleNestedInput(section: string, field: string, event: Event) {
         const target = event.target as HTMLInputElement;
-        // Deep nested assignment — exercises multi-level reactivity.
         (this.submitFormStore as any)[section][field] = target.value;
         this.validateProperty(`submitFormStore.${section}.${field}`, 'input');
     }
@@ -148,7 +132,6 @@ export class StoreValidationDemo extends Cossack {
         event.preventDefault();
         const tag = this.newTag.trim();
         if (!tag) return;
-        // Array mutation — exercises array Proxy reactivity.
         this.submitFormStore.tags.push(tag);
         this.newTag = '';
         this.validateProperty('submitFormStore.tags', 'input');
@@ -165,7 +148,6 @@ export class StoreValidationDemo extends Cossack {
         event.preventDefault();
         this.submitted = false;
 
-        // Validate every registered rule (flat + dot-paths).
         const isValid = await this.validateAll();
 
         if (isValid) {

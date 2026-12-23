@@ -1,17 +1,4 @@
-/**
- * AST-backed @Page option extraction (CLI-04/RT-07/RT-12).
- *
- * The regex heuristic in scan-routes misreports nested option objects,
- * comments, string text containing option-like content, trailing commas,
- * aliased decorators, and dynamic (identifier) option objects. This module
- * parses the real syntax tree through Vite's re-exported oxc parser
- * (`parseSync`) and reports `unknown` with a reason for options it cannot
- * resolve statically. When the parser is unavailable (for example the CLI
- * runs outside a project with vite installed), callers report unknown
- * options without attempting heuristic extraction.
- */
-
-type AstNode = any; // Vite/Oxc nodes are narrowed by their type tags below.
+type AstNode = any;
 let parseSyncLoader: Promise<typeof import('vite').parseSync | null> | undefined;
 
 async function loadParseSync() {
@@ -30,7 +17,6 @@ function lineNumberAt(code: string, index: number) {
   return code.slice(0, index).split('\n').length;
 }
 
-/** Identifier names the source imports as an alias of `Page` from core. */
 function pageDecoratorAliases(program: AstNode) {
   const aliases = new Set(['Page']);
   for (const statement of program.body) {
@@ -45,7 +31,6 @@ function pageDecoratorAliases(program: AstNode) {
   return aliases;
 }
 
-/** Extract scalar/array facts from one @Page options object literal. */
 function readOptionsObject(objectExpression: AstNode, code: string) {
   const options: { transport: string | null; stateful: boolean | null; ssg: boolean | null; middlewares: number; services: string[] } = { transport: null, stateful: null, ssg: null, middlewares: 0, services: [] };
   const unresolved = [];
@@ -65,8 +50,6 @@ function readOptionsObject(objectExpression: AstNode, code: string) {
       options.ssg = property.value.value;
     } else if (key === 'ssg' && property.value.type === 'ObjectExpression') {
       const properties = property.value.properties;
-      // Spreads/computed keys may replace enabled. Never infer a default from
-      // their apparent absence, and use the last static key like JavaScript.
       if (properties.some((p: AstNode) => p.type !== 'Property' || p.computed)) {
         unresolved.push('ssg spread or computed options');
       } else {
@@ -98,7 +81,6 @@ function parsedProgram(parseSync: typeof import('vite').parseSync, code: string)
   } catch { return null; }
 }
 
-/** Resolve only the module's default class declaration, without importing it. */
 export async function inspectDefaultClassExport(code: string) {
   const parser = await loadParseSync();
   const program = parser && parsedProgram(parser, code);
@@ -136,8 +118,6 @@ function pageClass(program: AstNode, code: string) {
     });
     if (decorator) candidates.push({ cls, decorator, exported: statement.type.startsWith('Export') });
   }
-  // The router loads the default export, not whichever decorated class appears
-  // first. A helper's metadata must never stand in for an unresolved export.
   const defaultExport = program.body.find((statement: AstNode) => statement.type === 'ExportDefaultDeclaration');
   if (defaultExport) {
     const declaration = defaultExport.declaration;
@@ -154,12 +134,6 @@ function pageClass(program: AstNode, code: string) {
   return candidates.length === 1 ? candidates[0] : undefined;
 }
 
-/**
- * Parse `code` and extract the exported @Page class's options. Returns
- * `{ options, method, reason }`: `method` is `ast` on success, `unknown`
- * when the options object is dynamic (an identifier or spread), and `null`
- * when no parser is available (the caller reports unknown options).
- */
 export async function extractPageOptionsFromAst(code: string) {
   const parseSync = await loadParseSync();
   if (!parseSync) return null;
@@ -190,7 +164,6 @@ export async function extractPageOptionsFromAst(code: string) {
   };
 }
 
-/** Own-method classification from the same analysis used by the compiler. */
 export async function extractMethodClassificationsFromAst(code: string, file = 'page.ts', compilerId = file) {
   const parseSync = await loadParseSync();
   if (!parseSync) return null;
@@ -207,8 +180,6 @@ export async function extractMethodClassificationsFromAst(code: string, file = '
   if (typeof inspectCompilerMethods !== 'function') {
     return { methods: [], reason: 'The framework package does not expose compiler inspection metadata.' };
   }
-  // `compilerId` is the absolute file and `file` its project-relative path:
-  // recover the project root so generated server$ names match the build.
   const normalizedId = compilerId.replace(/\\/g, '/');
   const relative = file.replace(/\\/g, '/').replace(/^\/?/, '/');
   const root = normalizedId !== relative && normalizedId.endsWith(relative)
@@ -240,7 +211,6 @@ export async function extractMethodClassificationsFromAst(code: string, file = '
 }
 
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE', 'PATCH']);
-/** Resolve local const aliases and TS wrappers without executing initializers. */
 function apiSyntax(program: AstNode) {
   const locals = new Map<string, AstNode>();
   const factories = new Set<string>();
@@ -299,19 +269,16 @@ function apiSyntax(program: AstNode) {
   return { resolve, factory, http, exports: defaultExport ? [defaultExport] : exports };
 }
 
-/** Statically identifiable functional APIs need HTTP, not component metadata. */
 export async function isHttpHandlerModule(code: string): Promise<boolean> {
   const parser = await loadParseSync();
   const program = parser && parsedProgram(parser, code);
   return Boolean(program && isHttpHandlerProgram(program));
 }
 
-/** {@link isHttpHandlerModule} for a module the caller has already parsed with Oxc. */
 export function isHttpHandlerProgram(program: AstNode): boolean {
   return apiSyntax(program).http;
 }
 
-/** Whether a handler module answers GET: a default export, or a `GET` export. */
 export function httpHandlerAnswersGet(program: AstNode): boolean {
   const syntax = apiSyntax(program);
   return syntax.http && syntax.exports.some(entry => entry.method === '*' || entry.method === 'GET');
@@ -326,7 +293,6 @@ export interface ApiContractFact {
   source: { file: string; line: number };
   reason: string;
 }
-/** Structural contracts only: the compiler never imports schemas, guards or handlers. */
 export async function inspectApiContractsFromAst(code: string, file = 'page.ts') {
   const parser = await loadParseSync();
   const program = parser && parsedProgram(parser, code);
@@ -354,7 +320,6 @@ export async function inspectApiContractsFromAst(code: string, file = 'page.ts')
   return { status: 'resolved' as const, methods, reason: 'Effective exports follow native router precedence; schema values are not evaluated.' };
 }
 
-/** Compiler-backed cache declarations. Never evaluate config modules or callbacks. */
 export async function inspectCacheConfigFromAst(code: string, variables?: Record<string, string>) {
     if (code.length > 512 * 1024) return { status: 'unknown' as const, reason: 'Cache configuration exceeds inspection limits.', stores: [] };
     const parser = await loadParseSync();
@@ -394,7 +359,6 @@ export async function inspectCacheConfigFromAst(code: string, variables?: Record
         const node = unwrap(input);
         if (node?.type !== 'Identifier' || node.name === 'undefined') return node;
         if (names.has(node.name) || !constants.has(node.name)) return null;
-        // A later top-level mutation/call can invalidate a const object's initial value.
         if (!constantsStable) return null;
         return resolve(constants.get(node.name), new Set([...names, node.name]));
     };
@@ -417,7 +381,7 @@ export async function inspectCacheConfigFromAst(code: string, variables?: Record
             if (typeof key !== 'string' || key === '__proto__') return null;
             entries.push([key, property.value]);
         }
-        return new Map(entries); // Last literal declaration wins, like JavaScript.
+        return new Map(entries);
     };
     const fields = objectFields(root);
     const stores = fields && objectFields(fields.get('stores'));
@@ -431,7 +395,6 @@ export async function inspectCacheConfigFromAst(code: string, variables?: Record
         if (node?.type === 'UnaryExpression' && ['-', '+'].includes(node.operator) && typeof node.argument.value === 'number') return { status: 'resolved', value: node.operator === '-' ? -node.argument.value : node.argument.value };
         if (node?.type === 'CallExpression' && envName && node.callee.type === 'Identifier' && node.callee.name === envName) {
             const key = node.arguments[0]?.value;
-            // Only public selection settings are used; arbitrary secret lookups are unknown.
             if (!variables || !['CACHE_DRIVER', 'CACHE_BINDING', 'CACHE_DO_BINDING'].includes(key) || node.arguments.length > 2) return unknown('Environment selection is outside the inspected public variables.');
             return Object.hasOwn(variables, key) ? { status: 'resolved', value: variables[key] }
                 : node.arguments.length === 2 ? (() => {
@@ -465,7 +428,6 @@ export async function inspectCacheConfigFromAst(code: string, variables?: Record
     }) };
 }
 
-/** Conservative candidates: registration calls may occur only at runtime or in unused modules. */
 export async function inspectStorageOverridesFromAst(code: string) {
     if (code.length > 512 * 1024) return { status: 'unknown' as const, cache: ['*'], rateLimit: true, cacheDefault: true };
     const parser = await loadParseSync(); const program = parser && parsedProgram(parser, code);
@@ -513,10 +475,8 @@ export async function inspectStorageOverridesFromAst(code: string) {
         if (node.type === 'MemberExpression' && isCache(node.object)) {
             const property = node.computed ? node.property?.value : node.property?.name;
             if (property === 'setDefaultStore' || property === undefined) cacheDefault = true;
-            // Reading ordinary cache operations is not a default-store override.
             return;
         }
-        // An escaped cache facade can be mutated by a helper; keep selection unknown.
         if (isCache(node)) { cacheDefault = true; return; }
         if (node.type === 'CallExpression' && kind(node.callee)) {
             if (kind(node.callee) === 'rate-limit') rateLimit = true;

@@ -1,4 +1,3 @@
-/** A client draft owned by the Settings layout, never a process-wide settings cache. */
 import { Client, ClientState, createStore, Service, Shared } from '@cossackframework/core';
 import { parseSettingsDocument, type SettingsDocument } from '@cossackframework/cms';
 import type { SettingRow, SettingValue } from './settings-form';
@@ -20,16 +19,14 @@ export function mergeSettings(before: SettingsDocument, patch: SettingsDocument)
     return result;
 }
 
-/** Editor display is not an import/export operation; a site's full catalog can exceed file limits. */
 export function formatSettingsDraft(document: SettingsDocument): string {
     const sorted = Object.fromEntries(Object.keys(document).sort().map(group => [group,
         Object.fromEntries(Object.keys(document[group]!).sort().map(name => [name, document[group]![name]]))]));
     return `${JSON.stringify(sorted, null, 2)}\n`;
 }
 
-// A click reaches the framework router in the same event turn. Clearing this marker in
-// a task also handles canceled clicks, same-page links, and failed navigation. A
-// microtask is too early: browsers checkpoint between native event listeners.
+// The router handles a click in the same task, so clear this in a new task.
+// A microtask runs too early, between two event listeners.
 let settingsClick: object | undefined;
 export function settingsNavigation(event: MouseEvent): void {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -61,9 +58,7 @@ export class SettingsDraft {
     @ClientState() search = '';
     @ClientState() saving = false;
     @ClientState() toolbarHeight = 56;
-    /** Invalidates pending controls when the whole document is replaced or discarded. */
     @ClientState() epoch = 0;
-    /** Counts the toolbar's discards, so the page can clear what the last save reported. */
     @ClientState() discards = 0;
     @ClientState() sections: Record<string, unknown> = {};
     @ClientState() sectionBaselines: Record<string, unknown> = {};

@@ -52,7 +52,6 @@ it('gives the handler the line, the error and the request of a page that fails, 
   expect(seen[0].failure).toEqual(log.mock.calls[0][0]);
   expect(seen[0].failure).toMatchObject({ event: 'cossack.ssr.failure', requestId: response.headers.get('X-Cossack-Request-Id'),
     route: '/items/:id', action: 'render', stage: 'render', code: 'COSSACK_SSR_INTERNAL' });
-  // The error is the thrown one, with what the application put on it.
   expect((seen[0].error as Error).message).toBe('FORBIDDEN: PRIVATE_RENDER_SENTINEL');
   expect((seen[0].error as { status: number }).status).toBe(403);
   expect(seen[0].path).toBe('/items/PRIVATE_PATH_SENTINEL');

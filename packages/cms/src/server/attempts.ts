@@ -1,8 +1,3 @@
-/**
- * Counted attempts: how often something was tried for a key within a window, for the CMS's
- * own limits (a form sent again at once, comments posted too quickly, suggestions, site
- * registrations, recovery). Sign-in's limits are the application's, with its accounts.
- */
 import type { RomeDB } from '@cossackframework/romedb';
 
 const WRITE = { kind: 'cms.attempts', retryConflicts: 5 } as const;
@@ -21,12 +16,7 @@ export class CmsAttempts {
         this.#now = options.now ?? Date.now;
     }
 
-    /**
-     * Count an attempt of `kind` (such as `form`) for a key within a window; false past `max`.
-     * A refused attempt keeps the gate shut until the window ends. The database does the
-     * counting in one write (an ended window starts again, then a conditional increment), so
-     * attempts sent at once are each counted once and no more than `max` are let through.
-     */
+    /** Returns false past `max`. One write does the count, so parallel attempts are each counted. */
     async attempt(kind: string, key: string, max: number, windowMs: number): Promise<boolean> {
         const id = attemptKey(kind, key);
         const now = this.#now();
@@ -38,23 +28,19 @@ export class CmsAttempts {
             ], COUNT);
             return result.results[2]!.affected === 1n;
         } catch (error) {
-            // A key under a burst of attempts can keep conflicting past the retries: refuse this
-            // attempt, as the limit would, rather than fail the request.
+            // A burst can still conflict after the retries, so this attempt is refused.
             if ((error as { code?: string }).code === 'RDB_WRITE_CONFLICT') return false;
             throw error;
         }
     }
 
-    /** Give back an attempt `attempt()` counted, for one that did not go ahead after all. */
     async release(kind: string, key: string): Promise<void> {
         try { await this.#db.write([{ rql: 'UPDATE cms_attempts SET count = count - 1 WHERE key = $key AND count > 0', params: { $key: attemptKey(kind, key) } }], COUNT); }
         catch (error) {
-            // Under a burst on the same key the attempt stays counted: the limit errs shut.
             if ((error as { code?: string }).code !== 'RDB_WRITE_CONFLICT') throw error;
         }
     }
 
-    /** Forget the counters whose window ended, some at a time. */
     async purge(): Promise<void> {
         const now = this.#now();
         const expired = await this.#db.read([{ rql: 'SELECT 1 FROM cms_attempts WHERE until <= $now LIMIT 1', params: { $now: now } }]);

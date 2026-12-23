@@ -11,7 +11,6 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('base64url', () => {
     it('encodes bytes without padding', () => {
-        // RFC 7636 example
         const bytes = new TextEncoder().encode('hello');
         expect(base64url(bytes)).toBe('aGVsbG8');
     });
@@ -21,7 +20,6 @@ describe('base64url', () => {
     });
 
     it('uses URL-safe alphabet (- and _ instead of + and /)', () => {
-        // bytes chosen to produce '+' and '/' in standard base64
         const bytes = new Uint8Array([0xff, 0xfb, 0xff, 0xff]);
         const out = base64url(bytes);
         expect(out).not.toMatch(/[+/]/);
@@ -82,7 +80,6 @@ describe('signCookieValue / verifyCookieValue', () => {
 
     it('rejects a tampered payload', async () => {
         const token = await signCookieValue(payload, secret);
-        // Flip a character in the encoded payload portion (before the dot).
         const [encoded, sig] = token.split('.');
         const tampered = `${encoded.slice(0, -1)}X.${sig}`;
         const decoded = await verifyCookieValue(tampered, secret);
@@ -115,7 +112,6 @@ describe('signCookieValue / verifyCookieValue', () => {
     });
 });
 
-// Cookie Max-Age is browser policy, not server-side expiration enforcement.
 it('rejects a correctly signed but expired OAuth state cookie', async () => {
     const token = await signCookieValue({ state: 'nonce', codeVerifier: 'verifier' }, 'a-strong-secret-for-state', -1);
     expect(await verifyCookieValue(token, 'a-strong-secret-for-state')).toBeNull();

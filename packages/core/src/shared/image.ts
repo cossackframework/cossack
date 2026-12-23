@@ -13,7 +13,6 @@ export interface ImageProps {
 }
 
 export interface ImageDiagnostic { code: string; severity: 'error' | 'warning'; message: string; action: string; }
-/** Static rendering diagnostics do not verify Cloudflare account/zone setup. */
 export function imageDiagnostics(props: ImageProps, options: { provider?: string; development?: boolean } = {}): ImageDiagnostic[] {
     const diagnostics: ImageDiagnostic[] = [];
     const add = (code: string, severity: ImageDiagnostic['severity'], message: string, action: string) => diagnostics.push({ code, severity, message, action });
@@ -43,12 +42,8 @@ export function Image(props: ImageProps) {
     if (failure) throw Object.assign(new Error(failure.message + ' ' + failure.action), { code: failure.code });
     if (isDev) for (const item of diagnostics) console.warn(`[${item.code}] ${item.message} ${item.action}`);
 
-    // Only apply optimization if provider is cloudflare and NOT in dev mode (unless we want to test it)
-    // Usually local dev cannot handle /cdn-cgi/image paths unless proxied.
+    // A local development server has no `/cdn-cgi/image` path.
     if (provider === 'cloudflare' && !isDev) {
-        // Construct Cloudflare Image Resizing URL
-        // https://developers.cloudflare.com/images/image-resizing/url-format/
-        
         const optionsParts: string[] = [];
         
         if (props.width) optionsParts.push(`width=${props.width}`);
@@ -59,9 +54,6 @@ export function Image(props: ImageProps) {
         
         if (optionsParts.length > 0) {
             const optionsString = optionsParts.join(',');
-            // If src is absolute (http...), we might need to be careful.
-            // Cloudflare supports resizing remote images if configured.
-            // For relative images (assets), it works relative to the zone.
             
             finalSrc = `/cdn-cgi/image/${optionsString}/${props.src.startsWith('/') ? props.src.slice(1) : props.src}`;
         }

@@ -17,8 +17,6 @@ test.describe('Image Demo Page', () => {
   });
 
   test('serves the original URL when no image provider is configured', async ({ page }) => {
-    // The demo does not set VITE_COSSACK_IMAGE_PROVIDER, so no /cdn-cgi/image
-    // rewrite must be applied.
     await expect(page.getByRole('img', { name: 'Demo Image' })).toHaveAttribute('src', SOURCE);
   });
 });

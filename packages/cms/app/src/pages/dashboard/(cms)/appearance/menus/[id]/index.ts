@@ -18,20 +18,17 @@ import { openMatches } from '#app/cms/site';
 
 interface SourceEntry { id: string; title: string; depth: number }
 interface Source { kind: 'collection' | 'taxonomy'; name: string; label: string; singular: string; icon: string; archive: boolean; entries: SourceEntry[] }
-/** What an item points at, for its row: the entry's or term's current title, its kind's icon and where to edit it. */
 interface Target { title: string; type: string; icon: string; draft: boolean; missing: boolean; edit: string | null }
-/** A custom attribute being edited: a key and a value, in rows the editor keeps while they are typed. */
 interface Attribute { name: string; value: string }
 type ItemTab = 'general' | 'fields' | 'advanced';
 interface LocationChoice { name: string; label: string; theme: string; active: boolean; checked: boolean }
 interface Drag { from: number; to: number; depth: number; valid: boolean; y: number; moved: boolean }
 
-/** Pixels of horizontal drag per nesting level, and the indent of each level in the list. */
+/** Pixels of horizontal drag for one nesting level. */
 const INDENT = 32;
 const MOVE_LABELS: Record<MenuMove, string> = { up: 'Move up', down: 'Move down', in: 'Move under the item above', out: 'Move out one level' };
 const MOVE_ICONS: Record<MenuMove, string> = { up: 'arrow-up', down: 'arrow-down', in: 'arrow-right', out: 'arrow-left' };
 
-/** Item titles and types, read as the editor so drafts show too. */
 async function describe(cms: CmsHost, rows: readonly MenuRow[], principal: Principal): Promise<Record<string, Target>> {
     const targets: Record<string, Target> = {};
     const entries = new Map<string, string[]>();
@@ -67,7 +64,6 @@ async function describe(cms: CmsHost, rows: readonly MenuRow[], principal: Princ
     return targets;
 }
 
-/** Synced patterns an item can show as its mega menu panel, by title. */
 async function syncedPatterns(cms: CmsHost, principal: Principal): Promise<{ id: string; title: string }[]> {
     try {
         const records = await listUpTo(cms, 'cms/patterns', { where: { synced: true }, order: { field: 'title', direction: 'asc' } }, principal, 200);
@@ -75,7 +71,6 @@ async function syncedPatterns(cms: CmsHost, principal: Principal): Promise<{ id:
     } catch (error) { if (isCmsError(error)) return []; throw error; }
 }
 
-/** Collections and taxonomies with public URLs, each with recent entries or its terms. */
 async function sources(cms: CmsHost, principal: Principal): Promise<Source[]> {
     const list: Source[] = [];
     for (const collection of cms.collections()) {
@@ -96,14 +91,6 @@ async function sources(cms: CmsHost, principal: Principal): Promise<Source[]> {
     return list;
 }
 
-/**
- * The menu editor, laid out like WordPress: item sources on the left (entries, terms, custom
- * links and headings), the menu's structure on the right. Drag an item by its handle (mouse,
- * touch or pen); dragging sideways nests it. The arrow keys on a handle and the buttons in each
- * item move it too. An item's General tab takes its label, URL, description and mega menu
- * panel; Fields holds the field groups attached to menu items; Advanced its class names and
- * attributes.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageAppearance)] })
 export default class MenuEditor extends Cossack {
     @State() id = '';
@@ -112,13 +99,10 @@ export default class MenuEditor extends Cossack {
     @State() rows: MenuRow[] = [];
     @State() targets: Record<string, Target> = {};
     @State() sources: Source[] = [];
-    /** Synced patterns, for an item's Mega menu panel select. */
     @State() patterns: { id: string; title: string }[] = [];
     @State() locations: LocationChoice[] = [];
-    /** Field groups attached to menu items; each row's `meta` holds their control values. */
     @State() fieldGroups: GroupsView = { groups: [], fields: [], options: [] };
     @State() error = '';
-    /** What the last save did. */
     @State() message = '';
     @State() conflict = false;
     @ClientState() selected: Record<string, string[]> = {};
@@ -126,11 +110,8 @@ export default class MenuEditor extends Cossack {
     @ClientState() linkError = '';
     @ClientState() heading = '';
     @ClientState() headingError = '';
-    /** The item open in the side sheet, one at a time, as blocks are edited. */
     @ClientState() editing: string | null = null;
-    /** The tab shown under each open item. */
     @ClientState() tabs: Record<string, ItemTab> = {};
-    /** Attributes as typed, by item; saved into the row when complete. */
     @ClientState() attributes: Record<string, Attribute[]> = {};
     @ClientState() drag: Drag | null = null;
     @ClientState() announcement = '';
@@ -163,8 +144,6 @@ export default class MenuEditor extends Cossack {
         this.locations = (await cms.menuLocations()).map(location => ({ ...location, checked: assigned.get(location.name) === menu.id }));
         this.message = this.c.req.query('saved') === '1' ? __('Menu saved.') : '';
     }
-
-    // --- Adding items ------------------------------------------------------------
 
     @Client()
     toggleSelected(source: string, id: string, checked: boolean) {
@@ -212,7 +191,6 @@ export default class MenuEditor extends Cossack {
         this.changed(__('Link added to the menu.'));
     }
 
-    /** A heading: a label without a URL that names a column of links in a mega menu. */
     @Client()
     addHeading(event: Event) {
         event.preventDefault();
@@ -246,8 +224,6 @@ export default class MenuEditor extends Cossack {
         this.sources = this.sources.map(item => item.name === source ? { ...item, entries } : item);
     }
 
-    // --- Editing items -----------------------------------------------------------
-
     @Client()
     changed(announcement: string) {
         this.dirty = true;
@@ -264,12 +240,10 @@ export default class MenuEditor extends Cossack {
         this.tabs = { ...this.tabs, [id]: tab };
     }
 
-    /** The attribute rows of an item: those typed, else the saved ones. */
     private attributesOf(row: MenuRow): Attribute[] {
         return this.attributes[row.id] ?? Object.entries(row.attributes ?? {}).map(([name, value]) => ({ name, value }));
     }
 
-    /** Keep the typed rows and save the complete, valid ones into the item. */
     @Client()
     setAttributes(index: number, list: Attribute[]) {
         const row = this.rows[index]!;
@@ -284,7 +258,6 @@ export default class MenuEditor extends Cossack {
         this.dirty = true;
     }
 
-    /** Remove an item; its children move up a level, as in WordPress. */
     @Client()
     removeRow(index: number) {
         const row = this.rows[index];
@@ -309,7 +282,6 @@ export default class MenuEditor extends Cossack {
         return row.label || this.targets[row.id]?.title || __('Item');
     }
 
-    /** Where an item now sits, for screen readers: its parent and its place among siblings. */
     position(id: string): string {
         const index = this.rows.findIndex(row => row.id === id);
         const row = this.rows[index]!;
@@ -319,8 +291,6 @@ export default class MenuEditor extends Cossack {
         const place = `${__('item')} ${siblings.findIndex(entry => entry.id === id) + 1} ${__('of')} ${siblings.length}`;
         return parent >= 0 ? `${place} ${__('under')} ${this.labelOf(this.rows[parent]!)}` : `${place} ${__('at the top level')}`;
     }
-
-    // --- Dragging ----------------------------------------------------------------
 
     @Client()
     rowRef(id: string, element: Element | undefined) {
@@ -364,7 +334,6 @@ export default class MenuEditor extends Cossack {
         const depth = Math.min(Math.max(pointer.depth + Math.round((event.clientX - pointer.x) / INDENT), min), Math.max(max, min));
         const line = to < rest.length ? pointer.tops[rest[to]!]! : pointer.bottoms[rest.at(-1) ?? 0] ?? 0;
         if (drag.to !== to || drag.depth !== depth || !drag.moved) this.drag = { ...drag, to, depth, valid: max >= min, y: line - 2, moved: true };
-        // Scroll while dragging near the window's edges.
         if (event.clientY < 60) window.scrollBy(0, -12);
         else if (event.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
     }
@@ -399,8 +368,6 @@ export default class MenuEditor extends Cossack {
         this.shift(index, move);
     }
 
-    // --- Saving ------------------------------------------------------------------
-
     @Client()
     async submit(event: Event) {
         event.preventDefault();
@@ -418,7 +385,6 @@ export default class MenuEditor extends Cossack {
         this.error = '';
         this.conflict = false;
         try {
-            // Menu item fields as the host has them, not as the client's state lists them.
             this.fieldGroups = await groupsView(cms, { kind: 'menus' });
             const typed: MenuRow[] = [];
             for (const row of rows) {
@@ -448,8 +414,6 @@ export default class MenuEditor extends Cossack {
             return this.redirect('/dashboard/appearance/menus');
         } catch (error) { this.error = isCmsError(error) ? error.message : __('The menu could not be deleted.'); }
     }
-
-    // --- Rendering ---------------------------------------------------------------
 
     private sourceBox(source: Source): TemplateResult {
         const selected = this.selected[source.name] ?? [];
@@ -496,7 +460,6 @@ export default class MenuEditor extends Cossack {
         </details>`;
     }
 
-    /** The General tab's panel select: a synced pattern shown beside the item's links, which makes the item a mega menu. */
     private panelControl(row: MenuRow, index: number): TemplateResult {
         const missing = Boolean(row.panel) && !this.patterns.some(pattern => pattern.id === row.panel);
         return html`<div class="space-y-1"><label for=${`panel-${row.id}`} class="block text-xs font-medium text-foreground">${__('Mega menu panel')}</label>
@@ -513,13 +476,10 @@ export default class MenuEditor extends Cossack {
         </div>`;
     }
 
-    /** The Advanced tab: class names for the theme's stylesheet and extra attributes on the link. */
-    /** Rows with their meta as control values, for the Fields tab. */
     private withMetaValues(rows: readonly MenuRow[]): MenuRow[] {
         return rows.map(row => ({ ...row, meta: metaValues(this.fieldGroups.fields, row.meta) }));
     }
 
-    /** The Fields tab: the field groups attached to menu items, with this item's values. */
     private fieldsTab(row: MenuRow, index: number): TemplateResult {
         const { groups, fields, options } = this.fieldGroups;
         const values = (row.meta ?? {}) as Record<string, unknown>;
@@ -584,10 +544,6 @@ export default class MenuEditor extends Cossack {
         </li>`;
     }
 
-    /**
-     * The item being edited, in a sheet at the side of the screen as a block is: its tabs, then
-     * its moves and Remove. Changes apply to the menu at once; Save menu keeps them.
-     */
     private itemSheet(): TemplateResult {
         const index = this.editing ? this.rows.findIndex(entry => entry.id === this.editing) : -1;
         const row = index >= 0 ? this.rows[index]! : null;

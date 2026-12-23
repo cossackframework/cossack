@@ -6,19 +6,16 @@ import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
 const execFileAsync = promisify(execFile);
-// Every non-private workspace package. @cossackframework/test-utils is private.
 export const publishedPackageNames = [
   'renderer', 'core', 'node-adapter', 'auth', 'ui',
   'framework', 'database', 'studio', 'scaffold', 'typescript-plugin', 'romedb', 'cms', 'dashboard',
 ].map(name => `@cossackframework/${name}`).concat('cossack');
 
-/** Packages that publish TypeScript source for the application bundler. */
 const sourcePackages = ['@cossackframework/auth', '@cossackframework/romedb', '@cossackframework/cms', '@cossackframework/dashboard'];
 
-/** Entries that import `cloudflare:workers`; the packed Workers CMS application compiles them. */
+/** These import `cloudflare:workers`, so they do not run in Node. */
 const workersOnly = new Set(['@cossackframework/cms/cloudflare', '@cossackframework/cms/isolate']);
 
-/** Inspect the installed artifacts, never workspace package manifests or aliases. */
 export async function publishedImportPlan(projectDir) {
   const declarations = new Set();
   const roots = [];
@@ -38,17 +35,13 @@ export async function publishedImportPlan(projectDir) {
     const discovery = await discoverExports(root, name, pkg.exports ?? { '.': { types: pkg.types, import: pkg.main } });
     assert.equal(discovery.discovery.status, 'complete', `${name} export discovery is incomplete: ${discovery.discovery.reasons}`);
     for (const entry of discovery.entries) {
-      if (entry.subpath.includes('*')) continue; // Concrete pattern matches follow.
+      if (entry.subpath.includes('*')) continue;
       const targets = entry.targets.filter(target => target.status !== 'blocked');
       for (const target of targets) assert.equal(target.status, 'present', `${entry.import} ${target.conditions.join('/')} target ${target.target} is not present`);
       exports.push({ ...entry, package: name });
       if (entry.import.endsWith('.json')) continue;
-      // Application sources a package serves (package.json#cossack.root) are compiled inside a
-      // project that mounts them: they import its `@/` modules and its generated config types.
-      // The packed CMS applications and the generated-app suites build and type-check them.
       const served = typeof pkg.cossack?.root === 'string' ? `./${pkg.cossack.root.replace(/^\.\//, '')}/` : null;
       if (served && targets.some(target => target.target.startsWith(served))) continue;
-      // Workers-only entries need the Workers runtime types of a Cloudflare project.
       if (workersOnly.has(entry.import)) continue;
       for (const target of targets) {
         if (target.conditions.includes('types') || /\.(?:ts|mts)$/.test(target.target)) {
@@ -60,8 +53,6 @@ export async function publishedImportPlan(projectDir) {
   return { declarations: [...declarations], roots, exports };
 }
 
-/** Installed public provider/helper behavior. Structural Cloudflare fixtures do
- * not replace native Workers/Workflow acceptance or contact a remote account. */
 export async function verifyPublishedRelease(projectDir) {
   const plan = await publishedImportPlan(projectDir);
   const fixtureDir = path.join(projectDir, '.cossack-published-release');
@@ -69,9 +60,6 @@ export async function verifyPublishedRelease(projectDir) {
   const importSource = entries => entries.map((specifier, index) =>
     specifier.endsWith('/vite-env') ? `import ${JSON.stringify(specifier)};` :
     `import type * as M${index} from ${JSON.stringify(specifier)};\ntype Export${index} = typeof M${index};`).join('\n') + '\n';
-  // Source packages intentionally publish TypeScript consumed by the application
-  // bundler. Their source uses extensionless imports; do not pretend they are
-  // native Node ESM entries. All compiled package declarations also get NodeNext.
   const nodeDeclarations = plan.declarations.filter(specifier =>
     !sourcePackages.some(name => specifier === name || specifier.startsWith(`${name}/`)));
   for (const [mode, entries] of [['bundler', plan.declarations], ['NodeNext', nodeDeclarations]]) {
@@ -91,7 +79,6 @@ export async function verifyPublishedRelease(projectDir) {
     '@cossackframework/framework/workflows', '@cossackframework/framework/client',
     '@cossackframework/framework/client/app', '@cossackframework/framework/ssg-renderer',
     '@cossackframework/framework/locale',
-    // The plugin registry is a virtual module the application's Vite build fills in.
     '@cossackframework/framework/plugins',
   ]);
   const runtimeImports = [], deferredImports = [];

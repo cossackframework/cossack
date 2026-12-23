@@ -79,7 +79,6 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
     const staticContext=await browser.newContext({javaScriptEnabled:false}),staticPage=await staticContext.newPage();await staticPage.goto(url);
     await staticPage.locator('#before').focus();await staticPage.keyboard.press('Tab');await browserExpect(staticPage.getByRole('region',{name:'Conversation'})).toBeFocused();await staticPage.keyboard.press('End');
     await browserExpect.poll(()=>staticPage.locator('#transcript-viewport').evaluate(el=>el.scrollTop)).toBeGreaterThan(500);await staticContext.close();
-    // Hold enhancement while a real user edits/scrolls the server-rendered content.
     const early=await browser.newPage({viewport:{width:450,height:700}});let release;
     const gate=new Promise(resolve=>{release=resolve;});await early.route('**/*.js',async route=>{await gate;await route.continue();});
     try {
@@ -93,21 +92,16 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
     const vp=page.getByRole('region',{name:'Conversation'}),jump=page.getByRole('button',{name:'Scroll to latest messages'});
     const bottom=()=>browserExpect.poll(()=>vp.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThan(1);
     const anchor=()=>vp.evaluate(el=>{const top=el.getBoundingClientRect().top;const rows=[...el.querySelectorAll('[data-row]')].filter(row=>row.getBoundingClientRect().bottom>top&&row.getBoundingClientRect().top<top+el.clientHeight);return rows.map(row=>({id:row.dataset.row,offset:row.getBoundingClientRect().top-top}));});
-    // Reduced motion gives every element a 0.01ms transition, so a new width applies a frame later.
     const wide=width=>browserExpect.poll(()=>vp.evaluate(el=>el.offsetWidth)).toBe(width);
     const anchored=entry=>browserExpect.poll(()=>vp.evaluate((el,entry)=>Math.abs(el.querySelector('[data-row="'+entry.id+'"]').getBoundingClientRect().top-el.getBoundingClientRect().top-entry.offset),entry)).toBeLessThan(1);
     await bottom();await browserExpect(jump).toHaveCount(0);await browserExpect(vp).toHaveAttribute('data-viewport','messages');
     const oldHeight=await vp.evaluate(el=>el.scrollHeight);await page.evaluate(()=>window.update({ids:Array.from({length:24},(_,i)=>i),text:'Streaming text '.repeat(100)}));await browserExpect.poll(()=>vp.evaluate(el=>el.scrollHeight)).toBeGreaterThan(oldHeight);await bottom();
     await vp.focus();await page.keyboard.press('Home');await browserExpect.poll(()=>vp.evaluate(el=>el.scrollTop)).toBeLessThan(1);await browserExpect(jump).toBeVisible();
     await page.evaluate(()=>window.update({vetoKey:true}));await page.keyboard.press('End');expect(await vp.evaluate(el=>el.scrollTop)).toBe(0);await page.evaluate(()=>window.update({vetoKey:false}));
-    // Earlier Home/End events already populated targets. Require the new scroll
-    // event before saving an anchor or prepending history.
     await vp.evaluate(el=>{window.targets=[];el.scrollTop=650;});await browserExpect.poll(()=>page.evaluate(()=>window.targets.includes('DIV#transcript-viewport'))).toBe(true);
     const saved=(await anchor())[0];await page.evaluate(()=>window.update({ids:[-2,-1,...Array.from({length:24},(_,i)=>i)]}));await anchored(saved);
     await page.evaluate(()=>window.update({image:true}));await page.waitForFunction(()=>document.querySelector('#late-image')?.complete);await anchored(saved);
     await page.evaluate(()=>window.update({height:'220px',width:'290px',dir:'rtl'}));await wide(290);await anchored(saved);
-    // Resize then remove the first visible row before another animation frame.
-    // The fallback sibling must retain its current geometry, not a stale pre-resize offset.
     const visible=await page.evaluate(async()=>{
       window.update({width:'310px'});await Promise.resolve();
       const el=document.querySelector('#transcript-viewport'),top=el.getBoundingClientRect().top;
@@ -116,8 +110,6 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
       window.update({ids:[-2,-1,...Array.from({length:24},(_,i)=>i)].filter(value=>String(value)!==entries[0].id)});
       return entries;
     }),second=visible[1];await wide(310);await anchored(second);
-    // A reader's wheel, key or focus asks for a measurement on the next frame. Rows that
-    // arrive before that frame must not become part of the recorded reading position.
     const shifted=await page.evaluate(async()=>{
       await window.settle();await window.settle();
       const el=document.querySelector('#transcript-viewport'),offset=row=>row.getBoundingClientRect().top-el.getBoundingClientRect().top;
@@ -138,22 +130,17 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
     await page.evaluate(()=>window.update({vetoJump:true}));await jump.focus();await page.keyboard.press('Enter');await browserExpect(jump).toBeFocused();await browserExpect(jump).toBeVisible();
     await page.evaluate(()=>window.update({vetoJump:false,threshold:100000}));await browserExpect(jump).toHaveCount(0);await browserExpect(vp).toBeFocused();await page.evaluate(()=>window.update({threshold:20}));
     await jump.focus();await page.keyboard.press('Space');await bottom();await browserExpect(jump).toHaveCount(0);await browserExpect(vp).toBeFocused();expect(await page.evaluate(()=>window.submits)).toBe(0);
-    // Real wheel input exits following before another append.
     await vp.hover();await page.mouse.wheel(0,-600);await browserExpect(jump).toBeVisible();const reading=(await anchor())[0];await page.evaluate(()=>window.update({ids:Array.from({length:30},(_,i)=>i)}));await anchored(reading);
     await page.evaluate(()=>window.transcript.scrollToBottom());await bottom();await page.evaluate(()=>window.update({ids:[]}));await browserExpect(vp.locator('[data-row]')).toHaveCount(0);await browserExpect(jump).toHaveCount(0);expect(await vp.evaluate(el=>el.scrollTop)).toBe(0);
-    // A complete replacement without a surviving anchor clamps the old offset.
     await page.evaluate(()=>window.fresh({initialPosition:'start'}));await page.evaluate(()=>window.settle());await browserExpect.poll(()=>vp.evaluate(el=>el.scrollTop)).toBe(0);await vp.evaluate(el=>{el.scrollTop=400;});
     await browserExpect.poll(()=>vp.evaluate(el=>el.scrollTop)).toBe(400);await page.evaluate(()=>window.update({ids:Array.from({length:20},(_,i)=>i+100)}));await page.evaluate(()=>window.settle());await browserExpect.poll(()=>vp.evaluate(el=>el.scrollTop)).toBe(400);
     await page.evaluate(()=>window.update({ids:[100]}));await page.evaluate(()=>window.settle());await browserExpect.poll(()=>vp.evaluate(el=>el.scrollTop)).toBe(0);
     await page.evaluate(()=>window.update({ids:Array.from({length:20},(_,i)=>i+100)}));await page.evaluate(()=>window.settle());await browserExpect.poll(()=>vp.evaluate(el=>el.scrollTop)).toBe(0);await browserExpect(jump).toBeVisible();
     await page.locator('#draft-100').focus();await page.evaluate(()=>window.transcript.scrollToBottom());await bottom();await browserExpect(vp).toBeFocused();
     await page.evaluate(async()=>{window.oldTranscript=window.transcript;window.update({ids:[100]});await Promise.resolve();window.unmount();window.oldTranscript.scrollToBottom();});
-    // Count observers targeting this component; Playwright also observes the document.
     await browserExpect(vp).toHaveCount(0);await browserExpect.poll(()=>page.evaluate(()=>[...window.liveObservers].filter(observer=>observer.scroller).length)).toBe(0);
     await page.evaluate(()=>window.fresh());await bottom();await browserExpect.poll(()=>page.evaluate(()=>[...window.liveObservers].filter(observer=>observer.scroller).length)).toBe(2);await page.evaluate(()=>window.unmount());await browserExpect.poll(()=>page.evaluate(()=>[...window.liveObservers].filter(observer=>observer.scroller).length)).toBe(0);
     await page.evaluate(()=>{window.fresh();window.unmount();});await browserExpect.poll(()=>page.evaluate(()=>[...window.liveObservers].filter(observer=>observer.scroller).length)).toBe(0);
-    // A short transcript still honors upward keyboard intent inside the
-    // default following threshold. Geometry reconciliation must not undo Home.
     await page.evaluate(()=>window.fresh({ids:[0,1,2],threshold:80,height:'280px'}));await bottom();
     await vp.evaluate(el=>{el.closest('.cs-message-scroller').style.height=(el.scrollHeight-50)+'px';});
     await bottom();await vp.focus();await page.keyboard.press('Home');

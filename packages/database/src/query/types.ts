@@ -24,19 +24,16 @@ export interface FindOptions<T extends BaseEntity> {
   readonly skip?: number;
   readonly relations?: readonly (keyof EntityShape<T> & string)[];
   readonly with?: readonly (keyof EntityShape<T> & string)[];
-  /** Include soft-deleted rows (entities with a `@DeleteDateColumn`). */
+  /** Includes soft-deleted rows. */
   readonly withDeleted?: boolean;
 }
 
-/** Options for reads that take a `where` instead of `FindOptions` (count, exists). */
 export interface ReadOptions {
-  /** Include soft-deleted rows (entities with a `@DeleteDateColumn`). */
   readonly withDeleted?: boolean;
 }
 
-/** Options for `delete()`/`deleteAll()` on an entity with a `@DeleteDateColumn`. */
 export interface DeleteOptions {
-  /** Delete the rows for real instead of stamping the delete-date column. */
+  /** Deletes the rows for real instead of setting the delete date. */
   readonly force?: boolean;
 }
 
@@ -49,7 +46,5 @@ export const LessThanOrEqual = <T>(value: T): FindOperator<T> => ({ operator: "l
 export const Like = (value: string): FindOperator<string> => ({ operator: "like", value });
 export const In = <T>(value: readonly T[]): FindOperator<T> => ({ operator: "in", value });
 export const NotIn = <T>(value: readonly T[]): FindOperator<T> => ({ operator: "not-in", value });
-/** Matches NULL. Typed loosely so it fits any nullable column (`Date | string | null`, …). */
 export const IsNull = (): FindOperator<any> => ({ operator: "is-null" });
-/** Matches any non-NULL value. */
 export const IsNotNull = (): FindOperator<any> => ({ operator: "is-not-null" });

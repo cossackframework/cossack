@@ -1,8 +1,6 @@
-// tests/cossack.server.test.ts
 import 'reflect-metadata';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-// Mock the environment to be server-side BEFORE anything else is imported
 vi.mock('../src/shared/environment', () => ({
   isServer: true,
 }));
@@ -13,7 +11,6 @@ import { renderToString } from '@cossackframework/renderer';
 import type { TemplateResult } from '@cossackframework/renderer';
 import type { Context } from 'hono';
 
-// Mock the renderer sub-imports
 vi.mock('@cossackframework/renderer', () => {
     const createContext = <T>(defaultValue: T) => ({ defaultValue, _id: Math.random().toString() });
     class CossackElement {
@@ -44,7 +41,6 @@ vi.mock('@cossackframework/renderer', () => {
 
 import { Page } from '../src/shared/decorators';
 
-// A concrete implementation for testing. This is now a top-level declaration.
 @Page({ channels: ['private'] })
 class TestComponent extends Cossack<{}> {
   @State() count = 0;
@@ -57,7 +53,6 @@ class TestComponent extends Cossack<{}> {
 
   @Client()
   showAlert(msg: string) {
-    // This would be implemented on the client
   }
 
   @Shared()
@@ -82,7 +77,7 @@ describe('Cossack Core: Server-Side', () => {
   let component: TestComponent;
 
   beforeEach(() => {
-    vi.clearAllMocks(); // Clear mocks before each test
+    vi.clearAllMocks();
     component = new TestComponent();
   });
 
@@ -149,8 +144,6 @@ describe('Cossack Core: Server-Side', () => {
     expect(initialState.public).toHaveProperty('count', 0);
     expect(initialState.public).toHaveProperty('message', 'initial');
     expect(initialState.metadata).toHaveProperty('params', mockParams);
-    // Note: serverMethods is no longer included in serialized state for security.
-    // Server methods are obtained directly from Reflect metadata on the client side.
   });
 
   it('should schedule a broadcast when a state property changes', async () => {
@@ -161,7 +154,6 @@ describe('Cossack Core: Server-Side', () => {
   
       component.count = 5;
   
-      // Wait for the microtask queue to be processed
       await new Promise(resolve => queueMicrotask(resolve));
   
       expect(mockRuntime.broadcastState).toHaveBeenCalledWith({ count: 5 });

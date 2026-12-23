@@ -1,4 +1,3 @@
-/** Merge server declarations without mutating ancestor maps. Nearest wins. */
 export const MAX_SERVER_METHOD_TIMEOUT_MS = 2_147_483_647;
 
 export function validateRpcTimeout(value: unknown, label = 'RPC timeout'): number | undefined {
@@ -9,19 +8,13 @@ export function validateRpcTimeout(value: unknown, label = 'RPC timeout'): numbe
     return value;
 }
 
-/**
- * Validate a client-side RPC deadline before passing it to setTimeout.
- * JavaScript runtimes clamp larger delays to a short timer, so accepting them
- * would turn a long deadline into an almost immediate timeout.
- */
+/** A timer with a longer delay fires at once. */
 export function validateServerMethodTimeout(value: unknown): number | undefined {
     return validateRpcTimeout(value, 'Server method timeout');
 }
 
-/** The largest JSON request or response limit a call may be given (`maxRequestBytes`, `maxResponseBytes`): 16 MiB. */
 export const RPC_JSON_RESPONSE_LIMIT_MAX_BYTES = 16 * 1024 * 1024;
 
-/** Validate a byte limit of server method calls: `maxResponseBytes` or `rpc.maxRequestBytes`. */
 export function validateRpcByteLimit(value: unknown, label = 'maxResponseBytes'): number | undefined {
     if (value === undefined) return undefined;
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1 || value > RPC_JSON_RESPONSE_LIMIT_MAX_BYTES) {
@@ -30,7 +23,6 @@ export function validateRpcByteLimit(value: unknown, label = 'maxResponseBytes')
     return value;
 }
 
-/** The `maxResponseBytes` a class's server method declares, inherited declarations included. */
 export function serverMethodResponseLimit(constructor: unknown, action: string): number | undefined {
     const limit = collectServerMethodMetadata(constructor)[action]?.maxResponseBytes;
     return typeof limit === 'number' ? limit : undefined;

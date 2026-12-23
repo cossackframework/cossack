@@ -124,7 +124,6 @@ it('requires durable atomic storage for Cloudflare and awaits send with provider
     const sent: unknown[] = []; const adapter = createCloudflareJobAdapter({ async send(body, options) { sent.push({ body, options }); } });
     const f = fixture(() => {});
     expect(() => createJobRuntime({ jobs: f.jobs, adapter, store: f.store, namespace: 'staging' })).toThrow('atomic store');
-    // Structural test stub explicitly declares durability; production must implement real persistence.
     const store = Object.assign(f.store, { durability: 'durable' as const });
     const runtime = createJobRuntime({ jobs: f.jobs, adapter, store, namespace: 'staging' });
     await runtime.dispatch('notify', { value: 'test' }, { scope, delaySeconds: 20 }); expect(sent).toMatchObject([{ options: { contentType: 'json', delaySeconds: 20 } }]);
@@ -141,7 +140,6 @@ it('does not lose later local deliveries when one store operation fails', async 
     const f = fixture(() => {}); for (let index = 0; index < 2; index++) await f.runtime.dispatch('notify', { value: 'test' }, { scope });
     let calls = 0; expect(await f.adapter.drain({ async consume() { if (++calls === 1) throw Error('PRIVATE'); return { status: 'completed' }; } })).toEqual([{ status: 'retry', delaySeconds: 5 }, { status: 'completed' }]); expect(f.adapter.snapshot()).toHaveLength(1);
 });
-// This function is compiled but never executed; errors prove the public payload contract.
 function payloadTypeContract() {
     const f = fixture(() => {});
     void f.runtime.dispatch('notify', { value: 'valid' }, { scope });
@@ -165,7 +163,6 @@ it('sends a prepared job only after its statements are committed, and once', asy
     const rolledBack = await f.runtime.prepare('notify', { value: 'lost write' }, { scope });
     const saved = await f.runtime.prepare('notify', { value: 'kept write' }, { scope });
     expect(saved.key).toMatch(/^[a-f0-9]{64}$/); expect(saved.statements).toHaveLength(1);
-    // Nothing reaches the adapter before the commit, and nothing for a write that did not commit.
     expect(f.adapter.snapshot()).toEqual([]);
     f.outbox.apply(saved.statements);
     expect(await f.runtime.deliver([rolledBack, saved])).toEqual({ sent: 1, failed: 0 });
@@ -178,7 +175,6 @@ it('sends the jobs that a stopped request left in the outbox, oldest first and w
     const f = outboxFixture();
     const prepared = [];
     for (const value of ['first', 'second', 'third']) { const job = await f.runtime.prepare('notify', { value }, { scope }); f.outbox.apply(job.statements); prepared.push(job); f.adapter.advance(1); }
-    // The request stopped before deliver(): the rows stay.
     expect(f.outbox.keys()).toHaveLength(3);
     expect(await f.runtime.deliverPending({ limit: 2 })).toEqual({ sent: 2, failed: 0 });
     expect(f.adapter.snapshot().map(item => item.envelope.id)).toEqual([prepared[0]!.id, prepared[1]!.id]);
@@ -194,11 +190,9 @@ it('keeps a job whose send failed and sends it again when the lease ends', async
     const runtime = createJobRuntime({ jobs: { notify: defineJob({ schema, handle() {} }) }, adapter, store: new MemoryJobStore(), outbox, namespace: 'staging', now: adapter.now, logger: event => events.push(event) });
     const job = await runtime.prepare('notify', { value: 'test' }, { scope }); outbox.apply(job.statements);
     expect(await runtime.deliver(job)).toEqual({ sent: 0, failed: 1 }); expect(outbox.keys()).toEqual([job.key]);
-    // The logger is told, with the key and no error text.
     expect(events).toEqual([{ key: job.key, job: 'notify', status: 'retrying', attempt: 0, updatedAt: adapter.now(), code: 'JOB_SEND_FAILED', action: 'inspect-handler-and-provider' }]);
     expect(JSON.stringify(events)).not.toContain('PRIVATE');
     refuse = false;
-    // The failed delivery still holds the row.
     expect(await runtime.deliverPending()).toEqual({ sent: 0, failed: 0 });
     adapter.advance(60);
     expect(await runtime.deliverPending()).toEqual({ sent: 1, failed: 0 }); expect(outbox.keys()).toEqual([]);
@@ -214,7 +208,6 @@ it('removes the sent rows of a claim at once, and logs a removal that fails', as
     expect(removals).toHaveLength(1); expect([...removals[0]!].sort()).toEqual(jobs.map(job => job.key).sort()); expect(f.outbox.keys()).toEqual([]);
     refuse = true;
     const kept = await runtime.prepare('notify', { value: 'kept' }, { scope }); f.outbox.apply(kept.statements);
-    // The job is in the queue, but its row stays for a later delivery.
     expect(await runtime.deliver(kept)).toEqual({ sent: 0, failed: 1 }); expect(f.outbox.keys()).toEqual([kept.key]);
     expect(events.map(event => [event.key, event.code])).toEqual([[kept.key, 'JOB_OUTBOX_FAILED']]);
 });
@@ -228,7 +221,6 @@ it('sends jobs that no delivery tried before jobs whose send keeps failing', asy
     expect(await runtime.deliverPending({ limit: 2 })).toEqual({ sent: 0, failed: 2 });
     const fresh = await runtime.prepare('notify', { value: 'fresh' }, { scope }); outbox.apply(fresh.statements);
     adapter.advance(61);
-    // Two broken rows and a limit of two would hold the fresh job back if age alone decided.
     expect(await runtime.deliverPending({ limit: 2 })).toEqual({ sent: 1, failed: 1 });
     expect([...outbox.keys()].sort()).toEqual(broken.map(job => job.key).sort());
 });
@@ -237,7 +229,6 @@ it('sends a delayed job with the delay that is left, and a job from an earlier r
     const left = await f.runtime.prepare('notify', { value: 'left behind' }, { scope, delaySeconds: 90 }); f.outbox.apply(left.statements);
     f.adapter.advance(30);
     const fresh = await f.runtime.prepare('notify', { value: 'fresh' }, { scope }); f.outbox.apply(fresh.statements);
-    // A job saved less than a minute ago belongs to a request that can still deliver it.
     expect(await f.runtime.deliver(fresh)).toEqual({ sent: 1, failed: 0 }); expect(f.outbox.keys()).toEqual([left.key]);
     f.adapter.advance(30);
     const next = await f.runtime.prepare('notify', { value: 'next' }, { scope }); f.outbox.apply(next.statements);
@@ -254,7 +245,6 @@ it('saves one job for one idempotency key and treats a second send as a duplicat
     expect(await f.runtime.deliver([first, again])).toEqual({ sent: 1, failed: 0 });
     expect(f.adapter.snapshot()[0]!.envelope).toMatchObject({ id: first.id, payload: { value: 'one' } });
     await f.adapter.drain(f.runtime);
-    // The same key saved after the job ran is sent again and ends as a duplicate.
     f.outbox.apply(again.statements); await f.runtime.deliver(again);
     expect(await f.adapter.drain(f.runtime)).toEqual([{ status: 'duplicate' }]); expect(effects).toBe(1);
 });

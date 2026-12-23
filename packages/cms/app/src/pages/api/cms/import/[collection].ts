@@ -2,12 +2,6 @@ import type { Context } from 'hono';
 import { apiError, writeAllowed } from '#app/cms/content-api';
 import { importEntries, importItems } from '#app/cms/content';
 
-/**
- * Import entries, as `/api/cms/export/<collection>` wrote them or as a JSON list in the API's
- * shape: `POST /api/cms/import/posts`. Entries whose `id` or slug exists are updated; the rest
- * are created with their IDs. Answers `{ created, updated, failed }`, one `failed` row per
- * entry that was refused, with its index and the fields at fault.
- */
 export const POST = async (c: Context) => {
     const refused = writeAllowed(c);
     if (refused) return refused;

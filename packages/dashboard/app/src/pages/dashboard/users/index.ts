@@ -27,32 +27,21 @@ export default class UsersPage extends Cossack {
     @State() total = 0;
     @State() page = 1;
     @State() error = '';
-    /** Currently applied search (seeded from ?search= in the URL). */
     @State() appliedSearch = '';
-    /** Currently applied role filter, as a role NAME (?role=name from the URL). */
     @State() appliedRoleName = '';
-    /** Resolved role id matching appliedRoleName (looked up in init). */
     @State() roleId = '';
-    /** User pending deletion confirmation (null = dialog closed). */
     @State() pendingDelete: UserSummary | null = null;
-    /** Role managers set roles in bulk; others only delete accounts they may manage. */
     @State() canAssignRoles = false;
-    /** Rows that can be selected: not your own account, and only accounts you may manage. */
     @State() selectable: string[] = [];
     @State() selected: string[] = [];
     @State() bulk = '';
-    /** A bulk action waiting for confirmation. */
     @State() pendingBulk: BulkChoice | null = null;
     @State() message = '';
-    /** When the page was rendered, for "Last signed in" as time ago. */
     @State() now = 0;
 
     @Server()
     async init() {
         this.now = Date.now();
-        // Drive initial state from the URL so search + role filter are
-        // bookmarkable/shareable. The search form is a native GET; the "View
-        // Users" button on the roles page links here as ?role=<role_name>.
         this.appliedSearch = this.c.req.query('search')?.trim() ?? '';
         this.appliedRoleName = this.c.req.query('role')?.trim() ?? '';
         const pageParam = Number(this.c.req.query('page'));
@@ -61,7 +50,6 @@ export default class UsersPage extends Cossack {
         const roles = await listRoles();
         this.allRoles = roles;
         this.canAssignRoles = canAssignRoles(this.user as PublicUser | undefined);
-        // Resolve role name → id (the URL carries the human-readable name).
         if (this.appliedRoleName) {
             const match = roles.find((r) => r.name === this.appliedRoleName);
             this.roleId = match?.id ?? '';
@@ -71,7 +59,6 @@ export default class UsersPage extends Cossack {
         this.applyResult(result);
     }
 
-    /** Builds and runs the list query from the current filter/pagination state. */
     private async query(): Promise<ListUsersResult> {
         return listUsers({
             search: this.appliedSearch || undefined,
@@ -89,7 +76,6 @@ export default class UsersPage extends Cossack {
         this.selected = this.selected.filter(id => this.selectable.includes(id));
     }
 
-    /** Delete, or (for role managers) `role:<id>` to give the selected users that role alone. */
     private bulkChoices(): BulkChoice[] {
         return [
             { key: 'delete', label: __('Delete'), confirm: __('The selected accounts and their sessions will be deleted. This cannot be undone.') },
@@ -111,10 +97,6 @@ export default class UsersPage extends Cossack {
         await this.applyBulk(this.selected, key);
     }
 
-    /**
-     * Apply a bulk action account by account. Your own account and accounts you may not manage
-     * are skipped, so an administrator always remains: the one acting.
-     */
     @Server({ input: input.args(input.array(input.string({ minLength: 1, maxLength: 200 }), { maxItems: 1000 }), input.string({ maxLength: 2000 })) })
     async applyBulk(ids: string[], key: string) {
         this.error = '';
@@ -131,7 +113,6 @@ export default class UsersPage extends Cossack {
             if (!target || id === actor?.id || !canManageUser(actor, target)) { skipped++; continue; }
             if (roleId) await syncUserRoles(id, [roleId]);
             else {
-                // An account the user service keeps (a stronger network account) is skipped like the others.
                 try { await deleteUser(id); } catch (error) { if (error instanceof ClientVisibleError) { skipped++; continue; } throw error; }
             }
             done++;
@@ -145,7 +126,6 @@ export default class UsersPage extends Cossack {
         if (!done && skipped) this.error = __('None of the selected accounts can be changed by you.');
     }
 
-    /** Re-run the query (used after mutations). */
     @Server()
     private async refresh() {
         const result = await this.query();
@@ -181,14 +161,12 @@ export default class UsersPage extends Cossack {
         }
     }
 
-    /** Open the delete-confirmation dialog for a user (client-side). */
     @Client()
     requestDelete(u: UserSummary) {
         if (u.id === this.user!.id) return;
         this.pendingDelete = u;
     }
 
-    /** Confirm: actually delete the pending user, then close the dialog. */
     @Client()
     async confirmDelete() {
         const u = this.pendingDelete;
@@ -197,7 +175,6 @@ export default class UsersPage extends Cossack {
         await this.remove(u.id);
     }
 
-    /** Query-string for pagination links — preserves the current search + role. */
     private pageHref(p: number): string {
         const params = new URLSearchParams();
         if (this.appliedSearch) params.set('search', this.appliedSearch);
@@ -270,7 +247,6 @@ export default class UsersPage extends Cossack {
                 ${component(AlertDialog, {
                     id: 'bulk-users-dialog',
                     open: this.pendingBulk !== null,
-                    // Closed dialogs still need their labels.
                     title: this.pendingBulk ? `${this.pendingBulk.label} ${this.selected.length} ${this.selected.length === 1 ? __('user') : __('users')}?` : __('Apply'),
                     description: this.pendingBulk?.confirm ?? '',
                     cancelLabel: __('Cancel'),

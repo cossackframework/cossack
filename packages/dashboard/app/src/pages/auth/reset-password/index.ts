@@ -35,12 +35,10 @@ export default class ResetPasswordPage extends Cossack {
         }
     }
 
-    /** A field marked wrong is checked again as it is edited, so its message goes once the value is fixed. A submit checks every field. */
     @Client()
     async recheck(field: 'password' | 'confirm', value: string) {
         this.form[field] = value;
         if (this.hasError(`form.${field}`)) await this.validateProperty(`form.${field}`, 'input');
-        // The confirmation is checked against the password, so a changed password checks it again too.
         if (field === 'password' && this.hasError('form.confirm')) await this.validateProperty('form.confirm', 'input');
     }
 

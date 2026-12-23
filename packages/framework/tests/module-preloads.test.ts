@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getModulePreloads } from '../src/route-ids';
 
-/** A build manifest: the entry, a page, the layout it renders in, and what each imports. */
 const manifest = {
     'src/client/entry-client.ts': { file: 'assets/entry-client.js', imports: ['_store.js'] },
     '_store.js': { file: 'assets/store.js' },
@@ -18,7 +17,6 @@ describe('module preloads', () => {
     it("preload the page's layouts and what they import, not only the page", () => {
         const hrefs = getModulePreloads(manifest, '/src/pages/(site)/index.ts', ['/src/pages/(site)/layout.ts']);
         expect(hrefs).toEqual(expect.arrayContaining(['/assets/page.js', '/assets/view.js', '/assets/layout.js', '/assets/taskbar.js', '/assets/tooltip.js', '/assets/store.js']));
-        // Each once, and never the entry the page's script tag already names.
         expect(new Set(hrefs).size).toBe(hrefs.length);
         expect(hrefs).not.toContain('/assets/entry-client.js');
     });
@@ -36,7 +34,6 @@ describe('module preloads', () => {
         };
         const hrefs = getModulePreloads(pluginManifest, '/src/pages/shop/index.ts', ['/src/pages/(site)/layout.ts', '/src/pages/shop/layout.ts'], sources);
         expect(hrefs).toEqual(expect.arrayContaining(['/assets/shop.js', '/assets/cart.js', '/assets/shop-layout.js', '/assets/layout.js']));
-        // Without the map, the route key is not in the manifest and the page's chunks are missing.
         expect(getModulePreloads(pluginManifest, '/src/pages/shop/index.ts')).not.toContain('/assets/shop.js');
     });
 

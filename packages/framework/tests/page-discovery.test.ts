@@ -19,7 +19,6 @@ describe('page discovery exclusions', () => {
       '\0virtual:cossack-pages',
     ) as string;
 
-    // One explicit import per page, layout and loading state, and nothing else.
     expect([...source.matchAll(/import\("([^"]+)"\)|from "([^"]+)"/g)].map(match => match[1] ?? match[2]).sort())
       .toEqual(['/src/pages/blog/index.ts', '/src/pages/blog/layout.ts', '/src/pages/blog/loading.ts']);
     expect(source).toMatch(/const pages = \{\s*"\/src\/pages\/blog\/index\.ts": \(\) => import\("\/src\/pages\/blog\/index\.ts"\),\s*\};/);
@@ -39,7 +38,6 @@ describe('page discovery exclusions', () => {
     for (const name of ['client', 'ssr']) {
       const source = (plugin.load as Function).call({ environment: { name } }, '\0virtual:cossack-page-files') as string;
       expect(source).not.toMatch(/\bimport\b/);
-      // Route keys, as in the pages registry: a plugin's page is keyed where it answers.
       expect(source).toBe('export default ["/src/pages/(site)/search/index.ts","/src/pages/(site)/shop/index.ts","/src/pages/blog/index.ts"];\n');
     }
   });

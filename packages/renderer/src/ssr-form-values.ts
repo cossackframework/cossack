@@ -2,7 +2,6 @@ import { parseFragment, type DefaultTreeAdapterTypes as Tree } from 'parse5';
 
 const escapeText = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** Convert temporary property attributes without reserializing authored markup or hydration markers. */
 export const serializeFormValues = (source: string): string => {
   if (!source.includes(' .value=')) return source;
   const root = parseFragment(source, { sourceCodeLocationInfo: true });
@@ -22,8 +21,7 @@ export const serializeFormValues = (source: string): string => {
         const native = node.namespaceURI === 'http://www.w3.org/1999/xhtml';
         if (native && node.tagName === 'textarea' && location?.startTag) {
           edits.push({ start: attrLocation.startOffset, end: attrLocation.endOffset, text: '' });
-          // The HTML parser discards one initial LF in textarea text. Emit a
-          // second LF so the parsed native value retains the requested first LF.
+          // The parser drops the first newline in `<textarea>`.
           const text = escapeText(prop.value);
           edits.push({ start: location.startTag.endOffset, end: location.endTag?.startOffset ?? location.endOffset,
             text: (text.startsWith('\n') ? '\n' : '') + text });
@@ -46,7 +44,6 @@ export const serializeFormValues = (source: string): string => {
           };
           node.childNodes.forEach(selectOption);
         } else {
-          // Property values override a static default value attribute.
           const defaultValue = location?.attrs?.value;
           if (defaultValue) edits.push({ start: defaultValue.startOffset, end: defaultValue.endOffset, text: '' });
           edits.push({ start: attrLocation.startOffset, end: attrLocation.startOffset + '.value'.length, text: 'value' });
@@ -57,8 +54,6 @@ export const serializeFormValues = (source: string): string => {
     if ('childNodes' in node) node.childNodes.forEach(visit);
   };
   visit(root);
-  // Apply edits in one linear pass; re-slicing the whole document per edit is
-  // quadratic once this runs over a full page.
   edits.sort((a, b) => a.start - b.start || a.end - b.end);
   let output = '';
   let cursor = 0;

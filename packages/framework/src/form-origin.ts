@@ -1,17 +1,9 @@
 import type { Context, Handler } from 'hono';
 
-/**
- * Whether a request comes from the application's own pages. `Sec-Fetch-Site: same-origin` (or
- * `none`) decides alone: a same-origin form post under `Referrer-Policy: no-referrer` carries
- * `Origin: null`, so comparing `Origin` would refuse every form. `cross-site` is refused. For
- * `same-site` (a subdomain) or no `Sec-Fetch-Site` (older browsers, scripts), a present
- * `Origin` must be the request's own, or its https form behind a TLS-terminating proxy that
- * sets `X-Forwarded-Proto: https`.
- */
+/** With `Referrer-Policy: no-referrer`, a form on the same origin sends `Origin: null`. */
 export function isSameOriginRequest(request: Request): boolean {
   const site = request.headers.get('sec-fetch-site')?.toLowerCase();
   if (site === 'same-origin' || site === 'none') return true;
-  // Another origin of the same site (a subdomain) must still name this origin.
   if (site !== undefined && site !== 'same-site') return false;
   const origin = request.headers.get('origin');
   if (origin === null) return true;
@@ -21,17 +13,13 @@ export function isSameOriginRequest(request: Request): boolean {
   return request.headers.get('x-forwarded-proto')?.toLowerCase() === 'https' && origin === `https://${url.host}`;
 }
 
-/** Content types a cross-site page can post without a CORS preflight: an HTML form's, or none. */
+/** Content types that another site can post without a CORS preflight. */
 function isSimpleBody(request: Request): boolean {
   const type = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
   return !type || type === 'application/x-www-form-urlencoded' || type === 'multipart/form-data' || type === 'text/plain';
 }
 
-/**
- * A page's `post()` refuses a form post from another site with 403
- * `COSSACK_CROSS_SITE_REQUEST`. Other methods and JSON bodies need a CORS preflight, which the
- * CORS settings decide. `@Page({ allowCrossSiteForms: true })` turns the check off.
- */
+/** Refuses forms from other sites. `@Page({ allowCrossSiteForms: true })` turns this off. */
 export function refuseCrossSiteForms(handler: Handler): Handler {
   return async (c: Context, next) => {
     if (c.req.method === 'POST' && isSimpleBody(c.req.raw) && !isSameOriginRequest(c.req.raw)) {

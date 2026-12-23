@@ -1,6 +1,5 @@
 import { decodePendingWrite, encodePendingWrite, pagePendingWrites, PendingWriteConflictError, samePendingWrite, type PendingCursor, type PendingListOptions, type PendingWrite, type PendingWriteStore } from './pending';
 
-/** Structural Durable Object types, so the package does not need Workers ambient types. */
 interface DurableObjectStorageLike {
     get<T>(key: string): Promise<T | undefined>;
     put<T>(key: string, value: T): Promise<void>;
@@ -17,13 +16,10 @@ export interface DurableObjectNamespaceLike {
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 const PREFIX = 'pending:';
-/** Where `/list` sets aside entries that do not decode, for an operator to inspect. */
+/** list() moves entries it cannot read to this prefix. */
 const CORRUPT_PREFIX = 'corrupt:';
 
-/**
- * Durable Object that holds pending RomeDB writes. Export it from the Worker entry and bind it,
- * for example as `ROMEDB_PENDING`. Storage writes are durable before the response returns.
- */
+/** Durable Object for pending RomeDB writes. Export it from the Worker entry and add a binding. */
 export class RomeDBPendingWrites {
     readonly #storage: DurableObjectStorageLike;
 
@@ -45,7 +41,6 @@ export class RomeDBPendingWrites {
                 for (const [key, stored] of entries) {
                     try { decoded.push(decodePendingWrite(stored)); }
                     catch {
-                        // One bad entry must not fail the whole list: move it out of the way.
                         const id = key.slice(PREFIX.length);
                         await this.#storage.transaction(async txn => {
                             await txn.put(CORRUPT_PREFIX + id, stored);
@@ -85,17 +80,9 @@ export class RomeDBPendingWrites {
     }
 }
 
-/**
- * Objects a store spreads its writes across by request ID. Fixed: `get` and `delete` find a write
- * by hashing over this count and `list` reads exactly these objects, so changing it would strand
- * every saved write in an object no longer read.
- */
+/** Do not change this number: writes in the objects left out are never read again. */
 const SHARDS = 4;
 
-/**
- * Pending write store backed by {@link RomeDBPendingWrites}. Writes spread across a fixed number
- * of objects by request ID; `list` reads every one.
- */
 export class DurableObjectPendingWriteStore implements PendingWriteStore {
     readonly durability = 'durable' as const;
     readonly #namespace: DurableObjectNamespaceLike;
@@ -141,7 +128,6 @@ export class DurableObjectPendingWriteStore implements PendingWriteStore {
         return pagePendingWrites(writes, { limit });
     }
 
-    /** IDs the latest `list` found undecodable and set aside under `corrupt:` in their object. */
     unreadable(): readonly string[] {
         return this.#unreadable;
     }

@@ -1,15 +1,13 @@
 import { PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/renderer';
 import type { GlobalAttributes, ControlEvent } from '../native-attributes';
 
-/** Attributes and events belong to the native dialog. Modal state belongs to the controller. */
 export type DialogControlProps = Omit<GlobalAttributes<HTMLDialogElement>, 'role' | 'aria-modal' | 'tabindex'> & {
-    /** Controlled state. Accept onOpenChange(false) by setting this false, or the dialog reopens. */
+    /** Set it to false in onOpenChange, or the dialog opens again. */
     open?: boolean;
-    /** Initial uncontrolled state. SSR dialogs stay closed until client connection. */
     defaultOpen?: boolean;
     closeOnBackdrop?: boolean;
     closeOnEscape?: boolean;
-    /** Proposes closing after a user/native dismissal, with the native close event. Prop-driven closing and cleanup do not call this. */
+    /** Called when the user closes the dialog, not when you do. */
     onOpenChange?: (open: boolean, event: ControlEvent<HTMLDialogElement>) => unknown;
 };
 type Listener<E extends Event> = ((event: E) => unknown) | PreventDefaultResult | null | typeof nothing | undefined;
@@ -22,17 +20,14 @@ function compose<E extends Event>(own: (event: E) => void, supplied: Listener<E>
     return supplied instanceof PreventDefaultResult ? preventDefault(listener, { novalidate: supplied.novalidate }) : listener;
 }
 
-/** True where the browser implements `<dialog closedby>`; false on the server. */
 function supportsClosedBy() {
     return typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
 }
 
 export type DialogControllerOptions = {
-    /** The dialog box is the visible panel, so the browser's light dismiss (`closedby="any"`) can test backdrop clicks. */
     nativeLightDismiss?: boolean;
 };
 
-/** Native top-layer and focus behavior shared by Modal, Sheet and Drawer. */
 export class DialogController {
     private element?: HTMLDialogElement;
     private initialOpen?: boolean;
@@ -42,18 +37,13 @@ export class DialogController {
     private pointerOutside = false;
     constructor(private read: () => DialogControlProps, private update: () => Promise<unknown>, private options: DialogControllerOptions = {}) {}
 
-    /**
-     * The `closedby` attribute for the dialog. `none` makes closeOnEscape={false} hold for repeated Esc presses and
-     * the back gesture; the cancel guard still covers browsers without `closedby`. Light dismiss also runs the cancel
-     * step, so a dialog that closes on backdrop but not on Esc keeps `none` and the script backdrop test.
-     */
+    /** `none` also blocks the back gesture and repeated Esc presses, which the cancel event does not. */
     closedBy(): 'any' | 'none' | undefined {
         const props = this.read();
         if (props.closeOnEscape === false) return 'none';
         if (this.options.nativeLightDismiss && props.closeOnBackdrop !== false) return 'any';
         return undefined;
     }
-    /** The script backdrop test runs where the browser does not light-dismiss this dialog. */
     private scriptLightDismiss() {
         return this.read().closeOnBackdrop !== false && !(this.closedBy() === 'any' && supportsClosedBy());
     }
@@ -64,7 +54,6 @@ export class DialogController {
         const generation = this.generation;
         queueMicrotask(() => { if (generation === this.generation && element === this.element) this.sync(); });
     }
-    /** Shows or closes the element to match the open state. */
     sync() {
         const element = this.element;
         if (!element?.isConnected) return;
@@ -78,7 +67,6 @@ export class DialogController {
             element.close();
         }
     }
-    /** Explicit dismissal, including Drawer close controls. */
     close() { if (this.element?.open) this.element.close(); }
     private outside(event: MouseEvent) {
         const element = this.element, panel = element?.querySelector<HTMLElement>('[data-dialog-panel]');
@@ -94,7 +82,7 @@ export class DialogController {
             if (element !== this.element) return;
             const controlledClose = this.programmaticCloses > 0;
             if (controlledClose) this.programmaticCloses--;
-            // A queued close from an older session must not close a newly reopened dialog.
+            // The close event comes late, so the dialog can be open again.
             const stale = element.open;
             if (!stale) this.localOpen = false;
             const generation = this.generation;

@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// Mock nodemailer so the unit test doesn't open a real SMTP connection.
-// We intercept `createTransport` and capture the options + returned sendMail.
 const mockSendMail = vi.fn();
 vi.mock('nodemailer', () => ({
     default: {
@@ -10,7 +8,6 @@ vi.mock('nodemailer', () => ({
     createTransport: vi.fn(() => ({ sendMail: mockSendMail })),
 }));
 
-// Import AFTER the mock is registered.
 const { createNodeEmailSender } = await import('../src/email');
 
 describe('createNodeEmailSender', () => {
@@ -69,7 +66,6 @@ describe('createNodeEmailSender', () => {
             html: '<p>h</p>',
             text: 't',
         });
-        // explicit from on the message wins over the configured default
         expect(arg.from).toBe('src@example.com');
     });
 

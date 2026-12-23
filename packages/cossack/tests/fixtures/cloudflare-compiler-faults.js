@@ -7,11 +7,8 @@ import { expect } from 'vitest';
 const PRIVATE = 'PRIVATE_COMPILER_SECRET_8672';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** A real malformed authored page compiled by Vite's Cloudflare environment. */
 export async function verifyCloudflareCompilerFaults(root, { allowedPaths = [] } = {}) {
   const filename = path.join(root, 'src/pages/compiler-fault.ts');
-  // Match an editor's atomic save. A truncate/write exposes an empty page to
-  // the route watcher and tests a different failure than malformed source.
   const savePage = async source => {
     const temporary = filename + '.tmp';
     await fs.writeFile(temporary, source);
@@ -77,7 +74,6 @@ process.on('message',async()=>{await server.close();process.exit(0);});
     expect(body).not.toContain(filename);
     await expect.poll(()=>output,{timeout:10000}).toContain('compiler-fault.ts');
     expect(output).toMatch(/(Unexpected|Expression expected|Parse error|Expected|Transform failed)/i);
-    // Trusted developer compiler diagnostics intentionally retain the authored source.
     expect(output.replace(/\u001b\[[0-9;]*m/g,'')).toContain(PRIVATE);
     await savePage(valid);
     await expect.poll(async()=>{

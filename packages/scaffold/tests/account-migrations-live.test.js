@@ -1,6 +1,3 @@
-// The account migrations on real engines. SQLite always runs; PostgreSQL and MySQL run when
-// COSSACK_TEST_POSTGRES_URL and COSSACK_TEST_MYSQL_URL name disposable databases, which
-// `pnpm test:databases` sets (docs/testing.md).
 import { describe, expect, it } from 'vitest';
 import { transformSync } from 'esbuild';
 import * as database from '../../database/src/index.ts';
@@ -23,7 +20,6 @@ async function migrations() {
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Every JSON column of the account tables, as `table.column`. */
 const JSON_COLUMNS = ['api_tokens.meta', 'oauth_accounts.meta', 'passkeys.transports', 'roles.meta', 'roles.permissions', 'sessions.data',
   'sessions.meta', 'tenant_domains.meta', 'tenant_members.meta', 'tenants.meta', 'user_security.recovery', 'users.meta'];
 const TABLES = [...new Set(JSON_COLUMNS.map(name => name.split('.')[0]))];
@@ -46,7 +42,6 @@ describe.each(targets)('account migrations on $name', target => {
     try {
       await orm.run(async () => {
         const runner = new database.MigrationRunner(orm, all);
-        // A run that stopped half way leaves tables behind: start from none.
         if ((await runner.status()).some(row => row.state !== 'pending')) await runner.down({ count: all.length });
         expect((await runner.up()).length).toBe(all.length);
         expect(await target.types(orm)).toEqual(Object.fromEntries(JSON_COLUMNS.map(name => [name, target.json])));
@@ -54,14 +49,12 @@ describe.each(targets)('account migrations on $name', target => {
         const row = (await orm.executeFragment(sql.unsafe("SELECT meta, status, network_admin FROM users WHERE id = 'u1'"), 'select')).rows[0];
         expect(typeof row.meta === 'string' ? JSON.parse(row.meta) : row.meta).toEqual({ plan: 'pro', seats: 3 });
         expect(row.status).toBe('active');
-        // The sign-in code finds its rows by comparing JSON: a session by its purpose, recovery codes by the list read.
         const found = async value => (await orm.executeFragment(sql.fragment`SELECT id FROM users WHERE meta = ${value}`, 'select')).rows.length;
         expect(await found(sql.json({ plan: 'pro', seats: 3 }))).toBe(1);
         expect(await found(sql.json({ plan: 'free', seats: 3 }))).toBe(0);
         await orm.executeFragment(sql.fragment`INSERT INTO roles (id, name, permissions, created_at) VALUES (${'r1'}, ${'editor'}, ${sql.json(['posts.read', 'posts.write'])}, ${'2026-01-01T00:00:00.000Z'})`, 'insert');
         const swapped = await orm.executeFragment(sql.fragment`UPDATE roles SET permissions = ${sql.json(['posts.read'])} WHERE id = ${'r1'} AND permissions = ${sql.json(['posts.read', 'posts.write'])}`, 'update');
         expect(swapped.meta.rowsAffected).toBe(1);
-        // A session's purpose is its `kind`, so the project's own `meta` does not hide it from the sign-in code.
         await orm.executeFragment(sql.fragment`INSERT INTO sessions (id, user_id, kind, meta, expires_at) VALUES (${'s1'}, ${'u1'}, ${'auth'}, ${sql.json({ device: 'ipad' })}, ${'2099-01-01T00:00:00.000Z'})`, 'insert');
         await orm.executeFragment(sql.fragment`INSERT INTO sessions (id, user_id, kind, expires_at) VALUES (${'s2'}, ${'u1'}, ${'password_reset'}, ${'2099-01-01T00:00:00.000Z'})`, 'insert');
         expect((await orm.executeFragment(sql.fragment`DELETE FROM sessions WHERE user_id = ${'u1'} AND kind = ${'auth'}`, 'delete')).meta.rowsAffected).toBe(1);

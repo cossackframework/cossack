@@ -15,7 +15,6 @@ const declaredIdentifier = (value: unknown): value is string =>
 const environmentIdentifier = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(value);
 
-/** Log only fixed codes and safe declaration identities; exception contents stay private. */
 export function logConfigRequirementFailure(error: unknown): boolean {
   try {
     if (!isConfigRequirementError(error)) return false;

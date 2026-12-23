@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// A controlled parent applies a proposed value in a later render. Two edits made before
-// that render must build on each other, not on the stale value prop.
 import { afterEach, expect, it, vi } from 'vitest';
 import { component, html, render, type TemplateResult } from '@cossackframework/renderer';
 import { Tabs, type TabsProps } from '../src/components/Tabs';
@@ -130,7 +128,6 @@ it('Sidebar: a double click on the toggle proposes collapsed then expanded', () 
     expect(onCollapsedChange.mock.calls).toEqual([[true], [false]]);
 });
 
-// Components that compared edits with the stale prop instead of using the shared helper.
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 it('Resizable: arrow keys before the parent renders build on the pending size', async () => {

@@ -1,6 +1,5 @@
 import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '@cossackframework/database';
 
-/** A passkey (WebAuthn credential) of a user. The ID is the credential's own. */
 @Entity({ tableName: 'passkeys' })
 export class Passkey extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })
@@ -16,7 +15,6 @@ export class Passkey extends BaseEntity {
   @Column({ type: 'text', name: 'public_key' })
   declare publicKey: string;
 
-  /** The authenticator's signature counter; it only moves forward. */
   @Column({ type: 'integer', name: 'sign_count' })
   declare signCount: number;
 

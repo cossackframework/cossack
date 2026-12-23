@@ -205,7 +205,6 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
   const memberAgain = await connect({ worker: 'second', user: 'member', ip: '192.0.2.99' });
   expect(await memberAgain.call('limited')).toMatchObject({ type: 'error', code: 'COSSACK_RPC_RATE_LIMITED' });
 
-  // Custom keys see the socket's own header and original page route params.
   expect((await a.call('custom')).type).toBe('done');
   expect(await again.call('custom')).toMatchObject({ type: 'error', code: 'COSSACK_RPC_RATE_LIMITED' });
   const secondBucket = await connect({ bucket: 'two', user: 'second' });
@@ -215,7 +214,6 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
   expect(observations[1].value).toMatchObject({ user: 'second', bucket: 'two' });
   expect(member.inbox.filter(frame => frame.type === 'yield').at(-1).value.user).toBe('member');
 
-  // The actual HTTP limiter and native socket use one configured DO counter.
   const httpFirst = await server.getWorker('second').fetch(new URL('/http-limit', url), { method: 'POST', headers: { 'x-test-user': 'http-member' } });
   expect(httpFirst.status).toBe(200);
   const httpPeer = await connect({ user: 'http-member' });
@@ -267,8 +265,6 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
   expect((await member.call('inspect')).value.count).toBe(beforeSchema+1);
   const waiting=member.call('parsed',{payload:[{...raw,count:'16'}]});
   await vi.waitFor(async()=>expect(await(await server.fetch('/schema-status')).json()).toMatchObject({started:1,aborted:0}));
-  // The production client settles its own cancelled call. Native explicit
-  // cancel suppresses later result/error frames; it is not a server reply.
   waiting.cancel();
   await vi.waitFor(async()=>expect(await(await server.fetch('/schema-status')).json()).toMatchObject({started:1,aborted:1}));
   expect((await member.call('inspect')).value.count).toBe(beforeSchema+1);

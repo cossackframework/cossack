@@ -20,7 +20,6 @@ describe('the in-flight limit', () => {
         const all = ['a', 'b', 'c', 'd', 'e', 'a'].map(started);
         await new Promise(resolve => setTimeout(resolve, 5));
         expect([...running].sort()).toEqual(['a', 'b', 'c', 'd']);
-        // One of a's two calls ending leaves a in flight; b ending lets e in.
         releases.splice(0, 1)[0]!();
         await new Promise(resolve => setTimeout(resolve, 5));
         expect(running.has('e')).toBe(false);
@@ -39,7 +38,6 @@ describe('the in-flight limit', () => {
         let release!: () => void;
         const first = limit('a', () => new Promise<void>(resolve => { release = resolve; }));
         current = requests[1]!;
-        // Another request is not held up by the first one's plugin.
         await expect(limit('b', async () => 'ran')).resolves.toBe('ran');
         release();
         await first;
@@ -111,14 +109,12 @@ describe('the bridge', () => {
     it('lets repository calls act only as a principal the call carried, or as the plugin', async () => {
         const { value, seen } = context();
         await serveIsolatedCall(value, 'resource.get', ['desk/tickets', 't1', { principal: systemPrincipal('plugin:desk') }], []);
-        // Copied across the boundary, with keys in another order: still the same principal.
         await serveIsolatedCall(value, 'resource.list', ['desk/tickets', {}, { principal: { permissions: [], roles: ['editor'], id: 'u1', kind: 'user' } }], [user]);
         expect(seen).toEqual([['resource', 'desk/tickets'], ['get', 't1', { principal: systemPrincipal('plugin:desk') }], ['resource', 'desk/tickets'], ['list', {}, { principal: { permissions: [], roles: ['editor'], id: 'u1', kind: 'user' } }]]);
         for (const forged of [{ ...user, roles: ['administrator'] }, systemPrincipal('plugin:other'), systemPrincipal('outbox'), undefined]) {
             await expect(serveIsolatedCall(value, 'resource.get', ['desk/tickets', 't1', { principal: forged }], [user])).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         }
         await expect(serveIsolatedCall(value, 'resource.get', ['desk/tickets', 't1'], [user])).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        // A forged context where the method reads it, with the plugin's own appended after: refused, and nothing ran.
         const before = seen.length;
         const admin = { kind: 'user', id: 'root', roles: ['admin'], permissions: ['*'] };
         await expect(serveIsolatedCall(value, 'resource.get', ['desk/tickets', 't1', { principal: admin }, { principal: systemPrincipal('plugin:desk') }], [user])).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });

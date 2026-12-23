@@ -27,9 +27,7 @@ class CleanupFailure extends Cossack {
 registry.pages['/src/pages/items/[id].ts'] = { default: RenderFailure };
 registry.pages['/src/pages/cleanup.ts'] = { default: CleanupFailure };
 const { createApp } = await import('../src/router');
-// Production logs keep exceptions private; development adds the cause (last test).
 beforeEach(() => { vi.stubEnv('DEV', false); });
-/** A production page reads its client manifest through ASSETS. */
 const assets = { ASSETS: { fetch: async (request: Request) => new URL(request.url).pathname === '/cossack-manifest.json'
   ? Response.json({ 'src/client/entry-client.ts': { file: 'assets/entry.abc12345.js' } }) : new Response(null, { status: 404 }) } };
 afterEach(() => { factories.fail = false; policy.fail = false; policy.delay = false; vi.restoreAllMocks(); vi.unstubAllEnvs(); });
@@ -40,7 +38,6 @@ it('measures uncaught middleware failure from request-scope entry', async () => 
   expect(log.mock.calls[0][0].durationMs).toBeGreaterThanOrEqual(10);
 });
 it('correlates SSR failure with its authored template and excludes exception properties', async () => {
-  // The development error page shows the request ID and code; its log adds the cause on a line of its own.
   vi.stubEnv('DEV', true);
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   const response = await createApp().request('/items/PRIVATE_PATH_SENTINEL?token=PRIVATE_QUERY_SENTINEL', undefined, assets);

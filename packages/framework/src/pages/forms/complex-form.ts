@@ -10,17 +10,6 @@ import {
 import { component, html } from '@cossackframework/renderer';
 import { Button, Input } from '@cossackframework/ui';
 
-// This page demonstrates the full POST → redirect → GET pattern with:
-//   - typed + validated nested form data (`getFormData<T>()` + `storeRules<T>`)
-//   - auto-bound flash/old data — `@State({ flash })` / `@Store({ old })` pull
-//     flashed values and old input into state during bootstrap, so there's no
-//     `init()` boilerplate. (`getFormData()` uses an explicit public-input selection.)
-//   - NESTED validation errors — `hasError('address.city')` / `getError('address.city')`
-//     resolve nested fields by dot-path, matching the form's type shape.
-//
-// Flash data is signed-cookie-backed (stateless) and lives for exactly one
-// redirect. It requires an `APP_SECRET` env var. See /docs/session.md.
-
 interface AddressForm {
   street: string;
   city: string;
@@ -34,26 +23,19 @@ interface ComplexFormShape {
 
 @Page({ transport: 'http' })
 export default class ComplexForm extends Cossack {
-  // `flash: true` auto-binds `flashed('success')` during bootstrap.
   @State({ flash: true })
   success: string | undefined;
 
-  // Auto-binds the flashed `errors` object.
   @State({ flash: true })
   errors: NestedErrors<ComplexFormShape> | undefined;
 
-  // `old: true` auto-binds `old('name')`, falling back to '' when nothing was
-  // flashed.
   @State({ old: true })
   name: string = '';
 
-  // A @Store auto-binds the whole old-input object at once (`old('address')`).
   @Store({ old: true })
   address: AddressForm = { street: '', city: '', state: '' };
 
   async post() {
-    // Retain only these public fields for `old()`. Validation errors are flashed
-    // when invalid. Disable both categories with `{ flash: false }`.
     const { data, valid } = await this.c.getFormData<ComplexFormShape>({
       flash: { input: ['name', 'address.street', 'address.city', 'address.state'] },
       rules: storeRules<ComplexFormShape>({
@@ -67,7 +49,6 @@ export default class ComplexForm extends Cossack {
     });
 
     if (!valid) {
-      // errors + old input were auto-flashed above; just redirect back.
       return this.back();
     }
 

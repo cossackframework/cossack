@@ -1,14 +1,5 @@
-/**
- * Fail unless a release tag matches the workspace version.
- *
- * Usage:
- *   node scripts/verify-release-version.mjs <tag> [--root <dir>]
- *
- * The tag must be `X.Y.Z` or `vX.Y.Z` (existing release tags are bare, e.g.
- * `0.9.0`; prerelease suffixes such as `1.0.0-rc.1` are allowed). Its version
- * must equal the root package.json version and every packages/* package.json
- * version, so publish.yml never publishes a version nobody tagged.
- */
+/** Fails unless the tag matches the version of every package.
+Usage: node scripts/verify-release-version.mjs <tag> [--root <dir>] */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

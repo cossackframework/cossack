@@ -105,7 +105,7 @@ export class CellEditorSheet extends Cossack {
               data-testid="cell-editor-mode"
               aria-label="Value type or edit mode for ${activeColumn.name}"
               .value="${activeEditor.mode === 'null' ? 'null' : activeEditor.kind}"
-              @change="${(event: InputEvent) => this.props.onSelectionChange(
+              @change="${(event: Event) => this.props.onSelectionChange(
                 (event.target as HTMLSelectElement).value as CellSelection,
               )}"
             >
@@ -221,7 +221,7 @@ export class CellEditorSheet extends Cossack {
             <select
               class="h-10 w-full max-w-sm rounded-md border border-input bg-background px-3"
               .value="${activeEditor.kind === 'boolean' ? activeEditor.value : ''}"
-              @change="${(event: InputEvent) => this.props.onValueChange(
+              @change="${(event: Event) => this.props.onValueChange(
                 (event.target as HTMLSelectElement).value,
               )}"
             >

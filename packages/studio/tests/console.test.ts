@@ -56,8 +56,7 @@ describe('SQL console', () => {
       'CREATE TABLE a AS WITH RECURSIVE n(id) AS (SELECT 1 UNION ALL SELECT id + 1 FROM n WHERE id < 1500) SELECT id, id * 2 AS x FROM n',
     );
     await local.execute('CREATE TABLE b AS SELECT id, id % 3 AS y FROM a');
-    // MySQL rejects a derived table that repeats a column name; the bound must
-    // not depend on one.
+    // MySQL rejects a derived table that repeats a column name.
     const mysql = new FakeConnection({ provider: 'mysql', label: 'app', remote: false }, () => ({}));
     mysql.execute = async (sql: string) => {
       mysql.queries.push(sql);

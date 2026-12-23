@@ -34,10 +34,18 @@ export function meta(
   };
 }
 
-/**
- * MySQL does not prepare SAVEPOINT statements. Framework-owned savepoint
- * control has no parameters and must use the text protocol (`query()`).
- */
+/** True for `WITH … INSERT`, `UPDATE` or `DELETE`, which reads no rows without `RETURNING`. */
+export function withWrites(text: string): boolean {
+  return /^\s*WITH\b/i.test(text) &&
+    /\b(?:INSERT|REPLACE\s+INTO|UPDATE|DELETE)\b/i.test(text.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`|--[^\n]*|\/\*[\s\S]*?\*\//g, " "));
+}
+
+/** Keeps the error of the transaction when the rollback fails too, such as on a lost connection. */
+export async function rollback(run: () => unknown): Promise<boolean> {
+  try { await run(); return true; } catch { return false; }
+}
+
+/** MySQL cannot prepare SAVEPOINT statements, so they use `query()`. */
 export function isMySQLSavepointControl(query: { readonly text: string; readonly parameters: readonly unknown[] }): boolean {
   return query.parameters.length === 0 &&
     /^\s*(?:SAVEPOINT|RELEASE\s+SAVEPOINT|ROLLBACK\s+TO\s+SAVEPOINT)\b/i.test(query.text);
@@ -52,13 +60,7 @@ export interface PostgresTypes {
 const POSTGRES_DATE = 1082;
 const POSTGRES_TIMESTAMP = 1114;
 
-/**
- * node-postgres parses DATE and TIMESTAMP (without time zone) into Dates in the
- * process time zone. The ORM reads offset-less values as UTC, so a `date` column
- * holding 2026-01-02 must not come back as 2026-01-01T17:00Z in UTC+7. Other
- * types, and values outside the plain form (such as `infinity`), keep the
- * node-postgres parsers.
- */
+/** node-postgres reads DATE and TIMESTAMP in the local time zone. The ORM reads them as UTC. */
 export function postgresTypes(fallback: PostgresTypes): PostgresTypes {
   return {
     getTypeParser(oid, format = "text") {

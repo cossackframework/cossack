@@ -179,7 +179,6 @@ describe('SSE optimistic snapshot ordering', () => {
         });
 
         it('keeps the final state when its own publication precedes the yield frame (browser order)', async () => {
-            // Observed in workerd dev: SSE c1 -> yield c1 (deduped) -> done c2 -> SSE c2 (deduped).
             const f = plainFixture(); const call = f.target.stream(); const id = f.requests[0].id;
             const reply = f.stream(0, [['yield', 1, 1], ['done', 2, 2]]);
             const values = drain(call);

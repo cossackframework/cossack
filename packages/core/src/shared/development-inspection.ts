@@ -1,4 +1,4 @@
-/** Passive development snapshots. Framework-owned providers never call authored getters/loaders. */
+/** Development only. Inspection must not run application getters. */
 export type DevelopmentValue =
     | { type: 'null' | 'undefined' | 'omitted' | 'redacted' | 'unsupported' | 'accessor' | 'truncated' | 'cycle' | 'hole' }
     | { type: 'string'; value: string }
@@ -40,11 +40,9 @@ export const developmentData = (object: object | undefined, key: string): any =>
 const sensitive = /secret|token|password|credential|private.?key|api.?key|authorization|cookie/i;
 export const developmentName = (name: unknown): string => typeof name === 'string' && /^[A-Za-z_$][\w$]{0,127}$/.test(name) ? name : '[omitted]';
 
-/** @internal Registered once by framework constructors, held weakly. */
 export function registerDevelopmentInspector(component: object, reader: (fields: ReadonlySet<string>) => DevelopmentComponentDetails): void {
     if (import.meta.env?.DEV) readers.set(component, reader);
 }
-/** @internal The caller owns the capture/session guard. */
 export function inspectDevelopmentComponent(component: object, componentId: number, options: DevelopmentInspectionOptions = {}): DevelopmentComponentSnapshot {
     const capturedAt = Date.now();
     const fields = options.state ?? [];
@@ -56,7 +54,6 @@ export function inspectDevelopmentComponent(component: object, componentId: numb
     try { return { capturedAt, componentId, status: 'available', details: read(new Set(fields)) }; }
     catch { return { capturedAt, componentId, status: 'unavailable' }; }
 }
-/** @internal Never resolves or instantiates services. */
 export function registerDevelopmentScope(scope: object, reader: () => Omit<DevelopmentScopeSnapshot, 'scopeId' | 'parentId'> & { parent?: object }): void {
     if (import.meta.env?.DEV) scopes.set(scope, reader);
 }
@@ -72,7 +69,6 @@ export function inspectDevelopmentScopes(scope?: object): DevelopmentComponentDe
     return { entries, truncated: !!scope };
 }
 
-/** One bounded value budget per component snapshot, including all selected fields. */
 export function developmentValueReader() {
     let remaining = 256;
     const ancestors = new WeakSet<object>();

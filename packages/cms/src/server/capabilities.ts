@@ -1,10 +1,3 @@
-/**
- * What a plugin may do beyond its data: library files it owns, email as the site, jobs queued
- * for later (the clock's too, through the manifest's `schedules`), the site's members, a cache
- * namespace and the bindings it names. Each member checks the plugin's grant on every call and
- * throws `CMS_FORBIDDEN` when it is not held or `CMS_UNAVAILABLE` when the plugin is inactive
- * or the site lacks the service. See `specs/cms-plugin-capabilities.md`.
- */
 import { CmsError } from '../errors';
 import type { PluginJobEvent } from '../hooks';
 import { RESERVED_PLUGIN_NAMES, type CmsPluginManifest } from '../manifest';
@@ -19,47 +12,33 @@ import type { AiProvider, AiRequest } from './ai';
 import type { Checkout, CheckoutInput, PaymentsProvider } from './payments';
 
 export interface PluginFiles {
-    /** Store a file the plugin owns in the media library; a stream needs its `size`. */
+    /** A stream needs `size`. */
     upload(file: { name: string; contentType: string; size?: number; body: ReadableStream<Uint8Array> | Uint8Array | string } & FileMetadata): Promise<CmsFile>;
-    /** Any library file. */
     get(id: string): Promise<CmsFile | null>;
-    /** The plugin's own files. */
     list(options?: { kind?: MediaKind; search?: string; limit?: number; offset?: number }): Promise<{ items: CmsFile[]; total: number }>;
-    /** Any library file's bytes. */
     open(id: string): Promise<{ file: CmsFile; body: ReadableStream<Uint8Array> } | null>;
-    /** Title, alt, caption and description of one of the plugin's files. */
     update(id: string, patch: FileMetadata): Promise<CmsFile>;
-    /** Delete one of the plugin's files. */
     delete(id: string): Promise<void>;
-    /** The file's public address. */
     url(file: { readonly id: string; readonly name: string }): string;
 }
 
 export interface PluginMail {
-    /** Send one email from the site's sender: the text, and the HTML the site's layout makes from it (Settings → Email). */
     send(message: { to: string; subject: string; text: string; replyTo?: string }): Promise<void>;
 }
 
 export interface PluginJobContext {
-    /** The system principal `plugin:<name>`, for the plugin's repositories. */
     readonly principal: Principal;
-    /** The occurrence a schedule queued, or null for a job the plugin queued. */
     readonly scheduledAt: number | null;
     readonly signal?: AbortSignal;
 }
 export type PluginJobHandler<P = unknown> = (payload: P, context: PluginJobContext) => unknown;
 
 export interface PluginJobs {
-    /** Name a handler at `register()`; the manifest's `schedules` run the handler of their name. */
     handle<P = unknown>(name: string, handler: PluginJobHandler<P>): void;
-    /**
-     * Queue a job for now, `at` a time or after `delayMs`. With a `key`, the same key queues once
-     * and later calls return false. The payload is JSON up to 64 KB.
-     */
+    /** A `key` queues once, and later calls return false. The payload is JSON up to 64 KB. */
     enqueue(name: string, payload?: unknown, options?: { at?: number; delayMs?: number; key?: string }): Promise<boolean>;
 }
 
-/** A member as a plugin sees it: no permissions, no account kind, only the plugin's own meta. */
 export interface PluginUser {
     readonly id: string;
     readonly email: string;
@@ -69,7 +48,6 @@ export interface PluginUser {
     readonly status: 'active' | 'disabled';
     readonly roles: readonly string[];
     readonly createdAt: number;
-    /** What the plugin stored with `setMeta`, or null. */
     readonly meta: unknown;
 }
 
@@ -77,34 +55,28 @@ export interface PluginUsers {
     get(id: string): Promise<PluginUser | null>;
     findByEmail(email: string): Promise<PluginUser | null>;
     list(options?: { search?: string; role?: string; limit?: number; offset?: number }): Promise<{ items: PluginUser[]; total: number }>;
-    /** Create a member. Roles must be assignable: every permission of theirs is the plugin's own (`<plugin>:…` or `<plugin>/…`), or they have none. */
+    /** A role is allowed only when all its permissions belong to the plugin. */
     create(input: { email: string; name: string; password?: string; roles?: readonly string[] }): Promise<PluginUser>;
-    /** Store a JSON value with the member under the plugin's own key; null removes it. */
     setMeta(id: string, value: unknown): Promise<boolean>;
 }
 
 export interface PluginCache {
     get<T = unknown>(key: string): Promise<T | undefined>;
-    /** Store a value for `ttlMs` milliseconds, or until deleted. */
     set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void>;
     delete(key: string): Promise<void>;
     remember<T>(key: string, ttlMs: number, compute: () => Promise<T>): Promise<T>;
 }
 
 export interface PluginAi {
-    /** The application's model answers the prompt; `CMS_UNAVAILABLE` when the application has no provider. */
     complete(request: AiRequest): Promise<string>;
 }
 
 export interface PluginPayments {
-    /** Start a checkout with the application's provider; the result arrives as a `cms.payment.event` action. */
     checkout(input: CheckoutInput): Promise<Checkout>;
-    /** The provider's name, or null when the application has none. */
     readonly provider: string | null;
 }
 
 export interface PluginSecrets {
-    /** The binding's value, or undefined when the application has none. The name must be in `permissions.secrets`. */
     get(name: string): Promise<string | undefined>;
 }
 
@@ -117,17 +89,13 @@ export interface PluginCapabilities {
     readonly secrets: PluginSecrets;
     readonly ai: PluginAi;
     readonly payments: PluginPayments;
-    /** Run the plugin's handler for one of its job events; throws so the outbox retries. */
     runJob(event: PluginJobEvent, context: { signal?: AbortSignal }): Promise<void>;
 }
 
-/** What the host lends the capabilities. */
 export interface CapabilityHost {
     readonly name: string;
     readonly manifest: CmsPluginManifest;
-    /** Throws unless the plugin is active and holds the grant. */
     allowed(grant: string, what: string): Promise<void>;
-    /** An isolated plugin's job handlers, in its Worker: any job name is passed on to it. */
     readonly jobRunner?: (name: string, payload: unknown, context: PluginJobContext) => Promise<unknown>;
     readonly files: FileService | null;
     readonly mail: CmsMailer | null;
@@ -139,7 +107,6 @@ export interface CapabilityHost {
     readonly ai: AiProvider | null;
     readonly payments: PaymentsProvider | null;
     readonly now: () => number;
-    /** An outbox row was added: dispatch after the request. */
     readonly queued: () => void;
 }
 
@@ -149,10 +116,8 @@ const JOB_KEY = /^[\x21-\x7e]{1,120}$/;
 const CACHE_KEY = /^[\x21-\x7e]{1,150}$/;
 const MAX_PAYLOAD = 64 * 1024;
 const MAX_TEXT = 100 * 1024;
-/** A job runs within a year. */
 const MAX_DELAY = 366 * 24 * 60 * 60_000;
 
-/** The user meta key a plugin's values live under: a system key (`_` and up to 40 characters). */
 export function pluginMetaKey(plugin: string): string {
     const safe = plugin.replace(/-/g, '_');
     if (safe.length <= 37) return `_p_${safe}`;
@@ -225,7 +190,6 @@ export function pluginCapabilities(host: CapabilityHost): PluginCapabilities {
         },
         enqueue: async (jobName, payload = null, options = {}) => {
             await host.allowed('capability:jobs', 'jobs');
-            // An isolated plugin checked its own handlers before asking.
             const known = typeof jobName === 'string' && (handlers.has(jobName) || (host.jobRunner !== undefined && JOB_NAME.test(jobName)));
             if (!known) throw new CmsError('CMS_NOT_FOUND', `Plugin ${name} has no handler for job ${String(jobName)}.`);
             const json = JSON.stringify(payload ?? null);
@@ -255,7 +219,6 @@ export function pluginCapabilities(host: CapabilityHost): PluginCapabilities {
     });
     const assignable = async (): Promise<Set<string>> => {
         const roles = await host.users.roles({ limit: 100 });
-        // A reserved name never owns permissions: the manifest check refuses it, and this does not rely on that.
         const own = (permission: string) => !RESERVED_PLUGIN_NAMES.has(name) && (permission.startsWith(`${name}:`) || permission.startsWith(`${name}/`));
         return new Set(roles.filter(role => role.permissions.every(own)).map(role => role.id));
     };
@@ -321,7 +284,6 @@ export function pluginCapabilities(host: CapabilityHost): PluginCapabilities {
     };
 
     const runJob = async (event: PluginJobEvent, context: { signal?: AbortSignal }): Promise<void> => {
-        // Inactive or revoked: the outbox retries and gives up in its own time.
         await host.allowed('capability:jobs', 'jobs');
         const runner = host.jobRunner;
         const handler = handlers.get(event.name) ?? (runner ? ((payload: unknown, context: PluginJobContext) => runner(event.name, payload, context)) : undefined);

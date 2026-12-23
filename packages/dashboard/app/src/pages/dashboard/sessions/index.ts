@@ -48,7 +48,7 @@ export default class SessionsPage extends Cossack {
             const result = await authSessions.rotate(getCookie(this.c, authSessions.cookieName) ?? '', this.c);
             if (!result) { this.error = 'Could not rotate session. Try again.'; return; }
             result.headers.forEach((value, key) => this.c.header(key, value));
-            // Refresh with the replacement cookie before listing current sessions.
+            // Reload, so the list uses the new cookie.
             this.redirect('/dashboard/sessions');
         } catch {
             this.error = 'Could not rotate session. Try again.';
@@ -71,8 +71,6 @@ export default class SessionsPage extends Cossack {
         this.error = '';
         try {
             await revokeAllUserSessions(this.c);
-            // Revoking the current session too — clear its cookie (mirror of
-            // logout) and bounce to the login page.
             expiredSessionCookie().forEach((value, key) => this.c.header(key, value));
             this.redirect(config('auth.redirectAfterLogout'));
         } catch {

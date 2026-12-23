@@ -1,209 +1,51 @@
-# Layout-Scoped Services / Dependency Injection
+# Layout-Scoped Services
 
-This document describes dependency injection (DI) when layouts own services.
+User guide: [services](../docs/services.md).
 
-## Public API
+A layout declares services in `@Page({ services: [...] })` and owns their lifetime. `@Inject(ServiceClass)` resolves on first read from the nearest layout up. A page cannot own services: `cossack check routes` reports `COSSACK_PAGE_SERVICES_UNSUPPORTED`.
 
-```ts
-@Service()
-class DashboardService extends CossackService {
-  @State() count = 0;
+## Scopes
 
-  @Server()
-  increment() { this.count++; }
-}
+`ServiceScope` is a tree. A fresh root scope exists for each SSR request, SSG render and RPC request. The browser has one root scope, and layout scopes live as long as the layout stays on the route stack.
 
-@Page({ services: [DashboardService] })
-class DashboardLayout extends Cossack {}
+- An inner declaration of the same class hides the outer one.
+- A service that no layout declares is an error for `@Inject`, with the scope chain in the message. A duplicate entry, or one without `@Service()`, is an error too.
+- Constructor injection first looks for a layout declaration, then falls back to the global `DIContainer`. A global singleton lives for the whole isolate and is shared by all requests, so it must not hold request or user state. An undeclared singleton with `@State` or `@Store` throws.
 
-class DashboardChild extends Cossack {
-  @Inject(DashboardService)
-  private dashboard!: DashboardService;
-}
-```
+## Disposal
 
-`PageOptions.services` declares DI ownership on layouts. Pages use the nearest
-layout scope. Putting `services` on a page does not create an owner.
-`cossack check routes` reports `COSSACK_PAGE_SERVICES_UNSUPPORTED` for these
-ignored declarations. Move them to an ancestor layout. `PageOptions.providers` maps
-transport providers for WebSocket and Durable Object state. It does not declare
-DI ownership.
+- `dispose()` and `destroy()` start cleanup and do not wait. `disposeAsync()` and `destroyAsync()` wait and report failures together. `onDispose()` runs once, and one failing hook does not stop the others.
+- SSR and RPC wait for cleanup. A streamed or native response keeps the scope until it ends.
+- SSG fails the render when cleanup fails.
 
-`@Inject(ServiceClass)` injects a read-only property when code first reads it.
-This happens after the renderer gives the component a parent. If no layout
-declares the service, Cossack throws an error that names the requested service
-and the requesting component, prints the active scope chain innermost-first
-with the services each layout declares, and suggests the
-`@Page({ services: [...] })` fix on the owning layout. `describeScopeChain()`
-on a scope exposes the same ancestry for inspection without failing.
+## State
 
-`CossackService` exposes these protected request facilities:
+A layout serializes its services as `services: { "<slot>": state }` beside its `public` state. The slot is the index in the declaration, because class names differ between the minified client and the server. Only `@State` and `@Store` fields hydrate. Unknown keys are ignored.
 
-- `c`: the current Hono request context.
-- `user`: the authenticated user, when present.
-- `env`: the current runtime bindings.
-- `redirect(url, status?)`: a server redirect response.
+A change notifies every component that injected the instance. When navigation keeps a layout, its live services stay, and the new page's SSR state for them is ignored.
 
-## Scope hierarchy and lifetime
+## RPC
 
-`ServiceScope` forms a tree with parent and child scopes. Each layout gets a
-child scope and owns the services in its `services` list. Resolution searches
-from the active scope to the root. A nested declaration of the same class takes
-priority over an outer declaration.
-
-The framework creates:
-
-- a fresh root scope for every SSR request,
-- a fresh anonymous root scope for every SSG render,
-- a fresh root scope for every component and service RPC request,
-- one browser root scope, with child scopes retained alongside reused layouts.
-
-The page receives the innermost layout scope. A nested component inherits the
-scope through its renderer parent in `connectedCallback()`. No public renderer
-context API is required.
-
-When a layout leaves the client route stack, `destroy()` disposes its owned
-scope. Disposal removes service subscriptions, recursively disposes child
-scopes, and invokes each optional `onDispose()` hook once. SSR and ordinary
-component/service RPC await disposal in request-handler cleanup.
-Component RPC waits for component and scope cleanup. A streamed result retains
-the scope until completion, failure, or cancellation. `dispose()` is synchronous.
-An async `onDispose()` hook is started and rejection-logged, but navigation and
-request completion do not wait for it. `disposeAsync()` waits for all child and
-service hooks, including cleanup started earlier by `dispose()`, and reports
-failures with an `AggregateError`. A throwing hook accessor is also collected.
-It does not prevent other services or child scopes from being cleaned.
-Successful completed child disposals are not
-retained by a long-lived browser root.
-
-`destroyAsync()` waits for component and descendant cleanup, then releases an
-owned scope. Independent cleanup still runs if a hook throws. Repeated destroy
-and dispose calls do not repeat hooks. SSG uses these awaitable operations before
-returning HTML. Failed cleanup fails generation and retains a preceding render
-error as the cause. SSR logs cleanup failures and continues remaining cleanup.
-Browser callers using `destroy()` start cleanup without awaiting it. Explicit
-callers can use `destroyAsync()` for completion ordering. Streamed and native-body
-RPC keep their scope until the response completes, fails, or is cancelled.
-
-Duplicate entries in one `services` array and entries lacking `@Service()` are
-configuration errors. Service ownership is never inferred from the first
-consumer.
-
-## Global singletons versus layout and request scopes
-
-Choose ownership by state lifetime, not convenience:
-
-| Ownership | Lifetime | Use for |
-| --- | --- | --- |
-| Global container (`@Service({ scope: 'singleton' })`, undeclared constructor injection) | One isolate, survives across requests | Stateless helpers, pure functions over inputs, immutable configuration |
-| Layout declaration (`@Page({ services: [...] })`) | Layout presence on the route stack, disposed when the layout leaves | Subtree state shared by pages and children under the layout |
-| Request root scope | One SSR/SSG/RPC request | Request-local work, nothing shared with other requests |
-
-A global singleton must not retain request-specific or user-specific mutable
-state. Concurrent requests in one isolate can observe each other's data.
-Component bootstrap enforces this for the legacy constructor-injection bridge:
-an undeclared singleton service that declares `@State`/`@Store` throws, naming
-the `@Page({ services: [...] })` fix. The
-resolution error's scope chain shows which layouts are active and what they
-declare, so a misplaced declaration is visible without tracing framework
-internals. Undeclared constructor injection falls back to the global container
-silently (legacy compatibility). `@Inject` on a property is strict and fails
-with the diagnostic above when no active layout declares the service.
-
-## Compatibility
-
-`DIContainer` and constructor injection remain supported. With an active layout
-scope, constructor resolution first uses an explicit declaration. Otherwise it
-falls back to the global container and continues honoring
-`@Service({ scope: 'singleton' | 'transient' })`.
-
-Legacy global services must not retain request/user-specific mutable state.
-Explicitly declared services are the request-safe choice for subtree state.
-The legacy component bridge remains only for undeclared constructor-injected
-services. Explicitly scoped services are never flattened onto components.
-
-## Reactive state and hydration
-
-Each declared service is bootstrapped once. `@State` setters and recursive
-`@Store` proxies publish changes to every component that injected the instance.
-Each consumer rerenders through its normal `requestUpdate()` path.
-
-State is serialized once on the owning layout:
+A service call is not a component call. The client sends to `/crpc` or `/upload`:
 
 ```ts
 {
-  public: { /* layout component state */ },
-  services: {
-    "0": { count: 2 }
-  }
+  service: { ownerRouteId: string, slot: string },
+  componentRouteId: string, // the page the browser is on
+  pageParams: Record<string, string>,
+  action: string, payload: unknown[], state: object
 }
 ```
 
-The stable slot is the declaration index, so independently minified server and
-client class names cannot diverge. Service state is separate from component `public` state
-and the transport `realtimeTarget`, preventing key collisions. Only service
-`@State`/`@Store` fields hydrate. Client-supplied unknown keys and prototype
-pollution keys are ignored.
+The server requires a layout that encloses that page and params that fit the page's route. It runs the page's guards, rebuilds the scopes, restores the allowed state and accepts only methods in `cossack:server-methods`. The reply is `{ _cossack_service_state, _cossack_return?, _cossack_redirect? }`.
 
-When the browser reuses a layout during navigation, it keeps the live scope and
-does not overwrite it with newly fetched SSR state. Leaving and later re-entering
-the subtree creates a new scope and hydrates that new layout response.
+## Code
 
-## Service RPC
+| File in `packages/core/src/shared` | Role |
+| --- | --- |
+| `service-scope.ts` | Scope tree, slots, disposal, client proxy |
+| `service-bootstrap.ts` | State setup, hydration, subscriptions |
+| `cossack-service.ts` | Base class: `c`, `user`, `env`, `redirect()` |
+| `container.ts` | Global container and constructor injection |
 
-A scoped service method is never forwarded onto a component. The client proxy
-sends an explicit envelope to `/crpc`:
-
-```ts
-{
-  service: {
-    ownerRouteId: "<owning-layout-route-id>",
-    slot: "0"
-  },
-  action: "increment",
-  payload: [],
-  state: { count: 2 },
-  scopeKey: "..."
-}
-```
-
-The server makes sure that the layout route and slot are valid, reconstructs its
-ancestor layout scope hierarchy, restores allowlisted service state, and accepts
-only actions in the service class's `cossack:server-methods` metadata. Framework
-internals, shared/client methods, undecorated helpers, and forged names are
-rejected.
-
-The response keeps service state separate too:
-
-```ts
-{
-  _cossack_service_state: { count: 3 },
-  _cossack_return: "optional return value",
-  _cossack_redirect: "/optional redirect"
-}
-```
-
-The request scope binds `CossackService.c`, `user`, and `env` before invocation.
-Because the instance and scope are request-local, concurrent users cannot share
-request facilities or mutable service state.
-
-## Internal file map
-
-| File | Responsibility |
-|---|---|
-| `packages/core/src/shared/decorators.ts` | `services`, `@Service`, and `@Inject` metadata |
-| `packages/core/src/shared/container.ts` | Legacy container and scope-aware constructor creation |
-| `packages/core/src/shared/service-scope.ts` | Hierarchy, ownership, slots, RPC proxy, disposal, state sanitization |
-| `packages/core/src/shared/service-bootstrap.ts` | Service `@State`/`@Store` bootstrap, hydration, subscriptions |
-| `packages/core/src/shared/cossack-service.ts` | Request-aware service base class |
-| `packages/core/src/shared/cossack.ts` | Scope attachment/inheritance, injection subscriptions, layout serialization |
-| `packages/framework/src/router.ts` | SSR scope construction and service RPC dispatch |
-| `packages/framework/src/client/app.ts` | Scope retention/disposal across layout navigation |
-
-## Required regression coverage
-
-Tests must cover declaration validation, lazy injection, nested shadowing,
-missing declarations, constructor compatibility, reactive fan-out, serialization
-and hydration isolation, disposal, request context isolation, service RPC return
-and redirect metadata, allowlisting/forged-action rejection, layout navigation
-persistence/reset, and unchanged transport-provider behavior.
+`packages/framework/src/router.ts` dispatches, and `client/app.ts` keeps or disposes scopes during navigation.

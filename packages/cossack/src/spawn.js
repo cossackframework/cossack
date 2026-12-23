@@ -1,10 +1,5 @@
 import { spawn } from 'node:child_process';
 
-/**
- * Spawn a command inheriting stdio. Resolves with the exit code.
- * Never uses a shell: callers pass an absolute executable (normally
- * `process.execPath` plus a resolved tool entry, see project-tools.js).
- */
 export function run(cmd, args = [], opts = {}) {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, {
@@ -21,11 +16,6 @@ export function run(cmd, args = [], opts = {}) {
   });
 }
 
-/**
- * Run a command with captured output for machine-readable callers: stdout and
- * stderr never mix with CLI result envelopes. Resolves with the exit code and
- * both streams.
- */
 export function runCaptured(cmd, args = [], opts = {}) {
   return new Promise((resolve) => {
     const deadline = Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? opts.timeoutMs : undefined;
@@ -48,7 +38,7 @@ export function runCaptured(cmd, args = [], opts = {}) {
         else if (deadline && process.platform === 'win32' && child.pid) {
           spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', shell: false }).on('error', () => child.kill('SIGKILL'));
         } else child.kill('SIGKILL');
-      } catch { /* The process has already stopped. */ }
+      } catch { }
     };
     const timer = deadline ? setTimeout(() => { timedOut = true; stop(); }, deadline) : undefined;
     timer?.unref();

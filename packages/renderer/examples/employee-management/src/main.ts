@@ -7,8 +7,6 @@ interface Employee {
     email: string;
 }
 
-// --- Components ---
-
 class ConfirmDialog extends CossackElement {
     static properties = {
         open: { state: true },

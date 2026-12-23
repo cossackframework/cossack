@@ -1,14 +1,9 @@
 import type { StudioConnection, StudioQueryResult, StudioStatement } from './schema-types.js';
 
-/**
- * Upper bounds for one `StudioConnection.batch()` call. Remote D1 sends a
- * batch as one Wrangler command-line argument, so the character budget stays
- * well below the 32,767-character Windows command line.
- */
+/** Remote D1 sends a batch as one argument, and Windows allows 32,767 characters. */
 export const MAX_BATCH_STATEMENTS = 50;
 export const MAX_BATCH_CHARACTERS = 16_000;
 
-/** Split statements into batches within the statement and character limits. */
 export function chunkStatements<T extends StudioStatement>(
   statements: readonly T[],
   maxStatements = MAX_BATCH_STATEMENTS,
@@ -31,10 +26,6 @@ export function chunkStatements<T extends StudioStatement>(
   return chunks;
 }
 
-/**
- * Run statements in order: in as few batches as the connection allows, or
- * one by one when it has no `batch()`. Rejects on the first failure.
- */
 export async function runStatements(
   connection: StudioConnection,
   statements: readonly StudioStatement[],

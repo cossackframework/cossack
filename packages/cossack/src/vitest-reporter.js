@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { beginTestReport, writeTestReport, testSourceSnapshot, testTextRedactor } from './test-results-service.js';
 
-/** Opt-in Vitest 4 reporter. No raw errors, console logs or assertion values are recorded. */
 export default class CossackTestReporter {
   onInit(context) {
     if (!/^4\./.test(context.version)) throw Object.assign(new Error('Cossack test evidence currently supports Vitest 4.'), { code: 'COSSACK_TEST_REPORT_RUNNER_UNSUPPORTED' });

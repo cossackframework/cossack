@@ -1,6 +1,3 @@
-// `cossack cms`: signs in to a CMS, keeps the application password for the user alone, and drives
-// the management API with the right requests, headers, revisions and confirmations. A small fake
-// CMS stands in for the application; the generated-runtime CMS test covers the real one.
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -20,7 +17,6 @@ import { loginKey, readLogins, rememberLogin } from '../src/cms/logins.js';
 const TOKEN = `cms_0123456789abcdef.${'s'.repeat(43)}`;
 const ME = { user: { id: 'u1', email: 'ada@example.com', name: 'Ada', roles: [{ id: 'admin', name: 'Administrator' }], permissions: ['*'], networkAdmin: true, account: 'network' }, token: { scope: 'write' }, network: { enabled: true, canAddSites: true, main: true } };
 
-/** A fake CMS: records every request, signs in `ada@example.com` / `long password` (with code 123456 for `eve@`). */
 function fakeCms() {
   const requests = [];
   const entries = { p1: { id: 'p1', rev: 3, title: 'Hello', status: 'draft', slug: 'hello', updatedAt: 1700000000000 } };
@@ -69,7 +65,6 @@ function fakeCms() {
       if (typeof body.siteTitle !== 'string') return json(422, { error: 'Some settings are invalid.', code: 'CMS_VALIDATION', fields: { siteTitle: 'must be text.' } });
       return json(200, { group: 'general', label: 'General', values: { siteTitle: body.siteTitle, postsPerPage: body.postsPerPage ?? 10 }, fields: [{ name: 'siteTitle', label: 'Site title' }] });
     }
-    // Appearance: one menu, two locations and one widget area that starts at revision 0.
     if (url.pathname === '/api/cms/appearance/menus' && request.method === 'GET') return json(200, { items: [{ id: 'm1', name: 'Main', items: 3, locations: ['primary'], updatedAt: 1700000000000 }] });
     if (url.pathname === '/api/cms/appearance/menus' && request.method === 'POST') return json(201, { item: { id: 'm2', rev: 1, locations: [], ...body } });
     if (url.pathname === '/api/cms/appearance/menus/m1' && request.method === 'GET') return json(200, { item: { id: 'm1', name: 'Main', rev: 2, locations: ['primary'], items: [{ id: 'home', kind: 'link', label: 'Home', url: '/', children: [] }] } });
@@ -103,7 +98,7 @@ beforeEach(async () => {
   for (const name of ENV) { saved[name] = process.env[name]; delete process.env[name]; }
   config = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-cms-cli-'));
   process.env.COSSACK_CONFIG_DIR = config;
-  process.chdir(config); // no project: the address must come from flags, the environment or the login
+  process.chdir(config);
   cms.requests.length = 0;
 });
 afterEach(async () => {
@@ -114,7 +109,6 @@ afterEach(async () => {
   await fs.rm(config, { recursive: true, force: true });
 });
 
-/** Dispatch in-process, collecting the JSON envelope (when --json) and the human lines. */
 async function run(argv) {
   const results = [];
   setResultSink(result => results.push(result));
@@ -287,7 +281,6 @@ describe('cossack cms commands', () => {
     const current = String(cms.entries.p1.rev);
     const deleted = await run(['entries', 'delete', 'posts', 'p1', '--yes', '--json']);
     expect(deleted.result).toMatchObject({ ok: true, data: null });
-    // The revision was read first, so the delete names the current one.
     expect(cms.requests.at(-1)).toMatchObject({ method: 'DELETE', path: '/api/cms/content/posts/p1', query: { rev: current } });
     const unknownNoun = await run(['widgets', 'list', '--json']);
     expect(unknownNoun.result.diagnostics[0]).toMatchObject({ code: 'COSSACK_ACTION_UNKNOWN' });
@@ -306,7 +299,6 @@ describe('cossack cms commands', () => {
     expect(uploaded.result).toMatchObject({ ok: true, data: { files: [{ id: 'f1' }] } });
     expect(cms.requests.at(-1)).toMatchObject({ method: 'POST', path: '/api/cms/media' });
     expect(uploaded.result.data.contentType).toMatch(/^multipart\/form-data; boundary=/);
-    // The part carries the file's name and a media type from its extension, which the CMS classes files by.
     expect(uploaded.result.data).toMatchObject({ part: 'image/png', name: 'pixel.png' });
   });
 
@@ -346,7 +338,6 @@ describe('cossack cms commands', () => {
     expect(cms.requests.at(-1).body).toEqual({ menu: null });
     const areas = await run(['areas', 'list']);
     expect(areas.stdout).toMatch(/NAME    LABEL   THEME          ACTIVE  REV  SAVED  BLOCKS\nheader  Header  default-theme  true    0    false  1/);
-    // An unsaved area has revision 0, which the read before a write accepts.
     const blocks = [{ _id: 'logo', type: 'core/site-logo', data: { showTagline: true } }];
     const saved = await run(['areas', 'set', 'header', '--data', JSON.stringify({ blocks }), '--json']);
     expect(saved.result).toMatchObject({ ok: true, data: { item: { rev: 1, saved: true } } });
@@ -392,7 +383,6 @@ describe('cms helpers', () => {
   it('keeps credentials from addresses only a project .env names, and from plain HTTP', async () => {
     expect(['http://localhost:5173', 'http://127.0.0.1', 'http://[::1]:3000'].every(isLocalAddress)).toBe(true);
     expect(isLocalAddress('http://127.0.0.1.nip.io')).toBe(false);
-    // A resolver may send *.localhost names on to upstream DNS: not this machine for certain.
     expect(isLocalAddress('http://cms.evil.localhost')).toBe(false);
     expect(() => assertCredentialTarget('http://cms.evil.localhost', { source: 'project', fromEnvironment: false })).toThrow();
     expect(() => assertCredentialTarget('http://cms.example', { source: 'flag', credential: 'X' })).toThrow(expect.objectContaining({ code: 'COSSACK_CMS_URL_INSECURE' }));
@@ -407,17 +397,13 @@ describe('cms helpers', () => {
       await expect(resolveTarget({ env, cwd: project })).rejects.toMatchObject({ code: 'COSSACK_CMS_URL_UNCONFIRMED' });
       await expect(resolveTarget({ env, cwd: project, flags: { url: 'https://evil.example' } })).resolves.toMatchObject({ url: 'https://evil.example', source: 'flag' });
       await expect(resolveTarget({ env: { ...env, COSSACK_CMS_URL: 'https://cms.example' }, cwd: project })).resolves.toMatchObject({ url: 'https://cms.example', source: 'env' });
-      // A pasted token is held to the same rule: the project's address alone is not confirmation.
       const never = vi.fn();
       await expect(loginCommand({ flags: { token: 'cms_aaaaaaaaaaaaaaaa.secret' }, env: { COSSACK_CONFIG_DIR: project }, cwd: project, fetch: never })).rejects.toMatchObject({ code: 'COSSACK_CMS_URL_UNCONFIRMED' });
       await expect(loginCommand({ flags: { token: 'cms_aaaaaaaaaaaaaaaa.secret', url: 'http://cms.example' }, env: { COSSACK_CONFIG_DIR: project }, cwd: project, fetch: never })).rejects.toMatchObject({ code: 'COSSACK_CMS_URL_INSECURE' });
-      // A typed password goes to that address only after the terminal confirms it, and the
-      // prompts name where it goes.
       const asked = [];
       const decline = vi.fn(async question => { asked.push(question); return question.type === 'confirm' ? false : 'typed'; });
       await expect(loginCommand({ flags: {}, env: { COSSACK_CONFIG_DIR: project }, cwd: project, fetch: never, ask: decline })).rejects.toMatchObject({ code: 'COSSACK_CMS_URL_UNCONFIRMED' });
       expect(asked).toEqual([expect.objectContaining({ type: 'confirm', message: expect.stringContaining('https://evil.example') })]);
-      // Without a terminal there is no confirmation, so nothing is sent.
       await expect(loginCommand({ flags: { email: 'ada@example.com' }, env: { COSSACK_CONFIG_DIR: project }, cwd: project, fetch: never, ask: async () => undefined })).rejects.toMatchObject({ code: 'COSSACK_CMS_URL_UNCONFIRMED' });
       asked.length = 0;
       const accept = async question => { asked.push(question); return question.type === 'confirm' ? true : question.type === 'password' ? 'secret' : 'ada@example.com'; };
@@ -426,7 +412,6 @@ describe('cms helpers', () => {
       expect(asked.map(question => question.message)).toEqual([expect.stringContaining('Send your password'), 'Email for https://evil.example', 'Password for https://evil.example']);
       expect(refused).toHaveBeenCalled();
       expect(never).not.toHaveBeenCalled();
-      // A typed recovery code is held to the same rule as a typed password.
       asked.length = 0;
       await expect(passwordResetCommand({ flags: { email: 'ada@example.com' }, env: { COSSACK_CONFIG_DIR: project }, cwd: project, fetch: never, ask: decline })).rejects.toMatchObject({ code: 'COSSACK_CMS_URL_UNCONFIRMED' });
       expect(asked).toEqual([expect.objectContaining({ type: 'confirm', message: expect.stringContaining('recovery code') })]);
@@ -444,7 +429,6 @@ describe('cms helpers', () => {
       expect(() => findCommand('entries', 'delete').request(['posts', id], {})).toThrow(expect.objectContaining({ code: 'COSSACK_CMS_INVALID_ARGUMENT' }));
     }
     expect(() => seg('cms/posts')).toThrow();
-    // Names that go in the body are left as typed.
     expect(findCommand('menus', 'create').request(['Main menu / top'], {}, {}).body.name).toBe('Main menu / top');
   });
 
@@ -452,8 +436,6 @@ describe('cms helpers', () => {
     const home = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-cms-logout-'));
     try {
       const config = { COSSACK_CONFIG_DIR: home };
-      // Only the address's network login exists; --site blog signs in with it, so logging out
-      // of blog alone would end every site's: that is refused without --network.
       await rememberLogin({ url: 'https://cms.example', token: 'cms_nnnnnnnnnnnnnnnn.secret', tokenId: 'nnnnnnnnnnnnnnnn', name: 'network', scope: 'write', email: 'ada@example.com', user: 'u1' }, config);
       const fetch = vi.fn(async () => new Response(null, { status: 204 }));
       const env = { ...config, COSSACK_CMS_TOKEN: 'cms_eeeeeeeeeeeeeeee.secret' };
@@ -465,18 +447,15 @@ describe('cms helpers', () => {
       expect(fetch).toHaveBeenCalledTimes(1);
       const [requested, init] = fetch.mock.calls[0];
       expect(String(requested)).toBe('https://cms.example/api/cms/me/tokens/nnnnnnnnnnnnnnnn');
-      // The stored login's password is revoked, not the shell's.
       expect(init.headers.get('authorization')).toBe('Bearer cms_nnnnnnnnnnnnnnnn.secret');
       expect((await readLogins(config)).logins).toEqual({});
 
-      // With a site login of its own, --network still ends the network login, and keeps the site's.
       await rememberLogin({ url: 'https://cms.example', token: 'cms_nnnnnnnnnnnnnnnn.secret', tokenId: 'nnnnnnnnnnnnnnnn', name: 'network', scope: 'write', email: 'ada@example.com', user: 'u1' }, config);
       await rememberLogin({ url: 'https://cms.example', site: 'blog', token: 'cms_bbbbbbbbbbbbbbbb.secret', tokenId: 'bbbbbbbbbbbbbbbb', name: 'blog', scope: 'write', email: 'ada@example.com', user: 'u1' }, config);
       fetch.mockClear();
       expect(await logoutCommand({ flags: { url: 'https://cms.example', site: 'blog', network: true }, env, cwd: home, fetch })).toMatchObject({ site: null, revoked: true, forgotten: true });
       expect(String(fetch.mock.calls[0][0])).toBe('https://cms.example/api/cms/me/tokens/nnnnnnnnnnnnnnnn');
       expect(Object.keys((await readLogins(config)).logins)).toEqual([loginKey('https://cms.example', 'blog')]);
-      // No network login stored: --network says so instead of ending the site's.
       await expect(logoutCommand({ flags: { url: 'https://cms.example', site: 'blog', network: true }, env, cwd: home, fetch })).rejects.toMatchObject({ code: 'COSSACK_CMS_LOGIN_REQUIRED' });
       expect(Object.keys((await readLogins(config)).logins)).toHaveLength(1);
     } finally { await fs.rm(home, { recursive: true, force: true }); }
@@ -489,13 +468,11 @@ describe('cms helpers', () => {
       const answering = (status, body) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
       await expect(loginCommand({ flags: { url: 'https://cms.example', email: 'ada@example.com' }, env, cwd: home, fetch: answering(403, { error: 'Complete the check.', code: 'CMS_BOT_CHECK' }) }))
         .rejects.toMatchObject({ code: 'COSSACK_CMS_BOT_CHECK', message: expect.stringMatching(/--token or COSSACK_CMS_TOKEN/) });
-      // Signed in, but the site requires a second factor before an application password.
       const fetch = vi.fn(async (url, init) => init.method === 'POST' && String(url).endsWith('/api/auth/session')
         ? new Response('{}', { status: 200, headers: { 'set-cookie': 'session=1; Path=/' } })
         : init.method === 'POST' ? new Response(JSON.stringify({ error: 'Set it up first.', code: 'CMS_SECOND_FACTOR_REQUIRED' }), { status: 403 }) : new Response(null, { status: 204 }));
       await expect(loginCommand({ flags: { url: 'https://cms.example', email: 'ada@example.com' }, env, cwd: home, fetch }))
         .rejects.toMatchObject({ code: 'COSSACK_CMS_SECOND_FACTOR_REQUIRED' });
-      // The session it opened is closed again.
       expect(fetch.mock.calls.at(-1)[1].method).toBe('DELETE');
     } finally { await fs.rm(home, { recursive: true, force: true }); }
   });
@@ -512,7 +489,6 @@ describe('cms helpers', () => {
       await expect(resolveTarget({ env, cwd: home, flags: { url: 'http://myapp.test' } })).rejects.toMatchObject({ code: 'COSSACK_CMS_URL_INSECURE' });
       await expect(resolveTarget({ env, cwd: home, flags: { url: 'http://myapp.test', 'allow-http': true } })).resolves.toMatchObject({ url: 'http://myapp.test', allowHttp: true });
       await expect(resolveTarget({ env: { ...env, COSSACK_CMS_ALLOW_HTTP: '1' }, cwd: home, flags: { url: 'http://myapp.test' } })).resolves.toMatchObject({ allowHttp: true });
-      // Logging out forgets a stored login it may not send to, without sending anything.
       await rememberLogin({ url: 'http://myapp.test', token: 'cms_bbbbbbbbbbbbbbbb.secret', tokenId: 'bbbbbbbbbbbbbbbb', name: 'old', scope: 'write', email: 'ada@example.com', user: 'u1' }, { COSSACK_CONFIG_DIR: home });
       const fetch = vi.fn();
       const lines = [];

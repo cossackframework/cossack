@@ -5,7 +5,6 @@ import { Cossack, Component } from "@cossackframework/core";
 type TextAttributes<Element extends HTMLElement> = GlobalAttributes<Element> & {
     cite?: never; start?: never; reversed?: never; '?reversed'?: never; type?: never;
 };
-/** Each variant owns its actual native element and event target. */
 export type TypographyProps =
     | (TextAttributes<HTMLParagraphElement> & { variant?: 'p' | 'lead' | 'muted' })
     | (TextAttributes<HTMLHeadingElement> & { variant: 'h1' | 'h2' | 'h3' | 'h4' })
@@ -51,16 +50,6 @@ const TAGS: Record<NonNullable<TypographyProps["variant"]>, string> = {
     ol: "ol",
 };
 
-/**
- * Cossack UI Typography — typographic primitives with opinionated styles.
- *
- * Renders the appropriate semantic HTML element (h1…h4, p, blockquote, code,
- * ul, ol) with shadcn-inspired typographic defaults.
- *
- *   <${Typography} variant="h1">Page title</${Typography}>
- *   <${Typography} variant="lead">A short, friendly intro.</${Typography}>
- *   <${Typography} variant="blockquote">A quote.</${Typography}>
- */
 @Component()
 export class Typography extends Cossack {
     declare props: TypographyProps;
@@ -74,7 +63,6 @@ export class Typography extends Cossack {
         const listStyle = typeof listType === 'string' && Object.hasOwn(LIST_STYLES, listType) ? LIST_STYLES[listType] : LIST_STYLES['1'];
         const cls = STYLES[variant] + (variant === 'ol' ? ` ${listStyle}` : '');
 
-        // Static templates preserve each native tag through SSR and hydration.
         switch (tag) {
             case "h1":
                 return html`<h1 class=${`cs-typography cs-typography--${variant} ${cls}`} ...=${rest}>${this.children}</h1>`;

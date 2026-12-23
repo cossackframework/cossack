@@ -5,7 +5,6 @@ import { isIP, type LookupFunction } from 'node:net';
 import { Readable } from 'node:stream';
 import { privateAddress } from './webhooks';
 
-/** A name or address that leads to this machine or a private network. */
 export class PrivateAddressError extends Error {
     constructor(host: string) {
         super(`${host} is this machine or a private network.`);
@@ -13,12 +12,7 @@ export class PrivateAddressError extends Error {
     }
 }
 
-/**
- * A `fetch` for webhook deliveries on Node that refuses to connect to this machine or a private
- * network. The check runs on the addresses the connection itself uses, so a name that resolves
- * to a private address, or changes to one after the webhook was saved, is refused too. It sends
- * a string body, never follows redirects, and honours `signal`.
- */
+/** The check runs on the addresses the connection uses, so a DNS change cannot bypass it. */
 export const publicOnlyFetch: typeof globalThis.fetch = (input, init = {}) => {
     const request = input instanceof Request ? input : null;
     const url = new URL(request ? request.url : String(input));

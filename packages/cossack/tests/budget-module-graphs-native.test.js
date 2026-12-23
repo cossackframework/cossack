@@ -25,8 +25,6 @@ it.each(['dynamic', 'rebundled'])('enforces real native Wrangler budgets for the
     if (mode === 'rebundled') expect(await fs.readFile(path.resolve(path.dirname(artifact), config.main), 'utf8')).toContain('outside-output.js');
     await fixture.setBudgets(mode === 'rebundled' ? { gzipUploadKiB: { error: 0.001 }, uploadKiB: { error: 0.001 } } : { uploadKiB: { error: 0.001 } });
     const rejected = await fixture.invoke(); expect(rejected.code).toBe(1);
-    // Unsupported receipt identity must preserve the failed build classification;
-    // it cannot authenticate even a genuine Vite budget failure.
     const code = mode === 'dynamic' ? 'COSSACK_BUILD_BUDGET_EXCEEDED' : 'COSSACK_BUILD_FAILED';
     expect(rejected.report.diagnostics).toContainEqual(expect.objectContaining({ code, severity: 'error' }));
     expect(rejected.stdout).not.toMatch(/PRIVATE_GRAPH|PRIVATE_EXTERNAL/);
@@ -86,7 +84,6 @@ it.each(['dynamic', 'rebundled'])('enforces real native local startup budgets fo
       expect(calls.filter(call => call.command === command && call.phase === 'cli')).toHaveLength(mode === 'dynamic' ? 0 : 1);
     }
     await assertPrivateFilesRemoved();
-    // Rebundled carries both local metrics through the CLI re-measurement path.
     const errorMetrics = mode === 'rebundled' ? ['localStartupActiveMs', 'localStartupProfileMs'] : ['localStartupProfileMs'];
     const errorMetric = errorMetrics[0];
     await fixture.setBudgets(Object.fromEntries(errorMetrics.map(metric => [metric, { error: 0.001 }])));

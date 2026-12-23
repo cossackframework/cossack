@@ -27,7 +27,6 @@ describe('MCP over stateless Streamable HTTP', () => {
         const big = await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'x'.repeat(MCP_MAX_BYTES) } }), {}, ctx);
         expect(big.status).toBe(413);
         expect((await big.json()).error.code).toBe(-32600);
-        // A chunked body with no declared length is counted as it is read.
         const stream = new ReadableStream<Uint8Array>({ start(controller) {
             const chunk = new TextEncoder().encode(' '.repeat(64 * 1024));
             for (let i = 0; i < 20; i++) controller.enqueue(chunk);

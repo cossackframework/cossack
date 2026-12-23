@@ -27,7 +27,6 @@ function assertSafe(logged: ReturnType<typeof vi.spyOn>) {
 }
 
 it('correlates socket iterator and cleanup failures without logging exceptions', async () => {
-    // Production redaction contract; development also prints the exception.
     vi.stubEnv('DEV', false);
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     class Actions extends Cossack {

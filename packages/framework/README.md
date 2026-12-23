@@ -1,8 +1,5 @@
 # Cossack Framework
 
-This package provides the Cossack framework application layer. It uses
-Cloudflare Workers, Durable Objects, and Hono.
-
-Use this package through the [Cossack CLI](https://cossack.dev/docs/cossack-cli),
-or use it on its own in an application that runs on Cloudflare Workers or a
-server environment.
+The application layer of Cossack for Cloudflare Workers and Node.js: the router,
+the Vite plugins and the Durable Objects. Create a project with the
+[Cossack CLI](https://cossack.dev/docs/cossack-cli).

@@ -8,7 +8,6 @@ export async function writeOldInputAcceptance(root, repository) {
   const example = guide?.examples.find(example => example.id === 'public-form-fields');
   expect(example).toBeTruthy();
   await fs.mkdir(path.join(root, 'src/pages/guidance-old-input'), { recursive: true });
-  // The authored form recipe runs verbatim through the actual framework.
   await fs.writeFile(path.join(root, 'src/pages/guidance-old-input/index.ts'), example.source);
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
   await fs.writeFile(path.join(root, 'src/pages/api/old-input-origin.ts'),
@@ -55,8 +54,7 @@ export async function checkOldInputAcceptance(request, routeId) {
   };
   const { origin } = await (await request('/api/old-input-origin')).json();
   const postForm = async route => {
-    // Encode native multipart bytes before crossing the Miniflare/Node realms.
-    // Passing Node FormData directly to its Request constructor loses the type.
+    // A Node FormData loses its content type in the Request constructor of Miniflare.
     const encoded = new Request(origin + route, { method: 'POST', headers: { origin }, body: form() });
     return request(route, { method: 'POST', headers: encoded.headers, body: new Uint8Array(await encoded.arrayBuffer()) });
   };

@@ -1,8 +1,3 @@
-/**
- * Resolve ORM tooling from the application, never from the globally installed
- * Cossack CLI. This keeps provider drivers and the exact ORM version owned by
- * the generated project.
- */
 import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -72,7 +67,7 @@ export async function runORMToolingCommand(argv, ctx) {
               typeof result.ok === 'boolean' && Array.isArray(result.diagnostics) &&
               result.diagnostics.every(d => typeof d?.code === 'string' &&
                 ['error', 'warning', 'info'].includes(d.severity) && typeof d.message === 'string')) results.push(result);
-        } catch { /* Arbitrary project output is not a result. */ }
+        } catch { }
       },
       stderr: message => { if (!json) console.error(message); },
     });

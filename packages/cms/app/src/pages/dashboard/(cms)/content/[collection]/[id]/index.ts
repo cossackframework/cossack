@@ -28,43 +28,29 @@ import { conditionControl, conditionFields } from '#app/cms/condition-control';
 import { notificationRulesControl } from '#app/cms/notification-rules';
 import { siteOrigin } from '#app/cms/seo';
 
-/** Assistant suggestions per account: each one spends the site's AI budget. */
 const SUGGESTIONS = { max: 20, windowMs: 60_000 };
 
-type MediaTarget = { field: string; block?: string; key?: string; multiple?: boolean; insert?: boolean; richText?: boolean; dialog?: boolean; group?: boolean; /** The rich text editor to insert into, when it is not the field's own. */ editor?: string;
-    /** The file goes to the panel's Style tab: the block's background image or video. */ style?: 'image' | 'video';
-    /** The kind of file the library opens on: the field's first declared kind; images when absent. */ fileKind?: string;
-    /** The rows the value sits in, from the top down: `key` is then a field of the innermost row. */ rows?: RowPath };
-/** Field block kinds whose values read as text, as editor field kinds, for the binding picker. */
+type MediaTarget = { field: string; block?: string; key?: string; multiple?: boolean; insert?: boolean; richText?: boolean; dialog?: boolean; group?: boolean; editor?: string;
+    style?: 'image' | 'video';
+    fileKind?: string;
+    rows?: RowPath };
 const BINDABLE_FIELD_BLOCKS: Record<string, EditorField['kind']> = { text: 'string', textarea: 'text', markdown: 'text', number: 'number', integer: 'integer', boolean: 'boolean', choice: 'enum', date: 'datetime' };
 
-/** A block being edited in the side panel: one of a blocks field's tree, or one embedded in a rich text field. */
-interface BlockDialog { field: string; id: string; type: string; values: Record<string, unknown>; errors: Record<string, string>; embedded: boolean; tab: BlockTab; style: StyleValues; /** In a form: when the block shows. */ when?: BlockCondition; /** An embedded block's rich text editor, when it is not the field's own (rich text inside a block). */ editor?: string }
+interface BlockDialog { field: string; id: string; type: string; values: Record<string, unknown>; errors: Record<string, string>; embedded: boolean; tab: BlockTab; style: StyleValues; when?: BlockCondition; editor?: string }
 
-/** A translation of the entry, or a language it has none in yet. */
 interface TranslationLink { code: string; label: string; id: string | null; title: string; status: string }
 
-/** Whether two field values are the same as JSON, as the room carries them. */
 function sameValue(a: unknown, b: unknown): boolean {
     if (a === b) return true;
     try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; }
 }
 
-/**
- * The entry editor for every collection and resource. A new entry is `/new`. The title drives
- * the slug until the slug is edited; the Publish box's status select and button set the status,
- * and a future publication time schedules the entry. Changed values are autosaved every 30
- * seconds through the autosave API, which touches no state here, and offered back when the
- * editor opens. A reload (the browser's, or the dev server's) keeps unsaved values in session
- * storage and puts them back without asking.
- */
 @Page({ transport: 'http' })
 export default class EntryEditor extends Cossack {
     @State() route = '';
     @State() id = 'new';
     @State() view: EditorView | null = null;
     @State() values: EditorValues = {};
-    /** The application has an AI provider: the Assistant box offers suggestions. */
     @State() assistant = false;
     @State() assistantBusy = '';
     @State() assistantError = '';
@@ -81,101 +67,67 @@ export default class EntryEditor extends Cossack {
     @State() references: Record<string, { id: string; title: string }[]> = {};
     @State() previews: Record<string, MediaPreview> = {};
     @State() tabs: Record<string, 'write' | 'preview'> = {};
-    /** The editor's view: one of the layout's tabs, or `json`, the entry as the API answers it. */
     @State() mode = 'edit';
     @State() json = '';
-    /** The entry's JSON Schema, for the JSON tab's completion and linting. */
     @State() schema: JsonSchema | null = null;
     @State() jsonDirty = false;
     @State() rendered: Record<string, string> = {};
     @State() picker: { open: boolean; target: MediaTarget | null; search: string; kind: string; items: (MediaPreview & { size: string; name: string })[] } = { open: false, target: null, search: '', kind: '', items: [] };
-    /** Why files of the last upload in the media picker failed, shown in the picker. */
     @State() pickerErrors: string[] = [];
     @State() termDrafts: Record<string, { name: string; parent: string }> = {};
     @State() tagDrafts: Record<string, string> = {};
     @State() canManageTerms = false;
-    /** The entry's authors and, for people who edit others' entries, who else can be one: a user's name and picture by ID. */
     @State() people: { id: string; name: string; avatar: string | null }[] = [];
     @State() chooseAuthors = false;
     @State() blockDialog: BlockDialog | null = null;
-    /** The saved status, which the Publish button's label depends on. */
     @State() savedStatus = '';
     @State() comments = false;
-    /** The active theme's templates an editor can choose for this entry, such as `entry-wide`. */
     @State() templates: string[] = [];
     @State() languages: { multilingual: boolean; options: { code: string; label: string }[] } = { multilingual: false, options: [] };
     @State() translations: TranslationLink[] = [];
-    /** Fields the same in every language are read-only: the user cannot update every translation. */
     @State() sharedLocked = false;
-    /** What the search preview needs: the site, the separator and the templates that apply to this collection. */
     @State() seo = { origin: '', siteTitle: '', tagline: '', separator: '–', titleTemplate: '%title% %sep% %site%', descriptionTemplate: '%excerpt%', collection: '', article: false, summary: false };
-    /** Entries of the site related to this one's title, to link to. */
     @State() linkSuggestions: { title: string; url: string; collection: string }[] = [];
     @ClientState() checksOpen = false;
     @State() previewLink = '';
     @State() previewLinks = 0;
-    /** A newer autosave than the saved entry, offered for restore. */
     @State() autosaveOffer: { at: number } | null = null;
     @State() autosavedAt = 0;
     @State() patternChoices: { id: string; title: string; synced: boolean }[] = [];
     @State() patternTitles: Record<string, string> = {};
-    /** For patterns: the collections whose new entries can start from one. */
     @State() collectionChoices: { name: string; label: string }[] = [];
     @State() patternPicker: { open: boolean; field: string; starter: boolean } = { open: false, field: '', starter: false };
-    /** Changes since the last autosave. */
     @ClientState() dirty = false;
-    /** Changes since the last save. */
     @ClientState() unsaved = false;
     private autosaveTimer: ReturnType<typeof setInterval> | undefined;
-    /** The values as last loaded, saved or autosaved, so an unchanged editor sends nothing. */
     private autosaved = '';
     private autosaving = false;
-    /** The last editorial checks and the values and blocks they were made from. */
     private checked: { key: unknown[]; checks: Check[] } | null = null;
-    /** What each hidden tab last showed, and the tab that was open then. */
     private hiddenTabs = new Map<string, { active: string; content: TemplateResult }>();
-    // --- Co-editing: a saved entry is edited in its room, with everyone who has it open ---------
-    /** The room, once this tab joined it. */
     @ClientState() room: RoomHandle | null = null;
-    /** Everyone in the room, this tab included. */
     @ClientState() peers: PeerState[] = [];
     @ClientState() roomStatus = { connected: false, dirty: false, diverged: false, oversized: false };
-    /** This tab's ID in the room. */
     private self = '';
-    /** This tab's changes the room has not echoed yet. */
     private pending = new PendingKeys();
-    /** Changes made before this tab joined the room, by field: kept over the room's first snapshot, then sent to it. */
     private beforeJoin = new Map<string, { previous: unknown; value: unknown }>();
     private presenceTimer: ReturnType<typeof setTimeout> | undefined;
     private previewRefresh: ReturnType<typeof setTimeout> | undefined;
-    /** This tab is telling the room about its own save: the room's "saved by" is not news here. */
     private savingSelf = false;
-    // --- Notes: review threads on the entry, its fields, blocks and passages, through the room ---
     @State() notes: Note[] = [];
-    /** Who the notes name, by user ID. */
     @State() noteAuthors: Record<string, Someone> = {};
-    /** People a note can mention: the site's users but the viewer. */
     @State() mentionable: { id: string; name: string }[] = [];
-    /** The viewer's user ID: their own notes can be changed and removed. */
     @State() meId = '';
-    /** The viewer removes anyone's notes (user administrators). */
     @State() canRemoveNotes = false;
-    /** Open notes keep the entry from being published (Settings → Writing). */
     @State() notesGate = false;
-    /** The rail is open; `?notes=open` opens it on arrival, from the lists' markers and the home card. */
     @State() notesOpen = false;
     @ClientState() notesFilter: NoteStatus = 'open';
     @ClientState() composer: NoteComposer | null = null;
     @ClientState() editingNote: { id: string; body: string } | null = null;
-    /** The thread chosen in the rail, highlighted there and in the content. */
     @ClientState() activeNote: string | null = null;
-    /** A note waiting for the viewer to confirm its removal. */
     @ClientState() noteRemoval: string | null = null;
     @ClientState() notesBusy = false;
     @ClientState() notesError = '';
-    /** Text notes whose words the editor could not find: shown on their block or field instead. */
     @ClientState() detachedNotes: string[] = [];
-    /** Where text notes sit now in the open editors, by note ID, for writing back after a save. */
     private noteRanges = new Map<string, NoteRange>();
 
     head(): HeadValue {
@@ -198,7 +150,6 @@ export default class EntryEditor extends Cossack {
             this.view = view;
             this.schema = recordSchema(resource);
             this.values = await entryValues(cms, view, record);
-            // A new entry starts from the collection's content template.
             const content = contentField(view);
             if (!record && content && view.template.length && !this.blocks(content).length) this.values = { ...this.values, [content]: view.template };
             if (!record && view.publishable && view.resource === 'cms/posts') {
@@ -214,11 +165,9 @@ export default class EntryEditor extends Cossack {
                 this.references = { ...this.references, [field.name]: records.map(entry => ({ id: entry.id, title: recordTitle(entry, target.titleField) })) };
             }
             const collection = resource.owner === 'cms' ? cms.collection(resource.name) : null;
-            // Off under Settings → Discussion: the entry's switch hides with the comments.
             this.comments = Boolean(collection?.comments) && await cms.settings.get('discussion.enabled');
             if (resource.fields.template) this.templates = await cms.entryTemplates();
             if (resource.fields.authors) {
-                // Only people who edit others' entries choose authors; others see who they are.
                 this.chooseAuthors = evaluateRule(resource.access.update, principal) === 'allow';
                 const current = record ? entryAuthors(record) : principal.kind === 'user' ? [principal.id] : [];
                 const known = await cms.users.getMany(current);
@@ -235,7 +184,6 @@ export default class EntryEditor extends Cossack {
                 await this.loadRevisions(record.id);
                 if (view.path !== null || view.route === 'forms') this.previewLinks = await cms.previews.count(resource.id, record.id).catch(() => 0);
             }
-            // The entry's notes, with who wrote them; opening the entry marks the viewer's mentions seen.
             if (record && principal.kind === 'user' && await cms.resource(resource.id).canUpdate(record, { principal })) {
                 this.meId = principal.id;
                 this.canRemoveNotes = hasPermission(principal, PERMISSIONS.manageUsers);
@@ -261,7 +209,6 @@ export default class EntryEditor extends Cossack {
                 if (!record && locale && languages.all.includes(locale)) this.values = { ...this.values, locale };
                 if (record) await this.loadTranslations(collection.name, record.id);
             }
-            // Unsaved work on a new entry from a closed tab or a crash; a saved entry's room keeps its draft instead.
             const autosave = await cms.latestAutosave(resource.id, this.id, principal).catch(() => null);
             if (autosave && !record) this.autosaveOffer = { at: autosave.at };
             if (!record && collection && collection.name !== 'patterns') await this.loadPatterns(collection.name, true);
@@ -292,7 +239,6 @@ export default class EntryEditor extends Cossack {
         if (!record) return;
         const found = await cms.translations(cms.collection(collectionName), record, { principal });
         if (Object.values(cms.resourceById(`cms/${collectionName}`).fields).some(field => field.translatable === false)) {
-            // Every translation counts, also the ones this user cannot read.
             const others = [...(await cms.translations(cms.collection(collectionName), record, { principal: systemPrincipal('translations') })).values()].filter(entry => entry.id !== record.id).map(entry => entry.id);
             this.sharedLocked = others.length > 0 && (await cms.resource(`cms/${collectionName}`).updatable(others, { principal })).size < others.length;
         }
@@ -302,7 +248,6 @@ export default class EntryEditor extends Cossack {
         });
     }
 
-    /** Titles of the synced patterns the entry's content and rich text use, for their blocks. */
     private async loadPatternTitles() {
         const ids = Object.values(this.values).flatMap(value => value && typeof value === 'object' && (value as RichTextDoc).type === 'doc'
             ? richTextBlocks(value as RichTextDoc).filter(block => block.type === 'core/pattern').map(block => String(block.data.pattern))
@@ -312,7 +257,6 @@ export default class EntryEditor extends Cossack {
         this.patternTitles = { ...this.patternTitles, ...Object.fromEntries([...found].map(([id, record]) => [id, recordTitle(record, 'title')])) };
     }
 
-    /** Patterns to insert, or with `starter`, those offered as this collection's starting layouts. */
     private async loadPatterns(collectionName: string, starter: boolean) {
         const cms = this.c.get('cms');
         const page = await cms.resource('cms/patterns').list({ order: { field: 'title', direction: 'asc' }, limit: 100 }, { principal: this.c.get('principal') }).catch(() => ({ records: [] }));
@@ -320,8 +264,6 @@ export default class EntryEditor extends Cossack {
             .map(record => ({ id: record.id, title: recordTitle(record, 'title'), synced: record.synced !== false }));
         if (starter && this.patternChoices.length) this.patternPicker = { open: true, field: '', starter: true };
     }
-
-    // --- Editing ---------------------------------------------------------------
 
     @Client()
     set(name: string, value: unknown) {
@@ -345,13 +287,11 @@ export default class EntryEditor extends Cossack {
         if (this.values.slug !== previous.slug) this.share('slug', previous.slug, this.values.slug);
     }
 
-    /** A field of a group, such as the SEO title. */
     @Client()
     setGroup(name: string, key: string, value: unknown) {
         this.set(name, { ...((this.values[name] as Record<string, unknown> | undefined) ?? {}), [key]: value });
     }
 
-    /** The value of a row's field, through the rows above it. */
     private rowValue(field: string, rows: RowPath, key: string): unknown {
         let current: unknown = this.values[field];
         for (const [index, row] of rows.entries()) {
@@ -363,7 +303,6 @@ export default class EntryEditor extends Cossack {
         return current;
     }
 
-    /** Set a row's field through the rows above it; the rows are copied on the way down. */
     @Client()
     setRowValue(field: string, rows: RowPath, key: string, value: unknown) {
         const update = (list: unknown, depth: number): unknown => {
@@ -374,25 +313,18 @@ export default class EntryEditor extends Cossack {
         this.set(field, update(this.values[field], 0));
     }
 
-    // --- Co-editing --------------------------------------------------------------
-
-    /** The field a value belongs to; undefined for the editor's own keys (title, slug, status…), which are scalars. */
     private fieldOf(name: string): EditorField | undefined {
         return this.view?.fields.find(field => field.name === name);
     }
 
-    /** Rich text keys of a block type: their documents travel as steps, not as patches. */
     private richKeys(type: string): string[] {
         return this.view?.blocks.find(block => block.name === type)?.fields.filter(field => field.kind === 'richtext').map(field => field.name) ?? [];
     }
 
-    /** Send a change to the room: a blocks field as ops by block, a rich text field not at all (its steps went already), anything else as a value. */
     @Client()
     private share(name: string, previous: unknown, value: unknown) {
         const room = this.room;
-        // Typed before the room was joined: the first snapshot keeps it, and sends it then.
         if (!room) { this.beforeJoin.set(name, { previous: this.beforeJoin.get(name)?.previous ?? previous, value }); return; }
-        // A field with its own access rule is not in the room: it is saved with this tab's own save.
         if (this.view?.restricted.includes(name)) return;
         const field = this.fieldOf(name);
         if (field?.kind === 'richtext' && !field.multiple) return;
@@ -412,7 +344,6 @@ export default class EntryEditor extends Cossack {
         room.set(name, value).then(result => { if (!result.applied) this.pending.settled(key); }).catch(() => this.pending.settled(key));
     }
 
-    /** The room's tree of a blocks field replaces this editor's: after a dropped op, or a hash that differs. */
     @Client()
     private async resyncBlocks(name: string) {
         const room = this.room;
@@ -422,7 +353,7 @@ export default class EntryEditor extends Cossack {
             this.values = { ...this.values, [name]: blocks as EditorBlock[] };
             this.followDialog(name);
             this.previewsSoon();
-        } catch { /* the next snapshot brings it */ }
+        } catch { }
     }
 
     @Client()
@@ -431,11 +362,6 @@ export default class EntryEditor extends Cossack {
         this.room = handle;
     }
 
-    /**
-     * The room's draft replaces the values, apart from fields this tab has changes in flight for
-     * and, on the first snapshot, fields it changed before the room was joined, which go to the
-     * room now instead of being lost.
-     */
     @Client()
     private onSnapshot(snapshot: RoomSnapshot, options: { initial: boolean; resets: readonly string[] }) {
         const values = { ...this.values };
@@ -446,17 +372,14 @@ export default class EntryEditor extends Cossack {
             const field = this.fieldOf(name);
             if (!options.initial && !this.pending.accepts(field?.kind === 'blocks' ? `tree:${name}` : scalarKey(name))) continue;
             if (early.has(name)) continue;
-            // The same value keeps the editor's own: a new array of equal blocks would remount their
-            // rich text editors, and someone already typing would lose focus and cursor.
+            // A new array of equal blocks remounts their rich text editors, and the person typing loses focus.
             if (sameValue(values[name], value)) continue;
-            // A shared rich text document is the editor's own; the items of a multiple field come as a value.
             values[name] = value;
             if (field?.kind === 'blocks') trees.push(name);
         }
         this.values = values;
         for (const name of trees) this.followDialog(name);
         this.rev = snapshot.rev;
-        // The room holds the notes while it lives: its list replaces what the page loaded.
         this.notes = snapshot.notes;
         this.noteAuthors = { ...this.noteAuthors, ...snapshot.people };
         if (options.initial) {
@@ -494,7 +417,6 @@ export default class EntryEditor extends Cossack {
         this.previewsSoon();
     }
 
-    /** Who is in the room; the others' selections become carets in the rich text documents they are in. */
     @Client()
     private onPeers(peers: readonly PeerState[], self: string) {
         this.self = self;
@@ -522,12 +444,11 @@ export default class EntryEditor extends Cossack {
         this.dirty = false;
         if (!this.savingSelf) {
             this.message = `${by} ${__('saved this entry.')}`;
-            // The room's snapshot leaves out the fields with their own access rule: read them again, or this tab's next save would put back what it had.
+            // The room's snapshot omits fields with their own access rule, so read them again.
             if (this.view?.fields.some(field => this.view!.restricted.includes(field.name))) void this.reloadRestricted();
         }
     }
 
-    /** The fields the room leaves out, as saved now, for this editor. */
     @Server()
     async reloadRestricted() {
         const cms = this.c.get('cms');
@@ -541,17 +462,15 @@ export default class EntryEditor extends Cossack {
         this.values = { ...this.values, ...Object.fromEntries(names.map(name => [name, saved[name]])) };
     }
 
-    /** Tell the room this tab saved; the others hear who did, this tab keeps its own notice. */
     @Client()
-    private async announceSaved() {
+    private async announceSaved(change?: number) {
         const room = this.room;
         if (!room) return;
         this.savingSelf = true;
-        try { await room.saved(); } catch { /* the next join brings the room's draft */ }
+        try { await room.saved(change); } catch { }
         finally { this.savingSelf = false; }
     }
 
-    /** Where this tab is, for the others. */
     @Client()
     private announce(state: PeerPresence) {
         this.room?.presence(state);
@@ -563,7 +482,6 @@ export default class EntryEditor extends Cossack {
         this.presenceTimer = setTimeout(() => this.announce({ selection: { path, anchor, head } }), 100);
     }
 
-    /** Focus moved: the field (`data-field`) and the block (`data-block-tree-item`, or the side panel's `data-block-sheet`) around it. */
     @On('focusin')
     @Client()
     private trackFocus(event: FocusEvent) {
@@ -574,10 +492,6 @@ export default class EntryEditor extends Cossack {
         this.announce({ field, block });
     }
 
-    /**
-     * The side panel shows its block as the room has it: a remote patch changes that one key (what this
-     * tab types in the others stays), a replaced tree brings the whole block, and a removed block closes it.
-     */
     @Client()
     private followDialog(field: string, op?: TreeOp) {
         const dialog = this.blockDialog;
@@ -601,19 +515,14 @@ export default class EntryEditor extends Cossack {
             values: Object.fromEntries(option.fields.filter(entry => entry.kind !== 'richtext').map(entry => [entry.name, valueOf(entry)])) };
     }
 
-    // --- Notes ---------------------------------------------------------------------------------
-
-    /** Open threads: the roots still waiting for review. */
     private openRoots(): Note[] {
         return this.notes.filter(note => !note.parentId && note.status === 'open');
     }
 
-    /** Open threads on a field, counting those on its blocks and passages. */
     private fieldNoteCount(field: string): number {
         return this.openRoots().filter(note => { const target = parseNoteTarget(note.target); return !!target && noteField(target) === field; }).length;
     }
 
-    /** Open threads by block ID in a blocks field, counting the passages inside each block. */
     private blockNoteCounts(field: string): Record<string, number> {
         const counts: Record<string, number> = {};
         for (const note of this.openRoots()) {
@@ -624,12 +533,10 @@ export default class EntryEditor extends Cossack {
         return counts;
     }
 
-    /** A field's name in words: its label, a taxonomy's, or a sidebar key's. */
     private fieldLabel(name: string): string {
         return this.fieldOf(name)?.label ?? this.view?.taxonomies.find(taxonomy => taxonomy.name === name)?.label ?? __(SIDEBAR_LABELS[name] ?? name);
     }
 
-    /** The marker and the add button beside a field's label; nothing on a new entry, which has no room yet. */
     private noteTools(field: string, options: { always?: boolean } = {}): TemplateResult | null {
         if (this.id === 'new') return null;
         const label = this.fieldLabel(field);
@@ -638,13 +545,11 @@ export default class EntryEditor extends Cossack {
             ${noteButton(`note-${field.replace(/[^a-zA-Z0-9_-]/g, '-')}`, label, () => this.startNote(formatNoteTarget({ kind: 'field', field })), options)}</span>`;
     }
 
-    /** The notes of a rich text document, for its editor: their last known places and the words they quote; and the toolbar's Note. */
     private notesFor(path: string | null): Partial<Pick<RichTextFieldProps, 'notes' | 'onNote'>> {
         if (!path || this.id === 'new') return {};
         const marks = this.notes.filter(note => !note.parentId && note.status === 'open' && note.target === `text:${path}`).map(note => ({ id: note.id, range: note.range, quote: note.quote }));
         return {
             notes: { marks, active: this.activeNote, onClick: (id: string) => this.selectNote(id, { reveal: false }), onMoved: (placed: readonly NoteMark[]) => this.onNotesPlaced(path, placed) },
-            // Without a passage, the note goes on the document's block, or on the field.
             onNote: (range: NoteRange | null, quote: string) => {
                 const parsed = parseRichTextPath(path);
                 const whole = parsed?.block ? formatNoteTarget({ kind: 'block', field: parsed.field, block: parsed.block.id }) : formatNoteTarget({ kind: 'field', field: parsed?.field ?? path });
@@ -653,7 +558,6 @@ export default class EntryEditor extends Cossack {
         };
     }
 
-    /** Where a document's notes sit now; those the editor could not place are detached. */
     @Client()
     private onNotesPlaced(path: string, placed: readonly NoteMark[]) {
         const found = new Set<string>();
@@ -664,7 +568,6 @@ export default class EntryEditor extends Cossack {
         if (next.join() !== [...this.detachedNotes].sort().join()) this.detachedNotes = next;
     }
 
-    /** Where a thread sits, in words, for the rail. */
     private noteAnchor(root: Note): NoteAnchorView {
         const target = parseNoteTarget(root.target);
         if (!target || target.kind === 'entry') return { label: __('This entry'), quote: '', detached: false };
@@ -689,7 +592,6 @@ export default class EntryEditor extends Cossack {
         this.notesOpen = true;
     }
 
-    /** Open the rail on the notes of a field or a block: the first open thread there is chosen. */
     @Client()
     private showNotes(where: { field?: string; block?: string }) {
         const first = this.openRoots().find(note => {
@@ -702,7 +604,6 @@ export default class EntryEditor extends Cossack {
         if (first) this.activeNote = first.id;
     }
 
-    /** Choose a thread: the rail opens on it and the entry scrolls to where it sits. */
     @Client()
     private selectNote(id: string, options: { reveal?: boolean } = {}) {
         const root = this.notes.find(note => note.id === id);
@@ -712,7 +613,6 @@ export default class EntryEditor extends Cossack {
         if (root && options.reveal !== false) void this.revealNote(root);
     }
 
-    /** Scroll to a thread's place, on its tab, and flash it. */
     @Client()
     private async revealNote(root: Note) {
         const target = parseNoteTarget(root.target);
@@ -765,7 +665,6 @@ export default class EntryEditor extends Cossack {
         if (!this.notesError) this.editingNote = null;
     }
 
-    /** A note change from the room, or this tab's own, applied once. */
     @Client()
     private applyNote(change: NoteChange) {
         switch (change.kind) {
@@ -793,7 +692,6 @@ export default class EntryEditor extends Cossack {
         }
     }
 
-    /** After a save, the places of the passages that moved are written back, so a reload finds them. */
     @Client()
     private persistNoteMoves() {
         if (!this.room) return;
@@ -830,7 +728,6 @@ export default class EntryEditor extends Cossack {
             </div>` : html``);
     }
 
-    /** The header's Notes button: opens the rail, with the count of open threads. */
     private notesToggle(): TemplateResult | null {
         if (this.id === 'new') return null;
         const open = this.openRoots().length;
@@ -839,20 +736,17 @@ export default class EntryEditor extends Cossack {
             ${component(Icon, { entry: icon('notes'), size: 16 })}${__('Notes')}${open ? html`<span class="rounded-full bg-amber-500/15 px-1.5 text-xs font-medium text-amber-700 dark:text-amber-300">${open}</span>` : null}</button>`;
     }
 
-    /** Media previews follow the values, a little after they changed. */
     @Client()
     private previewsSoon() {
         if (this.previewRefresh) return;
         this.previewRefresh = setTimeout(() => { this.previewRefresh = undefined; void this.refreshPreviews(this.values); }, 500);
     }
 
-    /** Whether a field is one rich text document the room holds (a multiple field travels as one value). */
     private sharedRichText(name: string): boolean {
         const field = this.fieldOf(name);
         return field?.kind === 'richtext' && !field.multiple && !this.view?.restricted.includes(name);
     }
 
-    /** The rich text editor's part in the room, for a document at `path`. */
     private collabFor(path: string | null): { collab?: RichTextFieldProps['collab'] } {
         const room = this.room;
         if (!room || !path) return {};
@@ -863,19 +757,12 @@ export default class EntryEditor extends Cossack {
         return this.peers.find(peer => peer.peer === this.self)?.user ?? '';
     }
 
-    /** Other users whose focus is in a field of the entry, by its presence anchor (not in a block). */
     private peersIn(field: string): Someone[] {
         const me = this.myUser();
         return this.peers.filter(peer => peer.user !== me && peer.presence.field === field && !peer.presence.block);
     }
 
-    /**
-     * A row around one synced control, named for presence (`data-field`) and, when another editor
-     * is in it, outlined in their color with a chip under its label. The sidebar's rows are named
-     * by their key (`status`, `parent`, a taxonomy's name) and the search box's by `seo.<key>`;
-     * the resource's own fields have `fieldRow`, group fields the `FieldGroupView`.
-     */
-    private tracked(field: string, body: TemplateResult, options: { label?: TemplateResult | null; class?: string; /** The control is one line of text: its note tools sit inside it, at the right. */ inline?: boolean } = {}): TemplateResult {
+    private tracked(field: string, body: TemplateResult, options: { label?: TemplateResult | null; class?: string; inline?: boolean } = {}): TemplateResult {
         const here = this.peersIn(field);
         const tools = this.noteTools(field);
         const inline = options.inline === true && tools !== null;
@@ -884,7 +771,6 @@ export default class EntryEditor extends Cossack {
             ${here.length ? presenceChip(here, __('is here')) : null}${inline ? inlineNoteTools(body, tools) : body}</div>`;
     }
 
-    /** Other users in each block, or dragging it, by block ID. */
     private editingBlocks(): Record<string, Someone[]> {
         const me = this.myUser();
         const result: Record<string, Someone[]> = {};
@@ -912,14 +798,10 @@ export default class EntryEditor extends Cossack {
         };
     }
 
-    // --- Autosave ----------------------------------------------------------------
-
     onMount() {
         this.autosaved = this.snapshot();
-        // The first save's outcome came in the address; shown, the address is the entry's alone, as a reload should not repeat it.
         const url = new URL(window.location.href);
         if (url.searchParams.has('saved')) { url.searchParams.delete('saved'); window.history.replaceState(window.history.state, '', url); }
-        // A saved entry is edited in its room, whose draft replaces the autosave and the reload restore.
         if (this.id !== 'new') return;
         this.autosaveTimer = setInterval(() => { void this.autosaveTick(); }, 30_000);
         this.recoverDraft();
@@ -931,21 +813,18 @@ export default class EntryEditor extends Cossack {
         if (this.previewRefresh) clearTimeout(this.previewRefresh);
     }
 
-    /** Where unsaved values wait out a reload: one key per editor URL. */
     private draftKey(): string {
         return `cms:draft:${window.location.pathname}`;
     }
 
-    /** Before a reload or a close, unsaved values go to session storage; a saved editor leaves nothing. */
     @OnWindow('beforeunload')
     keepDraft() {
         try {
             if (this.unsaved && this.view && !this.room) window.sessionStorage.setItem(this.draftKey(), JSON.stringify({ at: Date.now(), values: this.values }));
             else window.sessionStorage.removeItem(this.draftKey());
-        } catch { /* storage may be unavailable; the autosave still has the draft */ }
+        } catch { }
     }
 
-    /** After a reload, recent unsaved values come straight back; the autosave stays as the fallback. */
     @Client()
     private recoverDraft() {
         let stored: { at?: number; values?: EditorValues } | null = null;
@@ -963,7 +842,6 @@ export default class EntryEditor extends Cossack {
         void this.refreshPreviews(this.values);
     }
 
-    /** Published entries of the site whose text matches the title: candidates for internal links, this entry left out. */
     @Server({ input: input.args(input.string({ maxLength: 2000 }), input.string({ maxLength: 2000 })) })
     async loadLinkSuggestions(title: string, exclude: string) {
         const cms = this.c.get('cms');
@@ -984,23 +862,17 @@ export default class EntryEditor extends Cossack {
         this.linkSuggestions = found.slice(0, 8);
     }
 
-    /** Previews of the media the recovered values name. */
     @Server({ input: input.args(input.record()) })
     async refreshPreviews(values: EditorValues) {
         const cms = this.c.get('cms');
         this.previews = await mediaPreviews(cms, values, await this.serverView());
     }
 
-    /** The values as the autosave stores them; a control that cannot be serialized counts as unchanged. */
     private snapshot(): string {
         try { return JSON.stringify(this.values); } catch { return this.autosaved; }
     }
 
-    /**
-     * Store the values when they changed since the last load, save or autosave. A plain request
-     * to the autosave API, not a server method: nothing of this page's state comes back, so the
-     * editor keeps its focus, selection and any keystrokes in flight.
-     */
+    /** This is not a server method, because its state update re-renders the page while someone types. */
     @Client()
     async autosaveTick() {
         if (this.saving || this.autosaving || !this.view) return;
@@ -1019,28 +891,20 @@ export default class EntryEditor extends Cossack {
         } finally { this.autosaving = false; }
     }
 
-    /**
-     * Server methods act on the collection and entry the URL names, never on the client's state.
-     * The first save of a new entry stays on `/new` until the browser's URL follows, so `/new`
-     * keeps the saved ID the state carries; every method checks the principal's rights to it.
-     */
+    /** Read the entry from the address, not from the client's state.
+After the first save, `/new` keeps the saved ID until the address changes. */
     private fromRoute(): void {
         this.route = this.c.req.param('collection') ?? '';
         const id = this.c.req.param('id') ?? 'new';
         if (id !== 'new' || !this.id) this.id = id;
     }
 
-    /** This route's editor view as the host builds it, once per request: fields, blocks and taxonomies never come from the client. */
     private routeView?: Promise<EditorView>;
     private serverView(): Promise<EditorView> {
         this.fromRoute();
         return this.routeView ??= editorView(this.c.get('cms'), this.route, this.c.get('principal'));
     }
 
-    /**
-     * Refuse a server method unless the principal may edit this entry, or create one for a new
-     * entry: the page itself only asks for a dashboard account.
-     */
     private async assertEditor(): Promise<void> {
         this.fromRoute();
         const cms = this.c.get('cms');
@@ -1054,7 +918,6 @@ export default class EntryEditor extends Cossack {
         if (!record || !await cms.resource(resource.id).canUpdate(record, { principal })) throw new ClientVisibleError(__('This entry does not exist or you cannot edit it.'));
     }
 
-    /** The resource this editor's route names, read on the server. */
     private resourceId(): string {
         this.fromRoute();
         return routeResource(this.c.get('cms'), this.route).resource.id;
@@ -1065,7 +928,6 @@ export default class EntryEditor extends Cossack {
         this.autosavedAt = await this.c.get('cms').autosave(this.resourceId(), this.id, this.c.get('principal'), values);
     }
 
-    /** Restore the autosave; the restored values are what is stored, so the next tick sends nothing. */
     @Client()
     async restore() {
         await this.restoreAutosave();
@@ -1091,16 +953,12 @@ export default class EntryEditor extends Cossack {
         this.autosaveOffer = null;
     }
 
-    /** Leaving with unsaved changes asks first; they stay in the autosave either way. In a connected room the draft is kept there, so no prompt. */
     @PreventNavigation()
     @Client()
     confirmLeave(): boolean {
         return this.unsaved && !this.roomStatus.connected && !window.confirm(__('Leave the editor? Your latest changes are not saved.'));
     }
 
-    // --- Previews ------------------------------------------------------------------
-
-    /** Open the preview with the current changes: they are autosaved first. */
     @Client()
     async openPreview() {
         if (!this.view || this.id === 'new') return;
@@ -1139,9 +997,6 @@ export default class EntryEditor extends Cossack {
         catch { this.error = __('Copy the link from the box.'); }
     }
 
-    // --- Translations --------------------------------------------------------------
-
-    /** Open the entry's translation in a language, starting it as a draft copy when there is none. */
     @Server()
     async translate(locale: string) {
         const cms = this.c.get('cms');
@@ -1151,8 +1006,6 @@ export default class EntryEditor extends Cossack {
             return this.redirect(`/dashboard/content/${this.route}/${translation.id}`);
         } catch (error) { this.error = isCmsError(error) ? error.message : __('The translation could not be started.'); }
     }
-
-    // --- Patterns ------------------------------------------------------------------
 
     @Client()
     async openPatterns(field: string) {
@@ -1166,8 +1019,6 @@ export default class EntryEditor extends Cossack {
         await this.loadPatterns(this.route, false);
     }
 
-    /** Insert a pattern: synced ones as a reference that follows the pattern, others as a copy. */
-    /** Add a pattern to the content: a synced one as a Pattern block, otherwise a copy of its blocks. A starting layout replaces the content. */
     @Client()
     async insertPattern(id: string, copy: boolean) {
         const picker = this.patternPicker;
@@ -1214,7 +1065,6 @@ export default class EntryEditor extends Cossack {
         this.set(taxonomy, ((this.values[taxonomy] as string[] | undefined) ?? []).filter(entry => entry !== name));
     }
 
-    /** Tabs and previews are kept by the editor's ID, so a block's Markdown in the panel previews its own text, not an entry field's. */
     @Client()
     async showTab(id: string, tab: 'write' | 'preview', text: string) {
         this.tabs = { ...this.tabs, [id]: tab };
@@ -1226,7 +1076,6 @@ export default class EntryEditor extends Cossack {
         this.rendered = { ...this.rendered, [id]: renderMarkdown(text.slice(0, 200_000)) };
     }
 
-    /** Wrap the selection of the Markdown editor `id` (its text is `text`) in `before` and `after`. */
     @Client()
     format(id: string, text: string, change: (value: string) => void, before: string, after = '', placeholder = '') {
         const element = document.getElementById(id) as HTMLTextAreaElement | null;
@@ -1237,8 +1086,6 @@ export default class EntryEditor extends Cossack {
         requestAnimationFrame(() => { element?.focus(); element?.setSelectionRange(start + before.length, start + before.length + selected.length); });
     }
 
-    // --- Blocks ----------------------------------------------------------------
-
     private blocks(field: string): EditorBlock[] {
         return (this.values[field] as EditorBlock[] | undefined) ?? [];
     }
@@ -1247,8 +1094,6 @@ export default class EntryEditor extends Cossack {
     setBlock(field: string, id: string, key: string, value: unknown) {
         this.set(field, updateBlock(this.blocks(field), id, block => ({ ...block, data: { ...block.data, [key]: value } })));
     }
-
-    // --- Media -----------------------------------------------------------------
 
     @Client()
     async openPicker(target: MediaTarget) {
@@ -1318,8 +1163,6 @@ export default class EntryEditor extends Cossack {
         await this.findMedia('', this.picker.kind);
     }
 
-    // --- Blocks in rich text ---------------------------------------------------
-
     @Client()
     insertRichBlock(field: string, type: string, editorId?: string) {
         const option = this.view?.blocks.find(block => block.name === type);
@@ -1341,7 +1184,6 @@ export default class EntryEditor extends Cossack {
             values: Object.fromEntries(option.fields.map(entry => [entry.name, controlValue(entry, block.data[entry.name] ?? entry.defaultValue)])) };
     }
 
-    /** Open a block of a blocks field in the side panel: its settings on the General tab, its style on the Style tab. */
     @Client()
     editTreeBlock(field: string, id: string) {
         const block = findBlock(this.blocks(field), id);
@@ -1375,11 +1217,6 @@ export default class EntryEditor extends Cossack {
         if (this.blockDialog) this.blockDialog = { ...this.blockDialog, tab };
     }
 
-    /**
-     * The panel's state goes into its block at once: an embedded block back into its rich text,
-     * a tree block into its field with its style and condition. A value its field cannot take
-     * stays in the panel with its message; saving checks what is required.
-     */
     @Client()
     applyBlockDialog(dialog: BlockDialog) {
         const option = this.view?.blocks.find(block => block.name === dialog.type);
@@ -1392,23 +1229,19 @@ export default class EntryEditor extends Cossack {
         }
         const fields = option.fields.filter(entry => entry.kind !== 'richtext');
         const { input, errors } = editorInput(fields, dialog.values);
-        // A valid new ID under Advanced re-keys the block; the panel follows it.
         const taken = this.otherBlockIds(dialog.field, dialog.id);
         const id = blockIdOf({ _id: dialog.id }, dialog.style, taken);
         this.blockDialog = { ...dialog, id, errors: { ...dialog.errors, ...errors } };
-        // Rich text stays as it is in the tree; the panel's values replace the rest, and the condition follows the panel.
         this.set(dialog.field, updateBlock(this.blocks(dialog.field), dialog.id, block => {
             const { when: _previous, ...rest } = block;
             return withStyle({ ...rest, ...(dialog.when ? { when: dialog.when } : {}), data: { ...Object.fromEntries(Object.entries(block.data).filter(([name]) => option.fields.find(entry => entry.name === name)?.kind === 'richtext')), ...input } }, dialog.style, taken);
         }));
     }
 
-    /** The IDs of a field's blocks apart from one, which a custom block ID may not repeat. */
     private otherBlockIds(field: string, except: string): ReadonlySet<string> {
         return new Set(flattenBlocks(this.blocks(field)).map(block => block._id).filter(id => id !== except));
     }
 
-    /** Replace a synced pattern in the content with a copy of its blocks, which no longer follow the pattern. */
     @Client()
     async detachPattern() {
         const dialog = this.blockDialog;
@@ -1421,14 +1254,11 @@ export default class EntryEditor extends Cossack {
         this.set(dialog.field, replace(this.blocks(dialog.field)));
     }
 
-    // --- Terms -----------------------------------------------------------------
-
     @Server()
     async addTerm(taxonomy: string, name: string, parent: string) {
         const cms = this.c.get('cms');
         try {
             const view = await this.serverView();
-            // Only a taxonomy the collection has: the client names it.
             if (!view.taxonomies.some(entry => entry.name === taxonomy)) throw new ClientVisibleError(__('This collection has no such taxonomy.'));
             const term = await cms.taxonomies.create(taxonomy, { name, parent: parent || null }, { principal: this.c.get('principal') });
             this.view = { ...view, taxonomies: await Promise.all(view.taxonomies.map(async entry => entry.name === taxonomy ? { ...entry, terms: await termOptions(cms, taxonomy) } : entry)) };
@@ -1439,11 +1269,8 @@ export default class EntryEditor extends Cossack {
         }
     }
 
-    // --- Saving ----------------------------------------------------------------
-
     @Client()
     async submit(intent: SaveIntent) {
-        // A blank title is caught here, before the request; the server refuses it too.
         const title = this.view?.titleField ?? '';
         if (this.view?.titleRequired && intent !== 'trash' && !String(this.values[title] ?? '').trim()) {
             this.errors = { ...this.errors, [title]: __('Enter a title.') };
@@ -1455,8 +1282,14 @@ export default class EntryEditor extends Cossack {
         this.saving = true;
         this.error = '';
         this.message = '';
-        // In a room, save what everyone wrote: the room's draft, apart from this tab's changes still on their way.
-        if (this.room) { try { this.onSnapshot(await this.room.fresh(), { initial: false, resets: [] }); } catch { /* save what this tab holds */ } }
+        let change: number | undefined;
+        if (this.room) {
+            try {
+                const fresh = await this.room.fresh();
+                change = fresh.change;
+                this.onSnapshot(fresh, { initial: false, resets: [] });
+            } catch { }
+        }
         try { await this.save(this.values, intent, this.rev); }
         finally { this.saving = false; }
         if (this.error) this.revealErrorTab();
@@ -1464,23 +1297,19 @@ export default class EntryEditor extends Cossack {
             this.dirty = false;
             this.unsaved = false;
             this.autosaved = this.snapshot();
-            void this.announceSaved();
+            void this.announceSaved(change);
             this.persistNoteMoves();
             void this.settleUrl();
         }
     }
 
-    /**
-     * After the first save, the editor opens at the entry's own address, where its room is. The
-     * outcome travels as `saved`, so the page shows it again, and leaves the address once shown.
-     */
     @Client()
     private async settleUrl() {
         if (this.id === 'new' || !window.location.pathname.endsWith('/new')) return;
         const query = new URLSearchParams(window.location.search);
         query.set('saved', this.message === __('Published.') ? 'published' : this.message === __('Scheduled.') ? 'scheduled' : this.message === __('Submitted for review.') ? 'pending' : '1');
         await this.navigate(`/dashboard/content/${this.route}/${this.id}?${query}${window.location.hash}`, { history: 'replace' });
-        // The same page stays mounted through the navigation, so the address is settled here, not in `onMount`.
+        // The page stays mounted during the navigation, so `onMount` does not run again.
         const url = new URL(window.location.href);
         if (url.searchParams.has('saved')) { url.searchParams.delete('saved'); window.history.replaceState(window.history.state, '', url); }
     }
@@ -1492,7 +1321,6 @@ export default class EntryEditor extends Cossack {
         this.fromRoute();
         try {
             const record = await saveEntry(cms, this.route, this.id === 'new' ? null : this.id, values, intent, rev, this.c.get('principal'));
-            // A new entry becomes this editor's entry: the page stays, and the browser's URL follows.
             if (this.id === 'new') this.id = record.id;
             await this.refreshSaved(cms, record, intent);
         } catch (error) {
@@ -1502,7 +1330,6 @@ export default class EntryEditor extends Cossack {
     }
 
 
-    /** What the editor shows after a write: the saved values, the status, the URL and the revisions. */
     private async refreshSaved(cms: CmsHost, record: RecordShape, intent: SaveIntent) {
         this.rev = record.rev;
         const view = await this.serverView();
@@ -1551,12 +1378,10 @@ export default class EntryEditor extends Cossack {
         }
     }
 
-    /** The tabs this entry has: the layout's, then JSON for a saved entry. */
     private editorTabs(): string[] {
         return [...(this.view?.layout.tabs.map(tab => tab.id) ?? ['edit']), ...(this.id !== 'new' ? ['json'] : [])];
     }
 
-    /** The tab a field's box is on, so an error can open it; null for the sidebar's boxes, which every tab shows. */
     private tabOf(name: string): string | null {
         const view = this.view;
         if (!view) return null;
@@ -1566,12 +1391,10 @@ export default class EntryEditor extends Cossack {
         return view.layout.tabs[0]?.id ?? 'edit';
     }
 
-    /** How many of the errors sit on a tab's own boxes. */
     private errorsOn(tab: string): number {
         return Object.keys(this.errors).filter(name => this.tabOf(name) === tab).length;
     }
 
-    /** After a refused save, open the tab that holds the first error when the open tab has none. */
     @Client()
     private revealErrorTab() {
         if (this.errorsOn(this.mode)) return;
@@ -1611,13 +1434,10 @@ export default class EntryEditor extends Cossack {
         </div>`;
     }
 
-    // --- Rendering -------------------------------------------------------------
-
     private errorFor(name: string): TemplateResult | null {
         return this.errors[name] ? html`<p role="alert" class="text-xs text-destructive">${this.describe(this.errors[name]!)}</p>` : null;
     }
 
-    /** A message naming a block by its ID, said with the block's name instead. */
     private describe(message: string): string {
         const view = this.view;
         if (!view) return message;
@@ -1650,41 +1470,31 @@ export default class EntryEditor extends Cossack {
     }
 
     private control(field: EditorField, value: unknown, change: (value: unknown) => void, target: MediaTarget, id: string): TemplateResult {
-        // A pattern's starting layouts: the collections, one checkbox each.
         if (this.view?.route === 'patterns' && field.name === 'starter' && target.block === undefined) {
             const chosen = Array.isArray(value) ? value.map(String) : [];
             return html`<div id=${id} class="space-y-1.5">${this.collectionChoices.map(choice => html`<div>${component(Checkbox, { label: choice.label, checked: chosen.includes(choice.name), '@change': (event: Event) => change((event.target as HTMLInputElement).checked
                     ? [...new Set([...chosen, choice.name])] : chosen.filter(name => name !== choice.name)) })}</div>`)}</div>`;
         }
-        // A multiple field: this editor's control for the kind, once per item; a multiple choice is checkboxes and a gallery the media control.
         if (field.multiple && !field.media) {
             if (field.kind === 'enum') return choicesControl(field, value, change, id);
             return multipleControl(field, value, change, id, (item, itemChange, itemId) => this.control({ ...field, multiple: false }, item, itemChange, target, itemId));
         }
-        // A group of an entry (a form's settings): its subfields with this editor's controls, media and Markdown included.
         if (field.kind === 'json' && field.fields.length && target.block === undefined && !target.group) {
             return groupFields(field, value, change, id, (sub, subValue, subChange, subId) => this.control(sub, subValue, subChange, { field: target.field, group: true, key: sub.name }, subId));
         }
-        // A form's notifications: a list of emails, not JSON.
         if (this.view?.route === 'forms' && field.name === 'notifications' && target.block === undefined) {
             return notificationRulesControl(String(value ?? ''), conditionFields(this.blocks('body'), this.view.blocks), id, change);
         }
         switch (field.kind) {
-            // Rows outside a layout (a plugin resource's): the group view renders them with this editor's controls.
             case 'rows': return component(FieldGroupView, {
                 id, blocks: [{ _id: field.name, type: 'field/repeater', data: { name: field.name, label: field.label } }], options: this.view?.blocks ?? [], fields: [field], values: { [field.name]: value },
                 onChange: (_name: string, next: unknown) => change(next), hidden: new Set<string>(),
-                // The field's row around this control shows who is in the field itself; the view shows who is in each row's controls.
                 presence: (anchor: string) => anchor === field.name ? [] : this.peersIn(anchor),
                 control: (sub: EditorField, subValue: unknown, subChange: (value: unknown) => void, rows: RowPath, subId: string) => this.control(sub, subValue, subChange, { field: target.field, rows, key: sub.name }, subId),
             });
             case 'text': if (field.format === 'markdown' && target.block === undefined) return this.markdownControl(field, value, change, id, target); break;
             case 'blocks': return this.blocksControl(field);
-            // Rich text inside a block, or one item of a multiple field: its own editor for the picker and its blocks; inside the
-            // side panel (a block embedded in rich text) it takes no blocks, as the panel cannot open a second one.
-            // In a room, a block's rich text and the entry's own rich text fields are edited together; the side panel's and a list's items are not.
             case 'richtext': {
-                // The document's path in the room, when it is shared there: notes sit on shared documents alone.
                 const shared = target.block !== undefined || id !== field.name
                     ? target.dialog || target.rows || target.group ? null : target.block !== undefined ? richTextPath(target.field, { id: target.block, key: target.key ?? field.name })
                         : id === `field-${field.name}` && this.sharedRichText(field.name) ? richTextPath(field.name) : null
@@ -1707,19 +1517,16 @@ export default class EntryEditor extends Cossack {
                     ...this.collabFor(shared), ...this.notesFor(shared),
                 });
             }
-            // Media files open this editor's picker, which knows where the chosen file goes.
             default: if (field.media && field.kind === 'string') return this.mediaControl({ ...target, multiple: field.multiple, fileKind: chooserKind(field) }, value, field.label);
         }
         return fieldControl(field, value, change, id, { options: this.references[field.name] ?? [], ...(this.view ? { sources: this.view.sources } : {}), ...(target.block !== undefined && !field.media ? { bindings: this.bindings() } : {}),
             ...(target.dialog && this.blockDialog ? { language: String(this.blockDialog.values.language ?? '') } : {}) }) ?? html``;
     }
 
-    /** The block types a rich text field can embed. */
     private richTextBlocks(field: EditorField) {
         return (this.view?.blocks ?? []).filter(block => block.name !== 'core/pattern' && !block.input && block.category !== 'data' && (!field.blocks.length || field.blocks.includes(block.name)));
     }
 
-    /** The entry's fields a block's text may show (`{{ $.price }}`): the collection's and its field groups', apart from blocks and rich text. */
     private bindings(): BindingChoice[] {
         const view = this.view;
         if (!view) return [];
@@ -1767,10 +1574,8 @@ export default class EntryEditor extends Cossack {
     private blocksControl(field: EditorField): TemplateResult {
         return html`<div class="space-y-3">
             ${component(BlockTree, {
-                // Every block opens in the panel; in a form, with its conditional logic.
                 id: `field-${field.name}`, blocks: this.blocks(field.name), options: this.view?.blocks ?? [], allowed: field.blocks, form: field.form, error: this.errors[field.name] ?? '',
                 onEdit: (id: string) => this.editTreeBlock(field.name, id), lock: this.view?.templateLock,
-                // Patterns go into the content; not into forms, and not into patterns.
                 ...(field.form || this.view?.route === 'patterns' ? {} : { onPatterns: () => this.openPatterns(field.name) }),
                 onChange: (blocks: EditorBlock[]) => this.set(field.name, blocks),
                 control: (entry: EditorField, value: unknown, change: (value: unknown) => void, block: EditorBlock, id: string) => this.control(entry, value, change, { field: field.name, block: block._id, key: entry.name }, id),
@@ -1781,7 +1586,6 @@ export default class EntryEditor extends Cossack {
         </div>`;
     }
 
-    /** A field with its label, help and error; inside a box titled by the label, the label is for screen readers alone. */
     private fieldRow(field: EditorField, options: { labelHidden?: boolean } = {}): TemplateResult {
         const id = `field-${field.name}`;
         const value = this.values[field.name];
@@ -1789,7 +1593,6 @@ export default class EntryEditor extends Cossack {
         const control = this.control(field, value, entry => this.set(field.name, entry), { field: field.name }, id);
         const here = this.peersIn(field.name);
         const tools = this.noteTools(field.name);
-        // One line of text carries its note tools inside, as the title does; other controls show them beside the label.
         const inline = tools !== null && field.kind === 'string' && !field.media && !field.multiple && !field.choicesFrom && !field.fields.length;
         const shown = shared && this.sharedLocked ? html`<fieldset disabled class="contents">${control}</fieldset>` : control;
         return html`<div class="group space-y-1.5" data-shared=${shared ? 'true' : ''} data-field=${field.name} style=${presenceOutline(here)}>
@@ -1857,18 +1660,16 @@ export default class EntryEditor extends Cossack {
             </div>`, { id: 'publish-box' });
     }
 
-    /** The editorial checks over the current values; plugin blocks are read by their text fields. */
     private checks(): Check[] {
         const seo = (this.values.seo as Record<string, unknown> | undefined) ?? {};
         const blocks = Object.entries(this.values).flatMap(([name, value]) => this.view?.fields.find(field => field.name === name)?.kind === 'blocks' && Array.isArray(value) ? value as Block[] : []);
         let host = '';
-        try { host = new URL(this.seo.origin).host; } catch { /* no origin yet */ }
+        try { host = new URL(this.seo.origin).host; } catch { }
         const input = { title: String(this.values.title ?? ''), seoTitle: String(seo.title ?? ''), description: String(seo.description ?? ''), summary: String(this.values.summary ?? ''), host, article: this.seo.article };
-        // Reading the content walks every block's text: typing in another field reuses the last result.
+        // The checks read the text of every block, so reuse the last result.
         const openNotes = this.openRoots().length;
         const key = [...Object.values(input), ...blocks, openNotes, this.notesGate];
         if (this.checked && this.checked.key.length === key.length && this.checked.key.every((part, index) => part === key[index])) return this.checked.checks;
-        // Open notes are a soft check; with the Writing setting on, they hold publishing, and the check says so.
         const notes: Check[] = openNotes ? [{ id: 'notes', status: 'warn', message: this.notesGate
             ? (openNotes === 1 ? __('1 open note holds this entry back from publishing.') : `${openNotes} ${__('open notes hold this entry back from publishing.')}`)
             : (openNotes === 1 ? __('1 open note is waiting for review.') : `${openNotes} ${__('open notes are waiting for review.')}`) }] : [];
@@ -1885,8 +1686,6 @@ export default class EntryEditor extends Cossack {
         catch { this.error = __('The link could not be copied.'); }
     }
 
-    /** Search title, description and image, with a preview of the search result. */
-    /** The Assistant box: the model suggests a title, an excerpt or a summary from the content; the person keeps or edits it. */
     private assistantBox(): TemplateResult {
         const button = (kind: 'title' | 'excerpt' | 'summary', label: string, shown: boolean) => shown ? html`<button type="button" class="rounded-md border border-border bg-background px-2.5 py-1 text-xs text-foreground hover:bg-muted disabled:opacity-50" ?disabled=${Boolean(this.assistantBusy)} @click=${() => this.ask(kind)}>${this.assistantBusy === kind ? __('Thinking…') : label}</button>` : null;
         return box(__('Assistant'), html`<div class="space-y-2">
@@ -1908,7 +1707,6 @@ export default class EntryEditor extends Cossack {
         } finally { this.assistantBusy = ''; }
     }
 
-    /** Ask the application's model for one field, from the entry's text as it stands in the editor. */
     @Server()
     async suggest(kind: 'title' | 'excerpt' | 'summary', values: EditorValues): Promise<string> {
         const cms = this.c.get('cms');
@@ -1940,7 +1738,6 @@ export default class EntryEditor extends Cossack {
         const description = String(seo.description ?? '') || renderSeoTemplate(this.seo.descriptionTemplate, variables);
         const url = `${this.seo.origin}${this.meta.url ?? (this.view?.path !== null ? entryUrl(this.view?.path, [String(this.values.slug ?? '') || 'slug']) ?? '' : '')}`;
         const counter = (text: string, ideal: number) => html`<span class=${`text-xs ${[...text].length > ideal ? 'text-amber-600' : 'text-muted-foreground'}`}>${[...text].length} / ${ideal}</span>`;
-        // Each key is its own presence anchor (`seo.description`), so the chip sits on the row someone else is in.
         const text = (key: string, label: string, ideal: number, multiline = false) => this.tracked(`seo.${key}`,
             multiline ? component(Textarea, { id: `seo-${key}`, rows: 3, '.value': String(seo[key] ?? ''), '@input': (event: Event) => this.setGroup('seo', key, (event.target as HTMLTextAreaElement).value) })
                 : component(Input, { id: `seo-${key}`, '.value': String(seo[key] ?? ''), '@input': (event: Event) => this.setGroup('seo', key, (event.target as HTMLInputElement).value) }),
@@ -2007,7 +1804,6 @@ export default class EntryEditor extends Cossack {
         </section>`;
     }
 
-    /** The entry's language and its translations. */
     private languagesBox(view: EditorView): TemplateResult {
         const current = String(this.values.locale ?? '');
         return box(__('Languages'), html`
@@ -2027,7 +1823,6 @@ export default class EntryEditor extends Cossack {
         const selected = (this.values[taxonomy.name] as string[] | undefined) ?? [];
         if (!taxonomy.hierarchical) {
             const suggestions = taxonomy.terms.filter(term => !selected.some(name => name.toLowerCase() === term.name.toLowerCase())).slice(0, 12);
-            // The box is one anchor: focus in its input, its terms or its new-term form counts as being in the taxonomy.
             return box(taxonomy.label, this.tracked(taxonomy.name, html`
                 <div class="flex gap-2">
                     <input id=${`tags-${taxonomy.name}`} class=${CONTROL} list=${`tags-${taxonomy.name}-list`} placeholder=${__('Separate with commas')}
@@ -2097,7 +1892,6 @@ export default class EntryEditor extends Cossack {
             </div>`);
     }
 
-    /** Patterns to insert, or a new entry's starting layouts. */
     private patternModal(): TemplateResult {
         const picker = this.patternPicker;
         const close = () => { this.patternPicker = { open: false, field: '', starter: false }; };
@@ -2138,7 +1932,6 @@ export default class EntryEditor extends Cossack {
         return blockPanel({
             id: 'entry-block', open: Boolean(dialog && option), option, tab: dialog?.tab ?? 'general', style: dialog?.style ?? styleValues({}), presets: this.view?.presets ?? { colors: [], gradients: [], fontSizes: [], spacing: [] },
             styleTab: dialog ? !dialog.embedded : false,
-            // Focus in the panel counts as focus in the block; the others' presence there shows in the panel as in the tree.
             ...(dialog && !dialog.embedded ? { block: dialog.id, field: dialog.field, editing: this.editingBlocks()[dialog.id] ?? [], taken: this.otherBlockIds(dialog.field, dialog.id) } : {}),
             ...(dialog ? { media: { previews: this.previews, choose: (property: 'image' | 'video') => this.openPicker({ field: dialog.field, dialog: true, style: property, fileKind: property }) } } : {}),
             onTab: tab => this.showDialogTab(tab), onStyle: style => this.setDialogStyle(style), onClose: () => { this.blockDialog = null; },
@@ -2157,11 +1950,9 @@ export default class EntryEditor extends Cossack {
         });
     }
 
-    /** The theme template for this entry, when the active theme offers more than its default. */
     templateBox(): TemplateResult | null {
         const current = String(this.values.template ?? '');
         if (!this.templates.length && !current) return null;
-        // A template the active theme no longer has stays listed, so saving keeps it.
         const choices = current && !this.templates.includes(current) ? [...this.templates, current] : this.templates;
         const label = (name: string) => name.slice('entry-'.length).replace(/[-_]+/g, ' ').replace(/^./, letter => letter.toUpperCase());
         return box(__('Template'), this.tracked('template', html`
@@ -2172,7 +1963,6 @@ export default class EntryEditor extends Cossack {
             ${this.errorFor('template')}`, { label: html`<label for="field-template" class="sr-only">${__('Template')}</label>` }));
     }
 
-    /** The blocks the conditions hide, computed once per render for every group box. */
     private hidden: ReadonlySet<string> = new Set();
 
     private groupBox(group: EditorView['groups'][number]): TemplateResult {
@@ -2198,13 +1988,8 @@ export default class EntryEditor extends Cossack {
                 { label: html`<label for="field-menuOrder" class="block text-xs font-medium text-foreground">${__('Order')}</label>` })}`, { id: 'box-attributes' });
     }
 
-    /**
-     * The Authors box: who wrote the entry, the first its main author, as Git co-authors. People
-     * who edit others' entries add, remove and reorder them; a new entry starts with its creator.
-     */
     private authorsBox(): TemplateResult {
         const ids = Array.isArray(this.values.authors) ? (this.values.authors as string[]) : [];
-        // A new entry's creator, loaded first, is its author until others are added.
         const shown = ids.length ? ids : this.id === 'new' && this.people[0] ? [this.people[0].id] : [];
         const person = (id: string) => this.people.find(entry => entry.id === id) ?? { id, name: __('Unknown user'), avatar: null };
         const set = (next: string[]) => this.set('authors', next);
@@ -2231,18 +2016,12 @@ export default class EntryEditor extends Cossack {
         ${this.revisions.length > 1 ? html`<a href=${`/dashboard/content/${view.route}/${this.id}/revisions`} class="text-sm text-primary hover:underline">${__('Compare and restore')}</a>` : null}`, { id: 'box-revisions' });
     }
 
-    /**
-     * One of the layout's boxes, by ID; nothing when this entry does not have it (a monolingual
-     * site has no Languages box, a new entry no revisions). Blocks fields such as the content stand
-     * on their own; every other field is a box titled by its label.
-     */
     private boxView(id: string): TemplateResult | null {
         const view = this.view!;
         if (id.startsWith('field:')) {
             const field = view.fields.find(entry => entry.name === id.slice('field:'.length));
             if (!field) return null;
             if (field.kind === 'blocks') return this.fieldRow(field);
-            // A checkbox says its help text, or Yes, since the box's title is the label.
             const inner = field.kind === 'boolean' ? { ...field, label: field.description || __('Yes'), description: '' } : field;
             return box(field.label, this.fieldRow(inner, { labelHidden: true }), { id: `box-field-${field.name}` });
         }
@@ -2273,8 +2052,7 @@ export default class EntryEditor extends Cossack {
         const titleField = view.titleField;
         this.hidden = fieldVisibility(plainBlocks(view.groups.flatMap(group => group.blocks)), visibilityTypes(view.blocks), this.values).hidden;
         const tabs = this.editorTabs();
-        // A hidden tab keeps what it showed until another tab opens: the renderer leaves the same
-        // template as it is, so typing in one tab renders that tab alone.
+        // The renderer skips an unchanged template, so typing in one tab renders only that tab.
         const active = tabs.includes(this.mode) ? this.mode : tabs[0];
         const shown = (id: string, content: () => TemplateResult) => {
             if (id === active) { this.hiddenTabs.delete(id); return content(); }
@@ -2285,19 +2063,15 @@ export default class EntryEditor extends Cossack {
             return fresh;
         };
         const tabLabel = (id: string) => id === 'json' ? 'JSON' : __(view.layout.tabs.find(tab => tab.id === id)?.label || id);
-        // A tab's icon, when it names one of the catalog's.
         const tabIcon = (id: string) => {
             const name = view.layout.tabs.find(tab => tab.id === id)?.icon;
             return hasIcon(name) ? html`<span class="mr-1.5 inline-flex align-middle [&_svg]:size-4" aria-hidden="true">${component(Icon, { entry: icon(name), size: 16 })}</span>` : null;
         };
         const base = `/dashboard/content/${view.route}`;
-        // Who else is on each tab, for the tab labels.
         const participants = this.participants();
         const me = this.myUser();
-        // Forms have no URL: their slug names them where the Form block places them.
         const form = view.route === 'forms';
         const permalink = view.slug ? form ? String(this.values.slug ?? '') || '…' : entryUrl(view.path, [String(this.values.slug ?? '') || '…']) : null;
-        // The open Notes rail takes the right of the screen: the editor makes room for it, so the sidebar's boxes and Save stay reachable.
         return html`<div class=${`space-y-6 ${this.notesOpen ? 'lg:pr-[26rem]' : ''}`}>
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
@@ -2374,7 +2148,6 @@ export default class EntryEditor extends Cossack {
     }
 }
 
-/** The sidebar's keys in words, for note anchors on them. */
 const SIDEBAR_LABELS: Record<string, string> = {
     status: 'Status', publishedAt: 'Publish date', parent: 'Parent', menuOrder: 'Order', template: 'Template', authors: 'Authors', commentsOpen: 'Discussion', summary: 'Summary',
     'seo.title': 'SEO title', 'seo.description': 'Meta description', 'seo.socialTitle': 'Social title', 'seo.socialDescription': 'Social description', 'seo.image': 'Social image',

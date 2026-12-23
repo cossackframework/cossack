@@ -21,7 +21,6 @@ describe('the mail layout', () => {
         expect(body).toContain('href="https://en.wikipedia.org/wiki/Foo_(bar)"');
         expect(body).toContain('</a>), javascript:alert(1)');
         expect(body.match(/<a /g)).toHaveLength(2);
-        // A quote cannot end the attribute: addresses stop at quotes and angle brackets.
         expect(mailBodyHtml('https://acme.example/"onmouseover="x')).toContain('href="https://acme.example/"');
     });
 
@@ -32,11 +31,9 @@ describe('the mail layout', () => {
         expect(body).toMatch(/<a href="https:\/\/acme\.example\/auth\/magic\?token=abc"[^>]*color:#ffffff[^>]*>Sign in<\/a>/);
         expect(body).toContain('If the button does not work, open this address:');
         expect(body.match(/<table /g)).toHaveLength(1);
-        // Two lone addresses: neither is the action, both are links.
         const two = mailBodyHtml('https://acme.example/a\nhttps://acme.example/b');
         expect(two).not.toContain('<table');
         expect(two.match(/<a /g)).toHaveLength(2);
-        // An address inside a sentence is a link, not a button.
         expect(mailBodyHtml('Moderate: https://acme.example/dashboard')).not.toContain('<table');
     });
 
@@ -57,10 +54,8 @@ describe('the mail layout', () => {
         expect(html).toContain('Acme Inc.<br>\n1 Main St. &lt;HQ&gt;');
         expect(html).toContain('>acme.example</a>');
         expect(html).not.toMatch(/<link|<style|@import|fonts\.googleapis|<script/);
-        // No logo, no image; a logo that is not http(s) is dropped.
         expect(mailHtml({ subject: 's', text: 't', site }).includes('<img')).toBe(false);
         expect(mailHtml({ subject: 's', text: 't', site: { ...site, logo: 'javascript:alert(1)' } }).includes('<img')).toBe(false);
-        // Without a title, the host stands in.
         expect(mailHtml({ subject: 's', text: 't', site: { title: '', url: 'https://acme.example/' } })).toContain('>acme.example</span>');
     });
 
@@ -69,7 +64,6 @@ describe('the mail layout', () => {
         expect(mailHtml({ subject: 's', text: 'https://acme.example/go', site, accent: '#F0A' })).toContain('bgcolor="#ff00aa"');
         const light = mailHtml({ subject: 's', text: 'https://acme.example/go\n\nMore at https://acme.example/more', site, accent: '#ffff00' });
         expect(light).toMatch(/color:#18181b;text-decoration:none;border-radius:6px;">Open link<\/a>/);
-        // Yellow links on white would be unreadable: they take the heading color.
         expect(light).toMatch(/href="https:\/\/acme\.example\/more"[^>]*style="color:#18181b;/);
     });
 });
@@ -131,7 +125,6 @@ describe('the site mailer', () => {
         const message = sent[0]!;
         expect(message).toMatchObject({ to: 'ada@example.com', from: 'site@example.com', subject: 'Reset your password', text: reset.text });
         expect(Object.keys(message).sort()).toEqual(['from', 'html', 'subject', 'text', 'to']);
-        // The SVG site logo is skipped for the app icon, made absolute.
         expect(message.html).toContain('<img src="https://acme.example/media/icon.png"');
         expect(message.html).toContain('bgcolor="#7c3aed"');
         expect(message.html).toContain('>Reset your password</a>');

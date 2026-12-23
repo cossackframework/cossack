@@ -16,10 +16,7 @@ class AssetPage extends Cossack {
 }
 registry.pages['/src/pages/index.ts'] = { default: AssetPage };
 
-// Transform the SSR dependency graph during collection, like the other router
-// suites. Cold imports under full-suite load must not consume a request test's
-// timeout. A unique query reloads only the router's asset caches per case;
-// resetModules would also reload every dependency and change class identities.
+// Import here, so that a slow first import does not use the timeout of a test.
 await import('../src/router');
 let routerInstance = 0;
 let createApp: typeof import('../src/router').createApp;

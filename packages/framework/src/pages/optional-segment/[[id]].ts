@@ -2,10 +2,6 @@ import { Cossack, Page, Server, State, type HeadValue } from '@cossackframework/
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { Button } from '@cossackframework/ui';
 
-/**
- * An optional last segment: this page answers `/optional-segment` and
- * `/optional-segment/42`. The `id` parameter is undefined on the first URL.
- */
 @Page({ transport: 'http' })
 export default class OptionalSegmentPage extends Cossack {
     @State()
@@ -16,7 +12,6 @@ export default class OptionalSegmentPage extends Cossack {
         return { title: id ? `Post ${id}` : 'All posts' };
     }
 
-    /** The server sees the same parameters as the page the browser is on. */
     @Server()
     async confirm() {
         this.confirmed = this.c.req.param('id') ?? 'none';

@@ -45,8 +45,6 @@ describe('minifyHtml', () => {
     });
 
     it('preserves Cossack sequence markers (CSA)', () => {
-        // CSA markers wrap each list item so the client can adopt lists in
-        // place. Stripping them would silently break list hydration.
         const input = '<div><!--CSA-S--><span>a</span><!--CSA-E--><!--CSA-S--><span>b</span><!--CSA-E--></div>';
         const result = minifyHtml(input);
         expect(result).toBe('<div><!--CSA-S--><span>a</span><!--CSA-E--><!--CSA-S--><span>b</span><!--CSA-E--></div>');
@@ -144,7 +142,6 @@ Line 1
 
     it('keeps quotes around values with special characters', () => {
         const input = '<div class="foo bar">hello</div>';
-        // "foo bar" contains a space, so it should stay quoted
         expect(minifyHtml(input)).toContain('"foo bar"');
     });
 
@@ -163,7 +160,6 @@ Line 1
     it('does not collapse self-closing on non-void elements', () => {
         const input = '<div />';
         const result = minifyHtml(input);
-        // div is not a void element, so the slash stays (it matters in SVG)
         expect(result).toBe('<div/>');
     });
 
@@ -219,7 +215,6 @@ Line 1
             </body>
         </html>`;
         const result = minifyHtml(input);
-        // Whitespace in <head> and around it never renders; in <body> it collapses.
         expect(result).toBe('<!DOCTYPE html><html lang=en><head><meta charset=utf-8><title>Test</title>'
             + '<link rel=stylesheet href=style.css><script type="module" src="app.js"></script></head>'
             + '<body>\n<div id=root>\n<h1>Hello World</h1>\n<img src=hero.png alt="Hero image">\n</div>\n</body>\n</html>');
@@ -244,11 +239,8 @@ it('preserves whitespace-only textarea values and text that resembles attributes
         .toBe('<textarea>Keep type="text/javascript" as text</textarea>');
 });
 
-// Minification must never change rendering: whitespace between tags is
-// collapsed, not removed, except where the parser never renders it.
 describe('minifyHtml whitespace', () => {
     it('keeps the space between a dynamic value and an inline element', () => {
-        // `${count} <span>items</span>` rendered "5items" in production.
         expect(minifyHtml('<p><!--CRP_0-->5<!--/CRP--> <span>items</span></p>'))
             .toBe('<p><!--CRP_0-->5<!--/CRP--> <span>items</span></p>');
     });
@@ -266,7 +258,6 @@ describe('minifyHtml whitespace', () => {
     });
 
     it('collapses a run with a line break to a line break', () => {
-        // Between CJK characters a line break renders as nothing, a space as a space.
         expect(minifyHtml('<p>日本 \n  語</p>')).toBe('<p>日本\n語</p>');
         expect(minifyHtml('<p style="white-space: pre-line">a  \n  b</p>')).toBe('<p style="white-space: pre-line">a\nb</p>');
     });
@@ -294,7 +285,6 @@ describe('minifyHtml whitespace', () => {
             '<xmp> <!-- c --> <b  x="1"> </xmp>',
         ];
         for (const input of cases) expect(minifyHtml(`${input}  <p> a  b </p>`)).toBe(`${input} <p> a b </p>`);
-        // Everything after <plaintext> is text.
         expect(minifyHtml('<plaintext>  a  </plaintext>  <p> b </p>')).toBe('<plaintext>  a  </plaintext>  <p> b </p>');
     });
 
@@ -311,8 +301,6 @@ describe('minifyHtml whitespace', () => {
     });
 });
 
-// minifyHtml reads markup with the renderer's shared tokenizer, so it agrees
-// with the browser on text, attribute values, comments and raw-text elements.
 describe('minifyHtml tokenization', () => {
     it('never rewrites text that resembles attributes', () => {
         expect(minifyHtml('<p>Set debug="true" and  type="text/css" here</p>'))

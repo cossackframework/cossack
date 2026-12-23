@@ -32,8 +32,7 @@ export async function deployCommand(args, ctx) {
     const requirements = await inspectConfigurationRequirements(root, { environment, check: true });
     data.configurationRequirements = requirements;
     if (!requirements.valid) return report(false, requirements.diagnostics);
-    // Vite flattens the selected environment into the artifact. Do not pass
-    // --env to Wrangler after building; deploy that exact artifact instead.
+    // Vite writes the selected environment into the artifact, so Wrangler gets no --env after the build.
     const options = { env: { CLOUDFLARE_ENV: environment ?? '' },
       ...(ctx.flags.json === true ? { stdio: ['ignore', 'ignore', 'ignore'] } : {}) };
     const auxiliary = await prepareAuxiliaryBudgetTargets(root, await readAuxiliaryBuildBudgets(root), environment);
@@ -45,8 +44,7 @@ export async function deployCommand(args, ctx) {
     ];
     for (const [name, tool, toolArgs] of steps) {
       if (name === 'build') {
-        // A successful build that omits the Cloudflare plugin must not deploy
-        // metadata left by an earlier build.
+        // Remove the redirect file of an earlier build, or Wrangler can deploy that build.
         await fs.rm(path.join(root, '.wrangler/deploy/config.json'), { force: true });
       }
       const started = performance.now();
@@ -60,7 +58,7 @@ export async function deployCommand(args, ctx) {
         try {
           data.artifact = await inspectBuiltDeployment(root, inspection.config);
           receipt = await readBudgetBatchReceipt(root, data.artifact, budgets, environment, token, auxiliary);
-        } catch { /* Preserve unrelated compiler/target failures as build failures. */ }
+        } catch { }
         if (receipt && (!receipt.primary.valid || !receipt.auxiliary.valid)) {
           data.buildBudgets = receipt.primary;
           data.auxiliaryBuildBudgets = receipt.auxiliary;

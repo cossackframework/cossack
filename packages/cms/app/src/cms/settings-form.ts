@@ -1,7 +1,3 @@
-/**
- * Forms for settings groups: Settings screens and Appearance → Customize render a group's
- * fields with these. Rows and values are plain data; the server converts them back.
- */
 import { Checkbox, ColorPicker, Field, Input, NativeSelect, Textarea, UI_PALETTES, type FieldControlAttributes } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { CmsError, hasPermission, iconHref, isCmsError, isIconStyle, PERMISSIONS, recordTitle, type FieldMediaKind, type Principal, type SettingControl, type SettingDeclaration, type SettingsDocument, type SettingsGroup } from '@cossackframework/cms';
@@ -13,7 +9,6 @@ export interface SettingRow { name: string; namespace: string; label: string; de
 export type SettingValue = string | boolean | null;
 export type SettingValues = Record<string, SettingValue>;
 
-/** Permit repairing an incompatible override without sending unrelated settings to the browser. */
 export async function settingsEditorSnapshot(cms: CmsHost, principal: Principal): Promise<{ document: SettingsDocument; errors: Record<string, string> }> {
     try { return { document: await cms.settings.snapshot({ principal }), errors: {} }; }
     catch (error) {
@@ -32,13 +27,8 @@ export async function settingsEditorSnapshot(cms: CmsHost, principal: Principal)
     }
 }
 
-/** The choices read for each source (`roles`, `pages`, …), shared by every row of a page that lists them. */
 export type ChoiceCache = Map<string, Promise<SettingRow['choices']>>;
 
-/**
- * The group's rows, with choices filled in, and the current values as control values. Pass one
- * `cache` for every group of a page, so a source is read once however many fields list it.
- */
 export async function settingRows(cms: CmsHost, group: SettingsGroup, principal: Principal, cache: ChoiceCache = new Map()): Promise<{ rows: SettingRow[]; values: SettingValues }> {
     const stored = await cms.settings.all();
     const rows: SettingRow[] = [];
@@ -60,11 +50,10 @@ async function choicesOf(cms: CmsHost, declaration: SettingDeclaration, principa
     if (!declaration.source) return [];
     let found = cache.get(declaration.source);
     if (!found) { found = sourceChoices(cms, declaration, principal); cache.set(declaration.source, found); }
-    // A single role to give someone is never the administrator's; a checklist of roles lists every one.
+    // Do not offer the administrator role as a single choice.
     return declaration.source === 'roles' && declaration.control !== 'checklist' ? (await found).filter(choice => choice.value !== 'admin') : found;
 }
 
-/** The choices a source offers: the site's roles, categories, published pages or the time zones. */
 async function sourceChoices(cms: CmsHost, declaration: SettingDeclaration, principal: Principal): Promise<SettingRow['choices']> {
     switch (declaration.source) {
         case 'roles': return (await cms.users.roles()).map(role => ({ value: role.id, label: role.name }));
@@ -79,14 +68,12 @@ async function sourceChoices(cms: CmsHost, declaration: SettingDeclaration, prin
     }
 }
 
-/** Match the media endpoint's authorization before a Settings or Customize server method lists files. */
 export async function findSettingsMedia(cms: CmsHost, principal: Principal, search: string, kind: string) {
     if (![PERMISSIONS.upload, PERMISSIONS.manageMedia, PERMISSIONS.manageUsers].some(permission => hasPermission(principal, permission))) throw new CmsError('CMS_FORBIDDEN', __('Not allowed to see the media library.'));
     if (!cms.files) throw new CmsError('CMS_UNAVAILABLE', __('File storage is not configured.'));
     return findMedia(cms, typeof search === 'string' ? search : '', ['image', 'video', 'audio', 'archive', 'document'].includes(kind) ? kind : '');
 }
 
-/** Typed input from control values, or errors by field. */
 export function settingInput(group: SettingsGroup, values: SettingValues): { input: Record<string, unknown>; errors: Record<string, string> } {
     const input: Record<string, unknown> = {};
     const errors: Record<string, string> = {};
@@ -107,16 +94,14 @@ export function settingInput(group: SettingsGroup, values: SettingValues): { inp
     return { input, errors };
 }
 
-/** One setting's control with its label, hint and error. */
 export function settingControlId(namespace: string, name: string): string { return `setting-${encodeURIComponent(namespace)}-${encodeURIComponent(name)}`; }
 
-/** Native color inputs use opaque six-digit hex; keep the author's original text until they pick. */
+/** A native color input accepts only six-digit hex. */
 export function settingPickerColor(value: string): string {
     if (/^#[0-9a-f]{3,4}$/i.test(value)) return `#${[...value.slice(1, 4)].map(digit => digit + digit).join('')}`;
     return /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value) ? value.slice(0, 7) : '#000000';
 }
 
-/** Icons the icon style control previews in the chosen style, from their sprites. */
 const ICON_STYLE_PREVIEW = ['star', 'heart', 'bell', 'settings', 'chat-round-line', 'cart-large-2', 'user', 'calendar'];
 
 function iconStyleControl(row: SettingRow, value: SettingValue | undefined, attributes: FieldControlAttributes, set: (value: SettingValue) => void): TemplateResult {
@@ -130,10 +115,6 @@ function iconStyleControl(row: SettingRow, value: SettingValue | undefined, attr
     </div>`;
 }
 
-/**
- * The UI's palettes as swatches, like WordPress's admin color schemes: four colors of each in
- * the current mode, and the name. A radio group; the choice applies once saved.
- */
 function paletteControl(row: SettingRow, value: SettingValue | undefined, attributes: FieldControlAttributes, set: (value: SettingValue) => void): TemplateResult {
     const kind = row.name === 'accent' ? 'accent' : 'base';
     const strip = (colors: readonly string[], mode: string) => html`<span aria-hidden="true" class=${`${mode} h-6 overflow-hidden rounded-sm border border-border`}>${colors.map(color => html`<span class="h-full flex-1" style=${`background:${color}`}></span>`)}</span>`;
@@ -150,12 +131,11 @@ function paletteControl(row: SettingRow, value: SettingValue | undefined, attrib
     </div>`;
 }
 
-/** The source's choices as checkboxes; the value is the checked ones' values joined by commas, in the choices' order. */
 function checklistControl(row: SettingRow, value: SettingValue | undefined, attributes: FieldControlAttributes, set: (value: SettingValue) => void): TemplateResult {
     const checked = new Set(String(value ?? '').split(',').map(entry => entry.trim()).filter(Boolean));
     const toggle = (choice: string, on: boolean) => {
         if (on) checked.add(choice); else checked.delete(choice);
-        // Values the choices no longer list (a role deleted since) stay chosen until unchecked here.
+        // Keep checked values that are no longer choices, such as a deleted role.
         set([...row.choices.map(entry => entry.value).filter(entry => checked.has(entry)), ...[...checked].filter(entry => !row.choices.some(choice => choice.value === entry))].join(','));
     };
     return html`<div id=${attributes.id} role="group" aria-label=${row.label} aria-describedby=${attributes['aria-describedby'] ?? null} data-checklist class="flex flex-wrap gap-x-4 gap-y-2">

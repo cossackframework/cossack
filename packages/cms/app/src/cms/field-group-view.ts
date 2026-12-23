@@ -1,9 +1,3 @@
-/**
- * A field group as an editor shows it: the group's layout blocks as dashboard UI (sections,
- * columns, grids, tabs, headings, notes, rules) and its field blocks as controls, which the
- * screen renders since it owns media choosing. A repeater's rows are collapsible sections
- * with their own fields, reordered with buttons; rows nest. Client-safe.
- */
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Badge, Button, Icon, Tabs } from '@cossackframework/ui';
@@ -13,36 +7,26 @@ import { controlValue, type BlockOption, type EditorBlock, type EditorField } fr
 import { icon } from './icons';
 import { iconButton } from './ui';
 
-/** Where a value sits: the rows fields above it, with the row IDs, from the top down. */
 export type RowPath = { field: string; id: string }[];
 
 export type FieldGroupViewProps = {
-    /** Page-unique prefix for control IDs. */
     id: string;
     blocks: EditorBlock[];
     options: BlockOption[];
-    /** The fields the blocks declare, as the editor holds them, at this level. */
     fields: EditorField[];
     values: Record<string, unknown>;
     onChange(name: string, value: unknown): void;
-    /** Keys of the blocks the conditions hide; see `hiddenKey`. */
     hidden: ReadonlySet<string>;
-    /** Messages by field name at this level. */
     errors?: Record<string, string>;
-    /** A field's control, given where it sits. Null renders the generic control's place empty. */
     control(field: EditorField, value: unknown, change: (value: unknown) => void, rows: RowPath, id: string): TemplateResult | null;
-    /** The rows above this view, for nested views. */
     rows?: RowPath;
-    /** Who else is in a field, by its presence anchor (`data-field`): the field is outlined in their color with a chip. */
     presence?(anchor: string): readonly Someone[];
 };
 
-/** The block types as declarations, enough for `fieldVisibility`: which blocks are field blocks and of what kind. */
 export function visibilityTypes(options: readonly BlockOption[]): ReadonlyMap<string, BlockDeclaration> {
     return new Map(options.map(option => [option.name, { name: option.name, label: option.label, fields: {}, ...(option.field ? { field: { kind: option.field as never } } : {}), ...(option.children ? { children: {} } : {}) }]));
 }
 
-/** The widths of a field block in the six-column grid. */
 const WIDTHS: Record<string, string> = { full: 'col-span-6', half: 'col-span-6 sm:col-span-3', third: 'col-span-6 sm:col-span-2' };
 
 @Component()
@@ -59,7 +43,6 @@ export class FieldGroupView extends Cossack {
         return `${this.props.id}:${name}:${id}`;
     }
 
-    /** A field's presence anchor here: its name under the rows above it (`items:<rowId>.title`). */
     private anchor(name: string): string {
         return [...(this.props.rows ?? []).map(row => `${row.field}:${row.id}`), name].join('.');
     }
@@ -74,7 +57,6 @@ export class FieldGroupView extends Cossack {
         this.collapsed = { ...this.collapsed, [key]: collapsed };
     }
 
-    /** A new row: an ID and each field's default. */
     private newRow(field: EditorField): Record<string, unknown> {
         return { _id: blockId(), ...Object.fromEntries(field.fields.map(sub => [sub.name, controlValue(sub, sub.defaultValue)])) };
     }
@@ -141,7 +123,6 @@ export class FieldGroupView extends Cossack {
         </div>`;
     }
 
-    /** A row's title: its summary field, or its first text, or its number. */
     private rowTitle(block: EditorBlock, field: EditorField, row: Record<string, unknown>, index: number): string {
         const summary = typeof block.data.summary === 'string' && block.data.summary ? block.data.summary : field.fields.find(sub => sub.kind === 'string' && !sub.media)?.name;
         const value = summary ? row[summary] : undefined;
@@ -168,7 +149,6 @@ export class FieldGroupView extends Cossack {
             ${rows.map((row, index) => {
                 const id = typeof row._id === 'string' ? row._id : String(index);
                 const key = this.rowKey(name, id);
-                // Rows start open at the top level and closed inside another repeater.
                 const collapsed = this.collapsed[key] ?? (this.props.rows?.length ?? 0) > 0;
                 const title = this.rowTitle(block, field, row, index);
                 const rowPath: RowPath = [...(this.props.rows ?? []), { field: name, id }];
@@ -205,7 +185,6 @@ export class FieldGroupView extends Cossack {
     }
 }
 
-/** The blocks of a group as plain blocks, for `fieldVisibility`. */
 export function plainBlocks(blocks: readonly EditorBlock[]): Block[] {
     return blocks as unknown as Block[];
 }

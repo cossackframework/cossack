@@ -11,7 +11,6 @@ describe('note anchors', () => {
             expect(parseNoteTarget(formatNoteTarget(target))).toEqual(target);
         }
         expect(formatNoteTarget({ kind: 'text', path: 'content:b1.text' })).toBe('text:content:b1.text');
-        // A field anchor is also a sidebar key, such as the meta description's.
         expect(parseNoteTarget('field:seo.description')).toEqual({ kind: 'field', field: 'seo.description' });
         for (const bad of ['', 'field:', 'field:Title Case', 'block:content', 'block:content:b1:extra', 'text:', 'text:content:b1', 'nope', 42, null, 'x'.repeat(300)]) {
             expect(parseNoteTarget(bad)).toBeNull();
@@ -76,7 +75,6 @@ describe('note emails', () => {
         const reply = noteMail({ author: 'Eve', title: '  ', body: 'Added one.', quote: '', url: 'https://example.com/x', reply: true, site: '' });
         expect(reply.subject).toBe('Eve replied to a note on “an entry”');
         expect(reply.text).not.toContain('On “');
-        // Without the site's configured address there is no link, never one from the request's Host.
         const unlinked = noteMail({ author: 'Eve', title: 'Post', body: 'Hi', quote: '', url: '', reply: false, site: '' });
         expect(unlinked.text).not.toContain('http');
         expect(unlinked.text).toContain('Open the entry in the dashboard to see its notes.');

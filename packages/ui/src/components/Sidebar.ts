@@ -14,26 +14,22 @@ export type SidebarItem = SidebarLinkItem | SidebarGroupItem;
 export type SidebarNavProps = Omit<GlobalAttributes<HTMLElement>, 'id' | 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'>;
 export type SidebarProps = Omit<GlobalAttributes<HTMLElement>, 'id' | 'role' | 'hidden' | '?hidden' | 'inert' | '?inert' | 'aria-hidden'> & {
     id: string;
-    /** Accessible navigation name. */
     label: string;
     items?: readonly SidebarItem[];
     navProps?: SidebarNavProps;
-    /** Visual brand text; brand replaces it when supplied. */
     title?: string;
     brand?: unknown;
     footer?: unknown;
-    /** Caller-owned collapsed state. */
     collapsed?: boolean;
     width?: string;
-    /** Handles ordinary same-origin HTTP(S) clicks after native link listeners. */
+    /** Called for normal clicks on links of the same origin. */
     onNavigate?: (item: SidebarItem, event: ControlEvent<HTMLAnchorElement, MouseEvent>) => unknown;
-    /** Proposes the next collapsed state. Omit to hide the built-in toggle. */
+    /** Omit it to hide the collapse button. */
     onCollapsedChange?: (collapsed: boolean) => unknown;
     expandLabel?: string;
     collapseLabel?: string;
 } & ({ collapsible?: 'icon'; restoreFocusTo?: never } | {
     collapsible: 'offcanvas';
-    /** ID of an external focusable opener. The caller owns its expanded state. */
     restoreFocusTo: string;
 });
 
@@ -46,7 +42,6 @@ function sidebarListener(supplied: unknown, own: (event: Event) => void) {
     return supplied instanceof PreventDefaultResult ? preventDefault(listener, { novalidate: supplied.novalidate }) : listener;
 }
 
-/** Named navigation using native links and details/summary disclosures, not menu roles. */
 @Component()
 export class Sidebar extends Cossack {
     declare props: SidebarProps;
@@ -60,7 +55,6 @@ export class Sidebar extends Cossack {
     private isExpanded(item: SidebarItem) {
         return Object.hasOwn(this.expandedGroups, item.value) ? this.expandedGroups[item.value] : this.hasActive(item);
     }
-    /** Collapsed state the next toggle builds on, including a proposal the parent has not rendered yet. */
     private collapsedBase() { return this.controlled.base(this.props, !!this.props.collapsed); }
     private propose(collapsed: boolean) { this.props.onCollapsedChange?.(this.controlled.emit(this.props, collapsed)); }
     private validate() {
@@ -135,11 +129,9 @@ export class Sidebar extends Cossack {
         </aside>`;
     }
     private icon(item: SidebarItem, rail: boolean) {
-        // Items without an icon, such as submenu links, get no empty slot; the rail shows an initial.
         if (!item.icon && !rail) return null;
         return html`<span aria-hidden="true" class="cs-sidebar__icon w-4 h-4 shrink-0 inline-flex items-center justify-center">${item.icon ? component(Icon,{entry:item.icon,size:16}) : Array.from(item.label.trim())[0]}</span>`;
     }
-    /** A link. Top-level links share the group triggers' color; the links inside a group are muted. */
     private link(item: SidebarItem, rail: boolean, depth = 0) {
         const { '@click': supplied, ...props } = item.linkProps ?? {};
         const tone = item.active ? 'bg-primary/10 text-primary font-medium' : depth ? 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground' : 'text-foreground hover:bg-sidebar-accent';

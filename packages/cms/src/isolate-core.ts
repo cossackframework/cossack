@@ -1,12 +1,3 @@
-/**
- * The plugin side of an isolated plugin, without platform imports so Node can test it:
- * `isolate.ts` wraps it in a `WorkerEntrypoint` with `AsyncLocalStorage`.
- *
- * `register()` runs once per site in each isolate, under that site's call, and gets a context
- * shaped like the one plugins get in the application. Its members forward to the bridge of
- * the call in progress, so a handler that captured `context` at registration reaches the host
- * of whichever call runs it.
- */
 import { createHookRegistry, HookError, type ExtensionPoint, type HookRegistry } from '@cossackframework/core/hooks';
 import type { CmsPluginManifest } from './manifest';
 import { mediaUrl } from './media';
@@ -15,7 +6,6 @@ import { ISOLATE_PROTOCOL, type IsolateBridge, type IsolateCall, type IsolateMem
 import type { CommandHandler, PluginContext } from './server/host';
 import type { PluginJobHandler } from './server/capabilities';
 
-/** The call in progress; `AsyncLocalStorage` in the isolate. */
 export interface CallScope<T> {
     run<R>(store: T, fn: () => R): R;
     getStore(): T | undefined;
@@ -37,10 +27,8 @@ export interface IsolateRuntime {
     run(call: IsolateCall, bridge: IsolateBridge): Promise<unknown>;
 }
 
-/** As the host's `JOB_NAME`. */
 const JOB_NAME = /^[a-z][a-z0-9-]{0,40}$/;
 
-/** An error that keeps its code across the boundary, like the host's `CmsError`. */
 function failure(code: string, message: string): Error {
     return Object.assign(new Error(message), { code });
 }
@@ -72,13 +60,11 @@ export function createIsolateRuntime(plugin: Readonly<Record<string, unknown>>, 
         const checkProvided = (point: ExtensionPoint) => {
             if (!provided.has(point.name)) throw new Error(`Plugin ${name} invokes ${point.name}, which its manifest does not declare in provides.`);
         };
-        // Signals cannot cross; the host keeps its own deadline.
         const withoutSignal = (options: unknown) => {
             if (!options || typeof options !== 'object') return options;
             const { signal: _signal, ...rest } = options as { signal?: unknown };
             return rest;
         };
-        // As in the application: a resource the plugin neither owns nor asks for fails at once.
         const own = (id: string) => call.resources.includes(id) || (manifest.collections ?? []).some(collection => `cms/${collection.name}` === id)
             || Object.hasOwn(manifest.permissions?.resources ?? {}, id);
         const resource = (id: string) => {
@@ -161,7 +147,7 @@ export function createIsolateRuntime(plugin: Readonly<Record<string, unknown>>, 
                 get: (key: string) => forward('cache.get', key),
                 set: (key: string, value: unknown, ttlMs?: number) => forward('cache.set', key, value, ttlMs),
                 delete: (key: string) => forward('cache.delete', key),
-                // The compute function stays here: only the value crosses.
+                // `compute` stays in the plugin's Worker. Only the value crosses to the host.
                 remember: async (key: string, ttlMs: number, compute: () => Promise<unknown>) => {
                     const cached = await forward('cache.get', key);
                     if (cached !== undefined) return cached;
@@ -189,13 +175,11 @@ export function createIsolateRuntime(plugin: Readonly<Record<string, unknown>>, 
         if (!pending) {
             pending = registerFor(call);
             sites.set(call.site, pending);
-            // A failed registration is tried again on the next call.
             pending.catch(() => { if (sites.get(call.site) === pending) sites.delete(call.site); });
         }
         return pending;
     }
 
-    /** The handler's own error, so its code reaches the host; timeouts and cancellations stay hook errors. */
     const cause = (error: unknown): unknown => error instanceof HookError && error.code === 'COSSACK_HOOK_FAILED' && error.cause !== undefined ? error.cause : error;
 
     const withDeadline = async <T>(deadline: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> => {

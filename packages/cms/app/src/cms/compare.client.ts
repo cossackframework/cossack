@@ -1,8 +1,3 @@
-/**
- * The browser's part of a before-and-after block: the range input over each pair moves the
- * handle (pointer, touch and arrow keys), a mouse moving over the pair moves it too, and the
- * thumbnails pick the pair shown. Without this every pair shows, split where it starts.
- */
 const enhanced = new WeakSet<HTMLElement>();
 
 export function enhanceCompare(root: HTMLElement): void {
@@ -20,7 +15,6 @@ export function enhanceCompare(root: HTMLElement): void {
             range.value = String(Math.round(value));
         };
         range.addEventListener('input', () => set(Number(range.value)));
-        // A mouse reveals as it moves, with no press; touch and pen drag the range.
         stage.addEventListener('pointermove', event => {
             if (event.pointerType !== 'mouse') return;
             const box = stage.getBoundingClientRect();

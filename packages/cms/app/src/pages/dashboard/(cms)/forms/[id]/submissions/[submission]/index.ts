@@ -6,7 +6,6 @@ import type { LoadedForm } from '@cossackframework/cms/server';
 import { requireAny } from '#app/cms/guards';
 import { notice, pageHeader } from '#app/cms/ui';
 
-/** An answer; a repeater's rows as a table, one column per input of a row; a file upload's files as downloads. */
 interface Answer { label: string; value: string; rows?: { columns: string[]; cells: string[][] }; files?: { name: string; size: string; url: string }[] }
 interface View {
     id: string;
@@ -14,26 +13,18 @@ interface View {
     answers: Answer[];
     details: Answer[];
     note: string;
-    /** The form's inputs and the answers as stored, for editing. */
     inputs: FormField[];
     values: Record<string, unknown>;
 }
 
-/**
- * One submission: every answer, when and from where it came, who sent it, and a note for
- * whoever handles it, and editing of the answers. Opening a new submission marks it read.
- * Needs `cms:submissions`.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSubmissions)] })
 export default class SubmissionPage extends Cossack {
     @State() form: { id: string; title: string } | null = null;
     @State() view: View | null = null;
     @State() note = '';
     @State() error = '';
-    /** What the last save did. */
     @State() message = '';
     @State() editing = false;
-    /** The answers being edited, as the form would post them. */
     @State() draft: Record<string, unknown> = {};
     @State() errors: Record<string, string> = {};
 
@@ -85,10 +76,8 @@ export default class SubmissionPage extends Cossack {
             id: submission.id, status: submission.status, note: submission.note, details, inputs: [...form.ref.inputs], values: { ...submission.values },
             answers: form.ref.inputs.map(input => {
                 const value = submission.values[input.name];
-                // A multiple input's values read one per line.
                 const answer: Answer = { label: input.label, value: input.multiple && Array.isArray(value) ? (value as readonly (string | number)[]).map(String).join('\n') : displayValue(input, value) };
                 if (input.kind === 'rows' && isRows(value)) answer.rows = { columns: input.inputs.map(child => child.label), cells: value.map(row => input.inputs.map(child => displayValue(child, row[child.name]))) };
-                // Files are private: they download through the submissions API, which checks the same permission as this screen.
                 if (input.kind === 'file') answer.files = formFiles(value).filter(file => file.id).map(file => ({
                     name: file.name, size: formatBytes(file.size), url: `/api/cms/forms/${form.ref.id}/submissions/${submission.id}/files/${file.id}`,
                 }));
@@ -101,7 +90,6 @@ export default class SubmissionPage extends Cossack {
     async setStatus(status: SubmissionStatus | 'delete') {
         const cms = this.c.get('cms');
         const form = await this.loaded();
-        // The submission the URL names, not the one the client's state shows.
         const id = this.c.req.param('submission');
         if (!form || !id) return;
         this.error = '';
@@ -120,7 +108,6 @@ export default class SubmissionPage extends Cossack {
     async saveNote(note: string) {
         const cms = this.c.get('cms');
         const form = await this.loaded();
-        // The submission the URL names, not the one the client's state shows.
         const id = this.c.req.param('submission');
         if (!form || !id) return;
         this.error = '';
@@ -135,7 +122,6 @@ export default class SubmissionPage extends Cossack {
     async saveValues(draft: Record<string, unknown>) {
         const cms = this.c.get('cms');
         const form = await this.loaded();
-        // The submission the URL names, not the one the client's state shows.
         const id = this.c.req.param('submission');
         if (!form || !id) return;
         this.error = '';
@@ -171,14 +157,12 @@ export default class SubmissionPage extends Cossack {
         this.draft = { ...this.draft, [name]: value };
     }
 
-    /** A control for one input, by its kind; a repeater's rows and a multiple input's items are edited as text. */
     private control(input: FormField): TemplateResult {
         const id = `answer-${input.name}`;
         const value = this.draft[input.name];
         const set = (next: unknown) => this.setAnswer(input.name, next);
         const text = (event: Event) => set((event.target as HTMLInputElement | HTMLTextAreaElement).value);
         if (input.kind === 'rows') {
-            // Rows as JSON: a list of objects, one per row, with the row inputs' values.
             const json = typeof value === 'string' ? value : JSON.stringify(Array.isArray(value) ? value : [], null, 2);
             return component(Textarea, { id, rows: 6, class: 'font-mono text-xs', '.value': json, '@input': (event: Event) => {
                 const raw = (event.target as HTMLTextAreaElement).value;

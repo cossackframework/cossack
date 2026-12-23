@@ -10,21 +10,14 @@ interface Details { title: string; alt: string; caption: string; description: st
 
 const ASPECTS: [string, number | null][] = [['Free', null], ['Square', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9]];
 
-/**
- * One media file: preview, its public URL, editable details and deletion. Images can be
- * cropped and given a focal point, which every resized variant keeps in view.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.upload, PERMISSIONS.manageMedia)] })
 export default class MediaDetails extends Cossack {
     @State() file: { id: string; url: string; name: string; kind: MediaKind; contentType: string; size: string; dimensions: string; createdAt: number; uploadedBy: string } | null = null;
     @State() details: Details = { title: '', alt: '', caption: '', description: '' };
     @State() error = '';
-    /** What the last save or copy did. */
     @State() message = '';
     @State() confirmDelete = false;
-    /** Entries and widget areas that use the file. */
     @State() usage: MediaUse[] = [];
-    /** Image editing: available when the host resizes images. */
     @State() editable = false;
     @State() source = { width: 0, height: 0, version: 0 };
     @State() crop: ImageRect | null = null;
@@ -54,14 +47,12 @@ export default class MediaDetails extends Cossack {
         this.usage = await mediaUsage(cms, file.id, this.c.get('principal'));
     }
 
-    // --- Crop and focal point ------------------------------------------------------
-
     @Client()
     stageRef(element: Element | undefined) {
         this.stage = element as HTMLElement | undefined;
     }
 
-    /** Source pixels per displayed pixel. */
+    /** Source pixels for each displayed pixel. */
     private scale(): number {
         return this.stage && this.stage.clientWidth ? this.source.width / this.stage.clientWidth : 1;
     }
@@ -72,7 +63,6 @@ export default class MediaDetails extends Cossack {
         const box = this.stage.getBoundingClientRect();
         const x = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1);
         const y = Math.min(Math.max((event.clientY - box.top) / box.height, 0), 1);
-        // The focal point is relative to the cropped image, which this view shows.
         this.focus = { x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 };
         this.editsChanged = true;
     }
@@ -114,7 +104,6 @@ export default class MediaDetails extends Cossack {
         this.dragging = null;
     }
 
-    /** Apply a shape: the largest crop of that shape, centred in the current one. */
     @Client()
     setAspect(value: number) {
         this.aspect = value;

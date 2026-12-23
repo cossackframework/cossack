@@ -11,9 +11,8 @@ export interface MigrationContext {
 
 export interface Migration {
   readonly name: string;
-  /** Migration names replaced by a squashed baseline. */
+  /** Names of the migrations that this squashed baseline replaces. */
   readonly replaces?: readonly string[];
-  /** Declarative operations are authoritative for planning AND execution. */
   readonly operations?: { readonly up: readonly MigrationOperation[]; readonly down?: readonly MigrationOperation[] };
   up?(context: MigrationContext): Promise<void> | void;
   down?(context: MigrationContext): Promise<void> | void;
@@ -47,7 +46,6 @@ export interface MigrationPlanStatement {
   readonly affectedObjects: readonly string[];
   readonly affectedObjectsComplete: boolean;
   readonly text: string;
-  /** Parameter values are intentionally excluded from inspection output. */
   readonly parameterCount: number;
   readonly risk: "safe" | "destructive" | "unknown";
 }

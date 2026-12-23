@@ -71,21 +71,9 @@ export async function detectProjectPackageManager(root) {
 
 const SCRIPT_ENTRY = /\.[cm]?js$/i;
 const WINDOWS_SHIM = /\.(?:cmd|bat|ps1)$/i;
-// Arguments passed through cmd.exe must not contain shell metacharacters.
 const SHELL_SAFE_ARGUMENT = /^[\w@./:=+~-]+$/;
 
-/**
- * Resolve how to spawn a package manager without relying on PATH shims that
- * Node refuses to execute on Windows (`pnpm.cmd` needs a shell since the
- * CVE-2024-27980 fix).
- *
- * - Outside Windows, run the command from PATH, as users and wrappers expect.
- * - On Windows, when the CLI runs under the same package manager
- *   (`npm_execpath` names it), run a JavaScript entry with the current Node
- *   binary, or a native executable directly.
- * - Otherwise on Windows, run the `.cmd` shim through the shell with fixed,
- *   validated arguments.
- */
+/** On Windows, Node refuses to run `pnpm.cmd` without a shell (CVE-2024-27980). */
 export function packageManagerInvocation(manager, args, {
   platform = process.platform,
   env = process.env,
@@ -109,7 +97,6 @@ export function packageManagerInvocation(manager, args, {
 
 const execFileP = promisify(execFile);
 
-/** `execFile` a package manager command resolved by {@link packageManagerInvocation}. */
 export function execPackageManager(manager, args, options = {}) {
   const invocation = packageManagerInvocation(manager, args);
   return execFileP(invocation.command, invocation.args, { ...options, shell: invocation.shell, windowsHide: true });

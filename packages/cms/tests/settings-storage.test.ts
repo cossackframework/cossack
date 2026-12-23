@@ -127,7 +127,6 @@ describe.skipIf(!live)('portable settings on RomeDB', () => {
     it('rejects oversized encoded operations before dispatch and leaves cached values alone', async () => {
         const large = new CmsSettings(db, [{ id: 'large', label: 'Large', json: true, fields: { value: field.text({ max: 100_000 }) } }]);
         const write = vi.spyOn(db, 'write');
-        // The raw document fits, but JSON and database string escaping exceed the atomic request limit.
         expect(() => large.validateDocument({ large: { value: '\\'.repeat(20_000) } }, admin)).toThrow(expect.objectContaining({ code: 'CMS_LIMIT' }));
         expect(write).not.toHaveBeenCalled();
         write.mockRestore();

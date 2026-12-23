@@ -4,19 +4,12 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { Cossack, Page, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
-// The real Node adapter: one in-process instance per component and target.
 import { createNodeAdapter } from '../../node-adapter/src/adapter';
 
-/**
- * A `durable-object` page with a per-user scope, served by the Node runtime:
- * every URL of the page shares one in-process instance per user, different
- * users are isolated, and the server never accepts a target it did not compute.
- */
 const { registry } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} },
 }));
 vi.mock('virtual:cossack-pages', () => ({ default: registry }));
-// Test-only authentication: the user comes from a header this fixture trusts.
 vi.mock('virtual:cossack-middlewares', () => ({ default: [async (c: any, next: () => Promise<void>) => {
   const id = c.req.header('x-test-user');
   if (id) {
@@ -121,7 +114,6 @@ it('shares one Node instance per user across the URLs of a user-scoped page', as
   expect(await other.first).toEqual({ type: 'state-update', state: { count: 0 } });
   expect(runtime.instanceCount).toBe(2);
 
-  // Alice's two pages see one state; Bob's instance is separate.
   expect(await work.call('increment')).toMatchObject({ type: 'done', value: 1 });
   expect(await home.next('state-update')).toEqual({ type: 'state-update', state: { count: 1 } });
   expect(await home.call('increment')).toMatchObject({ type: 'done', value: 2 });
@@ -146,7 +138,6 @@ it('keeps another page with the same scope key in its own instance', async () =>
   const notes = open('/ws/', target, '/notes', {}, 'alice');
   expect(await notes.first).toEqual({ type: 'state-update', state: { count: 0 } });
   expect(runtime.instanceCount).toBe(before + 1);
-  // The inbox's target is not the notes page's.
   const intruder = open('/ws/', scoped(inboxPath, 'user:alice'), '/notes', {}, 'alice');
   expect(await intruder.first).toMatchObject({ type: 'authorization-error', code: 'COSSACK_REALTIME_AUTH_CHANGED' });
 });

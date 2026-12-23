@@ -1,4 +1,3 @@
-// tests/store.test.ts
 import 'reflect-metadata';
 import { describe, it, expect, vi } from 'vitest';
 import { createStoreProxy, resolveStatePath, matchesTrackedPath } from '../src/shared/store';
@@ -17,14 +16,14 @@ describe('createStoreProxy', () => {
     it('does NOT fire the trigger when the value is unchanged (strict equality)', () => {
         const trigger = vi.fn();
         const store = createStoreProxy({ a: 1 }, 'store', trigger);
-        store.a = 1; // same value
+        store.a = 1;
         expect(trigger).not.toHaveBeenCalled();
     });
 
     it('does NOT fire the trigger on NaN === NaN (NaN !== NaN is true but they are equal)', () => {
         const trigger = vi.fn();
         const store = createStoreProxy({ v: NaN } as Record<string, unknown>, 'store', trigger);
-        store.v = NaN; // semantically a no-op even though NaN !== NaN
+        store.v = NaN;
         expect(trigger).not.toHaveBeenCalled();
     });
 
@@ -37,7 +36,6 @@ describe('createStoreProxy', () => {
         );
         (store.user as any).address.zip = '12345';
         expect(trigger).toHaveBeenCalledTimes(1);
-        // The path now carries the full dotted location, not just the store key.
         expect(trigger).toHaveBeenCalledWith('store', 'store.user.address.zip');
     });
 
@@ -45,11 +43,9 @@ describe('createStoreProxy', () => {
         const trigger = vi.fn();
         const store = createStoreProxy({ items: [1, 2, 3] }, 'store', trigger);
         (store.items as number[])[0] = 99;
-        // push semantics aside, only the element write itself fires here.
-        // Numeric index surfaces as a path segment.
         expect(trigger).toHaveBeenCalledWith('store', 'store.items.0');
         const before = trigger.mock.calls.length;
-        (store.items as number[])[0] = 99; // no-op
+        (store.items as number[])[0] = 99;
         expect(trigger.mock.calls.length).toBe(before);
     });
 
@@ -57,11 +53,10 @@ describe('createStoreProxy', () => {
         const trigger = vi.fn();
         const store = createStoreProxy({ tags: [] as string[] }, 'store', trigger);
         const tags = store.tags as string[];
-        tags.push('a');            // set index + set length
+        tags.push('a');
         tags.push('b');
         tags.splice(0, 1);
         tags.pop();
-        // Each method call fires at least once.
         expect(trigger.mock.calls.length).toBeGreaterThanOrEqual(4);
         expect(store.tags).toEqual([]);
     });
@@ -125,7 +120,6 @@ describe('createStoreProxy', () => {
         a.b = b;
         b.a = a;
         const store = createStoreProxy(a, 'store', trigger);
-        // Identity preserved across the cycle (cached child proxies).
         const cycleBack = (store.b as any).a;
         expect(cycleBack).toBe(store);
         expect((cycleBack as any).name).toBe('a');
@@ -145,26 +139,17 @@ describe('createStoreProxy', () => {
         const store = createStoreProxy(raw, 'store', trigger);
         store.count = 5;
         (store.nested as { v: number }).v = 9;
-        // The proxy mutates the raw target in place.
         expect(raw.count).toBe(5);
         expect(raw.nested.v).toBe(9);
     });
 });
 
 describe('createStoreProxy does NOT wrap built-in non-plain objects (regression)', () => {
-    /**
-     * Proxy-wrapping Date/Map/Set/RegExp/typed arrays throws "incompatible
-     * receiver" when their methods run with `this` = Proxy. The get trap must
-     * return such values RAW (treated as scalar state — not deeply reactive).
-     * Only plain objects ({}) and arrays are recursively proxied.
-     */
     it('returns Date values raw so .getTime() works', () => {
         const trigger = vi.fn();
         const date = new Date(2020, 0, 1);
         const store = createStoreProxy({ createdAt: date }, 'store', trigger);
-        // Reading must not throw, and the method must work.
         expect((store.createdAt as Date).getTime()).toBe(date.getTime());
-        // And the value is the SAME reference (not a Proxy wrapper).
         expect(store.createdAt).toBe(date);
     });
 
@@ -172,7 +157,6 @@ describe('createStoreProxy does NOT wrap built-in non-plain objects (regression)
         const trigger = vi.fn();
         const map = new Map([['a', 1]]);
         const store = createStoreProxy({ counts: map }, 'store', trigger);
-        // Must not throw "Method Map.prototype.set called on incompatible receiver".
         (store.counts as Map<string, number>).set('b', 2);
         expect((store.counts as Map<string, number>).get('b')).toBe(2);
         expect(store.counts).toBe(map);
@@ -197,10 +181,6 @@ describe('createStoreProxy does NOT wrap built-in non-plain objects (regression)
 
     it('still proxies plain objects and arrays (positive control)', () => {
         const trigger = vi.fn();
-        // Capture the raw nested references so we can assert the proxy returns
-        // a DIFFERENT reference (i.e. the value really is proxied, not passed
-        // through). Comparing to `store` itself would always be true and prove
-        // nothing.
         const rawObj = { a: 1 };
         const rawArr = [1, 2];
         const store = createStoreProxy(
@@ -208,13 +188,9 @@ describe('createStoreProxy does NOT wrap built-in non-plain objects (regression)
             'store',
             trigger,
         );
-        // Plain object: proxied (different reference from raw), mutation reactive.
         expect(store.obj).not.toBe(rawObj);
         (store.obj as any).a = 2;
         expect(trigger).toHaveBeenCalledWith('store', 'store.obj.a');
-        // Array: proxied (different reference from raw), mutation reactive.
-        // push(3) writes index 2 then length, so assert at least one call
-        // carried the store key and an array-indexed path.
         expect(store.arr).not.toBe(rawArr);
         (store.arr as number[]).push(3);
         expect(trigger).toHaveBeenCalledWith('store', 'store.arr.2');
@@ -222,34 +198,21 @@ describe('createStoreProxy does NOT wrap built-in non-plain objects (regression)
 });
 
 describe('per-instance cache isolation (shared raw object across instances)', () => {
-    /**
-     * Regression: a raw store object shared across two component instances
-     * (e.g. a module-level default) must NOT cross-wire reactivity. Each
-     * instance gets its own proxy tree (keyed by trigger), so mutating a
-     * nested field in instance B must notify only instance B's trigger — not
-     * instance A's. The cache is scoped by trigger identity precisely so this
-     * works even when the raw target is identical.
-     */
     it('does not notify instance A when instance B mutates the shared object', () => {
         const triggerA = vi.fn();
         const triggerB = vi.fn();
         const sharedRaw = { user: { name: 'x' } };
 
-        // Both instances wrap the SAME raw object, but with different triggers
-        // (one closure per instance, as initializeState produces).
         const storeA = createStoreProxy(sharedRaw, 'form', triggerA);
         const storeB = createStoreProxy(sharedRaw, 'form', triggerB);
 
-        // Sanity: both reads return proxied values.
         expect(storeA.user).not.toBe(sharedRaw.user);
         expect(storeB.user).not.toBe(sharedRaw.user);
 
-        // Mutating through B must fire B's trigger, NOT A's.
         (storeB.user as any).name = 'y';
         expect(triggerB).toHaveBeenCalledWith('form', 'form.user.name');
         expect(triggerA).not.toHaveBeenCalled();
 
-        // And vice versa.
         (storeA.user as any).name = 'z';
         expect(triggerA).toHaveBeenCalledWith('form', 'form.user.name');
     });
@@ -257,7 +220,6 @@ describe('per-instance cache isolation (shared raw object across instances)', ()
     it('returns the same child proxy within a single instance (identity stable)', () => {
         const trigger = vi.fn();
         const store = createStoreProxy({ user: { name: 'x' } }, 'form', trigger);
-        // Within one trigger scope, repeated reads are stable.
         expect(store.user).toBe(store.user);
     });
 
@@ -267,7 +229,6 @@ describe('per-instance cache isolation (shared raw object across instances)', ()
         const sharedRaw = { user: { name: 'x' } };
         const storeA = createStoreProxy(sharedRaw, 'form', triggerA);
         const storeB = createStoreProxy(sharedRaw, 'form', triggerB);
-        // The child proxies must be distinct objects across instances.
         expect(storeA.user).not.toBe(storeB.user);
     });
 });
@@ -356,9 +317,7 @@ describe('@Validate with store (nested rule map)', () => {
         expect(rules['form.email']).toBeDefined();
         expect(rules['form.email'].rules.email).toBe(true);
         expect(rules['form.address.zip']).toBeDefined();
-        // 'form' itself should NOT be a rule entry (the tree produces per-leaf entries).
         expect(rules['form']).toBeUndefined();
-        // Intermediate object nodes are not entries either.
         expect(rules['form.address']).toBeUndefined();
     });
 
@@ -384,7 +343,6 @@ describe('@Validate with store (nested rule map)', () => {
             form = { email: '' };
         }
         const rules = getValidationRules(new Comp());
-        // Both rules merged into the same path entry.
         expect(rules['form.email'].rules.required).toBe(true);
         expect(rules['form.email'].rules.email).toBe(true);
         expect(rules['form.email'].rules.message).toBe('bad');
@@ -424,7 +382,6 @@ describe('storeRules<T>()', () => {
     }
 
     it('type-checks nested keys at compile time (valid keys)', () => {
-        // Top-level + nested + array fields all accepted by StoreRuleMap<FormShape>.
         const out = storeRules<FormShape>({
             email: { required: true, email: true },
             age: { min: 18 },
@@ -449,7 +406,6 @@ describe('storeRules<T>()', () => {
             counts: Map<string, number>;
             name: string;
         }
-        // Built-in non-plain fields take a ValidationRule directly (no nesting).
         const out = storeRules<WithBuiltins>({
             createdAt: { required: true },
             pattern: { required: true },
@@ -476,11 +432,9 @@ describe('storeRules<T>()', () => {
             form: FormShape = { email: '', age: 0, address: { zip: '' }, tags: [] };
         }
         const rules = getValidationRules(new Comp());
-        // Nested keys are registered under the FULL prefixed dot-path.
         expect(rules['form.email']).toBeDefined();
         expect(rules['form.email'].rules.email).toBe(true);
         expect(rules['form.address.zip']).toBeDefined();
-        // No per-segment entries for intermediate nodes or bare relative keys.
         expect(rules['email']).toBeUndefined();
         expect(rules['address.zip']).toBeUndefined();
         expect(rules['form.address']).toBeUndefined();
@@ -488,11 +442,6 @@ describe('storeRules<T>()', () => {
 });
 
 describe('@Validate value-shape discrimination (regression: collisions with rule key names)', () => {
-    /**
-     * A store may have fields literally named 'required', 'message', 'pattern',
-     * etc. (collisions with ValidationRule keys). The value-shape check treats a
-     * map of plain-object values as a rule-tree regardless of the key names.
-     */
     it('registers keys named after rule properties (required/message)', () => {
         interface CollidingShape { required: string; message: string; pattern: string }
         class Comp {
@@ -511,7 +460,6 @@ describe('@Validate value-shape discrimination (regression: collisions with rule
         expect(rules['form.required']).toBeDefined();
         expect(rules['form.message']).toBeDefined();
         expect(rules['form.pattern']).toBeDefined();
-        // No single-rule fallback on 'form' itself.
         expect(rules['form']).toBeUndefined();
     });
 
@@ -531,7 +479,6 @@ describe('@Validate value-shape discrimination (regression: collisions with rule
     });
 
     it('treats a single rule with a RegExp pattern value as single (not a map)', () => {
-        // Regression: a RegExp is an object but should NOT flip to map mode.
         class Comp {
             @Validate({
                 rules: { required: true, pattern: /^[a-z]+$/, message: 'bad' },
@@ -542,42 +489,21 @@ describe('@Validate value-shape discrimination (regression: collisions with rule
         const rules = getValidationRules(new Comp());
         expect(rules.code).toBeDefined();
         expect(rules.code.rules.pattern).toBeInstanceOf(RegExp);
-        // No accidental map entries.
         expect(rules['code.pattern']).toBeUndefined();
     });
 });
 
 
 describe('createStoreProxy does not coerce primitives (regression)', () => {
-    /**
-     * A @Store property may hold a primitive (string, number, boolean). The
-     * proxy factory must NOT be applied to such values — and the host wiring
-     * must keep the raw primitive so methods like .trim() work. This test
-     * documents the contract at the proxy layer: wrapping is only meaningful
-     * for objects/arrays.
-     */
     it('does not wrap a primitive value (the host returns it raw)', () => {
-        // createStoreProxy itself always wraps its target in a Proxy; the
-        // primitive-handling contract lives in initializeState, which only
-        // calls createStoreProxy for object/array values. Here we verify the
-        // factory at least does not throw and preserves identity for objects
-        // while the host is responsible for not proxying primitives.
         const trigger = vi.fn();
         const obj = { count: 0 };
         const proxy = createStoreProxy(obj, 'store', trigger);
-        expect(proxy).not.toBe(obj); // objects ARE proxied
-        // Primitives are never passed to createStoreProxy in practice; the
-        // regression is guarded by the integration test below and by
-        // resolveStatePath returning raw values.
+        expect(proxy).not.toBe(obj);
     });
 });
 
 describe('primitive @Store value reactivity (integration-style)', () => {
-    /**
-     * Simulates the host's contract: a primitive store value is stored raw
-     * and returned raw (no Proxy). Object store values get a Proxy. This
-     * mirrors the readStoreValue logic in cossack.ts.
-     */
     it('returns primitives raw and objects proxied', () => {
         const trigger = vi.fn();
         const cache = new Map<string, object>();
@@ -594,20 +520,16 @@ describe('primitive @Store value reactivity (integration-style)', () => {
             return cached;
         }
 
-        // String store value — must stay a string so .trim() etc. work.
         container.set('newTag', '');
         expect(typeof readStoreValue('newTag')).toBe('string');
         expect((readStoreValue('newTag') as string).trim()).toBe('');
 
-        // Number store value.
         container.set('count', 42);
         expect(readStoreValue('count')).toBe(42);
 
-        // Boolean store value.
         container.set('open', false);
         expect(readStoreValue('open')).toBe(false);
 
-        // Object store value — proxied, nested mutations reactive.
         container.set('form', { email: '' });
         const form = readStoreValue('form') as Record<string, unknown>;
         expect(form).not.toBe(container.get('form'));
@@ -622,12 +544,10 @@ describe('matchesTrackedPath', () => {
     });
 
     it('matches a descendant change when tracking the ancestor (track: store fires on nested)', () => {
-        // track: ['store'] should fire when store.user.address.zip changes
         expect(matchesTrackedPath('store', new Set(['store.user.address.zip']))).toBe(true);
     });
 
     it('matches an ancestor change when tracking the descendant (track: nested fires on whole-store reassign)', () => {
-        // track: ['store.user.zip'] should fire when 'store' is reassigned
         expect(matchesTrackedPath('store.user.zip', new Set(['store']))).toBe(true);
         expect(matchesTrackedPath('store.user.zip', new Set(['store.user']))).toBe(true);
     });
@@ -650,7 +570,6 @@ describe('matchesTrackedPath', () => {
     });
 
     it('does not match when the first segment differs', () => {
-        // 'store.user' vs 'storeX.user' — different root
         expect(matchesTrackedPath('store.user', new Set(['storeX.user']))).toBe(false);
     });
 

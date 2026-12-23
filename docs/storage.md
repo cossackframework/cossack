@@ -1,14 +1,11 @@
 ---
 title: "File Storage & Uploads"
-description: "Authorize streamed storage operations with local, R2, or S3 providers."
+description: "Store files in a local directory, R2, or S3, with authorization and limits."
 ---
 
 # File Storage & Uploads
 
-`Storage` applies authorization, byte limits, content-type limits, and progress reporting before a provider stores an object.
-A provider supplies the storage backend. Keep providers and signing secrets in server-only modules.
-
-## Local storage on Node.js
+`Storage` stores files through a provider: a local directory, R2, or S3. It authorizes every operation and enforces size and type limits. Use it only in server code.
 
 ```typescript
 import { Storage } from '@cossackframework/core/storage';
@@ -38,48 +35,42 @@ export async function upload(context: UploadContext, file: File, signal: AbortSi
 }
 ```
 
-Replace `reportProgress` with your application callback. Progress reports transferred bytes, not proof of publication.
-Pass an `AbortSignal` to cancel an upload or download. The facade reports `COSSACK_STORAGE_ABORTED`. The local provider removes unpublished files after cancellation.
+| Method | Behavior |
+| --- | --- |
+| `put(context, key, stream, options)` | Stores an object. `size` is required. |
+| `get(context, key, { signal, onProgress })` | Returns the object with a `body` stream, or `null`. Read or cancel the `body`. |
+| `head(context, key)` | Returns the metadata, or `null`. |
+| `delete(context, key)` | Deletes the object. |
 
-Use `storage.get(context, key, { signal, onProgress })` to read an object as a `ReadableStream<Uint8Array>`.
-Consume or cancel its `body` to release the open file. `head` returns metadata without a body. `delete` removes an object.
-Each operation applies the authorizer. A missing object returns `null` from `get` and `head`.
+| `Storage` option | Description |
+| --- | --- |
+| `provider` | Where the files are stored. |
+| `authorize({ context, operation, key })` | Returns whether the operation is allowed. |
+| `maxBytes` | Largest object. The default is 64 MiB. |
+| `contentTypes` | Allowed content types. |
+| `signing` | Secret and endpoint for [signed URLs](#signed-application-urls). |
 
-Local keys use slash-separated ASCII segments. Each segment starts with a letter or digit and contains letters, digits, dots, underscores, or hyphens.
-The provider rejects traversal, empty segments, and symlink paths. It hashes keys into private filenames.
-Do not use an uploaded filename as an authorization rule.
+Build keys on the server. Do not use the name of an uploaded file for authorization.
 
-The local provider writes an immutable data file and metadata before it atomically publishes the metadata reference.
-Readers see a complete generation. Existing readers retain their previous generation during replacement.
-Metadata and bytes survive provider recreation. Competing operations share a lock across provider instances in the same Node process.
+## Providers
 
-Give the root exclusively to one Node process. Keep the root and its parent directories under trusted filesystem ownership.
-This provider does not supply distributed locking or protection against hostile concurrent directory replacement.
-An interrupted process can leave unpublished files. Atomic publication does not guarantee durability after sudden power loss.
+| Provider | Create it with |
+| --- | --- |
+| Local directory (Node.js) | `new LocalStorageProvider({ root })` from `@cossackframework/node-adapter/storage` |
+| R2 | `createR2StorageProvider(env.FILES)` from `@cossackframework/framework/storage/r2` |
+| S3 | `createS3StorageProvider({ client, bucket })` from `@cossackframework/framework/storage/s3`, with an AWS SDK v3 `S3Client` |
 
-## R2 and S3
+Providers do not authorize callers, so always use them through `Storage`.
 
-Use the public provider modules `@cossackframework/framework/storage/r2` and `@cossackframework/framework/storage/s3`.
-Wrap either provider in the same `Storage` authorization API. Configure R2 through a Worker bucket binding.
-For R2, call `createR2StorageProvider(env.FILES)` from
-`@cossackframework/framework/storage/r2`, where `FILES` is your R2 binding.
-For S3, call `createS3StorageProvider({ client, bucket })` from
-`@cossackframework/framework/storage/s3`, where `client` is your server-owned
-AWS SDK v3 `S3Client` and `bucket` is its configured bucket name. Neither factory
-authorizes callers. Always use the facade or apply an equivalent server policy.
-Configure S3 credentials only on the server. Store secrets through your runtime's secret mechanism.
-Never put access keys in browser code or public Worker variables.
+The local provider accepts keys whose parts, separated by `/`, start with a letter or digit and contain letters, digits, `.`, `_`, or `-`. Only one Node process can use the same directory.
 
-Provider configuration and credentials belong to the server adapter. The portable core does not import a cloud SDK.
-Provider failures return fixed error codes and messages without provider credentials or object contents.
-Every failure is a `StorageError` (from `@cossackframework/core/storage`) with a `code`, such as
-`COSSACK_STORAGE_FORBIDDEN`, `COSSACK_STORAGE_SIZE_INVALID`, `COSSACK_STORAGE_TYPE_INVALID`,
-`COSSACK_STORAGE_KEY_INVALID` or `COSSACK_STORAGE_PROVIDER_FAILED`. A custom backend implements
-the `StorageProvider` interface (`name`, `put`, `get`, `head`, `delete`, and optionally `presign`).
+R2 and S3 send files over 5 MiB in 5 MiB parts, up to 10,000 parts (about 48.8 GiB). Set a lifecycle rule on the bucket that removes unfinished multipart uploads. If an upload is cancelled at the end, the object can already be stored, so read it with `head` before you retry.
+
+For another backend, implement the `StorageProvider` interface: `name`, `put`, `get`, `head`, `delete`, and optionally `presign`.
 
 ## Signed application URLs
 
-A signed URL is a temporary permission ticket. Configure `signing` on `Storage` with a server secret and your application endpoint.
+A signed URL lets a browser read or upload one object for a limited time:
 
 ```typescript
 const storage = new Storage<UploadContext>({
@@ -95,66 +86,40 @@ const url = await storage.signedUrl(context, key, 'put', {
 });
 ```
 
-Replace `provider`, `signingSecret`, `context`, `key`, and `file` with your server values.
-`expiresIn` is in seconds, from 1 to 86,400 (one day). The endpoint must be an absolute
-`https:` URL without a query or hash (`http:` only on `localhost`, `127.0.0.1` or `[::1]`).
-A `put` URL requires `size` and binds it, `contentType` and `customMetadata` into the signature.
-Route the configured endpoint to `storage.handleSignedRequest(context, request)` with the current authenticated context.
-The handler makes sure again that the signature, expiry, operation, upload metadata, and authorization are valid.
-The URL targets your application endpoint. It does not expose bucket credentials or promise a direct provider upload.
-Use `fetch(url, { method: 'PUT', body: file, signal })` in the browser. Cancel the request through its signal.
+`expiresIn` is in seconds, from 1 to 86,400. The endpoint must use `https:`, except on localhost. A `put` URL requires `size`.
+
+In the route of the endpoint, call `storage.handleSignedRequest(context, request)` with the context of the current user. It tests the signature and authorizes again. In the browser, upload with `fetch(url, { method: 'PUT', body: file, signal })`.
 
 ## Browser uploads of any size
 
-`presignedUpload` answers where the browser should PUT a file. When the provider can sign
-(the S3 provider, which also covers R2 through its S3 API), the URL is the bucket's own and
-the upload never passes through the application, so request body limits do not apply. The
-local provider and an R2 binding cannot sign, so the same call answers the signed
-application endpoint above. One call serves every environment, development included.
+`presignedUpload` returns where the browser must send the file. With S3, or R2 through its S3 API, the file goes directly to the bucket, so request size limits of the application do not apply. With the local provider or an R2 binding, it returns a signed application URL, so `signing` must be configured.
 
 ```typescript
 const upload = await storage.presignedUpload(context, key, { expiresIn: 3600, size: file.size, contentType: file.type });
 // In the browser: fetch(upload.url, { method: upload.method, headers: upload.headers, body: file })
 ```
 
-Send the returned headers exactly: the content type and length are part of the signature.
-Metadata travels in the URL. Create the `S3Client` with `requestChecksumCalculation:
-'WHEN_REQUIRED'`; otherwise the SDK signs a checksum of the empty body it was given and the
-bucket refuses the real one. The bucket needs a CORS rule that allows PUT from the site's
-origin. After the PUT, check the object with `head` before trusting it: a presigned upload
-is not a completed one.
+- Send the returned headers unchanged.
+- Create the `S3Client` with `requestChecksumCalculation: 'WHEN_REQUIRED'`. Otherwise the bucket rejects the upload.
+- Allow PUT from your site's origin in the CORS rules of the bucket.
+- After the upload, read the object with `head` before you use it.
 
 ## RPC uploads
 
-An HTTP server method can receive a `File` through the framework's multipart RPC transport.
-Pass `file.stream()` and its declared size to `Storage.put` inside that method.
-Derive the object key and authorization context on the server. Avoid buffering the entire file with `arrayBuffer()`.
+A server method can receive a `File`. Pass `file.stream()` and `file.size` to `storage.put`. The request is held in memory, up to `rpc.maxUploadBytes` (32 MiB). For larger files, use `@Server({ upload: { maxBytes } })` with an `UploadStream`. See [Stream a large file](./rpc.md#stream-a-large-file).
 
-## Provider transfer limits
+## Errors
 
-R2 and S3 providers choose the upload request from the declared `size`:
+Failures throw a `StorageError` with a `code`:
 
-- Up to 5 MiB (5,242,880 bytes), including empty objects, the provider reads the
-  body into one buffer and sends a single request (R2 `put`, S3 `PutObject`).
-  It sends the request only after the body ends with exactly the declared bytes.
-- Above 5 MiB, the provider uses a multipart upload with 5 MiB parts and at
-  most 10,000 parts (52,428,800,000 bytes, about 48.83 GiB).
-- A missing or invalid `size` fails with `COSSACK_STORAGE_SIZE_MISMATCH` before
-  the provider sends any request.
-
-Both strategies send the same content type and custom metadata. The S3 SDK adds
-its default request checksum to the single request and to each part.
-
-The facade defaults to a lower 64 MiB limit. Set `maxBytes` deliberately for
-larger transfers. Provider or service limits can be lower. Uploads and downloads
-retain backpressure. A provider buffers at most one 5 MiB part, never the whole
-object. Progress counts bytes, not provider acceptance or durable delivery.
-
-Cancellation before publication aborts the pending upload and preserves an older
-object. If a single-request upload is cancelled while it reads the body, the
-provider receives no request. Cleanup is bounded and best effort when the
-provider is unavailable.
-Configure provider lifecycle rules for abandoned multipart uploads. A completion
-race or lost completion response can leave a fully committed object. Cancellation
-never promises rollback, and the framework does not delete a newly committed
-object to simulate rollback. Reconcile uncertain completion before retrying.
+| Code | Cause |
+| --- | --- |
+| `COSSACK_STORAGE_FORBIDDEN` | `authorize` denied the operation. |
+| `COSSACK_STORAGE_SIZE_INVALID` | The size is not valid or is over `maxBytes`. |
+| `COSSACK_STORAGE_SIZE_MISMATCH` | The body does not have the declared size. |
+| `COSSACK_STORAGE_TYPE_INVALID` | The content type is not allowed. |
+| `COSSACK_STORAGE_KEY_INVALID` | The key is not valid. |
+| `COSSACK_STORAGE_ACCESS_INVALID`, `COSSACK_STORAGE_ACCESS_EXPIRED` | A signed URL is not valid or expired. |
+| `COSSACK_STORAGE_SIGNING_UNAVAILABLE` | `signing` is not configured. |
+| `COSSACK_STORAGE_ABORTED` | The operation was cancelled. |
+| `COSSACK_STORAGE_PROVIDER_FAILED` | The provider failed. |

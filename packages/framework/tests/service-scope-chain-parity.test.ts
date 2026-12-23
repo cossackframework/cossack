@@ -7,11 +7,6 @@ import { computeRouteIds } from '../src/route-ids';
 import { __resetSseStore } from '../src/transports/sse';
 import { renderSsgPage } from '../src/ssg-renderer';
 
-// SSR, the runtime `/ws` upgrade, the Cloudflare Durable Object, `/crpc`, the
-// SSE endpoint and layout-service RPC each build the root + layout service
-// scope chain for a page. A page or layout service must see the same chain on
-// every path: the same owners in the same order, the same route ids and scope
-// key, and request facilities that carry the page's route params and user.
 const { registry, guardLog } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} as Record<string, any> },
   guardLog: [] as string[],
@@ -53,12 +48,10 @@ function describeScope(innermost: ServiceScope | undefined): ScopeLink[] {
   return chain;
 }
 
-/** A layout or page guard: records that it ran and the route param it saw. */
 const guard = (name: string): Middleware => async (c, next) => {
   guardLog.push(`${name}:${c.req.param('team') ?? '-'}`);
   await next();
 };
-/** A page policy that decides on the route param, as SSR runs it. */
 const denyTeamBeta: Middleware = async (c, next) => {
   if (c.req.param('team') === 'beta') return c.json({ error: 'Forbidden', code: 'COSSACK_AUTH_FORBIDDEN' }, 403);
   await next();
@@ -90,7 +83,6 @@ class TeamPage extends Cossack {
   @Server() async describe() { return describeChain(this); }
 }
 
-// The same layouts host a real-time page whose instance is a Durable Object.
 @Page({ transport: 'durable-object', scope: c => `team:${c.req.param('team')}` })
 class LivePage extends Cossack {
   @Inject(TeamService) team!: TeamService;
@@ -101,7 +93,6 @@ class LivePage extends Cossack {
   }
 }
 
-// A page outside the team layout, with a route param of the same name.
 @Page({}) class AboutPage extends Cossack { render() { return html`<main>about</main>`; } }
 
 const pagePath = '/src/pages/(admin)/teams/[team]/index.ts';
@@ -111,7 +102,6 @@ const layoutPaths = {
   root: '/src/pages/layout.ts',
   group: '/src/pages/(admin)/layout.ts',
   team: '/src/pages/(admin)/teams/[team]/layout.ts',
-  // Neither is an ancestor of the page's source directory.
   otherGroup: '/src/pages/(public)/layout.ts',
   urlTwin: '/src/pages/teams/layout.ts',
 };
@@ -155,10 +145,6 @@ async function viaSsr(url = '/teams/alpha', bindings: Record<string, unknown> = 
   return hydratedChain(body);
 }
 
-/**
- * Cloudflare: the Worker's WebSocket proxy forwards the upgrade to a real
- * AppDurableObject, which builds the page it hosts.
- */
 function durableObjectEnv() {
   const socket = () => ({ readyState: 1, send: vi.fn(), close: vi.fn(), serializeAttachment: vi.fn(), deserializeAttachment: vi.fn() });
   vi.stubGlobal('WebSocketRequestResponsePair', class {});
@@ -176,7 +162,7 @@ function durableObjectEnv() {
       fetch: async (request: Request) => {
         try { return await object.fetch(request); }
         catch (error) {
-          // Node's Response rejects the 101 upgrade status that workerd accepts.
+          // The Response of Node rejects status 101. workerd accepts it.
           if (error instanceof RangeError && object.componentInstance) return new Response('upgraded');
           throw error;
         }
@@ -199,7 +185,6 @@ async function viaDurableObject(): Promise<ScopeLink[]> {
   try { return describeChain(instance); } finally { await instance.destroyAsync(); }
 }
 
-/** A layout-service call from the browser on `/teams/alpha` (or a forged variant). */
 async function serviceRpc(overrides: Record<string, unknown> = {}): Promise<Response> {
   return createApp().request('/crpc', {
     method: 'POST',
@@ -223,7 +208,6 @@ async function viaWebSocket(): Promise<ScopeLink[]> {
     try { chain = describeChain(instance); } finally { await instance.destroyAsync(); }
     return new Response('ok');
   } } });
-  // WebSocket upgrades address realtime owners: the Durable Object page under the same layouts.
   const query = new URLSearchParams({ routePath: '/teams/[team]/live', pathname: '/teams/alpha/live', params });
   const target = `page:${JSON.stringify([livePath, { scope: scopeKey }])}`;
   const response = await app.request(`/ws/${encodeURIComponent(target)}?${query}`, { headers: { origin: 'http://localhost' } }, env());
@@ -242,7 +226,6 @@ async function viaRpc(): Promise<ScopeLink[]> {
   return body._cossack_return;
 }
 
-/** Minimal Cloudflare SSE coordinator: an empty scope that keeps the first snapshot. */
 function coordinatorEnv() {
   let snapshot: { state: string; cursor: number } | null = null;
   const scope = {

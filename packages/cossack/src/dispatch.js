@@ -1,30 +1,16 @@
-/**
- * Command resolution + top-level dispatch.
- *
- * Each command module exports `async function run(args, ctx): Promise<number>`
- * where `args` is the remaining argv after the command/subcommand and `ctx`
- * holds shared flags. Returns a process exit code.
- *
- * Command modules are imported lazily on dispatch so that cheap commands
- * (`version`, `--help`, option validation) never pay for loading Vite, the
- * TypeScript compiler, scaffold recipes or provider SDKs.
- */
 import { commandSpecs } from './command-specs.js';
 import { FEATURES } from '@cossackframework/scaffold/registry';
 import { renderBanner } from './banner.js';
 import { parseFlags, requestsJSON, requestsHelp } from './flags.js';
 import { commandFailure, diagnosticCode, diagnosticMessage, writeResult } from './output.js';
 
-/** name -> [module loader, run export, help export] */
 const LOADERS = {
-  // lifecycle
   dev: [() => import('./commands/dev.js'), 'devCommand', 'devHelp'],
   build: [() => import('./commands/build.js'), 'buildCommand', 'buildHelp'],
   start: [() => import('./commands/start.js'), 'startCommand', 'startHelp'],
   deploy: [() => import('./commands/deploy.js'), 'deployCommand', 'deployHelp'],
   preview: [() => import('./commands/preview.js'), 'previewCommand', 'previewHelp'],
   resources: [() => import('./commands/resources.js'), 'resourcesCommand', 'resourcesHelp'],
-  // scaffolding
   create: [() => import('./commands/create.js'), 'createCommand', 'createHelp'],
   generate: [() => import('./commands/generate.js'), 'generateCommand', 'generateHelp'],
   delete: [() => import('./commands/delete.js'), 'deleteCommand', 'deleteHelp'],
@@ -41,7 +27,6 @@ const LOADERS = {
   traces: [() => import('./commands/traces.js'), 'tracesCommand', 'tracesHelp'],
   'test-results': [() => import('./commands/test-results.js'), 'testResultsCommand', 'testResultsHelp'],
   cms: [() => import('./commands/cms.js'), 'cmsCommand', 'cmsHelp'],
-  // introspection
   inspect: [() => import('./commands/inspect.js'), 'inspectCommand', 'inspectHelp'],
   check: [() => import('./commands/inspect.js'), 'checkCommand', 'checkHelp'],
   routes: [() => import('./commands/routes.js'), 'routesCommand', 'routesHelp'],
@@ -50,17 +35,12 @@ const LOADERS = {
   specs: [() => import('./commands/specs.js'), 'specsCommand', 'specsHelp'],
   info: [() => import('./commands/info.js'), 'infoCommand', 'infoHelp'],
   version: [() => import('./commands/version.js'), 'versionCommand', 'versionHelp'],
-  // engine / maintenance
   ssg: [() => import('./commands/ssg.js'), 'ssgCommand', 'ssgHelp'],
   upgrade: [() => import('./commands/upgrade.js'), 'upgradeCommand', 'upgradeHelp'],
   eject: [() => import('./commands/eject.js'), 'ejectCommand', 'ejectHelp'],
   image: [() => import('./commands/image.js'), 'imageCommand', 'imageHelp'],
 };
 
-/**
- * Registry of commands. `load()` imports the command module once and resolves
- * to a stable `{ run, help }` object (stable so tests can spy on it).
- */
 const COMMANDS = {};
 for (const [name, [importModule, runName, helpName]] of Object.entries(LOADERS)) {
   const spec = commandSpecs[name];
@@ -95,9 +75,6 @@ export async function dispatch(argv) {
     return dispatch(['version', ...rest]);
   }
 
-  // Support colon-joined form for namespaced commands: `cossack image:optimize`
-  // is equivalent to `cossack image optimize`. The first segment must resolve
-  // to a registered command; the remainder becomes the first positional arg.
   if (raw && raw.includes(':')) {
     const [head, ...tail] = raw.split(':');
     if (resolveCommand(head)) {
@@ -108,7 +85,6 @@ export async function dispatch(argv) {
 
   const command = resolveCommand(raw);
   if (!command && raw?.includes(':')) {
-    // `cossack <plugin>:<command>`: declared by a rendered plugin manifest.
     const { findPluginCommand, runPluginCommand } = await import('./plugin-commands.js');
     const found = await findPluginCommand(raw);
     if (found) return runPluginCommand(raw, rest, found);
@@ -130,8 +106,6 @@ export async function dispatch(argv) {
     else console.log(loaded.help());
     return 0;
   }
-  // Preserve the downstream tool's argument syntax and ordering verbatim.
-  // Framework parsing otherwise consumes values such as --mode and --port.
   if (def.spec.forwardsArgs) {
     const toolArgs = [];
     let json = false;
@@ -191,7 +165,6 @@ async function buildCtx(flags) {
   };
 }
 
-/** Wrap a comma-separated list into help-column lines. */
 function wrapList(items, indent, width = 79) {
   const lines = [];
   let line = '';

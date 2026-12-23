@@ -39,7 +39,6 @@ it('actual native Wrangler scopes secret_text to one preview deployment without 
   expect(seen.filter(item=>item.method==='POST').every(item=>item.query==='?ignore_defaults=true')).toBe(true);
   expect(result.stdout).not.toContain('dummy-preview-secret-only');
   expect(result.stdout).not.toContain('dummy-production-do-not-send');
-  // Wrangler validation warnings may contain values: the production provider must discard stderr.
   expect(result.stderr).toContain('dummy-preview-secret-only');
  } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await fs.rm(root,{recursive:true,force:true});}
 },30000);

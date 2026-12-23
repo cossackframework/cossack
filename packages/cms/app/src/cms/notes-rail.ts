@@ -1,9 +1,3 @@
-/**
- * The Notes rail of the entry editor: a sheet at the side listing the entry's review threads,
- * open or resolved, each with where it sits (a field, a block, a quoted passage), its messages
- * and a reply box; and the small markers the fields, blocks and passages carry. Everything here
- * is drawn from props; the editor page owns the state and talks to the entry's room. Client-safe.
- */
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Button, Combobox, Icon, Textarea } from '@cossackframework/ui';
 import { mentionToken, noteParts, type Note, type NoteRange, type NoteStatus, type NoteThread } from '@cossackframework/cms';
@@ -11,7 +5,6 @@ import { avatar, type Someone } from './collab/presence';
 import { icon } from './icons';
 import { iconButton, shortDate } from './ui';
 
-/** A note being written: where it goes and the text so far. A reply names its thread. */
 export interface NoteComposer {
     target: string;
     range: NoteRange | null;
@@ -20,30 +13,22 @@ export interface NoteComposer {
     body: string;
 }
 
-/** Where a thread sits, in words: the field or block, and the passage it quotes. */
 export interface NoteAnchorView {
     label: string;
     quote: string;
-    /** The passage is gone: the note shows on its block or field instead. */
     detached: boolean;
 }
 
 export interface NotesRailProps {
-    /** Page-unique prefix for element IDs. */
     id: string;
     open: boolean;
     threads: readonly NoteThread[];
     filter: NoteStatus;
-    /** Who the notes name, by user ID. */
     people: Record<string, Someone>;
-    /** The viewer's user ID: their own notes can be changed and removed. */
     me: string;
-    /** The viewer removes anyone's notes. */
     admin: boolean;
-    /** The thread chosen, highlighted here and in the content. */
     active: string | null;
     composer: NoteComposer | null;
-    /** A note whose text is being changed. */
     editing: { id: string; body: string } | null;
     mentionable: readonly { id: string; name: string }[];
     busy: boolean;
@@ -63,37 +48,28 @@ export interface NotesRailProps {
 
 const AMBER = 'rounded-full border border-amber-500/60 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium leading-none text-amber-700 dark:text-amber-300';
 
-/** The count of open notes on a field, block or the entry: an amber chip that opens them. */
 export function noteMarker(count: number, label: string, onClick: () => void): TemplateResult | null {
     if (!count) return null;
     return html`<button type="button" class=${`inline-flex items-center gap-1 ${AMBER} cursor-pointer hover:bg-amber-500/20`} data-notes=${count} aria-label=${`${count} ${count === 1 ? __('open note on') : __('open notes on')} ${label}`} title=${__('Show the notes')}
         @click=${(event: Event) => { event.stopPropagation(); onClick(); }}>${component(Icon, { entry: icon('notes'), size: 12 })}${count}</button>`;
 }
 
-/** The button that starts a note on a field or block; shown when its row is hovered or focused. */
 export function noteButton(id: string, label: string, onClick: () => void, options: { always?: boolean } = {}): TemplateResult {
     return html`<button type="button" id=${id} class=${`inline-flex size-6 items-center justify-center rounded border-none bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer [&_svg]:size-3.5 ${options.always ? '' : 'opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100'}`}
         aria-label=${`${__('Add a note on')} ${label}`} title=${__('Add a note')} @click=${(event: Event) => { event.stopPropagation(); onClick(); }}>${component(Icon, { entry: icon('chat-round-line'), size: 14 })}</button>`;
 }
 
-/**
- * A single line of text with its note tools inside, at the right end, as the title field shows
- * them; without tools (a new entry) the control alone. Other kinds of fields keep the tools
- * beside their label.
- */
 export function inlineNoteTools(control: TemplateResult, tools: TemplateResult | null): TemplateResult {
     if (!tools) return control;
     return html`<div class="relative [&_input]:pr-14">${control}<span class="absolute right-2 top-[1.125rem] flex -translate-y-1/2 items-center">${tools}</span></div>`;
 }
 
-/** A note's text with its mentions shown as names. */
 export function noteBody(body: string): TemplateResult {
     return html`<p class="whitespace-pre-wrap break-words text-sm text-foreground">${noteParts(body).map(part => part.kind === 'mention'
         ? html`<span class="rounded bg-primary/10 px-1 font-medium text-primary" data-mention=${part.user}>@${part.name}</span>`
         : part.text)}</p>`;
 }
 
-/** The composer's mention picker: a chosen person becomes a token at the end of the text. */
 function mentionPicker(id: string, props: NotesRailProps, body: string, change: (body: string) => void): TemplateResult | null {
     if (!props.mentionable.length) return null;
     return component(Combobox, {
@@ -105,7 +81,6 @@ function mentionPicker(id: string, props: NotesRailProps, body: string, change: 
     });
 }
 
-/** The box a note or a reply is written in. */
 function composerView(props: NotesRailProps, composer: NoteComposer, title: string): TemplateResult {
     const id = `${props.id}-composer`;
     return html`<form class="space-y-2 rounded-md border border-amber-500/50 bg-amber-500/5 p-3" data-note-composer=${composer.parentId ?? 'new'} @submit=${(event: Event) => { event.preventDefault(); props.onSubmit(); }}>
@@ -121,7 +96,6 @@ function composerView(props: NotesRailProps, composer: NoteComposer, title: stri
     </form>`;
 }
 
-/** One message of a thread: who, when, the text; its author's edit and remove on hover. */
 function messageView(props: NotesRailProps, note: Note, root: Note): TemplateResult {
     const person = props.people[note.userId] ?? { user: note.userId, name: note.userId, avatar: null, color: 'var(--muted-foreground)' };
     const mine = note.userId === props.me;
@@ -172,10 +146,6 @@ function threadView(props: NotesRailProps, thread: NoteThread): TemplateResult {
     </article>`;
 }
 
-/**
- * The rail itself: a panel fixed at the right, not a modal, so the entry stays editable while
- * the notes are read; it leaves the dashboard's taskbar visible. Escape inside it closes it.
- */
 export function notesRail(props: NotesRailProps): TemplateResult | null {
     if (!props.open) return null;
     const open = props.threads.filter(thread => thread.root.status === 'open');

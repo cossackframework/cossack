@@ -9,15 +9,11 @@ import { DangerTriangleIcon } from "@cossackframework/solar-icons/danger-triangl
 import { DangerCircleIcon } from "@cossackframework/solar-icons/danger-circle";
 
 export type AlertProps = Omit<GlobalAttributes<HTMLDivElement>, 'title' | 'role' | 'aria-live' | 'aria-atomic'> & {
-    /** assertive for urgent messages, polite for status, off for static content. */
+    /** `assertive` for urgent messages, `polite` for status, `off` for static text. */
     announcement?: 'assertive' | 'polite' | 'off';
-    /** Semantic tone; drives border + background tint. */
     variant?: "default" | "success" | "warning" | "destructive";
-    /** Render an accent stripe on the left edge. */
     accent?: boolean;
-    /** Optional title text (rendered in medium weight). */
     title?: string;
-    /** Optional imported Solar icon entry shown at the start. */
     icon?: IconEntry | null;
 }
 
@@ -35,16 +31,6 @@ const ICONS: Record<string, IconEntry> = {
     destructive: DangerCircleIcon,
 };
 
-/**
- * Cossack UI Alert — inline message block with semantic tones.
- *
- * shadcn-style: a simple bordered grid with an optional icon, title, and
- * description (passed as children). Default variant uses the card surface.
- *
- *   <${Alert} variant="success" title="Saved" announcement="polite">
- *       Your changes have been saved.
- *   </${Alert}>
- */
 @Component()
 export class Alert extends Cossack {
     declare props: AlertProps;

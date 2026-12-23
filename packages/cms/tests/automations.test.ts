@@ -7,7 +7,6 @@ const admin = systemPrincipal('automation tests');
 describe.skipIf(!live)('automations', () => {
     const service = romedbService();
     const sent: { to: string; subject: string; text: string }[] = [];
-    /** Set to make the sender fail, as a mail service that is down would. */
     let mailDown = false;
     let cms: CmsHost;
 
@@ -25,7 +24,6 @@ describe.skipIf(!live)('automations', () => {
         await cms.automations.save({ name: 'New draft', event: 'entry.created', action: { kind: 'email', to: 'desk@example.com', subject: 'Draft: {{ $.title }}', text: '{{ $.collection }} {{ $.status }}' } }, { principal: admin });
         expect((await cms.automations.list()).map(entry => entry.name)).toEqual(['Tell the team', 'New draft']);
         await expect(cms.automations.save({ name: '', event: 'entry.published', action: { kind: 'email', to: 'x', subject: '', text: '' } }, { principal: admin })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        // Posting to a URL is a webhook, not an automation.
         await expect(cms.automations.save({ name: 'Hook', event: 'entry.created', action: { kind: 'webhook', url: 'https://hooks.example/new' } as never }, { principal: admin })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
     });
 
@@ -76,14 +74,12 @@ describe.skipIf(!live)('automations', () => {
         await cms.resource('cms/staff').create({ title: 'Ada', salary: '99000' }, { principal: admin });
         await cms.outbox.dispatch({ limit: 20 });
         expect(sent).toEqual([expect.objectContaining({ to: 'writer@example.com', text: 'Pay: .' })]);
-        // Their account gone, it no longer runs.
         sent.length = 0;
         await cms.users.delete(writer.id);
         await cms.resource('cms/staff').create({ title: 'Grace', salary: '1' }, { principal: admin });
         await cms.outbox.dispatch({ limit: 20 });
         expect(sent).toEqual([]);
         expect((await cms.automations.get(copy.id))!.lastError).toContain('author');
-        // One that runs as nobody (saved before automations had authors) runs again once someone switches it on.
         await cms.db.write([{ rql: 'UPDATE cms_automations SET author = NULL WHERE id = $id', params: { $id: copy.id } }]);
         expect((await cms.automations.get(copy.id))!.author).toBeNull();
         await cms.automations.setActive(copy.id, true, admin);
@@ -99,7 +95,6 @@ describe.skipIf(!live)('automations', () => {
         mailDown = false;
         const team = await cms.automations.save({ name: 'Team copy', event: 'form.submitted', action: { kind: 'email', to: 'team@example.com', subject: 'Form', text: 'x' } }, { principal: admin });
         const visitor = await cms.automations.save({ name: 'Auto reply', event: 'form.submitted', action: { kind: 'email', to: '{{ $.values.email }}', subject: 'Thanks', text: 'x' } }, { principal: admin });
-        // No address given: recorded, not thrown, so the outbox does not send the team's copy again.
         await expect(cms.automations.run('form.submitted', { values: { email: '' } }, {}, 'delivery-1')).resolves.toMatchObject({ ran: [team.id], failed: [visitor.id] });
         await cms.automations.run('form.submitted', { values: { email: '' } }, {}, 'delivery-1');
         expect(sent.filter(message => message.to === 'team@example.com')).toHaveLength(1);

@@ -22,10 +22,6 @@ interface Row {
     entryId: string;
 }
 
-/**
- * Comments, as in WordPress: status tabs with counts, approve, reply, edit, spam and trash,
- * one at a time or in bulk. Moderators' replies appear at once.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.moderateComments)] })
 export default class CommentsPage extends Cossack {
     @State() status: 'all' | CommentStatus = 'all';
@@ -41,9 +37,7 @@ export default class CommentsPage extends Cossack {
     @State() replyText = '';
     @State() editing: { id: string; content: string; authorName: string; authorEmail: string; authorUrl: string } | null = null;
     @State() error = '';
-    /** What the last reply did. */
     @State() message = '';
-    /** Settings → Discussion → Allow discussions; off hides comments on the site, and they can still be moderated here. */
     @State() discussions = true;
 
     head(): HeadValue {
@@ -74,7 +68,6 @@ export default class CommentsPage extends Cossack {
             offset: (this.page - 1) * PAGE_SIZE, limit: PAGE_SIZE,
         });
         this.total = result.total;
-        // Entry titles and links, one read per collection.
         const entries = new Map<string, { title: string; edit: string; view: string | null }>();
         for (const name of new Set(result.items.map(item => item.resource))) {
             if (!name.startsWith('cms/')) continue;
@@ -132,7 +125,7 @@ export default class CommentsPage extends Cossack {
         this.error = '';
         this.message = '';
         try {
-            // The store's update takes no principal: the page's permission is checked here too.
+            // The store's update does not check permissions.
             if (!hasPermission(this.c.get('principal'), PERMISSIONS.moderateComments)) throw new CmsError('CMS_FORBIDDEN', __('You cannot edit comments.'));
             const { comments } = this.c.get('cms');
             await comments.update(edit.id, { content: edit.content, authorName: edit.authorName, authorEmail: edit.authorEmail, authorUrl: edit.authorUrl });

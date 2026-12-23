@@ -1,12 +1,3 @@
-// src/config/app.ts
-//
-// Application configuration. Each file in `src/config/` default-exports a
-// factory `({ env }) => ({...})` evaluated per request, so it can read request-
-// scoped environment bindings (`env('KEY', default)`). Access values anywhere
-// with `config('app.name')` (dotted: file name + nested path).
-//
-//   import { config } from '@cossackframework/framework/config';
-//   const appName = config('app.name'); // 'Cossack'
 import type { EnvFunction } from '../config.js';
 
 export interface AppConfig {
@@ -20,9 +11,7 @@ export interface AppConfig {
     key: string;
 }
 
-// Register the typed shape so `config('app.name')` infers `string`,
-// `config('app.debug')` infers `boolean`, etc. Without this, config() still
-// works but returns `unknown`.
+// Gives config('app.name') its type.
 declare module '@cossackframework/framework/config' {
     interface CossackConfigRegistry {
         app: AppConfig;

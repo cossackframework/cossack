@@ -5,7 +5,6 @@ import { html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
 import { __resetSseStore } from '../src/transports/sse';
 
-// Node (process-local) SSE backend: no COSSACK_SSE coordinator binding.
 const { registry } = vi.hoisted(() => ({
     registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} as Record<string, any> },
 }));
@@ -86,7 +85,6 @@ describe('Node SSE store', () => {
         const app = createApp();
         const ssr = await app.request('/live', {}, env());
         expect(ssr.status).toBe(200);
-        // SSR tears down its components and request services.
         expect(disposedServices).toBeGreaterThan(0);
 
         expect(await firstStateFrame(app)).toMatchObject({ count: 0, greeting: 'hello from layout' });
@@ -103,9 +101,7 @@ describe('Node SSE store', () => {
 
     it('builds cold-start SSE state with the layout service scopes', async () => {
         const app = createApp();
-        // No SSR first: the endpoint constructs the page itself.
         expect(await firstStateFrame(app)).toMatchObject({ count: 0, greeting: 'hello from layout' });
-        // The temporary instance and its scoped services are released.
         expect(disposedServices).toBeGreaterThan(0);
         expect(readsAfterDestroy).toBe(0);
     });

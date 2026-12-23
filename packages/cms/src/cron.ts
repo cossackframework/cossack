@@ -1,29 +1,20 @@
-/**
- * Five-field UTC cron expressions as Cloudflare's cron triggers read them: minute, hour, day of
- * month, month and day of week (1 = Sunday to 7 = Saturday; `JAN`, `MON` names allowed), each a
- * `*`, a number, a range, a list or a step. When both the day of month and the day of week are
- * restricted, a day matches either. `nextCronTime` finds the next matching minute after a
- * moment; plugin schedules run from it. Pure functions; no I/O.
- */
+/** Weekdays follow Cloudflare: 1 is Sunday and 7 is Saturday. */
 import { validateScheduleCron } from '@cossackframework/core/schedules';
 
 export interface CronFields {
     readonly minutes: readonly number[];
     readonly hours: readonly number[];
-    /** Days of the month, 1 to 31; empty when unrestricted. */
     readonly days: readonly number[];
     readonly months: readonly number[];
-    /** Days of the week, 1 (Sunday) to 7 (Saturday); empty when unrestricted. */
     readonly weekdays: readonly number[];
 }
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const LIMITS: readonly (readonly [number, number])[] = [[0, 59], [0, 23], [1, 31], [1, 12], [1, 7]];
-/** How far ahead an occurrence is looked for: a yearly schedule on February 29 needs four years. */
+/** A yearly schedule on February 29 can need more than four years. */
 const HORIZON_DAYS = 366 * 5;
 
-/** The expression's fields as sorted numbers; throws on a malformed expression. */
 export function parseCron(expression: string): CronFields {
     const fields = validateScheduleCron(expression).split(' ');
     const sets = fields.map((field, index) => {
@@ -44,7 +35,7 @@ export function parseCron(expression: string): CronFields {
             for (let value = start; value <= end; value += step) values.add(value);
         }
         const all = values.size === max - min + 1;
-        // An unrestricted day field is "any", which matters when the other day field restricts.
+        // `all` matters because cron matches either day field only when both are restricted.
         return { values: [...values].sort((a, b) => a - b), all };
     });
     return Object.freeze({
@@ -54,7 +45,6 @@ export function parseCron(expression: string): CronFields {
     });
 }
 
-/** Whether the UTC day of this moment is one the expression names. */
 function dayMatches(fields: CronFields, date: Date): boolean {
     if (!fields.months.includes(date.getUTCMonth() + 1)) return false;
     const day = fields.days.length === 0 || fields.days.includes(date.getUTCDate());
@@ -63,11 +53,7 @@ function dayMatches(fields: CronFields, date: Date): boolean {
     return day && weekday;
 }
 
-/**
- * The first minute after `after` (exclusive) the expression names, in milliseconds since the
- * epoch. Walks days, then the named hours and minutes within a matching day. Throws when
- * nothing matches within five years (an impossible date such as `0 0 30 2 *`).
- */
+/** Unix milliseconds in UTC. Throws when nothing matches within five years. */
 export function nextCronTime(expression: string | CronFields, after: number): number {
     const fields = typeof expression === 'string' ? parseCron(expression) : expression;
     const start = Math.floor(after / 60_000) * 60_000 + 60_000;
@@ -87,7 +73,6 @@ export function nextCronTime(expression: string | CronFields, after: number): nu
     throw new Error(`The schedule ${typeof expression === 'string' ? expression : ''} never comes.`.replace('  ', ' '));
 }
 
-/** The expression's problem as a sentence, or null when it is valid and has an occurrence. */
 export function cronProblem(expression: unknown): string | null {
     if (typeof expression !== 'string') return 'must be a five-field cron expression.';
     try { nextCronTime(expression, Date.now()); return null; }

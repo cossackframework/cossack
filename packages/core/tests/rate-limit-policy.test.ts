@@ -41,9 +41,7 @@ it('bounds memory buckets by pruning expiry first, then evicting the oldest wind
     expect(store.hit('a', 60000).count).toBe(1); expect(store.hit('b', 1001).count).toBe(1);
     expect(store.hit('a', 60000).count).toBe(2); expect(store.hit('b', 1001).count).toBe(2);
     vi.setSystemTime(2001001);
-    // b expired: pruned, so live a keeps its quota.
     expect(store.hit('c', 60000).count).toBe(1); expect(store.hit('a', 60000).count).toBe(3);
-    // Full with live windows: the oldest (a) is evicted, the new caller is admitted.
     expect(store.hit('d', 60000).count).toBe(1);
     expect(store.hit('c', 60000).count).toBe(2);
     expect(store.hit('a', 60000).count).toBe(1);

@@ -1,7 +1,3 @@
-// Generated development servers: Node dev WebSockets/HMR, state docs, DataTable,
-// browser RPC traces shared with the CLI and MCP, and cossack dev.
-// Split from one file so the four groups run in parallel; shared helpers live in
-// fixtures/generated-app.js.
 import { writeTestUtilitiesAcceptance, checkTestUtilitiesAcceptance } from './fixtures/test-utils-acceptance.js';
 import { writeAuthPrimitivesAcceptance, checkAuthPrimitives } from './fixtures/auth-primitives-acceptance.js';
 import { writeSessionDashboardAcceptance, checkSessionDashboard } from './fixtures/session-dashboard-acceptance.js';
@@ -102,9 +98,6 @@ it.each(['node', 'cloudflare'])('integrates the DataTable with URL state and ser
   }finally{await backend.close();}
 },120000);
 
-// HTTP and SSE pages share the client HTTP proxy and the /crpc evidence path;
-// SSE only diverges server-side through the Cloudflare coordinator Durable
-// Object. Every runtime keeps its own WebSocket host (durable-object).
 const traceRuntimeCases = [
   ['cloudflare', 'http'], ['cloudflare', 'sse'], ['cloudflare', 'durable-object'],
   ['node', 'http'], ['node', 'durable-object'],

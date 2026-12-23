@@ -42,7 +42,6 @@ function ownedRoot(root, file) {
   if (!relative || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) fail('COSSACK_RESOURCE_CONFIG_OUTSIDE_ROOT', 'Resource configuration must be a regular file inside the project.');
 }
 
-/** Plan reads only. Remote verification is explicit; no path creates cloud resources. */
 export async function planResources(root, { accountId, environment, selections = { schemaVersion: 1, resources: [] }, verify = false, provider, inspect = inspectDeployment } = {}) {
   if (!/^[a-f0-9]{32}$/i.test(accountId ?? '') || /^0+$/.test(accountId)) fail('COSSACK_RESOURCE_ACCOUNT_REQUIRED', 'Supply the intended 32-character Cloudflare account ID explicitly.');
   accountId = accountId.toLowerCase();
@@ -52,7 +51,7 @@ export async function planResources(root, { accountId, environment, selections =
   catch { fail('COSSACK_RESOURCE_SELECTION_INVALID', 'Use schemaVersion 1 and bounded resource selections with binding, kind, mode and explicit ID/name.'); }
   if (new Set(choices.map(item => item.binding)).size !== choices.length) fail('COSSACK_RESOURCE_SELECTION_INVALID', 'Select each binding once.');
   if (choices.some(item => item.id && /^0+$/.test(item.id.replaceAll('-', '')))) fail('COSSACK_RESOURCE_SELECTION_INVALID', 'Resource IDs cannot be placeholders.');
-  // Prevent Wrangler's inherited CLOUDFLARE_ENV fallback without changing process state.
+  // An empty string stops Wrangler from falling back to CLOUDFLARE_ENV.
   const { config, summary } = await inspect(root, environment ?? '');
   if (config.account_id && config.account_id.toLowerCase() !== accountId) fail('COSSACK_RESOURCE_ACCOUNT_MISMATCH', 'The selected account differs from the configured Wrangler account.');
   const canonicalRoot = await fs.realpath(root);
@@ -93,7 +92,6 @@ export async function planResources(root, { accountId, environment, selections =
   return freeze(plan);
 }
 
-/** Apply only verified selections to local JSONC, preserving unrelated bytes and comments. */
 export async function applyResourcePlan(plan) {
   const state = privatePlans.get(plan);
   if (!state) fail('COSSACK_RESOURCE_PLAN_INVALID', 'Apply a freshly created in-process resource plan.');
@@ -117,8 +115,6 @@ export async function applyResourcePlan(plan) {
     set(node, idField, idField === 'id' || idField === 'database_id' ? choice.id : choice.name);
     if (namedField) set(node, namedField, choice.name);
   }
-  // Pin only the selected environment; changing root account_id for a named
-  // environment would redirect other environments that inherit the root.
   set(target, 'account_id', plan.account.accountId);
   let next;
   try { next = editor.apply(); } catch (error) {

@@ -130,10 +130,6 @@ class ProjectionHost extends Cossack {
     }
 }
 
-/**
- * Live integration demos for Lit-compatible renderer features.
- * Served at /renderer/lit-compat.
- */
 @Page({ transport: 'http' })
 export default class LitCompatibilityDemo extends Cossack {
     static styles = css`

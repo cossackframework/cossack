@@ -1,4 +1,3 @@
-/** Preserve SQL operators/identifiers while excluding literal data and comments. */
 export function redactSqlStructure(sql: string): string {
   let result = '', index = 0;
   while (index < sql.length) {
@@ -29,8 +28,6 @@ export function redactSqlStructure(sql: string): string {
         if (sql[index] === quote) { if (sql[index + 1] === quote) { identifier += quote; index += 2; continue; } index++; break; }
         identifier += sql[index++];
       }
-      // Quoted tokens can be string literals in SQLite/MySQL. Keep only an
-      // anonymous quoted-identifier marker, rather than guessing their meaning.
       result += quote + '<identifier>' + quote; continue;
     }
     const numeric = /^(?:0[xX][a-fA-F0-9]+|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/.exec(rest)?.[0];

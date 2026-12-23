@@ -21,7 +21,6 @@ function sqliteStorageType(type: ColumnSchema['logicalType']): string {
   return 'text';
 }
 
-/** `now()` (PostgreSQL), `CURRENT_TIMESTAMP` and its aliases are the same default. */
 function normalizeDefault(value: unknown): unknown {
   if (typeof value !== "string") return value;
   const trimmed = value.trim();
@@ -30,11 +29,7 @@ function normalizeDefault(value: unknown): unknown {
   return precise ? `CURRENT_TIMESTAMP(${precise[1]})` : value;
 }
 
-/**
- * A single-column unique index and an inline UNIQUE constraint enforce the same
- * rule. SQLite cannot add a UNIQUE column with ALTER TABLE, so migrations often
- * use an index; models may declare either form. Compare the effective rule.
- */
+/** SQLite cannot add a UNIQUE column, so a unique index counts as the same rule. */
 function enforcesUnique(entity: { readonly indexes: readonly IndexSchema[] }, column: ColumnSchema): boolean {
   return column.unique || entity.indexes.some((index) =>
     index.unique && index.columns.length === 1 && index.columns[0] === column.columnName);
@@ -45,17 +40,14 @@ function comparableColumn(column: ColumnSchema, dialect?: OrmSchema['dialect'], 
   let length = dialect === 'sqlite' || column.logicalType === 'enum' ? undefined : column.length;
   let { precision, scale } = column;
   let generated = column.generated;
-  // SQLite fills a single integer primary key (the rowid alias) with or without
-  // AUTOINCREMENT, so "generated" cannot be told apart in the database.
+  // SQLite fills an integer primary key with or without AUTOINCREMENT.
   if (dialect === 'sqlite' && column.primary && logicalType === 'integer' && (generated === false || generated === 'increment')) {
     generated = false;
   }
-  // A uuid is made by the application, so the database holds an ordinary column.
   if (generated === 'uuid') generated = false;
-  // PostgreSQL renders "increment" as an identity column, and reads serial columns back as "increment".
   if (dialect === 'postgres' && generated === 'identity') generated = 'increment';
   if (dialect === 'mysql') {
-    // MySQL stores uuid as char(36) and an unsized decimal as decimal(10,0).
+    // MySQL stores uuid as char(36) and a decimal without a size as decimal(10,0).
     if (logicalType === 'uuid') { logicalType = 'varchar'; length = column.length ?? 36; }
     if (logicalType === 'decimal') { precision ??= 10; scale ??= 0; }
   }
@@ -75,7 +67,6 @@ function comparableColumn(column: ColumnSchema, dialect?: OrmSchema['dialect'], 
               : column.default
         )
       : normalizeDefault(column.default);
-  // MySQL DATETIME(3) columns get CURRENT_TIMESTAMP(3) for a CURRENT_TIMESTAMP default.
   const comparableDefault = dialect === 'mysql' && logicalType === 'datetime' && normalizedDefault === 'CURRENT_TIMESTAMP(3)'
     ? 'CURRENT_TIMESTAMP' : normalizedDefault;
   return JSON.stringify({
@@ -108,7 +99,6 @@ export function diffSchemas(
   const destructive: SchemaOperation[] = [];
   const matchedTables = new Set<string>();
   const dialect = existing.dialect ?? desired.dialect;
-  // Many-to-many join tables are created with their owning entity, not as entities.
   for (const entity of desired.entities) {
     for (const relation of entity.relations) {
       if (relation.owner && relation.joinTable) matchedTables.add(relation.joinTable.name);
@@ -133,7 +123,6 @@ export function diffSchemas(
       );
     }
     const matchedColumns = new Set<string>();
-    // The fields of a document table are not declared, so only its indexes are compared.
     for (const desiredColumn of document ? [] : target.columns) {
       const existingColumn = source.columns.find(
         (column) =>

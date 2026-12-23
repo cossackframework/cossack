@@ -1,9 +1,7 @@
-/** Portable, value-free runtime failure metadata. Never pass exceptions or actual URLs. */
 export interface RuntimeFailureContext {
   requestId?: string;
-  /** An authored route template or canonical owner ID, not a concrete pathname. */
+  /** The route pattern, not the requested path. */
   route?: string;
-  /** An allowlisted authored method/task name, never an arbitrary incoming action. */
   action?: string;
   component?: string;
   runtime?: string;

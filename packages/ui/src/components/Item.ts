@@ -3,31 +3,13 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type ItemProps = GlobalAttributes<HTMLDivElement> & {
-    /** Leading media slot (avatar, icon, image). */
     media?: unknown;
-    /** Trailing content slot (badge, chevron, action). */
     trailing?: unknown;
-    /** Render a bottom border separator. Default true. */
     divider?: boolean;
-    /** Add a visual hover background. Native child controls own actions. */
     hoverable?: boolean;
-    /** Compact vertical padding. */
     compact?: boolean;
 }
 
-/**
- * Cossack UI Item — generic list-row primitive with media/content/trailing slots.
- *
- * A flexible building block for lists, menus, and cards. Pass `media` (leading),
- * children (main content), and `trailing` (trailing) slots.
- *
- *   <${Item}
- *       media=${html\`<${Avatar} src="/me.png" alt="" size=${40} />\`}
- *       trailing=${html\`<${Badge}>New</${Badge}>\`}
- *   >
- *       <div><p class="font-medium">Tan Nguyen</p><p class="text-sm text-muted-foreground">Admin</p></div>
- *   </${Item}>
- */
 @Component()
 export class Item extends Cossack {
     declare props: ItemProps;

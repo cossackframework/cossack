@@ -1,4 +1,3 @@
-/** The 404 page. */
 import { html, type TemplateResult } from '@cossackframework/renderer';
 
 export default function notFound(): TemplateResult {

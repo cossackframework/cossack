@@ -7,12 +7,9 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const exec = promisify(execFile);
 
-/** Compile native and UI bindings against installed public declarations, without app execution. */
 export async function verifyFormBindingsTypes(projectDir) {
   projectDir = await fs.realpath(projectDir);
   const packages = ['@cossackframework/core', '@cossackframework/ui'];
-  // Node ESM chooses the real public import conditions from this application,
-  // rather than a workspace require condition or a source-path alias.
   const resolution = await exec(process.execPath, ['--input-type=module', '-e',
     `console.log(JSON.stringify(${JSON.stringify(packages)}.map(name => ({ name, url: import.meta.resolve(name) }))));`,
   ], { cwd: projectDir, timeout: 10000, maxBuffer: 1024 * 1024 });

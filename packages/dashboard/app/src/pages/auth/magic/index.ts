@@ -5,23 +5,14 @@ import { setCookie } from 'hono/cookie';
 import { authSessions, beginTwoFactor, consumeMagicLink, linkAccountEmail, SignInPasskeyError, TWO_FACTOR_COOKIE } from '#app/auth';
 import { returnPath } from '#app/auth-input';
 
-/**
- * A sign-in link from the email. Opening it signs nobody in: a button does, so a mail scanner
- * fetching the link does not spend it. The button cannot tell whose link it is, though: someone
- * pressing it on a link another person sent would be signed into that person's account, so the
- * page names the account first. Spent once, the link signs the account in, or starts the second
- * factor's step for an account with one, as a password does; a spent or expired link says so.
- * The link carries the page the sign-in page was asked to return to (`redirect`), checked again here.
- */
+/** A button uses the link, because mail scanners open links.
+The page names the account, because another person can send the link. */
 @Page({ transport: 'http' })
 export default class MagicLinkPage extends Cossack {
     @State() token = '';
     @State() failed = false;
-    /** Why the link did not sign in, when it was valid: the account signs in with its passkey. */
     @State() message = '';
-    /** The account the link signs into, shown before the button. */
     @State() email = '';
-    /** Where to go once signed in: the `redirect` the link carries. Checked again on use. */
     @State() returnTo = '';
 
     async init() {
@@ -42,7 +33,6 @@ export default class MagicLinkPage extends Cossack {
     async signIn(token: string) {
         const userId = await consumeMagicLink(String(token ?? '').trim());
         if (!userId) { this.failed = true; return; }
-        // The email stands in for the password only: an enrolled authenticator is still asked for.
         let pending: string | null;
         try { pending = await beginTwoFactor(userId); }
         catch (error) {

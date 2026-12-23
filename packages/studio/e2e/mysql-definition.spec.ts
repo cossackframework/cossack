@@ -1,9 +1,3 @@
-// Studio on a real MySQL server. Runs only when COSSACK_TEST_MYSQL_URL is set
-// (docs/testing.md), and skips otherwise; with COSSACK_TEST_REQUIRE_LIVE=1
-// (`pnpm test:databases`) a missing URL fails instead.
-//
-// MySQL schema loads defer each object's SHOW CREATE statement, so the
-// Structure tab loads the definition of the object it shows.
 import { createORM } from '@cossackframework/database';
 import { mysql } from '@cossackframework/database/node';
 import { expect, test, type Page } from '@playwright/test';
@@ -84,7 +78,6 @@ test.afterAll(async () => {
   if (!url) return;
   abort.abort();
   await running;
-  // runStudio closes the connection; drop the fixture with a fresh one.
   const cleanup = createLocalConnection({
     orm: createORM({ adapter: await mysql(url), entities: [] }),
     info: { provider: 'mysql' },
@@ -111,7 +104,6 @@ test('loads MySQL definitions when the Structure tab shows them', async ({ page 
   await expect(page.getByTestId('structure-sql-loading')).toHaveCount(0);
   expect(showCreate).toEqual(['SHOW CREATE TABLE `se_tickets`']);
 
-  // A reload restores the Structure tab from the URL; the server keeps the definition.
   await page.reload();
   await page.waitForFunction(() => (window as unknown as { __cossackReady?: boolean }).__cossackReady === true);
   await expect(await definition(page)).toContainText('se_tickets');
@@ -122,7 +114,6 @@ test('loads MySQL definitions when the Structure tab shows them', async ({ page 
   await expect(await definition(page)).toContainText('VIEW');
   expect(showCreate).toEqual(['SHOW CREATE TABLE `se_tickets`', 'SHOW CREATE VIEW `se_open_tickets`']);
 
-  // Refreshing the schema drops cached definitions; the Structure tab loads its own again.
   await page.getByTestId('tab-browse').click();
   await page.getByTestId('refresh-rows').click();
   await expect(page.getByTestId('grid-row')).toHaveCount(2);

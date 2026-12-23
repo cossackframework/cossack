@@ -28,7 +28,6 @@ describe('headings of an entry', () => {
         expect(content[1]!.layout).toEqual({ anchor: 'intro' });
         expect(content[3]!.children![1]!.layout).toEqual({ anchor: 'intro-2' });
         expect(content[4]!.layout).toEqual({ anchor: 'cost', className: 'lead' });
-        // Nothing to do: the same blocks come back.
         const plain = [paragraph('p1'), paragraph('p2')];
         expect(withHeadingAnchors(plain)).toEqual(plain);
     });

@@ -43,7 +43,6 @@ function numericHighlightLines(meta: string | null | undefined): Set<number> {
   return lines;
 }
 
-/** Remove Docusaurus-style directives and convert them to Sugar High metadata. */
 export const remarkHighlightDirectives: Plugin<[], Root> = () => {
   return (tree: MarkdownNode) => {
     const visit = (node: MarkdownNode) => {
@@ -95,11 +94,8 @@ const parseFrontmatter: Plugin<[MarkdownFrontmatterOptions<any>], Root> = (optio
     file.data.matter = validateMarkdownFrontmatter(file.data.matter ?? {}, options);
   };
 
-// remark-sugar-high's bundled declaration exposes an untyped tree transformer;
-// this adapter preserves unified's mdast input type without a call-site cast.
 const sugarHigh: Plugin<[], Root> = () => remarkSugarHigh();
 
-/** Build-time Markdown-to-HTML pipeline used by the Vite pages plugin. */
 export async function processMarkdown(source: string, filename?: string): Promise<MarkdownResult> {
   return processWithOptions(source, { filename });
 }
@@ -109,7 +105,6 @@ export interface ConfiguredMarkdownProcessor<Extensions extends object> {
   readonly frontmatterExtensions: MarkdownFrontmatterExtensions<Extensions>;
 }
 
-/** Create one reusable processor with explicitly validated application metadata. */
 export function createMarkdownProcessor<Extensions extends object>(options: Omit<MarkdownFrontmatterOptions<Extensions>, 'source' | 'filename'>): ConfiguredMarkdownProcessor<Extensions> {
   const extensions = Object.freeze(options.extensions ?? {}) as MarkdownFrontmatterExtensions<Extensions>;
   const processor = (source: string, filename?: string): Promise<MarkdownResult<Extensions>> => processWithOptions(source, { ...options, extensions, filename });

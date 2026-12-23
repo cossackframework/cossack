@@ -18,8 +18,6 @@ class Other extends CossackElement {
   render() { return html`<b>other</b>`; }
 }
 
-// An editor keeps the template of a hidden tab: the same template object again
-// is a snapshot of the same values, so its subtree and components stay as they are.
 describe('a template rendered again as the same object', () => {
   class Page extends CossackElement {
     static properties = { showFirst: {}, showLast: {}, text: {} };
@@ -62,7 +60,6 @@ describe('a template rendered again as the same object', () => {
   it('numbers a component after the kept subtree as a full render does', async () => {
     const ids = async (keep: boolean) => {
       const { page } = await mount(keep);
-      // The first component goes, freeing its id; one after the subtree comes.
       page.showFirst = false;
       await flush();
       page.showLast = true;

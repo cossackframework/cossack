@@ -1,9 +1,4 @@
-/**
- * Public framework runtime API.
- *
- * Keep this entry free of application bootstrap side effects: consumer
- * applications create and export their own runtime handler from src/index.ts.
- */
+/** Do not import application startup code here. Applications create their own handler. */
 export * from './router.js';
 export * from './runtime-adapter.js';
 export { AppDurableObject } from './DurableObject.js';

@@ -5,16 +5,11 @@ import { deleteCookie, getCookie } from 'hono/cookie';
 import { completeTwoFactor, createSession, TWO_FACTOR_COOKIE } from '#app/auth';
 import { returnPath } from '#app/auth-input';
 
-/**
- * The second step of signing in: a code from the authenticator app, or a recovery code. The
- * password or the sign-in link left a pending sign-in in a cookie; it lasts five minutes and five tries.
- */
 @Page({ transport: 'http' })
 export default class TwoFactorPage extends Cossack {
     @State() code = '';
     @State() error = '';
     @State() recovery = false;
-    /** Where to go once signed in, passed on by the sign-in page. Checked again on use. */
     @State() returnTo = '';
 
     async init() {
@@ -25,7 +20,6 @@ export default class TwoFactorPage extends Cossack {
     @Client()
     async submit(event: Event) {
         event.preventDefault();
-        // The button stays enabled; `required` stops an empty submit, and blank space costs no try.
         if (!this.code.trim()) return;
         await this.verify(this.code);
     }
@@ -44,7 +38,6 @@ export default class TwoFactorPage extends Cossack {
         deleteCookie(this.c, TWO_FACTOR_COOKIE, { path: '/' });
         const { headers } = await createSession(result.user.id, this.c, { secondFactor: true });
         headers.forEach((value, key) => this.c.header(key, value));
-        // A used recovery code is a hint to set up the app again.
         this.redirect(result.recovery ? '/dashboard/profile/security?recovered=1' : returnPath(this.returnTo) ?? config('auth.redirectAfterLogin'));
     }
 

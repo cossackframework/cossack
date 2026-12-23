@@ -21,14 +21,12 @@ interface SsgRequestOptions {
   routeMiddlewares: readonly MiddlewareHandler[];
 }
 
-/** Run the actual request policies before publishing anonymous, public HTML. */
 export async function runPublicSsgRequest(
   options: SsgRequestOptions,
   render: (context: Context) => Promise<string>,
 ): Promise<string> {
   const app = new Hono<{ Bindings: Record<string, unknown>; Variables: { user?: User } }>();
-  // Rendering and middleware errors must fail the build, rather than become
-  // Hono's default 500 response or be saved as an error document.
+  // Without this, Hono turns the error into a 500 page and the build saves it.
   app.onError(error => { throw error; });
   app.use('*', createRequestContextMiddleware());
   for (const middleware of options.middlewares) app.use('*', middleware);
@@ -47,7 +45,6 @@ export async function runPublicSsgRequest(
     return c.html(output);
   });
 
-  // No cookies, authorization, or synthetic identity enter this request.
   const response = await app.request(new URL(options.routePath, options.baseUrl), undefined, options.env);
   const reject = (reason: string): never => { throw new SsgPublicRouteError(options.routePath, reason); };
   if (!rendered) reject(`the anonymous request did not reach the page renderer (HTTP ${response.status})`);

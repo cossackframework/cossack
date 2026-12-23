@@ -8,16 +8,10 @@ import { requireAny } from '#app/cms/guards';
 import { notice, pageHeader, shortDate } from '#app/cms/ui';
 import { actionButton } from '#app/cms/network-view';
 
-/**
- * Tools → Cache: what the caches in front of the site are told (Settings → Cache), which
- * purgers changes reach, the last purges run from this process, and a button that purges every
- * page, for a change made outside the CMS.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSettings)] })
 export default class CachePage extends Cossack {
     @State() hold: CacheHold = 'auto';
     @State() seconds = 0;
-    /** The purgers the application configured, and the plugins with a `cms.cache.purge` handler. */
     @State() purgers: string[] = [];
     @State() plugins: string[] = [];
     @State() recent: PurgeRecord[] = [];
@@ -39,7 +33,6 @@ export default class CachePage extends Cossack {
         this.error = flashed<string>('cache.error') ?? '';
     }
 
-    /** Purge every page now: queued like any purge, then the outbox is run so the result shows at once. */
     async post() {
         if (!isSameOriginPost(this.c.req.raw)) return this.c.text('Forbidden', 403);
         const action = String((await this.c.req.formData()).get('action') ?? '');

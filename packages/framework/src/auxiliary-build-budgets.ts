@@ -1,4 +1,3 @@
-/** Node-only literal project policy reader. Never evaluate application config. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { validateBuildBudgets, type BuildBudgets } from './build-budgets.js';

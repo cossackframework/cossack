@@ -12,38 +12,21 @@ import {
 } from '@cossackframework/core';
 import { Button, Input, Label, Typography } from '@cossackframework/ui';
 
-/**
- * TaskTrackerDemo — demonstrates `@Task({ track })` dependency filtering and
- * React-style automatic cleanup.
- *
- * Each task on this page keeps a counter so you can see exactly when it fires:
- *  - `untrackedTask()` has no `track` → runs on EVERY state change (legacy).
- *  - `trackedNameTask()` tracks `['name']` → runs only when `name` changes.
- *  - `trackedStoreTask()` tracks `['form.email']` → runs only when the nested
- *    `form.email` field (or an ancestor of it) changes — NOT when a sibling
- *    field like `form.password` changes.
- *  - `cleanupTask()` tracks `['symbol']` and returns a cleanup function that
- *    runs before the next re-run and on unmount (React `useEffect` style).
- *
- * All four tasks also run once on mount (bootstrap), regardless of `track`.
- */
+/** @Task with `track` runs when a listed field changes. Without `track` it runs on every change. */
 @Page({ transport: 'http' })
 export default class TaskTrackerDemo extends Cossack {
-    // Tracked scalar states used by the simple-tracking demos.
     @State()
     name = 'World';
 
     @State()
-    theme = 'light'; // unrelated to trackedNameTask — changing it must NOT run it
+    theme = 'light';
 
-    // A nested store used to demonstrate dot-path tracking.
     @Store()
     form = {
         email: '',
         password: '',
     };
 
-    // Run counters exposed to the template so each task's fire count is visible.
     @ClientState()
     untrackedCount = 0;
 
@@ -59,7 +42,6 @@ export default class TaskTrackerDemo extends Cossack {
     @ClientState()
     cleanupLog: string[] = [];
 
-    // A mutable value the cleanup task toggles, to prove the cleanup ran.
     @ClientState()
     timerActive = false;
 
@@ -67,40 +49,21 @@ export default class TaskTrackerDemo extends Cossack {
         return { title: 'Task Tracker Demo' };
     }
 
-    /**
-     * No `track` → runs on EVERY state change (legacy behavior). Use this as
-     * the baseline to compare against the tracked tasks below.
-     */
     @Task()
     untrackedTask() {
         this.untrackedCount++;
     }
 
-    /**
-     * `track: ['name']` → runs on mount and only when `name` changes.
-     * Changing `theme` (a sibling scalar) must NOT re-run this.
-     */
     @Task({ track: ['name'] })
     trackedNameTask() {
         this.trackedNameCount++;
     }
 
-    /**
-     * `track: ['form.email']` → runs on mount and only when the nested
-     * `form.email` field (or an ancestor — a whole-store reassign) changes.
-     * Editing `form.password` (a sibling field in the same store) must NOT
-     * re-run this.
-     */
     @Task({ track: ['form.email'] })
     trackedStoreTask() {
         this.trackedStoreCount++;
     }
 
-    /**
-     * `track: ['name']` → returns a cleanup function (React `useEffect` style).
-     * The cleanup runs before the NEXT re-run and once on unmount/destroy.
-     * Here it flips a flag and appends a log line so the teardown is visible.
-     */
     @Task({ track: ['name'] })
     cleanupTask() {
         this.cleanupCount++;
@@ -109,7 +72,6 @@ export default class TaskTrackerDemo extends Cossack {
             `run #${this.cleanupCount} started for "${this.name}"`,
             ...this.cleanupLog,
         ].slice(0, 6);
-        // Returned cleanup runs before the next tracked re-run and on destroy().
         return () => {
             this.timerActive = false;
             this.cleanupLog = [
@@ -118,8 +80,6 @@ export default class TaskTrackerDemo extends Cossack {
             ].slice(0, 6);
         };
     }
-
-    // --- Event handlers (client-only) -------------------------------------
 
     @Client()
     setName(value: string) {
@@ -133,14 +93,11 @@ export default class TaskTrackerDemo extends Cossack {
 
     @Client()
     setEmail(value: string) {
-        // Nested store mutation — reported path is 'form.email'.
         this.form.email = value;
     }
 
     @Client()
     setPassword(value: string) {
-        // Sibling nested mutation — reported path is 'form.password'. Tracked
-        // tasks that watch 'form.email' must NOT fire.
         this.form.password = value;
     }
 
@@ -263,7 +220,6 @@ export default class TaskTrackerDemo extends Cossack {
         `;
     }
 
-    /** Small helper to render a labeled counter row with a badge. */
     private renderCounter(
         label: string,
         count: number,

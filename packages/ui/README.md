@@ -1,132 +1,32 @@
 # @cossackframework/ui
 
-UI component library for the Cossack Framework. It provides token-driven,
-themeable components built on native HTML elements and the browser's top-layer
-API. Styles are Tailwind v4 utility classes that reference CSS token variables.
-Override a few `@theme` values to retint the whole library.
+UI components for the Cossack Framework, built on native HTML elements and
+Tailwind v4 classes. CSS variables set the colors.
 
 ## Install
 
-In a Cossack project:
-
 ```sh
-cossack add ui                 # wire the package + CSS imports + @source
-cossack add ui --theme=blue    # same, but pre-tint to the blue palette
-cossack add ui button          # (optional) eject a customizable copy of Button
+cossack add ui                 # add the package and wire the CSS
+cossack add ui --theme=blue    # also set a palette
+cossack add ui button          # copy Button into your project
 ```
 
-The `--theme` flag selects a color palette (see [Theming](#theming)) and wires
-the matching `themes/<name>.css` import into `src/style.css`. Available themes:
-`neutral` (default), `zinc`, `stone`, `gray`, `slate`, `blue`, `green`, `red`.
-
-Or install the package directly and wire the CSS by hand:
-
-```sh
-pnpm add @cossackframework/ui
-```
-
-Then add to `src/style.css` (after `@import "tailwindcss";`):
+To wire it by hand, run `pnpm add @cossackframework/ui` and add this to
+`src/style.css` after `@import "tailwindcss";`:
 
 ```css
 @import "@cossackframework/ui/theme/base.css";
 @import "@cossackframework/ui/theme/theme.css";
-/* Optional: import a named palette AFTER theme.css to retint. */
-@import "@cossackframework/ui/theme/themes/blue.css";
 
-/* Tailwind v4 excludes node_modules by default. This @source line tells it to
-   scan the package's published bundle (dist), which contains every utility
-   class referenced inside the components (bg-card, bg-popover, bg-accent, ...).
-   Without it, only classes that also appear in your own source will be
-   emitted and most variants will render unstyled. Note the `files` field ships
-   only `dist` and `src/theme`, so scan `dist` (not src/components). */
+/* Without this line, Tailwind does not see the classes of the components. */
 @source "../node_modules/@cossackframework/ui/dist";
 ```
 
-`cossack add ui` wires all of the above automatically.
-
-## Components
-
-### Buttons & Actions
-| Component | Description |
-|---|---|
-| Button | Variant button (default, secondary, destructive, outline, ghost, link) with sizes (default, sm, lg, icon) |
-| Spinner | CSS-animated loading spinner using `animate-spin` |
-
-### Forms & Inputs
-| Component | Native element | Description |
-|---|---|---|
-| Input | `<input>` | Token-driven text input with variant/size |
-| Textarea | `<textarea>` | Multiline text input |
-| NativeSelect | `<select>` | Styled native select with chevron overlay (no JS, no popover, mobile-friendly) |
-| InputGroup | `<input>` + addons | Input with prefix/suffix adornments (@, $, icons) |
-| Checkbox | `<input type="checkbox">` | Checkbox with label wrapper |
-| Switch | `<input type="checkbox">` | Toggle switch (role="switch") |
-| RadioGroup | `<input type="radio">` | Radio button group |
-| Slider | `<input type="range">` | Range slider with token accent-color |
-| InputOTP | `<input>` ×N | Segmented one-time-password input (paste, auto-advance, arrows) |
-| Calendar | `<div>` grid | Month-grid date picker with min/max bounds and ISO `onValueChange` |
-| DatePicker | `popover` + calendar | Calendar in a native popover. It emits an ISO date on pick |
-| Label | `<label>` | Accessible form label |
-
-### Layout & Display
-| Component | Native element | Description |
-|---|---|---|
-| Card | `<div>` | Surface container with optional header/body/footer slots |
-| Separator | `<hr>` / `<div>` | Horizontal or vertical divider |
-| DataTable | `<table>` | Controlled server paging, filtering, sorting and stable row-ID selection |
-| Table | `<table>` | Token-styled table with sub-components (TableHeader, TableBody, TableRow, TableHead, TableCell) |
-| Avatar | `<img>` / `<span>` | Image with initials fallback, circle/square |
-| AvatarGroup | `<div>` | Stacked avatar set with "+N" overflow counter |
-| Badge | `<span>` | Status/label pill with semantic variants |
-| Skeleton | `<div>` | Loading placeholder with `animate-pulse` |
-| Progress | `<div role="progressbar">` | Progress bar with aria values |
-| Tooltip | CSS `:hover` | Pure-CSS hover tooltip (no JS, no portal) |
-| Typography | semantic tags | Typographic primitives (h1–h4, p, lead, blockquote, code, ul, ol) |
-| ContextMenu | `popover` attribute | Right-click menu with separators and destructive items |
-| Sidebar | `<aside>` | Collapsible nav rail (icon / offcanvas) with nested groups + agnostic footer slot |
-| Drawer | `<dialog>` | Slide-in drawer panel with drag handle grip and backdrop |
-| Item | `<div>` | Generic list-row primitive with media/content/trailing slots |
-| CopyField | `<input readonly>` / `<textarea readonly>` | A value with a Copy button; when the browser refuses the clipboard it selects the text and asks to copy by hand (`copyLabel`, `copiedLabel`, `copyFailedLabel`, `mono`, `rows`, `onCopy`) |
-| SecretNotice | `<div role="group">` | A value shown once (API key, token, invitation code): an optional `title`, a `message` above a CopyField, an optional `note` under it and a Done button with `onDone` |
-
-### Chat
-| Component | Native element | Description |
-|---|---|---|
-| Bubble | `<div>` | Chat message bubble (sent/received variants, tail, timestamp) |
-| Message | `<div>` | Chat message wrapper (avatar + name + bubble grouping) |
-| MessageScroller | `<div>` | Named keyboard-scrollable viewport with history anchoring and a latest-message action |
-| Marker | `<div>` | Date/section divider inside a message list ("Today", "New messages") |
-| Attachment | `<div>` | Chat file-attachment card with auto-detected type icon + status |
-
-### Overlay & Interactive
-| Component | Native element | Description |
-|---|---|---|
-| Modal | `<dialog>` | Controlled modal via `dialog.showModal()` + `@Task` |
-| Popover | `popover` attribute | Top-layer popover with JS positioning + light dismiss |
-| DropdownMenu | `popover` attribute | Menu with keyboard navigation (Arrow/Escape), collision-aware side/align flip, scroll/resize repositioning |
-| Sheet | `<dialog>` | Slide-in panel (drawer) from any edge |
-| Accordion | `<button>` + `<div>` | One animated collapsible section. Stack several for a group |
-| Tabs | conditional render | Accessible tabbed interface with ARIA tablist |
-| Toaster + `toast` | reactive store | Global toast notification system |
-
-### Icons
-| Component | Description |
-|---|---|
-| Icon | Renders a Solar icon from a direct `entry` (tree-shakeable). Pass an icon entry imported from `@cossackframework/solar-icons/<name>`. 6 styles: line, bold, duotone, broken, outline, line-duotone. |
-
-> The package provides only `Icon`. There is no name-based lookup component.
-> Importing icons by name pulls the full ~1,200-icon registry (~9 MB of SVG
-> paths) into the bundle. Always import the specific icon you need and pass its
-> entry to `<Icon>`.
-
 ## Usage
-
-Components are Cossack components. Write them as component tags in `html`
-templates, not JSX:
 
 ```ts
 import { html } from "@cossackframework/renderer";
-import { Button, Input, Icon, toast } from "@cossackframework/ui";
+import { Button, Input, Icon } from "@cossackframework/ui";
 import { ArrowRightIcon } from "@cossackframework/solar-icons/arrow-right";
 
 html`
@@ -136,30 +36,57 @@ html`
 `;
 ```
 
-Attributes become props as `component()` takes them: `name="text"` passes a
-string, a bare `name` passes `true`, `name=${value}` passes any value, and
-`.prop`, `?bool`, `@event` and `...=${spread}` keep their prefixes as prop keys.
-Children go between the tags. Template holes are not contextually typed, so
-annotate callback parameters and use `satisfies` for object literals.
-`cossack check templates` and the Vite build check every attribute against the
-component's props.
+For the props and the guide of a component, run
+`pnpm exec cossack docs --package @cossackframework/ui --symbols --json`.
+`cossack check templates` and the Vite build check the props in your templates.
+
+## Components
+
+| Group | Component | Native element or base | Description |
+|---|---|---|---|
+| Actions | Button | `<button>` | Variants default, secondary, destructive, outline, ghost, link. Sizes default, sm, lg, icon |
+| | ButtonGroup, Toggle, ToggleGroup | `<button>` | Grouped and pressed buttons |
+| | Spinner | | Loading spinner |
+| Forms | Form, Field, Label | `<form>`, `<label>` | Form, field layout and label |
+| | Input, Textarea, PasswordInput | `<input>`, `<textarea>` | Text inputs |
+| | NativeSelect | `<select>` | Styled native select |
+| | InputGroup | `<input>` | Input with a prefix or suffix |
+| | Checkbox, Switch | `<input type="checkbox">` | Checkbox and toggle switch |
+| | RadioGroup | `<input type="radio">` | Radio buttons |
+| | Slider | `<input type="range">` | Range slider |
+| | InputOTP | `<input>` | One-time code |
+| | Combobox, MultiSelect | | Searchable choice of one or several values |
+| | Calendar, DatePicker | `popover` | Dates as ISO strings, with minimum and maximum |
+| | CodeEditor, ColorPicker, IconPicker | | Editors for code, colors and icons |
+| | Turnstile | | [Cloudflare Turnstile](./docs/turnstile.md) check |
+| Display | Card, Separator, Item, AspectRatio, ScrollArea, Resizable | | Layout |
+| | Table | `<table>` | Table with TableHeader, TableBody, TableRow, TableHead, TableCell |
+| | DataTable | `<table>` | Controlled server paging, filters, sorting and selection |
+| | Avatar, AvatarGroup, Badge, Alert, Kbd, Typography, Empty | | Content |
+| | Skeleton, Progress, SegmentBar | | Loading and progress |
+| | CopyField | `<input readonly>` | Value with a Copy button. If the clipboard fails, it selects the text |
+| | SecretNotice | | Value that you show one time, with a Copy and a Done button |
+| | Carousel | | Slides |
+| Overlay | Modal, Sheet, Drawer, AlertDialog | `<dialog>` | Dialogs and side panels |
+| | Popover, DropdownMenu, ContextMenu, Menubar | `popover` | Popover and menus with keyboard control |
+| | Tooltip, HoverCard | `popover` | Text or content on hover and focus |
+| | Command | | Command list with search |
+| | Toaster and `toast` | | Notifications |
+| Navigation | Accordion, Collapsible | `<button>` | One section that opens and closes |
+| | Tabs, Breadcrumb, Pagination, NavigationMenu, Sidebar | | Navigation |
+| Chat | Bubble, Message, MessageScroller, Marker, Attachment | `<div>` | Chat messages, scroll area, dividers and files |
+| Icons | Icon | `<svg>` | A Solar icon |
+
+[Blocks](./src/blocks/README.md) are complete sections such as a login form.
 
 ## State props and callback names
 
-All components use one naming rule, taken from shadcn/ui and Radix:
-
-- State that the user can change, called `x` here, has up to three props:
-  `x` for parent-controlled state, `defaultX` for an uncontrolled initial
-  value, and `onXChange(next, ...)` to propose the next value. For example:
-  `value`, `defaultValue` and `onValueChange`.
-- The callback name repeats the state name. A component that only reports its
-  state, such as Carousel, uses the same form.
-- Callbacks for events that are not state use `on` and a verb: `onSelect`,
-  `onAction`, `onSubmit`, `onComplete`, `onNavigate` and `onRetry`.
-- No component prop is named `onChange`. Native controls (Input, Textarea,
-  NativeSelect, Checkbox, Switch and Slider) report edits through native
-  `@input` and `@change` listeners.
-- Hover timing uses `openDelay` and `closeDelay`, in milliseconds.
+- State `x` has three props: `x` when the parent controls it, `defaultX` for an
+  initial value, and `onXChange(next, ...)` that proposes the next value.
+- Other callbacks are `on` and a verb: `onSelect`, `onAction`, `onSubmit`.
+- Input, Textarea, NativeSelect, Checkbox, Switch and Slider use native `@input` and
+  `@change` listeners.
+- CodeEditor, ColorPicker and IconPicker use `value` with `onChange(value)`.
 
 | State | Callback | Components |
 |---|---|---|
@@ -172,87 +99,46 @@ All components use one naming rule, taken from shadcn/ui and Radix:
 | `state`, `selection` | `onStateChange`, `onSelectionChange` | DataTable |
 | `mode` | `onModeChange` | AuthForm |
 | `values` | `onValuesChange` | SettingsPanel |
-| `token` (reported only) | `onTokenChange` | Turnstile |
-| `search` (reported only) | `onSearchChange` | Command, CommandPalette |
-| hover timing | `openDelay`, `closeDelay` | Tooltip, HoverCard, NavigationMenu |
+| `token` (callback only) | `onTokenChange` | Turnstile |
+| `search` (callback only) | `onSearchChange` | Command, CommandPalette |
+| hover delay in ms | `openDelay` (300), `closeDelay` (150) | Tooltip, HoverCard, NavigationMenu |
 
-A controlled component calls `onXChange` and keeps showing `x` until the
-parent renders a new value. To accept the change, set `x` to the proposed
-value. To reject it, render the old value again. The component then shows the
-old value, and the same edit proposes the change again later. An edit made
-before the parent renders builds on the last proposal, so a quick double click
-on a Toggle proposes `true` and then `false`.
-
-Modal, Sheet, Drawer and AlertDialog call `onOpenChange(false, event)` after a
-user or browser dismissal. The `event` is the native `close` event. If `open`
-stays `true`, the dialog opens again.
+A controlled component shows `x` until the parent renders a new value. To reject
+a change, keep the old value. If `open` stays `true` after `onOpenChange(false,
+event)`, a dialog opens again.
 
 ## Theming
 
-The theme is a two-layer shadcn-style system in `src/theme/theme.css`:
+`theme.css` defines the shadcn color variables (`--primary`, `--background`,
+`--border`, …) for `:root` and `.dark`, and maps them to Tailwind classes such as
+`bg-primary`. It adds `success` and `warning` colors.
 
-1. Raw values: `:root { … }` (light) and `.dark { … }` (dark) define OKLCH
- color values for every semantic token (`--primary`, `--background`, `--card`,
- `--popover`, `--accent`, `--border`, `--ring`, `--chart-*`, `--sidebar-*`, …).
- The default palette is shadcn's neutral palette (black primary on light,
- near-white on dark).
-2. Tailwind mapping: `@theme inline { … }` maps each raw variable into a
- Tailwind utility (`--color-primary: var(--primary)` → `bg-primary`,
- `text-primary`, `border-primary`, `ring-primary`, …) plus a radius scale
- derived from a single `--radius` knob.
-
-### Dark mode
-
-Dark mode is opt-in. Add `class="dark"` to `<html>` (or any ancestor of the
-UI). The `.dark` token overrides live in `theme.css`, so no extra import is
-needed.
-
-### Retinting
-
-Override any single token in your own `:root` / `.dark` blocks:
+- Dark mode: add `class="dark"` to `<html>`.
+- Radius: set `--radius` (default `0.625rem`) to change all corners.
+- Colors: override a variable after the import:
 
 ```css
-@import "@cossackframework/ui/theme/theme.css";
-
 :root {
-  --primary: oklch(0.488 0.243 264.376);   /* retint to blue */
+  --primary: oklch(0.488 0.243 264.376);
   --ring: oklch(0.488 0.243 264.376);
 }
 ```
 
-Or import a named palette after `theme.css`. Neutral families retint the whole
-surface scale. Accent palettes retint only `--primary` / `--ring` / `--chart-*`
-/ `--sidebar-primary-*` and keep neutral surfaces:
+### Palettes
+
+Import a palette after `theme.css`, or use `cossack add ui --theme=<name>`:
 
 ```css
-@import "@cossackframework/ui/theme/theme.css";
-@import "@cossackframework/ui/theme/themes/zinc.css";   /* neutral family */
-/* or: stone, gray, slate, neutral */
-/* accent palettes: blue, green, red */
+@import "@cossackframework/ui/theme/themes/zinc.css";
 ```
 
-When scaffolding with the CLI, pass `--theme` to do this automatically:
+`neutral` (default), `zinc`, `stone`, `gray` and `slate` change all surfaces.
+`blue`, `green` and `red` change only the accent colors.
 
-```sh
-cossack add ui --theme=zinc     # wires themes/zinc.css into src/style.css
-```
-
-| Palette | Type | Description |
-|---|---|---|
-| `neutral` | neutral | Pure achromatic (the default) |
-| `zinc` | neutral | Cool gray with a subtle blue tint |
-| `stone` | neutral | Warm gray with a subtle brown/amber tint |
-| `gray` | neutral | Balanced, barely-tinted gray |
-| `slate` | neutral | Cool blue-gray |
-| `blue` | accent | Blue primary (the pre-shadcn default) |
-| `green` | accent | Green primary |
-| `red` | accent | Red primary |
-
-To let a page choose at runtime instead, import `palettes.css` after `theme.css` and name a
-neutral and an accent palette on `<html>`, with a meta tag in the head or an attribute:
+To choose a palette at runtime, import `palettes.css` after `theme.css` and name a
+neutral and an accent palette. `UI_PALETTES` lists the palettes with sample colors.
 
 ```css
-@import "@cossackframework/ui/theme/theme.css";
 @import "@cossackframework/ui/theme/palettes.css";
 ```
 
@@ -260,247 +146,81 @@ neutral and an accent palette on `<html>`, with a meta tag in the head or an att
 <meta name="ui-palette" content="zinc blue">  <!-- or <html data-palette="zinc blue"> -->
 ```
 
-`UI_PALETTES` lists them with four light and four dark colors each, for a picker (the CMS's
-Settings → Interface shows them as swatches). `palettes.css` and `palettes.ts` are generated from
-`src/theme/themes/*.css` by `pnpm --filter @cossackframework/ui palettes`; a test keeps them in step.
-
-### Radius
-
-All corner radii derive from a single `--radius` token (default `0.625rem`):
-`--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-xl`. Override `--radius`
-to rescale every `rounded-*` utility at once.
-
-### Cossack extensions
-
-The token set extends shadcn's with `success` / `success-foreground` and
-`warning` / `warning-foreground` semantic colors, used by `Badge`, `Alert`,
-and `Toast`.
+`pnpm --filter @cossackframework/ui palettes` generates `palettes.css` and
+`palettes.ts` from `src/theme/themes/*.css`.
 
 ## Icons
 
-Icons are split across two packages:
-
-- `@cossackframework/solar-icons`: the icon dataset. It is a zero-dependency,
- framework-agnostic package. It ships 1,246 Solar icons across six styles as
- tree-shakeable data entries. Install it to get the icon data:
-
-  ```sh
-  pnpm add @cossackframework/solar-icons
-  ```
-
-- `@cossackframework/ui`: provides the `Icon` component that renders
- the data. It lives in `ui` (not in the data package), so it shares your app's
- single renderer/core module instance.
-
-### Usage : fixed icon (tree-shakeable)
-
-Import the icon entry directly from the data package and pass it to `Icon`:
+Icon data is in a separate package: `pnpm add @cossackframework/solar-icons`.
+Import each icon by its path and pass it to `Icon`:
 
 ```ts
-import { Icon } from "@cossackframework/ui";
-import { html } from "@cossackframework/renderer";
 import { ArrowRightIcon } from "@cossackframework/solar-icons/arrow-right";
 
 html`<${Icon} entry=${ArrowRightIcon} variant="duotone" size=${20} />`;
 ```
 
-For maximum tree-shaking, import a single style instead of the full entry:
+`variant` is `line`, `bold`, `duotone`, `broken`, `outline` or `line-duotone`. A
+missing style falls back to `line`. For a smaller bundle, import one style:
+`@cossackframework/solar-icons/arrow-right/bold`.
 
-```ts
-import { ArrowRightIcon } from "@cossackframework/solar-icons/arrow-right/bold";
-// ArrowRightIcon is now a string (the bold SVG markup only), wrapped by Icon.
-```
-
-Each icon export is suffixed with `Icon` (for example `ArrowRightIcon`,
-`SettingsIcon`)
-to avoid collisions with common identifiers. Icon names are kebab-case in the
-import path (`arrow-right`, `eye-closed`, `alt-arrow-down`).
-
-> Do not look up icons by name. If the icon is determined by runtime data, map it
-> to a direct entry yourself (a small `Record<string, IconEntry>` of the icons
-> you ship). Importing the full registry to resolve names by string pulls all
-> 1,246 icons (~9 MB) into the bundle.
-
-### Styles
-
-Solar ships six styles. The `variant` prop selects one style. Missing styles fall
-back to `line`:
-
-| key           | Solar source folder |
-|---------------|---------------------|
-| `line`        | Linear              |
-| `bold`        | Bold                |
-| `duotone`     | BoldDuotone         |
-| `broken`      | Broken              |
-| `outline`     | Outline             |
-| `line-duotone`| LineDuotone         |
+If data chooses the icon, keep a map of the icons that you use. Do not import the
+full set, which is about 9 MB.
 
 ## Accordion and Collapsible
 
-Both components accept `open` for parent-controlled state, or `defaultOpen`
-for local state, and call `onOpenChange(open)` when the trigger is used.
-`Accordion` takes its header as `summary` and `Collapsible` as `trigger`: text,
-or a template for a rich header (an avatar, badges, counts). The component keeps
-the button, `aria-expanded` and the animation. The template becomes the button's
-content, so it must give the button a name (text, or `aria-label` in
-`triggerProps`) and must not hold links, buttons or other controls.
+`Accordion` takes its header as `summary` and `Collapsible` as `trigger`: text or a
+template. The header is a button, so a template must contain text (or set
+`aria-label` in `triggerProps`) and no links or controls.
 
 ```ts
-component(Accordion, {
-    id: 'lead-42',
-    summary: html`<img src=${lead.photo} alt="" class="size-6 rounded-full"> <span>${lead.name}</span> ${component(Badge, {}, lead.status)}`,
-}, details)
+html`<${Accordion} id="lead-42" summary=${html`<strong>${lead.name}</strong>`}>${details}</${Accordion}>`;
 ```
 
-Open content has automatic height and visible overflow, including during SSR.
-Async rows, validation messages, and absolutely positioned dropdowns can grow
-or extend beyond the panel. Height is measured on each toggle and clipped only
-while animating or closed. Closed panels use `hidden="until-found"`, so
-find-in-page opens them, and are hidden from assistive technology. Reduced-motion preferences disable the height animation.
+Find-in-page opens closed panels.
 
 ## Progress values
 
-`Progress` clamps its value to `0..max` for both the visible bar and its ARIA
-attributes. A non-finite value becomes `0`. A zero, negative, or non-finite
-maximum falls back to `100`.
-
-## Ejecting components
-
-`cossack add ui <component>` copies a single component into your project at
-`src/components/ui/<Component>.ts` so you can customize it. The ejected copy is
-yours. Run the command again with `--force` to overwrite it. Toaster is ejected
-from the package's Toast module.
-
-Some components use private helpers: dialog (Modal, Sheet, Drawer, AlertDialog,
-Command), hover (Tooltip, HoverCard), disclosure (Accordion, Collapsible), menu
-(DropdownMenu, ContextMenu, Menubar) and date (Calendar, DatePicker). Ejection
-copies each helper the component needs to `src/components/ui/internal/`, and
-the ejected component imports it from there. Ejected components share one copy
-of each helper. A later ejection keeps an existing helper, including your
-edits. `--force` replaces it together with the component.
-
-Available component names (kebab-case, passed to `cossack add ui <name>`):
-
-`button`, `input`, `textarea`, `native-select`, `input-group`,
-`label`, `checkbox`, `switch`, `radio-group`, `slider`, `input-otp`,
-`password-input`, `field`, `toggle`, `toggle-group`, `badge`, `kbd`, `card`,
-`separator`, `table`, `avatar`, `avatar-group`, `skeleton`, `progress`,
-`spinner`, `aspect-ratio`, `typography`, `empty`, `item`, `marker`, `modal`,
-`alert-dialog`, `popover`, `dropdown-menu`, `context-menu`, `sheet`, `drawer`,
-`tooltip`, `hover-card`, `accordion`, `collapsible`, `tabs`, `navigation-menu`,
-`menubar`, `command`, `combobox`, `multi-select`, `calendar`, `date-picker`,
-`carousel`, `resizable`, `scroll-area`, `sidebar`, `breadcrumb`, `pagination`,
-`button-group`, `toaster`, `bubble`, `message`, `message-scroller`,
-`attachment`.
-
+`Progress` clamps `value` to `0..max`. Without a value it is indeterminate. A value
+that is not finite, or a `max` that is not positive, throws an error.
 
 ## Controlled DataTable
 
-Import `DataTable`, `DataTableProps<Row>` and `DataTableColumn<Row>` from
-`@cossackframework/ui`. Compose with a tag: `<${DataTable<Row>} ... />`.
-Provide a unique `id` to preserve query-control focus across same-page URL navigation.
-Provide a caption, typed columns, a stable `getRowId`, current-page rows,
-`rowCount`, query `state` and `onStateChange`. Columns use either a row `key` or
-an `accessor` function. A `cell` callback can render custom content from the row.
-
-The parent fetches each requested state and rejects stale responses. The table
-does not fetch or transform rows. Sort, filter and page-size changes reset page
-to 1. Selection is controlled through `selection` and `onSelectionChange` and
-preserves off-page IDs. Reconcile selection and out-of-range pages in the parent
-when filters, permissions or the underlying records change.
-
-Use `loading`, `error` and `onRetry` for request states. Native controls provide
-keyboard behavior. Headers expose sort state. Row labels name checkboxes.
-Paging uses focusable `aria-disabled` buttons that ignore inactive actions.
-Retry returns focus to the filter before its callback. The table accepts only
-its declared props, with no general HTML-attribute forwarding.
-
-Run `pnpm exec cossack docs --package @cossackframework/ui --symbols --json` for
-the installed prop contracts and package-owned DataTable guide. The guide also
-explains selection policy, labels and status behavior.
-
-## Typed native controls
-
-Button, Input, Label, Checkbox, Switch and Form use typed native attributes and
-`@event` listeners. Unknown props, string boolean values and React-style `onClick`
-are rejected. Pass children between the component's tags. Listener
-`currentTarget` is typed as the native control. `target` can be a descendant.
-Capture the control before awaiting, because native events clear currentTarget after dispatch.
-Use `disabled: !!loading` for loading counts and an explicit Button `type` in forms.
-Input's visual `size` is `default`, `sm` or `lg`, not a numeric HTML size.
-
-Use `Label` with matching `for`/`id`, or provide `aria-label`. Checkbox's `label`
-prop takes precedence over children. Switch renders children inside its label.
-Both accept controlled `checked` and emit native `@change` events. Update the
-parent from `event.currentTarget.checked`. Their input type, role and checked
-property are component-owned. Input supports `.value`, `.checked`, `bind()` and
-`live()` for direct property binding. Choose names and values for native FormData.
-Form's `submit` callback prevents navigation and defaults to `novalidate`.
-Set `novalidate: false` to keep browser validation, or omit `submit` for native POST.
-
-The installed `native-controls` guide documents attributes, event types and
-labeling requirements.
-
-## Radio groups and sliders
-
-RadioGroup uses a distinct nonempty `name` per logical group and unique string item
-values. Provide `aria-label` or `aria-labelledby` for the group. `onValueChange(value,
-event)` receives an input event with `HTMLInputElement` currentTarget. A native
-`@change` listener receives the bubbled event on the root div. Update parent `value`
-from the callback. Items retain DOM identity by value when reordered. `disabled`,
-`required` and `form` apply to the inputs. Other global attributes apply to the div.
-
-Slider owns a finite numeric `value`, `min`, `max` and positive `step`. The browser
-clamps and rounds values. Constraints apply before value, and widened bounds restore
-a previously clamped requested value. Read `event.currentTarget.valueAsNumber` in
-`@input` to update parent state. Supply `label`, an external Label, or ARIA naming.
-Use Input with `type: 'range'` for direct native property-binding behavior.
-
-Checkbox, Switch and RadioGroup wrappers follow the child's native disabled state.
-Slider styles its own native disabled state. This includes disabled fieldsets.
-The installed `radio-and-range` guide describes attributes, events and accessibility.
-
-### AuthForm block
-
 ```ts
-import { html } from '@cossackframework/renderer';
-import { AuthForm, type AuthFormContext, type AuthFormData } from '@cossackframework/ui/blocks';
-
-html`<${AuthForm}
-  id="account-login"
-  defaultMode="login"
-  onSubmit=${async (data: AuthFormData, { signal }: AuthFormContext) => {
-    // Call your authentication service. Validate credentials on the server.
-    // Return safe { error, fieldErrors } text when needed.
-  }}
-/>`;
+html`<${DataTable<Row>} id="orders" ... />`;
 ```
 
-Use `mode` with `onModeChange` for controlled state. Native credentials remain in
-fields. Submission reads current FormData, including autofill. Provider actions
-require explicit `providers` and `onSocial`. Localize text with `labels`.
-The block owns UI behavior, not authentication or session creation. Actions need
-JavaScript. Fields remain editable before hydration. `cossack add ui auth-form`
-ejects the block using public UI imports.
+- Give it a unique `id`, a caption, typed columns, a stable `getRowId`, the rows of
+  the current page, `rowCount`, `state` and `onStateChange`.
+- A column uses a row `key` or an `accessor`. `cell` renders custom content.
+- The parent gets the rows for each state and ignores old responses. A change of
+  sort, filter or page size goes back to page 1.
+- `selection` keeps the IDs of rows on other pages. When filters, permissions or
+  records change, update the selection in the parent.
+- Use `loading`, `error` and `onRetry` for the request state.
 
-### CommandPalette block
+## Native controls
 
-```ts
-import { html } from '@cossackframework/renderer';
-import { CommandPalette } from '@cossackframework/ui/blocks';
+- Button, Input, Label, Checkbox, Switch and Form take native attributes and
+  `@event` listeners, not `onClick`.
+- `event.currentTarget` is the control. Read it before an `await`.
+- Set `type` on a Button in a form.
+- Input's `size` is `default`, `sm` or `lg`.
+- Give each control a `Label` with `for`, or an `aria-label`.
+- Input supports `.value`, `.checked`, `bind()` and `live()`.
+- Form's `submit` callback prevents navigation and turns off native validation. Set
+  `novalidate: false` to keep validation. Without `submit`, the form posts natively.
+- RadioGroup needs a unique `name`, unique string values and an `aria-label` or
+  `aria-labelledby`. `onValueChange(value, event)` gets the new value.
+- Slider takes finite `value`, `min`, `max` and a positive `step`. Read
+  `event.currentTarget.valueAsNumber` in `@input`.
 
-html`<${CommandPalette}
-  id="app-commands"
-  label="Application commands"
-  shortcut
-  commands=${[{ id: 'home', label: 'Go home', group: 'Navigation' }]}
-  onSelect=${(id: string) => { /* Run the application action for this ID. */ }}
-/>`;
-```
+## Ejecting components
 
-Use `open` with `onOpenChange` for parent ownership, or `defaultOpen` for local
-state. `setOpen()` and `toggle()` request changes. Native props target the dialog.
-Command owns search, grouping, active options, focus and shortcut arbitration.
-Global shortcuts are opt-in and ignore unrelated editable controls by default.
-Item `shortcut` strings are hints, not registered bindings. `icon` accepts trusted
-Solar artwork. `cossack add ui command-palette` ejects the composed block.
+`cossack add ui <name>` copies a component to `src/components/ui/<Component>.ts` and
+its private helpers to `src/components/ui/internal/`. Names are kebab-case, such as
+`date-picker`. If the file exists, the command fails. `--force` replaces the component
+and its helpers.
+
+CodeEditor, ColorPicker, IconPicker, DataTable, SegmentBar, CopyField, SecretNotice,
+Turnstile and Icon cannot be ejected.

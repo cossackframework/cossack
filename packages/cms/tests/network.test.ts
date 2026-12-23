@@ -15,7 +15,6 @@ function memoryStorage(): StorageProvider & { objects: Map<string, Uint8Array> }
     };
 }
 
-/** A host stand-in: the network only builds hosts and closes their databases. */
 const stubHost = (site: NetworkSite, db: RomeDB) => ({ site: site.id, db }) as unknown as CmsHost;
 
 describe('site hosts and media keys', () => {
@@ -37,7 +36,6 @@ describe('site hosts and media keys', () => {
         expect(network.hostOf(site('a'))).toBe(a);
         network.hostOf(site('b'));
         expect(network.main).toBe(main);
-        // Three hosts with room for two: `a`, used longest ago, goes; the main site stays.
         expect(network.hostOf(site('a'))).not.toBe(a);
     });
 
@@ -83,7 +81,6 @@ describe.skipIf(!live)('site registry and host resolution', () => {
         await expect(network.sites.create({ id: 'copy', name: 'Copy', database: 'db-copy', domains: [{ host: 'blog.example.org' }] })).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
         expect(await network.sites.get('copy')).toBeNull();
         await expect(network.sites.create({ id: 'main', name: 'Main', database: 'db-main', domains: [{ host: 'main.example.com' }] })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        // `new` is the dashboard's Add site address.
         await expect(network.sites.create({ id: 'new', name: 'New', database: 'db-new', domains: [{ host: 'new.example.com' }] })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         await network.sites.create({ id: 'shop', name: 'Shop', database: 'db-shop', domains: [{ host: 'shop.example.com' }] });
         await network.sites.create({ id: 'old', name: 'Old', database: 'db-old', status: 'archived', domains: [{ host: 'old.example.com' }] });
@@ -92,7 +89,6 @@ describe.skipIf(!live)('site registry and host resolution', () => {
     });
 
     it('serves only the main site while the network is off, and nothing at added sites\' domains', async () => {
-        // The lookups above were cached while the network had one site.
         expect(await network.resolve('blog.example.com')).toEqual({ kind: 'site', site: MAIN });
         network.invalidate();
         expect(await network.enabled()).toBe(false);

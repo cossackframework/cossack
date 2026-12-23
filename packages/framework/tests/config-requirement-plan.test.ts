@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigRequirementError, prepareConfigStore, requireConfigVariable, type ConfigRequirements } from '../src/config';
 
-/** Count how often normalization inspects a metadata object (each read lists its keys). */
 function counted<T extends object>(value: T, reads: { count: number }): T {
     return new Proxy(value, { ownKeys(target) { reads.count++; return Reflect.ownKeys(target); } });
 }
@@ -25,9 +24,7 @@ describe('config requirement normalization across requests', () => {
             .toThrow(ConfigRequirementError);
         expect(() => prepareConfigStore({ app: factory }, { PORT: '83' }, { requirements, context }))
             .toThrow(expect.objectContaining({ code: 'COSSACK_CONFIG_REQUIRED_MISSING', requirementName: 'DB' }));
-        // Metadata was read for the first request only.
         expect(reads.count).toBe(afterFirst);
-        // Values, parsed variables and factory results are each request's own.
         expect(first.variables).toEqual({ PORT: 81 });
         expect(second.variables).toEqual({ PORT: 82 });
         expect(first.config.app).toEqual({ port: 81 });

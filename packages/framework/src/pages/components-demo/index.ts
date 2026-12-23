@@ -1,5 +1,4 @@
 import { Cossack, Page, ClientState, HeadContext, HeadValue } from '@cossackframework/core';
-// Note: ClientState for sheetOpen is declared on the class below.
 import { html, type TemplateResult, component } from '@cossackframework/renderer';
 import {
     Button,
@@ -794,11 +793,6 @@ export class ComponentsDemo extends Cossack {
                             collapsed: this.sidebarCollapsed,
                             onCollapsedChange: (collapsed: boolean) => { this.sidebarCollapsed = collapsed; },
                             onNavigate: (item) => toast.show('Navigate: ' + item.label),
-                            // Footer slot: arbitrary content. Here a user-menu trigger.
-                            // side:'right' opens the menu beside the trigger (desktop);
-                            // collision-aware flip handles tight/mobile viewports.
-                            // group-[.is-collapsed] classes hide the name/email/chevron
-                            // when the sidebar collapses to its icon rail.
                             footer: component(DropdownMenu, {
                                 id: 'demo-account-menu',
                                 block: true,

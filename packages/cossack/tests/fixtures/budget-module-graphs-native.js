@@ -17,13 +17,12 @@ export async function createBudgetModuleGraphFixture(mode, installedRoot, { star
   const { projectDir: root } = await createApp('app', { cwd: parent, adapter: 'cloudflare', preset: 'minimal', interactive: false });
   const modules = path.join(root, 'node_modules'); await fs.mkdir(modules);
   for (const name of await fs.readdir(path.join(dependencyRoot, 'node_modules'))) {
-    if (name.startsWith('.') || name === 'wrangler' || (!installedRoot && name === '@cossackframework')) continue;
+    if (name.startsWith('.') || name === 'wrangler' || (!installedRoot && (name === '@cossackframework' || name === 'cossack'))) continue;
     await fs.symlink(path.join(dependencyRoot, 'node_modules', name), path.join(modules, name), 'junction');
   }
   if (!installedRoot) {
     await fs.mkdir(path.join(modules, '@cossackframework'));
     for (const name of ['framework', 'core', 'renderer', 'auth', 'database', 'ui', 'scaffold']) await fs.symlink(path.join(repository, 'packages', name), path.join(modules, '@cossackframework', name), 'junction');
-    // The application's vite.config.ts imports the preset from the CLI package.
     await fs.symlink(path.join(repository, 'packages/cossack'), path.join(modules, 'cossack'), 'junction');
   }
   const nativeManifestPath = require.resolve('wrangler/package.json');
@@ -43,17 +42,12 @@ export async function createBudgetModuleGraphFixture(mode, installedRoot, { star
   await setBudgets({ uploadKiB: { warning: 0.001, error: 100000 }, gzipUploadKiB: { error: 100000 } });
   const lazyFile = path.join(root, 'src/budget-lazy.js');
   await fs.writeFile(lazyFile, "export const value='PRIVATE_GRAPH_SOURCE_SENTINEL';");
-  // Workers clocks can remain frozen between I/O events. Terminate by a fixed
-  // iteration count and retain the result so the real initializer cannot vanish.
   if (startup) await fs.appendFile(path.join(root, 'src/index.ts'), '\nlet startupAccumulator=0;for(let startupIndex=0;startupIndex<5000000;startupIndex++){startupAccumulator=(Math.imul(startupAccumulator^startupIndex,1664525)+1013904223)|0;}globalThis.__startupWork=startupAccumulator;\n');
   await fs.appendFile(path.join(root, 'src/index.ts'), "\nglobalThis.__budgetGraph = () => import('./budget-lazy.js');\n");
   await fs.writeFile(path.join(root, 'outside-output.js'), "export const value='PRIVATE_EXTERNAL_SOURCE_SENTINEL';");
   const viteFile = path.join(root, 'vite.config.ts');
   let viteSource = await fs.readFile(viteFile, 'utf8');
   viteSource = `import graphFs from 'node:fs/promises';import graphPath from 'node:path';\n${viteSource}`;
-  // Let the real Cloudflare build finish, then require Wrangler to rebundle its
-  // actual emitted graph. The rebundled entry also imports a source outside the
-  // output tree, which conservative receipt inventories cannot authenticate.
   if (mode !== 'dynamic') viteSource = viteSource.replace('cossackApp({', `cossackApp({ plugins: [{name:'native-budget-graph-artifact',writeBundle:{order:'post',async handler(){if(this.environment.config.consumer!=='server')return;const out=graphPath.resolve(this.environment.config.root,this.environment.config.build.outDir);const file=graphPath.join(out,'wrangler.json');let config;try{config=JSON.parse(await graphFs.readFile(file,'utf8'));}catch{return;}config.no_bundle=false;await graphFs.writeFile(file,JSON.stringify(config));${mode === 'rebundled' ? `const main=graphPath.resolve(out,config.main);const relative=graphPath.relative(out,graphPath.join(this.environment.config.root,'outside-output.js')).replaceAll('\\\\','/');await graphFs.writeFile(main,"import {value as externalValue} from "+JSON.stringify(relative.startsWith('.')?relative:'./'+relative)+";globalThis.__externalGraph=externalValue;\\n"+await graphFs.readFile(main,'utf8'));` : ''}}},}],`);
   viteSource = viteSource.replace('cossackApp({', 'cossackApp({ config: { build: { sourcemap: true }, environments: { client: { build: { sourcemap: true } }, ssr: { build: { sourcemap: true } } } },');
   await fs.writeFile(viteFile, viteSource);

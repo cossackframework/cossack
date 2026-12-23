@@ -1,6 +1,5 @@
 export interface NotificationSchema<T> { parse(value: unknown): Promise<T>; }
 declare const notificationHtmlBrand: unique symbol;
-/** Escaping helpers produce this type; author casts/raw HTML remain author-trusted. */
 export type NotificationHtml = string & { readonly [notificationHtmlBrand]: true };
 export interface NotificationContent { subject: string; text: string; html: NotificationHtml; }
 export interface NotificationTemplate<T> { schema: NotificationSchema<T>; render(data: T): NotificationContent | Promise<NotificationContent>; }
@@ -8,13 +7,12 @@ export function defineNotificationTemplate<T>(template: NotificationTemplate<T>)
 export type NotificationRegistry = Record<string, NotificationTemplate<any>>;
 export type NotificationData<T> = T extends NotificationTemplate<infer D> ? D : never;
 export type NotificationChannel = 'email' | 'in-app';
-/** Resolve these keys on the server from authenticated application context. */
 export interface NotificationRecipient { tenantId: string; userId: string; email?: string; }
 export type NotificationStatus = 'queued' | 'provider-accepted' | 'failed' | 'unknown' | 'delivered';
 export type NotificationFailureCode = 'NOTIFICATION_PREFERENCE_DISABLED' | 'NOTIFICATION_PREFERENCES_UNAVAILABLE'
     | 'NOTIFICATION_PROVIDER_REJECTED' | 'NOTIFICATION_DELIVERY_UNKNOWN' | 'NOTIFICATION_CHANNEL_UNAVAILABLE';
 export interface EmailDeliveryProvider {
-    /** Provider must actually enforce a stable key across retries/restarts. */
+    /** Use `provider` only when the provider drops repeated sends with the same key. */
     readonly idempotency: 'provider' | 'none';
     send(message: { to: string; from: string; subject: string; html: string; text: string }, context: { idempotencyKey: string }): Promise<{ status: 'provider-accepted'; messageId?: string }>;
 }
@@ -30,7 +28,7 @@ export class NotificationDeliveryError extends Error {
 export function isNotificationDeliveryError(error: unknown): error is NotificationDeliveryError {
     return typeof error === 'object' && error !== null && deliveryErrors.has(error);
 }
-/** Adapter-private persistence record: never expose data/email through inspection APIs. */
+/** Holds private data. Do not show it in inspection output. */
 export interface NotificationRecord {
     id: string; key: string; template: string; channel: NotificationChannel;
     recipient: NotificationRecipient; content: NotificationContent; data: unknown;
@@ -42,9 +40,6 @@ export type NotificationClaim = { status: 'acquired'; token: string; record: Not
 export interface NotificationFinish {
     status: NotificationStatus; now: number; code?: NotificationFailureCode; messageId?: string;
 }
-/** Mutations are atomic and claim-token fenced. Durable adapters persist the
- * sending marker before effects. Expired non-idempotent sending claims become
- * unknown, never acquired again. Email delivery evidence is a trusted server input. */
 export interface NotificationStore {
     readonly durability: 'process' | 'durable';
     insert(record: NotificationRecord): Promise<{ created: boolean; record: NotificationRecord }>;

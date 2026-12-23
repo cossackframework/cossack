@@ -7,7 +7,6 @@ import { linkButton, pageHeader } from '#app/cms/ui';
 
 interface Row { id: string; title: string; description: string; placement: string; fields: number; targets: string[] }
 
-/** Field groups: meta boxes of typed fields, laid out with blocks and attached to collections, taxonomies, users and menu items. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageCollections)] })
 export default class FieldGroupsPage extends Cossack {
     @State() rows: Row[] = [];

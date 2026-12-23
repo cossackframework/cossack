@@ -124,7 +124,6 @@ describe('framework publication contract', () => {
       'remark-rehype',
       'remark-sugar-high',
       'remark-toc',
-      // Bundles isolated plugins at build time (plugin-isolation.ts).
       'rolldown',
       'unified',
       'vfile-matter',
@@ -162,16 +161,9 @@ describe('framework development config contract', () => {
   });
 });
 
-// Regression test for bug.md / bug-2.md: Node's native ESM resolver does not
-// append file extensions. Every relative import/export in emitted JS must use
-// an explicit, existing target. The Vite contract below separately ensures the
-// framework is transformed so its intentional virtual imports are resolved.
 describe('published ESM relative specifiers are Node-resolvable', () => {
   const distDir = path.resolve(process.cwd(), 'dist', 'esm');
 
-  // Matches static (`from '...'`, `export ... from '...'`), side-effect
-  // (`import './setup'`), and dynamic (`import('...')`) relative specifiers.
-  // Bare/non-relative imports are handled by the package resolver.
   const relativeSpecifier =
     /(?:\bfrom\s+|\bexport\s+\*?\s*from\s+|\bimport\s*(?:\(\s*)?)['"](\.\.?\/[^'"]+)['"]/g;
 
@@ -227,9 +219,6 @@ describe('published ESM relative specifiers are Node-resolvable', () => {
           let match: RegExpExecArray | null;
           while ((match = re.exec(line)) !== null) {
             const specifier = match[1];
-            // CSS imports are consumed by Vite and are not emitted by the
-            // declaration build. JS/JSON targets, however, must exist for
-            // Node's native ESM resolver.
             if (
               !(specifier.endsWith('.js') ||
                 specifier.endsWith('.json'))

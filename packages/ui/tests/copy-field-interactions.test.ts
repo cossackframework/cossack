@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest';
 
-// Load the component as browser code so its @Client method keeps its body.
 Object.defineProperty(globalThis, 'window', { value: { document: {} }, configurable: true });
 const { CopyField } = await import('../src/components/CopyField');
 
@@ -17,7 +16,6 @@ it('copies through the clipboard, and selects the text when the browser refuses'
         expect(onCopy).toHaveBeenCalledWith('secret');
         expect(field.copied).toBe('yes');
         expect((field as unknown as { announced: string }).announced).toBe('Copied.');
-        // A second copy repeats the message with a no-break space, so VoiceOver announces it again.
         await field.copy();
         expect((field as unknown as { announced: string }).announced).toBe('Copied.\u00A0');
         vi.advanceTimersByTime(2000);
@@ -29,7 +27,6 @@ it('copies through the clipboard, and selects the text when the browser refuses'
         await field.copy();
         expect(field.copied).toBe('no');
         expect(input.select).toHaveBeenCalled();
-        // A failure stays; a success clears itself.
         vi.advanceTimersByTime(3000);
         expect(field.copied).toBe('no');
         expect(onCopy).toHaveBeenCalledTimes(2);

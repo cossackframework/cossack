@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
-// Runtime-neutral entries must not reach any runtime driver or Node-only module.
 const neutralForbidden = [
   "node:sqlite",
   "node:async_hooks",
@@ -13,7 +12,6 @@ const neutralForbidden = [
   "'pg'",
 ];
 
-// Workers entries may load pg/mysql2 (Hyperdrive) and the serverless Turso client.
 const workersForbidden = [
   "node:sqlite",
   "node:async_hooks",

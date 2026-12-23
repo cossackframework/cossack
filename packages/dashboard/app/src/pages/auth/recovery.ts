@@ -1,11 +1,7 @@
 import type { Context } from 'hono';
 import { recoverAccount } from '#app/auth';
 
-/**
- * Recovery mode: `POST /auth/recovery` with `Authorization: Bearer <RECOVERY_CODE>` and
- * `{ "email": "…", "secondFactors"?: true }` answers `{ email, resetUrl, expiresAt,
- * secondFactorsCleared }`. Off (403) while the environment has no RECOVERY_CODE.
- */
+/** Needs `Authorization: Bearer <RECOVERY_CODE>`. Without RECOVERY_CODE it answers 403. */
 export const POST = async (c: Context) => {
     const code = /^Bearer\s+(.+)$/i.exec(c.req.header('authorization') ?? '')?.[1]?.trim();
     const length = Number(c.req.header('content-length') ?? '0');

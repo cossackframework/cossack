@@ -4,11 +4,6 @@ import { Cossack, CossackService, getRequestContext, Inject, Page, readRpcStream
 import { component, html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
 
-// An in-memory stand-in for snapshot/publication tests: one scope
-// per collision-safe tuple name, first-initialization-wins snapshots, an
-// append-only event log, and execute() serialization that publishes stream
-// frames and passes materialized responses through. Cancellation is deliberately
-// a no-op here; native workerd and generated deployment fixtures test that contract.
 type FakeEvent = { cursor: number; event: string; data: string };
 type FakeSnapshot = { state: string; cursor: number };
 
@@ -39,7 +34,6 @@ class FakeSseScope {
         return this.snapshot ? { ...this.snapshot } : null;
     }
 
-    // Long-poll like the coordinator: hold until an append, cancelWait, or the wait.
     async updates(after: number, waitMs = 0, waiterId: string = crypto.randomUUID()) {
         const first = this.#read(after);
         if (!waitMs || first.resync || first.events.length) return first;
@@ -191,7 +185,6 @@ const { createApp } = await import('../src/router');
 const id = computeRouteIds([path], [layoutPath]).routePathToIdMap.get(path)!;
 
 function env() {
-    // One coordinator per test so SSR, /crpc, and /sse share one scope set.
     state.coordinator ??= createFakeCoordinator();
     return { COSSACK_SSE: state.coordinator, APP_URL: 'https://live.test' };
 }
@@ -231,7 +224,6 @@ function parseSse(chunk: string) {
     });
 }
 
-/** Accumulate chunks until the parsed events satisfy the predicate. */
 async function readSseUntil(
     reader: ReadableStreamDefaultReader<Uint8Array>,
     predicate: (events: Array<{ event: string; id?: number; data: string }>) => boolean,
@@ -274,7 +266,6 @@ describe('SSE coordinator transport (/crpc and SSR through the distributed backe
         expect(scope().snapshot!.cursor).toBeGreaterThanOrEqual(1);
         const cursorAfterIncrement = scope().snapshot!.cursor;
 
-        // A second SSR renders the shared state; it never resets the scope.
         const second = await page();
         expect(second.status).toBe(200);
         expect(readHydration(await second.text()).public).toMatchObject({ count: 1 });
@@ -285,7 +276,6 @@ describe('SSE coordinator transport (/crpc and SSR through the distributed backe
     it('hydrates actions from the authoritative snapshot, not the browser state', async () => {
         await page();
         expect(await (await call('increment')).json()).toMatchObject({ _cossack_return: 1 });
-        // A stale tab claims count = 0; the coordinator's count = 1 must win.
         const stale = await call('increment', { state: { count: 0 } });
         expect(await stale.json()).toMatchObject({ _cossack_return: 2 });
         expect(JSON.parse(scope().snapshot!.state)).toMatchObject({ count: 2 });
@@ -362,7 +352,6 @@ describe('SSE coordinator subscription endpoint', () => {
         const response = await createApp().request(`/sse/${id}?scopeKey=user:anonymous`, { headers: { 'Last-Event-ID': '0' } }, env() as any);
         const reader = response.body!.getReader();
         const opened = checks;
-        // Replay batch: two events + snapshot + connected, one authorization.
         const replay = await readSseUntil(reader, events => events.some(event => event.event === 'connected'));
         expect(replay.map(event => event.event)).toEqual(['state-update', 'state-update', 'state-update', 'connected']);
         expect(checks - opened).toBe(1);
@@ -371,7 +360,6 @@ describe('SSE coordinator subscription endpoint', () => {
         const live = await readSseUntil(reader, events => events.some(event => JSON.parse(event.data).count === 3));
         expect(live).toHaveLength(1);
         allowed = false;
-        // The publishing /crpc call also runs the middleware; only count stream checks.
         const beforeNext = checks;
         await scope().publish(JSON.stringify({ count: 99 }));
         const terminal = new TextDecoder().decode((await reader.read()).value);
@@ -403,7 +391,6 @@ describe('SSE coordinator subscription endpoint', () => {
         await readSseUntil(reader, events => events.some(event => event.event === 'connected'));
         const idle = reader.read();
         await new Promise(resolve => setTimeout(resolve, 1000));
-        // One held long-poll (plus the setup call), not one per 200 ms.
         expect(updates).toHaveBeenCalledTimes(2);
         const [, waitMs, waiterId] = updates.mock.calls[1];
         expect(waitMs).toBeGreaterThan(14000);
@@ -413,7 +400,6 @@ describe('SSE coordinator subscription endpoint', () => {
         expect(new TextDecoder().decode((await idle).value)).toContain('"count":1');
         expect(scope().waiters.size).toBe(0);
 
-        // Cancelling releases the held waiter at the coordinator.
         const next = reader.read();
         await new Promise(resolve => setTimeout(resolve, 20));
         const held = updates.mock.calls.at(-1)![2]!;
@@ -502,8 +488,6 @@ describe('SSE coordinator subscription endpoint', () => {
         }, env() as any);
         const reader = first.body!.getReader();
         const initial = await readSseUntil(reader, events => events.length >= 2);
-        // The snapshot supersedes every already-delivered event; no further
-        // events arrive.
         expect(initial.map(event => event.event)).toEqual(['state-update', 'connected']);
         expect(JSON.parse(initial[0].data)).toMatchObject({ count: 1 });
         expect(initial[0].id).toBe(scope().snapshot!.cursor);

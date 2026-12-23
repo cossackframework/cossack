@@ -75,7 +75,6 @@ it('keeps the default inventory limits', () => {
   expect(BUDGET_INVENTORY_LIMITS).toEqual({ files: 4096, directories: 4096, entries: 8192 });
 });
 it('enforces the aggregate file limit across Workers', async () => {
-  // The fixture hashes 9 non-tool reads (each wrangler.json twice, index.js, data.txt, plus the source); 7 more reach a cap of 16.
   const f = await fixture(); const limits = { files: 16 };
   const fingerprint = () => fingerprintBudgetInventory(f.root, f.artifacts, [f.source], 'policy', false, limits);
   await Promise.all(Array.from({ length: 7 }, (_, index) => writeFile(join(f.root, 'dist/auxiliary', `${index}.txt`), '')));
@@ -84,7 +83,6 @@ it('enforces the aggregate file limit across Workers', async () => {
   expect(await fingerprint()).toBeUndefined();
 });
 it('bounds empty directories across Worker inventories', async () => {
-  // The fixture traverses 4 directories (each Worker root and its chunks); 12 empty ones reach a cap of 16.
   const f = await fixture(); const limits = { directories: 16 };
   const fingerprint = () => fingerprintBudgetInventory(f.root, f.artifacts, [f.source], 'policy', false, limits);
   await Promise.all(Array.from({ length: 12 }, (_, index) => mkdir(join(f.root, 'dist/auxiliary', `empty-${index}`))));

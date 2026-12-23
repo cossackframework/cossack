@@ -1,11 +1,3 @@
-/**
- * Template diagnostics in Vite: builds fail on template errors and print
- * warnings; the dev server reports diagnostics as files change.
- *
- * The rules live in the renderer and the TypeScript program in the cossack
- * CLI (`cossack check templates`), so both are loaded from the project. A
- * project without the CLI gets one warning and no template checks.
- */
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,11 +7,9 @@ export interface TemplateDiagnosticRecord {
   code: string;
   severity: 'error' | 'warning' | 'hint';
   message: string;
-  /** Project-relative, with forward slashes. */
   file: string;
   line: number;
   column: number;
-  /** `file:line:column`. */
   source: string;
 }
 
@@ -29,7 +19,6 @@ interface TemplateCheckModule {
 
 const MISSING = '[cossack] Template diagnostics need the cossack CLI. Install it as a project dependency to check html templates.';
 
-/** Resolve a module of the project's cossack CLI package. */
 const resolveCli = (root: string, module: string): string | undefined => {
   try {
     return createRequire(join(root, 'package.json')).resolve(`cossack/src/${module}`);
@@ -41,7 +30,6 @@ const resolveCli = (root: string, module: string): string | undefined => {
 export const formatTemplateDiagnostic = (diagnostic: TemplateDiagnosticRecord): string =>
   `${diagnostic.source} - ${diagnostic.severity} ${diagnostic.code}: ${diagnostic.message}`;
 
-/** Check the whole project once, for a build. */
 export async function checkTemplatesForBuild(root: string): Promise<{ errors: TemplateDiagnosticRecord[]; warnings: TemplateDiagnosticRecord[] } | { unavailable: string }> {
   const file = resolveCli(root, 'template-check.js');
   if (!file) return { unavailable: MISSING };
@@ -54,16 +42,11 @@ export async function checkTemplatesForBuild(root: string): Promise<{ errors: Te
 }
 
 export interface DevelopmentTemplateChecks {
-  /** Recheck after these files changed. */
   changed(files: readonly string[]): void;
   close(): void;
 }
 
-/**
- * The process's Node options for a worker started from a file, without those of an inline script:
- * a development server started with `node --input-type=module -e …` would pass `--input-type`
- * on, and the worker refuses it ("--input-type can only be used with string input").
- */
+/** A worker refuses `--input-type`, so drop the options of an inline script. */
 export function workerExecArgv(execArgv: readonly string[] = process.execArgv): string[] {
   const kept: string[] = [];
   for (let index = 0; index < execArgv.length; index++) {
@@ -76,11 +59,6 @@ export function workerExecArgv(execArgv: readonly string[] = process.execArgv): 
   return kept;
 }
 
-/**
- * Check templates in a worker as files change. `report` receives the lines
- * of each file whose diagnostics changed since the last report; a file that
- * became clean reports an empty list.
- */
 export function startDevelopmentTemplateChecks(root: string, report: (file: string, diagnostics: TemplateDiagnosticRecord[]) => void,
   warn: (message: string) => void): DevelopmentTemplateChecks | undefined {
   const script = resolveCli(root, 'template-check-worker.js');

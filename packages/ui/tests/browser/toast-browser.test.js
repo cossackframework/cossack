@@ -83,7 +83,6 @@ hydrate(template(current()),container);window.retained=initial.isConnected&&anno
     await page.evaluate(()=>window.removeExtra());
     await page.evaluate(()=>window.earlyCleanup());await page.clock.runFor(1500);expect(await page.evaluate(()=>window.early.get().length)).toBe(1);
     await page.evaluate(()=>window.early.dispose());
-    // A single mounted presenter owns countdowns; elapsed visible time survives pauses.
     await page.mouse.move(0,0);await page.evaluate(()=>window.toast.show('Timed',{duration:1000}));await browserExpect(toasts).toHaveCount(1);
     await page.clock.runFor(300);await region.getByRole('button').focus();await page.clock.runFor(2000);await browserExpect(toasts).toHaveCount(1);
     await page.locator('#after').focus();await page.clock.runFor(500);await browserExpect(toasts).toHaveCount(1);await page.clock.runFor(250);await browserExpect(toasts).toHaveCount(0);
@@ -93,7 +92,6 @@ hydrate(template(current()),container);window.retained=initial.isConnected&&anno
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.clock.runFor(1100);await browserExpect(toasts).toHaveCount(0);
     await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));window.toast.show('Hidden',{duration:1000});});await page.clock.runFor(2000);await browserExpect(toasts).toHaveCount(1);
     await page.evaluate(()=>{delete document.visibilityState;document.dispatchEvent(new Event('visibilitychange'));});await page.clock.runFor(1100);await browserExpect(toasts).toHaveCount(0);
-    // Isolated presenters do not share messages or duplicate announcements.
     await page.evaluate(()=>window.update({secondary:window.isolated}));await page.evaluate(()=>{window.isolated.show('Private',{duration:0});window.toast.show('Main',{duration:0});});
     await browserExpect(toasts).toHaveCount(1);await browserExpect(page.getByRole('region',{name:'Other updates'}).locator('[data-toast-id]')).toHaveText('Private');
     await page.evaluate(()=>window.isolated.dispose());await browserExpect(page.getByRole('region',{name:'Other updates'}).locator('[data-toast-id]')).toHaveCount(0);

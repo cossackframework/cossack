@@ -13,7 +13,6 @@ afterEach(async () => { await Promise.all(roots.splice(0).map(root => fs.rm(root
 async function fixture(fields: Record<string, unknown>) {
   const root = await fs.mkdtemp(path.join(tmpdir(), 'cossack-deployment-bindings-'));
   roots.push(root);
-  // Resolve the actual installed Wrangler through the fixture, without mocking its configuration APIs.
   await fs.mkdir(path.join(root, 'node_modules'));
   await fs.symlink(path.dirname(createRequire(import.meta.url).resolve('wrangler/package.json')), path.join(root, 'node_modules/wrangler'), 'junction');
   await fs.writeFile(path.join(root, 'package.json'), '{"type":"module"}');
@@ -51,7 +50,6 @@ it.each(bindingCases)('verifies native normalized $field bindings without disclo
     code: 'COSSACK_DEPLOY_TARGET_MISMATCH',
     message: `Built ${field} differs from the selected Cloudflare environment. Check the Vite configuration.`,
   });
-  // Removal is also a target change after Wrangler applies its family-specific defaults.
   await write({ [field]: undefined });
   await expect(inspectBuiltDeployment(root, expected)).rejects.toMatchObject({ code: 'COSSACK_DEPLOY_TARGET_MISMATCH' });
 });

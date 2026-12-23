@@ -2,7 +2,6 @@ import { detectProjectRuntime } from '@cossackframework/scaffold';
 import { describeRuntimeCapabilities, evaluateTransportCapability, checkCapabilityRequirements } from '@cossackframework/framework/runtime-capabilities';
 import { inspectDeployment } from './deployment.js';
 
-/** Binding presence from parsed configuration, never proof of remote readiness. */
 export async function inspectRuntimeMetadata(root, pages, environment, requirements = []) {
   const name = await detectProjectRuntime(root);
   if (!name) return { name: 'unknown', status: 'unknown', diagnostics: [], transports: [] };

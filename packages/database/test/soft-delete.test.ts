@@ -179,15 +179,12 @@ describe("soft delete", () => {
     const between = new Date();
     await new Promise((resolve) => setTimeout(resolve, 5));
     await Document.delete({ title: "two" });
-    // A soft delete by the delete date matches no live row: refused, and nothing is stamped.
     await expect(Document.delete({ deletedAt: LessThan(new Date(Date.now() + 60_000)) })).rejects.toThrow(/force: true/);
     await expect(Document.softDelete([{ title: "three" }, { deletedAt: IsNotNull() }])).rejects.toThrow(/matches no live row/);
     expect(titles(await Document.find())).toEqual(["three"]);
-    // Restore by the delete date restores only the rows deleted after it.
     expect((await Document.restore({ deletedAt: MoreThan(between) })).meta.rowsAffected).toBe(1);
     expect(titles(await Document.find())).toEqual(["three", "two"]);
     await expect(Document.restore({ deletedAt: IsNull() })).rejects.toThrow(/matches no deleted row/);
-    // A purge by the delete date is a forced delete.
     await Document.delete({ deletedAt: LessThan(new Date(Date.now() + 60_000)) }, { force: true });
     expect(titles(await Document.find({ withDeleted: true }))).toEqual(["three", "two"]);
   }));

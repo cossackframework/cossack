@@ -101,7 +101,6 @@ describe('layout-scoped services', () => {
     expect(() => child.read()).toThrow('/src/pages/layout.ts declares [Declared]');
     expect(() => child.read()).toThrow('request root scope (no service declarations)');
     expect(() => child.read()).toThrow('@Page({ services: [Missing] })');
-    // Ancestry is innermost-first and available for inspection without failing.
     expect(inner.describeScopeChain()).toEqual([
       '  - /src/pages/dashboard/layout.ts declares no services',
       '  - /src/pages/layout.ts declares [Declared]',
@@ -260,7 +259,6 @@ describe('layout-scoped services', () => {
       win.__INITIAL_STATE__ = { public: {}, componentRouteId: 'members-page', scopeKey: 'team:alpha',
         metadata: { componentId: 'Members', params: { team: 'alpha' } } };
       await service.load();
-      // Client navigation keeps the layout scope and replaces the page state.
       win.__INITIAL_STATE__ = { public: {}, componentRouteId: 'project-page', scopeKey: 'team:alpha',
         metadata: { componentId: 'Project', params: { team: 'alpha', project: 'p1' } } };
       await service.load();
@@ -268,7 +266,6 @@ describe('layout-scoped services', () => {
         { componentRouteId: 'members-page', pageParams: { team: 'alpha' } },
         { componentRouteId: 'project-page', pageParams: { team: 'alpha', project: 'p1' } },
       ]);
-      // The server computes the scope key from the page; the browser does not choose it.
       for (const body of bodies) expect(body).not.toHaveProperty('scopeKey');
     } finally {
       win.__INITIAL_STATE__ = previous;

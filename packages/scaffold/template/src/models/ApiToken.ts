@@ -1,9 +1,6 @@
 import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '@cossackframework/database';
 
-/**
- * An application password: a named token a user creates for apps and scripts. Only the hash of
- * its secret is kept. A request with it acts as the user, with their current roles.
- */
+/** A password for an app or a script. It acts as the user who made it. */
 @Entity({ tableName: 'api_tokens' })
 export class ApiToken extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })
@@ -19,11 +16,10 @@ export class ApiToken extends BaseEntity {
   @Column({ type: 'varchar', name: 'secret_hash', length: 64 })
   declare secretHash: string;
 
-  /** `read` tokens may only read. */
   @Column({ type: 'varchar', name: 'scope', length: 16 })
   declare scope: 'read' | 'write';
 
-  /** The project's own data about this row. */
+  /** Your own data. The framework does not use it. */
   @Column({ type: 'json', name: 'meta', nullable: true })
   declare meta: Record<string, unknown> | null;
 

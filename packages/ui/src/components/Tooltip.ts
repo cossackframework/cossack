@@ -4,12 +4,10 @@ import type { GlobalAttributes } from '../native-attributes';
 import { HoverController, validateHover, type HoverSettings } from '../internal/hover';
 
 export type TooltipProps = Omit<GlobalAttributes<HTMLSpanElement>, 'id'> & HoverSettings & {
-    /** Stable tooltip ID. Reference it with aria-describedby on the actual trigger. */
+    /** Use it in aria-describedby on the trigger. */
     id: string;
-    /** Plain descriptive text; never interactive content. */
     label: string;
 };
-/** Descriptive hover/focus text. Children own their accessible name and description reference. */
 @Component()
 export class Tooltip extends Cossack {
     declare props: TooltipProps;

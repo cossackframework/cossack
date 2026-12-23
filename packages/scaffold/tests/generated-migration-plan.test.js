@@ -38,7 +38,6 @@ it('all generated migrations have complete read-only operations, including condi
       expect(await schema(orm)).toEqual([]);
       await runner.up();
       expect(callbacks).not.toHaveBeenCalled();
-      // The newest migration is the one a rollback takes first.
       expect((await runner.plan('down'))[0]).toMatchObject({name:'0009_create_tenants',complete:true});
       expect((await runner.plan('down'))[0].statements.map(statement=>statement.text)).toContain('DROP TABLE "tenant_sessions"');
       await runner.down({count:9});

@@ -1,9 +1,3 @@
-// `pnpm dev`: sync the shell, then run the dev server.
-//
-// ROMEDB_URL picks the database: a file path (the default, storage/romedb/app.romedb) opens
-// in the dev server's process; a loopback URL makes the dev server start `romedb serve` for
-// it (the romedbDev Vite plugin), which reads the service's token file, so nothing is copied
-// into .env.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

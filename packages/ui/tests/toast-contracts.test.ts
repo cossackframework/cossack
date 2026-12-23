@@ -70,7 +70,6 @@ it('drops the oldest toast instead of throwing when the queue is full', () => {
     vi.stubGlobal('window', {}); vi.stubGlobal('document', {});
     const store = createToastStore({ maxToasts: 2 });
     store.show('One', { duration: 0 }); store.show('Two', { duration: 0 });
-    // toast.error() in a catch block must never mask the original error.
     expect(() => store.error('Three', { duration: 0 })).not.toThrow();
     expect(store.get().map(item => item.message)).toEqual(['Two', 'Three']);
     store.dispose();

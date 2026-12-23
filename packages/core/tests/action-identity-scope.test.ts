@@ -1,5 +1,4 @@
 // @vitest-environment node
-// tests/action-identity-scope.test.ts
 import 'reflect-metadata';
 import { vi, describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -42,7 +41,7 @@ vi.mock('@cossackframework/renderer', () => {
 function makeClient(id: string) {
     return {
         id,
-        readyState: 1, // OPEN
+        readyState: 1,
         sent: [] as string[],
         send(data: string) { this.sent.push(data); },
     };
@@ -61,12 +60,12 @@ class SharedComponent extends Cossack<{}> {
     bStarted = gate();
     bGate = gate();
     private socketId() { return (this as any)._cossack_ws_context?.id; }
-    private who() { return this.user?.id; } // helper bound to the real instance
+    private who() { return this.user?.id; }
 
     @Server()
     async *feed() {
         yield ['start', this.user?.id];
-        await this.streamGate.wait; // resumes while B owns the queue
+        await this.streamGate.wait;
         this.seen.push(['stream', this.user?.id, this.c.get('user')?.id, this.who()]);
         yield ['late', this.user?.id];
         await Promise.resolve();
@@ -95,10 +94,10 @@ describe('async action-identity scope', () => {
         const clientB = makeClient('B');
         const stream = component.executeAction('feed', [], { id: 'alice' }, clientA as any, 'stream-a');
         const b = component.executeAction('slow', [], { id: 'bob' }, clientB as any, 'call-b');
-        await component.bStarted.wait; // B runs although A's stream is still open
-        component.streamGate.release(); // A's generator continues during B's turn
+        await component.bStarted.wait;
+        component.streamGate.release();
         await vi.waitFor(() => expect(component.seen).toHaveLength(1));
-        component.bGate.release(); // B continues after an await while A's stream is open
+        component.bGate.release();
         await Promise.all([stream, b]);
         expect(component.seen).toEqual([
             ['stream', 'alice', 'alice', 'alice'],

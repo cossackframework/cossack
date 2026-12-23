@@ -84,7 +84,6 @@ it('presigns an upload through the provider when it can sign, and through the en
     provider.presign = vi.fn(async (key, options) => ({ url: `https://bucket.test/${key}?signed`, method: 'PUT' as const, headers: { 'content-type': options.contentType! } }));
     expect(await storage.presignedUpload('a', 'a/file', { expiresIn: 20, size: 5, contentType: 'text/plain' })).toEqual({ url: 'https://bucket.test/a/file?signed', method: 'PUT', headers: { 'content-type': 'text/plain' } });
     expect(provider.presign).toHaveBeenCalledWith('a/file', { size: 5, contentType: 'text/plain', customMetadata: undefined, expiresIn: 20 });
-    // The facade's checks come first: authorization, the byte limit and the permitted types.
     await expect(storage.presignedUpload('b', 'a/file', { expiresIn: 20, size: 5, contentType: 'text/plain' })).rejects.toMatchObject({ code: 'COSSACK_STORAGE_FORBIDDEN' });
     await expect(storage.presignedUpload('a', 'a/file', { expiresIn: 20, size: 50, contentType: 'text/plain' })).rejects.toMatchObject({ code: 'COSSACK_STORAGE_SIZE_INVALID' });
     await expect(storage.presignedUpload('a', 'a/file', { expiresIn: 20, size: 5, contentType: 'image/png' })).rejects.toMatchObject({ code: 'COSSACK_STORAGE_TYPE_INVALID' });

@@ -1,9 +1,3 @@
-/**
- * `cossack cms <noun> <verb>`: manage a running CMS site through its management API, as the
- * dashboard's user would, with an application password `cossack cms login` keeps. Every command
- * acts on one address (`--url`) and site (`--site`), prints a table or JSON, and under `--json`
- * returns the API's answer in the envelope.
- */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { commandSpecs } from '../command-specs.js';
@@ -72,7 +66,6 @@ export async function cmsCommand(args, ctx) {
   }, cmsHelp);
 }
 
-/** Send a catalog request: read the entry's revision first when a write needs one, and build the form of an upload. */
 async function send(client, request, cwd) {
   const query = { ...(request.query ?? {}) };
   let body = request.body;
@@ -89,7 +82,6 @@ async function send(client, request, cwd) {
       const target = path.resolve(cwd, file);
       let bytes;
       try { bytes = await fs.readFile(target); } catch (error) { throw coded('COSSACK_CMS_FILE_UNREADABLE', `Cannot read ${file}: ${error.message}`); }
-      // The CMS classes a file by its media type, so the name's extension supplies one.
       form.append('file', new File([bytes], path.basename(target), { type: mimeType(target) }));
     }
   }

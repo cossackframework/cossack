@@ -214,7 +214,7 @@ export class BrowseTab extends Cossack {
                 class="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 data-testid="filter-column"
                 .value="${this.props.filterColumn || object.columns[0]?.name || ''}"
-                @change="${(event: InputEvent) =>
+                @change="${(event: Event) =>
                   this.props.onFilterColumnChange(
                     (event.target as HTMLSelectElement).value,
                   )}"
@@ -232,7 +232,7 @@ export class BrowseTab extends Cossack {
                 class="h-9 rounded-md border border-input bg-background px-2 text-sm"
                 data-testid="filter-operator"
                 .value="${this.props.filterOperator}"
-                @change="${(event: InputEvent) =>
+                @change="${(event: Event) =>
                   this.props.onFilterOperatorChange(
                     (event.target as HTMLSelectElement).value as BrowseFilterOperator,
                   )}"
@@ -681,7 +681,7 @@ export class BrowseTab extends Cossack {
                   class="h-8 rounded-md border border-input bg-background px-2 text-foreground"
                   data-testid="page-size"
                   .value="${String(this.props.pageSize)}"
-                  @change="${(event: InputEvent) => this.props.onPageSizeChange(
+                  @change="${(event: Event) => this.props.onPageSizeChange(
                     (event.target as HTMLSelectElement).value,
                   )}"
                 >

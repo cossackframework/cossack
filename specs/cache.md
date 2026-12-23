@@ -1,122 +1,35 @@
 # Cache
 
-This document describes the server-side cache. It covers store configuration, built-in drivers, per-request store selection, and the `cache` API.
+The server cache is `packages/framework/src/cache.ts`. Options, drivers and the API are in the [cache guide](../docs/cache.md).
 
-## Design Principles
+## Ownership
 
-1. Configuration. Declare stores in `src/config/cache.ts` with a `default` value and a `stores` map. The configuration system evaluates this file for each request. The `cache` API reads `config('cache.default')` and `config('cache.stores')` to select stores.
-2. Framework package. `@cossackframework/framework` owns the cache system and exports it from `@cossackframework/framework/cache`. The cache needs the configuration system, which also belongs to the framework. The framework depends on core.
-3. Server-only. Cache data lives on the server. The facade resolves stores from the per-request configuration scope (set up by the configuration middleware). On the client there is no request scope.
-4. Per-request store selection. The cache selects the default store for each request from the configuration AsyncLocalStorage (ALS) scope. This prevents one request from setting the default for later requests. Built-in wrappers are cached by actual binding identity and the full store spec. Named memory stores are process-local. Custom selections belong to the current request. Missing or invalid current bindings reject before any memoized lookup.
-5. Drivers. Built-in drivers are `memory` (default), `kv`, and `durable-object`. `src/middlewares/orm.ts` registers the `database` driver from `@cossackframework/database/cossack` with `extendCacheDriver()`. The framework does not depend on the ORM.
-6. Multiple stores. A configuration file can declare several stores, such as `memory`, `kv`, and `database`. `cache.get()` uses the default store. `cache.store('kv')` selects a named store.
+- Framework owns the cache because it reads `config('cache')`, and core cannot import the config system. Bindings come from `getRequestContext().env`. Config names them as strings.
+- The `database` driver belongs to `@cossackframework/database/cossack`. The application registers it in `src/middlewares/orm.ts` with `extendCacheDriver()`, so framework does not depend on the ORM. Both packages keep their own copy of the validators for the same reason.
 
-## Package Responsibilities
+## Store selection
 
-| Package | Role |
-|---------|------|
-| `@cossackframework/framework` | Owns the cache system: `CacheStore` interface, built-in stores (`InMemoryCacheStore`, `KvCacheStore`, `DurableObjectCacheStore` + `CacheDurableObject`), the `CacheManager` (per-isolate instance cache + per-request configuration resolution), the `cache` facade, and `extendCacheDriver()`. Also owns `config/cache.ts` (the framework's own cache configuration). All exported from `@cossackframework/framework/cache`. |
-| `@cossackframework/core` | Provides `getRequestContext()`, the injection point the cache uses to resolve Worker bindings (`env.CACHE`, `env.CACHE_DO`) from the active request. No cache code lives in core. |
-| `@cossackframework/database/cossack` | Owns `createDatabaseCacheStore()`, which lazily resolves the scoped ORM and structurally implements the framework's cache contract. The template registers it with `extendCacheDriver('database', () => createDatabaseCacheStore())`. |
-| `cossack` CLI | Does not own a cache-specific command. The `cache_items` migration ships as a default (`0006_create_cache_table.ts`). |
+- The default store is read from the current request's config, so one request cannot choose the store of another.
+- Built-in KV and Durable Object stores are memoized by the binding object and the whole store spec. A missing or invalid binding fails before the lookup. Memory stores live per process, by name and spec.
+- Custom drivers are reused only inside one request, and only while the factory, spec and environment fields are unchanged. The manager never disposes a store.
+- `remember()` selects its store before it awaits. Concurrent misses can compute the value twice.
+- At most 256 selections exist per binding or process. Do not build store names from request data.
 
-## TTL Units
+## Values and limits
 
-All public cache TTL values are nonnegative integer milliseconds (`ttlMs`). Zero expires immediately. Omission stores indefinitely for direct stores and batch entries. Facade `set()` defaults to 3_600_000 ms. KV storage retention converts to `max(60, ceil(ttlMs / 1000))` seconds, while a versioned value envelope holds the epoch millisecond deadline used for logical reads. Durable Object and database storage already use epoch milliseconds. Invalid durations reject before mutation, including when `remember()` hits.
+Values are JSON in every driver, memory included, so callers cannot change a cached object. `set(key, undefined)` deletes.
 
-## The Store Interface
+| Limit | Value |
+| --- | --- |
+| Key | 1 to 512 UTF-8 bytes |
+| Value | 1 MiB of JSON |
+| Batch | 128 entries, 2 MiB |
+| Memory store | 10,000 entries and 8 MiB, LRU |
 
-```typescript
-interface CacheStore {
-    get<T = unknown>(key: string): Promise<T | undefined>;
-    set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void>;
-    has(key: string): Promise<boolean>;
-    delete(key: string): Promise<void>;
-    flush(): Promise<void>;
-    getMany<T = unknown>(keys: string[]): Promise<(T | undefined)[]>;
-    setMany<T = unknown>(entries: CacheEntry<T>[]): Promise<void>;
-    deleteMany(keys: string[]): Promise<void>;
-}
-```
-
-`set(key, undefined)` works like `delete(key)`. Persistent stores serialize values as JSON. The in-memory store also serializes and parses values as JSON, so callers cannot change stored values through a shared object reference.
-
-## The Config File
-
-```typescript
-// src/config/cache.ts — factory evaluated per request by the config middleware.
-export default ({ env }): CacheConfig => ({
-    default: env('CACHE_DRIVER', 'memory'),
-    stores: {
-        memory: { driver: 'memory' },
-        kv: { driver: 'kv', binding: 'CACHE' },
-        'durable-object': { driver: 'durable-object', binding: 'CACHE_DO' },
-        database: { driver: 'database' },
-    },
-});
-```
-
-Each store spec has a `driver` name and, for KV/DO, a `binding` naming the Worker binding. Bindings are named as strings, because the configuration system's `env()` only returns strings. The cache manager resolves the actual binding object via `getRequestContext().env[bindingName]` when it builds the store instance.
-
-The factory runs per request with access to `c.env`. Bindings exist by the time the framework evaluates the configuration.
+`ttlMs` is a nonnegative integer. The facade's `set()` defaults to one hour. Direct stores and batches do not expire unless told to. Input is checked before the first write, but a storage failure can leave a batch half written.
 
 ## Drivers
 
-### In-memory (`memory`, default)
-
-`InMemoryCacheStore` is a `Map` with LRU eviction at `maxEntries` (default 10 000) or `maxBytes` (default 8 MiB serialized keys/values). Expired entries are removed before live eviction. Invalid capacities and oversized entries reject. The store is per-process and not shared across instances or regions. It works with zero configuration.
-
-### KV (`kv`)
-
-`KvCacheStore` uses Cloudflare KV. Keys are framed namespace/key JSON tuples. Values are versioned JSON envelopes with logical millisecond expiry and rounded native retention. Reads never delete stale expired or corrupt records, because a newer write can exist. The store uses a structural `CacheKvNamespace` type. It is eventually consistent. `flush()` is unsupported (KV has no bulk-delete-by-prefix) and throws an error. KV storage retention has a minimum of 60 seconds. Logical cache expiry still uses ttlMs.
-
-### Durable Object (`durable-object`)
-
-`DurableObjectCacheStore` + `CacheDurableObject` is strongly consistent. One DO instance holds the entire cache (`idFromName('default')`). It uses DO transactional storage (`state.storage`) so entries persist across eviction. The DO class must be exported from the Worker entry (Cloudflare requirement).
-
-### Database (`database`)
-
-`createDatabaseCacheStore()` uses the request-scoped ORM and the physical table `cache_items(key, value, expires_at, updated_at)`. It handles upserts, lazy expiry, corrupt payloads, bulk operations, flushes, and misses.
-
-The framework does not hard-import it. The project template registers it from `src/middlewares/orm.ts`. It requires `cache_items`, shipped in migration `0006_create_cache_table.ts`.
-
-## CacheManager
-
-The manager is the bridge between configuration and stores:
-
-- Per-request default resolution. `resolveDefaultStore()` reads `config('cache.default')` from the active configuration ALS scope, then looks up the named store. This gives correct per-request behavior.
-- Owned memoization. Built-in KV/DO stores use a weak binding-identity map and a bounded full-spec/name map. Memory stores use a bounded process-local map of named declarations. Custom factories reuse an unchanged same-request selection only. Shallow env fields and identities, and factory identity, invalidate it. No resource disposal is inferred. Nested mutable env objects must remain stable. `remember()` captures its provider before awaiting work.
-- Named stores. `resolveNamedStore(name)` looks up `config('cache.stores.name')` and builds or returns the instance.
-- Custom drivers. `extendCacheDriver(driver, factory)` registers a factory for custom drivers (Redis, R2, and others) and for the `'database'` driver (registered by the project template in `src/middlewares/db.ts`, not by the framework itself).
-- Default override. `cache.setDefaultStore(store)` overrides configuration-driven resolution (advanced).
-
-`__resetCacheForTests()` resets all manager state (driver factories, instance cache, default override).
-
-## The `cache` Facade
-
-```typescript
-import { cache } from '@cossackframework/framework/cache';
-```
-
-`get`/`set` are value-typed (`cache.get<User>('user:1')`). `remember(key, ttl, fn)` is a read-through helper. `forget` aliases `delete`. Facade `set()` defaults to 3_600_000 ms. Direct stores and batches omit expiry unless a TTL is supplied. `store(name)` returns a sub-facade bound to a named store. `setDefaultStore()` overrides the configuration-driven default.
-
-## How Config Reaches the Cache
-
-The cache reads the configuration tree via `config('cache')` (imported from `./config`), which reads from the framework's per-request configuration ALS. This is why the cache lives in the framework: the configuration system is framework-owned, and core cannot import it (strict `framework → core` dependency direction).
-
-For binding objects (KV/DO namespaces), the cache uses `getRequestContext().env`, the core injection point that the framework wires once at startup via `setRequestContextGetter`. This is the same indirection `cookie()` and `session()` use.
-
-## Test Conventions
-
-- `__resetCacheForTests()` resets manager state, called in `beforeEach`/`afterEach`.
-- Driver tests use structural fakes (`FakeKv implements CacheKvNamespace`, a fake DO namespace routing to one `CacheDurableObject` with an in-memory storage fake).
-- Manager/configuration tests scope a `ConfigStore` with a `cache` key via `runWithConfig()` and wire `setRequestContextGetter` to return a fake env for binding resolution.
-- ORM cache contract tests use a real Node SQLite database inside `orm.run()`.
-
-## Validation and private protocol
-
-All stores reject empty keys, keys that are not valid UTF-8, keys above 512 bytes, JSON values above 1 MiB, and write batches above 128 entries/2 MiB including overhead. Framework and database hold matching pure validators independently, preserving the library dependency boundary. Invalid batch input cannot cause a prefix of writes. Backend failures can still cause partial writes. Database cleanup compares the read value/deadline before deleting, so a concurrent replacement survives.
-
-DO clients obtain stubs per operation. Their requests have a five-second deadline and the current-request abort signal. Streamed JSON requires EOF, strict UTF-8, and at most 2 MiB. Cancellation is detached from producer cleanup and cannot roll back a dispatched write. The DO endpoint bounds incoming JSON and uses `/entry?key=...`, `ttlMs`, and `{found,value}` batch replies, preserving dot segments and null. Input errors return a sanitized 400. Storage and reply-size failures return a sanitized 500. KV does not offer flush or atomic increments. Database consistency depends on its provider and read configuration.
-
-Provider capability declarations, runtime inspection, and required-guarantee checks use the pure core storage model. See [the cache guide](../docs/cache.md#required-guarantees-and-inspection) for their boundaries.
+- `kv` keeps a versioned JSON envelope with a millisecond deadline, because KV's own expiry is in seconds with a 60-second minimum. Reads never delete an expired record: a newer write may exist. `flush()` throws.
+- `durable-object` keeps everything in one object, `idFromName('default')`. Calls use `/entry?key=...` with a 5-second deadline and a 2 MiB reply limit. A cancelled write can still commit.
+- `database` uses the table `cache_items(key, value, expires_at, updated_at)`. Cleanup deletes a row only if it is still the one that was read.

@@ -61,7 +61,6 @@ describe('Decorators', () => {
       class TestPage {}
       const options = Reflect.getMetadata('page:options', TestPage);
       expect(options.middlewares).toHaveLength(1);
-      // It should also automatically add 'global'
       expect(options.channels).toEqual(['global', 'news', 'sports']);
       expect(options.transport).toBe('http');
     });
@@ -241,8 +240,6 @@ describe('Decorators', () => {
     });
 
     it('does not stub or wrap the method body at decoration time', () => {
-      // @Debounce is a neutral modifier: it only records metadata and leaves the
-      // method callable as-is. Wrapping happens later, during _frameworkMount().
       class TestComponent {
         @Debounce(500)
         handler() {

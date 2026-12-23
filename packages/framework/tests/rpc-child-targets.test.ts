@@ -13,7 +13,7 @@ let childId = '';
 let mutations = 0;
 let cleaned = 0;
 class Child extends Cossack {
-    @State() count = 0; // Deliberately collides with the page's public key.
+    @State() count = 0;
     @Server() @RateLimit({ max: 1, window: 60_000 })
     increment() { mutations++; return ++this.count; }
     @Server() async *stream() { mutations++; yield ++this.count; return ++this.count; }
@@ -52,16 +52,11 @@ describe.each(['http', 'sse'] as const)('%s child RPC ownership', transport => {
     beforeEach(async () => {
         __resetRateLimitForTests(); mutations = cleaned = 0;
         app = createApp(); scopeKey = 'user:anonymous'; snapshot = { count: 10 };
-        // Use the actual process-local store interface. Capture the page state
-        // it receives, including collisions with child-local public keys.
         childId = '';
         if (transport === 'sse') {
             const ssr = await app.request('/child-sse', {}, {} as any);
             expect(ssr.status, await ssr.text()).toBe(200);
         } else {
-            // Rendering during actual RPC reconstructs deterministic child IDs. A call to a
-            // page action is refused before rendering; one to an unknown child renders the tree.
-            // HTTP pages also support API-only GET behavior; do not invent SSR.
             expect((await call('increment', 'missing')).status).toBe(404);
         }
         if (transport === 'sse') registerSseStoreEntry(ids as any, paths.sse, scopeKey, snapshot);

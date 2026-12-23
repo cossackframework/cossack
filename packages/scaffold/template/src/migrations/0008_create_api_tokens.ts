@@ -1,6 +1,5 @@
 import { sql, type Migration } from '@cossackframework/database';
 
-// Application passwords: tokens a user creates for apps and scripts.
 const up = [
   sql.fragment`
     CREATE TABLE api_tokens (
@@ -20,7 +19,6 @@ const up = [
 
 export default {
   name: '0008_create_api_tokens',
-  // Operations are authoritative for read-only plans and migration execution.
   operations: {
     up,
     down: [

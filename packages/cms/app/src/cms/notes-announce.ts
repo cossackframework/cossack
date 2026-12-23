@@ -1,33 +1,18 @@
-/**
- * What follows a note outside the entry's room: the webhook events `note.created` and
- * `note.resolved` for the entry's collection, and the email to the people a new note names
- * (its mentions and, for a reply, the thread's earlier voices), with the Writing setting on and
- * an application that sends mail. Server-only; it runs from the outbox job the note's write queued
- * (`announceNoteEvent`).
- */
 import { noteMail, type Note } from '@cossackframework/cms';
 import type { CmsHost, NoteAnnouncedEvent } from '@cossackframework/cms/server';
 
-/** The `note.announced` outbox job, queued with the note's write: the note as it is now, announced. */
 export async function announceNoteEvent(cms: CmsHost, event: NoteAnnouncedEvent): Promise<void> {
     const note = await cms.notes.get(event.noteId);
-    // A note removed before the job ran is not announced.
     if (!note) return;
     await announceNote(cms, { kind: event.kind, note }, event.context);
 }
 
 export interface NoteContext {
-    /**
-     * The site's configured origin, for the link to the entry's notes (`mailOrigin`): null without
-     * one, when emails carry no link and webhooks a path, never an address the request named.
-     */
+    /** The configured origin. When it is null, emails carry no link. */
     readonly origin: string | null;
-    /** The entry's dashboard route (`posts`, `app.tickets`). */
     readonly route: string;
-    /** The collection's name, for webhooks; null for a plugin's resource, which webhooks do not cover. */
     readonly collection: string | null;
     readonly title: string;
-    /** Who did it, by name. */
     readonly author: string;
 }
 
@@ -53,7 +38,6 @@ export async function announceNote(cms: CmsHost, change: { readonly kind: 'creat
     }
 }
 
-/** Whether the member may read the entry's notes (edit the entry, as the notes API asks): a mention does not show them a note they cannot open. */
 async function mayReadNotes(cms: CmsHost, note: Note, userId: string): Promise<boolean> {
     try {
         const principal = await cms.users.principal(userId);

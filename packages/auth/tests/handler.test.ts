@@ -140,13 +140,11 @@ describe('createOAuth — callback handler (happy path)', () => {
     it('verifies state, exchanges code, fetches user, and redirects on success', async () => {
         const { app, seen } = buildApp();
 
-        // 1. Perform redirect to obtain a real signed cookie + state value.
         const redirectRes = await app.request('/auth/github/redirect');
         const cookieHeader = getSetCookieHeader(redirectRes);
         const state = new URL(redirectRes.headers.get('location') ?? '').searchParams.get('state')!;
         const cookieValue = /cossack_oauth_state=([^;]+)/.exec(cookieHeader)![1];
 
-        // 2. Mock the token-exchange + userinfo responses.
         mockFetch([
             { body: { access_token: 'at', token_type: 'bearer', scope: 'user:email' } },
             {
@@ -161,7 +159,6 @@ describe('createOAuth — callback handler (happy path)', () => {
             { body: [{ email: 'octo@e.io', primary: true, verified: true }] },
         ]);
 
-        // 3. Hit the callback with the state + a fake code, carrying the cookie.
         const callbackUrl = new URL('/auth/github/callback', 'http://localhost');
         callbackUrl.searchParams.set('code', 'theauthcode');
         callbackUrl.searchParams.set('state', state);
@@ -200,7 +197,6 @@ describe('createOAuth — callback handler (happy path)', () => {
             headers: { cookie: `cossack_oauth_state=${cookieValue}` },
         });
         expect(callbackRes.status).toBe(302);
-        // Set-Cookie should clear (Max-Age=0 / empty value).
         const clearing = getSetCookieHeader(callbackRes);
         expect(clearing).toMatch(/cossack_oauth_state=;|Max-Age=0|expires=Thu, 01 Jan 1970/i);
     });
@@ -220,7 +216,6 @@ describe('createOAuth — callback handler (failure modes)', () => {
 
     it('rejects when state does not match (CSRF defense)', async () => {
         const { app } = buildApp();
-        // Build a cookie signed with one state, then send a different state on the URL.
         const token = await signCookieValue(
             { state: 'stored-state', codeVerifier: 'v' },
             SECRET,
@@ -297,7 +292,6 @@ describe('createOAuth — callback handler (failure modes)', () => {
             }),
         );
 
-        // Build a valid signed cookie.
         const redirectApp = new Hono();
         redirectApp.get('/r', oauth.redirect('github'));
         const redirectRes = await redirectApp.request('/r');
@@ -402,7 +396,7 @@ describe('createOAuth — stateless mode', () => {
         expect(res.headers.get('location')).toBe('/done');
         expect(observedBody).not.toContain('code_verifier');
         expect((onUser.mock.calls[0] as unknown[])[0]).toMatchObject({ id: '1' });
-        expect(mock).toHaveBeenCalledTimes(3); // token, /user, /user/emails
+        expect(mock).toHaveBeenCalledTimes(3);
     });
 
     it('issues a distinct signed state per redirect', async () => {
@@ -505,8 +499,6 @@ describe('createOAuth — custom providers', () => {
     });
 });
 
-// docs/oauth.md: `providers.google.provider.hostedDomain` is enforced on the
-// callback, not only sent as the `hd` picker hint.
 describe('createOAuth — Google hostedDomain and verified email through the callback', () => {
     afterEach(restoreFetch);
 

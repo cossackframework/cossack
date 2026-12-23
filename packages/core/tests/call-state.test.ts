@@ -28,7 +28,6 @@ describe('send: false metadata', () => {
         expect([...collectReactiveMetadata(StormPage).unsent].sort()).toEqual(['layers', 'storm']);
         const page = new StormPage();
         expect(callState(page, { note: 'n', storm: { big: true }, layers: {}, rows: [] })).toEqual({ note: 'n', rows: [] });
-        // The reply keeps a send: false field only when the method assigned it.
         const state = { note: 'n', storm: null, layers: { names: [] }, rows: [] };
         expect(replyState(page, state, new Set())).toEqual({ note: 'n', rows: [] });
         expect(replyState(page, state, new Set(['storm']))).toEqual({ note: 'n', storm: null, rows: [] });
@@ -107,7 +106,6 @@ describe('HTTP calls from the browser', () => {
         expect(error.status).toBe(413);
         expect(error.requestId).toBe('r1');
         expect(error.message).toMatch(/^The request is over the 1048576-byte limit of server method calls \(rpc\.maxRequestBytes\)\. The call to 'impacted' sent 3 KB \(\d+ bytes\)\./);
-        // The send: false field is not among the fields that made the call large.
         expect(error.message).toContain('its largest state fields are rows (3 KB), note (3 B)');
         expect(error.message).not.toContain('storm');
         expect(error.message).toContain('@State({ send: false })');

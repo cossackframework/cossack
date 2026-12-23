@@ -12,14 +12,12 @@ export type CarouselProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role'
     id: string;
     label: string;
     slides: readonly CarouselSlide[];
-    /** CSS flex-basis for each slide. Defaults to 100%; individual slides can override size. */
     slideSize?: string;
     viewportProps?: CarouselViewportProps;
     viewportLabel?: string;
     previousLabel?: string;
     nextLabel?: string;
     emptyLabel?: string;
-    /** Reports the settled visible slide, including undefined after the list becomes empty. */
     onValueChange?: (value: string | undefined) => unknown;
 };
 
@@ -32,7 +30,6 @@ function carouselListener(supplied: unknown, own: (event: Event) => void) {
     return supplied instanceof PreventDefaultResult ? preventDefault(listener, { novalidate: supplied.novalidate }) : listener;
 }
 
-/** Native scroll-snap slides with explicit identity, names and browser-owned content. */
 @Component()
 export class Carousel extends Cossack {
     declare props: CarouselProps;

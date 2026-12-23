@@ -4,9 +4,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { findRealtimeComponents, realtimeIdAssignments, realtimeRegistryModule, scanRealtimeComponents } from '../src/realtime-registry';
 
-// The build-time registry of realtime child components: exactly the classes
-// decorated with `@Component({ transport: 'durable-object', ... })`. The server
-// builds a realtime component only from this registry.
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
 
@@ -48,9 +45,7 @@ describe('realtime component registry', () => {
         @Component({ transport: 'http' }) export class Http extends Cossack {}
         @Component({ transport: 'sse' }) export class Sse extends Cossack {}
       `,
-      // Text that merely mentions the transport is not a decorator.
       'src/components/Docs.ts': `export const note = "@Component({ transport: 'durable-object' })";`,
-      // A Page or a decorator from another package is not a realtime component.
       'src/components/Other.ts': `
         import { Page, Cossack } from '@cossackframework/core';
         import { Component } from './local';
@@ -75,7 +70,6 @@ describe('realtime component registry', () => {
     expect(server).toContain('"/src/components/CartBadge.ts#CartBadge": realtime0["CartBadge"]');
     expect(server).toContain('"/src/components/Feed.ts#default": realtime1["default"]');
     for (const excluded of ['Price', 'Http', 'Sse', 'Room', 'Local', 'Fixture', 'Docs.ts', 'Other.ts']) expect(server).not.toContain(excluded);
-    // The browser never receives the registry.
     expect(realtimeRegistryModule(scan.components, false)).toBe('export default { components: {} };\n');
   });
 
@@ -101,7 +95,6 @@ describe('realtime component registry', () => {
     expect(diagnostics.map(diagnostic => diagnostic.code)).toEqual([
       'COSSACK_REALTIME_COMPONENT_SCOPE_REQUIRED', 'COSSACK_REALTIME_COMPONENT_UNEXPORTED',
     ]);
-    // A spread may supply the scope; the server checks it again at runtime.
     expect(components.map(component => component.className)).toEqual(['Spread']);
   });
 });

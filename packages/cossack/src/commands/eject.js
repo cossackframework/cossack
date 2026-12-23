@@ -10,7 +10,6 @@ export async function ejectCommand(args, ctx) {
   return runWithSpec(spec, args, ctx, async () => {
     const root = await findProjectRoot(ctx.cwd);
     if (ctx.flags.restore === true || ctx.flags.diff === true) {
-      // One argument names the copy; with two, the first is the package and is not needed.
       const target = args[1] ?? args[0];
       if (ctx.flags.diff === true) {
         const diffs = await diffEjected(root, target);

@@ -16,7 +16,6 @@ describe('discardRequestBody', () => {
     it('drains a body that was read partway and released', async () => {
         const { stream, pulls } = counted(8);
         const request = new Request('http://test.local/', { method: 'POST', body: stream, duplex: 'half' } as RequestInit);
-        // A reader that refused the body after its first chunk, as getFormData does past its limit.
         const reader = request.body!.getReader();
         await reader.read();
         reader.releaseLock();
@@ -29,7 +28,6 @@ describe('discardRequestBody', () => {
         const request = new Request('http://test.local/', { method: 'POST', body: stream, duplex: 'half' } as RequestInit);
         const reader = request.body!.getReader();
         await reader.read();
-        // The stream pulls one chunk ahead by itself; let it settle first.
         await new Promise(resolve => setTimeout(resolve, 10));
         const before = pulls();
         await discardRequestBody(request, 1024 * 1024);

@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-/** Resolve relative TypeScript base declarations without evaluating modules. */
 export async function resolveImportedInheritance(code, compilerId, displayFile, facts) {
   if (facts.inheritance?.status !== 'unresolved' || !facts.inheritance.bases.length) return facts;
   const { parseSync } = await import('vite');
@@ -26,7 +25,7 @@ export async function resolveImportedInheritance(code, compilerId, displayFile, 
             : [target + '.ts', target + '.mts', path.join(target, 'index.ts'), path.join(target, 'index.mts')];
     const matches = [];
     for (const candidate of candidates) {
-      try { if ((await fs.stat(candidate)).isFile()) matches.push(candidate); } catch { /* try next */ }
+      try { if ((await fs.stat(candidate)).isFile()) matches.push(candidate); } catch { }
     }
     if (matches.length === 1) return matches[0];
     throw new Error('Missing or ambiguous base source');

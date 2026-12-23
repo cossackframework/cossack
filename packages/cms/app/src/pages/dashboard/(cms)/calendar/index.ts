@@ -7,10 +7,6 @@ import { pageHeader } from '#app/cms/ui';
 
 interface Day { date: string; day: number; inMonth: boolean; entries: { id: string; title: string; href: string; status: string; collection: string; time: string }[] }
 
-/**
- * Content → Calendar: the month's published and scheduled entries of every collection, by their
- * publication day, each linking to its editor. Days follow UTC, as the entries' times do.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.dashboard)] })
 export default class CalendarPage extends Cossack {
     @State() month = '';
@@ -49,7 +45,6 @@ export default class CalendarPage extends Cossack {
                 }
             } catch (error) { if (!isCmsError(error)) throw error; }
         }
-        // The grid starts on the week's first day before the 1st and ends after the last day.
         const first = new Date(start);
         const lead = (first.getUTCDay() - weekStart + 7) % 7;
         const days: Day[] = [];

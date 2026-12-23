@@ -5,9 +5,7 @@ export interface ComponentResult {
     clazz: new () => CossackElement;
     props: Record<string, unknown>;
     children: unknown;
-    /** Rendering owner captured when component() is evaluated. */
     parent?: CossackElement | null;
-    /** Framework-private scope captured from the rendering owner. */
     serviceScope?: unknown;
 }
 

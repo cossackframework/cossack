@@ -5,11 +5,9 @@ import { ControlledValue } from "../native-attributes";
 import { DisclosureController, disclosureStyle, disclosureHidden, disclosureClick, validateDisclosure, restoreDisclosureFocus, type DisclosureProps } from "../internal/disclosure";
 
 export type CollapsibleProps = DisclosureProps & {
-    /** Text or a template inside the native trigger button, with no controls in it. Style it with triggerProps. */
     trigger: string | TemplateResult;
 };
 
-/** Native disclosure button with caller-owned content and optional controlled state. */
 @Component()
 export class Collapsible extends Cossack {
     declare props: CollapsibleProps;
@@ -63,7 +61,6 @@ export class Collapsible extends Cossack {
         this.propose(!this.controlled.base(this.props, this.isOpen));
     }
 
-    /** Find-in-page revealed the closed panel: open it to match. */
     @Client()
     private revealed() {
         if (this.controlled.base(this.props, this.isOpen)) return;

@@ -4,12 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginOptimisticCall, applyOptimisticState, finishOptimisticCall } from '../src/shared/optimistic-state';
 import { connectSSE, disconnectSSE, disconnectWebSocket, wsPendingCalls, connectWebSocket, realtimeReconnectDelay, realtimeStatus } from '../src/shared/transport-connections';
 
-/**
- * RT-19: realtime lifecycle and recovery. Connection status, bounded
- * WebSocket reconnect backoff, snapshot resynchronization markers, and
- * no-reconnect after intentional disposal.
- */
-
 class MockEventSource {
     static CONNECTED = 1;
     static OPEN = 1;
@@ -93,7 +87,6 @@ describe('realtime recovery: SSE status', () => {
         expect(realtimeStatus(component).sse).toMatchObject({ state: 'reconnecting', attempts: 1 });
         expect(realtimeStatus(component).sse.lastError).toContain('reconnecting');
 
-        // Recovery: open clears the error and resets attempts.
         es.onopen?.();
         expect(realtimeStatus(component).sse).toMatchObject({ state: 'open', attempts: 0, lastError: undefined });
 
@@ -218,13 +211,11 @@ describe('realtime recovery: WebSocket reconnect', () => {
             const second = MockWebSocket.instances[1];
             expect(component.websocket).toBe(second);
 
-            // The delay doubles per attempt and is bounded.
             expect(realtimeReconnectDelay(1)).toBe(500);
             expect(realtimeReconnectDelay(2)).toBe(1000);
             expect(realtimeReconnectDelay(7)).toBe(30_000);
             expect(realtimeReconnectDelay(50)).toBe(30_000);
 
-            // A successful open resets the attempt counter and clears errors.
             second.onopen?.();
             expect(realtimeStatus(component).websocket).toMatchObject({ state: 'open', attempts: 0 });
             second.readyState = 3;

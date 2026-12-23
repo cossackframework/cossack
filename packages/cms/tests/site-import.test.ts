@@ -3,7 +3,6 @@ import type { RomeDB } from '@cossackframework/romedb';
 import { CmsNetwork, contentModule, createCMS, DEFAULT_ROLES, formsModule, memorySites, seedStarterContent, siteExport, siteImport, systemPrincipal, type CmsHost, type NetworkSite } from '../src/server/index';
 import { networkPeople, romedbService, live } from './helpers';
 
-/** The export as text chunks of an awkward size, so values and characters straddle them. */
 async function exported(host: CmsHost, site: string): Promise<string[]> {
     let text = '';
     for await (const chunk of siteExport(host.db, { site: { id: site, name: 'Blog', host: 'blog.example.com' } })) text += chunk;
@@ -14,7 +13,6 @@ async function exported(host: CmsHost, site: string): Promise<string[]> {
 
 const bytes = (chunks: readonly string[]) => new ReadableStream<Uint8Array>({
     start(controller) {
-        // Bytes cut through multi-byte characters too.
         const all = new TextEncoder().encode(chunks.join(''));
         for (let at = 0; at < all.length; at += 41) controller.enqueue(all.slice(at, at + 41));
         controller.close();
@@ -55,21 +53,17 @@ describe.skipIf(!live)('importing a site export into a new site', () => {
         blog = await hostOf('blog.example.com');
         const admin = (await blog.users.principal(owner))!;
         await seedStarterContent(blog, { principal: admin });
-        // A collection that sorts before the CMS's tables, with a record that needs exact values.
         await blog.saveCollection({ name: 'articles', label: 'Articles', singular: 'Article', icon: 'notebook', path: 'articles', fields: {}, features: { content: true } }, admin);
         await blog.resource('cms/articles').create({ title: 'Ünïcödé 🎉 title' }, { principal: admin });
         await blog.settings.update('general', { tagline: 'Notes from far away' }, { principal: admin });
         await blog.db.write([{ rql: "INSERT INTO cms_webhooks (id, name, url, events, collections, secret, active, created_at, updated_at) VALUES ('hook', 'Hook', 'https://hooks.example.com', '[]', '[]', 'old secret', 1, 1, 1)" }]);
         await blog.users.create({ email: 'reader@example.com', name: 'Reader', roles: ['subscriber'] });
-        // What an edited export could carry: an automation that is on.
         await blog.db.write([
             { rql: "INSERT INTO cms_automations (id, name, event, conditions, action, active, runs, created_at, updated_at) VALUES ('auto', 'Mail out', 'form.submitted', '[]', '{}', 1, 0, 1, 1)" },
         ], { kind: 'test' });
-        // More than one RomeDB request or response holds: 32 statements, 64 KiB, 256 KiB.
         for (let batch = 0; batch < 20; batch++) {
             await blog.db.write(Array.from({ length: 13 }, (_, index) => ({ rql: 'INSERT INTO cms_not_found (path, hits, first_at, last_hit_at, referrer) VALUES ($path, 1, 1, 1, $referrer)', params: { $path: `/${batch}/${index}`, $referrer: 'r'.repeat(2048) } })));
         }
-        // The full site has content already.
         await seedStarterContent(await hostOf('full.example.com'), { principal: admin });
     }, 120_000);
 
@@ -85,7 +79,6 @@ describe.skipIf(!live)('importing a site export into a new site', () => {
     it('pages each table by its key, so writes during an export neither repeat nor skip rows', async () => {
         const before = (await blog.db.read([{ rql: 'SELECT path FROM cms_not_found ORDER BY path' }])).results[0]!.rows.map(row => row[0] as string);
         let reads = 0;
-        // After the first page, a row sorting before it arrives: read by offset, the page's last row would come again.
         const db = new Proxy(blog.db, {
             get(target, property) {
                 if (property === 'read') return async (statements: { rql: string }[], options?: unknown) => {
@@ -111,7 +104,6 @@ describe.skipIf(!live)('importing a site export into a new site', () => {
 
     it('imports into a new added site: settings, collections and entries, and keeps its members', async () => {
         const copy = await hostOf('copy.example.com');
-        // A plugin's grants come along, but unrestricted access is granted where it runs.
         await blog.db.write([{ rql: "INSERT INTO cms_grants (id, subject, permission, revision, created_at) VALUES ('raw-1', 'plugin:raw', 'plugin:enabled', 1, 1), ('raw-2', 'plugin:raw', 'capability:unrestricted', 1, 1)" }], { kind: 'test' });
         const report = await siteImport(copy, bytes(await exported(blog, 'blog')));
         expect(report).toMatchObject({ site: { id: 'blog', name: 'Blog', host: 'blog.example.com' }, skipped: [] });
@@ -124,20 +116,17 @@ describe.skipIf(!live)('importing a site export into a new site', () => {
         const titles = async (host: CmsHost) => (await host.resource('cms/posts').list({}, { principal: admin })).records.map(record => [record.id, record.title]);
         expect(await titles(copy)).toEqual(await titles(blog));
         expect(await titles(copy)).toHaveLength(1);
-        // The accounts are the application's, which counts what it adopts: the member from before the import stays one, and its automations come in off.
         expect(report.members).toEqual({ network: 0, site: 0, pending: 0 });
         expect((await copy.users.get(owner))?.roles).toEqual(['admin']);
         expect(await people.memberSites(owner)).toEqual(expect.arrayContaining(['copy']));
         expect((await copy.db.read([{ rql: "SELECT active FROM cms_automations WHERE id = 'auto'" }])).results[0]!.rows[0]![0]).toBe(0n);
-        // Webhooks come in turned off, with a new secret; pending work stays behind.
         const hook = (await copy.db.read([{ rql: "SELECT secret, active FROM cms_webhooks WHERE id = 'hook'" }])).results[0]!.rows[0]!;
         expect(hook[0]).toMatch(/^[0-9a-f]{64}$/);
         expect(hook[1]).toBe(0n);
         expect((await copy.db.read([{ rql: "SELECT count(*) FROM cms_outbox WHERE topic != 'search.rebuild'" }])).results[0]!.rows[0]![0]).toBe(0n);
-        // The search index is not exported: the import queues its rebuild, which the outbox runs.
         expect((await copy.siteSearch.status()).rebuilding).toBe(true);
         const deadline = Date.now() + 20_000;
-        while ((await copy.outbox.dispatch({ limit: 100 })).delivered.length && Date.now() < deadline) { /* next round */ }
+        while ((await copy.outbox.dispatch({ limit: 100 })).delivered.length && Date.now() < deadline) { }
         const indexed = await blog.siteSearch.status();
         expect(indexed.entries).toBeGreaterThan(0);
         expect(await copy.siteSearch.status()).toEqual({ entries: indexed.entries, rebuilding: false });

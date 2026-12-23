@@ -1,7 +1,6 @@
 import { html, classMap, PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/renderer';
 import type { ControlEvent, GlobalAttributes } from '../native-attributes';
 
-/** A separator has no action. Action labels also supply accessible/typeahead text. */
 export type MenuItem = { separator: true; label?: never; onClick?: never; disabled?: never; destructive?: never } | {
     separator?: false;
     label: string;
@@ -33,7 +32,6 @@ export function renderMenuItems(items: readonly MenuItem[], prefix: string) {
     });
 }
 type Settings = { disabled?: boolean; context?: boolean; side?: 'top' | 'bottom' | 'left' | 'right'; align?: 'start' | 'center' | 'end' };
-/** Native popover lifecycle and single-level menu keyboard behavior. */
 export class MenuController {
     private panel?: HTMLDivElement;
     private source?: HTMLElement;
@@ -119,7 +117,7 @@ export class MenuController {
         if (!panel?.isConnected || !source?.isConnected || this.unavailable()) return;
         this.point = point; this.returnTo = returnTo ?? source; this.search = '';
         if (!this.expanded) panel.showPopover({ source });
-        if (!this.expanded) return; // beforetoggle can veto opening.
+        if (!this.expanded) return;
         source.setAttribute('aria-expanded', 'true'); this.position();
         const items = this.items(); this.focus(last ? items.at(-1) : items[0]);
     }
@@ -142,7 +140,6 @@ export class MenuController {
         const items = this.items(), active = this.panel!.ownerDocument.activeElement as HTMLElement, index = items.indexOf(active);
         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); this.close(); }
         else if (event.key === 'Tab') {
-            // Let native Tab continue from the invoker after removing the menu.
             this.close();
         } else if (['ArrowDown','ArrowUp','Home','End'].includes(event.key)) {
             event.preventDefault();

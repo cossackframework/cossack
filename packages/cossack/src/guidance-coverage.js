@@ -1,4 +1,3 @@
-/** Authored usage families, separate from generated export/symbol facts or runtime proof. */
 export const GUIDANCE_FAMILIES = Object.freeze({
   core: {
     'state and validation': ['reactive-state-and-stores', 'reactive-field-validation', 'typed-url-state'],

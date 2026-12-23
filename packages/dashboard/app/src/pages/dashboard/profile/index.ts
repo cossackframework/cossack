@@ -6,7 +6,6 @@ import { html, component, bind } from '@cossackframework/renderer';
 import { avatarUploads, deleteOwnAccount, updateUserProfile, uploadAvatar } from '#app/auth';
 import { avatarField } from '#app/dashboard/avatar-field';
 
-/** A language's name in itself, such as Français or Tiếng Việt. */
 function languageLabel(code: string): string {
     try { return new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code; } catch { return code; }
 }
@@ -29,23 +28,16 @@ export default class ProfilePage extends Cossack {
 
     @State() saved = false;
     @State() error = '';
-    /** What the last action did, shown under the heading. */
     @State() message = '';
-    /** Email shown in the profile card (read-only; seeded server-side). */
     @State() userEmail = '';
-    /** Whether the auth store accepts picture uploads; otherwise the avatar is a URL. */
     @State() avatarUploads = false;
     @ClientState() uploading = false;
     @ClientState() avatarError = '';
-    /** The chosen picture while it uploads; browser-only, so server state never echoes it back. */
     @ClientState() avatarPreview = '';
-    /** Languages the interface has catalogs for, from the application and language packs. */
     @State() languages: { code: string; label: string }[] = [];
     @State() language = '';
 
     async init() {
-        // Seed the form server-side (serializes via @Store) so it's populated
-        // at SSR — not empty until onMount runs client-side.
         const user = this.user;
         if (user) {
             this.form.name = user.name;
@@ -57,7 +49,6 @@ export default class ProfilePage extends Cossack {
         this.language = getLocale();
     }
 
-    /** Keep the dashboard's language in this browser (the `cossack_locale` cookie), then draw it again. */
     @Client()
     async chooseLanguage(event: Event) {
         this.error = '';
@@ -69,7 +60,6 @@ export default class ProfilePage extends Cossack {
         }
     }
 
-    /** Upload a picture: it shows at once and is saved when the upload finishes. */
     @Client()
     async chooseAvatar(file: File) {
         this.avatarError = '';
@@ -89,7 +79,6 @@ export default class ProfilePage extends Cossack {
         }
     }
 
-    /** The stored picture's URL comes back as state. */
     @Server({ input: input.args(input.file()) })
     async storeAvatar(file: File) {
         this.form.avatar = await uploadAvatar(this.user!.id, file);
@@ -141,7 +130,6 @@ export default class ProfilePage extends Cossack {
         await this.deleteAccount(this.deletePassword);
     }
 
-    /** Ends every session and deletes the account; the browser lands on the home page signed out. */
     @Server()
     async deleteAccount(password: string) {
         this.deleteError = '';

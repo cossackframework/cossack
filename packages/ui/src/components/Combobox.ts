@@ -5,26 +5,18 @@ import { ControlledValue } from "../native-attributes";
 
 export type ComboboxOption = { value: string; label: string; disabled?: boolean };
 export type ComboboxProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'role' | 'aria-expanded' | 'aria-controls' | 'aria-activedescendant' | 'aria-autocomplete' | 'aria-haspopup'> & {
-    /** Stable, page-unique input ID. Use a label with for=id or aria-label. */
     id: string;
-    /** Unique, nonempty values and labels. Disabled options cannot be selected. */
     options?: readonly ComboboxOption[];
-    /** Controlled selected value. Accept changes in onValueChange to retain a selection. */
     value?: string;
-    /** Initial uncontrolled selection. */
     defaultValue?: string;
-    /** Receives a changed option value. Typing only filters; it does not select. */
     onValueChange?: (value: string) => unknown;
-    /** Submitted option value, not its display label or search text. */
     name?: string;
     form?: string;
     disabled?: boolean;
     readonly?: boolean;
     required?: boolean;
     placeholder?: string;
-    /** Localizable empty-results text. */
     emptyLabel?: string;
-    /** Localizable validation message when a required option is not selected. */
     requiredMessage?: string;
 };
 
@@ -38,7 +30,7 @@ function compose<E extends Event>(own: (event: E) => void, supplied: Listener<E>
     return supplied instanceof PreventDefaultResult ? preventDefault(listener, { novalidate: supplied.novalidate }) : listener;
 }
 
-/** Editable, restricted-choice combobox. Search is transient; only selected options enter form data. */
+/** Typing only filters. The form sends the value of the selected option. */
 @Component()
 export class Combobox extends Cossack {
     declare props: ComboboxProps;
@@ -210,7 +202,6 @@ export class Combobox extends Cossack {
                 if (!this.editable() && (this.open || this.query !== undefined)) this.close();
             });
             disabledObserver.observe(input, { attributes: true, attributeFilter: ['disabled', 'readonly'] });
-            // Refs run before a client render adopts its nodes; walk ancestors once connected.
             queueMicrotask(() => {
                 if (!active) return;
                 for (let ancestor = input.parentElement; ancestor; ancestor = ancestor.parentElement) {

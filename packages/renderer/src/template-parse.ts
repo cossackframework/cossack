@@ -1,14 +1,3 @@
-/**
- * The template tree: elements, component tags, text and bindings of one
- * `html` or `svg` template, read from its static strings with the shared
- * tokenizer (`step`). `html` uses it to compile component tags; template
- * diagnostics and the app model use the same tree, so they see a template
- * exactly as the renderer does.
- *
- * Positions are `{ string, offset }` pairs: an offset in one of the
- * template's (cooked) strings. The binding with index `i` sits between
- * string `i` and string `i + 1`.
- */
 import { createTokenizer, State, step } from './template-analysis';
 
 export interface TemplateLocation {
@@ -22,18 +11,12 @@ export interface TemplateRange {
 }
 
 export interface TemplateAttribute {
-  /** The name as written, including a `.`, `?` or `@` prefix, or `...`. */
   readonly name: string;
-  /** From the first character of the name to the end of the value. */
   readonly range: TemplateRange;
   readonly nameRange: TemplateRange;
-  /** False for a bare attribute such as `disabled`. */
   readonly hasValue: boolean;
   readonly quote: '"' | "'" | '';
-  /**
-   * The value's static text around its bindings, as written (entities are
-   * not decoded). Always one more entry than `bindings`.
-   */
+  /** Entities are not decoded. There is one more entry than in `bindings`. */
   readonly segments: readonly string[];
   readonly bindings: readonly number[];
 }
@@ -42,50 +25,37 @@ export type TemplateNamespace = 'html' | 'svg' | 'mathml';
 
 interface TagNode {
   readonly attributes: readonly TemplateAttribute[];
-  /** Bindings in the start tag outside any attribute value. They render nothing. */
   readonly droppedBindings: readonly number[];
   readonly children: readonly TemplateNode[];
-  /** From the start tag's `<` to the end of the end tag, or of the start tag. */
   readonly range: TemplateRange;
   readonly startTag: TemplateRange;
-  /** The start tag ends with `/>`. */
   readonly selfClosing: boolean;
   readonly namespace: TemplateNamespace;
 }
 
 export interface TemplateElement extends TagNode {
   readonly type: 'element';
-  /** The tag name as written. */
   readonly tag: string;
-  /** The lowercase tag name. */
   readonly name: string;
-  /** An end tag closed the element. Void and self-closing elements need none. */
   readonly closed: boolean;
 }
 
-/** `<${Card} ...>children</${Card}>` or `<${Card} ... />`. */
 export interface TemplateComponent extends TagNode {
   readonly type: 'component';
-  /** The binding that holds the component class. */
   readonly binding: number;
-  /** The binding of the closing tag; null when self-closing or unclosed. */
   readonly closeBinding: number | null;
-  /** Where the closing tag's `</` starts; null when self-closing or unclosed. */
   readonly closeStart: TemplateLocation | null;
 }
 
 export interface TemplateText {
   readonly type: 'text';
-  /** As written: entities are not decoded. */
   readonly text: string;
   readonly range: TemplateRange;
 }
 
-/** A binding in node position, or in the text of a raw-text element. */
 export interface TemplateBindingNode {
   readonly type: 'binding';
   readonly binding: number;
-  /** Text of `<script>`, `<style>`, `<textarea>` or `<title>`. */
   readonly rawText: boolean;
 }
 
@@ -102,7 +72,6 @@ export type TemplateBindingRole =
   | { readonly kind: 'raw-text'; readonly element: TemplateElement | null }
   | { readonly kind: 'attribute'; readonly owner: TemplateElement | TemplateComponent; readonly attribute: TemplateAttribute }
   | { readonly kind: 'tag'; readonly component: TemplateComponent; readonly closing: boolean }
-  /** Inside a comment, a tag outside any attribute value, or an end tag. Renders nothing. */
   | { readonly kind: 'dropped'; readonly reason: 'comment' | 'tag' | 'end-tag' };
 
 export type TemplateProblemCode =
@@ -128,23 +97,19 @@ export interface TemplateProblem {
 
 export interface ParsedTemplate {
   readonly nodes: readonly TemplateNode[];
-  /** The role of each binding, by index. */
   readonly bindings: readonly TemplateBindingRole[];
   readonly problems: readonly TemplateProblem[];
 }
 
-/** Elements that never have content or an end tag. */
 export const VOID_ELEMENTS: ReadonlySet<string> = new Set([
   'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr',
 ]);
 
-/** HTML elements whose end tag may be left out. */
 const OPTIONAL_END_TAG = new Set([
   'html', 'head', 'body', 'p', 'li', 'dt', 'dd', 'rt', 'rp', 'optgroup', 'option',
   'colgroup', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
 ]);
 
-/** Start tags that close an open `<p>`. */
 const CLOSES_P = new Set([
   'address', 'article', 'aside', 'blockquote', 'details', 'dialog', 'div', 'dl', 'fieldset',
   'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hgroup',
@@ -153,7 +118,6 @@ const CLOSES_P = new Set([
 
 const TABLE_SECTIONS = new Set(['thead', 'tbody', 'tfoot']);
 
-/** True when a start tag `next` implicitly ends the open element `open`. */
 const impliesEnd = (open: string, next: string): boolean => {
   switch (open) {
     case 'p': return CLOSES_P.has(next);
@@ -169,7 +133,6 @@ const impliesEnd = (open: string, next: string): boolean => {
   }
 };
 
-/** SVG elements whose children are HTML. */
 const SVG_HTML_INTEGRATION = new Set(['foreignobject', 'desc', 'title']);
 
 const childNamespace = (parent: TemplateNamespace, parentName: string): TemplateNamespace =>
@@ -178,7 +141,6 @@ const childNamespace = (parent: TemplateNamespace, parentName: string): Template
 const elementNamespace = (inherited: TemplateNamespace, name: string): TemplateNamespace =>
   inherited === 'html' ? (name === 'svg' ? 'svg' : name === 'math' ? 'mathml' : 'html') : inherited;
 
-// Mutable shapes used while parsing; the result exposes them read-only.
 interface MutableAttribute {
   name: string;
   range: { start: TemplateLocation; end: TemplateLocation };
@@ -191,7 +153,6 @@ interface MutableAttribute {
 
 interface MutableTag {
   component: boolean;
-  /** The component's class binding, or -1. */
   binding: number;
   start: TemplateLocation;
   tag: string;
@@ -211,18 +172,11 @@ const loc = (string: number, offset: number): TemplateLocation => ({ string, off
 const NAME_AFTER_PREFIX = /^[A-Za-z_$][^\s"'>/=]*$/;
 const PLAIN_NAME = /^[A-Za-z_][^\s"'>/=]*$/;
 
-/**
- * Parse a template's static strings. `svg` selects the SVG namespace for the
- * template's top level, as for `svg` templates.
- */
-/** What the parser was reading when the strings ended. */
 interface ParseEnd {
   state: State;
   tag: MutableTag | null;
   attr: MutableAttribute | null;
-  /** Open elements and components, outermost first. */
   open: (TemplateElement | TemplateComponent)[];
-  /** The namespace of content at the end. */
   namespace: TemplateNamespace;
   endText: string;
 }
@@ -242,16 +196,13 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
     problems.push({ code, severity, message, range: { start, end } });
   };
 
-  // Text of the current run (Data or RawText), within one string.
   let textStart = -1;
   let textString = -1;
   let text = '';
   let tag: MutableTag | null = null;
   let attr: MutableAttribute | null = null;
-  // The end tag being read: where `</` starts, and the closing binding of a component.
   let endStart: TemplateLocation | null = null;
   let endText = '';
-  // True until the first characters of an end tag opened by `</` are read.
   let endFresh = false;
   let endBinding = -1;
   let endDropped: number[] = [];
@@ -280,7 +231,6 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
       return;
     }
     if (attr.nameRange.end.offset < 0) attr.nameRange.end = end;
-    // A bare attribute ends with its name, not at the next token.
     attr.range.end = attr.hasValue ? end : attr.nameRange.end;
     tag.attributes.push(attr);
     attr = null;
@@ -295,7 +245,6 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
     }
   };
 
-  // Pop the top container, ending its range at `end`.
   const pop = (end: TemplateLocation, report: boolean) => {
     const frame = stack.pop()!;
     const node = frame.node as any;
@@ -321,7 +270,6 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
       return;
     }
     const name = current.tag.toLowerCase();
-    // Start tags that end an open element the way the HTML parser does.
     while (stack.length > 1) {
       const open = top().node!;
       if (open.type !== 'element' || open.namespace !== 'html' || !impliesEnd(open.name, name)) break;
@@ -381,8 +329,6 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
     }
     const written = content.match(/^[^\s/>]*/)![0];
     const name = written.toLowerCase();
-    // The nearest open element with this name. An end tag may close an
-    // element outside a component tag that was never closed.
     let index = stack.length - 1;
     while (index > 0) {
       const open = stack[index].node!;
@@ -433,11 +379,9 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
             if (attr) attr.hasValue = true;
           } else if (to === State.Data || to === State.RawText) {
             closeAttribute(loc(i, j));
-            // `slash` still describes the character before this `>`.
             if (tag) finishStartTag(i, j + 1);
             break;
           }
-          // Only a `/` directly before `>` makes the tag self-closing.
           if (tag) tag.slash = ch === '/';
           break;
         case State.AttrName:
@@ -472,7 +416,6 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
         case State.EndTag:
           if (to === State.EndTag) {
             const chunk = str.slice(j, next);
-            // The `<` opened the end tag; skip its `/`.
             endText += endFresh && chunk.startsWith('/') ? chunk.slice(1) : chunk;
             endFresh = false;
           } else {
@@ -504,13 +447,11 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
       break;
     }
 
-    // Classify the binding between string `i` and string `i + 1`.
     const at = loc(i, str.length);
     const binding = i;
     switch (t.state) {
       case State.Data:
         if (str.endsWith('</')) {
-          // `</${Card}>`: a component's closing tag.
           if (textStart >= 0) text = text.slice(0, -2);
           flushText(i, str.length - 2);
           t.state = State.EndTag;
@@ -519,7 +460,6 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
           endBinding = binding;
           roles[binding] = { kind: 'dropped', reason: 'end-tag' };
         } else if (str.endsWith('<')) {
-          // `<${Card} ...>`: a component's start tag.
           if (textStart >= 0) text = text.slice(0, -1);
           flushText(i, str.length - 1);
           t.state = State.BeforeAttrName;
@@ -552,7 +492,6 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
         if (attr) {
           attr.bindings.push(binding);
           attr.segments.push('');
-          // Resolved to the attribute when its tag ends.
           roles[binding] = { kind: 'dropped', reason: 'tag' };
           if (t.state === State.BeforeAttrValue) t.state = State.AttrValueUnquoted;
         } else {
@@ -567,7 +506,6 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
         problem('COSSACK_TEMPLATE_DROPPED_BINDING', 'A binding inside an end tag renders nothing.', at, loc(i + 1, 0));
         break;
       default:
-        // In a tag name, between attributes, or interrupting an attribute name.
         if (t.state === State.AttrName || t.state === State.AfterAttrName) {
           if (attr) attr.nameRange.end = at;
           closeAttribute(at);
@@ -609,14 +547,9 @@ const parse = (strings: readonly string[], options: { svg?: boolean }, onEnd?: (
   return { nodes: root.children, bindings: roles, problems };
 };
 
-/** `type` values of a script element the browser runs; any other type is data. */
 const SCRIPT_TYPES = new Set(['', 'module', 'text/javascript', 'application/javascript', 'text/ecmascript', 'application/ecmascript']);
 
-/**
- * A script element runs when the browser parses it with the page. A template rendered in the
- * browser (client navigation, an update) clones its markup, and browsers never run a cloned
- * script, so such a script runs on a full page load only.
- */
+/** Browsers do not run a cloned script, so it runs only on a full page load. */
 const checkScripts = (nodes: readonly TemplateNode[], problems: TemplateProblem[]) => {
   for (const node of nodes) {
     if (node.type !== 'element' && node.type !== 'component') continue;
@@ -632,7 +565,6 @@ const checkScripts = (nodes: readonly TemplateNode[], problems: TemplateProblem[
   }
 };
 
-/** Attribute rules that need no types: binding forms and duplicates. */
 const checkAttributes = (nodes: readonly TemplateNode[], problems: TemplateProblem[]) => {
   for (const node of nodes) {
     if (node.type !== 'element' && node.type !== 'component') continue;
@@ -671,12 +603,10 @@ const checkAttributes = (nodes: readonly TemplateNode[], problems: TemplateProbl
   }
 };
 
-/** The tag being written at a location: an element (with its namespace) or a component tag. */
 export type TemplateContextTag =
   | { readonly component: false; readonly tag: string; readonly name: string; readonly namespace: TemplateNamespace }
   | { readonly component: true; readonly binding: number };
 
-/** What an editor is writing at a location in a template. */
 export type TemplateContext =
   | { readonly kind: 'text'; readonly namespace: TemplateNamespace }
   | { readonly kind: 'tag-name'; readonly prefix: string; readonly namespace: TemplateNamespace }
@@ -685,14 +615,9 @@ export type TemplateContext =
   | { readonly kind: 'end-tag'; readonly prefix: string; readonly open: TemplateElement | null }
   | { readonly kind: 'other' };
 
-/**
- * The context at `location` in a template's strings, for editor completions:
- * text, a tag name, an attribute name or value, or an end tag.
- */
 export const templateContextAt = (strings: readonly string[], location: TemplateLocation, options: { svg?: boolean } = {}): TemplateContext => {
   const prefix = strings.slice(0, location.string + 1).map((text, index) => index === location.string ? text.slice(0, location.offset) : text);
   let context: TemplateContext = { kind: 'other' };
-  // Read the parser state before parse() closes what the strings left open.
   parse(prefix, options, (end) => { context = contextOf(end, prefix[prefix.length - 1]); });
   return context;
 };
@@ -700,7 +625,6 @@ export const templateContextAt = (strings: readonly string[], location: Template
 const contextOf = (end: ParseEnd, tail: string): TemplateContext => {
   const { state, tag, attr } = end;
   const innermost = () => [...end.open].reverse().find((node): node is TemplateElement => node.type === 'element') ?? null;
-  // A `<` or `</` just typed has no name yet, so the tokenizer still reads text.
   if (state === State.Data && tail.endsWith('</')) return { kind: 'end-tag', prefix: '', open: innermost() };
   if (state === State.Data && tail.endsWith('<')) return { kind: 'tag-name', prefix: '', namespace: end.namespace };
   const contextTag = (): TemplateContextTag | undefined => {

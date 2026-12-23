@@ -1,16 +1,13 @@
-/** Find and replace over entry values: the words people wrote, never IDs, links, choices or styles. */
 import { blockIsData, type Block, type BlockDeclaration, type FieldDeclaration, type RichTextDoc, type RichTextNode } from '@cossackframework/cms';
 
 export interface Replaced<T> { readonly value: T; readonly count: number }
 
-/** Whether a field holds prose to search: plain or Markdown text, not a slug, URL, choice, reference, media or code. */
 export function replaceableText(declaration: FieldDeclaration): boolean {
     if (declaration.kind !== 'string' && declaration.kind !== 'text') return false;
     return !declaration.media && !declaration.taxonomy && !declaration.multiple && !declaration.pattern && !declaration.choices && !declaration.choicesFrom
         && declaration.format !== 'code';
 }
 
-/** The fields find and replace reads and writes: prose, rich text and blocks, never the entry's password. */
 export function replaceableFields(fields: { readonly [name: string]: FieldDeclaration }): [string, FieldDeclaration][] {
     return Object.entries(fields).filter(([name, declaration]) => name !== 'password' && (replaceableText(declaration) || declaration.kind === 'richtext' || declaration.kind === 'blocks'));
 }
@@ -21,7 +18,7 @@ export function replaceInText(value: string, pattern: RegExp, replacement: strin
     return { value: next, count };
 }
 
-/** Text nodes the replacement empties are removed: a rich text document has no empty text nodes. */
+/** A rich text document cannot contain empty text nodes, so remove them. */
 export function replaceInDoc(doc: RichTextDoc | null, pattern: RegExp, replacement: string): Replaced<RichTextDoc> | null {
     if (!doc || !Array.isArray(doc.content)) return null;
     let count = 0;
@@ -38,7 +35,6 @@ export function replaceInDoc(doc: RichTextDoc | null, pattern: RegExp, replaceme
     return { value: { ...doc, content }, count };
 }
 
-/** Each block's text and rich text inputs, as its type declares them; blocks of an unknown or data type stay as they are. */
 export function replaceInBlocks(blocks: Block[] | null, types: ReadonlyMap<string, BlockDeclaration>, pattern: RegExp, replacement: string): Replaced<Block[]> | null {
     if (!Array.isArray(blocks)) return null;
     let count = 0;

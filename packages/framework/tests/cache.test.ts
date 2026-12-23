@@ -1,4 +1,3 @@
-// tests/cache.test.ts
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setRequestContextGetter } from '@cossackframework/core';
 import { runWithConfig, type ConfigStore } from '../src/config';
@@ -17,18 +16,10 @@ import {
     type CacheConfig,
 } from '../src/cache';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-// Wire getRequestContext() to return a fake Context carrying the given env, so
-// the cache manager can resolve KV/DO bindings. Pass `null` to clear it.
 function setEnv(env: Record<string, any> | null): void {
     setRequestContextGetter(() => (env ? ({ env } as any) : undefined));
 }
 
-// Scope a cache config + env for the manager tests. The env is wired into
-// getRequestContext() (for binding resolution) AND into the config store.
 function withCacheScope<T>(
     cfg: CacheConfig,
     env: Record<string, any>,
@@ -38,10 +29,6 @@ function withCacheScope<T>(
     setEnv(env);
     return runWithConfig(store, () => fn());
 }
-
-// ---------------------------------------------------------------------------
-// In-memory store
-// ---------------------------------------------------------------------------
 
 describe('InMemoryCacheStore', () => {
     let store: InMemoryCacheStore;
@@ -86,7 +73,7 @@ describe('InMemoryCacheStore', () => {
     });
 
     it('respects a TTL in milliseconds', async () => {
-        await store.set('temp', 'x', 20); // 20ms
+        await store.set('temp', 'x', 20);
         expect(await store.get('temp')).toBe('x');
         await new Promise((r) => setTimeout(r, 30));
         expect(await store.get('temp')).toBeUndefined();
@@ -156,10 +143,6 @@ describe('InMemoryCacheStore', () => {
         expect(out?.list).toEqual([1, 2, { deep: true }]);
     });
 });
-
-// ---------------------------------------------------------------------------
-// Fake KV + KvCacheStore
-// ---------------------------------------------------------------------------
 
 class FakeKv implements CacheKvNamespace {
     private store = new Map<string, { value: string; expiresAt?: number }>();
@@ -243,10 +226,6 @@ describe('KvCacheStore', () => {
         expect(await store.has('a')).toBe(false);
     });
 });
-
-// ---------------------------------------------------------------------------
-// Fake DO storage + CacheDurableObject + DurableObjectCacheStore
-// ---------------------------------------------------------------------------
 
 class FakeStorage {
     private map = new Map<string, unknown>();
@@ -375,10 +354,6 @@ describe('DurableObjectCacheStore', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// Cache facade — config-driven resolution
-// ---------------------------------------------------------------------------
-
 describe('cache facade — config-driven resolution', () => {
     beforeEach(() => {
         __resetCacheForTests();
@@ -389,7 +364,6 @@ describe('cache facade — config-driven resolution', () => {
     });
 
     it('defaults to in-memory when no cache config is present', async () => {
-        // No config scope at all.
         await cache.set('a', 1);
         expect(await cache.get('a')).toBe(1);
     });
@@ -417,7 +391,6 @@ describe('cache facade — config-driven resolution', () => {
         await withCacheScope(cfg, { CACHE: fakeKv }, async () => {
             await cache.store('kv').set('x', 42);
             expect(await cache.store('kv').get('x')).toBe(42);
-            // Raw KV has the namespaced key.
             expect(await fakeKv.get(JSON.stringify(['cossack:cache:', 'x']))).not.toBeNull();
         });
     });
@@ -449,7 +422,6 @@ describe('cache facade — config-driven resolution', () => {
             default: 'kv',
             stores: { kv: { driver: 'kv', binding: 'CACHE' } },
         };
-        // No CACHE binding in env.
         await withCacheScope(cfg, {}, async () => {
             await expect(cache.get('a')).rejects.toThrow(/CACHE/);
         });
@@ -484,10 +456,6 @@ describe('cache facade — config-driven resolution', () => {
             stores: { database: { driver: 'database' } },
         };
         await withCacheScope(cfg, {}, async () => {
-            // The framework doesn't hard-depend on @cossackframework/database.
-            // The 'database' driver ships as a stub that throws a clear error
-            // guiding the user to register it via extendCacheDriver() (the
-            // default template does this in src/middlewares/db.ts).
             await expect(cache.get('a')).rejects.toThrow(
                 /not registered[\s\S]*extendCacheDriver|not registered[\s\S]*src\/middlewares\/db\.ts/,
             );
@@ -529,11 +497,9 @@ describe('cache facade — config-driven resolution', () => {
             default: 'memory',
             stores: { memory: { driver: 'memory' } },
         };
-        // First "request".
         await withCacheScope(cfg, {}, async () => {
             await cache.set('shared', 'hello');
         });
-        // Second "request" — same isolate, should see the same instance.
         await withCacheScope(cfg, {}, async () => {
             expect(await cache.get('shared')).toBe('hello');
         });
@@ -562,7 +528,6 @@ describe('cache facade — config-driven resolution', () => {
     });
 
     it('per-request default switching (different config scopes)', async () => {
-        // Simulate two concurrent request configs choosing different defaults.
         const cfgKv: CacheConfig = {
             default: 'kv',
             stores: { kv: { driver: 'kv', binding: 'CACHE' } },
@@ -573,24 +538,17 @@ describe('cache facade — config-driven resolution', () => {
         };
         const fakeKv = new FakeKv();
 
-        // Request 1 uses KV.
         await withCacheScope(cfgKv, { CACHE: fakeKv }, async () => {
             await cache.set('via-kv', 'yes');
         });
-        // Request 2 uses memory — should NOT see the KV value.
         await withCacheScope(cfgMemory, {}, async () => {
             expect(await cache.get('via-kv')).toBeUndefined();
         });
-        // KV still has it.
         await withCacheScope(cfgKv, { CACHE: fakeKv }, async () => {
             expect(await cache.get('via-kv')).toBe('yes');
         });
     });
 });
-
-// ---------------------------------------------------------------------------
-// Type-level checks (compile-time only)
-// ---------------------------------------------------------------------------
 
 describe('cache value typing (compile-time)', () => {
     it('get<T> / set<T> are value-typed on any key', async () => {

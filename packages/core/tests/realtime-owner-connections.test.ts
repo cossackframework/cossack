@@ -7,11 +7,6 @@ import { setupServerMethodProxies } from '../src/shared/method-proxy';
 import { connectWebSocket, disconnectWebSocket, realtimeStatus } from '../src/shared/transport-connections';
 import { RealtimeHostContext } from '../src/shared/realtime-owner';
 
-/**
- * Realtime owners in the browser: a page, a realtime layout and a realtime
- * child component each open their own connection to their own server-computed
- * target, and a child without a transport uses its host's connection.
- */
 const urls: string[] = [];
 const sent: any[] = [];
 class FakeWebSocket {
@@ -27,7 +22,6 @@ const stubSockets = () => vi.stubGlobal('WebSocket', FakeWebSocket);
 const query = (url: string) => Object.fromEntries(new URL(url).searchParams);
 const target = (url: string) => decodeURIComponent(new URL(url).pathname.split('/')[2]!);
 
-/** The page payload SSR emitted for `/items/one`. */
 const pageState = (page = 'cmp_page', params: Record<string, string> = { item: 'one' }) => ({
   componentRouteId: page, realtimeTarget: 'PAGE', routePath: '/items/[item]', pathname: '/items/one',
   metadata: { pathname: `/items/${params.item}`, params },
@@ -37,7 +31,6 @@ const pageState = (page = 'cmp_page', params: Record<string, string> = { item: '
 @Component({ transport: 'durable-object', scope: () => 'user:alice' })
 class Cart extends Cossack { @Server() add() { return 1; } }
 Object.defineProperty(Cart, '__cossackRealtimeId', { value: '/src/components/Cart.ts#Cart' });
-// Not registered: a subclass needs its own registry id.
 class UnregisteredCart extends Cart {}
 
 describe('realtime connections', () => {
@@ -48,7 +41,6 @@ describe('realtime connections', () => {
     connectWebSocket(cart);
     expect(target(urls[0]!)).toBe('CART');
     expect(query(urls[0]!)).toEqual({ component: '/src/components/Cart.ts#Cart', page: 'cmp_page', pathname: '/items/one', params: '{"item":"one"}' });
-    // After client navigation, a reconnect carries the page the browser is on now.
     vi.useFakeTimers();
     try {
       state = pageState('cmp_other', { item: 'two' });
@@ -73,7 +65,6 @@ describe('realtime connections', () => {
       expect(component.websocket).toBeUndefined();
       expect(realtimeStatus(component).websocket).toMatchObject({ state: 'closed', lastError: expect.stringContaining('did not authorize') });
     }
-    // A subclass without its own registration is not a realtime component.
     const sub = { constructor: UnregisteredCart, getInitialStateFromWindow: () => ({ routePath: '/x' }), requestUpdate() {} } as any;
     connectWebSocket(sub);
     expect(urls).toEqual([]);
@@ -92,7 +83,6 @@ describe('realtime connections', () => {
     connectWebSocket(layout);
     expect(query(urls[1]!)).toMatchObject({ layout: 'cmp_layout', page: 'cmp_other', params: '{"item":"two"}' });
     disconnectWebSocket(layout);
-    // A layout the server gave no target (its scope failed) stays offline.
     const offline = { __cossack_realtime: null, getInitialStateFromWindow: () => state, requestUpdate() {} } as any;
     connectWebSocket(offline);
     expect(urls).toHaveLength(2);
@@ -146,7 +136,6 @@ describe('server method routing', () => {
     (cart as any).websocket = new FakeWebSocket('ws://x/ws/CART');
     cart.provide(RealtimeHostContext, cart);
     void (cart as any).add();
-    // Its server instance is the root of its own live instance.
     expect(sent.at(-1)).toMatchObject({ action: 'add', target: 'root' });
     const badge = child(Badge, cart, 'root:3:1');
     void (badge as any).ping();

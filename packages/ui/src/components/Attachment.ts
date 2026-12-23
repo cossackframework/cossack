@@ -6,11 +6,9 @@ import { CloseCircleIcon as closeCircleIcon } from "@cossackframework/solar-icon
 
 export type AttachmentType = "file" | "image" | "audio" | "video" | "archive" | "code";
 export type AttachmentStatusVariant = "neutral" | "success" | "error";
-/** Native removal button. The component owns its action type and accessible name. */
 export type AttachmentRemoveProps = Omit<ButtonAttributes,
     'type' | 'role' | 'aria-label' | 'aria-labelledby' | 'popovertarget' | 'popovertargetaction' |
     'formaction' | 'formenctype' | 'formmethod' | 'formnovalidate' | '?formnovalidate' | 'formtarget'>;
-/** Decorative preview; thumbnail owns src, and the filename supplies its alternative. */
 export type AttachmentThumbnailProps = Omit<GlobalAttributes<HTMLImageElement>,
     keyof AriaAttributes | 'role' | 'tabindex' | 'autofocus' | '?autofocus' | 'contenteditable'> & {
     loading?: 'eager' | 'lazy';
@@ -18,21 +16,15 @@ export type AttachmentThumbnailProps = Omit<GlobalAttributes<HTMLImageElement>,
     referrerpolicy?: ReferrerPolicy;
 };
 export type AttachmentProps = GlobalAttributes<HTMLDivElement> & {
-    /** Required file name, also used in the default removal label. */
     name: string;
-    /** Human-readable size; the caller owns units and localization. */
     size?: string;
-    /** Icon variant; inferred from the filename extension when omitted. */
     type?: AttachmentType;
     thumbnail?: string;
     thumbnailProps?: AttachmentThumbnailProps;
-    /** Plain status text. Its words never select colors or announce automatically. */
     status?: string;
     statusVariant?: AttachmentStatusVariant;
-    /** Localized name for the removal action. Defaults to `Remove ${name}`. */
     removeLabel?: string;
     removeProps?: AttachmentRemoveProps;
-    /** Synchronous native event target; the owning list handles removal and focus. */
     onRemove?: (event: ControlEvent<HTMLButtonElement, PointerEvent>) => unknown;
 };
 
@@ -50,7 +42,6 @@ function detectType(name: string): AttachmentType {
     return Object.hasOwn(TYPE_ICONS, extension) ? TYPE_ICONS[extension] : 'file';
 }
 
-/** A named file card with an optional native removal action and decorative preview. */
 @Component()
 export class Attachment extends Cossack {
     declare props: AttachmentProps;

@@ -1,7 +1,5 @@
-/** Stable envelope for machine-readable CLI results. Never include secret values. */
 let resultSink;
 
-/** The isolated CLI runner sends only framework results over IPC. */
 export function setResultSink(sink) { resultSink = sink; }
 
 export function writeResult(command, { data = null, diagnostics = [], ok = true } = {}) {
@@ -26,7 +24,6 @@ export function diagnosticCode(error, fallback = 'COSSACK_COMMAND_FAILED') {
   return /^COSSACK_[A-Z0-9_]+$/.test(error?.code ?? '') ? error.code : fallback;
 }
 
-/** Generic execution/parser errors may contain arbitrary project values. */
 export function diagnosticMessage(error, code = diagnosticCode(error)) {
   return FAILURE_MESSAGES[code] ?? (error?.name === 'SyntaxError' || error?.name === 'YAMLParseError'
     ? 'Cannot parse project configuration. Check its syntax; run without --json for diagnostics.'

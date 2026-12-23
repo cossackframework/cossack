@@ -8,8 +8,6 @@ import { createServer } from 'node:http';
 
 const { build } = await import(toolRequire.resolve('vite'));
 
-// Refs run before a client render adopts its cloned nodes into the document,
-// so a control that walks parentElement synchronously never finds its fieldset.
 it('closes client-mounted Combobox and Popover popups when their fieldset is disabled', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-fieldset-mount-'));
   let server, browser;

@@ -1,17 +1,4 @@
 // @vitest-environment jsdom
-/**
- * Unit tests for View Transitions integration in the framework.
- *
- * These tests focus on the testable pieces:
- * 1. The security plugin keeps `startViewTransition` in client bundles.
- * 2. The `data-transition-types` attribute is read and forwarded by the
- *    click interceptor.
- * 3. The reduced-motion style tag is injected when `viewTransitions: true`.
- *
- * The full `navigate()` wrapping is covered by e2e tests instead — it
- * requires mocking `virtual:cossack-pages`, `fetch`, `DOMParser`, and the
- * entire renderer, which provides little value over the browser test.
- */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { BUILTIN_METHODS, isClientSafeMethod, transformCossackClass } from '../src/vite-security-plugin';
 
@@ -31,7 +18,6 @@ describe('View Transitions: security plugin', () => {
       }
     `;
     const transformed = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, false);
-    // The method body should NOT be replaced with a stub
     expect(transformed).toContain("console.log('custom VT')");
     expect(transformed).not.toContain('was stripped');
   });
@@ -47,7 +33,6 @@ describe('View Transitions: data-transition-types click interception', () => {
   let cleanupNavigation: (() => void) | undefined;
   let enableClientNavigation: typeof import('@cossackframework/core').enableClientNavigation;
 
-  // Cold-importing core can exceed the default 5s test timeout under load.
   beforeAll(async () => {
     ({ enableClientNavigation } = await import('@cossackframework/core'));
   }, 60_000);
@@ -71,7 +56,6 @@ describe('View Transitions: data-transition-types click interception', () => {
 
     cleanupNavigation = enableClientNavigation(onNavigate);
 
-    // Create an anchor with data-transition-types
     const link = document.createElement('a');
     link.href = '/photo/42';
     link.setAttribute('data-transition-types', 'nav-forward slide-up');
@@ -80,7 +64,6 @@ describe('View Transitions: data-transition-types click interception', () => {
 
     link.click();
 
-    // Wait for the async click handler
     await new Promise(resolve => setTimeout(resolve, 0));
 
     expect(onNavigate).toHaveBeenCalledTimes(1);

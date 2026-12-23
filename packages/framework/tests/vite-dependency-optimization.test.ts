@@ -18,8 +18,6 @@ describe('client dependency pre-bundling', () => {
         expect(isInstalledPackage(pathToFileURL('/srv/node_modules_backup/framework/vite-plugin.js').href)).toBe(false);
     });
 
-    // The trace bridge loads with every page and imports this entry. Finding it
-    // during the first page load re-bundles shared chunks and reloads the page.
     it('pre-bundles the devtools entry with an installed framework', () => {
         expect(clientOptimizedDependencies(installed)).toEqual([
             '@cossackframework/core', '@cossackframework/core/devtools', '@cossackframework/renderer',
@@ -36,8 +34,6 @@ describe('client dependency pre-bundling', () => {
     const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 
     it('configures the client environment from the plugin location', () => {
-        // An application with no source of its own: the list is the framework's. (The application's
-        // own imports are added to it; package-mounts.test.ts covers them.)
         const emptyRoot = realpathSync(mkdtempSync(join(tmpdir(), 'cossack-empty-app-')));
         const config = configure({ root: emptyRoot }, 'build');
         rmSync(emptyRoot, { recursive: true, force: true });
@@ -46,15 +42,12 @@ describe('client dependency pre-bundling', () => {
     });
 
     it('tells linked packages from installed ones by their real path, with the linked packages they depend on', () => {
-        // In this workspace core is a linked package of the framework, and depends on linked renderer; vitest is installed.
         expect(linkedDependencyFolders(packageRoot, ['@cossackframework/core/devtools', 'vitest', 'not-a-package'])).toEqual([
             { name: '@cossackframework/core', folder: join(packageRoot, '../core/dist') },
             { name: '@cossackframework/renderer', folder: join(packageRoot, '../renderer/dist') },
         ]);
     });
 
-    // A bundle inlines the packages of its graph that are not bundled on their own, so a
-    // rebuilt linked dependency changes it too; an installed one is Vite's to key.
     it('follows a linked package to the linked packages it depends on, from its own folder', () => {
         const root = realpathSync(mkdtempSync(join(tmpdir(), 'cossack-linked-')));
         try {
@@ -71,23 +64,17 @@ describe('client dependency pre-bundling', () => {
                 { name: 'a', folder: join(root, 'packages/a/src') },
                 { name: 'b', folder: join(root, 'packages/b/dist') },
             ]);
-            // A nested entry names the package after the arrow.
             expect(linkedDependencyFolders(root, ['a > c/parser'])).toEqual([]);
         } finally { rmSync(root, { recursive: true, force: true }); }
     });
 
-    // Vite's pre-bundle cache key does not follow a linked package's files, and the browser keeps
-    // a bundle for good under that key's hash: a rewritten bundle under the same hash is never
-    // fetched, and the browser reports a missing export until its cache is cleared.
     it('keys the pre-bundle cache on the linked packages, through a define Vite hashes', () => {
         const config = configure({ root: packageRoot }, 'serve');
         expect(config.environments.client.optimizeDeps.force).toBeUndefined();
         const define = config.environments.client.optimizeDeps.rolldownOptions.transform.define[LINKED_PACKAGES_DEFINE];
-        // This package is the application here: its own pages' imports are bundled with the framework's list.
         const included: string[] = config.environments.client.optimizeDeps.include;
         expect(included).toEqual(expect.arrayContaining(['@cossackframework/core', '@cossackframework/renderer']));
         expect(define).toBe(JSON.stringify(linkedDependencyFingerprint(linkedDependencyFolders(packageRoot, included))));
-        // css-tree reaches CommonJS source-map-js; an installed renderer is never scanned, so it is listed up front. It bundles no linked package.
         expect(config.environments.ssr.optimizeDeps.include).toEqual(expect.arrayContaining(['@cossackframework/renderer > css-tree/parser', '@cossackframework/renderer > css-tree/generator', '@cossackframework/renderer > css-tree/walker']));
         const ssr = configure({ root: packageRoot, environments: { ssr: { optimizeDeps: { include: ['@cossackframework/core'] } } } }, 'serve');
         expect(ssr.environments.ssr.optimizeDeps.rolldownOptions.transform.define[LINKED_PACKAGES_DEFINE]).toEqual(expect.any(String));
@@ -107,7 +94,6 @@ describe('client dependency pre-bundling', () => {
             const first = linkedDependencyFingerprint(folders);
             expect(first).toMatch(/^[0-9a-f]{16}$/);
             expect(linkedDependencyFingerprint([...folders].reverse())).toBe(first);
-            // A rewritten file, even of the same size, and a new one change it; a nested node_modules does not count.
             utimesSync(join(a, 'nested/more.js'), new Date(), new Date(Date.now() + 5000));
             const touched = linkedDependencyFingerprint(folders);
             expect(touched).not.toBe(first);
@@ -120,7 +106,6 @@ describe('client dependency pre-bundling', () => {
         } finally { rmSync(root, { recursive: true, force: true }); }
     });
 
-    // A package rebuilt while the dev server runs keeps its old bundle until the server bundles it again.
     it('restarts a running dev server once after a linked package is rebuilt', async () => {
         const folder = mkdtempSync(join(tmpdir(), 'cossack-linked-'));
         try {

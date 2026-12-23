@@ -123,7 +123,6 @@ describe('declared native API contracts', () => {
     });
 
     it.each(['input', 'authorize', 'handler', 'output'] as const)('keeps unexpected %s callback failures private', async stage => {
-        // Production logs: development adds the cause on a line of its own.
         vi.stubEnv('DEV', false);
         const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
         const crash = () => { throw Object.assign(Error('private-contract-key'), { config: { token: 'private-error-property' } }); };
@@ -209,7 +208,6 @@ describe('declared native API contracts', () => {
         let now = 0; vi.spyOn(performance, 'now').mockImplementation(() => now);
         const cancel = vi.fn();
         const endpoint = defineApi({ timeoutMs: 1000, handler: () => {
-            // The timer cannot run while this synchronous callback owns the turn.
             now = 2000; return new Response(new ReadableStream({ cancel }));
         } });
         await failure(await app(endpoint).fetch(request(undefined)), 504, 'COSSACK_API_TIMEOUT');

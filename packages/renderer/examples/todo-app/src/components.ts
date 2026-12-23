@@ -1,6 +1,5 @@
 import { CossackElement, html, component } from 'cossack-renderer';
 
-// Refactor TodoItem to be a class component
 export class TodoItem extends CossackElement {
     declare text: string;
     declare completed: boolean;

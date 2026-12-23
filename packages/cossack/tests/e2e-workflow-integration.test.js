@@ -54,7 +54,6 @@ it('skips optional suites for unrelated docs and runs them when the base is unav
 });
 
 it.each(['release', 'workflow_dispatch'])('runs every optional suite when called for %s', eventName => {
-  // publish.yml calls this workflow; the caller's event reaches the step.
   expect(workflow.on).toHaveProperty('workflow_call');
   expect(detectChange('README.md', false, eventName)).toEqual({ generated_app: 'true', studio: 'true' });
 });

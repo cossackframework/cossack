@@ -1,8 +1,3 @@
-/**
- * The example plugin in packages/cms/app/src/plugins/example: its hooks, data rule and command work
- * against a real host, and it never ships: not in the npm package, not in source archives, not in
- * what `cossack add cms` renders.
- */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +17,8 @@ describe('the example plugin', () => {
     });
 
     it('is left out of the npm package, source archives and `cossack add cms`', () => {
-        const packed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: PACKAGE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) as { files: { path: string }[] }[];
+        // npm 12 returns an object by package name. Earlier versions return an array.
+        const packed = Object.values(JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: PACKAGE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))) as { files: { path: string }[] }[];
         const files = packed[0]!.files.map(file => file.path);
         expect(files.some(file => file.startsWith('app/src/plugins/default-theme/'))).toBe(true);
         expect(files.filter(file => file.startsWith(`${FOLDER}/`))).toEqual([]);
@@ -30,7 +26,6 @@ describe('the example plugin', () => {
         expect(attribute.trim()).toMatch(/: export-ignore: set$/);
         const recipe = JSON.parse(readFileSync(new URL('../app/cossack-recipe.json', import.meta.url), 'utf8')) as { served: string[] };
         expect(recipe.served.filter(entry => `src/plugins/example/`.startsWith(entry) || entry.startsWith('src/plugins/example'))).toEqual([]);
-        // A project mounts only the plugins the package names, so a workspace link does not serve it either.
         const mounted = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { cossack: { plugins: string[] } };
         expect(mounted.cossack.plugins).toEqual(['plugins/default-theme/']);
     });

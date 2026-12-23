@@ -1,4 +1,3 @@
-/** Node development uses the same Vite plugin as `cossack dev` and `vite dev`. */
 import { createServer, mergeConfig } from 'vite';
 
 async function loadInlineConfig() {
@@ -21,9 +20,7 @@ async function main() {
     console.error('[cossack dev] shutdown failed:', error);
     process.exitCode = 1;
   });
-  // Exit once the server is closed: database connections, timers and background work the
-  // application still holds would otherwise keep the process alive after Ctrl-C, and a leaked
-  // dev server keeps running against a database that was stopped with it.
+  // Open connections and timers keep the process alive after Ctrl-C, so exit here.
   let shutdown;
   const stop = () => shutdown ??= (() => {
     setTimeout(() => process.exit(process.exitCode ?? 0), 5000).unref();

@@ -20,7 +20,6 @@ test.describe('Counter HTTP Page', () => {
   });
 
   test('counts every click when clicks overlap their requests', async ({ page }) => {
-    // Playwright's own clicks are too slow to overlap the requests.
     await page.getByRole('button', { name: 'Increment', exact: true }).evaluate(async button => {
       for (let i = 0; i < 6; i++) {
         (button as HTMLButtonElement).click();
@@ -44,7 +43,6 @@ test.describe('Counter HTTP Page', () => {
     await expect(count).toHaveText('Count: 1');
 
     await page.reload();
-    // HTTP transport does not persist state: init() runs again per request.
     await expect(count).toHaveText('Count: 0');
   });
 });

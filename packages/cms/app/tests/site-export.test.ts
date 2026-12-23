@@ -4,7 +4,6 @@ import { FILE_EXPORT_EMPTIED_TABLES, type CmsHost } from '@cossackframework/cms/
 import { fileExportResponse } from '../src/cms/site-export';
 
 const host = (exportFile: (options: { emptyTables: string[] }) => Promise<unknown>) => ({ now: () => Date.UTC(2026, 10, 4),
-    // The copy asks which tables exist: here the site's own and the application's sessions.
     db: { exportFile, read: async () => ({ results: [{ rows: [[{ tables: [{ name: 'cms_users' }, { name: 'sessions' }] }]] }] }) } }) as unknown as CmsHost;
 const site = { id: 'blog' };
 const open = () => new AbortController().signal;
@@ -18,7 +17,6 @@ describe('a database file download', () => {
             emptied = options.emptyTables;
             return { sequence: 1, size: 4, body: new Response('file').body };
         }), site, open());
-        // The CMS's own, and of the application's account tables the ones that are there.
         expect(emptied).toEqual([...FILE_EXPORT_EMPTIED_TABLES, 'sessions']);
         expect(response.status).toBe(200);
         expect(response.headers.get('content-disposition')).toBe('attachment; filename="blog-2026-11-04.romedb"');
@@ -78,7 +76,6 @@ describe('the site export route', () => {
             app.get('/', GET as never);
             return app.request(`/${query}`);
         };
-        // Settings alone holds no accounts, submissions or drafts: neither the JSON nor the file.
         const settingsOnly = userPrincipal('sam', ['manager'], ['cms:settings']);
         expect((await call(settingsOnly)).status).toBe(403);
         expect((await call(settingsOnly, '?format=romedb')).status).toBe(403);

@@ -1,8 +1,3 @@
-/**
- * The public site on the CMS: the active theme, its menus, entries and archives as views, and
- * which entry, archive or term a URL names, in which language. Server-only; pages call these
- * from `init()` and hand the views to the theme's templates.
- */
 import {
     ENTRY_VIEW_REFUSED_BLOCKS, siteEntryView, validateBlocks, type EntryViewParts,
     ANONYMOUS, ARTICLE_TYPES, slugify, withContentFields, authorUrl, entryAuthors, blockDocuments, SHARE_BRAND_URLS, blockIsData, blocksPlain, editedSize, fieldGroupDeclarations, hasBlockReference, parseBlockText, PATTERN_REFERENCE, resolveBindings, resolveBlockBindings, siteBindingScope, textBlocks, usesUserBinding, type BindingScopes, type ParsedText, flattenBlocks, escapeHtml, formatSiteDate, formInputs, formSettings, imageSrcset, imageUrl, imageWidths, IMAGE_WIDTHS, isCmsError, languageFlag, languageName, mediaUrl, notificationRules, recordTitle, resolvePresets, richTextBlocks, richTextParts, richTextPlain, systemPrincipal, templateCandidates, transformable, urlList,
@@ -16,27 +11,18 @@ import type { FormView } from '@cossackframework/cms';
 import { formView, type FormRequest } from './site-forms';
 import { withHeadingAnchors } from './headings';
 
-/** The active theme, the theme it extends, its option values and presets, which every site page renders with. */
 export interface ThemeState {
     name: string | null;
     parent?: string | null;
     options: Record<string, unknown>;
-    /** The presets blocks pick from, the site's color changes applied. */
     presets?: Required<ThemePresets>;
-    /** The site's Additional CSS, already checked. */
     customCss?: string;
-    /** Active plugins apart from the theme and its parent: their `ui.ts` `head` runs on the site. */
     plugins?: readonly string[];
 }
 
 const visitor = { principal: ANONYMOUS };
-/** Patterns are private; the site reads them to render the entries that use them. */
 const renderer = { principal: systemPrincipal('site') };
 
-/**
- * Texts with block references, parsed once per site in each isolate: saving checks them, so
- * serving a page parses each text once. Sites can have different block types active.
- */
 const PARSED = new WeakMap<CmsHost, Map<string, ParsedText>>();
 
 function parsedText(cms: CmsHost, text: string): ParsedText {
@@ -51,7 +37,6 @@ function parsedText(cms: CmsHost, text: string): ParsedText {
     return parsed;
 }
 
-/** The blocks a block's Markdown fields reference, for collecting their media and patterns. */
 function referencedBlocks(cms: CmsHost, block: { type: string; data: Record<string, unknown> }): Block[] {
     const found: Block[] = [];
     for (const [key, declaration] of Object.entries(cms.blockTypes.get(block.type)?.fields ?? {})) {
@@ -61,7 +46,6 @@ function referencedBlocks(cms: CmsHost, block: { type: string; data: Record<stri
     return found;
 }
 
-/** What bindings read on a page: the entry (when there is one), the site's public settings and the signed-in user. */
 export function bindingScopes(settings: SiteSettings, options: { entry?: Readonly<Record<string, unknown>> | null; user?: { readonly name: string } | null } = {}): BindingScopes {
     return {
         entry: options.entry ?? null,
@@ -70,7 +54,6 @@ export function bindingScopes(settings: SiteSettings, options: { entry?: Readonl
     };
 }
 
-/** Theme options with their bindings resolved, so a footer text can say `© {{ $site.title }}`. */
 export function resolvedOptions(options: Readonly<Record<string, unknown>>, scopes: BindingScopes): Record<string, unknown> {
     return Object.fromEntries(Object.entries(options).map(([name, value]) => [name, typeof value === 'string' ? resolveBindings(value, scopes) : value]));
 }
@@ -84,7 +67,6 @@ export async function themeState(cms: CmsHost): Promise<ThemeState> {
         plugins: cms.activePluginNames().filter(entry => entry !== name && entry !== theme?.parent) };
 }
 
-/** The active theme's presets with the site's changes, for the editors' Style tab. */
 export async function activePresets(cms: CmsHost): Promise<Required<ThemePresets>> {
     const name = await cms.activeTheme();
     const theme = cms.themes().find(entry => entry.name === name);
@@ -92,31 +74,23 @@ export async function activePresets(cms: CmsHost): Promise<Required<ThemePresets
     return resolvePresets(theme?.presets, name ? settings['appearance.presets']?.[name] : null);
 }
 
-/**
- * What the active theme's loader for a page returns: the first of the page's template
- * candidates the theme has a loader for (`layout` for the layout). Empty when there is none.
- */
 export function themeData(cms: CmsHost, theme: ThemeState, page: TemplatePage | 'layout', view: SiteView | EntryView | ArchiveView, principal: Principal, locale?: string): Promise<ThemeData> {
-    // The loader gets the key its template does: the layout's site, the page's entry or its list.
     const input = page === 'layout' ? { site: view as SiteView } : page.kind === 'entry' ? { entry: view as EntryView } : { view: view as ArchiveView };
     return cms.themeData(theme.name, page === 'layout' ? ['layout'] : templateCandidates(page), input, { principal, options: theme.options, ...(locale ? { locale } : {}) });
 }
 
-/** The URL prefix of a language: empty for the default one. */
 export function localePrefix(languages: SiteLanguages, locale: string): string {
     if (!languages.multilingual) return '';
     const code = languages.all.includes(locale) ? locale : languages.default;
     return code !== languages.default || languages.prefixDefault ? `/${code}` : '';
 }
 
-/** Language filter for queries: only on a site with several languages. */
 function localeWhere(languages: SiteLanguages, locale: string): { [field: string]: FieldFilter } {
     return languages.multilingual ? { locale } : {};
 }
 
-/** The layout's data: site title, tagline, the menus of the active theme's locations and the language links. */
 export async function siteView(cms: CmsHost, theme: ThemeState, options: { locale?: string; languages?: readonly LanguageLink[]; forms?: FormRequest; template?: string | null; entry?: RecordShape | null; user?: { name: string } | null; usage?: { user: boolean };
-    /** The page's absolute URL, for sharing. */ url?: string; /** The page resolved, for its breadcrumbs. */ page?: Resolved | { kind: string; locale: string } } = {}): Promise<SiteView & { noindex: boolean }> {
+    url?: string; page?: Resolved | { kind: string; locale: string } } = {}): Promise<SiteView & { noindex: boolean }> {
     const settings = await cms.settings.all();
     useImageSettings(cms, settings);
     const languages = await cms.languages();
@@ -124,7 +98,7 @@ export async function siteView(cms: CmsHost, theme: ThemeState, options: { local
     const info = cms.themes().find(entry => entry.name === theme.name);
     const menus = await siteMenus(cms, theme, { locale, user: options.user, forms: options.forms, usage: options.usage });
     let blog: string | null = null;
-    try { blog = await cms.archiveUrl(cms.collection('posts'), locale); } catch { /* no posts */ }
+    try { blog = await cms.archiveUrl(cms.collection('posts'), locale); } catch { }
     return {
         title: settings['general.siteTitle'], tagline: settings['general.tagline'], logo: settings['general.logo'] || null, blog, menus, noindex: settings['reading.discourageSearchEngines'],
         locale, languages: options.languages ?? [], searchUrl: `${localePrefix(languages, locale)}/search`, homeUrl: localePrefix(languages, locale) || '/',
@@ -135,11 +109,6 @@ export async function siteView(cms: CmsHost, theme: ThemeState, options: { local
     };
 }
 
-/**
- * The way to a page: Home (the language's), then an entry's collection archive and ancestors, a
- * term's ancestors, or the archive, search or author page, and last the page itself without a
- * URL. The `core/breadcrumbs` block and `helpers.breadcrumbs` draw it; the SEO graph has its own.
- */
 async function breadcrumbTrail(cms: CmsHost, page: Resolved | { kind: string; locale: string } | undefined, languages: SiteLanguages, locale: string): Promise<BreadcrumbView[]> {
     const prefix = localePrefix(languages, locale);
     const home: BreadcrumbView = { label: __('Home'), url: prefix || '/' };
@@ -168,7 +137,6 @@ async function breadcrumbTrail(cms: CmsHost, page: Resolved | { kind: string; lo
     return crumbs;
 }
 
-/** Ancestors of a nested entry, top first, each with its URL; the SEO graph's breadcrumbs use it too. */
 export async function entryAncestors(cms: CmsHost, collection: CollectionDefinition, record: RecordShape): Promise<{ name: string; url: string }[]> {
     const chain: RecordShape[] = [];
     let parent = typeof record.parent === 'string' ? record.parent : null;
@@ -182,10 +150,9 @@ export async function entryAncestors(cms: CmsHost, collection: CollectionDefinit
     return chain.flatMap(entry => urls.get(entry.id) ? [{ name: String(entry.title ?? ''), url: urls.get(entry.id)! }] : []);
 }
 
-/** What the site blocks need of the site and the page, in the page's language: the logo and search blocks, the share buttons (`url`) and the breadcrumbs. */
 export interface SiteInfo { readonly title: string; readonly tagline: string; readonly logo: string | null; readonly homeUrl: string; readonly searchUrl: string; readonly locale: string; readonly url: string; readonly breadcrumbs: readonly BreadcrumbView[] }
 
-export async function siteInfo(cms: CmsHost, locale?: string, page: { /** The page's absolute URL. */ url?: string; /** The page resolved, for its breadcrumbs. */ page?: Resolved | { kind: string; locale: string } } = {}): Promise<SiteInfo> {
+export async function siteInfo(cms: CmsHost, locale?: string, page: { url?: string; page?: Resolved | { kind: string; locale: string } } = {}): Promise<SiteInfo> {
     const settings = await cms.settings.all();
     const languages = await cms.languages();
     const prefix = localePrefix(languages, locale ?? languages.default);
@@ -193,11 +160,6 @@ export async function siteInfo(cms: CmsHost, locale?: string, page: { /** The pa
         locale: locale ?? languages.default, url: page.url ?? '', breadcrumbs: await breadcrumbTrail(cms, page.page, languages, locale ?? languages.default) };
 }
 
-/**
- * The menus of the active theme's locations, finished for the site (`menuViews`); an unassigned
- * primary location lists the top-level pages. Menus bind to the site and the signed-in user,
- * never to the entry shown, so a panel reads the same on every page.
- */
 export async function siteMenus(cms: CmsHost, theme: ThemeState, options: { locale?: string; user?: { name: string } | null; forms?: FormRequest; usage?: { user: boolean }; patternDrafts?: ReadonlyMap<string, readonly Block[]> } = {}): Promise<Record<string, readonly MenuItemView[]>> {
     const settings = await cms.settings.all();
     const languages = await cms.languages();
@@ -207,7 +169,6 @@ export async function siteMenus(cms: CmsHost, theme: ThemeState, options: { loca
     const locations = declared.length ? declared : ['primary'];
     const menus: Record<string, readonly MenuItemView[]> = {};
     const scopes = bindingScopes(settings, { user: options.user ?? null });
-    // The locations are finished side by side: each may read its panels and their media.
     const views = await Promise.all(locations.map(async location => {
         const menu = await cms.menus.forLocation(location, languages.multilingual ? locale : undefined).catch(() => null);
         if (menu) return menuViews(cms, menu, { scopes, locale, forms: options.forms, usage: options.usage, patternDrafts: options.patternDrafts });
@@ -217,14 +178,12 @@ export async function siteMenus(cms: CmsHost, theme: ThemeState, options: { loca
     return menus;
 }
 
-/** The menus a page's own blocks show: those of the theme's locations when a Navigation block is among the blocks, nothing otherwise. */
 export async function contentMenus(cms: CmsHost, theme: ThemeState, blocks: readonly RenderedBlock[], options: { locale?: string; user?: { name: string } | null; forms?: FormRequest; usage?: { user: boolean } } = {}): Promise<Record<string, readonly MenuItemView[]>> {
     let found = false;
     walkBlocks(blocks, block => { if (block.type === 'core/navigation') found = true; });
     return found ? siteMenus(cms, theme, options) : {};
 }
 
-/** The blocks of the theme's widget areas, rendered: the saved blocks, or the theme's defaults until the site saves its own; blocks of inactive plugins are left out. */
 export async function areaViews(cms: CmsHost, declared: readonly { name: string; defaults: readonly Block[] }[], forms?: FormRequest, scopes?: BindingScopes, usage?: { user: boolean }, drafts?: ReadonlyMap<string, readonly Block[]>, patternDrafts?: ReadonlyMap<string, readonly Block[]>): Promise<Record<string, RenderedBlock[]>> {
     if (!declared.length) return {};
     const saved = await cms.areas.all().catch(() => new Map<string, { blocks: readonly Block[] }>());
@@ -237,17 +196,12 @@ export async function areaViews(cms: CmsHost, declared: readonly { name: string;
     for (const list of expanded.values()) for (const block of list) blockMediaIds(cms, block as { type: string; data: Record<string, unknown> }, ids);
     const files = cms.files && ids.size ? await cms.files.getMany([...ids]) : new Map<string, CmsFile>();
     const richText = bodyRenderer(cms, files, patterns);
-    // Widgets bind like entry blocks: on an entry's page `$` is that entry, and `$site` and `$user` are there everywhere.
     const areas = Object.fromEntries([...expanded].map(([name, list]) => [name, list.map(block => renderedBlock(cms, block as { _id: string; type: string; data: Record<string, unknown> }, files, doc => richText(doc, scopes), scopes, { patterns, usage }))]));
     await withForms(cms, Object.values(areas).flat(), forms);
     await withLatest(cms, Object.values(areas).flat());
     return areas;
 }
 
-/**
- * Give each `core/latest-entries` block among these its entries: the newest published entries
- * of the collection it names, with the term it asks for, as list views (no bodies).
- */
 async function withLatest(cms: CmsHost, blocks: readonly RenderedBlock[], locale?: string, options: { exclude?: string } = {}): Promise<void> {
     const found: RenderedBlock[] = [];
     walkBlocks(blocks, block => { if (block.type === 'core/latest-entries') found.push(block); });
@@ -273,7 +227,6 @@ async function withLatest(cms: CmsHost, blocks: readonly RenderedBlock[], locale
             const offset = Math.min(Math.max(Math.trunc(Number(block.data.offset) || 0), 0), 100);
             const exclude = block.data.excludeCurrent !== false && options.exclude ? options.exclude : '';
             const stickyFirst = block.data.stickyFirst === true && 'sticky' in resource.fields;
-            // The page reads a few more than it shows: the entry being shown is left out, and sticky entries move to the front.
             const page = await cms.resource(`cms/${collection.name}`).list({ where, order, limit: Math.min(count + offset + (exclude ? 1 : 0) + (stickyFirst ? 10 : 0), 100) }, visitor);
             let records = page.records.filter(record => record.id !== exclude);
             if (stickyFirst) records = [...records.filter(record => record.sticky === true), ...records.filter(record => record.sticky !== true)];
@@ -282,7 +235,6 @@ async function withLatest(cms: CmsHost, blocks: readonly RenderedBlock[], locale
     }
 }
 
-/** Visit these blocks, their children and the blocks embedded in their rich text, depth first. */
 function walkBlocks(blocks: readonly RenderedBlock[], visit: (block: RenderedBlock) => void): void {
     for (const block of blocks) {
         visit(block);
@@ -291,17 +243,12 @@ function walkBlocks(blocks: readonly RenderedBlock[], visit: (block: RenderedBlo
     }
 }
 
-/**
- * Rich text as body parts: HTML runs and rendered blocks, synced patterns expanded one level.
- * For the rich text inside blocks, the entry's rich text fields among them.
- */
 function bodyRenderer(cms: CmsHost, files: ReadonlyMap<string, CmsFile>, patterns: ReadonlyMap<string, Block[]>, usage?: { user: boolean }): (doc: RichTextDoc, scope?: BindingScopes, depth?: number) => BodyPart[] {
     const resizes = imageOptions(cms);
     const media = (id: string) => {
         const view = mediaView(files.get(id), resizes);
         return view ? { url: view.url, width: view.width, height: view.height, srcset: view.srcset } : null;
     };
-    // Bindings resolve in each text run, as in a block's text fields; a run that names the user makes the page per user.
     const text = (scope: BindingScopes) => (value: string) => {
         if (scope.user && usage && usesUserBinding(value)) usage.user = true;
         return resolveBindings(value, scope);
@@ -310,7 +257,6 @@ function bodyRenderer(cms: CmsHost, files: ReadonlyMap<string, CmsFile>, pattern
         if (part.kind === 'html') return [part];
         const inner = depth === 0 ? (doc: RichTextDoc) => parts(doc, scope, 1) : undefined;
         if (part.block.type === 'core/pattern') {
-            // A pattern embedded in rich text: its blocks in its place, once.
             return depth === 0 ? expandPatterns([part.block as Block], patterns).map(block => ({ kind: 'block' as const, block: renderedBlock(cms, block, files, inner, scope, { patterns, usage }) })) : [];
         }
         return [{ kind: 'block' as const, block: renderedBlock(cms, part.block as RenderedBlock, files, inner, scope, { patterns, usage }) }];
@@ -318,7 +264,6 @@ function bodyRenderer(cms: CmsHost, files: ReadonlyMap<string, CmsFile>, pattern
     return parts;
 }
 
-/** Give each `core/form` block among these its form, for the page's request. A form that is gone renders nothing. */
 async function withForms(cms: CmsHost, blocks: readonly RenderedBlock[], request: FormRequest | undefined): Promise<void> {
     if (!request) return;
     const found: RenderedBlock[] = [];
@@ -334,13 +279,11 @@ async function withForms(cms: CmsHost, blocks: readonly RenderedBlock[], request
             (block as { form?: FormView }).form = await formView(cms, form, request, entry => renderedBlock(cms, entry, files));
         } catch (error) {
             if (!isCmsError(error)) throw error;
-            // The page still renders, without the form; say why, or a missing form cannot be told from a bug.
             console.warn(`[cms] the form "${slug}" was left off the page: ${error.message}`);
         }
     }
 }
 
-/** Without an assigned menu, the primary location lists the published top-level pages. */
 async function pageMenu(cms: CmsHost, languages: SiteLanguages, locale: string): Promise<MenuItemView[]> {
     try {
         const pages = cms.collection('pages');
@@ -352,15 +295,9 @@ async function pageMenu(cms: CmsHost, languages: SiteLanguages, locale: string):
             const url = urls.get(record.id);
             return url ? [{ id: record.id, label: recordTitle(record, 'title'), url, newTab: false, kind: 'entry' as const, description: '', className: '', attributes: {}, fields: {}, panel: null, children: [] }] : [];
         });
-    } catch { return []; /* before setup, or without pages */ }
+    } catch { return []; }
 }
 
-/**
- * Resolved menu items finished for the site and the content API: each item's meta becomes typed
- * `fields` (media as views, blocks rendered, references with titles and URLs) through the field
- * groups attached to menu items, and its panel pattern renders like a widget area: expanded one
- * level, media resolved, latest entries filled, forms placed. A panel that is gone is null.
- */
 export async function menuViews(cms: CmsHost, items: readonly ResolvedMenuItem[], options: { scopes?: BindingScopes; locale?: string; forms?: FormRequest; usage?: { user: boolean }; patternDrafts?: ReadonlyMap<string, readonly Block[]> } = {}): Promise<MenuItemView[]> {
     const all = flattenResolved(items);
     if (!all.length) return [];
@@ -369,7 +306,6 @@ export async function menuViews(cms: CmsHost, items: readonly ResolvedMenuItem[]
     const scopes = options.scopes ?? bindingScopes(settings);
     const locale = options.locale ?? (await cms.languages()).default;
     const declarations = Object.entries(fieldGroupDeclarations(cms.fieldGroupsFor({ kind: 'menus' }).flatMap(group => group.blocks), cms.blockTypes));
-    // The panels' patterns, read as the site renders patterns; a missing one leaves the item without a panel.
     const panelIds = [...new Set(all.map(item => item.panel).filter((id): id is string => !!id))];
     const panels = new Map<string, Block[]>();
     if (panelIds.length) {
@@ -377,7 +313,6 @@ export async function menuViews(cms: CmsHost, items: readonly ResolvedMenuItem[]
             for (const [id, record] of await cms.resource('cms/patterns').getMany(panelIds, renderer)) if (Array.isArray(record.content)) panels.set(id, record.content as Block[]);
         } catch (error) { if (!isCmsError(error)) throw error; }
         for (const id of panelIds) { const draft = options.patternDrafts?.get(id); if (draft) panels.set(id, [...draft]); }
-        // A panel's blocks are the pattern's own: marked as such, so Live Edit edits the pattern.
         for (const [id, blocks] of panels) panels.set(id, blocks.map(block => fromPattern(block, id)));
     }
     const metaBlocks = all.flatMap(item => declarations.flatMap(([name, declaration]) => declaration.kind === 'blocks' && Array.isArray(item.meta[name]) ? item.meta[name] as Block[] : []));
@@ -418,10 +353,8 @@ function flattenResolved(items: readonly ResolvedMenuItem[]): ResolvedMenuItem[]
     return items.flatMap(item => [item, ...flattenResolved(item.children)]);
 }
 
-/** How a site shows images: whether it resizes them, and Settings → Files. */
 export interface ImageOptions { readonly resizes: boolean; readonly widths: readonly number[]; readonly placeholder: boolean; readonly sizes: string }
 
-/** Each site's Settings → Files, as its last page read them; they are the same for every visitor. */
 const IMAGE_SETTINGS = new WeakMap<CmsHost, Omit<ImageOptions, 'resizes'>>();
 
 function useImageSettings(cms: CmsHost, settings: SiteSettings): void {
@@ -432,7 +365,6 @@ function imageOptions(cms: CmsHost): ImageOptions {
     return { resizes: cms.files?.resizes ?? false, ...(IMAGE_SETTINGS.get(cms) ?? { widths: IMAGE_WIDTHS, placeholder: true, sizes: '(min-width: 768px) 768px, 100vw' }) };
 }
 
-/** A file as themes show it: cropped through a variant when the host resizes images, with `srcset`s. */
 export function mediaView(file: CmsFile | undefined, imageOptions: ImageOptions): MediaView | null {
     if (!file) return null;
     const source = { ...file, version: file.updatedAt };
@@ -447,7 +379,6 @@ export function mediaView(file: CmsFile | undefined, imageOptions: ImageOptions)
     };
 }
 
-/** Mark the first image of an entry to load at once: the featured image, or else the first image of its content, an Image block or the image behind a container. */
 function markFirstImage(image: MediaView | null, content: readonly RenderedBlock[]): MediaView | null {
     if (image) return { ...image, priority: true };
     let done = false;
@@ -462,12 +393,6 @@ function markFirstImage(image: MediaView | null, content: readonly RenderedBlock
     return image;
 }
 
-/**
- * A block with its Markdown rendered, its rich text as parts (through `richText`, when given),
- * its media resolved and its children rendered. With `scopes`, text fields show what their
- * bindings read (`{{ $.price }}`, `{{ $site.title }}`). Markdown with block references renders
- * as `content.<field>`: its text runs and the referenced blocks, synced patterns expanded.
- */
 function renderedBlock(cms: CmsHost, block: { _id: string; type: string; data: Record<string, unknown>; layout?: RenderedBlock['layout']; style?: RenderedBlock['style']; when?: RenderedBlock['when']; children?: readonly unknown[]; pattern?: string; sourceId?: string },
     files: ReadonlyMap<string, CmsFile>, richText?: (doc: RichTextDoc) => BodyPart[], scope?: BindingScopes, refs: { patterns?: ReadonlyMap<string, Block[]>; usage?: { user: boolean }; depth?: number } = {}): RenderedBlock {
     const html: Record<string, string> = {};
@@ -476,7 +401,7 @@ function renderedBlock(cms: CmsHost, block: { _id: string; type: string; data: R
     const content: Record<string, BodyPart[]> = {};
     const resizes = imageOptions(cms);
     const type = cms.blockTypes.get(block.type);
-    // Code keeps its text: a value put into a Custom HTML block's HTML would run as markup.
+    // Do not resolve bindings in code. A value in a Custom HTML block would run as markup.
     const bound = Object.entries(type?.fields ?? {}).filter(([, declaration]) => (declaration.kind === 'string' && !declaration.media) || (declaration.kind === 'text' && declaration.format !== 'code')).map(([key]) => key);
     const data = scope && bound.length ? resolveBlockBindings(block.data, bound, scope) : block.data;
     if (scope?.user && refs.usage && bound.some(key => usesUserBinding(block.data[key]))) refs.usage.user = true;
@@ -484,7 +409,7 @@ function renderedBlock(cms: CmsHost, block: { _id: string; type: string; data: R
         const entry = data[key];
         const raw = block.data[key];
         if (declaration.kind === 'text' && declaration.format === 'markdown' && hasBlockReference(raw) && (refs.depth ?? 0) === 0) {
-            // References are parsed from the text as written, then each run's bindings resolve: a value with quotes cannot break a tag.
+            // Parse references before bindings resolve, so quotes in a value cannot break a tag.
             const parsed = parsedText(cms, raw);
             if (scope?.user && refs.usage && usesUserBinding(raw)) refs.usage.user = true;
             const resolve = (text: string) => scope ? resolveBindings(text, scope) : text;
@@ -505,19 +430,16 @@ function renderedBlock(cms: CmsHost, block: { _id: string; type: string; data: R
             const view = mediaView(files.get(id as string), resizes);
             if (view) media[id as string] = view;
         }
-        // The networks a brand field links to, resolved here so the page ships only the icons it shows.
         for (const url of declaration.brand ? (Array.isArray(entry) ? entry : [entry]) : []) {
             const brand = typeof url === 'string' ? brandIcon(url) : null;
             if (brand) icons[url as string] = brand;
         }
     }
-    // Share buttons name networks, not URLs: each gets its network's icon, by name.
     if (block.type === 'core/share') for (const network of Array.isArray(data.networks) ? data.networks as string[] : []) {
         const brand = SHARE_BRAND_URLS[network as keyof typeof SHARE_BRAND_URLS];
         const icon = brand ? brandIcon(brand) : null;
         if (icon) icons[network] = icon;
     }
-    // The files a container's background shows, resolved like a media field's.
     for (const id of [block.style?.image, block.style?.video]) {
         const view = typeof id === 'string' && id ? mediaView(files.get(id), resizes) : null;
         if (view) media[id as string] = view;
@@ -547,11 +469,6 @@ function docMediaIds(cms: CmsHost, doc: RichTextDoc, into: Set<string>): void {
     }
 }
 
-/**
- * Synced patterns the blocks and documents use: their blocks, by ID, and by the name a
- * `{{ pattern … /}}` gave. Patterns have no slug field, so that name is a pattern's ID or the
- * slug of its title. Patterns inside patterns are not expanded.
- */
 async function usedPatterns(cms: CmsHost, docs: readonly RichTextDoc[], blocks: readonly Block[] = []): Promise<Map<string, Block[]>> {
     const all = [...docs.flatMap(doc => richTextBlocks(doc)), ...flattenBlocks(blocks)];
     const ids = [...new Set(all.filter(block => block.type === 'core/pattern').map(block => String(block.data.pattern ?? '')))].filter(Boolean);
@@ -577,11 +494,6 @@ async function usedPatterns(cms: CmsHost, docs: readonly RichTextDoc[], blocks: 
     return found;
 }
 
-/**
- * Blocks with each Pattern block replaced by the pattern's blocks, their IDs prefixed so they
- * stay distinct; patterns inside patterns are left out. Each expanded block remembers the
- * pattern and its own ID there (`pattern`, `sourceId`), so Live Edit edits the pattern.
- */
 function expandPatterns(blocks: readonly Block[], patterns: ReadonlyMap<string, Block[]>): Block[] {
     return blocks.flatMap(block => {
         if (block.type === 'core/pattern') {
@@ -592,12 +504,10 @@ function expandPatterns(blocks: readonly Block[], patterns: ReadonlyMap<string, 
     });
 }
 
-/** A pattern's block as a page shows it: marked with the pattern and its ID there, children too. */
 export function fromPattern(block: Block, pattern: string): Block {
     return { ...block, pattern, sourceId: block._id, ...(block.children ? { children: block.children.map(child => fromPattern(child, pattern)) } : {}) } as Block;
 }
 
-/** The patterns a page uses, with the editor's drafts of them in place of what is saved. */
 function withPatternDrafts(patterns: Map<string, Block[]>, drafts?: ReadonlyMap<string, readonly Block[]>): Map<string, Block[]> {
     for (const [id, blocks] of drafts ?? []) patterns.set(id, [...blocks]);
     return patterns;
@@ -607,7 +517,6 @@ function prefixIds(block: Block, prefix: string): Block {
     return { ...block, _id: `${prefix}${block._id}`.slice(0, 40), ...(block.children ? { children: block.children.map(child => prefixIds(child, prefix)) } : {}) };
 }
 
-/** The `?comment=` result of posting a comment, as the comment view's notice or error. */
 export function commentResult(value: string | undefined): Pick<CommentsView, 'notice' | 'error'> {
     if (value === 'held' || value === 'posted') return { notice: value, error: '' };
     if (value === 'closed' || value === 'sign-in' || value === 'too-fast' || value === 'invalid' || value === 'bot') return { notice: '', error: value };
@@ -615,32 +524,21 @@ export function commentResult(value: string | undefined): Pick<CommentsView, 'no
 }
 
 export interface EntryViewOptions {
-    /** Bodies, blocks and comments, for an entry's own page. */
     full?: boolean;
-    /** After posting a comment, for the message above the form. */
     comment?: Pick<CommentsView, 'notice' | 'error'>;
-    /** The signed-in user, who comments without a name and email. */
     user?: { name: string } | null;
-    /** The signed-in reader's role IDs, for members-only entries limited to roles. */
     roles?: readonly string[];
-    /** IDs of entries the reader may edit: nothing of them is locked. */
     editable?: ReadonlySet<string>;
     /** Set when a binding reads the signed-in user, so the page is not cached for everyone. */
     usage?: { user: boolean };
-    /** IDs of protected entries this visitor unlocked, whose content shows. */
     unlocked?: ReadonlySet<string>;
-    /** The request, for the forms the entry places; without it they render nothing. */
     forms?: FormRequest;
-    /** Live Edit: the editor's drafts of synced patterns, in place of what is saved. */
     patternDrafts?: ReadonlyMap<string, readonly Block[]>;
 }
 
-/** Fields a details list leaves out: core fields themes show on their own, and internal ones. */
 const NOT_DETAILS = new Set(['title', 'slug', 'status', 'publishedAt', 'parent', 'menuOrder', 'excerpt', 'summary', 'sticky', 'seo', 'locale', 'translationGroup', 'commentsOpen', 'template']);
-/** Fields entry views leave out: search settings have their own head tags; translations their own links. */
 const NOT_FIELDS = new Set(['seo', 'translationGroup']);
 
-/** The titles and URLs of the records reference fields point at, by `<target>:<id>`. Records visitors cannot read are left out. */
 async function referencedRecords(cms: CmsHost, fields: readonly (readonly [string, FieldDeclaration])[], records: readonly RecordShape[]): Promise<Map<string, EntryReference>> {
     const byTarget = new Map<string, Set<string>>();
     for (const [name, declaration] of fields) {
@@ -660,46 +558,34 @@ async function referencedRecords(cms: CmsHost, fields: readonly (readonly [strin
     return found;
 }
 
-/** A rich text or Markdown field: part of the entry's content, rendered as one `core/richtext` block. */
 function isTextField(declaration: FieldDeclaration): boolean {
     return declaration.kind === 'richtext' || (declaration.kind === 'text' && declaration.format === 'markdown');
 }
 
-/** A rich text or Markdown field as a block of the entry's content: `field` names it, so the site editor opens the field. */
 function textBlock(field: string, parts: readonly BodyPart[]): RenderedBlock {
     return { _id: `field-${field}`.slice(0, 40), type: 'core/richtext', data: {}, html: {}, media: {}, content: { text: parts }, field };
 }
 
-/** Whether an entry has a password visitors must type. */
 export function isProtected(record: RecordShape): boolean {
     return typeof record.password === 'string' && record.password.length > 0;
 }
 
-/** Whether only signed-in users read an entry's content. */
 export function isMembersOnly(record: RecordShape): boolean {
     return record.membersOnly === true;
 }
 
-/** The roles a members-only entry is for; empty for every signed-in user. */
 export function memberRoles(record: RecordShape): string[] {
     return Array.isArray(record.memberRoles) ? record.memberRoles.filter((role): role is string => typeof role === 'string' && role !== '') : [];
 }
 
-/** Who reads an entry: signed in or not, with which role IDs, and whether they may edit it. */
 export interface EntryReader {
     readonly signedIn: boolean;
     readonly roles?: readonly string[];
-    /** May edit the entry: nothing is locked for them. */
     readonly editor?: boolean;
-    /** IDs of protected entries this visitor unlocked with their password. */
     readonly unlocked?: ReadonlySet<string> | undefined;
 }
 
-/**
- * Why a reader cannot read an entry's content: `password` for a protected entry they have not
- * unlocked, `members` for a members-only entry and a reader who is not signed in or has none
- * of its roles; null when they can. A password wins: signing in does not unlock a protected entry.
- */
+/** The password rule wins. Signing in does not unlock a protected entry. */
 export function entryLock(record: RecordShape, reader: EntryReader): 'password' | 'members' | null {
     if (reader.editor) return null;
     if (isProtected(record) && !reader.unlocked?.has(record.id)) return 'password';
@@ -709,31 +595,18 @@ export function entryLock(record: RecordShape, reader: EntryReader): 'password' 
     return roles.length && !roles.some(role => reader.roles?.includes(role)) ? 'members' : null;
 }
 
-/**
- * Search results a signed-in dashboard user may see: a locked entry (`entryLock`) that matched
- * would tell what its content says, so only entries open to them stay, as the content API's search.
- */
 export async function openMatches(cms: CmsHost, resourceId: string, records: readonly RecordShape[], principal: Principal): Promise<RecordShape[]> {
     const signedIn = principal.kind === 'user';
     const editable = signedIn ? await cms.resource(resourceId).editable(records, { principal }) : new Set<string>();
     return records.filter(record => !entryLock(record, { editor: editable.has(record.id), signedIn, roles: signedIn ? principal.roles : [] }));
 }
 
-/**
- * Why the request's reader cannot read the entry (`entryLock`), from its principal and the
- * entry's unlock cookie, as the entry's page decides: for the comments API and form.
- */
 export async function requestLock(cms: CmsHost, record: RecordShape, resourceId: string, principal: Principal, cookie: string | undefined): Promise<'password' | 'members' | null> {
     const editor = principal.kind === 'user' && await cms.resource(resourceId).canUpdate(record, { principal });
     const unlocked = isProtected(record) && cookie !== undefined && cookie === await unlockToken(record);
     return entryLock(record, { signedIn: principal.kind === 'user', roles: principal.kind === 'user' ? principal.roles : [], editor, unlocked: unlocked ? new Set([record.id]) : undefined });
 }
 
-/**
- * The entry a theme's `$` bindings read (widgets, theme options): whole for a reader the site's
- * gate lets in, less its password, else the reader's view (`lockedView`), so a binding can never
- * print a locked entry's content or anyone's password.
- */
 export async function bindableEntry(cms: CmsHost, collection: string, record: RecordShape, principal: Principal, cookie: string | undefined): Promise<RecordShape> {
     const resource = `cms/${collection}`;
     if (await requestLock(cms, record, resource, principal, cookie)) return lockedView(record, cms.resourceById(resource).fields);
@@ -741,7 +614,6 @@ export async function bindableEntry(cms: CmsHost, collection: string, record: Re
     return open as RecordShape;
 }
 
-/** The cookie that remembers an unlocked entry, and its value: a digest of the entry and its password. */
 export function unlockCookie(record: RecordShape): string {
     return `cms_unlock_${record.id}`;
 }
@@ -750,9 +622,7 @@ export async function unlockToken(record: RecordShape): Promise<string> {
     return [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** What typed field views are built from: the files, terms and references already read, and how rich text and blocks render. */
 interface FieldViewContext {
-    /** Bodies and blocks are included; lists leave them out. */
     readonly full: boolean;
     readonly files: ReadonlyMap<string, CmsFile>;
     readonly resizes: ImageOptions;
@@ -760,22 +630,15 @@ interface FieldViewContext {
     readonly termUrl: (term: TermShape, locale: string) => string | null;
     readonly references: ReadonlyMap<string, EntryReference>;
     readonly patterns: ReadonlyMap<string, Block[]>;
-    /** Rich text as body parts, its bindings read against `scope`. */
     readonly richText: (doc: RichTextDoc, scope: Readonly<Record<string, unknown>>) => BodyPart[];
-    /** A block rendered, its bindings read against `scope`. */
     readonly render: (block: RenderedBlock, scope: Readonly<Record<string, unknown>>) => RenderedBlock;
 }
 
-/**
- * A field's typed value (`FieldView`) for entry views and menu items; undefined leaves it out
- * (rich text, Markdown and blocks in lists, vectors). `scope` is what the field's bindings read.
- */
 function fieldViewOf(name: string, declaration: FieldDeclaration, value: unknown, locale: string, scope: Readonly<Record<string, unknown>>, context: FieldViewContext): FieldView | undefined {
     const { full, files, resizes, terms, termUrl, references, patterns } = context;
     if (declaration.kind === 'vector' || declaration.kind === 'bigint') return undefined;
     if ((declaration.kind === 'richtext' || declaration.kind === 'blocks' || (declaration.kind === 'text' && declaration.format === 'markdown')) && !full) return undefined;
     if (value === undefined || value === null || value === '') return null;
-    // A multiple field is the list of its kind's views; its rich text and Markdown items are one block each.
     if (declaration.multiple && !declaration.taxonomy && !declaration.media && Array.isArray(value)) {
         const items = value.map((item, index) => fieldViewOf(`${name}-${index + 1}`, { ...declaration, multiple: false }, item, locale, scope, context));
         if (items.some(item => item === undefined)) return undefined;
@@ -789,7 +652,6 @@ function fieldViewOf(name: string, declaration: FieldDeclaration, value: unknown
     if (declaration.kind === 'reference') return references.get(`${declaration.target}:${String(value)}`) ?? null;
     if (declaration.kind === 'richtext') return typeof value === 'object' ? [textBlock(name, context.richText(value as RichTextDoc, scope))] : null;
     if (declaration.kind === 'text' && declaration.format === 'markdown') {
-        // Block references render through a paragraph of the text, which parses them.
         if (hasBlockReference(value)) return [textBlock(name, context.render({ _id: name, type: 'core/paragraph', data: { text: value }, html: {}, media: {} }, scope).content?.text ?? [])];
         return [textBlock(name, [{ kind: 'html', html: renderMarkdown(String(value)) }])];
     }
@@ -797,8 +659,6 @@ function fieldViewOf(name: string, declaration: FieldDeclaration, value: unknown
     return value as FieldView;
 }
 
-/** Views of entries: content rendered with its blocks, patterns and media, authors, URLs, term links, typed fields and comments. */
-/** Minutes to read a text at 200 words a minute: at least 1 when there are words, 0 when there are none. */
 export function readingTime(text: string): number {
     const words = text.trim() ? text.trim().split(/\s+/).length : 0;
     return words ? Math.max(1, Math.round(words / 200)) : 0;
@@ -811,7 +671,6 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
     const languages = await cms.languages();
     const resizes = imageOptions(cms);
     const fields = Object.entries(resource.fields);
-    // The entry's content is its blocks fields and its rich text and Markdown fields, rendered into `entry.content` in declared order; `entry.fields` keeps them apart.
     const contentFields = fields.filter(([, declaration]) => (declaration.kind === 'blocks' && !declaration.form) || isTextField(declaration));
     const blocksFields = contentFields.filter(([, declaration]) => declaration.kind === 'blocks');
     const imageField = fields.find(([, declaration]) => declaration.kind === 'string' && declaration.media);
@@ -822,10 +681,6 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
     ]) : [];
     const stored = (record: RecordShape) => blocksFields.flatMap(([name]) => Array.isArray(record[name]) ? record[name] as Block[] : []);
     const patterns = withPatternDrafts(await usedPatterns(cms, docs, options.full ? records.flatMap(stored) : []), options.patternDrafts);
-    /**
-     * The content's plain text for an excerpt: every content field in order, 4,000 characters at most.
-     * Bindings resolve against the entry alone: excerpts and descriptions are the same for every visitor.
-     */
     const contentPlain = (record: RecordShape): string => {
         let text = '';
         for (const [name, declaration] of contentFields) {
@@ -848,7 +703,6 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
     for (const doc of docs) docMediaIds(cms, doc, mediaIds);
     if (options.full) for (const list of patterns.values()) for (const block of list as RenderedBlock[]) blockMediaIds(cms, block, mediaIds);
     const files = cms.files ? await cms.files.getMany([...mediaIds]) : new Map<string, CmsFile>();
-    // Articles name their authors; with author pages on, the names link to the authors' pages, so the users need slugs.
     const articles = ARTICLE_TYPES.has(collection.schema?.type ?? 'WebPage');
     const found = articles ? await cms.users.getMany([...new Set(records.flatMap(record => entryAuthors(record)))]) : new Map<string, CmsUser>();
     const owners = articles && settings['seo.authorPages'] ? await cms.users.withSlugs(found) : found;
@@ -860,7 +714,6 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
         const taxonomy = cms.taxonomies.declaration(term.taxonomy);
         return taxonomy.path ? `${localePrefix(languages, locale)}/${taxonomy.path}/${term.slug}` : null;
     };
-    // Blocks bind to the entry's own fields (`{{ $.price }}`), so each record renders with itself as the scope.
     const parts = bodyRenderer(cms, files, patterns, options.usage);
     const render = (block: RenderedBlock, record: RecordShape) => {
         const scopes = bindingScopes(settings, { entry: record, user: options.user ?? null });
@@ -874,22 +727,18 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
     const views: EntryView[] = [];
     for (const record of records) {
         const locale = typeof record.locale === 'string' ? record.locale : languages.default;
-        // A protected entry a visitor has not unlocked, or a members-only one and a visitor not signed in, shows its title alone.
         const lock = entryLock(record, { unlocked: options.unlocked, signedIn: Boolean(options.user), roles: options.roles ?? [], editor: options.editable?.has(record.id) === true });
         const locked = lock !== null;
-        // A members-only entry reads differently for signed-in users: the page is theirs alone.
         if (isMembersOnly(record) && options.usage) options.usage.user = true;
         const typed: Record<string, FieldView> = {};
         for (const [name, declaration] of fields) {
-            // A locked entry shows nothing of its fields; the password itself is never a field of the view.
             if (NOT_FIELDS.has(name) || name === 'password' || locked) continue;
             const view = fieldViewOf(name, declaration, record[name], locale, record, context);
             if (view !== undefined) typed[name] = view;
         }
-        // Each content field is rendered once, for `content` and for `fields`; the headings get anchors and a table of contents its list.
         const parts = options.full && !locked ? contentFields.map(([name]) => [name, ((typed[name] as readonly RenderedBlock[] | null | undefined) ?? []).length] as const).filter(([, count]) => count > 0) : [];
         const content = withHeadingAnchors(parts.flatMap(([name]) => typed[name] as readonly RenderedBlock[]));
-        // `fields` reads these from `content` (`withContentFields`), so the page's state carries the blocks once.
+        // `withContentFields` reads these from `content`, so the page state holds the blocks once.
         for (const [name] of parts) delete typed[name];
         const details = options.full ? fields.filter(([name, declaration]) => !NOT_DETAILS.has(name) && !declaration.taxonomy && !declaration.media
             && !['text', 'blocks', 'richtext', 'json', 'reference', 'vector', 'bigint'].includes(declaration.kind) && typed[name] !== null && typed[name] !== undefined && typed[name] !== '' && !(Array.isArray(typed[name]) && !(typed[name] as unknown[]).length))
@@ -919,7 +768,6 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
             locked: lock,
         }));
         if (options.full && !locked) {
-            // Active plugins change the title and excerpt, and add blocks around the content, through `cms.site.entry-view`.
             const parts = await entryViewParts(cms, collection, record, views.at(-1)!, Boolean(options.user));
             if (parts) {
                 const view = views.at(-1)!;
@@ -937,11 +785,6 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
     return views;
 }
 
-/**
- * The `cms.site.entry-view` filters' changes to a full entry view, checked: a title and excerpt
- * of bounded text, and valid blocks of known types other than `core/html`, at most ten each side.
- * Null without a change, or when a filter failed or returned something else.
- */
 export async function entryViewParts(cms: CmsHost, collection: CollectionDefinition, record: RecordShape, view: EntryView, signedIn: boolean): Promise<EntryViewParts | null> {
     const original: EntryViewParts = { title: view.title, excerpt: view.excerpt, before: [], after: [] };
     const { password: _password, ...visible } = record;
@@ -956,17 +799,14 @@ export async function entryViewParts(cms: CmsHost, collection: CollectionDefinit
     return { title: text(changed.title, view.title, 300) || view.title, excerpt: text(changed.excerpt, view.excerpt, 1000), before: blocks(changed.before), after: blocks(changed.after) };
 }
 
-/** Comment text as escaped paragraphs, with line breaks kept. */
 function commentHtml(text: string): string {
     return text.split(/\n{2,}/).map(paragraph => `<p>${escapeHtml(paragraph).replaceAll('\n', '<br>')}</p>`).join('');
 }
 
-/** An entry's approved comments as a thread, and the form when comments are open. */
 async function commentsView(cms: CmsHost, collection: CollectionDefinition, record: RecordShape, url: string, settings: SiteSettings, options: EntryViewOptions): Promise<CommentsView> {
     const open = cms.commentsOpen(collection, record, settings);
     let comments: CommentShape[] = [];
     let users = new Map<string, CmsUser>();
-    // The entry still shows when its comments or their authors cannot be read.
     try {
         comments = await cms.comments.forEntry(`cms/${collection.name}`, record.id);
         users = await cms.users.getMany(comments.map(comment => comment.userId).filter((id): id is string => !!id));
@@ -977,13 +817,12 @@ async function commentsView(cms: CmsHost, collection: CollectionDefinition, reco
     const depth = settings['discussion.threadDepth'];
     const byParent = new Map<string | null, CommentShape[]>();
     const known = new Set(comments.map(comment => comment.id));
-    // Replies to comments that are no longer shown move to the top level.
     for (const comment of comments) {
         const parent = comment.parentId && known.has(comment.parentId) ? comment.parentId : null;
         byParent.set(parent, [...(byParent.get(parent) ?? []), comment]);
     }
     const thread = (parent: string | null, level: number): CommentView[] => (byParent.get(parent) ?? []).map(comment => ({
-        id: comment.id, author: comment.userId ? users.get(comment.userId)?.name ?? comment.authorName : comment.authorName || __('Anonymous'),
+        id: comment.id, author: comment.userId ? users.get(comment.userId)?.name || comment.authorName || __('Anonymous') : comment.authorName || __('Anonymous'),
         authorUrl: /^https?:\/\//.test(comment.authorUrl) ? comment.authorUrl : null,
         avatar: comment.userId ? users.get(comment.userId)?.avatar ?? null : null,
         date: formatSiteDate(comment.createdAt, settings, { time: settings['general.timeFormat'] }),
@@ -1011,7 +850,15 @@ function displayValue(kind: string, value: unknown, settings: SiteSettings): str
     return String(value);
 }
 
-/** Published entries newest first, sticky posts first on the first page, in one language. */
+/** `list()` refuses a larger offset. */
+const LIST_REACH = 10_000;
+/** Entries of each collection that an author page over several collections reads. */
+const MERGED_REACH = 1000;
+
+function pagesOf(total: number, perPage: number, reach: number): number {
+    return Math.max(1, Math.min(Math.ceil(total / perPage), Math.floor(reach / perPage) + 1));
+}
+
 export async function archive(cms: CmsHost, collection: CollectionDefinition, page: number, options: { where?: { [field: string]: FieldFilter }; base: string; perPage?: number; locale?: string }): Promise<Pick<ArchiveView, 'entries' | 'paging'>> {
     const perPage = options.perPage ?? await cms.settings.get('reading.postsPerPage');
     const languages = await cms.languages();
@@ -1019,13 +866,14 @@ export async function archive(cms: CmsHost, collection: CollectionDefinition, pa
     const publishable = collection.publishable !== false;
     const where = { ...(publishable ? { status: 'published' } : {}), ...localeWhere(languages, options.locale ?? languages.default), ...(options.where ?? {}) };
     const order = publishable ? { field: 'publishedAt', direction: 'desc' as const } : { field: 'title', direction: 'asc' as const };
+    const offset = (page - 1) * perPage;
     const [list, total] = await Promise.all([
-        repository.list({ where, order, limit: Math.min(perPage, 100), offset: Math.min((page - 1) * perPage, 10_000) }, visitor),
+        offset > LIST_REACH ? { records: [] } : repository.list({ where, order, limit: Math.min(perPage, 100), offset }, visitor),
         repository.count({ where }, visitor),
     ]);
     let records = [...list.records];
     if (page === 1 && collection.name === 'posts' && !options.where) records = [...records.filter(record => record.sticky === true), ...records.filter(record => record.sticky !== true)];
-    return { entries: await entryViews(cms, collection, records), paging: { page, pages: Math.max(1, Math.ceil(total / perPage)), base: options.base } };
+    return { entries: await entryViews(cms, collection, records), paging: { page, pages: pagesOf(total, perPage, LIST_REACH), base: options.base } };
 }
 
 export type Resolved =
@@ -1039,19 +887,12 @@ export type Resolved =
     | { kind: 'gone' }
     | { kind: 'none'; locale: string };
 
-/**
- * What a site path names: a language's home page, a collection archive or entry, a term
- * archive, or a nested page. Paths of other languages start with their code (`/fr/...`).
- * Entries answer only at their own URL; other paths to them redirect there.
- */
 export async function resolvePath(cms: CmsHost, segments: readonly string[]): Promise<Resolved> {
     const languages = await cms.languages();
-    // Both URL modes take the default language's code, so links from the other mode redirect.
     const prefixed = languages.multilingual && segments.length > 0 && languages.all.includes(segments[0]!);
     const locale = prefixed ? segments[0]! : languages.default;
     const rest = prefixed ? segments.slice(1) : segments;
     const resolved = await resolveIn(cms, languages, locale, rest, segments);
-    // Pages other than entries (which redirect to their own URL) move to their language's prefix.
     // The default language can change, so these redirects are temporary.
     const prefix = localePrefix(languages, locale);
     if (['home', 'archive', 'term', 'author', 'search'].includes(resolved.kind) && prefix !== (prefixed ? `/${segments[0]}` : '')) {
@@ -1062,23 +903,20 @@ export async function resolvePath(cms: CmsHost, segments: readonly string[]): Pr
 
 async function resolveIn(cms: CmsHost, languages: SiteLanguages, locale: string, rest: readonly string[], segments: readonly string[]): Promise<Resolved> {
     const prefixed = rest.length < segments.length;
-    // `/` and `/<language>` are home pages.
     if (!rest.length) return { kind: 'home', locale };
     if (prefixed && rest.length === 1 && rest[0] === 'search') return { kind: 'search', locale };
     if (rest.some(segment => !/^[a-z0-9-]{1,200}$/.test(segment))) return { kind: 'none', locale };
     const path = rest.join('/');
-    // Collections served under a path: /<path> is the archive, /<path>/<slug> an entry.
+    // `/<path>` is the archive and `/<path>/<slug>` is an entry.
     for (const collection of cms.collections()) {
         if (!collection.path) continue;
         if (path === collection.path) return { kind: 'archive', collection, locale };
         if (!path.startsWith(`${collection.path}/`)) continue;
         const slugs = path.slice(collection.path.length + 1).split('/');
-        // Category permalinks take /<path>/<category>/<slug>; the entry then answers at its own address only.
         if (!collection.hierarchical && slugs.length > (collection.permalink === 'category' ? 2 : 1)) return { kind: 'none', locale };
         const found = await bySlug(cms, collection, slugs.at(-1)!, languages, locale);
         return found ? canonical(cms, collection, found, segments) : { kind: 'none', locale };
     }
-    // Author pages at /author/<slug>, when Settings → SEO turns them on.
     if (rest.length === 2 && rest[0] === 'author' && await cms.settings.get('seo.authorPages')) {
         const user = await cms.users.bySlug(rest[1]!);
         return user && user.status === 'active' ? { kind: 'author', user, locale } : { kind: 'none', locale };
@@ -1089,23 +927,19 @@ async function resolveIn(cms: CmsHost, languages: SiteLanguages, locale: string,
         if (!term) return { kind: 'none', locale };
         return { kind: 'term', term, ancestors: await cms.taxonomies.ancestors(term), locale };
     }
-    // Collections at the site root share one namespace: nested ones (pages) first, then the others by name.
     const roots = cms.collections().filter(collection => collection.path === '').sort((a, b) => Number(!a.hierarchical) - Number(!b.hierarchical) || a.name.localeCompare(b.name));
-    // Each is asked at once; the first in that order with the slug answers.
     const candidates = roots.filter(root => root.hierarchical || rest.length <= (root.permalink === 'category' ? 2 : 1));
     const found = await Promise.all(candidates.map(root => bySlug(cms, root, rest.at(-1)!, languages, locale)));
     const index = found.findIndex(record => record !== null);
     return index < 0 ? { kind: 'none', locale } : canonical(cms, candidates[index]!, found[index]!, segments);
 }
 
-/** The redirect for a path without content, if any; its use is counted in the background. */
 export async function redirectFor(cms: CmsHost, path: string, query: string, later: (work: Promise<unknown>) => void): Promise<Resolved | null> {
     let match;
     let prefix = '';
     try {
         match = await cms.redirects.match(path);
-        // A moved collection's or taxonomy's redirects are written without a language prefix: under
-        // a language's prefix the same redirect applies, and its target keeps that prefix.
+        // Redirects of a moved collection have no language prefix, so try again without it.
         if (!match) {
             const languages = await cms.languages();
             const code = path.split('/')[1] ?? '';
@@ -1125,10 +959,6 @@ export async function redirectFor(cms: CmsHost, path: string, query: string, lat
     return { kind: 'redirect', url: location, status: match.redirect.status as 301 | 302 | 307 | 308 };
 }
 
-/**
- * The published entry with a slug in a language; each language has its own slugs. A slug
- * only another language has finds that entry, which then redirects to its own URL.
- */
 async function bySlug(cms: CmsHost, collection: CollectionDefinition, slug: string, languages: SiteLanguages, locale: string): Promise<RecordShape | null> {
     if (collection.slug === false) return null;
     const where: { [field: string]: FieldFilter } = { slug, ...(collection.publishable === false ? {} : { status: 'published' }) };
@@ -1138,20 +968,17 @@ async function bySlug(cms: CmsHost, collection: CollectionDefinition, slug: stri
     return (await repository.list({ where, limit: 1 }, visitor)).records[0] ?? null;
 }
 
-/** An entry answers only at its URL (ancestors' slugs, language prefix); other paths redirect there. */
 async function canonical(cms: CmsHost, collection: CollectionDefinition, record: RecordShape, segments: readonly string[]): Promise<Resolved> {
     const url = (await cms.entryUrls(collection, [record])).get(record.id);
     if (!url) return { kind: 'none', locale: (await cms.languages()).default };
     const languages = await cms.languages();
     const locale = typeof record.locale === 'string' && languages.all.includes(record.locale) ? record.locale : languages.default;
     if (url === `/${segments.join('/')}`) return { kind: 'entry', collection, record, locale };
-    // Which language a prefix names follows the settings, which can change (a new default language,
-    // another URL mode): a browser must not keep that redirect. Other paths to the entry move for good.
+    // Language settings can change, so a browser must not store this redirect.
     const requested = languages.multilingual && languages.all.includes(segments[0] ?? '') ? `/${segments[0]}` : '';
     return { kind: 'redirect', url, ...(requested !== localePrefix(languages, locale) ? { status: 302 as const } : {}) };
 }
 
-/** Entries of every collection that uses the term's taxonomy, including terms below it, in one language. */
 export async function termArchive(cms: CmsHost, term: TermShape, page: number, base: string, locale?: string): Promise<Pick<ArchiveView, 'entries' | 'paging' | 'collection' | 'taxonomy'>> {
     const subtree = (await cms.taxonomies.subtree(term.id)).slice(0, 50);
     const usage = cms.taxonomies.usage(term.taxonomy).filter(entry => entry.resource.startsWith('cms/'));
@@ -1160,7 +987,6 @@ export async function termArchive(cms: CmsHost, term: TermShape, page: number, b
     return { ...await archive(cms, collection, page, { where: { [usage[0]!.field]: { containsAny: subtree } }, base, ...(locale ? { locale } : {}) }), collection: collection.name, taxonomy: term.taxonomy };
 }
 
-/** An author as their page shows them, from their profile meta. */
 export function authorView(user: CmsUser, prefix = ''): AuthorView {
     const meta = user.meta;
     return {
@@ -1170,46 +996,44 @@ export function authorView(user: CmsUser, prefix = ''): AuthorView {
     };
 }
 
-/** The collections an author page lists: article collections on the site. */
 export function authorCollections(cms: CmsHost): CollectionDefinition[] {
     return cms.collections().filter(collection => typeof collection.path === 'string' && collection.publishable !== false && ARTICLE_TYPES.has(collection.schema?.type ?? 'WebPage'));
 }
 
-/** An author's published articles across the site's article collections, newest first, in one language. */
 export async function authorArchive(cms: CmsHost, user: CmsUser, page: number, base: string, locale?: string): Promise<Pick<ArchiveView, 'entries' | 'paging' | 'collection'>> {
     const perPage = await cms.settings.get('reading.postsPerPage');
     const languages = await cms.languages();
     const collections = authorCollections(cms);
     const where = { status: 'published', ...localeWhere(languages, locale ?? languages.default) };
-    const wanted = Math.min(page * perPage, 10_000);
+    // The entries of several collections are merged, so read each from the start.
+    const single = collections.length === 1;
+    const reach = single ? LIST_REACH : MERGED_REACH - perPage;
+    const offset = (page - 1) * perPage;
     const found: { collection: CollectionDefinition; record: RecordShape }[] = [];
     let total = 0;
     for (const collection of collections) {
         const repository = cms.resource(`cms/${collection.name}`);
         try {
-            const [list, count] = await Promise.all([
-                repository.list({ where, owner: user.id, order: { field: 'publishedAt', direction: 'desc' }, limit: Math.min(wanted, 100) }, visitor),
-                repository.count({ where, owner: user.id }, visitor),
-            ]);
-            total += count;
-            found.push(...list.records.map(record => ({ collection, record })));
+            total += await repository.count({ where, owner: user.id }, visitor);
+            if (offset > reach) continue;
+            for (let at = single ? offset : 0, more = true; more && at < offset + perPage; at += 100) {
+                const list = await repository.list({ where, owner: user.id, order: { field: 'publishedAt', direction: 'desc' }, limit: Math.min(offset + perPage - at, 100), offset: at }, visitor);
+                found.push(...list.records.map(record => ({ collection, record })));
+                more = list.more === true;
+            }
         } catch (error) { if (!isCmsError(error)) throw error; }
     }
     found.sort((a, b) => Number(b.record.publishedAt ?? 0) - Number(a.record.publishedAt ?? 0));
-    const slice = found.slice((page - 1) * perPage, page * perPage);
+    const slice = single ? found : found.slice(offset, offset + perPage);
     const entries: EntryView[] = [];
     for (const collection of collections) {
         const records = slice.filter(entry => entry.collection === collection).map(entry => entry.record);
         if (records.length) entries.push(...await entryViews(cms, collection, records));
     }
     entries.sort((a, b) => slice.findIndex(entry => entry.record.id === a.id) - slice.findIndex(entry => entry.record.id === b.id));
-    return { entries, paging: { page, pages: Math.max(1, Math.ceil(total / perPage)), base }, collection: collections.length === 1 ? collections[0]!.name : null };
+    return { entries, paging: { page, pages: pagesOf(total, perPage, reach), base }, collection: single ? collections[0]!.name : null };
 }
 
-/**
- * One page of the site's search: entries visitors may read, from every collection, best first,
- * with snippets, in the page's language. `base` is the first page's URL (`/search?q=…`).
- */
 export async function searchEntries(cms: CmsHost, query: string, options: { locale?: string; page?: number; base: string }): Promise<{ entries: EntryView[]; paging: Paging; loose: boolean }> {
     const languages = await cms.languages();
     const page = options.page ?? 1;
@@ -1218,7 +1042,6 @@ export async function searchEntries(cms: CmsHost, query: string, options: { loca
     const found = await cms.siteSearch.search(query, { page, perPage, ...(languages.multilingual ? { locale: options.locale ?? languages.default } : {}) })
         .catch(error => { if (isCmsError(error)) return null; throw error; });
     if (!found) return none;
-    // The hits load as the visitor, who may still be refused one; they render in score order.
     const byCollection = new Map<string, string[]>();
     for (const hit of found.hits) byCollection.set(hit.collection, [...byCollection.get(hit.collection) ?? [], hit.id]);
     const views = new Map<string, EntryView>();
@@ -1233,15 +1056,10 @@ export async function searchEntries(cms: CmsHost, query: string, options: { loca
     return { entries, paging: { page, pages: found.next ? page + 1 : page, base: options.base }, loose: found.loose };
 }
 
-/** The search page's own URL for a query: `?q=` on the search path, and `page=N` after it. */
 export function searchBase(path: string, query: string): string {
     return query ? `${path}?q=${encodeURIComponent(query)}` : path;
 }
 
-/**
- * The page in each of the site's languages: an entry's translations (or that language's home
- * page), archives and term archives under each prefix. Empty for a site with one language.
- */
 export async function languageLinks(cms: CmsHost, resolved: Resolved | { kind: 'other'; locale: string }): Promise<LanguageLink[]> {
     const languages = await cms.languages();
     if (!languages.multilingual) return [];
@@ -1269,10 +1087,6 @@ export async function languageLinks(cms: CmsHost, resolved: Resolved | { kind: '
     return languages.all.map(code => ({ code, label: languageName(code), flag: languageFlag(code), url: urls.get(code) ?? home(code), current: code === current }));
 }
 
-/**
- * A language's home page: Settings → Reading's front page (its translation in other
- * languages), or that language's latest posts.
- */
 export async function homeView(cms: CmsHost, locale: string, page: number, options: EntryViewOptions = {}): Promise<{ page: EntryView | null; record: RecordShape | null; view: Pick<ArchiveView, 'entries' | 'paging' | 'title' | 'description' | 'collection'> }> {
     const settings = await cms.settings.all();
     const languages = await cms.languages();
@@ -1288,7 +1102,6 @@ export async function homeView(cms: CmsHost, locale: string, page: number, optio
     return { page: null, record: null, view: { title: settings['general.siteTitle'], description: settings['general.tagline'], collection: 'posts', ...result } };
 }
 
-/** The page Settings → Reading shows for missing addresses, in the language, as a full entry view; null when none is chosen, unpublished or absent. */
 export async function notFoundPage(cms: CmsHost, locale: string): Promise<EntryView | null> {
     const id = String((await cms.settings.get('reading.notFoundPage').catch(() => '')) ?? '');
     if (!id || !cms.collections().some(collection => collection.name === 'pages')) return null;
@@ -1306,16 +1119,10 @@ export function pageNumber(value: string | undefined): number {
 
 declare module 'hono' {
     interface ContextVariableMap {
-        /** What the site path names, set by the catch-all route's middleware. */
         'cms.site': Resolved | { kind: 'unavailable' };
     }
 }
 
-/**
- * A form as its preview shows it: the `core/form` block with the form attached, built from
- * the record given (the saved form, or it with an editor's unsaved changes) whatever its
- * status. The saved form's submissions table is used as is: nothing is migrated for a draft.
- */
 export async function formPreviewBlock(cms: CmsHost, saved: LoadedForm, record: RecordShape, request: FormRequest): Promise<RenderedBlock> {
     const blocks = Array.isArray(record.body) ? record.body as Block[] : [];
     const title = typeof record.title === 'string' ? record.title : '';

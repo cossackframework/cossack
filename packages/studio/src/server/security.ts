@@ -28,9 +28,7 @@ export function createStudioSecurity(port: number): StudioSecurity {
   const launchToken = randomBytes(32).toString('base64url');
   const sessionToken = randomBytes(32).toString('base64url');
   const origin = `http://127.0.0.1:${port}`;
-  // The launch token travels in a URL (terminal scrollback, browser history,
-  // process listings of `open`/`xdg-open`). It is exchanged exactly once for
-  // the HttpOnly session cookie, which is the only long-lived credential.
+  // The URL with the token stays in the browser history, so the token works only once.
   let launchTokenConsumed = false;
   return {
     launchToken,

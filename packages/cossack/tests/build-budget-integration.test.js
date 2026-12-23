@@ -96,8 +96,6 @@ it('rejects actual Vite watch mode promptly when budgets require a completed art
   await expect(fs.access(path.join(projectDir, '.cossack/build-budget-receipt.json'))).rejects.toThrow();
   await expect(fs.access(path.join(projectDir, '.wrangler/deploy/config.json'))).rejects.toThrow();
 }, 30000);
-// Signed local startup timings reuse (zero CLI measurements, private profile
-// data never persisted) is proven by budget-module-graphs-native (dynamic).
 it('reuses a complete primary and auxiliary batch through a real two-auxiliary build and rejects a size regression without uploading Workers', async () => {
   const { projectDir, manifestPath, manifest } = await fixture({ uploadKiB: { warning: 0.001 } });
   const failures = [];
@@ -130,7 +128,6 @@ it('reuses a complete primary and auxiliary batch through a real two-auxiliary b
   expect(await deployCommand([], { cwd: projectDir, flags: { json: true, 'dry-run': true }, dryRun: true })).toBe(0);
   const deployed = JSON.parse(log.mock.calls.at(-1)[0]);
   expect(deployed.data.auxiliaryBuildBudgets.valid).toBe(true);
-  // The default Vite measurement of the primary Worker is reused by the CLI dry run.
   expect(deployed.data.buildBudgets.valid).toBe(true);
   expect(deployed.data.buildBudgets.measurements[0].value).toBeGreaterThan(0);
   expect(deployed.diagnostics.length).toBeGreaterThan(0);
@@ -141,16 +138,12 @@ it('reuses a complete primary and auxiliary batch through a real two-auxiliary b
   await fs.writeFile(manifestPath, JSON.stringify(manifest));
   expect(await buildCommand([], { cwd: projectDir, flags: { json: true } })).toBe(1);
   const rejected = JSON.parse(log.mock.calls.at(-1)[0]);
-  // A complete signed batch preserves this auxiliary budget failure without
-  // another measurement; unrelated compiler failures retain the build envelope.
   expect(rejected.diagnostics[0].code).toBe('COSSACK_BUILD_BUDGET_EXCEEDED');
   expect(rejected.data.auxiliaryBuildBudgets.workers).toHaveLength(2);
   expect(rejected.data.buildBudgets.valid).toBe(true);
   expect(captured.mock.calls.filter(call => call[1] === 'wrangler')).toHaveLength(0);
   expect(failures.some(output => output.includes('COSSACK_BUILD_BUDGET_EXCEEDED'))).toBe(true);
   expect(JSON.stringify(rejected)).not.toContain('PRIVATE_AUXILIARY_SENTINEL');
-  // A deliberate primary size regression rejects the actual generated Worker
-  // artifact through the CLI dry run before any upload.
   manifest.cossack.buildBudgets = { uploadKiB: { error: 0.001 } };
   manifest.cossack.auxiliaryBuildBudgets.forEach(worker => { worker.budgets = { uploadKiB: { error: 100000 } }; });
   await fs.writeFile(manifestPath, JSON.stringify(manifest));

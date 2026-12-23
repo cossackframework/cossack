@@ -8,7 +8,6 @@ const accountId = 'a'.repeat(32), token = 'PRIVATE_PROVIDER_TOKEN';
 const repository = path.resolve(import.meta.dirname, '../../..');
 const preview = { id: 'preview-id', name: 'pr-42', created_on: '2026-10-06T00:00:00.000Z', urls: ['https://pr-42.worker.example.workers.dev'], env: { PRIVATE_TOKEN: token } };
 const deployment = { id: 'deployment-id', preview_id: 'preview-id', preview_name: 'pr-42', annotations: { 'workers/tag': 'cossack-owner-id' }, env: { PRIVATE_TOKEN: token } };
-// Actual Wrangler 4.148 and scoped REST bodies omit preview_id/preview_name.
 const nativeDeployment = { id: deployment.id, annotations: deployment.annotations, urls: preview.urls, env: deployment.env };
 const folders = [];
 afterEach(async () => { vi.unstubAllEnvs(); await Promise.all(folders.splice(0).map(folder => fs.rm(folder, { recursive: true, force: true }))); });
@@ -158,7 +157,7 @@ describe('Wrangler preview provider transport', () => {
       `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/workers/worker/previews/pr-42`,
       `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/workers/worker/previews/preview-id/deployments/latest`,
     ]);
-    expect(calls).toHaveLength(0); // Recovery never invokes mutation commands.
+    expect(calls).toHaveLength(0);
   });
   it('rejects a foreign latest deployment tag even when the preview name matches intent', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(response(preview)).mockResolvedValueOnce(response({ ...deployment, annotations: { 'workers/tag': 'foreign-owner' } }));
@@ -359,8 +358,6 @@ setInterval(()=>{},1000);
       await expect.poll(async () => {
         try {
           process.kill(pid, 0);
-          // A Linux orphan may remain briefly as a reaped zombie; it is no
-          // longer executing the ignored tool work or retaining open sockets.
           if (process.platform === 'linux') return (await fs.readFile(`/proc/${pid}/stat`, 'utf8')).split(' ')[2] === 'Z';
           return false;
         } catch { return true; }
@@ -382,7 +379,7 @@ describe('empty native preview creation proof', () => {
     expect(request).toMatchObject({ method: 'POST', redirect: 'error', headers: { authorization: `Bearer ${token}`, accept: 'application/json', 'content-type': 'application/json' } });
     expect(request.signal).toBeInstanceOf(AbortSignal);
     expect(JSON.parse(request.body)).toEqual({ name: 'pr-42' });
-    expect(calls).toHaveLength(5); // No upload/settings/resource/delete native command.
+    expect(calls).toHaveLength(5);
     expect(JSON.stringify(result)).not.toContain(token);
     expect(JSON.stringify(result)).not.toMatch(/urls|env|settings|resources|deployment/);
   });

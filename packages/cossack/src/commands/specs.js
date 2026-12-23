@@ -5,7 +5,6 @@ import { showCommandHelp, validateCommand } from '../command-spec.js';
 import { findProjectRoot } from '../fs-utils.js';
 import { commandFailure, diagnosticCode, diagnosticMessage, writeResult } from '../output.js';
 
-/** Emit the app model: routes, classes and render() UI trees as versioned JSON. */
 export async function specsCommand(args, ctx) {
   if (showCommandHelp(commandSpecs.specs, args, ctx, specsHelp)) return 0;
   if (!validateCommand(commandSpecs.specs, args, ctx)) return 1;

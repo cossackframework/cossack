@@ -77,14 +77,12 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
     await viewport.focus();await page.evaluate(()=>window.update({cancelKey:true}));await page.keyboard.press('ArrowRight');await aligned('b');await page.evaluate(()=>window.update({cancelKey:false}));
     await page.evaluate(()=>window.update({dir:'rtl'}));await aligned('b');await viewport.focus();await page.keyboard.press('ArrowLeft');await aligned('c');await page.keyboard.press('Home');await aligned('a');
     await page.evaluate(()=>window.gallery.scrollToSlide('b'));await aligned('b');await page.evaluate(()=>window.update({width:'280px'}));await aligned('b');
-    // Focus and selected identity survive reordering, then recover when a slide disappears.
     await page.evaluate(()=>window.update({dir:'ltr'}));await page.getByLabel('Edit Alpha',{exact:true}).focus();await aligned('a');
     await page.evaluate(()=>{window.savedInput=document.querySelector('#edit-a');window.update({reverse:true});});await aligned('a');await browserExpect(page.getByLabel('Edit Alpha',{exact:true})).toBeFocused();expect(await page.evaluate(()=>window.savedInput===document.querySelector('#edit-a'))).toBe(true);
     await page.evaluate(()=>window.update({removeA:true}));await browserExpect(viewport).toBeFocused();await aligned('b');await browserExpect(status).toHaveText('2 / 2: Beta');
     await page.evaluate(()=>window.update({empty:true}));await browserExpect(region.locator('[data-carousel-value]')).toHaveCount(0);await browserExpect(previous).toHaveAttribute('aria-disabled','true');await browserExpect(next).toHaveAttribute('aria-disabled','true');await browserExpect(status).toHaveText('No slides');expect(await page.evaluate(()=>window.changes.at(-1))).toBe(null);
     await page.evaluate(()=>window.update({emptyLabel:'Keine Karten'}));await browserExpect(status).toHaveText('Keine Karten');
     await page.evaluate(()=>window.update({empty:false,removeA:false,reverse:false}));await aligned('a');
-    // Native manual scrolling updates controls and settled callbacks without a method call.
     await viewport.evaluate(el=>el.scrollTo({left:el.scrollWidth,behavior:'instant'}));await aligned('c');await browserExpect(status).toHaveText('3 / 3: Gamma');
     await page.emulateMedia({reducedMotion:'no-preference'});await viewport.focus();await page.keyboard.press('Home');await aligned('a');
     await page.evaluate(()=>{window.gallery.scrollNext();window.gallery.scrollNext();});await aligned('c');await browserExpect(status).toHaveText('3 / 3: Gamma');

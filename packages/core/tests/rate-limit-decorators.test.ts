@@ -1,8 +1,6 @@
-// tests/rate-limit-decorators.test.ts
 import 'reflect-metadata';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
-// Mock environment to be client-side
 vi.mock('../src/shared/environment', () => ({
   isServer: false,
 }));
@@ -105,13 +103,12 @@ describe('@Debounce / @Throttle runtime behavior', () => {
         component.debouncedSearch('b');
         component.debouncedSearch('c');
 
-        // Not yet — within the debounce window.
         expect(component.debounceCalls).toEqual([]);
 
         vi.advanceTimersByTime(499);
         expect(component.debounceCalls).toEqual([]);
 
-        vi.advanceTimersByTime(1); // total 500ms elapsed
+        vi.advanceTimersByTime(1);
         expect(component.debounceCalls).toEqual([['c']]);
     });
 
@@ -121,11 +118,11 @@ describe('@Debounce / @Throttle runtime behavior', () => {
         component.debouncedSearch('first');
         vi.advanceTimersByTime(400);
 
-        component.debouncedSearch('second'); // resets the 500ms window
+        component.debouncedSearch('second');
         vi.advanceTimersByTime(400);
         expect(component.debounceCalls).toEqual([]);
 
-        vi.advanceTimersByTime(100); // 400 + 100 = 500 since last call
+        vi.advanceTimersByTime(100);
         expect(component.debounceCalls).toEqual([['second']]);
     });
 
@@ -137,9 +134,9 @@ describe('@Debounce / @Throttle runtime behavior', () => {
 
         component.throttledScroll(2);
         component.throttledScroll(3);
-        expect(component.throttleCalls).toEqual([[1]]); // ignored
+        expect(component.throttleCalls).toEqual([[1]]);
 
-        vi.advanceTimersByTime(201); // window elapses
+        vi.advanceTimersByTime(201);
         component.throttledScroll(4);
         expect(component.throttleCalls).toEqual([[1], [4]]);
     });

@@ -18,8 +18,6 @@ import { createServer, type AddressInfo } from 'node:net';
 import { runStudio } from '../dist/index.js';
 import { createLocalConnection } from '../src/testing';
 
-// Studio validates its port before listening, so reserve a free one first. A
-// fixed port inside Linux's ephemeral range can be held by any other socket.
 async function freePort(): Promise<number> {
   const server = createServer();
   await new Promise<void>((resolve, reject) => {
@@ -135,8 +133,6 @@ test.afterAll(async () => {
 });
 
 test('browses, queries, mutates, and refreshes SQLite schema', async ({ page }) => {
-  // This complete scenario mounts several Monaco editors and exercises schema,
-  // query, insertion and mutation flows. Keep the individual assertion limits.
   test.setTimeout(120_000);
   const faviconUrl = new URL('/logo.svg', launchUrl).href;
   const faviconResponse = await page.request.get(faviconUrl);

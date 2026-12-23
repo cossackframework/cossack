@@ -1,6 +1,6 @@
 import type { Adapter, Driver, QueryOperation, QueryResult } from "../adapter/types.js";
 import type { CompiledQuery } from "../sql/fragment.js";
-import { capabilities, meta } from "./helpers.js";
+import { capabilities, meta, withWrites } from "./helpers.js";
 import { introspectSQLite } from "../schema/introspection.js";
 
 export interface CloudflareTursoOptions {
@@ -36,7 +36,7 @@ class CloudflareTursoDriver implements Driver {
   ): Promise<QueryResult<Row>> {
     const start = performance.now();
     const statement = await this.connection.prepare(query.text);
-    const readsRows = operation === "select" || /^\s*(SELECT|WITH|PRAGMA|EXPLAIN)/i.test(query.text) ||
+    const readsRows = (!withWrites(query.text) && (operation === "select" || /^\s*(SELECT|WITH|PRAGMA|EXPLAIN)/i.test(query.text))) ||
       /\bRETURNING\b/i.test(query.text);
     const result = await (readsRows
       ? statement.all(...query.parameters)
@@ -63,7 +63,6 @@ class CloudflareTursoDriver implements Driver {
   }
 }
 
-/** Workers-safe remote Turso adapter using the current fetch-only client. */
 export async function turso(
   options: string | CloudflareTursoOptions,
 ): Promise<Adapter> {

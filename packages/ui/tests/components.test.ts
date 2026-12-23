@@ -43,7 +43,6 @@ import {
 } from "../src/index";
 import { toastStore } from "../src/components/Toast";
 
-/** Instantiate a component, assign props, and render its template to a string. */
 function renderComp<T extends { props: Record<string, unknown> }>(
     Clazz: new () => T,
     props: Record<string, unknown> = {},
@@ -122,7 +121,6 @@ describe("Input", () => {
 
 describe("NativeSelect", () => {
     it("renders a native <select> with passed-through <option> children", () => {
-        // Pass options as a template result so they aren't HTML-escaped.
         const out = renderComp(
             NativeSelect,
             {},
@@ -339,7 +337,7 @@ describe("Avatar", () => {
 
     it("renders initials fallback when no src", () => {
         const out = renderComp(Avatar, { alt: "Tan Nguyen" });
-        expect(out).toContain("TN"); // initials
+        expect(out).toContain("TN");
         expect(out).toContain("cs-avatar__fallback");
     });
 });
@@ -534,11 +532,9 @@ describe("Toaster", () => {
 });
 
 describe("toast (global API)", () => {
-    // These tests exercise browser calls without a presenter; no timers start.
     beforeEach(() => { vi.stubGlobal('window', {}); vi.stubGlobal('document', {}); });
     afterEach(() => { toastStore.clear(); vi.unstubAllGlobals(); });
     it("pushes and dismisses toasts via the reactive store", () => {
-        // Clear any leftover state.
         toastStore.clear();
         expect(toastStore.get()).toEqual([]);
 
@@ -557,12 +553,12 @@ describe("toast (global API)", () => {
         const unsub = toastStore.subscribe((v) => received.push([...v]));
 
         toast.show("Hello");
-        expect(received).toHaveLength(2); // initial + push
+        expect(received).toHaveLength(2);
         expect(received[1]).toHaveLength(1);
 
         unsub();
         toast.show("After unsub");
-        expect(received).toHaveLength(2); // no more updates
+        expect(received).toHaveLength(2);
         toastStore.clear();
     });
 });
@@ -704,7 +700,6 @@ describe("Pagination", () => {
         const out = renderComp(Pagination, { page: 3, totalPages: 10, onPageChange: () => {} });
         expect(out).toContain("cs-pagination");
         expect(out).toContain("3");
-        // Prev/next are now Icon components (arrows), not text glyphs.
         expect(out).toContain('aria-label="Previous page"');
         expect(out).toContain('aria-label="Next page"');
         expect(out).toContain("aria-current");
@@ -773,14 +768,12 @@ describe("Form", () => {
 
     it("adds novalidate by default when a submit handler is provided (RPC path)", () => {
         const out = renderComp(Form, { submit: () => {} }, "fields");
-        // novalidate is a boolean presence attribute.
         expect(out).toContain("novalidate");
     });
 
     it("does NOT add novalidate by default for native POST (no submit handler)", () => {
         const out = renderComp(Form, { method: "post" }, "fields");
         expect(out).not.toContain("novalidate");
-        // method is forwarded via the spread.
         expect(out).toContain('method="post"');
     });
 
@@ -820,11 +813,6 @@ describe("Form", () => {
     });
 
     it("wraps the submit handler to prevent the default submit", () => {
-        // Exercise the real production wrapper (Form.wrapSubmit), not a
-        // reconstruction. The @submit handler is built in render() and bound
-        // client-side via the spread (so it isn't visible in SSR output); this
-        // calls the same wrapper render() installs and asserts that it prevents
-        // the default before delegating to the caller's submit handler.
         let delegated: SubmitEvent | undefined;
         const instance = new Form();
         const submit = (e: SubmitEvent) => { delegated = e; };

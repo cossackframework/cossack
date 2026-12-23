@@ -18,7 +18,6 @@ import type { HeadValue } from '../src/shared/head';
 describe('head() return type inference', () => {
     it('accepts an un-annotated head() override with mixed meta + link tags', () => {
         class Page extends Cossack {
-            // NOTE: no explicit `: HeadValue` return type annotation.
             public head() {
                 return {
                     title: 'World-Class Services, Designed for You',
@@ -39,9 +38,6 @@ describe('head() return type inference', () => {
     });
 
     it('still provides autocomplete-eligible literal tag names at call sites', () => {
-        // The known names ('title', 'meta', 'link', ...) are part of the
-        // union. Runtime behavior for unknown names is preserved by the
-        // default branch in buildHeadContext.
         class Page extends Cossack {
             public head() {
                 return {

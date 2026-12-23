@@ -1,13 +1,3 @@
-/**
- * Media helpers shared by the dashboard and the server: accepted types, file signatures,
- * image dimensions and public URLs. Pure functions over bytes; no I/O.
- */
-
-/**
- * Content types with a known signature. Every type is accepted: these are checked against the
- * file's first bytes, SVG is sanitized, and the rest are stored as declared and served as
- * downloads. A `FileService` can still be limited to a list.
- */
 export const MEDIA_TYPES = Object.freeze([
     'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/svg+xml',
     'application/pdf', 'text/plain', 'video/mp4', 'video/webm', 'audio/mpeg',
@@ -15,12 +5,10 @@ export const MEDIA_TYPES = Object.freeze([
 
 export const SVG_TYPE = 'image/svg+xml';
 
-/** Archives, for the library's filter. */
 export const ARCHIVE_TYPES = Object.freeze(['application/zip', 'application/x-zip-compressed', 'application/gzip', 'application/x-gzip', 'application/x-tar', 'application/x-7z-compressed', 'application/x-rar-compressed', 'application/vnd.rar', 'application/x-bzip2']);
 
 export type MediaKind = 'image' | 'video' | 'audio' | 'archive' | 'document';
 
-/** Profile pictures: still and animated images (GIF, APNG, animated WebP and AVIF). */
 export const AVATAR_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif']);
 
 export function mediaKind(contentType: string): MediaKind {
@@ -31,21 +19,17 @@ export function mediaKind(contentType: string): MediaKind {
     return 'document';
 }
 
-/** Content type prefixes for each library filter; `document` is everything else. */
 export const MEDIA_FILTERS: { readonly [K in MediaKind]: readonly string[] } = Object.freeze({
     image: ['image/'], video: ['video/'], audio: ['audio/'], archive: ARCHIVE_TYPES, document: ['application/', 'text/'],
 });
 
-/** The types a kind filter leaves out, for `document`. */
 export const MEDIA_FILTER_EXCLUDES: { readonly [K in MediaKind]?: readonly string[] } = Object.freeze({ document: ARCHIVE_TYPES });
 
-/** A file's name with a content type the browser did not name: `application/octet-stream`. */
 export function declaredType(contentType: string): string {
     const type = contentType.split(';')[0]!.trim().toLowerCase();
     return /^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$/.test(type) ? type : 'application/octet-stream';
 }
 
-/** Content types of common file extensions, so a file's type follows its name and then its signature, not what the browser declared. */
 export const EXTENSION_TYPES: { readonly [extension: string]: string } = Object.freeze({
     png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: SVG_TYPE, heic: 'image/heic',
     pdf: 'application/pdf', txt: 'text/plain', csv: 'text/csv', md: 'text/markdown', rtf: 'application/rtf', json: 'application/json', xml: 'application/xml',
@@ -58,39 +42,37 @@ export const EXTENSION_TYPES: { readonly [extension: string]: string } = Object.
     html: 'text/html', htm: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css',
 });
 
-/** A file's extension, lowercase without the dot; empty when its name has none. */
 export function fileExtension(name: string): string {
     const match = /\.([A-Za-z0-9]{1,16})$/.exec(name.trim());
     return match ? match[1]!.toLowerCase() : '';
 }
 
-/** The type a file is taken as: its extension's, when known, else the declared one. The stored bytes must then match it (`matchesSignature`). */
 export function fileType(name: string, declared: string): string {
     const extension = fileExtension(name);
     return Object.hasOwn(EXTENSION_TYPES, extension) ? EXTENSION_TYPES[extension]! : declaredType(declared);
 }
 
-/**
- * SVG with its script removed: `<script>`, event handler attributes, `javascript:` URLs,
- * `<foreignObject>`, and references to other documents. The result is still the same drawing.
- * The site also serves SVG under a Content Security Policy that forbids script, so this is the
- * second of two locks. Null when the text is not an SVG document.
- */
+/** Pattern-based, so it can miss script. The media route's CSP is the main protection. */
+const BLOCKED = '(?:[\\w.-]+:)?(?:script|foreignObject|iframe|embed|object|set|animate|animateTransform|animateMotion|handler|listener)\\b';
+const BLOCKED_ELEMENT = new RegExp(`<(${BLOCKED})[^>]*>[\\s\\S]*?</\\1\\s*>`, 'gi');
+const BLOCKED_TAG = new RegExp(`</?${BLOCKED}[^>]*>`, 'gi');
+
 export function sanitizeSvg(text: string): string | null {
     if (!/^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(text)) return null;
     let clean = text.replace(/<!DOCTYPE[^>]*(?:\[[\s\S]*?\])?[^>]*>/gi, '');
-    // Elements that run or load code, with their content.
-    clean = clean.replace(/<(script|foreignObject|iframe|embed|object|set|animate|animateTransform|animateMotion|handler|listener)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '').replace(/<(script|foreignObject|iframe|embed|object|set|animate|animateTransform|animateMotion|handler|listener)\b[^>]*\/?>/gi, '');
-    // Event handlers and script URLs in attributes.
+    clean = clean.replace(/<\?(?!xml\s)[\s\S]*?\?>/gi, '');
+    // Removing one element can join the two halves of another.
+    for (let before = ''; before !== clean;) {
+        before = clean;
+        clean = clean.replace(BLOCKED_ELEMENT, '').replace(BLOCKED_TAG, '');
+    }
     clean = clean.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-    clean = clean.replace(/\s+(href|xlink:href|src|action|formaction|data)\s*=\s*("|')\s*(?:javascript|data|vbscript)\s*:[^"']*\2/gi, '');
-    // Links to other documents keep the picture from fetching anything: only fragment references stay.
-    clean = clean.replace(/\s+(href|xlink:href)\s*=\s*("|')(?!#)[^"']*\2/gi, '');
+    clean = clean.replace(/\s+((?:[\w.-]+:)?href|src|action|formaction|data)\s*=\s*("|')\s*(?:javascript|data|vbscript)\s*:[^"']*\2/gi, '');
+    clean = clean.replace(/\s+((?:[\w.-]+:)?href)\s*=\s*("|')(?!#)[^"']*\2/gi, '');
     clean = clean.replace(/url\(\s*(?:"|')?\s*(?!#)[^)]*\)/gi, 'none');
     return clean;
 }
 
-/** The public URL of a stored file. The name is decorative; the ID selects the file. */
 export function mediaUrl(file: { readonly id: string; readonly name: string }): string {
     return `/media/${file.id}/${encodeURIComponent(file.name)}`;
 }
@@ -106,10 +88,6 @@ export function formatBytes(size: number): string {
 
 const ascii = (bytes: Uint8Array, offset: number, length: number) => String.fromCharCode(...bytes.subarray(offset, offset + length));
 
-/**
- * True when the first bytes fit the declared type. Images, PDF, video and audio have
- * signatures; plain text must not contain NUL bytes.
- */
 export function matchesSignature(contentType: string, head: Uint8Array): boolean {
     switch (contentType) {
         case 'image/png': return head.length >= 8 && head[0] === 0x89 && ascii(head, 1, 3) === 'PNG' && head[4] === 0x0d && head[5] === 0x0a;
@@ -123,23 +101,16 @@ export function matchesSignature(contentType: string, head: Uint8Array): boolean
         case 'audio/mpeg': return ascii(head, 0, 3) === 'ID3' || (head.length >= 2 && head[0] === 0xff && (head[1]! & 0xe0) === 0xe0);
         case 'text/plain': return !head.includes(0);
         case 'image/svg+xml': return /^\s*(?:<\?xml[\s\S]{0,200}?\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE[\s\S]{0,500}?>\s*)?<svg[\s>]/i.test(new TextDecoder().decode(head.subarray(0, 2048)));
-        // Other types have no signature to check: they are stored as declared and served as downloads.
         default: return true;
     }
 }
 
-/**
- * Whether an image can have transparent pixels, from its first bytes: a PNG with an alpha
- * channel or a `tRNS` chunk before its image data, or a WebP whose header flags alpha. JPEG
- * never does; other types are taken as opaque. A blurred placeholder behind such an image would
- * show through it once it has loaded, so transparent images get none.
- */
+/** A blurred placeholder would show through transparent pixels, so such images get none. */
 export function imageHasAlpha(contentType: string, bytes: Uint8Array): boolean {
     try {
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         if (contentType === 'image/png') {
             if (bytes.length < 29 || ascii(bytes, 12, 4) !== 'IHDR') return false;
-            // The color type: 4 is grayscale with alpha, 6 is truecolor with alpha.
             const colorType = bytes[25]!;
             if (colorType === 4 || colorType === 6) return true;
             for (let offset = 8; offset + 8 <= bytes.length;) {
@@ -155,11 +126,10 @@ export function imageHasAlpha(contentType: string, bytes: Uint8Array): boolean {
             if (chunk === 'VP8X') return (bytes[20]! & 0x10) !== 0;
             if (chunk === 'VP8L') return ((view.getUint32(21, true) >>> 28) & 1) === 1;
         }
-    } catch { /* truncated header */ }
+    } catch { }
     return false;
 }
 
-/** Width and height of a PNG, GIF, JPEG or WebP image from its first bytes, or null. */
 export function imageSize(contentType: string, bytes: Uint8Array): { width: number; height: number } | null {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const valid = (width: number, height: number) => width > 0 && height > 0 ? { width, height } : null;
@@ -177,7 +147,6 @@ export function imageSize(contentType: string, bytes: Uint8Array): { width: numb
             return null;
         }
         if (contentType === 'image/jpeg') {
-            // Walk the segments to the first start-of-frame marker.
             let offset = 2;
             while (offset + 9 < bytes.length) {
                 if (bytes[offset] !== 0xff) return null;
@@ -188,6 +157,6 @@ export function imageSize(contentType: string, bytes: Uint8Array): { width: numb
                 offset += 2 + length;
             }
         }
-    } catch { /* truncated header */ }
+    } catch { }
     return null;
 }

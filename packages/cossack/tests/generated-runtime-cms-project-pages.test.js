@@ -1,6 +1,3 @@
-// A CMS project's own pages (docs/cms/custom-pages.md): files under src/pages route as in any
-// Cossack project and read the CMS through the request: the host, the principal, the user.
-// The pages here are the ones the documentation shows.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -16,7 +13,6 @@ const paragraph = text => [{ _id: 'rt', type: 'core/richtext', data: { text: { t
 const post = (title, status) => ({ title, slug: '', excerpt: '', content: paragraph(`${title} body`), status, publishedAt: '', sticky: false, featuredImage: '', categories: [], tags: [] });
 
 const PAGES = {
-  // A page outside the site layout: settings, a collection as the visitor may read it, the user, a server method.
   'src/pages/custom-route/index.ts': `import { Cossack, Page, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
@@ -48,7 +44,6 @@ export default class CustomRoute extends Cossack {
   }
 }
 `,
-  // Under (site): inside the theme's header and footer.
   'src/pages/(site)/inside/index.ts': `import { Cossack, Page } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
@@ -59,7 +54,6 @@ export default class Inside extends Cossack {
   }
 }
 `,
-  // A guarded page: signed-in holders of a permission only.
   'src/pages/members/index.ts': `import { Cossack, Page } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { PERMISSIONS } from '@cossackframework/cms';
@@ -72,7 +66,6 @@ export default class Members extends Cossack {
   }
 }
 `,
-  // An API route.
   'src/pages/api/custom/titles.ts': `import type { Context } from 'hono';
 
 export async function GET(c: Context) {
@@ -106,7 +99,6 @@ describe.skipIf(!liveRomeDBTests())('pages of a CMS project', () => {
       expect((await save(post('Shipped', 'published'))).id).toMatch(/^[0-9a-f-]{36}$/);
       expect((await save(post('Unfinished', 'draft'))).id).toMatch(/^[0-9a-f-]{36}$/);
 
-      // Signed in: the user, and what an administrator may read.
       const signedIn = await web.page('/custom-route');
       contains(signedIn, 'Custom route on Project Pages');
       contains(signedIn, 'Hello, Ada');
@@ -115,7 +107,6 @@ describe.skipIf(!liveRomeDBTests())('pages of a CMS project', () => {
       contains(await web.page('/members'), 'Members only: ada@example.com');
       expect((await web.action('custom-route/index.ts', 'count', []))._cossack_return).toBe(1);
 
-      // A visitor: the same page, with only what the public may read.
       const visitor = browserless(server.origin, routeIds, () => server.diagnostics());
       const anonymous = await visitor.page('/custom-route');
       contains(anonymous, 'Hello, Guest');
@@ -124,13 +115,11 @@ describe.skipIf(!liveRomeDBTests())('pages of a CMS project', () => {
       expect((await visitor.request('/members')).status).toBe(302);
       expect(await (await visitor.request('/api/custom/titles')).json()).toEqual({ titles: ['Shipped'] });
 
-      // Under (site) the theme frames the page; outside it nothing does.
       const inside = await visitor.page('/inside');
       contains(inside, 'Inside the site layout');
       contains(inside, '<footer');
       lacks(anonymous, '<footer');
 
-      // The page owns its address: an entry of that name gets another slug.
       const clash = await web.action(EDITOR, 'save', [{ title: 'Custom route', slug: 'custom-route', excerpt: '', content: [], status: 'draft', publishedAt: '', parent: '' }, 'update', 0],
         { params: { collection: 'pages', id: 'new' }, state: { route: 'pages', id: 'new' } });
       contains(await web.page(`/dashboard/content/pages/${clash.id}`), 'custom-route-2');

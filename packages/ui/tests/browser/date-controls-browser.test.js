@@ -92,7 +92,6 @@ window.fresh=()=>{window.unmount();cal={};picker={};draw();};
     await page.keyboard.press('Enter');
     await browserExpect(date).toHaveValue('2024-03-01');await browserExpect(trigger).toBeFocused();await browserExpect(dialog).not.toBeVisible();
     expect(await page.evaluate(()=>new FormData(document.querySelector('form')).get('due'))).toBe('2024-03-01');
-    // Choosing the current date still closes the panel, without a duplicate change.
     const before=await page.evaluate(()=>window.picks.length);await trigger.click();await page.keyboard.press('Enter');
     await browserExpect(dialog).not.toBeVisible();expect(await page.evaluate(()=>window.picks.length)).toBe(before);
     await trigger.click();await page.keyboard.press('Escape');await browserExpect(trigger).toBeFocused();await browserExpect(dialog).not.toBeVisible();

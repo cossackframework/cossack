@@ -65,9 +65,6 @@ describe('filePathToRoutePath (kept-bracket form for IDs)', () => {
 });
 
 describe('compareHttpRoutes (registration specificity)', () => {
-  // Hono's RegExpRouter lets an earlier-registered param shadow a later static
-  // sibling, and import.meta.glob yields lexicographic order where `[id]`
-  // sorts before `new`. So registration order MUST put statics first.
   it('ranks a static sibling before a param sibling at the same depth', () => {
     expect(compareHttpRoutes('/dashboard/users/new', '/dashboard/users/:id')).toBeLessThan(0);
     expect(compareHttpRoutes('/dashboard/roles/new', '/dashboard/roles/:id')).toBeLessThan(0);
@@ -89,7 +86,6 @@ describe('compareHttpRoutes (registration specificity)', () => {
   });
 
   it('leaves unrelated routes in a stable, deterministic order', () => {
-    // Same specificity at every segment -> falls back to lexicographic.
     expect(compareHttpRoutes('/dashboard/users', '/dashboard/roles')).toBeGreaterThan(0);
   });
 
@@ -102,7 +98,6 @@ describe('compareHttpRoutes (registration specificity)', () => {
       '/dashboard/users',
       '/dashboard/users/new',
     ].sort(compareHttpRoutes);
-    // Every static sibling must precede its param sibling.
     const usersNew = routes.indexOf('/dashboard/users/new');
     const usersId = routes.indexOf('/dashboard/users/:id');
     const rolesNew = routes.indexOf('/dashboard/roles/new');
@@ -151,7 +146,6 @@ describe('duplicate public page routes', () => {
   });
 
   it('rejects optional catch-all segments with a clear error', () => {
-    // Other optional forms: tests/optional-route-segments.test.ts.
     const file = '/src/pages/docs/[[...slug]]/index.ts';
     expect(() => filePathToHttpRoute(file)).toThrow(/COSSACK_ROUTE_PATTERN_UNSUPPORTED/);
     expect(() => resolvePageRouteFiles([file])).toThrow(/optional catch-all segment/);
@@ -159,12 +153,8 @@ describe('duplicate public page routes', () => {
 });
 
 describe('trailing slash handling', () => {
-  // createApp() uses Hono's { strict: false } so /dashboard/ matches /dashboard.
-  // Verify that Hono's getPathNoStrict (activated by strict:false) is what the
-  // router is configured with — a trailing slash should not 404 a known route.
   it('strict:false strips trailing slash so /foo/ matches /foo', async () => {
     const { Hono } = await import('hono');
-    // Reproduce the exact router construction from createApp().
     const app = new Hono({ strict: false });
     app.get('/foo', (c) => c.text('ok'));
     const withSlash = await app.request('/foo/');

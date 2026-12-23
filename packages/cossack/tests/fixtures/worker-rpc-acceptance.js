@@ -8,9 +8,6 @@ import { writeWorkerPolicyAcceptance, checkWorkerPolicyAcceptance } from './work
 import { writeWorkerSchemaAcceptance, checkWorkerSchemaAcceptance } from './worker-schema-acceptance.js';
 import { writeWorkerResourceAcceptance, checkWorkerResourceAcceptance } from './worker-resource-acceptance.js';
 
-// These endpoints and D1 audit records exist only in the generated test app.
-// The gate proves an early yield without depending on browser timing; audit
-// writes prove the original request's ORM remains usable through disposal.
 export async function writeWorkerRpcAcceptance(root) {
   const write = async (name, source) => {
     await fs.mkdir(path.dirname(path.join(root, name)), { recursive: true });
@@ -236,7 +233,6 @@ export async function checkWorkerRpcAcceptance(server, serverUrl, sessionCookie,
       const envelope = { componentRouteId: state.componentRouteId, scopeKey: state.scopeKey,
         ...(service ? { service: { ownerRouteId: owner, slot: '0' }, pageParams: state.metadata.params } : {}), action: 'limited', payload: [limitedKey] };
       const limited = await server.fetch('/crpc', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(envelope) });
-      // The same layout service owns one budget across both page routes.
       if (service && transport === 'sse') {
         expect(limited.status).toBe(429);
         expect(await limited.json()).toMatchObject({ code: 'COSSACK_RPC_RATE_LIMITED', requestId: limited.headers.get('X-Cossack-Request-Id') });
@@ -302,8 +298,6 @@ export async function checkWorkerRpcAcceptance(server, serverUrl, sessionCookie,
     }
     const cancelledKey = 'cancelled-' + transport;
     const response = await invoke('files', [{ title: 'Draft', key: cancelledKey, nested: { files: [{ _cossack_file_id: 'file_0' }] } }]);
-    // Network reads may split a frame anywhere, including inside UTF-8 text.
-    // Parse the first complete yield before cancelling the response stream.
     const cancelledStream = readRpcStream(response);
     expect(await cancelledStream.next()).toMatchObject({ value: { type: 'yield', value: 'привет🙂' } });
     await cancelledStream.return(); await release(cancelledKey); await expectClosed(cancelledKey, false);
@@ -348,8 +342,7 @@ export async function checkWorkerRpcAcceptance(server, serverUrl, sessionCookie,
         const pending = page.waitForResponse(response => new URL(response.url()).pathname === '/crpc');
         await page.getByRole('button', { name: service ? 'Service redirect' : 'Page redirect', exact: true }).click();
         const completed = await pending;
-        // Chromium may discard the RPC body once location.assign replaces the
-        // document. Headers, destination and consumed flash prove the redirect.
+        // Chromium can discard the body after location.assign.
         expect(completed.status()).toBe(200);
         expect((await completed.headersArray()).filter(header => header.name.toLowerCase() === 'set-cookie').map(header => header.value.split('=')[0]).sort()).toEqual(['context_cookie', 'cossack_flash', 'native_one', 'native_two'].sort());
         await browserExpect(page).toHaveURL(origin + '/rpc-check/target');

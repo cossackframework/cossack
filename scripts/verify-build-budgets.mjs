@@ -6,7 +6,6 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const exec = promisify(execFile);
 
-/** Verify published plugin exports and the real Cloudflare application build. */
 export async function verifyBuildBudgets(projectDir) {
   const files = ['package.json', 'wrangler.jsonc', 'vite.config.ts'];
   const saved = await Promise.all(files.map(file => fs.readFile(path.join(projectDir, file), 'utf8')));
@@ -43,8 +42,6 @@ export async function verifyBuildBudgets(projectDir) {
       assert.ok(diagnostic.includes('COSSACK_BUILD_BUDGET_EXCEEDED'));
       assert.ok(!diagnostic.includes('PRIVATE_INSTALLED_BUDGET_SENTINEL'));
     }
-    // Final deployment reads a flattened target, so source environment selection
-    // must not be applied again by the installed CLI's Wrangler invocation.
     manifest.cossack.buildBudgets = {};
     await fs.writeFile(path.join(projectDir, 'package.json'), JSON.stringify(manifest));
     const cliDirectory = await fs.realpath(path.join(projectDir, 'node_modules/cossack'));

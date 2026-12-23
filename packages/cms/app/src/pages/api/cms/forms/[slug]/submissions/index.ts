@@ -2,11 +2,6 @@ import type { Context } from 'hono';
 import { SUBMISSION_STATUSES, type SubmissionStatus } from '@cossackframework/cms';
 import { apiError } from '#app/cms/content-api';
 
-/**
- * A form's submissions, newest first, for an application password or a session with
- * `cms:submissions`: `GET /api/cms/forms/contact/submissions?status=new&limit=50`, then
- * `&after=<next>` for the next page; `q` searches the text answers instead.
- */
 export const GET = async (c: Context) => {
     const cms = c.get('cms');
     try {

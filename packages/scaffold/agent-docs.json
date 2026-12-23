@@ -3,12 +3,12 @@
   "guides": [
     {
       "id": "resource-recipe",
-      "title": "Read-only resource recipe",
-      "summary": "Add a server resource with pending, error, retry and filter handling.",
+      "title": "Add a read-only list",
+      "summary": "A page with a server resource, refresh, retry and a filter.",
       "imports": [
         "@cossackframework/scaffold/registry"
       ],
-      "markdown": "The resource recipe adds /resource with an HTTP page and a server$ loader. The initial data is an in-memory product list. Replace the loader with an application service or database read. Validate filter input on the server.\n\nThe page declares its resource name in the Cossack type argument and uses refresh$ and resourceStatus$ for lifecycle handling. A client-only filter drives the loader dependencies. This recipe does not create durable records.\n\nPreview with `pnpm exec cossack add resource --dry-run --json`. Read conflicts and preserved-file entries before applying `pnpm exec cossack add resource --yes --json`. Run `pnpm install` after reviewing dependency changes. Inspect generated routes with `pnpm exec cossack inspect routes --json`.\n\nThe example uses the pure scaffold registry to inspect the recipe. It writes no files, installs no dependencies and opens no prompts. Capability diagnostics check host support. They do not validate bindings or remote readiness. Use the installed CLI for file planning and changes.",
+      "markdown": "`cossack add resource` adds `/resource`: a page that loads a list with `server$`. A filter in client state reloads it, `refresh$` refreshes it, and `resourceStatus$` shows loading and errors.\n\nThe sample data is in memory. Replace the loader with a database read or a service, validate the filter on the server and authorize private data there.\n\nPreview with `pnpm exec cossack add resource --dry-run --json`, apply with `--yes`, then run `pnpm install`.",
       "examples": [
         {
           "id": "plan-resource",
@@ -19,12 +19,12 @@
     },
     {
       "id": "mutation-recipe",
-      "title": "Validated mutation recipe",
-      "summary": "Add a form that validates an explicit submission payload on the server.",
+      "title": "Add a validated form",
+      "summary": "A form with client validation, a server input schema, pending state and field errors.",
       "imports": [
         "@cossackframework/scaffold/registry"
       ],
-      "markdown": "The mutation recipe adds /mutation with client validation, server input schemas, pending state and field errors. The example server method returns an acknowledgment. It does not save a record.\n\nWhen adapting the method, authorize the action before writing to a service or database. Send an explicit input snapshot. Client validation improves feedback but does not replace server validation. A native method call still requires explicit input parsing and authorization.\n\nPreview with `pnpm exec cossack add mutation --dry-run --json`. Read conflicts and preserved-file entries before applying `pnpm exec cossack add mutation --yes --json`. Run `pnpm install` after reviewing dependency changes. Inspect generated routes with `pnpm exec cossack inspect routes --json`.\n\nThe example uses the pure scaffold registry to inspect the recipe. It writes no files, installs no dependencies and opens no prompts. Capability diagnostics check host support. They do not validate bindings or remote readiness. Use the installed CLI for file planning and changes.",
+      "markdown": "`cossack add mutation` adds `/mutation`. The server method validates the input and returns a message, but it saves nothing. Add authorization before you add a write. Client validation is only feedback.\n\n`@Server({ input })` validates calls from the browser. When your own server code calls the method, parse the input there.\n\nPreview with `pnpm exec cossack add mutation --dry-run --json`, apply with `--yes`, then run `pnpm install`.",
       "examples": [
         {
           "id": "plan-mutation",
@@ -35,12 +35,12 @@
     },
     {
       "id": "scoped-service-recipe",
-      "title": "Layout-scoped service recipe",
-      "summary": "Share a service between pages within a layout.",
+      "title": "Share a service between pages",
+      "summary": "A layout service that its pages inject.",
       "imports": [
         "@cossackframework/scaffold/registry"
       ],
-      "markdown": "The scoped-service recipe declares ScopedCounterService on the /scoped-service layout and injects it into that layout and its pages. Sibling navigation shares the browser layout state. Leaving the layout or reloading resets it.\n\nThis HTTP example uses client-supplied public service state. Do not use its counter for permissions, quotas or durable records. Use a trusted backend for those values. Resolve the service through its declared scope rather than a global container.\n\nPreview with `pnpm exec cossack add scoped-service --dry-run --json`. Read conflicts and preserved-file entries before applying `pnpm exec cossack add scoped-service --yes --json`. Run `pnpm install` after reviewing dependency changes. Inspect generated routes with `pnpm exec cossack inspect routes --json`.\n\nThe example uses the pure scaffold registry to inspect the recipe. It writes no files, installs no dependencies and opens no prompts. Capability diagnostics check host support. They do not validate bindings or remote readiness. Use the installed CLI for file planning and changes.",
+      "markdown": "`cossack add scoped-service` adds the `/scoped-service` layout with `ScopedCounterService` and two pages that inject it. The pages share the state in the browser until the user leaves the layout or reloads.\n\nThe browser sends the service state with each call, so do not use it for permissions, quotas or records. Inject the service from its scope, not from a global container.\n\nPreview with `pnpm exec cossack add scoped-service --dry-run --json`, apply with `--yes`, then run `pnpm install`.",
       "examples": [
         {
           "id": "plan-scoped-service",
@@ -51,12 +51,12 @@
     },
     {
       "id": "protected-route-recipe",
-      "title": "Protected-route recipe",
-      "summary": "Add an authenticated layout and its auth, database and UI dependencies.",
+      "title": "Add a page that requires sign-in",
+      "summary": "A layout that requires a session, with auth, database and UI.",
       "imports": [
         "@cossackframework/scaffold/registry"
       ],
-      "markdown": "The protected-route recipe adds /protected-route and a nested page behind a layout guard. It also selects auth, database and UI. Cloudflare selects D1 by default. Configure bindings, run migrations and provide the required secrets before relying on the generated login flow.\n\nThe global auth middleware resolves the session. The layout guard requires an authenticated user and returns coded RPC errors for denied calls. Client visibility is not authorization. Add resource-specific policies for application records. The recipe does not verify remote credentials or provision a database.\n\nPreview with `pnpm exec cossack add protected-route --dry-run --json`. Read conflicts and preserved-file entries before applying `pnpm exec cossack add protected-route --yes --json`. Run `pnpm install` after reviewing dependency changes. Inspect generated routes with `pnpm exec cossack inspect routes --json`.\n\nThe example uses the pure scaffold registry to inspect the recipe. It writes no files, installs no dependencies and opens no prompts. Capability diagnostics check host support. They do not validate bindings or remote readiness. Use the installed CLI for file planning and changes.",
+      "markdown": "`cossack add protected-route` adds `/protected-route` and a details page behind a layout guard. It also adds `auth`, `database` and `ui`. On Cloudflare the database is D1 by default. Set the secrets and run `cossack migration up` before you sign in.\n\nA denied RPC call returns a coded 401 or 403 error. A hidden button is not authorization: add a resource policy for each record.\n\nPreview with `pnpm exec cossack add protected-route --dry-run --json`, apply with `--yes`, then run `pnpm install`.",
       "examples": [
         {
           "id": "plan-protected-route",
@@ -67,12 +67,12 @@
     },
     {
       "id": "recipe-registry-planning",
-      "title": "Plan coherent presets, providers, and feature composition",
-      "summary": "Resolve the full recipe before generating files. Presets seed features; explicit features expand dependencies. Database/auth/UI/dashboard selections are configuration, not independent ad hoc templates. Choose a provider compatible with the adapter and review capability diagnostics before planning writes.",
+      "title": "Choose presets, features and databases",
+      "summary": "Resolve a recipe from an adapter, a preset, features and a database before you generate files.",
       "imports": [
         "@cossackframework/scaffold/registry"
       ],
-      "markdown": "Resolve the full recipe before generating files. Presets seed features; explicit features expand dependencies. Database/auth/UI/dashboard selections are configuration, not independent ad hoc templates. Choose a provider compatible with the adapter and review capability diagnostics before planning writes.\n\nThe registry describes minimal/database/auth/full-stack presets, all feature dependencies, database provider adapters, credential/OAuth methods, OAuth provider names, UI themes, and dashboard modules. Resource, mutation, scoped-service and protected-route recipes demonstrate runtime ownership. Database/Studio/auth/dashboard add persistence and policies. Markdown adds the compiler/SSG. Jobs add a queue ledger; schedules add jobs plus explicit cron declarations. Notifications add jobs plus durable attempt/preferences records and explicit EMAIL binding. Workflows require Cloudflare native execution. Turnstile requires server verification. UI/examples are optional application scaffolding.\n\nUse cossack create or add --dry-run --json to inspect dependency changes, owned files, preserved edits and conflicts. Apply after review, install dependencies, then typecheck and inspect generated routes/config. Provider changes and feature removal must use the same manifest-owned planner. Never overwrite unrelated edits with force as a default.\n\nThis pure example plans a coherent Cloudflare application and checks service feature dependency closure. It writes nothing and does not validate secrets or remote bindings.",
+      "markdown": "`resolveRecipe` returns all features with the features they require, and rejects a database that the adapter does not support. `recipeCapabilityDiagnostics` reports what the runtime does not support. Neither writes a file.\n\n- Presets: `minimal`, `database`, `auth`, `full-stack`.\n- `schedules` and `notifications` add `jobs`. `protected-route` adds `auth`.\n- `cms` cannot be combined with `examples`.\n- `jobs` and `workflows` need Cloudflare.\n\nUse `cossack create` or `cossack add` with `--dry-run --json` to see the files, dependencies and conflicts. Do not use `--force` by default, because it overwrites edits.",
       "examples": [
         {
           "id": "recipe-registry-planning-example",
@@ -83,12 +83,12 @@
     },
     {
       "id": "conflict-safe-composition",
-      "title": "Compose and migrate through manifest-owned plans",
-      "summary": "Preview file and dependency changes before application composition.",
+      "title": "Change a project from code",
+      "summary": "Preview file and dependency changes, then create a project, add or remove a feature, or switch the adapter.",
       "imports": [
         "@cossackframework/scaffold"
       ],
-      "markdown": "The Node-only scaffold root owns filesystem plans, manifest migration and changes. Use the pure registry for selection without Node ambient types. Creation, add, remove and adapter switching share the resolved recipe and conflict planner.\n\nRead the current manifest and detect its runtime before an incremental operation. planChanges reports writes, deletes, preserved files and conflicts. Do not discard conflicts or overwrite application edits automatically. Dependency baselines distinguish generated ownership from user changes; dependency planning preserves a manually changed package version. Pnpm build settings migrate through the same dry-run review.\n\nUse createApp/addFeature/removeFeatureFromProject/switchAdapter with dryRun first; an application tool decides whether to apply the reviewed result. The reusable helper below reads and plans an existing project only. The executable assertion demonstrates dependency ownership preservation without writing files.",
+      "markdown": "Call `createApp`, `addFeature`, `removeFeatureFromProject` or `switchAdapter` with `dryRun: true` first, then without it to apply the changes. `readManifest` reads the recipe from `package.json#cossack`, and `planChanges` returns the writes, deletes, preserved files and conflicts.\n\nDo not overwrite conflicts automatically: they are files that the user edited. `planDependencyChanges` keeps a package version that the user changed.\n\nThe package root needs Node.js. The registry entry does not.",
       "examples": [
         {
           "id": "conflict-safe-composition-example",

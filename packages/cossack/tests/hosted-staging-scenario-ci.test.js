@@ -72,7 +72,6 @@ describe('hosted staging evidence verifier regressions (synthetic inputs, no hos
   ])('rejects %s', (_, mutate) => { const value = proof(); mutate(value); expect(verifyHostedStagingScenario(value).passed).toBe(false); });
 });
 
-// Provider acceptance is opt-in; deterministic verifier cases above do not substitute for this run.
 it.skipIf(!process.env.COSSACK_HOSTED_STAGING_OPTIONS)('actual hosted staging migration, protected resources and preview cleanup', async () => {
   const options = JSON.parse(await fs.readFile(process.env.COSSACK_HOSTED_STAGING_OPTIONS, 'utf8'));
   const result = await runHostedStagingScenarioCI(options);

@@ -1,6 +1,3 @@
-// A project checks its own files only: the pages, components and plugins it mounts from this
-// package are outside its template check and plugin policy lint. They run here instead, over
-// the package's application (after `pnpm sync`, as `pnpm test` does).
 import { expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 // @ts-expect-error JavaScript modules of the CLI, without declarations.

@@ -5,19 +5,15 @@ import type { GlobalAttributes } from '../native-attributes';
 export type ProgressProps = Omit<GlobalAttributes<HTMLDivElement>,
     'role' | 'aria-label' | 'aria-labelledby' | 'aria-valuenow' | 'aria-valuemin' | 'aria-valuemax' | 'aria-valuetext' |
     'tabindex' | 'autofocus' | '?autofocus' | 'contenteditable'> & {
-    /** Required accessible name, independent of the current value. */
     label: string;
-    /** Omit or use null for unknown progress. Finite values clamp to 0..max. */
+    /** Omit it when the progress is unknown. */
     value?: number | null;
-    /** Positive finite maximum; defaults to 100. */
     max?: number;
-    /** Optional human-readable value, such as "3 of 8 files". */
     valueText?: string;
     size?: 'sm' | 'md' | 'lg';
 };
 const SIZES = { sm: 'h-1', md: 'h-2', lg: 'h-3' };
 
-/** Named, noninteractive progress indicator. The parent owns work and announcements. */
 @Component()
 export class Progress extends Cossack {
     declare props: ProgressProps;

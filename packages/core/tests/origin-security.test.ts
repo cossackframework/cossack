@@ -24,7 +24,6 @@ describe('isOriginAllowed (CSWSH guard)', () => {
     });
 
     it('explicit allowlist overrides the same-origin default', () => {
-        // Even a "same-origin" request is rejected if not in the explicit list.
         expect(isOriginAllowed('https://app.com', 'https://app.com/ws', ['https://other.com'])).toBe(false);
     });
 
@@ -38,9 +37,6 @@ describe('isOriginAllowed (CSWSH guard)', () => {
     });
 
     it('distinguishes scheme (wss vs https origins do not match https default)', () => {
-        // The Origin header uses http/https; the request URL origin is computed
-        // from the URL scheme. A WS upgrade URL parsed as https gives an
-        // https origin, so an http Origin must not match.
         expect(isOriginAllowed('http://app.com', 'https://app.com/ws')).toBe(false);
     });
 });

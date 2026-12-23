@@ -8,31 +8,24 @@ import type { IconEntry } from '@cossackframework/solar-icons/types';
 export type StatTrend = 'up' | 'down' | 'neutral';
 export type StatTone = 'positive' | 'negative' | 'neutral';
 type StatIdentity = {
-    /** Stable identity, unique within this list. Not a document ID. */
     readonly id: string;
     readonly label: string;
-    /** Preformatted text or a finite number. Formatting/units belong to the caller. */
     readonly value: string | number;
-    /** Explicitly trusted, decorative SVG artwork. */
     readonly icon?: Readonly<IconEntry>;
 };
 export type StatItem = StatIdentity & (
     { readonly change?: never; readonly trend?: never; readonly tone?: never }
     | {
-        /** Localized change text, including units/comparison period where useful. */
         readonly change: string;
-        /** Direction only. It does not determine whether a change is favorable. */
+        /** Direction only. Use `tone` for good or bad. */
         readonly trend?: StatTrend;
-        /** Explicit meaning. Defaults to neutral independently of direction. */
         readonly tone?: StatTone;
     }
 );
 export type DashboardStatProps = Omit<GlobalAttributes<HTMLUListElement>, 'role'> & {
     stats: readonly StatItem[];
-    /** One column on narrow screens, two from sm, then this count from md. Default 4. */
     columns?: 2 | 3 | 4;
     trendLabels?: Partial<Record<StatTrend, string>>;
-    /** Visible meaning accompanying positive/negative color. Neutral implies no assessment. */
     toneLabels?: Partial<Record<Exclude<StatTone, 'neutral'>, string>>;
 };
 const COLUMNS = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-2 md:grid-cols-3', 4: 'sm:grid-cols-2 md:grid-cols-4' } as const;
@@ -40,7 +33,6 @@ const TRENDS: Record<StatTrend, string> = { up: 'Increase', down: 'Decrease', ne
 const TONES: Record<Exclude<StatTone, 'neutral'>, string> = { positive: 'Favorable', negative: 'Unfavorable' };
 const COLORS: Record<StatTone, string> = { neutral: 'text-muted-foreground', positive: 'text-success-text', negative: 'text-destructive' };
 
-/** Read-only metric list with native label/value definitions and explicit change meaning. */
 @Component()
 export class DashboardStat extends Cossack {
     declare props: DashboardStatProps;
@@ -82,7 +74,7 @@ export class DashboardStat extends Cossack {
             ${repeat<StatItem>(stats, stat => stat.id, stat => {
                 const tone = stat.tone ?? 'neutral';
                 return html`<li data-stat-id=${stat.id} class="cs-block__stat-card min-w-0">
-                    ${component(Card, { class: 'h-full min-w-0' }, html`<div class="flex items-start gap-3 min-w-0">
+                    ${component(Card, { padding: 'default', class: 'h-full min-w-0' }, html`<div class="flex items-start gap-3 min-w-0">
                         <dl class="min-w-0 flex-1 break-words">
                             <dt class="text-sm text-muted-foreground">${stat.label}</dt>
                             <dd class="text-2xl font-bold text-foreground mt-1">${stat.value}</dd>

@@ -53,12 +53,9 @@ const STATS: readonly StatItem[] = [
 export default class DashboardBlocks extends Cossack {
     @ClientState() tab = 0;
 
-    // ── Reactive store: orders are filterable via search ──
     @Store() orders: RecentOrder[] = ORDERS;
-    // ── Search filter (two-way bound) ──
     @State() search = '';
 
-    /** Computed: orders filtered by the search query. */
     private get filteredOrders(): RecentOrder[] {
         const q = this.search.trim().toLowerCase();
         if (!q) return this.orders;
@@ -106,12 +103,10 @@ export default class DashboardBlocks extends Cossack {
         `;
     }
 
-    // ─── Shared: stat cards grid ───────────────────────────────────
     private statCards(): TemplateResult {
         return html`${component(DashboardStat, { stats: STATS, 'aria-label': 'Overview metrics' })}`;
     }
 
-    // ─── dashboard-01: Stats grid + recent orders table ──────────
     private statsTable(): TemplateResult {
         const orders = this.filteredOrders;
         return html`
@@ -172,7 +167,6 @@ export default class DashboardBlocks extends Cossack {
         `;
     }
 
-    // ─── dashboard-02: Sidebar shell + main content ────────────────
     private sidebarShell(): TemplateResult {
         return html`
             <div class="flex min-h-[600px] border-t border-border">
@@ -230,7 +224,6 @@ export default class DashboardBlocks extends Cossack {
         `;
     }
 
-    // ─── dashboard-03: Analytics dashboard ─────────────────────────
     private analytics(): TemplateResult {
         const miniStats = [
             { label: 'Visitors', value: '48.2K', change: '+12%' },
@@ -297,7 +290,6 @@ export default class DashboardBlocks extends Cossack {
         `;
     }
 
-    // ─── dashboard-04: Team overview ───────────────────────────────
     private teamOverview(): TemplateResult {
         const team = [
             { name: 'Alice Johnson', role: 'CEO', email: 'alice@acme.dev', status: 'Active', img: 5 },

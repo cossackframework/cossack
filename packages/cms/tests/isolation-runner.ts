@@ -5,18 +5,12 @@ import type { CmsHost } from '../src/server/host';
 import type { BridgeProps, IsolatedWork, PluginRunner } from '../src/server/isolation';
 import type { IsolateCall } from '../src/isolation';
 
-/** What crosses into a Worker: copies, as workerd makes them. Requests and responses cross as themselves. */
 const copy = <T>(value: T): T => value instanceof Request || value instanceof Response ? value : structuredClone(value);
 
-/** An isolated plugin's registration: no module in the application, only its bundle. */
 export function isolatedRegistration(manifest: CmsPluginManifest) {
     return { name: manifest.name, version: manifest.version, manifest, module: null, isolation: { mode: 'isolated' as const, code: `/* ${manifest.name} in process */`, hash: `${manifest.name}-test-hash` } };
 }
 
-/**
- * Runs isolated plugins in this process through the same runtime their Workers use, with
- * every argument and result copied, and the bridge checking the deadline as `PluginBridge` does.
- */
 export function inProcessRunner(plugins: Record<string, { readonly module: Readonly<Record<string, unknown>>; readonly manifest: CmsPluginManifest }>, hostFor: (site: string) => CmsHost) {
     const runtimes = new Map<string, IsolateRuntime>();
     const calls: { plugin: string; call: IsolateCall; props: BridgeProps; work: IsolatedWork }[] = [];

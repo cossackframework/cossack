@@ -1,5 +1,4 @@
 import { NotificationDeliveryError, type EmailDeliveryProvider } from '@cossackframework/core/notifications';
-/** Narrow subset of the current Workers structured send_email binding. */
 export interface CloudflareNotificationEmailBinding {
   send(message: { to: string; from: string; subject: string; html: string; text: string }): Promise<{ messageId: string }>;
 }
@@ -15,7 +14,6 @@ function field(value: unknown, key: string): unknown {
 export function createCloudflareNotificationEmailProvider(binding: CloudflareNotificationEmailBinding): EmailDeliveryProvider {
   return Object.freeze({ idempotency: 'none' as const,
     async send(message: Parameters<EmailDeliveryProvider['send']>[0]) {
-      // Copy only declared message fields; never forward arbitrary client headers or metadata.
       const { to, from, subject, html, text } = message;
       if (![to, from, subject, html, text].every(value => typeof value === 'string')
         || !to || !from || !subject || /[\r\n]/.test(to + from + subject)

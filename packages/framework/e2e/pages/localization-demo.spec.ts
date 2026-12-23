@@ -15,23 +15,18 @@ test.describe('Localization Demo', () => {
 
   test('replaces placeholders with case-aware transforms', async ({ page }) => {
     const body = await page.locator('body').textContent();
-    // :name (lowercase) → value as-is
     expect(body).toContain('Hello, world');
-    // :NAME (all caps) → uppercased
     expect(body).toContain('Hello, WORLD');
-    // :Name (title) → capitalized
     expect(body).toContain('Hello, World');
   });
 
   test('pluralizes correctly for count=1 and count=5 in English', async ({ page }) => {
-    // Initial count is 3 → plural
     let body = await page.locator('body').textContent();
     expect(body).toContain('apples');
 
     const minus = page.locator('span.w-12').locator('xpath=preceding-sibling::button[1]');
     const plus = page.locator('span.w-12').locator('xpath=following-sibling::button[1]');
 
-    // Decrement to 1 (two clicks from 3) → singular
     await minus.click();
     await minus.click();
     await page.waitForFunction(() => {
@@ -42,7 +37,6 @@ test.describe('Localization Demo', () => {
     expect(body).toContain('You have 1 apple');
     expect(body).not.toContain('You have 1 apples');
 
-    // Increment to 5 (four clicks from 1) → plural
     for (let i = 0; i < 4; i++) {
       await plus.click();
     }
@@ -66,15 +60,12 @@ test.describe('Localization Demo', () => {
   });
 
   async function setAppleCount(page: import('@playwright/test').Page, target: number) {
-    // The +/- buttons are siblings of the span.w-12 count display. Scope by
-    // locating that span first, then clicking its sibling buttons.
     const countSpan = page.locator('span.w-12');
     for (let guard = 0; guard < 20; guard++) {
       const cell = await countSpan.textContent();
       const n = parseInt((cell || '').trim(), 10);
       if (!Number.isFinite(n)) break;
       if (n === target) return;
-      // Click the button immediately before (−) or after (+) the span.
       if (n > target) {
         await countSpan.locator('xpath=preceding-sibling::button[1]').click();
       } else {
@@ -87,19 +78,16 @@ test.describe('Localization Demo', () => {
     await page.click('button:has-text("Русский")');
     await page.waitForFunction(() => document.documentElement.lang === 'ru');
 
-    // count = 1 → "яблоко" (one)
     await setAppleCount(page, 1);
     await page.waitForFunction(() => (document.body.textContent || '').includes('У вас 1 яблоко'));
     let body = await page.locator('body').textContent();
     expect(body).toContain('У вас 1 яблоко');
 
-    // count = 2 → "яблока" (few)
     await setAppleCount(page, 2);
     await page.waitForFunction(() => (document.body.textContent || '').includes('У вас 2 яблока'));
     body = await page.locator('body').textContent();
     expect(body).toContain('У вас 2 яблока');
 
-    // count = 5 → "яблок" (many)
     await setAppleCount(page, 5);
     await page.waitForFunction(() => (document.body.textContent || '').includes('У вас 5 яблок'));
     body = await page.locator('body').textContent();
@@ -112,7 +100,6 @@ test.describe('Localization Demo', () => {
 
     await page.reload();
     await waitForHydration(page);
-    // The server reads the cossack_locale cookie and SSRs in Spanish.
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     const body = await page.locator('body').textContent();
     expect(body).toContain('Bienvenido a la Localización');

@@ -50,8 +50,6 @@ export class SseRuntime implements CossackServerRuntime {
     }
 
     async onClientMessage(_client: unknown, _message: string): Promise<void> {
-        // SSE is one-directional (server → client).
-        // Client messages come via HTTP POST (/crpc), not through SSE.
     }
 
     broadcastState(partialState: Record<string, any>): void {
@@ -73,13 +71,11 @@ export class SseRuntime implements CossackServerRuntime {
     sendClientAction(_client: unknown, action: string, payload: any[]): void {
         const data = JSON.stringify({ action, payload });
         const message = `event: client-action\ndata: ${data}\n\n`;
-        // Send to all connections (SSE doesn't have per-client identity)
         for (const conn of this.connections) {
             conn.write(message);
         }
     }
 
     async persistState(): Promise<void> {
-        // No persistence for SSE — in-memory only
     }
 }

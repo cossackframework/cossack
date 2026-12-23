@@ -5,13 +5,6 @@ import { runWithSpec } from '../command-spec.js';
 
 const spec = commandSpecs.ssg;
 
-/**
- * Legacy SSG CLI flags that mapped to `buildSsg()` options. SSG now runs inside
- * `vite build` via the `cossackSsg()` plugin, so these are configured in
- * `vite.config.ts` instead. We warn (and strip them) rather than forward to
- * `vite build`, which would silently ignore unknown flags — a base URL or app
- * path configured this way would be silently dropped.
- */
 const LEGACY_FLAGS = new Set([
   '--base-url', '--baseUrl',
   '--out-dir', '--outDir',
@@ -20,17 +13,6 @@ const LEGACY_FLAGS = new Set([
   '--template',
 ]);
 
-/**
- * `cossack ssg` — pre-render pages marked `ssg: true` (and all `.md`/`.mdx`
- * pages) to static HTML.
- *
- * SSG runs inside `vite build` via the `cossackSsg()` Vite plugin, so this
- * command is a thin wrapper around `vite build`. The plugin's `closeBundle`
- * hook renders SSG pages during the build (no separate tsx process).
- *
- * Extra args are forwarded to vite. SSG-specific options (base URL, output
- * directory) are configured on the `cossackSsg()` plugin in `vite.config.ts`.
- */
 export async function ssgCommand(args, ctx) {
   return runWithSpec(spec, args, ctx, async () => {
   const { viteArgs, legacy } = splitArgs(args);
@@ -45,9 +27,6 @@ export async function ssgCommand(args, ctx) {
         (hasConfigurable
           ? ' Configure `baseUrl` and `outDir` in vite.config.ts: cossackSsg({ baseUrl, outDir }).'
           : '') +
-        // --app, --template, --project-root have no plugin equivalent: the App
-        // and template are always discovered from their conventional locations
-        // (src/App.ts, src/root.ts), and the project root is the nearest package.json.
         '\nNote: `--app`, `--template`, and `--project-root` have no equivalent — ' +
         'the App is loaded from `src/App.ts`, the template from `src/root.ts`, ' +
         'and the project root is the nearest directory with a package.json.',
@@ -74,12 +53,6 @@ export async function ssgCommand(args, ctx) {
   });
 }
 
-/**
- * Separate legacy SSG flags (and their values) from args meant for vite.
- * Each legacy flag takes a single value (e.g. `--base-url <url>`).
- *
- * Exported for unit testing.
- */
 export function splitArgs(args) {
   const viteArgs = [];
   const legacy = [];
@@ -88,9 +61,8 @@ export function splitArgs(args) {
     if (LEGACY_FLAGS.has(a)) {
       const value = i + 1 < args.length && !args[i + 1].startsWith('-') ? args[i + 1] : undefined;
       legacy.push({ flag: a, value });
-      if (value !== undefined) i += 1; // consume the value
+      if (value !== undefined) i += 1;
     } else if (a.includes('=') && LEGACY_FLAGS.has(a.split('=')[0])) {
-      // `--base-url=<url>` form
       legacy.push({ flag: a.split('=')[0], value: a.slice(a.indexOf('=') + 1) });
     } else {
       viteArgs.push(a);

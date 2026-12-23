@@ -13,33 +13,22 @@ export interface RqlBound {
     run(): Promise<{ meta: { changes?: number } }>;
 }
 
-/** D1's `prepare().bind()` shape, as used by the portable SQL ledgers in `@cossackframework/core`. */
 export interface RqlDatabase {
     prepare(sql: string): RqlStatement;
 }
 
 export interface RqlDatabaseOptions {
-    /** Pending-write label for reconciliation. Default `rql`. */
     kind?: string;
     signal?: AbortSignal;
-    /**
-     * Statements that create the tables, run once before the first statement: SQL text with
-     * statements separated by `;`, such as `jobStateSchema` from `@cossackframework/core/jobs`.
-     * Use `CREATE ... IF NOT EXISTS`. A failure is not kept: the next statement runs them again.
-     */
+    /** Statements that create the tables. Use `CREATE ... IF NOT EXISTS`, because they can run again. */
     schema?: string | readonly string[];
 }
 
-/**
- * A D1-shaped facade over relational RomeDB tables. Each call is one request: SELECT and
- * WITH statements read a fresh snapshot, everything else is one atomic write whose
- * affected count is reported as `meta.changes`. Integer results that fit become numbers.
- */
+/** Gives RomeDB the `prepare().bind()` API of D1. */
 export function rqlDatabase(db: RomeDB, options: RqlDatabaseOptions = {}): RqlDatabase {
     const schema = (typeof options.schema === 'string' ? [options.schema] : options.schema ?? [])
         .flatMap(text => text.split(/;\s*(?:\n|$)/)).map(text => text.trim()).filter(Boolean);
     let created: Promise<unknown> | undefined;
-    // Each statement of the schema is its own write: a batch of DDL is not atomic anyway.
     const ready = () => {
         if (!schema.length) return undefined;
         created ??= schema.reduce<Promise<unknown>>((before, rql) => before.then(() => db.write([{ rql }], { kind: options.kind ?? 'rql', ...(options.signal ? { signal: options.signal } : {}) })), Promise.resolve());
@@ -55,7 +44,6 @@ export function rqlDatabase(db: RomeDB, options: RqlDatabaseOptions = {}): RqlDa
                     const params: { [key: string]: Value } = {};
                     values.forEach((value, index) => { params[`$p${index + 1}`] = value as Value; });
                     const statement = values.length ? { rql: text, params } : { rql: text };
-                    // A rolled-back write conflict re-runs as if the writes were serial.
                     const call: WriteCallOptions = { kind: options.kind ?? 'rql', retryConflicts: 5, ...(options.signal ? { signal: options.signal } : {}) };
                     const execute = async () => {
                         await ready();
@@ -76,10 +64,6 @@ export function rqlDatabase(db: RomeDB, options: RqlDatabaseOptions = {}): RqlDa
     };
 }
 
-/**
- * One SQL statement with `?` placeholders, such as a statement of the job outbox, as a statement
- * of a RomeDB batch. Each statement keeps its own parameters, so it joins any batch.
- */
 export function rqlStatement(statement: { readonly sql: string; readonly params: readonly Bindable[] }): Statement {
     const params: { [key: string]: Value } = {};
     statement.params.forEach((value, index) => { params[`$p${index + 1}`] = value as Value; });
@@ -87,7 +71,6 @@ export function rqlStatement(statement: { readonly sql: string; readonly params:
     return statement.params.length ? { rql, params } : { rql };
 }
 
-/** Rewrite positional `?` placeholders to `$p1..$pn`, leaving quoted text alone. */
 export function numberPlaceholders(sql: string): string {
     let out = '';
     let index = 0;
@@ -97,6 +80,12 @@ export function numberPlaceholders(sql: string): string {
             const end = closing(sql, i, char);
             out += sql.slice(i, end + 1);
             i = end;
+        } else if (sql.startsWith('--', i) || sql.startsWith('/*', i)) {
+            const line = char === '-';
+            const close = sql.indexOf(line ? '\n' : '*/', i + 2);
+            const end = close < 0 ? sql.length : close + (line ? 1 : 2);
+            out += sql.slice(i, end);
+            i = end - 1;
         } else if (char === '?') out += `$p${++index}`;
         else out += char;
     }

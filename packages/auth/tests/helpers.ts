@@ -1,7 +1,6 @@
 import { vi, type Mock } from 'vitest';
 import type { OAuthStateRecord, OAuthStateStore } from '../src/index';
 
-/** Fixture only: synchronous Map deletion models the atomic boundary in one process. */
 export function memoryOAuthStates() {
     const rows = new Map<string, OAuthStateRecord>();
     const store: OAuthStateStore = {
@@ -18,22 +17,12 @@ export function memoryOAuthStates() {
     return { store, rows };
 }
 
-/**
- * A single mocked fetch response.
- */
 export interface MockResponse {
     status?: number;
     headers?: Record<string, string>;
     body?: unknown;
 }
 
-/**
- * Install a mocked `globalThis.fetch` that returns the provided responses in
- * order (one per call). Returns the underlying mock for assertions.
- *
- * Pass an array to queue multiple responses; the last one is reused for any
- * extra calls.
- */
 export function mockFetch(responses: MockResponse | MockResponse[]): Mock {
     const queue = Array.isArray(responses) ? [...responses] : [responses];
     const fallback = queue[queue.length - 1];

@@ -1,8 +1,6 @@
-// tests/event-decorators.test.ts
 import 'reflect-metadata';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
-// Mock environment to be client-side
 vi.mock('../src/shared/environment', () => ({
   isServer: false,
 }));
@@ -109,7 +107,6 @@ describe('Event Decorators', () => {
         docListeners = {};
         windowListeners = {};
 
-        // Mock container
         container = {
             addEventListener: vi.fn((event, handler) => {
                 domListeners[event] = handler;
@@ -119,7 +116,6 @@ describe('Event Decorators', () => {
             }),
         };
 
-        // Mock document
         global.document = {
             addEventListener: vi.fn((event, handler) => {
                 docListeners[event] = handler;
@@ -131,7 +127,6 @@ describe('Event Decorators', () => {
             createElement: vi.fn(() => ({ setAttribute: vi.fn() })),
         } as any;
 
-        // Mock window
         global.window = {
             __INITIAL_STATE__: {},
             addEventListener: vi.fn((event, handler) => {
@@ -158,7 +153,6 @@ describe('Event Decorators', () => {
         
         expect(container.addEventListener).toHaveBeenCalledWith('click', expect.any(Function));
         
-        // Trigger event
         domListeners['click']();
         expect(component.domClickCount).toBe(1);
     });
@@ -168,7 +162,6 @@ describe('Event Decorators', () => {
         
         expect(global.document.addEventListener).toHaveBeenCalledWith('keydown', expect.any(Function));
         
-        // Trigger event
         docListeners['keydown']();
         expect(component.docKeyCount).toBe(1);
     });
@@ -178,7 +171,6 @@ describe('Event Decorators', () => {
         
         expect(global.window.addEventListener).toHaveBeenCalledWith('resize', expect.any(Function));
         
-        // Trigger event
         windowListeners['resize']();
         expect(component.windowResizeCount).toBe(1);
     });
@@ -274,8 +266,6 @@ describe('Lifecycle Event Decorators (@On mount / navigate-complete)', () => {
     it('should NOT register cleanup functions for lifecycle event handlers (no double-remove)', async () => {
         await component.bootstrap({ container: container as any });
 
-        // Destroy should not throw, and lifecycle handlers are not tracked in
-        // eventCleanupFns (they aren't real DOM listeners).
         expect(() => component.destroy()).not.toThrow();
         expect(container.removeEventListener).not.toHaveBeenCalledWith('mount', expect.any(Function));
         expect(container.removeEventListener).not.toHaveBeenCalledWith('navigate-complete', expect.any(Function));

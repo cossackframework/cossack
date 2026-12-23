@@ -6,9 +6,7 @@ import { inspectProject } from '../inspection-service.js';
 import { diagnosticCode, diagnosticMessage } from '../output.js';
 import { encodeInspectionResult } from './inspection-result.js';
 
-// The runner reuses this worker for several calls (inspection-runner.js).
-// Inspections must read project files on every call and never cache them at
-// module level; only dependency modules stay loaded between calls.
+// The runner reuses this worker, so read project files again on every call.
 const environment = { ...process.env };
 function restoreEnvironment() {
   for (const name of Object.keys(process.env)) if (!Object.hasOwn(environment, name)) delete process.env[name];
@@ -28,8 +26,6 @@ parentPort.on('message', async ({ input }) => {
     parentPort.postMessage(encodeInspectionResult(await operate(workerData.root, input)));
   } catch (error) {
     const code = diagnosticCode(error, 'COSSACK_INSPECTION_FAILED');
-    // A thrown inspection may leave dependency state behind; the runner
-    // replaces this worker instead of reusing it.
     parentPort.postMessage({ ...encodeInspectionResult({ ok: false, data: null,
       diagnostics: [{ code, severity: 'error', message: diagnosticMessage(error, code) }] }), recycle: true });
   }

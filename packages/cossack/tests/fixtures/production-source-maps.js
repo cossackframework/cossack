@@ -8,8 +8,6 @@ export const SOURCE_MAP_MARKER = 'CF08_PRIVATE_NATIVE_SOURCE_MAP_FAILURE';
 export async function writeProductionSourceMapFixture(root) {
   const token = randomUUID();
   const relative = 'src/pages/api/source-map-fault.ts';
-  // This catch is a private, random-token protected acceptance channel. It is
-  // authored only in the temporary fixture; framework diagnostics stay unchanged.
   const source = `function triggerSourceMapFault(): never {
   throw new Error('${SOURCE_MAP_MARKER}');
 }
@@ -88,9 +86,7 @@ export async function verifyProductionSourceMap(root, origin, fixture) {
 }
 
 export async function verifyWranglerSourceMapArtifacts(root, outfile, fixture) {
-  // Wrangler's --outdir omits the prebundled entry map. --outfile serializes
-  // the actual prepared Worker upload FormData before dry-run returns, including
-  // source maps selected by Wrangler. Inspect those real parts, not copied files.
+  // Wrangler's --outdir omits the entry source map. --outfile includes it.
   const bytes = await fs.readFile(outfile);
   const boundary = bytes.toString('utf8', 0, bytes.indexOf('\r\n')).slice(2);
   assert.ok(boundary.length > 0, 'Wrangler must write its actual multipart upload body');

@@ -1,8 +1,3 @@
-/** Shared, output-free inspection used by CLI commands and local agent tools. */
-// Each inspection target imports its implementation lazily: localization loads
-// the TypeScript compiler API, and the others pull in framework/provider
-// modules that a single `inspect <target>` request never needs.
-/** Explain one route's effective behavior with reasons and source locations. */
 export function explainRoute(effective, route) {
   const sourcePage = effective.pages.find(candidate => candidate.filePath === route);
   const publicPages = effective.pages.filter(candidate => candidate.route === route);
@@ -82,11 +77,6 @@ export function explainRoute(effective, route) {
   return { route: page.route, routeId: page.routeId, kind: page.kind, source: page.source, reasons };
 }
 
-/**
- * Routes at reserved paths (`/assets/`, framework transports) and a reserved
- * `public/assets/` directory, from the same check builds and deploy preflight
- * run. Sources are project-relative.
- */
 export async function reservedPathDiagnostics(root) {
   const { checkReservedPaths } = await import('@cossackframework/framework/deployment-artifact');
   const { relative, sep } = await import('node:path');
@@ -133,7 +123,6 @@ export function checkRouteModel(effective, reserved = []) {
   return { ok, data, diagnostics };
 }
 
-/** Inspection performs no project-module execution, build, or remote operation. */
 export async function inspectProject(root, { scope, environment = process.env.CLOUDFLARE_ENV, route, locale, check = false }) {
   if (scope === 'routes') {
     const effective = await (await import('./scan-routes.js')).buildEffectiveRouteModel(root, { environment });

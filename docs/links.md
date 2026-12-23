@@ -1,25 +1,24 @@
 ---
 title: "Link"
-description: "Use HTML anchor tags for navigation. Cossack handles prefetching and navigation."
+description: "Navigate between pages with the HTML anchor tag."
 ---
 
 # Link
 
-Cossack does not need a custom `<Link>` component. Use the standard HTML `<a>` tag. Cossack handles prefetching and navigation.
+Use the HTML `<a>` tag. Cossack fetches the next page when the user points at the link for 50 ms or clicks it, and then updates the page without a reload.
 
-This page explains the equivalent approach for developers who use other frameworks.
+The browser handles the link itself if:
 
-## How prefetching and navigation work
+- the URL has another origin, or `href` starts with `#`
+- the link has a `target` or `download` attribute
+- the user holds a modifier key or uses another mouse button
+- a click handler calls `preventDefault()`
 
-- A user points to an `<a>` tag for 50 ms, or clicks it.
-- Cossack fetches the page data and the required page script.
-- Cossack updates the page and browser history.
+A link to a functional API route, such as `/feed.xml`, loads as a document.
 
-The browser handles a link itself when the link is not a same-origin `http(s)` URL, its `href` starts with `#`, it has a `target` or `download` attribute, the click uses a modifier key or a button other than the main one, or a handler called `preventDefault()`. A link to a functional API route (such as `/feed.xml`) loads as a document and is never prefetched.
+Two attributes change the navigation:
 
-Two attributes change one link's navigation:
+- `data-scroll="auto|top|preserve"` sets the [scroll behavior](./view-transitions.md#navigation-scroll-behavior).
+- `data-transition-types="nav-forward"` sets the [View Transition types](./view-transitions.md#per-link-transition-types).
 
-- `data-scroll="auto|top|preserve"` sets its scroll policy. See [View Transitions](./view-transitions.md#navigation-scroll-behavior).
-- `data-transition-types="nav-forward"` sets its View Transition types. See [View Transitions](./view-transitions.md#per-link-transition-types).
-
-To navigate from code, use `await this.navigate(url, options)` in a client method. See [Prevent Navigation](./prevent-navigation.md#navigation-completion-contract).
+To navigate from code, call `await this.navigate(url, options)` in a client method. See [its result](./prevent-navigation.md#navigation-completion-contract).

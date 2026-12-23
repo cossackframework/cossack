@@ -6,21 +6,14 @@ import { AUTHOR_FIELDS, authorUrl, isCmsError } from '@cossackframework/cms';
 import { siteOrigin } from '#app/cms/seo';
 import { notice, pageHeader } from '#app/cms/ui';
 
-/** The author profile as the form holds it. */
 interface PublicProfile { slug: string; bio: string; jobTitle: string; website: string; profiles: string }
 
-/**
- * The signed-in user's public profile: the author page's address, bio, job title, website
- * and profiles elsewhere. Their articles name them as the author with these, and their author
- * page shows them when Settings → SEO turns author pages on.
- */
 @Page({ transport: 'http' })
 export default class PublicProfilePage extends Cossack {
     @State() form: PublicProfile = { slug: '', bio: '', jobTitle: '', website: '', profiles: '' };
     @State() authorPages = true;
     @State() origin = '';
     @State() error = '';
-    /** What the last save did. */
     @State() message = '';
     @State() errors: Record<string, string> = {};
 

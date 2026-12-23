@@ -6,7 +6,6 @@ import { requireAny } from '#app/cms/guards';
 import { icon } from '#app/cms/icons';
 import { SettingsDraft, settingsNavigation } from '#app/cms/settings-draft';
 
-/** This scope survives Settings navigation and disposes its client draft on exit. */
 @Page({ transport: 'http', services: [SettingsDraft], middlewares: [requireAny(PERMISSIONS.manageSettings)] })
 export default class SettingsLayout extends Cossack {
     @Inject(SettingsDraft) private draft!: SettingsDraft;

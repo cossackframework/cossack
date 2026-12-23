@@ -8,7 +8,6 @@ export type SeparatorProps = { decorative?: boolean } & (
     { orientation: 'vertical' } & SeparatorAttributes<HTMLDivElement>
 );
 
-/** Static semantic or decorative divider; not a focusable splitter. */
 @Component()
 export class Separator extends Cossack {
     declare props: SeparatorProps;

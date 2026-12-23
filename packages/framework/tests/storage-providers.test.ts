@@ -10,9 +10,7 @@ const stream=(value:string)=>new ReadableStream<Uint8Array>({start(c){c.enqueue(
 const MiB=1024*1024,SINGLE=STORAGE_SINGLE_PUT_MAX_BYTES;
 const PATTERN=new Uint8Array(11*MiB);for(let index=0;index<PATTERN.length;index++)PATTERN[index]=index%251;
 const pattern=(size:number)=>PATTERN.subarray(0,size);
-/** A deterministic byte source pulled in 64 KiB chunks. */
 function sized(size:number){let sent=0;return new ReadableStream<Uint8Array>({pull(c){if(sent>=size){c.close();return;}const length=Math.min(64*1024,size-sent);c.enqueue(PATTERN.slice(sent,sent+length));sent+=length;}});}
-/** Byte comparison without deep-equality diffing of megabyte arrays. */
 const sameBytes=(actual:unknown,size:number)=>expect(actual instanceof Uint8Array&&Buffer.from(actual).equals(Buffer.from(pattern(size)))).toBe(true);
 function bucketFixture() {
  const objects=new Map<string,{data:Uint8Array;meta:R2StorageMetadata}>();let aborted=0,partCalls=0;
@@ -65,7 +63,6 @@ describe('R2 streamed provider',()=>{
    expect(result).toMatchObject({key:`k${size}`,size,etag:size<=SINGLE?'single':'multi',contentType:'text/plain',customMetadata:{owner:'a'}});
    sameBytes(stored.get(`k${size}`),size);
   }
-  // The single-put buffer is published only after the source ends with exactly the declared bytes.
   calls.length=0;await expect(p.put('extra',sized(11),{size:10})).rejects.toMatchObject({code:'COSSACK_STORAGE_SIZE_MISMATCH'});expect(calls).toEqual([]);
  });
  it('rejects an undeclared or invalid size before any provider request',async()=>{
@@ -106,7 +103,6 @@ describe('S3 upload strategy',()=>{
 
 it('presigns a PutObject whose content type and length the browser must send',async()=>{
  const config={endpoint:'https://s3.test',region:'us-east-1',credentials:{accessKeyId:'fixture',secretAccessKey:'PRIVATE_TEST_SECRET'},forcePathStyle:true} as const;
- // The default client signs a checksum of an empty body into the URL; presigning refuses it.
  await expect(createS3StorageProvider({client:new S3Client(config),bucket:'bucket'}).presign!('key',{size:1,expiresIn:60})).rejects.toMatchObject({code:'COSSACK_STORAGE_CONFIG_INVALID'});
  const client=new S3Client({...config,requestChecksumCalculation:'WHEN_REQUIRED'});
  const p=createS3StorageProvider({client,bucket:'bucket'});

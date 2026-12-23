@@ -1,4 +1,3 @@
-/** Search results, with the search form: each result's snippet marks the words that matched. */
 import { html, type TemplateResult } from '@cossackframework/renderer';
 import type { ArchiveContext, EntryView } from '@cossackframework/cms';
 import { pageHref } from '../parts/list';

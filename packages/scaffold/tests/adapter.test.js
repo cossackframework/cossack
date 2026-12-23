@@ -15,7 +15,6 @@ import {
 
 import { recipeFiles } from './recipe-files.js';
 
-/** The text of every file the recipe renders, except package.json's own name and the secrets. */
 async function projectTexts(root) {
   const texts = {};
   for (const rel of await recipeFiles(root)) {
@@ -86,7 +85,6 @@ describe('adapter switching', () => {
       });
 
       expect(result.status).toBe('changed');
-      // The switched project is the project a direct creation gives: the same recipe, the same files.
       expect(await recipeFiles(source.projectDir)).toEqual(await recipeFiles(direct.projectDir));
       expect(await projectTexts(source.projectDir)).toEqual(await projectTexts(direct.projectDir));
     },
@@ -103,7 +101,6 @@ describe('adapter switching', () => {
       });
 
       expect(result.status).toBe('changed');
-      // The switched project is the project a direct creation gives: the same recipe, the same files.
       expect(await recipeFiles(source.projectDir)).toEqual(await recipeFiles(direct.projectDir));
       expect(await projectTexts(source.projectDir)).toEqual(await projectTexts(direct.projectDir));
     },

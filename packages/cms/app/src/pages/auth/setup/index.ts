@@ -10,7 +10,7 @@ import { CONTROL } from '#app/cms/ui';
 import { importRequest, importSummary, sendsExport } from '#app/cms/site-import';
 import { sendExport } from '#app/cms/import.client';
 
-/** Compare digests so the comparison time does not depend on how much of the code matches. */
+/** Compares digests, so the time does not depend on how much of the code matches. */
 async function sameSecret(candidate: string, expected: string): Promise<boolean> {
     const digest = async (value: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
     const [a, b] = await Promise.all([digest(candidate), digest(expected)]);
@@ -19,21 +19,12 @@ async function sameSecret(candidate: string, expected: string): Promise<boolean>
     return difference === 0;
 }
 
-/**
- * First run: apply the schema, create the roles and the first administrator, and name the
- * site. A database exported from a network's site has members but no accounts: setup then
- * takes it over, with one of its administrators. A fresh install can also start from a site's
- * JSON export, then take it over. Requires CMS_SETUP_CODE so a fresh deployment cannot be
- * claimed by a visitor.
- */
 @Page({ transport: 'http' })
 export default class SetupPage extends Cossack {
     @State() done = false;
     @State() error = '';
-    /** Members of a site whose database this is, when it came from a network; 0 for a new site. */
     @State() members = 0;
     @State() siteTitle = '';
-    /** What an import just brought in. */
     @State() imported = '';
     @State() importing = false;
     @State() importError = '';
@@ -56,7 +47,6 @@ export default class SetupPage extends Cossack {
     @RateLimit({ window: 60_000, max: 5 })
     async post() {
         if (!isSameOriginPost(this.c.req.raw)) return this.c.text('Forbidden', 403);
-        // An export sent as the request body; everything else is a form.
         const raw = sendsExport(this.c);
         const form = raw ? null : await this.c.req.formData();
         const value = (name: string) => String(form?.get(name) ?? '');
@@ -75,16 +65,13 @@ export default class SetupPage extends Cossack {
             return this.redirect('/auth/setup');
         }
         await cms.ready({ force: true });
-        // Set up once: the first account is the network's administrator.
         if (await User.exists({ networkAdmin: true })) return this.redirect('/auth/login');
         if ((await cms.users.count()) > 0) return this.takeOver(value('email'), value('password'));
         try {
             for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
-            // The first account runs the network as well as this site.
             const user = await cms.users.create({ email: value('email'), name: value('name'), password: value('password'), roles: ['admin'] });
             await User.update({ id: user.id }, { networkAdmin: true });
             await cms.settings.update('general', { siteTitle: value('siteTitle').trim() || 'My Site', adminEmail: user.email }, { principal: systemPrincipal('setup') });
-            // A first post, a category, a contact form and its page, as the administrator, when asked for; a restored database keeps its own content.
             if (value('starter')) {
                 try { await seedStarterContent(cms, { principal: (await cms.users.principal(user.id))! }); }
                 catch (error) { console.warn(`[cms] the starter content could not be created: ${(error as Error).message}`); }
@@ -98,7 +85,6 @@ export default class SetupPage extends Cossack {
         return this.redirect('/dashboard');
     }
 
-    /** A site's export becomes this install's content; its members then wait for the takeover form. */
     private async importSite(raw: boolean) {
         try {
             if (!(await setupRequired())) throw new Error('This site is set up already.');
@@ -112,7 +98,6 @@ export default class SetupPage extends Cossack {
         }
     }
 
-    /** Send the export as the request body, so a large file is read as a stream. */
     @Client()
     async upload(event: SubmitEvent) {
         event.preventDefault();
@@ -125,14 +110,12 @@ export default class SetupPage extends Cossack {
         this.importError = result.error ?? '';
     }
 
-    /** A site exported from a network: its members get accounts, and this administrator a password and the network role. */
     private async takeOver(email: string, password: string) {
         const cms = this.c.get('cms');
         try {
             const address = normalizeEmail(email);
             const member = (await cms.users.list({ search: address, limit: 100 })).items.find(user => user.email === address);
             if (!member?.assignments.some(role => role.id === 'admin')) throw new Error('Enter the email of one of this site\'s administrators.');
-            // The members came with the export, without passwords: this one gets a password and runs the network.
             await User.update({ id: member.id }, { passwordHash: await hashPassword(password), networkAdmin: true, status: 'active' });
             const { headers } = await authSessions.create(member.id, this.c);
             headers.forEach((header, name) => this.c.header(name, header, { append: true }));

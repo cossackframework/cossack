@@ -5,7 +5,6 @@ import { cmsReconcilers } from '../src/server/reconcile';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
-/** Every TypeScript file under these folders, tests aside. */
 async function sources(dir: string): Promise<string[]> {
     const entries = await readdir(dir, { withFileTypes: true });
     const files = await Promise.all(entries.map(async entry => {

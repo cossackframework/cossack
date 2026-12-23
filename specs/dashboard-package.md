@@ -1,73 +1,19 @@
-# The sign-in pages and the dashboard are served from a package
+# The Dashboard Package
 
-Status: built 2026-11-15. Follows `specs/cms-served-app.md` ("Update 2") and
-closes the first open item of `NOTES.md`. The user approved the recommendations there.
+`@cossackframework/dashboard` serves the sign-in pages and the dashboard on the database ORM, as described in [package-routes](package-routes.md). Tenants are in [dashboard-tenants](dashboard-tenants.md).
 
-## Why
+- One tracked source. Edit `packages/dashboard/app/src`. The rest of `packages/dashboard/app` is a development application that `pnpm sync` writes (`pnpm dev:dashboard`). The scaffold template has no shell files, only the list of served paths (`packages/scaffold/src/dashboard-recipe.js`).
+- The CMS ships a copy written by its own `pnpm sync`. It replaces a few modules on purpose: `auth-options.ts`, `mail.ts`, `avatars.ts`, `auth-events.ts`, `brand.ts`, `lib/permissions.ts`, `services/rbac.ts` and some of `dashboard/`. One shared copy is not possible, because the shell's relative imports cannot resolve to a different package per project.
+- The project keeps its schema: `src/models/`, `src/migrations/`, `src/seeders/`, `src/orm/`, `src/middlewares/orm.ts`. Served code imports the models as `@/models/<Name>`.
+- Choices are values. `src/dashboard.config.ts` exports `dashboard: DashboardConfig` (sign-in methods, OAuth providers, modules, security, tenants). Served code reads it only through its `auth-options.ts`. The guard answers 404 for a page whose method or module is off. All account models are always installed, so no served query depends on the recipe.
+- A new column needs a migration in the project, so list it in `cossack.hostSteps`.
 
-A project with `auth` or `dashboard` on the database ORM holds about 49 shell files
-(sign-in pages, dashboard pages and kit, `auth.ts`, services). `cossack upgrade` must
-merge each one, so these projects still record file hashes and stored texts. A CMS
-project has neither, because the CMS package serves its shell. The same split for
-ORM projects removes file records from every project.
+## Account rules
 
-## Decisions
+The store of second factors, limits and links is `services/security.ts`. Application passwords are `services/api-tokens.ts`.
 
-- **The package is `@cossackframework/dashboard`** (`packages/dashboard`), built like
-  the CMS package: `app/src` is the served root and also a development application
-  (`pnpm dev:dashboard`). A project mounts it through `package.json#cossack.packages`.
-- **The package is the tracked home of the shell** (user, 2026-11-16: "one tracked
-  home"). `packages/dashboard/app/src` holds the served sources, edited and shipped
-  from there (`app/.npmignore`); the scaffold template has none of them. The
-  scaffold lists the served paths (`src/dashboard-recipe.js`) and reads the files
-  only for `renderRecipe(recipe, { servedFiles: true })`, which the CMS's `pnpm sync`
-  uses for its copy. The rest of `packages/dashboard/app` is a development
-  application that the package's own `pnpm sync` writes.
-- **Not built: one served copy for both packages.** A project's type check follows
-  imports into the packages' sources, and the shell's relative imports (`auth`, the
-  services) cannot resolve to another package per project without generated type
-  declarations or package aliases in every project.
-- **Served:** `pages/auth/`, `pages/dashboard/`, `dashboard/`, `auth.ts`,
-  `auth-*.ts`, `brand.ts`, `passkeys.client.ts`, `middlewares/auth.ts`,
-  `services/{users,roles,rbac}.ts`, `lib/{permissions,uuid}.ts`, `config/auth.ts`.
-- **The project keeps its schema:** `src/models/`, `src/migrations/`,
-  `src/seeders/`, `src/orm/`, `src/middlewares/orm.ts`. Served code imports the
-  models as `@/models/<Name>` (host contract), with `@/stores.client` and
-  `@/dashboard.config`. A release that needs a new column lists the migration in
-  `cossack.hostSteps`.
-- **Recipe choices are values, not edited text.** `src/dashboard.config.ts` exports
-  `dashboard: DashboardConfig`: `authMethods`, `oauth`, `modules`, `dashboard`
-  (false for `auth` without the dashboard) and `redirectAfterLogin`. Served code
-  reads them through its own `auth-options.ts`:
-  - the login page shows the OAuth buttons and hides the password form without
-    `credentials`;
-  - `/auth/<provider>/redirect` and `/callback` are served routes, so `src/index.ts`
-    has no OAuth block;
-  - the sign-in guard answers 404 for a page whose method or module is off;
-  - the dashboard's navigation lists the chosen modules.
-- **RBAC is always installed with ORM auth**: the `Role` and `UserRole` models and
-  their migrations. Removing the queries from `auth.ts` per recipe is gone.
-- **The CMS keeps a copy of the shell**, written by its `pnpm sync` from the dashboard
-  package, with its own `auth.ts`, services and `auth-options.ts`.
-- **Every project records no files** once this is in: `recordsFiles()`, the
-  manifest's `files`, the stored texts of scaffold files and the scaffold-file merge
-  of `cossack upgrade` are removed. The recipe is in `package.json#cossack`.
-  `.cossack/scaffold.json` and `.cossack/base/` remain for `cossack eject` copies and
-  plugins only.
-
-## Order
-
-1. The shell reads `auth-options.ts`; OAuth routes become served pages; RBAC always.
-2. `packages/dashboard`: package, recipe list, `sync.mjs`, development app.
-3. The scaffold mounts the package for ORM `auth`, renders `dashboard.config.ts`
-   and leaves the served paths out.
-4. No project records files; remove the merge of scaffold files.
-5. Docs, `NOTES.md`.
-
-## Done when
-
-- A new `auth`/`dashboard` project has no `src/pages/auth`, `src/pages/dashboard`,
-  `src/dashboard`, `src/services` or `src/auth.ts`, and no `.cossack/`.
-- The generated-app auth suites pass on both runtimes, with OAuth and without
-  credentials.
-- `cossack upgrade` on any project changes dependencies only.
+- Every limit is one conditional write, so it holds for simultaneous requests on every database.
+- A link's token is kept as a hash and spent in one conditional delete.
+- The last administrator and the last network administrator stay. The write itself carries the condition (`services/admin-guard.ts`), with a row lock on PostgreSQL and MySQL.
+- An administrator can grant only permissions they hold.
+- Expired sessions, challenges, attempts and handoffs are deleted by `purgeExpiredInTurn()` after a request, at most once an hour per process and database. It runs inside the request, because the request's ORM closes with it.

@@ -1,29 +1,10 @@
 import { Cossack, Page, State } from '@cossackframework/core';
 import { html, component } from '@cossackframework/renderer';
 
-/**
- * Dynamic SSG Example with generateStaticParams
- *
- * This page demonstrates how to use SSG with dynamic routes.
- * The generateStaticParams function returns the list of parameter
- * combinations to pre-render at build time.
- *
- * Usage:
- *   @Page({
- *     ssg: {
- *       enabled: true,
- *       generateStaticParams: async () => {
- *         return [{ username: 'alice' }, { username: 'bob' }];
- *       }
- *     }
- *   })
- */
 @Page({
   ssg: {
     enabled: true,
     generateStaticParams: async () => {
-      // Example: Generate static pages for predefined users
-      // In a real application, this could fetch from a database
       return [
         { username: 'alice' },
         { username: 'bob' },
@@ -44,7 +25,6 @@ export default class UserProfile extends Cossack {
   }
 
   render() {
-    // Get the username from route params
     const name = this.c.req.param('username') || this.username || 'Guest';
 
     return html`

@@ -90,7 +90,6 @@ describe('Worker-first static assets', () => {
     for (const path of ['/posts', '/posts/42', '/posts/42/photo.png', '/notes', '/notes/7']) {
       expect((await app.request(path, undefined, env)).status).toBe(200);
     }
-    // `/notes` belongs to the sibling index page, which has no policy.
     expect(seen).toEqual(['none', '42', '42', '7']);
   });
 

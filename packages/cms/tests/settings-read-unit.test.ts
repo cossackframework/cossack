@@ -39,7 +39,6 @@ describe('settings read consistency', () => {
         const read = vi.fn().mockRejectedValue(failure);
         const settings = new CmsSettings(database(read), groups);
         await expect(settings.all()).rejects.toBe(failure);
-        // A failed promise must not remain cached.
         read.mockResolvedValue(result(1, [['data.a', '"recovered"']]));
         expect(await settings.get('data.a')).toBe('recovered');
         expect(read).toHaveBeenCalledTimes(2);

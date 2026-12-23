@@ -23,7 +23,6 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
   const coordinator = installedFramework
     ? path.join(installedFramework, installedManifest.exports['./SseDurableObject'].import)
     : fileURLToPath(new URL('../../framework/src/SseDurableObject.ts', import.meta.url));
-  // The encoder is intentionally a private-module regression, not a public API import claim.
   const rpcStream = installedFramework
     ? path.join(path.dirname(coordinator), 'transports/rpc-stream.js')
     : fileURLToPath(new URL('../../framework/src/transports/rpc-stream.ts', import.meta.url));
@@ -94,9 +93,6 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
       },
     };
   `);
-  // Direct legacy execute(callback) calls test response-body cancellation.
-  // The production router supplies a private operation ID and cancellation
-  // callback; the next native case and generated app test that protocol.
   const common = { main, compatibility_date: '2026-06-06', compatibility_flags: ['nodejs_compat'] };
   const options = { root: directory, workers: [
     { config: { ...common, name: 'first', vars: { MARK: 'first' },
@@ -115,15 +111,12 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
     return frames;
   };
 
-  // Uninitialized scopes report no snapshot; initialization is first-write-wins.
   expect(await (await server.fetch('/state')).json()).toBe(null);
   const firstInit = await (await server.fetch(`/initialize?state=${encodeURIComponent('{"count":5}')}`)).json();
   expect(firstInit).toEqual({ state: '{"count":5}', cursor: 0, fresh: true });
   const secondInit = await (await server.fetch(`/initialize?state=${encodeURIComponent('{"count":0}')}`)).json();
   expect(secondInit).toEqual({ state: '{"count":5}', cursor: 0, fresh: false });
 
-  // A native Response can use the RPC MIME type as ordinary user data. Its
-  // reserved marker must win before the coordinator attempts protocol parsing.
   const native = await server.getWorker('first').fetch(new URL('/native-ndjson', url));
   expect(native.headers.get('X-Native')).toBe('kept');
   expect(await native.text()).toBe('first');
@@ -138,20 +131,15 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
   const other = await invoke('second', '/increment?scope=other');
   expect(other.at(-1).value).toBe(1);
 
-  // Ordinary JSON responses pass through the coordinator unchanged; an
-  // explicit publish makes their state authoritative for later actions.
   const published = await (await server.fetch(`/publish?state=${encodeURIComponent('{"count":100}')}`)).json();
   expect(published.cursor).toBeGreaterThan(0);
   expect((await invoke('first')).at(-1).value).toBe(101);
 
-  // Broadcasts append events without replacing the authoritative state.
   await server.fetch('/broadcast?value=hello');
   const updates = await (await server.fetch('/updates')).json();
   expect(JSON.parse(updates.snapshot.state)).toEqual({ count: 101 });
   expect(updates.events.at(-1)).toMatchObject({ event: 'event', data: '{"eventName":"ping","payload":["hello"]}' });
 
-  // A direct legacy caller without an operation ID/cancel bridge cannot
-  // cancel its queued callback. It still runs at most once and does not deadlock.
   const slow = invoke('first', '/slow');
   await new Promise(resolve => setTimeout(resolve, 20));
   const abandoned = new AbortController();
@@ -163,7 +151,6 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
   expect((await slow).at(-1).value).toBe(102);
   expect((await invoke('second')).at(-1).value).toBeGreaterThan(102);
 
-  // Frames without object state fail the stream explicitly and release the slot.
   const invalid = await server.getWorker('first').fetch(new URL('/invalid-state', url));
   expect(invalid.status).toBe(200);
   await expect((async () => { for await (const frame of readRpcStream(invalid)) void frame; })())
@@ -177,9 +164,6 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
   expect(beforeReload).toBeGreaterThanOrEqual(104);
   expect(JSON.parse((await state()).state)).toEqual({ count: beforeReload });
 
-  // Bounded history: after more than MAX_EVENTS publications, an old cursor no
-  // longer has a complete log — updates() reports resync and the subscriber
-  // receives the authoritative snapshot instead of a gap.
   for (let index = 0; index < 140; index++) {
     await server.fetch(`/publish?state=${encodeURIComponent(`{"count":${200 + index}}`)}`);
   }
@@ -190,16 +174,13 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
   const resumedFromStale = await (await server.fetch('/updates?after=100')).json();
   expect(resumedFromStale.resync).toBe(false);
   expect(resumedFromStale.events.length).toBeGreaterThan(0);
-  // The coordinator survives the reload with its SQLite state intact.
   expect((await invoke('second')).at(-1).value).toBe(340);
   const slowHttp = await fetch(new URL('/slow', url));
   const reader = slowHttp.body.getReader();
   expect(new TextDecoder().decode((await reader.read()).value)).toContain('yield');
   await reader.cancel();
-  // The canceled response must release the serialization slot.
   expect((await invoke('first')).at(-1).value).toBeGreaterThan(340);
 
-  // A custom streaming Response holds the same slot and releases it on cancel.
   const custom = await fetch(new URL('/custom', url));
   const customReader = custom.body.getReader();
   expect(new TextDecoder().decode((await customReader.read()).value)).toBe('first');
@@ -313,8 +294,6 @@ it('cancels native queued callbacks and pending guards without releasing another
   expect(await successor).toEqual({ status: 200, body: { id: 'successor' } });
   expect((await status()).aborted).toContain('first');
   expect((await status()).queue).toEqual({ pending: 0, queued: 0, active: false });
-  // The provider deliberately ignores abort. Its late success must never invoke
-  // application work, and progress above occurred before that success.
   await origin.fetch(new URL('/release?id=first', url));
   expect((await status()).invoked).toEqual(['successor']);
   expect((await invoke('/increment', 'queued-0')).status).toBe(200);
@@ -325,7 +304,5 @@ it('cancels native queued callbacks and pending guards without releasing another
   expect((await afterRaw).status).toBe(200);
   void raw.body.cancel().catch(() => {});
   expect((await status()).queue.pending).toBe(0);
-  // Remote producer shutdown is not asserted. The local coordinator releases
-  // ownership even though that producer's cancel hook never resolves.
   await origin.fetch(new URL('/release?id=raw', url));
 }, 60_000);

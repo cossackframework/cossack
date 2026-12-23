@@ -121,7 +121,7 @@ it('coalesces stateless first joins and disposes one idle owner before overlappi
     const first = f.object.fetch(request()); await vi.waitFor(() => expect(inits).toBe(1));
     const second = f.object.fetch(request()); firstInit.release(); await Promise.all([first, second]);
     expect(inits).toBe(1); expect(cleanup).toBe(0); expect(f.peers).toHaveLength(2);
-    f.peers.splice(0); // Simulate the platform's peer list after both sockets retire.
+    f.peers.splice(0);
     const replacement = f.object.fetch(request()); await vi.waitFor(() => expect(inits).toBe(2));
     const overlapping = f.object.fetch(request()); await Promise.resolve(); await Promise.resolve();
     expect(cleanup).toBe(1); expect(f.peers).toHaveLength(0); expect(f.object.componentInstance).toBeUndefined();
@@ -181,27 +181,23 @@ it('runs a fresh create after a concurrent restore instead of adopting the resto
     class Live extends Cossack { @State() count = 0; async init() { inits++; } }
     const f = objectFixture(Live);
     const originalGet = f.state.storage.get.getMockImplementation()!;
-    // The second restore (from another socket's message) parks on the gate.
     f.state.storage.get.mockImplementation(async (key: string | string[]) => { if (Array.isArray(key) && ++gets === 2) await restore.wait; return originalGet(key); });
     const object = f.object as any;
     const ensure = object.ensureComponentInstance.bind(object);
     let other: Promise<unknown> | undefined;
-    // Interleave: right after this join's restore check, another peer's message
-    // starts its own restore before this join reaches its create operation.
     object.ensureComponentInstance = async () => {
         await ensure();
         if (!other) { other = f.object.webSocketMessage(socket() as unknown as WebSocket, '{}'); await vi.waitFor(() => expect(gets).toBe(2)); parked = true; }
     };
     const join = f.object.fetch(new Request('https://fixture.test/global?pathname=/live&params={}', { headers: { 'X-Component-Path': '/src/pages/live/index.ts' } }));
     await vi.waitFor(() => expect(parked).toBe(true));
-    await new Promise(resolve => setTimeout(resolve, 0)); // the join now waits on the pending restore
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(inits).toBe(0);
     restore.release();
     expect((await join).status).toBe(101);
     await other;
     expect(inits).toBe(1); expect(f.peers).toHaveLength(1); expect(f.object.componentInstance).toBeDefined();
 });
-// Cloudflare drops an idle object from memory and keeps its sockets: a new object, no component, the same peers.
 function sleepingPeer(owner?: string) {
     return { ...socket(), deserializeAttachment: () => ({ componentPath: '/src/pages/live/index.ts', scopeKey: 'room', ...(owner ? { owner } : {}),
         request: { url: 'https://fixture.test/ws/owner?pathname=/live&params={}', headers: [], params: { room: 'a' } } }) };

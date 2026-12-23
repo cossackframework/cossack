@@ -55,8 +55,6 @@ describe('HTTP component RPC targeting', () => {
 
         proxyHttpMethods(component, [{ name: 'save' }]);
         await component.__cossack_proxies.get('save')?.();
-        // SPA navigation replaces the window state; the persistent layout's
-        // proxies must follow it.
         initial = { componentRouteId: 'leaf-b', scopeKey: 'scope-b', metadata: { params: { id: '2' } } };
         await component.__cossack_proxies.get('save')?.();
 

@@ -143,7 +143,7 @@ function fieldErrorsFrom(error: unknown): unknown {
   return undefined;
 }
 
-/** A typed, DOM-free form state owner that uses the shared input schema. */
+/** Form state and validation without the DOM. */
 export class FormController<S extends InputSchema<object, object>> {
   private initial: RawInputOf<S>;
   private current: RawInputOf<S>;
@@ -160,7 +160,6 @@ export class FormController<S extends InputSchema<object, object>> {
     this.current = cloneValue(initialValues);
   }
 
-  /** Observe state changes. Dispose the returned subscription with its UI owner. */
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
@@ -240,7 +239,7 @@ export class FormController<S extends InputSchema<object, object>> {
     this.notify();
   }
 
-  /** Copy nested schema/RPC field errors into the form's dot-path error map. */
+  /** Show the field errors of a failed server call. Returns false for other errors. */
   applyServerError(error: unknown): boolean {
     const fieldErrors = fieldErrorsFrom(error);
     const flattened = flattenServerErrors(fieldErrors);
@@ -261,8 +260,6 @@ export class FormController<S extends InputSchema<object, object>> {
       if (revision !== this.revision) return { valid: false, stale: true };
       this.errorState = Object.create(null);
       this.notify();
-      // S retains the concrete parse result, but TypeScript resolves the method
-      // through its object constraint inside this generic class.
       return { valid: true, stale: false, data: data as InputOf<S> };
     } catch (error) {
       if (revision !== this.revision || controller.signal.aborted) return { valid: false, stale: true };

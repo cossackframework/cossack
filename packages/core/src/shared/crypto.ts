@@ -1,16 +1,3 @@
-// src/shared/crypto.ts
-//
-// Generalized HMAC sign/verify helpers shared by features that need to carry a
-// tamper-proof payload through an untrusted channel (a cookie, a query string).
-// Today: OAuth state/PKCE round-trip + flash-data cookies.
-//
-// Uses the Web Crypto API (`crypto.subtle`), available on both Cloudflare
-// Workers and Node.js >= 20. Format: `base64url(payload).base64url(hmac)`.
-// Tampering with either segment fails verification.
-
-/**
- * Base64url-encode a byte buffer without padding (RFC 7636 / RFC 4648 §5).
- */
 export function base64url(bytes: ArrayBuffer | Uint8Array): string {
     const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     let binary = '';
@@ -20,17 +7,11 @@ export function base64url(bytes: ArrayBuffer | Uint8Array): string {
     return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-/**
- * Constant-time string comparison. Defends against timing attacks on signed
- * values. Iterates the full length every time; safe even for unequal-length
- * inputs (returns false without leaking length info).
- */
 export function constantTimeEqual(a: string, b: string): boolean {
     const encoder = new TextEncoder();
     const aBytes = encoder.encode(a);
     const bBytes = encoder.encode(b);
 
-    // Match length first; the loop below still runs to keep timing uniform.
     let match = aBytes.byteLength === bBytes.byteLength ? 1 : 0;
     const len = Math.max(aBytes.byteLength, bBytes.byteLength);
     for (let i = 0; i < len; i++) {
@@ -41,9 +22,6 @@ export function constantTimeEqual(a: string, b: string): boolean {
     return match === 1;
 }
 
-/**
- * HMAC-SHA256 sign a message with a secret, returning a base64url signature.
- */
 async function hmac(message: string, secret: string): Promise<string> {
     const key = await crypto.subtle.importKey(
         'raw',
@@ -56,11 +34,6 @@ async function hmac(message: string, secret: string): Promise<string> {
     return base64url(new Uint8Array(sig));
 }
 
-/**
- * Serialize + sign an arbitrary JSON-serializable payload.
- * Format: `base64url(payload).base64url(hmac)`. Tampering with either segment
- * fails verification.
- */
 export async function signValue<T>(payload: T, secret: string): Promise<string> {
     const json = JSON.stringify(payload);
     const encoded = base64url(new TextEncoder().encode(json));
@@ -68,11 +41,6 @@ export async function signValue<T>(payload: T, secret: string): Promise<string> 
     return `${encoded}.${sig}`;
 }
 
-/**
- * Verify the signature and decode the payload. Returns `null` on any failure
- * (bad format, signature mismatch, invalid JSON). The payload is returned
- * untyped — the caller casts to the expected shape (typed `verifyValue<T>`).
- */
 export async function verifyValue<T>(token: string, secret: string): Promise<T | null> {
     const dot = token.lastIndexOf('.');
     if (dot <= 0) return null;
@@ -93,10 +61,6 @@ export async function verifyValue<T>(token: string, secret: string): Promise<T |
     }
 }
 
-/**
- * Generate a high-entropy random token (base64url, no padding). Used for
- * session IDs and OAuth state nonces. `bytes` defaults to 32 (256 bits).
- */
 export function generateToken(bytes = 32): string {
     const buf = new Uint8Array(bytes);
     crypto.getRandomValues(buf);

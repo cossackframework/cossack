@@ -1,16 +1,13 @@
-/** Redirects: their shape and validation. Client-safe; the host stores and matches them. */
 export const REDIRECT_STATUSES = Object.freeze([301, 302, 307, 308, 410] as const);
 export type RedirectStatus = (typeof REDIRECT_STATUSES)[number];
 
 export interface Redirect {
     readonly id: string;
-    /** A path, or a prefix ending in `/*`. */
     readonly source: string;
-    /** A path or an absolute URL; a prefix target can end in `/*` to keep the rest. Empty for 410. */
+    /** A target that ends in `/*` keeps the rest of the path. Empty for 410. */
     readonly target: string;
     readonly status: RedirectStatus;
     readonly prefix: boolean;
-    /** Recorded by the host when a URL changed, or made by a person. */
     readonly kind: 'auto' | 'manual';
     readonly note: string;
     readonly hits: number;
@@ -26,18 +23,15 @@ export interface RedirectInput {
     readonly note?: string;
 }
 
-/** A path a redirect can start from. */
 export const REDIRECT_PATH = /^\/[^\s?#]{0,499}$/;
 const PATH = REDIRECT_PATH;
 const URL_TARGET = /^https?:\/\/[^\s]{1,2000}$/;
 
-/** A request path without its trailing slash, as sources are stored. */
 export function redirectPath(path: string): string {
     const clean = path.split(/[?#]/)[0]!;
     return clean.length > 1 ? clean.replace(/\/+$/, '') : clean;
 }
 
-/** Problems with a redirect; empty when valid. */
 export function redirectProblems(input: RedirectInput): string[] {
     const problems: string[] = [];
     const status = input.status ?? 301;

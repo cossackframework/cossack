@@ -1,7 +1,3 @@
-/**
- * Shareable preview links for unpublished entries. A link carries a random token; the table
- * keeps only its SHA-256, the entry and an expiry, so a database read cannot preview anything.
- */
 import type { RomeDB } from '@cossackframework/romedb';
 import { sha256Hex, randomToken } from './tokens';
 
@@ -22,7 +18,6 @@ export class CmsPreviews {
         this.#now = options.now ?? Date.now;
     }
 
-    /** A new link to the entry. Callers check that the principal may edit it. */
     async create(resource: string, recordId: string, createdBy: string | null, ttlMs = 7 * 24 * 60 * 60 * 1000): Promise<PreviewLink> {
         const token = randomToken(32);
         const now = this.#now();
@@ -33,7 +28,6 @@ export class CmsPreviews {
         return { token, expiresAt: now + ttlMs };
     }
 
-    /** The entry a token opens, while it has not expired. */
     async verify(token: string): Promise<{ resource: string; recordId: string; expiresAt: number } | null> {
         if (typeof token !== 'string' || !TOKEN.test(token)) return null;
         const result = await this.#db.read([{ rql: 'SELECT resource, record_id, expires_at FROM cms_preview_tokens WHERE id = $id', params: { $id: await sha256Hex(token) } }]);
@@ -42,14 +36,12 @@ export class CmsPreviews {
         return { resource: row[0] as string, recordId: row[1] as string, expiresAt: Number(row[2] as bigint) };
     }
 
-    /** Links of an entry that have not expired. */
     async count(resource: string, recordId: string): Promise<number> {
         const result = await this.#db.read([{ rql: 'SELECT count(*) FROM cms_preview_tokens WHERE resource = $resource AND record_id = $record AND expires_at > $now',
             params: { $resource: resource, $record: recordId, $now: this.#now() } }]);
         return Number(result.results[0]!.rows[0]![0] as bigint);
     }
 
-    /** Revoke every link of an entry. */
     async revoke(resource: string, recordId: string): Promise<void> {
         await this.#db.write([{ rql: 'DELETE FROM cms_preview_tokens WHERE resource = $resource AND record_id = $record', params: { $resource: resource, $record: recordId } }], WRITE);
     }

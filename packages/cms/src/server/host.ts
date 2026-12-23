@@ -1,7 +1,3 @@
-/**
- * The CMS host: resource registry, repositories, plugin hooks and commands, schema and
- * grant activation, outbox, users and stores, all over one RomeDB binding.
- */
 import type { UpdatesOptions } from '../updates';
 import { createHookRegistry, type ActionHandler, type ActionPoint, type ActionReport, type ExtensionPoint, type FilterContext, type FilterHandler, type FilterPoint, type HookRegistry, type InvokeOptions } from '@cossackframework/core/hooks';
 import type { StorageProvider } from '@cossackframework/core/storage';
@@ -83,18 +79,14 @@ import { sha256Hex } from './tokens';
 import type { SiteSettings } from '../settings';
 import { getClientIp, uuidv7 } from '@cossackframework/core';
 
-/** Structural plugin registration, as `@cossackframework/framework/plugins` provides it. */
 export interface PluginRegistrationLike {
     readonly name: string;
     readonly version: string;
     readonly manifest?: { readonly [field: string]: unknown };
     readonly module?: { readonly [name: string]: unknown } | null;
     readonly ui?: { readonly [name: string]: unknown } | null;
-    /** The plugin's `templates/*.ts` modules by file stem; a theme's templates. */
     readonly templates?: { readonly [stem: string]: { readonly [name: string]: unknown } };
-    /** URLs of the plugin's images by path, such as `assets/logo.png`. */
     readonly assets?: { readonly [path: string]: string };
-    /** Where the server code runs, when the application isolates plugins: see `@cossackframework/framework/plugins`. */
     readonly isolation?: {
         readonly mode: 'isolated' | 'app';
         readonly reason?: string;
@@ -106,14 +98,9 @@ export interface PluginRegistrationLike {
 
 export type { CmsModule };
 
-/** The internal resource that stores the field values of users (`specs/cms-field-values.md`). */
 export const USER_FIELDS = 'cms/user_fields';
 
-/**
- * The internal resource that stores the field values of a taxonomy's terms. It exists while
- * groups are attached to the taxonomy. A taxonomy's name may have capitals and be longer
- * than a resource's, so such a name is shortened and told apart by a hash.
- */
+/** Taxonomy names can be too long for a resource name, so those get a hash. */
 export function termFieldsId(taxonomy: string): string {
     if (/^[a-z][a-z0-9]{0,37}$/.test(taxonomy)) return `cms/tf_${taxonomy}`;
     let hash = 0x811c9dc5;
@@ -122,134 +109,76 @@ export function termFieldsId(taxonomy: string): string {
 }
 
 export interface CmsOptions {
-    /** The site's database. */
     readonly db: RomeDB;
-    /**
-     * Who keeps accounts, roles and sign-in: the application, on the dashboard package
-     * (`specs/cms-on-dashboard.md`). With it, `users` reads and writes people through this port
-     * and keeps only author slugs and field values. Without it, the CMS's own account tables are used.
-     */
     readonly people?: PeoplePort;
-    /** The site runs in development: webhooks may use plain HTTP and go to this machine or a private network. */
+    /** Webhooks may use plain HTTP and private networks. Use it only in development. */
     readonly localWebhooks?: boolean;
-    /**
-     * The `fetch` webhook deliveries and pings use, default `fetch`. On Node pass `publicOnlyFetch`
-     * from `@cossackframework/cms/node` (unless `localWebhooks`), which refuses names that resolve
-     * to this machine or a private network; Workers' own `fetch` cannot reach them.
-     */
+    /** On Node, pass `publicOnlyFetch` from `@cossackframework/cms/node`. */
     readonly webhookFetch?: typeof globalThis.fetch;
-    /**
-     * The network database: accounts and what signs them in (second factors, reset tokens,
-     * application passwords, the main site's sessions). It is the main site's database; default `db`.
-     */
+    /** The database of the main site. The default is `db`. */
     readonly network?: RomeDB;
-    /**
-     * Announce a new or resolved note (its webhooks and emails). It runs from the outbox job the
-     * note's write queued, so a note that was saved is announced even after a crash.
-     */
     readonly announceNote?: (host: CmsHost, event: NoteAnnouncedEvent) => Promise<void>;
-    /** This site's ID in the network; default `main`. */
     readonly site?: string;
-    /** Application resources; owner defaults to `app`. */
     readonly resources?: readonly ResourceDeclaration[];
     readonly modules?: readonly CmsModule[];
-    /** Rendered plugins from the static registry. */
     readonly plugins?: readonly PluginRegistrationLike[];
     readonly hooks?: HookRegistry;
     readonly now?: () => number;
     readonly workLimits?: { readonly read?: WorkLimits; readonly write?: WorkLimits };
-    /** How long schema and grant activation stays cached. Default 30 seconds. */
+    /** Milliseconds. The default is 30 seconds. */
     readonly activationTtlMs?: number;
     readonly outbox?: OutboxOptions;
-    /** Network access for plugins, checked against granted hosts. Default `globalThis.fetch`. */
     readonly fetch?: typeof globalThis.fetch;
-    /**
-     * Runs isolated plugins' server code in Workers of their own (`workerLoaderRunner` on
-     * Cloudflare). Without it an isolated plugin cannot run, and stays inactive with that reason.
-     */
+    /** Without it, isolated plugins stay inactive. */
     readonly runner?: PluginRunner | null;
-    /** The site's public origin, such as `https://example.com` (`APP_URL`), for IndexNow pings. */
     readonly siteUrl?: string | (() => string | undefined);
-    /** The caches in front of the site that changes purge: the Cloudflare purger, or another CDN's. Plugins add theirs as `cms.cache.purge` handlers. */
     readonly purgers?: readonly CachePurger[];
-    /** Object storage for media: R2 on Workers, S3 or a local directory on Node. Without it, `files` is null. */
+    /** Without it, `files` is null. */
     readonly storage?: StorageProvider;
     readonly files?: FileServiceOptions;
-    /** Makes resized image variants: the Images binding on Workers, sharp on Node. */
     readonly images?: ImageTransformer;
-    /** Taxonomies beyond those of the modules. */
     readonly taxonomies?: readonly TaxonomyDeclaration[];
-    /** Block types beyond those of the modules and plugins. */
     readonly blocks?: readonly BlockDeclaration[];
-    /** Settings groups beyond General, Media and those of the modules. */
     readonly settings?: readonly SettingsGroup[];
-    /**
-     * First path segments the application routes itself, which entries at the site root
-     * cannot take as slugs. Default: api, auth, dashboard, feed, media, preview and search.
-     */
+    /** First path segments that entries at the site root cannot use as slugs. */
     readonly reservedPaths?: readonly string[];
-    /** How long a theme loader may run before the page renders without its data. Default 1500 ms. */
+    /** Milliseconds. The default is 1500. */
     readonly themeLoaderTimeoutMs?: number;
-    /** The largest JSON a theme loader may return, in characters. Default 65536. */
+    /** Characters of JSON. The default is 65536. */
     readonly themeDataLimit?: number;
-    /**
-     * Sends the site's emails: Cloudflare's `EMAIL` binding, the Node adapter's SMTP sender, or
-     * any `{ send(message) }` taking `{ to, from, subject, text, html, replyTo? }`. The host lays
-     * each message out as HTML (Settings → Email) and runs `cms.mail.before-send` first. Without
-     * it no email is sent.
-     */
+    /** Without it, no email is sent. */
     readonly mail?: MailTransport;
-    /** The sender of the site's emails. Default `no-reply@example.com`. */
     readonly mailFrom?: string;
-    /**
-     * OAuth providers the sign-in page offers (`github`, `google`, `gitlab`, `facebook`,
-     * `microsoft`). Each reads `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET`, and
-     * `OAUTH_SECRET` signs the state. Default: none.
-     */
+    /** Each provider reads `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET`. */
     readonly oauth?: readonly string[];
-    /** Bindings plugins name in `permissions.secrets`, read when a granted plugin asks (`context.secrets.get`). Default: none. */
+    /** Reads a binding that a plugin names in `permissions.secrets`. */
     readonly secrets?: (name: string) => string | undefined;
-    /** The application's bindings, for a plugin granted unrestricted access (`context.unrestricted()`). Default: none. */
     readonly env?: Readonly<Record<string, unknown>>;
-    /** The AI provider for the editor's assistant and plugins with `ai`; none without it. */
     readonly ai?: AiProvider;
-    /** The payments provider for plugins with `payments`; its webhooks come through `receivePayment()`. */
     readonly payments?: PaymentsProvider;
 }
 
-/** The site's languages: the others under `/<code>/`, and the default one too when `prefixDefault`. */
 export interface SiteLanguages {
     readonly default: string;
     readonly others: readonly string[];
     readonly all: readonly string[];
-    /** More than one language. */
     readonly multilingual: boolean;
-    /** Settings → Languages → Language in URLs is *Every language*: the default's pages are under `/<code>/` too. */
     readonly prefixDefault: boolean;
 }
 
-/** A theme from a rendered plugin. */
 export interface ThemeInfo {
-    /** The plugin's name. */
     readonly name: string;
     readonly version: string;
     readonly label: string;
     readonly description: string;
-    /** From the plugin's manifest; null when it names none. */
     readonly author: PluginAuthorView | null;
     readonly locations: readonly { readonly name: string; readonly label: string }[];
-    /** Its widget areas, its parent's first, each with the blocks shown until the site saves its own. */
     readonly areas: readonly { readonly name: string; readonly label: string; readonly defaults: readonly Block[] }[];
-    /** The theme it extends, or null. */
     readonly parent: string | null;
-    /** Image URLs from the plugin's assets, or null for the default artwork. */
     readonly logo: string | null;
     readonly cover: string | null;
-    /** The settings group of its options (its parent's and its own), named after the plugin, or null. */
     readonly options: SettingsGroup | null;
-    /** Its presets over its parent's, slug by slug; `resolvePresets` adds the defaults and the site's changes. */
     readonly presets: ThemePresets;
-    /** Why the theme cannot be used; empty when it can. */
     readonly problems: readonly string[];
 }
 
@@ -260,125 +189,76 @@ export interface CommandContext {
 
 export type CommandHandler = (input: { readonly [name: string]: string | number | boolean }, context: CommandContext) => unknown | Promise<unknown>;
 
-/** What a plugin's `server.ts` `register()` receives. Everything is limited to the manifest and its grant. */
 export interface PluginContext {
     readonly name: string;
     readonly version: string;
-    /** Resource IDs the plugin declares. */
     readonly resources: readonly string[];
     readonly hooks: {
-        /** Handle a point the manifest lists in `hooks`: the CMS's own or one another plugin provides. */
         addAction<P>(point: ActionPoint<P>, handler: ActionHandler<P>, options?: { priority?: number }): void;
         addFilter<V, I>(point: FilterPoint<V, I>, handler: FilterHandler<V, I>, options?: { priority?: number }): void;
-        /**
-         * A point by name: one the manifest lists in `hooks` or `provides`, as the host built it
-         * from its provider's declaration. Cast it to the payload types the provider documents.
-         */
         point<P>(name: string, kind: 'action'): ActionPoint<P>;
         point<V, I = undefined>(name: string, kind: 'filter'): FilterPoint<V, I>;
-        /** Run the handlers of a point the plugin provides. Nothing runs while the plugin is inactive. */
+        /** Nothing runs while the plugin is inactive. */
         doAction<P>(point: ActionPoint<P>, payload: P, options?: InvokeOptions): Promise<ActionReport>;
         applyFilters<V, I>(point: FilterPoint<V, I>, value: V, input: I, options?: InvokeOptions): Promise<V>;
     };
-    /** Handlers for the manifest's commands: `cossack <plugin>:<command>`. */
+    /** Runs with `cossack <plugin>:<command>`. */
     readonly commands: { add(name: string, handler: CommandHandler): void };
-    /** Data access limited to the plugin's own resources and its granted ones. */
     readonly cms: PluginCms;
-    /** Own declared settings, with defaults. Reads require the plugin to be active. */
     readonly settings: {
         get(name: string): Promise<unknown>;
         all(): Promise<Readonly<Record<string, unknown>>>;
     };
-    /** `fetch` limited to the manifest's granted network hosts. */
     readonly fetch: typeof globalThis.fetch;
-    /** Library files the plugin owns; needs `permissions.files`. */
     readonly files: PluginFiles;
-    /** Email from the site's sender; needs `permissions.mail`. */
     readonly mail: PluginMail;
-    /** Handlers for jobs queued later and for the manifest's `schedules`; needs `permissions.jobs`. */
     readonly jobs: PluginJobs;
-    /** The site's members; needs `permissions.users`. */
     readonly users: PluginUsers;
-    /** A namespace in the site's cache; needs `permissions.cache`. */
     readonly cache: PluginCache;
-    /** The bindings named in `permissions.secrets`. */
     readonly secrets: PluginSecrets;
-    /** The application's AI provider; needs `permissions.ai`. */
     readonly ai: PluginAi;
-    /** Checkouts with the application's payments provider; needs `permissions.payments`. */
     readonly payments: PluginPayments;
-    /**
-     * Everything, with no limits: needs `permissions.unrestricted`, and is refused until the
-     * plugin is active and a network admin has granted it. The grant also lifts the limits of
-     * the members above.
-     */
+    /** Needs `permissions.unrestricted` and a grant from a network admin. */
     readonly unrestricted: () => Promise<PluginUnrestricted>;
 }
 
-/** What `context.unrestricted()` gives a plugin. Nothing here checks anything. */
+/** Nothing here checks permissions. */
 export interface PluginUnrestricted {
-    /** The site's database with no access rules: `read` and `write` take RomeQL statements. */
     readonly db: RomeDB;
-    /** The whole host: repositories, accounts, settings, files and the outbox. */
     readonly host: CmsHost;
-    /** Every binding and secret of the application, including what reaches other sites' databases. */
     readonly env: Readonly<Record<string, unknown>>;
 }
 
 export interface PluginCms {
     resource(id: string): PluginResource;
-    /**
-     * Writes that commit together or not at all, under guards that count other records in the
-     * same request (`CmsHost.batch`). Each write needs what it would alone; each guard's resource,
-     * the plugin's own or one it may read.
-     */
     batch(writes: readonly BatchWrite[], context: OperationContext & { readonly guards?: readonly BatchGuard[] }): Promise<(RecordShape | null)[]>;
 }
 
-/**
- * What every theme loader receives, as one object it destructures:
- * `({ entry, cms, principal }) => ...`. Reads go through the plugin's grants as the visitor.
- */
 export interface ThemeLoaderContext {
-    /** The theme plugin's repositories: its own resources and its granted ones. */
     readonly cms: PluginCms;
-    /** The visitor; pass it to every read, such as `cms.resource(id).list(query, { principal })`. */
     readonly principal: Principal;
-    /** Aborts when the loader runs out of time. */
     readonly signal: AbortSignal;
-    /** The active theme's option values. */
     readonly options: { readonly [name: string]: unknown };
-    /** The page's language. */
     readonly locale: string;
-    /** The loader's key, such as `entry-projects`. */
     readonly template: string;
 }
 
-/** The `layout` loader's context: the site, as the layout template gets it. */
 export interface LayoutLoaderContext extends ThemeLoaderContext {
     readonly site: SiteView;
 }
-/** An entry loader's context (`entry`, `entry-<collection>`, a chosen `entry-*`). */
 export interface EntryLoaderContext extends ThemeLoaderContext {
     readonly entry: EntryView;
 }
-/** A list loader's context (`archive`, `home`, `search`, `term`, `author`, `not-found`). */
 export interface ArchiveLoaderContext extends ThemeLoaderContext {
     readonly view: ArchiveView;
 }
-/** What a loader reads: the layout's site, the page's entry or the page's list. */
 export type ThemeLoaderInput = { readonly site: SiteView } | { readonly entry: EntryView } | { readonly view: ArchiveView };
 
-/**
- * A theme loader, exported from the theme's `server.ts` as `loaders[<template>]`, with the key
- * its template gets: `layout` the `site`, entry loaders the `entry`, list loaders the `view`. It
- * returns plain JSON, which templates read as `helpers.data`.
- */
+/** Returns plain JSON, which templates read as `helpers.data`. */
 export type ThemeLoader = { bivarianceHack(context: LayoutLoaderContext | EntryLoaderContext | ArchiveLoaderContext): unknown }['bivarianceHack'];
 export type ThemeLoaders = { readonly [template: string]: ThemeLoader };
 
 export type PluginResource = Pick<ResourceRepository, 'get' | 'list' | 'count' | 'search' | 'create' | 'update' | 'delete'> & {
-    /** Throws unless the plugin may do this on the resource: its own, or requested and granted. */
     checkGrant(action: ResourceAction): Promise<void>;
 };
 
@@ -386,29 +266,17 @@ export interface PluginStatus {
     readonly name: string;
     readonly version: string;
     readonly description: string;
-    /** From the manifest; null when it names none. */
     readonly author: PluginAuthorView | null;
-    /** Image URLs from the plugin's assets, or null for the default artwork. */
     readonly logo: string | null;
     readonly cover: string | null;
-    /** Only a theme: nothing to grant, managed under Appearance. */
     readonly themeOnly: boolean;
-    /** Asks for unrestricted access: the dashboard warns, and granting it takes a separate yes. */
     readonly unrestricted: boolean;
-    /**
-     * Where its server code runs: `isolated` in a Worker of its own, where its permissions are
-     * enforced, or `app`, where the build's checks are all that holds it (specs/cms-plugin-isolation.md).
-     */
     readonly runtime: 'isolated' | 'app';
-    /** Why it runs in the application, when the build said. */
     readonly runtimeReason?: string;
     readonly active: boolean;
     readonly reason?: string;
-    /** Grants the manifest requests that are not granted yet. */
     readonly missing: readonly string[];
-    /** Everything the manifest requests, for a network admin's approval. */
     readonly requests: readonly string[];
-    /** What the network decides: active on every site, the site's choice, or hidden. */
     readonly network: NetworkPluginState;
 }
 
@@ -417,10 +285,8 @@ export interface ActivationStatus {
     readonly plugins: readonly PluginStatus[];
 }
 
-/** How long an isolated command or job may run; hooks keep their point's deadline. */
 const ISOLATED_WORK_MS = 60_000;
 
-/** The bundle of a plugin the build isolated, or null when its server code runs in the application. */
 function isolatedCode(registration: PluginRegistrationLike): IsolatedPluginCode | null {
     const isolation = registration.isolation;
     return isolation?.mode === 'isolated' && typeof isolation.code === 'string' && typeof isolation.hash === 'string'
@@ -439,109 +305,69 @@ interface HostedPlugin {
 interface Activation {
     readonly hashes: ReadonlyMap<string, string>;
     readonly grants: ReadonlyMap<string, ReadonlySet<string>>;
-    /** Host schema versions in the ledger; empty before setup. */
     readonly hostVersions: ReadonlySet<number>;
-    /** The network's plugin and theme states. */
     readonly policy: NetworkPolicy;
 }
 
-/** Every plugin needs this grant; disabling a plugin removes it with the others. */
 export const PLUGIN_ENABLED = 'plugin:enabled';
-
-/** Where an account and what signs it in live: the site's own database, or the network's. */
 
 export class CmsHost {
     readonly db: RomeDB;
-    /** The network database; the same as `db` on the main site. */
     readonly network: RomeDB;
-    /** This site's ID in the network: `main`, or the registry ID. */
     readonly site: string;
     readonly hooks: HookRegistry;
-    /** The field group values of users: one document per member. */
     readonly userFields: FieldValues;
-    /** This site's members and roles. */
     readonly users: CmsUsers;
     readonly outbox: Outbox;
     readonly taxonomies: CmsTaxonomies;
     readonly settings: CmsSettings;
     readonly menus: CmsMenus;
-    /** Widget areas of themes: block lists edited under Appearance → Widgets. */
     readonly areas: CmsAreas;
-    /** Field groups: meta boxes attached to collections, taxonomies, users and menu items. */
     readonly fieldGroups: CmsFieldGroups;
     readonly previews: CmsPreviews;
     readonly autosaves: CmsAutosaves;
-    /** Shared drafts of entries edited together, one per entry. */
     readonly drafts: CmsDrafts;
-    /** Editors' review notes on entries, fields, blocks and passages. */
     readonly notes: CmsNotes;
     readonly redirects: CmsRedirects;
     readonly webhooks: CmsWebhooks;
     readonly indexnow: CmsIndexNow;
-    /** Purges of the caches in front of the site, queued by changes and sent from the outbox. */
     readonly purge: CmsPurge;
-    /** The site's search index over what visitors may read, kept with each entry write. */
     readonly siteSearch: SiteSearch;
     readonly traffic: CmsTraffic;
     readonly comments: CmsComments;
-    /** Forms' submissions: taking them, notifications, and handling them in the dashboard. */
     readonly forms: CmsForms;
-    /**
-     * Sends email as the site, when the application gave a transport (`createCMS({ mail })`);
-     * null skips every email. Each message gets the HTML layout and `cms.mail.before-send`; say
-     * what it is with `kind`.
-     */
     readonly mail: CmsMailer | null;
-    /** The sender of the emails the CMS sends. */
     readonly mailFrom: string;
-    /** The OAuth providers the sign-in page offers. */
     readonly oauth: readonly string[];
-    /** Plugin schedules: `tick()` from maintenance queues the due occurrences as jobs. */
     readonly schedules: CmsSchedules;
-    /** The audit trail of writes, for Tools → Activity. */
     readonly audit: CmsAudit;
-    /** The application's AI provider, or null. */
     readonly ai: AiProvider | null;
-    /** The application's payments provider, or null. */
     readonly payments: PaymentsProvider | null;
-    /** Automations: emails and webhooks run from the site's events (Tools → Automations). */
     readonly automations: CmsAutomations;
     readonly #secrets: (name: string) => string | undefined;
     readonly #env: Readonly<Record<string, unknown>>;
-    /** Counted attempts for the CMS's own limits: forms, comments, suggestions, site registrations. */
     readonly attempts: CmsAttempts;
-    /** Media files, when the host has object storage. */
     readonly files: FileService | null;
-    /** A cache shared by every isolate, on RomeDB: values slow to compute, such as the library's summary. */
     readonly cache: CmsCache;
     readonly readLimits: WorkLimits;
     readonly writeLimits: WorkLimits;
-    /** Increments on every committed mutation, so request middleware can schedule delivery. */
     outboxWrites = 0;
-    /** Code-declared resources: modules, the application and plugins. */
     readonly #static = new Map<string, Resource>();
-    /** Static resources and the current collections. */
-    /** Who keeps accounts, roles and sign-in: the application's port, or people kept in memory without one. */
     readonly people: PeoplePort;
     #resources = new Map<string, Resource>();
-    /** The stores of terms' field values, by taxonomy. */
     readonly #termFields = new Map<string, FieldValues>();
     readonly #repositories = new Map<string, ResourceRepository>();
     readonly #plugins = new Map<string, HostedPlugin>();
     readonly #runner: PluginRunner | null;
-    /** Isolated plugins: the context the bridge serves, and the bundle the runner loads. */
     readonly #isolated = new Map<string, { readonly context: PluginContext; readonly code: IsolatedPluginCode }>();
-    /** Extension points plugins provide, by name, built from their manifests. */
     readonly #pluginPoints = new Map<string, { readonly point: ExtensionPoint; readonly plugin: string }>();
     readonly #builtinCollections = new Map<string, CollectionDefinition>();
     readonly #builtinTaxonomies = new Map<string, TaxonomyDeclaration>();
     #collections = new Map<string, CollectionDefinition>();
-    /** Stored field groups, as last loaded; `#apply` merges their fields into the targets. */
     #groups: readonly FieldGroup[] = [];
     #taxonomies = new Map<string, TaxonomyDeclaration>();
     readonly #blocks = new Map<string, BlockDeclaration & { readonly plugin?: string }>();
     readonly #themes = new Map<string, ThemeInfo>();
-    /** Plugins that are active, as of the last `ready()` or grant: their collections are on the site. */
     #activePlugins = new Set<string>();
     readonly #reservedPaths: ReadonlySet<string>;
     readonly #now: () => number;
@@ -550,7 +376,6 @@ export class CmsHost {
     readonly #loaderTimeout: number;
     readonly #dataLimit: number;
     #activation: { at: number; state: Promise<Activation> } | undefined;
-    /** The active theme's field groups are being stored: `#refreshPlugins` runs again meanwhile and must not start over. */
     #seedingTheme = false;
     #definitions: { at: number; state: Promise<void> } | undefined;
     #upgrading: Promise<void> | undefined;
@@ -572,7 +397,6 @@ export class CmsHost {
         const modules = options.modules ?? [];
         for (const module of modules) for (const declaration of module.resources) this.#register(resolveResource(declaration, module.owner));
         for (const declaration of options.resources ?? []) this.#register(resolveResource(declaration, declaration.owner ?? 'app'));
-        // Membership rules name resources of the same owner; a plugin's are checked with its manifest.
         for (const resource of this.#static.values()) {
             const problems = memberRuleProblems(resource, resource.owner, id => this.#static.get(id));
             if (problems.length) throw new ResourceDeclarationError(resource.id, problems);
@@ -590,7 +414,6 @@ export class CmsHost {
             if (problems.length || this.#builtinCollections.has(definition.name)) throw new Error(`Collection ${definition.name}: ${problems.join(' ') || 'declared twice.'}`);
             this.#builtinCollections.set(definition.name, Object.freeze({ ...definition, builtin: true }));
         }
-        // Plugin collections are built in, tagged with the plugin; a name another declares makes the plugin invalid.
         for (const plugin of [...this.#plugins.values()]) {
             if (plugin.problems.length) continue;
             const taken = (plugin.manifest.collections ?? []).filter(definition => this.#builtinCollections.has(definition.name)).map(definition => `Collection ${definition.name} is already declared.`);
@@ -607,14 +430,12 @@ export class CmsHost {
         this.#apply(new Map(), new Map());
         this.fieldGroups = new CmsFieldGroups(this.db, { now: this.#now });
         const added = this.network !== this.db;
-        // A user's field values are a document beside the member row, in the storage of an internal resource (specs/cms-field-values.md).
         this.userFields = new FieldValues(this.db, {
             resource: () => this.#resources.get(USER_FIELDS)!,
             storageOf: id => this.resourceById(id).storage,
             media: values => this.#valuesMedia(this.#resources.get(USER_FIELDS)!.fields, values),
             now: this.#now,
         });
-        // Accounts, roles and sign-in are the application's (the dashboard package's in a CMS project). Without a port the host keeps people in memory: for tests, and for trying the CMS alone.
         this.people = options.people ?? memoryPeople({ now: this.#now });
         this.users = new CmsUsers(this.db, { people: this.people, now: this.#now, fields: this.userFields, checkMeta: (meta, previous, principal) => this.#checkMeta({ kind: 'users' }, meta, previous, principal) });
         this.redirects = new CmsRedirects(this.db, { now: this.#now, changed: () => this.#purgeSite('redirects') });
@@ -629,45 +450,32 @@ export class CmsHost {
         this.forms = new CmsForms(this, { ...(mail ? { mail: { send: message => mail.send({ ...message, kind: 'form' }) } } : {}), mailFrom: this.mailFrom });
         this.attempts = new CmsAttempts(this.db, { now: this.#now });
         this.siteSearch = new SiteSearch(this);
-        // Rebuilds of the site's search index run from the outbox, a round of entries at a time.
         this.hooks.addAction(searchRebuild, (event, context) => this.siteSearch.step(event, context.signal ? { signal: context.signal } : {}), { plugin: 'cms-search' });
-        // Entry events become webhook deliveries; the outbox retries this until they are queued.
         this.hooks.addAction(afterCommit, event => this.#queueWebhooks(event), { plugin: 'cms' });
-        // Published, changed and unpublished entries are pinged to IndexNow; a failed ping retries with the outbox.
         this.hooks.addAction(afterCommit, event => this.#pingIndexNow(event), { plugin: 'cms' });
-        // A changed page is purged from the caches in front of the site; the purge itself runs from the outbox too. Its own owner, so a retry of another handler does not queue it twice.
+        // It has its own owner name, so a retry of another handler does not queue the purge twice.
         this.hooks.addAction(afterCommit, event => this.#queuePurge(event), { plugin: 'cms-cache' });
-        // Automations run from the same events, under their own name, so their retries are theirs alone.
         this.hooks.addAction(afterCommit, event => this.#automate(event), { plugin: 'cms-automations' });
         this.hooks.addAction(formSubmitted, async event => { await this.automations.run('form.submitted', { form: event.form.slug, formTitle: event.form.title, submission: event.submission.id, values: event.submission.values, origin: event.origin ?? '' }, await this.#automationScopes(), event.eventId); }, { plugin: 'cms-automations' });
         this.hooks.addAction(paymentEvent, async event => { if (paymentCompleted(event)) await this.automations.run('payment.completed', { ...event, customerEmail: event.customerEmail ?? '', reference: event.reference ?? '', amount: event.amount ?? '', currency: event.currency ?? '' }, await this.#automationScopes(), event.eventId); }, { plugin: 'cms-automations' });
-        // A completed payment goes to the webhooks that take every collection's events.
         this.hooks.addAction(paymentEvent, async event => {
             if (!paymentCompleted(event)) return;
             if (!(await this.webhooks.wants(['payment.completed'], ''))) return;
             const { object: _object, ...payment } = event;
             await this.webhooks.enqueue({ event: 'payment.completed', eventId: `${event.eventId}:payment.completed`, at: this.#now(), collection: '', payment });
         }, { plugin: 'cms' });
-        // A deleted entry takes its comments along; under its own name, so its retries are its alone.
-        // Only those made up to the delete: an entry made again under the same ID keeps its own.
         this.hooks.addAction(afterCommit, async event => { if (event.topic === 'resource.deleted') await this.comments.deleteForEntry(event.resource, event.id, event.at); }, { plugin: 'cms-comments' });
-        // And its revisions, drafts, autosaves, notes and preview links, each written up to the delete.
         this.hooks.addAction(afterCommit, async event => { if (event.topic === 'resource.deleted') await this.#entryDeleted(event.resource, event.id, event.at); }, { plugin: 'cms-revisions' });
         this.hooks.addAction(collectionDeleted, event => this.comments.deleteForResource(event.resource, event.at), { plugin: 'cms-comments' });
-        // And its entries' revisions, a page at a time; under its own name, so its retries are its alone.
         this.hooks.addAction(collectionDeleted, event => this.#deleteRevisions(event.resource, event.at), { plugin: 'cms-revisions' });
-        // Shared fields' rows for an entry's other translations; under its own name, so its retries are its alone.
-        // A collection or taxonomy that moved: its old links redirect. Under its own name, so its retries are its alone.
         this.hooks.addAction(pathsMoved, async event => {
-            // This isolate may hold the collection or taxonomy as it was before the move. Each
-            // move's job redirects its own old path to where the links live now, so a path that
-            // moved again before this job ran still reaches the latest one.
+            // This isolate may hold the old path, so load the definitions again.
             await this.ready({ force: true });
             if (event.kind === 'taxonomy') {
                 const now = this.#taxonomies.get(event.name)?.path;
                 if (!now || now === event.from) return;
                 await this.redirects.record([{ from: `/${event.from}`, to: `/${now}`, prefix: true }], event.by);
-                // The new path serves the taxonomy again: an older redirect away from it goes, or moving back would loop.
+                // An older redirect away from this path would cause a loop.
                 await this.redirects.dropPrefix(`/${now}`);
                 return;
             }
@@ -681,17 +489,14 @@ export class CmsHost {
             if (!this.resources.some(resource => resource.id === event.resource)) return;
             await this.resource(event.resource).sharedSideEffects(event, context.signal ? { signal: context.signal } : {});
         }, { plugin: 'cms-shared' });
-        // A saved form brings its submissions table up to date; a deleted one takes its table along.
         this.hooks.addAction(afterCommit, async event => {
             if (event.resource !== 'cms/forms') return;
             if (event.topic === 'resource.deleted') { await this.forms.dropTable(event.id); return; }
             if (!event.record) return;
-            // A retry can run after the form was deleted or saved again: only the form as it stands
-            // now, at this event's revision, loads (and so makes its table); a later save's event loads its own.
+            // The form may be deleted or changed by now, so load only this event's revision.
             const current = await this.resource('cms/forms').get(event.id, { principal: systemPrincipal('forms') });
             if (current && current.rev === event.revision) await this.forms.load(current);
         }, { plugin: 'cms' });
-        // Submissions send the form's notifications and queue webhooks; both retry with the outbox.
         this.hooks.addAction(formSubmitted, event => this.forms.notify(event), { plugin: 'cms' });
         this.hooks.addAction(formSubmitted, event => this.#queueFormWebhooks(event), { plugin: 'cms' });
         this.outbox = new Outbox(this.db, this.hooks, { now: this.#now, ...options.outbox });
@@ -707,7 +512,6 @@ export class CmsHost {
                 const resource = this.#resources.get(id);
                 return resource !== undefined && (evaluateRule(resource.access.create, principal) !== 'deny' || evaluateRule(resource.access.update, principal) !== 'deny');
             }),
-            // A term archive keeps answering at its old slug.
             slugChanged: (taxonomy, from, to, guard) => taxonomy.path ? this.redirects.automatic(`/${taxonomy.path}/${from}`, `/${taxonomy.path}/${to}`, { guard: guard.rql, params: guard.params }) : [],
             changed: () => this.#purgeSite('terms'),
         });
@@ -748,8 +552,6 @@ export class CmsHost {
         this.automations = new CmsAutomations(this.db, {
             mail: this.mail, mailFrom: this.mailFrom, now: this.#now,
             principal: id => this.users.principal(id),
-            // As the repository answers the author: without the fields their permissions do not read,
-            // and a locked entry as its readers see it unless the author may update it.
             redact: async (collection, record, principal) => {
                 const fields = this.#collections.has(collection) ? this.resourceById(`cms/${collection}`).fields : {};
                 const editor = this.#collections.has(collection) && await this.resource(`cms/${collection}`).canUpdate(record as RecordShape, { principal });
@@ -767,23 +569,15 @@ export class CmsHost {
 
     now(): number { return this.#now(); }
 
-    /** The resources people and plugins work with. Internal ones (a user's field values) are left out. */
     get resources(): readonly Resource[] { return [...this.#resources.values()].filter(resource => !resource.internal); }
-    /** Every resource that has storage to plan and migrate, internal ones too. */
     get #stored(): readonly Resource[] { return [...this.#resources.values()]; }
 
-    /** Revisions of a dropped collection's entries written up to `before`. */
     async #deleteRevisions(resource: string, before: number): Promise<void> {
         await this.#deletePages('cms_revisions', 'resource = $resource AND at <= $before', { $resource: resource, $before: before });
     }
 
-    /**
-     * What a deleted entry leaves behind, written up to its delete at `before`: its revisions, the
-     * room's draft, autosaves, notes and preview links. An entry made again under the same ID
-     * (seeded patterns are) starts afresh and keeps whatever it got after the delete.
-     */
+    /** An entry created again with the same ID keeps what was written after the delete. */
     async #entryDeleted(resource: string, id: string, deletedAt: number): Promise<void> {
-        // Made again already: only what was written before the new record began goes.
         const again = this.#resources.has(resource) ? await this.resource(resource).get(id, { principal: systemPrincipal('cleanup') }).catch(() => null) : null;
         const before = again ? Math.min(deletedAt, again.createdAt - 1) : deletedAt;
         const params = { $resource: resource, $record: id, $before: before };
@@ -797,7 +591,6 @@ export class CmsHost {
         ], { kind: 'cms.revisions', retryConflicts: 5, workLimits: this.writeLimits });
     }
 
-    /** Delete matching rows of a table with an `id` key, 500 at a time (under a write's row limit). */
     async #deletePages(table: 'cms_revisions', where: string, params: { [key: string]: Value }): Promise<void> {
         for (;;) {
             const result = await this.db.write([{ rql: `DELETE FROM ${table} WHERE id IN (SELECT id FROM ${table} WHERE ${where} LIMIT 500)`, params }], { kind: 'cms.revisions', retryConflicts: 5, workLimits: this.writeLimits });
@@ -805,7 +598,6 @@ export class CmsHost {
         }
     }
 
-    /** A translated resource's fields that are the same in every language. */
     #sharedFields(id: string): readonly string[] {
         const resource = this.#resources.get(id);
         if (!resource?.fields.translationGroup) return [];
@@ -818,11 +610,6 @@ export class CmsHost {
         return resource;
     }
 
-    /**
-     * Several writes that commit together, in one request, or not at all: each prepared as it
-     * would be alone, with `guards` (counts of other records) and each record's revision checked
-     * in the same request. See `writeBatch`.
-     */
     batch(writes: readonly BatchWrite[], context: OperationContext & { readonly guards?: readonly BatchGuard[] }): Promise<(RecordShape | null)[]> {
         return writeBatch(this, writes, context);
     }
@@ -830,7 +617,6 @@ export class CmsHost {
     resource(id: string): ResourceRepository {
         let repository = this.#repositories.get(id);
         if (!repository) {
-            // The host's own storage has no repository: its rows are not records with revisions, owners and events.
             if (this.resourceById(id).internal) throw new CmsError('CMS_NOT_FOUND', `Unknown resource ${id}.`);
             repository = new ResourceRepository(this, id);
             this.#repositories.set(id, repository);
@@ -838,10 +624,6 @@ export class CmsHost {
         return repository;
     }
 
-    /**
-     * Load collection and taxonomy definitions made in the dashboard. Cached like activation;
-     * request middleware awaits this so `resource()` sees current collections.
-     */
     ready(options: { force?: boolean } = {}): Promise<void> {
         return sharedRead(() => this.#ready(options));
     }
@@ -849,10 +631,7 @@ export class CmsHost {
     #ready(options: { force?: boolean }): Promise<void> {
         const now = this.#now();
         if (options.force || !this.#definitions || now - this.#definitions.at > this.#activationTtl) {
-            // The activation state and the settings are read by the steps that need them, not started here
-            // beside the definitions. Starting them early made a Worker stop answering: after two page
-            // renders before setup, every later request waited on this promise for good
-            // (generated-runtime-cms.test.js, the Workers case).
+            // Do not start the activation reads here. On Workers it made every later request hang.
             const state = this.#loadDefinitions().then(() => options.force ? undefined : this.#upgrade()).then(() => this.#refreshPlugins());
             this.#definitions = { at: now, state };
             state.catch(() => { this.#definitions = undefined; });
@@ -860,7 +639,6 @@ export class CmsHost {
         return this.#definitions.state;
     }
 
-    /** Current collections: built-in ones first, then by label. Collections of inactive plugins are left out. */
     collections(): CollectionDefinition[] {
         return [...this.#collections.values()].filter(collection => this.#shown(collection))
             .sort((a, b) => Number(!a.builtin) - Number(!b.builtin) || a.label.localeCompare(b.label));
@@ -870,13 +648,12 @@ export class CmsHost {
         return !collection.plugin || this.#activePlugins.has(collection.plugin);
     }
 
-    /** Which plugins are active, for the collections they ship; and the active theme's field groups, stored once the site is set up. */
     async #refreshPlugins(): Promise<void> {
         const state = await this.#state().catch(() => null);
         const active = new Set<string>();
         if (state) for (const plugin of this.#plugins.values()) if ((await this.#pluginStatus(plugin, state)).active) active.add(plugin.manifest.name);
         this.#activePlugins = active;
-        // A theme needs no grant, so nothing else would store the groups it ships. Storing them loads the definitions again, hence the guard.
+        // Storing the groups loads the definitions again, so this guard stops a loop.
         if (state?.hostVersions.has(1) && !this.#seedingTheme) {
             this.#seedingTheme = true;
             try { await this.#seedThemeGroups(await this.activeTheme().catch(() => null)); }
@@ -884,7 +661,6 @@ export class CmsHost {
         }
     }
 
-    /** The module's definition of a built-in collection, without fields an administrator added. */
     builtinCollection(name: string): CollectionDefinition | undefined {
         return this.#builtinCollections.get(name);
     }
@@ -895,20 +671,14 @@ export class CmsHost {
         return definition;
     }
 
-    /** Block types from modules and active plugins, for the editor's block picker. */
     async blocks(): Promise<(BlockDeclaration & { readonly plugin?: string })[]> {
         const available: (BlockDeclaration & { readonly plugin?: string })[] = [];
         for (const block of this.#blocks.values()) if (!block.plugin || await this.pluginActive(block.plugin)) available.push(block);
         return available;
     }
 
-    /** Every registered block type, for validation and rendering. */
     get blockTypes(): ReadonlyMap<string, BlockDeclaration> { return this.#blocks; }
 
-    /**
-     * Store a profile picture in the media library and set it on the user. The user themself or
-     * a user manager may; still and animated images up to 5 MB. Returns the picture's URL.
-     */
     async uploadAvatar(userId: string, file: { name: string; contentType: string; size: number; body: ReadableStream<Uint8Array> }, context: { principal: Principal; signal?: AbortSignal }): Promise<string> {
         const self = context.principal.kind === 'user' && context.principal.id === userId;
         if (!self && !hasPermission(context.principal, PERMISSIONS.manageUsers)) throw new CmsError(context.principal.kind === 'anonymous' ? 'CMS_UNAUTHENTICATED' : 'CMS_FORBIDDEN', 'Not allowed to change this picture.');
@@ -922,11 +692,6 @@ export class CmsHost {
         return url;
     }
 
-    /**
-     * Publish scheduled entries whose publication time has come, and take back to draft the
-     * published entries whose `unpublishAt` has passed, as `system:scheduler`, so their webhooks
-     * and outbox events fire at that moment. Returns how many of each changed.
-     */
     async runSchedule(options: { limit?: number } = {}): Promise<{ published: number; unpublished: number }> {
         const scheduler = { principal: systemPrincipal('scheduler') };
         const done = { published: 0, unpublished: 0 };
@@ -940,8 +705,6 @@ export class CmsHost {
             ] as const;
             for (const step of due) {
                 const limit = options.limit ?? 50;
-                // An entry that fails each time (a plugin filter refusing it, a size limit) is logged and
-                // passed over: the run goes on, and pages past a full page of such entries.
                 let skipped = 0;
                 for (let round = 0; round < 5; round++) {
                     let records: readonly RecordShape[];
@@ -957,7 +720,6 @@ export class CmsHost {
                             await repository.update(record.id, step.change, { ...scheduler, expectedRevision: record.rev });
                             done[step.kind]++;
                         } catch (error) {
-                            // Changed meanwhile: the next run sees the current revision.
                             if (error instanceof CmsError && error.code === 'CMS_CONFLICT') continue;
                             if (error instanceof CmsError && error.code === 'CMS_UNAVAILABLE') throw error;
                             failed++;
@@ -972,10 +734,6 @@ export class CmsHost {
         return done;
     }
 
-    /**
-     * Published, indexable entries of a collection on the site for its XML sitemap, oldest
-     * first, `limit` (at most 1,000) from `offset`: their URLs, last changes and featured images.
-     */
     async sitemapEntries(name: string, options: { offset?: number; limit?: number } = {}): Promise<{ id: string; url: string; title: string; locale: string | null; translationGroup: string | null; publishedAt: number | null; updatedAt: number; image?: string }[]> {
         const collection = this.collection(name);
         if (collection.path === null || collection.path === undefined || collection.slug === false || collection.sitemap === false || collection.robots?.noindex || (collection.publishable === false && collection.visibility !== 'public')) return [];
@@ -985,13 +743,11 @@ export class CmsHost {
         await this.assertActive(resource);
         const taxonomy = collection.permalink === 'category' ? collection.taxonomies?.[0] : undefined;
         const image = resource.fields.featuredImage?.media ? 'featuredImage' : undefined;
-        // Search engines send no password or session: protected and members-only entries stay out, as in feeds and search.
         const conditions = [
             ...(collection.publishable === false ? [] : [`"status" = 'published'`]),
             ...(resource.fields.password ? [`("password" IS NULL OR "password" = '')`] : []),
             ...(resource.fields.membersOnly ? ['NOT coalesce("membersOnly", false)'] : []),
         ];
-        // A thousand entries' SEO fields can pass the result budget: the page may come in smaller reads.
         const rows = await readPaged(this.db, (size, at) => ({
             rql: `SELECT id, "slug", "parent", "locale", "seo", "_updatedAt", "_createdAt", "_owner", ${taxonomy ? `"${taxonomy}"` : 'NULL'}, ${image ? `"${image}"` : 'NULL'}, "title", "translationGroup", ${collection.publishable === false ? 'NULL' : '"publishedAt"'} FROM ${resource.storage}${conditions.length ? ` WHERE ${conditions.join(' AND ')}` : ''} ORDER BY "_createdAt", record::id(id) LIMIT $limit OFFSET $offset`,
             params: { $limit: size, $offset: at },
@@ -1004,7 +760,6 @@ export class CmsHost {
         }) as RecordShape);
         const indexable = records.filter(record => !(record.seo && typeof record.seo === 'object' && (record.seo as { noindex?: unknown }).noindex === true));
         const urls = await this.entryUrls(collection, indexable);
-        // Featured images, as image sitemap entries.
         const files = image && this.files ? await this.files.getMany(indexable.map(record => record[image]).filter((id): id is string => typeof id === 'string')) : new Map<string, CmsFile>();
         return indexable.flatMap(record => {
             const url = urls.get(record.id);
@@ -1014,7 +769,6 @@ export class CmsHost {
         });
     }
 
-    /** A shareable link to preview an entry the principal may edit. */
     async createPreviewLink(resourceId: string, id: string, principal: Principal, ttlMs?: number): Promise<PreviewLink> {
         await this.#editable(resourceId, id, principal);
         return this.previews.create(resourceId, id, principalId(principal), ttlMs);
@@ -1025,7 +779,6 @@ export class CmsHost {
         await this.previews.revoke(resourceId, id);
     }
 
-    /** The entry a preview link opens, read whatever its status, or null. */
     async previewByToken(token: string): Promise<{ resource: Resource; record: RecordShape } | null> {
         const link = await this.previews.verify(token);
         if (!link || !this.#resources.has(link.resource)) return null;
@@ -1033,7 +786,6 @@ export class CmsHost {
         return record ? { resource: this.resourceById(link.resource), record } : null;
     }
 
-    /** Store the editor's unsaved values of an entry (`new` before its first save) for its user. */
     async autosave(resourceId: string, id: string, principal: Principal, data: unknown): Promise<number> {
         const user = await this.#autosaver(resourceId, id, principal);
         return this.autosaves.save(resourceId, id, user, data);
@@ -1056,7 +808,6 @@ export class CmsHost {
         return principal.id;
     }
 
-    /** The record, when the principal may read and update it. */
     async #editable(resourceId: string, id: string, principal: Principal): Promise<RecordShape> {
         const repository = this.resource(resourceId);
         const record = await repository.get(id, { principal });
@@ -1065,21 +816,11 @@ export class CmsHost {
         return record;
     }
 
-    /**
-     * The principal of an application password, with its access, or null. Only the content
-     * API accepts these; `read` access may only read.
-     */
-    /**
-     * The stores that sign people in on this host: the site's own on an added site, the
-     * network's on the main site. Sign-in by email, passkey or reset token starts here.
-     */
 
-    /** Whether the site has discussions at all (Settings → Discussion → Allow discussions). Off hides every comment; stored ones are kept. */
     discussions(settings: SiteSettings): boolean {
         return settings['discussion.enabled'] !== false;
     }
 
-    /** Whether visitors can comment on the entry: discussions are on, its collection takes comments, it is open, and not too old. */
     commentsOpen(collection: CollectionDefinition, record: RecordShape, settings: SiteSettings): boolean {
         if (!this.discussions(settings) || !collection.comments || record.commentsOpen === false) return false;
         const days = settings['discussion.closeAfterDays'];
@@ -1087,11 +828,6 @@ export class CmsHost {
         return !days || this.#now() - since < days * 24 * 60 * 60 * 1000;
     }
 
-    /**
-     * Post a comment on an entry visitors can read and comment on. Discussion settings decide
-     * whether it appears at once, waits for moderation or goes to spam; moderators' comments
-     * appear at once. `trap` is the form's hidden field, which only bots fill in.
-     */
     async postComment(input: { collection: string; entry: string; parent?: string | null; content?: string; authorName?: string; authorEmail?: string; authorUrl?: string; trap?: string },
         context: { principal: Principal; ip?: string; userAgent?: string }): Promise<{ comment: CommentShape; collection: CollectionDefinition; entry: RecordShape; url: string | null }> {
         const collection = this.#collections.get(input.collection);
@@ -1115,18 +851,15 @@ export class CmsHost {
             parentId = parent.id;
         }
         const ipHash = context.ip ? await sha256Hex(`cms-comment:${context.ip}`) : null;
-        // One comment per address in 15 seconds, counted in one conditional write so a burst gets one through.
         if (ipHash && !(await this.attempts.attempt('comment', ipHash, 1, 15_000))) throw new CmsError('CMS_LIMIT', 'You are posting comments too quickly. Wait a moment and try again.');
-        // "An earlier approved comment" counts for signed-in users only: an anonymous commenter types any email.
+        // An anonymous commenter can type any email, so only signed-in users count.
         const status: CommentStatus = input.trap ? 'spam' : hasPermission(context.principal, PERMISSIONS.moderateComments) ? 'approved'
             : await commentStatus(fields, settings, async () => user !== null && await this.comments.hasApproved(fields.authorEmail));
-        // Plugins check, change or hold the comment: spam filters, profanity lists, extra rules.
         const filtered = await this.hooks.applyFilters(commentBeforeSave, Object.freeze({ ...fields, status }), Object.freeze({
             collection: collection.name, entry: record.id, parent: parentId, actor: writeActorOf(context.principal), ...(context.ip ? { ip: context.ip } : {}), ...(context.userAgent ? { userAgent: context.userAgent } : {}),
         }));
         if (!filtered || typeof filtered !== 'object' || !(COMMENT_STATUSES as readonly string[]).includes(filtered.status)) throw new CmsError('CMS_VALIDATION', 'A plugin returned an invalid comment.');
         const checked = checkComment(filtered, !user && settings['discussion.requireNameEmail']);
-        // The entry may have been deleted while plugins checked the comment: then the comment is not added.
         const storage = this.resourceById(resource).storage;
         const comment = await this.comments.create({ id: uuidv7(), resource, recordId: record.id, parentId, userId: user?.id ?? null, ...checked,
             status: filtered.status, ipHash, userAgent: context.userAgent?.slice(0, 300) ?? null },
@@ -1135,7 +868,6 @@ export class CmsHost {
         return { comment, collection, entry: record, url };
     }
 
-    /** Moderate comments; needs `cms:comments`. */
     async moderateComments(ids: readonly string[], status: CommentStatus | 'delete', principal: Principal): Promise<void> {
         if (!hasPermission(principal, PERMISSIONS.moderateComments)) throw new CmsError(principal.kind === 'anonymous' ? 'CMS_UNAUTHENTICATED' : 'CMS_FORBIDDEN', 'Not allowed to moderate comments.');
         if (status === 'delete') await this.comments.delete(ids);
@@ -1152,14 +884,7 @@ export class CmsHost {
         });
     }
 
-    /**
-     * Purge what an entry event changed: its page and the lists of its collection, or the whole
-     * site when a menu names the entry. Drafts and private collections show on no page. Other
-     * resources of the CMS (patterns, forms) may show anywhere, so they purge the site. A plugin's
-     * resources purge nothing: the plugin knows which pages show them (`cms.purge.queue`).
-     */
     async #queuePurge(event: ResourceEvent): Promise<void> {
-        // No purger and no plugin's handler: nothing to tell, so nothing to look up either.
         if (!event.resource.startsWith('cms/') || !this.purge.heard) return;
         const name = event.resource.slice(4);
         const collection = this.#collections.get(name);
@@ -1182,7 +907,6 @@ export class CmsHost {
         });
     }
 
-    /** Whether a menu item links to the entry, whose title or address then shows on every page. */
     async #menusName(collection: string, id: string): Promise<boolean> {
         const names = (items: readonly MenuItem[]): boolean => items.some(item => (item.kind === 'entry' && item.collection === collection && item.entry === id) || names(item.children));
         for (const summary of await this.menus.list()) {
@@ -1192,7 +916,6 @@ export class CmsHost {
         return false;
     }
 
-    /** Queue a purge of every page after a change that may show anywhere; a failure to queue is logged, never the save's. */
     #purgeSite(reason: string): Promise<void> {
         return this.#purgeLater(reason, {});
     }
@@ -1228,22 +951,16 @@ export class CmsHost {
         }
     }
 
-    /** Themes from rendered plugins, valid ones first, by label. */
     themes(): ThemeInfo[] {
         return [...this.#themes.values()].sort((a, b) => Number(a.problems.length > 0) - Number(b.problems.length > 0) || a.label.localeCompare(b.label));
     }
 
-    /**
-     * The active theme's name: the Appearance setting when it names a usable theme, otherwise
-     * the first usable one. Null when there is none.
-     */
     async activeTheme(): Promise<string | null> {
         const chosen = await this.settings.get('appearance.theme').catch(() => '');
         const usable = (await this.availableThemes()).filter(theme => !theme.problems.length).sort((a, b) => a.name.localeCompare(b.name));
         return usable.find(theme => theme.name === chosen)?.name ?? usable[0]?.name ?? null;
     }
 
-    /** The themes this site may choose: every theme the network does not hide. */
     async availableThemes(): Promise<ThemeInfo[]> {
         const hidden = (await this.#state().catch(() => null))?.policy.hiddenThemes ?? new Set<string>();
         return this.themes().filter(theme => !hidden.has(theme.name));
@@ -1257,32 +974,24 @@ export class CmsHost {
         await this.#seedThemeGroups(name, { activation: true });
     }
 
-    /** The field groups the active theme and its parent ship: a theme needs no grant, so they are stored here, once (`#refreshPlugins`, `activateTheme`). */
     async #seedThemeGroups(name: string | null, options: { activation?: boolean } = {}): Promise<void> {
         for (const plugin of this.#themeChain(name)) {
             if (plugin.problems.length) continue;
             if (plugin.manifest.fieldGroups?.length && !this.#groups.some(group => group.plugin === plugin.manifest.name)) await this.#seedFieldGroups(plugin, systemPrincipal('site')).catch(error => console.error(`[cms] could not add the field groups of ${plugin.manifest.name}`, error));
-            // At a start, the theme's patterns are added only when the site has none of them: a deleted one stays deleted.
             await this.#seedPatterns(plugin, systemPrincipal('site'), { onlyIfNone: !options.activation }).catch(error => console.error(`[cms] could not add the patterns of ${plugin.manifest.name}`, error));
         }
     }
 
-    /**
-     * Templates an editor can choose for one entry: the active theme's `entry-*` templates,
-     * except those named after a collection (`entry-posts`), which apply to it already.
-     */
     async entryTemplates(): Promise<string[]> {
         const theme = this.#siteTheme(await this.activeTheme());
         const collections = new Set([...this.#collections.keys()].map(collection => `entry-${collection}`));
         return entryTemplateChoices(theme && !siteThemeProblems(theme).length ? theme as SiteTheme : undefined).filter(template => !collections.has(template));
     }
 
-    /** The keys of a theme's loaders, from its `server.ts` `loaders` export. */
     themeLoaders(name: string | null): string[] {
         return [...new Set(this.#themeChain(name).flatMap(plugin => Object.keys(loadersOf(plugin))))];
     }
 
-    /** A theme's plugin and its parent's, child first. */
     #themeChain(name: string | null): HostedPlugin[] {
         const plugin = name ? this.#plugins.get(name) : undefined;
         if (!plugin?.manifest.theme) return [];
@@ -1296,7 +1005,6 @@ export class CmsHost {
         return parent?.manifest.theme ? parent : undefined;
     }
 
-    /** A usable theme's templates, layered over its parent's; undefined when it has problems. */
     #siteTheme(name: string | null): SiteTheme | undefined {
         const info = name ? this.#themes.get(name) : undefined;
         if (!info || info.problems.length) return undefined;
@@ -1304,14 +1012,8 @@ export class CmsHost {
         return assembleSiteTheme(plugin!.registration, parent?.registration) as SiteTheme;
     }
 
-    /**
-     * Run the first of the candidates a theme has a loader for, with the theme plugin's grants,
-     * the visitor principal and a time limit. Returns its plain JSON, or `{}` when the theme has
-     * no such loader, is not active, fails, runs out of time or returns too much.
-     */
     async themeData(name: string | null, candidates: readonly string[], input: ThemeLoaderInput,
         context: { principal: Principal; options?: { readonly [name: string]: unknown }; locale?: string }): Promise<ThemeData> {
-        // A child's loader wins over its parent's for the same key; each runs with its own plugin's grants.
         const chain = this.#themeChain(name);
         let plugin: HostedPlugin | undefined;
         let template: string | undefined;
@@ -1346,7 +1048,6 @@ export class CmsHost {
         }
     }
 
-    /** Widget areas of the active theme, then those only other themes declare. */
     async areaLocations(): Promise<{ name: string; label: string; defaults: readonly Block[]; theme: string; active: boolean }[]> {
         const active = await this.activeTheme();
         const seen = new Set<string>();
@@ -1362,7 +1063,6 @@ export class CmsHost {
         return areas;
     }
 
-    /** Blocks for a widget area, checked as a blocks field checks them; their files must be ready. */
     async #checkBlocks(value: unknown): Promise<Block[]> {
         const shape = blocksShapeProblem(value);
         if (shape) throw new CmsError('CMS_VALIDATION', `Widgets ${shape}`, { fields: { blocks: shape } });
@@ -1381,7 +1081,6 @@ export class CmsHost {
         return blocks;
     }
 
-    /** Menu locations of the active theme, then those only other themes declare. */
     async menuLocations(): Promise<{ name: string; label: string; theme: string; active: boolean }[]> {
         const active = await this.activeTheme();
         const seen = new Set<string>();
@@ -1397,35 +1096,25 @@ export class CmsHost {
         return locations;
     }
 
-    /**
-     * Slugs an entry of a collection served at the site root cannot take, among `base` and
-     * `base-N`: routes of the application, the first segments of collection and taxonomy
-     * paths, and the slugs of other root collections' entries in the same language.
-     */
-    async rootSlugConflicts(resourceId: string, base: string, locale: string | null = null): Promise<string[]> {
+    async rootSlugConflicts(resourceId: string, base: string, locale: string | null = null, stem = `${base}-`): Promise<string[]> {
         const name = resourceId.startsWith('cms/') ? resourceId.slice(4) : '';
         const collection = this.#collections.get(name);
         if (!collection || collection.path !== '') return [];
         const reserved = new Set(this.#reservedPaths);
-        // Language prefixes, such as /fr, on a site with several languages.
         const languages = await this.languages();
         if (languages.multilingual) for (const code of languages.all) reserved.add(code);
         for (const other of this.#collections.values()) if (other.path) reserved.add(other.path.split('/')[0]!);
         for (const taxonomy of this.#taxonomies.values()) if (taxonomy.path) reserved.add(taxonomy.path);
-        const taken = [...reserved].filter(word => word === base || word.startsWith(`${base}-`));
+        const taken = [...reserved].filter(word => word === base || word.startsWith(stem));
         const others = [...this.#collections.values()].filter(other => other.name !== name && other.path === '' && other.slug !== false);
         const statements = others.map(other => ({
             rql: `SELECT "slug" FROM ${this.resourceById(`cms/${other.name}`).storage} WHERE ("slug" = $slug OR "slug" LIKE $prefix)${locale ? ' AND "locale" = $locale' : ''} LIMIT 1000`,
-            params: { $slug: base, $prefix: `${base}-%`, ...(locale ? { $locale: locale } : {}) },
+            params: { $slug: base, $prefix: `${stem}%`, ...(locale ? { $locale: locale } : {}) },
         }));
         if (statements.length) for (const result of (await this.db.read(statements)).results) for (const row of result.rows) taken.push(row[0] as string);
         return taken;
     }
 
-    /**
-     * Where a collection's archive lists its entries: `/<path>`, or for posts served at the site
-     * root, the Reading settings' posts page (or the home page when it shows the latest posts).
-     */
     async archiveUrl(collection: CollectionDefinition, locale?: string | null): Promise<string | null> {
         const prefix = this.localePrefix(locale, await this.languages());
         if (collection.path) return `${prefix}/${collection.path}`;
@@ -1433,13 +1122,11 @@ export class CmsHost {
         const settings = await this.settings.all();
         let page = settings['reading.pageForPosts'] && this.#collections.has('pages')
             ? await this.resource('cms/pages').get(settings['reading.pageForPosts'], { principal: ANONYMOUS }).catch(() => null) : null;
-        // In another language, the posts page's translation lists that language's posts; without a locale, the default language's.
         if (page && prefix) page = (await this.translations(this.collection('pages'), page)).get(locale ?? (await this.languages()).default) ?? null;
         if (page?.status === 'published') return (await this.entryUrls(this.collection('pages'), [page])).get(page.id) ?? null;
         return settings['reading.showOnFront'] === 'posts' ? prefix || '/' : null;
     }
 
-    /** The site's languages from Settings → Languages; the first is the default, served without a prefix. */
     async languages(): Promise<SiteLanguages> {
         const settings = await this.settings.all().catch(() => null);
         const configured = settings?.['languages.default'];
@@ -1448,14 +1135,12 @@ export class CmsHost {
         return { default: main, others, all: [main, ...others], multilingual: others.length > 0, prefixDefault: others.length > 0 && settings?.['languages.urls'] === 'all' };
     }
 
-    /** `/<code>` for an entry in another language than the default, or in any language when `prefixDefault`; empty otherwise. */
     localePrefix(locale: unknown, languages: SiteLanguages): string {
         if (!languages.multilingual) return '';
         const code = typeof locale === 'string' && languages.all.includes(locale) ? locale : languages.default;
         return code !== languages.default || languages.prefixDefault ? `/${code}` : '';
     }
 
-    /** Change the site's languages. New entries take the default language, so every entry belongs to one. */
     async saveLanguages(input: { default: string; others: readonly string[]; urls?: 'hide-default' | 'all' }, principal: Principal): Promise<SiteLanguages> {
         const codes = [input.default, ...input.others].map(code => String(code).trim().toLowerCase());
         if (codes.some(code => !LOCALE.test(code)) || new Set(codes).size !== codes.length || codes.length > 20) {
@@ -1468,19 +1153,10 @@ export class CmsHost {
     }
 
 
-    /**
-     * An entry's translations by language, itself included, as the principal may read them.
-     * A translation group is named after its first entry, which keeps no group of its own.
-     */
     async translations(collection: CollectionDefinition, record: RecordShape, context: OperationContext = { principal: ANONYMOUS }): Promise<Map<string, RecordShape>> {
         return (await this.translationsOf(collection, [record], context)).get(translationGroupOf(record))!;
     }
 
-    /**
-     * The translations of several entries, such as a page of the dashboard's list, by
-     * translation group and then language, each entry itself included. One request per
-     * hundred translations, as the principal may read them.
-     */
     async translationsOf(collection: CollectionDefinition, records: readonly RecordShape[], context: OperationContext = { principal: ANONYMOUS }): Promise<Map<string, Map<string, RecordShape>>> {
         const languages = await this.languages();
         const localeOf = (entry: RecordShape) => typeof entry.locale === 'string' ? entry.locale : languages.default;
@@ -1495,7 +1171,6 @@ export class CmsHost {
         const repository = this.resource(`cms/${collection.name}`);
         const known = new Set(records.map(record => record.id));
         for (const source of (await repository.getMany(groups.filter(group => !known.has(group)), context)).values()) add(source);
-        // At most 20 languages each: 2,000 translations for a full page.
         for (let offset = 0; offset < 2000; offset += 100) {
             const page = (await repository.list({ where: { translationGroup: { in: groups } }, limit: 100, offset, order: { field: 'createdAt', direction: 'asc' } }, context)).records;
             for (const entry of page) add(entry);
@@ -1504,10 +1179,6 @@ export class CmsHost {
         return found;
     }
 
-    /**
-     * Start a translation of an entry: a draft copy in the language and the entry's translation
-     * group, with its parent's translation as parent. An existing translation is returned instead.
-     */
     async translateEntry(collectionName: string, id: string, locale: string, principal: Principal): Promise<RecordShape> {
         const languages = await this.languages();
         if (!languages.all.includes(locale)) throw new CmsError('CMS_VALIDATION', `${locale} is not one of the site's languages.`);
@@ -1515,12 +1186,12 @@ export class CmsHost {
         const repository = this.resource(`cms/${collection.name}`);
         const source = await repository.get(id, { principal });
         if (!source) throw new CmsError('CMS_NOT_FOUND', 'Entry not found.');
-        // A translation starts as a copy: a reader the entry is locked for gets none to open.
         if (lockedCopy(source, await repository.canUpdate(source, { principal }))) throw new CmsError('CMS_FORBIDDEN', 'Only its editors can translate a protected or members-only entry.');
-        // A translation the principal cannot read still exists: never start a second one.
+        // A translation that the principal cannot read still exists, so do not start a second one.
         const existing = (await this.translations(collection, source, { principal: systemPrincipal('translations') })).get(locale);
         if (existing) {
-            if ((await repository.getMany([existing.id], { principal })).has(existing.id)) return existing;
+            const visible = (await repository.getMany([existing.id], { principal })).get(existing.id);
+            if (visible) return visible;
             throw new CmsError('CMS_CONFLICT', `A ${languageName(locale)} translation exists that you cannot open.`);
         }
         const input: { [field: string]: unknown } = {};
@@ -1538,10 +1209,6 @@ export class CmsHost {
         return repository.create({ ...input, locale, translationGroup: group, ...(collection.publishable === false ? {} : { status: 'draft' }) }, { principal, [JOIN_GROUP]: group } as OperationContext);
     }
 
-    /**
-     * Public URLs of a collection's entries: the collection's path and, for nested
-     * collections, the slugs of their ancestors, fetched through the parent link in one request.
-     */
     async entryUrls(collection: CollectionDefinition, records: readonly RecordShape[], context: OperationContext = { principal: ANONYMOUS }): Promise<Map<string, string | null>> {
         const urls = new Map<string, string | null>();
         if (collection.path === null || collection.path === undefined || collection.slug === false) {
@@ -1551,15 +1218,12 @@ export class CmsHost {
         const known = new Map(records.map(record => [record.id, record]));
         const languages = await this.languages();
         if (collection.hierarchical) {
-            // Every ancestor chain in one request, through the parent link's record projections.
             const roots = records.filter(record => typeof record.parent === 'string' && record.parent && !known.has(record.parent)).map(record => record.id);
             const chains = await this.resource(`cms/${collection.name}`).ancestors(roots, 'parent', context);
             for (const chain of chains.values()) for (const ancestor of chain) known.set(ancestor.id, ancestor);
         }
-        // Category permalinks: the slug of each entry's first term, read in one request.
         const taxonomy = collection.permalink === 'category' ? collection.taxonomies?.[0] : undefined;
         const terms = taxonomy ? await this.taxonomies.getMany([...new Set(records.map(record => this.#firstTerm(record, taxonomy)).filter((id): id is string => !!id))]) : new Map<string, TermShape>();
-        // The page Settings → Reading shows on the front is the home page: its address is the site's (its language's), never its slug's.
         const front = collection.name === 'pages' ? await this.#frontPage(records, languages, context) : null;
         for (const record of records) {
             if (front && (record.id === front.id || (front.group && translationGroupOf(record) === front.group))) {
@@ -1583,29 +1247,20 @@ export class CmsHost {
         return urls;
     }
 
-    /** The front page's ID and, on a site with several languages, its translation group; null while the front shows the latest posts. */
     async #frontPage(records: readonly RecordShape[], languages: SiteLanguages, context: OperationContext): Promise<{ id: string; group: string } | null> {
         const settings = await this.settings.all().catch(() => null);
         const id = settings && settings['reading.showOnFront'] === 'page' ? String(settings['reading.pageOnFront'] ?? '') : '';
         if (!id) return null;
         if (!languages.multilingual) return { id, group: '' };
-        // Its translations are the other languages' home pages. Read it only when it is not among the records.
         const page = records.find(record => record.id === id) ?? await this.resource('cms/pages').get(id, context).catch(() => null);
         return { id, group: page ? translationGroupOf(page) : '' };
     }
 
-    /** The first term of a record's taxonomy field, which category permalinks use. */
     #firstTerm(record: RecordShape, taxonomy: string): string | null {
         const value = record[taxonomy];
         return Array.isArray(value) && typeof value[0] === 'string' ? value[0] : null;
     }
 
-    /**
-     * Create or change a collection. Its table and indexes change in one migration step that
-     * also stores the definition; built-in collections store only what was changed. With
-     * `groups`, the field groups attached to the collection are set to that list in that order:
-     * groups it leaves out are detached, and the schema is planned once for all of it.
-     */
     async saveCollection(given: CollectionDefinition, principal: Principal, options: { readonly groups?: readonly { readonly id: string; readonly order?: number }[] } = {}): Promise<CollectionDefinition> {
         this.#authorizeBuilder(principal);
         await this.ready({ force: true });
@@ -1613,7 +1268,6 @@ export class CmsHost {
         const searched = this.siteSearch.signature(given.name);
         const builtin = this.#builtinCollections.get(given.name);
         if (builtin?.managed) throw new CmsError('CMS_FORBIDDEN', `${builtin.label} is managed by its module and has its own screens.`);
-        // Managed is the module's to declare.
         const { managed: _managed, ...input } = given;
         const stored: CollectionDefinition = builtin ? {
             name: input.name, label: input.label, singular: input.singular, ...(input.description !== undefined ? { description: input.description } : {}),
@@ -1630,33 +1284,28 @@ export class CmsHost {
             ...(input.editor !== undefined ? { editor: input.editor } : {}),
             taxonomies: (input.taxonomies ?? []).filter(name => !(builtin.taxonomies ?? []).includes(name)),
             fields: Object.fromEntries(Object.entries(input.fields ?? {}).filter(([name]) => !Object.hasOwn(builtin.fields, name))),
-            // The module's fields are not stored, so their place among the added ones is.
             fieldOrder: [...(input.fieldOrder ?? Object.keys(input.fields ?? {}))],
         } : (({ fieldOrder, ...rest }) => ({ ...rest, fields: orderedFields(input.fields ?? {}, fieldOrder), builtin: false }))(input);
         const definition = builtin ? extendCollection(builtin, stored) : stored;
         const problems = collectionProblems(definition);
         if (!builtin && this.#static.has(`cms/${definition.name}`)) problems.push(`cms/${definition.name} is already a resource.`);
-        // Structured data maps name fields of the collection: its own, the features' and its groups'.
         if (!problems.length && definition.schema?.map) problems.push(...collectionSeoProblems({ schema: definition.schema, fields: Object.keys(this.#collectionResource(definition, this.#taxonomyLabels()).fields) }));
         for (const taxonomy of definition.taxonomies ?? []) if (!this.#taxonomies.has(taxonomy)) problems.push(`Taxonomy ${taxonomy} does not exist.`);
         for (const [name, declaration] of Object.entries(definition.fields)) {
             if (declaration.kind === 'reference' && declaration.target !== `cms/${definition.name}` && !this.#resources.has(declaration.target!)) problems.push(`Field ${name} refers to ${declaration.target}, which does not exist.`);
             for (const type of declaration.blocks ?? []) if (!this.#blocks.has(type)) problems.push(`Field ${name} allows ${type}, which is not a block type.`);
         }
-        // The content template is checked like an entry's blocks, against the content's allowed types.
         if (definition.template?.length && !problems.length) {
             const allowed = contentBlocks(definition.features?.content) ?? [];
             const { errors } = validateBlocks(definition.template, this.#blocks, allowed.length ? { allowed } : {});
             problems.push(...Object.entries(errors).map(([path, message]) => `Template block ${path}: ${message}`));
             if (!hasPermission(principal, PERMISSIONS.unfilteredHtml) && htmlBlocksChanged(definition.template, before?.template)) problems.push('The template has a Custom HTML block, which only people allowed to post HTML can add or change.');
         }
-        // The attached groups: each checked against the collection's fields and the other attached groups.
         const target: FieldGroupTarget = { kind: 'collection', name: definition.name };
         const changed: FieldGroup[] = [];
         if (options.groups) {
             const wanted = new Map(options.groups.map((entry, index) => [entry.id, entry.order ?? index]));
             for (const id of wanted.keys()) if (!this.#groups.some(group => group.id === id)) problems.push(`Field group ${id} does not exist.`);
-            // A plugin's group is attached by its manifest; the list cannot detach or reorder it.
             const attached = this.#groups.map(group => group.plugin ? group : wanted.has(group.id) ? withTarget(group, target, true, wanted.get(group.id)) : withTarget(group, target, false));
             for (const [index, group] of attached.entries()) if (canonicalJson(group) !== canonicalJson(this.#groups[index])) changed.push(group);
             const scope = [...RESERVED_FIELDS, ...(definition.taxonomies ?? []), ...Object.keys(definition.fields)];
@@ -1673,13 +1322,11 @@ export class CmsHost {
         if (problems.length) throw new CmsError('CMS_VALIDATION', problems.join(' '), { fields: { definition: problems.join(' ') } });
         for (const group of changed) await this.fieldGroups.put(group, principal);
         if (changed.length) this.#groups = await this.fieldGroups.all();
-        // The same resource `ready()` builds from the stored definition; its hash is what the migration records.
         const resource = this.#collectionResource(definition, this.#taxonomyLabels());
         const row: Statement = {
             rql: 'INSERT INTO cms_collections (name, definition, updated_at, updated_by) VALUES ($name, $definition, $now, $by) ON CONFLICT (name) DO UPDATE SET definition = excluded.definition, updated_at = excluded.updated_at, updated_by = excluded.updated_by',
             params: { $name: definition.name, $definition: JSON.stringify(stored), $now: this.#now(), $by: principalId(principal) },
         };
-        // A new path: old links redirect, from the outbox job this write queues.
         const moved = before && before.path !== definition.path && typeof before.path === 'string' && typeof definition.path === 'string' && before.slug !== false
             ? pathsMovedStatement({ at: this.#now(), kind: 'collection', name: definition.name, from: before.path, to: definition.path, by: principalId(principal) }) : null;
         const saving = moved ? [row, moved] : [row];
@@ -1695,15 +1342,10 @@ export class CmsHost {
         this.#activation = undefined;
         await this.ready({ force: true });
         const saved = this.collection(definition.name);
-        // A new path, status rule or searched field changes which entries visitors find, and what in them.
         if (before && this.siteSearch.signature(saved.name) !== searched) await this.siteSearch.rebuild({ only: saved.name });
         return saved;
     }
 
-    /**
-     * Automatic redirects for an entry whose URL changes while it stays published, added to the
-     * entry's write and guarded by it. Called by repositories.
-     */
     async redirectStatements(resource: Resource, before: RecordShape, after: RecordShape, guard: { rql: string; params: { [key: string]: Value } }, by: string | null): Promise<Statement[]> {
         const collection = resource.owner === 'cms' ? this.#collections.get(resource.name) : undefined;
         if (!collection || collection.path === null || collection.path === undefined || collection.slug === false) return [];
@@ -1716,10 +1358,6 @@ export class CmsHost {
         return from && to && from !== to ? this.redirects.automatic(from, to, { guard: guard.rql, params: guard.params, by }) : [];
     }
 
-    /**
-     * Old links keep working after a collection's URL path changes: `/<old>/*` redirects to the
-     * new path, the archive to the new archive, and entries that leave the site root one by one.
-     */
     async #pathRedirects(before: CollectionDefinition, after: CollectionDefinition, by: string | null): Promise<void> {
         if (before.path === null || before.path === undefined || after.path === null || after.path === undefined || before.slug === false) return;
         const pairs: { from: string; to: string; prefix?: boolean }[] = [];
@@ -1728,27 +1366,25 @@ export class CmsHost {
             const archive = await this.archiveUrl(after);
             if (archive) pairs.push({ from: `/${before.path}`, to: archive });
         } else {
-            // Entries leave the site root: a prefix of / would catch every missing page.
+            // A prefix redirect from `/` would catch every missing page.
             const repository = this.resource(`cms/${after.name}`);
-            const languages = await this.languages();
             const where: { [field: string]: FieldFilter } = after.publishable === false ? {} : { status: 'published' };
-            for (let offset = 0; offset < 1000; offset += 100) {
-                const page = await repository.list({ where, order: { field: 'createdAt', direction: 'asc' }, limit: 100, offset }, { principal: systemPrincipal('redirects') });
-                const urls = await this.entryUrls(after, page.records);
+            const context = { principal: systemPrincipal('redirects') };
+            let cursor: string | undefined;
+            do {
+                const page = await repository.list({ where, order: { field: 'createdAt', direction: 'asc' }, limit: 100, ...(cursor ? { after: cursor } : {}) }, context);
+                const [old, now] = [await this.entryUrls(before, page.records, context), await this.entryUrls(after, page.records, context)];
                 for (const record of page.records) {
-                    const to = urls.get(record.id);
-                    // Each entry answered under its own language's prefix.
-                    if (to && typeof record.slug === 'string') pairs.push({ from: `${this.localePrefix(record.locale, languages)}/${record.slug}`, to });
+                    const [from, to] = [old.get(record.id), now.get(record.id)];
+                    if (from && to && from !== to) pairs.push({ from, to });
                 }
-                if (!page.more) break;
-            }
+                cursor = page.next;
+            } while (cursor);
         }
         await this.redirects.record(pairs, by);
-        // The new path serves the collection again: an older redirect away from it goes.
         if (after.path) await this.redirects.dropPrefix(`/${after.path}`);
     }
 
-    /** Delete a collection the dashboard defined, with its table and entries. */
     async deleteCollection(name: string, principal: Principal): Promise<void> {
         this.#authorizeBuilder(principal);
         await this.ready({ force: true });
@@ -1758,9 +1394,6 @@ export class CmsHost {
         const referrers = this.resources.filter(resource => resource.id !== id && Object.values(resource.fields).some(field => field.kind === 'reference' && field.target === id));
         if (referrers.length) throw new CmsError('CMS_CONFLICT', `${referrers.map(resource => resource.label ?? resource.id).join(', ')} refer to this collection.`);
         const storage = this.resourceById(id).storage;
-        // The groups attached to it stay, for other targets, without it: in the batch that drops
-        // it, so a failure leaves both as they were. Groups that do not fit go first, each batch
-        // a schema change the other servers reload, and a retry finds them detached.
         const detach = groupsForTarget(this.#groups, { kind: 'collection', name }).map(group => this.fieldGroups.putStatement(withTarget(group, { kind: 'collection', name }, false), principal));
         const room = MAX_STATEMENTS - 7;
         try {
@@ -1778,7 +1411,6 @@ export class CmsHost {
                 { rql: 'DELETE FROM cms_collections WHERE name = $name', params: { $name: name } },
                 { rql: 'DELETE FROM cms_schema_state WHERE resource = $id', params: { $id: id } },
                 { rql: `DELETE FROM ${SITE_SEARCH.collection} WHERE collection = $name`, params: { $name: name } },
-                // Its comments go from the outbox, which retries until they are gone.
                 collectionDeletedStatement(id, `collection.deleted:${id}:${uuidv7()}`, at),
                 nextGenerationStatement(at),
             ], { kind: 'cms.collections' });
@@ -1790,7 +1422,6 @@ export class CmsHost {
         await this.ready({ force: true });
     }
 
-    /** Create or change a taxonomy. Built-in taxonomies keep their name and nesting. */
     async saveTaxonomy(input: TaxonomyDeclaration, principal: Principal): Promise<TaxonomyDeclaration> {
         this.#authorizeBuilder(principal);
         await this.ready({ force: true });
@@ -1799,7 +1430,6 @@ export class CmsHost {
         const declaration: TaxonomyDeclaration = builtin ? { ...builtin, label: input.label, singular: input.singular, path: input.path ?? null, ...extras }
             : { name: input.name, label: input.label, singular: input.singular, hierarchical: input.hierarchical, path: input.path ?? null, ...extras };
         const problems = taxonomyProblems(declaration);
-        // Collections store a taxonomy's terms in a field of the same name.
         if (!builtin && (RESERVED_FIELDS.includes(declaration.name) || [...this.#collections.values()].some(collection => Object.hasOwn(collection.fields, declaration.name)))) problems.push(`${declaration.name} is already a field name.`);
         if (problems.length) throw new CmsError('CMS_VALIDATION', problems.join(' '));
         const current = this.#taxonomies.get(declaration.name);
@@ -1807,7 +1437,6 @@ export class CmsHost {
             const nested = await this.db.read([{ rql: 'SELECT count(*) FROM cms_terms WHERE taxonomy = $taxonomy AND parent_id IS NOT NULL', params: { $taxonomy: declaration.name } }]);
             if (Number(nested.results[0]!.rows[0]![0] as bigint)) throw new CmsError('CMS_CONFLICT', `Some ${declaration.label.toLowerCase()} have parents. Move them to the top level first.`);
         }
-        // Term archives keep answering at the old path, from the outbox job this write queues.
         const moved = current?.path && declaration.path && current.path !== declaration.path
             ? pathsMovedStatement({ at: this.#now(), kind: 'taxonomy', name: declaration.name, from: current.path, to: declaration.path, by: principalId(principal) }) : null;
         await this.db.write([{
@@ -1819,7 +1448,6 @@ export class CmsHost {
         return this.taxonomies.declaration(declaration.name);
     }
 
-    /** Delete a taxonomy the dashboard defined, with its terms. Collections must stop using it first. */
     async deleteTaxonomy(name: string, principal: Principal): Promise<void> {
         this.#authorizeBuilder(principal);
         await this.ready({ force: true });
@@ -1827,7 +1455,6 @@ export class CmsHost {
         this.taxonomies.declaration(name);
         const users = this.collections().filter(collection => collection.taxonomies?.includes(name));
         if (users.length) throw new CmsError('CMS_CONFLICT', `${users.map(collection => collection.label).join(', ')} use this taxonomy.`);
-        // Its terms' field values go with it, whether or not groups are attached now.
         const fields = termFieldsId(name);
         const storage = storageName('cms', fields.slice(4));
         const info = await this.db.read([{ rql: 'INFO FOR DB' }]);
@@ -1842,7 +1469,6 @@ export class CmsHost {
         await this.ready({ force: true });
     }
 
-    /** Resources the principal may read, for navigation. */
     readable(principal: Principal): Resource[] {
         return this.resources.filter(resource => evaluateRule(resource.access.read, principal) !== 'deny');
     }
@@ -1857,11 +1483,6 @@ export class CmsHost {
         return report;
     }
 
-    /**
-     * A resource is active when the database records its current declaration and its plugin is
-     * active. Writes to collections read the recorded hash fresh: a definition changed by another
-     * isolate is reloaded before the write is validated.
-     */
     async assertActive(resource: Resource, options: { fresh?: boolean } = {}): Promise<void> {
         const collection = resource.owner === 'cms' && this.#collections.has(resource.name);
         const recorded = async () => {
@@ -1872,7 +1493,6 @@ export class CmsHost {
         let current = this.#resources.get(resource.id) ?? resource;
         let hash = await recorded();
         if (hash !== await declarationHash(current) && collection) {
-            // Another isolate changed the collection: reload its definition and activation once.
             this.#activation = undefined;
             await this.ready({ force: true });
             current = this.#resources.get(resource.id) ?? current;
@@ -1893,7 +1513,6 @@ export class CmsHost {
         return { resources, plugins };
     }
 
-    /** The names of the plugins active on this site, themes included, as of the last refresh. */
     activePluginNames(): readonly string[] {
         return [...this.#activePlugins];
     }
@@ -1903,12 +1522,7 @@ export class CmsHost {
         return plugin ? (await this.#pluginStatus(plugin, await this.#state())).active : false;
     }
 
-    /**
-     * Record an administrator's grant of everything the plugin's manifest requests. An upgrade
-     * that requests more leaves the plugin inactive until it is granted again. A plugin asking
-     * for unrestricted access also takes `{ unrestricted: true }` and a network admin, since it
-     * can reach every site, and the grant is written to the audit trail.
-     */
+    /** An upgrade that requests more stays inactive until it is granted again. */
     async grantPlugin(name: string, principal: Principal, options: { unrestricted?: boolean } = {}): Promise<PluginStatus> {
         if (!hasPermission(principal, PERMISSIONS.managePlugins)) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to manage plugins.');
         const plugin = this.#plugins.get(name);
@@ -1937,11 +1551,6 @@ export class CmsHost {
         return this.#pluginStatus(plugin, await this.#state());
     }
 
-    /**
-     * Define the roles a plugin's manifest ships. A role the site has is left as it is, changed or
-     * not; with `onlyIfNone`, nothing is added while the site has any of them, so a role it
-     * deleted stays deleted, and comes back with the plugin's next grant.
-     */
     async #seedRoles(plugin: HostedPlugin, options: { onlyIfNone?: boolean } = {}): Promise<void> {
         const declared = plugin.manifest.roles ?? [];
         if (!declared.length) return;
@@ -1951,12 +1560,6 @@ export class CmsHost {
         for (const role of declared) if (!existing.has(role.id)) await this.users.defineRole({ id: role.id, name: role.name, permissions: [...role.permissions] });
     }
 
-    /**
-     * Store the patterns a plugin's manifest ships, as `<plugin>-<slug>`: sections a theme or a
-     * plugin offers in the pattern picker. A pattern the site already has is left as it is, edited
-     * or not; with `onlyIfNone`, nothing is added while the site has any of them, so a pattern it
-     * deleted stays deleted across starts and comes back with the plugin's next grant or activation.
-     */
     async #seedPatterns(plugin: HostedPlugin, principal: Principal, options: { onlyIfNone?: boolean } = {}): Promise<void> {
         const declared = plugin.manifest.patterns ?? [];
         if (!declared.length || !this.#collections.has('patterns')) return;
@@ -1970,11 +1573,6 @@ export class CmsHost {
         }
     }
 
-    /**
-     * Store the field groups a plugin's manifest ships, tagged with the plugin, and plan their
-     * targets' schemas. Granting the plugin again after an upgrade replaces them; the groups
-     * stay, with their fields' values, while the plugin is inactive, and go with the plugin.
-     */
     async #seedFieldGroups(plugin: HostedPlugin, principal: Principal): Promise<void> {
         if (!plugin.manifest.fieldGroups?.length) return;
         await this.ready({ force: true });
@@ -1989,14 +1587,12 @@ export class CmsHost {
         }
     }
 
-    /** What active plugins add to a collection's entry editor: their tabs and sidebar boxes, in plugin order. */
     editorLayoutAdditions(collection: string): EditorLayoutAddition[] {
         return [...this.#plugins.values()].filter(plugin => !plugin.problems.length && this.#activePlugins.has(plugin.manifest.name))
             .flatMap(plugin => (plugin.manifest.editor ?? []).filter(entry => entry.collection === collection)
                 .map(entry => ({ plugin: plugin.manifest.name, layout: { tabs: entry.tabs ?? [], sidebar: entry.sidebar ?? [] } })));
     }
 
-    /** Disable a plugin: its grants are removed; its hooks, commands and resources stop. Data stays. */
     async revokePlugin(name: string, principal: Principal): Promise<void> {
         if (!hasPermission(principal, PERMISSIONS.managePlugins)) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to manage plugins.');
         if (pluginState((await this.#state()).policy, name) === 'network') throw new CmsError('CMS_FORBIDDEN', `The network keeps ${name} active on every site.`);
@@ -2006,12 +1602,10 @@ export class CmsHost {
         await this.#purgeSite('plugins');
     }
 
-    /** Commands plugin manifests declare. */
     commands(): { plugin: string; command: PluginCommand }[] {
         return [...this.#plugins.values()].flatMap(plugin => (plugin.manifest.commands ?? []).map(command => ({ plugin: plugin.manifest.name, command })));
     }
 
-    /** Run a plugin command as the principal: dashboard access, the command's permission and an active plugin are required. */
     async runCommand(plugin: string, name: string, input: { readonly [option: string]: string | number | boolean }, context: CommandContext): Promise<unknown> {
         const hosted = this.#plugins.get(plugin);
         const command = hosted?.manifest.commands?.find(entry => entry.name === name);
@@ -2024,7 +1618,6 @@ export class CmsHost {
         return handler(input, context);
     }
 
-    /** Links plugins add to a dashboard slot, for active plugins and permitted principals. */
     async slotLinks(slot: string, principal: Principal): Promise<(SlotLink & { plugin: string })[]> {
         const links: (SlotLink & { plugin: string })[] = [];
         for (const plugin of this.#plugins.values()) {
@@ -2035,7 +1628,6 @@ export class CmsHost {
         return links;
     }
 
-    /** True once every host table exists. Background work waits for it on a fresh database. */
     async installed(): Promise<boolean> {
         if (this.#installed) return true;
         const result = await this.db.read([{ rql: 'INFO FOR DB' }]);
@@ -2044,18 +1636,14 @@ export class CmsHost {
         return this.#installed;
     }
 
-    /** Forget cached activation, for example after a migration or grant made elsewhere. */
     refreshActivation(): void {
         this.#activation = undefined;
-        // The next ready() re-reads which plugins are active, for their collections.
         this.#definitions = undefined;
     }
 
-    /** Repositories limited to a plugin's own resources and its granted ones. */
     pluginCms(name: string): PluginCms {
         const cms: PluginCms = {
             batch: async (writes, context) => {
-                // The same grant checks as each call alone: a write's action, a guard's read.
                 if (!Array.isArray(writes)) throw new CmsError('CMS_VALIDATION', 'A batch is a list of writes.');
                 for (const write of writes) {
                     const id = write && typeof write === 'object' ? batchResource(write) : undefined;
@@ -2067,13 +1655,11 @@ export class CmsHost {
             },
             resource: id => {
                 const plugin = this.#plugins.get(name);
-                // Its own resources and the collections it ships.
                 const own = (plugin?.resources.includes(id) || plugin?.manifest.collections?.some(collection => `cms/${collection.name}` === id)) ?? false;
                 const requested = new Set((plugin?.requested ?? []).filter(grant => grant.startsWith(`resource:${id}:`)).map(grant => grant.slice(`resource:${id}:`.length) as ResourceAction));
                 const unrestricted = plugin?.requested.includes(UNRESTRICTED_GRANT) ?? false;
                 if (!own && !requested.size && !unrestricted) throw new CmsError('CMS_FORBIDDEN', `Plugin ${name} has no grant for ${id}.`);
                 const repository = this.resource(id);
-                // Requested in the manifest and granted by an administrator.
                 const check = (action: ResourceAction): Promise<void> => {
                     if (own) return Promise.resolve();
                     if (!unrestricted && !requested.has(action)) throw new CmsError('CMS_FORBIDDEN', `Plugin ${name} may not ${action} ${id}.`);
@@ -2097,7 +1683,6 @@ export class CmsHost {
         return cms;
     }
 
-    /** Called after each committed mutation. Menus link to entries, so their cache is dropped. */
     outboxWritten(): void {
         this.outboxWrites++;
         this.menus.refresh();
@@ -2118,12 +1703,6 @@ export class CmsHost {
         if (!hasPermission(principal, PERMISSIONS.manageCollections)) throw new CmsError(principal.kind === 'anonymous' ? 'CMS_UNAUTHENTICATED' : 'CMS_FORBIDDEN', 'Not allowed to change collections.');
     }
 
-    /**
-     * A collection's resource: its declared fields, then its groups' (a group field named as a
-     * core field or a feature is left out), with the groups' layout. Saving and reloading
-     * build it the same way, so the declaration hash a migration records is the one `ready()`
-     * checks writes against.
-     */
     #collectionResource(definition: CollectionDefinition, labels: { [name: string]: string }): Resource {
         const groups = this.#groupFields({ kind: 'collection', name: definition.name });
         const taken = new Set([...RESERVED_FIELDS, ...(definition.taxonomies ?? []), ...Object.keys(definition.fields)]);
@@ -2136,25 +1715,18 @@ export class CmsHost {
         return Object.fromEntries([...this.#taxonomies.values()].map(taxonomy => [taxonomy.name, taxonomy.label]));
     }
 
-    /**
-     * After a package upgrade, apply what the CMS owns on the next request: new host tables and
-     * built-in or dashboard collections whose declaration changed. Code-declared resources and
-     * plugins wait for Tools → Schema. Concurrent isolates replan against the ledger.
-     */
     async #upgrade(): Promise<void> {
         const state = await this.#state();
-        if (!state.hostVersions.has(1)) return; // before setup
+        if (!state.hostVersions.has(1)) return;
         const hostPending = HOST_STEPS.some(step => !state.hostVersions.has(step.version));
         const stale: string[] = [];
         for (const collection of this.#collections.values()) {
             const resource = this.#resources.get(`cms/${collection.name}`);
             if (resource && state.hashes.get(resource.id) !== await declarationHash(resource)) stale.push(resource.id);
         }
-        // The host's own storage follows the groups attached to it, as a collection does.
         for (const resource of this.#resources.values()) {
             if (resource.internal && state.hashes.get(resource.id) !== await declarationHash(resource)) stale.push(resource.id);
         }
-        // A plugin the network activates is migrated on every site as the site loads.
         const networkActive = [...this.#plugins.values()].filter(plugin => !plugin.problems.length && pluginState(state.policy, plugin.manifest.name) === 'network');
         for (const id of networkActive.flatMap(plugin => plugin.resources)) {
             const resource = this.#resources.get(id);
@@ -2170,7 +1742,6 @@ export class CmsHost {
             });
             await this.#upgrading;
         }
-        // And gets the field groups its manifest ships, once, as a site admin's grant would store them.
         for (const plugin of networkActive) {
             if (plugin.manifest.fieldGroups?.length && !this.#groups.some(group => group.plugin === plugin.manifest.name)) await this.#seedFieldGroups(plugin, systemPrincipal('network')).catch(error => console.error(`[cms] could not add the field groups of ${plugin.manifest.name}`, error));
             await this.#seedPatterns(plugin, systemPrincipal('network'), { onlyIfNone: true }).catch(error => console.error(`[cms] could not add the patterns of ${plugin.manifest.name}`, error));
@@ -2178,7 +1749,6 @@ export class CmsHost {
         }
     }
 
-    /** Forget cached activation and definitions, so the next request reads the network's and the site's current state. */
     expire(): void {
         this.#activation = undefined;
         this.#definitions = undefined;
@@ -2189,18 +1759,13 @@ export class CmsHost {
         let taxonomies: readonly (readonly unknown[])[] = [];
         this.fieldGroups.reset();
         const groups = this.fieldGroups.all();
-        // Awaited below; when the definitions fail first, its own failure is not left unhandled.
         groups.catch(() => undefined);
         try {
-            // Definitions are JSON of many fields: forty large collections may come in smaller reads. Collections and
-            // taxonomies come in one request, beside the field groups' own: each read in flight takes one of the
-            // database client's places, which every request of the isolate shares.
             [collections = [], taxonomies = []] = await readPagedTogether(this.db, [
                 (size, at) => ({ rql: 'SELECT name, definition FROM cms_collections ORDER BY name LIMIT $limit OFFSET $offset', params: { $limit: size, $offset: at } }),
                 (size, at) => ({ rql: 'SELECT name, definition FROM cms_taxonomies ORDER BY name LIMIT $limit OFFSET $offset', params: { $limit: size, $offset: at } }),
             ], 200);
         } catch (error) {
-            // Before setup the tables do not exist; built-ins apply.
             if (!(error instanceof ClientError) || !/cms_collections|cms_taxonomies|no such table|not found/i.test(error.message)) throw error;
         }
         const parse = <T>(rows: readonly (readonly unknown[])[]) => new Map(rows.flatMap(([name, definition]) => {
@@ -2210,12 +1775,10 @@ export class CmsHost {
         this.#apply(parse<CollectionDefinition>(collections), parse<TaxonomyDeclaration>(taxonomies));
     }
 
-    /** The groups attached to a target, in their order there. */
     #groupsFor(target: FieldGroupTarget): FieldGroup[] {
         return groupsForTarget(this.#groups, target);
     }
 
-    /** Where a taxonomy's terms keep their field values, or null while no group is attached to it. */
     #termValues(taxonomy: string): FieldValues | null {
         const id = termFieldsId(taxonomy);
         if (!this.#resources.has(id)) return null;
@@ -2232,7 +1795,6 @@ export class CmsHost {
         return store;
     }
 
-    /** The internal resource of a taxonomy's term fields, or null when its groups give none. */
     #termFieldsResource(taxonomy: TaxonomyDeclaration): Resource | null {
         let fields: { [name: string]: FieldDeclaration } = {};
         try { fields = this.#groupFields({ kind: 'taxonomy', name: taxonomy.name }).fields; } catch { return null; }
@@ -2240,15 +1802,12 @@ export class CmsHost {
         return resolveResource({ name: termFieldsId(taxonomy.name).slice(4), label: `${taxonomy.label} fields`, schemaless: true, internal: true, revisions: false, fields }, 'cms');
     }
 
-    /** The users' fields: the author profile and the fields of the groups attached to users. */
     #userFieldsResource(): Resource {
-        // A group whose blocks no longer validate adds no fields, as on a collection.
         let fields: { [name: string]: FieldDeclaration } = {};
-        try { fields = this.#groupFields({ kind: 'users' }).fields; } catch { /* the author profile alone */ }
+        try { fields = this.#groupFields({ kind: 'users' }).fields; } catch { }
         return resolveResource({ name: USER_FIELDS.slice(4), label: 'User fields', schemaless: true, internal: true, revisions: false, fields: { ...AUTHOR_FIELDS, ...fields } }, 'cms');
     }
 
-    /** The media files that values of these fields name: media fields, and files inside blocks, rich text and groups. */
     #valuesMedia(fields: { readonly [name: string]: FieldDeclaration }, values: { readonly [field: string]: unknown }): string[] {
         const files: string[] = [];
         for (const [name, value] of Object.entries(values)) {
@@ -2273,11 +1832,6 @@ export class CmsHost {
         return { fields, layout };
     }
 
-    /**
-     * A target's meta as it is stored: the groups' fields checked, hidden fields cleared, the
-     * fields the input leaves out kept from `previous`.
-     */
-    /** Settings → Files as the file service reads them. */
     async #imageSettings(): Promise<ImageSettings> {
         const settings = await this.settings.all();
         return { widths: imageWidths(settings['media.imageWidths']), quality: settings['media.imageQuality'], maxWidth: settings['media.maxImageWidth'] };
@@ -2285,7 +1839,6 @@ export class CmsHost {
 
     async #checkMeta(target: FieldGroupTarget, meta: unknown, previous: { readonly [field: string]: unknown } | null, principal?: Principal): Promise<{ readonly [field: string]: unknown }> {
         const { fields: groupFields, layout } = this.#groupFields(target);
-        // Users carry their public author profile besides their groups' fields.
         const fields = target.kind === 'users' ? { ...AUTHOR_FIELDS, ...groupFields } : groupFields;
         if (meta !== undefined && (meta === null || typeof meta !== 'object' || Array.isArray(meta))) throw new CmsError('CMS_VALIDATION', 'Meta must be an object of fields.', { fields: { meta: 'must be an object of fields.' } });
         const merged = { ...previous, ...(meta as { [field: string]: unknown } | undefined) };
@@ -2293,8 +1846,6 @@ export class CmsHost {
         const { hidden, values: cleared } = fieldVisibility(layout, this.#blocks, values);
         const names = new Map(flattenGroupFields(layout).map(block => [block._id, block.data.name as string]));
         for (const key of hidden) { const name = key.includes('/') ? undefined : names.get(key); if (name) { delete errors[name]; delete cleared[name]; } }
-        // Blocks, rich text and Markdown render on the site: their blocks are checked as an
-        // entry's are, and Custom HTML needs the HTML permission (no principal: never).
         const html = principal !== undefined && hasPermission(principal, PERMISSIONS.unfilteredHtml);
         for (const [name, value] of Object.entries(cleared)) {
             const declaration = Object.hasOwn(fields, name) ? fields[name] : undefined;
@@ -2320,12 +1871,10 @@ export class CmsHost {
         return cleared;
     }
 
-    /** The field groups attached to a target, with their blocks, for editors. */
     fieldGroupsFor(target: FieldGroupTarget): FieldGroup[] {
         return this.#groupsFor(target);
     }
 
-    /** Field names a group attached to the target cannot take: the target's own, core fields included. */
     #targetScope(target: FieldGroupTarget): string[] {
         switch (target.kind) {
             case 'collection': {
@@ -2338,7 +1887,6 @@ export class CmsHost {
         }
     }
 
-    /** Save a field group: checked against the block types and each target's own fields, then the targets' schemas are planned. */
     async saveFieldGroup(input: FieldGroup, principal: Principal): Promise<FieldGroup> {
         this.#authorizeBuilder(principal);
         await this.ready({ force: true });
@@ -2353,7 +1901,6 @@ export class CmsHost {
         const scope = [...new Set((input.targets ?? []).flatMap(target => this.#targetScope(target)))];
         const checked = fieldGroupProblems(input, this.#blocks, scope);
         problems.push(...checked.problems);
-        // Names are distinct across the groups of one target.
         for (const target of input.targets ?? []) for (const other of this.#groupsFor(target)) {
             if (other.id === input.id) continue;
             for (const name of Object.keys(fieldGroupDeclarations(other.blocks, this.#blocks))) if (Object.hasOwn(checked.fields, name)) problems.push(`Field ${name} is already in the group “${other.title}”.`);
@@ -2382,7 +1929,6 @@ export class CmsHost {
         await this.#migrateTargets(group, principal);
     }
 
-    /** Re-resolve the collections a group touches and plan their schemas: indexes come and go, old values stay. */
     async #migrateTargets(group: FieldGroup, principal: Principal): Promise<void> {
         this.#activation = undefined;
         await this.ready({ force: true });
@@ -2399,7 +1945,6 @@ export class CmsHost {
         await this.ready({ force: true });
     }
 
-    /** Rebuild the registry from built-ins and stored definitions. Invalid stored definitions are skipped. */
     #apply(storedCollections: ReadonlyMap<string, CollectionDefinition>, storedTaxonomies: ReadonlyMap<string, TaxonomyDeclaration>): void {
         const taxonomies = new Map(this.#builtinTaxonomies);
         for (const [name, stored] of storedTaxonomies) {
@@ -2415,11 +1960,9 @@ export class CmsHost {
         for (const [name, stored] of storedCollections) if (!this.#builtinCollections.has(name)) collections.set(name, { ...stored, builtin: false });
         const labels = Object.fromEntries([...taxonomies.values()].map(taxonomy => [taxonomy.name, taxonomy.label]));
         const resources = new Map(this.#static);
-        // Users' fields: the author profile and the groups attached to users.
         const userFields = this.#userFieldsResource();
         const sameFields = this.#resources.get(USER_FIELDS);
         resources.set(USER_FIELDS, sameFields && canonicalJson(sameFields) === canonicalJson(userFields) && sameKeyOrder(sameFields.fields, userFields.fields) ? sameFields : userFields);
-        // Terms' fields: one resource for each taxonomy that has groups attached.
         for (const taxonomy of taxonomies.values()) {
             const termFields = this.#termFieldsResource(taxonomy);
             if (!termFields) continue;
@@ -2433,10 +1976,10 @@ export class CmsHost {
             try {
                 const resource = this.#collectionResource(known, labels);
                 const previous = this.#resources.get(resource.id);
-                // Keep the same object when nothing changed, so callers holding it stay current. Field order counts.
+                // Callers keep this object, so reuse it when nothing changed.
                 resources.set(resource.id, previous && canonicalJson(previous) === canonicalJson(resource) && sameKeyOrder(previous.fields, resource.fields) ? previous : resource);
                 effective.set(known.name, Object.freeze(known));
-            } catch { /* an invalid stored definition stays inactive */ }
+            } catch { }
         }
         this.#taxonomies = taxonomies;
         this.#collections = effective;
@@ -2456,7 +1999,6 @@ export class CmsHost {
             else if (parentManifest?.extends) problems.push(`Its parent theme ${manifest.extends} extends another theme; themes extend one level.`);
         }
         if (!problems.length) problems.push(...siteThemeProblems(assembleSiteTheme(plugin.registration, parent?.registration)));
-        // A child's options, locations and areas are layered over its parent's; its option values are its own.
         const inherited = manifest?.extends && parentManifest ? parentManifest : undefined;
         const fields = { ...inherited?.options, ...manifest?.options };
         const options = manifest && Object.keys(fields).length ? { id: plugin.manifest.name, label: manifest.label, permission: PERMISSIONS.manageAppearance, fields } : null;
@@ -2470,11 +2012,6 @@ export class CmsHost {
         });
     }
 
-    /**
-     * Menu items for visitors: entries, archives and terms get their current titles and URLs;
-     * items whose target is gone are left out, their children move up. Headings keep no URL.
-     * Meta stays raw and the panel a pattern ID: the site renders them (`menuViews`).
-     */
     async #resolveMenu(items: readonly MenuItem[], locale?: string): Promise<ResolvedMenuItem[]> {
         const languages = await this.languages();
         const translate = Boolean(locale && languages.multilingual);
@@ -2494,7 +2031,6 @@ export class CmsHost {
             if (!collection) continue;
             try {
                 const records = await this.resource(`cms/${name}`).getMany([...ids], { principal: ANONYMOUS });
-                // In another language, an entry item shows the entry's translation when there is one.
                 const shown = new Map<string, RecordShape>();
                 const translations = translate ? await this.translationsOf(collection, [...records.values()]) : null;
                 for (const record of records.values()) shown.set(record.id, translations?.get(translationGroupOf(record))?.get(locale!) ?? record);
@@ -2540,7 +2076,6 @@ export class CmsHost {
         const manifest = (registration.manifest ?? { schemaVersion: 1, name: registration.name, version: registration.version }) as CmsPluginManifest;
         const problems = manifestProblems(manifest);
         if (manifest.name !== registration.name) problems.push(`The manifest names ${String(manifest.name)}, not ${registration.name}.`);
-        // Never in the application instead: the build left its code out of it.
         if (isolatedCode(registration) && !this.#runner) problems.push('It runs isolated, and this application has no Worker Loader binding (LOADER) to run it. Add the binding, or add the plugin with --in-app.');
         const resources: string[] = [];
         if (!problems.length) {
@@ -2549,12 +2084,6 @@ export class CmsHost {
         this.#plugins.set(registration.name, { registration, manifest, problems, resources, requested: problems.length ? [] : requestedGrants(manifest), commands: new Map() });
     }
 
-    /**
-     * Pair each plugin's `hooks` on another plugin's points with that plugin's `provides`. A
-     * consumer of a point no installed plugin provides, or of another version, is invalid.
-     * Registration order never matters: the registry matches points by name, and every point
-     * is built here before any plugin's `register()` runs.
-     */
     #resolvePluginPoints(): void {
         for (const plugin of this.#plugins.values()) {
             if (plugin.problems.length) continue;
@@ -2582,7 +2111,6 @@ export class CmsHost {
         const declared = new Set((plugin.manifest.hooks ?? []).map(hook => hook.point));
         const provided = new Set((plugin.manifest.provides ?? []).map(declaration => declaration.point));
         const declaredCommands = new Set((plugin.manifest.commands ?? []).map(command => command.name));
-        // Unrestricted: any extension point, though handlers still run only while the plugin is active.
         const anyPoint = plugin.manifest.permissions?.unrestricted === true;
         const checkHook = (point: ExtensionPoint) => {
             if (!anyPoint && !declared.has(point.name)) throw new Error(`Plugin ${name} registers ${point.name}, which its manifest does not declare in hooks.`);
@@ -2601,16 +2129,13 @@ export class CmsHost {
         };
         const capabilities = pluginCapabilities({ name, manifest: plugin.manifest, allowed, files: this.files, mail: this.mail, mailFrom: this.mailFrom, users: this.users, cache: this.cache,
             outbox: this.outbox, secrets: this.#secrets, ai: this.ai, payments: this.payments, now: this.#now, queued: () => this.outboxWritten(),
-            // An isolated plugin's job handlers live in its Worker.
             ...(isolated ? { jobRunner: (job: string, payload: unknown, ctx: PluginJobContext) => this.#runIsolated(name, { kind: 'job', name: job, payload, scheduledAt: ctx.scheduledAt, principal: ctx.principal }, 'work', [ctx.principal]) } : {}) });
-        // The plugin's jobs, queued or scheduled, run its handlers; other plugins' events pass by.
         this.hooks.addAction(pluginJob, async (event, ctx) => { if (event.plugin === name) await capabilities.runJob(event, { signal: ctx.signal }); }, { plugin: name });
         const context: PluginContext = {
             name,
             version: plugin.manifest.version,
             resources: plugin.resources,
             hooks: {
-                // A disabled, unmigrated or ungranted plugin's handlers do not run.
                 addAction: (point, handler, options = {}) => {
                     checkHook(point);
                     this.hooks.addAction(point, async (payload, ctx) => { if (await active()) await handler(payload, ctx); }, { ...options, plugin: name });
@@ -2680,20 +2205,22 @@ export class CmsHost {
                 let url = new URL(input instanceof Request ? input.url : String(input));
                 check(url);
                 if (unrestricted) return this.#fetch(input, init);
-                // Redirects are followed here, one hop at a time, so a granted host cannot pass the request on to a host that is not.
+                // Follow redirects here, so that each hop is checked against the granted hosts.
                 const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
                 const redirect = init?.redirect ?? (input instanceof Request ? input.redirect : 'follow');
                 let response = await this.#fetch(input, { ...init, redirect: 'manual' });
                 const location = () => response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
                 if (redirect === 'manual' || !location()) return response;
                 if (redirect === 'error') throw new TypeError(`Plugin ${name}'s request was redirected.`);
-                // A request with a body is not sent again: its redirect is returned as it came.
                 if (method !== 'GET' && method !== 'HEAD') return response;
-                const headers = init?.headers ?? (input instanceof Request ? input.headers : undefined);
+                const given = init?.headers ?? (input instanceof Request ? input.headers : undefined);
+                const headers = given && new Headers(given);
                 const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
                 for (let hop = 0; hop < 5 && location(); hop++) {
-                    url = new URL(location()!, url);
-                    check(url);
+                    const next = new URL(location()!, url);
+                    check(next);
+                    if (next.origin !== url.origin) for (const name of ['authorization', 'cookie', 'proxy-authorization']) headers?.delete(name);
+                    url = next;
                     await response.body?.cancel().catch(() => undefined);
                     response = await this.#fetch(url.href, { method, redirect: 'manual', ...(headers ? { headers } : {}), ...(signal ? { signal } : {}) });
                 }
@@ -2705,11 +2232,6 @@ export class CmsHost {
         else (register as (context: PluginContext) => void)(context);
     }
 
-    /**
-     * An isolated plugin's handlers are stand-ins built from its manifest: each forwards its
-     * call to the plugin's Worker, which runs the handlers `register()` added there. The context
-     * the host would have given `register()` is what the bridge serves.
-     */
     #registerIsolated(plugin: HostedPlugin, context: PluginContext, code: IsolatedPluginCode): void {
         const name = plugin.manifest.name;
         this.#isolated.set(name, { context, code });
@@ -2728,7 +2250,6 @@ export class CmsHost {
         }
     }
 
-    /** A CMS point or one an installed plugin provides, by name. */
     #pointNamed(name: string): ExtensionPoint | undefined {
         return this.#pluginPoints.get(name)?.point ?? EXTENSION_POINTS.find(point => point.name === name);
     }
@@ -2749,7 +2270,6 @@ export class CmsHost {
         try {
             return await this.#runner.run(isolated.code, call, { site: this.site, plugin: name, deadline, principals }, work);
         } catch (error) {
-            // A payload with functions or class instances cannot cross; say so instead of the platform's words.
             if ((error as { name?: unknown } | null)?.name === 'DataCloneError') {
                 throw Object.assign(new Error(`Plugin ${name} could not be called with ${run.kind === 'action' || run.kind === 'filter' ? run.point : run.name}: its data cannot be copied into the plugin's Worker (${(error as Error).message}).`), { code: 'COSSACK_PLUGIN_PAYLOAD' });
             }
@@ -2757,7 +2277,6 @@ export class CmsHost {
         }
     }
 
-    /** What the application's `PluginBridge` serves: one call from an isolated plugin's Worker, checked as the plugin's context checks it. */
     isolatedCall(name: string, member: string, args: readonly unknown[], principals: readonly Principal[]): Promise<unknown> {
         const isolated = this.#isolated.get(name);
         if (!isolated) return Promise.reject(new CmsError('CMS_NOT_FOUND', `Plugin ${name} does not run isolated on this site.`));
@@ -2772,7 +2291,6 @@ export class CmsHost {
             runtime: plugin.registration.isolation?.mode === 'isolated' ? 'isolated' as const : 'app' as const,
             ...(plugin.registration.isolation?.mode === 'app' && plugin.registration.isolation.reason ? { runtimeReason: plugin.registration.isolation.reason } : {}) };
         if (plugin.problems.length) return { ...base, active: false, reason: `Invalid manifest: ${plugin.problems.join(' ')}`, missing: [] };
-        // A theme alone runs nothing on the server: choosing it under Appearance is all it needs.
         if (themeOnly) return { ...base, active: true, missing: [] };
         if (network === 'hidden') return { ...base, active: false, reason: 'Hidden by the network.', missing: [] };
         const unmigrated: string[] = [];
@@ -2788,11 +2306,6 @@ export class CmsHost {
         return { ...base, active: true, missing: [] };
     }
 
-    /**
-     * Register a visitor: `cms.user.before-register` filters may refuse it (`CMS_VALIDATION`
-     * with their message), change its name and roles, or hold it for approval. Returns the
-     * draft the account is made from.
-     */
     async registrationDraft(input: { email: string; name: string; roles: readonly string[]; approval: boolean }, context: { origin: string }): Promise<RegistrationDraft> {
         const original: RegistrationDraft = { email: input.email, name: input.name, roles: [...input.roles], approval: input.approval, refused: null };
         const known = new Set((await this.users.roles({ limit: 200 })).map(role => role.id));
@@ -2801,18 +2314,15 @@ export class CmsHost {
         return draft;
     }
 
-    /** Queue `cms.user.registered` for a new account. */
     async userRegistered(user: UserRef, state: UserRegisteredEvent['state']): Promise<void> {
         const event: UserRegisteredEvent = { eventId: `user.registered:${user.id}`, topic: 'user.registered', at: this.#now(), user: { id: user.id, email: user.email, name: user.name }, state };
         if (await this.outbox.enqueue('user.registered', event, { ignoreDuplicate: true })) this.outboxWritten();
     }
 
-    /** Queue `cms.user.signed-in` for a session that just started; `sessionId` keeps repeated deliveries one event. */
     async userSignedIn(user: UserRef, sessionId: string): Promise<void> {
         await this.outbox.enqueue('user.signed-in', await this.#signedInEvent(user, sessionId), { ignoreDuplicate: true }).then(inserted => { if (inserted) this.outboxWritten(); });
     }
 
-    /** The outbox row of `cms.user.signed-in`, for the batch that stores the session: the event is queued exactly when the session is. */
     async userSignedInStatement(user: UserRef, sessionId: string): Promise<Statement> {
         return this.outbox.statement('user.signed-in', await this.#signedInEvent(user, sessionId), { ignoreDuplicate: true });
     }
@@ -2821,12 +2331,7 @@ export class CmsHost {
         return { eventId: `user.signed-in:${await sha256Hex(sessionId)}`, topic: 'user.signed-in', at: this.#now(), user: { id: user.id, email: user.email, name: user.name } };
     }
 
-    /**
-     * A payments webhook: the provider verifies the request and names the event; a known event is
-     * queued as `cms.payment.event` for plugins and delivered from the outbox, so a handler that
-     * fails is retried. Returns the event, or null for one the CMS does not relay. Throws
-     * `CMS_FORBIDDEN` for a bad signature and `CMS_UNAVAILABLE` without a provider.
-     */
+    /** Returns null for an event that the CMS does not relay. */
     async receivePayment(request: Request): Promise<PaymentEvent | null> {
         if (!this.payments) throw new CmsError('CMS_UNAVAILABLE', 'The application has no payments provider.');
         const event = await this.payments.webhook(request);
@@ -2835,7 +2340,6 @@ export class CmsHost {
         return event;
     }
 
-    /** An entry's event as the automations see it: created, updated or deleted, and published when it just went live. */
     async #automate(event: ResourceEvent): Promise<void> {
         if (!event.resource.startsWith('cms/')) return;
         const name = event.resource.slice('cms/'.length);
@@ -2844,8 +2348,6 @@ export class CmsHost {
         const record = event.record;
         const kind = event.topic === 'resource.deleted' ? 'entry.deleted' : event.topic === 'resource.created' ? 'entry.created' : 'entry.updated';
         const published = collection.publishable !== false && event.topic !== 'resource.deleted' && record?.status === 'published' && event.previousStatus !== 'published';
-        // Every entry write comes here, and most sites have no automation for it: one read says
-        // so, before the entry's address and the user who acted are read for nobody.
         const matching = await this.automations.matching(published ? [kind, 'entry.published'] : [kind], { collection: name });
         if (!matching.length) return;
         const path = record ? (await this.entryUrls(collection, [record]).catch(() => new Map<string, string | null>())).get(record.id) ?? '' : '';
@@ -2856,16 +2358,13 @@ export class CmsHost {
         if (published) await this.automations.run('entry.published', vars, scopes, `${event.eventId}:published`, matching);
     }
 
-    /** What `$site` and `$user` read in an automation's templates: the site's public settings and the account that acted, when a user did. */
     async #automationScopes(actor?: WriteActor): Promise<Omit<BindingScopes, 'entry'>> {
         const settings = await this.settings.all().catch(() => null);
-        // The user who acted: a member of the site, or with the CMS's own accounts a network account that is none.
         const account = actor?.kind !== 'user' ? null
             : await this.users.get(actor.id).catch(() => null);
         return { site: settings ? siteBindingScope(settings) : null, user: account ? { name: account.name, email: account.email } : null };
     }
 
-    /** The schedules of active plugins that hold the jobs grant, for the clock. */
     async #dueSchedules(): Promise<DueSchedule[]> {
         const state = await this.#state();
         const due: DueSchedule[] = [];
@@ -2879,7 +2378,6 @@ export class CmsHost {
         return due;
     }
 
-    /** What a plugin is granted: the network's approval when the network activates it, else the site's own grant. */
     #granted(name: string, state: Activation): ReadonlySet<string> {
         const network = state.policy.plugins.get(name);
         if (network?.state === 'hidden') return new Set();
@@ -2894,8 +2392,7 @@ export class CmsHost {
     #readState(): Promise<Activation> {
         const now = this.#now();
         if (!this.#activation || now - this.#activation.at > this.#activationTtl) {
-            // A policy that cannot be read fails the state, which is not kept: an open policy in its
-            // place would show the network's hidden plugins and themes until the state expires.
+            // Do not cache an open policy after a failed read. It would show hidden plugins.
             const policy = readPolicy(this.network);
             policy.catch(() => undefined);
             const state = this.db.read([
@@ -2904,7 +2401,6 @@ export class CmsHost {
                 { rql: "SELECT version FROM cms_migrations WHERE kind = 'host' LIMIT 100" },
             ]).then(async result => {
                 const hostVersions = new Set(result.results[2]!.rows.map(([version]) => Number(version as bigint)));
-                // A database made by another build is refused on every request, rather than read with the wrong schema.
                 const unknown = unknownHostSteps(hostVersions);
                 if (unknown.length) throw new CmsError('CMS_SCHEMA_MISMATCH', hostSchemaMismatch(unknown));
                 const grants = new Map<string, Set<string>>();
@@ -2918,7 +2414,6 @@ export class CmsHost {
                     hostVersions, policy: await policy,
                 };
             }).catch(async error => {
-                // Before the first migration the host tables do not exist yet.
                 if (/cms_schema_state|cms_grants|cms_migrations|no such table|not found/i.test(String((error as Error).message))) return { hashes: new Map<string, string>(), grants: new Map<string, Set<string>>(), hostVersions: new Set<number>(), policy: await policy };
                 throw error;
             });
@@ -2933,7 +2428,6 @@ function sameKeyOrder(a: object, b: object): boolean {
     return Object.keys(a).join('\n') === Object.keys(b).join('\n');
 }
 
-/** Where a visitor's comment goes: spam for disallowed words, held for links or moderation rules, else approved. */
 function writeActorOf(principal: Principal): WriteActor {
     return { kind: principal.kind, id: principalId(principal) };
 }
@@ -2950,20 +2444,16 @@ async function commentStatus(fields: { content: string; authorName: string; auth
     return 'approved';
 }
 
-/** A plugin's theme loaders, from its `server.ts` `loaders` export. */
 function loadersOf(plugin: HostedPlugin): ThemeLoaders {
     const loaders = plugin.registration.module?.loaders;
     return loaders && typeof loaders === 'object' ? Object.fromEntries(Object.entries(loaders).filter(([, loader]) => typeof loader === 'function')) as ThemeLoaders : {};
 }
 
-/** A plugin that only ships a theme: no resources, blocks, hooks, commands, slots or permissions. */
 function isThemeOnly(manifest: CmsPluginManifest): boolean {
     return manifest.theme !== undefined && manifest.settings === undefined && !manifest.resources?.length && !manifest.collections?.length && !manifest.blocks?.length && !manifest.hooks?.length && !manifest.commands?.length
         && !Object.keys(manifest.ui?.slots ?? {}).length && !Object.keys(manifest.permissions?.resources ?? {}).length && !manifest.permissions?.network?.length && !manifest.permissions?.define?.length && manifest.permissions?.unrestricted !== true;
 }
 
-/** The plugin's logo and cover: the manifest's files, else `assets/logo.*` and `assets/cover.*`. */
-/** A plugin's maker, with empty strings for what the manifest leaves out. */
 export interface PluginAuthorView { readonly name: string; readonly url: string; readonly email: string }
 
 function authorOf(plugin: HostedPlugin): { author: PluginAuthorView | null } {
@@ -2979,21 +2469,13 @@ function artwork(plugin: HostedPlugin): { logo: string | null; cover: string | n
     return { logo: pick(plugin.manifest.logo, 'logo'), cover: pick(plugin.manifest.cover, 'cover') };
 }
 
-/** First path segments of the CMS's own routes: an entry served at the site root cannot take one as its slug. */
 export const DEFAULT_RESERVED_PATHS: readonly string[] = Object.freeze(['api', 'auth', 'dashboard', 'feed', 'media', 'preview', 'search', 'author', 'indexnow', 'sitemaps']);
 
-/**
- * What a project may set for each site's CMS host, in `src/cms.config.ts`. An unset option
- * keeps the default the CMS application gives it. `reservedPaths` and `purgers` are added to
- * the defaults; every other option replaces its default.
- */
 export type CmsProjectOptions = Partial<Pick<CmsOptions,
     'reservedPaths' | 'blocks' | 'settings' | 'taxonomies' | 'payments' | 'ai' | 'purgers' | 'mail' | 'mailFrom' | 'files' | 'oauth'>> & {
-    /** The update notice: whether the CMS asks the update server, and which one (specs/cms-updates.md). */
     readonly updates?: UpdatesOptions;
 };
 
-/** The options as a value, or computed from the environment bindings and the site. */
 export type CmsProjectConfig = CmsProjectOptions |
     ((env: Readonly<Record<string, unknown>>, site: { readonly id: string; readonly host?: string | null }) => CmsProjectOptions);
 
@@ -3001,27 +2483,20 @@ export function createCMS(options: CmsOptions): CmsHost {
     return new CmsHost(options);
 }
 
-/** Client address and browser of a sign-in, from a Hono context, for the sessions list. */
 function requestMetadata(context: unknown): { ip?: string; userAgent?: string } {
     const request = (context as { req?: { header(name: string): string | undefined } } | undefined)?.req;
     if (!request || typeof request.header !== 'function') return {};
-    // The address the deployment trusts (TRUSTED_PROXY_HEADER, Cloudflare's, or the socket's), not a header anyone sends.
     const address = getClientIp(context as Parameters<typeof getClientIp>[0]);
     const ip = address && address !== 'anonymous' ? address : undefined;
     const userAgent = request.header('user-agent');
     return { ...(ip ? { ip } : {}), ...(userAgent ? { userAgent } : {}) };
 }
 
-/** Whether a payment event completes a payment, once per payment: what its provider says in `completes`. */
 export function paymentCompleted(event: PaymentEvent): boolean {
     return event.completes;
 }
 
-/**
- * Whether a copy of an entry (a duplicate, a translation) would hand someone what the entry
- * locks: a protected or members-only entry is copied only by those who may edit it. Members it
- * is for read it, but a copy they own would also carry its password, or outlive its roles.
- */
+/** A copy keeps the password and outlives the reader's access, so only editors may copy. */
 export function lockedCopy(record: RecordShape, editor: boolean): boolean {
     return !editor && isLockedRecord(record);
 }

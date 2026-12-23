@@ -12,15 +12,8 @@ import { Cossack } from '../src/shared/cossack';
 import { Page } from '../src/shared/decorators';
 import type { TemplateResult } from '@cossackframework/renderer';
 
-/**
- * Coverage for the runtime render-phase guard retained after the
- * `Server(() => ...)` feature revert. The guard is what makes a stripped
- * `@Server` method (or any server call) invoked during `render()` fail loudly
- * instead of rendering as "[object Promise]" or leaking server-only code.
- */
 describe('render-phase guard', () => {
   afterEach(() => {
-    // Never let the render-depth flag leak between tests.
     while (isRendering()) exitRender();
     vi.unstubAllEnvs();
   });
@@ -66,7 +59,7 @@ describe('render-phase guard', () => {
   });
 
   it('warns instead of throwing in a production browser bundle (no NODE_ENV)', () => {
-    // Browsers have no process.env; the Vite build flag decides the mode.
+    // Browsers have no process.env.
     vi.stubEnv('DEV', false);
     vi.stubEnv('NODE_ENV', undefined);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -96,12 +89,6 @@ describe('render-phase guard', () => {
   });
 });
 
-/**
- * Coverage for the extended render-phase guard: `head()` is also synchronous,
- * so a `@Server` method invoked from it must trip the guard just like one
- * invoked from `render()`. The guard wraps the `head()` invocation in both the
- * SSR path (`composeHead`) and the client path (`updateHead`).
- */
 describe('render-phase guard — head()', () => {
   afterEach(() => {
     while (isRendering()) exitRender();
@@ -109,8 +96,6 @@ describe('render-phase guard — head()', () => {
   });
 
   it('isRendering is true while composeHead runs head() on the server', () => {
-    // A head() hook that observes the render flag. composeHead must enter the
-    // render window around each instance.head(ctx) call.
     let observed: boolean | null = null;
     const page = {
       head(_ctx: HeadContext): HeadValue {
@@ -128,9 +113,6 @@ describe('render-phase guard — head()', () => {
   });
 
   it('a @Server stub invoked from head() trips the guard during composeHead', () => {
-    // The security plugin's client stubs call `this.__cossackAssertNotRendering`;
-    // here we simulate that by calling assertNotRendering() directly from head().
-    // In dev it throws, which is the loud-failure behaviour we want.
     vi.stubEnv('DEV', true);
     const page = {
       head(_ctx: HeadContext): HeadValue {
@@ -142,13 +124,6 @@ describe('render-phase guard — head()', () => {
   });
 
   it('guards direct _getWrappedTemplate() calls (router/ssg/client composition paths)', () => {
-    // Regression: the framework composes the HTML tree by calling
-    // `_getWrappedTemplate()` directly (router.ts / ssg-renderer.ts / client
-    // app.ts), bypassing `_render()`. The guard must live in
-    // `_getWrappedTemplate` itself so those paths are covered, not just the
-    // `_render`/`performUpdate` internal calls. This test exercises the real
-    // chokepoint by calling `_getWrappedTemplate` on a Cossack instance and
-    // observing the render flag from inside `render()`.
     vi.stubEnv('DEV', true);
 
     let observedDuringRender: boolean | null = null;
@@ -161,15 +136,11 @@ describe('render-phase guard — head()', () => {
     }
     const instance = new GuardProbe();
 
-    // Before: not rendering.
     expect(isRendering()).toBe(false);
 
-    // Direct call to the composition chokepoint (not _render()).
     instance._getWrappedTemplate();
 
-    // During render(), the flag was observed true.
     expect(observedDuringRender).toBe(true);
-    // After: balanced back to false (the try/finally exited the window).
     expect(isRendering()).toBe(false);
   });
 });

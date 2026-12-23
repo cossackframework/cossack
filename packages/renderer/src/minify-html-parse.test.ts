@@ -2,13 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { parse, type DefaultTreeAdapterTypes as Tree } from 'parse5';
 import { minifyHtml } from './minify-html';
 
-// Property test: minified markup parses (with parse5, a spec-compliant
-// parser) to the same document, apart from what minification may drop on
-// purpose: whitespace in text, comments that are not hydration markers,
-// class whitespace and default `type` attributes. It must also render the
-// same text: the body's text, with whitespace collapsed the way CSS does
-// outside elements that preserve it, is identical.
-
 const PIECES = [
   '<div', '<span', '<p', '<pre', '<b', '<svg', '<path', '<img', '<br', ' ', '  ', '\n', '\t', '\u00a0',
   'class=', 'class="a  b"', 'title="x  y"', 'id=a', ' id=a', ' href=/x', ` v=a"b'c`, "data-x='1 < 2'", ' value="1  2"', 'href=', 'CLASS=', 'type="text/css"', 'x="y"',
@@ -36,7 +29,6 @@ const elementShape = (element: Tree.Element, verbatim: boolean): Shape => {
   const inside = verbatim || VERBATIM.has(element.tagName);
   const nodes: Tree.ChildNode[] = (element as Tree.Template).content?.childNodes ?? element.childNodes;
   const children: Shape[] = [];
-  // Removing a comment joins the text around it, so compare joined text.
   let text: string | null = null;
   const flush = () => {
     const shape = text === null ? null : textShape(text, inside);
@@ -67,23 +59,18 @@ const elementShape = (element: Tree.Element, verbatim: boolean): Shape => {
 const documentShape = (html: string): Shape =>
   elementShape(parse(html).childNodes.find((node): node is Tree.Element => node.nodeName === 'html')!, false);
 
-// Elements that keep whitespace: by default, or by `style`/Tailwind class.
 const PRESERVING = new Set(['pre', 'listing', 'xmp', 'plaintext', 'textarea']);
 const preserves = (element: Tree.Element): boolean => PRESERVING.has(element.tagName) || element.attrs.some((a) =>
   (a.name === 'style' && /white-space(?:-collapse)?\s*:\s*(?:pre|pre-wrap|break-spaces|preserve)\s*(?:;|!|$)/i.test(a.value)) ||
   (a.name === 'class' && /(?:^|[\s:!])whitespace-(?:pre|pre-wrap|break-spaces)(?:\s|$)/.test(a.value)));
-// Elements whose text never renders.
 const HIDDEN = new Set(['head', 'script', 'style', 'title', 'template', 'noscript', 'iframe', 'noembed', 'noframes']);
 
-/** The body's text as CSS renders it: preserved text as is, other whitespace runs collapsed. */
 const renderedText = (html: string): string[] => {
   const root = parse(html).childNodes.find((node): node is Tree.Element => node.nodeName === 'html')!;
   const body = root.childNodes.find((node): node is Tree.Element => node.nodeName === 'body');
-  // Collapsed text runs alternate with preserved text, which stays separate.
   const parts: string[] = [];
   let flowing = '';
   const flush = () => {
-    // A run renders as one space, or one line break when it holds one.
     parts.push(flowing.replace(/[ \t\n\r]+/g, (run) => (/[\n\r]/.test(run) ? '\n' : ' ')));
     flowing = '';
   };

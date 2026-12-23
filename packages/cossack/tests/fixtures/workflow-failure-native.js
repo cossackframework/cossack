@@ -56,7 +56,6 @@ return c.json({ok:true});
     await execute(process.execPath, [vite, 'build'], { cwd: root, timeout: 120000, maxBuffer: 8 * 1024 * 1024, env: { ...process.env, NODE_ENV: 'production', VITEST: '', CLOUDFLARE_ENV: '', WRANGLER_SEND_METRICS: 'false' } });
     const configPath = path.join(root, 'dist/ssr/wrangler.json');
     const { createTestHarness } = require('wrangler');
-    // Wrangler's harness is explicitly ephemeral. Restart acceptance uses a separate native persisted runner.
     return { root, parent, configPath, makeRuntime: () => createTestHarness({ root, workers: [{ configPath }] }) };
   } catch (error) {
     await fs.rm(parent, { recursive: true, force: true });

@@ -36,11 +36,7 @@ export { SSR_MANIFEST_ASSET_PATH } from './runtime-constants.js';
 
 const virtualModuleId = 'virtual:cossack-pages';
 const resolvedVirtualModuleId = '\0' + virtualModuleId;
-/**
- * The page files' route keys, without their modules. Code that needs only the names (the CMS's
- * reserved paths) imports this, not the pages registry: the registry imports every layout on
- * the server, so a module a layout reaches would import itself through it.
- */
+/** Lists page names without importing the pages, so a layout can use it without an import cycle. */
 const PAGE_FILES_MODULE_ID = 'virtual:cossack-page-files';
 const resolvedPageFilesModuleId = '\0' + PAGE_FILES_MODULE_ID;
 
@@ -50,7 +46,6 @@ const resolvedPluginsModuleId = '\0' + PLUGINS_MODULE_ID;
 const langVirtualModuleId = 'virtual:cossack-lang';
 const resolvedLangVirtualModuleId = '\0' + langVirtualModuleId;
 
-/** Regular files of a directory that pass `test`, as map entries keyed `<keyPrefix><name>`. */
 function directoryEntries(directory: string, keyPrefix: string, test: (name: string) => boolean): MapEntry[] {
   if (!existsSync(directory)) return [];
   return readdirSync(directory, { withFileTypes: true }).filter(entry => !entry.isDirectory() && test(entry.name))
@@ -60,10 +55,6 @@ function directoryEntries(directory: string, keyPrefix: string, test: (name: str
 const posixPath = (file: string) => file.replaceAll('\\', '/');
 const isUnder = (directory: string, file: string) => posixPath(file).startsWith(posixPath(directory).replace(/\/?$/, '/'));
 
-/**
- * Reload a generated module when a file it lists is added or removed. `import.meta.glob`
- * did this by itself; the explicit maps that replace it do not.
- */
 function reloadOnTreeChange(server: ViteDevServer, moduleId: string, affects: (file: string) => boolean): void {
   const changed = (file: string) => {
     if (!affects(resolve(file))) return;
@@ -78,7 +69,6 @@ function reloadOnTreeChange(server: ViteDevServer, moduleId: string, affects: (f
   server.httpServer?.once('close', () => { server.watcher.off('add', changed).off('unlink', changed); });
 }
 
-/** Route key of a page file, wherever its source is. */
 function routeKeyOf(projectRoot: string, file: string): string {
   const served = servedFile(projectRoot, file);
   const path = served ? '/src/' + served.path : projectPath(projectRoot, file);
@@ -107,14 +97,6 @@ function injectMarkdownByline(html: string, author: string, date: string): strin
   return html.slice(0, insertionIndex) + byline + html.slice(insertionIndex);
 }
 
-/**
- * Public path the SSR runtime uses to fetch the Vite manifest via the
- * Cloudflare ASSETS binding. The Cloudflare Vite plugin generates a
- * `.assetsignore` that excludes the `.vite` directory from the ASSETS
- * binding, so the manifest cannot be served from its default location.
- * The `writeBundle` hook below copies it to this non-ignored path after
- * the client build so `env.ASSETS.fetch` can reach it in production.
- */
 export interface MarkdownResult {
   html: string;
   frontmatter: unknown;
@@ -126,7 +108,6 @@ export type MarkdownProcessor = (
 ) => MarkdownResult | Promise<MarkdownResult>;
 
 
-/** The page and layout source files (the project's, its plugins' and the mounted packages'), as glob patterns for Vite's dependency scan. */
 export function scanEntryFiles(root: string, markdown: boolean): string[] {
   const { origins, pageKeys, layoutKeys } = scanPageSources(root, markdown);
   const files = new Set<string>();
@@ -138,47 +119,28 @@ export function scanEntryFiles(root: string, markdown: boolean): string[] {
 }
 
 export interface CossackPagesOptions {
-  /** Cloudflare source config for build binding checks; relative to the Vite root. */
   configPath?: string;
-  /** Opt in to project-local browser trace records for CLI/MCP. Development only. */
+  /** Saves browser traces in the project for the CLI and MCP. Development only. */
   developmentTraces?: boolean;
-  /** Selected build features. Bindings are names only, never secret values. */
+  /** Binding names only, not values. */
   capabilities?: {
     runtime: Exclude<RuntimeName, 'unknown'>;
     bindings?: readonly string[];
-    /** Defaults to CLOUDFLARE_ENV when reading project bindings. */
     environment?: string;
     requirements?: readonly CapabilityUse[];
   };
-  /**
-   * Application-owned Markdown compiler. Install one with
-   * `cossack add markdown`.
-   */
+  /** Add one with `cossack add markdown`. */
   markdownProcessor?: MarkdownProcessor;
-  /**
-   * Run plugins' server code in their own Workers where the shape allows it
-   * (specs/cms-plugin-isolation.md). On Cloudflare each isolated plugin's
-   * `server.ts` is bundled with `runtime` and kept out of the application;
-   * other runtimes keep it in the application and say why.
-   */
+  /** Runs server code of plugins in their own Workers. Only on Cloudflare. */
   pluginIsolation?: PluginIsolationOptions;
-  /**
-   * Check html and svg templates (`cossack check templates`): builds fail on
-   * template errors, and the dev server reports diagnostics as files change.
-   * Default true.
-   */
+  /** Template errors fail the build. Default true. */
   templateDiagnostics?: boolean;
-  /**
-   * Development server: load a page's module with the first request that names it, rather than
-   * every page before the server answers. Default true; false imports every page up front, as
-   * a build does.
-   */
+  /** In development, loads a page with its first request. Default true. */
   deferPages?: boolean;
 }
 
 let configuredMarkdownProcessor: MarkdownProcessor | undefined;
 
-/** @internal Used by the SSG runner to reproduce the application's page plugin. */
 export function getConfiguredMarkdownProcessor(): MarkdownProcessor | undefined {
   return configuredMarkdownProcessor;
 }
@@ -190,7 +152,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
   let publicDirectory: string | false = 'public';
   let developmentBase = '/';
   let traceBridge: ReturnType<typeof installDevelopmentTraceBridge> | undefined;
-  /** Linked packages Vite pre-bundles, watched while the dev server runs. */
   let linkedFolders: LinkedDependency[] = [];
   if (options.markdownProcessor) {
     configuredMarkdownProcessor = options.markdownProcessor;
@@ -208,8 +169,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
     );
   };
 
-  // Development warns about each reserved-path conflict once: at startup and
-  // again only after a route change introduces it. Builds fail instead.
   let reportedReservedPaths = new Set<string>();
   const unreportedReservedPaths = (diagnostics: readonly ReservedPathDiagnostic[]) => {
     const messages = diagnostics.map(diagnostic => diagnostic.message);
@@ -230,7 +189,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
 
   let capabilityPages = new Set<string>();
   let capabilityBindings: readonly string[] = [];
-  /** Whether `capabilityBindings` came from the project, so an absent binding means something. */
   let bindingsRead = false;
   const refreshCapabilityPages = () => {
     const { pageKeys, sources } = scanPageSources(projectRoot, markdownEnabled);
@@ -243,7 +201,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
     let line: number | undefined;
     if (file.endsWith('.ts')) {
       const source = readFileSync(file, 'utf8');
-      // Functional handlers serve any path (/feed.xml, /webhooks/x), and need no page transport.
       if (await isHttpHandlerModule(source)) return {};
       const facts = await extractPageOptionsFromAst(source);
       if (facts?.method !== 'ast' || !facts.options) return {
@@ -257,7 +214,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       stateful = facts.options.stateful === true;
       line = facts.decoratorLine ?? undefined;
     }
-    // The Markdown transform fixes its generated transport to HTTP.
     const requirement: CapabilityUse = { feature: 'page transport', source: { file, line },
       requires: { transports: [transport as 'http' | 'sse' | 'durable-object'],
         ...(transport === 'durable-object' && stateful ? { durableState: true } : {}) } };
@@ -267,57 +223,28 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
   return {
     name: 'cossack-pages',
     enforce: 'pre',
-    // The framework runtime imports the virtual modules provided by this
-    // plugin. If Vite externalizes the package during SSR, Node evaluates the
-    // published JS directly and cannot resolve the `virtual:cossack-*` scheme.
-    // Keep it in Vite's module graph so both virtual modules and package-local
-    // ESM imports are transformed consistently for external applications.
-    // UI and Solar Icons must also stay in the SSR graph: Solar Icons 0.7.2
-    // exposes some runtime entry points as TypeScript, which recent Node
-    // versions refuse to strip when Vite externalizes the transitive import.
+    // Node cannot resolve `virtual:cossack-*` or load TypeScript in node_modules, so bundle these.
     config(userConfig, env) {
       const include = clientOptimizedDependencies(import.meta.url);
-      // Vite keys its pre-bundle cache on the lockfile and the config, never on a linked
-      // package's files, and the browser keeps a bundle for good under that key's hash. An
-      // environment that bundles linked packages carries their fingerprint in its config, so
-      // a changed one is bundled again under a new address (see the helper).
       const root = userConfig.root ? resolve(userConfig.root) : process.cwd();
-      // A mounted package's served files are application source: they stay in Vite's graph on the
-      // server (Node cannot strip types inside node_modules), and their imports are pre-bundled
-      // up front like the application's own, which the generated config lists for its files.
       const mounted = mountedPackages(root);
       const served = servedPrebundle(root);
       include.push(...served.client.filter(name => !include.includes(name)));
       const serverInclude = [...ssrOptimizedDependencies(), ...served.server];
       const inlined = ['@cossackframework/framework', '@cossackframework/ui', '@cossackframework/solar-icons', ...mounted.map(entry => entry.name)];
-      // While serving, the core decides from `import.meta.env.DEV` whether SSR writes the
-      // components' source markers, which the browser's core (always served by Vite)
-      // expects. Loaded by Node directly, the server's core has no `import.meta.env`, so
-      // every page failed hydration. Keeping it in Vite's graph makes both agree, for a
-      // project's own dev server (middleware mode, ssrLoadModule) as for cossackNode.
+      // Browser and server must read the same `import.meta.env.DEV`, or hydration fails.
       if (env.command === 'serve') inlined.push('@cossackframework/core');
-      // A linked package's files are outside the project, where the dev server serves nothing by default.
       const linkedRoots = mounted.filter(entry => entry.linked).map(entry => entry.directory);
       const client = [...include, ...(userConfig.environments?.client?.optimizeDeps?.include ?? []), ...(userConfig.optimizeDeps?.include ?? [])];
       const ssr = [...serverInclude, ...(userConfig.environments?.ssr?.optimizeDeps?.include ?? []), ...(userConfig.ssr?.optimizeDeps?.include ?? [])];
       const clientLinked = env.command === 'serve' ? linkedDependencyFolders(root, client) : [];
       const ssrLinked = env.command === 'serve' ? linkedDependencyFolders(root, ssr) : [];
-      // A running server watches them too: one rebuilt meanwhile restarts it (see configureServer).
       linkedFolders = [...new Map([...clientLinked, ...ssrLinked].map(entry => [entry.folder, entry])).values()];
-      // The development server loads a page with the first request for it, so Vite's scan of the
-      // server entry does not reach what pages import. A dependency first met in a page would
-      // be bundled during that request, beside the copies the running server already holds
-      // (a page then read `config()` from a second, empty copy of the framework's config
-      // module, in an installed project). Every page and layout is an entry of the scan, so
-      // their dependencies are in the first bundle. Each is a file path, written as a glob.
+      // A dependency found during a request gets bundled next to a copy already in use.
       const scanEntries = env.command === 'serve' && options.deferPages !== false
         ? scanEntryFiles(root, markdownEnabled) : [];
       const devServer = {
-        // CORS is the application's (src/config/cors.ts), in development as in production.
-        // Vite's own CORS runs ahead of the application and answers every preflight itself, for
-        // localhost origins only: an origin in CORS_ORIGINS never reached the application.
-        // Turned off, Vite's own files carry no CORS headers, so another origin cannot read
-        // them. A project that sets `server.cors` keeps its setting.
+        // Vite answers every preflight itself, so the application's CORS settings have no effect.
         ...(env.command === 'serve' && userConfig.server?.cors === undefined ? { cors: false } : {}),
         ...(linkedRoots.length && env.command === 'serve' ? { fs: { allow: [searchForWorkspaceRoot(root), ...linkedRoots] } } : {}),
       };
@@ -329,15 +256,11 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
         environments: {
           client: {
             optimizeDeps: {
-              // The framework client app stays in Vite's graph for its
-              // virtual modules and HMR when linked; see the helper for why
-              // an installed framework also lists its devtools entry.
               include,
               ...linkedDependenciesConfig(clientLinked),
             },
           },
           ssr: {
-            // CommonJS reached through installed packages is pre-bundled up front; see the helper.
             optimizeDeps: { include: serverInclude, ...(scanEntries.length ? { entries: scanEntries } : {}), ...linkedDependenciesConfig(ssrLinked) },
             resolve: {
               noExternal: inlined,
@@ -353,17 +276,14 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       generateRoutes(projectRoot, { includeMarkdown: markdownEnabled });
     },
     async buildStart() {
-      // Every src/plugins/<name>/ needs a valid rendered manifest; route conflicts fail below.
       readRenderedPlugins(projectRoot);
       const { manifest } = generateRoutes(projectRoot, { includeMarkdown: markdownEnabled });
-      // A mounted package's served code imports '@/...' modules that the application provides.
       const host = hostContractProblems(projectRoot)[0];
       if (host) this.error({ code: host.code, message: host.message });
       if (!overridesReported) {
         overridesReported = true;
         for (const line of overrideReport(projectRoot, scanPageSources(projectRoot, markdownEnabled).overrides)) this.info(line);
       }
-      // Builds check every template once, before any module is transformed.
       if (options.templateDiagnostics !== false && this.environment?.mode !== 'dev' && !templatesChecked) {
         templatesChecked = true;
         const result = await checkTemplatesForBuild(projectRoot);
@@ -379,9 +299,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
           });
         }
       }
-      // `/assets/*` skips the request pipeline (Cloudflare static routing and
-      // the generated Node server), and the router answers transport paths
-      // before application routes, so no route may live there.
       const reserved = reservedPaths(manifest.routes);
       if (this.environment?.mode === 'dev') {
         const message = unreportedReservedPaths(reserved);
@@ -402,8 +319,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
           this.addWatchFile(file);
           const result = await pageRequirement(file);
           if (result.diagnostic) {
-            // Syntax still fails transformation. Preserve the development
-            // watcher so source repair can recover; builds remain fail-closed.
             if (this.environment?.mode === 'dev' && result.parseError) {
               this.warn(result.diagnostic);
               continue;
@@ -412,8 +327,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
           }
           if (result.requirement) requirements.push(result.requirement);
         }
-        // Realtime layouts and realtime components need the same runtime
-        // support as a realtime page.
         const pageSources = scanPageSources(projectRoot, false);
         for (const key of pageSources.layoutKeys) {
           const file = resolve(projectRoot, (pageSources.sources[key] ?? key).slice(1));
@@ -435,8 +348,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
           ...(first.source.line ? { loc: { file: first.source.file, line: first.source.line, column: first.source.column ?? 0 } } : {}),
         });
       }
-      // Realtime components: builds fail on a component the server could not
-      // build from the registry; development warns and keeps serving.
       const realtime = scanRealtimeComponents(projectRoot);
       if (realtime.diagnostics.length) {
         const message = `[cossack] ${realtime.diagnostics.map(diagnostic => diagnostic.message).join('\n')}`;
@@ -456,22 +367,17 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       if (id === REALTIME_COMPONENTS_MODULE_ID) return resolvedRealtimeComponentsModuleId;
       if (id === PLUGINS_MODULE_ID) return resolvedPluginsModuleId;
       if (id === PAGE_FILES_MODULE_ID) return resolvedPageFilesModuleId;
-      // A served file imported by its package name is the file itself, not a dependency to pre-bundle.
       if (id.charCodeAt(0) !== 46 && id.charCodeAt(0) !== 47 && id.charCodeAt(0) !== 0) return servedSpecifierFile(projectRoot, id) ?? undefined;
     },
     load(id) {
       if (id === '\0' + TRACE_BRIDGE_MODULE) {
         if (!traceBridge) return 'export {};';
         const entry = fileURLToPath(new URL('./client/development-trace-bridge.js', import.meta.url)).replaceAll('\\', '/');
-        // Resolve the inspector through the same public import as application
-        // code. A filesystem import here creates a second copy beside Vite's
-        // optimized dependency, splitting the toolbar and capture ownership.
         return `import { enableDevTools } from '@cossackframework/framework/client/devtools';
           import { connectDevelopmentTraceBridge } from ${JSON.stringify(entry)};
           connectDevelopmentTraceBridge(${JSON.stringify(traceBridge.token)}, import.meta.hot, enableDevTools());`;
       }
       if (id === resolvedPluginsModuleId) {
-        // One static registry of rendered plugins, built from their manifests.
         const plugins = readRenderedPlugins(projectRoot);
         for (const plugin of plugins) this.addWatchFile(resolve(projectRoot, plugin.manifest));
         const server = this.environment?.name !== 'client';
@@ -479,7 +385,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
         const isolationOptions = options.pluginIsolation;
         return pluginIsolation(projectRoot, plugins, isolationOptions, options.capabilities?.runtime ?? 'unknown').then(({ entries, watchFiles }) => {
           for (const file of watchFiles) this.addWatchFile(file);
-          // Isolated code was left out of the application, so without the binding it could not run at all.
           const needing = Object.entries(entries).filter(([, entry]) => entry.mode === 'isolated' && entry.code !== undefined).map(([name]) => name);
           const bindings = bindingsRead ? capabilityBindings : options.capabilities?.bindings;
           if (needing.length && options.capabilities?.runtime === 'cloudflare' && bindings && !bindings.includes(PLUGIN_LOADER_BINDING)) {
@@ -497,28 +402,16 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
         return `export default ${JSON.stringify(keys)};\n`;
       }
       if (id === resolvedRealtimeComponentsModuleId) {
-        // Server environments import exactly the realtime components; the
-        // browser gets an empty registry (classes carry their own ids).
         return realtimeRegistryModule(scanRealtimeComponents(projectRoot).components, this.environment?.name !== 'client');
       }
       if (id === resolvedVirtualModuleId) {
-        // Detect environment via the Vite 6 Environment API
-        // SSR/worker environment: eager loading (synchronous access needed for server routes)
-        // Client environment: lazy loading (code splitting for performance)
         const isSsrEnvironment = this.environment?.name !== 'client';
 
-        // Explicit imports, one per file the scan found: a mounted package's files are outside
-        // the project, where a glob cannot reach, and an overridden file is not imported at all.
         const pageSources = scanPageSources(projectRoot, markdownEnabled);
         const entries = (keys: readonly string[]): MapEntry[] => keys.map(key => ({ key, file: pageSources.origins[key]!.file }));
-        // The build manifest is keyed by a module's real path: the keys whose module is elsewhere.
         const elsewhere = Object.fromEntries(Object.entries(pageSources.sources).filter(([key, source]) => key !== source && pageSources.origins[key]));
 
-        // The development server loads a page's module with the first request that names it:
-        // importing every page up front costs a module fetch each before the server answers
-        // anything (about 25 s for the CMS's pages on Workers). The keys stay complete, so
-        // route ids and matching do not change. 404 and error pages and Markdown pages are
-        // imported up front: the router reads them outside a route of their own.
+        // Load each page on first use, because importing every CMS page at start is slow.
         const deferPages = isSsrEnvironment && this.environment?.mode === 'dev' && options.deferPages !== false;
         const upFront = (key: string) => {
           if (/\.mdx?$/.test(key)) return true;
@@ -546,8 +439,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
           `;
         };
 
-        // Worker-rendered HTML may bypass transformIndexHtml. The client
-        // registry is the shared bootstrap path for generated applications.
         return `
           ${!isSsrEnvironment && traceBridge ? `import ${JSON.stringify(TRACE_BRIDGE_MODULE)};` : ''}
           // Route key -> plugin name, so the router can ask the host whether a plugin's routes answer.
@@ -586,17 +477,14 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
     },
     closeBundle() { traceBridge?.dispose(); traceBridge = undefined; },
     configureServer: {
-      // Native Cloudflare handlers install their request proxy in a returned hook.
-      // Install our error boundary after that proxy and before Vite's HTML renderer.
+      // Runs after the Cloudflare plugin adds its request proxy.
       order: 'post',
       handler(server) {
         const restoreReloadPrivacy = installPublicReloadPrivacy(server);
         server.httpServer?.once('close', restoreReloadPrivacy);
-        // A linked package rebuilt while the server runs is bundled again, without deleting node_modules/.vite.
         if (linkedFolders.length && server.httpServer && !server.config.server?.middlewareMode) {
           server.httpServer.once('close', restartOnLinkedRebuilds(server, linkedFolders));
         }
-        // Middleware-mode servers (SSG rendering, tests) serve no editing session.
         if (options.templateDiagnostics !== false && server.httpServer && !server.config.server?.middlewareMode) {
           const logger = server.config.logger;
           const checks = startDevelopmentTemplateChecks(projectRoot, (file, diagnostics) => {
@@ -634,17 +522,12 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
         server.httpServer?.once('close', () => {
           server.watcher.off('add', updateRealtime).off('unlink', updateRealtime).off('change', updateRealtime);
         });
-        // The browser's handler list is fixed when virtual:cossack-pages loads, and Vite
-        // reloads that module only when page files are added or removed: a page turning
-        // into a handler (or back) invalidates it here.
-        // The module lists every page file by name, so a file added or removed invalidates it too.
         const registryFacts = () => {
           const scanned = scanPageSources(projectRoot, markdownEnabled);
           return JSON.stringify([discoverGetHandlers(projectRoot, markdownEnabled), scanned.sources, scanned.loadingKeys]);
         };
         let knownHandlers: string | undefined;
-        try { knownHandlers = registryFacts(); } catch { /* Reported by the first update. */ }
-        // A workspace-linked package changes while the server runs; an installed one does not.
+        try { knownHandlers = registryFacts(); } catch { }
         for (const mounted of mountedPackages(projectRoot)) if (mounted.linked) server.watcher.add(mounted.root);
         const update = (file: string) => {
           if (!/\.(?:ts|mdx?)$/.test(file) || !pageDirectories(projectRoot).some(directory => isUnder(directory, resolve(file)))) return;
@@ -680,9 +563,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
           next();
         });
         return () => {
-          // ModuleRunner compiler results use the private hot channel. Only HTTP
-          // request exceptions are caught here; retain full compiler diagnostics
-          // in the developer's terminal without serializing them into HTML.
+          // Shows the full error in the terminal and not in the page.
           server.middlewares.use((error: unknown, request: IncomingMessage, response: ServerResponse, next: (error?: unknown) => void) => {
             if (response.headersSent) { next(error); return; }
             const requestId = randomUUID();
@@ -698,12 +579,9 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       },
     },
     async transform(code, id) {
-      // Inject source metadata for DevTools (only in dev mode for client environment)
       const isDev = this.environment?.mode === 'dev';
       const file = id.split('?')[0].replaceAll('\\', '/');
       if (isDev && options.capabilities && capabilityPages.has(file)) {
-        // Recheck repaired and edited pages, using original source before
-        // another plugin strips decorators or server-only dependencies.
         const result = await pageRequirement(file);
         if (result.diagnostic && !result.parseError) this.error(result.diagnostic);
         if (result.requirement) {
@@ -715,7 +593,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       }
       const applicationSource = file.startsWith(resolve(projectRoot, 'src').replaceAll('\\', '/') + '/') || servedFile(projectRoot, file) !== null;
       if (isDev && id.endsWith('.ts') && applicationSource) {
-        // Parse declarations: text inside comments or string literals is not a class.
         const parsed = parseSync(id, code);
         if (!parsed.errors.length) {
           const edits: { offset: number; text: string }[] = [];
@@ -797,9 +674,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
         };
       }
 
-      // Attach each realtime component's registry id to its class in every
-      // environment, from the original source (another pre plugin may have
-      // rewritten `code` for the browser).
       if (file.endsWith('.ts') && !file.endsWith('.d.ts') && applicationSource) {
         let original: string | undefined;
         try { original = readFileSync(file, 'utf8'); } catch { original = undefined; }
@@ -812,14 +686,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       return { code, map: null };
     },
     writeBundle() {
-      // After the CLIENT environment build, the Vite manifest exists at
-      // dist/client/.vite/manifest.json. The Cloudflare plugin's generated
-      // `.assetsignore` excludes the `.vite` directory from the ASSETS
-      // binding, so copy the manifest to a non-ignored path the SSR runtime
-      // can fetch via env.ASSETS.fetch(SSR_MANIFEST_ASSET_PATH).
-      //
-      // This hook fires once per environment build; only act on the client
-      // environment where the manifest has just been emitted.
+      // Cloudflare does not serve the `.vite` folder, so copy the manifest.
       if (this.environment?.name !== 'client') return;
 
       const clientOutDir = resolve(projectRoot, this.environment.config.build.outDir);
@@ -830,8 +697,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
         return;
       }
 
-      // Without this copy, production SSR renders pages with no client
-      // scripts (no hydration). Fail the build instead of shipping that.
       try {
         const data = readFileSync(src, 'utf-8');
         const uncovered = uncoveredClientOutput(JSON.parse(data));
@@ -844,11 +709,6 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
         this.error(`[cossack] Could not emit cossack-manifest.json: ${e instanceof Error ? e.message : String(e)}`);
       }
 
-      // Emit the routes manifest consumed by the `cossack ssg` CLI. This is the
-      // single source of truth for component route IDs (cmp_N) — the SSG build
-      // reads it instead of re-scanning `src/pages` and re-deriving IDs, so the
-      // IDs can never drift from what the SSR router assigns here. Route
-      // conflicts and write failures fail the build.
       try {
         emitRoutesManifest(projectRoot, clientOutDir, markdownEnabled);
       } catch (e) {
@@ -864,25 +724,7 @@ function emitRoutesManifest(projectRoot: string, clientOutDir: string, includeMa
   writeFileSync(resolve(clientOutDir, 'cossack-routes.json'), JSON.stringify(manifest, null, 2));
 }
 
-/**
- * Virtual module exposing the user's `src/lang/*.json` catalogs, plugins'
- * namespaced `lang/*.json`, and language packs' `translations/` catalogs.
- *
- * - **Server**: catalogs are `import.meta.glob`-ed eagerly so the locale
- *   middleware can read any locale synchronously during SSR.
- * - **Client**: catalogs are loaded lazily (one chunk per locale) so only the
- *   active + default locales ship in the initial bundle. The framework
- *   hydrates those two via `window.__INITIAL_STATE__`; the rest are fetched
- *   on demand by `setLocale('<code>')`.
- *
- * Emits:
- * ```ts
- * export const defaultLocale: string;          // 'en' (or APP_LOCALE at build time)
- * export const supportedLocales: string[];     // ['en', 'es', ...]
- * export const catalogs: Record<string, () => Promise<{ default: TranslationCatalog }>>;
- * export async function loadCatalog(locale: string): Promise<TranslationCatalog>;
- * ```
- */
+/** The server loads every catalog. The browser loads one file per locale when it needs it. */
 export function cossackLang(): Plugin {
   let projectRoot = process.cwd();
   const json = (name: string) => name.endsWith('.json');
@@ -902,7 +744,6 @@ export function cossackLang(): Plugin {
       if (id !== resolvedLangVirtualModuleId) return;
       const isSsrEnvironment = this.environment?.name !== 'client';
       const plugins = pluginLocations(projectRoot);
-      // Packs one level down: translations/<locale>/<plugin>.json.
       const nested = plugins.flatMap(plugin => {
         const directory = resolve(plugin.directory, 'translations');
         if (!existsSync(directory)) return [];
@@ -994,25 +835,6 @@ export function cossackLang(): Plugin {
 const middlewaresVirtualModuleId = 'virtual:cossack-middlewares';
 const resolvedMiddlewaresVirtualModuleId = '\0' + middlewaresVirtualModuleId;
 
-/**
- * Virtual module exposing the project's global request middleware registry.
- *
- * Loads `src/bootstrap/middlewares.ts` (if present) — an ordered array of Hono
- * `MiddlewareHandler`s (db client, auth session, feature flags, ...). This is
- * the Laravel-style "kernel" list: middleware definitions live in
- * `src/middlewares/*.ts`, and `src/bootstrap/middlewares.ts` only holds the
- * ordered references. `createApp()` imports this module and registers each
- * handler with `app.use('*', ...)` in array order.
- *
- * Absent file → empty array (existing apps without the registry are unaffected).
- * Client environment → empty array (middlewares only run on the server).
- *
- * Emits:
- * ```ts
- * const middlewares: MiddlewareHandler[];
- * export default middlewares;
- * ```
- */
 export function cossackMiddlewares(): Plugin {
   let projectRoot = process.cwd();
   return {
@@ -1033,7 +855,6 @@ export function cossackMiddlewares(): Plugin {
         return `const middlewares = [];\nexport default middlewares;\n`;
       }
       const registry = resolve(projectRoot, 'src/bootstrap/middlewares.ts');
-      // A mounted package's middleware module, keyed by the package's name.
       const packages = mountedPackages(projectRoot).filter(mounted => mounted.middlewares !== undefined)
         .map(mounted => ({ key: mounted.name, file: resolve(mounted.root, mounted.middlewares!) }));
       return `
@@ -1066,28 +887,6 @@ export function cossackMiddlewares(): Plugin {
 const configVirtualModuleId = 'virtual:cossack-config';
 const resolvedConfigVirtualModuleId = '\0' + configVirtualModuleId;
 
-/**
- * Virtual module exposing the project's config factories from `src/config/*.ts`.
- *
- * Each config file default-exports a factory `({ env }) => ({...})` that is
- * evaluated per request inside the framework's config ALS scope (see `src/config.ts`). 
- * This is Workers-correct: env bindings (`c.env`) are only available inside the request handler, 
- * so config cannot be evaluated once at module load — it must run per request.
- *
- * `createApp()` imports this module, evaluates each factory with the request's
- * env bindings, and stores the resulting tree in the ALS store where
- * `config('app.name')` resolves it.
- *
- * Absent `src/config/` folder → empty object (existing apps are unaffected).
- * Client environment → empty object (config is server-only — it reads env
- * bindings and must never ship to the browser).
- *
- * Emits (SSR):
- * ```ts
- * const configs: Record<string, ConfigFactory>; // keyed by file name (no ext)
- * export default configs;
- * ```
- */
 export function cossackConfig(options: { runtime?: ConfigRuntime; environment?: string; configPath?: string } = {}): Plugin {
   let projectRoot = '';
   let selectedEnvironment: string | undefined;
@@ -1139,7 +938,6 @@ export function cossackConfig(options: { runtime?: ConfigRuntime; environment?: 
       if (id !== resolvedConfigVirtualModuleId) return;
       const isSsrEnvironment = this.environment?.name !== 'client';
       if (!isSsrEnvironment) {
-        // Config reads env bindings — server-only. Never ship to the client.
         return `const configs = {};\nexport const requirements = {};\nexport const environment = null;\nexport default configs;\n`;
       }
       return `

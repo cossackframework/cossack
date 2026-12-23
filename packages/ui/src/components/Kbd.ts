@@ -4,12 +4,6 @@ import { Cossack, Component } from "@cossackframework/core";
 
 export type KbdProps = GlobalAttributes<HTMLElement>;
 
-/**
- * Cossack UI Kbd — keyboard key indicator (e.g. ⌘ + K).
- *
- *   <${Kbd}>⌘</${Kbd}>
- *   <${Kbd}>K</${Kbd}>
- */
 @Component()
 export class Kbd extends Cossack {
     declare props: KbdProps;

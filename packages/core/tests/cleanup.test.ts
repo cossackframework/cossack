@@ -63,9 +63,7 @@ describe('awaitable cleanup', () => {
       const child = new ServiceScope(root, [Broken]);
       await child.disposeAsync().catch(() => {});
     }
-    // A long-lived browser root must not retain one promise per failed layout.
     expect((root as any).childDisposals.size).toBe(0);
-    // The failures were reported by the child disposals that owned them.
     await expect(root.disposeAsync()).resolves.toBeUndefined();
   });
 

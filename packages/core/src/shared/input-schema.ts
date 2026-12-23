@@ -1,5 +1,6 @@
 import { ActionValidationError } from './errors';
 import { validateValue, type ValidationRule } from './validation';
+import { isUploadStream, type UploadStream } from './upload-stream';
 
 const BRAND = /* @__PURE__ */ Symbol.for('cossack:input-schema:v1');
 const INVALID = Symbol('invalid-input');
@@ -12,10 +13,8 @@ const RULE_KEYS = ['required', 'minLength', 'maxLength', 'min', 'max', 'pattern'
 
 type Rules = Omit<ValidationRule, 'coerce' | 'custom' | 'customAsync'>;
 export interface InputParseOptions { signal?: AbortSignal; }
-/** Raw input matches Output unless a coercing or transforming schema declares another type. */
 export interface InputSchema<Output = unknown, Raw = Output> {
     readonly [BRAND]: true;
-    /** Type-only incoming shape; not a runtime value. */
     readonly _raw?: Raw;
     parse(value: unknown, options?: InputParseOptions): Promise<Output>;
     optional(): InputSchema<Output | undefined, Raw | undefined>;
@@ -23,10 +22,8 @@ export interface InputSchema<Output = unknown, Raw = Output> {
     refine(check: (value: Output, options: InputParseOptions) => boolean | Promise<boolean>, message?: string): InputSchema<Output, Raw>;
 }
 export type InputOf<S extends InputSchema<any, any>> = S extends InputSchema<infer T, any> ? T : never;
-/** A server method's whole argument list, one schema per argument (`input.args`). */
 declare const ARGS_BRAND: unique symbol;
 export interface ArgsSchema<Output extends unknown[] = unknown[], Raw extends unknown[] = Output> extends InputSchema<Output, Raw> {
-    /** Type-only: tells an argument list from a schema of one array argument. */
     readonly [ARGS_BRAND]: true;
 }
 type ArgsOutput<S extends readonly InputSchema<any, any>[]> = { -readonly [K in keyof S]: S[K] extends InputSchema<infer T, any> ? T : never };
@@ -57,10 +54,14 @@ function optionsRecord(raw: unknown, keys: readonly string[]): Record<string, un
     }
     return result;
 }
+function mediaTypeList(value: unknown): string[] | undefined {
+    if (value === undefined) return undefined;
+    if (!Array.isArray(value) || value.length > 128 || value.some(type => typeof type !== 'string' || !type || type.length > 128)) configuration();
+    return [...value as string[]];
+}
 function cancelled(state: State): void {
     if (state.signal?.aborted) throw new DOMException('Input validation was cancelled.', 'AbortError');
 }
-/** Stop owning a validator on abort; observe its eventual rejection as well. */
 async function refinement(check: () => boolean | Promise<boolean>, state: State): Promise<boolean> {
     cancelled(state);
     if (!state.signal) return await check();
@@ -86,7 +87,7 @@ function error(state: State, path: Path, message: string): typeof INVALID {
     }
     return INVALID;
 }
-/** Leaf messages use field keys; container/root errors use the reserved `_` slot. */
+/** An error on an object or a list itself goes under `_`. */
 function compactErrors(tree: Record<string, unknown>): Record<string, unknown> {
     for (const key of Object.keys(tree)) {
         const value = tree[key];
@@ -117,13 +118,11 @@ function schema<T, R = T>(reader: Reader): InputSchema<T, R> {
                 const output = await reader(value, state, path, depth);
                 if (state.errors !== before) return INVALID;
                 cancelled(state);
-                // Exceptions are application failures, not expected field errors.
                 let accepted:boolean;
                 try { accepted = await refinement(() => check(output as T, { signal: state.signal }), state); }
                 catch (cause) {
                     cancelled(state);
-                    // A callback cannot turn an internal validator failure into
-                    // a public RPC/HTTP exception by choosing its error class.
+                    // The error class of a callback must not decide what the client sees.
                     throw new Error('[Cossack] Input refinement failed.', {cause});
                 }
                 cancelled(state);
@@ -178,7 +177,6 @@ function enter(value: unknown, state: State, path: Path, array: boolean): boolea
     state.ancestors.add(value); return true;
 }
 const argsSchemas = new WeakSet<object>();
-/** Whether a server method's input contract parses its whole argument list. */
 export function isArgsSchema(value: unknown): value is ArgsSchema<any, any> {
     return !!value && typeof value === 'object' && argsSchemas.has(value);
 }
@@ -186,7 +184,6 @@ export function isInputSchema(value: unknown): value is InputSchema<any, any> {
     return !!value && typeof value === 'object' && (value as InputSchema)[BRAND] === true && typeof (value as InputSchema).parse === 'function';
 }
 
-/** Explicit server input grammar. Use InputOf<typeof schema> on the method parameter. */
 export const input = /* @__PURE__ */ Object.freeze({
     string(options: Rules = {}): InputSchema<string> {
         const rules = rulesSnapshot(options);
@@ -233,7 +230,7 @@ export const input = /* @__PURE__ */ Object.freeze({
         return schema(async (value, state, path) => {
             if (coerce && typeof value === 'string' && value.length <= 32) {
                 const candidate = new Date(value);
-                // Canonical UTC ISO strings avoid timezone and calendar normalization.
+                // Only UTC ISO strings, so the time zone of the server does not matter.
                 if (Number.isFinite(candidate.getTime()) && candidate.toISOString() === value) value = candidate;
             }
             return value instanceof Date && Number.isFinite(value.getTime()) ? new Date(value.getTime())
@@ -297,20 +294,12 @@ export const input = /* @__PURE__ */ Object.freeze({
             } finally { state.ancestors.delete(value as object); }
         });
     },
-    /**
-     * Any plain object, its values unchecked: for an editor's own JSON (field values, documents)
-     * that the method validates itself. It stops `undefined`, arrays and class instances. `T`
-     * names the shape the method expects; only "a plain object" is checked.
-     */
+    /** A plain object whose values are not checked. */
     record<T extends object = Record<string, unknown>>(): InputSchema<T> {
         return schema(async (value, state, path) => value && typeof value === 'object' && !Array.isArray(value)
             && [Object.prototype, null].includes(Object.getPrototypeOf(value)) ? value : error(state, path, 'Expected an object.'));
     },
-    /**
-     * A server method's argument list, one schema per argument, for `@Server({ input })` on a
-     * method that takes several: a missing argument is `undefined` (use `.optional()`), extra
-     * arguments are refused, and errors are keyed by the argument's position.
-     */
+    /** For a method with several arguments: one schema for each. Extra arguments are refused. */
     args<const S extends readonly InputSchema<any, any>[]>(...items: S): ArgsSchema<ArgsOutput<S>, ArgsRaw<S>> {
         if (items.length > 32 || items.some(item => !readers.has(item))) configuration();
         const result = schema<ArgsOutput<S>, ArgsRaw<S>>(async (value, state, path, depth) => {
@@ -326,12 +315,20 @@ export const input = /* @__PURE__ */ Object.freeze({
     file(options: { maxBytes?: number; mediaTypes?: readonly string[] } = {}): InputSchema<File> {
         options = optionsRecord(options, ['maxBytes', 'mediaTypes']) as typeof options;
         const max = options.maxBytes;
-        if (Object.keys(options).some(key => !['maxBytes', 'mediaTypes'].includes(key)) || max !== undefined && (!Number.isSafeInteger(max) || max < 0)
-            || options.mediaTypes !== undefined && (!Array.isArray(options.mediaTypes) || options.mediaTypes.length > 128 || options.mediaTypes.some(type => typeof type !== 'string' || !type || type.length > 128))) configuration();
-        const types = options.mediaTypes && [...options.mediaTypes];
+        if (Object.keys(options).some(key => !['maxBytes', 'mediaTypes'].includes(key)) || max !== undefined && (!Number.isSafeInteger(max) || max < 0)) configuration();
+        const types = mediaTypeList(options.mediaTypes);
         return schema(async (value, state, path) => {
             if (typeof File === 'undefined' || !(value instanceof File)) return error(state, path, 'Expected an uploaded file.');
             if (max !== undefined && value.size > max) return error(state, path, 'File exceeds its size limit.');
+            if (types && !types.includes(value.type)) return error(state, path, 'File media type is not allowed.');
+            return value;
+        });
+    },
+    /** The file of a method with `@Server({ upload })`. */
+    upload(options: { mediaTypes?: readonly string[] } = {}): InputSchema<UploadStream> {
+        const types = mediaTypeList(optionsRecord(options, ['mediaTypes']).mediaTypes);
+        return schema(async (value, state, path) => {
+            if (!isUploadStream(value)) return error(state, path, 'Expected a streamed file.');
             if (types && !types.includes(value.type)) return error(state, path, 'File media type is not allowed.');
             return value;
         });

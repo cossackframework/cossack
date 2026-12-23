@@ -1,7 +1,4 @@
-// A CMS application from packed tarballs, on both adapters. The repository's own suites link
-// workspace packages into a hoisted layout, which hides what strict resolution and dependency
-// pre-bundling break: a package an application must list itself, a second copy of RomeDB's value
-// classes, or a type that only resolves because the repository installed it.
+// Tests a CMS project from packed tarballs, because linked packages hide missing dependencies.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import net from 'node:net';
@@ -24,13 +21,12 @@ function freePort() {
   });
 }
 
-/** Start a server in its own process group, read `url` once it answers, and always stop the group. */
 async function page(label, command, args, { cwd, env = {}, url }) {
   const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   child.stdout.on('data', data => { output += data; });
   child.stderr.on('data', data => { output += data; });
-  const stop = signal => { try { process.kill(-child.pid, signal); } catch { /* it has exited */ } };
+  const stop = signal => { try { process.kill(-child.pid, signal); } catch { } };
   try {
     const deadline = Date.now() + WAIT;
     for (;;) {
@@ -53,7 +49,6 @@ async function page(label, command, args, { cwd, env = {}, url }) {
   }
 }
 
-/** Node lists both RomeDB packages at one version; Workers have only the client, without the addon. */
 async function verifyRomeDBPackages(project, adapter) {
   const installed = (await fs.readdir(path.join(project, 'node_modules/.pnpm'))).filter(name => name.startsWith('@romedb+'));
   const expected = adapter === 'node' ? ['@romedb+client', '@romedb+node'] : ['@romedb+client'];
@@ -62,7 +57,6 @@ async function verifyRomeDBPackages(project, adapter) {
   }
 }
 
-/** The embedded client refuses values made by a second copy of the classes. */
 async function verifyValueClasses(project, run) {
   const script = `
     import { Record } from '@romedb/client/values';
@@ -118,7 +112,6 @@ export async function verifyCmsApplications(temporaryRoot, tarballs, { run, useT
       await page('Node development server', 'pnpm', dev, { cwd: project, url, env });
     } else {
       await verifyWorkerBundle(project);
-      // Workers development runs `romedb serve` for its loopback database.
       if (spawnSync('romedb', ['--version']).status !== 0) {
         console.log('Skipping the Workers development server: no romedb executable on PATH.');
         continue;

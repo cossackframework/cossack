@@ -81,7 +81,6 @@ it('persists exact fixed-window counters across concurrent Workers and actual DO
   expect(new Set(burst.map(result => result.resetAt))).toEqual(new Set([initial.resetAt]));
   expect((await hit(first, 'other')).count).toBe(1);
 
-  // This evicts the actual native DO instance; only its durable storage survives.
   await first.evictDurableObject('RATE_LIMIT_DO', { name: 'shared' });
   expect(await hit(second)).toEqual({ count: 22, resetAt: initial.resetAt });
   await first.evictDurableObject('RateLimitDurableObject', { name: 'shared' });
@@ -96,7 +95,6 @@ it('persists exact fixed-window counters across concurrent Workers and actual DO
   expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
   expect(await (await first.fetch('/mutations')).json()).toEqual({ mutations: 1, run: 'before' });
 
-  // Reload both Worker entrypoints too, retaining native object storage.
   await server.update({ ...options, workers: options.workers.map(worker => ({ config: { ...worker.config,
     vars: { ...worker.config.vars, RUN: 'after' } } })) });
   expect(await hit(server.getWorker('second'))).toEqual({ count: 24, resetAt: initial.resetAt });
@@ -207,8 +205,6 @@ it('bounds native counter response bodies and cancels decisions before handler m
     const result = await response.json();
     expect(result).toMatchObject({ status: 500, mutations: 0, localLocked: false, stats: { hits: 1 },
       body: { code: mode === 'abort' ? 'COSSACK_RPC_CANCELLED' : mode === 'stall' ? 'COSSACK_RPC_TIMEOUT' : 'COSSACK_RPC_INTERNAL_ERROR' } });
-    // workerd does not promise delivery of a remote JS producer cancel hook.
-    // The returned body's reader is released and the action never runs.
   }
   for (const provider of ['redis', 'do']) {
     expect(await (await worker.fetch('/late?provider=' + provider)).json()).toEqual({

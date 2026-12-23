@@ -1,4 +1,3 @@
-/** The front page when it lists the latest posts. */
 import type { TemplateResult } from '@cossackframework/renderer';
 import type { ArchiveContext } from '@cossackframework/cms';
 import { list } from '../parts/list';

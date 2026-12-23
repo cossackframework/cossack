@@ -37,7 +37,6 @@ test.describe('Navigation', () => {
   test('should navigate to lifecycle page', async ({ page }) => {
     await (await navigationLink(page, '/lifecycle')).click();
     await expect(page).toHaveURL(/\/lifecycle/);
-    // The lifecycle page shows "Loading Data..." or "Data Loaded!" initially
     await expect(page.locator('h1')).toContainText(/Loading|Data/);
   });
 
@@ -80,7 +79,6 @@ test.describe('Navigation', () => {
     await link.click();
     await page.waitForURL(/\/contact/, { timeout: 10000 });
     await expect(page.getByText('Contact page')).toBeVisible();
-    // The click is served from the hover prefetch cache.
     expect(documentRequests).toHaveLength(1);
   });
 
@@ -124,8 +122,6 @@ test.describe('Navigation', () => {
     await expect(page).toHaveURL(/\/validation$/);
     await expect(page.locator('body')).toContainText('Validation');
 
-    // /validation was the initial SSR document and should have been seeded in
-    // the in-memory cache rather than fetched when revisited.
     expect(requests.filter(({ pathname, type }) =>
       pathname === '/validation' && type === 'fetch'
     )).toHaveLength(0);
@@ -159,7 +155,6 @@ test.describe('Navigation', () => {
       await expect(page.getByRole('heading', { name: 'Optimistic Counter', exact: true })).toBeVisible();
       release();
       await expect.poll(() => delivered).toBe(true);
-      // Let queued rendering run after the obsolete response is released.
       await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       await expect(page).toHaveURL(/\/optimistic-counter$/);
       await expect(page.getByRole('heading', { name: 'Optimistic Counter', exact: true })).toBeVisible();

@@ -9,14 +9,11 @@ import { template } from './root';
 const app = createApp({
   AppComponent: App,
   htmlTemplate: template,
-  // Enable automatic browser-language detection via the Accept-Language header.
-  // Off by default because it can affect caching/SEO. See docs/localization.md.
-  // i18n: { autoDetectBrowser: true },
+  // To use the browser's language, add: i18n: { autoDetectBrowser: true }
 });
 
 export { AppDurableObject };
-// Cloudflare requires Durable Object classes in the Worker entry's export
-// graph. SseDurableObject backs distributed SSE scope state (COSSACK_SSE).
+// Cloudflare needs every Durable Object class exported from this file.
 export { SseDurableObject };
 export default {
   fetch: app.fetch,

@@ -14,7 +14,6 @@ export interface DriverCapabilities {
   readonly cancellation: boolean;
   readonly parameterLimit: number;
   readonly batchLimit: number;
-  /** The provider stores document entities (`@Entity({ model: "document" })`). */
   readonly documents?: boolean;
 }
 
@@ -59,7 +58,6 @@ export interface ScopeStorage<T> {
 export interface Adapter {
   readonly driver: Driver;
   readonly scope?: ScopeStorage<unknown>;
-  /** Public connection identity for tooling. Never include URLs with credentials or secret values. */
   readonly tooling?: {
     readonly provider: string;
     readonly target: "local" | "remote";
@@ -94,7 +92,6 @@ export interface LoggerEvent {
   readonly operation: QueryOperation;
   readonly provider: string;
   readonly outcome: "success" | "failure";
-  /** Arbitrary driver exceptions are never passed to diagnostic observers. */
   readonly code?: "COSSACK_DATABASE_QUERY_FAILED";
 }
 

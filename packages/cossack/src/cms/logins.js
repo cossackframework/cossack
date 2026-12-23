@@ -1,8 +1,3 @@
-/**
- * Where `cossack cms login` keeps application passwords: one JSON file in the user's config
- * directory, readable by the user alone, with a login per CMS address (and site, for site
- * accounts). `COSSACK_CONFIG_DIR` moves the directory, for tests and sandboxes.
- */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,12 +12,10 @@ export function loginsPath(env = process.env) {
   return path.join(configDirectory(env), LOGINS_FILE);
 }
 
-/** The key of a login: the address's origin, and `#<site>` for a site account. */
 export function loginKey(url, site) {
   return `${new URL(url).origin}${site ? `#${site}` : ''}`;
 }
 
-/** The stored logins: `{ version, current, logins: { [key]: { url, site, token, email, name, user, scope, createdAt } } }`. */
 export async function readLogins(env = process.env) {
   const file = loginsPath(env);
   let parsed;
@@ -37,7 +30,6 @@ export async function readLogins(env = process.env) {
   return { version: 1, current: typeof parsed.current === 'string' ? parsed.current : null, logins: parsed.logins ?? {} };
 }
 
-/** Write the logins file for the user alone (0600 in a 0700 directory), replacing it atomically. */
 export async function writeLogins(store, env = process.env) {
   const file = loginsPath(env);
   await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });

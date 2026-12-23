@@ -4,11 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Cossack } from '../src/shared/cossack';
 import { ClientState, State, Store } from '../src/shared/decorators';
 
-/**
- * RT-04 diagnostics: nested mutations on plain @State warn in development
- * with the component and field; @Store mutations stay silent (they are
- * reactive). Warnings fire once per field.
- */
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 class Panel extends Cossack {
@@ -32,8 +27,6 @@ describe('shallow mutation diagnostics (RT-04)', () => {
         warn.mockRestore();
     });
     it('keeps one proxy around a nested value through copies made from the state', () => {
-        // An editor assigns `{ ...this.values, [name]: value }` on every keystroke: the copy holds
-        // the nested proxies, which must not be wrapped again, or every read gets slower.
         const panel = new Panel();
         panel.connectedCallback();
         const nested = panel.config.nested;
@@ -54,14 +47,11 @@ describe('shallow mutation diagnostics (RT-04)', () => {
         expect(first).toContain("plain @State 'config'");
         expect(first).toContain('Panel');
         expect(first).toContain('@Store()');
-        // Once per field: the second mutation is silent.
         (panel as any).config.nested.depth = 2;
         expect(warn).toHaveBeenCalledTimes(1);
-        // A different field warns independently.
         warn.mockClear();
         (panel as any).config = { theme: 'blue', nested: { depth: 3 } };
         (panel as any).config.theme = 'red';
-        // Reassignment created a fresh plain object; the diagnostic re-arms.
         expect(warn.mock.calls.length).toBeLessThanOrEqual(1);
         warn.mockRestore();
     });

@@ -1,15 +1,6 @@
 import { Cossack, Page } from '@cossackframework/core';
 import { html, component } from '@cossackframework/renderer';
 
-/**
- * Static SSG Example
- *
- * This page is pre-rendered at build time using SSG.
- * Mark the page with ssg: true to enable static generation.
- *
- * Usage:
- *   @Page({ ssg: true })
- */
 @Page({ ssg: true, transport: 'http' })
 export default class SsgDemo extends Cossack {
   head() {

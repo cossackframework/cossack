@@ -12,19 +12,13 @@ import { discoverRoutes, scanPagesDir } from '@cossackframework/framework/route-
 export { filePathToHttpRoute, classifyRoute, scanPagesDir };
 
 
-/** Directory scope of a path, e.g. /src/pages/(auth)/login/index.ts -> /(auth)/login */
 function dirScope(filePath) {
   const rel = filePath.replace('/src/pages/', '');
   const parts = rel.split('/');
-  parts.pop(); // drop filename
+  parts.pop();
   return '/src/pages/' + parts.join('/');
 }
 
-/**
- * Build the route model used by `cossack routes`.
- * pages:  [{ filePath, route, kind }]
- * layouts: [{ filePath, scope }]
- */
 export function buildRouteModel(projectRoot, options = {}) {
   const manifest = discoverRoutes(projectRoot, options.includeMarkdown ?? false);
   const pages = manifest.routes.map(descriptor => ({
@@ -32,7 +26,6 @@ export function buildRouteModel(projectRoot, options = {}) {
     name: descriptor.name, routeId: descriptor.routeId, params: descriptor.parameters,
     layoutPaths: descriptor.layoutPaths, errorBoundary: descriptor.errorBoundary,
     notFoundBoundary: descriptor.notFoundBoundary, addressable: descriptor.addressable,
-    // The mounted package that serves the route, when the application does not.
     ...(manifest.packages?.[descriptor.filePath] ? { package: manifest.packages[descriptor.filePath] } : {}),
   }));
   const layouts = manifest.layoutKeys.map(filePath => ({ filePath, scope: dirScope(filePath), routeId: manifest.filePathToId[filePath],
@@ -44,11 +37,6 @@ export const layoutStackForPage = resolveLayoutPaths;
 export const extractRouteParams = routeParameters;
 
 
-/**
- * Source-level @Page option extraction WITHOUT executing the module: reads
- * the decorator call text only. Transport, SSG, and middleware count are the
- * facts inspection needs; middleware identities live in code, not metadata.
- */
 export function extractPageOptions(source) {
   if (!source) return { transport: null, ssg: null, middlewares: 0, services: [], decoratorLine: null };
   const decorator = source.match(/@Page\(\s*\{([\s\S]*?)\}\s*\)/);
@@ -62,7 +50,6 @@ export function extractPageOptions(source) {
     transport: transport ? transport[1] : null,
     ssg: ssg ? ssg[1] === 'true' : null,
     middlewares: middlewares ? countTopLevelEntries(middlewares[1]) : 0,
-    // Declared service class names — the ownership facts DI resolution uses.
     services: services
       ? services[1].split(',').map(name => name.trim()).filter(name => /^[A-Za-z_$][\w$]*$/.test(name))
       : [],
@@ -70,7 +57,6 @@ export function extractPageOptions(source) {
   };
 }
 
-/** Count comma-separated entries at one depth (middleware array members). */
 function countTopLevelEntries(text) {
   let depth = 0;
   let entries = 0;
@@ -89,21 +75,10 @@ function countTopLevelEntries(text) {
   return /\S/.test(text) ? entries + 1 : 0;
 }
 
-/**
- * Nearest special-page boundary (404 / error) for a page, mirroring the
- * router's findNearestSpecialPage: walk from the page's directory upward,
- * preferring deeper boundaries.
- */
 export function nearestSpecialPage(pageFilePath, pages, type) {
   return resolveNearestSpecialPage(pageFilePath, pages.map(page => page.filePath), type);
 }
 
-/**
- * Effective route metadata model (RT-07): per page, the URL, stable route id
- * (same index-based computation as the runtime's computeRouteIds), dynamic
- * parameters, layout ancestry, nearest 404/error boundaries, and source-level
- * @Page options. Inspection reads facts; it never executes components.
- */
 export async function buildEffectiveRouteModel(projectRoot, options = {}) {
   const scaffold = await inspectScaffoldMetadata(projectRoot);
   const includeMarkdown = options.includeMarkdown ?? scaffold.recipe?.features?.some(feature => feature.name === 'markdown') ?? false;
@@ -120,10 +95,9 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
     let routeStyle = 'component';
     let apiContracts = null;
     try {
-      // Plugin pages are keyed under /src/pages/ but live in src/plugins/<name>/pages/.
+      // Plugin pages have a /src/pages/ key, but the file is in src/plugins/<name>/pages/.
       const absolute = path.join(projectRoot, (model.manifest.sources?.[page.filePath] ?? page.filePath).slice(1));
       const source = await fs.promises.readFile(absolute, 'utf8');
-      // Functional handlers serve any path (/feed.xml, /webhooks/x), not only /api.
       if (await isHttpHandlerModule(source)) {
         routeStyle = 'http-handlers';
         apiContracts = await inspectApiContractsFromAst(source, page.filePath);
@@ -142,7 +116,7 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
       }
       methods = await extractMethodClassificationsFromAst(source, page.filePath, absolute) ?? { methods: [], reason: 'The TypeScript parser is unavailable.' };
       methods = await resolveImportedInheritance(source, absolute, page.filePath, methods);
-    } catch { /* unreadable source keeps null options; the route still lists */
+    } catch {
       method = 'unknown';
       reason = 'The page source could not be read.';
     }
@@ -178,14 +152,11 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
       methodExtraction: { method: methods.method ?? 'unknown', reason: methods.reason ?? null },
       moduleExport,
       extraction: { method, reason },
-      // Source location of the @Page decorator for inspection output.
       source: options.decoratorLine
         ? `${page.filePath}:${options.decoratorLine}`
         : page.filePath,
     });
   }
-  // Layouts declare service ownership for their subtrees. Keep source
-  // expressions here; equal names do not prove equal runtime service tokens.
   const layouts = [];
   for (const layout of model.layouts) {
     let options = { transport: null, ssg: null, middlewares: 0, services: [], decoratorLine: null };

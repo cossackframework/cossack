@@ -104,8 +104,6 @@ describe('command integration', () => {
 
   it('version rejects unknown flags and extra positionals', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    // Unknown flag: use the =value form so parsing succeeds and the command
-    // spec (not the parser) rejects it with the supported alternatives.
     expect(await versionCommand([], ctxWith(['--bogus=1']))).toBe(1);
     expect(error).toHaveBeenCalledWith(expect.stringContaining('Unknown option --bogus'));
     expect(await versionCommand(['extra'], ctxWith(['--json']))).toBe(1);

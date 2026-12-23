@@ -19,7 +19,6 @@ export default class ForgotPasswordPage extends Cossack {
 
     @ClientState() submitted = false;
     @ClientState() error = '';
-    /** The Turnstile site key while the bot check is on. */
     @State() botKey: string | null = null;
 
     async init() {
@@ -40,7 +39,6 @@ export default class ForgotPasswordPage extends Cossack {
         }
     }
 
-    /** A field marked wrong is checked again as it is edited, so its message goes once the value is fixed. A submit checks it too. */
     @Client()
     async recheck(value: string) {
         this.form.email = value;
@@ -50,7 +48,6 @@ export default class ForgotPasswordPage extends Cossack {
     @Server({ input: resetRequestInput })
     async requestReset(submitted: ResetRequestInput) {
         const { email, turnstile } = await resetRequestInput.parse(submitted);
-        // Before anything else, so a failed check says nothing about the account.
         if (!(await passesBotCheck(turnstile, 'reset'))) throw new ClientVisibleError(BOT_CHECK_FAILED);
         try {
             await requestPasswordReset(email);

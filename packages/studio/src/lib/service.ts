@@ -215,7 +215,6 @@ export class StudioDatabase {
   private inspectionLoad?: Promise<DatabaseInspection | undefined>;
   private databaseVersion?: string;
   private generation = 0;
-  /** PRAGMA names this connection could read, learned on the first read. */
   private readablePragmas?: Set<string>;
 
   constructor(
@@ -223,13 +222,6 @@ export class StudioDatabase {
     private readonly options: { applicationName?: string } = {},
   ) {}
 
-  /**
-   * Return the introspected schema. The result is cached: Studio invalidates
-   * it after statements that may change the schema (console DDL/writes and
-   * PRAGMA writes). `refresh` forces a fresh introspection, e.g. to pick up
-   * changes made outside Studio. Migration inspection is not part of this
-   * call; it is attached only once loaded through `getInspection()`.
-   */
   async getSchema(refresh = false): Promise<StudioSchema> {
     if (refresh) this.invalidateSchema();
     if (this.schema) return this.withInspection(this.schema);
@@ -253,11 +245,6 @@ export class StudioDatabase {
     return this.withInspection(await this.schemaLoad);
   }
 
-  /**
-   * Lazily load shared migration/capability inspection. It can be expensive
-   * (remote D1 runs several Wrangler commands), so only views that display
-   * it request it. The result is cached until the schema is invalidated.
-   */
   async getInspection(refresh = false): Promise<DatabaseInspection | undefined> {
     if (!this.connection.inspect) return undefined;
     if (refresh) {
@@ -278,7 +265,6 @@ export class StudioDatabase {
     return this.inspectionLoad;
   }
 
-  /** Drop cached schema and inspection so the next read introspects again. */
   invalidateSchema(): void {
     this.generation++;
     this.schema = undefined;
@@ -297,11 +283,6 @@ export class StudioDatabase {
     };
   }
 
-  /**
-   * Return an object's CREATE statement. Introspection defers definitions that
-   * cost one query per object (MySQL SHOW CREATE, see `sqlDeferred`). This
-   * loads one and keeps it in the cached schema until the next invalidation.
-   */
   async getDefinition(name: string): Promise<string | null> {
     const object = await this.findSchemaObject(name);
     if (!object.sqlDeferred) return object.sql;
@@ -311,7 +292,6 @@ export class StudioDatabase {
     return sql;
   }
 
-  /** Find an object, re-introspecting once if the cached schema lacks it. */
   private async findSchemaObject(name: string): Promise<StudioObject> {
     const cached = await this.getSchema();
     if (cached.objects.some((object) => object.name === name)) return findObject(cached, name);
@@ -365,8 +345,6 @@ export class StudioDatabase {
         ),
       };
     };
-    // Count and page run together (one Wrangler process on remote D1). The
-    // page is fetched again only when the count shows it is past the end.
     const requestedPage = Math.min(1_000_000_000, Math.max(1, Math.floor(page) || 1));
     let query = pageQuery(requestedPage);
     const [countResult, firstPage] = await runStatements(this.connection, [
@@ -411,7 +389,6 @@ export class StudioDatabase {
       try {
         raw = await this.executeBounded(statement);
       } finally {
-        // A failed statement may still have partially applied (e.g. MySQL DDL).
         if (statementMayChangeSchema(statement, provider)) this.invalidateSchema();
       }
       return normalizeQueryResult(raw, CONSOLE_ROW_LIMIT);
@@ -450,13 +427,6 @@ export class StudioDatabase {
     }
   }
 
-  /**
-   * Run a console statement, asking the database for at most one row more
-   * than the console displays so large SELECTs are not fully materialised
-   * and the extra row still signals truncation (see `limitStatementRows`).
-   * When the database rejects the bounded form, the original query runs so
-   * errors refer to the statement the user wrote.
-   */
   private async executeBounded(statement: string) {
     const bounded = limitStatementRows(
       statement,
@@ -467,7 +437,6 @@ export class StudioDatabase {
       try {
         return await this.connection.execute(bounded);
       } catch {
-        // Fall through: report errors from the statement the user wrote.
       }
     }
     return this.connection.execute(statement);
@@ -477,9 +446,7 @@ export class StudioDatabase {
     if (!isSqliteProvider(this.connection.info.provider)) {
       throw new Error('Pragmas are available only for SQLite, Turso, and D1 databases.');
     }
-    // A batch fails as a whole when one PRAGMA is not allowed (D1 rejects
-    // several with SQLITE_AUTH), so batching connections read the PRAGMAs
-    // one by one once and then batch only those that could be read.
+    // D1 rejects some PRAGMAs, and one rejected PRAGMA fails the whole batch.
     const readable = this.readablePragmas;
     if (this.connection.batch && readable) {
       const definitions = SQLITE_PRAGMAS.filter((definition) => readable.has(definition.name));
@@ -491,7 +458,6 @@ export class StudioDatabase {
         return definitions.flatMap((definition, index) =>
           pragmaEntry(definition, results[index]!) ?? []);
       } catch {
-        // Read them one by one below and learn the readable set again.
       }
     }
     const pragmas: StudioPragma[] = [];
@@ -697,15 +663,7 @@ export class StudioDatabase {
     return { affectedRows, schema: await this.getSchema() };
   }
 
-  /**
-   * Run single-row batch statements, each of which must affect exactly one
-   * row. Local connections with transaction support apply all or nothing.
-   * Connections without transactions are best-effort: rows changed before a
-   * failure stay changed, and the error says how many. Connections with
-   * `batch()` (remote D1) send the statements in a few batches; D1 runs each
-   * batch as one transaction, so a failing statement rolls back its batch,
-   * while a stale row (no change) does not stop the rest of its batch.
-   */
+  /** D1 rolls back one failed batch, but earlier batches stay. */
   private async runBatch(
     kind: 'delete' | 'update',
     statements: Array<{ sql: string; parameters: unknown[] }>,

@@ -1,4 +1,3 @@
-// Auth's published main is this source entry. Core uses its built public entry.
 import { createResourcePolicy } from '../../../src/index';
 import { input, Server, type InputOf } from '../../../../core/dist/index';
 interface Actor {id:string;tenant:string;}

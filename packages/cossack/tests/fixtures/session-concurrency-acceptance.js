@@ -3,7 +3,6 @@ import path from 'node:path';
 import { expect } from 'vitest';
 
 export async function writeSessionConcurrencyAcceptance(root) {
-  // The generated migrations are declarative operations: the plan reads them as they are.
   const middleware=path.join(root,'src/bootstrap/middlewares.ts');
   let content=await fs.readFile(middleware,'utf8');
   content="import { sessionMiddleware } from '../middlewares/orm';\n"+content.replace('ormRequestMiddleware,','ormRequestMiddleware, sessionMiddleware,');

@@ -1,56 +1,34 @@
-/**
- * Component tags: `<${Card} hoverable padding="sm">children</${Card}>`.
- *
- * `html` and `svg` compile a template that contains component tags once per
- * call site into a plan: the template's strings with every component tag
- * replaced by one node binding, and for each tag how to build its props and
- * children from the template's values. Each call then builds the same
- * component() result that `component(Card, { hoverable: true, padding: 'sm' },
- * html`children`)` returns, so SSR, hydration, drafts and service scopes see
- * no difference between the two forms.
- */
 import { parseTemplate, type TemplateComponent, type TemplateLocation, type TemplateNode } from './template-parse';
 
-/** One prop, in source order: later props and spreads override earlier ones. */
 export type ComponentPropPlan =
-  /** `name="text"` (entities decoded) or a bare `name` (true). */
   | { readonly kind: 'static'; readonly name: string; readonly value: string | true }
-  /** `name=${value}`: the value as is. */
   | { readonly kind: 'value'; readonly name: string; readonly binding: number }
-  /** `name="a ${b}"`: text, the same as an interpolated attribute. */
   | { readonly kind: 'text'; readonly name: string; readonly segments: readonly string[]; readonly bindings: readonly number[] }
-  /** `...=${props}`. */
   | { readonly kind: 'spread'; readonly binding: number };
 
 export type ComponentChildrenPlan =
   | { readonly kind: 'none' }
-  /** Static text without markup or entities. */
   | { readonly kind: 'text'; readonly text: string }
-  /** One binding or component tag with only whitespace around it. */
   | { readonly kind: 'slot'; readonly slot: TemplateSlot }
   | { readonly kind: 'template'; readonly plan: TemplatePlan };
 
 export interface ComponentPlan {
-  /** The binding that holds the component class. */
   readonly binding: number;
-  /** The binding of the closing tag, which must hold the same class. */
   readonly closeBinding: number | null;
   readonly props: readonly ComponentPropPlan[];
   readonly children: ComponentChildrenPlan;
 }
 
-/** A value of the compiled template: an original binding, or a component. */
 export type TemplateSlot = number | ComponentPlan;
 
 export interface TemplatePlan {
-  /** Identity-stable strings, so the compiled template is cached like any other. */
+  /** Keep one array object, because the template caches use it as their key. */
   readonly strings: TemplateStringsArray;
   readonly slots: readonly TemplateSlot[];
 }
 
 const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
-/** Decode the character references a static attribute value commonly uses. */
 export const decodeEntities = (text: string): string => text.includes('&')
   ? text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (match, body: string) => {
     if (body[0] !== '#') return NAMED_ENTITIES[body.toLowerCase()] ?? match;
@@ -62,16 +40,14 @@ export const decodeEntities = (text: string): string => text.includes('&')
 const stringsArray = (strings: string[]): TemplateStringsArray =>
   Object.freeze(Object.assign(strings, { raw: Object.freeze([...strings]) })) as unknown as TemplateStringsArray;
 
-/** True when a template might contain component tags; the parse decides. */
 export const mayContainComponentTags = (strings: readonly string[]): boolean => {
   for (let i = 0; i < strings.length - 1; i++) {
     const str = strings[i];
-    if (str.charCodeAt(str.length - 1) === 60 /* < */ || str.endsWith('</')) return true;
+    if (str.charCodeAt(str.length - 1) === 60 || str.endsWith('</')) return true;
   }
   return false;
 };
 
-/** Component tags in `nodes`, through elements but not into other components. */
 const outerComponents = (nodes: readonly TemplateNode[], out: TemplateComponent[] = []): TemplateComponent[] => {
   for (const node of nodes) {
     if (node.type === 'component') out.push(node);
@@ -82,11 +58,6 @@ const outerComponents = (nodes: readonly TemplateNode[], out: TemplateComponent[
 
 const isBlank = (text: string) => text.trim() === '';
 
-/**
- * Compile the component tags of a template. Returns null when it has none.
- * Throws for a component tag that is never closed or a closing tag without
- * an opening one: the template has no meaning then.
- */
 export const compileComponentTags = (input: readonly string[], options: { svg?: boolean } = {}): TemplatePlan | null => {
   const parsed = parseTemplate(input, options);
   const broken = parsed.problems.find((problem) =>
@@ -105,7 +76,6 @@ export const compileComponentTags = (input: readonly string[], options: { svg?: 
     for (;;) {
       const tag = tags[next];
       if (tag && tag.startTag.start.string === string) {
-        // The tag's `<` ends this string; everything up to its end becomes one slot.
         strings.push(current + input[string].slice(from, tag.startTag.start.offset));
         current = '';
         slots.push(componentPlan(tag));

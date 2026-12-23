@@ -17,7 +17,6 @@ afterEach(async () => {
   await Promise.all(temporaryDirectories.splice(0).map(directory => fs.rm(directory, { recursive: true, force: true })));
 });
 
-/** Every file below `root` with its bytes, keyed by relative path. */
 async function snapshot(root) {
   const files = {};
   async function walk(directory) {
@@ -31,7 +30,6 @@ async function snapshot(root) {
   return files;
 }
 
-/** Fail one write of a project file, after `skip` writes succeed. */
 function failWriteAfter(projectDir, skip) {
   const original = fs.writeFile;
   let writes = 0;

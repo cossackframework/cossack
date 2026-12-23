@@ -7,9 +7,7 @@ import type { IconEntry } from '@cossackframework/solar-icons/types';
 import { ControlledValue } from '../../native-attributes.js';
 
 export type CommandItem = NativeCommandItem & {
-    /** Explicitly trusted SVG artwork. Import individual Solar entries. */
     readonly icon?: Readonly<IconEntry>;
-    /** Display hint, not a registered binding. Also used as a description by default. */
     readonly shortcut?: string;
 };
 type SharedProps = Omit<CommandProps, 'items' | 'renderItem' | 'grouped' | 'open' | 'defaultOpen' | 'onOpenChange' | 'onSelect'> & {
@@ -21,7 +19,6 @@ export type CommandPaletteProps = SharedProps & (
     | { open?: never; defaultOpen?: boolean; onOpenChange?: (open: boolean) => unknown }
 );
 
-/** Rich command launcher. The shared Command owns the dialog, search and keyboard behavior. */
 @Component()
 export class CommandPalette extends Cossack {
     declare props: CommandPaletteProps;
@@ -31,7 +28,6 @@ export class CommandPalette extends Cossack {
 
     get isOpen() { return this.props.open ?? this.localOpened ?? this.initialOpened ?? !!this.props.defaultOpen; }
 
-    /** Request a state change. Controlled callers must accept it through props. */
     @Client() setOpen(open: boolean) {
         if (typeof open !== 'boolean') throw new Error('CommandPalette setOpen requires a boolean.');
         if (!this.controlled.changed(this.props, this.isOpen, open)) return;
@@ -39,7 +35,6 @@ export class CommandPalette extends Cossack {
         this.props.onOpenChange?.(this.controlled.emit(this.props, open));
         void this.requestUpdate();
     }
-    /** Request the opposite open state, for application-owned buttons or menus. */
     @Client() toggle() { this.setOpen(!this.controlled.base(this.props, this.isOpen)); }
 
     render() {

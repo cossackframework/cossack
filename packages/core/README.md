@@ -1,17 +1,9 @@
-# Cossack Framework
+# Cossack Core
 
-This is the core package for Cossack. It provides the framework's component and
-runtime features.
+The components, decorators, state and services of Cossack. Create a project with
+the [Cossack CLI](https://cossack.dev/docs/cossack-cli).
 
-Use this package through the `cossack` CLI, or use it on its own in an
-application that runs on Cloudflare Workers or a server environment.
-
-## Cloudflare Types
-
-Cloudflare runtime types, such as `DurableObjectNamespace`,
-`DurableObjectState`, and `WebSocketPair`, are global types in
-[`worker-configuration.d.ts`](./worker-configuration.d.ts). You do not need to
-import them. The deprecated `@cloudflare/workers-types` package is not a
-dependency.
-
-> This is a library package. It does not declare `wrangler` or a `cf-typegen` script. Application packages, for example `@cossackframework/framework`, generate their own bindings with `pnpm run cf-typegen` (`wrangler types`).
+Cloudflare runtime types, such as `DurableObjectNamespace` and `WebSocketPair`,
+are global types in [`worker-configuration.d.ts`](./worker-configuration.d.ts).
+Do not import them. An application generates its own binding types with
+`wrangler types`.

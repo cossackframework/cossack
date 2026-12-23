@@ -48,7 +48,6 @@ describe('bindings inside HTML comments', () => {
     const container = document.createElement('div');
     container.innerHTML = out;
     const div = container.querySelector('div')!;
-    // The comment stays one comment; nothing leaks out as text.
     expect(div.childNodes.length).toBe(2);
     expect(div.firstChild!.nodeType).toBe(Node.COMMENT_NODE);
     expect(div.textContent).toBe('y');
@@ -87,7 +86,7 @@ describe('bindings inside raw-text elements', () => {
   });
 
   it('textarea: preserves a leading newline through standards-based parsing', () => {
-    // happy-dom does not drop the first LF of a <textarea>; parse5 does.
+    // happy-dom keeps the first line feed of a <textarea>. parse5 drops it.
     const parsed = parseFragment(renderToString(html`<textarea>${'\nfirst'}</textarea>`, { hydrate: true }));
     const textarea = parsed.childNodes[0];
     expect('childNodes' in textarea && textarea.childNodes[0]).toMatchObject({ value: '\nfirst' });
@@ -194,7 +193,6 @@ describe('analyzeTemplate', () => {
   });
 
   it('drops a binding inside an attribute name on SSR and the client alike', () => {
-    // The binding contributes nothing, so both sides read `foobar`.
     expect(kinds`<div foo${1}bar class=${2}></div>`).toEqual(['element', 'attr:class:start']);
     expect(kinds`<div foo${1}=${2}></div>`).toEqual(['element', 'element']);
     const tpl = (cls: string) => html`<div foo${'x'}bar class=${cls}></div>`;
@@ -221,7 +219,6 @@ describe('analyzeTemplate', () => {
 });
 
 describe('tokenizeHtml', () => {
-  // Token type and source text, plus attributes for start tags.
   const tokens = (source: string) => tokenizeHtml(source).map((token) => {
     const text = `${token.type}:${source.slice(token.start, token.end)}`;
     if (token.type !== 'start-tag') return text;

@@ -33,7 +33,6 @@ const artifactStep = `      - name: Preserve staging scenario evidence
           retention-days: 7
 `;
 
-/** Acceptance-only additions to the reviewed manual workflow; original trust and cleanup steps remain byte-identical. */
 export function deriveHostedStagingWorkflow(template) {
   const create = '      - name: Create and smoke preview\n';
   const preserve = '      # The CLI atomically writes intent before the first remote mutation.';
@@ -55,7 +54,6 @@ const sameOwner = (a, b) => owner(a) && owner(b) &&
   ['accountId', 'worker', 'name', 'tag'].every(key => a[key] === b[key]) &&
   a.preview.id === b.preview.id && a.preview.createdOn === b.preview.createdOn && a.deployment.id === b.deployment.id;
 
-/** Does not turn synthetic verifier regression inputs into provider acceptance. */
 export function verifyHostedStagingScenario(evidence) {
   const missing = [];
   const require = (ok, criterion) => { if (!ok) missing.push(criterion); };
@@ -101,7 +99,6 @@ export function verifyHostedStagingScenario(evidence) {
   return { passed: missing.length === 0, missing };
 }
 
-/** One hosted composition run; caller retains exclusive provisioning and immutable resource teardown ownership. */
 export async function runHostedStagingScenarioCI(options) {
   const { repo, repoId, accountId, worker, productionD1, stagingD1, evidenceDirectory, artifactDirectory } = options;
   const ref = options.ref ?? 'main';
@@ -185,7 +182,6 @@ export async function runHostedStagingScenarioCI(options) {
   const before = await snapshot(false);
   await save('staging-before.json', before);
   const started = Date.now();
-  // Dispatch is intentionally never retried: a lost POST response requires preserving ownership and inspecting provider state.
   await gh(['api', '--method', 'POST', `repos/${repo}/actions/workflows/preview.yml/dispatches`,
     '-f', `ref=${ref}`, '-f', 'inputs[operation]=create', '-f', `inputs[preview_name]=staging-${started}`,
     '-f', 'inputs[journal_artifact]=cossack-preview-intent']);
@@ -209,7 +205,6 @@ export async function runHostedStagingScenarioCI(options) {
     await new Promise(resolve => setTimeout(resolve, 15_000));
   }
   assert.equal(run?.status, 'completed', 'Hosted deadline elapsed; retain repository and ownership resources');
-  // Diagnostics precede artifact reads even when the new composition fails.
   const journals = await downloadHostedPreviewJournals(commands, repo, run, evidenceDirectory);
   const directory = path.join(evidenceDirectory, String(runId), 'scenario');
   await fs.mkdir(directory, { recursive: true, mode: 0o700 });

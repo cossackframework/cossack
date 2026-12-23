@@ -27,24 +27,14 @@ interface RegisterSiteForm {
     password: string;
 }
 
-/**
- * Register a site on the network host, while Settings → Network → People can register a site is
- * on: the site's name and address, and the account that runs it. A new account confirms its
- * email first, and the site is made when the link is opened; an existing account gives its
- * password. A person who is signed in gives the site alone, for their own account. The person
- * becomes the site's administrator and is taken there.
- */
 @Page({ transport: 'http' })
 export default class RegisterSitePage extends Cossack {
     @ClientStore() form: RegisterSiteForm = { siteName: '', subdomain: '', name: '', email: '', password: '' };
     @State() closed = false;
-    /** The domain the address ends with, such as `example.com`. */
     @State() suffix = '';
     @State() sent = false;
     @State() error = '';
-    /** The Turnstile site key while the bot check is on. */
     @State() botKey: string | null = null;
-    /** The signed-in person's email: the site is theirs, and the form asks for no account. */
     @State() signedInAs: string | null = null;
 
     async init() {
@@ -67,14 +57,12 @@ export default class RegisterSitePage extends Cossack {
         const values = await registerSiteInput.parse(submitted);
         this.error = '';
         if (!(await passesBotCheck(values.turnstile, 'register'))) { this.error = BOT_CHECK_FAILED; return; }
-        // The session names the account, never the form.
         const user = (this.c.get('user') as PublicUser | undefined) ?? null;
         if (!user && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim()) || values.password.length < 8)) {
             this.error = 'Enter your email and a password of at least 8 characters.';
             return;
         }
         try {
-            // The domain is the network's, whatever the browser sent.
             const network = networkFor(this.c.env as CmsBindings);
             const suffix = (await network.settings()).subdomainSuffix || network.subdomainSuffix || 'localhost';
             const site = { name: values.siteName, host: `${values.subdomain.trim().toLowerCase()}.${suffix}` };
@@ -83,7 +71,7 @@ export default class RegisterSitePage extends Cossack {
                 const { headers } = await authSessions.create(result.user, this.c);
                 headers.forEach((value, key) => this.c.header(key, value));
             }
-            // Signed in here, the new site's link to the network signs its administrator in there.
+            // The new site's sign-in link signs this account in on the site's own domain.
             const record = await network.sites.get(result.site);
             const target = record ? siteUrl(this.c.env as CmsBindings, networkSite(record)) : undefined;
             this.redirect(target ? `${target.replace(/\/+$/, '')}/auth/tenant/start?next=${encodeURIComponent('/dashboard')}` : '/dashboard');
@@ -92,7 +80,6 @@ export default class RegisterSitePage extends Cossack {
         }
     }
 
-    /** Sign out, to register the site with another account. */
     @Server()
     async signOut() {
         this.error = '';

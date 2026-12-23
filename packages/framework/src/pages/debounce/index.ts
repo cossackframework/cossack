@@ -18,8 +18,6 @@ export default class DebounceDemo extends Cossack {
     @ClientState()
     throttleClicks: number = 0;
 
-    // --- Server-side debounced search -------------------------------------
-    // @State is synced server -> client, so the UI updates once the RPC returns.
     @State()
     serverApiCalls: number = 0;
 
@@ -32,10 +30,7 @@ export default class DebounceDemo extends Cossack {
     @ClientState()
     serverKeystrokes: number = 0;
 
-    // --- Server-side rate limiting (abuse protection) ---------------------
-    // Unlike the client-side @Debounce above (which is UX — a malicious client
-    // can bypass it), @RateLimit runs on the SERVER and hard-rejects excess
-    // calls with HTTP 429. Here each caller is capped at 3 saves per 10s.
+    // @Debounce runs in the browser and can be skipped. @RateLimit runs on the server.
     @State()
     saveAttempts: number = 0;
 
@@ -47,14 +42,11 @@ export default class DebounceDemo extends Cossack {
     @Server()
     @RateLimit({ window: 10_000, max: 3 })
     async guardedSave() {
-        // Only the first 3 calls per 10s per caller actually run on the server;
-        // the rest are rejected at the /crpc dispatch boundary before reaching here.
         this.saveAttempts++;
     }
 
     @Client()
     handleInput(e: InputEvent) {
-        // Count every keystroke — the debounced method only fires once per pause.
         this.rawKeystrokes++;
         this.search((e.target as HTMLInputElement).value);
     }
@@ -62,8 +54,6 @@ export default class DebounceDemo extends Cossack {
     @Client()
     @Debounce(500)
     search(query: string) {
-        // Simulates an API call — only the final query (after 500ms of inactivity)
-        // actually executes, no matter how many keystrokes preceded it.
         this.apiCalls++;
         this.lastQuery = query;
         console.log('[DebounceDemo] client search API called with:', query);
@@ -71,19 +61,10 @@ export default class DebounceDemo extends Cossack {
 
     @Client()
     handleServerInput(e: InputEvent) {
-        // Each keystroke increments the local counter and kicks the debounced
-        // RPC proxy. Rapid typing results in at most one server request per pause.
         this.serverKeystrokes++;
         this.searchServer((e.target as HTMLInputElement).value);
     }
 
-    /**
-     * Runs on the server. Because it is also `@Debounce(500)`, the CLIENT-side
-     * RPC proxy is wrapped so that rapid calls collapse into a single network
-     * request — only the last query reaches the server. Results are written to
-     * `@State` (the RPC return value is discarded by the debounce wrapper), then
-     * synced back to the client automatically.
-     */
     @Server()
     @Debounce(500)
     async searchServer(query: string) {
@@ -100,7 +81,6 @@ export default class DebounceDemo extends Cossack {
     @Client()
     @Throttle(1000)
     countedClick() {
-        // Runs at most once per second, even if the button is smashed.
         this.throttleClicks++;
         console.log('[DebounceDemo] throttled click registered');
     }
@@ -115,7 +95,7 @@ export default class DebounceDemo extends Cossack {
                 </p>
 
                 <div class="grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-5 mt-5">
-                    ${component(Card, {}, html`
+                    ${component(Card, { padding: 'default' }, html`
                         <h3>@Debounce(500) search</h3>
                         ${component(Input, {
                             '@input': this.handleInput,
@@ -126,7 +106,7 @@ export default class DebounceDemo extends Cossack {
                         <p>Last query: <strong>${this.lastQuery || '—'}</strong></p>
                     `)}
 
-                    ${component(Card, {}, html`
+                    ${component(Card, { padding: 'default' }, html`
                         <h3>@Server() @Debounce(500) search</h3>
                         ${component(Input, {
                             '@input': this.handleServerInput,
@@ -141,14 +121,14 @@ export default class DebounceDemo extends Cossack {
                         </ul>
                     `)}
 
-                    ${component(Card, {}, html`
+                    ${component(Card, { padding: 'default' }, html`
                         <h3>@Throttle(1000) click</h3>
                         ${component(Button, { '@click': this.countedClick }, 'Smash me')}
                         <p class="mt-2">Registered clicks (max 1/sec):</p>
                         <strong class="text-[2em] text-green-800">${this.throttleClicks}</strong>
                     `)}
 
-                    ${component(Card, {}, html`
+                    ${component(Card, { padding: 'default' }, html`
                         <h3>@Server() @RateLimit(max:3 / 10s)</h3>
                         ${component(Button, { variant: 'destructive', '@click': this.requestSave }, 'Save (server)')}
                         <p class="mt-2">Successful server saves (3 per 10s, then 429):</p>

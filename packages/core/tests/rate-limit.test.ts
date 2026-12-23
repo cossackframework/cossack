@@ -1,4 +1,3 @@
-// tests/rate-limit.test.ts
 import 'reflect-metadata';
 import { RateLimitStorageFixture } from './helpers/rate-limit-storage';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -26,13 +25,11 @@ import {
     type RateLimitKvNamespace,
 } from '../src/shared/rate-limit';
 
-// Build a minimal fake Hono Context.
 function makeContext(opts: { ip?: string; user?: { id: string }; path?: string; method?: string;
     headers?: Record<string, string>; env?: Record<string, unknown> } = {}): any {
     const headers: Record<string, string> = {};
     for (const [name, value] of Object.entries(opts.headers ?? {})) headers[name.toLowerCase()] = value;
     const raw = new Request('http://localhost/');
-    // `ip` is the transport peer address an adapter records for the request.
     if (opts.ip) setClientAddress(raw, opts.ip);
     return {
         ...(opts.env ? { env: opts.env } : {}),
@@ -81,7 +78,6 @@ describe('InMemoryRateLimitStore', () => {
         const s = new InMemoryRateLimitStore(5);
         s.hit('k1', 10);
         await new Promise((r) => setTimeout(r, 20));
-        // Fill the capacity, pruning the expired bucket before admitting the last.
         for (let i = 0; i < 5; i++) s.hit(`fresh${i}`, 10_000);
         expect((s as any).entries.has('k1')).toBe(false);
         expect((s as any).entries.size).toBe(5);
@@ -95,11 +91,9 @@ describe('InMemoryRateLimitStore', () => {
             .map(method => vi.spyOn(entries, method as 'keys'));
         const prune = vi.spyOn(s, 'prune');
         for (let i = 0; i < 1000; i++) expect(s.hit(`flood${i}`, 60_000).count).toBe(1);
-        // Head eviction and the bounded sweep walk the bucket list, never the map.
         for (const scan of scans) expect(scan).not.toHaveBeenCalled();
         expect(prune).not.toHaveBeenCalled();
         expect(entries.size).toBe(50);
-        // The newest callers survive with their quota; the oldest windows went first.
         expect(entries.has('flood949')).toBe(false);
         expect(entries.has('live0')).toBe(false);
         expect(s.hit('flood950', 60_000).count).toBe(2);
@@ -110,10 +104,9 @@ describe('InMemoryRateLimitStore', () => {
     it('reclaims expired buckets behind a longer window before evicting live ones', async () => {
         const s = new InMemoryRateLimitStore(3);
         s.hit('warm', 60_000); s.hit('a', 60_000); s.hit('b', 60_000);
-        s.hit('c', 60_000); // evicts warm: nothing has expired yet
-        s.hit('short', 10); // evicts a: list is now b, c, short
+        s.hit('c', 60_000);
+        s.hit('short', 10);
         await new Promise((r) => setTimeout(r, 20));
-        // The oldest bucket (b) is live; the expired one hides behind it.
         expect(s.hit('d', 60_000).count).toBe(1);
         expect((s as any).entries.has('short')).toBe(false);
         expect(s.hit('b', 60_000).count).toBe(2);
@@ -124,18 +117,17 @@ describe('InMemoryRateLimitStore', () => {
         const s = new InMemoryRateLimitStore(3);
         s.hit('short', 10);
         s.hit('a', 60_000); s.hit('b', 60_000);
-        s.hit('fill', 60_000); // first capacity insert: full prune budget spent here
+        s.hit('fill', 60_000);
         await new Promise((r) => setTimeout(r, 20));
         s.hit('a', 60_000); s.hit('b', 60_000);
         expect(s.hit('c', 60_000).count).toBe(1);
-        // a and b keep their quota: only the oldest live window was evicted.
         expect(s.hit('b', 60_000).count).toBe(3);
     });
 
     it('evicts the oldest live buckets instead of rejecting new callers when full', () => {
         const s = new InMemoryRateLimitStore(3);
         s.hit('a', 60_000); s.hit('b', 60_000); s.hit('c', 60_000);
-        s.hit('a', 60_000); // a's count rises but its window still started first
+        s.hit('a', 60_000);
         for (let i = 0; i < 100; i++) expect(s.hit(`flood${i}`, 60_000).count).toBe(1);
         expect((s as any).entries.size).toBe(3);
         expect(s.hit('victim', 60_000).count).toBe(1);
@@ -143,9 +135,6 @@ describe('InMemoryRateLimitStore', () => {
     });
 });
 
-// A minimal, consistent fake of Cloudflare KV for unit testing the store logic.
-// (Does NOT simulate KV's real-world eventual consistency — that is documented,
-// not unit-testable.)
 class FakeKv implements RateLimitKvNamespace {
     private store = new Map<string, { value: string; expiresAt?: number }>();
     async get(key: string): Promise<string | null> {
@@ -201,7 +190,6 @@ describe('KvRateLimitStore', () => {
         const kv = new FakeKv();
         const store = new KvRateLimitStore(kv, { namespace: 'myapp:' });
         await store.hit('x', 60_000);
-        // The KV key uses the custom prefix.
         expect(await kv.get(JSON.stringify(['myapp:', 'x']))).not.toBeNull();
         expect(await kv.get(JSON.stringify(['cossack:rl:', 'x']))).toBeNull();
     });
@@ -232,7 +220,6 @@ describe('custom store via setRateLimitStore', () => {
         setRateLimitStore(fake);
         try {
             const c = makeContext();
-            // count grows on each call, max 1 -> 2nd call is blocked
             await enforceRateLimit(c, 'scope', { window: 1000, max: 1 });
             const blocked = await enforceRateLimit(c, 'scope', { window: 1000, max: 1 });
             expect(blocked).toBeInstanceOf(Response);
@@ -276,7 +263,6 @@ describe('enforceRateLimit', () => {
     it('namespaces counters by scopeKey so limits do not leak across endpoints', async () => {
         const c = makeContext({ ip: '1.2.3.4' });
         await enforceRateLimit(c, 'routeA', { window: 60_000, max: 1 });
-        // Same caller, different endpoint — independent budget.
         expect(await enforceRateLimit(c, 'routeB', { window: 60_000, max: 1 })).toBeNull();
     });
 
@@ -285,7 +271,6 @@ describe('enforceRateLimit', () => {
         const a = makeContext({ ip: '1.1.1.1' });
         const b = makeContext({ ip: '2.2.2.2' });
         await enforceRateLimit(a, 's', { window: 60_000, max: 1, key });
-        // Different IPs but same custom key -> still blocked.
         expect(await enforceRateLimit(b, 's', { window: 60_000, max: 1, key })).not.toBeNull();
     });
 
@@ -293,7 +278,6 @@ describe('enforceRateLimit', () => {
         const ipOnly = makeContext({ ip: '9.9.9.9' });
         const authed = makeContext({ ip: '9.9.9.9', user: { id: 'u1' } });
         await enforceRateLimit(ipOnly, 's', { window: 60_000, max: 1 });
-        // Authenticated user has a separate bucket despite same IP.
         expect(await enforceRateLimit(authed, 's', { window: 60_000, max: 1 })).toBeNull();
     });
 });
@@ -326,9 +310,7 @@ describe('key extraction', () => {
     it('trusts only the explicitly configured proxy header', () => {
         const headers = { 'x-real-ip': '7.7.7.7', 'x-forwarded-for': 'spoofed, 10.0.0.1 , 9.9.9.9' };
         expect(getClientIp(makeContext({ ip: '127.0.0.1', headers, env: { RATE_LIMIT_TRUST_PROXY: 'X-Real-IP' } }))).toBe('7.7.7.7');
-        // The right-most hop is the one appended by the trusted proxy.
         expect(getClientIp(makeContext({ ip: '127.0.0.1', headers, env: { rateLimitTrustProxy: 'x-forwarded-for' } }))).toBe('9.9.9.9');
-        // Missing header falls back to the socket address.
         expect(getClientIp(makeContext({ ip: '127.0.0.1', env: { RATE_LIMIT_TRUST_PROXY: 'x-real-ip' } }))).toBe('127.0.0.1');
         expect(() => getClientIp(makeContext({ env: { RATE_LIMIT_TRUST_PROXY: 'bad header' } }))).toThrow(/RATE_LIMIT_TRUST_PROXY/);
     });
@@ -459,7 +441,7 @@ describe('RateLimitDurableObject', () => {
             expect((await hit(20)).count).toBe(1);
             expect((await hit(20)).count).toBe(2);
             now += 19; expect((await hit(20)).count).toBe(3);
-            now++; expect((await hit(20)).count).toBe(1); // Exact reset boundary.
+            now++; expect((await hit(20)).count).toBe(1);
         } finally { clock.mockRestore(); }
     });
 
@@ -488,7 +470,7 @@ describe('DurableObjectRateLimitStore', () => {
         const store = new DurableObjectRateLimitStore(ns as any);
         expect((await store.hit('a', 60_000)).count).toBe(1);
         expect((await store.hit('a', 60_000)).count).toBe(2);
-        expect((await store.hit('b', 60_000)).count).toBe(1); // separate DO
+        expect((await store.hit('b', 60_000)).count).toBe(1);
     });
 
     it('throws when the DO responds non-OK', async () => {
@@ -540,7 +522,6 @@ describe('RedisRateLimitStore (Upstash REST, zero-dep)', () => {
         const res = await store.hit('k', 60_000);
         expect(res.count).toBe(3);
         expect(res.resetAt).toBeGreaterThan(Date.now());
-        // EVAL command shape: ['EVAL', script, '1', key, ttlMs]
         expect(sentBody[0]).toBe('EVAL');
         expect(sentBody[2]).toBe('1');
         expect(sentBody[3]).toBe(JSON.stringify(['cossack:rl:', 'k']));

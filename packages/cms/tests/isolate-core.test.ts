@@ -21,7 +21,6 @@ const points = [
     { name: 'desk.ticket-closed', kind: 'action', version: 1, timeoutMs: 5_000 },
 ] as const;
 
-/** A bridge that records what it is asked and answers from `answers`. */
 function bridge(site: string, answers: Record<string, (...args: unknown[]) => unknown> = {}) {
     const calls: [string, unknown[]][] = [];
     const value: IsolateBridge = {

@@ -3,13 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// requests.md C8: in development, Vite evaluates modules one import at a time, and a module in
-// an import cycle can run before a module it imports has finished: the binding it reads is
-// undefined then (Vite turns the "before initialization" error into undefined). The served app
-// had such a cycle: cms/index.ts imported the pages registry, which imports every layout on the
-// server, and the layouts reach back into the code that imports cms/index.ts. The dashboard
-// registry read `authOptions.modules` while it evaluated, threw, and Vite kept that failure:
-// every request answered 500 until the server restarted. The served code must have no cycle.
+// Vite evaluates an import cycle in the wrong order in development, and a binding is then undefined.
 
 const app = fileURLToPath(new URL('../app/src', import.meta.url));
 const library = fileURLToPath(new URL('../src', import.meta.url));
@@ -21,9 +15,7 @@ const file = (base: string): string | null => {
     for (const candidate of [base, `${base}.ts`, `${base}/index.ts`]) if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
     return null;
 };
-// The project's ORM models refer to each other for their relations, which they read when used.
 const served = (path: string) => path.startsWith(app) && path.endsWith('.ts') && !path.includes('/plugins/') && !path.includes('/models/') && !path.endsWith('.test.ts');
-// On the server the pages registry imports every layout up front (pages load on first use in development).
 const layouts = walk(join(app, 'pages')).filter(path => path.endsWith('/layout.ts'));
 
 function resolveImport(specifier: string, from: string): string | null {
@@ -35,7 +27,6 @@ function resolveImport(specifier: string, from: string): string | null {
     return null;
 }
 
-/** The modules a module imports for its values: `import type` and type-only names are left out. */
 function imports(path: string): string[] {
     if (path === PAGES) return layouts;
     const source = readFileSync(path, 'utf8');
@@ -48,7 +39,6 @@ function imports(path: string): string[] {
     return found;
 }
 
-/** Import cycles (strongly connected components of more than one module) among served modules. */
 function cycles(): string[][] {
     const graph = new Map<string, string[]>();
     const visit = (path: string) => {

@@ -74,7 +74,6 @@ hydrate(template(callbacks),container);window.retained=initial===container.query
     await browserExpect(input).toHaveValue('0123');
     await page.waitForFunction(()=>document.querySelectorAll('.cs-input-otp__box')[3].classList.contains('ring-[3px]'));
     expect(await page.locator('.cs-input-otp__box').nth(3).evaluate(el=>getComputedStyle(el).boxShadow)).not.toBe('none');
-    // Pointer clicks place the caret in the visible slot through the overlaid input.
     const bounds=await page.locator('.cs-input-otp__box').nth(1).boundingBox();
     await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
     expect(await input.evaluate(el=>el.selectionStart)).toBe(1);
@@ -84,7 +83,6 @@ hydrate(template(callbacks),container);window.retained=initial===container.query
     expect(await input.evaluate(el=>el.checkValidity())).toBe(true);
     await page.keyboard.press('Backspace');await browserExpect(input).toHaveValue('012');
     expect(await input.evaluate(el=>el.checkValidity())).toBe(false);
-    // Paste replaces the selection, strips separators, and keeps leading zeroes.
     await input.evaluate(el=>{el.setSelectionRange(0,3);const data=new DataTransfer();data.setData('text','0-987');el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}));});
     await browserExpect(input).toHaveValue('0987');
     await page.evaluate(()=>{window.veto=true;});
@@ -96,13 +94,11 @@ hydrate(template(callbacks),container);window.retained=initial===container.query
     await input.fill('8765');
     await page.evaluate(()=>{const form=document.querySelector('form');form.addEventListener('reset',event=>event.preventDefault(),{once:true});form.reset();});
     await browserExpect(input).toHaveValue('8765');
-    // A controlled parent can reject edits or accept the proposed code.
     await page.evaluate(()=>window.update({value:'1234'}));await browserExpect(input).toHaveValue('1234');
     await input.fill('9999');await browserExpect(input).toHaveValue('1234');
     await page.evaluate(()=>{window.accept=true;});
     await input.fill('5678');await browserExpect(input).toHaveValue('5678');
     await page.evaluate(()=>window.update({value:'0000'}));await browserExpect(input).toHaveValue('0000');
-    // Composition is left intact until its terminal event, even during a parent render.
     await input.evaluate(el=>{el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));el.value='12x';el.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));});
     await page.evaluate(()=>window.update({}));await browserExpect(input).toHaveValue('12x');
     await input.evaluate(el=>el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true})));

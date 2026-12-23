@@ -1,8 +1,3 @@
-/**
- * A form's notifications, edited as a list: who gets each email, its subject and text with
- * merge tags, and when to send it. The field stores `{ rules: [...] }` as JSON text, as the
- * editor keeps JSON fields; the server checks the rules against the form's inputs. Client-safe.
- */
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Button, Checkbox, Input, Textarea } from '@cossackframework/ui';
 import { blockId, MERGE_TAGS, NOTIFICATION_LIMIT, notificationRules, type NotificationRule } from '@cossackframework/cms';
@@ -14,7 +9,6 @@ function rulesOf(text: string): NotificationRule[] {
 
 const textOf = (rules: readonly NotificationRule[]) => rules.length ? JSON.stringify({ rules }, null, 2) : '';
 
-/** The rules control. `fields` are the form's inputs, for `{field:…}` tags and conditions. */
 export function notificationRulesControl(text: string, fields: readonly ConditionField[], id: string, change: (text: string) => void): TemplateResult {
     const rules = rulesOf(text);
     const save = (next: readonly NotificationRule[]) => change(textOf(next.map(rule => {

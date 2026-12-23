@@ -8,7 +8,6 @@ const alive = pid => { try { process.kill(pid, 0); return true; } catch { return
 const pids = [];
 afterEach(() => { for (const pid of pids.splice(0)) if (alive(pid)) process.kill(pid, 'SIGKILL'); });
 
-/** A process that starts a group: a leader with one child of its own. Resolves with their PIDs. */
 async function start(after = '') {
   const leader = `const c=require('node:child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});console.log(process.pid+' '+c.pid);setInterval(()=>{},1000)`;
   const owner = spawn(process.execPath, ['--input-type=module', '-e', `

@@ -1,8 +1,3 @@
-/**
- * The HTTP client behind `cossack cms`: one application password, one address, and the site
- * the commands act on (`X-Cossack-Site`). Answers are JSON; refusals become coded errors the
- * CLI prints or puts in its envelope.
- */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { findProjectRoot } from '../fs-utils.js';
@@ -24,15 +19,10 @@ export class CmsApiError extends Error {
   }
 }
 
-/** A client for one address. `token` may be absent for sign-in requests, which carry cookies instead. */
 export function createClient({ url, token, site, fetch = globalThis.fetch }) {
   const origin = new URL(url).origin;
   return {
     origin, site: site ?? null,
-    /**
-     * Send a request and parse its JSON. `query` drops undefined values; `body` is sent as JSON,
-     * `form` as multipart; `cookie` and `headers` add to the request. 204 answers null.
-     */
     async request(method, pathname, { query, body, form, headers = {}, cookie } = {}) {
       const target = new URL(pathname, origin);
       for (const [name, value] of Object.entries(query ?? {})) if (value !== undefined && value !== null && value !== '') target.searchParams.set(name, String(value));
@@ -53,7 +43,6 @@ export function createClient({ url, token, site, fetch = globalThis.fetch }) {
   };
 }
 
-/** A variable from the project's `.env` or `.dev.vars`, when the working directory is in a project. */
 export async function projectEnv(cwd, name) {
   let root;
   try { root = await findProjectRoot(cwd); } catch { return undefined; }
@@ -65,34 +54,23 @@ export async function projectEnv(cwd, name) {
   return undefined;
 }
 
-/** `APP_URL` from the project's `.env` or `.dev.vars`, when the working directory is in a project. */
 export async function projectUrl(cwd) {
   const value = await projectEnv(cwd, 'APP_URL');
   return value && /^https?:\/\//.test(value) ? value : undefined;
 }
 
-/**
- * Whether an address is this machine, where plain HTTP and a project's own `.env` address are fine:
- * `localhost` and loopback literals only. A `*.localhost` name is not, since some resolvers send it
- * on to upstream DNS.
- */
+/** A `*.localhost` name does not count: some resolvers send it to upstream DNS. */
 export function isLocalAddress(url) {
   let host;
   try { host = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, ''); } catch { return false; }
   return host === 'localhost' || host === '::1' || host === '0.0.0.0' || /^127(?:\.\d{1,3}){3}$/.test(host);
 }
 
-/** Whether plain HTTP to another machine was allowed: `--allow-http` or `COSSACK_CMS_ALLOW_HTTP=1`. */
 export function httpAllowed(flags = {}, env = process.env) {
   return flags['allow-http'] === true || env.COSSACK_CMS_ALLOW_HTTP === '1';
 }
 
-/**
- * Refuse sending credentials where they could leak: over plain HTTP to another machine (unless
- * `allowHttp`, for development hosts such as `myapp.test` or a LAN address), or from the shell
- * environment to an address that only the current folder's `.env` named. A cloned project could
- * set `APP_URL` to any host; `--url` or `COSSACK_CMS_URL` confirms it.
- */
+/** A cloned project can set `APP_URL` to any host, so `.env` alone does not confirm an address. */
 export function assertCredentialTarget(url, { source, credential, fromEnvironment = true, allowHttp = false }) {
   if (new URL(url).protocol !== 'https:' && !isLocalAddress(url) && !allowHttp) {
     throw Object.assign(new Error(`${new URL(url).origin} is plain HTTP. Use an https:// address; credentials are not sent unencrypted. For a development host, pass --allow-http (or set COSSACK_CMS_ALLOW_HTTP=1).`), { code: 'COSSACK_CMS_URL_INSECURE' });
@@ -102,13 +80,6 @@ export function assertCredentialTarget(url, { source, credential, fromEnvironmen
   }
 }
 
-/**
- * Where a command acts and as whom. The address: `--url`, `COSSACK_CMS_URL`, the project's
- * `APP_URL`, then the current login. The site: `--site`, `COSSACK_CMS_SITE`, then the login's.
- * The password: `COSSACK_CMS_TOKEN`, then the login for the address and site, or the address's
- * network login, which works on every site its account belongs to. `COSSACK_CMS_TOKEN` goes to
- * a project's `APP_URL` only when it is local or confirmed ({@link assertCredentialTarget}).
- */
 export async function resolveTarget({ flags = {}, env = process.env, cwd = process.cwd(), needToken = true } = {}) {
   const store = await readLogins(env);
   const current = store.current ? store.logins[store.current] : undefined;
@@ -130,11 +101,9 @@ export async function resolveTarget({ flags = {}, env = process.env, cwd = proce
   if (needToken && !token) throw Object.assign(new Error(`Not signed in to ${url}${site ? ` (site ${site})` : ''}. Run cossack cms login --url ${url}${site ? ` --site ${site}` : ''}, or set COSSACK_CMS_TOKEN.`), { code: 'COSSACK_CMS_LOGIN_REQUIRED' });
   const allowHttp = httpAllowed(flags, env);
   if (needToken) assertCredentialTarget(url, { source, credential: 'COSSACK_CMS_TOKEN', fromEnvironment: Boolean(env.COSSACK_CMS_TOKEN), allowHttp });
-  // `key` names the stored login in use (the site's, or the address's network login), not the site's slot.
   return { url, source, allowHttp, site: site === 'main' ? undefined : site, token, login: login ?? null, key: loginAt ?? siteKey };
 }
 
-/** The ID an application password carries in front of its secret, for revoking it. */
 export function tokenId(token) {
   return /^cms_([A-Za-z0-9_-]{16})\./.exec(token ?? '')?.[1] ?? null;
 }

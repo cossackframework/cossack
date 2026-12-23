@@ -2,7 +2,6 @@ import type { BatchResult, QueryResult, Value } from '@romedb/client';
 
 export type Row = { [column: string]: Value };
 
-/** Columns repeat when a query projects the same name twice. Rows are positional; alias the duplicates. */
 export class DuplicateColumnError extends Error {
     readonly columns: string[];
     constructor(columns: string[]) {
@@ -19,7 +18,7 @@ export class CardinalityError extends Error {
     }
 }
 
-/** Map positional rows to objects by column name. Duplicate names are an error, never collapsed. */
+/** Maps rows to objects. Throws when two columns have the same name. */
 export function objects<T extends Row = Row>(result: QueryResult): T[] {
     const seen = new Set<string>();
     const duplicates = new Set<string>();
@@ -41,13 +40,11 @@ export function one<T extends Row = Row>(result: QueryResult): T {
     return objects<T>(result)[0]!;
 }
 
-/** The single value of a one-row, one-column result. */
 export function scalar(result: QueryResult): Value {
     if (result.rows.length !== 1 || result.columns.length !== 1) throw new CardinalityError('exactly one single-column', result.rows.length);
     return result.rows[0]![0]!;
 }
 
-/** Affected rows of one statement in a batch, as a number. */
 export function affected(batch: BatchResult, statement: number): number {
     const result = batch.results[statement];
     if (!result) throw new RangeError(`batch has no statement ${statement}`);

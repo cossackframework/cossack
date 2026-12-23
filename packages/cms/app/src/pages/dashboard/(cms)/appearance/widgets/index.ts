@@ -16,32 +16,23 @@ import { chooserKind, closedChooser, mediaChooser, uploadMedia, withFile, type M
 import { activePresets } from '#app/cms/site';
 import { blockIdOf, styleValues, withStyle, type BlockTab, type StyleValues } from '#app/cms/style-controls';
 
-interface AreaRow { name: string; label: string; theme: string; active: boolean; revision: number; blocks: EditorBlock[]; changed: boolean; /** The theme's default blocks show: nothing is saved for this site yet. */ defaulted: boolean; hasDefaults: boolean }
-/** The block being edited in the dialog: its fields' values on the General tab, its style on the Style tab. */
+interface AreaRow { name: string; label: string; theme: string; active: boolean; revision: number; blocks: EditorBlock[]; changed: boolean; defaulted: boolean; hasDefaults: boolean }
 interface BlockDialog { area: string; id: string; values: Record<string, unknown>; style: StyleValues; tab: BlockTab; errors: Record<string, string> }
 
-/** The blocks widgets take, as the host declares them. Synced patterns belong in entries; widgets hold their own blocks. */
 async function widgetOptions(cms: CmsHost): Promise<BlockOption[]> {
     return (await blockOptions(cms)).filter(option => option.name !== 'core/pattern');
 }
 
-/**
- * Widgets: the blocks of the themes' widget areas, such as a footer or a sidebar. The active
- * theme's areas come first. Each area saves on its own, with a revision check. Blocks hold
- * control values while edited, as the entry editor's do.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageAppearance)] })
 export default class WidgetsPage extends Cossack {
     @State() areas: AreaRow[] = [];
     @State() options: BlockOption[] = [];
     @State() previews: Record<string, MediaPreview> = {};
     @State() presets: Required<ThemePresets> = { colors: [], gradients: [], fontSizes: [], spacing: [] };
-    /** What widgets' form, collection and term fields choose from. */
     @State() sources: SourceChoices = { forms: [], collections: [], terms: [], locations: [], authors: [], roles: [] };
     @State() dialog: BlockDialog | null = null;
     @State() chooser: MediaChooserState = closedChooser();
     @State() error = '';
-    /** What the last save did. */
     @State() message = '';
 
     head(): HeadValue {
@@ -60,7 +51,6 @@ export default class WidgetsPage extends Cossack {
         this.sources = await sourceChoices(cms);
         this.areas = (await cms.areaLocations()).map(area => {
             const stored = saved.get(area.name);
-            // Until the site saves an area, the theme's default blocks show, and saving stores them as they are then.
             return { name: area.name, label: area.label, theme: area.theme, active: area.active, revision: stored?.revision ?? 0, blocks: editorBlocks((stored?.blocks ?? area.defaults) as EditorBlock[], this.options), changed: false, defaulted: !stored, hasDefaults: area.defaults.length > 0 };
         });
         this.previews = await blockFilePreviews(cms, this.areas.flatMap(area => area.blocks));
@@ -70,8 +60,6 @@ export default class WidgetsPage extends Cossack {
     @Server({ input: input.args(input.string({ maxLength: 200 })) })
     async save(name: string) {
         const cms = this.c.get('cms');
-        // The blocks and the revision they started from are the user's edits; what each block
-        // type takes is the host's, never the page's copy.
         const area = this.areas.find(entry => entry.name === name);
         if (!area) return;
         this.error = '';
@@ -88,7 +76,6 @@ export default class WidgetsPage extends Cossack {
         }
     }
 
-    /** Forget what the site saved for an area: the theme's default blocks show again. */
     @Server({ input: input.args(input.string({ maxLength: 200 })) })
     async reset(name: string) {
         const cms = this.c.get('cms');
@@ -127,7 +114,6 @@ export default class WidgetsPage extends Cossack {
         const block = findBlock(this.blocksOf(name), id);
         const option = this.options.find(entry => entry.name === block?.type);
         if (!block || !option) return;
-        // Rich text is written in the tree; the panel takes the other fields.
         this.dialog = { area: name, id, errors: {}, tab: 'general', style: styleValues(block), values: Object.fromEntries(option.fields.filter(field => field.kind !== 'richtext').map(field => [field.name, block.data[field.name] ?? controlValue(field, field.defaultValue)])) };
     }
 
@@ -146,7 +132,6 @@ export default class WidgetsPage extends Cossack {
         if (this.dialog) this.apply({ ...this.dialog, values: { ...this.dialog.values, [name]: value }, errors: { ...this.dialog.errors, [name]: '' } });
     }
 
-    /** The panel's values and style go into the block at once; a value its field cannot take stays in the panel with its message. */
     @Client()
     apply(dialog: BlockDialog) {
         const block = findBlock(this.blocksOf(dialog.area), dialog.id);
@@ -154,13 +139,11 @@ export default class WidgetsPage extends Cossack {
         if (!block || !option) return;
         const fields = option.fields.filter(field => field.kind !== 'richtext');
         const { input, errors } = editorInput(fields, dialog.values);
-        // A valid new ID under Advanced re-keys the block; the panel follows it.
         const taken = this.otherBlockIds(dialog.area, dialog.id);
         this.dialog = { ...dialog, id: blockIdOf({ _id: dialog.id }, dialog.style, taken), errors: { ...dialog.errors, ...errors } };
         this.change(dialog.area, updateBlock(this.blocksOf(dialog.area), dialog.id, entry => withStyle({ ...entry, data: { ...Object.fromEntries(Object.entries(entry.data).filter(([name]) => option.fields.find(field => field.name === name)?.kind === 'richtext')), ...input } }, dialog.style, taken)));
     }
 
-    /** The IDs of an area's blocks apart from one, which a custom block ID may not repeat. */
     private otherBlockIds(area: string, except: string): ReadonlySet<string> {
         return new Set(flattenBlocks(this.blocksOf(area)).map(block => block._id).filter(id => id !== except));
     }
@@ -187,14 +170,12 @@ export default class WidgetsPage extends Cossack {
     choose(file: MediaPreview) {
         this.previews = { ...this.previews, [file.id]: file };
         if (this.chooser.field.startsWith('\u0002')) {
-            // A background image or video from the panel's Style tab.
             const property = this.chooser.field.slice(1) as 'image' | 'video';
             if (this.dialog) this.setStyle({ ...this.dialog.style, style: { ...this.dialog.style.style, [property]: file.id } });
             this.chooser = { ...this.chooser, open: false };
             return;
         }
         if (this.chooser.field.includes('\u0000')) {
-            // An image for the rich text of a block in the tree.
             const editor = this.chooser.field.split('\u0000')[3] ?? '';
             richTextEditors.get(editor)?.insertImage({ src: file.url, alt: file.alt || file.title, mediaId: file.id });
             this.chooser = { ...this.chooser, open: false };
@@ -230,7 +211,6 @@ export default class WidgetsPage extends Cossack {
             </div>`));
     }
 
-    /** A rich text field of a widget block, written in the tree itself. */
     private richText(area: string, block: EditorBlock, field: EditorField, value: unknown, change: (value: unknown) => void, id: string): TemplateResult | null {
         if (field.kind !== 'richtext') return null;
         return component(RichTextField, {
@@ -239,7 +219,6 @@ export default class WidgetsPage extends Cossack {
         });
     }
 
-    /** The media chooser for an image in rich text: the chosen file is inserted into that editor. */
     @Client()
     async openRichMedia(area: string, block: string, field: string, editor: string) {
         this.chooser = { ...this.chooser, open: true, error: '', field: `${area}\u0000${block}\u0000${field}\u0000${editor}`, multiple: false };

@@ -1,4 +1,3 @@
-/** Parse framework options from the same metadata used by validation/help. */
 import { commandSpecs } from './command-specs.js';
 const defaultOptions = new Map();
 for (const spec of Object.values(commandSpecs)) {
@@ -39,7 +38,7 @@ export function parseFlags(argv, spec) {
       value = argv[++i];
       if (value === undefined || value.startsWith('-')) fail('COSSACK_OPTION_VALUE_REQUIRED', `--${name} expects a value.`);
     }
-    if (boolean) flags[name] = value; // Same spelling: explicitly last wins.
+    if (boolean) flags[name] = value;
     else if (flags[name] === undefined) flags[name] = value;
     else if (Array.isArray(flags[name])) flags[name].push(value);
     else flags[name] = [flags[name], value];
@@ -52,12 +51,10 @@ export function parseFlags(argv, spec) {
     }
     return { args, flags: spec.normalizeFlags(flags).flags };
   }
-  // Standalone utility callers receive original spellings; dispatch uses a spec.
   if (flags.f !== undefined && flags.force === undefined) flags.force = flags.f;
   return { args, flags };
 }
 
-/** Determine JSON intent even when another option fails parsing. */
 export function requestsJSON(argv) {
   let requested = false;
   for (const value of argv) {
@@ -68,7 +65,6 @@ export function requestsJSON(argv) {
   return requested;
 }
 
-/** Framework help intent follows boolean repetition and the forwarding boundary. */
 export function requestsHelp(argv) {
   let requested = argv[0] === 'help';
   for (const value of argv) {
@@ -79,14 +75,6 @@ export function requestsHelp(argv) {
   return requested;
 }
 
-/** Normalize a possibly-array flag value to an array. */
-export function flagList(value) {
-  if (value === undefined || value === false) return [];
-  if (Array.isArray(value)) return value;
-  return [value];
-}
-
-/** Get a single string value for a flag. */
 export function flagString(value) {
   if (value === undefined || value === true) return undefined;
   if (Array.isArray(value)) return value[value.length - 1];

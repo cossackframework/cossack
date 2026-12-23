@@ -1,7 +1,7 @@
 import type { JobAdapter, JobClaim, JobClaimOptions, JobEnvelope, JobInspection, JobOutbox, JobOutboxClaimOptions, JobOutboxEntry, JobResult, JobStatement, JobStore } from './contracts';
 
 interface RecordState { inspection: JobInspection; token?: string; expiresAt?: number; }
-/** Process-only test ledger. Snapshot/restore simulates a restart; it is not durable infrastructure. */
+/** Keeps jobs in memory, for tests. */
 export class MemoryJobStore implements JobStore {
     readonly durability = 'process' as const;
     private records = new Map<string, RecordState>();
@@ -35,8 +35,7 @@ export class MemoryJobStore implements JobStore {
     }
 }
 interface Saved { entry: JobOutboxEntry; createdAt: number; leaseUntil: number; token?: string; }
-/** Process-only test outbox. `apply()` stands for the commit of the application's write:
- * a prepared job whose statements are not applied was never saved. */
+/** Keeps saved jobs in memory, for tests. `apply()` stands for the commit. */
 export class MemoryJobOutbox implements JobOutbox {
     readonly durability = 'process' as const;
     private rows = new Map<string, Saved>();
@@ -68,7 +67,7 @@ export class MemoryJobOutbox implements JobOutbox {
     }
 }
 interface Pending { envelope: JobEnvelope; availableAt: number; attempt: number; order: number; }
-/** Explicit clock advancement; no timers or background promises. */
+/** For tests. Time moves only when you advance it. */
 export class LocalJobAdapter implements JobAdapter {
     readonly durability = 'process' as const;
     private pending: Pending[] = [];

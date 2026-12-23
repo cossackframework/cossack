@@ -48,7 +48,6 @@ hydrate(template(current()),container);window.retained=initial===container.query
       const pathname = new URL(request.url, 'http://localhost').pathname;
       if (pathname === '/good.svg') { response.setHeader('content-type','image/svg+xml'); response.end('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="blue"/></svg>'); return; }
       if (pathname === '/bad.svg') { response.writeHead(404); response.end('missing'); return; }
-      // Force cached failure before hydration to exercise the complete/naturalWidth path.
       if (pathname.endsWith('.js')) await new Promise(resolve => setTimeout(resolve, 200));
       const file = path.resolve(root, 'dist', '.' + (pathname === '/' ? '/index.html' : pathname));
       if (!file.startsWith(path.join(root, 'dist') + path.sep)) { response.writeHead(404); response.end(); return; }
@@ -78,7 +77,6 @@ hydrate(template(current()),container);window.retained=initial===container.query
     await page.locator('#outside').focus(); await page.keyboard.press('Tab'); await browserExpect(page.locator('#after')).toBeFocused();
     await page.evaluate(()=>window.update({src:'/good.svg'}));
     await browserExpect.poll(()=>avatar.locator('img').evaluate(el=>el.complete && el.naturalWidth>0)).toBe(true);
-    // `complete` can turn true before the load event handler has run.
     await browserExpect.poll(()=>page.evaluate(()=>window.loads)).toContain('IMG');
     await page.evaluate(()=>{window.oldImage=document.querySelector('#avatar img');window.failureCountBeforeStale=window.failures.length;window.update({src:'/good.svg?new'});});
     await page.evaluate(()=>window.oldImage.dispatchEvent(new Event('error')));

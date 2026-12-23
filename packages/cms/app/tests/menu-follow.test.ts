@@ -29,7 +29,6 @@ describe('closeMenusOnFollow', () => {
         expect(drawer.open).toBe(false);
         expect(fold.open).toBe(false);
         expect(document.activeElement).not.toBe(about);
-        // The pointer leaving the item clears the mark; so does focus coming back.
         about.dispatchEvent(new MouseEvent('pointerout', { bubbles: true, relatedTarget: about.closest('.cms-nav-sub, .cms-nav-item') }));
         expect(nav.hasAttribute('data-closed')).toBe(true);
         about.dispatchEvent(new MouseEvent('pointerout', { bubbles: true, relatedTarget: document.body }));
@@ -37,7 +36,6 @@ describe('closeMenusOnFollow', () => {
         nav.setAttribute('data-closed', '');
         about.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
         expect(nav.hasAttribute('data-closed')).toBe(false);
-        // A modifier click, a new-tab link, a link outside a menu and a click in Live Edit (inside a marker) are left alone.
         drawer.open = true;
         click(about, { metaKey: true });
         click(nav.querySelector('.cms-nav-sub a[href="/about/team"]')!);
@@ -52,7 +50,6 @@ describe('closeMenusOnFollow', () => {
         click(document.querySelector('nav.cms-nav .cms-nav-list a[href="/about"]')!);
         expect(edited.open).toBe(true);
         expect(document.querySelector('nav.cms-nav')!.hasAttribute('data-closed')).toBe(false);
-        // Stopped: a followed link changes nothing.
         stop();
         document.body.innerHTML = await renderToString(menuNav([item('blog', 'Blog', '/blog')], {}, helpers)!);
         click(document.querySelector('nav.cms-nav .cms-nav-list a')!);

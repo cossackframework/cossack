@@ -1,8 +1,4 @@
-// Builds the demo app for e2e unless an identical build already exists. The
-// signature covers this app's sources and config, the built workspace packages
-// it imports, and the lockfile, using file contents. Rebuilding identical
-// workspace output must not invalidate the cache merely by changing mtimes.
-// COSSACK_E2E_REBUILD=1 forces a build.
+// Skips the build when nothing changed. COSSACK_E2E_REBUILD=1 forces it.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';

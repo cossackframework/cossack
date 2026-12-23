@@ -9,7 +9,6 @@ import {
 import type { Cossack, PageOptions } from '@cossackframework/core';
 
 describe('sitemap-generator', () => {
-  // Mock Cossack class for testing
   class MockCossack {}
 
   describe('generateSitemap', () => {
@@ -148,7 +147,6 @@ describe('sitemap-generator', () => {
 
       const sitemap = generateSitemap(routes, options);
 
-      // Note: JavaScript converts 1.0 to 1 in template literals
       expect(sitemap).toContain('<priority>1</priority>');
     });
 

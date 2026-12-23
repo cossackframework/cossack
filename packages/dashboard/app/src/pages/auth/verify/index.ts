@@ -3,20 +3,13 @@ import { Alert, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { authSessions, linkAccountEmail, verifyEmail } from '#app/auth';
 
-/**
- * The confirmation link of a new account. Opening it changes nothing: a button confirms, so a
- * mail scanner fetching the link does not spend it. The button cannot tell whose link it is,
- * though: someone pressing it on a link another person sent would be signed into that person's
- * new account, so the page names the account first. Then the account becomes active and signs
- * in; a spent or expired link says so.
- */
+/** A button confirms the account, because mail scanners open links.
+The page names the account, because another person can send the link. */
 @Page({ transport: 'http' })
 export default class VerifyPage extends Cossack {
     @State() token = '';
     @State() failed = false;
-    /** The email is confirmed and the account waits for an administrator's approval. */
     @State() pending = false;
-    /** The account the link confirms, shown before the button. */
     @State() email = '';
 
     async init() {
@@ -36,7 +29,6 @@ export default class VerifyPage extends Cossack {
     async confirm(token: string) {
         const verified = await verifyEmail(String(token ?? '').trim());
         if (!verified) { this.failed = true; return; }
-        // Confirmed, and an administrator still approves the account: no session yet.
         if (verified.pending) { this.pending = true; return; }
         const { headers } = await authSessions.create(verified.user, this.c);
         headers.forEach((value, key) => this.c.header(key, value));

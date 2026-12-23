@@ -1,4 +1,3 @@
-// Transactional storage double. Platform concurrency/eviction are tested in workerd.
 export class RateLimitStorageFixture {
     records = new Map<string, unknown>();
     alarmTime: number | null = null;

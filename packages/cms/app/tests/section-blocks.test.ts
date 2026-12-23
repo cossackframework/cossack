@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MediaView, RenderedBlock, SiteTheme } from '@cossackframework/cms';
 
-// The site view reads the app's plugins for theme overrides; none here.
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
 vi.stubGlobal('__', (value: string) => value);
 const { themeHelpers, siteIcon } = await import('../src/cms/site-view');
@@ -136,9 +135,7 @@ describe('section blocks', () => {
         expect(html).toContain('<div class="cms-card" data-layout="overlay" data-style="boxed"><div class="cms-card-media"><img src="/media/a1/ada.jpg"');
         expect(html).toContain('<div class="cms-card-icon"><svg');
         expect(html.match(/<a href="\/services#photo-editing"/g)).toHaveLength(1);
-        // Without an image, left or right places the icon beside the text.
         expect(await render(block('core/card', { title: 'Phone', icon: 'phone', layout: 'left', style: 'plain' }))).toContain('<div class="cms-card" data-layout="none" data-icon="left" data-style="plain">');
-        // Without an image there is nothing to lay the text over.
         expect(await render(block('core/card', { title: 'No image', layout: 'overlay' }))).toContain('data-layout="none"');
     });
 
@@ -160,7 +157,6 @@ describe('section blocks', () => {
         expect(boxed).toContain('<figure class="cms-video-lightbox my-6"><a href="https://cdn.example/tour.mp4" class="cms-video-poster" data-cms-lightbox="video" aria-label="The tour"><img src="/media/a1/ada.jpg"');
         expect(boxed).toContain('<span class="cms-video-play" aria-hidden="true">');
         expect(boxed).not.toContain('<video');
-        // Neither a file nor an https address: nothing to play.
         expect(await render(block('core/video', { url: 'http://cdn.example/tour.mp4' }))).toBe('');
         expect(await render(block('core/video', {}))).toBe('');
     });

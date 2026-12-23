@@ -1,9 +1,7 @@
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
-// Keep unit tests independent from the application Vite config. In
-// particular, Cloudflare's Vite environment is for Worker development and is
-// not compatible with Vitest's Node SSR environment.
+// Does not use vite.config.ts, because Cloudflare's plugin does not work with Vitest.
 export default defineConfig({
   resolve: {
     alias: {

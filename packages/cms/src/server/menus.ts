@@ -1,10 +1,3 @@
-/**
- * Menus: one `cms_menus` row per menu, its items as a JSON tree with a revision. Saving is
- * one conditional UPDATE on the revision, so a stale editor writes nothing. Locations map
- * to menus in `cms_menu_locations`. Resolved menus are cached per isolate and dropped on
- * every write made here. Items come back as `ResolvedMenuItem`: targets resolved, meta raw, the
- * panel a pattern ID; the site renders them into `MenuItemView`.
- */
 import { ClientError, type RomeDB, type Statement } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import { MENU_LIMITS, MENU_LOCATION, menuProblems, menuSize, normalizeMenu, type MenuItem, type MenuShape, type ResolvedMenuItem } from '../menus';
@@ -22,15 +15,11 @@ export interface MenuSummary {
 }
 
 export interface CmsMenusOptions {
-    /** Items with entries and terms resolved for visitors; items whose target is gone are left out. */
     readonly resolve: (items: readonly MenuItem[], locale?: string) => Promise<ResolvedMenuItem[]>;
-    /** The `cms.menu.before-save` filter: plugins adjust or refuse the items before they are written. */
     readonly beforeSave?: (items: readonly MenuItem[], input: MenuWriteInput) => Promise<readonly MenuItem[]>;
-    /** Each item's meta checked against the field groups attached to menu items. */
     readonly checkMeta?: (meta: unknown, previous: { readonly [field: string]: unknown } | null, principal: Principal) => Promise<{ readonly [field: string]: unknown }>;
     readonly now?: () => number;
     readonly ttlMs?: number;
-    /** Called after a committed change, for the host to purge the site's pages. */
     readonly changed?: () => void | Promise<void>;
 }
 
@@ -47,7 +36,6 @@ export class CmsMenus {
     readonly #now: () => number;
     readonly #ttl: number;
     #cache = new Map<string, { at: number; value: Promise<ResolvedMenuItem[] | null> }>();
-    /** Every location's items, read in one query: a page shows several menus, so the first one asked for reads them all. */
     #locations: { at: number; value: Promise<Map<string, MenuItem[]>> } | undefined;
 
     constructor(db: RomeDB, options: CmsMenusOptions) {
@@ -64,7 +52,6 @@ export class CmsMenus {
         const result = await this.#db.read([{ rql: 'SELECT location, menu_id FROM cms_menu_locations ORDER BY location LIMIT 200' }]);
         const locations = new Map<string, string[]>();
         for (const [location, menu] of result.results[0]!.rows) locations.set(menu as string, [...(locations.get(menu as string) ?? []), location as string]);
-        // Each menu holds up to 300 items: a few large ones may come in smaller reads.
         const rows = await readPaged(this.#db, (size, at) => ({ rql: `SELECT ${COLUMNS} FROM cms_menus ORDER BY lower(name), id LIMIT $limit OFFSET $offset`, params: { $limit: size, $offset: at } }), 200, 0, { afterSequence: result.sequence });
         return rows.map(row => {
             const menu = menuOf(row);
@@ -72,7 +59,6 @@ export class CmsMenus {
         });
     }
 
-    /** Items with their meta checked against the field groups; an item keeps the stored meta it does not send. */
     async #withMeta(items: readonly MenuItem[], previous: readonly MenuItem[], principal: Principal): Promise<MenuItem[]> {
         const check = this.#checkMeta;
         if (!check) return [...items];
@@ -108,7 +94,6 @@ export class CmsMenus {
         return (await this.get(id))!;
     }
 
-    /** Rename the menu or replace its items. A revision other than the stored one changes nothing and is a conflict. */
     async update(id: string, input: { name?: string; items?: readonly MenuItem[] }, context: { principal: Principal; expectedRevision: number }): Promise<MenuShape> {
         authorize(context.principal);
         const current = await this.get(id);
@@ -123,7 +108,6 @@ export class CmsMenus {
         return (await this.get(id))!;
     }
 
-    /** Delete a menu and its location assignments. */
     async delete(id: string, context: { principal: Principal }): Promise<void> {
         authorize(context.principal);
         const result = await this.#write([
@@ -133,13 +117,11 @@ export class CmsMenus {
         if (result.results[1]!.affected !== 1n) throw new CmsError('CMS_NOT_FOUND', 'Menu not found.');
     }
 
-    /** Assigned menus by location. */
     async locations(): Promise<Map<string, string>> {
         const result = await this.#db.read([{ rql: 'SELECT location, menu_id FROM cms_menu_locations ORDER BY location LIMIT 200' }]);
         return new Map(result.results[0]!.rows.map(([location, menu]) => [location as string, menu as string]));
     }
 
-    /** Show the menu in exactly these locations: they move to it, and others it held are cleared. One batch. */
     async place(id: string, locations: readonly string[], context: { principal: Principal; known: readonly string[] }): Promise<void> {
         authorize(context.principal);
         const wanted = [...new Set(locations)];
@@ -148,14 +130,12 @@ export class CmsMenus {
         const statements: Statement[] = [{ rql: `DELETE FROM cms_menu_locations WHERE menu_id = $id${wanted.length ? ` AND location NOT IN (${wanted.map((_, index) => `$l${index}`).join(', ')})` : ''}`,
             params: { $id: id, ...Object.fromEntries(wanted.map((location, index) => [`$l${index}`, location])) } }];
         for (const location of wanted) {
-            // Only while the menu exists, so a deleted menu is never placed.
             statements.push({ rql: 'INSERT INTO cms_menu_locations (location, menu_id, updated_at) SELECT $location, $id, $now WHERE EXISTS (SELECT 1 FROM cms_menus WHERE id = $id) ON CONFLICT (location) DO UPDATE SET menu_id = excluded.menu_id, updated_at = excluded.updated_at',
                 params: { $location: location, $id: id, $now: now } });
         }
         await this.#write(statements);
     }
 
-    /** Assign one location, or clear it with null. */
     async assign(location: string, id: string | null, context: { principal: Principal; known: readonly string[] }): Promise<void> {
         authorize(context.principal);
         if (!MENU_LOCATION.test(location) || !context.known.includes(location)) throw new CmsError('CMS_VALIDATION', `${location} is not a menu location of a theme.`);
@@ -165,12 +145,6 @@ export class CmsMenus {
         if (result.results[0]!.affected !== 1n) throw new CmsError('CMS_NOT_FOUND', 'Menu not found.');
     }
 
-    /**
-     * The resolved menu at a location, or null when none is assigned. With a language, entry
-     * items link to their translations in it. Cached. When a location's menu is not cached, the
-     * menus of every location are resolved together, so a page's header and footer menus cost
-     * one read and their entries are read side by side, not one menu after another.
-     */
     forLocation(location: string, locale?: string): Promise<ResolvedMenuItem[] | null> {
         const now = this.#now();
         const key = (name: string) => `${name}\n${locale ?? ''}`;
@@ -206,27 +180,22 @@ export class CmsMenus {
         return value;
     }
 
-    /** Resolve items for visitors, for previews. */
     resolve(items: readonly MenuItem[]): Promise<ResolvedMenuItem[]> {
         return this.#resolve(items);
     }
 
-    /** Forget resolved menus, for example after content they link to changed. */
     refresh(): void { this.#cache.clear(); this.#locations = undefined; }
 
     async #readLocations(): Promise<Map<string, MenuItem[]>> {
         try {
-            // Each menu holds up to 300 items: several large ones may come in smaller reads.
             const rows = await readPaged(this.#db, (size, at) => ({ rql: 'SELECT l.location, m.items FROM cms_menu_locations l JOIN cms_menus m ON m.id = l.menu_id ORDER BY l.location LIMIT $limit OFFSET $offset', params: { $limit: size, $offset: at } }), 200, 0);
             return new Map(rows.map(([location, items]) => [location as string, parseItems(items as string)]));
         } catch (error) {
-            // Before setup the tables do not exist.
             if (error instanceof ClientError && /cms_menu|no such table|not found/i.test(error.message)) return new Map();
             throw error;
         }
     }
 
-    /** The items after the before-save filter, checked again. */
     async #filtered(items: MenuItem[], input: MenuWriteInput): Promise<MenuItem[]> {
         if (!this.#beforeSave) return items;
         const next = await this.#beforeSave(Object.freeze(items), Object.freeze(input));

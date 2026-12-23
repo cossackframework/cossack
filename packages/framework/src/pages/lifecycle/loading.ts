@@ -1,16 +1,5 @@
 import { Cossack, html } from '@cossackframework/core';
 
-/**
- * QuickSkeleton - Loading state component
- *
- * This component follows the Cossack loading convention:
- * - When a user navigates to /lifecycle, the framework first looks for loading.ts
- * - If found, it displays this component immediately (instant visual feedback)
- * - Meanwhile, the page component is fetched from the server
- * - Once the page loads, this loading component is replaced with the actual page
- *
- * This provides a better UX than a blank page or browser spinner during navigation.
- */
 export default class QuickSkeleton extends Cossack {
     render() {
         return html`

@@ -1,4 +1,3 @@
-// tests/forms.test.ts
 import { describe, it, expect } from 'vitest';
 import {
   parseFormData,
@@ -6,7 +5,6 @@ import {
   ARRAY_NEXT,
 } from '../src/shared/forms';
 
-/** Build a FormData from [key, value] pairs (repeated keys allowed). */
 function fd(...pairs: [string, string | File][]): FormData {
   const data = new FormData();
   for (const [k, v] of pairs) data.append(k, v);
@@ -51,7 +49,6 @@ describe('parseKeyPath', () => {
   });
 
   it('stops at an unterminated bracket', () => {
-    // 'address[street' has no closing ']' -> only the leading segment.
     expect(parseKeyPath('address[street')).toEqual(['address']);
   });
 });
@@ -96,7 +93,6 @@ describe('parseFormData — arrays', () => {
   });
 
   it('keeps a single [] value as a length-1 array', () => {
-    // Author explicitly asked for an array via [], so even one value stays [].
     expect(parseFormData(fd(['tags[]', 'only']))).toEqual({ tags: ['only'] });
   });
 
@@ -109,7 +105,6 @@ describe('parseFormData — arrays', () => {
 
 describe('parseFormData — array of objects', () => {
   it('merges sibling keys into the same array element', () => {
-    // contacts[][email] + contacts[][name] -> ONE object in the array.
     expect(
       parseFormData(
         fd(['contacts[][email]', 'a@x.com'], ['contacts[][name]', 'A']),
@@ -118,7 +113,6 @@ describe('parseFormData — array of objects', () => {
   });
 
   it('repeated same inner key opens a new element', () => {
-    // Two contacts[][email] -> two objects.
     expect(
       parseFormData(
         fd(['contacts[][email]', 'a@x.com'], ['contacts[][email]', 'b@x.com']),
@@ -147,7 +141,6 @@ describe('parseFormData — array of objects', () => {
 
 describe('parseFormData — repeated (non-[]) keys', () => {
   it('promotes a repeated plain key into an array', () => {
-    // No [] suffix, but the same key twice -> array (Hono/FormData multi-value).
     expect(parseFormData(fd(['color', 'red'], ['color', 'blue']))).toEqual({
       color: ['red', 'blue'],
     });
@@ -182,7 +175,6 @@ describe('parseFormData — prototype pollution safety', () => {
     expect(proto.polluted).toBeUndefined();
     expect(proto.x).toBeUndefined();
     expect(Object.keys(data)).toEqual(['kept']);
-    // Safe to spread into a plain object: no own __proto__ key to set its prototype.
     expect(Object.getPrototypeOf({ ...data })).toBe(Object.prototype);
   });
 
@@ -199,7 +191,6 @@ describe('parseFormData — prototype pollution safety', () => {
     expect(parseFormData(fd(['a', '1'], ['a[x]', '2']))).toEqual({ a: '1' });
     expect(parseFormData(fd(['a[x]', '1'], ['a[]', '2']))).toEqual({ a: { x: '1' } });
     expect(parseFormData(fd(['t[]', '1'], ['t[name]', '2']))).toEqual({ t: ['1'] });
-    // A File is a value, never a container.
     const file = new File(['x'], 'f.txt');
     const data = parseFormData(fd(['f', file], ['f[name]', 'evil'])) as Record<string, any>;
     expect(data.f).toBe(file);
@@ -219,13 +210,10 @@ describe('parseFormData — edge cases', () => {
   });
 
   it('treats a key with only a leading [] conservatively', () => {
-    // '[foo]' has no leading name segment; it yields ['foo'] (the bracket
-    // content) per the tokenizer, never polluting a global.
     expect(parseFormData(fd(['[foo]', 'bar']))).toEqual({ foo: 'bar' });
   });
 
   it('overwrites a single value when the same key appears once', () => {
-    // Distinct single-value keys just set their value.
     expect(parseFormData(fd(['x', '1'], ['y', '2']))).toEqual({ x: '1', y: '2' });
   });
 });

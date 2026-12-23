@@ -1,8 +1,3 @@
-/**
- * The block picker of the entry editor: a button that opens the block types grouped by
- * category, with their icons and a search box, as WordPress's inserter does. The types the
- * user inserted last come first, under Recent; they are kept in the user's meta.
- */
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { html, component } from '@cossackframework/renderer';
 import { BLOCK_CATEGORIES, type BlockCategory } from '@cossackframework/cms';
@@ -11,7 +6,6 @@ import { blockIcon, blockIconColor, icon } from './icons';
 
 const addIcon = icon('add-square');
 
-/** The user's recent block types, newest first, shared by the page's inserters; loaded once. */
 let recentTypes: Promise<string[]> | null = null;
 
 function loadRecent(): Promise<string[]> {
@@ -19,7 +13,6 @@ function loadRecent(): Promise<string[]> {
     return recentTypes;
 }
 
-/** Put a type first among the recent ones, here and in the user's meta. */
 function rememberType(type: string): Promise<string[]> {
     recentTypes = loadRecent().then(types => [type, ...types.filter(entry => entry !== type)].slice(0, 6));
     void fetch('/api/cms/me/recent-blocks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type }) }).catch(() => undefined);
@@ -27,19 +20,14 @@ function rememberType(type: string): Promise<string[]> {
 }
 
 export type BlockInserterProps = {
-    /** Page-unique ID of the button; the panel is `<id>-content`. */
     id: string;
     blocks: { name: string; label: string; description?: string; icon: string; category: BlockCategory; keywords?: readonly string[]; variations?: readonly { name: string; label: string; description?: string; icon?: string; keywords?: readonly string[] }[] }[];
-    /** The type picked, and the variation when the entry was one. */
     onPick(name: string, variation?: string): void;
     disabled?: boolean;
-    /** Smaller button for toolbars. */
     compact?: boolean;
-    /** Offer the types alone, without their variations (rich text embeds a block by its type). */
     plain?: boolean;
 };
 
-/** One entry of the picker: a type, or a variation of one. */
 interface Entry { name: string; variation?: string; label: string; description: string; icon: string; category: BlockCategory; keywords: readonly string[] }
 
 @Component()
@@ -60,7 +48,6 @@ export class BlockInserter extends Cossack {
         void rememberType(entry.name).then(types => { this.recent = types; });
     }
 
-    /** The types, each followed by its variations as entries of their own. */
     private entries(): Entry[] {
         return this.props.blocks.flatMap(block => [
             { name: block.name, label: block.label, description: block.description ?? '', icon: block.icon, category: block.category, keywords: block.keywords ?? [] },
@@ -84,7 +71,6 @@ export class BlockInserter extends Cossack {
         const matches = entries.filter(block => !query || block.label.toLowerCase().includes(query) || block.name.includes(query)
             || block.description.toLowerCase().includes(query) || block.keywords.some(word => word.toLowerCase().includes(query)));
         const groups = BLOCK_CATEGORIES.map(category => ({ ...category, blocks: matches.filter(block => block.category === category.id) })).filter(group => group.blocks.length);
-        // Recent types this inserter offers, before the categories while nothing is searched.
         const recent = query ? [] : this.recent.map(type => entries.find(block => block.name === type && !block.variation)).filter((block): block is Entry => !!block);
         const size = this.props.compact ? 'h-7 px-2 text-xs' : 'h-8 px-3 text-sm';
         return component(Popover, {

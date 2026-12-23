@@ -9,7 +9,6 @@ const noop = () => null as never;
 const templates = { layout: { default: noop }, entry: { default: noop }, archive: { default: noop } };
 const weight: Block = { _id: 'weight', type: 'field/number', data: { name: 'weight', label: 'Weight', min: 0 } };
 
-/** A plugin with its own collection, a field group for it, and a network host it may fetch. */
 const promo = (hosts: string[]): PluginRegistrationLike => ({
     name: 'promo', version: '1.0.0',
     manifest: {
@@ -18,7 +17,6 @@ const promo = (hosts: string[]): PluginRegistrationLike => ({
         fieldGroups: [{ id: 'promo-shipping', title: 'Shipping', targets: [{ kind: 'collection', name: 'promos' }], blocks: [weight] }],
     },
 });
-/** A plugin asking for everything. */
 const vault: PluginRegistrationLike = { name: 'vault', version: '1.0.0', manifest: { schemaVersion: 1, name: 'vault', version: '1.0.0', permissions: { unrestricted: true } } };
 const themes: PluginRegistrationLike[] = [
     { name: 'folio', version: '1.0.0', templates, manifest: { schemaVersion: 1, name: 'folio', version: '1.0.0', theme: { label: 'Folio' } } },
@@ -28,13 +26,11 @@ const themes: PluginRegistrationLike[] = [
 describe.skipIf(!live)('network plugin and theme states', () => {
     const service = romedbService();
     let other: { db: RomeDB; stop(): Promise<void> };
-    /** Databases of sites the tests add, by database ID. */
     const added = new Map<string, { db: RomeDB; stop(): Promise<void> }>();
     let network: CmsNetwork;
     let blog: CmsHost;
     let plugins: PluginRegistrationLike[] = [promo(['api.example.com']), ...themes];
 
-    /** A network whose hosts get today's plugin code, as a deploy would give them. */
     const people = networkPeople();
     const sites = memorySites();
     const open = () => {
@@ -87,7 +83,6 @@ describe.skipIf(!live)('network plugin and theme states', () => {
         expect(Object.keys(blog.resourceById('cms/promos').fields)).toContain('weight');
         await expect(blog.revokePlugin('promo', siteAdmin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         await expect(blog.grantPlugin('promo', siteAdmin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        // The site's own grant table stays empty: the network's approval is what counts.
         expect((await blog.db.read([{ rql: "SELECT 1 FROM cms_grants WHERE subject = 'plugin:promo' LIMIT 1" }])).results[0]!.rows).toEqual([]);
     });
 
@@ -113,7 +108,6 @@ describe.skipIf(!live)('network plugin and theme states', () => {
         expect(await promoStatus(blog)).toMatchObject({ network: 'hidden', active: false, reason: 'Hidden by the network.' });
         expect(await blog.pluginActive('promo')).toBe(false);
         await expect(blog.grantPlugin('promo', siteAdmin)).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
-        // Available again: the site's own grant applies.
         await network.setPluginState('promo', 'available', { principal: networkAdmin });
         expect(await blog.pluginActive('promo')).toBe(true);
     });
@@ -123,7 +117,6 @@ describe.skipIf(!live)('network plugin and theme states', () => {
         const upgraded = open();
         const site = await siteOf(upgraded);
         await site.ready({ force: true });
-        // New sites' default plugins grant without confirming, so they cannot enable it either.
         await expect(site.grantPlugin('vault', systemPrincipal('defaults'))).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
         await expect(site.grantPlugin('vault', siteAdmin, { unrestricted: true })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         await expect(upgraded.setPluginState('vault', 'network', { principal: networkAdmin })).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
@@ -150,7 +143,6 @@ describe.skipIf(!live)('network plugin and theme states', () => {
     it('keeps a plugin or theme state another admin set between this change\'s read and its write', async () => {
         let raced = 0;
         const db = service.database();
-        // Each first read of a state is followed by another admin's change to it.
         const racing = new Proxy(db, {
             get(target, property) {
                 if (property === 'read') return async (statements: Parameters<RomeDB['read']>[0], options?: Parameters<RomeDB['read']>[1]) => {
@@ -204,7 +196,6 @@ describe.skipIf(!live)('network plugin and theme states', () => {
         expect(await shop.pluginActive('promo')).toBe(true);
         expect((await shop.languages()).default).toBe('fr');
 
-        // The form's language wins; a default the network hid since is left out.
         await network.setPluginState('promo', 'hidden', { principal: networkAdmin });
         await network.setThemeState('folio', 'hidden', { principal: networkAdmin });
         const news = network.hostOf(networkSite(await network.createSite({ name: 'News', host: 'news.example.com', admin: owner, language: 'de' }, { principal: networkAdmin })));

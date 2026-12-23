@@ -29,8 +29,6 @@ describe('ClientVisibleError', () => {
     });
 
     it('preserves the prototype chain (instanceof works across the class)', () => {
-        // Object.setPrototypeOf is called in the ctor for cross-target safety;
-        // verify it didn't break instanceof.
         const e = new ClientVisibleError('x');
         expect(Object.getPrototypeOf(e)).toBe(ClientVisibleError.prototype);
     });
@@ -54,8 +52,6 @@ describe('isClientVisibleError', () => {
     });
 
     it('returns true for a cross-instance Error carrying the marker name', () => {
-        // Simulates a ClientVisibleError thrown from a different module copy
-        // (instanceof fails across the boundary, but the name marker survives).
         const foreignLike = new Error('invalid');
         (foreignLike as { name: string }).name = 'ClientVisibleError';
         expect(isClientVisibleError(foreignLike)).toBe(true);
@@ -70,7 +66,6 @@ describe('isClientVisibleError', () => {
     it('narrows the type so .message is accessible after the guard', () => {
         const e: unknown = new ClientVisibleError('visible');
         if (isClientVisibleError(e)) {
-            // Type narrows to ClientVisibleError; .message is reachable.
             expect(e.message).toBe('visible');
         }
     });

@@ -1,10 +1,9 @@
-/** Portable requirement metadata and value-free diagnostics. No tooling/runtime imports. */
 import type { RuntimeName } from './runtime-capabilities.js';
 export type ConfigRuntime = RuntimeName | 'ssg';
 export type VariableType = 'string' | 'number' | 'boolean';
 export type BindingKind = 'object' | 'd1' | 'kv' | 'r2' | 'durable-object' | 'service';
 export type VariableValue<T extends VariableType> = T extends 'number' ? number : T extends 'boolean' ? boolean : string;
-interface RequirementBase { required?: boolean; /** Apply only in these runtimes; omitted means all. */ runtimes?: readonly ConfigRuntime[]; }
+interface RequirementBase { required?: boolean; runtimes?: readonly ConfigRuntime[]; }
 export interface VariableRequirement extends RequirementBase { type: VariableType; coerce?: boolean; secret?: boolean; }
 export interface BindingRequirement extends RequirementBase { kind: BindingKind; }
 export interface ConfigRequirements { variables?: Readonly<Record<string, VariableRequirement>>; bindings?: Readonly<Record<string, BindingRequirement>>; }
@@ -12,7 +11,6 @@ export type ConfigRequirementCollection = Readonly<Record<string, ConfigRequirem
 export interface ConfigRequirementContext {
   runtime: ConfigRuntime;
   environment?: string;
-  /** Declaration checks never prove remote resource or secret availability. */
   mode?: 'runtime' | 'declarations';
   bindingKinds?: Readonly<Record<string, BindingKind>>;
   secretNames?: readonly string[];
@@ -58,7 +56,6 @@ function record(value: unknown): Record<string, unknown> {
 function allowedKeys(value: Record<string, unknown>, allowed: readonly string[]) {
   if (Object.keys(value).some(key => !allowed.includes(key))) invalidMetadata();
 }
-/** Reject unknown fields/accessors without reading or serializing their values. */
 export function normalizeConfigRequirements(value: unknown): ConfigRequirements {
   try {
     const input = record(value); allowedKeys(input, ['variables', 'bindings']);
@@ -132,19 +129,12 @@ function matchesBinding(value: unknown, kind: BindingKind): boolean {
   if (kind === 'object') return true;
   return METHODS[kind].every(method => typeof (value as Record<string, unknown>)[method] === 'function');
 }
-/**
- * The requirement rules active in one runtime, normalized and merged across
- * config files. Depends only on the static metadata and the runtime, so callers
- * may reuse it across requests. Frozen plain data.
- */
 export interface ConfigRequirementPlan {
   readonly variables: readonly (readonly [string, VariableRequirement])[];
   readonly bindings: readonly (readonly [string, BindingRequirement])[];
-  /** Metadata problems, reported before any value check. */
   readonly problems: readonly Readonly<Pick<ConfigRequirementDiagnostic, 'code' | 'kind' | 'name'> & { reason: string }>[];
 }
 
-/** Normalize and merge requirement metadata for one runtime, without reading any values. */
 export function planConfigRequirements(collection: ConfigRequirementCollection, runtime: ConfigRuntime): ConfigRequirementPlan {
   const problems: ConfigRequirementPlan['problems'][number][] = [];
   const invalid = () => problems.push(Object.freeze({ code: 'COSSACK_CONFIG_REQUIREMENTS_INVALID', kind: 'metadata' as const, name: 'requirements', reason: 'has invalid metadata' }));
@@ -177,11 +167,6 @@ export function planConfigRequirements(collection: ConfigRequirementCollection, 
   return Object.freeze({ variables: entries(active.variables), bindings: entries(active.bindings), problems: Object.freeze(problems) });
 }
 
-/**
- * Validate all active requirements before evaluating factories; values remain
- * private. Pass a `plan` from {@link planConfigRequirements} for this
- * collection and runtime to skip normalizing the metadata again.
- */
 export function checkConfigRequirements(collection: ConfigRequirementCollection, envBindings: Record<string, unknown>,
   context: ConfigRequirementContext, plan: ConfigRequirementPlan = planConfigRequirements(collection, context.runtime)) {
   const diagnostics: ConfigRequirementDiagnostic[] = plan.problems.map(problem => diagnostic(problem.code, problem.kind, problem.name, problem.reason, context));
@@ -195,7 +180,6 @@ export function checkConfigRequirements(collection: ConfigRequirementCollection,
     catch { diagnostics.push(diagnostic('COSSACK_CONFIG_VALUE_UNREADABLE', 'variable', name, 'cannot be read safely', context)); continue; }
     if (context.mode === 'declarations' && rule.secret) {
       unverifiedSecrets.add(name);
-      // Declaration names do not establish remote secret existence or values.
       if (value === undefined || value === null || value === '') continue;
     }
     const missing = value === undefined || value === null || value === '';

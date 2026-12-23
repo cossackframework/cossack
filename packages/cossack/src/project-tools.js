@@ -3,11 +3,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { run, runCaptured } from './spawn.js';
 
-/**
- * Resolve the project's installed tool to `process.execPath` plus its JS entry,
- * so it runs without PATH lookup or a shell, including when the CLI itself was
- * installed globally.
- */
 export async function resolveProjectTool(root, name, binary = name) {
   const require = createRequire(path.join(root, 'package.json'));
   let manifestPath;
@@ -24,9 +19,7 @@ export async function resolveProjectTool(root, name, binary = name) {
   return { command: process.execPath, args: [path.resolve(path.dirname(manifestPath), bin)] };
 }
 
-/** Run the project's installed tool, including when the CLI was installed globally. */
 async function invokeProjectTool(root, name, args, options, execute) {
-  // `bin` names the executable when it is not the package's name (typescript's tsc).
   const { bin, ...rest } = options;
   const tool = await resolveProjectTool(root, name, bin);
   return execute(tool.command, [...tool.args, ...args], { ...rest, cwd: root });

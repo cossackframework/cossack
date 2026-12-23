@@ -2,11 +2,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/**
- * The CMS app is served from this package (specs/cms-served-app.md). A served file reaches the
- * project that mounts it only through `@/` imports, and the package lists those modules in
- * `package.json#cossack.host`. Every other import stays inside the served set.
- */
 const packageRoot = path.resolve(import.meta.dirname, '..');
 const app = path.join(packageRoot, 'app');
 const recipe = JSON.parse(readFileSync(path.join(app, 'cossack-recipe.json'), 'utf8')) as { served: string[]; shell: string[]; rendered: string[] };
@@ -18,7 +13,6 @@ const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'),
 const walk = (directory: string): string[] => readdirSync(directory, { withFileTypes: true })
     .flatMap(entry => entry.isDirectory() ? walk(path.join(directory, entry.name)) : [path.join(directory, entry.name)]);
 
-/** Served files, as paths from the app folder: the tracked sources and the shell `pnpm sync` writes (the test script runs it first). */
 const served = new Set<string>();
 for (const entry of [...recipe.served, ...recipe.shell]) {
     const absolute = path.join(app, entry);
@@ -47,21 +41,17 @@ describe('the host contract of the served CMS app', () => {
             if (!host.has(specifier.slice(2))) unlisted.push(`${file}: ${specifier}`);
         }
         expect(unlisted).toEqual([]);
-        // The list holds nothing the served code stopped using.
         expect([...host].filter(module => !used.has(module))).toEqual([]);
     });
 
     it('keeps every relative and #app/ import inside the served set', () => {
         const leaving: string[] = [];
         for (const file of sources) for (const specifier of importsOf(file)) {
-            // `#app/` is the served root (`imports` in package.json): `#app/cms/site` is `src/cms/site.ts`.
             if (!specifier.startsWith('.') && !specifier.startsWith('#app/')) continue;
             const stem = specifier.startsWith('#app/') ? `src/${specifier.slice(5)}` : path.posix.join(path.posix.dirname(file), specifier);
             const candidates = [stem, `${stem}.ts`, `${stem}/index.ts`];
-            // A file of the served set, or an asset beside it (a stylesheet, a JSON catalog).
             if (!candidates.some(candidate => served.has(candidate))) leaving.push(`${file}: ${specifier}`);
         }
-        // A copy of an application module in the project would never be used by such an import.
         expect(leaving).toEqual([]);
     });
 
@@ -69,7 +59,6 @@ describe('the host contract of the served CMS app', () => {
         const own = JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8')) as { imports: Record<string, string> };
         expect((manifest as { imports?: Record<string, string> }).imports).toEqual({ '#app/*': './app/src/*.ts' });
         expect(own.imports).toEqual({ '#app/*': './src/*.ts' });
-        // Two directories up or more is written #app/, so a moved file keeps its imports.
         const climbing = sources.flatMap(file => importsOf(file).filter(specifier => specifier.startsWith('../../')).map(specifier => `${file}: ${specifier}`));
         expect(climbing).toEqual([]);
     });
@@ -89,7 +78,6 @@ describe('the host contract of the served CMS app', () => {
             expect(existsSync(path.join(app, 'src', entry)), entry).toBe(true);
             expect(statSync(path.join(app, 'src', entry)).isDirectory(), entry).toBe(entry.endsWith('/'));
         }
-        // Nothing but served files under a mounted directory: a project file there would be mounted too.
         const mountedFiles = manifest.cossack.pages.filter(entry => entry.endsWith('/')).flatMap(entry => walk(path.join(app, 'src', entry)))
             .map(file => path.relative(app, file).split(path.sep).join('/'));
         expect(mountedFiles.filter(file => !served.has(file))).toEqual([]);

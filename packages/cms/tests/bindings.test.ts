@@ -8,7 +8,6 @@ describe('block bindings', () => {
     it('recognises inline bindings only', () => {
         expect(hasBinding('{{ $.price }}')).toBe(true);
         expect(hasBinding('Only {{ $.specs.0.name }} today')).toBe(true);
-        // A bare path is plain text: words and markup can surround a value only inside braces.
         expect(hasBinding('$.price')).toBe(false);
         expect(hasBinding('$price')).toBe(false);
         expect(hasBinding(19.5)).toBe(false);
@@ -65,7 +64,6 @@ describe('block bindings', () => {
         expect(bindingRefs('{{ $.price }} at {{ $site.title }} for {{ $user.name }}')).toEqual([{ scope: '', path: 'price' }, { scope: 'site', path: 'title' }, { scope: 'user', path: 'name' }]);
         expect(bindingPaths('{{ $site.title }} {{ $.price }}')).toEqual(['price']);
         expect(resolveBindings('{{ $site.title }}: {{ $.title }}, for {{ $user.name }}', scopes)).toBe('Acme: Rocket skates, for Ada');
-        // A visitor, or a widget away from any entry: those bindings render empty.
         expect(resolveBindings('Hi {{ $user.name }}{{ $.title }}', { site: scopes.site })).toBe('Hi ');
         expect(usesUserBinding('Hi {{ $user.name }}')).toBe(true);
         expect(usesUserBinding('{{ $site.title }}')).toBe(false);

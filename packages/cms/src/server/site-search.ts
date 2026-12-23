@@ -1,13 +1,3 @@
-/**
- * The site's search index: one `cms_search` document per entry an anonymous visitor may read
- * (published, not protected, not members-only, in a collection with a path on the site), with
- * one full-text index over its title and text. One index ranks every collection together, pages
- * with OFFSET, and holds nothing locked. The collections' own indexes stay for the dashboard.
- *
- * Each entry write keeps its row in step in the same batch, guarded by the write's audit row, and
- * copies the text from the entry document inside the statement, so the request carries no extra
- * text. `search.rebuild` fills the index from scratch in rounds of 200 entries from the outbox.
- */
 import { defineAction } from '@cossackframework/core/hooks';
 import { isLockedRecord } from './locked';
 import { uuidv7 } from '@cossackframework/core';
@@ -25,39 +15,32 @@ export const SITE_SEARCH = {
     collection: 'cms_search',
     index: 'cms_search__text',
     topic: 'search.rebuild',
-    /** Entries one rebuild round reads, and one statement writes. */
     round: 200,
     batch: 100,
-    /** RomeDB's largest `search::text` limit, so the deepest page reaches this many hits. */
+    /** The largest limit that `search::text` accepts. */
     hits: 10_000,
-    /** Characters of each hit's snippet (`search::snippet` takes 40 to 1000). */
+    /** Characters. `search::snippet` takes 40 to 1000. */
     snippet: 160,
 } as const;
 
-/** One round of a rebuild, queued in the outbox; the first clears what it rebuilds. */
 export interface SearchRebuildEvent {
     readonly eventId: string;
     readonly topic: 'search.rebuild';
     readonly at: number;
     readonly run: string;
-    /** One collection's rows, or every collection's when null. */
     readonly only: string | null;
-    /** Where the round starts: the collection and the last entry ID done in it. Both null for the first round. */
     readonly collection: string | null;
     readonly after: string | null;
     readonly step: number;
 }
 
-/** Runs a rebuild round from the outbox. The host handles it; plugins cannot hook it. */
 export const searchRebuild = defineAction<SearchRebuildEvent>('cms.search.rebuild', { version: 1, timeoutMs: 60_000 });
 
-/** A collection in the index, with its resource. */
 export interface SearchedCollection {
     readonly collection: CollectionDefinition;
     readonly resource: Resource;
 }
 
-/** One hit of a site search, best first. */
 export interface SiteSearchHit {
     readonly collection: string;
     readonly id: string;
@@ -68,16 +51,12 @@ export interface SiteSearchHit {
 export interface SiteSearchPage {
     readonly hits: readonly SiteSearchHit[];
     readonly page: number;
-    /** Another page follows. RomeDB counts only up to its limit, so there is no total. */
     readonly next: boolean;
-    /** Nothing had every word, so these have any of them. */
     readonly loose: boolean;
 }
 
 export interface SiteSearchOptions {
-    /** The page's language, on a site with several. */
     readonly locale?: string;
-    /** Only these collections. */
     readonly collections?: readonly string[];
     readonly page?: number;
     readonly perPage?: number;
@@ -93,7 +72,6 @@ export class SiteSearch {
         this.#host = host;
     }
 
-    /** The collections the index holds: a path on the site, something to search, and visitors may read them. By name. */
     collections(): SearchedCollection[] {
         const found: SearchedCollection[] = [];
         for (const collection of this.#host.collections()) {
@@ -105,7 +83,6 @@ export class SiteSearch {
         return found.sort((a, b) => a.collection.name < b.collection.name ? -1 : a.collection.name > b.collection.name ? 1 : 0);
     }
 
-    /** What decides a collection's rows, to tell whether a saved collection needs them rebuilt; null when it has none. */
     signature(name: string): string | null {
         const searched = this.collections().find(entry => entry.collection.name === name);
         if (!searched) return null;
@@ -113,11 +90,6 @@ export class SiteSearch {
         return JSON.stringify({ path: searched.collection.path, publishable: searched.collection.publishable !== false, read: searched.resource.access.read, fields, title: Boolean(searched.resource.fields.title), locale: Boolean(searched.resource.fields.locale) });
     }
 
-    /**
-     * The statements that keep an entry's row in step with a write, for the write's batch: the row
-     * when visitors may read the entry (`readable` is the entry as written, or null after a delete
-     * or when visitors may not read it), else no row. Guarded by the write's audit row `op`.
-     */
     statements(resource: Resource, key: string, op: string, readable: RecordShape | null): Statement[] {
         const searched = this.#searched(resource);
         if (!searched) return [];
@@ -128,7 +100,6 @@ export class SiteSearch {
         return [{ rql: `DELETE FROM ${SITE_SEARCH.collection} WHERE id = type::record('${SITE_SEARCH.collection}', $sId) AND ${guard}`, params: { $sId: `${searched.collection.name}:${key}`, $sOp: op } }];
     }
 
-    /** Fill the index again from the entries, in the background: every collection, or one. */
     async rebuild(options: { only?: string; signal?: AbortSignal } = {}): Promise<void> {
         const run = uuidv7();
         const at = this.#host.now();
@@ -137,7 +108,6 @@ export class SiteSearch {
         this.#host.outboxWritten();
     }
 
-    /** One rebuild round: clear first, then up to 200 entries, then queue the next round. */
     async step(event: SearchRebuildEvent, options: { signal?: AbortSignal } = {}): Promise<void> {
         const call = options.signal ? { signal: options.signal } : {};
         const searched = this.collections().filter(entry => event.only === null || entry.collection.name === event.only);
@@ -174,7 +144,6 @@ export class SiteSearch {
         await this.#host.outbox.enqueue(SITE_SEARCH.topic, next, { ...call, ignoreDuplicate: true });
     }
 
-    /** How many entries the index holds, and whether a rebuild is under way. */
     async status(options: { signal?: AbortSignal } = {}): Promise<{ entries: number; rebuilding: boolean }> {
         const result = await this.#host.db.read([
             { rql: `SELECT count(*) FROM ${SITE_SEARCH.collection}` },
@@ -183,11 +152,6 @@ export class SiteSearch {
         return { entries: Number(result.results[0]!.rows[0]![0] as bigint), rebuilding: Number(result.results[1]!.rows[0]![0] as bigint) > 0 };
     }
 
-    /**
-     * One page of the site's entries matching what someone typed, best first, with snippets:
-     * every word, else (on the first page) any word, with `loose` set. Empty for nothing searchable.
-     * The hits name entries; load them as the reader, who may still be refused one.
-     */
     async search(text: string, options: SiteSearchOptions = {}): Promise<SiteSearchPage> {
         const page = options.page ?? 1;
         const perPage = options.perPage ?? 10;
@@ -206,15 +170,13 @@ export class SiteSearch {
             conditions.push('s.locale = $locale');
             params.$locale = options.locale;
         }
-        // Hits are checked again in the outer query; fetch more when some may be filtered out.
         const filtered = options.locale !== undefined || wanted.length < shown.length;
-        const run = async (query: string) => {
-            // The page's hits first, then a snippet cut in the database for each of them only: a
-            // projection beside ORDER BY would cut one for every hit fetched, and a hit's text never leaves.
-            const onPage = `SELECT h.id, h.score FROM search::text('${SITE_SEARCH.index}', $query, $limit) h JOIN ${SITE_SEARCH.collection} s ON s.id = h.id WHERE ${conditions.join(' AND ')} ORDER BY h.score DESC, h.id LIMIT ${perPage + 1}${offset ? ` OFFSET ${offset}` : ''}`;
+        const run = async (query: string, from = offset, size = perPage + 1) => {
+            // A snippet beside ORDER BY would be cut for every hit, so pick the page first.
+            const onPage = `SELECT h.id, h.score FROM search::text('${SITE_SEARCH.index}', $query, $limit) h JOIN ${SITE_SEARCH.collection} s ON s.id = h.id WHERE ${conditions.join(' AND ')} ORDER BY h.score DESC, h.id LIMIT ${size}${from ? ` OFFSET ${from}` : ''}`;
             const result = await this.#host.db.read([{
                 rql: `SELECT s.collection, s.entry, search::snippet('${SITE_SEARCH.index}', s.text, $query, ${SITE_SEARCH.snippet}), p.score FROM (${onPage}) p JOIN ${SITE_SEARCH.collection} s ON s.id = p.id ORDER BY p.score DESC, p.id`,
-                params: { ...params, $query: query, $limit: Math.min((offset + perPage + 1) * (filtered ? 4 : 1), SITE_SEARCH.hits) },
+                params: { ...params, $query: query, $limit: Math.min((from + size) * (filtered ? 4 : 1), SITE_SEARCH.hits) },
             }], { ...(options.signal ? { signal: options.signal } : {}), workLimits: this.#host.readLimits }).catch(error => {
                 if (isSearchSyntaxError(error)) throw new CmsError('CMS_VALIDATION', 'That search could not be read.');
                 throw error;
@@ -223,7 +185,7 @@ export class SiteSearch {
         };
         let rows = await run(parsed.all);
         let loose = false;
-        if (!rows.length && page === 1 && parsed.any) {
+        if (!rows.length && parsed.any && (page === 1 || !(await run(parsed.all, 0, 1)).length)) {
             rows = await run(parsed.any);
             loose = rows.length > 0;
         }
@@ -238,13 +200,11 @@ export class SiteSearch {
         return this.collections().find(entry => entry.resource.id === resource.id);
     }
 
-    /** Whether visitors may read an entry the read rule lets them see: published, not protected, not members-only. */
     #visible(searched: SearchedCollection, record: RecordShape): boolean {
         if (searched.collection.publishable !== false && record.status !== 'published') return false;
         return !isLockedRecord(record);
     }
 
-    /** `#visible` and the visitor's read rule, as conditions on the entry document `d`. */
     #visibleRql(searched: SearchedCollection): { rql: string[]; params: { [key: string]: Value } } {
         const fields = searched.resource.fields;
         const rql: string[] = [];
@@ -263,10 +223,8 @@ export class SiteSearch {
         return { rql, params };
     }
 
-    /** Write the rows of the entries `where` picks, copying their text inside the statement. */
     #upsert(searched: SearchedCollection, where: string, params: { [key: string]: Value }): Statement {
         const fields = searched.resource.fields;
-        // Searchable fields visitors may read, the title aside; rich text, blocks and rows by their plain text.
         const parts = Object.entries(fields)
             .filter(([name, declaration]) => declaration.search && name !== 'title' && (!declaration.access?.read || hasPermission(ANONYMOUS, declaration.access.read)))
             .map(([name, declaration]) => `d."${searchedAsText(declaration) ? searchTextPath(name) : name}"`);
@@ -281,7 +239,6 @@ export class SiteSearch {
     }
 }
 
-/** `search::snippet`'s parts as plain values: text and a match flag each, empty parts left out. */
 function snippetOf(value: unknown): SnippetPart[] {
     if (!Array.isArray(value)) return [];
     return value.flatMap(part => part !== null && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string' && (part as { text: string }).text !== ''

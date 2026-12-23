@@ -12,7 +12,6 @@ import { cloudflareBindingNames } from '../src/config-preflight';
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
-/** A fake plugin runtime: an entrypoint that answers with the plugin's own export. */
 const RUNTIME = `import { WorkerEntrypoint } from 'cloudflare:workers';
 import { AsyncLocalStorage } from 'node:async_hooks';
 const calls = new AsyncLocalStorage();
@@ -187,7 +186,6 @@ describe('the registry with isolation', () => {
     (plugin.configResolved as Function).call({}, { root, publicDir: false, base: '/' });
     const context = { environment: { name: 'ssr', mode: 'build', logger: { info() {} } }, addWatchFile() {}, error: (error: { message: string }) => { throw new Error(error.message); } };
     await expect((plugin.load as Function).call(context, '\0virtual:cossack-plugins')).rejects.toThrow('desk runs isolated and needs the Worker Loader binding. Add "worker_loaders": [{ "binding": "LOADER" }]');
-    // A plugin with no server code runs nothing, so it needs no binding.
     rmSync(join(root, 'src/plugins/desk'), { recursive: true });
     await expect((plugin.load as Function).call(context, '\0virtual:cossack-plugins')).resolves.toContain('"data"');
   });

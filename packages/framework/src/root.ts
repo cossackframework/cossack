@@ -7,16 +7,7 @@ export interface TemplateHelpers {
     cossackBody: () => string;
 }
 
-/**
- * Serialise state as JSON safe for embedding inside a `<script>` element.
- *
- * `JSON.stringify` alone does NOT escape `<`, `>`, `&`, U+2028 or U+2029, so
- * any user-controlled value (route params, comments, profile names, DB cells)
- * containing `</script><script>…` would close the tag and execute attacker
- * JS in every viewer's browser. We escape those characters to their JSON
- * unicode-escape forms (still valid JSON/JS) so the payload can no longer
- * break out of the script element.
- */
+/** JSON.stringify does not escape `</script>`, which ends the script element. */
 export const serializeInitialState = (state: unknown): string =>
     JSON.stringify(state)
         .replace(/</g, '\\u003c')
@@ -30,14 +21,11 @@ type RenderRootProps = {
     initialState?: Record<string, any>;
     manifest: Record<string, any>;
     headTags?: HeadTag[];
-    /** Component style scopes the page render used (`collectComponentStyles`), in first-use order. */
     componentStyles?: readonly ComponentStyle[];
     inlineCss?: string;
     modulePreloads?: string[];
     htmlTemplate?: string | ((helpers: TemplateHelpers) => string);
-    /** Locale code for the `<html lang>` attribute. Defaults to `'en'`. */
     lang?: string;
-    /** Optional modulepreload href for the predicted non-default locale chunk. */
     localePreloadHref?: string;
 }
 
@@ -61,17 +49,11 @@ const renderTag = (tag: HeadTag) => {
     return `<${tag.tag} ${attrs}>${children}</${tag.tag}>`;
 };
 
-/**
- * `<script>` and `<style>` are raw-text elements: the browser does not decode
- * entities inside them, so HTML-escaping would corrupt the code (`&&` would
- * become `&amp;&amp;`). Instead only the sequences that can end the element
- * early are neutralised. Every other tag's text is ordinary HTML-escaped text.
- */
+/** Browsers do not decode entities in `<script>` and `<style>`, so HTML escaping breaks the code. */
 const renderTagChildren = (tag: HeadTag): string => {
     const children = String(tag.children);
     if (tag.tag === 'script') {
         const type = String(tag.attributes?.type ?? '').toLowerCase();
-        // `<` can only occur inside JSON strings, where `<` is equivalent.
         if (type.includes('json')) return children.replace(/</g, '\\u003c');
         return escapeRawScript(children);
     }
@@ -79,21 +61,14 @@ const renderTagChildren = (tag: HeadTag): string => {
     return escapeHtml(children);
 };
 
-/** Neutralise `</script` and `<!--` in classic/module script text. */
 export const escapeRawScript = (text: string): string =>
     text.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '\\x3C!--');
 
-/** Neutralise `</style` in style text (`\/` is an escaped `/` in CSS). */
 export const escapeRawStyle = (text: string): string =>
     text.replace(/<\/(style)/gi, '<\\/$1');
 
 export const renderRoot = (props: RenderRootProps) => {
-    // In development, Vite serves assets directly without a manifest.
-    // In production, we use the manifest to resolve hashed filenames.
-    // Note: We deliberately do NOT rely on import.meta.env.DEV/PROD here
-    // because renderRoot is also invoked from the SSG build script (tsx),
-    // where those Vite-defined globals are undefined. The manifest is the
-    // authoritative signal: dev mode never has one, production always does.
+    // The SSG build has no import.meta.env.DEV. Only a production build has a manifest.
     const entry = props.manifest?.['src/client/entry-client.ts'];
     const isDev = !entry;
     const clientScript = isDev
@@ -110,9 +85,6 @@ export const renderRoot = (props: RenderRootProps) => {
 
     const headTagsHtml = (props.headTags || []).map(renderTag).join('\n');
 
-    // In dev mode, include a CSS link to /src/style.css which Vite's dev server
-    // transforms and serves. In production, use the manifest-hashed filename
-    // with optional inline CSS for faster initial paint.
     let cssHtml = '';
     if (isDev) {
         cssHtml = `<link rel="stylesheet" href="${escapeHtml(css!)}">`;
@@ -122,17 +94,13 @@ export const renderRoot = (props: RenderRootProps) => {
             : `<link rel="stylesheet" href="${escapeHtml(css)}">`;
     }
 
-    // One <style data-cossack-style> per component style scope, after the
-    // application CSS so component rules keep winning ties against it. The
-    // client style registry adopts these elements on hydration.
+    // After the application CSS, so component rules win a tie.
     const componentStylesHtml = renderComponentStyles(props.componentStyles ?? []);
 
     const modulePreloadHtml = (props.modulePreloads || [])
         .map(href => `<link rel="modulepreload" href="${escapeHtml(href)}">`)
         .join('\n');
 
-    // Preload the predicted non-default locale chunk so a client-side
-    // `setLocale()` switch is instant (the chunk is already cached).
     const localePreloadHtml = props.localePreloadHref
         ? `<link rel="modulepreload" href="${escapeHtml(props.localePreloadHref)}">`
         : '';
@@ -142,10 +110,6 @@ export const renderRoot = (props: RenderRootProps) => {
 
     const cossackBody = () => `<div id="root">${props.body}</div>`;
 
-    // `<html lang>` drives screen-reader pronunciation and search engines.
-    // Defaults to 'en' for backward compatibility; the locale middleware
-    // threads the resolved per-request locale through to here. Escaped as
-    // defense-in-depth even though locale codes are normally alphanumeric.
     const langAttr = escapeHtml(props.lang || 'en');
 
     let raw: string;
@@ -153,8 +117,7 @@ export const renderRoot = (props: RenderRootProps) => {
     if (typeof props.htmlTemplate === 'function') {
         raw = props.htmlTemplate({ cossackScripts, cossackBody });
     } else if (typeof props.htmlTemplate === 'string') {
-        // One pass with function replacers: inserted values are literal (no
-        // `$&`/`$'` expansion) and are never rescanned for later placeholders.
+        // Function replacers, because a string replacement expands `$&`.
         const values: Record<string, () => string> = {
             cossackScripts, cossackBody, cossackLang: () => langAttr,
         };

@@ -14,7 +14,6 @@ export function pageTemplate({ className, title, description, withHead }) {
 }
 
 export function pageMdxTemplate({ title, description }) {
-  // MDX frontmatter is too simple to warrant a .stub file — inline is clearer.
   const frontmatter = description
     ? `---\ntitle: ${title}\ndescription: ${description}\n---`
     : `---\ntitle: ${title}\n---`;

@@ -1,4 +1,3 @@
-/** Node-only budget gate for Cloudflare's completed Vite application build. */
 import type { Plugin } from 'vite';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -9,7 +8,6 @@ import { BUDGET_RUN_ENV, clearBudgetReceipt, fingerprintBudgetBatch, writeBudget
 import { readAuxiliaryBuildBudgets, prepareAuxiliaryBudgetTargets, checkAuxiliaryBuildBudgets, inspectAuxiliaryBudgetArtifacts, type AuxiliaryBudgetTarget } from './auxiliary-deployment.js';
 import type { ConfigRuntime } from './config-requirements.js';
 
-/** Place after cloudflare(). Budgets apply to the primary deployment Worker. */
 export function cossackBuildBudgets(options: { runtime?: ConfigRuntime; environment?: string; configPath?: string } = {}): Plugin {
   let root = '';
   let environment: string | undefined;
@@ -41,7 +39,6 @@ export function cossackBuildBudgets(options: { runtime?: ConfigRuntime; environm
       if (!file) fail('COSSACK_DEPLOY_CONFIG_MISSING', 'Cloudflare configuration is required for build budgets.');
       expected = await readCloudflareDeclarationConfig(root, file!, environment);
       auxiliary = await prepareAuxiliaryBudgetTargets(root, policies, environment);
-      // A failed or custom build cannot reuse metadata from an earlier build.
       await rm(join(root, '.wrangler/deploy/config.json'), { force: true });
     },
     buildApp: {

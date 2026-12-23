@@ -20,8 +20,6 @@ export async function buildCommand(args, ctx) {
     const hasBudgets = Object.keys(budgets).length > 0 || auxiliary.length > 0;
     const token = hasBudgets ? await prepareBudgetRun(root) : undefined;
     if (hasBudgets) await fs.rm(path.join(root, '.wrangler/deploy/config.json'), { force: true });
-    // SSG runs inside `vite build` via the cossackSsg plugin's closeBundle hook,
-    // so there is no separate SSG step to invoke here.
     if (ctx.flags.json === true || hasBudgets) {
       const { code } = await runProjectToolCaptured(root, 'vite', ['build', ...args], {
         ...(environment || token ? { env: { ...environment, ...(token ? { [BUDGET_RUN_ENV]: token } : {}) } } : {}), cwd: root, discardOutput: true,
@@ -29,8 +27,6 @@ export async function buildCommand(args, ctx) {
       if (hasBudgets) {
         await assertBudgetSettings(root, budgets);
         let inspected, artifact, receipt;
-        // A receipt can classify a failed Vite invocation only when its completed
-        // artifact still matches the selected target and this invocation.
         if (code) {
           try {
             inspected = await inspectDeployment(root, selectedEnvironment);
@@ -38,7 +34,7 @@ export async function buildCommand(args, ctx) {
               artifact = await inspectBuiltDeployment(root, inspected.config);
               receipt = await readBudgetBatchReceipt(root, artifact, budgets, selectedEnvironment, token, auxiliary);
             }
-          } catch { /* An unrelated build failure must keep its build diagnostic. */ }
+          } catch { }
         } else {
           inspected = await inspectDeployment(root, selectedEnvironment);
           if (inspected.diagnostics.some(item => item.severity === 'error')) return { exitCode: 1, data: null, diagnostics: inspected.diagnostics };

@@ -12,8 +12,6 @@ it('scans the published router in dev without filesystem, path, or URL imports',
       lib: { entry: fileURLToPath(new URL('../dist/esm/router.js', import.meta.url)), formats: ['es'] },
       rolldownOptions: {
         external(id) {
-          // Resolution also scans dynamic imports in functions that dev never
-          // calls. Fail here, before tree shaking can hide a Node fallback.
           if (forbidden.test(id)) throw new Error(`Unexpected Worker import: ${id}`);
           return !id.startsWith('.') && !id.startsWith('/');
         },

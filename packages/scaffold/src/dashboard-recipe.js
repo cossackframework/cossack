@@ -1,23 +1,13 @@
-/**
- * Sign-in and the dashboard on the database ORM are served from @cossackframework/dashboard
- * (specs/dashboard-package.md): the project mounts the package (package.json#cossack.packages)
- * and holds none of these files. The package is their source (packages/dashboard/app/src,
- * tracked there). The scaffold reads them only for the packages' own applications: the
- * dashboard's development app, and the CMS, which ships a copy of the shell.
- */
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { authStore } from './registry.js';
 
-/** The served sources inside @cossackframework/dashboard. */
 export function dashboardSourceDir() {
   return path.join(path.dirname(createRequire(import.meta.url).resolve('@cossackframework/dashboard/package.json')), 'app');
 }
 
-/** The package a project with ORM sign-in mounts. */
 export const DASHBOARD_PACKAGE = '@cossackframework/dashboard';
 
-/** What the package serves, as paths of the application (a trailing slash names a directory). */
 export const SERVED_DASHBOARD_PATHS = [
   'src/pages/auth/',
   'src/pages/dashboard/',
@@ -49,18 +39,14 @@ export const SERVED_DASHBOARD_PATHS = [
   'src/config/auth.ts',
 ];
 
-/** Whether the recipe's sign-in is the package's: `auth` with users in the database. */
 export function mountsDashboard(recipe) {
-  // A CMS project gets these pages from the CMS package, which ships a copy with its own.
   return recipe.resolvedFeatures.includes('auth') && authStore(recipe.resolvedFeatures) === 'database';
 }
 
-/** A path the package serves. The project holds no file there: it would override the package's. */
 export function isServedDashboardPath(rel) {
   return SERVED_DASHBOARD_PATHS.some(entry => entry.endsWith('/') ? rel.startsWith(entry) : rel === entry);
 }
 
-/** `src/dashboard.config.ts`: the recipe's choices, which the served code reads. */
 export function dashboardConfigFile(recipe) {
   const list = values => `[${values.map(value => `'${value}'`).join(', ')}]`;
   const showsDashboard = recipe.resolvedFeatures.includes('dashboard');

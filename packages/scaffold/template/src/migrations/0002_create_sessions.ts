@@ -1,9 +1,6 @@
 import { sql, type Migration } from '@cossackframework/database';
 
-// Sessions, and the single-use tokens kept beside them: `kind` says which a row is. A row the
-// database session store makes (flash messages, `session()` data) names no kind and is `data`.
-// `public_id` names a session without its token; `second_factor` records a two-step sign-in; `parent_id` links a tenant's session to
-// the main one it came from.
+// Also holds single-use tokens. `kind` tells the rows apart.
 const up = [
   sql.fragment`
     CREATE TABLE sessions (
@@ -29,7 +26,6 @@ const up = [
 
 export default {
   name: '0002_create_sessions',
-  // Operations are authoritative for read-only plans and migration execution.
   operations: {
     up,
     down: [

@@ -13,14 +13,9 @@ interface NewUserForm {
     email: string;
     password: string;
     roleIds: string[];
-    /** Send an invitation with a link to set the password instead of setting one here. */
     invite: boolean;
 }
 
-/**
- * Add a user. Role managers (administrators by default) choose the roles; other user managers
- * add users with the default role.
- */
 @Page({ transport: 'http', middlewares: [guard.requireRole('admin')] })
 export default class NewUserPage extends Cossack {
     @Store()
@@ -70,8 +65,6 @@ export default class NewUserPage extends Cossack {
     @Server({ input: input.args(input.string({ maxLength: 200 }), input.string({ maxLength: 320 }), input.string({ maxLength: 1000 }),
         input.array(input.string({ maxLength: 200 }), { maxItems: 50 }), input.boolean().optional()) })
     async create(name: string, email: string, password: string, roleIds: string[], invite = false) {
-        // Roles from the form count only for a role manager; others get the default role. Each
-        // requested role is read by its ID, so none escapes the check however many roles exist.
         const chosen = canAssignRoles(this.user as PublicUser | undefined) ? [...new Set(roleIds)] : undefined;
         if (chosen) {
             const roles = await Promise.all(chosen.map(id => getRole(id)));

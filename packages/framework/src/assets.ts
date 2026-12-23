@@ -7,7 +7,6 @@ import { isBuildMetadataPath } from './runtime-constants.js';
 interface AssetOwner { filePath: string; pattern: string }
 interface AssetsBinding { fetch(request: Request): Promise<Response> }
 
-/** Serve assets inside the request pipeline, including their enclosing policies. */
 export function createAssetsMiddleware(ctx: RouterContext): MiddlewareHandler {
   const exact = new TrieRouter<AssetOwner>();
   const namespaces = new TrieRouter<AssetOwner>();
@@ -17,28 +16,20 @@ export function createAssetsMiddleware(ctx: RouterContext): MiddlewareHandler {
   for (const owner of owners) {
     exact.add('GET', owner.pattern, owner);
   }
-  // Descendants use the nearest page namespace. A root page does not own
-  // every public file; source-directory layout policies still apply below.
   for (const owner of [...owners].sort((a, b) => b.pattern.split('/').length - a.pattern.split('/').length || compareHttpRoutes(a.pattern, b.pattern))) {
-    // Files below an optional segment are below the URL that has it.
     if (owner.pattern !== '/') namespaces.add('GET', `${requiredRoutePattern(owner.pattern)}/*`, owner);
   }
 
   return async (c, next) => {
-    // Upgrade handshakes belong to the transport pipeline. ASSETS is an HTTP
-    // binding (a Node middleware bridge in Vite dev), not a WebSocket proxy.
-    // Forwarding the handshake there can crash Miniflare before /ws runs.
+    // The ASSETS binding serves HTTP only and cannot handle a WebSocket upgrade.
     if (c.req.header('upgrade')) return next();
     const assets = c.env?.ASSETS as AssetsBinding | undefined;
     if (!assets?.fetch || !['GET', 'HEAD'].includes(c.req.method)) return next();
-    // Encoded separators can be interpreted differently by route and asset
-    // matchers. Such requests stay in the normal SSR/404 pipeline.
+    // Route and asset matchers can read encoded separators differently.
     if (/%(?:2f|5c)/i.test(new URL(c.req.url).pathname)) return next();
     const pathname = c.req.path;
-    // Empty segments (`//host`) and backslashes can turn an alias redirect
-    // into a protocol-relative, off-site Location. Leave them to SSR/404.
+    // `//host` in a redirect Location sends the browser to another site.
     if (pathname.includes('//') || pathname.includes('\\')) return next();
-    // The route and Vite manifests stay on the server: ASSETS.fetch from the router still reads them.
     if (isBuildMetadataPath(pathname)) return next();
     const canonical = pathname.endsWith('/index.html')
       ? pathname.slice(0, -'/index.html'.length) || '/'
@@ -55,16 +46,13 @@ export function createAssetsMiddleware(ctx: RouterContext): MiddlewareHandler {
       }
     }
 
-    // Known HTML aliases return to the canonical route. Global policies that
-    // match an exact page URL therefore run on that canonical request too.
     const alias = canonical !== pathname && exactMatch[0].length > 0;
     const fetched = alias ? undefined : await assets.fetch(new Request(c.req.raw));
     if (fetched?.status === 404) {
       await fetched.body?.cancel();
       return next();
     }
-    // Fetch responses can have immutable headers. Copy the response wrapper
-    // while retaining its stream so after-next middleware can add headers.
+    // Fetch responses can have immutable headers.
     const response = fetched ? new Response(fetched.body, fetched) : undefined;
     const middlewares = ctx.getMiddlewares?.(owner?.filePath ?? `/src/pages${pathname}/index.ts`) ?? [];
     const context = withRuntimeRouteParams(c, params);

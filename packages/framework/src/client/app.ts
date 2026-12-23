@@ -35,22 +35,13 @@ import { CossackElement, captureRenderDrafts } from '@cossackframework/renderer'
 import { classifyRoute, computeRouteIds, createRouteMatcher, filePathToHttpRoute, filePathToRoutePath, resolvePageRouteFiles } from '../route-ids.js';
 import registry from 'virtual:cossack-pages';
 import { supportedLocales, defaultLocale, loadCatalog } from 'virtual:cossack-lang';
-// Side-effect: registers `__`, `setLocale`, `getLocale`, `isLocale` as globals.
 import '../i18n-globals.js';
-// NOTE: `config`/`env`/`binding` globals are intentionally NOT registered on
-// the client. They read the request-scoped AsyncLocalStorage (node:async_hooks),
-// which doesn't exist in the browser, and no client code calls them. They are
-// installed server-side only (see src/index.ts and src/router.ts).
 
 const { pages, layouts, loadings } = registry;
 const { routeIdMap } = computeRouteIds(Object.keys(pages), Object.keys(layouts));
 const handlerRoutes = new Set(registry.handlers ?? []);
 const matchRoute = handlerRoutes.size ? createRouteMatcher(Object.keys(pages)) : () => null;
 
-/**
- * Whether a same-origin URL reaches a functional HTTP handler (`/feed.xml`, a webhook):
- * navigation loads it as a document, and hover never prefetches it, so its GET runs once.
- */
 function isHandlerUrl(url: string): boolean {
   if (!handlerRoutes.size) return false;
   const target = new URL(url, window.location.href);
@@ -59,7 +50,6 @@ function isHandlerUrl(url: string): boolean {
   return route !== null && handlerRoutes.has(route);
 }
 
-// Create mapping from route paths to file paths for component loading
 const routeToFilePath = new Map<string, string>();
 for (const filePath of resolvePageRouteFiles(Object.keys(pages))) {
     const kind = classifyRoute(filePathToHttpRoute(filePath));
@@ -67,10 +57,6 @@ for (const filePath of resolvePageRouteFiles(Object.keys(pages))) {
     const routePath = filePathToRoutePath(filePath);
     routeToFilePath.set(routePath, filePath);
 }
-
-// Components resolve by direct class reference (component(Card, ...) captures
-// the constructor), so no name-registry population is needed. The `components`
-// glob was removed from the vite plugin to allow tree-shaking.
 
 declare global {
   interface Window {
@@ -81,49 +67,20 @@ declare global {
 export interface CreateClientAppOptions {
   container: HTMLElement | string;
   AppComponent: new (...args: any[]) => any;
-  /**
-   * Enable browser View Transitions API for SPA navigations.
-   * When true AND the browser supports `document.startViewTransition`,
-   * the DOM commit phase of each navigation is wrapped in a view transition.
-   * Default: false (zero behavior change for existing apps).
-   */
+  /** Uses the browser's View Transitions for page changes. Default false. */
   viewTransitions?: boolean;
-  /**
-   * Show a top-of-page progress bar during SPA navigations.
-   * Default: false.
-   */
   progressBar?: boolean;
-  /** SPA navigation behavior. */
   navigation?: {
-    /**
-     * Default scroll policy. `auto` scrolls new pages to a fragment or the
-     * top and restores saved positions for browser back/forward traversal.
-     * Default: auto.
-     */
+    /** `auto` scrolls to the top or fragment, and restores the position on back and forward. */
     scroll?: NavigationScrollBehavior;
   };
 }
 
-/**
- * In-memory cache of prefetched/visited pages for instant SPA navigation.
- *
- * Bounded (LRU): when the limit is reached the oldest entry is evicted on
- * insert, so a long session traversing many dynamic routes (e.g. /items/[id])
- * cannot grow the cache without bound.
- *
- * Invalidated wholesale after any successful RPC action, so navigating back to
- * a page whose state was mutated server-side never serves stale content.
- */
 const PAGE_CACHE_MAX = 20;
-type CachedPage = { html: string; state: any; lang?: string; url: string };
+type CachedPage = { state: any; lang?: string; url: string };
 const pageCache = new Map<string, CachedPage>();
 let pageCacheEpoch = 0;
 
-/**
- * Cache route documents by the URL portion that affects the server response.
- * Links can reach us as relative paths, absolute same-origin URLs, or URLs
- * with fragments; treating those as different keys defeats revisit caching.
- */
 function pageCacheKey(url: string): string {
   const parsed = new URL(url, window.location.href);
   return parsed.pathname + parsed.search;
@@ -137,17 +94,11 @@ function invalidatePageCache() {
   emitNavigationDiagnostic(null, { phase: 'invalidate', entries });
 }
 
-// Allow the RPC layer (core method-proxy) to invalidate every cached route
-// document after a successful action, without a hard import cycle
-// (core → framework).
 if (typeof globalThis !== 'undefined') {
   (globalThis as { __cossack_invalidatePageCache?: () => void }).__cossack_invalidatePageCache =
     invalidatePageCache;
 }
 
-// Progress bar element. Only created when the `progressBar` option is enabled
-// in createClientApp(). setProgress() is a no-op when this is null, so
-// navigate() can call it unconditionally.
 let progressBar: HTMLDivElement | null = null;
 
 function setProgress(percent: number) {
@@ -190,12 +141,7 @@ function parseStateFromHTML(html: string) {
   return null;
 }
 
-/**
- * A document fetched on hover is inert, so its modulepreload hints would
- * otherwise be ignored. Mirror them into the live document to download and
- * parse the destination's route chunks before the click without evaluating
- * the page module or applying destination styles early.
- */
+/** Preload hints in a fetched document do nothing, so copy them to the live one. */
 function preloadPageModules(urls: readonly string[]): void {
   for (const url of urls) {
     const href = new URL(url, window.location.href).href;
@@ -212,29 +158,17 @@ function preloadPageModules(urls: readonly string[]): void {
   }
 }
 
-/**
- * In-flight fetch deduplication. A hover prefetch and the subsequent click
- * navigation can both call fetchPage(url) before the first resolves, issuing
- * two identical network requests. Track the live promise per URL and reuse it
- * so only one request is in flight at a time.
- */
 const inFlightPages = new SharedPageRequests<CachedPage>();
 
-/** A same-origin URL that answers without page state (Markdown, a feed, a static file): the browser loads it as a document. */
 class NotAPageError extends Error {
   constructor(readonly url: string) { super(`Not a page: ${url}`); }
 }
 
-/**
- * A page in another language, such as a site's `/fr/...` pages, renders in it: the
- * client takes the page's locale and catalog, and its `<html lang>`, without the cookie.
- */
 function applyPageLocale(langState: { locale?: string; messages?: Record<string, string>; defaultLocale?: string; defaultMessages?: Record<string, string> } | undefined, lang: string) {
   if (langState && typeof langState === 'object' && langState.locale) {
     if (langState.defaultMessages && langState.defaultLocale) registerLocale(langState.defaultLocale, langState.defaultMessages);
     if (langState.locale !== getLocale() || langState.messages) __hydrateLocale(langState.locale, langState.messages);
   } else if (lang && lang !== getLocale()) {
-    // No catalog in that language: its text falls back to the default catalog.
     __hydrateLocale(lang);
   }
   if (lang && document.documentElement.lang !== lang) document.documentElement.lang = lang;
@@ -246,7 +180,6 @@ async function fetchPage(url: string, signal?: AbortSignal, trace: NavigationTra
   const cached = pageCache.get(key);
   if (cached) {
     trace({ phase: 'cache', decision: 'hit' });
-    // Refresh insertion order so eviction is genuinely least-recently-used.
     pageCache.delete(key);
     pageCache.set(key, cached);
     return cached;
@@ -268,15 +201,11 @@ async function fetchPage(url: string, signal?: AbortSignal, trace: NavigationTra
     if (!response.ok && !validBoundary) throw new Error(`Failed to load page: ${response.status} ${response.statusText}`);
 
     if (parsed) {
-      const data = { html, state: parsed.state, lang: parsed.lang, url: response.url || new URL(key, window.location.href).href };
+      const data = { state: parsed.state, lang: parsed.lang, url: response.url || new URL(key, window.location.href).href };
       preloadPageModules(parsed.modulePreloads);
-      // An RPC may have invalidated the cache while this prefetch was in
-      // flight. Return its result to the original caller, but never let that
-      // stale document repopulate the post-mutation cache.
+      // An action can clear the cache during this fetch, so do not store the old page.
       if (!response.ok || requestEpoch !== pageCacheEpoch) return data;
       pageCache.set(key, data);
-      // LRU eviction: drop the oldest entry once over capacity. Map iterates in
-      // insertion order, so the first key is the least-recently-inserted.
       if (pageCache.size > PAGE_CACHE_MAX) {
         const oldest = pageCache.keys().next().value;
         if (oldest !== undefined) pageCache.delete(oldest);
@@ -306,9 +235,6 @@ export async function createClientApp({
     return;
   }
 
-  // The framework commits same-document navigations asynchronously, so own
-  // restoration rather than allowing the browser to restore before the
-  // destination DOM exists. Seed the initial entry for a later traversal.
   window.history.scrollRestoration = 'manual';
   let committedHistory: NavigationHistoryLocation = { group: crypto.getRandomValues(new Uint32Array(4)).join('-'), position: 0 };
   window.history.replaceState(navigationHistoryStateAt(window.history.state, committedHistory), '', window.location.href);
@@ -322,26 +248,18 @@ export async function createClientApp({
     });
   }, { passive: true });
 
-  // The SSR route is already available without a fetch. Seed it so navigating
-  // away and back honours the documented zero-network revisit behaviour.
   if (!window.__INITIAL_STATE__?._cossackBoundary) pageCache.set(pageCacheKey(window.location.href), {
-    html: document.documentElement.outerHTML,
-    state: window.__INITIAL_STATE__,
+    // Hydration changes this object in place.
+    state: structuredClone(window.__INITIAL_STATE__),
+    lang: document.documentElement.lang,
     url: new URL(pageCacheKey(window.location.href), window.location.href).href,
   });
 
-  // Hydrate localization runtime from the build-time manifest and the
-  // server-provided initial state. The active + default catalogs ship inline
-  // so `__()` works on first paint; the rest are dynamic-imported on demand
-  // by `setLocale()` (one chunk per locale).
   setSupportedLocales(supportedLocales);
   setLocaleLoader(async (locale) => (await loadCatalog(locale)) || {});
 
   const langState = (window as any).__INITIAL_STATE__?.__cossackLang;
   if (langState && typeof langState === 'object') {
-    // Prefer the SSR-provided default (which accounts for runtime resolution
-    // like env.APP_LOCALE and supported-locale fallback). Fall back to the
-    // first supported locale, then the build-time default.
     const effectiveDefault =
       langState.defaultLocale ||
       supportedLocales[0] ||
@@ -353,8 +271,6 @@ export async function createClientApp({
     }
     __hydrateLocale(langState.locale, langState.messages);
   } else {
-    // No SSR state (e.g. client-only fallback): derive an effective default
-    // that is guaranteed to have a catalog, then load it.
     const effectiveDefault =
       supportedLocales.includes(defaultLocale)
         ? defaultLocale
@@ -366,12 +282,10 @@ export async function createClientApp({
     }
   }
 
-  // Update <html lang> when the locale changes at runtime.
   window.addEventListener('localechange', ((e: CustomEvent) => {
     if (e.detail?.locale) document.documentElement.lang = e.detail.locale;
   }) as EventListener);
 
-  // Create the progress bar once when enabled.
   if (progressBarEnabled && !progressBar) {
     const style = document.createElement('style');
     style.textContent = `
@@ -388,9 +302,6 @@ export async function createClientApp({
     document.body.appendChild(progressBar);
   }
 
-  // Inject reduced-motion guard once. When view transitions are enabled,
-  // disable all transition animations under prefers-reduced-motion: reduce.
-  // Users who want partial motion can override in their own CSS.
   if (viewTransitionsEnabled) {
     const reducedMotionStyle = document.createElement('style');
     reducedMotionStyle.id = 'cossack-view-transitions-reduced-motion';
@@ -418,8 +329,6 @@ export async function createClientApp({
     } else instance.mount(containerEl as HTMLElement, hydrate);
   };
   const releaseRootScope = (scope: ReturnType<typeof createRootServiceScope>, instances: Cossack[]) => {
-    // Scope facilities must outlive every component/layout cleanup, including
-    // asynchronous hooks. Destruction itself still revokes tasks immediately.
     void Promise.allSettled(instances.map(instance => Promise.resolve().then(() => instance.destroyAsync?.())))
       .then(() => scope.disposeAsync()).catch(error => console.error('Navigation root cleanup failed:', error));
   };
@@ -433,7 +342,6 @@ export async function createClientApp({
   let currentPageState: any;
   let committedUrl = window.location.href;
   let publication: object | undefined;
-  // The payload carries the user once, at its root (`pageState.user`).
   const ownershipKey = (state: any) => JSON.stringify([
     state?.user ?? null, state?.runtime ?? null,
     state?.transport ?? 'http', state?.scopeKey ?? null, state?.realtimeTarget ?? null,
@@ -441,18 +349,13 @@ export async function createClientApp({
   const layoutOwnership = new WeakMap<Cossack, string>();
   const layoutOwnershipKey = (state: any, pageState: any, Component: Function) => ownershipKey({
     user: pageState?.user, runtime: pageState?.runtime,
-    // A realtime layout is owned by its own live instance, not by the page:
-    // it stays (and stays connected) across pages while its target holds.
     scopeKey: state?.realtime ? null : pageState?.scopeKey,
-    // The layout owns its transport. Changing a child page from SSE to HTTP
-    // does not revoke a retained layout's services or their in-flight calls.
     transport: state?.transport ?? Reflect.getMetadata('page:options', Component)?.transport ?? 'http',
     realtimeTarget: state?.realtime?.target ?? state?.realtimeTarget,
   });
   const rootOwnershipKey = (state: any) => layoutOwnershipKey(state?._app_state ?? {}, state, AppComponent);
   let rootOwnership = rootOwnershipKey(window.__INITIAL_STATE__);
 
-  /** The page wrapped in its layouts; `rendered` is the page's output from its own update, which it does not render again. */
   const composeContent = (rendered?: { instance: Cossack; template: unknown }) => {
     if (!currentPage) return null;
     const page = loadingPage ?? currentPage;
@@ -469,8 +372,6 @@ export async function createClientApp({
       const expectedPublication = publication;
       const allowed = () => publication === expectedPublication && isCurrent();
       if (!allowed()) return false;
-      // Core owns this render rather than joining an unrelated, potentially
-      // abandoned application update. Small non-core adapters keep the fallback.
       let rendered: boolean;
       if (appInstance._frameworkRenderNavigation) {
         appInstance.children = composeContent(page);
@@ -499,7 +400,6 @@ export async function createClientApp({
 
   appInstance.updateHead = syncHead;
 
-  // Initial bootstrap without render logic override
   const initialAppState = window.__INITIAL_STATE__._app_state ?? window.__INITIAL_STATE__;
   await appInstance.bootstrap({
     container: containerEl as Element,
@@ -529,13 +429,11 @@ export async function createClientApp({
     const pathname = initialState?.pathname || window.location.pathname;
     if (!routePath) throw new Error('Could not find routePath or componentPath in initial state');
 
-    // Convert route path to file path for module lookup
     const identified = routeIdMap.get(initialState?.componentRouteId);
     const componentPath = identified && pages[identified] ? identified
       : initialState?.componentPath && pages[initialState.componentPath] ? initialState.componentPath
       : routeToFilePath.get(routePath) || routePath;
 
-    // Resolve the page before changing drafts or retained resource ownership.
     const pageModuleLoader = pages[componentPath] as (() => Promise<any>) | undefined;
     if (!pageModuleLoader) throw new Error(`Component module loader not found for path: ${componentPath}`);
     const module = await pageModuleLoader();
@@ -580,8 +478,6 @@ export async function createClientApp({
     const hookUpdates = (instance: Cossack) => {
       const active = () => currentPage === instance || currentLayoutInstances.includes(instance);
       instance.updateHead = () => { if (active()) syncHead(); };
-      // The output of the instance's own update, which nothing else listens to: the app's render
-      // composes it instead of rendering the page a second time on every state change.
       let output: { template: unknown } | undefined;
       if (typeof instance.addRenderListener === 'function') instance.addRenderListener(template => { output = { template }; });
       const takeOutput = (): { instance: Cossack; template: unknown } | undefined => {
@@ -589,12 +485,10 @@ export async function createClientApp({
         output = undefined;
         return rendered && { instance, template: rendered.template };
       };
-      // Every call that joined one update (a handler setting several fields) shares one app render.
       let composed: { update: unknown; render: Promise<boolean> } | undefined;
       const original = instance.requestUpdate.bind(instance);
       instance.requestUpdate = async (name?: string, oldValue?: unknown) => {
         if (!active() || (instance as any)._phase === LifecyclePhase.Destroyed) return false;
-        // Only this update's own render counts: one that rendered nothing leaves the page to render.
         output = undefined;
         const update = original(name, oldValue);
         await update;
@@ -643,7 +537,6 @@ export async function createClientApp({
           hookUpdates(instance);
           await instance.bootstrap({ initialState: { ...state,
             metadata: { ...state?.metadata, url: destinationUrl }, componentRouteId,
-            // Its own realtime target, never the page's.
             realtime: state?.realtime ?? null },
             user: initialState.user, skipInit: true, stageNavigation: true });
           assertCurrent();
@@ -789,27 +682,18 @@ export async function createClientApp({
   const initial = await prepareComponent(window.__INITIAL_STATE__, window.location.href);
   await initial.commit();
   initial.finish();
-  // Mount now that the full app tree (header + page + footer) is composed.
-  // Hydrate the existing SSR DOM in place instead of wiping it — the server
-  // already rendered this exact tree, so we bind to the existing nodes (no
-  // flash, no duplicate component initialisation). Subsequent re-renders use
-  // the normal reconcile path via the container cache.
   attachRoot(appInstance, true);
   if (appInstance._frameworkAttachRenderRoot) void appInstance.requestUpdate();
   appInstance.isMounted = true;
   appInstance._frameworkMount();
   notifyNavigationComplete(window.location.pathname);
 
-  // Mark hydration complete so e2e/tests can wait for client interactivity
-  // without racing the bootstrap (SSR elements are present immediately).
   (window as any).__cossackReady = true;
   document.dispatchEvent(new CustomEvent('cossack:ready', {
     bubbles: true,
     detail: { pathname: window.location.pathname, navigationType: 'initial' }
   }));
 
-  // Navigation sequence: a newer navigation supersedes any in-flight one;
-  // its commit is skipped and its result resolves as 'superseded' (RT-09).
   let navigationSequence = 0;
   let activeOwner: NavigationOwner | undefined;
   let commitQueue: Promise<void> = Promise.resolve();
@@ -865,8 +749,7 @@ export async function createClientApp({
     let navigationCommitted = false;
     let restorationAttempted = false;
     if (navigationType === 'traverse' && scrollSaveFrame !== undefined) {
-      // popstate has already activated the destination entry. Do not let a
-      // queued scroll save from the outgoing page overwrite that entry.
+      // The browser has already moved to the new history entry, so a late save overwrites it.
       window.cancelAnimationFrame(scrollSaveFrame);
       scrollSaveFrame = undefined;
     }
@@ -887,7 +770,6 @@ export async function createClientApp({
                 if (seq !== navigationSequence) return settle({ outcome: 'superseded', url });
                 if (restored.outcome !== 'completed') throw restored.error;
               }
-              // Force re-render to show prevention UI if any
               await owner.wait(currentPage.requestUpdate());
               return settle({ outcome: 'canceled', url });
           }
@@ -910,7 +792,6 @@ export async function createClientApp({
 
       setProgress(30);
 
-      // Check for loading.ts convention
       const urlObj = new URL(url, window.location.href);
       if (isHandlerUrl(urlObj.href)) throw new NotAPageError(urlObj.href);
       const cleanPath = urlObj.pathname.replace(/\/$/, '') || '/index';
@@ -923,14 +804,11 @@ export async function createClientApp({
           const loadingScope = currentLayoutInstances.at(-1)?._getServiceScope() || clientServiceRoot;
           const loadingInstance = createInstance(LoadingCompClass, { serviceScope: loadingScope });
           trace.bindComponent?.(loadingInstance, 'loading');
-          // Display loading content without destroying the committed page.
           ownLoading = loadingInstance;
           loadingPage = loadingInstance;
 
-          // Hook reactivity for loading component too
           const originalRequestUpdate = loadingInstance.requestUpdate.bind(loadingInstance);
           loadingInstance.requestUpdate = async (name?: string, oldValue?: unknown): Promise<boolean> => {
-              // Skip update if component is already destroyed
               if ((loadingInstance as any)._phase === LifecyclePhase.Destroyed) {
                   return false;
               }
@@ -945,26 +823,19 @@ export async function createClientApp({
           await owner.wait(triggerAppUpdate(() => !owner.signal.aborted));
       }
 
-      const { state, lang, url: responseUrl } = await owner.wait(fetchPage(url, owner.signal, trace));
+      const { state: cachedState, lang, url: responseUrl } = await owner.wait(fetchPage(url, owner.signal, trace));
       if (seq !== navigationSequence) {
-        // A newer navigation began while this page was loading: discard the
-        // late response — it must never commit over the newer navigation.
         return settle({ outcome: 'superseded', url });
       }
       if (intent && !intent.isCurrent()) return settle({ outcome: 'canceled', url });
       setProgress(100);
 
-      // DOM commit: destroy old page, instantiate new page, trigger re-render.
-      // When view transitions are enabled and supported, wrap this in
-      // document.startViewTransition() so the browser snapshots before/after.
-      // The loading.ts swap (if any) happened above, BEFORE fetchPage — its DOM
-      // mutation is already committed by the time startViewTransition snapshots,
-      // so the transition animates from loading.ts → real content.
       const requestedUrl = new URL(url, window.location.href);
       const destination = new URL(responseUrl, window.location.href);
       if (!destination.hash) destination.hash = requestedUrl.hash;
       const destinationUrl = destination.pathname + destination.search + destination.hash;
       const redirected = destination.pathname !== requestedUrl.pathname || destination.search !== requestedUrl.search;
+      const state = structuredClone(cachedState);
       applyPageLocale(state.__cossackLang, lang ?? '');
       prepared = await owner.wait(prepareComponent(state, destinationUrl, owner, trace));
       let ownerDisposed = false;
@@ -1004,20 +875,13 @@ export async function createClientApp({
       const performCommit = async () => {
         if (seq !== navigationSequence) return;
         if (viewTransitionsEnabled && supportsViewTransitions()) {
-          // Only use the object-form ({ update, types }) when the browser
-          // supports VT types (Chrome 125+); otherwise fall back to the
-          // single-callback form so older browsers don't throw inside the
-          // transition (which would surface as a navigation failure).
+          // Older browsers throw on the object form.
           const useTypes = !!(options?.types?.length) && supportsViewTransitionTypes();
           trace({ phase: 'transition', decision: useTypes ? 'typed' : options?.types?.length ? 'types-unsupported' : 'callback' });
           const transition = useTypes
             ? (document as any).startViewTransition({ update: commit, types: options.types })
             : (document as any).startViewTransition(commit);
-          // `ready` rejects when a newer transition supersedes this one, but the
-          // DOM update still runs. Handle that animation-only rejection so it
-          // never becomes an unhandled promise rejection. Navigation readiness
-          // follows `updateCallbackDone`, which is the standard promise that
-          // resolves after the async commit callback has actually completed.
+          // `ready` rejects when a newer transition starts, but the DOM update still runs.
           void transition.ready.catch(() => trace({ phase: 'transition', decision: 'animation-skipped' }));
           void transition.finished.catch(() => {});
           await transition.updateCallbackDone;
@@ -1026,8 +890,6 @@ export async function createClientApp({
           await commit();
         }
       };
-      // Bootstrap/render can await user code. Serialize DOM commits so an
-      // older navigation cannot finish applying its tree after a newer one.
       const committed = commitQueue.then(() => {
         owner.assertCurrent();
         return owner.wait(performCommit());
@@ -1060,10 +922,7 @@ export async function createClientApp({
         return settle({ outcome: 'failed', url, error });
       }
       console.error('Navigation failed:', error);
-      // Give the app a chance to handle the failure (show an error UI, retry,
-      // or fall back to a cached view) instead of forcing a full reload that
-      // discards client state (form input, scroll, theme). If a listener
-      // calls preventDefault, the app has handled it and we do not reload.
+      // Call preventDefault() in a listener to stop the full reload.
       const handled = document.dispatchEvent(new CustomEvent('cossack:navigation-error', {
         bubbles: true,
         cancelable: true,
@@ -1095,8 +954,6 @@ export async function createClientApp({
     if (move && options?.navigationType === 'traverse') {
       if (sameHistory(getNavigationHistoryLocation(window.history.state), move.target) &&
         new URL(url, window.location.href).href === move.url) {
-        // Restoration is a browser traversal, but does not reload the retained
-        // tree or run its guard. Confirmation resumes the original traversal.
         historyMove = undefined;
         move.arrived();
         const result = move.confirm ? await navigate(url, true, options) : { outcome: 'completed' as const, url };

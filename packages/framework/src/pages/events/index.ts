@@ -19,7 +19,6 @@ export default class EventsDemo extends Cossack {
 
     @On('mount')
     initWindowSize() {
-        // Runs once after the component mounts on the client.
         this.windowSize = `${window.innerWidth}x${window.innerHeight}`;
         this.mountFired = true;
         console.log('[EventsDemo] @On("mount") fired', this.windowSize);

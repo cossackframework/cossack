@@ -27,8 +27,6 @@ try {
     ], ["email"]);
   });
 
-  // This is a separate transaction. It is not a distributed transaction with
-  // the db1 write above.
   await databases.db2.transaction(async () => {
     await databases.db2.model(AuditEvent).upsert([
       {

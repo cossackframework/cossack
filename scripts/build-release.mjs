@@ -11,14 +11,12 @@ const stages = [
   ['ui', 'build'],
   ['database', 'build'],
   ['auth', 'build'],
-  // Preserve the root build's library declaration stage, not the demo Worker.
   ['framework', 'build:types'],
   ['node-adapter', 'build'],
   ['test-utils', 'build'],
   ['studio', 'build'],
 ];
 
-/** Pure release plan. Auth currently publishes source; use its build if added. */
 export function createReleaseBuildPlan(manifests) {
   return stages.flatMap(([directory, script]) => {
     const manifest = manifests[directory];
@@ -31,7 +29,6 @@ export function createReleaseBuildPlan(manifests) {
   });
 }
 
-/** Inherit real native build output and wait for each package before proceeding. */
 export function runBuildCommand(command, args, { cwd }) {
   return new Promise(resolve => {
     const child = spawn(command, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' });

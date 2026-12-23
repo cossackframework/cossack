@@ -8,7 +8,6 @@ import { getUser } from '#app/services/users';
 import type { PublicUser } from '#app/auth';
 import type { Principal } from '@cossackframework/cms';
 
-/** The caller as `canManageUser` takes it: the session's user, or an application password's principal. */
 function actorOf(c: Context): PublicUser | undefined {
     const user = c.get('user') as PublicUser | undefined;
     if (user) return user;
@@ -16,11 +15,6 @@ function actorOf(c: Context): PublicUser | undefined {
     return principal?.kind === 'user' ? userOfPrincipal(principal) : undefined;
 }
 
-/**
- * Save a user's values of the field groups attached to users, as the user screen's meta boxes
- * send them: `{ "meta": { …control values } }`. Answers the stored values as control values,
- * or the fields' problems. For people who manage users and may change this account.
- */
 export const POST = async (c: Context) => {
     const refused = writeAllowed(c);
     if (refused) return refused;

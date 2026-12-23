@@ -1,10 +1,8 @@
-/** Plugin settings are scalar declarations; the host supplies their namespace and access. */
 import { fieldProblems, type FieldDeclaration } from './fields';
 import { OWNER_NAME } from './resource';
 import type { SettingDeclaration, SettingsSection } from './settings';
 import { settingControlProblems } from './settings-controls';
 
-/** Uses the shared field builders; manifest validation limits kinds and defaults to scalars. */
 export type PluginSettingDeclaration = Pick<SettingDeclaration, 'kind' | 'default' | 'label' | 'description' | 'required' | 'nullable' | 'min' | 'max' | 'pattern' | 'values' | 'choices' | 'section' | 'control' | 'fileKinds'>;
 
 export interface PluginSettingsDeclaration {
@@ -20,7 +18,6 @@ const OPTIONS = new Set(['kind', 'label', 'description', 'required', 'nullable',
 const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
 const SECTION_ID = /^[a-z][a-z0-9-]{0,40}$/;
 
-/** The plugin's storage namespace. A colon keeps it distinct from every ordinary group. */
 export function pluginSettingsGroupId(name: string): string {
     if (typeof name !== 'string' || !OWNER_NAME.test(name) || name.length > 64) throw new TypeError('Invalid plugin settings owner.');
     return `plugin:${name}`;
@@ -31,7 +28,6 @@ function object(value: unknown): value is Record<string, unknown> {
         && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 }
 
-/** Check untrusted manifest data before the host adds any of its settings. */
 export function pluginSettingsProblems(value: unknown): string[] {
     if (!object(value)) return ['settings must be an object.'];
     const problems: string[] = [];
@@ -102,7 +98,6 @@ export function pluginSettingsProblems(value: unknown): string[] {
             validShape = false;
         }
         if (validShape) {
-            // A malformed rule can also throw while the shared checker validates its default.
             try {
                 problems.push(...fieldProblems(name, declaration as unknown as FieldDeclaration).map(problem => `settings: ${problem}`));
                 problems.push(...settingControlProblems(name, declaration as unknown as SettingDeclaration).map(problem => `settings: ${problem}`));

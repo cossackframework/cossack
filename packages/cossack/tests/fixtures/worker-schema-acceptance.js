@@ -4,8 +4,6 @@ import { expect } from 'vitest';
 import { chromium, expect as browserExpect } from '@playwright/test';
 import { readRpcStream } from '../../../core/dist/index.js';
 
-// Generated acceptance only: private read-only refinements use the real request
-// and D1 scope. Mutation/audit writes occur exclusively after both RPC guards.
 export async function writeWorkerSchemaAcceptance(root) {
   const write = async (name, source) => {
     await fs.mkdir(path.dirname(path.join(root, name)), { recursive: true });
@@ -184,7 +182,6 @@ export async function checkWorkerSchemaAcceptance(server,serverUrl,cookie,readHy
       const before=await rows();const cancelled=await invoke(waiting,{cancel:true});expect(cancelled.status).toBe(499);
       expect(await cancelled.json()).toMatchObject({code:'COSSACK_RPC_CANCELLED',requestId:correlation(cancelled)});
       expect(await audit(cancelledKey)).toEqual([]);expect(await rows()).toEqual(before);
-      // A successor proves the request/SSE queue can advance after refinement abort.
       const successor=await invoke(valid(key+'-next'));expect(successor.status).toBe(200);await successor.json();
       expect(await audit(cancelledKey)).toEqual([]);
     }

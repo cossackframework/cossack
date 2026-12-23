@@ -44,7 +44,6 @@ it('all remaining family examples typecheck strictly against declared public ent
     for (const {guide} of await guides()) {
       expect(guide.markdown.length).toBeGreaterThan(300);
       for (const specifier of new Set([...guide.imports, ...guide.examples.flatMap(example => importsOf(example.source))])) paths[specifier] = [await publicEntry(specifier, 'types')];
-      // Examples are written to os.tmpdir(), outside any node_modules lookup path.
       paths.hono = [path.join(externalRequire.resolve('hono'), '../../types/index.d.ts')];
       for (const example of guide.examples) { const file = path.join(directory, example.id + '.ts'); await fs.writeFile(file, example.source); files.push(file); }
     }

@@ -1,9 +1,4 @@
-// The people port (`PeoplePort` of the CMS library) over the dashboard package's accounts:
-// users, roles and their assignments are the ORM's tables in the site's database, read and
-// written in the scope of the request (the site's own database on a site of a network).
-//
-// A role's ID is the ORM role's (`editor`), and its name what people read ("Editor").
-import { In, sql } from '@cossackframework/database';
+import { In, MoreThan, sql } from '@cossackframework/database';
 import { CmsError, type PeoplePort, type Person, type PersonRole } from '@cossackframework/cms/server';
 import { hashPassword } from '@cossackframework/auth';
 import { uuidv7 } from '#app/lib/uuid';
@@ -13,13 +8,26 @@ import { Role } from '@/models/Role';
 import { UserRole } from '@/models/UserRole';
 import { TenantMember } from '@/models/TenantMember';
 
+/** RomeDB binds at most 500 values in one statement. */
+const STATEMENT_IDS = 500;
+
+/** Reads in pages because one RomeDB statement returns at most 1,000 rows. */
+async function everyUser(): Promise<User[]> {
+    const users: User[] = [];
+    for (;;) {
+        const last = users.at(-1);
+        const page = await User.find({ ...(last ? { where: { id: MoreThan(last.id) } } : {}), order: { id: 'asc' }, take: STATEMENT_IDS });
+        users.push(...page);
+        if (page.length < STATEMENT_IDS) return users;
+    }
+}
+
 const ROLE_ID = /^[a-z][a-z0-9_-]{0,63}$/;
 
 function personRole(role: Role): PersonRole {
     return Object.freeze({ id: role.id, name: role.name, permissions: Object.freeze([...(role.permissions ?? [])].sort()) });
 }
 
-/** Members of this site as people: their roles here, and whether the account is a network administrator's. */
 async function people(users: readonly User[]): Promise<Person[]> {
     if (!users.length) return [];
     const ids = users.map(user => user.id);
@@ -27,14 +35,16 @@ async function people(users: readonly User[]): Promise<Person[]> {
         UserRole.find({ where: { userId: In(ids) }, take: 5000 }),
         Role.find({ take: 500 }),
         sql<{ userId: string; at: string | null }>`SELECT user_id AS userId, MAX(created_at) AS at FROM sessions WHERE user_id IN (${ids}) AND kind = 'auth' GROUP BY user_id`,
-        // The flag is the account's, in the main database; on a site of a network the member row does not carry it.
+        // The network administrator flag is only on the account in the main database.
         currentTenant() ? asMainAccount(() => accounts(() => User.find({ where: { id: In(ids), networkAdmin: true }, take: 500 }))) : Promise.resolve(users.filter(user => user.networkAdmin)),
     ]);
     const byId = new Map(roles.map(role => [role.id, personRole(role)]));
     const last = new Map(signIns.rows.map(row => [row.userId, row.at ? new Date(row.at).getTime() : null]));
     const network = new Set(admins.map(user => user.id));
     return users.map(user => Object.freeze({
-        id: user.id, email: user.email, name: user.name ?? '', avatar: user.avatar,
+        id: user.id, email: user.email,
+        // Visitors see the name, so it must not be the address.
+        name: user.name === user.email ? user.email.split('@')[0]! : user.name ?? '', avatar: user.avatar,
         status: user.status === 'active' ? 'active' as const : 'disabled' as const,
         roles: Object.freeze(assignments.filter(entry => entry.userId === user.id).map(entry => byId.get(entry.roleId)).filter((role): role is PersonRole => role !== undefined).sort((a, b) => a.id < b.id ? -1 : 1)),
         networkAdmin: network.has(user.id),
@@ -97,13 +107,12 @@ export const ormPeople: PeoplePort = {
         if (await User.exists({ email })) throw new CmsError('CMS_CONFLICT', 'A user with this email already exists.', { fields: { email: 'is taken.' } });
         const roles = await roleIds(input.roles ?? []);
         const id = input.id ?? uuidv7();
-        // On a site of a network a user made here is that site's own account.
-        await User.insert({ id, email, name: input.name.trim() || email, passwordHash: input.password ? await hashPassword(input.password) : null, avatar: null, meta: null, status: 'active', tenantAccount: currentTenant() !== null, createdAt: new Date() });
+        await User.insert({ id, email, name: input.name.trim() || email.split('@')[0]!, passwordHash: input.password ? await hashPassword(input.password) : null, avatar: null, meta: null, status: 'active', tenantAccount: currentTenant() !== null, createdAt: new Date() });
         if (roles.length) await UserRole.insert(roles.map(roleId => ({ userId: id, roleId, createdAt: new Date() })));
         return (await people([(await User.findOne({ where: { id } }))!]))[0]!;
     },
     async withAvatar(prefix) {
-        // `_` in a file ID matches any character in LIKE: the rows are checked again here.
+        // `_` in a file ID is a LIKE wildcard, so check each row again.
         const found = await sql<{ id: string; avatar: string | null }>`SELECT id, avatar FROM users WHERE avatar LIKE ${`${prefix}%`} LIMIT 50`;
         return found.rows.filter(row => row.avatar?.startsWith(prefix) === true).map(row => row.id);
     },
@@ -127,7 +136,6 @@ export const ormPeople: PeoplePort = {
         await UserRole.delete({ userId: id });
         if (roles.length) await UserRole.insert(roles.map(roleId => ({ userId: id, roleId, createdAt: new Date() })));
     },
-    /** A main account becomes a member of this site: its row here (no password), its roles, and the network's record of it. */
     async join(accountId, roles) {
         const tenant = currentTenant();
         if (!tenant) return (await this.getMany([accountId])).get(accountId) ?? null;
@@ -141,27 +149,24 @@ export const ormPeople: PeoplePort = {
         await asMainAccount(() => accounts(() => TenantMember.upsert({ tenantId: tenant.id, userId: accountId, createdAt: new Date() }, ['tenantId', 'userId'])));
         return (await this.getMany([accountId])).get(accountId) ?? null;
     },
-    /** On a site of a network: its own accounts. On the main site: every account. */
     async ownCount() {
         return currentTenant() ? User.count({ tenantAccount: true }) : User.count();
     },
-    /**
-     * The users an import brought into this site's table: one whose ID the network has as an
-     * account is a member with that account; the others are accounts of this site, which set a
-     * password with Forgot password. On the main site every user is an account already.
-     */
     async adopt() {
         const counts = { network: 0, site: 0, pending: 0 };
         const tenant = currentTenant();
-        const users = await User.find({ take: 20_000 });
+        const users = await everyUser();
         if (!tenant) {
-            // An export never gives a password or the network's role.
-            for (const user of users) await User.update({ id: user.id }, { networkAdmin: false, tenantAccount: false });
+            for (const user of users) await User.update({ id: user.id }, { networkAdmin: false, tenantAccount: false, passwordHash: null });
             counts.pending = users.length;
             return counts;
         }
         const ids = users.map(user => user.id);
-        const known = new Set(ids.length ? (await asMainAccount(() => accounts(() => User.find({ where: { id: In(ids) }, take: 20_000 })))).map(user => user.id) : []);
+        const known = new Set<string>();
+        for (let at = 0; at < ids.length; at += STATEMENT_IDS) {
+            const slice = ids.slice(at, at + STATEMENT_IDS);
+            for (const user of await asMainAccount(() => accounts(() => User.find({ where: { id: In(slice) }, take: slice.length })))) known.add(user.id);
+        }
         for (const user of users) {
             const member = known.has(user.id);
             await User.update({ id: user.id }, { tenantAccount: !member, networkAdmin: false, passwordHash: null });
@@ -174,7 +179,6 @@ export const ormPeople: PeoplePort = {
         if (!await User.exists({ id })) return false;
         await UserRole.delete({ userId: id });
         await User.delete({ id });
-        // On a site of a network: a member's membership goes too; a network account itself stays.
         const tenant = currentTenant();
         if (tenant) await asMainAccount(() => accounts(() => TenantMember.delete({ tenantId: tenant.id, userId: id })));
         return true;

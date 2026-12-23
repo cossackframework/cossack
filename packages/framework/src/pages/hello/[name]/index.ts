@@ -3,7 +3,6 @@ import { component, html, type TemplateResult } from '@cossackframework/renderer
 import { Cossack, isServer, Page, Server, State, HeadTag, HeadContext, HeadValue } from '@cossackframework/core';
 import { Button } from '@cossackframework/ui';
 
-// Example middleware
 const loggingMiddleware: MiddlewareHandler = async (c, next) => {
     if (isServer) {
         console.log('Executing logging middleware...');
@@ -18,22 +17,17 @@ const loggingMiddleware: MiddlewareHandler = async (c, next) => {
     channels: ['feeds', 'notifications'],
 })
 export class Greeting extends Cossack {
-    // 3. Use the typed decorators. `channel` now autocompletes and is type-checked.
     @State({ channel: 'feeds' })
     private feedCount: number = 0;
 
     @State({ channel: 'notifications' })
     private notificationCount: number = 0;
 
-    // @State({ channel: 'invalid-channel' }) // <-- This would now cause a compile-time TypeScript error.
-    // private invalidState: number = 0;
-
-    @State() // 'global' is always a valid channel.
+    @State()
     private greeting: string = '';
 
     @Server()
     async init() {
-        // 4. Access route parameters from `this.c`.
         this.greeting = `Hello ${this.c?.req.param('name')}!`;
         this.feedCount = 1;
         this.notificationCount = 5;

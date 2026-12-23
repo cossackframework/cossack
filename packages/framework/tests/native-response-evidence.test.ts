@@ -24,8 +24,6 @@ it.each(['body', 'cleanup'] as const)('distinguishes %s failures without retaini
     const cleanup = vi.fn(async () => { if (source === 'cleanup') throw failure; });
     const response = await retainRpcResponseBody(original, new AbortController().signal, cleanup, report);
     await expect(response.text()).rejects.toBe(failure);
-    // cancel() on an errored stream also rejects: cleanup includes the
-    // producer cancellation attempt, even though request disposal still runs.
     expect(cleanup).toHaveBeenCalledOnce();
     expect(report.mock.calls).toEqual([['failed', 'failed']]);
 });

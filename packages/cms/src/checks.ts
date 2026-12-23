@@ -1,8 +1,3 @@
-/**
- * Editorial checks for search and answer engines, run in the editor as the entry changes.
- * Deterministic and client-safe: no keyphrase counting, only what engines are documented to
- * use (titles, descriptions, an answer up front, headings in order, sources, links, length).
- */
 import { flattenBlocks, type Block, type BlockDeclaration } from './blocks';
 import type { RichTextDoc, RichTextNode } from './richtext';
 
@@ -16,15 +11,12 @@ export interface Check {
 
 export interface CheckInput {
     readonly title: string;
-    /** The SEO title, when set. */
     readonly seoTitle?: string;
     readonly description?: string;
     readonly summary?: string;
     readonly blocks: readonly Block[];
     readonly types: ReadonlyMap<string, BlockDeclaration>;
-    /** The site's host, to tell internal links from outbound ones; links starting with `/` are internal anyway. */
     readonly host?: string;
-    /** Whether the collection's entries are articles, which engines expect to carry an answer and sources. */
     readonly article?: boolean;
 }
 
@@ -40,10 +32,8 @@ interface Analysis {
 
 const words = (text: string) => text.trim() ? text.trim().split(/\s+/).length : 0;
 
-/** Block fields that hold a link as a plain string. */
 const LINK_FIELDS = new Set(['url', 'link', 'sourceUrl']);
 
-/** The targets of a rich text document's link marks. */
 export function richTextLinks(doc: RichTextDoc): string[] {
     const links: string[] = [];
     const visit = (nodes: readonly RichTextNode[]) => {
@@ -56,16 +46,10 @@ export function richTextLinks(doc: RichTextDoc): string[] {
     return links;
 }
 
-/** The targets of a Markdown text's `[label](target)` links. */
 export function markdownLinks(text: string): string[] {
     return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map(match => match[1]!);
 }
 
-/**
- * Every link the blocks hold, children included: `url`, `link` and `sourceUrl` fields, Markdown
- * links in text fields and link marks in rich text. The Links tool and the editorial checks read
- * links with this one rule.
- */
 export function blockLinks(blocks: readonly Block[]): string[] {
     const links: string[] = [];
     for (const block of flattenBlocks(blocks)) {
@@ -78,7 +62,6 @@ export function blockLinks(blocks: readonly Block[]): string[] {
     return links;
 }
 
-/** A link's path on the site, or null for outbound, anchor and malformed links; `host` tells absolute links to the site apart. */
 export function internalLinkPath(href: string, host?: string): string | null {
     if (href.startsWith('/') && !href.startsWith('//')) return href;
     try {
@@ -97,14 +80,12 @@ function walkRichText(doc: RichTextDoc, into: Analysis): void {
             if (node.type === 'paragraph') { const text = inlineText(node.content).trim(); if (text) into.paragraphs.push(text); }
             else if (node.type === 'heading') into.headings.push({ level: Number(node.attrs?.level) || 2, text: inlineText(node.content).trim() });
             else if (node.type === 'image') into.images++;
-            // Text nodes are leaves whose marks were read above; everything else recurses.
             if (node.content) visit(node.content);
         }
     };
     visit(doc.content ?? []);
 }
 
-/** What the content holds, read once for every check. */
 export function analyzeContent(blocks: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>): Analysis {
     const into: Analysis = { words: 0, paragraphs: [], headings: [], links: blockLinks(blocks), images: 0, sourced: 0, firstKind: '' };
     for (const block of flattenBlocks(blocks)) {
@@ -113,7 +94,6 @@ export function analyzeContent(blocks: readonly Block[], types: ReadonlyMap<stri
         const data = block.data;
         const text = (name: string) => typeof data[name] === 'string' ? data[name] as string : '';
         if (!into.firstKind && ['core/richtext', 'core/paragraph', 'core/answer', 'core/heading', 'core/image', 'core/gallery', 'core/embed', 'core/video', 'core/quote', 'core/list', 'core/faq', 'core/steps'].includes(block.type)) {
-            // A rich text block's first node decides.
             if (block.type === 'core/richtext') {
                 const doc = data.text as RichTextDoc | undefined;
                 const first = doc?.content?.find(node => node.type !== 'cmsBlock');
@@ -146,7 +126,6 @@ export function analyzeContent(blocks: readonly Block[], types: ReadonlyMap<stri
 
 const isInternal = (href: string, host?: string) => href.startsWith('#') || internalLinkPath(href, host) !== null;
 
-/** The checks for an entry, in the order shown. */
 export function entryChecks(input: CheckInput): Check[] {
     const checks: Check[] = [];
     const title = (input.seoTitle || input.title).trim();

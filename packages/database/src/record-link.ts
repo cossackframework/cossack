@@ -2,11 +2,7 @@ const RECORD_LINK = Symbol.for("@cossackframework/database/record-link");
 
 export type RecordKey = string | number | bigint;
 
-/**
- * A link to one record of a document table: the table and the record's key. Document
- * entities store their `id` and their links to other document entities this way. The
- * RomeDB driver sends it as RomeDB's own record value and reads that value back as a link.
- */
+/** A link to one record of a RomeDB document table. */
 export class RecordLink {
   readonly [RECORD_LINK] = true;
 

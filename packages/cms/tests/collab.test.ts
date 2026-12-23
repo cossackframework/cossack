@@ -28,8 +28,6 @@ describe.skipIf(!live)('shared drafts', () => {
 
     it('refuses drafts a RomeDB request cannot carry, and bad entry IDs', async () => {
         await expect(cms.drafts.save('cms/posts', 'p2', { baseRev: 1, values: { body: 'x'.repeat(65_536) }, versions: {}, editors: [] })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
-        // Counted in UTF-8 bytes as the request carries them: 6 000 three-byte characters are 18 000 bytes,
-        // over what an entry can hold and still be saved in a 64 KiB request.
         await expect(cms.drafts.save('cms/posts', 'p2', { baseRev: 1, values: { body: '€'.repeat(6_000) }, versions: {}, editors: [] })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
         await expect(cms.autosaves.save('cms/posts', 'p2', 'alice', { body: '€'.repeat(6_000) })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
         await cms.drafts.save('cms/posts', 'p2', { baseRev: 1, values: { body: '€'.repeat(3_000) }, versions: {}, editors: [] });
@@ -52,7 +50,6 @@ describe.skipIf(!live)('shared drafts', () => {
             let n = 1;
             while (saveBytes({ title: name, content: shape(n + 1) }) <= 65_536 && n < 200) n++;
             const values = { title: name, content: shape(n) };
-            // The largest draft the cap takes saves as an entry; one paragraph more is refused.
             await cms.drafts.save('cms/posts', `cap-${name}`, { baseRev: 1, values, versions: {}, editors: [] });
             const post = await posts.create({ title: name }, { principal: admin });
             expect((await posts.update(post.id, values, { principal: admin, expectedRevision: post.rev })).content).toHaveLength(shape(n).length);
@@ -67,13 +64,10 @@ describe.skipIf(!live)('shared drafts', () => {
         expect(await cms.drafts.get('cms/posts', 'a')).toMatchObject({ baseRev: 0, values: {}, editors: ['alice'], at: 0 });
         expect(await cms.drafts.editors('cms/posts', ['a', 'b', 'c'])).toEqual(new Map([['a', ['alice']], ['b', ['bob', 'carol']]]));
         expect(await cms.drafts.editors('cms/posts', [])).toEqual(new Map());
-        // Rooms report their editors as they go; an empty room names nobody.
         await cms.drafts.editing('cms/posts', 'b', []);
         expect(await cms.drafts.editors('cms/posts', ['a', 'b'])).toEqual(new Map([['a', ['alice']]]));
-        // The window closes on a room that stopped reporting.
         clock += 2 * 60_000;
         expect(await cms.drafts.editors('cms/posts', ['a'])).toEqual(new Map());
-        // A draft saved later keeps the editors it names.
         await cms.drafts.save('cms/posts', 'a', { baseRev: 1, values: { title: 'A' }, versions: {}, editors: ['alice', 'erin'] });
         expect(await cms.drafts.editors('cms/posts', ['a'])).toEqual(new Map([['a', ['alice', 'erin']]]));
     });

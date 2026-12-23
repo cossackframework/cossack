@@ -3,14 +3,9 @@ import { deleteCookie, getCookie } from 'hono/cookie';
 import { completeTenantHandoff, sharedSignInAvailable } from '#app/auth';
 import { returnPath } from '#app/auth-input';
 
-/** The value a tenant's host gave the visitor before sending them to the main host. */
 const TENANT_STATE_COOKIE = 'tenant_state';
 
-/**
- * Shared sign-in, on a tenant's host: the main host sent the visitor back with a one-time
- * code. The code counts only in the browser that started here (the state cookie), so nobody
- * can be signed in to someone else's account by a link.
- */
+/** The state cookie stops a link from signing a visitor in to another person's account. */
 export const GET = async (c: Context) => {
     if (!sharedSignInAvailable) return c.notFound();
     const state = c.req.query('state') ?? '';

@@ -21,7 +21,6 @@ test.describe('State Synchronization', () => {
   test.describe('HTTP Transport', () => {
     test('should update state via HTTP call', async ({ page }) => {
       await page.goto('/counter-http');
-      // SSR text is visible before listeners attach; a click before hydration is lost.
       await waitForHydration(page);
 
       const count = page.getByText(/^Count: -?\d+$/);
@@ -44,7 +43,6 @@ test.describe('State Synchronization', () => {
       await page.goto('/events');
       await waitForHydration(page);
 
-      // @ClientState properties are never serialized by the server.
       const state = await getState(page);
       expect(state.public).toEqual({});
 

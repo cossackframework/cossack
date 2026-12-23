@@ -13,6 +13,7 @@ import {
   PrimaryColumn,
   PrimaryGeneratedColumn,
   SchemaBuilder,
+  VersionColumn,
   createORM,
 } from "../src/index.js";
 import { nodeSQLite } from "../src/runtime/node.js";
@@ -63,7 +64,6 @@ describe("owning relation persistence", () => {
         const reloaded = await Article.findOne({ where: { id: article.id }, relations: ["author"] });
         expect(reloaded?.author?.email).toBe("grace@example.com");
 
-        // Changing only the join column property still wins over the loaded relation object.
         (reloaded as unknown as { authorId: number }).authorId = ada.id;
         await reloaded!.save();
         expect((await Article.findOne({ where: { id: article.id }, relations: ["author"] }))?.author?.email)
@@ -159,7 +159,6 @@ describe("JSON dirty tracking", () => {
   });
 });
 
-/** A D1 binding backed by node:sqlite: no interactive transactions, atomic batches. */
 class SQLiteD1Binding implements D1DatabaseBinding {
   readonly statements: string[] = [];
   constructor(readonly database = new DatabaseSync(":memory:")) {
@@ -210,7 +209,37 @@ class Member extends BaseEntity {
   @ManyToMany(() => Role, undefined, { cascade: true }) @JoinTable({ name: "member_roles" }) declare roles: Role[];
 }
 
+@Entity({ tableName: "versioned_posts" })
+class VersionedPost extends BaseEntity {
+  @PrimaryColumn({ type: "integer" }) declare id: number;
+  @Column({ type: "text" }) declare title: string;
+  @VersionColumn() declare version: number;
+  @ManyToMany(() => Role, undefined, { cascade: true }) @JoinTable({ name: "post_roles" }) declare roles: Role[];
+}
+
 describe("many-to-many join table sync", () => {
+  it("keeps the winner's relations when a save loses the optimistic lock", async () => {
+    const orm = createORM({ adapter: { driver: new D1Driver(new SQLiteD1Binding()) }, entities: [Role, VersionedPost] });
+    try {
+      await orm.run(async () => {
+        await createTables(orm);
+        await Role.insert([{ id: 1 }, { id: 2 }]);
+        const [one, two] = await Role.find({ order: { id: "asc" } });
+        await VersionedPost.create({ id: 1, title: "first", roles: [] }).save();
+        const winner = (await VersionedPost.findOne({ where: { id: 1 } }))!;
+        const loser = (await VersionedPost.findOne({ where: { id: 1 } }))!;
+        Object.assign(winner, { title: "winner", roles: [one!] });
+        Object.assign(loser, { title: "loser", roles: [two!] });
+        await winner.save();
+        await expect(loser.save()).rejects.toThrow("Optimistic lock failed");
+        const rows = (await orm.sql<Record<string, unknown>>`SELECT * FROM post_roles`).rows;
+        expect(rows.map((row) => Object.values(row))).toEqual([[1, 1]]);
+      });
+    } finally {
+      await orm.close();
+    }
+  });
+
   it("chunks join rows by the provider parameter limit and never loses rows on failure", async () => {
     const binding = new SQLiteD1Binding();
     const orm = createORM({ adapter: { driver: new D1Driver(binding) }, entities: [Role, Member] });
@@ -221,11 +250,9 @@ describe("many-to-many join table sync", () => {
         await Role.insert(roles.slice(0, 60));
         await Role.insert(roles.slice(60));
         const member = Member.create({ id: 1, roles: (await Role.find()).slice() });
-        // 120 join rows = 240 parameters; D1 allows 100 per statement.
         await member.save();
         expect((await orm.sql`SELECT COUNT(*) AS n FROM member_roles`).rows[0]).toEqual({ n: 120 });
 
-        // A failing insert (duplicate join row) must not leave the member without roles.
         member.roles = [...member.roles.slice(0, 3), member.roles[0]!];
         await expect(member.save()).rejects.toThrow();
         expect((await orm.sql`SELECT COUNT(*) AS n FROM member_roles`).rows[0]).toEqual({ n: 120 });

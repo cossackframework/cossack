@@ -1,11 +1,3 @@
-/**
- * A site export (`siteExport`) read back into a new site, so a site can move: out of a network
- * to its own install, or into another network. The file is read as a stream, a row at a time.
- * The site's tables are replaced by the export's, then the imported collections get their
- * tables and records. Pending work (the outbox, webhook deliveries, jobs) stays behind, so
- * nothing is sent twice; webhooks arrive turned off with new secrets, since exports leave the
- * secrets out. Media files are not in exports: copy the storage separately.
- */
 import { decodeValue, MAX_STATEMENTS, RequestTooLargeError, type PortableValue, type Statement, type Value } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import { NETWORK_ADMIN } from '../permissions';
@@ -16,18 +8,11 @@ import type { CmsHost } from './host';
 import type { CmsUser } from './users';
 
 export interface SiteImportReport {
-    /** What the export says it is. */
     readonly site: { readonly id: string; readonly name: string; readonly host: string | null };
     readonly exportedAt: string;
     readonly tables: number;
     readonly rows: number;
-    /** Tables in the export that this install has no table for, such as a plugin's that is not installed. */
     readonly skipped: readonly string[];
-    /**
-     * Members after the import: `network` rejoined network accounts with their ID, `site` got
-     * site accounts without passwords, and `pending` have no account yet: on the main site,
-     * setup's takeover gives them one.
-     */
     readonly members: { readonly network: number; readonly site: number; readonly pending: number };
 }
 
@@ -35,24 +20,15 @@ export interface SiteImportOptions {
     readonly signal?: AbortSignal;
 }
 
-/** Tables the site keeps its own of: the schema's ledgers, and pending work that would run again. */
 const KEPT_TABLES: ReadonlySet<string> = new Set(['cms_migrations', 'cms_schema_state', 'cms_schema_generations', 'cms_outbox', 'cms_webhook_deliveries', 'cossack_jobs']);
 const HOST: ReadonlySet<string> = new Set(HOST_TABLES);
-/** The `cms_network` key that marks an import in progress, so a retry may replace what it wrote. */
 const IMPORT_KEY = 'import';
-/** An import that wrote nothing for this long has stopped; another may take over. */
+/** An import that wrote nothing for this long has stopped. */
 const IMPORT_LEASE_MS = 5 * 60_000;
 const WRITE = { kind: 'cms.import', retryConflicts: 3 } as const;
-/** Of the database's request size, the share rows take: the rest is the statements' encoding around them. */
 const BATCH_SHARE = 0.75;
-/** A statement's text around its row's values, at most. */
 const STATEMENT_TEXT = 1024;
 
-/**
- * Import an export into this site. The site must have no entries and no accounts of its own,
- * unless an earlier import of it stopped: then this one starts over. Members of the main site,
- * such as the network admin who added the site, stay members when the export does not have them.
- */
 export async function siteImport(host: CmsHost, source: ReadableStream<Uint8Array> | AsyncIterable<Uint8Array | string>, options: SiteImportOptions = {}): Promise<SiteImportReport> {
     const migrated = await host.migrate(options.signal ? { signal: options.signal } : {});
     if (migrated.failed) throw new CmsError('CMS_CONFLICT', `The schema could not be applied: ${migrated.failed.message}`);
@@ -67,7 +43,6 @@ export async function siteImport(host: CmsHost, source: ReadableStream<Uint8Arra
 
 async function importInto(host: CmsHost, source: ReadableStream<Uint8Array> | AsyncIterable<Uint8Array | string>, lease: Lease, options: SiteImportOptions): Promise<SiteImportReport> {
     const db = host.db;
-    // One write holds what the database takes in a request: its statement count, and its size with room for the encoding.
     const batchText = Math.floor(await db.maxRequestBytes() * BATCH_SHARE);
     const write = async (statements: Statement[]) => {
         try { return await db.write(statements, { ...WRITE, ...(options.signal ? { signal: options.signal } : {}) }); }
@@ -89,7 +64,6 @@ async function importInto(host: CmsHost, source: ReadableStream<Uint8Array> | As
     let rows = 0;
     const skipped: string[] = [];
     for (let table = await reader.table(); table; table = await reader.table()) {
-        // The CMS's tables come first: once they are in, the imported collections get their tables.
         if (!collections && !HOST.has(table.name)) {
             collections = true;
             tables = await openCollections(host, options);
@@ -97,7 +71,7 @@ async function importInto(host: CmsHost, source: ReadableStream<Uint8Array> | As
         const here = tables.get(table.name);
         if (KEPT_TABLES.has(table.name) || EXPORT_SKIPPED_TABLES.has(table.name) || !here || here.model !== table.model) {
             if (!KEPT_TABLES.has(table.name) && !EXPORT_SKIPPED_TABLES.has(table.name)) skipped.push(table.name);
-            while (await reader.row() !== undefined) { /* not imported */ }
+            while (await reader.row() !== undefined) { }
             continue;
         }
         const columns = table.model === 'relational' ? await columnsOf(host, table.name, table.columns ?? []) : null;
@@ -121,7 +95,7 @@ async function importInto(host: CmsHost, source: ReadableStream<Uint8Array> | As
         count++;
     }
     await reader.end();
-    // Unrestricted access is granted where it runs, and network admins are the network's: an export can make neither.
+    // An export must not grant unrestricted access here.
     await write([
         { rql: 'DELETE FROM cms_grants WHERE permission = $permission', params: { $permission: UNRESTRICTED_GRANT } },
     ]);
@@ -134,10 +108,6 @@ async function importInto(host: CmsHost, source: ReadableStream<Uint8Array> | As
     return { site: header.site, exportedAt: header.exportedAt, tables: count, rows, skipped, members };
 }
 
-/**
- * Whether an export can be imported here: `new` (no entries, no accounts of its own),
- * `stopped` (an import stopped partway; another starts over), `running`, or `used`.
- */
 export async function siteImportState(host: CmsHost): Promise<'new' | 'stopped' | 'running' | 'used'> {
     if (!(await host.installed())) return 'new';
     const marker = (await host.db.read([{ rql: 'SELECT updated_at FROM cms_network WHERE key = $key', params: { $key: IMPORT_KEY } }])).results[0]!.rows[0];
@@ -145,7 +115,6 @@ export async function siteImportState(host: CmsHost): Promise<'new' | 'stopped' 
     return (await ownAccounts(host)) > 0 || await hasEntries(host) ? 'used' : 'new';
 }
 
-/** The imported collection and taxonomy definitions are loaded and migrated, so their tables exist. */
 async function openCollections(host: CmsHost, options: SiteImportOptions): Promise<Map<string, { model: string }>> {
     forget(host);
     await host.ready({ force: true });
@@ -154,7 +123,6 @@ async function openCollections(host: CmsHost, options: SiteImportOptions): Promi
     return tablesHere(host);
 }
 
-/** Drop what the host cached from before the import: settings (and plugin states in them), menus, collections. */
 function forget(host: CmsHost): void {
     host.settings.refresh();
     host.menus.refresh();
@@ -166,7 +134,6 @@ async function tablesHere(host: CmsHost): Promise<Map<string, { model: string }>
     return new Map((info.tables ?? []).map(table => [table.name, { model: table.model }]));
 }
 
-/** The export's columns, which this install's table must all have; newer exports may have more. */
 async function columnsOf(host: CmsHost, table: string, columns: readonly string[]): Promise<readonly string[]> {
     const described = (await host.db.read([{ rql: `INFO FOR TABLE ${quote(table)}` }])).results[0]!.rows[0]![0] as unknown as { columns: { name: string }[] };
     const here = new Set(described.columns.map(column => column.name));
@@ -175,7 +142,6 @@ async function columnsOf(host: CmsHost, table: string, columns: readonly string[
     return columns;
 }
 
-/** A RomeDB value from its portable form, as `siteExport` wrote it. */
 function decoded(value: unknown): Value {
     try { return decodeValue(value as PortableValue); }
     catch { throw new CmsError('CMS_VALIDATION', 'The export has a value that is not a RomeDB value. Export the site again.'); }
@@ -185,11 +151,11 @@ function insertRow(table: string, columns: readonly string[], row: unknown): Sta
     if (!Array.isArray(row) || row.length !== columns.length) throw new CmsError('CMS_VALIDATION', `The export has a row of ${table} that does not match its columns.`);
     const values = columns.map((_, index) => decoded(row[index]));
     if (table === 'cms_webhooks') {
-        // Exports leave webhook secrets out: a new one, and the webhook off until someone checks it.
+        // Exports leave out secrets. The webhook stays off until someone checks it.
         values[columns.indexOf('secret')] = newSecret();
         if (columns.includes('active')) values[columns.indexOf('active')] = 0n;
     }
-    // Automations send email from the moment they are on: off until someone here checks them, as webhooks.
+    // Automations can send email, so they stay off until someone checks them.
     if (table === 'cms_automations' && columns.includes('active')) values[columns.indexOf('active')] = 0n;
     return {
         rql: `INSERT INTO ${quote(table)} (${columns.map(quote).join(', ')}) VALUES (${columns.map((_, index) => `$c${index}`).join(', ')})`,
@@ -198,17 +164,11 @@ function insertRow(table: string, columns: readonly string[], row: unknown): Sta
 }
 
 interface Lease {
-    /** Rows were written: renew the claim now and then. */
     wrote(): Promise<void>;
     release(): Promise<void>;
-    /** The import failed: free the site if it wrote nothing, or leave it marked as stopped so a retry may start over. */
     stop(): Promise<void>;
 }
 
-/**
- * Claim the site for this import: it must be new (no entries, no accounts of its own), or an
- * earlier import of it stopped. The claim is renewed as rows are written.
- */
 async function claim(host: CmsHost): Promise<Lease> {
     const db = host.db;
     const now = host.now();
@@ -216,12 +176,11 @@ async function claim(host: CmsHost): Promise<Lease> {
     if (marker) {
         if (Number(marker[0] as bigint) > now - IMPORT_LEASE_MS) throw new CmsError('CMS_CONFLICT', 'An import into this site is running. Wait for it to finish.');
     } else {
-        // An added site's own accounts, or on the main site any account: a fresh install has none.
         if ((await ownAccounts(host)) > 0 || await hasEntries(host)) {
             throw new CmsError('CMS_CONFLICT', 'Import into a new site: this one has entries or accounts of its own.');
         }
     }
-    // Taking over a stopped import is guarded by the time it last wrote, so only one import takes it.
+    // Only one import can take over, because the update checks the last write time.
     const result = await db.write([marker
         ? { rql: 'UPDATE cms_network SET updated_at = $now WHERE key = $key AND updated_at = $was', params: { $key: IMPORT_KEY, $now: now, $was: marker[0] as bigint } }
         : { rql: 'INSERT INTO cms_network (key, value, updated_at) VALUES ($key, $value, $now) ON CONFLICT (key) DO NOTHING', params: { $key: IMPORT_KEY, $value: JSON.stringify({ startedAt: now }), $now: now } }], WRITE);
@@ -253,17 +212,10 @@ async function hasEntries(host: CmsHost): Promise<boolean> {
     return result.results.some(rows => rows.rows.length > 0);
 }
 
-/**
- * Members whose ID is a network account rejoin it; on an added site the others get site
- * accounts without passwords, set with Forgot password. Network members from before the
- * import that the export does not have stay members, unless their email is now taken.
- */
-/** The accounts that are this site's own: an added site's site accounts, or on the main site any account. */
 async function ownAccounts(host: CmsHost): Promise<number> {
     return host.people.ownCount ? host.people.ownCount() : host.people.count();
 }
 
-/** With accounts kept by the application: the imported users become people of this site, and the members from before stay. */
 async function adoptPeople(host: CmsHost, before: readonly { id: string; roles: readonly string[] }[]): Promise<SiteImportReport['members']> {
     const counts = { ...(await host.people.adopt?.() ?? { network: 0, site: 0, pending: 0 }) };
     for (const member of before) {
@@ -282,21 +234,15 @@ interface ExportHeader {
     readonly site: SiteImportReport['site'];
 }
 
-/**
- * Reads an export as a stream: the header up to `tables`, then each table's name, model and
- * columns, then its rows one at a time. Each row is parsed on its own, so memory holds one row.
- */
 class ExportReader {
     readonly #chunks: AsyncIterator<Uint8Array | string>;
     readonly #decoder = new TextDecoder();
     #text = '';
     #at = 0;
     #done = false;
-    /** In a table's rows, between rows. */
     #inRows = false;
     #firstRow = true;
     #firstTable = true;
-    /** The length of the last row's text, for batching writes. */
     lastSize = 0;
 
     constructor(source: ReadableStream<Uint8Array> | AsyncIterable<Uint8Array | string>) {
@@ -304,7 +250,6 @@ class ExportReader {
         this.#chunks = iterable[Symbol.asyncIterator]();
     }
 
-    /** The document's fields before `tables`; the writer puts `tables` last. */
     async header(): Promise<ExportHeader> {
         await this.#expect('{');
         const fields: { [key: string]: unknown } = {};
@@ -321,7 +266,6 @@ class ExportReader {
         return { format: fields.format, version: fields.version, exportedAt: String(fields.exportedAt ?? ''), site: { id: String(site?.id ?? ''), name: String(site?.name ?? ''), host: site?.host ?? null } };
     }
 
-    /** The next table's description, or null after the last one. Its rows must be read first. */
     async table(): Promise<{ name: string; model: string; columns: string[] | null } | null> {
         if (this.#inRows) throw new Error('Read the rows of the table before the next one.');
         if (await this.#peek() === ']') { this.#at++; return null; }
@@ -343,7 +287,6 @@ class ExportReader {
         return { name: fields.name, model: fields.model, columns: Array.isArray(fields.columns) ? fields.columns.map(String) : null };
     }
 
-    /** The table's next row, or undefined after its last. */
     async row(): Promise<unknown> {
         if (!this.#inRows) return undefined;
         if (await this.#peek() === ']') {
@@ -357,13 +300,11 @@ class ExportReader {
         return this.#value();
     }
 
-    /** The end of the document. */
     async end(): Promise<void> {
         await this.#expect('}');
         if (await this.#peek() !== null) throw new CmsError('CMS_VALIDATION', 'The export has text after its end.');
     }
 
-    /** The next character after whitespace, or null at the end of the stream. */
     async #peek(): Promise<string | null> {
         for (;;) {
             while (this.#at < this.#text.length) {
@@ -381,7 +322,6 @@ class ExportReader {
         this.#at++;
     }
 
-    /** One whole JSON value, parsed. */
     async #value(): Promise<unknown> {
         const first = await this.#peek();
         if (first === null) throw truncated('a value');
@@ -392,7 +332,7 @@ class ExportReader {
         const literal = first !== '{' && first !== '[' && first !== '"';
         for (;;) {
             if (index >= this.#text.length) {
-                // Reading more drops the text before this value, which starts at 0 after.
+                // Reading more drops the text before this value, so the value then starts at 0.
                 const start = this.#at;
                 const more = await this.#more();
                 index -= start;
@@ -419,7 +359,6 @@ class ExportReader {
         catch { throw new CmsError('CMS_VALIDATION', 'The export is not valid JSON.'); }
     }
 
-    /** Read the next chunk, dropping text already read. False at the end of the stream. */
     async #more(): Promise<boolean> {
         this.#text = this.#text.slice(this.#at);
         this.#at = 0;
@@ -449,7 +388,6 @@ async function* readStream(stream: ReadableStream<Uint8Array>): AsyncGenerator<U
 
 const truncated = (wanted: string) => new CmsError('CMS_VALIDATION', `The export ends early: expected ${wanted}. Download it again.`);
 
-/** Every member of the site, a page at a time by ID, so no page limit or offset cap stops it. */
 async function allUsers(host: CmsHost): Promise<CmsUser[]> {
     const users: CmsUser[] = [];
     for (let after: string | null = null; ;) {

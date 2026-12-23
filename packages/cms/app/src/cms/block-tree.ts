@@ -1,11 +1,3 @@
-/**
- * The block tree editor shared by the entry editor and Appearance → Widgets: blocks as nested,
- * collapsible sections with their type's icon, dragged by a handle (the tree previews the drop
- * with a ghost of the block in its new place, opening the container it would land in; sideways
- * changes the container; the page scrolls near the window's edges), moved with the arrow keys
- * or buttons, hidden per device, with an inserter at every level offering what fits there.
- * Client-safe. The screen renders each field's control, since it owns media choosing.
- */
 import { Client, ClientState, Component, Cossack, getTabbable } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { AlertDialog, Badge, DropdownMenu, Icon } from '@cossackframework/ui';
@@ -22,68 +14,40 @@ import { presenceChip, presenceOutline, type Someone } from './collab/presence';
 import { noteMarker } from './notes-rail';
 
 export type BlockTreeProps = {
-    /** Page-unique prefix for control IDs. */
     id: string;
     blocks: EditorBlock[];
-    /** Every block type, for labels and nesting rules. */
     options: BlockOption[];
-    /** Types the field allows at the top level; empty for all. */
     allowed: string[];
-    /** The field holds a form: input blocks are offered. */
     form?: boolean;
-    /** The blocks are a field group: field blocks and layout blocks are offered, and every block opens in the panel. */
     fieldGroup?: boolean;
     onChange(blocks: EditorBlock[]): void;
-    /** A field's control; the screen's own, so media choosing lands in the right block. */
     control(field: EditorField, value: unknown, change: (value: unknown) => void, block: EditorBlock, id: string): TemplateResult | null;
-    /**
-     * Opens a block in the screen's panel from its Edit button; the tree shows a summary. Rich
-     * text fields are edited in place. In a form every block has the button, for its condition.
-     */
     onEdit?(id: string): void;
-    /** A collection template's lock: `insert` keeps the blocks (no adding or removing), `all` keeps their order too. */
     lock?: 'all' | 'insert';
-    /** Offer saved patterns beside the top-level inserter. */
     onPatterns?(): void;
     previews?: Record<string, MediaPreview>;
-    /**
-     * The field's validation message. The tree opens to the block it names (`block <id>.<field> …`),
-     * flashes it, scrolls it into view and shows the message under it with the block's name.
-     */
     error?: string;
-    /** Blocks that stay where they are: no dragging, moving or removing, and no move puts another block in their place. An editor layout's Edit tab, say. */
     pinned?: string[];
-    /** Containers start open rather than collapsed, for a tree that is read as a whole, such as an editor layout. */
     expanded?: boolean;
-    /** Offer the per-device hide toggles. Default true; an editor layout has no devices to hide on. */
     devices?: boolean;
-    /** The summary beside a block's name, in place of its first text; undefined falls back to it. */
     summary?(block: EditorBlock, option: BlockOption | undefined): string | undefined;
-    /** Who else is in each block, by block ID: the block is outlined in their color and named after its title. */
     editing?: Record<string, readonly Someone[]>;
-    /** A drag started (the block's ID) or ended (null), for the others' presence. */
     onDrag?(id: string | null): void;
-    /** Open notes on each block, by block ID, shown as a marker in its header that opens them. */
     notes?: Record<string, number>;
-    /** Start a note on a block, from its header's button. */
     onNote?(id: string): void;
-    /** Show a block's notes, from its marker. */
     onNotes?(id: string): void;
 };
 
-/** Devices the hide toggles stand for, with their icons. */
 export const BREAKPOINT_DEVICES: { readonly [key in Breakpoint]: { label: string; icon: string } } = {
     sm: { label: 'phones', icon: 'smartphone' }, md: { label: 'tablets', icon: 'tablet' }, lg: { label: 'desktops', icon: 'monitor' },
 };
 
-/** Types the inserter offers inside `parent` (null at the top level), by the types' nesting rules. A repeater (an input that holds blocks) goes one level deep. */
 export function offeredIn(options: readonly BlockOption[], parent: BlockOption | null, allowed: readonly string[] = [], form = false, fieldGroup = false): BlockOption[] {
     return options.filter(option => option.name !== 'core/pattern' && (form || !option.input) && !(parent?.input && option.input && option.children) && (fieldGroup ? !!option.field || option.common || FIELD_GROUP_LAYOUT.has(option.name) : !option.field) && (parent
         ? !!parent.children && (!parent.children.allowed.length || parent.children.allowed.includes(option.name)) && (!option.parent.length || option.parent.includes(parent.name))
         : !option.parent.length && (!allowed.length || allowed.includes(option.name))));
 }
 
-/** The options as declarations, for the CMS's tree moves. */
 export function declarationsOf(options: readonly BlockOption[]): Map<string, BlockDeclaration> {
     return new Map(options.map(option => [option.name, {
         name: option.name, label: option.label, fields: {},
@@ -92,41 +56,31 @@ export function declarationsOf(options: readonly BlockOption[]): Map<string, Blo
     }]));
 }
 
-/** A block's first text, for summaries. */
 export function blockSummary(block: EditorBlock, previews: Record<string, MediaPreview> = {}, option?: BlockOption): string {
     const shown = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '' && !previews[value];
-    // The block's body field first, then its fields in their declared order: a patch from the room may reorder the data's keys.
+    // Collaboration patches can reorder the keys of `data`, so use the declared field order.
     const names = [...(option?.body ? [option.body] : []), ...(option?.fields.map(field => field.name) ?? []), ...Object.keys(block.data)];
     const text = names.map(name => block.data[name]).find(shown);
     return text ? text.replace(/[*_#>`]/g, '').slice(0, 120) : '';
 }
 
-/** The border color of a nested list: deeper levels are stronger. */
 export function levelBorder(depth: number): string {
     return `border-color: color-mix(in oklab, var(--primary) ${Math.min(15 + depth * 20, 95)}%, var(--border))`;
 }
 
-/** Field kinds short enough to share a row. */
 const SHORT_KINDS = new Set(['enum', 'integer', 'number', 'boolean', 'datetime']);
 
 const GRIP = html`<svg aria-hidden="true" viewBox="0 0 10 16" class="h-4 w-2.5 fill-current"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="14" r="1.5"/><circle cx="8" cy="14" r="1.5"/></svg>`;
 
-/** A drag in progress: the block and the tree as it would be if dropped now. */
 interface Drag { id: string; blocks: EditorBlock[]; depth: number; moved: boolean }
 
-/** A tree's arrangement, for telling whether a move changed anything. */
 function treeShape(blocks: readonly EditorBlock[]): string {
     return placeBlocks(blocks).map(place => `${place.block._id}:${place.depth}`).join(' ');
 }
 
-/** How near the window's top or bottom edge a drag scrolls, in pixels; the nearer, the faster. */
 const SCROLL_EDGE = 56;
 
-/**
- * What a drag may scroll, nearest first: the ancestors that may scroll their content, then the
- * page. An ancestor that only hides sideways overflow computes as scrolling vertically too
- * without ever doing it, so the drag tries each in turn.
- */
+/** `overflow-x: hidden` makes `overflow-y` compute to `auto`, so an ancestor here may not scroll. */
 function scrollersOf(element: HTMLElement): Element[] {
     const scrollers: Element[] = [];
     for (let parent = element.parentElement; parent; parent = parent.parentElement) {
@@ -141,17 +95,14 @@ function scrollersOf(element: HTMLElement): Element[] {
 export class BlockTree extends Cossack {
     declare props: BlockTreeProps;
     @ClientState() private collapsed: Record<string, boolean> = {};
-    /** The block whose removal waits for confirmation. */
     @ClientState() private pendingRemove: string | null = null;
     @ClientState() private drag: Drag | null = null;
     private pointer: { id: number; x: number; y: number; depth: number } | null = null;
-    /** The window's listeners while a drag is on. Lists render by position, so the handle that started a drag may show another block, or leave the page, as the preview moves. */
+    /** The listeners are on the window because a re-render can remove the handle that started the drag. */
     private listeners: { move(event: PointerEvent): void; up(event: PointerEvent): void; cancel(): void; key(event: KeyboardEvent): void } | null = null;
-    /** Where the pointer last was during a drag, and what the drag scrolls near the window's edges. */
     private last: { x: number; y: number } | null = null;
     private scrollers: Element[] = [];
     private scrollFrame = 0;
-    /** Each block's header, measured while dragging. */
     private headers = new Map<string, HTMLElement>();
     private handles = new Map<string, HTMLElement>();
 
@@ -159,29 +110,20 @@ export class BlockTree extends Cossack {
         return this.props.options.find(option => option.name === type);
     }
 
-    /** The tree shown: the drop preview while dragging. */
     private get tree(): EditorBlock[] {
         return this.drag?.blocks ?? this.props.blocks;
     }
 
-    /** Whether a container nobody toggled starts collapsed. */
     private get startCollapsed(): boolean {
         return this.props.expanded !== true;
     }
 
-    /**
-     * Containers are collapsed until opened (unless the tree starts `expanded`); a new one, one a
-     * block just went into, one holding the block an error names, or one a dragged block would
-     * land in, is open.
-     */
     private isCollapsed(block: EditorBlock, option: BlockOption | undefined): boolean {
         return !!option?.children && (this.collapsed[block._id] ?? this.startCollapsed) && !this.errorPath.has(block._id) && !this.dropPath.has(block._id);
     }
 
-    /** The containers of the dragged block in the drop preview; computed per render. */
     private dropPath = new Set<string>();
 
-    /** The containers of a block, outermost first. */
     private ancestors(blocks: readonly EditorBlock[], id: string): string[] {
         const places = placeBlocks(blocks);
         const path: string[] = [];
@@ -189,11 +131,6 @@ export class BlockTree extends Cossack {
         return path;
     }
 
-    /**
-     * Whether a moved tree keeps to what the tree allows beyond the types' nesting rules: a block
-     * that comes to the top level is one of the `allowed` types, and the pinned blocks keep their
-     * place, so nothing moves above an Edit tab or below a sidebar that stays last.
-     */
     private fits(next: readonly EditorBlock[]): boolean {
         const pinned = this.props.pinned ?? [];
         const allowed = this.props.allowed;
@@ -204,12 +141,9 @@ export class BlockTree extends Cossack {
         return [...where(this.props.blocks)].every(([id, place]) => after.get(id) === place);
     }
 
-    /** The block the error names and its containers; computed per render. */
     private errorPath = new Set<string>();
-    /** The error the tree last scrolled to, so it scrolls once per message. */
     private scrolledTo = '';
 
-    /** Scroll to the block a new error names, once the render that opened its containers has committed. */
     @Client()
     private revealError() {
         const error = this.props.error;
@@ -225,13 +159,11 @@ export class BlockTree extends Cossack {
         if (!block) return;
         this.collapsed = { ...this.collapsed, [block._id]: false };
         this.props.onChange(insertBlock(this.props.blocks, parent, block));
-        // A new block opens in the panel at once when it has settings there, as its Edit button would.
         const option = this.props.options.find(entry => entry.name === type);
         if (option && this.props.onEdit && (option.fields.some(field => field.kind !== 'richtext') || this.props.form || this.props.fieldGroup)) {
             const edit = this.props.onEdit;
             requestAnimationFrame(() => {
                 edit(block._id);
-                // Once the sheet is open, the cursor goes to the block's first field.
                 setTimeout(() => {
                     const dialog = document.querySelector<HTMLElement>('dialog[open]');
                     if (dialog) getTabbable(dialog).find(element => element.matches('input:not([type="checkbox"]), textarea, select, [contenteditable="true"]'))?.focus();
@@ -256,7 +188,6 @@ export class BlockTree extends Cossack {
         this.props.onChange(removeBlock(this.props.blocks, id));
     }
 
-    /** A copy of the block (nested blocks included, every ID fresh) right after it. */
     @Client()
     private duplicate(id: string, parent: string | null, index: number) {
         const block = placeBlocks(this.props.blocks).find(place => place.block._id === id)?.block;
@@ -269,10 +200,6 @@ export class BlockTree extends Cossack {
         }
     }
 
-    /**
-     * The block's secondary actions behind one ⋮ button: where it shows (per device), where it
-     * sits (the four moves) and Duplicate. Edit, Note and Remove stay as buttons of their own.
-     */
     private moreMenu(block: EditorBlock, label: string, prefix: string, can: { devices: boolean; hide: readonly Breakpoint[]; up: boolean; down: boolean; out: boolean; into: string | undefined; duplicate: boolean; parent: string | null; index: number }): TemplateResult {
         const item = (name: string, text: string, run: () => void, enabled: boolean, options: { checked?: boolean } = {}) => html`<button type="button" role="menuitem" tabindex="-1" ?disabled=${!enabled} aria-label=${`${text} ${label}`}
             aria-pressed=${options.checked === undefined ? undefined : options.checked ? 'true' : 'false'}
@@ -310,7 +237,6 @@ export class BlockTree extends Cossack {
 
     @Client()
     private toggleCollapsed(id: string) {
-        // An untoggled container is as the tree starts it, so the first click turns that over.
         this.collapsed = { ...this.collapsed, [id]: !(this.collapsed[id] ?? this.startCollapsed) };
     }
 
@@ -319,12 +245,9 @@ export class BlockTree extends Cossack {
         this.collapsed = Object.fromEntries(this.containers().map(block => [block._id, collapsed]));
     }
 
-    /** The blocks that can hold others, so can collapse. */
     private containers(): EditorBlock[] {
         return placeBlocks(this.props.blocks).map(place => place.block).filter(block => !!this.option(block.type)?.children);
     }
-
-    // --- Dragging: the tree previews the drop; the block is a ghost in its new place ---------
 
     @Client()
     private startDrag(event: PointerEvent, id: string) {
@@ -336,13 +259,12 @@ export class BlockTree extends Cossack {
         this.drag = { id, blocks: this.props.blocks, depth, moved: false };
         this.props.onDrag?.(id);
         this.listen();
-        // After `listen`, which clears what an earlier drag left.
+        // Set this after `listen`, which clears it.
         this.last = { x: event.clientX, y: event.clientY };
         this.scrollers = scrollersOf(event.currentTarget as HTMLElement);
         this.autoScroll();
     }
 
-    /** Follow the drag from the window, whichever element is under the pointer; Escape cancels it wherever the focus is. */
     @Client()
     private listen() {
         this.unlisten();
@@ -370,7 +292,6 @@ export class BlockTree extends Cossack {
         this.listeners = null;
     }
 
-    /** While a drag is on, a pointer near the window's top or bottom scrolls the page, and the preview follows what comes under it. */
     @Client()
     private autoScroll() {
         cancelAnimationFrame(this.scrollFrame);
@@ -379,7 +300,6 @@ export class BlockTree extends Cossack {
             if (!this.drag || !last) return;
             const bottom = window.innerHeight - SCROLL_EDGE;
             const speed = Math.round(last.y < SCROLL_EDGE ? -(SCROLL_EDGE - last.y) / 3 : last.y > bottom ? (last.y - bottom) / 3 : 0);
-            // The nearest that moves scrolls; the preview follows what comes under the pointer.
             const scrolled = speed !== 0 && this.scrollers.some(scroller => {
                 const before = scroller.scrollTop;
                 scroller.scrollTop = before + speed;
@@ -398,7 +318,6 @@ export class BlockTree extends Cossack {
         this.dragTo(event.clientX, event.clientY);
     }
 
-    /** The preview for the pointer at (x, y): the row under it decides the drop. */
     @Client()
     private dragTo(x: number, y: number) {
         const pointer = this.pointer;
@@ -408,7 +327,6 @@ export class BlockTree extends Cossack {
         const original = placeBlocks(this.props.blocks);
         const from = original.findIndex(place => place.block._id === drag.id);
         const moving = new Set(placeBlocks([original[from]!.block]).map(place => place.block._id));
-        // The rows that stay, in the order they show now; the one under the pointer decides the drop.
         const rest = placeBlocks(drag.blocks).filter(place => !moving.has(place.block._id));
         const depth = Math.min(Math.max(pointer.depth + Math.round((x - pointer.x) / 24), 0), BLOCK_LIMITS.depth - 1);
         let to: number | null = null;
@@ -420,7 +338,6 @@ export class BlockTree extends Cossack {
         }
         if (to === null) { if (!drag.moved) this.drag = { ...drag, moved: true }; return; }
         const reordered = reorderBlocks(this.props.blocks, from, to, depth, declarationsOf(this.props.options));
-        // A drop the tree does not allow previews as the block where it started.
         const next = this.fits(reordered) ? reordered : [...this.props.blocks];
         if (treeShape(next) !== treeShape(drag.blocks) || !drag.moved) this.drag = { ...drag, blocks: next, depth, moved: true };
     }
@@ -434,7 +351,6 @@ export class BlockTree extends Cossack {
         this.drag = null;
         this.props.onDrag?.(null);
         if (drag?.moved && treeShape(drag.blocks) !== treeShape(this.props.blocks)) {
-            // The container the block landed in stays open.
             const opened = this.ancestors(drag.blocks, drag.id);
             if (opened.length) this.collapsed = { ...this.collapsed, ...Object.fromEntries(opened.map(id => [id, false])) };
             this.props.onChange(drag.blocks);
@@ -460,9 +376,6 @@ export class BlockTree extends Cossack {
         this.shift(id, move);
     }
 
-    // --- Rendering ----------------------------------------------------------------------------
-
-    /** The block's fields: short ones share a row, long ones take the width. */
     private fields(block: EditorBlock, option: BlockOption, only?: readonly EditorField[]): TemplateResult {
         const runs: EditorField[][] = [];
         for (const field of only ?? option.fields) {
@@ -494,13 +407,10 @@ export class BlockTree extends Cossack {
         const pinned = this.props.pinned?.includes(block._id) === true;
         const locked = this.props.lock === 'all' || pinned;
         const canGoIn = !ghost && !locked && !!above && !!this.option(above.type)?.children && shiftBlock(this.props.blocks, block._id, 'in', declarationsOf(this.props.options)) !== this.props.blocks;
-        // The message names this block (or one of its fields): shown here in words, and the block flashes.
         const target = blockErrorTarget(this.props.error);
         const error = target?.id === block._id ? describeBlockError(this.props.error!, this.props.blocks, this.props.options) : '';
         const summary = this.props.summary?.(block, option) ?? (option?.field ? (typeof block.data.description === 'string' ? block.data.description : '') : blockSummary(block, this.props.previews, option));
         const prefix = `${this.props.id}-${block._id}`;
-        // Rich text is written in place, whichever way the block's other settings are edited; its
-        // toolbar names it, so it has no label of its own above the block's header.
         const inlineFields = option?.fields.filter(field => field.kind === 'richtext') ?? [];
         const data = option?.category === 'data';
         const here = this.props.editing?.[block._id] ?? [];

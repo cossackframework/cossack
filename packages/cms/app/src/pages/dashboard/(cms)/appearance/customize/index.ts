@@ -6,14 +6,8 @@ import { requireAny } from '#app/cms/guards';
 import { findSettingsMedia, settingControl, settingInput, settingRows, type SettingRow, type SettingValues } from '#app/cms/settings-form';
 import { linkButton, notice, pageHeader } from '#app/cms/ui';
 
-/** A palette color or a gradient as the screen edits it: the theme's value, and the site's when changed. */
 interface ColorRow { slug: string; name: string; value: string; themeValue: string }
 
-/**
- * The active theme's options, such as its accent color; its palette and gradients, which
- * blocks' Style tabs pick from, with the site's own; and the site's Additional CSS. Options
- * save as settings named after the theme; the preset changes and the CSS as Appearance settings.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageAppearance)] })
 export default class CustomizePage extends Cossack {
     @State() theme = { name: '', label: '' };
@@ -29,7 +23,6 @@ export default class CustomizePage extends Cossack {
     @State() mediaEnabled = false;
     @State() mediaUpload = false;
     private mediaEpoch = 0;
-    /** What the last publish did. */
     @State() message = '';
 
     head(): HeadValue {
@@ -66,7 +59,6 @@ export default class CustomizePage extends Cossack {
         this.customGradients = this.customGradients.map((gradient, at) => at === index ? { ...gradient, ...patch } : gradient);
     }
 
-    /** A new gradient of the site's own, named once like a custom color. */
     @Client()
     addCustomGradient() {
         const taken = new Set([...this.gradients, ...this.customGradients].map(gradient => gradient.slug));
@@ -95,7 +87,6 @@ export default class CustomizePage extends Cossack {
         this.custom = this.custom.map((color, at) => at === index ? { ...color, ...patch } : color);
     }
 
-    /** A new custom color: its slug comes from its name once, so blocks using it keep it when it is renamed. */
     @Client()
     addCustom() {
         const taken = new Set([...this.colors, ...this.custom].map(color => color.slug));
@@ -131,7 +122,6 @@ export default class CustomizePage extends Cossack {
         const cms = this.c.get('cms');
         const theme = cms.themes().find(entry => entry.name === this.theme.name);
         if (!theme) { this.error = __('No theme is active.'); return; }
-        // The palette and the gradients: only values that differ from the theme's are kept, so a theme update reaches untouched ones.
         const themePresets = resolvePresets(theme.presets);
         const changes = (kind: 'colors' | 'gradients', list: { slug: string; value: string }[]) => Object.fromEntries(list.filter(entry => {
             const original = themePresets[kind].find(preset => preset.slug === entry.slug);
@@ -174,7 +164,6 @@ export default class CustomizePage extends Cossack {
 
     private colorRow(color: Preset & { themeValue?: string }, change: (patch: Partial<Preset>) => void, remove?: () => void): TemplateResult {
         const changed = color.themeValue !== undefined && color.value !== color.themeValue;
-        // One row whatever the width: the name and the value shrink, the picker and the buttons do not.
         return html`<li class="flex items-center gap-2" data-color=${color.slug}>
             <span class="shrink-0">${component(ColorPicker, { value: color.value, label: `${color.name} ${__('picker')}`, onChange: (value: string) => change({ value }) })}</span>
             ${remove ? component(Input, { type: 'text', class: 'min-w-0', maxlength: 40, '.value': color.name, 'aria-label': __('Name'), '@input': (event: Event) => change({ name: (event.target as HTMLInputElement).value }) })
@@ -185,7 +174,6 @@ export default class CustomizePage extends Cossack {
         </li>`;
     }
 
-    /** A gradient: its swatch, its name (editable for the site's own), its CSS value, and Reset or Remove. */
     private gradientRow(gradient: Preset & { themeValue?: string }, change: (patch: Partial<Preset>) => void, remove?: () => void): TemplateResult {
         const changed = gradient.themeValue !== undefined && gradient.value !== gradient.themeValue;
         return html`<li class="flex items-center gap-2" data-gradient=${gradient.slug}>

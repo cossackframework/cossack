@@ -2,16 +2,9 @@ import type { Context } from 'hono';
 import { isCmsError } from '@cossackframework/cms';
 import { cappedRequest } from '#app/cms/content-api';
 
-/** Stripe's events are a few kilobytes; anything far larger is not one. */
 const WEBHOOK_MAX_BYTES = 1024 * 1024;
 
-/**
- * The payments provider's webhook: `POST /api/cms/payments/webhook`, signed by the provider
- * (Stripe's `Stripe-Signature`). A known event is queued for plugins as `cms.payment.event`;
- * an unknown type answers 200 and is dropped; a bad signature answers 400. Without a provider
- * it answers 404; when the provider could not look up what the event belongs to, 503, so the
- * provider sends it again.
- */
+/** The 503 answer makes the provider send the event again. */
 export const POST = async (c: Context) => {
     const cms = c.get('cms');
     if (!cms.payments) return c.json({ error: 'The application has no payments provider.', code: 'CMS_UNAVAILABLE' }, 404);

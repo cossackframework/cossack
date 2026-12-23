@@ -6,7 +6,6 @@ import {
 
 const fieldBlock = (id: string, kind: string, name: string): Block => ({ _id: id, type: `field/${kind}`, data: { name, label: name } });
 
-/** Products: content, a featured image, categories, a Pricing group in the main column and a Stock group in the sidebar. */
 const products: CollectionDefinition = {
     name: 'products', label: 'Products', singular: 'Product', path: 'shop', hierarchical: true, comments: true, taxonomies: ['categories'],
     features: { content: true, excerpt: true, featuredImage: true },
@@ -112,7 +111,6 @@ describe('editor layout validation', () => {
         expect(editorTabId('Prix & Délais')).toBe('prix-delais');
         expect(editorTabId('Inventory', ['inventory'])).toBe('inventory-2');
         expect(editorTabId('Inventory', ['inventory', 'inventory-2'])).toBe('inventory-3');
-        // The editor's own: its JSON view, and the sidebar row of the layout editor.
         expect(editorTabId('JSON')).toBe('json-2');
         expect(editorTabId('Sidebar')).toBe('sidebar-2');
         expect(editorTabId('!!!')).toBe('tab');
@@ -123,7 +121,6 @@ describe('editor layout validation', () => {
             'Tab json: the ID json is the editor\'s own.',
             'Tab Big_Tab: an ID is lowercase letters, digits and single hyphens, at most 40 characters, for the address (?tab=).',
         ]);
-        // On screen a box is a meta box.
         expect(editorLayoutTypes().get('editor/box')!.label).toBe('Meta box');
     });
 
@@ -160,7 +157,6 @@ describe('resolving a layout', () => {
         };
         const resolved = resolveEditorLayout(stored, boxes);
         expect(resolved.tabs.map(tab => tab._id)).toEqual(['edit', 'pricing']);
-        // The gone group's box is dropped; the main boxes the layout does not name follow on the first tab.
         expect(layoutBoxes(resolved.tabs[0]!.children!).map(entry => entry.id)).toEqual(['field:content', 'field:excerpt', 'field:sku', 'seo']);
         expect(layoutBoxes(resolved.tabs[1]!.children!).map(entry => entry.id)).toEqual(['group:pricing', 'field:onSale']);
         expect(layoutBoxes(resolved.sidebar).map(entry => entry.id)).toEqual(['field:featuredImage', 'attributes', 'authors', 'languages', 'template', 'taxonomy:categories', 'group:stock', 'discussion', 'revisions']);
@@ -176,15 +172,12 @@ describe('resolving a layout', () => {
         expect(fresh.tabs.map(tab => tab._id)).toEqual(['edit', 'shop-shipping']);
         expect(fresh.added).toEqual({ 'shop-shipping': 'shop' });
         expect(layoutBoxes(fresh.tabs[1]!.children!).map(entry => entry.id)).toEqual(['group:shop-shipping']);
-        // The plugin places the stock group, so the default leaves it to the plugin's sidebar block, at the end.
         expect(layoutBoxes(fresh.sidebar).map(entry => entry.id)).toEqual(['attributes', 'authors', 'languages', 'template', 'taxonomy:categories', 'field:featuredImage', 'field:onSale', 'discussion', 'revisions', 'group:stock']);
         expect(layoutBoxes(fresh.tabs[0]!.children!).map(entry => entry.id)).not.toContain('group:shop-shipping');
-        // Once the administrator moved the plugin's tab, the stored one wins.
         const moved: EditorLayout = { tabs: [{ _id: 'edit', type: 'editor/tab', data: { label: 'Edit' }, children: [] }, { _id: 'shop-shipping', type: 'editor/tab', data: { label: 'Delivery' }, children: [boxBlock('group:shop-shipping'), boxBlock('group:pricing')] }], sidebar: [] };
         const kept = resolveEditorLayout(moved, withShop, additions);
         expect(kept.tabs[1]!.data.label).toBe('Delivery');
         expect(kept.added).toEqual({});
-        // An inactive plugin adds nothing; its group's box is then missing.
         const gone = resolveEditorLayout(moved, boxesOf(products, [pricing, stock]), []);
         expect(gone.missing).toEqual(['group:shop-shipping']);
         expect(layoutBoxes(gone.tabs[1]!.children!).map(entry => entry.id)).toEqual(['group:pricing']);

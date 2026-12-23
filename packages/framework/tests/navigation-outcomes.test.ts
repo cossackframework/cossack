@@ -29,8 +29,6 @@ vi.mock('@cossackframework/core', async importOriginal => {
 });
 const { Cossack } = await import('@cossackframework/core');
 
-// Keep real navigation/fetch/cache/history code, with a small component lifecycle
-// fixture so module and bootstrap delays can be controlled deterministically.
 class Component {
     scope: any;
     children: any;
@@ -161,6 +159,29 @@ describe('navigation completion behavior', () => {
         expect(await navigate('/slow')).toMatchObject({ outcome: 'completed' });
     });
 
+    it('returns to a cached page with the state and language the server sent', async () => {
+        document.documentElement.lang = 'en';
+        window.history.replaceState({}, '', '/start');
+        window.__INITIAL_STATE__ = { routePath: '/start', pathname: '/start', form: { name: 'server' } } as any;
+        (globalThis as any).__cossack_invalidatePageCache?.();
+        navigate = (await createClientApp({ container: '#app', AppComponent: App }))!.navigate;
+        const fetchMock = vi.fn(async () => new Response(`<html lang="fr"><script>window.__INITIAL_STATE__ = ${JSON.stringify({
+            routePath: '/fast', pathname: '/fast', form: { name: 'server' } })}</script></html>`));
+        vi.stubGlobal('fetch', fetchMock);
+        const edit = () => { (window.__INITIAL_STATE__ as any).form.name = 'unsaved'; };
+        const name = () => (window.__INITIAL_STATE__ as any).form.name;
+        edit();
+        await navigate('/fast');
+        expect(document.documentElement.lang).toBe('fr');
+        edit();
+        await navigate('/start');
+        expect(name()).toBe('server');
+        expect(document.documentElement.lang).toBe('en');
+        await navigate('/fast');
+        expect(name()).toBe('server');
+        expect(fetchMock).toHaveBeenCalledOnce();
+        document.documentElement.removeAttribute('lang');
+    });
     it('seeds navigation ownership on an HTTP browser without crypto.randomUUID', async () => {
         const browserCrypto = globalThis.crypto;
         vi.stubGlobal('crypto', { getRandomValues: browserCrypto.getRandomValues.bind(browserCrypto) });

@@ -121,7 +121,6 @@ export function finalizeMetadata(
       throw new MetadataError(`${item.modelName} requires at least one primary column.`);
     }
     if (document) {
-      // A document's identity is its record `id`: one field, which RomeDB fills in when it is left out.
       const primary = primaryColumns[0];
       if (primaryColumns.length !== 1 || primary?.columnName !== "id") {
         throw new MetadataError(`${item.modelName} is a document entity: it needs exactly one primary column, stored as "id".`);
@@ -130,7 +129,6 @@ export function finalizeMetadata(
         throw new MetadataError(`${item.modelName}.${primary.propertyName}: a document entity's id is a key or a generated uuid, not a counter.`);
       }
     }
-    /** Columns that hold a record link, by physical name, with the document table they point at. */
     const recordTables = new Map<string, string>();
     if (document && primaryColumns[0]) recordTables.set(primaryColumns[0].columnName, item.tableName);
     if (primaryColumns.length > 1 && primaryColumns.some((column) => column.generated)) {
@@ -174,7 +172,7 @@ export function finalizeMetadata(
       if (inverse) {
         const inverseDraft = targetDraft.relations.find(relation => relation.propertyName === inverse)!;
         let inverseTarget: EntityTarget | undefined;
-        try { inverseTarget = inverseDraft.target(); } catch { /* Report both authored endpoints below. */ }
+        try { inverseTarget = inverseDraft.target(); } catch { }
         const expectedInverse = { "one-to-one": "one-to-one", "many-to-one": "one-to-many", "one-to-many": "many-to-one", "many-to-many": "many-to-many" } as const;
         if (inverseDraft.kind !== expectedInverse[draft.kind]) throw new MetadataError(`${item.modelName}.${draft.propertyName} (${draft.kind}) has incompatible inverse ${targetItem.modelName}.${inverse} (${inverseDraft.kind}).`);
         if (inverseTarget !== target) throw new MetadataError(`${item.modelName}.${draft.propertyName} inverse ${targetItem.modelName}.${inverse} does not target ${item.modelName}.`);
@@ -241,7 +239,6 @@ export function finalizeMetadata(
 
     for (const relation of relations) {
       if (!relation.owner || !relation.physical || !relation.joinColumn || relation.kind === "many-to-many") continue;
-      // Between two document entities the join column is a record link to the target's id.
       const targetInfo = preliminary.get(relation.target);
       const targetPrimaryProperty = targetInfo?.draft.columns.find((column) => column.options.primary)?.propertyName;
       if (document && relation.targetModel === "document" && targetInfo && relation.referencedProperty === targetPrimaryProperty) {
@@ -268,7 +265,6 @@ export function finalizeMetadata(
       }
       const propertyName = `${relation.propertyName}${(relation.referencedProperty ?? "id")
         .replace(/^./, (value) => value.toUpperCase())}`;
-      // The join column holds the referenced value, so it keeps that column's size.
       const targetOptions = targetDraft?.options;
       const shadow: ColumnMetadata = Object.freeze({
         propertyName,
@@ -306,7 +302,6 @@ export function finalizeMetadata(
     const indexes = item.draft.indexes.map((index, indexNumber) => {
       if (index.properties.length === 0) throw new MetadataError(`Index ${indexNumber} on ${item.modelName} has no columns.`);
       const physical = index.properties.map((property) => {
-        // A document entity may index a field inside a json column: "profile.city".
         const [head, ...path] = document ? property.split(".") : [property];
         const column = columns.find((candidate) => candidate.propertyName === head);
         if (!column) throw new MetadataError(`Index on ${item.modelName} references missing property "${property}".`);
@@ -320,7 +315,6 @@ export function finalizeMetadata(
     });
 
     if (document) {
-      // A document table has no column constraints: a unique column is a unique index.
       for (const column of columns) {
         if (!column.unique || column.primary) continue;
         if (indexes.some((index) => index.unique && index.columns.length === 1 && index.columns[0] === column.columnName)) continue;

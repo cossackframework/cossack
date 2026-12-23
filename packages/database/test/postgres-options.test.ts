@@ -1,5 +1,4 @@
-// node-postgres parses DATE and TIMESTAMP (without time zone) as local time.
-// Run in UTC+7 so a local-time parse is off by 7 hours.
+// UTC+7 shows timestamps that are parsed as local time.
 const previousTimeZone = process.env.TZ;
 process.env.TZ = "Asia/Bangkok";
 
@@ -31,9 +30,7 @@ describe("node-postgres type parsing", () => {
       expect((types.getTypeParser(1082, "text")("2026-01-02") as Date).toISOString()).toBe("2026-01-02T00:00:00.000Z");
       expect((types.getTypeParser(1114, "text")("2026-01-02 03:04:05.006") as Date).toISOString()).toBe("2026-01-02T03:04:05.006Z");
       expect((types.getTypeParser(1114, "text")("2026-01-02 03:04:05") as Date).toISOString()).toBe("2026-01-02T03:04:05.000Z");
-      // Values outside the plain form keep the node-postgres behaviour.
       expect(types.getTypeParser(1082, "text")("infinity")).toBe(Infinity);
-      // Other types are untouched: timestamptz carries its own offset.
       expect((types.getTypeParser(1184, "text")("2026-01-02 10:04:05+07") as Date).toISOString()).toBe("2026-01-02T03:04:05.000Z");
       expect(types.getTypeParser(23, "text")("42")).toBe(42);
     } finally {

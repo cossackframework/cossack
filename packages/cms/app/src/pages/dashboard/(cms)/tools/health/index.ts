@@ -15,11 +15,6 @@ interface Finding { id: string; tone: 'ok' | 'warn' | 'info'; title: string; det
 const KINDS = ['entry', 'archive', 'home', 'term', 'author', 'search', 'markdown', 'llms', 'sitemap', 'robots', 'feed', 'not-found'] as const;
 const GROUP_LABELS: Record<string, string> = Object.fromEntries(CRAWLER_GROUPS.map(group => [group.id, group.label]));
 
-/**
- * How the site stands with search and answer engines: what crawlers fetched in the last two
- * weeks, which paths visitors miss, and content that is not ready (no summary, hidden entries
- * that are linked, authors without a profile), with the settings that matter.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSettings, PERMISSIONS.manageRedirects)] })
 export default class HealthPage extends Cossack {
     @State() visits: CrawlerVisits[] = [];
@@ -27,9 +22,7 @@ export default class HealthPage extends Cossack {
     @State() findings: Finding[] = [];
     @State() days = 14;
     @State() error = '';
-    /** What the last dismissal did, shown with the missing pages. */
     @State() message = '';
-    /** The site search index: entries it holds, and whether a rebuild runs. */
     @State() search: { entries: number; rebuilding: boolean } = { entries: 0, rebuilding: false };
     @State() canRebuild = false;
     @State() searchMessage = '';
@@ -57,14 +50,13 @@ export default class HealthPage extends Cossack {
         }
     }
 
-    /** Content and settings findings, worst first. */
     private async inspect(): Promise<Finding[]> {
         const cms = this.c.get('cms');
         const settings = await cms.settings.all();
         const findings: Finding[] = [];
         const origin = siteOrigin(this.c);
         if (settings['reading.discourageSearchEngines']) findings.push({ id: 'hidden', tone: 'warn', title: __('The site is hidden from search engines'), detail: __('Settings → Reading asks every engine to stay away; nothing below matters until that is off.'), href: settingsSectionHref('reading') });
-        // In development the mail is kept and printed without a sender: say what a deployment would lack.
+        // Development keeps the mail without a sender, so report what a deployment lacks.
         if (mailKeptOnly(cms)) findings.push({ id: 'mail', tone: 'warn', title: __('No email sender'), detail: __('Emails are kept for development only (GET /api/cms/dev/mail and the terminal) and reach nobody. Bind EMAIL (Cloudflare Email Service), or set SMTP_HOST, SMTP_USER and SMTP_PASS on Node, and MAIL_FROM for the sender.') });
         else if (!cms.mail) findings.push({ id: 'mail', tone: 'warn', title: __('No email sender'), detail: __('Password resets, form notifications, comment and note emails are not sent. Bind EMAIL (Cloudflare Email Service), or set SMTP_HOST, SMTP_USER and SMTP_PASS on Node, and MAIL_FROM for the sender.') });
         else if (cms.mailFrom === 'no-reply@example.com') findings.push({ id: 'mail-from', tone: 'info', title: __('MAIL_FROM is not set'), detail: __('Emails go out from no-reply@example.com, which receivers may refuse. Set MAIL_FROM to an address on a domain you send from.') });
@@ -115,7 +107,6 @@ export default class HealthPage extends Cossack {
         this.searchMessage = __('Rebuilding: the index fills in the background, a few hundred entries at a time.');
     }
 
-    /** Clear the search index and fill it again from the entries. */
     @Server()
     async rebuildSearch() {
         if (!hasPermission(this.c.get('principal'), PERMISSIONS.manageSettings)) throw new CmsError('CMS_FORBIDDEN', 'Rebuilding the search index needs the Manage settings permission.');

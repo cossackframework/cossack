@@ -1,11 +1,10 @@
-/** The comment list and form below an entry. */
 import { component, html, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
 import { Turnstile } from '@cossackframework/ui';
 import type { CommentFormView, CommentView, CommentsView } from '@cossackframework/cms';
 
 const INPUT = 'w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring';
 
-/** The comment form; `parent` makes it a reply. The hidden `website` field catches bots. */
+/** Bots fill in the hidden `website` field. */
 function commentForm(form: CommentFormView, parent: string | null): TemplateResult {
     if (form.requireSignIn) return html`<p class="text-sm text-muted-foreground"><a href=${form.signInUrl} class="text-primary hover:underline">${__('Log in')}</a> ${__('to post a comment.')}</p>`;
     const id = (name: string) => `comment-${parent ?? 'new'}-${name}`;

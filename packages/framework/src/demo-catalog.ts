@@ -67,6 +67,7 @@ const entries: readonly DemoCatalogEntry[] = [
   { label: 'Complex form', url: '/forms/complex-form', category: 'Forms & Validation' },
   { label: 'Validation', url: '/validation', category: 'Forms & Validation' },
   { label: 'Nested store validation', url: '/store-validation', category: 'Forms & Validation' },
+  { label: 'Streamed uploads', url: '/upload-demo', category: 'Forms & Validation' },
 
   { label: 'HTTP counter', url: '/counter-http', category: 'State & Data Flow' },
   { label: 'Optimistic counter', url: '/optimistic-counter', category: 'State & Data Flow' },

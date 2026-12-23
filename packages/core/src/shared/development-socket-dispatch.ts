@@ -5,7 +5,6 @@ export interface DevelopmentSocketDispatch {
     returned(result: DevelopmentSocketEvidence['result']): void;
     frame(type: DevelopmentSocketEvidence['frame']): string | undefined;
 }
-/** One message owns this recorder even while waiting behind another queued action. */
 export function beginDevelopmentSocketDispatch(callId: unknown, requestId: unknown): DevelopmentSocketDispatch | undefined {
     if (!import.meta.env?.DEV) return;
     const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;

@@ -1,43 +1,23 @@
 ---
 title: Installation
-description: Install Cossack ORM, configure TypeScript decorators, and create an ORM instance.
+description: Install Cossack ORM, configure decorators, and create an ORM instance.
 ---
 
 # Installation
 
-## Requirements
-
-Cossack ORM is ESM-only and targets:
-
-- Node.js 22 or newer
-- A current stable Bun release
-- Modern Cloudflare Workers compatibility dates
-- TypeScript with decorator metadata enabled
-
-Install the ORM and decorator metadata support:
+You need Node.js 22 or newer, Bun, or Cloudflare Workers. The package is ESM-only.
 
 ```sh
 pnpm add @cossackframework/database reflect-metadata
 ```
 
-Equivalent npm, Yarn, and Bun commands work as well.
-
-```sh
-npm install @cossackframework/database reflect-metadata
-yarn add @cossackframework/database reflect-metadata
-bun add @cossackframework/database reflect-metadata
-```
-
-Import `reflect-metadata` once before decorated models are evaluated:
+Import `reflect-metadata` one time, before your models:
 
 ```ts
 import "reflect-metadata";
 ```
 
 ## TypeScript configuration
-
-Cossack applications use legacy TypeScript decorators. Add these options to
-`tsconfig.json`:
 
 ```json
 {
@@ -52,33 +32,28 @@ Cossack applications use legacy TypeScript decorators. Add these options to
 }
 ```
 
-Because the package is ESM-only, set `"type": "module"` in `package.json` and
-use `.js` extensions in relative TypeScript imports when using `NodeNext`.
+Set `"type": "module"` in `package.json`. With `NodeNext`, use `.js` in relative imports.
 
 ## Choose a runtime adapter
 
-The root package does not eagerly bundle database drivers. Import the adapter
-for the runtime where the application executes:
+| Import | Adapters |
+| --- | --- |
+| `@cossackframework/database/node` | `nodeSQLite`, `betterSQLite`, `postgres`, `mysql`, `turso` |
+| `@cossackframework/database/bun` | `bun` for SQLite, PostgreSQL or MySQL |
+| `@cossackframework/database/cloudflare` | `d1`, `hyperdrivePostgres`, `hyperdriveMySQL` |
+| `@cossackframework/database/cloudflare-turso` | `turso` for Workers |
 
-| Runtime | Import | Available adapters |
-| --- | --- | --- |
-| Node.js | `@cossackframework/database/node` | `nodeSQLite`, `betterSQLite`, `postgres`, `mysql`, `turso` |
-| Bun | `@cossackframework/database/bun` | `bun` for SQLite, PostgreSQL, or MySQL |
-| Cloudflare Workers | `@cossackframework/database/cloudflare` | `d1`, `hyperdrivePostgres`, `hyperdriveMySQL`, `turso` |
-
-Some Node and Workers adapters require an optional peer driver:
+Some adapters need a driver. Install only the one that you use:
 
 ```sh
-# Install only what the application uses.
-pnpm add pg
-pnpm add mysql2
-pnpm add @tursodatabase/database   # embedded SQLite
-pnpm add @tursodatabase/serverless # remote Turso / edge runtimes
+pnpm add pg                        # PostgreSQL
+pnpm add mysql2                    # MySQL
+pnpm add @tursodatabase/database   # embedded Turso
+pnpm add @tursodatabase/serverless # remote Turso
 pnpm add better-sqlite3
 ```
 
-Node 22's built-in SQLite adapter, Cloudflare D1, and Bun's native SQL client do
-not require one of these packages.
+`nodeSQLite`, D1 and Bun need no driver.
 
 ## Create an ORM
 
@@ -93,14 +68,12 @@ export const orm = createORM({
 });
 ```
 
-Every relation target must appear in `entities`. Metadata is finalized when the
-ORM is created, so duplicate names, missing primary keys, unresolved relations,
-and ambiguous column types fail during startup rather than during the first
-query.
+Put every relation target in `entities`. `createORM()` throws for duplicate names,
+missing primary keys, unknown relations and unclear column types.
 
 ## Create `orm.config.ts`
 
-The CLI and Studio use one configuration file:
+The CLI and Studio read this file:
 
 ```ts
 import { defineConfig } from "@cossackframework/database";
@@ -117,22 +90,13 @@ export default defineConfig({
 });
 ```
 
-An adapter factory is recommended in configuration files. It delays opening the
-database until a command needs it.
-
-## Verify the setup
+Check the setup:
 
 ```sh
 cossack-orm schema check
 cossack-orm migration status
-cossack-orm seed list
 ```
 
-Pass a non-default configuration location with `--config`:
+For a configuration file in another place, add `--config ./config/orm.config.ts`.
 
-```sh
-cossack-orm schema check --config ./config/orm.config.ts
-```
-
-Next, define application data in [Models](./models.md) and choose the correct
-adapter details in [Runtimes](./runtimes.md).
+Next: [Models](./models.md) and [Runtimes](./runtimes.md).

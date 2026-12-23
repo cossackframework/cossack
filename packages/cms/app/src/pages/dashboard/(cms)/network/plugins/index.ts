@@ -14,11 +14,8 @@ interface NetworkPluginRow {
     description: string;
     logo: string | null;
     state: NetworkPluginState;
-    /** Asks for unrestricted access: a danger notice, and an approval of its own. */
     unrestricted: boolean;
-    /** What the manifest requests. */
     requests: string[];
-    /** Requested since a network admin approved it; only for a network-active plugin. */
     unapproved: string[];
     problem: string;
 }
@@ -29,11 +26,6 @@ const STATES: Record<NetworkPluginState, { label: string; variant: 'success' | '
     hidden: { label: 'Hidden', variant: 'outline' },
 };
 
-/**
- * Network → Plugins: one state per plugin for every site. Network active plugins run on every
- * site with the grants approved here; available ones are each site's choice; hidden ones are
- * not offered. Themes are under Network → Themes.
- */
 @Page({ transport: 'http', middlewares: [requireNetworkAdmin()] })
 export default class NetworkPlugins extends Cossack {
     @State() plugins: NetworkPluginRow[] = [];

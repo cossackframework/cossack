@@ -10,18 +10,15 @@ import { notice, pageHeader } from '#app/cms/ui';
 interface Row { id: string; name: string; slug: string; description: string; icon: string; depth: number; count: number }
 interface Draft { name: string; slug: string; parent: string; description: string; icon: string }
 
-/** Terms of one taxonomy, WordPress style: an add form beside the table of terms with their counts. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageTerms)] })
 export default class TermsPage extends Cossack {
     @State() taxonomy = { name: '', label: '', singular: '', hierarchical: false, path: '' as string | null };
     @State() rows: Row[] = [];
     @State() search = '';
     @State() draft: Draft = { name: '', slug: '', parent: '', description: '', icon: '' };
-    /** The slug follows the name until it is typed. */
     @State() slugTouched = false;
     @State() errors: Record<string, string> = {};
     @State() error = '';
-    /** What the last addition did. */
     @State() message = '';
     @State() pendingDelete: Row | null = null;
 
@@ -49,7 +46,6 @@ export default class TermsPage extends Cossack {
     @Client()
     setDraft(name: keyof Draft, value: string) {
         if (name === 'slug') this.slugTouched = value.trim() !== '';
-        // The slug is generated from the name, as WordPress does, until it is edited.
         this.draft = { ...this.draft, [name]: value, ...(name === 'name' && !this.slugTouched ? { slug: slugify(value) } : {}) };
     }
 
@@ -67,7 +63,6 @@ export default class TermsPage extends Cossack {
         this.error = '';
         try {
             const terms = this.c.get('cms').taxonomies;
-            // The taxonomy the URL names, not the client's state.
             await terms.create(terms.declaration(this.c.req.param('taxonomy') ?? '').name, { name: draft.name, slug: draft.slug, description: draft.description, parent: draft.parent || null, icon: draft.icon }, { principal: this.c.get('principal') });
             this.draft = { name: '', slug: '', parent: '', description: '', icon: '' };
             this.slugTouched = false;

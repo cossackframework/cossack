@@ -1,6 +1,6 @@
 import { sql, type Migration } from '@cossackframework/database';
 
-// `key` is a reserved word on MySQL, so it is written as an identifier.
+// `key` is a reserved word in MySQL.
 const up = [
   sql.fragment`
     CREATE TABLE cache_items (
@@ -15,7 +15,6 @@ const up = [
 
 export default {
   name: '0006_create_cache_table',
-  // Operations are authoritative for read-only plans and migration execution.
   operations: {
     up,
     down: [

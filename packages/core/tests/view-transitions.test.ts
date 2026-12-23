@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
-// tests/view-transitions.test.ts
 import 'reflect-metadata';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
-// Mock the environment to be client-side BEFORE anything else is imported
 vi.mock('../src/shared/environment', () => ({
   isServer: false,
 }));
 
-// Mock the renderer
 vi.mock('@cossackframework/renderer', () => {
     const render = vi.fn();
     const renderToString = vi.fn();
@@ -39,8 +36,6 @@ vi.mock('@cossackframework/renderer', () => {
     };
 });
 
-// Wrap the types detector so tests can force either engine; it delegates to
-// the real (cached) detection by default.
 vi.mock('../src/client/navigation', async (importOriginal) => {
   const mod = await importOriginal<typeof import('../src/client/navigation')>();
   return { ...mod, supportsViewTransitionTypes: vi.fn(mod.supportsViewTransitionTypes) };
@@ -58,12 +53,10 @@ describe('supportsViewTransitions', () => {
   });
 
   it('returns false when document.startViewTransition is undefined', () => {
-    // jsdom doesn't have startViewTransition, so this should be false by default
     expect(supportsViewTransitions()).toBe(false);
   });
 
   it('returns true when document.startViewTransition is a function', () => {
-    // Stub document with startViewTransition
     const doc = { ...(document as any) };
     doc.startViewTransition = vi.fn();
     vi.stubGlobal('document', doc);
@@ -83,8 +76,6 @@ describe('supportsViewTransitionTypes', () => {
   });
 
   it('returns false in environments lacking the VT-type selector', () => {
-    // jsdom does not implement view-transition-type, so the detector reports
-    // false here (the real feature ships in Chrome 125+).
     expect(supportsViewTransitionTypes()).toBe(false);
   });
 });
@@ -102,18 +93,12 @@ describe('Cossack.prototype.startViewTransition', () => {
   });
 
   it('calls the callback directly when supportsViewTransitions() is false', async () => {
-    // jsdom has no startViewTransition → supportsViewTransitions() is false
     const callback = vi.fn(() => 'result');
     const result = await component.startViewTransition(callback);
     expect(callback).toHaveBeenCalledTimes(1);
     expect(result).toBe('result');
   });
 
-  /**
-   * Helper: create a mock startViewTransition that simulates the real browser
-   * behavior — it invokes the update callback, waits for it to finish, then
-   * resolves transition.updateCallbackDone.
-   */
   function mockStartViewTransition() {
     const doc = { ...(document as any) };
     doc.startViewTransition = vi.fn((arg) => {
@@ -135,12 +120,10 @@ describe('Cossack.prototype.startViewTransition', () => {
     const callback = vi.fn(() => 'done');
     const result = await component.startViewTransition(callback);
 
-    // startViewTransition should have been called with a function (callback form, no types)
     expect(doc.startViewTransition).toHaveBeenCalledTimes(1);
     const arg = doc.startViewTransition.mock.calls[0][0];
     expect(typeof arg).toBe('function');
 
-    // The callback should have run inside the update
     expect(callback).toHaveBeenCalledTimes(1);
     expect(result).toBe('done');
   });
@@ -152,7 +135,6 @@ describe('Cossack.prototype.startViewTransition', () => {
     const callback = vi.fn(() => 42);
     const result = await component.startViewTransition(callback, ['nav-forward']);
 
-    // Should use the object form { update, types }
     expect(doc.startViewTransition).toHaveBeenCalledTimes(1);
     const arg = doc.startViewTransition.mock.calls[0][0];
     expect(typeof arg).toBe('object');
@@ -162,8 +144,7 @@ describe('Cossack.prototype.startViewTransition', () => {
   });
 
   it('falls back to the callback form (dropping types) on engines without types support', async () => {
-    // Chrome < 125 / Safari 18 accept only the callback form; passing an
-    // object there never runs the update.
+    // Chrome before 125 and Safari 18 accept only the callback form.
     const doc = { ...(document as any) };
     doc.startViewTransition = vi.fn((arg) => {
       const updateCallbackDone = Promise.resolve().then(() => {
@@ -190,7 +171,6 @@ describe('Cossack.prototype.startViewTransition', () => {
     await component.startViewTransition(() => {});
 
     const arg = doc.startViewTransition.mock.calls[0][0];
-    // No types → callback form (function, not object)
     expect(typeof arg).toBe('function');
   });
 
@@ -206,7 +186,6 @@ describe('Cossack.prototype.startViewTransition', () => {
     });
     vi.stubGlobal('document', doc);
 
-    // Spy on component.requestUpdate
     const requestUpdateSpy = vi.spyOn(component, 'requestUpdate').mockResolvedValue(true as any);
 
     await component.startViewTransition(() => {});
@@ -274,12 +253,9 @@ describe('Cossack.prototype.redirect with options on client', () => {
 
     component.redirect('/new-page', { types: ['nav-forward'] });
 
-    // redirect() delegates history.pushState to _onNavigate (the SPA entry);
-    // it must NOT push state itself (would double up history entries).
     expect(historySpy).not.toHaveBeenCalled();
     expect(onNavigateMock).toHaveBeenCalledTimes(1);
     expect(onNavigateMock.mock.calls[0][0]).toBe('/new-page');
-    // Second argument should be options with types
     const passedOptions = onNavigateMock.mock.calls[0][1];
     expect(passedOptions).toEqual({ types: ['nav-forward'] });
 

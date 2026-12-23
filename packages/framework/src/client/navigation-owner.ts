@@ -1,4 +1,3 @@
-/** One navigation's completion budget and authority to publish. */
 export class NavigationOwner {
   private readonly controller = new AbortController();
   readonly signal = this.controller.signal;
@@ -15,7 +14,6 @@ export class NavigationOwner {
     return new Promise<T>((resolve, reject) => {
       const cancel = () => reject(this.signal.reason);
       this.signal.addEventListener('abort', cancel, { once: true });
-      // Always observe work, including when it rejected just before cancellation.
       Promise.resolve(work).then(resolve, reject).finally(() => {
         this.signal.removeEventListener('abort', cancel);
       });

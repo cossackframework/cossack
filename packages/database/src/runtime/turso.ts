@@ -4,7 +4,7 @@ import type { CompiledQuery } from "../sql/fragment.js";
 import { createAsyncLocalScope } from "../adapter/scope.js";
 import { introspectSQLite } from "../schema/introspection.js";
 import { UnsupportedCapabilityError } from "../errors.js";
-import { capabilities, meta } from "./helpers.js";
+import { capabilities, meta, withWrites } from "./helpers.js";
 
 export interface TursoEmbeddedOptions {
   readonly path: string;
@@ -49,7 +49,7 @@ class TursoDriver implements Driver {
   ): Promise<QueryResult<Row>> {
     const start = performance.now();
     const statement = await this.connection.prepare(query.text);
-    const readsRows = operation === "select" || /^\s*(SELECT|WITH|PRAGMA|EXPLAIN)/i.test(query.text) ||
+    const readsRows = (!withWrites(query.text) && (operation === "select" || /^\s*(SELECT|WITH|PRAGMA|EXPLAIN)/i.test(query.text))) ||
       /\bRETURNING\b/i.test(query.text);
     const result = await (readsRows
       ? statement.all(...(this.arrayParameters ? [query.parameters] : query.parameters))

@@ -22,7 +22,6 @@ const failures = {
 export type OAuthErrorCode = keyof typeof failures;
 export type OAuthErrorStage = typeof failures[OAuthErrorCode][0];
 
-/** Safe OAuth diagnostics. Raw exceptions, response bodies and credentials are never retained. */
 export class OAuthError extends Error {
     readonly code: OAuthErrorCode;
     readonly stage: OAuthErrorStage;
@@ -49,7 +48,6 @@ export class OAuthError extends Error {
     }
 }
 
-/** Preserve only a matching stage's validated HTTP status, never the thrown value. */
 export async function runOAuthStage<T>(code: OAuthErrorCode, operation: () => T | Promise<T>): Promise<T> {
     try { return await operation(); }
     catch (error) {

@@ -89,25 +89,18 @@ export class ModelManager<T extends BaseEntity> {
     ).execute();
   }
 
-  /** Updates the rows matching `where`. An empty `where` is rejected; use updateAll(). */
   update(where: FindWhere<T> | readonly FindWhere<T>[], values: Partial<EntityShape<T>>): Promise<QueryResult> {
     return new MutationQueryBuilder(this.orm, this.metadata, "update", [values], where as FindWhere<T>).execute();
   }
 
-  /**
-   * Deletes the rows matching `where`. An empty `where` is rejected; use deleteAll().
-   * With a `@DeleteDateColumn` this is a soft delete unless `force` is set.
-   */
   async delete(where: FindWhere<T> | readonly FindWhere<T>[], options: DeleteOptions = {}): Promise<QueryResult> {
     if (!options.force && this.deleteDateColumn()) return this.softDelete(where);
     return new MutationQueryBuilder(this.orm, this.metadata, "delete", undefined, where as FindWhere<T>).execute();
   }
 
-  /** Deletes every row in the table. With a `@DeleteDateColumn` this is a soft delete unless `force` is set. */
   async deleteAll(options: DeleteOptions = {}): Promise<QueryResult> {
     if (!options.force) {
       const column = this.deleteDateColumn();
-      // Only live rows: an already deleted row keeps the date it was deleted on.
       if (column) {
         return new MutationQueryBuilder(this.orm, this.metadata, "update",
           [{ [column.propertyName]: new Date() } as Partial<EntityShape<T>>],
@@ -117,7 +110,6 @@ export class ModelManager<T extends BaseEntity> {
     return new MutationQueryBuilder(this.orm, this.metadata, "delete", undefined, undefined, undefined, { all: true }).execute();
   }
 
-  /** Stamps the `@DeleteDateColumn` of the live rows matching `where`. */
   async softDelete(where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult> {
     const column = this.requireDeleteDateColumn("softDelete");
     return new MutationQueryBuilder(
@@ -127,7 +119,6 @@ export class ModelManager<T extends BaseEntity> {
     ).execute();
   }
 
-  /** Clears the `@DeleteDateColumn` of the soft-deleted rows matching `where`. */
   async restore(where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult> {
     const column = this.requireDeleteDateColumn("restore");
     return new MutationQueryBuilder(
@@ -147,7 +138,6 @@ export class ModelManager<T extends BaseEntity> {
     return column;
   }
 
-  /** Narrows `where` to rows whose delete date is set (`deleted`) or clear (`!deleted`). */
   private onlyDeleted(
     where: FindWhere<T> | readonly FindWhere<T>[] | SQLFragment,
     deleted: boolean,
@@ -162,10 +152,6 @@ export class ModelManager<T extends BaseEntity> {
       return this.orm.sql.fragment`(${where}) AND ${deleted ? this.orm.sql.fragment`${id} IS NOT NULL` : this.orm.sql.fragment`${id} IS NULL`}`;
     }
     const guard = { [column.propertyName]: deleted ? IsNotNull() : IsNull() } as FindWhere<T>;
-    // The guard is ANDed with the caller's own condition on the delete-date column, never put in
-    // its place. SQL comparisons are false for NULL, so a condition there either implies the guard
-    // (restore: any comparison means "set") or contradicts it (softDelete: only live rows have
-    // NULL), and a contradiction is refused rather than turned into "every live row".
     const narrow = (part: FindWhere<T>): FindWhere<T> => {
       const key = column.propertyName as keyof FindWhere<T>;
       if (!Object.hasOwn(part, key)) return { ...part, ...guard };
@@ -181,7 +167,6 @@ export class ModelManager<T extends BaseEntity> {
       : narrow(where as FindWhere<T>);
   }
 
-  /** Updates every row in the table. */
   updateAll(values: Partial<EntityShape<T>>): Promise<QueryResult> {
     return new MutationQueryBuilder(this.orm, this.metadata, "update", [values], undefined, undefined, { all: true }).execute();
   }

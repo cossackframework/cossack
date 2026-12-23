@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 
-// Minimal DurableObject base and SQLite-backed storage so the coordinator's
-// long-poll contract runs under Node. Native workerd coverage lives in
-// packages/cossack/tests/sse-coordinator-integration.test.js.
 vi.mock('cloudflare:workers', () => ({
     DurableObject: class { constructor(public ctx: any, public env: any) {} },
 }));

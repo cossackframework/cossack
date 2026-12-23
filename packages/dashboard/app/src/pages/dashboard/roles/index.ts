@@ -21,13 +21,10 @@ export default class RolesPage extends Cossack {
     @State() appliedSearch = '';
     @State() error = '';
     @State() message = '';
-    /** Role pending deletion confirmation (null = dialog closed). */
     @State() pendingDelete: RoleDetail | null = null;
 
     @Server()
     async init() {
-        // Drive initial state from the URL so the search/page are bookmarkable
-        // and shareable (the search form is a native GET, pagination is links).
         const search = this.c.req.query('search')?.trim() ?? '';
         const pageParam = Number(this.c.req.query('page'));
         this.appliedSearch = search;
@@ -68,14 +65,12 @@ export default class RolesPage extends Cossack {
         }
     }
 
-    /** Open the delete-confirmation dialog for a role (client-side). */
     @Client()
     requestDelete(r: RoleDetail) {
         if (r.id === 'admin') return;
         this.pendingDelete = r;
     }
 
-    /** Confirm: actually delete the pending role, then close the dialog. */
     @Client()
     async confirmDelete() {
         const r = this.pendingDelete;
@@ -84,7 +79,6 @@ export default class RolesPage extends Cossack {
         await this.remove(r.id);
     }
 
-    /** Query-string for pagination links — preserves the current search. */
     private pageHref(p: number): string {
         const params = new URLSearchParams();
         if (this.appliedSearch) params.set('search', this.appliedSearch);

@@ -3,18 +3,13 @@ import { Cossack, Component } from "@cossackframework/core";
 import type { GlobalAttributes } from "../native-attributes";
 
 export type MessageProps = GlobalAttributes<HTMLDivElement> & {
-    /** Optional sender display name, for either variant. */
     name?: string;
-    /** Display text; without datetime this stays ordinary text. */
     time?: string;
-    /** HTML machine-readable timestamp. Requires nonempty time text. */
     datetime?: string;
     variant?: "sent" | "received";
-    /** Avatar content for either variant. Omit when not needed. */
     avatar?: unknown;
 };
 
-/** A native chat row containing optional sender/time/avatar metadata and child content. */
 @Component()
 export class Message extends Cossack {
     declare props: MessageProps;

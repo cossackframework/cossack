@@ -1,8 +1,4 @@
-// css-tree is a pure JavaScript parser, so style finalization works in
-// browsers, Node.js, and Cloudflare Workers without DOM or Node-only APIs.
-// Import the focused entry points instead of css-tree's public barrel. The
-// barrel constructs the full syntax + lexer API (including MDN validation
-// data), while component style scoping only needs these three tools.
+// The main css-tree entry adds its lexer and MDN data, so import only these parts.
 // @ts-expect-error css-tree 3 does not publish TypeScript declarations.
 import parse from 'css-tree/parser';
 // @ts-expect-error css-tree 3 does not publish TypeScript declarations.
@@ -65,8 +61,6 @@ const scopeSelector = (selector: any, scopeId: string): void => {
   const children = selector.children;
   if (!children) return;
 
-  // Functional selector arguments are selector lists in css-tree. Scope them
-  // recursively before adding the attribute to the containing compound.
   children.forEach((node: any) => {
     if (node.type === 'PseudoClassSelector') {
       const name = String(node.name).toLowerCase();
@@ -165,7 +159,6 @@ const rewriteStylesheet = (ast: any, scopeId: string): string => {
   return generate(ast);
 };
 
-/** @internal Parse and scope component styles after a CSS factory is used. */
 export const finalizeStyles = (declared: CSSResultGroup): FinalizedStyles => {
   const flat: CSSResult[] = [];
   flattenStyles(declared, flat);

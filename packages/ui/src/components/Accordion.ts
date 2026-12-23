@@ -13,16 +13,11 @@ import { Icon } from "../icons/Icon";
 import { AltArrowDownIcon as altArrowDownIcon } from "@cossackframework/solar-icons/alt-arrow-down";
 
 export type AccordionProps = DisclosureProps & {
-    /**
-     * The trigger button's content: text, or a template for a rich header (avatar, badges,
-     * counts). A template must hold text for the button's name, or set `aria-label` in
-     * `triggerProps`, and must not hold links, buttons or other controls.
-     */
+    /** Text or a template. Do not put links or buttons in it. */
     summary: string | TemplateResult;
     headingLevel?: 2 | 3 | 4 | 5 | 6;
 };
 
-/** One independent accordion section with native button activation and a typed panel. Stack several for a group. */
 @Component()
 export class Accordion extends Cossack {
     declare props: AccordionProps;
@@ -111,7 +106,6 @@ export class Accordion extends Cossack {
         this.propose(!this.controlled.base(this.props, this.isOpen));
     }
 
-    /** Find-in-page revealed the closed panel: open it to match. */
     @Client()
     private revealed() {
         if (this.controlled.base(this.props, this.isOpen)) return;

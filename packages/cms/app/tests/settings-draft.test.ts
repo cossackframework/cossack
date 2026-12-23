@@ -4,7 +4,6 @@ import type { CmsHost } from '../../src/server';
 import { SettingsDraft, settingsChanges, settingsNavigation } from '../src/cms/settings-draft';
 import { settingControlId, settingInput, settingsEditorSnapshot, type SettingRow } from '../src/cms/settings-form';
 
-// Execute client draft logic in Node; production browser tests cover classification and hydration.
 vi.mock('@cossackframework/core', async importOriginal => ({
     ...await importOriginal<typeof import('@cossackframework/core')>(),
     Client: () => (_target: unknown, _name: unknown, descriptor: PropertyDescriptor) => descriptor,
@@ -90,7 +89,6 @@ describe('settings form drafts', () => {
         draft.setSection('languages', { ...languages, main: 'fr', others: ['en'] });
         draft.setSection('permalinks', { ...permalinks, postsBase: 'articles' });
         draft.setSearch('general.siteTitle');
-        // Filtering can dispose the component. A later mount must not seed over its edits.
         draft.initializeSection('languages', languages);
         draft.initializeSection('permalinks', permalinks);
         draft.accept({ general: { siteTitle: 'Saved title' } });
@@ -123,7 +121,6 @@ describe('settings form drafts', () => {
         draft.setSection('permalinks', { postsBase: 'articles' });
         expect(draft.discards).toBe(0);
         draft.discard();
-        // The page clears what the last save reported when the toolbar discards.
         expect(draft.discards).toBe(1);
         expect(draft.values['plugin:newsletter']!.enabled).toBe(false);
         expect(draft.section('languages', null)).toEqual({ main: 'en', others: [] });

@@ -8,7 +8,6 @@ import { linkButton, pageHeader } from '#app/cms/ui';
 
 interface Row { name: string; label: string; singular: string; icon: string; builtin: boolean; entries: number; fields: number; taxonomies: string[]; path: string | null }
 
-/** Collections: content types such as posts, pages and products, as a list table. Each has its own document table and fields. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageCollections)] })
 export default class CollectionsPage extends Cossack {
     @State() rows: Row[] = [];
@@ -21,7 +20,6 @@ export default class CollectionsPage extends Cossack {
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');
         const labels = new Map(cms.taxonomies.declarations.map(taxonomy => [taxonomy.name, taxonomy.label]));
-        // A managed collection (forms) has screens of its own and is not listed.
         this.rows = await Promise.all(cms.collections().filter(collection => !collection.managed).map(async collection => ({
             name: collection.name, label: collection.label, singular: collection.singular, icon: collection.icon ?? 'document-text', builtin: collection.builtin === true,
             entries: await cms.resource(`cms/${collection.name}`).count({}, { principal }).catch(() => 0),

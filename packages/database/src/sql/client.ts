@@ -1,5 +1,5 @@
-import type { Adapter, Driver, QueryResult } from "../adapter/types.js";
-import { ConfigurationError, UnsupportedCapabilityError } from "../errors.js";
+import type { Adapter } from "../adapter/types.js";
+import { ConfigurationError } from "../errors.js";
 import { ORM } from "../orm.js";
 import { createSQLTag, type SQLTag } from "./tag.js";
 
@@ -38,17 +38,3 @@ class SQLImplementation {
 }
 
 export const SQL = SQLImplementation as unknown as SQLConstructor;
-
-export async function executeOnDriver<Row>(
-  driver: Driver,
-  text: string,
-  parameters: readonly import("../adapter/types.js").DatabaseValue[] = [],
-): Promise<QueryResult<Row>> {
-  return driver.execute<Row>({ text, parameters }, "raw");
-}
-
-export function requireCapability(driver: Driver, capability: keyof Driver["capabilities"]): void {
-  if (!driver.capabilities[capability]) {
-    throw new UnsupportedCapabilityError(capability, driver.dialect);
-  }
-}

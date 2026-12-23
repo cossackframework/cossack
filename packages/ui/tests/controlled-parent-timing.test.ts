@@ -1,7 +1,4 @@
 // @vitest-environment jsdom
-// Every controlled component against a parent that renders a proposal in a
-// later task: it accepts one change, silently rejects the next by rendering
-// its old value again, and then accepts the same change when the user repeats it.
 import { afterEach, expect, it, vi } from 'vitest';
 import { component, html, render, type TemplateResult } from '@cossackframework/renderer';
 import { Toggle } from '../src/components/Toggle';
@@ -27,7 +24,6 @@ import { AuthForm, type AuthFormMode } from '../src/blocks/AuthForm/index';
 import { CommandPalette } from '../src/blocks/CommandPalette/index';
 import { SettingsPanel, type SettingsValues } from '../src/blocks/SettingsPanel/index';
 
-// jsdom has no layout observers; positioning is not under test here.
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 afterEach(() => { document.body.replaceChildren(); });
 const settle = async () => { for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
@@ -36,11 +32,8 @@ type Edit = (root: HTMLElement) => void;
 interface Case<V> {
     initial: V;
     draw(value: V, propose: (next: V) => void): TemplateResult;
-    /** The value the component currently shows. */
     shown(root: HTMLElement): V;
-    /** From `initial`; the parent accepts it. */
     first: [Edit, V];
-    /** From the first value; the parent rejects it, then accepts the repeat. */
     second: [Edit, V];
 }
 const controlled = <V>(entry: Case<V>) => entry as Case<unknown>;
@@ -210,7 +203,6 @@ it.each(Object.entries(cases))('%s: accepts, silently rejects, then re-accepts a
     let value = entry.initial, accept = true;
     const proposals: unknown[] = [];
     const draw = () => render(entry.draw(value, propose), container);
-    // Callbacks may pass an event after the value. The parent renders in a later task.
     function propose(next: unknown) {
         proposals.push(next);
         setTimeout(() => { if (accept) value = next; draw(); }, 0);
@@ -238,8 +230,6 @@ it.each(Object.entries(cases))('%s: accepts, silently rejects, then re-accepts a
     expect(entry.shown(container)).toEqual(second);
 });
 
-// Command and CommandPalette own native modal dialogs, which jsdom lacks. Their
-// parent renders by assigning a new props object; Chromium tests cover the dialog.
 it.each([
     ['Command', () => { const command = new Command(); command.props = { id: 'search', label: 'Search' }; return command; }],
     ['CommandPalette', () => { const palette = new CommandPalette(); palette.props = { id: 'commands', label: 'Commands', commands: [], onSelect: () => {} }; return palette; }],
@@ -256,7 +246,7 @@ it.each([
     expect(instance.isOpen).toBe(true);
 
     instance.setOpen(false);
-    parentRenders(true); // Rejects by rendering its old value.
+    parentRenders(true);
     expect(instance.isOpen).toBe(true);
 
     instance.setOpen(false);

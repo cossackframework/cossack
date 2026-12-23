@@ -20,7 +20,6 @@ export async function resolveRegistryVersion(name, tag) {
   } catch { return null; }
 }
 
-/** Load exactly the requested release, without modifying the application. */
 export async function loadUpgradeScaffold(tag) {
   if (typeof tag !== 'string' || !tag.trim()) throw Object.assign(new Error('The manifest must record a scaffold template version before dependency ownership can be reconstructed.'),
     { code: 'COSSACK_UPGRADE_BASELINE_MISSING' });
@@ -39,8 +38,7 @@ export async function loadUpgradeScaffold(tag) {
     const packagePath = fromTemporary.resolve(`${NAME}/package.json`);
     const pkg = JSON.parse(await fs.readFile(packagePath, 'utf8'));
     if (pkg.name !== NAME || pkg.version !== version) throw new Error('Scaffold identity mismatch');
-    // createRequire.resolve(NAME) uses the require condition, while scaffold
-    // intentionally publishes an import-only entry.
+    // The scaffold package has only an import entry, which createRequire cannot resolve.
     const exported = typeof pkg.exports === 'string' ? pkg.exports : pkg.exports?.['.'];
     const entry = typeof exported === 'string' ? exported : exported?.import ?? exported?.default ?? pkg.main;
     if (typeof entry !== 'string') throw new Error('Scaffold import entry unavailable');

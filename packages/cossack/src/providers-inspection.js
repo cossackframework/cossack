@@ -8,7 +8,6 @@ import { inspectDeployment } from './deployment.js';
 const DRIVERS = ['memory', 'kv', 'durable-object', 'database'];
 const validName = value => typeof value === 'string' && /^[a-zA-Z0-9_.-]{1,128}$/.test(value);
 
-/** Read-only declaration inspection, never execute project configuration or contact providers. */
 export async function inspectProviders(root, environment) {
   const diagnostics = [];
   const add = (code, message, source, severity = 'error') => diagnostics.push({ code, severity, message, source });

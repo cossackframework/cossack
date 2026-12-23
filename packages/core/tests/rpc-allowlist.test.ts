@@ -65,7 +65,6 @@ describe('isRpcCallableAction (RPC allowlist gate)', () => {
     it('rejects undecorated methods (the core security guarantee)', () => {
         class Page {
             doThing() {}
-            // Common framework internals that must NOT be RPC-callable:
             bootstrap() {}
             getMethod() {}
             setProperty() {}
@@ -79,8 +78,6 @@ describe('isRpcCallableAction (RPC allowlist gate)', () => {
     });
 
     it('rejects framework-internal @Server lifecycle hooks', () => {
-        // These are @Server-decorated on the Cossack base class purely for
-        // client-side stripping; they are not RPC endpoints.
         class Page {
             @Server()
             proxyClientMethods() {}
@@ -96,7 +93,6 @@ describe('isRpcCallableAction (RPC allowlist gate)', () => {
             @Server()
             doThing() {}
         }
-        // Even if a constructor somehow had these in metadata, they must be refused.
         for (const name of ['__proto__', 'prototype', 'constructor']) {
             expect(isRpcCallableAction(Page, name)).toBe(false);
         }
@@ -120,8 +116,6 @@ describe('isRpcCallableAction (RPC allowlist gate)', () => {
     });
 
     it('rejects methods that exist on the instance but carry no @Server metadata', () => {
-        // Simulates an attacker guessing built-in inherited names like
-        // toString / hasOwnProperty / valueOf.
         class Page {
             @Server()
             real() {}
@@ -142,9 +136,9 @@ describe('sanitizeClientState (state-injection guard)', () => {
         const malicious = {
             count: 5,
             name: 'ok',
-            user: { id: 'admin', role: 'superuser' }, // not @State
-            _runtime: { evil: true },                 // not @State
-            loading: { foo: 1 },                       // not @State
+            user: { id: 'admin', role: 'superuser' },
+            _runtime: { evil: true },
+            loading: { foo: 1 },
         };
         const clean = sanitizeClientState(Page, malicious);
         expect(Object.keys(clean).sort()).toEqual(['count', 'name']);
@@ -170,7 +164,6 @@ describe('sanitizeClientState (state-injection guard)', () => {
             @State()
             count = 0;
         }
-        // JSON.parse('{"__proto__":...}') produces an own enumerable __proto__ key.
         const crafted = JSON.parse('{"__proto__":{"polluted":1},"constructor":{"prototype":{}},"prototype":{},"count":7}');
         const clean = sanitizeClientState(Page, crafted);
         expect(Object.keys(clean)).toEqual(['count']);

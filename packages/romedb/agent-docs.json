@@ -3,14 +3,14 @@
   "guides": [
     {
       "id": "romedb-request-binding",
-      "title": "Bind RomeDB into requests with exact write recovery",
-      "summary": "Create one RomeDB binding per isolate or process with a durable pending-write store, explicit work limits and engine preflight; reads are fresh snapshots and each write is one atomic batch.",
+      "title": "Use RomeDB in requests",
+      "summary": "Create one RomeDB binding per process or isolate with a durable store for pending writes.",
       "imports": [
         "@cossackframework/romedb",
         "@cossackframework/romedb/node",
         "@cossackframework/romedb/cloudflare"
       ],
-      "markdown": "On Node.js, `createRomeDB({ url, connect: () => connectNode({ url, token }), pending })` opens the database with RomeDB's own libraries: a file path (the CMS default is `storage/romedb/app.romedb`) opens the file in this process through `@romedb/node` and needs no token, and a URL reaches `romedb serve` or a RomeDB Cloud database. One process owns a file; share a live database through `romedb serve`. On Cloudflare Workers, `createRomeDB({ url, token, pending })` connects with `@romedb/client`, which uses Web APIs only, has no native addon and needs no `nodejs_compat`. Node applications that open files list `@romedb/node` at the same version as `@romedb/client`. Statements are `{ rql, params }`; the binding hands the text to RomeDB's client, whose results, values and `ClientError` pass through unchanged. The token is a server-only secret: a local service token or a Cloud database grant with `query` scope. In development, the `romedbDev()` Vite plugin from `@cossackframework/romedb/dev` starts `romedb serve` for a loopback `ROMEDB_URL` and passes its token, so it is never copied into `.env`.\n\nEvery write is saved in the pending store before dispatch. Use `FilePendingWriteStore` from `@cossackframework/romedb/node` on Node and `DurableObjectPendingWriteStore` with the exported `RomeDBPendingWrites` Durable Object on Workers; `MemoryPendingWriteStore` is for tests. When a response is lost after dispatch, `write()` throws `UncertainWriteError` and keeps the saved request. `recoverPending()` replays the exact request ID and body from a scheduled path; it never sends a replacement write. A write outside the 64-request receipt window needs a reconciler for its `kind`.\n\nReads use `/read` with `afterSequence` as a causal lower bound. Each call sends explicit `workLimits` (defaults from the binding). Responses with 503 or 429 and `retry-after` are retried a bounded number of times. A call the client refuses for lack of places (`RDB_LIMIT`, outcome `not-sent`: 32 calls in flight) waits and tries again the same way. Pass `requestSignal: () => <the current request's signal>` so a request's calls end when the visitor leaves or the request fails: on Workers a call whose request ends first never settles. When the client is full and holds calls 5 seconds past their deadline, those calls were stranded and the binding opens a new client (never for a client from `connect`). `preflight()` reads the engine release and throws `EngineVersionError` for engines older than 0.2.9; local services are checked at connect. Request paths never warm a Cloud database: call `warm()` from a schedule. `retryConflicts` re-runs a batch the engine rolled back for a concurrent write to the same rows, only where re-evaluating the statements is correct.",
+      "markdown": "On Node.js, use `createRomeDB({ url, connect: () => connectNode({ url, token }), pending })`. A file path opens the file in this process and needs no token. A URL connects to `romedb serve` or RomeDB Cloud. Only one process can open a file. To open files, install `@romedb/node` in the same version as `@romedb/client`.\n\nOn Workers, use `createRomeDB({ url, token, pending })`. The token is a server secret. In development, the `romedbDev()` Vite plugin from `@cossackframework/romedb/dev` starts `romedb serve` and passes its token.\n\nA statement is `{ rql, params }`. Each write is one atomic batch, and it is saved in the `pending` store before it is sent. Use `FilePendingWriteStore` from `/node`, or `DurableObjectPendingWriteStore` with the exported `RomeDBPendingWrites` class on Workers. `MemoryPendingWriteStore` is for tests.\n\nIf the response is lost, `write()` throws `UncertainWriteError`. Do not write again: call `recoverPending()` from a schedule, which sends the exact same request. Outside the window of the last 64 requests, a write needs a reconciler for its `kind`.\n\n- `afterSequence` makes a read include an earlier write.\n- `requestSignal: () => signal` ends the calls when the request ends. Always set it on Workers.\n- `retryConflicts` runs a batch again after a conflict. Use it only when running the statements again is correct.\n- `preflight()` throws `EngineVersionError` for an engine older than 0.2.9.\n- `warm()` wakes a Cloud database. Call it from a schedule, not in a request.\n\nResponses 429 and 503 with `retry-after` are retried a few times.",
       "examples": [
         {
           "id": "romedb-request-binding",
@@ -21,13 +21,13 @@
     },
     {
       "id": "romedb-typed-values",
-      "title": "Keep RomeDB values typed across JSON boundaries",
-      "summary": "Integers are bigint, explicit floats are Float64, record IDs keep string or integer keys, and the transport codec carries them through SSR, RPC and plugin boundaries.",
+      "title": "RomeDB values and JSON",
+      "summary": "Integers are bigint, floats are Float64 and record IDs are RecordId. Use the transport functions to send them as JSON.",
       "imports": [
         "@cossackframework/romedb/values",
         "@cossackframework/romedb"
       ],
-      "markdown": "RomeDB results are positional rows of typed values. Integer columns decode to `bigint`, numbers to `Float64` so an integral float stays a float, and record IDs to `RecordId` (RomeDB's `Record`, renamed so it does not hide TypeScript's `Record`; print it as `${id.table}:${id.key}`), where `posts:1` with a string key differs from `posts:1` with an integer key. `Vector` and `Uint8Array` carry vectors and bytes. Pass JavaScript numbers for integers within the safe range; use `bigint` or `Float64` otherwise. `undefined`, array holes, non-finite numbers and nesting deeper than 64 are rejected.\n\n`objects(result)` maps rows to objects by column name and throws `DuplicateColumnError` when a query repeats a column: alias duplicates instead of losing one. `one()` and `scalar()` assert cardinality.\n\nJSON drops these types. `toTransport(value)` returns a JSON-safe, versioned form (`{ $fdb: 1, t, v }` for bigint, Float64, records, bytes and vectors; plain objects that contain `$fdb` are wrapped), and `fromTransport()` validates and restores it. `@cossackframework/romedb/values` is the client-safe entry: it has no client, credentials or Node APIs, so components can decode values the server sent.",
+      "markdown": "Integers are read as `bigint`, numbers as `Float64`, and record IDs as `RecordId`. Print an ID as `${id.table}:${id.key}`. A string key `1` and an integer key `1` are different records. You can pass a JavaScript number for a safe integer. `undefined`, non-finite numbers and nesting deeper than 64 are rejected.\n\n`objects(result)` turns rows into objects. It throws `DuplicateColumnError` when two columns have the same name, so add an alias. `one()` and `scalar()` expect exactly one row or value.\n\nJSON loses these types. `toTransport(value)` returns a form that is safe for JSON, and `fromTransport()` restores it. Import both from `@cossackframework/romedb/values`, which is safe for the browser.",
       "examples": [
         {
           "id": "romedb-typed-values",
@@ -38,12 +38,12 @@
     },
     {
       "id": "romedb-rql-ledgers",
-      "title": "Run the portable SQL ledgers on RomeDB",
-      "summary": "rqlDatabase() gives RomeDB relational tables D1's prepare().bind() shape, so core's job and notification ledgers keep their lease and fencing semantics.",
+      "title": "Keep the job and notification ledgers in RomeDB",
+      "summary": "rqlDatabase() lets the SQL job and notification stores of core run on RomeDB.",
       "imports": [
         "@cossackframework/romedb"
       ],
-      "markdown": "The job and notification ledgers in `@cossackframework/core` (`createSqlJobStore`, `createSqlNotificationStore`) take any database with D1's `prepare(sql).bind(...).first/all/run` shape; `createD1JobStore` is the same ledger on a D1 binding. `rqlDatabase(db)` provides that shape over RomeDB: SELECT and WITH statements are fresh reads, other statements are one atomic write each, `run()` reports the affected count, and positional `?` placeholders become named parameters. Integer results within the safe range become numbers, as D1 returns them.\n\nCreate the tables first with the ledger's schema (`jobStateSchema`, `notificationStateSchema`). The CMS host creates them in its host migration. Rolled-back write conflicts are retried, which keeps conditional claims equivalent to serial execution.",
+      "markdown": "`createSqlJobStore` and `createSqlNotificationStore` from core take a database with the `prepare(sql).bind(...)` functions of D1. `rqlDatabase(db)` gives a RomeDB binding that shape: `createSqlJobStore(rqlDatabase(db))`.\n\nA SELECT or WITH statement is a read. Every other statement is one atomic write, and a conflict is retried. Placeholders are `?`. Safe integers are returned as numbers.\n\nCreate the tables first with `jobStateSchema` and `notificationStateSchema`. The CMS creates them in its own migration.",
       "examples": [
         {
           "id": "romedb-rql-ledgers",

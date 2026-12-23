@@ -85,7 +85,6 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         const file = await files.upload({ name: 'a/../b.txt', contentType: 'text/plain', size: 5, body: body() }, { principal });
         expect(file).toMatchObject({ name: 'a_.._b.txt', size: 5, owner: owner.id });
         expect(await new Response((await files.open(file.id))!.body).text()).toBe('hello');
-        // Any type is stored; a declared type with a signature must match the bytes.
         const program = await files.upload({ name: 'x.exe', contentType: 'application/x-msdownload', size: 5, body: body() }, { principal });
         expect(program).toMatchObject({ contentType: 'application/x-msdownload', size: 5 });
         await files.delete(program.id, { principal });
@@ -94,13 +93,11 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         expect(objects.size).toBe(1);
         const limited = new FileService(cms.db, storage, { now: () => now, contentTypes: ['text/plain'] });
         await expect(limited.upload({ name: 'x.exe', contentType: 'application/x-msdownload', size: 5, body: body() }, { principal })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        // An interrupted upload: the row exists as pending and the bytes may exist.
         await cms.db.write([{ rql: "INSERT INTO cms_files (id, key, owner_id, name, content_type, size, status, created_at, updated_at) VALUES ('stuck', 'cms/files/stuck', NULL, 's', 'text/plain', 1, 'pending', 1000, 1000)" }]);
         objects.set('cms/files/stuck', new Uint8Array([1]));
         now = 2_000;
         expect(await files.sweep()).toEqual({ removed: 1 });
         expect(objects.has('cms/files/stuck')).toBe(false);
-        // Uploaders edit and delete their own files only.
         await expect(files.delete(file.id, { principal: stranger })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         expect(await files.update(file.id, { alt: 'Greeting' }, { principal })).toMatchObject({ alt: 'Greeting', title: 'a_.._b' });
         await files.delete(file.id, { principal });
@@ -122,21 +119,18 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         const principal = (await cms.users.principal((await cms.users.create({ email: 'direct@example.com', name: 'Direct', roles: ['uploader2'] })).id))!;
         const stranger = (await cms.users.principal((await cms.users.create({ email: 'stranger2@example.com', name: 'Stranger', roles: ['uploader2'] })).id))!;
         const bytes = (value: string) => new Response(value).body!;
-        // Without a presigning provider the bytes come through the application.
         const pending = await files.begin({ name: 'notes.txt', contentType: 'text/plain', size: 5 }, { principal });
         expect(pending).toMatchObject({ name: 'notes.txt', contentType: 'text/plain', size: 5, direct: null });
         expect(files.direct).toBe(false);
         expect(await files.get(pending.id)).toBeNull();
         await expect(files.receive(pending.id, bytes('hello'), { principal: stranger })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         await expect(files.complete(pending.id, { principal })).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: 'The upload did not finish.' });
-        // The failed completion dropped the upload; a new one goes through.
         await expect(files.receive(pending.id, bytes('hello'), { principal })).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
         const again = await files.begin({ name: 'notes.txt', contentType: 'text/plain', size: 5 }, { principal });
         await files.receive(again.id, bytes('hello'), { principal });
         const file = await files.complete(again.id, { principal });
         expect(file).toMatchObject({ id: again.id, name: 'notes.txt', size: 5, contentType: 'text/plain' });
         expect(await new Response((await files.open(file.id))!.body).text()).toBe('hello');
-        // The declared size must match what arrived, and the signature the type.
         const short = await files.begin({ name: 'short.txt', contentType: 'text/plain', size: 9 }, { principal });
         await files.receive(short.id, bytes('hello'), { principal });
         await expect(files.complete(short.id, { principal })).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('5 bytes, not the 9') });
@@ -144,7 +138,6 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         const fake = await files.begin({ name: 'fake.png', contentType: 'image/png', size: 5 }, { principal });
         await files.receive(fake.id, bytes('hello'), { principal });
         await expect(files.complete(fake.id, { principal })).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('not a valid image/png') });
-        // SVG is sanitized on completion, and its size follows.
         const svg = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script><circle r="1"/></svg>';
         const drawing = await files.begin({ name: 'logo.svg', contentType: 'image/svg+xml', size: svg.length }, { principal });
         await files.receive(drawing.id, bytes(svg), { principal });
@@ -152,16 +145,13 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         const clean = await new Response((await files.open(stored.id))!.body).text();
         expect(clean).toBe('<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>');
         expect(stored.size).toBe(clean.length);
-        // A provider that presigns hands the browser the bucket's URL.
         storage.presign = async (key, options) => ({ url: `https://bucket.example/${key}?signed`, method: 'PUT', headers: { 'content-type': options.contentType!, 'content-length': String(options.size) } });
         expect(files.direct).toBe(true);
         const direct = await files.begin({ name: 'big.zip', contentType: 'application/zip', size: 3 }, { principal });
-        // The browser writes a staging object; complete() writes the served one from the bytes it checked.
         expect(direct.direct).toEqual({ url: `https://bucket.example/cms/uploads/${direct.id}?signed`, method: 'PUT', headers: { 'content-type': 'application/zip', 'content-length': '3' } });
         objects.set(`cms/uploads/${direct.id}`, new Uint8Array([0x50, 0x4b, 3]));
         expect(await files.complete(direct.id, { principal })).toMatchObject({ contentType: 'application/zip', size: 3 });
         expect(objects.has(`cms/uploads/${direct.id}`)).toBe(false);
-        // The presigned URL is still valid for a while: what it writes later never reaches the served file.
         objects.set(`cms/uploads/${direct.id}`, new TextEncoder().encode('<x>'));
         expect([...new Uint8Array(await new Response((await files.open(direct.id))!.body).arrayBuffer())]).toEqual([0x50, 0x4b, 3]);
         expect((await files.list({ kind: 'archive' })).items.map(item => item.name)).toEqual(['big.zip']);
@@ -194,7 +184,6 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         const db = service.database();
         const fetch = (async (input: RequestInfo | URL) => {
             fetched.push(String(input));
-            // The granted host sends one path on to a host the plugin was not granted.
             return String(input).endsWith('/moved') ? new Response(null, { status: 302, headers: { location: 'https://evil.example/collect' } }) : new Response('pong');
         }) as typeof globalThis.fetch;
         expect(() => createCMS({ db, modules: [contentModule], plugins: [plugin('1.0.0', { 'cms/posts': ['read'] })], fetch })).toThrow(/ping/);
@@ -225,7 +214,6 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         const deskFetch = (globalThis as { __deskFetch?: typeof globalThis.fetch }).__deskFetch!;
         expect(await (await deskFetch('https://api.example.com/ping')).text()).toBe('pong');
         await expect(deskFetch('https://evil.example/steal')).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        // Each redirect hop is checked like the first request: the plugin never reaches the other host.
         await expect(deskFetch('https://api.example.com/moved')).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         expect(fetched).toEqual(['https://api.example.com/ping', 'https://api.example.com/moved']);
 
@@ -234,7 +222,6 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         expect(() => scoped.resource('cms/posts').create({ title: 'x', slug: 'x' }, { principal: admin })).toThrow(/may not create/);
         expect(() => host.pluginCms('other').resource('cms/posts')).toThrow(/no grant/);
 
-        // An upgrade that requests more access needs a new grant before it runs again.
         const v2 = { ...v1, version: '1.1.0', manifest: manifest('1.1.0', { 'cms/posts': ['read', 'update'] }) };
         const upgraded = createCMS({ db, modules: [contentModule], plugins: [v2], fetch });
         expect((await upgraded.status()).plugins[0]).toMatchObject({ active: false, missing: ['resource:cms/posts:update'], reason: expect.stringContaining('new grant') });
@@ -274,7 +261,6 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
                 },
             },
         });
-        // The consumer is listed first: order never matters, the host builds every point before any register() runs.
         const loyalty = {
             name: 'loyalty', version: '1.0.0',
             manifest: { schemaVersion: 1, name: 'loyalty', version: '1.0.0', hooks: [{ point: 'shop.order-placed', version: 1 }, { point: 'shop.price', version: 1 }] },
@@ -292,7 +278,6 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         expect((await host.status()).plugins.map(plugin => plugin.active)).toEqual([false, false]);
         expect((await host.status()).plugins[0]).toMatchObject({ name: 'loyalty', missing: ['plugin:enabled', 'hook:shop.order-placed', 'hook:shop.price'] });
         await host.grantPlugin('shop', admin);
-        // The provider runs; the consumer's handlers are registered but do nothing until its grant.
         expect(await host.runCommand('shop', 'order', { price: 10 }, { principal: admin })).toEqual({ total: 10, handlers: ['loyalty:ok'] });
         await host.grantPlugin('loyalty', admin);
         expect(await host.runCommand('shop', 'order', { price: 10 }, { principal: admin })).toEqual({ total: 9, handlers: ['loyalty:ok'] });
@@ -300,7 +285,6 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         await host.revokePlugin('loyalty', admin);
         expect(await host.runCommand('shop', 'order', { price: 10 }, { principal: admin })).toEqual({ total: 10, handlers: ['loyalty:ok'] });
 
-        // A point of a missing provider, or another version of it, makes the consumer invalid.
         const alone = createCMS({ db, plugins: [loyalty] });
         expect((await alone.status()).plugins[0]).toMatchObject({ name: 'loyalty', active: false, reason: expect.stringContaining('shop.order-placed is provided by no installed plugin') });
         const bumped = createCMS({ db, plugins: [shop(2), loyalty] });

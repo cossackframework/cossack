@@ -11,7 +11,6 @@ export type AuthFormMode = 'login' | 'signup';
 export type AuthFormData = { mode: 'login'; email: string; password: string }
     | { mode: 'signup'; email: string; password: string; name: string };
 export interface AuthFormResult {
-    /** Safe, localized text intended for display; never return a raw exception. */
     error?: string;
     fieldErrors?: Partial<Record<'email' | 'password' | 'name', string>>;
 }
@@ -25,17 +24,15 @@ export interface AuthFormLabels {
 }
 export type AuthFormNativeProps = Omit<FormAttributes, 'id' | 'action' | 'method' | 'enctype' | 'target' | 'novalidate' | '?novalidate' | 'aria-label' | 'aria-labelledby' | 'aria-busy'>;
 type SharedProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & {
-    /** Stable, page-unique identity used by the form and its labels. */
     id: string;
     onSubmit: (data: AuthFormData, context: AuthFormContext) => void | AuthFormResult | Promise<void | AuthFormResult>;
-    /** Explicit provider actions; no provider is enabled by default. */
     providers?: readonly AuthFormProvider[];
     onSocial?: (provider: string, context: AuthFormContext) => void | AuthFormResult | Promise<void | AuthFormResult>;
     disabled?: boolean;
-    /** Native signup constraint only. Login accepts existing shorter passwords. Default 8. */
+    /** Default 8. Login accepts shorter passwords. */
     signupPasswordMinLength?: number;
     labels?: Partial<AuthFormLabels>;
-    /** Attributes/events target the native form, not the root div. @submit can veto submission. */
+    /** Attributes and events of the `<form>`. Call preventDefault() in @submit to stop it. */
     formProps?: AuthFormNativeProps;
 };
 export type AuthFormProps = SharedProps & (
@@ -49,7 +46,6 @@ const LABELS: AuthFormLabels = {
     javascriptRequired: 'Enable JavaScript to use this form.', passwordTooShort: 'Password is too short.',
 };
 
-/** Credential and provider UI only. Applications own authentication and authorization. */
 @Component()
 export class AuthForm extends Cossack {
     declare props: AuthFormProps;
@@ -112,7 +108,7 @@ export class AuthForm extends Cossack {
                 else if (suppliedSubmit instanceof PreventDefaultResult) suppliedSubmit.handler.call(event.currentTarget, event);
                 vetoed = event.defaultPrevented;
             } finally {
-                // Even a throwing native listener must not submit credentials by navigation.
+                // Prevent this first, or an error in a listener makes the browser send the form.
                 event.preventDefault();
             }
             if (!vetoed) void this.submit(event as SubmitEvent);
@@ -170,12 +166,9 @@ export class AuthForm extends Cossack {
     private async submit(event: SubmitEvent) {
         const form = event.currentTarget as HTMLFormElement;
         if (!this.connected || this.pending || this.props.disabled || !form.isConnected || (form.elements.namedItem('email') as HTMLInputElement)?.matches(':disabled') || !form.reportValidity()) return;
-        // Read the browser, not reactive state: includes autofill and pre-hydration edits.
         const values = new FormData(form), mode = this.currentMode();
         const email = String(values.get('email') ?? ''), password = String(values.get('password') ?? '');
         if (mode === 'signup' && password.length < (this.props.signupPasswordMinLength ?? 8)) {
-            // A newly applied native minlength does not necessarily invalidate an
-            // existing browser value. Check the snapshot before invoking the app.
             this.feedback = { fieldErrors: { password: this.props.labels?.passwordTooShort ?? LABELS.passwordTooShort } };
             await this.requestUpdate();
             if (this.connected && form.isConnected) (form.elements.namedItem('password') as HTMLInputElement).focus();

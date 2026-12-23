@@ -1,4 +1,4 @@
-/** Gregorian date-only arithmetic. UTC avoids host timezone and DST differences. */
+/** UTC avoids errors from time zones and daylight saving time. */
 export const FIRST_DATE = '0001-01-01';
 export const LAST_DATE = '9999-12-31';
 export function dateFromParts(year: number, month: number, day: number): Date {
@@ -45,7 +45,6 @@ export function dateLabel(value: string, locale = 'en-US', options: Intl.DateTim
     return new Intl.DateTimeFormat(locale, { ...options, calendar: 'gregory', timeZone: 'UTC' }).format(parseDate(value)!);
 }
 
-/** Test external data before passing it to Calendar or DatePicker. Empty is not a date. */
 export function isCalendarDate(value: unknown): value is string {
     if (typeof value !== 'string' || !value) return false;
     try { return !!parseDate(value); } catch { return false; }

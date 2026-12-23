@@ -1,51 +1,33 @@
-/**
- * The update notice (specs/cms-updates.md). The CMS asks an update server which version is the
- * latest. The request carries the installed version and the channel, and nothing about the
- * site. The answer only informs: code always comes from the package registry through the
- * project's own pipeline.
- */
+/** The request has only the installed version and the channel. */
 export const DEFAULT_UPDATES_URL = 'https://cms.cossack.dev/update';
 export const DEFAULT_UPDATES_CHANNEL = 'latest';
 
-/** `updates` in `src/cms.config.ts`. */
 export interface UpdatesOptions {
-    /** Ask the update server once a day. Default true. */
     readonly check?: boolean;
-    /** The update server. */
     readonly url?: string;
-    /** The release channel: `latest`, or a pre-release channel such as `canary`. */
     readonly channel?: string;
 }
 
-/** What the update server said, when it named a version newer than the installed one. */
 export interface UpdateAnswer {
     readonly latest: string;
-    /** When the version was published, as an ISO date. */
     readonly published?: string;
-    /** The release notes. */
     readonly notes?: string;
-    /** A release between the installed version and `latest` fixes a security problem. */
     readonly security: boolean;
-    /** The scaffold template the latest version needs: the update also changes project files. */
     readonly hostTemplate?: string;
-    /** The oldest version that can go to `latest` in one step. */
     readonly minimumFrom?: string;
 }
 
-/** The last check, as the site stores it. */
 export interface UpdateCheck {
     readonly checkedAt: number;
     readonly installed: string;
     readonly channel: string;
-    /** Null when the installed version is the latest, or when no check has answered yet. */
     readonly available: UpdateAnswer | null;
-    /** Why the last check did not answer. The earlier answer is kept. */
     readonly error?: string;
 }
 
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
 
-/** Order two versions: negative when `a` is older. A pre-release is older than its release. Null for a text that is no version. */
+/** Returns null when a text is not a version. */
 export function compareVersions(a: string, b: string): number | null {
     const left = VERSION.exec(a), right = VERSION.exec(b);
     if (!left || !right) return null;
@@ -76,10 +58,6 @@ const httpUrl = (value: unknown): string | undefined => {
     catch { return undefined; }
 };
 
-/**
- * The server's answer, checked: a valid version newer than the installed one, or null. A wrong
- * answer can then show at most a wrong notice.
- */
 export function parseUpdateAnswer(body: unknown, installed: string): UpdateAnswer | null {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
     const answer = body as Record<string, unknown>;
@@ -95,7 +73,6 @@ export function parseUpdateAnswer(body: unknown, installed: string): UpdateAnswe
     };
 }
 
-/** The request: the installed version and the channel, and nothing else. */
 export function updateCheckUrl(options: { url: string; channel: string }, installed: string): string {
     const url = new URL(options.url);
     url.searchParams.set('version', installed);
@@ -103,16 +80,11 @@ export function updateCheckUrl(options: { url: string; channel: string }, instal
     return url.toString();
 }
 
-/**
- * Ask the update server. A failed check (the server is down, the answer is not JSON) keeps
- * `previous`'s answer and records the reason.
- */
 export async function checkForUpdate(options: {
     installed: string; url: string; channel: string; now: number; previous?: UpdateCheck | null;
     fetch?: typeof globalThis.fetch; timeoutMs?: number;
 }): Promise<UpdateCheck> {
     const base = { checkedAt: options.now, installed: options.installed, channel: options.channel };
-    // An earlier answer still counts while it names a version newer than the one installed now.
     const kept = options.previous?.available && (compareVersions(options.previous.available.latest, options.installed) ?? 0) > 0 ? options.previous.available : null;
     try {
         const response = await (options.fetch ?? globalThis.fetch)(updateCheckUrl(options, options.installed), {

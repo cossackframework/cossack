@@ -1,4 +1,3 @@
-/** Read-only Node tooling; declarations never execute a workflow or application. */
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { findCloudflareConfig, readCloudflareDeclarationConfig, resolveConfigRuntime } from './config-preflight.js';

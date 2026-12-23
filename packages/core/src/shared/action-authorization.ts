@@ -16,20 +16,17 @@ export type AuthorizationFailure = {
     status: 401 | 403;
 };
 
-/** Structural marker shared with auth without a package dependency; messages are fixed. */
 export function getAuthorizationFailure(error: unknown): AuthorizationFailure | undefined {
     if (!error || typeof error !== 'object') return;
     try {
-        // Application failures can be arbitrary objects. Do not evaluate an
-        // accessor while trying to redact the original exception.
+        // Read the descriptor, because a getter on an unknown error can run application code.
         const code = Object.getOwnPropertyDescriptor(error, 'authorizationCode')?.value
             ?? (error instanceof RpcError ? Object.getOwnPropertyDescriptor(error, 'code')?.value : undefined);
         if (code === 'COSSACK_AUTH_UNAUTHENTICATED') return { code, message: 'Authentication required', status: 401 };
         if (code === 'COSSACK_AUTH_FORBIDDEN') return { code, message: 'Forbidden', status: 403 };
-    } catch { /* An uninspectable failure remains an internal error. */ }
+    } catch { }
 }
 
-/** Run trusted metadata on parsed input before invoking an inbound action. */
 export async function enforceActionAuthorization(constructor: unknown, action: string, payload: unknown[], context: Context | undefined, signal: AbortSignal): Promise<void> {
     const cancelled = () => { if (signal.aborted) throw new RpcError('COSSACK_RPC_CANCELLED', 'RPC call was cancelled.'); };
     cancelled();
@@ -44,7 +41,6 @@ export async function enforceActionAuthorization(constructor: unknown, action: s
         signal.addEventListener('abort', onAbort, { once: true });
         if (signal.aborted) onAbort();
     });
-    // An argument list (`input.args`) is authorized whole; a single input is the first argument.
     const input = isArgsSchema(registration.input) ? payload : payload[0];
     let accepted:unknown;
     try {

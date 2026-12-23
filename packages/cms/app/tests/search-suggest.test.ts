@@ -9,7 +9,6 @@ const { renderToString } = await import('@cossackframework/renderer/server');
 
 const answer = (titles: string[]) => new Response(JSON.stringify({ items: titles.map((title, index) => ({ title, url: `/posts/${index}`, collection: 'posts', id: String(index), snippet: [] })), page: 1, next: false, loose: false }), { headers: { 'content-type': 'application/json' } });
 
-/** The form in the document, enhanced, with its box and a way to type into it. */
 async function box(locale = 'en') {
     document.body.innerHTML = await renderToString(searchForm('/search', {}, locale));
     const form = document.querySelector<HTMLFormElement>('form.cms-search')!;
@@ -70,7 +69,6 @@ describe('search box suggestions', () => {
         expect(key('Escape').defaultPrevented).toBe(true);
         expect(list().hidden).toBe(true);
         expect(input.hasAttribute('aria-activedescendant')).toBe(false);
-        // A closed list leaves Escape and Enter to the box: Enter submits the search.
         expect(key('Escape').defaultPrevented).toBe(false);
         expect(key('Enter').defaultPrevented).toBe(false);
     });

@@ -6,19 +6,16 @@ export type MessageScrollerViewportProps = Omit<GlobalAttributes<HTMLDivElement>
 export type MessageScrollerJumpProps = Omit<ButtonAttributes, 'type' | 'role' | 'aria-label' | 'aria-labelledby' | 'aria-controls' | 'popovertarget' | 'popovertargetaction'>;
 export type MessageScrollerProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & {
     id: string;
-    /** Accessible name of the keyboard-scrollable viewport. */
     label: string;
     viewportProps?: MessageScrollerViewportProps;
     jumpProps?: MessageScrollerJumpProps;
     jumpLabel?: string;
-    /** Nonnegative finite distance from the bottom in CSS pixels. Default 80. */
+    /** CSS pixels from the bottom. Defaults to 80. */
     threshold?: number;
-    /** Captured when mounted. Default end. Existing browser focus/scroll takes precedence. */
     initialPosition?: 'start' | 'end';
 };
 
 type ReadingAnchor = { element: Element; offset: number };
-/** Row edges in scroll-content coordinates: viewport-relative top plus scrollTop, so scrolling never changes them. */
 type RowBox = { top: number; bottom: number };
 function scrollerListener(supplied: unknown, own: (event: Event) => void) {
     const listener: EventListener = event => {
@@ -29,7 +26,6 @@ function scrollerListener(supplied: unknown, own: (event: Event) => void) {
     return supplied instanceof PreventDefaultResult ? preventDefault(listener, { novalidate: supplied.novalidate }) : listener;
 }
 
-/** Native transcript viewport with owned following, visible-element anchoring and cleanup. */
 @Component()
 export class MessageScroller extends Cossack {
     declare props: MessageScrollerProps;
@@ -42,7 +38,6 @@ export class MessageScroller extends Cossack {
     private observedRows = new Set<Element>();
     private frame?: number;
     private anchorFrame?: number;
-    /** scrollTop when anchors were measured. Offsets shift by the scroll since then. */
     private anchorTop = 0;
     private generation = 0;
     private following = true;
@@ -50,17 +45,11 @@ export class MessageScroller extends Cossack {
     private lastTop = 0;
     private lastMaximum = 0;
     private anchors: ReadingAnchor[] = [];
-    /** Row geometry cache. Observed resizes and mutations, and every reconcile, clear it. */
     private boxes = new Map<Element, RowBox>();
     private focusedBeforeRender?: HTMLElement;
 
     render() {
-        // A reader's scroll, key or focus measures anchors on the next frame. Measure now:
-        // after this render the rows can already have moved, and the move would be recorded.
         if (this.anchorFrame !== undefined && this.disposeObservers) this.measureAnchors();
-        // Finish pending geometry reconciliation before the next render can remove
-        // our primary anchor. Otherwise a surviving sibling can retain its offset
-        // from before a resize even though the reader now sees a different one.
         if (this.frame !== undefined && this.disposeObservers) {
             this.viewport?.ownerDocument.defaultView?.cancelAnimationFrame(this.frame);
             this.frame = undefined;
@@ -117,7 +106,6 @@ export class MessageScroller extends Cossack {
     private innerTop() { return this.viewport!.getBoundingClientRect().top + this.viewport!.clientTop; }
     private rows() { return Array.from(this.content?.children ?? []); }
     private distance() { const vp = this.viewport!; return Math.max(0, vp.scrollHeight - vp.clientHeight - vp.scrollTop); }
-    /** Record the reading position. Scroll metrics are cheap and recorded now; rows are measured once per frame. */
     private remember() {
         const vp = this.viewport;
         if (!vp?.isConnected || !vp.clientHeight) return;
@@ -127,14 +115,11 @@ export class MessageScroller extends Cossack {
         if (!window) { this.measureAnchors(); return; }
         this.anchorFrame ??= window.requestAnimationFrame(() => { this.anchorFrame = undefined; this.measureAnchors(); });
     }
-    /** Drop cached row geometry and reconcile on the next frame. */
     private geometryChanged() { this.boxes.clear(); this.schedule(); }
     private measureAnchors() {
         const vp = this.viewport;
         if (this.anchorFrame !== undefined) { vp?.ownerDocument.defaultView?.cancelAnimationFrame(this.anchorFrame); this.anchorFrame = undefined; }
         if (!vp?.isConnected || !vp.clientHeight) return;
-        // Work in scroll-content coordinates: a scroll moves the viewport window,
-        // not the cached rows, so only rows never measured since the last geometry change are read.
         const scrollTop = vp.scrollTop, top = scrollTop, bottom = top + vp.clientHeight, rows = this.rows();
         let origin: number | undefined;
         const box = (element: Element): RowBox => {
@@ -157,8 +142,6 @@ export class MessageScroller extends Cossack {
             }
             return anchors;
         };
-        // Rows stack in DOM order, so binary-search the first row that ends
-        // below the viewport top. Empty (hidden) rows defer to the next row.
         let low = 0, high = rows.length;
         while (low < high) {
             const middle = (low + high) >> 1;
@@ -168,7 +151,7 @@ export class MessageScroller extends Cossack {
             else low = probe + 1;
         }
         let anchors = measure(low);
-        // Content laid out out of DOM order (CSS order, reversed flex): scan everything.
+        // CSS order can place rows differently from the DOM, so check them all.
         if (!anchors.length && rows.length) anchors = rows.flatMap(element => {
             const rect = box(element);
             return rect.bottom - rect.top > 0 && rect.bottom > top && rect.top < bottom ? [{ element, offset: rect.top - top }] : [];
@@ -185,11 +168,8 @@ export class MessageScroller extends Cossack {
     private readScroll() {
         const vp = this.viewport;
         if (!this.disposeObservers || !vp?.isConnected || Math.abs(vp.scrollTop - this.lastTop) < 0.5) return;
-        // Geometry can clamp scrollTop without a user choosing to follow.
-        // Pointer/key/focus intent records current geometry before native scrolling.
+        // The browser can change scrollTop when the content gets smaller, so this is not a user's scroll.
         if (Math.abs(Math.max(0, vp.scrollHeight - vp.clientHeight) - this.lastMaximum) > 0.5) { this.schedule(); return; }
-        // An explicit upward scroll pauses following even inside the threshold.
-        // Resume near the bottom only when the reader scrolls toward it.
         this.following = this.distance() <= (this.props.threshold ?? 80)
             && (this.following || vp.scrollTop > this.lastTop || this.distance() < 0.5);
         this.remember(); this.updateJump();
@@ -209,12 +189,10 @@ export class MessageScroller extends Cossack {
         if (this.following) vp.scrollTo({ top: vp.scrollHeight, behavior: 'instant' });
         else {
             const anchor = this.anchors.find(item => content.contains(item.element) && item.element.getBoundingClientRect().height > 0);
-            // Anchors can be up to a frame old; the reader has since scrolled from anchorTop to lastTop.
             const offset = anchor ? anchor.offset + this.anchorTop - this.lastTop : 0;
             const top = anchor ? vp.scrollTop + anchor.element.getBoundingClientRect().top - this.innerTop() - offset : this.lastTop;
             vp.scrollTo({ top, behavior: 'instant' });
         }
-        // Geometry just changed, so the next reconcile needs fresh anchors now.
         this.remember(); this.measureAnchors(); this.updateJump();
     }
     private connect(viewport: HTMLDivElement) {
@@ -229,7 +207,7 @@ export class MessageScroller extends Cossack {
                 resize.observe(viewport); resize.observe(this.content);
                 const mutations = new MutationObserver(() => this.geometryChanged());
                 mutations.observe(this.content, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
-                // Finished transforms and transitions move rows without resizing them.
+                // A finished animation moves rows without a resize event.
                 const moved = () => this.boxes.clear(), content = this.content;
                 for (const type of ['transitionend', 'animationend'] as const) content.addEventListener(type, moved);
                 this.disposeObservers = () => {
@@ -249,7 +227,6 @@ export class MessageScroller extends Cossack {
             this.schedule();
         });
     }
-    /** Follow the latest content. Disconnected calls are harmless. */
     @Client()
     scrollToBottom() {
         const vp = this.viewport;

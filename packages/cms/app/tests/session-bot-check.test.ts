@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 const { passes, loginUser } = vi.hoisted(() => ({ passes: vi.fn(), loginUser: vi.fn() }));
 vi.mock('../src/auth-bot-check', () => ({ passesBotCheck: passes }));
 vi.mock('../src/auth', () => ({
-    // The handler's credential check, called directly.
     auth: { createLoginHandler: ({ validateCredentials }: { validateCredentials: unknown }) => validateCredentials },
     loginUser, beginTwoFactor: async () => null, completeTwoFactor: vi.fn(), logout: vi.fn(),
     SignInLockedError: class extends Error {}, SignInPasskeyError: class extends Error {},

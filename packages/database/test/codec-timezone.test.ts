@@ -1,5 +1,3 @@
-// Offset-less timestamps must decode as UTC whatever the process time zone is.
-// Set a UTC+7 zone before any Date is created so a local-time parse would be 7 hours off.
 const previousTimeZone = process.env.TZ;
 process.env.TZ = "Asia/Bangkok";
 
@@ -71,7 +69,6 @@ describe("datetime codec in a non-UTC time zone", () => {
       await orm.run(async () => {
         await new SchemaBuilder().createTable(orm.schema().entities[0]!).execute(orm);
         const before = Date.now() - 2_000;
-        // The database fills created_at with CURRENT_TIMESTAMP (UTC, no offset).
         await orm.sql`INSERT INTO events (id, name) VALUES (${1}, ${"database default"})`;
         const stored = (await Event.findOne({ where: { id: 1 } }))!;
         expect(Math.abs(stored.createdAt.getTime() - Date.now())).toBeLessThan(10_000);
@@ -80,7 +77,6 @@ describe("datetime codec in a non-UTC time zone", () => {
         await Event.create({ id: 2, name: "application", createdAt: explicit }).save();
         expect((await Event.findOne({ where: { id: 2 } }))?.createdAt).toEqual(explicit);
 
-        // Application dates and database defaults share one sortable text format.
         const recent = await Event.find({ where: { createdAt: MoreThan(new Date(before)) } });
         expect(recent.map((event) => event.id)).toEqual([1]);
       });

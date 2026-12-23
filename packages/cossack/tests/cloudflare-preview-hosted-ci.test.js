@@ -200,7 +200,7 @@ describe('private hosted preview command diagnostics', () => {
       }
       expect(failure.message).toBe('GitHub operation failed; private receipt gh-1.json');
       expect(failure.cause).toBeUndefined();
-      expect(attempts).toBe(1); // An uncertain POST is never retried for diagnosis.
+      expect(attempts).toBe(1);
       const file = path.join(directory, 'gh-1.json');
       const text = await fs.readFile(file, 'utf8'),
         receipt = JSON.parse(text);

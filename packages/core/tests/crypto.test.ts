@@ -1,4 +1,3 @@
-// tests/crypto.test.ts
 import { describe, it, expect } from 'vitest';
 import {
   signValue,
@@ -15,9 +14,7 @@ describe('crypto — base64url', () => {
   it('round-trips bytes', () => {
     const bytes = new TextEncoder().encode('hello world');
     const encoded = base64url(bytes);
-    // base64url has no padding and uses -_ instead of +/
     expect(encoded).not.toMatch(/[+/=]/);
-    // Decode back
     const json = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'));
     expect(json).toBe('hello world');
   });
@@ -43,13 +40,11 @@ describe('crypto — signValue / verifyValue', () => {
 
   it('round-trips null/undefined values', async () => {
     expect(await verifyValue(await signValue(null, SECRET), SECRET)).toBeNull();
-    // JSON.stringify(undefined) is undefined → JSON.parse fails → null
     expect(await verifyValue(await signValue(undefined, SECRET), SECRET)).toBeNull();
   });
 
   it('returns null for a tampered payload', async () => {
     const token = await signValue({ role: 'user' }, SECRET);
-    // Flip a character in the payload segment (before the dot).
     const [encoded, sig] = token.split('.');
     const tampered = encoded.slice(0, -1) + (encoded.endsWith('A') ? 'B' : 'A') + '.' + sig;
     expect(await verifyValue(tampered, SECRET)).toBeNull();
@@ -107,7 +102,6 @@ describe('crypto — generateToken', () => {
   it('produces base64url tokens of the expected length', () => {
     const t = generateToken(32);
     expect(t).toMatch(/^[A-Za-z0-9_-]+$/);
-    // 32 bytes → ~43 base64url chars (no padding)
     expect(t.length).toBe(43);
   });
 

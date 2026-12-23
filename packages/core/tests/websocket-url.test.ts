@@ -71,7 +71,6 @@ describe('connectWebSocket URL protocol', () => {
     state = { realtimeTarget: 'user:1', routePath: '/' };
     connectWebSocket(component);
     const first = component.websocket;
-    // Reconnecting replaces the one connection instead of adding a second.
     connectWebSocket(component);
     expect(urls).toHaveLength(2);
     expect(component.websocket).not.toBe(first);

@@ -3,11 +3,6 @@ import { InMemoryCacheStore } from '../src/cache';
 
 const encoder = new TextEncoder();
 
-/**
- * The store before writes at capacity became amortised O(1): a `Map` in recency
- * order, every expired entry pruned by a full scan, then least recently used
- * entries evicted. The linked store must make the same observable decisions.
- */
 class ScanningStore {
     private readonly entries = new Map<string, { raw: string; expiresAt?: number; bytes: number }>();
     private bytes = 0;
@@ -47,7 +42,6 @@ class ScanningStore {
     }
 }
 
-/** Small deterministic PRNG so failures replay. */
 function random(seed: number): () => number {
     return () => {
         seed = (seed + 0x6d2b79f5) | 0;
@@ -61,7 +55,6 @@ describe('InMemoryCacheStore at capacity', () => {
     beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(1_700_000_000_000); });
     afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-    /** A full store whose short-lived half has expired between long-lived entries. */
     async function seeded(size: number) {
         const store = new InMemoryCacheStore(size, 64 * 1024 * 1024);
         for (let i = 0; i < size; i++) await store.set(`seed${i}`, i, i % 2 ? 60_000 + i : 10 + (i % 7));
@@ -86,10 +79,8 @@ describe('InMemoryCacheStore at capacity', () => {
         await flood(store, writes);
 
         for (const scan of scans) expect(scan).not.toHaveBeenCalled();
-        // An expiry scan reads the clock once per entry; a write reads it a fixed number of times.
         expect(clock.mock.calls.length).toBeLessThanOrEqual(writes * 4);
         expect(entries.size).toBe(size);
-        // The expired half went first, then the live seeds, then the oldest writes.
         expect(await store.get('seed0')).toBeUndefined();
         expect(await store.get('seed999')).toBeUndefined();
         expect(await store.get(`flood${writes - 1}`)).toBe(writes - 1);
@@ -103,7 +94,6 @@ describe('InMemoryCacheStore at capacity', () => {
         const store = await seeded(size);
         const relinks = vi.spyOn((store as any).expiry, 'link');
         await flood(store, writes);
-        // A move always targets a strictly lower bucket, so at most 53 per entry.
         expect(relinks.mock.calls.length).toBeLessThanOrEqual(53 * (size + writes));
     });
 
@@ -119,13 +109,13 @@ describe('InMemoryCacheStore at capacity', () => {
 
     it('frees byte budget from expired entries before evicting the least recently used', async () => {
         const store = new InMemoryCacheStore(100, 30);
-        await store.set('a', '12345678', 60_000); // 11 bytes
+        await store.set('a', '12345678', 60_000);
         await store.set('b', '12345678', 5);
         await store.get('a');
         vi.advanceTimersByTime(5);
-        await store.set('c', '1234567890123'); // 16 bytes: needs b's budget, not a's
+        await store.set('c', '1234567890123');
         expect(await store.getMany(['a', 'b', 'c'])).toEqual(['12345678', undefined, '1234567890123']);
-        await store.set('d', '12'); // 5 bytes: over budget again, so the LRU (a) goes
+        await store.set('d', '12');
         expect(await store.getMany(['a', 'c', 'd'])).toEqual([undefined, '1234567890123', '12']);
     });
 
@@ -153,7 +143,6 @@ describe('InMemoryCacheStore at capacity', () => {
             } else if (roll < 0.98) {
                 vi.advanceTimersByTime(Math.floor(next() * 15));
             } else {
-                // A clock that moves backwards must not hide or invent expiry.
                 vi.setSystemTime(Date.now() - Math.floor(next() * 40));
             }
         }
@@ -165,14 +154,14 @@ describe('InMemoryCacheStore at capacity', () => {
         const store = new InMemoryCacheStore(3);
         await store.set('a', 'a', 100); await store.set('b', 'b', 60_000); await store.set('c', 'c');
         vi.setSystemTime(start + 100);
-        await store.set('d', 'd', 60_000); // reclaims a and raises the expiry floor past start
+        await store.set('d', 'd', 60_000);
         const floor = (store as any).expiry.floor;
         expect(floor).toBeGreaterThan(start);
         vi.setSystemTime(start - 1_000);
-        await store.set('e', 'e', 10); // nothing expired: evicts b; e's deadline is below the floor
+        await store.set('e', 'e', 10);
         expect((store as any).expiry.floor).toBeLessThan(floor);
         vi.setSystemTime(start - 990);
-        await store.set('f', 'f'); // e has expired and goes before the least recently used c
+        await store.set('f', 'f');
         expect(await store.getMany(['a', 'b', 'c', 'd', 'e', 'f'])).toEqual([undefined, undefined, 'c', 'd', undefined, 'f']);
     });
 

@@ -1,23 +1,15 @@
-/** Client-safe taxonomy shapes. Terms live in the host's `cms_terms` table. */
-
 export interface TaxonomyDeclaration {
-    /** Lowercase name, such as `categories`. */
     readonly name: string;
     readonly label: string;
-    /** One term, such as `Category`. */
     readonly singular: string;
-    /** Terms can have a parent. */
     readonly hierarchical: boolean;
-    /** Public URL base of term archives, such as `category`; null or absent keeps them off the site. */
+    /** Null keeps the archives off the site. */
     readonly path?: string | null;
     readonly description?: string;
-    /** Term archives are kept out of search engines. */
     readonly noindex?: boolean;
-    /** Shipped with a module; administrators cannot delete it. */
     readonly builtin?: boolean;
 }
 
-/** Problems in a taxonomy declaration; empty when valid. */
 export function taxonomyProblems(taxonomy: TaxonomyDeclaration): string[] {
     const problems: string[] = [];
     if (typeof taxonomy?.name !== 'string' || !/^[a-z][a-zA-Z0-9]{0,40}$/.test(taxonomy.name)) problems.push('The name starts with a lowercase letter and uses letters and digits.');
@@ -38,13 +30,9 @@ export interface TermShape {
     readonly slug: string;
     readonly description: string;
     readonly parent: string | null;
-    /** Solar icon name chosen for the term, or empty. */
     readonly icon: string;
-    /** Values of the field groups attached to the taxonomy. */
     readonly meta: { readonly [field: string]: unknown };
-    /** Ancestor IDs and its own, such as `/a/b/`. */
     readonly path: string;
-    /** 0 for a top-level term. */
     readonly depth: number;
     readonly createdAt: number;
     readonly updatedAt: number;

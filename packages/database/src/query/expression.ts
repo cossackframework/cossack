@@ -63,7 +63,6 @@ export class ExpressionBuilder<T extends object> {
     return this.sql.fragment`NOT (${part})`;
   }
 
-  /** `undefined` would compile to `= NULL`, which never matches; demand an explicit choice. */
   private assertDefined(property: string, value: unknown): void {
     if (value !== undefined) return;
     throw new ConfigurationError(
@@ -115,7 +114,6 @@ export function compileWhere<T extends object>(
   if (where instanceof SQLFragment) return where;
   const expressions = new ExpressionBuilder<T>(metadata, sql, alias, encoder);
   if (Array.isArray(where)) {
-    // OR of no alternatives matches nothing.
     if (where.length === 0) return sql.fragment`1 = 0`;
     return expressions.or(...where.map((item) => compileWhere(metadata, sql, item, alias, encoder)));
   }

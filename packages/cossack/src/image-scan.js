@@ -1,20 +1,3 @@
-/**
- * Pure helpers for scanning source files for `<Image>` component usages and
- * resolving output variant paths. Used by `cossack image:optimize`.
- *
- * All functions are pure (string in, value out) so they are trivially testable.
- */
-
-/**
- * Extract `Image({ ... })` call props from a source string.
- *
- * Finds each `Image(` invocation and balances the following `{ }` to capture
- * the props object, then extracts the recognized fields. Handles single- and
- * double-quoted strings, template literals, and numeric literals.
- *
- * @param {string} source
- * @returns {Array<{ src?: string; width?: number; height?: number; quality?: number; format?: string }>}
- */
 export function extractImageCalls(source) {
   const results = [];
   if (!source || typeof source !== 'string') return results;
@@ -22,7 +5,6 @@ export function extractImageCalls(source) {
   const needle = /(^|[^\w$])Image\s*\(\s*\{/g;
   let m;
   while ((m = needle.exec(source)) !== null) {
-    // Find the opening brace of the props object (right after `Image(`).
     const openIdx = source.indexOf('{', m.index + m[0].length - 1);
     if (openIdx === -1) continue;
 
@@ -37,11 +19,6 @@ export function extractImageCalls(source) {
   return results;
 }
 
-/**
- * Balance `{ }` starting at `start` (which must point at `{`). Returns the
- * substring from `{` to the matching `}` inclusive, or null if unbalanced.
- * Ignores braces inside string/char/template literals.
- */
 function balanceBraces(source, start) {
   let depth = 0;
   let i = start;
@@ -72,10 +49,8 @@ function balanceBraces(source, start) {
   return null;
 }
 
-/** Parse the recognized props from a `{ ... }` object literal string. */
 function parseProps(objLiteral) {
   const props = {};
-  // src: "..." | '...' | `...`
   const srcMatch = objLiteral.match(/\bsrc\s*:\s*(['"`])(.*?)\1/);
   if (srcMatch) props.src = srcMatch[2];
   const widthMatch = objLiteral.match(/\bwidth\s*:\s*(\d+)/);
@@ -89,10 +64,6 @@ function parseProps(objLiteral) {
   return props;
 }
 
-/**
- * Whether a `src` refers to a local asset (vs. a remote URL or data URI).
- * Local sources are the only ones `image:optimize` can process.
- */
 export function isLocalSource(src) {
   if (!src || typeof src !== 'string') return false;
   if (/^https?:\/\//i.test(src)) return false;
@@ -101,13 +72,6 @@ export function isLocalSource(src) {
   return true;
 }
 
-/**
- * Resolve the output variant path for an optimized image.
- *   `/img/foo.png` + 600x400 + webp -> `/img/foo-600x400.webp`
- *   `/a.jpg` + 200 + webp           -> `/a-200.webp`
- *   `foo.png` (no leading slash)    -> `foo-600x400.webp`
- * Only width is required; height may be omitted.
- */
 export function resolveOutputPath(src, width, height, format) {
   const ext = format || 'webp';
   const slashIdx = src.lastIndexOf('/');

@@ -106,7 +106,6 @@ describe('Cloudflare configuration inspection', () => {
       { code: 'COSSACK_ASSETS_NAMESPACE_RESERVED', source: 'public/assets' },
     ]));
     expect(reserved).toHaveLength(4);
-    // Local agent tools read the same check.
     const { checkReservedPaths } = await import('@cossackframework/framework/deployment-artifact');
     expect((await inspectProject(root, { scope: 'routes', check: true })).diagnostics.filter(d => d.code.endsWith('_RESERVED'))
       .map(d => d.message)).toEqual(checkReservedPaths(root).map(d => d.message));
@@ -188,8 +187,6 @@ describe('Route inspection and explanation (CLI-04)', () => {
       notFoundBoundary: '/src/pages/dashboard/404/index.ts',
       params: [{ name: 'id', catchAll: false }],
     });
-    // Service ownership matches what DI resolution finds: the dashboard
-    // layout declares Session and Audit for its subtree.
     const dashboardLayout = result.data.layouts.find((layout) => layout.filePath === '/src/pages/dashboard/layout.ts');
     expect(dashboardLayout).toMatchObject({ services: ['Session', 'Audit'] });
   });
@@ -206,7 +203,6 @@ describe('Route inspection and explanation (CLI-04)', () => {
     expect(reasons).toContain('1 middleware(s)');
     expect(reasons).toContain('Nearest 404 boundary');
     expect(reasons).toContain('Session, Audit (/src/pages/dashboard/layout.ts)');
-    // Method classification: @Server becomes an RPC proxy; @Client stays local.
     expect(reasons).toContain('Server methods (RPC proxies on the client): load');
     expect(reasons).toContain('Explicit server decorator.');
     expect(reasons).toContain('Client/shared methods (no transport): onClick');

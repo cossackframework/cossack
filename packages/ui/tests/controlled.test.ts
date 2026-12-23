@@ -22,7 +22,6 @@ it('lets the parent value win once the parent re-renders, even with equal conten
     const value = new ControlledValue<boolean>();
     const props = { pressed: false };
     value.emit(props, true);
-    // The parent rejects the edit: same value, new props object.
     const next = { pressed: false };
     expect(value.pending(next)).toBe(false);
     expect(value.base(next, next.pressed)).toBe(false);
@@ -34,9 +33,7 @@ it('treats a value as changed unless it matches both the rendered and the pendin
     expect(value.changed(props, 'a', 'a')).toBe(false);
     expect(value.changed(props, 'a', 'b')).toBe(true);
     value.emit(props, 'b');
-    // Back to the rendered value while 'b' is pending.
     expect(value.changed(props, 'a', 'a')).toBe(true);
-    // The pending value again: re-emit so an ignoring parent can accept it.
     expect(value.changed(props, 'a', 'b')).toBe(true);
     expect(value.changed({ value: 'a' }, 'a', 'a')).toBe(false);
 });

@@ -10,7 +10,6 @@ describe('Children Projection', () => {
     }
 
     it('renders children in SSR', () => {
-        // Usage: component(Wrapper, props, children)
         const template = html`
             ${component(Wrapper, {}, html`<span>I am a child</span>`)}
         `;
@@ -29,8 +28,6 @@ describe('Children Projection', () => {
             '<div class="wrapper"><i>1</i><i>2</i></div>'
         );
     });
-
-    // --- Deep Nesting with component() ---
 
     class GrandChild extends CossackElement {
         static properties = { id: { state: true } };

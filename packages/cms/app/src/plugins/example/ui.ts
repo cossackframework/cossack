@@ -1,13 +1,8 @@
-/**
- * What the example plugin draws: a box on the dashboard's overview, its block on the site and
- * a stylesheet in the head of every site page. Imported on the server and in the browser, so
- * nothing here may reach the database.
- */
+/** The server and the browser both load this file, so do not use the database here. */
 import { Component, Cossack } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import type { PluginHead } from '@cossackframework/cms';
 
-/** A box on the dashboard's overview page. Overview components get no props. */
 @Component()
 export class ExampleWidget extends Cossack {
     render() {
@@ -19,7 +14,6 @@ export class ExampleWidget extends Cossack {
     }
 }
 
-/** The example/callout block on the site, styled by assets/example.css. */
 @Component()
 export class ExampleCallout extends Cossack {
     declare props: { block: { data: { title?: string; text?: string; tone?: string } } };
@@ -32,13 +26,13 @@ export class ExampleCallout extends Cossack {
     }
 }
 
-/** Components for dashboard slots; links for the navigation and taskbars are in the manifest. */
+/** Components for dashboard slots. The manifest holds navigation and taskbar links. */
 export const slots = { 'dashboard.overview': [ExampleWidget] };
 
-/** Renderers of the manifest's blocks, by the part of the name after the slash. */
+/** The key is the part of the block name after the slash. */
 export const blocks = { callout: ExampleCallout };
 
-/** The callout's stylesheet, on every site page while the plugin is active. */
+/** Adds the stylesheet to each site page while the plugin is active. */
 export const head: PluginHead = ({ plugin }) => {
     const href = plugin.asset('assets/example.css');
     return href ? { links: [{ tag: 'link', attributes: { rel: 'stylesheet', href } }] } : {};

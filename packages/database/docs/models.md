@@ -1,13 +1,11 @@
 ---
 title: Models
-description: Define decorated Active Record models, columns, keys, indexes, timestamps, and hooks.
+description: Define models, columns, keys, indexes, timestamps, soft deletion, and hooks.
 ---
 
 # Models
 
-A model is a decorated class extending `BaseEntity`. Decorators describe its
-logical schema. `BaseEntity` supplies static query methods and instance
-persistence methods.
+A model is a decorated class that extends `BaseEntity`.
 
 ```ts
 import {
@@ -51,35 +49,25 @@ export class User extends BaseEntity {
 
 ## Naming
 
-The default naming strategy:
-
-- Converts entity names to plural `snake_case` table names.
-- Converts properties to `snake_case` columns.
-- Builds relation and join-table names from those physical names.
-
-`UserProfile` therefore maps to `user_profiles`, and `createdAt` maps to
-`created_at`.
-
-Override physical names when needed:
+Table names are plural `snake_case` and column names are `snake_case`: `UserProfile` is
+`user_profiles` and `createdAt` is `created_at`. To use other names:
 
 ```ts
 @Entity({ name: "Account", tableName: "legacy_accounts" })
 class User extends BaseEntity {
   @PrimaryColumn({ name: "account_id", type: "uuid" })
   declare id: string;
-
-  @Column({ name: "display_name" })
-  declare name: string;
 }
 ```
 
-`name` is the logical model name. `tableName` is the database table.
+`name` is the model name and `tableName` is the database table. When you rename a table
+or column, set `renamedFrom`. Migrations never guess a rename.
 
 ## Column types
 
-When reflection is available, `@Column()` infers these logical types:
+`@Column()` finds the type from the TypeScript type:
 
-| TypeScript design type | Logical type |
+| TypeScript type | Column type |
 | --- | --- |
 | `String` | `varchar(255)` |
 | `Number` | `integer` |
@@ -87,7 +75,7 @@ When reflection is available, `@Column()` infers these logical types:
 | `Date` | `datetime` |
 | `Uint8Array` or `ArrayBuffer` | `blob` |
 
-Values that lose information through reflection require an explicit type:
+Set other types yourself:
 
 ```ts
 @Column({ type: "decimal", precision: 12, scale: 2 })
@@ -96,123 +84,63 @@ declare total: string;
 @Column({ type: "enum", enum: ["draft", "published"] })
 declare status: "draft" | "published";
 
-@Column({ type: "json" })
-declare metadata: Record<string, unknown>;
-
 @Column({ type: "custom:geography", name: "location" })
 declare location: unknown;
 ```
 
-Supported logical types are `varchar`, `text`, `integer`, `bigint`, `decimal`,
-`boolean`, `datetime`, `date`, `json`, `enum`, `blob`, `uuid`, and
-`custom:<database-type>`.
+The types are `varchar`, `text`, `integer`, `bigint`, `decimal`, `boolean`, `datetime`,
+`date`, `json`, `enum`, `blob`, `uuid` and `custom:<database-type>`.
 
-`datetime` values are always stored in UTC. On SQLite, D1, Turso and MySQL, the
-ORM writes a `Date` as `YYYY-MM-DD HH:MM:SS.SSS`. This is the same text shape
-that `DEFAULT CURRENT_TIMESTAMP` produces, so values that the application writes
-and values that the database fills in sort and compare correctly. On
-PostgreSQL, the ORM sends an ISO string with `Z` to a `timestamptz` column. When
-the ORM reads a timestamp that has no offset, it reads it as UTC, not as the
-time zone of the server or of the process. `date` values are written as
-`YYYY-MM-DD` and read as midnight UTC.
+### Dates
 
-On MySQL, a `datetime` column is `DATETIME(3)`, so milliseconds survive a round
-trip, and a `CURRENT_TIMESTAMP` default is written as `CURRENT_TIMESTAMP(3)`.
-Tables created before this keep a `DATETIME` column, which rounds values to
-whole seconds. Change such a column with explicit SQL, for example
-`ALTER TABLE events MODIFY created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)`.
-The Node MySQL adapter sets each session's time zone to UTC so that
-`CURRENT_TIMESTAMP` defaults are UTC. Through Hyperdrive, the MySQL server's
-time zone must be UTC (see [Runtimes](./runtimes.md#cloudflare-hyperdrive)).
+- The ORM stores `datetime` values in UTC and reads a value without an offset as UTC.
+- `date` values are `YYYY-MM-DD` and read as midnight UTC.
+- On MySQL, a `datetime` column is `DATETIME(3)`. An older `DATETIME` column rounds to
+  whole seconds. Change it with `ALTER TABLE ... MODIFY`.
+- With MySQL through Hyperdrive, the server's time zone must be UTC. See
+  [Runtimes](./runtimes.md#cloudflare-hyperdrive).
 
-Common column options include:
+## Column options
 
-```ts
-@Column({
-  name: "external_id",
-  type: "varchar",
-  length: 64,
-  nullable: false,
-  unique: true,
-  insert: true,
-  update: false,
-  select: true,
-})
-declare externalId: string;
-```
+| Option | Use |
+| --- | --- |
+| `name` | Database column name |
+| `type`, `length`, `precision`, `scale`, `enum` | Column type |
+| `nullable`, `unique`, `default` | Constraints and default |
+| `select: false` | Leaves the column out of queries, for example a password hash |
+| `insert: false`, `update: false` | Saves skip the column. `insert()`, `upsert()` and `update()` throw `ConfigurationError` for it |
 
-`select: false` hides a column (for example a password hash) from every query
-that does not ask for it: `find()`, `findOne()`, `query().getMany()` and raw
-rows. The property stays `undefined`, and saving such an entity leaves the
-stored value alone. Load it explicitly with `query().addSelect("passwordHash")`,
-which keeps the default columns, or with `find({ select: [...] })`, which loads
-only the listed columns. The default columns always include primary, version
-and owned relation join columns, even when they are marked `select: false`.
-`reload()` refreshes a hidden column only when the instance already holds it.
-
-`insert: false` and `update: false` apply to entity saves and to the static
-`insert()`, `upsert()` and `update()` methods. Entity saves skip such columns.
-The static methods reject a value for them with a `ConfigurationError`. An
-upsert inserts `update: false` columns but never overwrites them on conflict.
-
-Use `renamedFrom` when a model property maps to a renamed database column.
-Migration generation never guesses renames heuristically.
+To load a `select: false` column, use `query().addSelect("passwordHash")` or name it in
+`find({ select: [...] })`. If you save an entity without it, the stored value does not
+change.
 
 ## Primary and generated columns
 
 ```ts
 @PrimaryGeneratedColumn()              // incrementing integer
-declare id: number;
-
-@PrimaryGeneratedColumn("identity")    // SQL identity where supported
-declare id: number;
-
+@PrimaryGeneratedColumn("identity")    // SQL identity, PostgreSQL only
 @PrimaryGeneratedColumn("uuid")
-declare id: string;
 ```
 
-For application-assigned or composite keys, use `@PrimaryColumn()`:
-
-```ts
-@Entity()
-class Translation extends BaseEntity {
-  @PrimaryColumn()
-  declare articleId: number;
-
-  @PrimaryColumn()
-  declare locale: string;
-
-  @Column("text")
-  declare body: string;
-}
-```
-
-Generated columns cannot participate in a composite primary key.
+For your own key, use `@PrimaryColumn()`. Use it on several properties for a composite
+key. A composite key cannot contain a generated column.
 
 ## Indexes and unique constraints
 
-Decorate one property:
-
-```ts
-@Index("idx_posts_created_at")
-@Column({ type: "datetime" })
-declare createdAt: Date;
-```
-
-Or decorate the class for compound indexes:
+Decorate a property, or the class for several columns:
 
 ```ts
 @Entity()
 @Index("idx_posts_author_status", ["authorId", "status"])
 @Unique("uq_posts_author_slug", ["authorId", "slug"])
 class Post extends BaseEntity {
-  // ...
+  @Index("idx_posts_created_at")
+  @Column({ type: "datetime" })
+  declare createdAt: Date;
 }
 ```
 
-## Timestamps, versions, and soft deletion
-
-Special columns participate in persistence hooks:
+## Timestamps, versions and soft deletion
 
 ```ts
 @CreateDateColumn()
@@ -228,47 +156,36 @@ declare deletedAt: Date | null;
 declare version: number;
 ```
 
-`save()` fills create/update timestamps and increments version columns.
-Optimistic updates fail when another writer changed the stored version.
-`remove()` writes the
-delete timestamp when a `@DeleteDateColumn()` exists. Otherwise it deletes the
-row. Queries do not implicitly hide timestamped rows, so add an explicit
-`deletedAt: null` predicate when that is the desired application policy.
+`save()` fills the create and update times and increases the version. If another writer
+changed the version, the save fails.
+
+With a `@DeleteDateColumn()`:
+
+- `remove()`, `delete()` and `deleteAll()` set the date and keep the row. Pass
+  `{ force: true }` to delete the row.
+- Queries leave out deleted rows. Use `find({ withDeleted: true })` or
+  `query().withDeleted()` to include them.
+- `softDelete(where)` and `restore(where)` change rows. `user.restore()` restores one.
 
 ## Creating and saving entities
 
 ```ts
 await orm.run(async () => {
-  const user = User.create({
-    email: "ada@example.com",
-    name: "Ada Lovelace",
-  });
-
+  const user = User.create({ email: "ada@example.com", name: "Ada Lovelace" });
   await user.save();
 
   user.name = "Augusta Ada King";
-  await user.save(); // updates only changed persisted fields
+  await user.save(); // updates only the changed columns
 
   await user.reload();
   await user.remove();
 });
 ```
 
-Hydrated entities retain an original snapshot. Existing entities update only
-changed persisted fields. New entities are inserted.
-
 ## Lifecycle hooks
 
-Available hook decorators are:
+`@BeforeInsert()`, `@AfterInsert()`, `@BeforeUpdate()`, `@AfterUpdate()`,
+`@BeforeRemove()`, `@AfterRemove()` and `@AfterLoad()`. A hook can be async and runs in
+the current transaction.
 
-- `@BeforeInsert()` and `@AfterInsert()`
-- `@BeforeUpdate()` and `@AfterUpdate()`
-- `@BeforeRemove()` and `@AfterRemove()`
-- `@AfterLoad()`
-
-Hooks can be synchronous or asynchronous. Keep database side effects deliberate:
-a hook runs as part of the surrounding save/remove operation and uses the
-current ORM or transaction scope.
-
-Continue with [Queries](./queries.md) and
-[Relationships](./relationships.md).
+Next: [Queries](./queries.md) and [Relationships](./relationships.md).

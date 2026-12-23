@@ -9,7 +9,6 @@ import { box, notice, screenHelp, shortDate } from '#app/cms/ui';
 import { agentIcon, browserIcon, osIcon } from '#app/dashboard/agent-icons';
 import { parseUserAgent } from '#app/dashboard/session-list';
 
-/** Components active plugins export as `slots['dashboard.overview']` from their ui.ts. */
 function overviewWidgets(active: readonly string[]): TemplateResult[] {
     return plugins.filter(plugin => active.includes(plugin.name)).flatMap(plugin => {
         const slots = (plugin.ui as { slots?: Record<string, unknown[]> } | null)?.slots;
@@ -18,11 +17,9 @@ function overviewWidgets(active: readonly string[]): TemplateResult[] {
 }
 
 interface Glance { label: string; href: string; icon: string; published: number; drafts: number }
-interface Item { title: string; href: string; at: number; meta?: string; /** The author, for an avatar before the title. */ author?: { name: string; avatar: string | null } }
-/** A sign-in: the account and the device, from the session's user agent; browser and OS are empty when unknown. */
+interface Item { title: string; href: string; at: number; meta?: string; author?: { name: string; avatar: string | null } }
 interface SignIn { name: string; avatar: string | null; href: string; at: number; browser: string; os: string; ip: string }
 
-/** The dashboard home: at a glance, recent activity and what needs attention, in collapsible boxes. */
 @Page({ transport: 'http' })
 export default class DashboardPage extends Cossack {
     @State() userName = '';
@@ -31,12 +28,9 @@ export default class DashboardPage extends Cossack {
     @State() media = -1;
     @State() users = -1;
     @State() published: Item[] = [];
-    /** Entries waiting for review, across collections, for editors. */
     @State() pending: Item[] = [];
     @State() pendingTotal = 0;
-    /** Open note threads the user started or is named in, newest activity first. */
     @State() notesForMe: Item[] = [];
-    /** Who signed in lately, for user managers. */
     @State() signIns: SignIn[] = [];
     @State() canSeeSignIns = false;
     @State() attention: { text: string; href: string }[] = [];
@@ -74,7 +68,6 @@ export default class DashboardPage extends Cossack {
         this.glance = glance;
         if (cms.files && (hasPermission(principal, PERMISSIONS.upload) || hasPermission(principal, PERMISSIONS.manageMedia))) this.media = (await cms.files.list({ limit: 1 })).total;
         if (hasPermission(principal, PERMISSIONS.manageUsers)) this.users = (await cms.users.list({ limit: 1 })).total;
-        // The newest published entries of every publishable collection, together, with their authors.
         const recent: (Item & { owner: string })[] = [];
         for (const collection of cms.collections()) {
             if (collection.publishable === false || collection.name === 'forms') continue;
@@ -89,13 +82,11 @@ export default class DashboardPage extends Cossack {
         });
         const status = await cms.status();
         this.canMigrate = hasPermission(principal, PERMISSIONS.manageSchema);
-        // Comments and reviews waiting for someone.
         const waiting: { text: string; href: string }[] = [];
         if (hasPermission(principal, PERMISSIONS.moderateComments)) {
             const pending = await cms.comments.counts().then(counts => counts.pending).catch(() => 0);
             if (pending) waiting.push({ text: `${pending} ${pending === 1 ? __('comment is waiting for moderation.') : __('comments are waiting for moderation.')}`, href: '/dashboard/comments?status=pending' });
         }
-        // Entries waiting for review get their own card; the notice stays for the count.
         const pending: Item[] = [];
         let pendingTotal = 0;
         for (const collection of cms.collections()) {
@@ -112,7 +103,6 @@ export default class DashboardPage extends Cossack {
         this.pending = pending.sort((a, b) => b.at - a.at).slice(0, 8);
         this.pendingTotal = pendingTotal;
         if (pendingTotal) waiting.push({ text: `${pendingTotal} ${pendingTotal === 1 ? __('entry is pending review.') : __('entries are pending review.')}`, href: '#pending-review' });
-        // Notes for you: open threads you started or were mentioned in, with the entry and the words they quote.
         if (principal.kind === 'user') {
             const threads = await cms.notes.forUser(principal.id, 8).catch(() => []);
             const authors = await cms.users.getMany([...new Set(threads.map(note => note.userId))]);
@@ -128,7 +118,6 @@ export default class DashboardPage extends Cossack {
             }
             this.notesForMe = items;
         }
-        // Who signed in lately: sessions end at sign-out, so these are the accounts signed in now.
         this.canSeeSignIns = hasPermission(principal, PERMISSIONS.manageUsers);
         if (this.canSeeSignIns) {
             const sessions = await recentSignIns(8).catch(() => []);

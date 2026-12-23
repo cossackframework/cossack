@@ -13,7 +13,6 @@ vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, 
 
 const forbidden = () => Object.assign(new Error('PRIVATE'), { authorizationCode: 'COSSACK_AUTH_FORBIDDEN' });
 
-// An app middleware that runs for every request: it marks responses cacheable, then denies the dashboard.
 globals.push(async (c: any, next: any) => {
     c.header('Cache-Control', 'public, max-age=600');
     if (c.req.path.startsWith('/dashboard')) throw forbidden();

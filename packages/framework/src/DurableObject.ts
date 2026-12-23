@@ -1,5 +1,4 @@
 import { getModuleDefault } from './module-default.js';
-// src/DurableObject.ts
 import { CossackDurableObject, Cossack, type DurableObjectComponentRequest, type PageOptions } from '@cossackframework/core';
 import type { Context, MiddlewareHandler } from 'hono';
 import applicationRegistry from 'virtual:cossack-pages';
@@ -25,37 +24,26 @@ function componentOf(module: unknown): (new () => Cossack) | undefined {
 export class AppDurableObject extends CossackDurableObject {
     constructor(state: DurableObjectState, env: any) {
         super(state, env);
-        // A Durable Object isolate may serve socket actions before any HTTP
-        // request runs the request-context middleware.
+        // Socket actions can run here before any HTTP request sets up the context.
         ensureRequestContextAlsWired();
     }
 
     async getComponentRegistry(componentPath?: string): Promise<Map<string, new () => Cossack>> {
         const registry = new Map<string, new () => Cossack>();
-        // Development: pages load on first use, so the one asked for loads here.
         await applicationRegistry.load?.([componentPath]);
-        // Share the router's compiler-owned application paths, including layouts.
-        // A package-relative glob would register the framework's bundled demos.
         for (const [path, module] of Object.entries({ ...applicationRegistry.pages, ...applicationRegistry.layouts })) {
             const Component = componentOf(module);
             if (Component) registry.set(path, Component);
         }
-        // Realtime child components, by build-time registry id. Ids never
-        // look like source paths, so they cannot shadow a page or layout.
         for (const [id, Component] of Object.entries(realtimeComponents())) {
             if (typeof Component === 'function' && Component.prototype instanceof Cossack) registry.set(id, Component as new () => Cossack);
         }
         return registry;
     }
 
-    /** Build the page or layout inside its root and layout service scopes, with the route params SSR saw. */
     protected override async createComponent(Component: new () => Cossack, request: DurableObjectComponentRequest): Promise<Cossack> {
-        // The router derives the same ids from the same registry, so service
-        // owners match the ids the browser received during SSR.
         routeIds ??= computeRouteIds(Object.keys(applicationRegistry.pages), Object.keys(applicationRegistry.layouts));
         const { context, user } = request;
-        // A realtime component is shared by every page that embeds it, so it
-        // gets a root service scope of its own rather than one page's layouts.
         const component = Object.hasOwn(realtimeComponents(), request.componentPath);
         return createChainedComponent({
             component: Component, componentPath: request.componentPath, scopeKey: request.scopeKey,
@@ -65,7 +53,6 @@ export class AppDurableObject extends CossackDurableObject {
         });
     }
 
-    /** The owner this peer joined and the guard stack each of its operations runs again. */
     private peerAuthorization(peer: SocketPeerAttachment): { owner: RealtimeOwner; guardPath: string; middlewares: MiddlewareHandler[] } | undefined {
         const componentPath = peer.componentPath!;
         const pages = applicationRegistry.pages as Record<string, unknown>;
@@ -84,8 +71,6 @@ export class AppDurableObject extends CossackDurableObject {
             Component = componentOf(pages[componentPath]);
         } else return undefined;
         if (!Component || (peer.owner ?? 'page') !== kind) return undefined;
-        // A page or a component runs the guards of the page the connection
-        // opened on; a layout runs its own. The proxy chose and checked it.
         const guardPath = kind === 'layout' ? componentPath : peer.guardPath ?? componentPath;
         if (!Object.hasOwn(pages, guardPath) && !Object.hasOwn(layouts, guardPath)) return undefined;
         const owner: RealtimeOwner = { kind, id: componentPath, options: Reflect.getMetadata('page:options', Component) as PageOptions | undefined };
@@ -95,7 +80,6 @@ export class AppDurableObject extends CossackDurableObject {
             const declared = GuardComponent ? Reflect.getMetadata('page:options', GuardComponent)?.middlewares ?? [] : [];
             return Array.isArray(declared) ? declared : [];
         });
-        // A plugin's pages and layouts stop answering once the plugin is off, as the router's gate does.
         const owners = applicationRegistry.owners ?? {};
         const plugins = new Set([...paths, componentPath].map(path => owners[path]).filter((owner): owner is string => typeof owner === 'string'));
         const gates = [...plugins].map(plugin => pluginActivityGate(plugin));
@@ -120,12 +104,9 @@ export class AppDurableObject extends CossackDurableObject {
             params: request.params,
             locale: request.locale ?? 'en',
             guardPath: authorization.guardPath,
-            // As protectTransport records it: the owner's own code, a realtime component by its id.
             targetPath: authorization.owner.id,
         };
         const originalUserId = (peer.user as { id?: unknown } | undefined)?.id;
-        // The same user, and a scope that still resolves to this connection's
-        // key. A component scope that throws or returns no key denies.
         const result = await withRealtimeAuthorization(snapshot, (peer.identity as RealtimeIdentity | null | undefined) ?? null,
             authorization.middlewares, async fresh => fresh.get('user')?.id === originalUserId &&
                 await realtimeConnectionScopeKey(fresh, authorization.owner) === peer.scopeKey, operation);

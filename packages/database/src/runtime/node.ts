@@ -9,7 +9,7 @@ import type {
 } from "../adapter/types.js";
 import type { CompiledQuery } from "../sql/fragment.js";
 import { createAsyncLocalScope } from "../adapter/scope.js";
-import { capabilities, isMySQLSavepointControl, meta, postgresTypes, type PostgresTypes } from "./helpers.js";
+import { capabilities, isMySQLSavepointControl, meta, postgresTypes, rollback, withWrites, type PostgresTypes } from "./helpers.js";
 import { UnsupportedCapabilityError } from "../errors.js";
 import {
   introspectMySQL,
@@ -31,12 +31,7 @@ interface SQLiteDatabase {
   close(): void;
 }
 
-/**
- * One synchronous SQLite connection shared by the whole process. Transactions on
- * it are exclusive: overlapping `transaction()` calls queue, and statements from
- * other async contexts wait until the open transaction commits or rolls back, so
- * they never run inside (or get rolled back with) someone else's transaction.
- */
+/** All queries share one connection, so other queries wait while a transaction is open. */
 class SQLiteDriver implements Driver {
   readonly dialect = "sqlite" as const;
   readonly capabilities: DriverCapabilities = capabilities({
@@ -54,7 +49,6 @@ class SQLiteDriver implements Driver {
     query: CompiledQuery,
     operation: QueryOperation = "raw",
   ): Promise<QueryResult<Row>> {
-    // Statements are synchronous, so with no transaction open or queued nothing can interleave.
     if (this.queued === 0 || this.ownsTransaction()) return this.run<Row>(query, operation);
     return this.exclusive(async () => this.run<Row>(query, operation));
   }
@@ -74,7 +68,7 @@ class SQLiteDriver implements Driver {
             this.database.exec("COMMIT");
             return result;
           } catch (cause) {
-            this.database.exec("ROLLBACK");
+            await rollback(() => this.database.exec("ROLLBACK"));
             throw cause;
           }
         } finally {
@@ -109,10 +103,9 @@ class SQLiteDriver implements Driver {
   private run<Row>(query: CompiledQuery, operation: QueryOperation): QueryResult<Row> {
     const start = performance.now();
     const statement = this.database.prepare(query.text);
-    const reads = operation === "select" || /^\s*(SELECT|WITH|PRAGMA|EXPLAIN)/i.test(query.text);
+    const reads = !withWrites(query.text) && (operation === "select" || /^\s*(SELECT|WITH|PRAGMA|EXPLAIN)/i.test(query.text));
     if (reads || /\bRETURNING\b/i.test(query.text)) {
       const rows = statement.all(...query.parameters) as Row[];
-      // DML with RETURNING yields one row per affected row.
       return { rows, meta: meta("sqlite", operation, start, { rowsAffected: reads ? 0 : rows.length }) };
     }
     const result = statement.run(...query.parameters);
@@ -140,7 +133,7 @@ interface PGClient {
     rowCount?: number | null;
     command?: string;
   }>;
-  release?(): void;
+  release?(destroy?: boolean): void;
   end?(): Promise<void>;
 }
 
@@ -173,16 +166,17 @@ class PostgresDriver implements Driver {
   async transaction<T>(callback: (driver: Driver) => Promise<T>): Promise<T> {
     const client = this.owner ? await this.owner.connect() : this.client;
     const driver = new PostgresDriver(client);
-    await client.query("BEGIN");
+    let broken = false;
     try {
+      await client.query("BEGIN");
       const result = await callback(driver);
       await client.query("COMMIT");
       return result;
     } catch (cause) {
-      await client.query("ROLLBACK");
+      broken = !await rollback(() => client.query("ROLLBACK"));
       throw cause;
     } finally {
-      if (this.owner) client.release?.();
+      if (this.owner) client.release?.(broken);
     }
   }
 
@@ -255,7 +249,7 @@ class MySQLDriver implements Driver {
       await connection.commit();
       return result;
     } catch (cause) {
-      await connection.rollback();
+      await rollback(() => connection.rollback());
       throw cause;
     } finally {
       if (this.pool) connection.release?.();
@@ -281,11 +275,6 @@ class MySQLDriver implements Driver {
   }
 }
 
-/**
- * mysql2 reads and writes DATETIME values in the process time zone by default.
- * The ORM stores datetimes in UTC, so default the connection time zone to UTC
- * unless the caller chose one.
- */
 function mysqlPoolOptions(options: string | Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
   if (typeof options === "string") {
     return /[?&]timezone=/i.test(options) ? { uri: options } : { uri: options, timezone: "Z" };
@@ -293,7 +282,6 @@ function mysqlPoolOptions(options: string | Readonly<Record<string, unknown>>): 
   return { timezone: "Z", ...options };
 }
 
-/** True when mysql2 converts DATETIME values as UTC for these pool options. */
 function mysqlPoolUsesUTC(options: Readonly<Record<string, unknown>>): boolean {
   let zone = options.timezone;
   if (zone === undefined && typeof options.uri === "string") {
@@ -354,9 +342,7 @@ export async function mysql(
   const poolOptions = mysqlPoolOptions(options);
   const pool = imported.createPool(poolOptions) as MySQLPool;
   if (mysqlPoolUsesUTC(poolOptions)) {
-    // DEFAULT CURRENT_TIMESTAMP and NOW() use the session time zone (the
-    // server's zone unless set). Make database-filled timestamps UTC, like the
-    // values the ORM writes. The statement is queued before the first query.
+    // NOW() and CURRENT_TIMESTAMP use the session time zone, so set it to UTC.
     pool.on?.("connection", (connection) => {
       (connection as { query(text: string, callback: () => void): unknown }).query("SET time_zone = '+00:00'", () => {});
     });

@@ -1,16 +1,3 @@
-/**
- * Forms on the host. Each form's submissions resource is kept in step with the form: its own
- * table, created and extended by the migrator when the form's inputs change. Submitting runs
- * the form's rules, the validation filters and one atomic write of the submission, its
- * receipt and its outbox event; notifications, webhooks and plugin actions run from the
- * outbox. Handling submissions needs `cms:submissions`.
- *
- * Files of a file input are private files (`FileService.stashPrivate`), under
- * `cms/private/forms/<form>/<submission>/`: stored once the submission is valid, made ready
- * in the submission's own batch, read only through `file()` by whoever handles submissions,
- * and deleted with the submission or the form. Records, hooks, emails, exports and webhooks
- * carry their metadata (`FormFile`), never their bytes.
- */
 import { MAX_STATEMENTS, type Statement, type Value } from '@cossackframework/romedb';
 import type { FilterPoint } from '@cossackframework/core/hooks';
 import { CmsError, isCmsError } from '../errors';
@@ -36,21 +23,17 @@ import type { CmsFile } from './files';
 import { uuidv7 } from '@cossackframework/core';
 import { readBatches, requestBatches } from './budget';
 
-/** Sends email, such as Cloudflare's `EMAIL` binding or an SMTP client. */
 export interface CmsMail {
     send(message: { readonly to: string; readonly from: string; readonly subject: string; readonly text: string; readonly replyTo?: string }): Promise<unknown>;
 }
 
-/** A form with what the host needs to take its submissions. */
 export interface LoadedForm {
     readonly record: RecordShape;
     readonly ref: FormRef;
     readonly blocks: readonly Block[];
     readonly settings: FormSettings;
-    /** The rules that are on. */
     readonly rules: readonly NotificationRule[];
     readonly enabled: boolean;
-    /** Published forms are on the site and take submissions; drafts are only in the dashboard. */
     readonly published: boolean;
     readonly resource: Resource;
 }
@@ -60,16 +43,12 @@ export interface SubmitContext {
     readonly ip?: string;
     readonly userAgent?: string;
     readonly referrer?: string;
-    /** The page the form was on. */
     readonly page?: string;
     readonly locale?: string;
-    /** The site's address, such as `https://example.com`, for links in notifications. */
     readonly origin?: string;
-    /** The form's hidden trap field, which only bots fill in. */
     readonly trap?: string;
-    /** When the page rendered the form, in Unix milliseconds of the server; quicker submissions are spam. */
+    /** Unix milliseconds on the server clock. Faster submissions count as spam. */
     readonly startedAt?: number;
-    /** Checks the bot challenge, when the form asks for one; resolves false to reject. */
     readonly botCheck?: () => Promise<boolean>;
     readonly signal?: AbortSignal;
 }
@@ -88,19 +67,14 @@ export interface SubmissionList {
 const SYSTEM = systemPrincipal('forms');
 const SLUG = new RegExp(`^${SLUG_PATTERN}$`);
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
-/** One submission per address and form in this time. */
 const THROTTLE_MS = 5_000;
-/** How long a once-per-user or once-per-address send holds its key against sends at the same moment; stored sends are found by lookup after. */
 const ONCE_CLAIM_MS = 60_000;
-/** Filled in faster than people can: spam. */
 const MIN_FILL_MS = 2_000;
 const DAY = 24 * 60 * 60 * 1000;
 const MB = 1024 * 1024;
 const WRITE = { kind: 'cms.forms', retryConflicts: 5 } as const;
-/** What a handled submission may be set to. */
 const STATUSES = new Set<string>(SUBMISSION_STATUSES);
 
-/** The actor of a form event, named as resource events name it (`system:<reason>` for the system). */
 function writeActor(principal: Principal): WriteActor {
     return { kind: principal.kind, id: principalId(principal) };
 }
@@ -109,11 +83,8 @@ export class CmsForms {
     readonly #host: CmsHost;
     readonly #mail: CmsMail | undefined;
     readonly #from: string;
-    /** Submission resources by ID, as last loaded. */
     readonly #resources = new Map<string, Resource>();
-    /** The declaration hash each resource's table is known to have. */
     readonly #synced = new Map<string, string>();
-    /** Forms loaded in this isolate, by ID, with the revision they were loaded at. */
     readonly #loaded = new Map<string, { key: string; form: LoadedForm }>();
     #warned = false;
 
@@ -123,12 +94,10 @@ export class CmsForms {
         this.#from = options.mailFrom ?? 'no-reply@example.com';
     }
 
-    /** A submission resource this isolate has loaded, for `CmsHost.resourceById`. */
     resourceById(id: string): Resource | undefined {
         return this.#resources.get(id);
     }
 
-    /** A form by slug or ID, with its submissions table in step. Null when there is none. */
     async get(key: string, options: { signal?: AbortSignal } = {}): Promise<LoadedForm | null> {
         const forms = this.#host.resource('cms/forms');
         const context = { principal: SYSTEM, ...(options.signal ? { signal: options.signal } : {}) };
@@ -137,16 +106,17 @@ export class CmsForms {
         return record ? this.load(record) : null;
     }
 
-    /** Forms by title, at most 200, with their submission tables in step. */
     async all(): Promise<LoadedForm[]> {
-        const page = await this.#host.resource('cms/forms').list({ order: { field: 'title', direction: 'asc' }, limit: 100 }, { principal: SYSTEM });
-        const second = page.more ? await this.#host.resource('cms/forms').list({ order: { field: 'title', direction: 'asc' }, limit: 100, offset: 100 }, { principal: SYSTEM }) : { records: [] };
-        return Promise.all([...page.records, ...second.records].filter(record => record.status !== 'trash').map(record => this.load(record)));
+        const records: RecordShape[] = [];
+        for (let offset = 0, more = true; more && offset <= 10_000; offset += 100) {
+            const page = await this.#host.resource('cms/forms').list({ order: { field: 'title', direction: 'asc' }, limit: 100, offset }, { principal: SYSTEM });
+            records.push(...page.records);
+            more = page.more === true;
+        }
+        return Promise.all(records.filter(record => record.status !== 'trash').map(record => this.load(record)));
     }
 
-    /** A form from its record. Brings its submissions table up to date when the inputs changed. */
     async load(record: RecordShape): Promise<LoadedForm> {
-        // A form at the same revision, with the same block types, has the same table.
         const key = `${record.rev}:${record.updatedAt}:${this.#host.blockTypes.size}`;
         const cached = this.#loaded.get(record.id);
         if (cached?.key === key && this.#synced.has(cached.form.resource.id)) {
@@ -176,7 +146,6 @@ export class CmsForms {
         this.#resources.set(resource.id, resource);
         const hash = await declarationHash(resource);
         if (this.#synced.get(resource.id) === hash) return;
-        // Sends arriving together share one migration in this isolate.
         const key = `${resource.id}:${hash}`;
         let syncing = this.#syncing.get(key);
         if (!syncing) {
@@ -189,8 +158,7 @@ export class CmsForms {
     readonly #syncing = new Map<string, Promise<void>>();
 
     async #migrate(resource: Resource, hash: string): Promise<void> {
-        // Another isolate can migrate the same table at the same moment, and one of the two
-        // then fails: read the recorded hash again, and migrate once more only when it is still old.
+        // Another isolate can migrate the same table, so read the hash again before a second try.
         for (let attempt = 0; ; attempt++) {
             const state = await this.#host.db.read([{ rql: 'SELECT declaration_hash FROM cms_schema_state WHERE resource = $id', params: { $id: resource.id } }]);
             if (state.results[0]!.rows[0]?.[0] === hash) break;
@@ -200,15 +168,12 @@ export class CmsForms {
             if (attempt >= 2) throw new CmsError('CMS_UNAVAILABLE', `The form's submissions table could not be updated: ${report.failed?.message ?? blocked.map(problem => problem.message).join(' ')}`);
         }
         this.#synced.set(resource.id, hash);
-        // Activation caches the recorded hashes; read them again.
         this.#host.refreshActivation();
     }
 
-    /** Drop a deleted form's submissions table and their files. Runs from the outbox after the form is deleted. */
     async dropTable(formId: string): Promise<void> {
-        // Named as the submissions resource was made, so a renamed rule cannot orphan the table.
         const name = submissionResourceName(formId);
-        // The files first: a retry finds the rest, and none outlive the table.
+        // Delete the files first, so a retry can find the rest.
         await this.#host.files?.deletePrivate(filesScope(formId));
         const id = `cms/${name}`;
         const storage = storageName('cms', name);
@@ -225,9 +190,6 @@ export class CmsForms {
         this.#host.refreshActivation();
     }
 
-    // --- Submitting ---------------------------------------------------------------------
-
-    /** Why the form takes no submissions now, or null when it is open. Counts kept submissions against the limit. */
     async closed(form: LoadedForm): Promise<string | null> {
         const { settings } = form;
         const now = this.#host.now();
@@ -236,7 +198,6 @@ export class CmsForms {
         return null;
     }
 
-    /** Values the form starts with: input defaults, hidden inputs from the page's query, then `cms.form.prefill`. */
     async prefill(form: LoadedForm, query: { readonly [name: string]: string }, principal: Principal): Promise<FormValues> {
         const values: { [name: string]: FormValues[string] } = {};
         for (const input of form.ref.inputs) {
@@ -249,12 +210,7 @@ export class CmsForms {
         } catch { return Object.freeze(values); }
     }
 
-    /**
-     * Take a submission: the form must be open, the sender allowed and not too quick, the
-     * values valid by the form and by `cms.form.validate`. Spam (the trap filled in, or sent
-     * faster than people can) is kept as spam when the form keeps submissions, runs no hooks
-     * and answers like a real submission, so bots learn nothing.
-     */
+    /** Spam gets the same answer as a real submission, but runs no hooks. */
     async submit(key: string, raw: SubmittedValues, context: SubmitContext): Promise<SubmitResult> {
         const form = await this.get(key, context.signal ? { signal: context.signal } : {});
         if (!form?.published) throw new CmsError('CMS_NOT_FOUND', 'This form does not exist.');
@@ -271,7 +227,6 @@ export class CmsForms {
         const actor = writeActor(context.principal);
         const hookContext = { form: form.ref, actor, ...(context.ip ? { ip: context.ip } : {}), ...(context.userAgent ? { userAgent: context.userAgent } : {}), ...(context.page ? { page: context.page } : {}) };
         const check = validateSubmission(form.blocks, types, raw);
-        // Posted files stay aside: hooks see their metadata, and they are stored once the submission is valid.
         const uploads = new Map<string, readonly FormFile[]>();
         for (const input of form.ref.inputs) if (input.kind === 'file' && check.values[input.name]) uploads.set(input.name, check.values[input.name] as readonly FormFile[]);
         const withFiles = (from: FormValues): FormValues => {
@@ -290,17 +245,14 @@ export class CmsForms {
                 const again = validateSubmission(form.blocks, types, changed);
                 const problem = Object.entries(again.errors)[0];
                 if (problem) throw new CmsError('CMS_VALIDATION', `A plugin set ${problem[0]} to a value the form does not take: ${problem[1]}`);
-                // Files are the posted ones: a plugin can check them but not replace them.
+                // A plugin can check files but not replace them.
                 values = withFiles(again.values);
             }
         }
-        // One send per address in the window, counted in one conditional write once the send is checked, so a burst gets one through.
         if (ipHash && !(await this.#host.attempts.attempt('form', ipHash, 1, THROTTLE_MS))) throw new CmsError('CMS_LIMIT', 'You sent this form a moment ago. Wait a few seconds and try again.');
-        // Once per user or address: sends at the same moment are held to one by a claim on the key
-        // (a minute, by which time the first is stored), and stored ones by looking them up. A send
-        // that goes no further gives its claims back, so a retry is not refused for nothing.
+        // A claim stops parallel sends until the first one is stored.
         const claims: string[] = [];
-        const release = () => Promise.all(claims.map(key => this.#host.attempts.release('form-once', key).catch(() => undefined)));
+        const release = () => Promise.all(claims.splice(0).map(key => this.#host.attempts.release('form-once', key).catch(() => undefined)));
         const claim = async (key: string) => {
             const scoped = `${form.ref.id}:${key}`;
             if (!(await this.#host.attempts.attempt('form-once', scoped, 1, ONCE_CLAIM_MS))) return false;
@@ -318,11 +270,11 @@ export class CmsForms {
             throw error;
         }
         const releasing = async <T>(work: () => Promise<T>): Promise<T> => {
-            try { return await work(); } catch (error) { await release(); throw error; }
+            // An unconfirmed write can still arrive, so keep its claim and its files.
+            try { return await work(); } catch (error) { if (!isCmsError(error, 'CMS_UNCERTAIN')) await release(); throw error; }
         };
         const id = uuidv7();
         const op = uuidv7();
-        // Files are stored before the record, pending; the record's batch makes them ready, and a refused write removes them.
         let stashed: readonly string[] = [];
         if (settings.store && uploads.size) ({ values, ids: stashed } = await releasing(() => this.#stash(form, id, uploads, values, user, context.signal)));
         const meta: { -readonly [K in keyof SubmissionMeta]: string } = {};
@@ -342,22 +294,20 @@ export class CmsForms {
                 await releasing(() => this.#host.resource(form.resource.id).insert({ ...values, status, ...(Object.keys(meta).length ? { meta } : {}) }, {
                     principal: SYSTEM, id, op, owner: user, kind: 'cms.forms.submit', ...(context.signal ? { signal: context.signal } : {}),
                     attach: written => {
-                        // Under a limit, the receipt and event need the kept count, this one included, within it:
-                        // writes to one database run one at a time, so sends at the same moment cannot pass it together.
+                        // Writes to one database run one at a time, so parallel sends cannot pass the limit.
                         const guard = limited ? { rql: `${written.rql} AND (SELECT count(*) FROM ${form.resource.storage} WHERE status IN ('new', 'read')) <= $limit`, params: { ...written.params, $limit: settings.limit! } } : written;
                         return [
                         bound(`INSERT INTO cms_form_sends (id, form_id, ip_hash, at) SELECT $op, $form, $ip, $at WHERE ${guard.rql}`, { ...guard.params, ...sendParams }),
                         ...(spam ? [] : [bound(`INSERT INTO cms_outbox (id, topic, payload, created_at, available_at, attempts, lease_until) SELECT $op, 'form.submitted', $payload, $at, $at, 0, 0 WHERE ${guard.rql}`, { ...guard.params, ...eventParams })]),
-                        // The receipt is the guard: RomeQL's UPDATE takes a relational row, not the record's.
+                        // RomeQL's UPDATE takes a relational row as its condition, so the receipt is the guard.
                         ...(stashed.length ? [this.#host.files!.privateReady(stashed, { rql: 'EXISTS (SELECT 1 FROM cms_form_sends WHERE id = $op)', params: { $op: op } })] : []),
-                        // Past the limit, no receipt was written: the record goes in the same batch, so it is never kept.
                         ...(limited ? [{ rql: `DELETE FROM ${form.resource.storage} WHERE id = type::record('${form.resource.storage}', $id) AND NOT EXISTS (SELECT 1 FROM cms_form_sends WHERE id = $op)`, params: { $id: id, $op: op } }] : []),
                         ];
                     },
                 }));
-                // Past the limit: the batch removed the record; its files go below, and the send is refused as closed.
                 if (limited && !await this.#received(op)) throw new CmsError('CMS_FORBIDDEN', settings.closedMessage);
             } catch (error) {
+                if (isCmsError(error, 'CMS_UNCERTAIN')) throw error;
                 await release();
                 if (stashed.length) await this.#host.files?.discardPrivate(stashed).catch(() => undefined);
                 throw error;
@@ -379,11 +329,6 @@ export class CmsForms {
         return { form, submission, confirmation };
     }
 
-    /**
-     * Store a submission's posted files as private files of it, each checked by its input's
-     * size and the content against its type, and answer the values with their references. A
-     * file that fails is the input's error; the files stored before it are removed.
-     */
     async #stash(form: LoadedForm, submission: string, uploads: ReadonlyMap<string, readonly FormFile[]>, values: FormValues, owner: string | null, signal?: AbortSignal): Promise<{ values: FormValues; ids: string[] }> {
         const files = this.#host.files;
         const refuse = (name: string, message: string) => new CmsError('CMS_VALIDATION', 'Check the fields marked below.', { fields: { [name]: message } });
@@ -399,7 +344,6 @@ export class CmsForms {
                 const kept: FormFile[] = [];
                 for (const file of list) {
                     const label = file.name.slice(0, 80) || 'The file';
-                    // A JSON post names files without sending them.
                     const blob = file as Partial<Blob>;
                     if (typeof blob.stream !== 'function') throw refuse(name, `Attach ${label} itself: send the form as multipart form data.`);
                     let saved: { id: string; name: string; contentType: string; size: number };
@@ -422,7 +366,6 @@ export class CmsForms {
         return { values: Object.freeze({ ...values, ...stored }), ids };
     }
 
-    /** Run a filter, reporting a failing or slow handler as a validation error. */
     async #filter<V, I>(point: FilterPoint<V, I>, value: V, input: I): Promise<V> {
         const apply = this.#host.hooks.applyFilters.bind(this.#host.hooks) as unknown as (point: FilterPoint<V, I>, value: V, input: I) => Promise<V>;
         try {
@@ -433,7 +376,6 @@ export class CmsForms {
         }
     }
 
-    /** Whether a submission's receipt was written: its batch kept it within the form's limit. */
     async #received(op: string): Promise<boolean> {
         const result = await this.#host.db.read([{ rql: 'SELECT 1 FROM cms_form_sends WHERE id = $op', params: { $op: op } }]);
         return result.results[0]!.rows.length > 0;
@@ -460,12 +402,6 @@ export class CmsForms {
         };
     }
 
-    // --- After a submission ---------------------------------------------------------------
-
-    /**
-     * Send the form's notification emails for a submission. Runs from the outbox; an email
-     * already sent for the event, rule and address is not sent again when delivery repeats.
-     */
     async notify(event: FormSubmittedEvent): Promise<void> {
         const form = await this.get(event.form.id).catch(() => null);
         if (!form || !form.rules.length) return;
@@ -497,8 +433,6 @@ export class CmsForms {
         }
     }
 
-    // --- Handling submissions ---------------------------------------------------------------
-
     #authorize(principal: Principal): void {
         if (!hasPermission(principal, PERMISSIONS.manageSubmissions)) throw new CmsError(principal.kind === 'anonymous' ? 'CMS_UNAUTHENTICATED' : 'CMS_FORBIDDEN', 'Not allowed to handle form submissions.');
     }
@@ -507,10 +441,6 @@ export class CmsForms {
         return this.#host.resource(form.resource.id);
     }
 
-    /**
-     * Submissions newest first: those with a status, or new and read ones; or those whose text
-     * matches a search, best first. Pages through `next`.
-     */
     async list(form: LoadedForm, options: { status?: SubmissionStatus; search?: string; after?: string; limit?: number }, principal: Principal): Promise<SubmissionList> {
         this.#authorize(principal);
         const where = { status: options.status && STATUSES.has(options.status) ? options.status : { in: ['new', 'read'] } };
@@ -524,21 +454,15 @@ export class CmsForms {
         return { items: page.records.map(record => submissionOf(form.ref.id, record, form.ref.inputs)), ...(page.next ? { next: page.next } : {}) };
     }
 
-    /** How many submissions have each status. */
     async counts(form: LoadedForm, principal: Principal): Promise<{ [K in SubmissionStatus]: number }> {
         this.#authorize(principal);
         const counts = await this.#repository(form).countMany(SUBMISSION_STATUSES.map(status => ({ where: { status } })), { principal });
         return Object.fromEntries(SUBMISSION_STATUSES.map((status, index) => [status, counts[index]!])) as { [K in SubmissionStatus]: number };
     }
 
-    /**
-     * New and kept (new and read) submissions of each form, for the navigation and the forms
-     * list. Forms whose table cannot be read count 0.
-     */
     async inboxCounts(forms: readonly LoadedForm[], principal: Principal): Promise<Map<string, { fresh: number; kept: number }>> {
         if (!hasPermission(principal, PERMISSIONS.manageSubmissions) || !forms.length) return new Map();
         const counts = new Map<string, { fresh: number; kept: number }>();
-        // Two counts a form.
         for (const chunk of readBatches(forms, MAX_STATEMENTS / 2)) {
             try {
                 const result = await this.#host.db.read(chunk.flatMap(form => [
@@ -557,10 +481,6 @@ export class CmsForms {
         return record ? submissionOf(form.ref.id, record, form.ref.inputs) : null;
     }
 
-    /**
-     * A file of a submission with its bytes, for whoever handles submissions; null when the
-     * submission or the file is gone. Files are private: nothing else serves them.
-     */
     async file(form: LoadedForm, submission: string, fileId: string, principal: Principal, options: { signal?: AbortSignal } = {}): Promise<{ file: CmsFile; body: ReadableStream<Uint8Array> } | null> {
         this.#authorize(principal);
         if (!this.#host.files || !ID.test(submission)) return null;
@@ -568,7 +488,6 @@ export class CmsForms {
         return this.#host.files.openPrivate(`${filesScope(form.ref.id)}/${submission}`, fileId, options);
     }
 
-    /** Mark submissions read, unread (`new`), spam or trash. Returns how many changed. */
     async setStatus(form: LoadedForm, ids: readonly string[], status: SubmissionStatus, principal: Principal): Promise<number> {
         this.#authorize(principal);
         if (!STATUSES.has(status)) throw new CmsError('CMS_VALIDATION', 'Unknown submission status.');
@@ -581,12 +500,10 @@ export class CmsForms {
         ));
     }
 
-    /** Delete submissions for good, with their files. Returns how many were deleted. */
     async delete(form: LoadedForm, ids: readonly string[], principal: Principal): Promise<number> {
         this.#authorize(principal);
         await this.#host.assertActive(form.resource, { fresh: true });
         const storage = form.resource.storage;
-        // The files first, so none outlive their submission; a retry finds the rest.
         if (this.#host.files) for (const key of submissionKeys(ids)) await this.#host.files.deletePrivate(`${filesScope(form.ref.id)}/${key}`);
         return this.#each(ids, (key, index) => ({ rql: `DELETE FROM ${storage} WHERE id = type::record('${storage}', $k${index})`, params: { [`$k${index}`]: key } }));
     }
@@ -601,7 +518,6 @@ export class CmsForms {
         return changed;
     }
 
-    /** Save a note on a submission, for whoever handles it. */
     async setNote(form: LoadedForm, id: string, note: string, principal: Principal): Promise<SubmissionShape> {
         this.#authorize(principal);
         const repository = this.#repository(form);
@@ -611,17 +527,11 @@ export class CmsForms {
         return submissionOf(form.ref.id, updated, form.ref.inputs);
     }
 
-    /**
-     * Replace a submission's answers, for whoever handles it: the values are checked as a post
-     * is, by the form's inputs and conditions; the form's limits, bot checks and a plugin's
-     * validation do not apply. Inputs the values leave out are cleared.
-     */
     async setValues(form: LoadedForm, id: string, raw: SubmittedValues, principal: Principal): Promise<SubmissionShape> {
         this.#authorize(principal);
         const repository = this.#repository(form);
         const record = await repository.get(id, { principal });
         if (!record) throw new CmsError('CMS_NOT_FOUND', 'The submission is gone.');
-        // Files are not edited here: they stay as sent, and are checked as kept, whatever the values say.
         const files = form.ref.inputs.filter(field => field.kind === 'file').map(field => field.name);
         const kept = submissionOf(form.ref.id, record, form.ref.inputs).values;
         const check = validateSubmission(form.blocks, this.#host.blockTypes, { ...raw, ...Object.fromEntries(files.map(name => [name, kept[name] ?? []])) });
@@ -633,10 +543,6 @@ export class CmsForms {
         return submissionOf(form.ref.id, updated, form.ref.inputs);
     }
 
-    /**
-     * Submissions as CSV, newest first, in pages: the time, the status, one column per input
-     * with its label, then the details. Cells that spreadsheets would run as formulas are quoted.
-     */
     async *csv(form: LoadedForm, options: { status?: SubmissionStatus }, principal: Principal): AsyncGenerator<string> {
         this.#authorize(principal);
         const inputs = form.ref.inputs;
@@ -648,7 +554,6 @@ export class CmsForms {
             for (const item of page.items) {
                 rows += csvRow([
                     new Date(item.createdAt).toISOString(), item.status,
-                    // A repeater is one cell: its rows as lines.
                     ...inputs.map(input => input.kind === 'rows' ? displayRows(input, item.values[input.name]).join('\n') : displayValue(input, item.values[input.name])),
                     item.meta.ip ?? '', item.meta.page ?? '', item.meta.userAgent ?? '', item.user ?? '', item.note, item.id,
                 ]);
@@ -658,12 +563,6 @@ export class CmsForms {
         } while (after);
     }
 
-    // --- Maintenance ----------------------------------------------------------------------
-
-    /**
-     * Forget sends after a day and sent-email records after 30 days, drop expired post
-     * results, and empty each form's trash of submissions trashed over 30 days ago.
-     */
     async maintain(): Promise<{ emptied: number }> {
         const now = this.#host.now();
         const old = await this.#host.db.read([
@@ -680,42 +579,39 @@ export class CmsForms {
         for (const form of await this.all()) {
             const trashed = await this.#host.db.read([{ rql: `SELECT record::id(id) FROM ${form.resource.storage} WHERE status = 'trash' AND "_updatedAt" < $before LIMIT 500`, params: { $before: now - 30 * DAY } }]);
             const ids = trashed.results[0]!.rows.map(row => row[0] as string);
-            if (ids.length) emptied += await this.delete(form, ids, SYSTEM);
+            for (let at = 0; at < ids.length; at += KEYS_AT_ONCE) emptied += await this.delete(form, ids.slice(at, at + KEYS_AT_ONCE), SYSTEM);
         }
         return { emptied };
     }
 
-    // --- Results of form posts ------------------------------------------------------------
-
-    /** Keep what a form post returns to its page after the redirect, for ten minutes. Returns its key. */
     async saveResult(formId: string, data: unknown): Promise<string> {
         const id = uuidv7();
         await this.#host.db.write([{ rql: 'INSERT INTO cms_form_results (id, form_id, data, expires_at) VALUES ($id, $form, $data, $expires)', params: { $id: id, $form: formId, $data: JSON.stringify(data), $expires: this.#host.now() + 10 * 60_000 } }], WRITE);
         return id;
     }
 
-    /** The result kept under a key for a form, once: reading it deletes it. */
     async takeResult(formId: string, id: string): Promise<unknown> {
         if (!/^[0-9a-f-]{36}$/.test(id)) return null;
         const result = await this.#host.db.read([{ rql: 'SELECT data FROM cms_form_results WHERE id = $id AND form_id = $form AND expires_at >= $now', params: { $id: id, $form: formId, $now: this.#host.now() } }]);
         const data = result.results[0]!.rows[0]?.[0];
         if (typeof data !== 'string') return null;
-        await this.#host.db.write([{ rql: 'DELETE FROM cms_form_results WHERE id = $id', params: { $id: id } }], WRITE);
+        const taken = await this.#host.db.write([{ rql: 'DELETE FROM cms_form_results WHERE id = $id', params: { $id: id } }], WRITE);
+        if (taken.results[0]!.affected !== 1n) return null;
         try { return JSON.parse(data); } catch { return null; }
     }
 }
 
-/** The scope of a form's private files; a submission's are under `<scope>/<submission>`. */
 function filesScope(formId: string): string {
     return `forms/${formId}`;
 }
 
-/** Distinct submission IDs, at most 100 at a time. */
+const KEYS_AT_ONCE = 100;
+
 function submissionKeys(ids: readonly string[]): string[] {
-    return [...new Set(ids.filter(id => typeof id === 'string' && ID.test(id)))].slice(0, 100);
+    return [...new Set(ids.filter(id => typeof id === 'string' && ID.test(id)))].slice(0, KEYS_AT_ONCE);
 }
 
-/** One CSV line. Cells starting like a formula get a leading apostrophe. */
+/** A leading apostrophe stops spreadsheets from running the cell as a formula. */
 function csvRow(cells: readonly string[]): string {
     return `${cells.map(cell => {
         const text = /^[=+\-@\t\r]/.test(cell) ? `'${cell}` : cell;

@@ -3,12 +3,12 @@
   "guides": [
     {
       "id": "safe-studio-workflows",
-      "title": "Choose local or remote Studio access deliberately",
-      "summary": "Use the CLI for the authenticated loopback database inspector, understand that remote D1 edits affect deployed data, and own embedded startup and shutdown through runStudio.",
+      "title": "Open Studio",
+      "summary": "Open the database inspector for a local database or remote D1, or start it from code.",
       "imports": [
         "@cossackframework/studio"
       ],
-      "markdown": "# Use Studio deliberately\n\nFor application projects, prefer `cossack add studio`, `pnpm install`, and `cossack studio`. The CLI reads the project's `orm.config.ts`, loads project environment files in server-side Node code, binds the inspector to loopback, and opens its private launch URL. Do not publish that URL or expose the inspector through a public proxy.\n\nThe default command uses the configured local adapter. `cossack studio --remote --database DB --env production` connects directly to remote D1 through Wrangler; edits affect deployed data immediately. Select the intended binding and environment explicitly, and treat arbitrary SQL as a trusted developer operation. `--json` reports only the ready loopback origin and local/remote selection; it does not disclose the launch token.\n\nUse `runStudio()` only when embedding the lifecycle. Pass an explicit connection when the caller owns database setup, set `open: false` and `quiet: true` when another process owns presentation, and stop it through the supplied `AbortSignal`. `onReady` reports the loopback origin and remote flag after the server is listening; Studio closes the connection when the run ends.",
+      "markdown": "Run `cossack add studio`, `pnpm install` and `cossack studio`. Studio reads `orm.config.ts` and the environment files, listens only on the local machine and opens a private URL. Do not share the URL or put Studio behind a public proxy.\n\n`cossack studio --remote --database DB --env production` opens the deployed D1 database. Edits change the deployed data immediately. `--json` prints the address without the token.\n\nFrom code, call `runStudio()`. Pass a `connection` if you manage the database yourself, `open: false` and `quiet: true` to hide the output, and a `signal` to stop it. `onReady` runs when the server listens. Studio closes the connection when it stops.",
       "examples": [
         {
           "id": "normalize-provider-input",

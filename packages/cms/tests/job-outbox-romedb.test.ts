@@ -1,8 +1,3 @@
-/**
- * The job outbox on RomeDB (requests.md R11 and R14). These cases come from RomeDB Cloud's
- * review of 0.9.7: a batch that fails, a send that fails, a removal that fails, a delayed job,
- * 100 jobs in one write, deliveries that overlap, and a schedule run with nothing to send.
- */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rqlDatabase, rqlStatement, type RomeDB } from '@cossackframework/romedb';
 import { createJobRuntime, createSqlJobOutbox, createSqlJobStore, defineJob, jobOutboxSchema, jobStateSchema, type JobAdapter, type JobEnvelope, type JobInspection, type JobOutbox } from '@cossackframework/core/jobs';
@@ -30,7 +25,6 @@ describe.skipIf(!live)('job outbox on RomeDB', () => {
     });
     const count = async () => (await ledger.prepare('SELECT count(*) AS n FROM cossack_job_outbox').bind().first<{ n: number }>())?.n;
     const order = (id: string) => ({ rql: `INSERT INTO ${TABLE} (id) VALUES ($id)`, params: { $id: id } });
-    /** Counts the writes that `db` sends while `run` runs. */
     async function writesDuring<T>(run: () => Promise<T>): Promise<{ result: T; writes: number }> {
         let writes = 0; const write = db.write.bind(db);
         (db as { write: unknown }).write = (...args: unknown[]) => { writes++; return (write as (...a: unknown[]) => unknown)(...args); };
@@ -88,7 +82,6 @@ describe.skipIf(!live)('job outbox on RomeDB', () => {
         failSends = false;
         expect(events).toEqual([expect.objectContaining({ key: job.key, job: 'receipt', code: 'JOB_SEND_FAILED' })]);
         expect(await count()).toBe(1);
-        // The lease of the failed delivery still holds the row.
         expect(await runtime.deliverPending()).toEqual({ sent: 0, failed: 0 });
         clock += 61_000;
         expect(await runtime.deliverPending()).toEqual({ sent: 1, failed: 0 });
@@ -126,7 +119,6 @@ describe.skipIf(!live)('job outbox on RomeDB', () => {
         const jobs = await Promise.all(Array.from({ length: 100 }, (_, index) => runtime.prepare('receipt', { order: `bulk-${index}` }, { scope: {}, idempotencyKey: `bulk:${index}` })));
         await db.write([order('bulk'), ...jobs.flatMap(job => job.statements.map(rqlStatement))]);
         expect(await count()).toBe(100);
-        // Two claims of 50 rows and one removal for each.
         const { result, writes } = await writesDuring(() => runtime.deliver(jobs));
         expect(result).toEqual({ sent: 100, failed: 0 });
         expect(writes).toBe(4);
@@ -143,10 +135,8 @@ describe.skipIf(!live)('job outbox on RomeDB', () => {
             ...jobs.slice(0, 10).map(job => runtime.deliver(job)),
         ]);
         const total = reports.reduce((sum, report) => sum + (report.status === 'fulfilled' ? report.value.sent : 0), 0);
-        // No job reaches the queue twice from deliveries that overlap.
         expect(new Set(sent.map(item => item.envelope.id)).size).toBe(sent.length);
         expect(total).toBe(sent.length);
-        // What a refused delivery left is sent after the lease.
         clock += 61_000;
         const rest = await runtime.deliverPending({ limit: 100 });
         expect(rest.failed).toBe(0);

@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { generateCookie } from 'hono/cookie';
 import { AuthError, authOperation, type AuthErrorCode } from './errors';
 
-/** Portable auth-session data. Times are Unix milliseconds; reset tokens are a separate purpose. */
+/** Times are Unix milliseconds. */
 export interface AuthSessionRecord {
     readonly id: string;
     readonly userId: string;
@@ -12,26 +12,24 @@ export interface AuthSessionRecord {
 }
 
 export interface AuthSessionStore {
-    /** Insert a new record; never overwrite a colliding id. */
     create(record: AuthSessionRecord, context: Context): Promise<void>;
     read(id: string, context: Context): Promise<AuthSessionRecord | null>;
-    /** Atomically replace the still-active expected record. Exactly one concurrent replacement can win. */
+    /** Replace the active record atomically. Return true to one concurrent caller only. */
     replace(expected: AuthSessionRecord, replacement: AuthSessionRecord, now: number, context: Context): Promise<boolean>;
     revoke(id: string, context: Context): Promise<void>;
 }
 
 export interface AuthSessionOptions {
     store: AuthSessionStore;
-    /** Absolute lifetime in seconds. No implicit refresh on validation. Default: 7 days. */
+    /** Seconds. Reading a session does not extend it. Default: 7 days. */
     ttlSeconds?: number;
     cookie?: { name?: string; path?: string; domain?: string; secure?: boolean; sameSite?: 'Lax' | 'Strict' | 'None' };
-    /** Unix milliseconds. Useful for deterministic expiry tests; defaults to Date.now. */
+    /** Unix milliseconds. Default: `Date.now`. */
     now?: () => number;
 }
 
 export interface IssuedAuthSession {
     readonly session: AuthSessionRecord;
-    /** Apply only after storage succeeds. Never copy these headers into public page state. */
     readonly headers: Headers;
 }
 
@@ -45,15 +43,10 @@ export interface AuthSessionManager {
 }
 
 const maxTime = 8_640_000_000_000_000;
-/**
- * How far ahead of this server's clock a stored `createdAt` may be. Clocks step back, and
- * another server may have created the session. `createdAt` only detects damaged records;
- * `expiresAt` limits the session and has no tolerance.
- */
+/** The clocks of two servers can differ. */
 const createdAtToleranceMs = 60_000;
 const identifier = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,191}$/.test(value);
 
-/** Persistent session lifecycle. The application supplies atomic storage; this kit owns expiry and cookie policy. */
 export function createSessionManager(options: AuthSessionOptions): AuthSessionManager {
     const ttl = options.ttlSeconds ?? 7 * 24 * 60 * 60;
     const cookie = { name: 'session_id', path: '/', secure: true, sameSite: 'Lax' as const, ...options.cookie };
@@ -79,7 +72,7 @@ export function createSessionManager(options: AuthSessionOptions): AuthSessionMa
         catch { throw new AuthError('COSSACK_AUTH_CONFIGURATION_INVALID'); }
         return result;
     };
-    headers('', 0); // Validate cookie prefix constraints before storage effects.
+    headers('', 0);
     const record = (userId: string, now: number, failure: AuthErrorCode): AuthSessionRecord => {
         if (typeof userId !== 'string' || !userId.trim()) throw new AuthError('COSSACK_AUTH_CONFIGURATION_INVALID');
         let id: string;

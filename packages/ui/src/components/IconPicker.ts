@@ -5,45 +5,33 @@ import { Icon } from "../icons/Icon";
 import { Popover } from "./Popover";
 import { component } from "@cossackframework/renderer";
 
-/** A category of a catalog: its id, the tab's label, and the names it holds. */
 export interface IconPickerCategory {
     readonly id: string;
     readonly label: string;
     readonly names: readonly string[];
 }
 
-/**
- * A catalog: icons by category, each drawn through `entry(name)`, so the picker can offer a
- * whole icon set whose artwork lives in sprites rather than in the bundle. `icon` names the
- * icon a category tab shows; when absent, the tab shows the category's first icon.
- */
 export interface IconPickerCatalog {
     readonly categories: readonly IconPickerCategory[];
     entry(name: string): IconEntry;
     readonly icon?: (category: IconPickerCategory) => string;
 }
 
-/** Icons the picker offers, by name; a loader for them, called the first time the picker opens; or a catalog by category. */
+/** A map of icons, a function that loads them on first open, or a catalog with categories. */
 export type IconPickerSource = Readonly<Record<string, IconEntry>> | (() => Promise<Readonly<Record<string, IconEntry>>>) | IconPickerCatalog;
 
 export type IconPickerProps = {
-    /** Stable, page-unique ID; the popover's is `${id}-picker`. */
     id: string;
-    /** The chosen icon's name, or empty. */
     value: string;
     icons: IconPickerSource;
-    /** The style drawn, when the entries have it. Default `line`. */
     style?: IconStyle;
-    /** Spoken name of the control. Default "Icon". */
     label?: string;
-    /** Offer a "None" choice. Default true. */
     allowEmpty?: boolean;
     disabled?: boolean;
     onChange?(name: string): void;
 };
 
 const PAGE = 120;
-/** Where a catalog picker keeps the icons picked last, per browser. */
 const RECENT_KEY = "cs-icon-picker-recent";
 const RECENT_LIMIT = 24;
 const RECENT = "recent";
@@ -60,19 +48,9 @@ function readRecent(): string[] {
 }
 
 function writeRecent(names: string[]): void {
-    try { localStorage.setItem(RECENT_KEY, JSON.stringify(names.slice(0, RECENT_LIMIT))); } catch { /* storage may be unavailable */ }
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(names.slice(0, RECENT_LIMIT))); } catch { }
 }
 
-/**
- * Cossack UI IconPicker — a button showing the chosen icon that opens a searchable grid of
- * icons. Give it the icons you ship (a map of name to entry) so bundles stay small, a loader for
- * a larger set, such as `() => import('@cossackframework/solar-icons/registry')
- * .then(m => m.iconRegistry)`, which downloads only when someone opens the picker, or a catalog
- * (`{ categories, entry }`): then a row of category tabs sits under the search box, the way an
- * emoji picker browses, with the icons picked last first, and a search looks across every category.
- *
- *   <${IconPicker} id="icon" .value=${name} .icons=${ICONS} .onChange=${name => (this.icon = name)} />
- */
 @Component()
 export class IconPicker extends Cossack {
     declare props: IconPickerProps;
@@ -81,7 +59,6 @@ export class IconPicker extends Cossack {
     @ClientState() private busy = false;
     @ClientState() private failed = false;
     @ClientState() private shown = PAGE;
-    /** The open category of a catalog: a category id, or `recent`. Empty before the first open. */
     @ClientState() private category = "";
     @ClientState() private recent: string[] = [];
 
@@ -98,7 +75,6 @@ export class IconPicker extends Cossack {
     @Client()
     private async load() {
         if (this.catalog) {
-            // Each open starts on the icons picked last, as an emoji picker does, else on the first category.
             this.recent = readRecent();
             this.category = this.recent.length ? RECENT : this.catalog.categories[0]?.id ?? "";
             return;
@@ -136,7 +112,6 @@ export class IconPicker extends Cossack {
         this.shown = PAGE;
     }
 
-    /** The names shown: a search looks across everything; otherwise the open category, or the whole map. */
     private names(query: string): string[] {
         const catalog = this.catalog;
         if (catalog) {

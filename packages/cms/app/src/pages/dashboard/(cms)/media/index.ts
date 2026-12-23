@@ -12,10 +12,9 @@ const PAGE_SIZE = 40;
 
 interface MediaRow { id: string; url: string; name: string; title: string; alt: string; kind: MediaKind; size: string; dimensions: string; createdAt: number }
 
-/** The media library: a grid of uploads with type and text filters, and an uploader that takes dropped files. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.upload, PERMISSIONS.manageMedia)] })
 export default class MediaLibrary extends Cossack {
-    /** The plain upload form posts up to ten files at the size Settings → Media allows; `uploadFiles` checks each. */
+    /** 1 GiB: ten files in one form. `uploadFiles` checks the size of each file. */
     static maxBodyBytes = 1024 * 1024 * 1024;
 
     @State() items: MediaRow[] = [];
@@ -59,7 +58,6 @@ export default class MediaLibrary extends Cossack {
         }));
     }
 
-    /** Uploads from the plain form, without JavaScript. */
     async post() {
         if (!isSameOriginPost(this.c.req.raw)) return this.c.text('Forbidden', 403);
         const result = await uploadFiles(this.c.get('cms'), formFiles(await this.c.req.formData()), this.c.get('principal'), this.c.req.raw.signal);

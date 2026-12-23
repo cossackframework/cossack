@@ -4,7 +4,6 @@ import { StorageError, type StorageMetadata, type StorageProvider } from '@cossa
 import { storageParts, storageReadBody, checkStorageSignal, storageProviderFailure, storageCleanup, storageSinglePut, storageSingleBody } from './r2.js';
 
 export interface S3StorageProviderOptions { client: S3Client; bucket: string; }
-/** Isolated SDK entry. Credentials and endpoint remain in the server-owned client. */
 export function createS3StorageProvider({ client, bucket }: S3StorageProviderOptions): StorageProvider {
     const missing = (error: unknown) => typeof error === 'object' && error !== null && '$metadata' in error && (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404;
     return {
@@ -31,7 +30,7 @@ export function createS3StorageProvider({ client, bucket }: S3StorageProviderOpt
                 }
                 return { key, size: options.size, ...(etag ? { etag } : {}), ...(options.contentType ? { contentType: options.contentType } : {}), ...(options.customMetadata ? { customMetadata: { ...options.customMetadata } } : {}) };
             } catch (error) {
-                // Cleanup is deliberately not tied to the cancelled request's signal.
+                // Do not pass the request's signal: a cancelled request still needs this cleanup.
                 if (uploadId) await storageCleanup(signal => client.send(new AbortMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId: uploadId }), { abortSignal: signal }));
                 if (error instanceof StorageError && ['COSSACK_STORAGE_ABORTED', 'COSSACK_STORAGE_SIZE_MISMATCH'].includes(error.code)) throw storageProviderFailure(error.code);
                 throw storageProviderFailure(options.signal?.aborted ? 'COSSACK_STORAGE_ABORTED' : undefined);
@@ -48,12 +47,7 @@ export function createS3StorageProvider({ client, bucket }: S3StorageProviderOpt
         },
         async head(key, options = {}) { try { checkStorageSignal(options.signal); return s3Metadata(key, await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }), { abortSignal: options.signal })); } catch (error) { if (missing(error)) return null; throw storageProviderFailure(options.signal?.aborted ? 'COSSACK_STORAGE_ABORTED' : undefined); } },
         async delete(key, options = {}) { try { checkStorageSignal(options.signal); await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), { abortSignal: options.signal }); } catch { throw storageProviderFailure(options.signal?.aborted ? 'COSSACK_STORAGE_ABORTED' : undefined); } },
-        /**
-         * A presigned PutObject: the content type and length are signed, so the browser must send
-         * them as given; metadata travels in the URL. The client needs `requestChecksumCalculation:
-         * 'WHEN_REQUIRED'`: otherwise the SDK signs a checksum of the empty body it was given, and
-         * the bucket would refuse the real one.
-         */
+        /** The client needs `requestChecksumCalculation: 'WHEN_REQUIRED'`, or the bucket refuses the upload. */
         async presign(key, options) {
             if (!Number.isSafeInteger(options.size) || options.size < 0 || !Number.isInteger(options.expiresIn) || options.expiresIn < 1 || options.expiresIn > 604_800) throw new StorageError('COSSACK_STORAGE_ACCESS_INVALID', 'A presigned upload needs a size and expires within a week.');
             const checksums = typeof client.config.requestChecksumCalculation === 'function' ? await client.config.requestChecksumCalculation().catch(() => undefined) : undefined;

@@ -14,7 +14,6 @@ export interface UiFormBindings<S extends InputSchema<object, object>> {
   field<P extends FormFieldPath<RawInputOf<S>>>(path: P, options?: FormFieldBindingOptions): UiFormFieldBinding<RawInputOf<S>, P>;
 }
 
-/** UI control adapters share the native controller, labels and error identities. */
 export function createUiFormBindings<S extends InputSchema<object, object>>(controller: FormController<S>, options: { id: string }): UiFormBindings<S> {
   const native = createFormBindings(controller, options);
   return {

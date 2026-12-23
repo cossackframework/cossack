@@ -1,35 +1,21 @@
-/**
- * XML sitemaps of the site: the site's own pages (the routes without parameters, such as `/`),
- * 1,000 entries per file for each collection on the site, with their featured images, and one
- * file of term archives per taxonomy. Server-only.
- */
-import { ANONYMOUS, ARTICLE_TYPES, authorUrl } from '@cossackframework/cms';
+import { ANONYMOUS, ARTICLE_TYPES, authorUrl, CmsError, type RecordShape } from '@cossackframework/cms';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { isMembersOnly, isProtected } from './site';
 
 const PER_FILE = 1000;
 
-/** Routes the site serves that are not pages for crawlers: the dashboard, the API, feeds and the sitemaps themselves. */
 const NOT_PAGES = [/^\/(?:api|auth|dashboard|preview|media|sitemaps|indexnow)(?:\/|$)/, /^\/(?:feed|search|robots\.txt|sitemap\.xml|llms\.txt|manifest\.webmanifest)$/];
-/** How long an article counts as news for the news sitemap. */
+/** Google News accepts articles from the last two days. */
 const NEWS_WINDOW = 48 * 3600 * 1000;
 
 export interface SitemapUrl {
     url: string;
     updatedAt: number | null;
-    /** The entry's featured image, for the image sitemap. */
     image?: string;
-    /** The page in each language, itself included, plus `x-default`; only on multilingual sites. */
     alternates?: { hreflang: string; href: string }[];
-    /** News sitemap: the article's title, language and publication time. */
     news?: { title: string; language: string; publishedAt: number };
 }
 
-/**
- * The site's own pages among its page files (the keys of `virtual:cossack-pages`, such as
- * `/src/pages/(site)/index.ts`): those without parameters, the dashboard, the API and the
- * machine-read files left out, as paths.
- */
 export function staticPages(files: readonly string[]): string[] {
     const paths = files.filter(file => !file.includes('[')).map(file => {
         const path = file.replace('/src/pages/', '/').replace(/\/index\.(ts|mdx?)$/, '').replace(/\.(ts|mdx?)$/, '').replace(/\/\([^)]+\)/g, '');
@@ -42,7 +28,6 @@ export function xmlEscape(text: string): string {
     return text.replace(/[<>&'"]/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[character]!);
 }
 
-/** The sitemap files to list in the index: `site.xml` for the site's own pages, then `posts-1.xml`, `terms-categories.xml` and the like. */
 export async function sitemapFiles(cms: CmsHost, options: { readonly pages?: readonly string[] } = {}): Promise<string[]> {
     const files: string[] = [];
     if (options.pages?.length) files.push('site.xml');
@@ -57,7 +42,6 @@ export async function sitemapFiles(cms: CmsHost, options: { readonly pages?: rea
     return files;
 }
 
-/** Google News: articles of `NewsArticle` collections published in the last two days, newest first, at most 1,000. */
 async function newsUrls(cms: CmsHost): Promise<SitemapUrl[]> {
     const collections = cms.collections().filter(collection => collection.schema?.type === 'NewsArticle' && typeof collection.path === 'string' && collection.publishable !== false && collection.sitemap !== false && !collection.robots?.noindex);
     if (!collections.length) return [];
@@ -65,8 +49,13 @@ async function newsUrls(cms: CmsHost): Promise<SitemapUrl[]> {
     const since = Date.now() - NEWS_WINDOW;
     const urls: SitemapUrl[] = [];
     for (const collection of collections) {
-        const page = await cms.resource(`cms/${collection.name}`).list({ where: { status: 'published', publishedAt: { gte: since } }, order: { field: 'publishedAt', direction: 'desc' }, limit: 100 }, { principal: ANONYMOUS }).catch(() => ({ records: [] }));
-        // As in the other sitemaps: protected and members-only entries, and their titles, stay out.
+        const repository = cms.resource(`cms/${collection.name}`);
+        const page = { records: [] as RecordShape[] };
+        for (let offset = 0; offset < 1000; offset += 100) {
+            const next = await repository.list({ where: { status: 'published', publishedAt: { gte: since } }, order: { field: 'publishedAt', direction: 'desc' }, limit: 100, offset }, { principal: ANONYMOUS }).catch(notPublic);
+            page.records.push(...next?.records ?? []);
+            if (!next?.more) break;
+        }
         const records = page.records.filter(record => !(record.seo as { noindex?: boolean } | null)?.noindex && !isProtected(record) && !isMembersOnly(record));
         const found = await cms.entryUrls(collection, records);
         for (const record of records) {
@@ -77,7 +66,6 @@ async function newsUrls(cms: CmsHost): Promise<SitemapUrl[]> {
     return urls.sort((a, b) => b.news!.publishedAt - a.news!.publishedAt).slice(0, 1000);
 }
 
-/** Language alternates of the entries of one sitemap file, grouped by translation group. */
 function withAlternates(urls: readonly { id: string; url: string; locale: string | null; translationGroup: string | null }[], languages: { multilingual: boolean; default: string }): Map<string, { hreflang: string; href: string }[]> {
     const alternates = new Map<string, { hreflang: string; href: string }[]>();
     if (!languages.multilingual) return alternates;
@@ -95,19 +83,29 @@ function withAlternates(urls: readonly { id: string; url: string; locale: string
     return alternates;
 }
 
-/** Author pages: active users with a slug who own a published article. */
-async function authorUrls(cms: CmsHost): Promise<SitemapUrl[]> {
-    const urls: SitemapUrl[] = [];
-    const collections = cms.collections().filter(collection => typeof collection.path === 'string' && collection.publishable !== false && ARTICLE_TYPES.has(collection.schema?.type ?? 'WebPage'));
-    for (const user of await cms.users.authors({ limit: 1000 })) {
-        let count = 0;
-        for (const collection of collections) count += await cms.resource(`cms/${collection.name}`).count({ where: { status: 'published' }, owner: user.id }, { principal: ANONYMOUS }).catch(() => 0);
-        if (count) urls.push({ url: authorUrl(user.slug)!, updatedAt: null });
-    }
-    return urls;
+function notPublic(error: unknown): null {
+    if (error instanceof CmsError && ['CMS_UNAUTHENTICATED', 'CMS_FORBIDDEN', 'CMS_VALIDATION'].includes(error.code)) return null;
+    throw error;
 }
 
-/** The URLs of one sitemap file, or null when there is no such file. */
+async function authorUrls(cms: CmsHost): Promise<SitemapUrl[]> {
+    const collections = cms.collections().filter(collection => typeof collection.path === 'string' && collection.publishable !== false && ARTICLE_TYPES.has(collection.schema?.type ?? 'WebPage'));
+    const authors = await cms.users.authors({ limit: 1000 });
+    const published = new Set<string>();
+    for (const collection of collections) {
+        const repository = cms.resource(`cms/${collection.name}`);
+        // `countMany` accepts at most 30 filters.
+        const left = authors.filter(user => !published.has(user.id));
+        for (let at = 0; at < left.length; at += 30) {
+            const batch = left.slice(at, at + 30);
+            const counts = await repository.countMany(batch.map(user => ({ where: { status: 'published' }, owner: user.id })), { principal: ANONYMOUS }).catch(notPublic);
+            if (!counts) break;
+            counts.forEach((count, index) => { if (count) published.add(batch[index]!.id); });
+        }
+    }
+    return authors.filter(user => published.has(user.id)).map(user => ({ url: authorUrl(user.slug)!, updatedAt: null }));
+}
+
 export async function sitemapUrls(cms: CmsHost, file: string, options: { readonly pages?: readonly string[] } = {}): Promise<SitemapUrl[] | null> {
     if (file === 'site.xml') return options.pages?.length ? options.pages.map(url => ({ url, updatedAt: null })) : null;
     if (file === 'authors.xml') return await cms.settings.get('seo.authorPages') ? authorUrls(cms) : null;
@@ -116,8 +114,14 @@ export async function sitemapUrls(cms: CmsHost, file: string, options: { readonl
     if (terms) {
         const taxonomy = cms.taxonomies.declarations.find(entry => entry.name === terms[1]);
         if (!taxonomy?.path || taxonomy.noindex) return null;
-        const { items } = await cms.taxonomies.list(taxonomy.name, { limit: 200 });
-        return items.map(term => ({ url: `/${taxonomy.path}/${term.slug}`, updatedAt: term.updatedAt }));
+        const urls: SitemapUrl[] = [];
+        // The sitemap protocol allows at most 50,000 URLs in one file.
+        while (urls.length < 50_000) {
+            const { items, total } = await cms.taxonomies.list(taxonomy.name, { limit: 200, offset: urls.length });
+            urls.push(...items.map(term => ({ url: `/${taxonomy.path}/${term.slug}`, updatedAt: term.updatedAt })));
+            if (!items.length || urls.length >= total) break;
+        }
+        return urls;
     }
     const entries = /^([a-z][a-z0-9_]{0,40})-(\d{1,4})\.xml$/.exec(file);
     if (!entries) return null;

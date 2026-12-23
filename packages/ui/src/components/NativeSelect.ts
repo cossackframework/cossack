@@ -5,11 +5,8 @@ import { Icon } from "../icons/Icon";
 import { AltArrowDownIcon as altArrowDownIcon } from "@cossackframework/solar-icons/alt-arrow-down";
 
 export type NativeSelectProps = SelectAttributes & {
-    /** Control size. Defaults to "default". */
     size?: "default" | "sm" | "lg";
-    /** Visual style. "error" applies destructive borders/ring. */
     variant?: "default" | "error";
-    /** Shrink to the content width instead of filling the line. */
     inline?: boolean;
 }
 
@@ -25,17 +22,6 @@ const VARIANTS: Record<NonNullable<NativeSelectProps["variant"]>, string> = {
         "border-destructive focus-visible:ring-destructive/20 aria-invalid:border-destructive aria-invalid:ring-destructive/20",
 };
 
-/**
- * Cossack UI NativeSelect — styled native `<select>` (no popover, no JS).
- *
- * The browser owns the option menu; NativeSelect sets its theme colors.
- * Use .value to select an initial or reactive value.
- * Pass `<option>` elements as children.
- *
- *   <${NativeSelect} @change=${handler}>
- *       <option value="a">A</option><option value="b">B</option>
- *   </${NativeSelect}>
- */
 @Component()
 export class NativeSelect extends Cossack {
     declare props: NativeSelectProps;
@@ -50,9 +36,7 @@ export class NativeSelect extends Cossack {
                         "cs-native-select__input": true,
                         [`cs-native-select--${variant}`]: true,
                         [`cs-native-select--${size}`]: true,
-                        // Keep the closed control aligned with transparent form
-                        // fields. color-scheme still lets the browser theme the
-                        // native option menu appropriately.
+                        // color-scheme makes the browser draw the option menu in the current theme.
                         "appearance-none w-full rounded-md border bg-transparent text-foreground [color-scheme:light_dark]": true,
                         "[&>option]:bg-popover [&>option]:text-popover-foreground": true,
                         "dark:[color-scheme:dark]": true,

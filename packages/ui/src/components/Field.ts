@@ -2,7 +2,7 @@ import { html } from '@cossackframework/renderer';
 import { Cossack, Component } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 
-/** Spread these onto the actual input, select or textarea, not an outer wrapper. */
+/** Put these on the input itself, not on a wrapper. */
 export type FieldControlAttributes = Readonly<{
     id: string;
     required: boolean;
@@ -10,18 +10,14 @@ export type FieldControlAttributes = Readonly<{
     'aria-invalid': 'true' | undefined;
 }>;
 export type FieldProps = GlobalAttributes<HTMLDivElement> & {
-    /** Visible label for one native, labelable control. */
     label: string;
-    /** Unique control ID. Hint/error IDs derive from this value. */
     for: string;
     hint?: string;
     error?: string;
     required?: boolean;
-    /** Render the control with its shared accessibility attributes. */
     control: (attributes: FieldControlAttributes) => unknown;
 };
 
-/** Field owns label/description relationships; its caller owns the actual control. */
 @Component()
 export class Field extends Cossack {
     declare props: FieldProps;

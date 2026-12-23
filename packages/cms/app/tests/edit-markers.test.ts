@@ -17,7 +17,6 @@ describe('edit markers', () => {
         const area = await renderToString(helpers.block(tagDocument([{ ...paragraph('g1', ''), type: 'core/group', children: [paragraph('p2', 'Inside')] }], 'area:header', true))!);
         expect(area).toContain('data-block-id="g1" data-cms-doc="area:header" data-cms-locked=""');
         expect(area).toContain('data-block-id="p2" data-cms-doc="area:header" data-cms-locked=""');
-        // Visitors get no markers.
         const plain = await renderToString(themeHelpers(theme, { name: null, options: {} }, () => false).block([paragraph('p1', 'Hello')])!);
         expect(plain).not.toContain('data-cms-edit');
     });

@@ -1,10 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-/** Writes test-only server modules into an already generated minimal Cloudflare app.
- * The runner owns DB/WORKFLOWS resource configuration and the ACCEPTANCE_KEY secret.
- * No credentials, resource IDs, configuration, client modules, or deployments are written here.
- */
 export async function writeHostedWorkflowAcceptance(root) {
   const write = async (name, source) => {
     const file = path.join(root, name);
@@ -82,7 +78,6 @@ export const POST = async (c: any) => {
   }
 };
 `);
-  // Throw into the framework's standard request error boundary. No custom logging or catch.
   await write('src/pages/api/acceptance-exception.ts', `
 export const POST = async (c: any) => {
   if (typeof c.env.ACCEPTANCE_KEY !== 'string' || !c.env.ACCEPTANCE_KEY ||

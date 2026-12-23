@@ -10,9 +10,7 @@ export type SQLNode =
   | { readonly kind: "value"; readonly value: SQLPrimitive }
   | { readonly kind: "identifier"; readonly path: readonly string[] }
   | { readonly kind: "unsafe"; readonly value: string }
-  /** A column type by its logical name, written as the database's own type when the statement is compiled. */
   | { readonly kind: "type"; readonly logicalType: string; readonly options?: Readonly<Record<string, unknown>> }
-  /** A JSON value as a parameter the database compares as JSON, not as text. */
   | { readonly kind: "json"; readonly value: string }
   | { readonly kind: "fragment"; readonly value: SQLFragment };
 
@@ -59,8 +57,7 @@ export function compileSQL(fragment: SQLFragment, dialect: Dialect): CompiledQue
       } else if (node.kind === "json") {
         parameters.push(node.value);
         const placeholder = dialect.placeholder(parameters.length);
-        // SQLite keeps JSON as text, so the text is the value. The others need the cast:
-        // MySQL compares a JSON column with a bare string as with a JSON string.
+        // MySQL compares a JSON column with a plain string as a JSON string, so cast it.
         text += dialect.name === "postgres" ? `${placeholder}::jsonb`
           : dialect.name === "mysql" ? `CAST(${placeholder} AS JSON)` : placeholder;
       } else if (node.kind === "identifier") {
@@ -68,8 +65,6 @@ export function compileSQL(fragment: SQLFragment, dialect: Dialect): CompiledQue
       } else if (node.kind === "fragment") {
         visit(node.value.nodes);
       } else {
-        // Raw Date parameters use the same per-dialect text the ORM stores, so
-        // raw comparisons such as `expires_at > ${new Date()}` match ORM rows.
         const value = node.value === undefined ? null
           : node.value instanceof Date ? encodeDateTime(node.value, dialect.name) : node.value;
         parameters.push(value);

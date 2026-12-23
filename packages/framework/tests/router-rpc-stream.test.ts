@@ -200,8 +200,6 @@ describe.each(['json', 'multipart'] as const)('%s router RPC streaming lifecycle
             if (redirect) expect(await response.json()).toEqual({ _cossack_redirect: '/stream' });
             else { expect(response.headers.get('X-Custom')).toBe('kept'); expect(await response.text()).toBe('native body'); }
             const token = cookies.find(value => value.startsWith('cossack_flash='))!.split(';')[0];
-            // A failed background RPC preserves incoming flash and suppresses
-            // partial outgoing data. The next page still reads it exactly once.
             vi.spyOn(StreamPage.prototype, 'regular').mockImplementation(async () => {
                 flash('unrelated', 'must not replace saved message');
                 throw new ClientVisibleError('Rejected');
@@ -324,7 +322,6 @@ describe.each(['json', 'multipart'] as const)('%s router RPC streaming lifecycle
             { type: 'done', value: 'service finished', state: { count: 2 } },
         ]);
         expect(new Set(frames.map(frame => frame.requestId)).size).toBe(1);
-        // The stream owns the request scope: disposal completes after the done frame.
         await vi.waitFor(() => expect(effects.services).toBe(1));
         expect(effects.closed).toBe(1);
     });
@@ -368,7 +365,6 @@ describe.each(['json', 'multipart'] as const)('%s router RPC streaming lifecycle
             code: 'COSSACK_VALIDATION_FAILED',
             fieldErrors: expect.objectContaining({ title: expect.any(String) }),
         });
-        // Coerced valid input reaches the method with the inferred types.
         const coerced = await request('save', { payload: [{ title: 'hello', visits: '3' }] });
         expect(coerced.status).toBe(200);
         const body = await coerced.json() as Record<string, unknown>;
@@ -377,8 +373,6 @@ describe.each(['json', 'multipart'] as const)('%s router RPC streaming lifecycle
     });
 
     it('enforces forwarded and explicit service contracts before executing mutations', async () => {
-        // Explicit DI uses service slots by default. Also exercise the legacy,
-        // framework-installed component forwarder without fabricating metadata.
         const bootstrap = StreamPage.prototype.bootstrap;
         vi.spyOn(StreamPage.prototype, 'bootstrap').mockImplementation(async function (this: StreamPage, options) {
             await bootstrap.call(this, options);

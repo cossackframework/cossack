@@ -1,4 +1,3 @@
-// tests/action-queue.test.ts
 import 'reflect-metadata';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { setActionIdentityScope, type ActionIdentity } from '../src/shared/action-identity-scope';
@@ -40,7 +39,7 @@ vi.mock('@cossackframework/renderer', () => {
 function makeClient(id: string) {
     return {
         id,
-        readyState: 1, // OPEN
+        readyState: 1,
         sent: [] as string[],
         send(data: string) { this.sent.push(data); },
     };
@@ -48,7 +47,6 @@ function makeClient(id: string) {
 
 @Page({})
 class QueueComponent extends Cossack<{}> {
-    /** Records (_cossack_ws_context) before and after the await per action. */
     seen: unknown[] = [];
 
     @Server()
@@ -69,15 +67,11 @@ describe('executeAction serialization (WS context race fix)', () => {
         const clientA = makeClient('A');
         const clientB = makeClient('B');
 
-        // Dispatch two actions concurrently (do NOT await between them).
         const pA = component.executeAction('observe', [], undefined, clientA as any);
         const pB = component.executeAction('observe', [], undefined, clientB as any);
 
         await Promise.all([pA, pB]);
 
-        // Each action observed its own context both before AND after its await —
-        // proving actions did not interleave and _cossack_ws_context was not
-        // overwritten mid-action by the other client.
         expect(component.seen).toEqual(['A', 'A', 'B', 'B']);
     });
 
@@ -119,12 +113,10 @@ describe('executeAction serialization (WS context race fix)', () => {
         const client = makeClient('A');
         const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-        // Should not throw out of executeAction (would be an unhandled rejection).
         await expect(
             component.executeAction('boom', [], undefined, client as any),
         ).resolves.toBeUndefined();
 
-        // action-complete is still sent so the client's loading counter releases.
         expect(client.sent.some(m => m.includes('action-complete'))).toBe(true);
         errSpy.mockRestore();
     });
@@ -132,7 +124,6 @@ describe('executeAction serialization (WS context race fix)', () => {
     it('rejects non-@Server actions (allowlist still enforced)', async () => {
         const component = new QueueComponent();
         const client = makeClient('A');
-        // 'toString' is not an @Server method.
         await component.executeAction('toString', [], undefined, client as any);
         expect(client.sent.length).toBe(0);
     });
@@ -163,8 +154,6 @@ describe('streaming actions without an async identity scope', () => {
 });
 
 describe('detached streams with a scope that does not cross awaits (escaped async context)', () => {
-    // Synchronous-only scope: models reads that escaped the async context, so
-    // the fail-closed guard is what protects identity after an await.
     let current: ActionIdentity | undefined;
     beforeEach(() => {
         setActionIdentityScope({
@@ -184,15 +173,14 @@ describe('detached streams with a scope that does not cross awaits (escaped asyn
                 const owner = this.user?.id;
                 try {
                     yield ['start', owner, (this as any)._cossack_ws_context?.id];
-                    // Synchronous segment after resume runs with the stream caller identity.
                     yield ['resumed', this.user?.id, (this as any)._cossack_ws_context?.id];
-                    await parked; // never-ending until the test resumes it
+                    await parked;
                     yield ['late', owner];
                 } finally { closed = true; }
             }
             @Server()
             async whoami() {
-                const user = this.user; // synchronous read: unambiguous
+                const user = this.user;
                 this.seen.push(['B', user?.id, (this as any)._cossack_ws_context?.id]);
                 await Promise.resolve();
                 try { this.seen.push(['B-after-await', this.user?.id]); }
@@ -210,19 +198,16 @@ describe('detached streams with a scope that does not cross awaits (escaped asyn
         await vi.waitFor(() => expect(normalDone).toBe(true));
         const framesB = clientB.sent.map(data => JSON.parse(data));
         expect(framesB).toEqual([expect.objectContaining({ type: 'done', requestId: 'call-b', value: 'bob' })]);
-        // While A's stream runs, B's post-await read is refused rather than guessed.
         expect(component.seen).toEqual([['B', 'bob', 'B'], ['B-after-await', 'refused']]);
         const framesA = () => clientA.sent.map(data => JSON.parse(data));
         expect(framesA().map(frame => frame.value)).toEqual([['start', 'alice', 'A'], ['resumed', 'alice', 'A']]);
         expect(closed).toBe(false);
-        // Identity slots are released while the stream is parked.
         expect((component as any)._actionIdentity).toBeUndefined();
         expect((component as any)._cossack_ws_context).toBeUndefined();
         resume();
         await stream;
         expect(framesA().slice(2).map(frame => [frame.type, frame.value])).toEqual([['yield', ['late', 'alice']], ['done', undefined]]);
         expect(closed).toBe(true);
-        // Once no stream is detached, ordinary actions read identity after awaits again.
         component.seen.length = 0;
         await component.executeAction('whoami', [], { id: 'carol' }, makeClient('C') as any, 'call-c');
         expect(component.seen).toEqual([['B', 'carol', 'C'], ['B-after-await', 'carol']]);
@@ -239,7 +224,7 @@ describe('detached streams with a scope that does not cross awaits (escaped asyn
             @Server()
             async *feed() {
                 yield 'ready';
-                await streamGate; // resumes while B owns the identity slots
+                await streamGate;
                 try { observed.push(['stream', this.user?.id]); }
                 catch (error) { observed.push(['stream', (error as Error).message.includes('ambiguous') ? 'refused' : 'other']); }
                 try { observed.push(['stream-c', this.c?.get('user')?.id]); }

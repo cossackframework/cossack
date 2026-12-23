@@ -24,7 +24,6 @@ describe('restored child state registry', () => {
         host.registerComponent(first);
         expect(first.label).toBe('restored');
 
-        // A later child that happens to get the same id must start fresh.
         const second = new Item();
         second._id = 'page:0';
         host.registerComponent(second);
@@ -49,12 +48,9 @@ describe('restored child state registry', () => {
         }
         const host = new Host();
         host._id = 'page';
-        // SSR rendered without A: B was `page:0`.
         (host as any)._childrenStateRegistry = { 'page:0': { public: { label: 'b-from-ssr' } } };
 
         const container = document.createElement('div');
-        // Render the host the way its update loop does: reset the child
-        // counter and render with the host as the owner of component() calls.
         const paint = () => {
             host.resetRenderState();
             pushCurrentInstance(host);

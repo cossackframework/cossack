@@ -4,11 +4,11 @@
     {
       "id": "route-urls",
       "title": "Build typed route URLs",
-      "summary": "Encode named route parameters without concatenating user input into URLs.",
+      "summary": "Encode route parameters instead of joining strings with user input.",
       "imports": [
         "@cossackframework/core/routes"
       ],
-      "markdown": "Use createRouteBuilder with literal patterns. Ordinary parameters accept strings. Catch-all parameters accept a nonempty array of path segments. The builder encodes each segment. It rejects unknown names, missing parameters and unsupported patterns.\n\nThis helper constructs URLs. It does not register routes, authorize requests or prove that a page exists. In an application, prefer the generated route registry when available. Keep authorization on the server. Query state has a separate URL-state API.",
+      "markdown": "`createRouteBuilder` takes route patterns and returns functions that build URLs. A normal parameter is a string. A catch-all parameter is an array with at least one segment. The builder encodes each value, and rejects unknown or missing parameters.\n\nIt does not check that the page exists. In an application, use the generated route registry when you can. For query fields, see typed-url-state.",
       "examples": [
         {
           "id": "encoded-route",
@@ -19,12 +19,12 @@
     },
     {
       "id": "development-rpc-traces",
-      "title": "Capture development navigation and RPC lifecycle evidence",
-      "summary": "Opt in to bounded navigation, client RPC phases and HTTP server dispatch evidence without storing URLs, arguments or state values.",
+      "title": "Record navigation and RPC events in development",
+      "summary": "See which calls and navigations ran, how long they took and how they ended.",
       "imports": [
         "@cossackframework/core/devtools"
       ],
-      "markdown": "In Vite development code, import startDevelopmentTrace from @cossackframework/core/devtools and call it with an optional capacity (1–2048 events, default 512). Keep the returned session. Read session.snapshot() for versioned lifecycle events and call session.stop() when finished. Calls are not replayed or executed by snapshot reads.\n\nCapture covers framework navigation, component HTTP/SSE and WebSocket proxies, and explicit layout-service HTTP proxies. Narrow by kind (rpc, service-rpc, server-rpc, server-stream, server-socket, server-native or navigation). RPC events share callId and a UUID requestId when available. Component calls have componentId; service calls have a separate opaque serviceId. Service identities do not add service instances or their values to the component snapshot registry. Phases are start, response, state-reconciled and finish. Start means a local attempt, not proof of server dispatch. State reconciliation can skip stale fields and does not prove a DOM commit. Terminal outcomes are succeeded, failed, cancelled, timeout or disconnected. Cancellation does not prove rollback or stop ignored remote work.\n\nNo arguments, returned values, state values, method names, routes or raw errors are stored. Non-UUID wire request identifiers are omitted. A validated stream frame supplies correlation when its HTTP response omitted the request-ID header; later state/terminal events retain that ID. Snapshots are detached. dropped counts evicted events; partial histories must not be presented as complete. Times use the local wall clock and sequence gives event order. Each new session stops the old one; in-flight calls stay with the old session and are not adopted. Stopping capture does not cancel application calls and can leave an unfinished history.\n\nCapture is disabled outside Vite development. The framework browser inspector and opt-in cossackPages({ developmentTraces: true }) Vite bridge consume these snapshots. cossack traces --json and MCP read_development_traces share project-local records with receipt age and live: false; selected values never enter the bridge. HTTP/multipart server-rpc events join the call/request IDs with a separate dispatchId and server receipt/invocation/return/response timestamps. Header evidence alone does not prove body completion. A server-stream terminal joins that dispatch after request cleanup and full RPC stream validation; outcome is succeeded/failed and cleanup is completed/failed. Invalid or missing evidence does not change the call result. Cancellation does not invent server terminals. Browser receipt timestamps and server timestamps use separate clocks. WebSocket server-socket events carry the first yield and terminal frame evidence with callId, requestId, dispatchId, receipt/invocation/return/response timestamps, result kind and frame type. They have no HTTP status or cleanup claim. Invocation/return markers stay null for stages not reached. Browser timestamps mark frame consumption, which can follow a paused queue; server timestamps use a separate clock. The client accepts at most two records for the same call/dispatch and matching frame types. Invalid evidence is ignored, frame limits can omit it, and cancellation does not invent a terminal. Production excludes the encoder and collector. Native server-native terminals travel separately over the opt-in Vite server environment channel after producer cancellation and request disposal settle. They join native response headers by call/request/dispatch IDs without changing body bytes or headers. outcome is succeeded, failed or cancelled; cleanup is completed or failed, including producer cancellation errors. A stalled cleanup emits nothing. Background reporting waits at most one second for Vite receipt, using execution-context waitUntil where available. Headers and EOF do not wait for that acknowledgement, and reports are never replayed. At most 256 recent HTTP correlations and one early terminal per call are retained. A record can arrive before headers or after local finish, but never after capture stop or replacement. Disconnected messages are not replayed. Server cleanup evidence does not prove browser consumption or stop ignored I/O. Development trace acceptance is complete under RT-28. The remaining release matrix is tracked under REL-03.\n\nNavigation events retain navigationId across start/cache/layouts/transition/scroll/finish. Their finish records outcome and committed. component-prepared records an app/layout/page/loading role and the same opaque componentId used by RPC events from that instance. Preparation can fail; it is not proof of a commit or of the cause of every later RPC. Global invalidations and standalone prefetch decisions use navigationId: null. Navigation callbacks retain capture ownership across awaits and stop recording after their terminal event.\n\nSnapshots now include capturedAt and components: a weak registry of at most 64 observed instances. Component records have independent capture times and current lifecycle, initialized public/client state names, passive resource states, scope ownership/counts and transport status. These are current reads, not historical state reconstruction. Values are omitted by default. session.inspect(component, { state: ['count', 'draft'] }) selects up to 32 initialized public/client fields; private/internal/unknown fields stay excluded. Selection returns detached tagged values and is not retained in the event buffer or future default snapshots. Resources are inspected without calling getters or loaders; scope reads do not resolve services. Cursors, owner URLs, scope keys and raw errors/results are omitted.\n\nState/resource/transport inventories have 64-entry limits; scope ancestry is limited to 16 with at most 64 service slots per scope. Values have a shared 256-node budget, depth 4, 32 object/array entries and 512-character strings. Accessors, unsupported objects, cycles, sparse holes and truncation are explicit markers. Getters and toJSON are not called, but JavaScript proxy reflection can invoke traps; do not select untrusted proxies. Known secret names and common credential strings are redacted, not every possible secret. Select only fields appropriate to inspect/share. Stopping capture stops passive reads. Tracking is unavailable on platforms without WeakRef, while explicit inspect remains available.\n\nConfigured deadlines remain active while a component or service iterator is paused after a yield. Timeout/cancellation releases local loading and settles the shared call without another consumer pull. The next pull observes the interruption once. WebSocket disconnects and buffer failure also interrupt paused calls and discard unconsumed frames; already reconciled state remains authoritative. Local terminal capture does not prove that server execution or ignored application I/O stopped.",
+      "markdown": "In Vite development, call `startDevelopmentTrace()` from `@cossackframework/core/devtools`. The option `capacity` is 1 to 2048 events (default 512). `session.snapshot()` returns the events and `session.stop()` ends the recording. A new session stops the old one. In production, nothing is recorded.\n\nEvents have a `kind`: `rpc`, `service-rpc`, `server-rpc`, `server-stream`, `server-socket`, `server-native` or `navigation`. Events of one call share `callId`. The phases are `start`, `response`, `state-reconciled` and `finish`. A finished call has the outcome `succeeded`, `failed`, `cancelled`, `timeout` or `disconnected`. `cancelled` does not mean that the server stopped or undid its work. `dropped` counts the oldest events that no longer fit.\n\nA snapshot also lists up to 64 mounted components with their state names, resources and connection. It never contains arguments, URLs or state values. To read values, name the fields: `session.inspect(component, { state: ['count'] })`. Only known secret names are hidden, so do not select private fields.\n\nTo read traces in the terminal, set `cossackPages({ developmentTraces: true })` and run `cossack traces --json`, or use the MCP tool `read_development_traces`.\n\nBrowser and server times come from different clocks. Use `sequence` for the order of browser events.",
       "examples": [
         {
           "id": "development-rpc-traces",
@@ -35,12 +35,12 @@
     },
     {
       "id": "typed-url-state",
-      "title": "Parse typed URL query state",
-      "summary": "Read query fields with safe defaults and stable issues. Build a URL without losing unrelated query fields or fragments.",
+      "title": "Typed query state",
+      "summary": "Read query fields with defaults, and build a URL that keeps the other query fields.",
       "imports": [
         "@cossackframework/core/url-state"
       ],
-      "markdown": "A codec converts a query string into a typed value. Define page query fields with defineUrlState and the url codecs. Call definition.read(currentUrl) to get values and issues. Invalid values use their declared defaults. Repeated scalar fields produce repeated-scalar issues. Array fields accept repeated query keys. An invalid array item resets the whole field.\n\nCall definition.url(currentUrl, patch) to build the destination. Unknown query pairs and fragments survive. Declared fields use encoded, normalized values. Defaults are omitted unless defaults is include. A patch value of undefined resets that field. Unknown patch keys and invalid typed values throw UrlStateError. The helper does not navigate, fetch data or authorize access.\n\nUse url.integer for whole numbers and url.enum for a fixed set of strings. URL booleans accept true and false. They do not accept form checkbox strings such as on. Use url.optional when a missing value must stay undefined. Query text, field counts and array lengths have bounds. Custom codecs must be synchronous and must round-trip their serialized values.",
+      "markdown": "Define the fields with `defineUrlState` and the `url` codecs: `url.integer` for whole numbers, `url.enum` for fixed strings, `url.optional` for a value that can be missing. Booleans are `true` and `false`, not `on`.\n\n`definition.read(currentUrl)` returns `values` and `issues`. An invalid value becomes the default. A field that is not an array and appears twice gives a `repeated-scalar` issue. One invalid item resets the whole array.\n\n`definition.url(currentUrl, patch)` returns the new URL. It keeps unknown fields and the fragment, and omits defaults unless `defaults` is `include`. `undefined` resets a field. An unknown key or invalid value throws `UrlStateError`. It does not navigate.\n\nA custom codec must be synchronous, and must read back what it writes.",
       "examples": [
         {
           "id": "query-round-trip",
@@ -51,12 +51,12 @@
     },
     {
       "id": "validated-input",
-      "title": "Parse and type action input",
-      "summary": "Declare an input schema, infer its raw and parsed types, handle field errors and cancel asynchronous validation.",
+      "title": "Validate action input",
+      "summary": "Declare an input schema, use its types, handle field errors and cancel a slow validation.",
       "imports": [
         "@cossackframework/core/input"
       ],
-      "markdown": "An input schema describes accepted data and returns parsed values. Import input, InputOf and RawInputOf from @cossackframework/core/input. This focused entry also exports parseFormData and validation errors. It does not import components, rendering or runtime adapters. The same helpers remain available from the core root.\n\nDefine an input.object shape and await schema.parse(untrustedValue). Use InputOf<typeof schema> for parsed values. Use RawInputOf<typeof schema> for the declared incoming shape. TypeScript types do not validate data at runtime. Always use the returned parsed object. It contains normalized values and does not change the input object. Object schemas reject unknown keys by default. Use unknownKeys: strip only when intentionally discarding extra fields.\n\nNumbers and booleans require their exact types unless coerce is true. Coercion accepts supported strings and rejects ambiguous values. optional permits an absent field. nullable permits null. A missing optional object field stays absent. String fields accept empty strings unless required or minLength rules reject them.\n\nExpected failures throw ActionValidationError. Use isActionValidationError and fieldErrors rather than parsing message strings. Nested object and array errors retain field paths. Root and container errors use the reserved underscore key. Unexpected refinement exceptions remain internal failures.\n\nIn a Cossack component, attach the schema through @Server({ input: schema }). Give the method one argument typed as InputOf<typeof schema>. Inbound RPC dispatch parses that argument before invoking the method. Direct local method calls do not run the inbound contract. RawInputOf does not widen a method or browser proxy parameter. Pass parsed values when calling a method typed with InputOf. Parsing does not authorize a user or a record. Apply server authorization before external effects.\n\nA refinement checks a parsed value. It can return a boolean or a promise of a boolean. Pass signal to parse and pass it to external I/O inside refinements. Abort stops waiting for validation and rejects with AbortError. It does not stop I/O that ignores the signal. The examples below prove standalone parsing and cancellation, not a complete RPC transport.",
+      "markdown": "Import `input`, `InputOf` and `RawInputOf` from `@cossackframework/core/input`. Define a schema with `input.object` and call `await schema.parse(value)`. Use the returned object: it has the converted values.\n\n- `InputOf<typeof schema>` is the parsed type, `RawInputOf` the incoming type.\n- Unknown keys are rejected. Set `unknownKeys: 'strip'` to drop them.\n- Numbers and booleans are not converted, unless `coerce` is true.\n- `optional` allows a missing field, `nullable` allows null.\n- An empty string is valid, unless `required` or `minLength` rejects it.\n\nA failure throws `ActionValidationError`. Use `isActionValidationError` and read `fieldErrors`. Errors of the whole object use the key `_`.\n\nIn a component, write `@Server({ input: schema })` and give the method one argument of type `InputOf<typeof schema>`. Calls from the browser are parsed first. A call from your own server code is not, so parse the value there. Validation is not authorization.\n\nA refinement returns a boolean or a promise. Pass `signal` to `parse` and to the I/O in the refinement. An abort throws `AbortError`, but it does not stop I/O that ignores the signal.",
       "examples": [
         {
           "id": "parsed-input",
@@ -72,12 +72,12 @@
     },
     {
       "id": "nested-form-input",
-      "title": "Parse and validate nested form fields",
-      "summary": "Convert bracketed form names into nested records, then apply an input schema before using the data.",
+      "title": "Nested form fields",
+      "summary": "Turn bracketed field names into nested objects, then validate them with a schema.",
       "imports": [
         "@cossackframework/core/input"
       ],
-      "markdown": "parseFormData converts bracketed field names into nested objects and arrays. For example, profile[name] produces profile.name and tags[] appends a tag. Numeric bracket keys are object keys. Use empty brackets to create arrays. Repeated ordinary keys also produce arrays. File objects pass through unchanged. Parsed containers have no prototype. A period in a name does not create a nested path.\n\nRead FormData from the request, call parseFormData, then await schema.parse on the result. Form parsing does not enforce field types, array limits, upload limits or authorization. Use input.number({ coerce: true }) for numeric form strings. Use input.file with explicit bounds for uploads. Schema parsing returns typed data or throws ActionValidationError with nested fieldErrors.\n\nUnchecked HTML checkboxes are absent from FormData. Do not assume that the browser sends false. Choose an explicit representation and a schema that accepts it. A malicious caller can add fields or repeat scalar names. Keep unknown-key rejection and handle validation failures before writing data. The executable example parses an array of records and rejects a forged field. It does not make a request or write to a database.",
+      "markdown": "`parseFormData` turns `profile[name]` into `profile.name`, and `tags[]` or a repeated name into an array. A number in brackets is an object key, not an array index. A period does not create nesting. Files stay files.\n\nThen call `await schema.parse(result)`. Use `input.number({ coerce: true })` for numbers and `input.file` with limits for uploads. A failure throws `ActionValidationError` with nested `fieldErrors`.\n\nThe browser does not send an unchecked checkbox, so the schema must accept a missing field. A user can add or repeat fields, so keep the rejection of unknown keys.",
       "examples": [
         {
           "id": "form-validation",
@@ -88,13 +88,13 @@
     },
     {
       "id": "component-actions",
-      "title": "Call validated server actions from a component",
-      "summary": "Use one page for server actions, reactive rendering and browser handlers. Reject invalid input before changing server state.",
+      "title": "Server actions in a component",
+      "summary": "One page with a validated server action, shared state and browser handlers.",
       "imports": [
         "@cossackframework/core",
         "@cossackframework/core/input"
       ],
-      "markdown": "Save the example as a page in a scaffolded Cossack application. It needs the framework Vite plugins and generated client entry. Run the application to execute it. Plain Node execution does not apply the server/client transform.\n\nExtend Cossack and declare the page transport with @Page. State is shared reactive data. ClientState belongs to the browser. Server marks an inbound action. Client marks a browser handler. The security plugin removes server bodies from browser code and supplies action proxies. Browser handlers call the authored method directly and await its result.\n\nAttach an input schema to Server. The dispatcher parses input before invoking the action. InputOf gives the authored method its parsed parameter type. Incoming data remains untrusted, including values sent by the generated proxy. Invalid input produces COSSACK_VALIDATION_FAILED and nested field errors. Validate again at native entrypoints that bypass RPC dispatch.\n\nThe example uses HTTP and displays loading state, confirmed count and a validation failure. The invalid button submits zero, which TypeScript permits but the schema rejects. The server owns the count update. Input validity does not establish user or record permissions. Shared State can be supplied by the browser in stateless HTTP calls. Store authoritative balances and permissions in trusted server storage.\n\nUse ClientState for browser drafts and error display. Keep private messages in server bodies. Return only intended public data. Application examples need browser and server acceptance, not only declaration compilation.",
+      "markdown": "Save the example as a page in a Cossack application. It needs the Vite plugins, so plain Node.js cannot run it.\n\n- `@State` is shared with the server. `@ClientState` stays in the browser.\n- `@Server` marks a method that the browser can call. Its code is removed from the browser bundle.\n- `@Client` marks a browser handler. It calls the server method directly and awaits the result.\n\nWith `@Server({ input: schema })`, invalid input fails with `COSSACK_VALIDATION_FAILED` and field errors before the method runs. The generated TypeScript types do not protect the server.\n\nWith HTTP, the browser sends the `@State` values with each call, so a user can change them. Keep balances and permissions in server storage, and check who the user is in each action. Return only public data.",
       "examples": [
         {
           "id": "validated-counter",
@@ -105,12 +105,12 @@
     },
     {
       "id": "server-resources",
-      "title": "Load a read-only server resource",
-      "summary": "Declare server$ data, retain its last successful value, recover after failure and refresh by a typed field name.",
+      "title": "Load data from the server",
+      "summary": "Declare server$ data that keeps its last value, recovers from an error and refreshes by name.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "Save this example as a page in a scaffolded application. server$ is a compiler macro. It needs cossackSecurityPlugin in Vite. Declare it in a Cossack class field or directly inside render. An ordinary function call in Node throws. The loader runs on the server. Its resolved value and dependency arguments are public data.\n\nKeep loaders read-only. Authorize record access inside the loader using trusted request context. Browser selections and dependency values do not establish permissions. Use plain transport-safe objects and finite primitives. Convert database entities and dates to plain data before returning them. Dependencies cannot contain undefined. Use null for an absent dependency.\n\nUse ClientState for browser-owned selections. Declare deps as a callback and return a readonly tuple. Cossack hydrates SSR results and reuses them without an initial duplicate browser request. A dependency change starts a new load. The last successful value remains available during pending and failed loads.\n\nresourceStatus$ returns a snapshot with state, hasValue, value and stale. Render a generic message for a resource failure. Avoid exposing the raw error. A failed browser load does not continuously retry. Change dependencies or call refresh$ to try again. refresh$ retains the last value while loading. invalidate$ removes the invocation and the next read starts from the initial value.\n\nDeclare Resources in the Cossack type options to check resource names and values. The example renders an initial record, changes its selection, displays a retained value after failure and refreshes it. It uses derived sample data and does not establish database persistence or authorization.",
+      "markdown": "`server$` is a compiler macro. Use it in a class field or directly in `render()` of a component in a Vite application. The loader runs on the server, but its result and its dependencies are public.\n\n- Loaders only read. Check access to the record inside the loader, because the user can change the dependencies.\n- Return plain data. Convert dates and database models first.\n- `deps` is a function that returns a tuple. A change loads again. Use null, not undefined, for a missing value.\n- The result of the server render is reused in the browser without a second request.\n\n`resourceStatus$` returns `state`, `hasValue`, `value` and `stale`. The last value stays available while loading and after an error. Show a general error message, not the raw error.\n\nAn error is not retried by itself. `refresh$` loads again and keeps the value. `invalidate$` removes the value. Declare `Resources` in the Cossack type options to check the names.",
       "examples": [
         {
           "id": "resource-page",
@@ -121,12 +121,12 @@
     },
     {
       "id": "lifecycle-tasks",
-      "title": "Own asynchronous task results and cleanup",
-      "summary": "Track reactive inputs, reject stale commits and stop an owned timer when a task reruns or its page is disposed.",
+      "title": "Run tasks when state changes",
+      "summary": "Load data or start a timer when a field changes, ignore old results and clean up.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "Save the example as a page in a scaffolded application. ClientTask runs on the browser after mount and when its tracked reactive fields change. Task runs in both environments. ServerTask runs only on the server. The security plugin preserves the required browser handlers and removes server-only task bodies.\n\nPass the host type to the task decorator and TaskContext to check dependency paths and committed fields. Declared paths must also use reactive State or Store decorators to trigger a rerun. ClientState and ClientStore are browser-owned reactive fields. Methods and unknown fields are not valid dependency paths.\n\nEach execution receives an AbortSignal and a task context. Pass the signal to I/O that accepts cancellation. Use task.commit to replace reactive fields after asynchronous work. It returns false when another execution owns the task or the component is disposed. Direct writes and external effects remain the application responsibility. A signal does not stop work that ignores it.\n\nReturn a cleanup function to stop owned subscriptions or timers. Rerun and disposal abort the signal before cleanup. A cleanup returned after cancellation still runs. A retained task context stays current after setup finishes, until rerun or disposal. Commits must contain initialized reactive fields and synchronous data values.\n\nThe example simulates work that ignores cancellation. A slow query cannot overwrite a newer fast query because the result uses task.commit. It then starts a timer and returns clearInterval as cleanup. The timer uses the same owned context. The Leave example link requires a root page, which the scaffold supplies. This is browser lifecycle evidence, not a background-job or durable-workflow scheduler.",
+      "markdown": "`@ClientTask` runs in the browser after mount and when its fields change. `@Task` runs on both sides, `@ServerTask` only on the server. The listed paths must be reactive fields. Pass the class type to the decorator and to `TaskContext`, so that TypeScript checks the paths.\n\n- Pass the `signal` to I/O. It does not stop work that ignores it.\n- After async work, set fields with `task.commit`. It returns false when a newer run started or the component is gone, so an old result cannot replace a new one.\n- Return a function that stops timers and subscriptions. It runs before the next run and on dispose.\n\nA direct write to a field after an `await` has no such protection. For background work on the server, use jobs or workflows.",
       "examples": [
         {
           "id": "owned-task",
@@ -137,12 +137,12 @@
     },
     {
       "id": "safe-old-input",
-      "title": "Restore public form input after a redirect",
-      "summary": "Select public dot paths before a signed flash cookie is serialized. Credentials remain in the server handler.",
+      "title": "Keep form input after a redirect",
+      "summary": "Choose the public fields that a form shows again after a failed submission.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "Save the example as src/pages/guidance-old-input/index.ts in a scaffolded application. Configure APP_SECRET for flash signing. A signed flash cookie is readable, not encrypted. getFormData flashes nonempty validation errors by default. It retains no old input unless flash.input supplies an explicit list of public dot paths. flash: true has the same errors-only default; flash: false disables both categories.\n\nGeneric flash() rejects the reserved __input namespace; use flashInput for old input.\n\nUse flash: { input: ['name', 'profile.city'] } or call flashInput(data, { fields: ['name', 'profile.city'] }) before redirecting. Selection does not change the parsed or validated server data. Select nested leaves, not whole object branches. Finite JSON scalars and arrays of scalars are copied. Files, Date objects, object arrays, accessors and custom serialization objects are omitted. An array element can be selected with a numeric dot path such as contacts.0.label. Array positions are preserved; unselected positions serialize as null. A later mutation of the source does not change old input.\n\nKnown credential paths are excluded even if selected: names containing password, passwd, passphrase, secret, token, credential, authorization, cookie, apikey, privatekey, sessionid or csrf after punctuation removal and case folding; pin, otp, cvv and cvc are also excluded. This is an additional guard, not automatic classification of every custom secret. Keep custom credentials and private values outside the public field list. Keep that policy in server-authored code, not request data. Prototype paths and inherited properties are excluded. Reflective reads can still invoke JavaScript proxy traps; pass ordinary parsed form data, not an untrusted proxy.\n\nRead selected fields with old('name') or old('profile.city') on the following page request. The middleware clears the cookie. To carry the old input and errors across one more page request, call reflash() in that request. Valid incoming flash survives background RPC/upload/realtime requests and failed outgoing RPC writes. The signed cookie carries a server-checked expiry matching maxAge. On Cloudflare, the COSSACK_SSE Durable Object binding consumes each signed nonce once; generated Cloudflare projects include this binding and its SQLite migration. A Cloudflare app without the binding fails closed for flash reads and writes. Node has no durable replay store, so a copied token remains readable until its signed expiry. Prepare flash before returning a lazy generator. Late writes reject after headers are committed. Do not put secrets into arbitrary flash messages or application-authored validation messages either.\n\nThe example submits by native POST, validates email, redirects and restores only three public fields. The password is never restored. It does not create an account or prove authorization. For a server RPC method, apply the same explicit flashInput policy before returning a redirect.",
+      "markdown": "List the fields when you read the form: `flash: { input: ['name', 'profile.city'] }`. Or call `flashInput(data, { fields: ['name', 'profile.city'] })` before the redirect. On the next page, read them with `old('name')`. Without a list, only the validation errors are kept. `flash: false` keeps nothing.\n\nThe cookie is signed with `APP_SECRET` but not encrypted, so the user can read it. Never list a private field. Names such as `password`, `token`, `secret`, `apikey`, `pin` and `otp` are always skipped, but the framework does not know your own secret names. Keep the list in server code.\n\nList single values, not whole objects. Files, dates and arrays of objects are skipped. `contacts.0.label` selects one array item.\n\nThe data lasts for one page request. `reflash()` keeps it for one more. On Cloudflare, flash needs the `COSSACK_SSE` binding, which generated projects have. Call flash before the response starts.",
       "examples": [
         {
           "id": "public-form-fields",
@@ -153,12 +153,12 @@
     },
     {
       "id": "localization-and-worker-isolation",
-      "title": "Resolve locales safely and format translated counts",
-      "summary": "Use packaged catalogs and request-scoped locales without sharing mutable locale state across Cloudflare requests.",
+      "title": "Translate text",
+      "summary": "Use translation catalogs and the locale of the current request.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "Generate catalogs with `pnpm exec cossack lang publish`, then add translations under `src/lang/*.json`; use `pnpm exec cossack lang add <locale>` to add another catalog. The framework installs locale middleware and exposes `__()` during rendering. Locale priority is the `cossack_locale` cookie, `Accept-Language` when `createApp({ i18n: { autoDetectBrowser: true } })` enables it, `APP_LOCALE`, then `en`. Browser detection is off by default. On Workers, the framework stores the active locale in per-request AsyncLocalStorage. Do not set a server-wide current locale or call client-only `setLocale()` from server code. If publicly caching localized HTML, include the effective locale in the cache key or disable shared caching for that response. `__()` supports `:name` placeholders and `|`-separated CLDR plural forms; missing translations fall back to the default catalog and then to the key.\n\nThe examples exercise locale negotiation and plural formatting from the installed core export. They do not configure an application catalog or prove request middleware and cache behavior; use a generated application to verify those boundaries.",
+      "markdown": "Run `pnpm exec cossack lang publish`, add a language with `pnpm exec cossack lang add <locale>` and edit `src/lang/*.json`. In templates, `__('key')` returns the translation. It supports `:name` placeholders and plural forms separated by `|`. A missing translation falls back to the default language, then to the key.\n\nThe locale comes from the `cossack_locale` cookie, then `Accept-Language` if `createApp({ i18n: { autoDetectBrowser: true } })` is set, then `APP_LOCALE`, then `en`.\n\nEach request has its own locale. `setLocale()` works only in the browser: do not store a current locale on the server. If you cache HTML publicly, include the locale in the cache key.",
       "examples": [
         {
           "id": "accept-language-fallbacks",
@@ -174,13 +174,13 @@
     },
     {
       "id": "background-jobs-runtime",
-      "title": "Dispatch validated jobs with explicit retry and duplicate behavior",
-      "summary": "Dispatch validated jobs with explicit retry and duplicate behavior.",
+      "title": "Background jobs",
+      "summary": "Define jobs with validated payloads, retries and a key that prevents duplicates.",
       "imports": [
         "@cossackframework/core/input",
         "@cossackframework/core/jobs"
       ],
-      "markdown": "Use defineJob schemas and createJobRuntime to validate bounded JSON at dispatch and again at consumption. Jobs are independent of component Task lifecycles. Serialize only required tenantId/actorId context, then independently authorize it against trusted application data in the handler. Resolve facilities per attempt and register onCleanup for owned resources; do not retain requests or credentials in payloads.\n\nLocalJobAdapter and MemoryJobStore are process-only deterministic test facilities. Advance the explicit clock to deliver delayed work; their snapshots do not provide durable infrastructure. Cloudflare adapters require an explicitly durable JobStore. Stable logical keys include namespace, job, tenant, actor and authored idempotencyKey. Store-owned attempts, fenced leases and persisted retry deadlines prevent duplicate deliveries from bypassing backoff; terminal records suppress repeats only while retained. Transient errors retry within maxAttempts; PermanentJobError terminates. Cleanup failure never automatically repeats successful effects. Inspect emits bounded structural diagnostics without payloads/raw errors.\n\nAt-least-once delivery is not exactly-once effects: crashes and expired leases can overlap work. Use a provider idempotency key or a transactionally persisted receipt keyed by context.key for effects. Await queue(batch) from the Worker handler; configure provider retry/dead-letter limits. See repository docs/jobs.md.",
+      "markdown": "Define a job with `defineJob` and dispatch it with `createJobRuntime`. The payload is validated when you dispatch it and when it runs. Put only the needed tenant and user IDs in the payload, never credentials, and check the permission again in the handler. Use `onCleanup` to close what an attempt opened.\n\nA failed job runs again until `maxAttempts`. `PermanentJobError` stops the retries. A job with the same `idempotencyKey`, tenant and user does not run twice while its record is kept.\n\nAfter a crash, a job can run twice at the same time. For an effect outside the database, pass `context.key` to the provider as its idempotency key, or store a receipt in the same transaction.\n\n`LocalJobAdapter` and `MemoryJobStore` are for tests and lose their data when the process ends. On Cloudflare, use a durable store and await `queue(batch)` in the Worker handler. `inspect` shows no payloads.",
       "examples": [
         {
           "id": "jobs-duplicate-backoff",
@@ -191,14 +191,14 @@
     },
     {
       "id": "schedule-occurrence-jobs",
-      "title": "Run schedules through the jobs ledger",
-      "summary": "Run schedules through the jobs ledger.",
+      "title": "Schedules",
+      "summary": "Start a job at fixed times with cron expressions in UTC.",
       "imports": [
         "@cossackframework/core/schedules",
         "@cossackframework/core/jobs",
         "@cossackframework/core/input"
       ],
-      "markdown": "Schedules dispatch existing validated jobs instead of calling a separate business handler. Use createScheduleRuntime with explicit definitions, UTC cron, serialized payload/scope and an explicit dispatcher. runOnce requires the original nonnegative integer scheduledTime; provider scheduled events use that same timestamp to create a stable occurrence key. Distinct occurrences may overlap; duplicates rely on the jobs ledger, retries on jobs, and missed runs have no automatic catch-up. LocalJobAdapter must be drained after a one-shot dispatch.\n\nlist omits payload and tenant/actor values. validateScheduleDefinitions is a pure guard for JSON registries and does not prove provider deployment or separately registered job names. Compile-generated Cron configuration and CLI schedule tools use the same validator. Scope IDs must come from trusted configuration; consumers independently authorize context. Use durable jobs state for production and transactional receipts/provider keys for external effects. Process-only test ledgers do not survive process loss. Never claim exactly-once effects or parity for a runtime without an explicitly configured durable schedule provider. See docs/schedules.md.",
+      "markdown": "A schedule dispatches a job. Pass the definitions and the dispatcher to `createScheduleRuntime`. Each time gets its own key from `scheduledTime`, so the same time runs once while the job record is kept. `runOnce` needs the original `scheduledTime` as a number.\n\nTwo runs can overlap when the first one is slow. A missed run is not repeated later. The jobs runtime does the retries. After `runOnce` in a test, drain `LocalJobAdapter`.\n\nTake the tenant and user from trusted configuration. `list` does not show payloads. `validateScheduleDefinitions` checks the definitions, but not that the job exists or that Cloudflare has the trigger. Production needs a durable job store.",
       "examples": [
         {
           "id": "schedule-occurrence-identity",
@@ -209,13 +209,13 @@
     },
     {
       "id": "notification-templates-preferences",
-      "title": "Separate notification rendering, preferences and delivery",
-      "summary": "Separate notification rendering, preferences and delivery.",
+      "title": "Notifications",
+      "summary": "Define notification templates, respect user preferences and track the delivery.",
       "imports": [
         "@cossackframework/core/notifications",
         "@cossackframework/core/input"
       ],
-      "markdown": "Define typed templates with input schemas and notificationHtml/escapeNotificationHtml for interpolated text. Literal markup remains author-trusted; hand-cast/raw HTML remains your responsibility. preview validates and renders without dispatch or provider send. createNotificationRuntime separates enqueue, application-owned preferences, job dispatch and delivery. Preferences are checked at enqueue and again before effects, including failures while resolving them. Persist only bounded JSON and required identity; do not retain requests.\n\nResolve tenantId/userId/email from trusted server authorization. Exact tenant/user filters protect delivered in-app list and read/unread updates. queued means work awaits execution; provider-accepted does not mean delivered. Email delivery requires authenticated matching provider evidence before recordDelivered. Structural inspect omits content/data/email/provider exceptions. MemoryNotificationStore is process-only, with snapshots for deterministic tests; choose a durable adapter for production.\n\nUse SVC-01 jobs to dispatch notification IDs and await runtime.deliver. Stable authored keys deduplicate identical notifications; changed content under the same identity rejects. Explicit known rejection can retry safely. Unknown outcomes from non-idempotent providers are terminal and require reconciliation, including crashes after a persisted sending marker. Provider-capable retries retain their uncertainty marker; opt-out after a previous uncertain send reports unknown, never a fabricated failed delivery. NotificationDeliveryError has fixed fields and a brand guard; arbitrary thrown objects do not establish rejection. See docs/notifications.md and docs/notification-providers.md.",
+      "markdown": "Define a template with an input schema. Use `notificationHtml` for the body: it escapes interpolated text. `preview` renders without sending. `createNotificationRuntime` checks the preferences, queues the notification as a job and delivers it. The preferences are checked again before the send.\n\nTake the tenant, user and email address from trusted server data. In-app lists and read marks are limited to that tenant and user.\n\n- `queued`: not sent yet.\n- `provider-accepted`: the provider took the message. It is not a proof of delivery.\n- Unknown: the send had no clear result. It is not sent again without a provider idempotency key, so check it by hand.\n\nA key prevents a second notification with the same content. The same key with other content is an error. `inspect` shows no content or addresses. `MemoryNotificationStore` is for tests: use a durable store in production.",
       "examples": [
         {
           "id": "notification-preview-isolation",
@@ -226,12 +226,12 @@
     },
     {
       "id": "reactive-state-and-stores",
-      "title": "Choose replacement state, deep stores and derived values",
-      "summary": "Keep shared state, browser drafts and subscribed local stores under explicit ownership.",
+      "title": "State, stores and computed values",
+      "summary": "Choose the right decorator for shared state, browser state and derived values.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "Use @State for reactive replacement and @Store for nested plain-object/array mutations. @ClientState and @ClientStore stay in the browser. @Computed marks a getter: it derives current values rather than adding another synchronized state field. Non-plain objects such as Date and Map require replacement to notify. Keep store trees free of aliases when task tracking depends on paths. State supplied by a stateless client is not authoritative permissions or balances.\n\ncreateStore is a portable process-local subscription helper. subscribe immediately receives the current value; Object.is-equal replacements do not notify. connectStore writes a component field and returns an unsubscribe function. Dispose subscriptions in the owner's cleanup. Do not keep request/user state in a module singleton on Workers. provide/consume context is a one-time read, not a reactive subscription.\n\nThe example executes store subscription and cleanup. Its typed component declares shallow/deep/client/derived fields but is not mounted: plain Node does not prove component rerenders, hydration or server/client stripping. Use the application lifecycle examples and generated browser acceptance for those behaviors.",
+      "markdown": "| Decorator | Use |\n| --- | --- |\n| `@State` | A value that you replace |\n| `@Store` | A plain object or array that you change in place |\n| `@ClientState`, `@ClientStore` | The same, only in the browser |\n| `@Computed` | A getter that derives a value |\n\nA `Date`, `Map` or `Set` does not update the page when you change it in place, so replace it. The browser can change the state it sends, so never use state for permissions.\n\n`createStore` makes a store outside a component. `subscribe` calls you at once with the current value, and a replacement with an equal value does not notify. `connectStore` writes the value to a component field and returns a function that ends the subscription: call it in the cleanup. On Workers, never keep the data of a user in a module variable. `consume` reads a context once and does not follow changes.",
       "examples": [
         {
           "id": "reactive-state-and-stores",
@@ -242,12 +242,12 @@
     },
     {
       "id": "scoped-services-and-injection",
-      "title": "Give services a request or layout owner",
-      "summary": "Resolve scoped services without retaining one user across request boundaries.",
+      "title": "Services and dependency injection",
+      "summary": "Create services that belong to a request or a layout, and inject them.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "@Service registers a DI service; @Inject supports explicit property injection and constructor injection uses emitted metadata. DIContainer singleton means per container, not a distributed singleton. Its transient option creates a fresh instance. Legacy getContainer is environment-global: never put user/session state there.\n\nCossackService exposes protected c/user/env from the active scoped SSR/RPC context; those facilities are unavailable outside that request. Do not retain them in global services.\n\nDeclare services on @Page({ services: [...] }) for the framework-owned layout lifetime. ServiceScope resolves the nearest declaration; a nested declaration shadows ancestors. Undeclared services fall back to legacy DI. A scope is request/navigation-local, not durable. The framework bootstraps/hydrates scoped service state and retires it with its owner; @State/@Store public fields are the serialization contract, not authorization. Browser service calls name the current page and its route params; the server rejects params that do not fit that page's route, runs the page's layout and page guards with them as SSR does and computes the scope key itself. Durable Object and Node realtime pages are built inside the same layout scopes with the route params SSR used. Await disposeAsync to settle cleanup. Do not retain Hono requests after their owner ends.\n\nThis example proves independent scope instances, inheritance, shadowing and disposal with public APIs. It does not prove transformed service RPC, browser navigation or compiled injection. Those require the framework module graph and generated application acceptance.",
+      "markdown": "`@Service` registers a class, and `@Inject` injects it into a property. A constructor can also receive services. A `singleton` is one instance per container. `getContainer` is shared by all requests, so never keep user data there.\n\nDeclare `services: [...]` in `@Page` of a layout to share one instance with its pages. The nearest declaration wins. The instance lives until the user leaves the layout. It is not durable.\n\nA `CossackService` can read `c`, `user` and `env` during a request. Do not keep them after it. Its `@State` and `@Store` fields are sent to the browser, so they are not trusted. When the browser calls a service, the server runs the guards of the layout and page first.\n\nWith a `ServiceScope` of your own, await `disposeAsync()` at the end.",
       "examples": [
         {
           "id": "scoped-services-and-injection",
@@ -258,12 +258,12 @@
     },
     {
       "id": "optimistic-edits-and-uncertain-rpc",
-      "title": "Reconcile optimistic edits with confirmed server state",
-      "summary": "Apply typed synchronous operations and treat uncertain transport outcomes separately from rejection.",
+      "title": "Optimistic updates",
+      "summary": "Show a change before the server confirms it, and handle calls with an unknown result.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "@Optimistic('actionName') marks the synchronous browser handler associated with an inbound @Server action. Use optimistic(this).increment, append or remove inside that handler. Typed operations record edits for rebasing; do not replay arbitrary application handlers after a reply. Keep authoritative writes in the server action and make retryable mutations idempotent. Never await or perform I/O inside the optimistic handler.\n\nThe client reconciles authoritative replies and overlapping edits. A rejected call and an uncertain result are different: isUncertainRpcError identifies timeout, cancellation, disconnect and response failures that cannot establish whether the server write finished. Refresh authoritative state or inspect an application-owned receipt before resubmitting. Cancellation is not rollback. A public State field cannot establish authorization.\n\nThe typed definition demonstrates the compiled component contract. The executed assertions check uncertainty classification only; Node execution does not run the transformed proxy or prove optimistic UI behavior. Use a generated application for overlapping requests and rollback/rebase acceptance.",
+      "markdown": "`@Optimistic('actionName')` marks the browser method that runs at once when the `@Server` action is called. Inside it, use `optimistic(this).increment`, `append` or `remove`. It must be synchronous, without I/O. The real write belongs in the server action.\n\nWhen the reply arrives, the client uses the server state and applies the open edits again. If the server rejects the call, the edit is removed.\n\n`isUncertainRpcError(error)` is true after a timeout, cancellation or lost connection: the server possibly finished the write. Load the current state before you try again, and make such actions idempotent. Cancelling a call does not undo it.",
       "examples": [
         {
           "id": "optimistic-edits-and-uncertain-rpc",
@@ -274,13 +274,13 @@
     },
     {
       "id": "rpc-streams-and-transport-policy",
-      "title": "Consume one RPC result and its streamed yields",
-      "summary": "Keep result/yield types, cancellation and runtime capabilities explicit.",
+      "title": "Stream results from the server",
+      "summary": "Read the yielded values and the final result of one call, and choose a transport.",
       "imports": [
         "@cossackframework/core",
         "@cossackframework/core/runtime-capabilities"
       ],
-      "markdown": "rpc$ accepts a browser server-method proxy call (or its factory) as RpcCall: await it for the terminal result and use for await for intermediate yields. Awaiting and iterating share one invocation. Duplicate consumers do not create independent executions; cleanup, timeout and cancellation belong to that shared call. Use the declared Server timeout policy and pass cancellation to I/O; ignored remote work may still finish. Read stable RpcError codes rather than parsing exception text. Native Response actions use the explicit response contract and byte bounds.\n\n@Page transport selects HTTP, SSE or Durable Object/WebSocket integration. HTTP is stateless; SSE carries server-to-client updates with HTTP actions. Node realtime state is process-local; it is not Cloudflare durable state. CossackDurableObject is an infrastructure integration point requiring real bindings; @Page scope, computed and rechecked on the server, selects the realtime instance a page, a layout or a realtime component connects to; the owner and its identity are always part of the instance name. See the realtime-layouts-and-components guide for live state shared across page files. Never infer durability from a transport name. Socket peers and delivered operations must be authorized against trusted server context, including after connection.\n\nThe example defines typed consumption for a transformed browser proxy and executes rejection of an ordinary local generator plus capability reporting. rpc$ is not a general generator wrapper. It does not open a socket, prove a server dispatch, or simulate native Durable Object persistence.",
+      "markdown": "Wrap a server call in `rpc$`. Use `for await` for the yielded values and `await` for the final result. Both belong to the same call, so the server runs once. Compare the `code` of an `RpcError`, not its message. Pass the cancel signal to I/O, because the server can continue after a cancel. `rpc$` accepts only server method calls, not local generators.\n\n`transport` in `@Page` selects the connection:\n\n- `http`: no connection stays open.\n- `sse`: the server pushes updates, and actions use HTTP.\n- `durable-object`: a WebSocket. On Cloudflare the state is in a Durable Object, on Node.js in the memory of one process.\n\n`scope` selects who shares the live instance. The server computes it, and checks access again for each action. For live state across several page files, see realtime-layouts-and-components.",
       "examples": [
         {
           "id": "rpc-streams-and-transport-policy",
@@ -291,12 +291,12 @@
     },
     {
       "id": "realtime-layouts-and-components",
-      "title": "Share live state across page files with realtime layouts and components",
-      "summary": "Use a realtime layout or a registered realtime component, with a scope that fails closed, for live state that several page files share.",
+      "title": "Share live state between page files",
+      "summary": "Use a realtime layout or a realtime component when several page files share live state.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "A page's scope shares one realtime instance among the URLs, tabs and devices of one page file. For live state that several page files share, use a realtime layout or a realtime component. Each one has its own instance and its own connection, separate from the page's.\n\nA layout with @Page({ transport: 'durable-object', scope }) is one instance per layout and scope key, shared by every page below it. Without scope, the instance is the layout plus the route params that its own directory declares. Client navigation between those pages keeps the layout and its one connection. A root layout with a per-user scope gives app-wide per-user state.\n\n@Component({ transport: 'durable-object', scope }) is one instance per component and scope key, shared by every page that embeds it. Export the class from a file under the application's src directory and pass a literal options object. The Vite build registers it with a stable id (file plus export name), exposes the registry only to server environments and attaches the id to the class. The server builds only registered components, in a service scope of their own; a client names an id, never a module. scope is required. Props stay in the browser. Render the component during SSR, which computes its target.\n\nA scope must return a non-empty string. Throw for anonymous users: a key such as 'user:' + c.get('user')?.id gives every anonymous visitor the same instance. When a layout's or component's scope fails during SSR, the page still renders and that owner stays offline. A failing scope rejects the upgrade.\n\nAuthorization: the server computes the target during SSR, recomputes it for the upgrade, rejects a different target, and repeats its checks before each action and delivered frame. A layout runs its own guard stack (enclosing layouts plus itself) with the checked route params of the page the browser is on; the page's own guards do not run. A component runs that page's layout and page guards with the checked params, then its own middlewares, then its scope. A client can name any page it may open, so keep a component's access rule in its scope, its middlewares and each server method. A child component without a transport runs in its host's instance and uses its host's connection.\n\nThe example declares both owners and executes the scope's fail-closed behavior. It does not build an application, register the component, open a socket or prove server authorization; those need the framework build and a runtime.",
+      "markdown": "The `scope` of a page shares one live instance between the users and tabs of one page file. For several page files, use one of these:\n\n- A layout with `@Page({ transport: 'durable-object', scope })`: one instance for all pages below it. It keeps its connection while the user moves between them. Without `scope`, the route parameters of the layout's own folder select the instance.\n- A component with `@Component({ transport: 'durable-object', scope })`: one instance for all pages that show it. `scope` is required. Export the class from a file under `src` and write the options as a literal. It must be rendered on the server.\n\n`scope` returns a string that is not empty. Throw for a guest: `'user:' + c.get('user')?.id` gives all guests the same instance. If `scope` throws, the page still renders, but this part stays offline.\n\nThe server computes the scope and repeats the checks for each action and update. A layout runs its own guards and those of its parents, not the guards of the page. A component runs the guards of the page, then its own middlewares. A user can name any page they can open, so put the access rule of a component in its `scope`, its middlewares and each server method.\n\nA child component without its own transport uses the connection of its parent.",
       "examples": [
         {
           "id": "realtime-owners",
@@ -307,13 +307,13 @@
     },
     {
       "id": "accessible-form-controller",
-      "title": "Bind typed form state to native controls",
-      "summary": "Share validation schemas while keeping errors, field IDs and submission ownership explicit.",
+      "title": "Form state and field bindings",
+      "summary": "Bind typed form state to inputs, with labels, error messages and focus.",
       "imports": [
         "@cossackframework/core",
         "@cossackframework/core/input"
       ],
-      "markdown": "createFormController owns raw typed values, touched/dirty/errors, parsed validation and single-flight submit. Async validation/results cannot overwrite newer edits; inspect submitted/invalid/stale/busy outcomes. Field paths include bounded numeric array paths. The server must parse and authorize again; browser validation is only UX. RpcError/ActionValidationError field errors map to fields without message parsing.\n\ncreateFormBindings(controller,{id}) supplies field input/label/error/ref and form event attributes. Spread them in the renderer template. Preserve label for/id, aria-describedby/error IDs and focusInvalid; register refs so invalid submission can focus controls. Subscribe to controller changes to rerender, and dispose bindings/subscriptions with the component. Checkbox/file/files/select-multiple require the matching kind. File values travel through framework multipart RPC; never serialize them into JSON yourself. Reset clears owned file controls.\n\nThe portable example proves validation, bindings IDs, successful parsed submission and reset. DOM keyboard focus, native File inputs and transformed multipart actions need actual browser/application acceptance, not this Node script.",
+      "markdown": "`createFormController` holds the values, errors and touched state, and prevents a second submission while one is running. A submission ends as submitted, invalid, stale or busy. An old validation result does not overwrite a newer edit. Validate and authorize again on the server. Field errors of the server go to the matching fields.\n\n`createFormBindings(controller, { id })` returns attributes for the form, input, label and error. Spread them in the template with `...=${}`. They connect the label and the error with the input, and `focusInvalid` moves the focus to the first invalid field.\n\nSubscribe to the controller to render again. Dispose the bindings and the subscription with the component. A checkbox, file input or multiple select needs its `kind`. Files are sent as multipart data, so do not put them in JSON.",
       "examples": [
         {
           "id": "accessible-form-controller",
@@ -324,12 +324,12 @@
     },
     {
       "id": "authorized-object-storage",
-      "title": "Authorize bounded object transfers",
-      "summary": "Stream object data through an explicit provider instead of exposing private bindings.",
+      "title": "Store files",
+      "summary": "Put authorization, size and type limits in front of a storage provider.",
       "imports": [
         "@cossackframework/core/storage"
       ],
-      "markdown": "Storage takes an explicit StorageProvider and authorize callback. Authorize every get/head/put/delete using trusted server context and a scoped object key. The facade rejects traversal keys, enforces declared upload size/content types, preserves stream backpressure, supports AbortSignal and byte progress, and redacts provider failures. Cloudflare R2 and Node local filesystem adapters live outside Core. Core does not silently supply durable storage.\n\nSigned read/write URLs require a server-only secret and an application-owned HTTPS endpoint served by handleSignedRequest. They are expiring bearer capabilities, not a user session; recheck authorization at redemption. An upload ticket declares size and content type. Never send a signing secret, provider credentials or privileged binding to the browser. See docs/storage.md and provider guides for native setup.\n\nThe example proves unauthorized access never reaches a provider and validates keys. Its explicit in-memory test provider is not durable storage or native upload acceptance.",
+      "markdown": "`Storage` takes a provider and an `authorize` callback, which runs before each get, head, put and delete. Build the key on the server from the signed-in user. `Storage` rejects unsafe keys, enforces size and content type, streams the data, and accepts an `AbortSignal` and a progress callback.\n\nThe R2 and S3 providers are in the framework package, and the local disk provider is in the Node adapter.\n\nA signed URL points to your own HTTPS endpoint, which calls `handleSignedRequest`. Everyone who has the URL can use it until it expires, so `authorize` runs again at that time. Never send the signing secret or provider credentials to the browser.",
       "examples": [
         {
           "id": "authorized-object-storage",
@@ -340,12 +340,12 @@
     },
     {
       "id": "image-rendering-diagnostics",
-      "title": "Render images with explicit transform limits",
-      "summary": "Supply accessible dimensions and distinguish original assets from Cloudflare transforms.",
+      "title": "Images",
+      "summary": "Render images with a size, alternative text and Cloudflare resizing.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "Image renders an img template with alt, dimensions and loading. Configure VITE_COSSACK_IMAGE_PROVIDER as none or cloudflare. Cloudflare Image Resizing URL generation requires a configured zone in production; local development renders the original asset. imageDiagnostics reports invalid source/dimensions/quality/format and unavailable transforms without claiming account readiness. Transform output formats are webp/avif, not JSON metadata. Use width/height to reserve layout space and descriptive alt for meaningful images (empty alt for decoration).\n\nThe example checks pure static diagnostics and creates the template. It does not fetch an image or prove a remote resizing zone. Offline variants and native provider setup belong to CLI/image and framework guides.",
+      "markdown": "`Image` renders an `img` with `alt`, `width`, `height` and `loading`. Always set the size, so that the page does not jump. Write a useful `alt`, or an empty one for decoration.\n\nSet `VITE_COSSACK_IMAGE_PROVIDER` to `cloudflare` to resize images in production, or to `none`. Resizing must be enabled for the Cloudflare zone. In development, the original image is shown. The output formats are `webp` and `avif`.\n\n`imageDiagnostics` reports a wrong source, size, quality or format. It does not contact Cloudflare. To make image variants during the build, run `cossack image optimize`.",
       "examples": [
         {
           "id": "image-rendering-diagnostics",
@@ -356,13 +356,13 @@
     },
     {
       "id": "local-workflow-lifecycle",
-      "title": "Exercise typed workflows with a process-only adapter",
-      "summary": "Validate inputs/events and inspect redacted state without claiming durable local execution.",
+      "title": "Workflows",
+      "summary": "Define a workflow with typed input and events, and run it locally in a test.",
       "imports": [
         "@cossackframework/core/workflows",
         "@cossackframework/core/input"
       ],
-      "markdown": "defineWorkflow declares authored name/version, input schema, event schemas and run callback. createWorkflowClient derives identity from namespace/name/version/trusted tenant/actor/key. Invoke, inspect, sendEvent and administrative controls require server authorization; an identity is not proof of ownership. Step do/sleep/waitForEvent belongs to the provider. Keep side effects idempotent because provider retries are not exactly-once transactions.\n\ncreateLocalWorkflowProvider is explicit process-only development/test state. Restarting the process or making a new provider loses it. It honors retry delays/backoff and bounded step/event deadlines; termination cancels owned timers but cannot stop callback I/O that ignores cancellation. Native Cloudflare factory and pure provider client are separate framework subpaths to avoid cloudflare:workers in Node SSG graphs. See docs/workflows.md.\n\nSVC-04 native acceptance is complete at its recorded composite scope. Native persisted local lifecycle acceptance proves retry effects, pause, process restart, resume, validated events, completion, failure redaction and cleanup. Actual hosted Cloudflare acceptance separately proves literal Waiting before and after pause/resume, with exact retry/event effects and cleanup. The pinned local Miniflare provider does not prove literal Waiting; release acceptance uses the approved hosted/local split. The process-only example below proves only local typed event delivery, completion and redacted process durability. Do not present this example as native restart or hosted Waiting evidence.",
+      "markdown": "`defineWorkflow` takes a name, a version, an input schema, event schemas and `run`. In `run`, use `step.do`, `step.sleep` and `step.waitForEvent`. A step can run again, so make its effects idempotent.\n\n`createWorkflowClient` starts, inspects and controls workflows. The identity contains the name, version, tenant, user and key. Knowing it is not permission, so authorize each call on the server.\n\n`createLocalWorkflowProvider` is process-only: it loses its data when the process ends. Use it in tests. For Cloudflare, see workflow-binding-client in the framework package.\n\nSVC-04 native acceptance is complete at its recorded composite scope. Native persisted local lifecycle acceptance proves retry effects, pause, process restart and resume. Actual hosted Cloudflare acceptance separately proves literal Waiting. The local Miniflare provider does not prove literal Waiting. Do not present this example as native restart or hosted Waiting evidence.",
       "examples": [
         {
           "id": "local-workflow-lifecycle",
@@ -373,12 +373,12 @@
     },
     {
       "id": "fixed-server-failure-diagnostics",
-      "title": "Log bounded server failure metadata",
-      "summary": "Keep request correlation and fixed failure codes without exposing state or authored exceptions.",
+      "title": "Log server failures",
+      "summary": "Log a failure with a code and a request ID, without private data.",
       "imports": [
         "@cossackframework/core/server-diagnostics"
       ],
-      "markdown": "logRuntimeFailure emits one cossack.runtime.failure record with an allowlisted stage/code, optional UUID requestId, bounded authored route template/action/component labels, runtime enum and duration. Pass authored identifiers, not concrete URLs, query strings, secrets, state values, exceptions or stacks. Unknown IDs/runtimes are replaced. Context data descriptors are read without invoking getters. The logger is server-only operational evidence; it is not an error-to-public-message adapter and does not authorize an action.\n\nUnexpected RPC failures remain generic. Throw ClientVisibleError only for deliberately public messages; ActionValidationError carries intended field errors. Do not wrap internal exception text in a public error. Development traces and fixed server diagnostics serve different scopes. The example captures one record and checks accessor avoidance; it restores console ownership even if an assertion fails.",
+      "markdown": "`logRuntimeFailure` writes one `cossack.runtime.failure` record with the stage, code, `requestId`, route pattern, action, component, runtime and duration. Pass names from your code, never real URLs, query strings, state or errors. An unknown runtime or ID is replaced.\n\nThe browser gets a general message for an unexpected error. Throw `ClientVisibleError` only for a message that the user can see, and `ActionValidationError` for field errors. Never copy the text of an internal error into them.",
       "examples": [
         {
           "id": "fixed-server-failure-diagnostics",
@@ -389,14 +389,14 @@
     },
     {
       "id": "runtime-and-counter-guarantees",
-      "title": "Check runtime and rate-limit guarantees before I/O",
-      "summary": "Distinguish process counters, eventual KV storage and atomic shared providers.",
+      "title": "Rate limits and runtime checks",
+      "summary": "Choose a counter store that is shared and atomic, and check what a runtime supports.",
       "imports": [
         "@cossackframework/core",
         "@cossackframework/core/storage-capabilities",
         "@cossackframework/core/runtime-capabilities"
       ],
-      "markdown": "checkCapabilityRequirements/evaluateTransportCapability describe declared runtime support and required bindings, not remote availability. Capability inspection never provisions infrastructure. storageCapabilities/assertStorageRequirements describe locality, persistence, consistency, expiry and operations for cache/counter providers. Unknown custom guarantees cannot satisfy explicit requirements.\n\nRateLimit wraps inbound actions or Hono handlers. Choose trusted user/tenant identity buckets, positive millisecond windows and nonnegative max; zero denies all. InMemoryRateLimitStore is process-only, KV increments are non-atomic/eventually consistent, Durable Object and configured Redis integrations provide their declared atomic counter contract. Declare requires to fail before unsupported backend I/O. Deadlines cover response body completion; failure is not permission to bypass the limiter. Configure the store before request use. Inspect capability metadata without exposing Redis credentials or namespace values. Server credentials remain server-only. Do not use reset hooks in application code.\n\nThis example checks memory counter increments and rejects a false shared guarantee; no distributed counter or live backend is involved.",
+      "markdown": "`RateLimit` limits a server action or a Hono handler. Set `max` and the window in milliseconds. `max: 0` denies everything. Count by user or tenant from the server, not by a value from the browser. If the store fails, do not skip the limit.\n\n| Store | Behavior |\n| --- | --- |\n| `InMemoryRateLimitStore` | One process |\n| KV | Shared, but not exact |\n| Durable Object, Redis | Shared and exact |\n\nSet `requires` so that an unsuitable store fails at once. `storageCapabilities` and `assertStorageRequirements` describe and check a store. `evaluateTransportCapability` and `checkCapabilityRequirements` check the runtime and its bindings, but not whether a remote service works.",
       "examples": [
         {
           "id": "runtime-and-counter-guarantees",
@@ -407,12 +407,12 @@
     },
     {
       "id": "template-head-and-browser-ownership",
-      "title": "Keep template, head and browser handles under their owner",
-      "summary": "Use escaped templates and explicit refs rather than raw HTML or retained DOM.",
+      "title": "Templates, head tags and browser events",
+      "summary": "Escape content, set head tags, and handle elements, events and focus.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "html/svg escape ordinary interpolated values; nothing omits output. css provides static styles; unsafeCSS is an explicit trust boundary, never a sanitizer for user strings. Use renderer directives and UI components for DOM binding. head() returns HeadValue; composeHead/buildHeadContext/mergeHead are composition helpers, applyHeadTags is browser-only. Script/style children are trusted authored code, not user content.\n\ncreateRef/@Ref hold owned element references. Use @On/@OnDocument/@OnWindow for managed handlers, Debounce/Throttle for event scheduling and focusTrap/focusFirst/focusLast/focusNext/getTabbable for keyboard accessibility. Browser event/focus APIs need DOM and owner cleanup; they do not run in server render. Do not retain refs after component disposal or install global listeners without cleanup. @PreventNavigation guards client navigation, not authorization.\n\nThe portable example checks ref isolation and head composition. Actual events, focus trapping, DOM disposal and hydration require the generated browser lifecycle and renderer tests; creating a template is not proof of DOM commit.",
+      "markdown": "`html` and `svg` escape interpolated values, and `nothing` renders nothing. `css` holds fixed styles. Never pass user input to `unsafeCSS`. `head()` returns the title and tags of a page. Its script and style content is not escaped, so never put user input there.\n\n- `createRef` or `@Ref` gives you an element. Do not keep it after the component is gone.\n- `@On`, `@OnDocument` and `@OnWindow` add listeners and remove them for you.\n- `@Debounce` and `@Throttle` limit how often a handler runs.\n- `focusTrap`, `focusFirst`, `focusLast` and `focusNext` help with keyboard use. They work only in the browser.\n- `@PreventNavigation` asks before the user leaves a page.",
       "examples": [
         {
           "id": "template-head-and-browser-ownership",
@@ -423,12 +423,12 @@
     },
     {
       "id": "request-context-and-signed-values",
-      "title": "Use server request helpers and signed data safely",
-      "summary": "Keep cookie/flash ownership in the active request and verify tamper resistance without confusing it with authorization.",
+      "title": "Cookies, flash messages and signed values",
+      "summary": "Use cookies and flash data in the current request, and sign values with a secret.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "cookie(), flash(), flashInput(), flashed()/old(), flash().keep() and reflash() resolve the active framework request context; they are not browser or standalone-script storage. Set cookies and response headers before the response commits. Configure secure/httpOnly/sameSite according to your application, and never retain a request past disposal. createCossackContext adapts an explicit Hono context; defineServerMiddleware registers server-only request behavior. The framework owns request-context getter wiring; reset hooks and raw header-state keys are integration internals.\n\nFlash data lasts for one page request. reflash(), or flash().keep() without keys, keeps all the data flashed to this request, old input included, for one more page request; flash().keep('success') or flash().keep(['success', 'errors']) keeps only the named keys. Call it before the response commits. The current request still reads all its flash data. A key that was not flashed to this request is ignored. A value flashed again in this request under a kept key replaces the kept one. Old input cannot be kept by name: keep everything. Call keep() again in the next request to keep the data longer.\n\nsignValue/verifyValue use Web Crypto HMAC and base64url JSON, not encryption. Use a server secret, bounded intended data and explicit expiry/replay policy. A valid signature proves only integrity under that key, not current user authorization. generateToken supplies random tokens. ClientVisibleError messages are intentionally public; unexpected exception text must remain private. Safe old-input allowlists are described in the existing safe-old-input guide.\n\nThe example proves signed JSON round-trip and tamper rejection using an example-only secret. It does not create a cookie session or prove request isolation; those require native request acceptance.",
+      "markdown": "`cookie()`, `flash()`, `flashInput()`, `flashed()` and `old()` work only during a request on the server. Set cookies before the response starts, with `secure`, `httpOnly` and `sameSite`.\n\nFlash data lasts for one page request. To keep it for one more, call `reflash()` for everything, or `flash().keep('success')` for named keys. Old input cannot be kept by name. For old form input, see safe-old-input.\n\n`signValue` and `verifyValue` sign a value with HMAC. The value is not encrypted, so everyone can read it. Add an expiry of your own. A valid signature shows that the value did not change, not that the user has permission. `generateToken` returns a random token.",
       "examples": [
         {
           "id": "request-context-and-signed-values",
@@ -439,12 +439,12 @@
     },
     {
       "id": "navigation-result-ownership",
-      "title": "Await navigation outcomes before acting on a destination",
-      "summary": "Use typed completion and guards without treating a superseded request as committed.",
+      "title": "Navigate from code",
+      "summary": "Await a navigation and check its outcome before you use the new page.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "Cossack.navigate returns NavigateResult with completed/superseded/canceled/redirected/failed outcome. Await it before work that needs the new page. A started fetch or prepared component is not a DOM commit. history push/replace, scroll auto/top/preserve and view-transition types belong to the browser navigation owner. @PreventNavigation can block leaving unsaved drafts; cancellation must retire provisional resources and services. Router cache/prefetch configuration belongs to the framework, while typed route construction and URL query state have separate guides.\n\nUse redirect/back in server handlers for an HTTP response or in client handlers for navigation, with a safe application-owned target and fallback. updateUrlState combines typed query codecs with the active navigation owner. startViewTransition has browser support limits; it is not a durable transaction.\n\nDo not call navigation APIs on the server or copy the framework's enableClientNavigation bootstrap into page code. History-location helpers and component transport dispatchers exported for integration are not application routing entrypoints. The example declares a typed browser command and checks failure classification; it does not call it in Node. Actual navigation/scroll/service retirement is covered by generated browser application acceptance, not portable execution.",
+      "markdown": "`Cossack.navigate` returns the `outcome`: `completed`, `superseded`, `canceled`, `redirected` or `failed`. Continue only after `completed`. Options select a history push or replace, the scroll position (`auto`, `top` or `preserve`) and the view transition. Navigation works only in the browser and does not run on the server.\n\nIn a server handler, use `redirect` or `back`. Never redirect to a URL from user input. `updateUrlState` changes query fields. `@PreventNavigation` protects unsaved input.\n\nDo not call `enableClientNavigation` in a page, because the framework calls it.",
       "examples": [
         {
           "id": "navigation-result-ownership",
@@ -455,12 +455,12 @@
     },
     {
       "id": "reactive-field-validation",
-      "title": "Validate reactive fields and nested rule trees",
-      "summary": "Keep field UX rules separate from inbound server parsing and authorization.",
+      "title": "Validate form fields",
+      "summary": "Show field errors while the user types, with rules on fields or a nested store.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "@Validate attaches reactive field rules; trigger input/blur/submit deliberately. storeRules<T> checks a nested rule tree against your model; arrays and built-ins are whole-field rules rather than recursively guessed records. Cossack validateProperty/validateAll/getError/hasError/clearErrors expose UI error state. Custom async rules must account for stale edits and owner cleanup. validateValue/validateValueAsync/validateObject also work without a component.\n\nCoercion validates a converted value; reactive field validation does not write that conversion back into state. validateObject returns coerced data. Required rules run before coercion, so empty strings do not become zero. Use InputSchema and @Server({input}) for typed untrusted payload boundaries; reactive Validate rules alone do not enforce server authorization or RPC input parsing. Internal metadata/rule registration helpers are not a replacement for decorators.\n\nThe portable example proves required rejection and explicit number coercion. Browser input triggers and error rendering require mounted components and generated browser acceptance.",
+      "markdown": "`@Validate` adds rules to a field and runs on input, blur or submit. `storeRules<T>` declares rules for a nested store. A rule for an array applies to the whole array. In a component, use `validateProperty`, `validateAll`, `getError`, `hasError` and `clearErrors`.\n\n`validateValue`, `validateValueAsync` and `validateObject` work without a component. `validateObject` returns the converted data, but field validation does not change the state. `required` runs before the conversion, so an empty string does not become zero.\n\nThese rules only help the user. On the server, use `@Server({ input: schema })`.",
       "examples": [
         {
           "id": "reactive-field-validation",
@@ -471,12 +471,12 @@
     },
     {
       "id": "server-action-access-policy",
-      "title": "Require trusted access policy at every server action",
-      "summary": "Treat validated inputs and transport state as untrusted until ownership checks pass.",
+      "title": "Authorize server actions",
+      "summary": "Check on the server that the user can do this, for every action.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "@Server({input,authorize}) runs the declared authorizer on parsed input before invoking an inbound action. Return true or false, or throw a deliberate authorization denial. Read trusted authenticated context and load record ownership server-side; never accept a submitted user ID, client State or socket attachment as proof of access. Authorizers receive AbortSignal and must pass it to cancellable I/O. A disconnected or cancelled caller does not prove a write was rolled back.\n\n@Shared marks intentional server/client logic, not an inbound remote endpoint. createTypedDecorators supports authored channel contracts for State and Server. Client handlers and optimistic previews cannot enforce security. Realtime peers must be rechecked for inbound actions and delivered operations; revocation must stop later access even when a socket remains open. Socket request snapshots are bounded context evidence, not retained Request objects or client authority.\n\ngetAuthorizationFailure yields fixed unauthenticated/forbidden diagnostics, omitting authored exception messages and values. Unexpected exceptions stay private; ClientVisibleError is only for deliberately public wording and ActionValidationError for intended field errors. The example proves fixed denial redaction and accessor avoidance; real dispatch-policy execution belongs to generated native transport acceptance.",
+      "markdown": "`@Server({ input, authorize })` parses the input, runs `authorize`, then the method. Return true or false, or throw a denial. Take the user from the server context and load the owner of the record there. A user ID, state or socket data from the browser proves nothing. Pass the `AbortSignal` to I/O.\n\n`@Shared` methods run on both sides, and the browser cannot call them on the server. Checks in client handlers and optimistic methods do not protect anything. With a WebSocket, check access for each action, because a user can lose access while the socket is open. A cancelled call does not undo a write.\n\n`getAuthorizationFailure` turns a denial into a fixed `unauthenticated` or `forbidden` result without your message. Use `ClientVisibleError` for a message that the user can see.",
       "examples": [
         {
           "id": "server-action-access-policy",

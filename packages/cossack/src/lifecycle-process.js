@@ -1,10 +1,6 @@
 import { spawn } from 'node:child_process';
 import { writeResult } from './output.js';
 
-/**
- * In JSON mode, started confirms process creation, not HTTP readiness. Only
- * framework metadata is emitted; child output and argv never enter the protocol.
- */
 export function runLifecycle(command, executable, args, options = {}) {
   return new Promise(resolve => {
     const json = options.json !== false;
@@ -27,14 +23,12 @@ export function runLifecycle(command, executable, args, options = {}) {
     });
     child.once('error', error => {
       if (!json) console.error(`  error  ${executable}: ${error.message}`);
-      // close supplies the machine-readable terminal diagnostic.
     });
     child.once('close', (code, signal) => {
       clearTimeout(timer);
       process.removeListener('SIGINT', stop);
       process.removeListener('SIGTERM', stop);
-      // Vite may translate signals to exit codes. A terminal Ctrl+C can also
-      // reach the child directly. Accept either form only after our own stop.
+      // Vite can turn a signal into an exit code, and Ctrl+C can reach the child directly.
       const ok = !forced && (code === 0 || stopping &&
         (signal === 'SIGTERM' || signal === 'SIGINT' || code === 143 || code === 130));
       if (!json && forced) console.error('The server did not stop before the shutdown deadline.');

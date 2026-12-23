@@ -7,8 +7,6 @@ import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { chromium, expect } from '@playwright/test';
 
-// Only these repository-owned examples are executed by the acceptance harness.
-// CLI/MCP discovery returns source text and never calls this function.
 export const applicationGuidanceExamples = [
   { guide: 'component-actions', example: 'validated-counter', route: 'guidance-actions' },
   { guide: 'server-resources', example: 'resource-page', route: 'guidance-resource' },
@@ -36,8 +34,6 @@ export async function verifyApplicationGuidance(root, guides, { additionalAllowe
       await promisify(execFile)(process.execPath, [tsc, '--noEmit'], { cwd: root, timeout: 60000, maxBuffer: 4 * 1024 * 1024 });
     } catch (error) { throw new Error(`Application guide types: ${error.stdout}\n${error.stderr}`); }
 
-    // Earlier trace cases rewrite the same temporary project's page graph.
-    // Start with optimizer artifacts for this generated application only.
     await fs.rm(path.join(root, 'node_modules/.vite'), { recursive: true, force: true });
 
     child = spawn(process.execPath, ['--input-type=module', '-e', `
@@ -61,7 +57,6 @@ export async function verifyApplicationGuidance(root, guides, { additionalAllowe
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    // Observe timer creation/cleanup without adding test hooks to published code.
     await page.addInitScript(() => {
       const active = new Set();
       window.__guideTimers = active;
@@ -140,8 +135,6 @@ export async function verifyApplicationGuidance(root, guides, { additionalAllowe
     await page.getByRole('button', { name: 'Fast query' }).click();
     await expect(page.locator('#guide-task-result')).toHaveText('fast');
     await expect.poll(() => page.evaluate(() => window.__guideTimers.size)).toBe(1);
-    // Release ignored work only after its replacement commits. This proves
-    // overlap rather than relying on browser/CI timing for the slow operation.
     await page.evaluate(async () => {
       window.__guideReleaseSlow();
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -152,7 +145,6 @@ export async function verifyApplicationGuidance(root, guides, { additionalAllowe
     await page.getByRole('link', { name: 'Leave example' }).click();
     await expect(page).toHaveURL(origin + '/');
     await expect.poll(() => page.evaluate(() => window.__guideTimers.size)).toBe(0);
-    // A reload would also remove timers, so require navigation in the same document.
     assert.equal(await page.evaluate(() => window.__guideDocumentId), documentId);
 
     const formSecret = 'PRIVATE_GUIDE_FORM_PASSWORD';

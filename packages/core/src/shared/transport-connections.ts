@@ -1,4 +1,3 @@
-// src/shared/transport-connections.ts
 import { applyStateToComponent } from './method-proxy';
 import { hasOptimisticCalls, resetOptimisticSnapshotHistory, optimisticCallForRequest } from './optimistic-state';
 import { resetSseSnapshotCursor } from './rpc-state';
@@ -6,14 +5,10 @@ import { isSharedMethod } from './shared-method';
 import { transportPath } from './transport-routes';
 import { rpcCancellations, validateRpcFrame, RPC_STREAM_MAX_FRAME_BYTES, RpcError, type RpcStreamFrame, type RpcSocket } from './rpc-stream';
 import { isRealtimeComponent, realtimeComponentId, type RealtimeDescriptor } from './realtime-owner';
+import { collectClientMethodMetadata, collectEventHandlers } from './reactive-metadata';
 
-/**
- * Receives one correlated frame. `bytes` is the frame's UTF-8 size, measured
- * once when it was routed; local failures pass `interrupted` instead.
- */
 export type SocketFrameSink = (frame: RpcStreamFrame, interrupted?: boolean, bytes?: number) => void;
 
-/** Per-socket sinks for correlated request-scoped RPC frames. */
 export function wsPendingCalls(ws: RpcSocket): Map<string, SocketFrameSink> {
     const socket = ws as { __cossack_rpc_pending?: Map<string, SocketFrameSink> };
     return socket.__cossack_rpc_pending ??= new Map();
@@ -21,7 +16,6 @@ export function wsPendingCalls(ws: RpcSocket): Map<string, SocketFrameSink> {
 
 const encoder = new TextEncoder();
 
-/** Reject every request-scoped call on a socket that is no longer usable. */
 export function failPendingSocketCalls(ws: RpcSocket): void {
     const pending = wsPendingCalls(ws);
     for (const [requestId, sink] of [...pending]) {
@@ -33,12 +27,6 @@ export function failPendingSocketCalls(ws: RpcSocket): void {
     rpcCancellations(ws).clear();
 }
 
-/**
- * Route one parsed socket message to its request-scoped call. Returns true
- * when the message was consumed as a correlated RPC frame. `raw` is the
- * received text the message was parsed from; its size is the frame's wire
- * size. Without it the frame is serialized once to measure it.
- */
 export function routeSocketFrame(ws: RpcSocket, data: unknown, raw?: string): boolean {
     if (!data || typeof data !== 'object' || typeof (data as any).requestId !== 'string') return false;
     const frame = data as unknown as RpcStreamFrame;
@@ -62,23 +50,18 @@ export function routeSocketFrame(ws: RpcSocket, data: unknown, raw?: string): bo
     return true;
 }
 
-/** Per-connection realtime status exposed to applications as `component.realtime`. */
 export interface RealtimeConnectionStatus {
     state: 'connecting' | 'open' | 'reconnecting' | 'closed';
-    /** Reconnect attempts since the last successful open (WebSockets). */
     attempts: number;
-    /** Last delivered event cursor (SSE coordinator) or message marker. */
     lastEventId?: number | string;
-    /** Human-readable description of the latest transport failure. */
     lastError?: string;
-    /** True after the latest reconnect resynchronized from an authoritative snapshot. */
+    /** True when the last reconnect loaded a full snapshot. */
     resynced?: boolean;
     updatedAt: number;
 }
 
 export interface RealtimeStatusRecord {
     sse: RealtimeConnectionStatus;
-    /** The component's one WebSocket connection (`durable-object`/`websocket` transports). */
     websocket: RealtimeConnectionStatus;
 }
 
@@ -98,7 +81,6 @@ function updateStatus(
     component.requestUpdate?.();
 }
 
-/** Calls waiting for a component's WebSocket to open; true once it opens, false if it closes for good. */
 const socketOpenWaiters = new WeakMap<object, Set<(open: boolean) => void>>();
 
 function settleSocketWaiters(component: object, open: boolean): void {
@@ -108,16 +90,11 @@ function settleSocketWaiters(component: object, open: boolean): void {
     for (const settle of waiters) settle(open);
 }
 
-/** True while the component's WebSocket is being opened or reopened. */
 export function isSocketPending(component: any): boolean {
     const state = component?.__realtimeStatus?.websocket?.state;
     return state === 'connecting' || state === 'reconnecting';
 }
 
-/**
- * Wait until the component's WebSocket opens. Resolves false when it closes
- * for good, the wait exceeds `timeoutMs`, or `signal` aborts.
- */
 export function whenSocketOpen(component: object, timeoutMs: number, signal: AbortSignal): Promise<boolean> {
     return new Promise(resolve => {
         let waiters = socketOpenWaiters.get(component);
@@ -136,14 +113,13 @@ export function whenSocketOpen(component: object, timeoutMs: number, signal: Abo
     });
 }
 
-/** Bounded exponential reconnect delay: 0.5s doubling to a 30s ceiling. */
+/** Milliseconds: 500, doubled on each attempt, at most 30,000. */
 export function realtimeReconnectDelay(attempts: number): number {
     return Math.min(30_000, 500 * 2 ** Math.min(Math.max(attempts - 1, 0), 6));
 }
 
 const socketDisposers = new WeakMap<object, () => void>();
 
-/** Clear socket ownership and pending work before initiating network closure. */
 export function disconnectWebSocket(component: any): void {
     const socket: WebSocket | undefined = component.websocket;
     if (!socket) return;
@@ -158,13 +134,11 @@ export function disconnectWebSocket(component: any): void {
     }
 }
 
-/** Where one connection attempt goes: the server-computed target and the upgrade query. */
 interface RealtimeConnectionPlan {
     target: string;
     query: Record<string, string>;
 }
 
-/** The page the browser is on, which every layout and component connection carries. */
 function currentPage(component: any): Record<string, string> | undefined {
     const page = component.getInitialStateFromWindow();
     if (typeof page?.componentRouteId !== 'string') return undefined;
@@ -175,18 +149,7 @@ function currentPage(component: any): Record<string, string> | undefined {
     };
 }
 
-/**
- * Plan one connection attempt from current state, so a reconnect after client
- * navigation carries the page the browser is on now:
- *
- * - a realtime child component connects to its registry id's target, which
- *   SSR of the current page computed;
- * - a layout connects to the target in its own SSR state;
- * - a page connects to the target in the page payload.
- *
- * The server recomputes the target from the owner and its scope, checks the
- * page and its params, and rejects a mismatch.
- */
+/** Read the current page each time, because a layout keeps its connection across pages. */
 function planRealtimeConnection(component: any): RealtimeConnectionPlan | { error: string } | undefined {
     if (isRealtimeComponent(component)) {
         const id = realtimeComponentId(component.constructor)!;
@@ -198,8 +161,6 @@ function planRealtimeConnection(component: any): RealtimeConnectionPlan | { erro
         }
         return { target, query: { component: id, ...page } };
     }
-    // Bootstrapped owners record their SSR descriptor; `null` means the server
-    // emitted no target for them (for example, their scope failed).
     const descriptor: RealtimeDescriptor | null | undefined = component.__cossack_realtime;
     if (descriptor === null) return { error: 'The server did not authorize a realtime connection for this component.' };
     if (descriptor?.owner === 'layout') {
@@ -211,7 +172,6 @@ function planRealtimeConnection(component: any): RealtimeConnectionPlan | { erro
     const initialState = component.getInitialStateFromWindow();
     const target = descriptor?.target ?? initialState?.realtimeTarget;
     if (!target) return undefined;
-    // Access metadata - support both routePath (new) and componentPath (legacy)
     const routePath = initialState?.routePath || initialState?.metadata?.routePath || initialState?.metadata?.componentPath;
     if (!routePath) {
         console.error('[Cossack] Cannot connect WebSocket: routePath not found in initial state.');
@@ -224,34 +184,22 @@ function planRealtimeConnection(component: any): RealtimeConnectionPlan | { erro
     } };
 }
 
-/**
- * Open the component's realtime WebSocket (client-side only): a page's, a
- * realtime layout's, or a realtime child component's own connection. Reads the
- * server-computed target and sets up message handlers for state updates,
- * action completions, and events.
- */
 export function connectWebSocket(component: any): void {
     if (component._phase === 'Destroyed') return;
     disconnectWebSocket(component);
     const first = planRealtimeConnection(component);
     if (!first) return;
     if ('error' in first) {
-        // Fail closed: without a server-computed target there is nothing to join.
         updateStatus(component, 'websocket', { state: 'closed', attempts: 0, lastError: first.error });
         settleSocketWaiters(component, false);
         return;
     }
 
-    // Targets can be scope keys or object names (`team:a`, `page:[...]`), so
-    // encode them as one path segment. The server decodes route params and
-    // recomputes the target; it rejects a different value.
     const socketUrl = (plan: RealtimeConnectionPlan) => {
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         return `${protocol}//${window.location.host}${transportPath('websocket', plan.target)}?${new URLSearchParams(plan.query)}`;
     };
 
-    // Connect with bounded exponential reconnect. A socket closed by the
-    // application (component destruction) never reconnects.
     const connect = (attempt: number) => {
         const next = attempt === 0 ? first : planRealtimeConnection(component);
         const plan = next && !('error' in next) ? next : first;
@@ -276,13 +224,12 @@ export function connectWebSocket(component: any): void {
         ws.onmessage = (event: MessageEvent) => {
             if (!isCurrent()) return;
             if (event.data === 'pong') {
-                return; // Server heartbeat response, ignore.
+                return;
             }
             let data: any;
             try {
                 data = JSON.parse(event.data);
             } catch (e) {
-                // Malformed frame — ignore rather than poisoning the socket.
                 console.error('[Cossack] Ignoring malformed WebSocket message:', e);
                 return;
             }
@@ -296,7 +243,7 @@ export function connectWebSocket(component: any): void {
                 socketDisposers.delete(ws);
                 ws.onopen = ws.onclose = ws.onerror = ws.onmessage = null;
                 failPendingSocketCalls(ws);
-                try { ws.close(1008, 'Realtime authorization changed'); } catch { /* already closed */ }
+                try { ws.close(1008, 'Realtime authorization changed'); } catch { }
                 updateStatus(component, 'websocket', {
                     state: 'closed', attempts: 0,
                     lastError: 'Realtime authorization changed. Reload the page to reconnect.',
@@ -304,12 +251,9 @@ export function connectWebSocket(component: any): void {
                 settleSocketWaiters(component, false);
                 return;
             }
-            // Request-scoped frames route to their waiting call; broadcasts
-            // continue through the handlers below.
             if (routeSocketFrame(ws, data, typeof event.data === 'string' ? event.data : undefined)) return;
             if (typeof data.type !== 'string') return;
             if (data.type === 'state-update') {
-                // Update public state from the new structure
                 applyStateToComponent(component, data.state || {});
             } else if (data.type === 'action-complete') {
                 const { action } = data;
@@ -321,14 +265,14 @@ export function connectWebSocket(component: any): void {
                 component.requestUpdate();
             } else if (data.type === 'client-action') {
                 const { action, payload } = data;
-                const clientMethods = Reflect.getMetadata('cossack:client-methods', component.constructor) || {};
+                const clientMethods = collectClientMethodMetadata(component.constructor);
                 if (clientMethods[action] && !isSharedMethod(component.constructor, action) && component.hasMethod(action)) {
                     const method = component.getMethod(action);
                     (method as any)(...payload);
                 }
             } else if (data.type === 'event') {
                 const { eventName, payload } = data;
-                const eventHandlers = Reflect.getMetadata('cossack:event-handlers', component.constructor) || {};
+                const eventHandlers = collectEventHandlers(component.constructor);
                 if (eventHandlers[eventName]) {
                     for (const handlerMethod of eventHandlers[eventName]) {
                         if (!isCurrent()) return;
@@ -341,9 +285,6 @@ export function connectWebSocket(component: any): void {
             }
         };
 
-        // Keep-alive ping. The handle is cleared when the socket closes
-        // (including when Cossack.destroy() closes it) so it doesn't leak a
-        // timer — and a closure over the WS — for every page.
         const pingInterval = setInterval(() => {
             if (isCurrent() && ws.readyState === WebSocket.OPEN) {
                 ws.send('ping');
@@ -396,7 +337,7 @@ export function connectWebSocket(component: any): void {
     connect(0);
 }
 
-/** Retire SSE ownership before closing: EventSource.close() emits no close event. */
+/** `EventSource.close()` sends no event, so update the state first. */
 export function disconnectSSE(component: any): void {
     const source: EventSource | undefined = component._sseConnection;
     if (!source) return;
@@ -407,10 +348,6 @@ export function disconnectSSE(component: any): void {
     source.close();
 }
 
-/**
- * Connect to an SSE endpoint for state updates (client-side only).
- * Uses componentRouteId and scopeKey from initial state.
- */
 export function connectSSE(component: any): void {
     if (component._phase === 'Destroyed') return;
     disconnectSSE(component);
@@ -437,9 +374,6 @@ export function connectSSE(component: any): void {
     updateStatus(component, 'sse', { state: 'connecting', attempts: 0 });
     es.onopen = () => {
         if (!isCurrent()) return;
-        // EventSource reconnects automatically; onopen after a failure marks
-        // recovery. A following `resync` event reports whether the snapshot
-        // had to replace expired history.
         resetOptimisticSnapshotHistory(component);
         resetSseSnapshotCursor(component);
         updateStatus(component, 'sse', { state: 'open', attempts: 0, lastError: undefined });
@@ -462,7 +396,7 @@ export function connectSSE(component: any): void {
             if (marker && typeof marker.cursor === 'number') {
                 updateStatus(component, 'sse', { lastEventId: marker.cursor });
             }
-        } catch { /* keep the flag */ }
+        } catch { }
     });
 
     es.addEventListener('authorization-error', () => {
@@ -509,7 +443,7 @@ export function connectSSE(component: any): void {
         if (!isCurrent()) return;
         try {
             const { eventName, payload } = JSON.parse((event as any).data);
-            const eventHandlers = Reflect.getMetadata('cossack:event-handlers', component.constructor) || {};
+            const eventHandlers = collectEventHandlers(component.constructor);
             if (eventHandlers[eventName]) {
                 for (const handlerMethod of eventHandlers[eventName]) {
                     if (!isCurrent()) return;
@@ -528,7 +462,7 @@ export function connectSSE(component: any): void {
         if (!isCurrent()) return;
         try {
             const { action, payload } = JSON.parse((event as any).data);
-            const clientMethods = Reflect.getMetadata('cossack:client-methods', component.constructor) || {};
+            const clientMethods = collectClientMethodMetadata(component.constructor);
             if (clientMethods[action] && !isSharedMethod(component.constructor, action) && component.hasMethod(action)) {
                 const method = component.getMethod(action);
                 (method as any)(...payload);
@@ -539,9 +473,6 @@ export function connectSSE(component: any): void {
     });
 
     es.addEventListener('connected', () => {
-        // Connection confirmed by server; status already reflects the open state.
     });
 
-    // Streaming events — passive listeners; stream proxy instances attach/detach their own
-    // listeners dynamically via addEventListener/removeEventListener on this EventSource.
 }

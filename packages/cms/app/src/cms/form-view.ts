@@ -1,9 +1,3 @@
-/**
- * Forms on the site: `core/form` and the input blocks, as plain HTML that posts without
- * JavaScript. The server checks every post; in the browser `form.client.ts` applies the
- * form's conditions as values change and shows the same errors before sending. Client-safe.
- * A theme overrides any of these through its `blocks`, and can call them to wrap them.
- */
 import { component, html, ifDefined, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
 import { Turnstile } from '@cossackframework/ui';
 import { acceptList, FORM_FILE_LIMIT, FORM_FILE_MAX_MB, type Block, type FormView, type InputView, type RenderedBlock, type ThemeHelpers } from '@cossackframework/cms';
@@ -13,21 +7,16 @@ const LABEL = 'block text-sm font-medium text-foreground';
 const HELP = 'text-xs text-muted-foreground';
 const ERROR = 'text-xs text-destructive empty:hidden';
 
-/** What the browser's checks need: the blocks without their rendered parts. */
 function plainBlocks(blocks: readonly RenderedBlock[]): Block[] {
     return blocks.map(block => ({ _id: block._id, type: block.type, data: block.data, ...(block.when ? { when: block.when } : {}), ...(block.children ? { children: plainBlocks(block.children) } : {}) }));
 }
 
-/** Load the browser's part once a form is on the page. Server rendering skips it. */
 function enhance(element: Element | undefined): void {
     if (!element || typeof window === 'undefined') return;
     void import('./form.client').then(module => module.enhanceForm(element as HTMLFormElement)).catch(() => undefined);
 }
 
-/**
- * A `core/form` block: the form, or its confirmation after a post, or why it takes nothing.
- * The trap field catches bots; `_started` lets the server spot posts faster than people type.
- */
+/** The trap field and `_started` help the server find bots. */
 export function formBlock(block: RenderedBlock, helpers: ThemeHelpers): TemplateResult | null {
     const form: FormView | undefined = block.form;
     if (!form) return null;
@@ -35,7 +24,6 @@ export function formBlock(block: RenderedBlock, helpers: ThemeHelpers): Template
     if (form.notice?.kind === 'success') return html`<div id=${anchor} role="status" class="cms-form cms-form-done rounded-md border border-border bg-muted px-4 py-3 text-sm text-foreground [&_p]:my-1">${unsafeHTML(form.notice.html)}</div>`;
     if (form.closed !== null) return html`<div id=${anchor} class="cms-form rounded-md border border-border px-4 py-3 text-sm text-muted-foreground [&_p]:my-1">${unsafeHTML(form.closed)}</div>`;
     if (form.signInUrl) return html`<p id=${anchor} class="cms-form text-sm text-muted-foreground"><a href=${form.signInUrl} class="text-primary hover:underline">${__('Log in')}</a> ${__('to send this form.')}</p>`;
-    // A form with a file upload posts multipart, so the files go along.
     const enctype = Object.values(form.kinds).includes('file') ? 'multipart/form-data' : undefined;
     return html`<form id=${anchor} method="post" action=${form.action} enctype=${ifDefined(enctype)} novalidate class="cms-form space-y-4" aria-label=${form.title}
         data-cms-form=${form.slug} data-blocks=${JSON.stringify(plainBlocks(form.blocks))} data-kinds=${JSON.stringify(form.kinds)} ref=${enhance}>
@@ -53,19 +41,12 @@ export function formBlock(block: RenderedBlock, helpers: ThemeHelpers): Template
     </form>`;
 }
 
-/** An input's width when it shares its row (`data-width`); none for a full-width input. */
 const inputWidth = (block: RenderedBlock): 'half' | 'third' | undefined => block.data.width === 'half' || block.data.width === 'third' ? block.data.width : undefined;
 const text = (block: RenderedBlock, name: string): string => typeof block.data[name] === 'string' ? block.data[name] as string : '';
 const number = (block: RenderedBlock, name: string): number | undefined => typeof block.data[name] === 'number' ? block.data[name] as number : undefined;
 
 const BUTTON = 'rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium text-foreground cursor-pointer hover:bg-muted disabled:cursor-default disabled:opacity-50';
 
-/**
- * A repeater: its rows, each a bordered group of the row's blocks with a Remove button, an
- * Add button, and a hidden template row with its inputs disabled, which the page's script
- * copies. Without the script, Add and Remove post the form back and it returns with the
- * rows changed; the server validates nothing for those posts.
- */
 function repeaterBlock(block: RenderedBlock, helpers: ThemeHelpers | undefined, parts: { label: TemplateResult; help: TemplateResult | null; errors: TemplateResult; width: string | undefined }): TemplateResult {
     const input = block.input!;
     const view = block.repeater!;
@@ -87,7 +68,6 @@ function repeaterBlock(block: RenderedBlock, helpers: ThemeHelpers | undefined, 
     </fieldset>`;
 }
 
-/** The control of a text-like kind: a textarea for paragraph text, an input typed by the kind otherwise. */
 function textControl(block: RenderedBlock, input: InputView, state: { readonly id: string; readonly value: string; readonly invalid: string | undefined; readonly described: string; readonly label?: string; readonly required: boolean }): TemplateResult {
     if (block.type === 'form/textarea') return html`<textarea id=${state.id} name=${input.name} rows=${number(block, 'rows') ?? 5} placeholder=${ifDefined(text(block, 'placeholder') || undefined)}
         minlength=${ifDefined(number(block, 'minLength'))} maxlength=${ifDefined(number(block, 'maxLength'))} ?required=${state.required} aria-label=${ifDefined(state.label)}
@@ -101,12 +81,6 @@ function textControl(block: RenderedBlock, input: InputView, state: { readonly i
         autocomplete=${ifDefined(autocomplete)} ?required=${state.required} aria-label=${ifDefined(state.label)} aria-describedby=${state.described} aria-invalid=${ifDefined(state.invalid)} class=${FORM_INPUT}>`;
 }
 
-/**
- * A multiple input: one control per item, each with a Remove button and its own error, an
- * Add button, and a hidden template item with its control disabled, which the page's script
- * copies. Items are numbered by position; the script renumbers them after a change. Without
- * the script, Add and Remove post the form back and it returns with the items changed.
- */
 function multipleField(block: RenderedBlock, input: InputView, parts: { label: TemplateResult; help: TemplateResult | null; errors: TemplateResult; width: string | undefined }): TemplateResult {
     const items = input.items!;
     const label = text(block, 'label') || input.name;
@@ -131,11 +105,6 @@ function multipleField(block: RenderedBlock, input: InputView, parts: { label: T
     </fieldset>`;
 }
 
-/**
- * A file upload: one file control, taking several files when the block allows them, with
- * its allowed types and limits under it. A page cannot fill it in again, so after a post
- * that came back with errors the visitor chooses the files again.
- */
 function fileField(block: RenderedBlock, input: InputView, parts: { label: TemplateResult; help: TemplateResult | null; errors: TemplateResult; described: string; invalid: string | undefined; required: boolean; width: string | undefined }): TemplateResult {
     const accept = acceptList(block.data.accept);
     const several = block.data.multipleFiles === true;
@@ -150,12 +119,6 @@ function fileField(block: RenderedBlock, input: InputView, parts: { label: Templ
         <p id=${`${input.id}-limits`} class=${HELP}>${limits}</p>${parts.help}${parts.errors}</div>`;
 }
 
-/**
- * An input block in a form: its label, control, help and error. The server's error shows in
- * `data-cms-server-error`; the browser's checks write theirs into the empty `data-cms-error`.
- * Both carry the input's key: its name, or `repeater.<row id>.<name>` in a row. A repeater's
- * rows render through `helpers.block`, so a theme's input renderers apply inside them.
- */
 export function inputBlock(block: RenderedBlock, helpers?: ThemeHelpers): TemplateResult | null {
     const input = block.input;
     if (!input) return null;

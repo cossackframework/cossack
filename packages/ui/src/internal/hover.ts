@@ -1,7 +1,5 @@
 export type HoverSettings = {
-    /** Milliseconds from pointer hover to opening. Focus opens immediately. Default 300. */
     openDelay?: number;
-    /** Milliseconds from leaving the trigger and panel to closing. Default 150. */
     closeDelay?: number;
     disabled?: boolean;
     side?: 'top' | 'bottom' | 'left' | 'right';
@@ -13,13 +11,8 @@ export function validateHover(id: string, settings: HoverSettings) {
     }
     if (settings.side !== undefined && !['top','bottom','left','right'].includes(settings.side)) throw new Error('side must be top, bottom, left or right.');
 }
-/**
- * Open hover content, across every Tooltip and HoverCard. It gives them the
- * behavior of popover="hint" in every browser: opening one closes the others,
- * and moving between triggers while one is open skips the open delay.
- */
+/** Shared by every Tooltip and HoverCard, so that opening one closes the others. */
 const openControllers = new Set<HoverController>();
-/** Hover/focus ownership for a manual popover. No extra focusable wrapper is created. */
 export class HoverController {
     private wrapper?: HTMLElement;
     private panel?: HTMLElement;
@@ -63,8 +56,7 @@ export class HoverController {
             const blur = () => { const generation = this.generation; queueMicrotask(() => { if (generation === this.generation) this.reconcile(); }); };
             const escape = (event: KeyboardEvent) => {
                 if (event.key !== 'Escape' || event.defaultPrevented || (!panel.matches(':popover-open') && !this.opening)) return;
-                // A tooltip left behind the active modal must not consume the
-                // Escape intended for that modal's native dismissal.
+                // Leave Escape to an open modal.
                 const modal = document.activeElement?.closest('dialog:modal');
                 if (modal && !modal.contains(wrapper) && !modal.contains(panel)) { this.hide(); return; }
                 event.preventDefault(); this.hide();
@@ -88,7 +80,6 @@ export class HoverController {
                 resize.disconnect();
                 if (panel.matches(':popover-open')) panel.hidePopover();
             };
-            // Hydration can attach while a child already holds keyboard focus.
             if (this.focused()) this.reconcile(true);
         }
         const generation = this.generation;
@@ -110,7 +101,6 @@ export class HoverController {
         if (!panel.matches(':popover-open')) panel.showPopover();
         openControllers.add(this);
         this.closeOthers();
-        // Passive hover/focus content must not steal focus through descendant autofocus.
         if (previous instanceof HTMLElement && panel.contains(panel.ownerDocument.activeElement) && !panel.contains(previous)) {
             if (previous === panel.ownerDocument.body) (panel.ownerDocument.activeElement as HTMLElement).blur();
             else previous.focus({ preventScroll: true });
@@ -130,11 +120,6 @@ export class HoverController {
         for (const other of openControllers) if (other !== this && other.isOpen()) return true;
         return false;
     }
-    /**
-     * Close other open hover content, as opening a hint popover does. Content
-     * that holds this trigger (a Tooltip inside a HoverCard) stays open, and so
-     * does content holding keyboard focus, so focus is never dropped.
-     */
     private closeOthers() {
         const wrapper = this.wrapper;
         for (const other of [...openControllers]) {
@@ -142,7 +127,6 @@ export class HoverController {
             const panel = other.panel;
             if (!other.isOpen()) { openControllers.delete(other); continue; }
             if (!panel || !wrapper || panel.contains(wrapper) || panel.contains(panel.ownerDocument.activeElement)) continue;
-            // Not a dismissal: the other trigger reopens when it shows interest again.
             other.hide(false);
         }
     }

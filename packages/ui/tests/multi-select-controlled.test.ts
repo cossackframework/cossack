@@ -33,7 +33,6 @@ it('builds on the parent value again once the parent re-renders', () => {
     const onValueChange = vi.fn();
     const { control, internals } = controlled({ value: ['Tile'], onValueChange });
     internals.add('Metal');
-    // The parent rejects the edit and re-renders with its own value.
     control.props = { ...control.props, value: ['Tile'] };
     internals.add('Unknown');
     expect(onValueChange.mock.lastCall).toEqual([['Tile', 'Unknown']]);
@@ -69,7 +68,6 @@ it('keeps locked values: no remove button, Backspace skips them, and every chang
     keydown(new KeyboardEvent('keydown', { key: 'Backspace', cancelable: true }));
     await Promise.resolve();
     expect(onValueChange.mock.calls).toEqual([[['Metal']]]);
-    // Only locked values are left: Backspace does nothing.
     control.props = { ...control.props, value: ['Metal'] };
     const event = new KeyboardEvent('keydown', { key: 'Backspace', cancelable: true });
     keydown(event);

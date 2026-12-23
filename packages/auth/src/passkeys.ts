@@ -1,8 +1,3 @@
-/**
- * Passkeys (WebAuthn) through SimpleWebAuthn: the options a browser needs to create or use a
- * passkey, and verification of its answer. Challenges and credentials are stored by the
- * application; public keys travel as base64url text.
- */
 import {
     generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
     type AuthenticationResponseJSON, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON,
@@ -11,30 +6,24 @@ import {
 export type { AuthenticationResponseJSON, PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON, RegistrationResponseJSON };
 
 export interface PasskeyConfig {
-    /** Shown by the browser, such as the site title. */
     readonly rpName: string;
-    /** The site's host name, such as `example.com`. Passkeys work there and on its subdomains. */
+    /** The site's host name, such as `example.com`. Passkeys also work on its subdomains. */
     readonly rpID: string;
-    /** Origins the browser may report, such as `https://example.com`. */
     readonly origin: string | readonly string[];
 }
 
-/** A stored passkey: its credential ID, public key and signature counter. */
 export interface StoredPasskey {
     readonly id: string;
-    /** COSE public key, base64url. */
     readonly publicKey: string;
     readonly counter: number;
     readonly transports?: readonly string[];
 }
 
 export interface RegisteredPasskey extends StoredPasskey {
-    /** `multiDevice` for synced passkeys, `singleDevice` for security keys. */
     readonly deviceType: 'singleDevice' | 'multiDevice';
     readonly backedUp: boolean;
 }
 
-/** Options to create a passkey for the user. Existing passkeys are excluded, so a device registers once. */
 export async function passkeyRegistrationOptions(config: PasskeyConfig, user: { id: string; name: string; displayName?: string }, existing: readonly StoredPasskey[] = []): Promise<PublicKeyCredentialCreationOptionsJSON> {
     return generateRegistrationOptions({
         rpName: config.rpName, rpID: config.rpID, userName: user.name, userDisplayName: user.displayName ?? user.name,
@@ -44,7 +33,6 @@ export async function passkeyRegistrationOptions(config: PasskeyConfig, user: { 
     });
 }
 
-/** The new passkey, when the browser's answer matches the challenge and origin; otherwise null. */
 export async function verifyPasskeyRegistration(config: PasskeyConfig, response: RegistrationResponseJSON, expectedChallenge: string): Promise<RegisteredPasskey | null> {
     try {
         const result = await verifyRegistrationResponse({
@@ -61,7 +49,6 @@ export async function verifyPasskeyRegistration(config: PasskeyConfig, response:
     }
 }
 
-/** Options to sign in with a passkey. Without `allow`, the browser offers every passkey for the site. */
 export async function passkeyAuthenticationOptions(config: PasskeyConfig, allow: readonly StoredPasskey[] = []): Promise<PublicKeyCredentialRequestOptionsJSON> {
     return generateAuthenticationOptions({
         rpID: config.rpID, userVerification: 'required',
@@ -69,7 +56,7 @@ export async function passkeyAuthenticationOptions(config: PasskeyConfig, allow:
     });
 }
 
-/** The passkey's new signature counter when the answer is valid for it; otherwise null. */
+/** Returns the new signature counter to store, or null when the answer is not valid. */
 export async function verifyPasskeyAuthentication(config: PasskeyConfig, response: AuthenticationResponseJSON, expectedChallenge: string, passkey: StoredPasskey): Promise<{ counter: number } | null> {
     if (response?.id !== passkey.id) return null;
     try {
@@ -83,7 +70,6 @@ export async function verifyPasskeyAuthentication(config: PasskeyConfig, respons
     }
 }
 
-/** The user handle a discoverable passkey returned, as the user ID given at registration. */
 export function passkeyUserId(response: AuthenticationResponseJSON): string | null {
     const handle = response?.response?.userHandle;
     if (typeof handle !== 'string' || !handle) return null;

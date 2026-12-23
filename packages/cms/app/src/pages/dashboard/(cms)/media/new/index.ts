@@ -1,6 +1,5 @@
 import { Cossack, Page } from '@cossackframework/core';
 
-/** "New" opens the library with its uploader. */
 @Page({ transport: 'http' })
 export default class AddMedia extends Cossack {
     async get() {

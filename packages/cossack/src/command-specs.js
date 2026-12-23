@@ -1,9 +1,5 @@
 import { DEVELOPMENT_TRACE_SESSION } from '@cossackframework/framework/development-traces';
 import { COSSACK_PACKAGES } from './installed-packages.js';
-/**
- * Built-in command contracts. Parsing, preflight validation, and help all use
- * these definitions; lifecycle commands explicitly forward their raw argv.
- */
 import { CommandSpec } from './command-spec.js';
 import { cmsDiagnostics, cmsFlagDefinitions } from './cms/catalog.js';
 import {
@@ -11,8 +7,7 @@ import {
   DASHBOARD_MODULES, DATABASE_PROVIDERS, PRESET_REGISTRY,
 } from '@cossackframework/scaffold/registry';
 
-// Mirrors testRunIdSchema in test-results-service.js; kept inline so option
-// validation does not load zod on every CLI start.
+// Copy of testRunIdSchema in test-results-service.js. An import loads zod on every CLI start.
 const TEST_RUN_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
 const bool = (description, extra = {}) => ({ type: 'boolean', description, repeated: 'last', ...extra });
@@ -98,7 +93,7 @@ export const commandSpecs = {
       head: bool('Generate a head() method.', { when: ['page', 'p'] }),
       title: str('Page title.', { when: ['page', 'p'] }),
       description: str('Page description.', { when: ['page', 'p'] }),
-      'no-index': bool('Disable search indexing.', { aliases: ['ni'], when: ['page', 'p'] }),
+      'no-index': bool('Write a flat file, without a folder and index.ts.', { aliases: ['ni'], when: ['page', 'p'] }),
     } }),
   delete: new CommandSpec({ name: 'delete', aliases: ['d'], globals: mutations,
     positionals: ['type', 'name'], minPositionals: 2 }),

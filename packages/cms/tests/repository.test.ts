@@ -93,7 +93,6 @@ describe.skipIf(!live)('resource repositories', () => {
         const history = await repository.revisions('race', { principal: editor });
         expect(history.map(entry => entry.revision)).toEqual([2, 1]);
         expect(history[0]!.data.title).toBe(winner.title);
-        // Readers of the current record do not read its history: drafts and passwords live there.
         for (const principal of [{ kind: 'anonymous' } as const, alice]) {
             await expect(repository.revisions('race', { principal })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
             await expect(repository.revision('race', 1, { principal })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
@@ -114,10 +113,8 @@ describe.skipIf(!live)('resource repositories', () => {
         await repository.delete('stale', { principal: editor, expectedRevision: 1 });
         expect(await repository.get('stale', { principal: editor })).toBeNull();
         expect(await count("SELECT count(*) FROM cms_audit WHERE record_id = 'stale' AND action = 'delete'")).toBe(1);
-        // The ID can be used again at once: the old history gives way to the new one.
         expect(await repository.create({ title: 'Stale again' }, { principal: alice, id: 'stale' })).toMatchObject({ id: 'stale', rev: 1 });
         expect((await repository.revisions('stale', { principal: editor })).map(entry => entry.data.title)).toEqual(['Stale again']);
-        // The outbox job then removes what the deleted record wrote up to its delete, and keeps the new record's.
         await cms.outbox.dispatch({ limit: 100 });
         expect(await count("SELECT count(*) FROM cms_revisions WHERE record_id = 'stale'")).toBe(1);
         expect((await repository.revisions('stale', { principal: editor })).map(entry => entry.data.title)).toEqual(['Stale again']);
@@ -126,7 +123,6 @@ describe.skipIf(!live)('resource repositories', () => {
     it('deletes an entry saved over a thousand times, and its leftovers, in the outbox', async () => {
         const repository = cms.resource('app/articles');
         await repository.create({ title: 'Long lived' }, { principal: alice, id: 'long' });
-        // 1,100 earlier revisions: more rows than one write may change.
         for (let i = 0; i < 1100; i += 32) {
             await cms.db.write(Array.from({ length: Math.min(32, 1100 - i) }, (_, j) => ({
                 rql: "INSERT INTO cms_revisions (id, resource, record_id, revision, data, actor, at) VALUES ($id, 'app/articles', 'long', $rev, '{}', NULL, 1)",
@@ -149,7 +145,6 @@ describe.skipIf(!live)('resource repositories', () => {
         let record = await repository.create({ title: 'First life' }, { principal: alice, id: 'again' });
         for (const title of ['Second', 'Third']) record = await repository.update('again', { title }, { principal: editor, expectedRevision: record.rev });
         await repository.delete('again', { principal: editor, expectedRevision: record.rev });
-        // Created again at once: rows 2 and 3 of the deleted record are still stored.
         await new Promise(resolve => setTimeout(resolve, 5));
         await repository.create({ title: 'New life' }, { principal: alice, id: 'again' });
         expect(await count("SELECT count(*) FROM cms_revisions WHERE record_id = 'again'")).toBe(3);
@@ -213,10 +208,8 @@ describe.skipIf(!live)('resource repositories', () => {
             deliveries.push(`webhook:${event.id}`);
             if (failing) throw new Error('webhook down');
         }, { plugin: 'webhook' });
-        // The dispatcher's clock runs a second ahead: a wall clock stepped back under load (as WSL's
-        // can) would otherwise leave a row just written not yet due.
+        // One second ahead, because the clock of WSL can step back under load.
         const dispatcher = createCMS({ db: service.database(), resources: [articles, notes], hooks: outboxHooks, outbox: { baseDelayMs: 0, now: () => Date.now() + 1000 } });
-        // Deliver earlier tests' events first.
         for (let round = 0; round < 10; round++) {
             const drained = await dispatcher.outbox.dispatch({ limit: 100 });
             if (!drained.delivered.length && !drained.retrying.length) break;

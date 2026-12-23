@@ -6,7 +6,6 @@ test.describe('Security Demo (transitive preservation regression)', () => {
 
   test.beforeEach(async ({ page }) => {
     strippingErrors = [];
-    // Fail loudly if the security plugin stripped a helper that onMount depends on.
     page.on('console', (msg) => {
       if (msg.type() === 'error') strippingErrors.push(msg.text());
     });
@@ -25,16 +24,11 @@ test.describe('Security Demo (transitive preservation regression)', () => {
   });
 
   test('setupReveal helper is preserved and runs on mount', async ({ page }) => {
-    // The deterministic signal: setupReveal() flips revealReady, which sets
-    // the data-reveal-ready attribute. If the security plugin incorrectly
-    // stripped setupReveal(), onMount would throw and this attribute would
-    // never appear.
     const demo = page.locator('.security-demo');
     await expect(demo).toHaveAttribute('data-reveal-ready', '', { timeout: 5000 });
   });
 
   test('revealed class is added when reveal elements scroll into view', async ({ page }) => {
-    // Confirm setupReveal wired up the IntersectionObserver correctly.
     const demo = page.locator('.security-demo');
     await expect(demo).toHaveAttribute('data-reveal-ready', '', { timeout: 5000 });
 

@@ -16,8 +16,6 @@ async function install(root, name, files) {
   }
 }
 
-// The preset composes plugins the project has installed. These stand-ins record the options
-// each one is called with, which is what the preset decides.
 const recorded = name => `options => ({ name: '${name}', options })`;
 async function project(options, mounted = []) {
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-vite-preset-'));
@@ -73,7 +71,6 @@ describe('cossack/vite preset', () => {
     expect(web.environments.ssr.resolve.noExternal).toEqual(expect.arrayContaining(['hono', 'css-tree']));
     expect(web.environments.ssr.optimizeDeps.include).toContain('@cossackframework/database');
     expect(web.environments.ssr.build.sourcemap).toBe(true);
-    // A project can state other capabilities; they are merged with the recorded ones.
     const stated = await configOf(root, { pages: { capabilities: { bindings: [], runtime: 'cloudflare' } } });
     expect(plugin(stated, 'cossackPages').options.capabilities).toMatchObject({ bindings: [], runtime: 'cloudflare', requirements: [expect.objectContaining({ feature: 'database/sqlite' })] });
   });
@@ -87,8 +84,6 @@ describe('cossack/vite preset', () => {
     expect(full.resolve.dedupe).toEqual(expect.arrayContaining(['@cossackframework/ui', '@cossackframework/solar-icons', '@cossackframework/auth']));
     expect(full.environments.ssr.resolve.noExternal).toEqual(expect.arrayContaining(['@cossackframework/ui', '@cossackframework/solar-icons']));
     expect(full.environments.ssr.optimizeDeps.include).toEqual(expect.arrayContaining(['@cossackframework/ui', '@cossackframework/auth', '@cossackframework/database']));
-    // The sign-in pages import the blocks entry: bundled with the root entry, its components
-    // and their icons are not found one reload at a time after the server starts.
     expect(full.environments.ssr.optimizeDeps.include).toContain('@cossackframework/ui/blocks');
   });
 
@@ -101,7 +96,6 @@ describe('cossack/vite preset', () => {
   it('keeps Vite\'s own requests away from the Worker in development', async () => {
     const root = await project({ adapter: 'cloudflare' });
     const skipped = ['!/@vite/*', '!/@fs/*', '!/@id/*', '!/node_modules/*', '!/src/*'];
-    // The Cloudflare plugin adds an addition's lists to the configuration's own.
     expect(viteRequestsSkipTheWorker({ assets: { run_worker_first: ['/*', '!/assets/*'] } })).toEqual({ assets: { run_worker_first: skipped } });
     expect(viteRequestsSkipTheWorker({ assets: { run_worker_first: ['/*', '!/src/*'] } }).assets.run_worker_first).not.toContain('!/src/*');
     expect(viteRequestsSkipTheWorker({ assets: { run_worker_first: true } })).toEqual({ assets: { run_worker_first: ['/*', ...skipped] } });
@@ -109,17 +103,14 @@ describe('cossack/vite preset', () => {
     expect(viteRequestsSkipTheWorker({})).toEqual({});
     const worker = { name: 'app', assets: { run_worker_first: ['/*', '!/assets/*'] } };
     const serve = plugin(await configOf(root, { cloudflare: { config: () => ({ vars: { A: '1' } }) } }, { mode: 'development', command: 'serve' }), 'cloudflare').options;
-    // The project's or a package's own addition is kept beside it.
     expect(serve.config(worker)).toEqual({ vars: { A: '1' }, assets: { run_worker_first: skipped } });
     expect(plugin(await configOf(root, {}, { mode: 'development', command: 'serve' }), 'cloudflare').options.config(worker)).toEqual({ assets: { run_worker_first: skipped } });
-    // A build's configuration is the deployed one.
     expect(plugin(await configOf(root), 'cloudflare').options.config).toBeUndefined();
   });
 
   it('adds up the Worker configuration of every part and the project\'s, none replacing another', async () => {
     const root = await project({ adapter: 'cloudflare' });
     const worker = { name: 'app', assets: { run_worker_first: ['/*'] } };
-    // The CMS's part gives its development variables and exports; another part and the project add theirs.
     const cms = () => ({ cloudflare: { config: () => ({ vars: { ROMEDB_URL: 'http://127.0.0.1:1', ROMEDB_TOKEN: 'local' }, exports: { PluginBridge: { type: 'worker-entrypoint' } } }) } });
     const other = () => ({ cloudflare: { config: { vars: { PART: '1' }, compatibility_flags: ['a'] } } });
     const changes = () => ({ cloudflare: { config: workerConfig => { workerConfig.changed = true; } } });
@@ -144,7 +135,6 @@ describe('cossack/vite preset', () => {
     expect(packageEntries(root, 'not-installed')).toEqual([]);
     const entries = ['@cossackframework/core', '@cossackframework/core/hooks', '@cossackframework/renderer', '@cossackframework/renderer/server'];
     const serve = (await configOf(root, {}, { mode: 'development', command: 'serve' })).environments.ssr;
-    // Every entry, or one left out loads from its files beside the bundle: two copies.
     expect(serve.optimizeDeps.include).toEqual(expect.arrayContaining(entries));
     expect(serve.optimizeDeps.exclude).toBeUndefined();
     expect(serve.dev).toEqual({ preTransformRequests: true });
@@ -179,7 +169,6 @@ describe('cossack/vite preset', () => {
       config: ({ mode }) => ({ build: { minify: false }, define: { MODE: JSON.stringify(mode) } }),
     });
     expect(plugin(config, 'cossackPages').options).toMatchObject({ markdownProcessor: processor, developmentTraces: true });
-    // Without its own processor, a project with Markdown pages gets the framework's; another project gets none.
     expect(plugin(await configOf(root), 'cossackPages').options.markdownProcessor.framework).toBe(true);
     expect(plugin(await configOf(await project({ adapter: 'node' })), 'cossackPages').options).not.toHaveProperty('markdownProcessor');
     expect(names(config)).not.toContain('cossackSsg');

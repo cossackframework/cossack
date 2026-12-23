@@ -82,8 +82,6 @@ export async function verifyBackgroundReleaseScenario(installedRoot) {
         created.data.recipe.resolvedFeatures.includes('jobs') &&
         created.data.recipe.resolvedFeatures.includes('notifications'),
     );
-    // Private top-level links prevent Vite's caches from mutating the retained
-    // installed consumer. All actual dependencies resolve to its tarballs/tools.
     const modules = path.join(root, 'node_modules');
     await fs.mkdir(modules);
     for (const item of await fs.readdir(path.join(consumer, 'node_modules'), { withFileTypes: true })) {
@@ -228,8 +226,6 @@ export async function verifyBackgroundReleaseScenario(installedRoot) {
           .all()
       ).results;
     const state = async (id) => {
-      // One native D1 batch avoids mixing an earlier notification snapshot with
-      // a later job snapshot while the consumer is committing its outcome.
       const result = await env.JOB_STATE.batch([
         env.JOB_STATE.prepare('SELECT id,status,attempt,code FROM cossack_notifications WHERE id=?').bind(id),
         env.JOB_STATE.prepare(

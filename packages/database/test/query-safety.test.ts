@@ -106,9 +106,7 @@ describe("raw SQL empty lists", () => {
 });
 
 describe("pagination literals", () => {
-  // mysql2 sends JavaScript numbers as DOUBLE parameters, and MySQL 8.0.22+
-  // rejects a DOUBLE LIMIT in a prepared statement (ER_WRONG_ARGUMENTS), which
-  // broke every findOne() on MySQL. LIMIT and OFFSET are validated integers.
+  // MySQL 8.0.22 and later reject a DOUBLE parameter for LIMIT, and mysql2 sends numbers as DOUBLE.
   it.each(["sqlite", "postgres", "mysql"] as const)("renders LIMIT and OFFSET as integer literals on %s", async (dialect) => {
     const { driver, orm } = memoryORM(dialect);
     await orm.run(async () => {

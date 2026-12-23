@@ -1,6 +1,5 @@
 import { createDevelopmentNavigationTrace, type DevelopmentNavigationDiagnostic, type DevelopmentComponentRole } from '@cossackframework/core/devtools';
 
-/** Shared fixed fields exclude URLs, state, application identifiers and raw errors. */
 export type NavigationDiagnostic = DevelopmentNavigationDiagnostic;
 export type NavigationTrace = ((event: NavigationDiagnostic) => void) & {
   bindComponent?: (component: object, role: DevelopmentComponentRole) => void;

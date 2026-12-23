@@ -9,7 +9,6 @@ const { GET } = await import('../src/pages/api/cms/forms/[slug]/submissions/[sub
 const editor: Principal = { kind: 'user', id: 'u1', roles: ['editor'], permissions: ['cms:submissions'] };
 const visitor: Principal = { kind: 'anonymous' };
 
-/** A host whose form has one submission with one private file; `file()` checks the permission as `CmsForms.file` does. */
 function app(principal: Principal) {
     const calls: unknown[][] = [];
     const cms = {

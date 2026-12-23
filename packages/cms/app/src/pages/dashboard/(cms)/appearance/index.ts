@@ -7,12 +7,10 @@ import { artwork, authorLine, linkButton, notice, pageHeader } from '#app/cms/ui
 
 interface ThemeRow { name: string; label: string; description: string; version: string; author: { name: string; url: string; email: string } | null; locations: string[]; parent: string; options: boolean; problems: string[]; active: boolean; logo: string | null; cover: string | null }
 
-/** Themes, WordPress style: every theme plugin as a card, the active one first. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageAppearance)] })
 export default class ThemesPage extends Cossack {
     @State() themes: ThemeRow[] = [];
     @State() error = '';
-    /** What the last activation did. */
     @State() message = '';
 
     head(): HeadValue {
@@ -28,7 +26,6 @@ export default class ThemesPage extends Cossack {
         const cms = this.c.get('cms');
         const active = await cms.activeTheme();
         const labels = new Map(cms.themes().map(theme => [theme.name, theme.label]));
-        // Themes the network hides are not offered.
         this.themes = (await cms.availableThemes()).map(theme => ({
             name: theme.name, label: theme.label, description: theme.description, version: theme.version, author: theme.author, locations: theme.locations.map(location => location.label),
             parent: theme.parent ? labels.get(theme.parent) ?? theme.parent : '',

@@ -1,9 +1,3 @@
-/**
- * The field group editor: the block tree in field group mode (field blocks and layout blocks)
- * with the side panel for a block's settings and its condition, applied as they change. Shared by the collection
- * builder and the field group screen. Client-safe: the blocks are control values, and the
- * screen saves them.
- */
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { findBlock, updateBlock, type BlockCondition } from '@cossackframework/cms';
@@ -16,19 +10,14 @@ import { blockFields } from './field-controls';
 import { styleValues } from './style-controls';
 
 export type FieldGroupEditorProps = {
-    /** Page-unique prefix for control IDs. */
     id: string;
     blocks: EditorBlock[];
-    /** Every block type; the tree offers the field and layout blocks among them. */
     options: BlockOption[];
-    /** The target's own fields a condition may test, such as an entry's status. */
     scope?: ConditionField[];
-    /** The screen's validation message, for the tree to open and flash the block it names. */
     error?: string;
     onChange(blocks: EditorBlock[]): void;
 };
 
-/** The block open in the panel. */
 interface Dialog { id: string; values: Record<string, unknown>; errors: Record<string, string>; when?: BlockCondition }
 
 
@@ -49,7 +38,6 @@ export class FieldGroupEditor extends Cossack {
     private setValue(name: string, value: unknown) {
         if (!this.dialog) return;
         const values = { ...this.dialog.values, [name]: value };
-        // An unnamed field follows its label, as form inputs do.
         if (name === 'label' && !String(this.dialog.values.name ?? '').trim()) values.name = '';
         this.commit({ ...this.dialog, values, errors: { ...this.dialog.errors, [name]: '' } });
     }
@@ -61,10 +49,6 @@ export class FieldGroupEditor extends Cossack {
         this.commit(when ? { ...rest, when } : rest);
     }
 
-    /**
-     * The panel's values go into the block at once. A value its field cannot take stays in the
-     * panel with its message; a missing name follows the label, as saving derives it.
-     */
     @Client()
     private commit(dialog: Dialog) {
         const block = findBlock(this.props.blocks, dialog.id);

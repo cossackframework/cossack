@@ -103,7 +103,6 @@ hydrate(template(current()),container);window.retained=original.every(node=>node
     await page.evaluate(()=>{window.staleFinish({error:'Unmounted error'});window.remount();});
     await browserExpect(page.locator('#account-form')).toHaveAttribute('aria-busy','false');await browserExpect(submit()).toBeEnabled();
     await email.fill('autofill@example.com');
-    // Password managers may update a value without firing input/change events.
     await password.evaluate(node=>{node.value='autofilled-secret';});await submit().click();
     expect(await page.evaluate(()=>window.calls.at(-1).data.password)).toBe('autofilled-secret');
     await page.locator('#outside').focus();await page.evaluate(()=>window.finish({fieldErrors:{email:'Please check'}}));

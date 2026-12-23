@@ -11,7 +11,7 @@ export interface StorageOptions<Context> {
     authorize: StorageAuthorizer<Context>;
     maxBytes?: number;
     contentTypes?: readonly string[];
-    /** An application-owned HTTPS endpoint; serve it with handleSignedRequest. */
+    /** An HTTPS URL of the application that calls `handleSignedRequest`. */
     signing?: { secret: string; endpoint: string; };
 }
 export interface StorageTransferOptions extends StorageReadOptions { onProgress?: (progress: StorageProgress) => void; }
@@ -35,7 +35,6 @@ function metadata(value?: Record<string, string>): Record<string, string> | unde
     }
     return Object.freeze(result);
 }
-/** Backpressure-preserving byte accounting; never buffers a whole transfer. */
 function transfer(body: ReadableStream<Uint8Array>, options: StorageTransferOptions, expected?: number) {
     const reader = body.getReader(); let transferred = 0, ended = false, disposed = false;
     const dispose = () => { if (disposed) return; disposed = true; options.signal?.removeEventListener('abort', abort); };
@@ -65,7 +64,6 @@ function transfer(body: ReadableStream<Uint8Array>, options: StorageTransferOpti
     return { stream, finish: async () => { dispose(); if (!ended) void reader.cancel().catch(() => {}); } };
 }
 
-/** Authorization is checked before every provider operation and signed redemption. */
 export class Storage<Context> {
     private readonly maxBytes: number;
     private readonly endpoint?: URL;
@@ -129,11 +127,7 @@ export class Storage<Context> {
         const signature = encode(new Uint8Array(await crypto.subtle.sign('HMAC', await signing.key, encoder.encode(signing.endpoint.href + '\n' + payload))));
         const url = new URL(signing.endpoint); url.searchParams.set('access', payload + '.' + signature); return url.href;
     }
-    /**
-     * Where the browser PUTs an upload: the provider's own presigned URL when it can sign
-     * (R2 and S3 through their S3 API), otherwise the application endpoint of {@link signedUrl}.
-     * One call for every environment: a local directory in development falls back to the endpoint.
-     */
+    /** The URL for a browser upload: from the provider, or else the application's own endpoint. */
     async presignedUpload(context: Context, key: string, options: StorageAccessOptions & { size: number }): Promise<StoragePresignedUpload> {
         const provider = this.#options.provider;
         if (typeof provider.presign === 'function') {

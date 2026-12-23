@@ -9,15 +9,14 @@ type NumericKeys<Host> = { [Key in WritableKeys<Host>]: Host[Key] extends number
 type ArrayKeys<Host> = { [Key in WritableKeys<Host>]: Host[Key] extends unknown[] ? Key : never }[WritableKeys<Host>];
 type Item<Value> = Value extends (infer Entry)[] ? Entry : never;
 
-/** Explicit operations that rebase without running application handlers again. */
 export interface OptimisticEdits<Host extends object> {
     increment<Key extends NumericKeys<Host>>(field: Key, amount: number): void;
     append<Key extends ArrayKeys<Host>>(field: Key, value: Item<Host[Key]>): void;
-    /** Remove the first structurally equal item, preserving duplicate order. */
+    /** Removes the first equal item. */
     remove<Key extends ArrayKeys<Host>>(field: Key, value: Item<Host[Key]>): void;
 }
 
-/** Use only during this target's synchronous @Optimistic handler. */
+/** Edit a list in an `@Optimistic` handler. Call it before any `await`. */
 export function optimistic<Host extends object>(target: Host): OptimisticEdits<Host> {
     const call = optimisticCapture(target);
     return Object.freeze({

@@ -18,7 +18,6 @@ describe('runtime palettes', () => {
             expect(css).toContain(`:root.dark[data-palette~="${palette.id}"]`);
         }
         expect(css.indexOf('content~="blue"')).toBeGreaterThan(css.indexOf('content~="stone"'));
-        // Zinc's own .dark block leaves the charts alone; scoped, theme.css's dark value is repeated.
         const zincDark = css.slice(css.indexOf(':root.dark[data-palette~="zinc"]'), css.indexOf('/* Gray'));
         expect(zincDark).toContain('--chart-1: oklch(0.488 0.243 264.376);');
         expect(UI_PALETTES.map(palette => `${palette.kind}:${palette.id}`)).toEqual(['base:neutral', 'base:zinc', 'base:gray', 'base:slate', 'base:stone', 'accent:neutral', 'accent:blue', 'accent:green', 'accent:red']);

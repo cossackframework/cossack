@@ -1,5 +1,3 @@
-// Settings through a generated, built application: declaration-only plugin forms, scoped
-// runtime reads, atomic JSON patches and browser drafts shared across Settings routes.
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -11,7 +9,6 @@ import { liveRomeDBTests, startRomeDBService } from '../../romedb/src/testing.ts
 
 afterEach(cleanupRoots);
 
-// A save rewrites permalinks and languages, which takes seconds with other suites running.
 const browserExpect = playwrightExpect.configure({ timeout: 15_000 });
 
 const SETTINGS_PAGE = 'dashboard/(cms)/settings/index.ts';
@@ -51,8 +48,6 @@ export function register(context: PluginContext) {
 
 const returned = response => response._cossack_return;
 
-// CodeMirror virtualizes lines outside the viewport. Inspect its document, rather than
-// asserting against only the rendered lines (the same lookup as EditorView.findFromDOM).
 const editorText = editor => editor.evaluate(content => content.cmTile.root.view.state.doc.toString());
 async function replaceEditor(tab, editor, text) {
   await editor.focus();
@@ -105,7 +100,6 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
       expect(read.status).toBe(200);
       expect(await read.json()).toMatchObject({ result: { senderName: 'Configured while disabled', values: { enabled: false, retryLimit: 3 } } });
 
-      // One invalid field refuses the entire patch, including otherwise valid built-in edits.
       const invalid = returned(await web.action(JSON_PAGE, 'apply', [{ general: { siteTitle: 'Must not be saved' }, 'plugin:newsletter': { retryLimit: 11 } }]));
       expect(invalid.error).toBeTruthy();
       expect(invalid.fields).toHaveProperty('plugin:newsletter.retryLimit');
@@ -122,8 +116,6 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
       await expect(visitor.action(JSON_PAGE, 'download', [])).rejects.toThrow();
       await expect(visitor.action(JSON_PAGE, 'apply', [{ general: { siteTitle: 'Anonymous edit' } }])).rejects.toThrow();
 
-      // The settings catalog is one scrolling page with every section's controls on it, so the
-      // menu and the search reach any setting without loading more.
       browser = await chromium.launch({ headless: true });
       const context = await browser.newContext();
       await context.addCookies([...web.jar].map(([name, value]) => ({ name, value, url: server.origin })));
@@ -155,14 +147,12 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
       await browserExpect(menu.getByRole('link', { name: 'JSON', exact: true })).toHaveCount(0);
       await browserExpect(menu.locator('[data-settings-menu-parent="plugins"] [data-settings-menu-group="plugin:newsletter"]')).toBeVisible();
       await browserExpect(menu.locator('[data-settings-menu-parent="plugins"] [data-settings-menu-group="plugin:receipts"]')).toBeVisible();
-      // Every section renders its controls at once: search matches and the menu's scrolling load nothing more.
       await browserExpect(section('plugin:newsletter')).toHaveAttribute('data-settings-loaded', 'true');
       await browserExpect(newsletter.getByLabel('Sender name', { exact: true })).toHaveValue('Configured while disabled');
       const totalSections = await tab.locator('[data-settings-section]').count();
       expect(await tab.locator('[data-settings-loaded="true"]').count()).toBe(totalSections);
       await tab.screenshot({ path: '/tmp/cossack-settings-unified.png', animations: 'disabled' });
 
-      // Scrolling reaches a section's controls without visiting another route.
       await section('plugin:receipts').scrollIntoViewIfNeeded();
       await browserExpect(receipts.getByLabel('Sender name', { exact: true })).toHaveValue('Original sender');
       await browserExpect.poll(() => tab.evaluate(() => window.scrollY)).toBeGreaterThan(300);
@@ -170,7 +160,6 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
       await browserExpect(saveChanges).toBeInViewport();
       await browserExpect(menuLink('general')).toBeInViewport();
 
-      // Ordinary scrolling updates the menu in both directions without route navigation.
       const beforeScroll = tab.url();
       await section('plugin:receipts').evaluate(element => element.scrollIntoView({ block: 'start' }));
       await browserExpect(menuLink('plugin:receipts')).toHaveAttribute('aria-current', 'location');
@@ -196,8 +185,6 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
       await newsletter.getByLabel('Sender name', { exact: true }).fill('Browser draft');
       await browserExpect(saveChanges).toBeEnabled();
 
-      // Rich controls edit the same scalar draft as JSON. Uploading creates a library
-      // file immediately, while attaching its URL to settings still requires Save.
       const color = newsletter.getByLabel('Accent color', { exact: true });
       const colorPicker = newsletter.getByLabel('Choose color: Accent color', { exact: true });
       const asset = newsletter.getByLabel('Brand asset', { exact: true });
@@ -223,7 +210,6 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
       await browserExpect(asset).toHaveValue(assetUrl);
       await browserExpect(saveChanges).toBeInViewport();
 
-      // Search filters the sidebar and rendered fields, with per-group and parent totals.
       await search.fill('sender name');
       await browserExpect(menuLink('general')).toHaveCount(0);
       await browserExpect(menuLink('plugins')).toHaveAttribute('data-settings-count', '2');
@@ -268,7 +254,6 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
       await search.fill('Default language');
       await openGroup('languages');
       await browserExpect(tab.getByLabel('Default language', { exact: true })).toHaveValue('fr');
-      // Sections have no save buttons of their own: their drafts join the toolbar's Save below.
       await browserExpect(tab.getByRole('button', { name: 'Save languages', exact: true })).toHaveCount(0);
       await browserExpect(tab.getByRole('button', { name: 'Save permalinks', exact: true })).toHaveCount(0);
 
@@ -283,7 +268,6 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
       expect(documentNavigations).toHaveLength(1);
       expect((await saved()).general.siteTitle).toBe('Settings test');
 
-      // Keep mobile checks in a compact-sidebar session, separate from the desktop draft.
       const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
       try {
         await mobileContext.addCookies([
@@ -328,21 +312,18 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
       await openGroup('plugin:newsletter');
       await browserExpect(newsletter.getByLabel('Sender name', { exact: true })).toHaveValue('Browser draft');
 
-      // A filtered-out edit must remain part of the shared save.
       await search.fill('Receipts');
       await browserExpect(newsletter).toHaveCount(0);
       await tab.getByRole('button', { name: 'Save changes', exact: true }).click();
       await browserExpect.poll(async () => (await saved())['plugin:newsletter'].senderName).toBe('Browser draft');
       expect((await saved()).general.siteTitle).toBe('Search draft title');
       expect((await saved())['plugin:newsletter']).toMatchObject({ accentColor: '#663399cc', brandAsset: assetUrl });
-      // The same Save stored the Languages and Permalinks drafts, after the document.
       await browserExpect(tab.getByText('Settings saved.', { exact: true })).toBeVisible();
       expect((await web.request('/settings-test-posts')).status).toBe(200);
       await search.fill('Default language');
       await openGroup('languages');
       await browserExpect(tab.getByLabel('Default language', { exact: true })).toHaveValue('fr');
       await browserExpect(saveChanges).toBeDisabled();
-      // Discard changes reverts every section's draft.
       const discardChanges = toolbar.getByRole('button', { name: 'Discard changes', exact: true });
       await browserExpect(discardChanges).toHaveCount(0);
       await tab.getByLabel('Default language', { exact: true }).selectOption('en');
@@ -407,7 +388,6 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
       expect((await saved())['plugin:newsletter']).toMatchObject(importDocument['plugin:newsletter']);
       expect((await saved())['plugin:receipts'].senderName).toBe('Original sender');
       expect(await (await command()).json()).toMatchObject({ result: { senderName: 'Imported sender' } });
-      // Explicitly importing a default pins that value, even when the effective value is unchanged.
       const pinned = (await storage.read([{ rql: 'SELECT key, value FROM cms_settings WHERE key = $key', params: { $key: 'plugin:newsletter.optionalText' } }])).results[0].rows;
       expect(pinned).toEqual([['plugin:newsletter.optionalText', 'null']]);
 
@@ -434,8 +414,6 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
       await browserExpect.poll(() => editorText(editor)).not.toContain('Unsaved navigation');
       await browserExpect.poll(() => editorText(editor)).toContain('Imported sender');
 
-      // A changed declaration can leave an invalid stored value. The form must remain
-      // usable so the administrator can repair it instead of losing the whole page.
       await storage.write([{ rql: 'UPDATE cms_settings SET value = $value WHERE key = $key', params: { $key: 'plugin:newsletter.senderName', $value: '42' } }]);
       await expect(web.action(JSON_PAGE, 'download', [])).rejects.toThrow();
       await tab.goto(server.origin + '/dashboard/settings');

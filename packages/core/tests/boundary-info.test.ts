@@ -41,7 +41,6 @@ describe('this.boundary in the browser', () => {
         const restore = layout._frameworkCaptureNavigationContext();
         layout._frameworkHydrateNavigationResources({ public: {}, metadata }, '/reports', '/reports', undefined);
         expect(layout.told).toBeUndefined();
-        // An abandoned navigation gives the layout back what it showed.
         restore();
         expect(layout.told).toEqual({ type: '404', status: 404 });
     });

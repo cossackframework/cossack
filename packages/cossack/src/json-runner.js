@@ -1,7 +1,5 @@
 import { setResultSink, writeResult } from './output.js';
 
-// Flush messages before exit; stdout/stderr (including inherited subprocess logs)
-// belong to the isolated process and are never the machine protocol.
 let pending = Promise.resolve();
 setResultSink(result => {
   pending = pending.then(() => new Promise(resolve => {

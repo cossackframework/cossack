@@ -10,7 +10,6 @@ afterEach(async () => { await Promise.all(cleanups.splice(0).map(cleanup => clea
 async function host(options: NodeAdapterOptions = {}, configure?: (server: ReturnType<typeof createServer>) => void) {
   const runtime = createNodeAdapter(options);
   const server = createServer();
-  // Upgraded sockets leave the HTTP server's tracking; destroy leftovers explicitly.
   const connections = new Set<import('node:net').Socket>();
   server.on('connection', socket => { connections.add(socket); socket.once('close', () => connections.delete(socket)); });
   runtime.attach(server, () => new Response('unused', { status: 404 }));
@@ -25,7 +24,6 @@ async function host(options: NodeAdapterOptions = {}, configure?: (server: Retur
   return port;
 }
 
-/** Sends a raw upgrade request and resolves with what the server wrote before closing, or 'open' if it stays open. */
 function rawUpgrade(port: number, path: string, waitMs = 500) {
   return new Promise<string>((resolve, reject) => {
     const socket = connect(port, '127.0.0.1');

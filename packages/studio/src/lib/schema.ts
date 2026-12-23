@@ -481,15 +481,8 @@ function generatedDefinition(
   return `CREATE TABLE ${quote(row.name)} (\n${lines.join(',\n')}\n)`;
 }
 
-/**
- * Introspect SQLite-family databases in three rounds of statements (object
- * list, per-object PRAGMAs, per-index PRAGMAs) instead of one round trip per
- * PRAGMA. Connections with `batch()` (remote D1) send each round as a few
- * batches, so the number of Wrangler processes does not grow with the
- * number of tables.
- */
 async function introspectSqlite(connection: StudioConnection): Promise<StudioObject[]> {
-  // D1 exposes protected metadata tables that reject PRAGMA inspection with SQLITE_AUTH.
+  // D1 has internal tables that reject PRAGMA with SQLITE_AUTH.
   const excludeCloudflareTables = connection.info.provider === 'd1-local' ||
     connection.info.provider === 'd1-remote'
     ? "\n      AND name NOT GLOB '_cf_*'"
@@ -606,10 +599,6 @@ async function introspectSqlite(connection: StudioConnection): Promise<StudioObj
   return objects;
 }
 
-/**
- * Group catalog rows by their `table_name` column. Rows keep their query
- * order, so each table's rows stay sorted by the query's remaining keys.
- */
 function rowsByTable(rows: RawRow[]): Map<string, RawRow[]> {
   const grouped = new Map<string, RawRow[]>();
   for (const row of rows) {
@@ -628,11 +617,6 @@ interface CatalogRows {
   foreignKeys: Map<string, RawRow[]>;
 }
 
-/**
- * Build objects from schema-wide catalog rows. Every catalog query covers the
- * whole schema, so a schema load runs the same number of queries whatever the
- * number of tables. Views get columns only, as they have no indexes or keys.
- */
 function catalogObjects(
   provider: 'postgres' | 'mysql',
   rows: SchemaRow[],
@@ -667,7 +651,6 @@ async function catalogRows(
   };
 }
 
-/** The information_schema rule name for a pg_constraint action code. */
 function postgresReferentialAction(column: 'confupdtype' | 'confdeltype'): string {
   return `CASE constraint_info.${column}
         WHEN 'a' THEN 'NO ACTION'
@@ -678,10 +661,7 @@ function postgresReferentialAction(column: 'confupdtype' | 'confdeltype'): strin
       END`;
 }
 
-// PostgreSQL's information_schema hides constraints from roles that can only
-// SELECT a table, and view definitions from roles that do not own the view.
-// Keys, foreign keys and view definitions therefore come from pg_catalog, which
-// every role that can see a table can read.
+// information_schema hides keys and views from a role that can only SELECT, so use pg_catalog.
 const POSTGRES_OBJECTS = `
     SELECT
       tables.table_name AS name,
@@ -778,9 +758,7 @@ const POSTGRES_INDEXES = `
     ORDER BY table_class.relname, index_class.relname, index_key.ordinality
   `;
 
-// Foreign keys pair conkey[i] with confkey[i]. A foreign key that references a
-// partitioned table also has one derived constraint per partition on the same
-// table (conparentid points at the parent constraint); those are skipped.
+// A foreign key to a partitioned table adds one extra constraint per partition, so skip those.
 const POSTGRES_FOREIGN_KEYS = `
     SELECT
       table_class.relname AS table_name,
@@ -817,12 +795,6 @@ const POSTGRES_FOREIGN_KEYS = `
     ORDER BY table_class.relname, constraint_info.conname, foreign_key.ordinality
   `;
 
-/**
- * Introspect the current PostgreSQL schema in four queries: the object list,
- * then columns (with primary key positions), indexes and foreign keys for
- * every table at once. A role that can only SELECT the tables sees the same
- * result as their owner.
- */
 async function introspectPostgres(connection: StudioConnection): Promise<StudioObject[]> {
   const rows = schemaRows((await connection.execute(POSTGRES_OBJECTS)).rows);
   if (!rows.length) return [];
@@ -884,7 +856,7 @@ const MYSQL_INDEXES = `
     ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX
   `;
 
-// `usage` is a reserved word in MySQL, so the alias is `key_usage`.
+// `usage` is a reserved word in MySQL.
 const MYSQL_FOREIGN_KEYS = `
     SELECT
       key_usage.TABLE_NAME AS table_name,
@@ -905,12 +877,6 @@ const MYSQL_FOREIGN_KEYS = `
     ORDER BY key_usage.TABLE_NAME, key_usage.CONSTRAINT_NAME, key_usage.ORDINAL_POSITION
   `;
 
-/**
- * Introspect the current MySQL database in four queries, like PostgreSQL.
- * MySQL has no catalog column with an object's CREATE statement, only one
- * SHOW CREATE statement per object, so definitions are deferred:
- * `loadDeferredDefinition()` reads one when Studio displays it.
- */
 async function introspectMysql(connection: StudioConnection): Promise<StudioObject[]> {
   const rows = schemaRows((await connection.execute(MYSQL_OBJECTS)).rows);
   if (!rows.length) return [];
@@ -952,7 +918,6 @@ async function mysqlDefinition(
       .find(([key]) => /^Create (?:Table|View)$/i.test(key))?.[1];
     if (value != null) return String(value);
   } catch {}
-  // Without SHOW CREATE access, describe the object from the catalog instead.
   const row: SchemaRow = {
     name: object.name,
     kind: object.kind,
@@ -961,10 +926,6 @@ async function mysqlDefinition(
   return generatedDefinition('mysql', row, object.columns);
 }
 
-/**
- * Load the definition of an object whose `sqlDeferred` flag is set. Returns
- * `object.sql` unchanged for every other object.
- */
 export async function loadDeferredDefinition(
   connection: StudioConnection,
   object: StudioObject,

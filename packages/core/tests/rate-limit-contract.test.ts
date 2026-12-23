@@ -51,7 +51,6 @@ describe('request-owned configuration', () => {
         const pending = action.invoke({ rateLimit: 'do', RATE_LIMIT_DO: a });
         await vi.waitFor(() => expect(a.get).toHaveBeenCalledTimes(1));
         const second = action.invoke({ rateLimit: 'do', RATE_LIMIT_DO: b });
-        // Wait for binding dispatch without awaiting a response that might be stuck in A.
         try { await vi.waitFor(() => expect(b.get).toHaveBeenCalledTimes(1)); }
         finally { release(); await Promise.allSettled([pending, second]); }
         expect((await pending).status).toBe(200); expect((await second).status).toBe(200);

@@ -1,27 +1,20 @@
 import { CMS_VERSION, checkForUpdate, compareVersions, type UpdateAnswer, type UpdateCheck } from '@cossackframework/cms';
 import type { CmsNetwork } from '@cossackframework/cms/server';
 
-/**
- * The update notice and the Update button (specs/cms-updates.md). The check and the request are
- * the network's: one answer and one pending request for all its sites, kept in the network's state.
- */
 const CHECK = 'updates.check';
 const REQUEST = 'updates.request';
 const DAY = 24 * 3600 * 1000;
 
 export interface UpdateSettings { check: boolean; url: string; channel: string }
 
-/** An update a person asked the project's pipeline for. */
 export interface UpdateRequest {
     version: string;
     requestedAt: number;
-    /** The user's ID. */
     requestedBy: string;
 }
 
 export interface UpdateHook { url: string; token: string }
 
-/** The hook from the environment, never from the database: both values, or none. */
 export function updateHook(env: { CMS_UPDATE_HOOK_URL?: string; CMS_UPDATE_HOOK_TOKEN?: string }): UpdateHook | null {
     const url = env.CMS_UPDATE_HOOK_URL?.trim(), token = env.CMS_UPDATE_HOOK_TOKEN?.trim();
     if (!url || !token) return null;
@@ -29,23 +22,18 @@ export function updateHook(env: { CMS_UPDATE_HOOK_URL?: string; CMS_UPDATE_HOOK_
     catch { return null; }
 }
 
-/** The page where the hook's work shows, when the hook is GitHub's `repository_dispatch`. */
 export function hookProgressUrl(hook: UpdateHook | null): string | null {
     const match = hook && /^https:\/\/api\.github\.com\/repos\/([^/]+)\/([^/]+)\/dispatches\/?$/.exec(hook.url);
     return match ? `https://github.com/${match[1]}/${match[2]}/actions` : null;
 }
 
-/** The last check, or null when none ran. A check for another version or channel no longer counts. */
 export async function storedCheck(network: CmsNetwork, settings: UpdateSettings): Promise<UpdateCheck | null> {
     const stored = await network.state<UpdateCheck>(CHECK).catch(() => undefined);
     if (!stored || stored.installed !== CMS_VERSION || stored.channel !== settings.channel) return null;
     return stored;
 }
 
-/**
- * Ask the update server when the last check is a day old, and keep its answer. The scheduled
- * run calls this; a page never does, so no page waits for the update server.
- */
+/** Only the scheduled run calls this, so no page waits for the update server. */
 export async function refreshUpdateCheck(network: CmsNetwork, settings: UpdateSettings, options: { now?: number; force?: boolean; fetch?: typeof globalThis.fetch } = {}): Promise<UpdateCheck | null> {
     if (!settings.check) return null;
     const now = options.now ?? Date.now();
@@ -56,7 +44,6 @@ export async function refreshUpdateCheck(network: CmsNetwork, settings: UpdateSe
     return check;
 }
 
-/** The pending request, or null: it ends when the running version reaches it, or after a day. */
 export async function pendingRequest(network: CmsNetwork, now = Date.now()): Promise<UpdateRequest | null> {
     const stored = await network.state<UpdateRequest | null>(REQUEST).catch(() => undefined);
     if (!stored || typeof stored.version !== 'string') return null;
@@ -68,7 +55,6 @@ export async function clearRequest(network: CmsNetwork): Promise<void> {
     await network.setState(REQUEST, null);
 }
 
-/** What Tools → Updates shows. */
 export interface UpdateStatus {
     installed: string;
     checking: boolean;
@@ -76,7 +62,6 @@ export interface UpdateStatus {
     available: UpdateAnswer | null;
     error: string;
     request: UpdateRequest | null;
-    /** The project set a hook, so the page shows the button. */
     hook: boolean;
     progressUrl: string | null;
 }
@@ -89,11 +74,7 @@ export async function updateStatus(network: CmsNetwork, settings: UpdateSettings
     };
 }
 
-/**
- * Ask the project's pipeline to update the site. The version is the one the stored check
- * names: the caller cannot name another. The body is GitHub's `repository_dispatch` shape, which
- * any other pipeline can accept too.
- */
+/** The body uses GitHub's `repository_dispatch` format. */
 export async function requestUpdate(network: CmsNetwork, settings: UpdateSettings, hook: UpdateHook | null, by: string, options: { now?: number; fetch?: typeof globalThis.fetch } = {}): Promise<UpdateRequest> {
     if (!hook) throw new Error('No update hook is set: add CMS_UPDATE_HOOK_URL and CMS_UPDATE_HOOK_TOKEN to the environment.');
     const now = options.now ?? Date.now();
@@ -113,7 +94,6 @@ export async function requestUpdate(network: CmsNetwork, settings: UpdateSetting
     return request;
 }
 
-/** Whether a newer version is known, for the dashboard menu; read at most once a minute per process. */
 let known: { at: number; value: boolean } | undefined;
 export async function updateAvailable(network: CmsNetwork, settings: UpdateSettings, now = Date.now()): Promise<boolean> {
     if (!settings.check) return false;

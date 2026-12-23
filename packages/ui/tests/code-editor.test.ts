@@ -4,7 +4,7 @@ import { component, render, renderToString } from '@cossackframework/renderer';
 import { CodeEditor } from '../src/components/CodeEditor';
 import { languageFor } from '../src/internal/code-editor.client';
 
-// jsdom lays nothing out; CodeMirror asks ranges for their boxes while measuring.
+// jsdom has no layout, and CodeMirror measures ranges.
 const rect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON: () => ({}) });
 Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect = rect as unknown as () => DOMRect;
@@ -50,7 +50,6 @@ it('follows a new comparison and read-only setting on the same mounted editor', 
     await vi.waitFor(() => expect(host.textContent).toContain('BEFORE_B'));
     expect(host.textContent).not.toContain('BEFORE_A');
     expect(host.querySelector('.cm-content')?.getAttribute('contenteditable')).toBe('false');
-    // Leaving the comparison makes the editor editable again, without the diff.
     render(component(CodeEditor, { id: 'diff', value: 'AFTER_TWO' }), host);
     await vi.waitFor(() => expect(host.querySelector('.cm-content')?.getAttribute('contenteditable')).toBe('true'));
     expect(host.textContent).not.toContain('BEFORE_B');

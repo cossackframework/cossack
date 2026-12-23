@@ -34,7 +34,6 @@ describe('template diagnostics', () => {
     expect(error.file).toBe(path.join(root, 'defects', file));
     expect(error.line).toBe(line);
     expect(error.column).toBeGreaterThan(1);
-    // The column points into the line, at the reported text.
     const lineText = source.split('\n')[line - 1];
     expect(error.column).toBeLessThanOrEqual(lineText.length);
     expect(source.slice(error.start, error.start + error.length).length).toBe(error.length);
@@ -66,7 +65,6 @@ describe('template diagnostics', () => {
   });
 });
 
-/** Check one virtual file against the fixture program's options and components. */
 const checkText = (name: string, text: string) => {
   const file = path.join(root, name);
   const host = ts.createCompilerHost(program.getCompilerOptions());
@@ -102,9 +100,7 @@ export const c = component(Button, {}, \`<b>Save</b>\`);
   }, 60_000);
 });
 
-// The first completion loads the fixture's whole program, which takes seconds on a busy machine.
 describe('template completions', { timeout: 60_000 }, () => {
-  /** Completion names where `|` is, in a virtual file of the fixture program. */
   const complete = (body: string) => {
     const text = `import { html, svg } from '@cossackframework/renderer';\nimport { Card } from './components';\nexport const v = ${body.replace('|', '')};\n`;
     const position = text.indexOf(body.replace('|', '')) + body.indexOf('|');

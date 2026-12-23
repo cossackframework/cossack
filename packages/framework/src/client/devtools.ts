@@ -5,7 +5,6 @@ const instances = new Map<string, WeakRef<object>>();
 let current: BrowserDevTools | undefined;
 const validFile = (file: unknown): file is string => typeof file === 'string' && file.length > 0 && file.length <= 4096 && !/[\u0000-\u001f\u007f]/.test(file);
 
-/** Register the most recent instance for a source marker. Registration is weak and bounded. */
 export function registerDevToolsInstance(file: string, instance: object): () => void {
   if (!import.meta.env.DEV || !validFile(file) || typeof WeakRef !== 'function') return () => {};
   const reference = new WeakRef(instance);
@@ -24,7 +23,6 @@ export interface BrowserDevTools {
   dispose(): void;
 }
 
-/** Install one development inspector. Collection starts only through an explicit control or inspection gesture. */
 export function enableDevTools(): BrowserDevTools | undefined {
   if (!import.meta.env.DEV || typeof document === 'undefined') return;
   if (current) return current;
@@ -94,7 +92,6 @@ export function enableDevTools(): BrowserDevTools | undefined {
     active = { file: found.file, start: found.start };
     if (!cursorOwned) { previousCursor = document.body.style.cursor; cursorOwned = true; }
     document.body.style.cursor = 'crosshair';
-    // A fixed overlay uses viewport coordinates, without document scroll offsets.
     Object.assign(overlay.style, { display: rect.width && rect.height ? 'block' : 'none', width: `${rect.width}px`,
       height: `${rect.height}px`, top: `${rect.top}px`, left: `${rect.left}px` });
     label.textContent = found.file.split('/').slice(-2).join('/');
@@ -146,8 +143,8 @@ export function enableDevTools(): BrowserDevTools | undefined {
       if (result) console.info('[Cossack DevTools] Component snapshot', result);
       else console.info('[Cossack DevTools] No registered component for this source marker.');
     } else {
-      void fetch(`http://localhost:3333/open?file=${encodeURIComponent(found.file)}`)
-        .catch(() => console.warn('[Cossack DevTools] Source editor service is unavailable.'));
+      void fetch(`${import.meta.env.BASE_URL}__open-in-editor?file=${encodeURIComponent(found.file)}`)
+        .catch(() => console.warn('[Cossack DevTools] The development server did not open the file.'));
     }
   };
   const onPageHide = (event: PageTransitionEvent) => { if (!event.persisted) tools.dispose(); else hide(); };

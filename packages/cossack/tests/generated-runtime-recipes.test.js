@@ -1,7 +1,3 @@
-// Generated feature recipes: mutation/resource UI, database targets,
-// capability diagnostics, typed task commits and packaged application guidance.
-// Split from one file so the four groups run in parallel; shared helpers live in
-// fixtures/generated-app.js.
 import { writeTestUtilitiesAcceptance, checkTestUtilitiesAcceptance } from './fixtures/test-utils-acceptance.js';
 import { writeAuthPrimitivesAcceptance, checkAuthPrimitives } from './fixtures/auth-primitives-acceptance.js';
 import { writeSessionDashboardAcceptance, checkSessionDashboard } from './fixtures/session-dashboard-acceptance.js';
@@ -54,7 +50,7 @@ it('runs generated mutation contracts and hydrated resource/mutation UI with fai
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   for (const file of (await fs.readdir(path.join(root, 'dist/client/assets'))).filter(file => file.endsWith('.js'))) {
     const code = await fs.readFile(path.join(root, 'dist/client/assets', file), 'utf8');
-    expect(code).not.toContain('Submission received for'); // Server action body is stripped.
+    expect(code).not.toContain('Submission received for');
     expect(code).not.toContain('PRIVATE_SCHEMA_REJECTION_SENTINEL');
     expect(code).not.toContain('acceptMessage');
   }
@@ -102,11 +98,10 @@ it('runs generated mutation contracts and hydrated resource/mutation UI with fai
     await submit.click();
     await browserExpect(page.locator('#mutation-email-error')).toHaveText('Enter a valid email address.');
     await browserExpect(page.locator('#mutation-message-error')).toHaveText('Enter a message of 3 to 500 characters.');
-    expect(rpcRequests).toHaveLength(0); // Built-in client validation prevents a call.
+    expect(rpcRequests).toHaveLength(0);
     await email.fill('AGENT@example.test');
     await message.fill('Please contact me.');
 
-    // Hold the actual request to make pending and duplicate-submit behavior observable.
     let release;
     const gate = new Promise(resolve => { release = resolve; });
     await page.route('**/crpc', async route => { await gate; await route.continue(); });
@@ -116,7 +111,7 @@ it('runs generated mutation contracts and hydrated resource/mutation UI with fai
     expect(rpcRequests).toHaveLength(1);
     const sent = rpcRequests[0];
     expect(sent.payload).toEqual([{ email: 'AGENT@example.test', message: 'Please contact me.' }]);
-    expect(sent.state).toEqual({}); // Client-only form/error/pending state is excluded.
+    expect(sent.state).toEqual({});
     release();
     await browserExpect(page.getByRole('status')).toHaveText('Submission received for agent@example.test.');
     await browserExpect(email).toHaveValue('');
@@ -145,14 +140,14 @@ it('runs generated mutation contracts and hydrated resource/mutation UI with fai
     expect(await resourceResponse.text()).toContain('"argsKey":"[\\"all\\"]"');
     await browserExpect(page.getByText('Framework guide', { exact: true })).toBeVisible();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    expect(rpcRequests).toHaveLength(beforeHydration); // Hydration reuses SSR data without an initial RPC.
+    expect(rpcRequests).toHaveLength(beforeHydration);
     const category = page.getByLabel('Category');
     const delayed = new Promise(resolve => { release = resolve; });
     await page.route('**/crpc', async route => { await delayed; await route.continue(); });
     await category.selectOption('books');
     await browserExpect(page.getByRole('status')).toHaveText('Updating results…');
     await browserExpect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeDisabled();
-    await browserExpect(page.getByText('Project notebook', { exact: true })).toBeVisible(); // Stale results remain.
+    await browserExpect(page.getByText('Project notebook', { exact: true })).toBeVisible();
     release();
     await browserExpect(page.getByText('Project notebook', { exact: true })).toHaveCount(0);
     await page.unroute('**/crpc');
@@ -165,7 +160,6 @@ it('runs generated mutation contracts and hydrated resource/mutation UI with fai
     await page.getByRole('button', { name: 'Retry', exact: true }).click();
     await browserExpect(page.getByText('Project notebook', { exact: true })).toBeVisible();
 
-    // A delayed old dependency response cannot replace a newer empty result.
     let slowRoute;
     let slowArrived;
     const arrived = new Promise(resolve => { slowArrived = resolve; });
@@ -189,7 +183,6 @@ it('runs generated mutation contracts and hydrated resource/mutation UI with fai
     expect(rpcRequests.at(-1).state?.public ?? {}).not.toHaveProperty('category');
     await page.unroute('**/crpc');
 
-    // Navigate within the live client while its next read is still pending.
     let abandonedRoute;
     let abandonedArrived;
     const abandoned = new Promise(resolve => { abandonedArrived = resolve; });
@@ -214,8 +207,6 @@ it('enforces selected database recipe requirements before compiling its modules'
   const root = await project('node', ['database']);
   const file = path.join(root, 'vite.config.ts');
   const config = await fs.readFile(file, 'utf8');
-  // Simulate selecting a build runtime that cannot run the recorded local database.
-  // This must fail through the generated requirement, before importing native SQLite.
   await fs.writeFile(file, config.replace('cossackApp({', "cossackApp({ pages: { capabilities: { bindings: [], runtime: 'cloudflare' } },"));
   await expect(vite(root, [])).rejects.toThrow(/package\.json: database\/sqlite requires filesystem on cloudflare/);
 }, 30000);
@@ -255,7 +246,7 @@ it('builds the resource recipe and executes SSR, filtered reads, empty results, 
   let action;
   for (const file of assetNames.filter(file => file.endsWith('.js'))) {
     const code = await fs.readFile(path.join(root, 'dist/client/assets', file), 'utf8');
-    expect(code).not.toContain('Framework guide'); // Loader data stays server-only.
+    expect(code).not.toContain('Framework guide');
     if (code.includes('Read-only resource')) action = code.match(/__cossack_server_resource_[a-z0-9]+/)?.[0];
   }
   expect(action).toBeTruthy();

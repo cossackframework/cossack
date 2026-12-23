@@ -1,12 +1,11 @@
 ---
 title: "Stored test results"
-description: "Record Vitest runs and read their evidence through CLI and MCP."
+description: "Record Vitest runs and read them through the CLI or MCP."
 ---
 
 # Stored test results
 
-Add the opt-in Cossack reporter to your Vitest 4 configuration. Keep your normal
-reporter for failure messages and stack traces:
+The Cossack reporter records Vitest 4 runs, so that a tool or agent can read the results later. Add it to your Vitest configuration:
 
 ```ts
 import { defineConfig } from 'vitest/config';
@@ -19,85 +18,39 @@ export default defineConfig({
 });
 ```
 
-Run your normal Vitest command. The reporter writes a versioned local record under
-`.vitest/cossack`. Add `.vitest/` to your application's `.gitignore` if necessary.
-Use the same project directory for Vitest's `root`, the CLI working directory and
-MCP's `--project` argument. That directory must contain `package.json`. A nested
-Vitest root stores separate evidence. The reader does not search other directories.
-The reporter supports Vitest 4. Other major versions fail explicitly.
-
-Read the most recently started run:
+Each run writes a record to `.vitest/cossack`. Add `.vitest/` to `.gitignore`. Use the project directory with `package.json` as Vitest's `root`.
 
 ```sh
-pnpm exec cossack test-results --json
+pnpm exec cossack test-results --json                    # the latest run
 pnpm exec cossack test-results --run <run-uuid> --json
 ```
 
-MCP exposes the same service as `read_test_results`. Its input is `{}` or
-`{ "run": "<run-uuid>" }`. It accepts no paths or project-root override. The reader
-never runs tests, imports application modules or contacts external services.
+In MCP, use `read_test_results` with `{}` or `{ "run": "<run-uuid>" }`. Reading never runs tests.
 
-## Interpret the evidence
+## Read the result
 
-The command's `ok` and exit code describe whether the command read the evidence.
-A recorded test failure still returns `ok: true` and exit code zero. Inspect
-`data.status`, `data.report.state`, `data.report.scope` and `data.freshness.status`:
+The exit code and `ok` only say whether the record was read. A failed test run also returns `ok: true`, so read these fields:
 
 | Field | Meaning |
 | --- | --- |
-| `status: missing` | No matching stored record exists. It does not mean tests passed. |
-| `state: running` | The start hook wrote a record but no completion is recorded. It does not prove the process is alive. |
-| `state: passed` | Vitest reported success for the selected run. |
-| `state: failed` | A test, module, unhandled error or runner result failed. Collection failures can have zero test cases. |
-| `state: interrupted` | The run was interrupted or retained pending test cases. |
-| `scope: selected-tests` | The record covers this selection only, including filtered runs. It makes no full-suite claim. |
+| `data.status: missing` | No record exists. |
+| `data.report.state` | `running`, `passed`, `failed`, or `interrupted`. |
+| `data.report.scope: selected-tests` | The record covers only the tests that ran, which can be a filtered selection. |
 
-The record contains its UUID, Vitest version, start/end times, module and unhandled
-error counts, and individual test names, project names, relative paths, locations,
-states and error counts. Retried tests can pass with earlier error counts. Records
-are local reporter evidence, not independently authenticated results. Copying a
-report to another project location is rejected. Run tests in that location instead.
-
-The default reader selects the most recently started run, including unfinished
-runs. Finishing an older run cannot hide a newer unfinished one. Use the UUID to
-read an earlier run. Equal start timestamps use UUID order as a deterministic tie
-break. That ordering does not prove which concurrent run started first.
-
-## Freshness
-
-The reporter hashes bounded project files at run start and completion. Readers
-compute another snapshot and return:
+`data.freshness.status` compares the project files with the files at the time of the run:
 
 | Status | Meaning |
 | --- | --- |
-| `matches` | All three endpoint snapshots match within the stated file scope. |
-| `changed` | Current files differ from the completed run. |
-| `changed-during-run` | The start and completion snapshots differ. |
-| `unknown` | A snapshot exceeded a limit, hit a link, or failed to read an input. |
-| `unfinished` | No completion was recorded. |
+| `matches` | The files are the same. |
+| `changed` | Files changed after the run. |
+| `changed-during-run` | Files changed during the run. |
+| `unknown` | The files could not be compared, for example because the project is too large. |
+| `unfinished` | The run did not finish. |
 
-Snapshots exclude dependencies, Git data, generated/build/test artifacts, `.env`,
-`.dev.vars` and key files. The response describes that scope. A match says nothing
-about dependencies, environment values, external services, or files that change
-and change back between snapshots. State this limitation whenever you cite a run.
+The comparison does not include dependencies, `.env`, or external services.
 
 ## Privacy and limits
 
-Raw error messages, stack traces, assertion values and stdout/stderr are never
-stored. Metadata scrubs known secret values from the process and Vitest project
-configuration, plus common credential patterns. It cannot identify every secret
-embedded in a title or path. Do not put sensitive data in test metadata. Readers
-apply process-secret redaction again. Use normal Vitest output for full failures.
+Records contain test names, files, states, and error counts, but no error messages or output. Known secret values are removed from names, but do not put sensitive data in test names.
 
-Storage uses atomic file replacement and rejects linked storage directories and
-report files. Each record is limited to 2 MiB and 10,000 test cases. At most 128
-run records are accepted. Remove old records from `.vitest/cossack` when full.
-There is no automatic pruning. Save any evidence you need before you remove files.
-If recording fails, an existing start record can remain unfinished.
-
-File snapshots stop at 4,096 files, 8,192 entries, depth 24, 8 MiB per file or
-64 MiB total. Incomplete snapshots report `unknown`, never a matching claim.
-Corrupt records fail with stable diagnostics without echoing file contents.
-MCP reads keep the shared worker deadline, cancellation and response-size limits.
-The project boundary is not a sandbox against a malicious local process modifying
-files or directories concurrently.
+A record can have at most 2 MiB and 10,000 tests, and at most 128 records are kept. Old records are not removed automatically. If the limit is reached, delete some from `.vitest/cossack`.

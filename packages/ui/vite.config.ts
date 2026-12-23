@@ -15,15 +15,12 @@ export default defineConfig({
         '@cossackframework/core',
         '@cossackframework/renderer',
         /^@cossackframework\/solar-icons(?:\/|$)/,
-        // CodeMirror stays a dependency: one copy per application, loaded only by the CodeEditor.
         'codemirror',
         /^@codemirror\//,
         /^@lezer\//,
       ],
       output: {
-        // UI components contain class-decorator initialization. Keeping every
-        // component in one output module prevents downstream tree-shaking;
-        // preserve the source boundaries so unused component modules vanish.
+        // With one output file, bundlers keep every component, so keep one file for each.
         preserveModules: true,
         preserveModulesRoot: resolve(__dirname, 'src'),
       },

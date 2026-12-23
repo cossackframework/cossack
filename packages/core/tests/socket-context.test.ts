@@ -25,7 +25,6 @@ describe('socket upgrade context', () => {
         expect(context.req.url).toBe(snapshot.url);
         expect(context.env).toBe(env);
         expect(context.get('user')).toBeUndefined();
-        // Off Cloudflare the header is client-controlled and ignored.
         expect(defaultRateLimitKey(context)).toBe('ip:anonymous');
         vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' });
         try { expect(defaultRateLimitKey(context)).toBe('ip:192.0.2.1'); }

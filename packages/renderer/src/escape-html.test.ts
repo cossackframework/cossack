@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { escapeHtml, html, renderToString } from './cossack-html';
 
-// The original five chained replaces; the single-pass version must match it.
 const reference = (unsafe: unknown): string => String(unsafe)
   .replace(/&/g, '&amp;')
   .replace(/</g, '&lt;')

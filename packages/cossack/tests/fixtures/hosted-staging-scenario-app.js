@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-/** App-owned acceptance source; no provider resources or credentials are created here. */
 export async function authorHostedStagingScenarioApp(appRoot) {
   const write = async (name, source) => {
     const target = path.join(appRoot, name);
@@ -40,7 +39,6 @@ import {createD1ToolingAdapter} from '@cossackframework/database/tooling';
 import migration from './src/migrations/hosted-acceptance';
 export default defineConfig({entities:[],migrations:[migration],adapter:context=>createD1ToolingAdapter(context,{binding:'DB'})});
 `);
-  // Wrap the existing entry rather than reconstructing exports or the app setup.
   const authoredEntry = await fs.readFile(path.join(appRoot, 'src/index.ts'), 'utf8');
   const entry = authoredEntry.includes('const generatedWorker = {')
     ? authoredEntry.split('\nexport default {\n async fetch')[0].replace('const generatedWorker = {', 'export default {')
@@ -75,7 +73,6 @@ export default {
   return { migrationReceipt: '.cossack/scenario-migration.json', smokeReceipt: '.cossack/scenario-smoke.json', script: 'scripts/acceptance-ci.mjs' };
 }
 
-// This function is serialized into the generated app; imports stay app-local.
 async function acceptanceCI() {
   const { default: fs } = await import('node:fs/promises');
   const { default: assert } = await import('node:assert/strict');

@@ -20,7 +20,7 @@ export class MigrationRunner {
 
   async ensureTable(): Promise<void> {
     const q = this.orm.sql.id.bind(this.orm.sql);
-    await this.orm.executeFragment(this.orm.sql.fragment`
+    const create = () => this.orm.executeFragment(this.orm.sql.fragment`
       CREATE TABLE IF NOT EXISTS ${q(this.tableName)} (
         ${q("name")} varchar(255) PRIMARY KEY NOT NULL,
         ${q("checksum")} varchar(64) NOT NULL,
@@ -28,12 +28,12 @@ export class MigrationRunner {
         ${q("applied_at")} varchar(64) NOT NULL
       )
     `, "ddl");
+    // In PostgreSQL, IF NOT EXISTS fails when another connection creates the table at the same time.
+    await (this.orm.driver.dialect === "postgres" ? create().catch(create) : create());
   }
 
   async applied(options: { readonly readOnly?: boolean } = {}): Promise<readonly AppliedMigration[]> {
     if (options.readOnly) {
-      // Schema introspection deliberately hides migration bookkeeping. Query
-      // the catalog directly, without creating a history table on fresh targets.
       const sql = this.orm.sql;
       const query = this.orm.driver.dialect === "sqlite"
         ? sql.fragment`PRAGMA table_info(${sql.id(this.tableName)})`
@@ -70,7 +70,6 @@ export class MigrationRunner {
     return result;
   }
 
-  /** Accept current definitions for named applied migrations without running them. */
   async rehash(
     names: readonly string[], options: { readonly dryRun?: boolean } = {},
   ): Promise<readonly MigrationRehashResult[]> {
@@ -78,7 +77,6 @@ export class MigrationRunner {
     if (new Set(names).size !== names.length) throw new MigrationError("Rehash migration names must be unique.");
     const update = async (): Promise<readonly MigrationRehashResult[]> => {
       const statuses = new Map((await this.status({ readOnly: true })).map(status => [status.migration.name, status]));
-      // Validate the entire selection before changing any history row.
       const entries = names.map(name => {
         const status = statuses.get(name);
         if (!status) throw new MigrationError(`Unknown migration ${name}.`);
@@ -104,7 +102,6 @@ export class MigrationRunner {
       ? this.orm.transaction(update) : update();
   }
 
-  /** Inspect declarative operations only. Application callbacks are never invoked. */
   async plan(direction: "up" | "down" = "up"): Promise<readonly MigrationPlanEntry[]> {
     const appliedRows = await this.applied({ readOnly: true });
     const history = new Set(appliedRows.map(item => item.name));
@@ -170,7 +167,6 @@ export class MigrationRunner {
     return result;
   }
 
-  /** Plans are bound to this live runner/connection and cannot be imported from JSON. */
   async applyPlan(plan: readonly MigrationPlanEntry[]): Promise<readonly string[]> {
     const evidence = this.planned.get(plan);
     if (!evidence || plan.some(entry => !entry.complete)) throw new MigrationError("Cannot apply an incomplete or foreign migration plan.");
@@ -240,8 +236,7 @@ export class MigrationRunner {
               "insert",
             );
           };
-          await this.runMigration(status.migration.name, consolidate);
-          names.push(status.migration.name);
+          if (await this.runMigration(status.migration.name, consolidate, "pending")) names.push(status.migration.name);
           continue;
         }
       }
@@ -255,8 +250,7 @@ export class MigrationRunner {
         `;
         await this.executeAtomic(schema, bookkeeping, "insert");
       };
-      await this.runMigration(status.migration.name, apply);
-      names.push(status.migration.name);
+      if (await this.runMigration(status.migration.name, apply, "pending")) names.push(status.migration.name);
     }
     return names;
   }
@@ -280,8 +274,7 @@ export class MigrationRunner {
           "delete",
         );
       };
-      await this.runMigration(status.migration.name, revert);
-      names.push(status.migration.name);
+      if (await this.runMigration(status.migration.name, revert, "applied")) names.push(status.migration.name);
     }
     return names;
   }
@@ -306,13 +299,40 @@ export class MigrationRunner {
     `, "insert");
   }
 
-  private async runMigration(name: string, action: () => Promise<void>): Promise<void> {
+  /** Returns false when another process did it first. */
+  private async runMigration(name: string, action: () => Promise<void>, expected: "pending" | "applied"): Promise<boolean> {
     try {
-      if (this.orm.driver.capabilities.transactions) await this.orm.transaction(action);
-      else await action();
+      if (!this.orm.driver.capabilities.transactions) {
+        await action();
+        return true;
+      }
+      return await this.orm.transaction(() => this.locked(async () => {
+        const sql = this.orm.sql;
+        // MySQL commits after it releases the lock, so wait for the row of the other process.
+        const wait = this.orm.driver.dialect === "mysql" ? sql.fragment` FOR UPDATE` : sql.fragment``;
+        const { rows } = await this.orm.executeFragment(
+          sql.fragment`SELECT ${sql.id("name")} FROM ${sql.id(this.tableName)} WHERE ${sql.id("name")} = ${name}${wait}`, "select");
+        if (rows.length > 0 !== (expected === "applied")) return false;
+        await action();
+        return true;
+      }));
     } catch (cause) {
       throw new MigrationError(`Migration ${name} failed`, cause);
     }
+  }
+
+  private async locked<T>(action: () => Promise<T>): Promise<T> {
+    const sql = this.orm.sql;
+    if (this.orm.driver.dialect === "postgres") {
+      await this.orm.executeFragment(sql.fragment`SELECT pg_advisory_xact_lock(hashtext(current_schema() || ${`.${this.tableName}`}))`, "select");
+      return action();
+    }
+    if (this.orm.driver.dialect !== "mysql") return action();
+    const lock = sql.fragment`LEFT(CONCAT(${`${this.tableName}:`}, DATABASE()), 64)`;
+    const { rows } = await this.orm.executeFragment<{ held: unknown }>(sql.fragment`SELECT GET_LOCK(${lock}, 600) AS held`, "select");
+    if (Number(rows[0]?.held) !== 1) throw new MigrationError("Another process holds the migration lock.");
+    try { return await action(); }
+    finally { await this.orm.executeFragment(sql.fragment`SELECT RELEASE_LOCK(${lock}) AS released`, "select"); }
   }
 
   private sorted(): readonly Migration[] {

@@ -90,7 +90,6 @@ window.fresh=()=>{window.unmount();props={};draw();};
     await browserExpect(page.locator('.cs-multiselect__tag')).toHaveCount(0);
     expect(await input.evaluate(el=>{
       const valid=el.checkValidity();
-      // Reproduce a queued native close arriving after required validation.
       document.querySelector('#skills-listbox').dispatchEvent(new ToggleEvent('toggle',{oldState:'open',newState:'closed'}));
       return valid;
     })).toBe(false);
@@ -127,7 +126,6 @@ window.fresh=()=>{window.unmount();props={};draw();};
     expect(await formValues()).toEqual(['Rust','Go']);
     await page.evaluate(()=>document.querySelector('form').reset());
     await browserExpect(page.locator('.cs-multiselect__tag')).toHaveCount(2);expect(await formValues()).toEqual(['Rust','Go']);
-    // Two picks by click before the controlled parent re-renders accumulate.
     await page.evaluate(()=>{window.accept=false;window.defer=true;window.changes=[];window.update({value:['Rust']});});
     await browserExpect(page.locator('.cs-multiselect__tag')).toHaveCount(1);
     await input.focus();await input.press('ArrowDown');await browserExpect(list).toBeVisible();
@@ -165,7 +163,6 @@ window.fresh=()=>{window.unmount();props={};draw();};
     await browserExpect(input).toBeDisabled();await browserExpect(page.getByRole('button',{name:'Remove TypeScript'})).toBeDisabled();expect(await formValues()).toEqual([]);
     await page.evaluate(()=>{document.querySelector('fieldset').disabled=false;window.veto=true;});
     await input.focus();await input.press('Escape');
-    // A vetoed removal key cannot modify the selection.
     await input.press('Backspace');expect(await formValues()).toEqual(['TypeScript']);
     expect(await page.evaluate(()=>window.native.every(id=>id==='skills'))).toBe(true);
     await page.evaluate(()=>{window.veto=false;window.fresh();});await input.focus();await browserExpect(list).toBeVisible();

@@ -7,25 +7,21 @@ const shortcutOwners = new WeakMap<Document, Map<HTMLDialogElement, Command>>();
 
 export type CommandItem = {
     readonly id: string; readonly label: string; readonly group?: string; readonly disabled?: boolean; readonly description?: string;
-    /** Found by the application for the search text (`onSearchChange`): shown while there is text, whatever its label. */
+    /** Set by your own search. The item then shows whatever its label is. */
     readonly matched?: boolean;
 };
 export type CommandProps = Omit<DialogControlProps, 'id' | 'aria-label' | 'aria-labelledby' | 'onOpenChange'> & {
     id: string;
-    /** Accessible name of the modal palette. */
     label: string;
     items?: readonly CommandItem[];
     onSelect?: (id: string) => unknown;
     onOpenChange?: (open: boolean) => unknown;
-    /** The search text as it changes, and '' as the palette opens or closes: for applications that add `matched` items for it. Reported only; the palette keeps the text. */
     onSearchChange?: (search: string) => unknown;
-    /** Opt in to Ctrl/Meta+K. The first eligible owner in document order handles the event. */
+    /** Opens with Ctrl+K or Cmd+K. */
     shortcut?: boolean;
-    /** Allow the global shortcut in unrelated editable controls. Default false. */
+    /** Also opens while the user types in another field. Defaults to false. */
     shortcutInEditable?: boolean;
-    /** Group matching items by first group appearance; keyboard order follows visible order. */
     grouped?: boolean;
-    /** Presentational item content only. The item label still owns search and accessible naming. */
     renderItem?: (item: Readonly<CommandItem>) => unknown;
     placeholder?: string;
     searchLabel?: string;
@@ -33,7 +29,6 @@ export type CommandProps = Omit<DialogControlProps, 'id' | 'aria-label' | 'aria-
     closeLabel?: string;
 };
 
-/** Modal command search with application-owned selection and optional global shortcut. */
 @Component()
 export class Command extends Cossack {
     declare props: CommandProps;
@@ -87,7 +82,6 @@ export class Command extends Cossack {
                     if (eligible[0]?.[0] !== element) return;
                     event.preventDefault();
                     const open = this.controlled.base(this.props, this.isOpen);
-                    // Esc or light dismiss closed the element, and its close event is still queued: the state says open, so show it again.
                     if (open && !element.open && !this.controlled.pending(this.props)) { this.dialog.sync(); return; }
                     this.setOpen(!open);
                 };
@@ -98,7 +92,6 @@ export class Command extends Cossack {
             if (active && element.open) element.ownerDocument.getElementById(this.optionId(active.id))?.scrollIntoView({ block: 'nearest' });
         });
     }
-    /** Proposes a change. It builds on a proposal the parent has not rendered yet. */
     @Client() setOpen(open: boolean) {
         if (!this.controlled.changed(this.props, this.isOpen, open)) return;
         if (this.props.open === undefined) this.localOpened = open;

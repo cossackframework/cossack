@@ -1,18 +1,9 @@
-/**
- * `cossack cms login`, `logout`, `whoami` and `mcp`: signing in with email and password (and a
- * second-factor code) to create an application password, keeping it, and handing it to MCP
- * clients. The password itself is printed only by `mcp`, which exists to configure a client.
- */
 import os from 'node:os';
 import { assertCredentialTarget, CmsApiError, createClient, isLocalAddress, resolveTarget, tokenId } from './client.js';
 import { forgetLogin, loginKey, readLogins, rememberLogin } from './logins.js';
 
 const coded = (code, message) => Object.assign(new Error(message), { code });
 
-/**
- * A clear error for a refused password sign-in: the site's bot check, its two-step requirement,
- * or a wrong password. Other refusals keep the CMS's own message. Plugin commands share it.
- */
 export function signInFailure(error) {
   if (error instanceof CmsApiError && error.cmsCode === 'CMS_BOT_CHECK') {
     return coded('COSSACK_CMS_BOT_CHECK', 'This site checks sign-ins for bots, so the CLI cannot sign in with a password. Create an application password in the dashboard (your profile) and pass it with --token or COSSACK_CMS_TOKEN.');
@@ -24,7 +15,6 @@ export function signInFailure(error) {
   return error;
 }
 
-/** Ask in the terminal; nothing to ask without one. */
 async function terminalAsk({ type, message }) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) return undefined;
   const { default: prompts } = await import('prompts');
@@ -39,11 +29,9 @@ export async function loginCommand({ flags, env = process.env, cwd = process.cwd
   let name = flags.name;
   const scope = flags.scope ?? 'write';
   if (!token) {
-    // Checked before anything is typed: plain HTTP, and an address only the project's .env names.
     assertCredentialTarget(url, { source: target.source, credential: 'CMS_PASSWORD', fromEnvironment: Boolean(env.CMS_PASSWORD), allowHttp: target.allowHttp });
     const origin = new URL(url).origin;
     if (!env.CMS_PASSWORD && target.source === 'project' && !isLocalAddress(url)) {
-      // A cloned project could name any host; a typed password goes there only once confirmed.
       const confirmed = await ask({ type: 'confirm', message: `Only this folder's .env names ${origin}. Send your password there?` });
       if (confirmed !== true) throw coded('COSSACK_CMS_URL_UNCONFIRMED', `Your password is not sent to ${origin}, which only this folder's .env names. Pass --url ${origin} (or set COSSACK_CMS_URL) to confirm.`);
     }
@@ -77,10 +65,8 @@ export async function loginCommand({ flags, env = process.env, cwd = process.cwd
       throw signInFailure(error);
     }
     token = created.data.token;
-    // The session did its job; the application password signs in from now on.
     await session.request('DELETE', '/api/auth/session', { cookie }).catch(() => undefined);
   } else {
-    // A typed token still goes only where the address was confirmed, and never over plain HTTP.
     assertCredentialTarget(url, { source: target.source, credential: '--token', allowHttp: target.allowHttp });
   }
   const me = (await createClient({ url, site, token, fetch }).request('GET', '/api/cms/me')).data;
@@ -93,23 +79,17 @@ export async function loginCommand({ flags, env = process.env, cwd = process.cwd
 }
 
 export async function logoutCommand({ flags, env = process.env, cwd = process.cwd(), out = () => {}, fetch = globalThis.fetch }) {
-  // Forgetting a stored login sends nothing, so it works for any address; revoking sends the
-  // password, so only where it may go.
   let target = await resolveTarget({ flags, env, cwd, needToken: false });
-  // --network ends the address's network login, even when the site has a login of its own.
   if (flags.network) {
     const key = loginKey(target.url, undefined);
     const login = (await readLogins(env)).logins[key];
     if (!login) throw coded('COSSACK_CMS_LOGIN_REQUIRED', `No network login is stored for ${target.url}.`);
     target = { ...target, site: undefined, login, key };
   }
-  // A site without its own login signs in with the address's network login; ending that ends
-  // every site's, so it takes --network rather than happening as a side effect of --site.
+  // The network login serves every site, so ending it needs --network.
   if (target.site && target.login && target.key === loginKey(target.url, undefined) && !flags.network) {
     throw coded('COSSACK_CMS_NETWORK_LOGIN', `Site ${target.site} has no login of its own: it uses the network login for ${target.url}, which every site of the network shares. To sign out of all of them, run cossack cms logout --url ${target.url} --network.`);
   }
-  // Logging out ends the stored login: its password is the one revoked and forgotten. A
-  // `COSSACK_CMS_TOKEN` from the shell is revoked only when no login is stored for the target.
   const stored = target.login?.token;
   const token = stored || env.COSSACK_CMS_TOKEN;
   if (!token) throw coded('COSSACK_CMS_LOGIN_REQUIRED', `Not signed in to ${target.url}${target.site ? ` (site ${target.site})` : ''}.`);
@@ -137,7 +117,6 @@ export async function whoamiCommand({ flags, env = process.env, cwd = process.cw
   return me;
 }
 
-/** The MCP client configuration for the login: the site's endpoint and the stored application password, as a JSON block or a `claude mcp add` command. */
 export async function mcpCommand({ flags, env = process.env, cwd = process.cwd(), out = () => {} }) {
   const target = await resolveTarget({ flags, env, cwd });
   const endpoint = `${target.url}/api/cms/mcp${target.site ? `?site=${encodeURIComponent(target.site)}` : ''}`;

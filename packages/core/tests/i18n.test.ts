@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// tests/i18n.test.ts
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
     __,
@@ -27,9 +26,6 @@ import {
     __hydrateLocale,
 } from '../src/shared/i18n';
 
-// ---------------------------------------------------------------------------
-// Mock the `isServer` flag so we can exercise both branches.
-// ---------------------------------------------------------------------------
 vi.mock('../src/shared/environment', () => ({
     get isServer() {
         return (globalThis as any).__MOCK_IS_SERVER ?? false;
@@ -50,9 +46,6 @@ afterEach(() => {
     setEnv(false);
 });
 
-// ---------------------------------------------------------------------------
-// Placeholder replacement
-// ---------------------------------------------------------------------------
 describe('replacePlaceholders', () => {
     it('replaces :name tokens', () => {
         expect(replacePlaceholders('Hello, :name', { name: 'Dayle' })).toBe('Hello, Dayle');
@@ -97,9 +90,6 @@ describe('replacePlaceholders', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// Pluralization
-// ---------------------------------------------------------------------------
 describe('selectPluralForm', () => {
     it('returns the single form when there is no separator', () => {
         expect(selectPluralForm('one apple', 5, 'en')).toBe('one apple');
@@ -117,27 +107,21 @@ describe('selectPluralForm', () => {
 
     it('uses Russian plural rules for 4-form strings', () => {
         const ru = 'одно|два|много|другое';
-        expect(selectPluralForm(ru, 1, 'ru')).toBe('одно');   // one
-        expect(selectPluralForm(ru, 2, 'ru')).toBe('два');    // few
-        expect(selectPluralForm(ru, 5, 'ru')).toBe('много');  // many
+        expect(selectPluralForm(ru, 1, 'ru')).toBe('одно');
+        expect(selectPluralForm(ru, 2, 'ru')).toBe('два');
+        expect(selectPluralForm(ru, 5, 'ru')).toBe('много');
     });
 
     it('falls back to English rules for an invalid locale', () => {
         const rule = selectPluralForm('one|many', 1, 'not-a-locale-xx');
-        // Either it threw+fell back to English, or the locale is lenient.
         expect(['one', 'many']).toContain(rule);
     });
 
     it('falls back to the last form for unknown categories', () => {
-        // Polish uses one/few/many — with a 2-form string, an unexpected
-        // category should fall back to the last form.
         expect(selectPluralForm('one|many', 5, 'pl')).toBe('many');
     });
 });
 
-// ---------------------------------------------------------------------------
-// detectBrowserLocale
-// ---------------------------------------------------------------------------
 describe('detectBrowserLocale', () => {
     it('returns the fallback when the header is missing', () => {
         expect(detectBrowserLocale(null, ['en', 'es'], 'en')).toBe('en');
@@ -191,9 +175,6 @@ describe('detectBrowserLocale', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// registerLocale / getLocaleCatalog / supported locales
-// ---------------------------------------------------------------------------
 describe('catalog management', () => {
     it('registers and retrieves a catalog', () => {
         registerLocale('es', { hello: 'Hola' });
@@ -211,7 +192,7 @@ describe('catalog management', () => {
         expect(getSupportedLocales()).toEqual(['en', 'es', 'fr']);
         expect(isLocale('es')).toBe(true);
         expect(isLocale('de')).toBe(false);
-        expect(isLocale('ES')).toBe(true); // case-insensitive
+        expect(isLocale('ES')).toBe(true);
     });
 
     it('setSupportedLocales falls back to default when empty', () => {
@@ -225,9 +206,6 @@ describe('catalog management', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// __() — translation lookup
-// ---------------------------------------------------------------------------
 describe('__ lookup', () => {
     beforeEach(() => {
         registerLocale('en', {
@@ -251,7 +229,6 @@ describe('__ lookup', () => {
 
     it('falls back to the default locale on a missing key', () => {
         __hydrateLocale('es');
-        // 'apples' is missing in es — should fall back to en.
         expect(__('apples', { count: 1 })).toBe('You have 1 apple');
     });
 
@@ -311,9 +288,6 @@ describe('__ lookup', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// getLocale
-// ---------------------------------------------------------------------------
 describe('getLocale', () => {
     it('returns the default initially', () => {
         expect(getLocale()).toBe(DEFAULT_LOCALE);
@@ -338,9 +312,6 @@ describe('getLocale', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// __() — per-request store lookup (server)
-// ---------------------------------------------------------------------------
 describe('__ with per-request store (server)', () => {
     beforeEach(() => setEnv(true));
 
@@ -361,9 +332,7 @@ describe('__ with per-request store (server)', () => {
         const store = { locale: 'en', messages: { hello: 'Hello' }, defaultLocale: 'en', catalogs: { en: { hello: 'Hello', bye: 'Bye' }, FR: { hello: 'Bonjour' } } };
         setLocaleStoreGetter(() => store);
         setRequestLocale('fr');
-        // The catalog's own spelling of the code, its messages, and the default's for missing keys.
         expect([getLocale(), __('hello'), __('bye')]).toEqual(['FR', 'Bonjour', 'Bye']);
-        // A language without a catalog still names the page's language; text falls back to the default.
         setRequestLocale('vi');
         expect([getLocale(), __('hello')]).toEqual(['vi', 'Hello']);
         expect(() => setRequestLocale('<script>')).toThrow(/not a locale code/);
@@ -372,9 +341,6 @@ describe('__ with per-request store (server)', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// resolveAutoLocale / AUTO_BROWSER
-// ---------------------------------------------------------------------------
 describe('resolveAutoLocale', () => {
     it('returns the locale unchanged when it is not the sentinel', () => {
         expect(resolveAutoLocale('es')).toBe('es');
@@ -398,9 +364,6 @@ describe('resolveAutoLocale', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// setLocale (client-side)
-// ---------------------------------------------------------------------------
 describe('setLocale (client)', () => {
     beforeEach(() => {
         setEnv(false);
@@ -519,9 +482,6 @@ describe('setLocale (client)', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// normalizeLocale
-// ---------------------------------------------------------------------------
 describe('normalizeLocale', () => {
     beforeEach(() => setSupportedLocales(['en', 'es', 'fr']));
 
@@ -546,9 +506,6 @@ describe('normalizeLocale', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// setLocale (server-side) — should reject
-// ---------------------------------------------------------------------------
 describe('setLocale (server)', () => {
     beforeEach(() => setEnv(true));
 
@@ -557,9 +514,6 @@ describe('setLocale (server)', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// readLocaleCookie
-// ---------------------------------------------------------------------------
 describe('readLocaleCookie', () => {
     it('reads a previously persisted cookie value', async () => {
         Object.defineProperty(document, 'cookie', {
@@ -570,7 +524,6 @@ describe('readLocaleCookie', () => {
         setSupportedLocales(['en', 'es']);
         registerLocale('es', { hi: 'Hola' });
         await setLocale('es');
-        // The previous test wrote the cookie; re-read it.
         const { readLocaleCookie } = await import('../src/shared/i18n');
         expect(readLocaleCookie()).toBe('es');
     });
@@ -596,9 +549,6 @@ describe('readLocaleCookie', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// __hydrateLocale
-// ---------------------------------------------------------------------------
 describe('__hydrateLocale', () => {
     it('sets the current locale and registers a catalog', () => {
         __hydrateLocale('es', { hi: 'Hola' });

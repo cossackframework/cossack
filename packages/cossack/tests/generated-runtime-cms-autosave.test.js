@@ -1,6 +1,3 @@
-// The entry editor's autosave in a browser: a new post keeps its typed content and its focus
-// through the 30-second autosave, an unchanged editor sends nothing, and the stored draft comes
-// back after a reload. Guards against the autosave re-rendering or reloading the editor.
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -46,7 +43,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS autosave', () => {
 
       await page.goto(`${origin}/dashboard/content/posts/new`);
       await ready();
-      // From here on, a load of the main frame is a failure (dialogs push history state, which is not one).
       const navigations = [];
       page.on('load', () => navigations.push('load'));
       page.on('domcontentloaded', () => navigations.push('domcontentloaded'));
@@ -57,14 +53,12 @@ describe.skipIf(!liveRomeDBTests())('generated CMS autosave', () => {
       const surface = page.locator('[data-block-tree-item] .ProseMirror').first();
       await surface.click();
       await page.keyboard.type('Kept while autosaving');
-      // Add a second block from the inserter: it must survive the autosave too.
       await page.locator('#field-content-add-top').click();
       const picker = page.getByRole('dialog', { name: 'Blocks' });
       await picker.getByLabel('Search blocks').fill('heading');
       await picker.getByRole('button', { name: 'Heading', exact: true }).click();
       await browserExpect(picker).toBeHidden();
       await browserExpect(page.getByRole('region', { name: 'Heading 2' })).toBeVisible();
-      // A new block opens its panel at once; closing it returns to the text.
       const headingPanel = page.getByRole('dialog', { name: 'Heading' });
       await browserExpect(headingPanel).toBeVisible();
       await page.keyboard.press('Escape');
@@ -72,7 +66,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS autosave', () => {
       await surface.click();
       await page.keyboard.press('End');
 
-      // The first tick after a change stores the draft; the editor keeps its text, blocks and focus.
       await page.waitForResponse(response => response.url().includes('/autosave'), { timeout: 45_000 });
       await browserExpect(page.getByText('Draft autosaved at')).toBeVisible();
       expect(autosaves).toEqual([200]);
@@ -84,7 +77,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS autosave', () => {
       await page.keyboard.type(' and after');
       await browserExpect(surface).toContainText('Kept while autosaving and after');
 
-      // Another tick after the last change stores it; one more with nothing changed sends nothing.
       await page.waitForResponse(response => response.url().includes('/autosave'), { timeout: 65_000 }).catch(error => { throw new Error(`${error.message}\n${consoled.join('\n')}`); });
       expect(autosaves).toEqual([200, 200]);
       await page.waitForTimeout(32_000);
@@ -92,7 +84,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS autosave', () => {
       expect(navigations).toEqual([]);
       expect(errors).toEqual([]);
 
-      // A reload (the browser's or the dev server's) keeps unsaved values and puts them straight back.
       await page.keyboard.type(' then reload');
       await page.reload();
       await ready();
@@ -103,7 +94,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS autosave', () => {
       await browserExpect(page.getByRole('region', { name: 'Heading 2' })).toBeVisible();
       expect(errors).toEqual([]);
 
-      // Another tab has no session storage of this one: it is offered the autosave, and restoring brings the text and the added block.
       const other = await context.newPage();
       await other.goto(`${origin}/dashboard/content/posts/new`);
       await other.waitForFunction(() => window.__cossackReady === true);

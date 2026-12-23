@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/**
- * `cossack` CLI — entrypoint.
- *
- * Most commands (generate, delete, routes, add, create, dev, build, ...)
- * are plain filesystem/string work and run directly under node.
- *
- * Database commands load TypeScript through the application's ORM tooling.
- * Studio re-spawns under tsx to import its application/server modules.
- */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -26,7 +17,6 @@ const needsTsx = command === 'studio';
 if (requestsJSON(argv)) {
   runJSONCommand(argv).then(code => { process.exitCode = code; });
 } else if (needsTsx && !process.env[RESPAWN_FLAG]) {
-  // Resolve tsx from this package's own deps so it is found regardless of cwd.
   const requireFromHere = createRequire(import.meta.url);
   let tsxImportUrl;
   try {
@@ -48,7 +38,6 @@ if (requestsJSON(argv)) {
   );
   child.on('exit', (code) => process.exit(code ?? 1));
 } else {
-  // Plain path, or Studio after activating its loader.
   dispatch(argv).then(
     (code) => process.exit(code ?? 0),
     (err) => {

@@ -5,7 +5,6 @@ vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
 vi.stubGlobal('__', (value: string) => value);
 const { listUpTo } = await import('../src/cms/content');
 
-/** A collection of `count` entries whose list, like the repository's, refuses more than 100 a call. */
 function host(count: number, calls: { limit: number; offset: number }[]): CmsHost {
     const list = async ({ limit = 20, offset = 0 }: { limit?: number; offset?: number }) => {
         if (limit > 100) throw new Error('limit must be 1..100.');

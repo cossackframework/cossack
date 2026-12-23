@@ -10,10 +10,6 @@ import {
 import { guard } from '#app/services/rbac';
 import type { MiddlewareHandler } from 'hono';
 
-/**
- * An administrator of the main host who is not a network administrator has the role and not
- * this screen: to the dashboard, like an account without the role.
- */
 const networkAdminOnly: MiddlewareHandler = async (c, next) => {
     const user = c.get('user' as never) as { networkAdmin?: boolean } | undefined;
     return tenantsAvailable && user?.networkAdmin !== true ? c.redirect('/dashboard') : next();
@@ -22,11 +18,6 @@ const networkAdminOnly: MiddlewareHandler = async (c, next) => {
 const text = (max: number) => input.string({ maxLength: max });
 const FIELD = 'h-9 rounded-md border border-input bg-background px-3 text-sm';
 
-/**
- * Tenants: organizations with their own database, members and roles (src/dashboard.config.ts:
- * `tenants`). Network administrators make and archive them here, give them domains
- * and choose their members. A tenant's own Users and Roles screens are on its host.
- */
 @Page({ transport: 'http', middlewares: [guard.requireRole('admin'), networkAdminOnly] })
 export default class TenantsPage extends Cossack {
     @State() tenants: (TenantSummary & { address: string | null })[] = [];
@@ -40,9 +31,7 @@ export default class TenantsPage extends Cossack {
     @State() email = '';
     @State() admins: NetworkAdminSummary[] = [];
     @State() adminEmail = '';
-    /** Whether tenants' hosts answer. */
     @State() running = true;
-    /** Whether signed-in accounts make tenants of their own (Your tenants). */
     @State() registration = false;
 
     head(): HeadValue {
@@ -50,7 +39,6 @@ export default class TenantsPage extends Cossack {
     }
 
     async init() {
-        // The guard answers 404 where tenants are off or the host is a tenant's.
         if (tenantsAvailable && onMainHost()) await this.load();
     }
 
@@ -188,7 +176,7 @@ export default class TenantsPage extends Cossack {
                         ${tenant.address ? html`<a class="ml-2 text-muted-foreground underline" href=${tenant.address}>${tenant.address.replace(/^https?:\/\//, '')}</a>` : html`<span class="ml-2 text-muted-foreground">${tenant.slug}</span>`}
                         <span class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">${tenant.members} ${__('members')}
                             ${tenant.status === 'active' ? null : component(Badge, { variant: 'outline' }, tenant.status === 'archived' ? __('Archived') : tenant.status === 'deleted' ? __('Deleted') : __('Not ready'))}
-                            ${tenant.purgedAt ? html`<span>${__('Purged on')} ${tenant.purgedAt.slice(0, 10)}</span>` : null}</span></span>
+                            ${tenant.purgedAt ? html`<span>${__('Can be restored until')} ${tenant.purgedAt.slice(0, 10)}</span>` : null}</span></span>
                     <span class="flex gap-2">
                         ${component(Button, { size: 'sm', variant: 'outline', '@click': () => this.open(tenant.id) }, this.selected === tenant.id ? __('Close') : __('Manage'))}
                         ${tenant.status === 'creating' || tenant.status === 'deleted' ? null : component(Button, { size: 'sm', variant: 'outline', '@click': () => this.archive(tenant.id, tenant.status === 'active') }, tenant.status === 'active' ? __('Archive') : __('Restore'))}

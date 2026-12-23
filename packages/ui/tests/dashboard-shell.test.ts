@@ -25,7 +25,6 @@ it('frames the screen with the navigation, the account menu and the taskbar, fro
     expect(output).toContain('data-status="comments"');
     expect(text(output)).toContain('Log out');
     expect(output).toContain('data-dashboard-taskbar');
-    // No palette without commands, no theme toggle without its callback.
     expect(output).not.toContain('id="dashboard-commands"');
     expect(output).not.toContain('Switch between light and dark mode');
 });
@@ -51,6 +50,5 @@ it('takes a brand mark in markup and a slot at the top of the sidebar footer', (
     expect(footer).toBeGreaterThan(-1);
     expect(output.indexOf('id="organization-switcher"')).toBeGreaterThan(footer);
     expect(output.indexOf('id="organization-switcher"')).toBeLessThan(output.indexOf('id="dashboard-account-menu"'));
-    // A logo-only mark names the brand for assistive technology.
     expect(renderToString(component(DashboardShell, { ...base, brand: { name: 'Acme', mark: html`<b>A</b>`, logoOnly: true } }, html``))).toContain('role="img" aria-label="Acme"');
 });

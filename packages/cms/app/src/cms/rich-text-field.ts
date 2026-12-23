@@ -1,7 +1,3 @@
-/**
- * The rich text field of the entry editor: a WordPress-style toolbar over a TipTap surface.
- * The editor loads in the browser only; the field stores the document as JSON.
- */
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { DropdownMenu, Icon } from '@cossackframework/ui';
@@ -13,65 +9,43 @@ import { icon } from './icons';
 import { PROSE } from './site-view';
 
 export type RichTextFieldProps = {
-    /** The field's element ID; the page reaches the editor by it in `richTextEditors`. */
     id: string;
     label: string;
     value: RichTextDoc | null;
     placeholder?: string;
-    /** Block types that can be embedded. */
     blocks: BlockInserterProps['blocks'];
     onChange(doc: RichTextDoc): void;
-    /** Open the media library to insert an image or file. */
     onMedia(): void;
-    /** Insert a new block of this type, then edit it. */
     onInsertBlock(type: string): void;
     onEditBlock(block: EmbeddedBlock): void;
-    /** Open the patterns, to insert one. */
     onPatterns?(): void;
-    /** Titles of synced patterns by ID, shown on their blocks. */
     patternTitles?: Record<string, string>;
-    /** Entry fields the text may show (`{{ $.price }}`); a toolbar menu inserts one at the cursor. */
     bindings?: readonly BindingChoice[];
-    /** Edit the document together in the entry's room: it comes from there, and every change goes through it. */
     collab?: RichTextCollabProps;
-    /** Notes on passages of this document: drawn as underlines, following the text as it changes. */
     notes?: RichTextNotesProps;
-    /** Start a note: on the selected passage with its words, or without a range when nothing is selected. A toolbar button offers it. */
     onNote?(range: NoteRange | null, quote: string): void;
 };
 
 export interface RichTextNotesProps {
-    /** The notes on this document, with their last known ranges and the words they quote. */
     marks: readonly NoteMarkInput[];
-    /** The note open in the rail, drawn stronger. */
     active: string | null;
-    /** A noted passage was clicked. */
     onClick(id: string): void;
-    /** Where the notes sit now, after they were placed or the text moved; notes missing here could not be placed. */
     onMoved(marks: readonly NoteMark[]): void;
 }
 
 export interface RichTextCollabProps {
-    /** The document's path in the room (`richTextPath`). */
     path: string;
-    /** This browser tab's ID in the room. */
     clientID: string;
     transport: CollabTransport;
-    /** The selection moved, for other editors' carets. */
     onSelection(anchor: number, head: number): void;
 }
 
-/** Mounted editors by field ID, for the page's media picker and block forms. */
 export const richTextEditors = new Map<string, RichTextHandle>();
-/** Mounted editors by their document's path in the room, for the room's steps and carets. */
 export const collabEditors = new Map<string, RichTextHandle>();
 
 const SURFACE = `${PROSE} min-h-[22rem] px-4 py-3 focus:outline-none [&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)] [&_img.ProseMirror-selectednode]:ring-2 [&_img.ProseMirror-selectednode]:ring-ring`;
 
-/**
- * A document's identity, for telling the editor's own value from one set from outside: keys sorted, and null attributes left out, since the saved value and the
- * room's copy write the same document differently (the saved one without `textAlign: null`).
- */
+/** Leaves out null attributes, because the saved document omits them and the editor adds them. */
 export function docKey(value: RichTextDoc | null | undefined): string {
     try { return JSON.stringify(canonicalDoc(value ?? null)); } catch { return ''; }
 }
@@ -98,34 +72,21 @@ export class RichTextField extends Cossack {
     @ClientState() private linkOpen = false;
     @ClientState() private linkUrl = '';
     @ClientState() private linkNewTab = false;
-    /** Whether the editor takes part in the room, for the surface's `data-collab`. */
     @ClientState() private shared = false;
-    /** Typing done before the room came up could not go to it: someone else changed the document first. */
+    /** True when typing before the room connected was lost. */
     @ClientState() private lostEarly = false;
     private handle?: RichTextHandle;
     private surface?: HTMLElement;
-    /** The document the editor holds, as JSON: what it last emitted or was given. */
     private held = '';
-    /** The value last compared with `held`: the page renders the same object again on every unrelated keystroke. */
     private heldValue: RichTextDoc | null | undefined;
-    /** When the room's document could not be fetched: the editor runs alone until this time, then tries again. */
     private collabRetryAt = 0;
-    /** The document a lone editor (no room yet) started from, as JSON; what it holds differs once someone typed. */
     private aloneFrom: string | undefined;
-    /** A mount is under way (the editor loads, the room answers): no second one starts meanwhile. */
     private busy = false;
-    /** The notes last placed, as JSON, so unchanged notes are not placed again on every render. */
     private notesPlaced = '';
 
-    /**
-     * A value that changed outside the editor (a restored autosave, the entry as saved, a pattern
-     * put in by the page) replaces the document; the editor's own edits come back as the same
-     * value and leave it alone.
-     */
     @Client()
     updated(changed: Map<string | number | symbol, unknown>) {
         super.updated(changed);
-        // The room came up after the editor mounted: mount again, on the room's document.
         if (this.props.collab && this.handle && !this.handle.collab && this.surface && this.ready && !this.busy && Date.now() >= this.collabRetryAt) {
             const element = this.surface;
             this.surface = undefined;
@@ -133,7 +94,6 @@ export class RichTextField extends Cossack {
             return;
         }
         if (this.handle && this.ready) this.placeNotes();
-        // In a room the document is the room's: it changes through steps alone.
         if (this.props.collab || !this.handle || !this.ready || this.props.value === this.heldValue) return;
         this.heldValue = this.props.value;
         const next = docKey(this.props.value);
@@ -149,13 +109,10 @@ export class RichTextField extends Cossack {
         this.busy = true;
         try {
             const { mountRichText } = await import('./rich-text.client');
-            // A lone editor that is mounted again on the room's document: what was typed before the room came up.
             const early = this.handle && !this.handle.collab && this.aloneFrom !== undefined && this.held !== this.aloneFrom
                 ? { from: this.aloneFrom, doc: this.heldValue ?? null } : null;
             this.handle?.destroy();
             const labels = new Map(this.props.blocks.map(block => [block.name, block.label]));
-            // In a room the document starts as the room holds it, at the room's version; when the room cannot be
-            // reached, the editor runs alone for a while and joins when it comes up.
             const shared = this.props.collab ? await this.sharedDocument(this.props.collab) : null;
             const collab = shared ? this.props.collab : undefined;
             if (this.surface !== element) return;
@@ -180,8 +137,7 @@ export class RichTextField extends Cossack {
             this.notesPlaced = '';
             this.placeNotes();
             if (shared && early) {
-                // Typing done while the editor ran alone goes to the room as steps, unless someone
-                // changed the room's document meanwhile: then the room's stays, and the editor says so.
+                // Send early typing to the room only when nobody changed the room's document.
                 if (docKey(shared.doc) === early.from) {
                     this.handle.setContent(early.doc);
                     this.held = docKey(early.doc);
@@ -191,7 +147,6 @@ export class RichTextField extends Cossack {
                 }
                 this.lostEarly = true;
             }
-            // The page's values follow the room's document.
             if (shared && docKey(shared.doc) !== docKey(this.props.value)) this.props.onChange(shared.doc ?? { type: 'doc', content: [] });
         } catch (error) {
             console.error('[cms] the rich text editor could not load', error);
@@ -199,7 +154,6 @@ export class RichTextField extends Cossack {
         } finally { this.busy = false; }
     }
 
-    /** The room's document, asked for a few times while the connection settles; null when the room stays out of reach. */
     @Client()
     private async sharedDocument(collab: RichTextCollabProps): Promise<{ doc: RichTextDoc | null; version: number } | null> {
         for (let attempt = 0; attempt < 5; attempt++) {
@@ -221,7 +175,6 @@ export class RichTextField extends Cossack {
         this.handle?.run(command);
     }
 
-    /** Put the notes on their passages when they changed since last time. */
     @Client()
     private placeNotes() {
         const notes = this.props.notes;
@@ -232,7 +185,6 @@ export class RichTextField extends Cossack {
         this.handle.setNotes(notes.marks, notes.active);
     }
 
-    /** A note on the selection: its range and words; without a selection, one on the document as a whole. */
     @Client()
     private note() {
         if (!this.handle || !this.props.onNote) return;

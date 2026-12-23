@@ -61,7 +61,6 @@ describe("ORM scopes", () => {
       entities: [],
     });
     try {
-      // Each copy's first scope: counted apart, both would be scope 1 and the outer ORM would stay current.
       main.run(() => tenant.run(() => {
         expect(outerScope.currentORM()).toBe(tenant);
         expect(innerScope.currentORM()).toBe(tenant);
@@ -140,7 +139,6 @@ describe("several ORMs", () => {
         expect(currentORM()).toBe(first);
         await second.run(async () => {
           expect(currentORM()).toBe(second);
-          // Back to the outer ORM in front of the inner one, as account code does inside a tenant's scope.
           await first.run(async () => { expect(currentORM()).toBe(first); });
           expect(currentORM()).toBe(second);
         });

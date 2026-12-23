@@ -1,4 +1,3 @@
-/** Fields a `cossack cms` write sends: `--data` (JSON, @file or @- for stdin) and `--set name=value` pairs, the pairs winning. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -34,7 +33,6 @@ async function readData(value, cwd, stdin) {
   return value;
 }
 
-/** JSON when it parses (numbers, booleans, null, arrays, objects, quoted strings), otherwise the text itself. */
 export function parseValue(text) {
   const trimmed = text.trim();
   if (/^(?:true|false|null|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|".*"|\[.*\]|\{.*\})$/s.test(trimmed)) {

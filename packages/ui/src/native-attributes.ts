@@ -1,5 +1,3 @@
-// Native attribute types live in the renderer, which checks templates against
-// the same map. They are re-exported here for components and the public API.
 export type {
     ControlEvent, NativeEvents, AriaAttributes, GlobalAttributes, ButtonAttributes, AnchorAttributes,
     InputAttributes, CheckControlAttributes, LabelAttributes, FormAttributes, RangeAttributes,
@@ -7,7 +5,5 @@ export type {
     OrderedListAttributes, TableCellAttributes, TableHeadAttributes,
 } from '@cossackframework/renderer/attributes';
 
-// Runtime helpers shared by components live in src/internal. Components import
-// them through this module because `cossack add ui` rewrites this path to
-// "@cossackframework/ui" when it ejects a component into an application.
+// `cossack add ui` rewrites this import path, so components import these helpers from here.
 export { ControlledValue } from './internal/controlled';

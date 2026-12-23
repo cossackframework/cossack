@@ -18,77 +18,50 @@ import {
 } from '@romedb/client';
 import { pendingCursor, preparedRequestId, type PendingCursor, type PendingWrite, type PendingWriteStore } from './pending';
 
-/**
- * A file this process opened with `@romedb/node`, described here so that Workers, which never
- * open files, need neither that package nor its native addon.
- */
 export interface EmbeddedClient extends Client {
     readonly url: string;
     readonly sequenceKnown: boolean;
     exportFile(options?: FileExportOptions): Promise<DatabaseFile>;
 }
 
-/** A service or Cloud connection, or a file this process opened with `@romedb/node`. */
 export type DatabaseClient = RemoteDatabase | EmbeddedClient;
 
-/** One RomeQL statement. `@romedb/node` calls the text `sql`; the binding passes it on as that. */
 export interface Statement { rql: string; params?: { [key: string]: Value } }
 
-/** The RomeDB engine release this package targets. Older engines are refused at preflight. */
 export const REQUIRED_ENGINE_VERSION = '0.2.21';
 
 export interface RomeDBWorkLimits {
-    /** Default budget for each read batch. */
     read: WorkLimits;
-    /** Default budget for each write batch. */
     write: WorkLimits;
 }
 
 export interface RomeDBRetryOptions {
-    /** Attempts for one call, including the first. Default 3. */
     attempts?: number;
-    /** Upper bound for one backpressure delay, and for one wait after a write conflict. Default 2000 ms. */
+    /** Longest wait before a retry, in milliseconds. Default 2000. */
     maxDelayMs?: number;
 }
 
 export interface RomeDBOptions {
     url: string;
-    /** Service or Cloud credential. Not needed when `connect` opens the database. */
     token?: string;
-    /**
-     * Opens the database instead of the service client built from `url` and `token`, for
-     * example `connectNode` from `@cossackframework/romedb/node` for files. Called again after a
-     * failed open.
-     */
+    /** Opens the database, for example with `connectNode` from `@cossackframework/romedb/node`. */
     connect?: () => Promise<DatabaseClient>;
-    /** Writes are saved here before dispatch. Use a durable store in production. */
+    /** Writes are saved here before they are sent. Use a durable store in production. */
     pending: PendingWriteStore;
-    /** Explicit default budgets. A call may lower or raise them within the service ceilings. */
     workLimits?: Partial<RomeDBWorkLimits>;
-    /** Oldest acceptable engine release. Default {@link REQUIRED_ENGINE_VERSION}. */
     engineVersion?: string;
     timeoutMs?: number;
     retry?: RomeDBRetryOptions;
     fetch?: typeof globalThis.fetch;
     now?: () => number;
-    /** Waits between retries; injectable for tests. */
     sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
-    /** Reconcilers by pending write kind, used when a write left the 64-request receipt window. */
+    /** Decide what happened to an old write, by its `kind`. */
     reconcilers?: { [kind: string]: Reconciler };
-    /**
-     * The signal of the request a call is made for, used when the call passes no `signal` of its
-     * own. When it aborts, the request's calls end and give their places back. On Workers a call
-     * whose request ends first never settles and keeps its place for good, so pass a signal that
-     * aborts when the visitor leaves or the request fails, such as the CMS's (see the package
-     * README, "Requests that end early").
-     */
+    /** Signal of the current request. On Workers, pass one, because calls of an ended request never settle. */
     requestSignal?: () => AbortSignal | undefined;
 }
 
-/**
- * Decide whether an unconfirmed write committed, from current data.
- * Return `committed` or `absent`; anything else keeps the write pending.
- */
+/** Return `committed` or `absent`. Any other result keeps the write pending. */
 export type Reconciler = (write: PendingWrite, db: RomeDB) => Promise<'committed' | 'absent' | 'unknown'>;
 
 export interface ReadCallOptions extends RequestOptions {
@@ -97,18 +70,11 @@ export interface ReadCallOptions extends RequestOptions {
 }
 
 export interface WriteCallOptions extends ReadCallOptions {
-    /** Allocated by the caller before dispatch; doubles as the operation ID. */
     requestId?: string;
     ifSequence?: number;
-    /** Reconciliation label stored with the pending write. */
     kind?: string;
-    /**
-     * Re-run a batch the engine rolled back for a concurrent write to the same rows
-     * (`RDB_WRITE_CONFLICT`), up to this many times, as a new request. Use only when
-     * re-evaluating the statements against newer data is correct. Default 0. Before each run
-     * it waits about as long as the failed attempt took, then twice as long each time, up to
-     * `retry.maxDelayMs`.
-     */
+    /** How often to run a batch again after a write conflict. Default 0.
+Use it only when the statements are also correct on newer data. */
     retryConflicts?: number;
 }
 
@@ -117,11 +83,9 @@ export interface RecoveryReport {
     rolledBack: string[];
     reconciled: string[];
     pending: string[];
-    /** Saved writes the store could not read (torn, or wrong permissions, owner or mode): kept for an operator. */
     unreadable: string[];
 }
 
-/** The engine is older than this package requires, or did not report its release. */
 export class EngineVersionError extends Error {
     readonly engineVersion: string | undefined;
     readonly required: string;
@@ -135,17 +99,14 @@ export class EngineVersionError extends Error {
     }
 }
 
-/** Statements one request carries, locally and on Cloud. */
 export const MAX_STATEMENTS = 32;
-/** Request JSON an engine that reports no limits accepts; Cloud accepts `CLOUD_REQUEST_BYTES`. `maxRequestBytes()` gives a database's own. */
+/** 64 KiB. Used when the engine reports no limit. */
 export const LOCAL_REQUEST_BYTES = 65_536;
 export const CLOUD_REQUEST_BYTES = 1_048_576;
-/** Result JSON one request may return in all from an engine that reports no limits. `maxResultBytes()` gives a database's own. */
+/** 256 KiB. Used when the engine reports no limit. */
 export const RESULT_BYTES = 262_144;
-/** Rows one statement may return. */
 export const MAX_ROWS = 1_000;
 
-/** A request over the database's size or statement limit. Nothing was sent. */
 export class RequestTooLargeError extends Error {
     readonly cause: unknown;
     constructor(cause: unknown) {
@@ -155,18 +116,16 @@ export class RequestTooLargeError extends Error {
     }
 }
 
-/** About how many bytes these statements take in a request, as the client encodes them. */
 export function statementBytes(statements: readonly Statement[]): number {
     const encoded = statements.map(statement => ({ sql: statement.rql, ...(statement.params ? { params: Object.fromEntries(Object.entries(statement.params).map(([key, value]) => [key, encodeValue(value)])) } : {}) }));
     return new TextEncoder().encode(JSON.stringify(encoded)).length;
 }
 
-/** The client's refusal of a request over the size or statement limit, before sending it. */
 function tooLarge(error: unknown): error is RangeError {
     return error instanceof RangeError && /request exceeds|1\.\.32 statements/.test(error.message);
 }
 
-/** A write was dispatched but its outcome is unknown. It stays saved for exact recovery. */
+/** The write was sent, but its result is unknown. It stays saved, and `recover()` finds the result. */
 export class UncertainWriteError extends Error {
     readonly requestId: string;
     readonly request: PreparedWrite;
@@ -180,16 +139,10 @@ export class UncertainWriteError extends Error {
     }
 }
 
-/**
- * The client refused a call for lack of places: it allows 32 calls (and 2 MiB of request
- * bodies) in flight. Nothing was sent, and it passes once earlier calls end, so it says
- * nothing about the call's size. The binding waits and tries again before it gives up.
- */
 export function isClientFull(error: unknown): boolean {
     return error instanceof ClientError && error.code === 'RDB_LIMIT' && (error.limit === 'client-requests' || error.limit === 'client-bytes');
 }
 
-/** The first wait after a write conflict is at least this long, whatever the attempt took. */
 const CONFLICT_WAIT_MS = 20;
 
 const DEFAULT_LIMITS: RomeDBWorkLimits = {
@@ -197,14 +150,6 @@ const DEFAULT_LIMITS: RomeDBWorkLimits = {
     write: { rowsRead: 50_000, rowMutations: 1_000, vmSteps: 2_000_000 },
 };
 
-/**
- * One database binding per isolate or process. Calls are request-scoped through their
- * options: pass the request's AbortSignal (or `requestSignal`) and explicit budgets.
- *
- * A client that refuses a call for lack of places is backpressure: the call waits and tries
- * again, like a 503. The client gives back the place of a call past its deadline itself, so a
- * call that never settles (on Workers, one whose request ended first) holds its place no longer.
- */
 export class RomeDB {
     readonly url: string;
     readonly pending: PendingWriteStore;
@@ -232,25 +177,18 @@ export class RomeDB {
         this.#now = options.now ?? Date.now;
     }
 
-    /**
-     * The most request JSON this database accepts, as it reports it: 8 MiB on a local service
-     * or a file since RomeDB 0.2.23, 1 MiB on Cloud. An engine that reports none takes 64 KiB.
-     */
     async maxRequestBytes(): Promise<number> {
         return (await this.#connection()).limits.maxRequestBytes;
     }
 
-    /** The most result JSON one request may return, all statements together, as the database reports it: 8 MiB since RomeDB 0.2.23, 256 KiB from an engine that reports none. */
     async maxResultBytes(): Promise<number> {
         return (await this.#connection()).limits.maxResultBytes;
     }
 
-    /** Highest publication sequence this binding has confirmed. */
     async sequence(): Promise<number> {
         return (await this.#connection()).sequence;
     }
 
-    /** Read database details and refuse an older or missing engine release. Memoized on success. */
     preflight(options: RequestOptions = {}): Promise<DatabaseInfo> {
         this.#preflight ??= this.#connection().then(async client => {
             const info = await client.info(options);
@@ -261,7 +199,6 @@ export class RomeDB {
         return this.#preflight;
     }
 
-    /** Fresh snapshot read with bounded backpressure retries. Reads are always safe to retry. */
     async read(statements: Statement[], options: ReadCallOptions = {}): Promise<BatchResult> {
         const scoped = this.#scoped(options);
         const call = { ...scoped, workLimits: scoped.workLimits ?? this.#limits.read };
@@ -278,10 +215,7 @@ export class RomeDB {
         }
     }
 
-    /**
-     * One atomic batch. The exact request is saved before dispatch; an unknown outcome is
-     * recovered with the same request ID and body, never with a replacement write.
-     */
+    /** Runs one atomic batch. It saves the batch first, so an unknown result can be recovered. */
     async write(statements: Statement[], options: WriteCallOptions = {}): Promise<BatchResult> {
         const call = this.#scoped(options);
         const retries = call.retryConflicts ?? 0;
@@ -291,7 +225,6 @@ export class RomeDB {
             const client = await this.#connection();
             const started = this.#now();
             try {
-                // A batch refused for lack of places was never sent: it keeps its request ID.
                 return await this.#writeOnce(client, statements, conflicts === 0 ? call : { ...call, requestId: undefined });
             } catch (error) {
                 if (isClientFull(error)) {
@@ -306,14 +239,6 @@ export class RomeDB {
         }
     }
 
-    /**
-     * How long a batch waits before it runs again after a conflict. The other write keeps the
-     * rows until its commit, and a commit on this database takes about as long as the attempt
-     * that just failed, so the first wait is about that long. Each later wait is twice the one
-     * before, so writers to one row spread out instead of meeting again; a shorter wait meets
-     * the same commit, and the service answers each conflict with a commit of its own (the
-     * failed request's receipt), which holds back the write that would have ended the wait.
-     */
     #conflictDelay(conflicts: number, attemptMs: number): number {
         const span = Math.min(this.#maxDelay, Math.max(CONFLICT_WAIT_MS, attemptMs) * 2 ** (conflicts - 1));
         return Math.ceil(span / 2 + Math.random() * span / 2);
@@ -353,23 +278,17 @@ export class RomeDB {
         throw new UncertainWriteError(request, lastError);
     }
 
-    /**
-     * Drop a saved write whose outcome is known. A failed delete never changes that outcome: the
-     * write stays saved and a later `recoverPending` confirms or rolls it back again.
-     */
     async #forget(id: string): Promise<void> {
         await this.pending.delete(id).catch(() => {});
     }
 
-    /** Recover one saved write by its request ID. */
     async recover(id: string, options: RequestOptions = {}): Promise<'confirmed' | 'rolled-back' | 'reconciled' | 'pending' | 'missing'> {
         const write = await this.pending.get(id);
         if (!write) return 'missing';
         const client = await this.#connection();
         if (client.databaseId === undefined) await this.preflight(options);
         if (write.request.url !== client.url) return 'pending';
-        // An embedded file gets a new identity each time it opens, and a restored database a new
-        // one too: no receipt can confirm a write from an earlier identity, so reconcile it.
+        // A reopened file or a restored database has a new id, so no receipt can confirm this write.
         if (write.request.databaseId === client.databaseId) {
             try {
                 await client.recover(write.request, options);
@@ -393,19 +312,13 @@ export class RomeDB {
         return 'pending';
     }
 
-    /**
-     * Recover saved writes, oldest first. Run from a scheduled path. `limit` bounds the recovery
-     * attempts; writes nothing here can resolve (another URL, or an earlier database identity
-     * with no reconciler for their kind) are passed over without counting, so they cannot hold
-     * back newer writes, and stay saved for an operator. At most `limit * 20` writes are read.
-     */
+    /** Recovers saved writes, oldest first. Run it on a schedule. */
     async recoverPending(options: RequestOptions & { limit?: number } = {}): Promise<RecoveryReport> {
         const report: RecoveryReport = { confirmed: [], rolledBack: [], reconciled: [], pending: [], unreadable: [] };
         const limit = Math.max(1, options.limit ?? 100);
         let attempts = 0;
         let scanned = 0;
         let after: PendingCursor | undefined;
-        // Each list reports what it could not read; a write set aside on one page is gone from the next.
         const unreadable = new Set<string>();
         while (attempts < limit && scanned < limit * 20) {
             const page = await this.pending.list({ limit, ...(after ? { after } : {}) });
@@ -433,7 +346,6 @@ export class RomeDB {
         return report;
     }
 
-    /** Whether `recover` could only answer `pending` for this write, without asking the database. */
     async #unresolvable(write: PendingWrite, options: RequestOptions): Promise<boolean> {
         const client = await this.#connection();
         if (client.databaseId === undefined) await this.preflight(options);
@@ -442,19 +354,13 @@ export class RomeDB {
         return write.kind === undefined || !this.#options.reconcilers?.[write.kind];
     }
 
-    /**
-     * The database as a `.romedb` file: one snapshot, while reads and writes continue, on every
-     * form of RomeDB. It is the whole database, sessions and credentials included, unless
-     * `emptyTables` names tables to leave out: their rows reach no part of the file, and the file
-     * is then a new database. Read `body` to the end or cancel it.
-     */
+    /** Exports the database as a `.romedb` file, with sessions and credentials.
+Use `emptyTables` to leave out rows. Read `body` to the end or cancel it. */
     async exportFile(options: FileExportOptions = {}): Promise<DatabaseFile> {
-        // Older engines cannot leave tables out, and Cloud connections have not checked yet.
         await this.preflight(options.signal ? { signal: options.signal } : {});
         return (await this.#connection()).exportFile(options);
     }
 
-    /** Cloud only: start the database runtime. Request paths never warm; call this from a scheduled path. */
     async warm(options: RequestOptions = {}): Promise<WarmResult | undefined> {
         const client = await this.#connection();
         return cloud(client) ? client.warm(options) : undefined;
@@ -467,7 +373,6 @@ export class RomeDB {
         if (client) await (await client.catch(() => undefined))?.close();
     }
 
-    /** Wait before a call tries again; a signal that aborts meanwhile ends the call, unsent. */
     async #wait(ms: number, signal: AbortSignal | undefined): Promise<void> {
         try { await this.#sleep(ms, signal); }
         catch (cause) {
@@ -476,7 +381,6 @@ export class RomeDB {
         }
     }
 
-    /** The call's own signal, or else the request's. */
     #scoped<T extends RequestOptions>(options: T): T {
         if (options.signal !== undefined) return options;
         const signal = this.#options.requestSignal?.();
@@ -486,7 +390,6 @@ export class RomeDB {
     #connection(): Promise<DatabaseClient> {
         if (!this.#client) {
             const { url, token, timeoutMs, fetch } = this.#options;
-            // Request scopes never warm; Cloud URLs defer details until a write needs a sequence.
             const open = this.#options.connect ?? (() => connect({
                 url, token: token ?? '', warm: false,
                 ...(timeoutMs === undefined ? {} : { timeoutMs }),
@@ -494,7 +397,6 @@ export class RomeDB {
             }));
             const opening: Promise<DatabaseClient> = open().then(async client => {
                 if (!cloud(client)) {
-                    // Files and local services answer details at once; check the engine right away.
                     try {
                         const info = await client.info();
                         checkEngine(info.engineVersion, this.#required);
@@ -512,7 +414,6 @@ export class RomeDB {
     #retryDelay(error: unknown, attempt: number, signal: AbortSignal | undefined, writing = false): number | undefined {
         if (attempt >= this.#attempts || signal?.aborted || !(error instanceof ClientError)) return undefined;
         if (error.code === 'RDB_CANCELLED' || error.code === 'RDB_AUTH' || error.code === 'RDB_FORBIDDEN' || error.code === 'RDB_CLOSED') return undefined;
-        // The client's own places are full: wait for calls of other requests to settle.
         if (isClientFull(error)) return Math.min(this.#maxDelay, 25 * 2 ** attempt) + Math.floor(Math.random() * 50);
         const backpressure = error.status === 503 || error.status === 429;
         if (!backpressure && !(writing && error.outcome === 'unknown') && !(error.outcome === 'read-failed' && (error.code === 'RDB_TRANSPORT' || error.status === undefined))) return undefined;
@@ -530,7 +431,6 @@ export function createRomeDB(options: RomeDBOptions): RomeDB {
     return new RomeDB(options);
 }
 
-/** Compare dotted numeric releases such as `0.2.9`. */
 export function compareVersions(a: string, b: string): number {
     const pa = a.split('-')[0]!.split('.').map(Number);
     const pb = b.split('-')[0]!.split('.').map(Number);

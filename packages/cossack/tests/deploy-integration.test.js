@@ -20,15 +20,11 @@ afterEach(async () => {
   if (parent) await fs.rm(parent, { recursive: true, force: true });
 });
 
-// This includes a generated build and a large schema/policy matrix with real D1
-// audit reads. Its overall budget is separate from the 500 ms abort fixture.
 it('builds a generated staging app and validates deployment without uploading', async () => {
   vi.stubEnv('VITEST', '');
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('WRANGLER_SEND_METRICS', 'false');
   parent = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-deploy-integration-'));
-  // Keep Vite's temporary config module inside this fixture so package imports
-  // resolve from this project, using the installed workspace dependencies.
   const projectDir = await scaffoldLinkedApp(parent, { adapter: 'cloudflare', packages: ['framework', 'core', 'renderer', 'auth', 'database', 'ui', 'scaffold'] });
   await fs.mkdir(path.join(projectDir, 'src/services'), { recursive: true });
   await fs.writeFile(path.join(projectDir, 'src/services/RenderCounter.ts'), `
@@ -286,21 +282,13 @@ it('builds a generated staging app and validates deployment without uploading', 
   await writeWorkerOptimisticSocket(projectDir);
   await writeWorkerOptimisticSse(projectDir);
   await writeWorkerOptimisticStreams(projectDir);
-  // The generated app already binds COSSACK_OBJECT to AppDurableObject; point
-  // that binding and its migration at the fixture's subclass instead of adding
-  // a second binding or migration for the same name.
   await useAppDurableObject(projectDir, 'SocketRecoveryObject');
   const configPath = path.join(projectDir, 'wrangler.jsonc');
   const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
   config.env = { staging: {
     vars: { APP_URL: 'https://staging.example.test', APP_LOCALE: 'en' }, secrets: config.secrets,
-    // Synthetic ID for local dry-run validation only; no remote resource exists
-    // and this test does not upload or check account access.
     d1_databases: [{ binding: 'DB', database_name: 'stream-test-database',
       database_id: '12345678-1234-1234-1234-123456789012' }],
-    // Cloudflare environments do not inherit bindings; both Durable Objects
-    // must be re-declared for staging, with the same classes as the top level,
-    // or the built Worker loses them and `cossack deploy` refuses the config.
     durable_objects: { bindings: config.durable_objects.bindings },
   } };
   await fs.writeFile(configPath, JSON.stringify(config));
@@ -311,8 +299,6 @@ it('builds a generated staging app and validates deployment without uploading', 
   });
   const result = JSON.parse(log.mock.calls[0][0]);
   if (result.data?.steps?.some(step => step.name === 'build' && step.exitCode !== 0)) {
-    // Retain the machine-output assertion, but surface compiler diagnostics
-    // when authoring a generated fixture fails its real Vite build.
     const { execFile } = await import('node:child_process');
     const { promisify } = await import('node:util');
     try {
@@ -331,9 +317,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   expect(artifact.vars.APP_URL).toBe('https://staging.example.test');
   expect(artifact.vars).not.toHaveProperty('APP_SECRET');
   expect(await fs.readFile(path.join(projectDir, 'worker-configuration.d.ts'), 'utf8')).toContain('APP_SECRET');
-  // The generated pattern survives the Cloudflare Vite plugin's artifact copy.
   expect(artifact.assets.run_worker_first).toEqual(['/*', '!/assets/*']);
-  // A static page answers at its route, without a redirect to a trailing slash.
   expect(artifact.assets.html_handling).toBe('drop-trailing-slash');
   const staticHome = await fs.readFile(path.join(projectDir, 'dist/client/index.html'), 'utf8');
   const clientScripts=await fs.readdir(path.join(projectDir,'dist/client/assets'));
@@ -353,8 +337,6 @@ it('builds a generated staging app and validates deployment without uploading', 
   expect(readHydration(staticHome)._layout_stack[0].state.services).toEqual({
     '0': { count: 1, target: 'https://staging.example.test/' },
   });
-  // Run the actual generated, built Worker with its asset routing under
-  // workerd. No remote bindings, account calls, or uploads are involved.
   const server = createTestHarness({ root: projectDir, workers: [{ configPath: result.data.artifact }] });
   try {
     const { url: serverUrl } = await server.listen();
@@ -362,8 +344,6 @@ it('builds a generated staging app and validates deployment without uploading', 
     expect(home.status).toBe(200);
     expect(await home.text()).toContain('Welcome to Cossack');
     expect(home.headers.get('x-worker-pipeline')).toBe('ran');
-    // The same published layout service must work in real SSR as well as the
-    // Node build renderer; separate requests cannot inherit service mutations.
     for (let request = 0; request < 2; request++) {
       const live = await server.fetch('/live');
       expect(live.status).toBe(200);
@@ -393,22 +373,23 @@ it('builds a generated staging app and validates deployment without uploading', 
     const failedFrames = [];
     for await (const frame of readRpcStream(failedAction)) failedFrames.push(frame);
     expect(failedFrames.at(-1)).toMatchObject({ type: 'error', code: 'COSSACK_RPC_CLIENT_ERROR', message: 'Prompt is required' });
-    // Exercise cancellation through the real HTTP listener, including a
-    // generator awaiting request-local I/O when the browser disconnects.
     const slow = await fetch(new URL('/crpc', serverUrl), {
       method: 'POST', headers: { origin: serverUrl.origin, 'Content-Type': 'application/json' },
       body: JSON.stringify({ componentRouteId: streamState.componentRouteId, scopeKey: streamState.scopeKey, action: 'slow', payload: [] }),
     });
     expect(slow.status).toBe(200);
     const slowReader = slow.body.getReader();
-    expect(new TextDecoder().decode((await slowReader.read()).value)).toContain('started');
+    const slowDecoder = new TextDecoder();
+    let slowText = '';
+    while (!slowText.includes('started')) {
+      const { value, done } = await slowReader.read();
+      expect(done, slowText).toBe(false);
+      slowText += slowDecoder.decode(value, { stream: true });
+    }
     await slowReader.cancel();
     await vi.waitFor(async () => {
       expect((await (await invoke('status')).json())._cossack_return).toEqual({ runs: 2, closed: 2 });
     }, { timeout: 2000, interval: 50 });
-    // The distributed SSE coordinator now backs every `transport: 'sse'` page.
-    // Shared scope state survives across separate HTTP requests and workers;
-    // SSR renders the authoritative snapshot instead of resetting it.
     const sharedPage = await server.fetch('/shared');
     const sharedState = readHydration(await sharedPage.text());
     expect(sharedPage.status).toBe(200);
@@ -419,15 +400,10 @@ it('builds a generated staging app and validates deployment without uploading', 
         action, payload: [], ...(state === undefined ? {} : { state }) }),
     });
     expect((await (await sharedInvoke('increment')).json())._cossack_return).toBe(1);
-    // A stale browser snapshot (count: 0) cannot overwrite the authoritative
-    // scope state (count: 1): the mutation continues from the coordinator.
     expect((await (await sharedInvoke('increment', { count: 0 })).json())._cossack_return).toBe(2);
-    // Redirects through the coordinator still return the JSON contract, with the method's value.
     expect(await (await sharedInvoke('goHome')).json()).toEqual({ _cossack_redirect: '/shared', _cossack_return: 'redirected' });
     const reRendered = await server.fetch('/shared');
     expect(readHydration(await reRendered.text()).public).toEqual({ count: 3 });
-    // Subscriptions receive bounded incremental events with cursor ids, and
-    // EventSource-style reconnects resume from Last-Event-ID.
     const subscribe = async (headers = {}) => {
       const stream = await fetch(new URL(`/sse/${sharedState.componentRouteId}?scopeKey=${encodeURIComponent(sharedState.scopeKey)}`, serverUrl), { headers });
       expect(stream.status).toBe(200);
@@ -442,8 +418,6 @@ it('builds a generated staging app and validates deployment without uploading', 
       }
       return parsed;
     };
-    // Lossless SSE reader: chunks may split events, and a timed-out poll must
-    // never orphan an in-flight read (its chunk would be dropped).
     const sseReader = reader => {
       const decoder = new TextDecoder();
       let text = '';
@@ -478,22 +452,17 @@ it('builds a generated staging app and validates deployment without uploading', 
     expect((await (await sharedInvoke('increment')).json())._cossack_return).toBe(4);
     const update = await readUntil(isCount(4));
     expect(update.id).toBeGreaterThan(initial.id);
-    // Component broadcasts fan out to every subscriber through the coordinator.
     expect((await (await sharedInvoke('ping')).json())._cossack_return).toBe('sent');
     const broadcast = await readUntil(parsed => parsed.event === 'event'
       && JSON.parse(parsed.data).eventName === 'shared:ping');
     expect(JSON.parse(broadcast.data)).toEqual({ eventName: 'shared:ping', payload: [4] });
     await reader.cancel();
-    // Reconnect from the last delivered cursor: fresh snapshot, no replay of
-    // events the client already observed.
     reader = await subscribe({ 'Last-Event-ID': String(update.id) });
     readUntil = sseReader(reader);
     const resumed = await readUntil(isCount(4));
     expect(resumed.id).toBeGreaterThanOrEqual(update.id);
     expect(JSON.parse(resumed.data)).toMatchObject({ count: 4 });
     await reader.cancel();
-    // Credentials authentication through the built artifact: D1-backed
-    // sessions, protected routes, and authenticated SSE scope isolation.
     const login = (email, password) => server.fetch('/api/auth/login', {
       method: 'POST', headers: { origin: serverUrl.origin, 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -510,10 +479,7 @@ it('builds a generated staging app and validates deployment without uploading', 
     expect((await server.fetch('/me', { redirect: 'manual' })).status).toBe(401);
     const me = await server.fetch('/me', { headers: { cookie } });
     expect(me.status).toBe(200);
-    // SSR interleaves hydration markers inside the text node; assert the value.
     expect(await me.text()).toContain('ada@example.test');
-    // The authenticated request joins its own SSE coordinator scope: state is
-    // isolated from the anonymous scope used above.
     const authedShared = await server.fetch('/shared', { headers: { cookie } });
     const authedState = readHydration(await authedShared.text());
     expect(authedState.scopeKey).toBe('user:u1');
@@ -525,8 +491,6 @@ it('builds a generated staging app and validates deployment without uploading', 
     expect((await (await authedInvoke('increment')).json())._cossack_return).toBe(1);
     const anonymousShared = await server.fetch('/shared');
     expect(readHydration(await anonymousShared.text()).public).toEqual({ count: 4 });
-    // Migrations apply through the built artifact: the migration system runs
-    // against the bound D1, records bookkeeping, and the schema serves data.
     const migrate = await server.fetch('/api/db/migrate', {
       method: 'POST', headers: { origin: serverUrl.origin, 'Content-Type': 'application/json' },
     });
@@ -536,7 +500,6 @@ it('builds a generated staging app and validates deployment without uploading', 
     expect(migrated.history).toEqual(['0001_create_notes']);
     const notes = await server.fetch('/api/db/migrate');
     expect(await notes.json()).toEqual({ count: 1 });
-    // Re-running applies nothing twice.
     const rerun = await (await server.fetch('/api/db/migrate', {
       method: 'POST', headers: { origin: serverUrl.origin, 'Content-Type': 'application/json' },
     })).json();
@@ -558,7 +521,6 @@ it('builds a generated staging app and validates deployment without uploading', 
     }
     const authorized = await server.fetch('/private/', { headers: { 'x-role': 'admin', 'x-group-access': 'yes' } });
     expect(authorized.status).toBe(200);
-    // The route's own address answers with the page: only the trailing slash redirects.
     const allowed = { 'x-role': 'admin', 'x-group-access': 'yes' };
     expect((await server.fetch('/private', { redirect: 'manual', headers: allowed })).status).toBe(200);
     const slash = await server.fetch('/private/', { redirect: 'manual', headers: allowed });
@@ -568,9 +530,6 @@ it('builds a generated staging app and validates deployment without uploading', 
     expect(authorized.headers.get('x-worker-pipeline')).toBe('ran');
     expect(authorized.headers.get('x-page-policy')).toBe('ran');
     expect(authorized.headers.get('x-layout-policy')).toBe('ran');
-    // Hashed build output matches `!/assets/*`: Cloudflare serves it without
-    // invoking the Worker, so global middleware does not run, and applies the
-    // immutable caching rule from public/_headers.
     const clientManifest = JSON.parse(await fs.readFile(path.join(projectDir, 'dist/client/.vite/manifest.json'), 'utf8'));
     const clientFile = clientManifest['src/client/entry-client.ts'].file;
     expect(clientFile).toMatch(/^assets\/entry-client\.[\w-]{8,}\.js$/);
@@ -583,8 +542,6 @@ it('builds a generated staging app and validates deployment without uploading', 
       if (method === 'GET') expect((await client.text()).length).toBeGreaterThan(0);
       else expect(await client.text()).toBe('');
     }
-    // A missing file under the pattern stays with static assets: Cloudflare
-    // returns its plain 404 and does not fall back to the Worker.
     const missingClient = await server.fetch('/assets/missing.00000000.js');
     expect(missingClient.status).toBe(404);
     expect(missingClient.headers.get('x-worker-pipeline')).toBeNull();

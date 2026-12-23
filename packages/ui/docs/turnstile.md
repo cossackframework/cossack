@@ -1,6 +1,6 @@
 # Turnstile
 
-Use `Turnstile` from `@cossackframework/ui` inside your form:
+`Turnstile` shows the Cloudflare bot check inside your form:
 
 ```ts
 html`<${Turnstile}
@@ -12,16 +12,32 @@ html`<${Turnstile}
 />`
 ```
 
-Only the site key is public. Never pass a secret key to a component. A client success event supplies a token, not authorization. Verify the token on the server. Make sure that the hostname and action match the expected values. Reject the request before changing data. A forged client callback must grant nothing.
+The browser result proves nothing. [Verify the token on the server](../../auth/docs/turnstile.md)
+before you change data. Never pass the secret key to a component, and never log tokens.
 
-The component owns an empty hidden `cf-turnstile-response` field for native form transport. `responseFieldName` changes its name. RPC forms must copy `onTokenChange` into their controller. This callback receives an empty string on reset, expiry, error, and disposal. Never log tokens. `onSuccess(token)`, `onExpired()`, and `onError(error)` supply separate events. Errors contain a bounded `code`. A six-digit provider identifier can appear as `providerCode`. SDK exception messages and token values never appear in the error UI.
+A native form sends the token in the hidden field `cf-turnstile-response`. For an
+RPC form, copy the value of `onTokenChange` into the form.
 
-Increment `resetKey` after each submitted verification attempt to allow another submission. Cloudflare tokens expire after five minutes and are single-use. The public `reset()` method removes and recreates the widget. It invalidates callbacks from the previous challenge. Failure and expiry expose a keyboard-accessible retry button and a live status message. `label` changes the group label. Give each instance a unique `id`. Optional `theme` accepts `auto`, `light`, or `dark`. `size` accepts `normal`, `compact`, or `flexible`. `language` is passed to Cloudflare. `action` accepts 1–32 letters, digits, underscores, or hyphens.
+| Prop | Description |
+| --- | --- |
+| `id` | Required, unique on the page |
+| `siteKey` | Required, public |
+| `action` | 1 to 32 letters, digits, `_` or `-`. The server must expect the same value. |
+| `resetKey` | Change it after each submission, because a token works once |
+| `onTokenChange(token)` | Receives an empty string on reset, expiry and error |
+| `onSuccess(token)`, `onExpired()`, `onError(error)` | `error.code` is a fixed code. `providerCode` is Cloudflare's number, if there is one. |
+| `responseFieldName` | Name of the hidden field |
+| `label` | Name of the group for screen readers, `Bot protection` by default |
+| `theme` | `auto`, `light` or `dark` |
+| `size` | `normal`, `compact` or `flexible` |
+| `language` | Cloudflare language code |
+| `loadClient` | Replaces the Cloudflare script in tests |
 
-SSR emits inert markup and the empty response field. The default browser loader shares one official explicit-render script per document. A failed script can be retried. Disposing one component cancels its pending load and invalidates callbacks without cancelling another widget's load. Configure CSP using the [official guidance](https://developers.cloudflare.com/turnstile/reference/content-security-policy/).
+`reset()` starts a new check. After an error or expiry, the component shows a retry button.
 
-For deterministic tests, inject `loadClient(document, signal)`. It returns a `TurnstileClient` with `render(container, options): string` and `remove(widgetId): void`. The options provide callbacks and disable the SDK's response field because the component owns it. This provider is not a security boundary. Production uses the default loader.
+If you use a Content Security Policy, follow the
+[Cloudflare guidance](https://developers.cloudflare.com/turnstile/reference/content-security-policy/).
 
-Visible dummy sitekeys: `1x00000000000000000000AA` always passes. `2x00000000000000000000AB` always fails. `3x00000000000000000000FF` forces interaction. They work on localhost. Use corresponding server test secrets: production secrets reject dummy tokens and test secrets reject real tokens. Use dummy keys or a mocked official script for browser automation.
-
-See [widget options](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/widget-configurations/), [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/), and [server verification](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/).
+Test sitekeys work on localhost: `1x00000000000000000000AA` always passes,
+`2x00000000000000000000AB` always fails and `3x00000000000000000000FF` requires a click.
+Use them with the matching [test secrets](../../auth/docs/turnstile.md#tests).

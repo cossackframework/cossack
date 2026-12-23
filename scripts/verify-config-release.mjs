@@ -9,7 +9,6 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { writeConfigReleaseAcceptance, checkConfigReleaseTooling, startConfigReleaseServer,
   checkConfigReleaseAcceptance, CONFIG_RELEASE_MARKERS } from '../packages/cossack/tests/fixtures/config-release-acceptance.js';
 
-/** Fresh native apps use the supplied installed gate's exact published package overrides. */
 export async function verifyConfigRelease(installedProjectDir, { runtimes = ['node'], retain = false } = {}) {
   installedProjectDir = path.resolve(installedProjectDir);
   const scaffoldFile = fileURLToPath((await promisify(execFile)(process.execPath,

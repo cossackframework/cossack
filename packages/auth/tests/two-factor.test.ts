@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { base32Decode, base32Encode, generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, totpCode, totpUri, verifyTotp } from '../src/two-factor';
 
-// RFC 6238 appendix B: the ASCII secret "12345678901234567890" with SHA-1.
 const RFC_SECRET = base32Encode(new TextEncoder().encode('12345678901234567890'));
 
 describe('two-factor codes', () => {
