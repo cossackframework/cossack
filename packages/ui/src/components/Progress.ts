@@ -5,10 +5,13 @@ import type { GlobalAttributes } from '../native-attributes';
 export type ProgressProps = Omit<GlobalAttributes<HTMLDivElement>,
     'role' | 'aria-label' | 'aria-labelledby' | 'aria-valuenow' | 'aria-valuemin' | 'aria-valuemax' | 'aria-valuetext' |
     'tabindex' | 'autofocus' | '?autofocus' | 'contenteditable'> & {
+    /** Accessible name. */
     label: string;
     /** Omit it when the progress is unknown. */
     value?: number | null;
+    /** Default: 100. */
     max?: number;
+    /** Text of the value, such as "3 of 8 files". */
     valueText?: string;
     size?: 'sm' | 'md' | 'lg';
 };

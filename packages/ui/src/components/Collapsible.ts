@@ -5,6 +5,7 @@ import { ControlledValue } from "../native-attributes";
 import { DisclosureController, disclosureStyle, disclosureHidden, disclosureClick, validateDisclosure, restoreDisclosureFocus, type DisclosureProps } from "../internal/disclosure";
 
 export type CollapsibleProps = DisclosureProps & {
+    /** Content of the button. It cannot contain controls. */
     trigger: string | TemplateResult;
 };
 

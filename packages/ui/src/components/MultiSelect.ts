@@ -4,9 +4,12 @@ import type { GlobalAttributes, ControlEvent } from "../native-attributes";
 import { ControlledValue } from "../native-attributes";
 
 export type MultiSelectProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'role' | 'aria-expanded' | 'aria-controls' | 'aria-activedescendant' | 'aria-autocomplete' | 'aria-haspopup' | 'aria-required' | 'aria-invalid' | 'aria-describedby'> & {
+    /** Unique ID of the input. Add a label with `for`, or `aria-label`. */
     id: string;
     options?: readonly string[];
+    /** Controlled values. Update them in `onValueChange`. */
     value?: readonly string[];
+    /** First values when `value` is not set. */
     defaultValue?: readonly string[];
     /** The form sends one field for each value. Read them with FormData.getAll(). */
     name?: string;
@@ -15,13 +18,16 @@ export type MultiSelectProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | '
     readonly?: boolean;
     required?: boolean;
     placeholder?: string;
+    /** Allows values that are not in `options`. Default: true. */
     allowCreate?: boolean;
     /** 0 means no limit. */
     max?: number;
     /** The user cannot remove these values. */
     lockedValues?: readonly string[];
     onValueChange?: (value: string[]) => unknown;
+    /** Checks each new value. Return an error text or null. */
     validate?: (value: string) => string | null;
+    /** Error to show. It blocks the form until you clear it. */
     error?: string;
     'aria-describedby'?: string;
     emptyLabel?: string;

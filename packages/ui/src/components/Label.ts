@@ -3,7 +3,9 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type LabelProps = LabelAttributes & {
+    /** ID of the form control. */
     for?: string;
+    /** Uses the secondary text color. */
     muted?: boolean;
 }
 

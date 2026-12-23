@@ -3,10 +3,15 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type ItemProps = GlobalAttributes<HTMLDivElement> & {
+    /** Content at the start, such as an avatar. */
     media?: unknown;
+    /** Content at the end, such as a badge. */
     trailing?: unknown;
+    /** Adds a bottom border. Default: true. */
     divider?: boolean;
+    /** Adds a hover background. It does not make the item clickable. */
     hoverable?: boolean;
+    /** Uses less vertical padding. */
     compact?: boolean;
 }
 

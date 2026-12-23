@@ -10,8 +10,11 @@ export type BreadcrumbItem = { value: string } &
     ({ href: string; linkProps?: BreadcrumbLinkProps; textProps?: never } |
      { href?: undefined; textProps?: BreadcrumbTextProps; linkProps?: never });
 export type BreadcrumbProps = Omit<GlobalAttributes<HTMLElement>, 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'> & {
+    /** Accessible name. Default: "Breadcrumb". */
     label?: string;
+    /** From the root to the current page. */
     items?: readonly BreadcrumbItem[];
+    /** Text between items. Default: "/". */
     separator?: string;
     listProps?: BreadcrumbListProps;
 };

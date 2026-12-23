@@ -7,6 +7,7 @@ import { AltArrowDownIcon as altArrowDownIcon } from '@cossackframework/solar-ic
 
 export type MenubarTriggerProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'tabindex' | 'disabled' | '?disabled' | 'aria-disabled' | 'aria-label' | 'aria-labelledby' | 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'popovertarget' | 'popovertargetaction'>;
 export type MenubarMenu = {
+    /** Unique in the menubar. */
     value: string;
     label: string;
     disabled?: boolean;

@@ -10,6 +10,7 @@ import { ControlledValue } from '../../native-attributes.js';
 
 export type SettingsValues = Readonly<Record<string, boolean | string>>;
 type RowIdentity = {
+    /** Unique in the panel. Also the default field name. */
     readonly key: string;
     readonly label: string;
     readonly hint?: string;
@@ -28,9 +29,11 @@ export interface SettingsSection {
     readonly rows: readonly SettingsRow[];
 }
 type SharedProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'tabindex'> & {
+    /** Unique on the page. */
     id: string;
     sections: readonly SettingsSection[];
     disabled?: boolean;
+    /** Required with button rows. An action does not submit the form. */
     onAction?: (key: string) => unknown;
 };
 export type SettingsPanelProps = SharedProps & (

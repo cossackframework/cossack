@@ -28,7 +28,9 @@ export type NavigationMenuProps = Omit<GlobalAttributes<HTMLElement>, 'id' | 'ro
     sections?: readonly NavigationMenuSection[];
     disabled?: boolean;
     trigger?: 'hover' | 'click';
+    /** Milliseconds before a section opens on hover. Default: 100. */
     openDelay?: number;
+    /** Milliseconds before a section closes. Default: 150. */
     closeDelay?: number;
 };
 type NavigationEntry = {

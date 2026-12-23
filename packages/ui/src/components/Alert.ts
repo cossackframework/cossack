@@ -11,9 +11,13 @@ import { DangerCircleIcon } from "@cossackframework/solar-icons/danger-circle";
 export type AlertProps = Omit<GlobalAttributes<HTMLDivElement>, 'title' | 'role' | 'aria-live' | 'aria-atomic'> & {
     /** `assertive` for urgent messages, `polite` for status, `off` for static text. */
     announcement?: 'assertive' | 'polite' | 'off';
+    /** Color of the border and background. */
     variant?: "default" | "success" | "warning" | "destructive";
+    /** Adds a stripe on the left edge. */
     accent?: boolean;
+    /** Title above the text. */
     title?: string;
+    /** Solar icon at the start. */
     icon?: IconEntry | null;
 }
 

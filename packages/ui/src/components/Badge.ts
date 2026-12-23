@@ -3,6 +3,7 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type BadgeProps = GlobalAttributes<HTMLSpanElement> & {
+    /** Color. Default: "default" (primary). */
     variant?:
         | "default"
         | "secondary"

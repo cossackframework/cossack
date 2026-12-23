@@ -6,6 +6,7 @@ import { HoverController, validateHover, type HoverSettings } from '../internal/
 export type TooltipProps = Omit<GlobalAttributes<HTMLSpanElement>, 'id'> & HoverSettings & {
     /** Use it in aria-describedby on the trigger. */
     id: string;
+    /** Plain text. It cannot contain controls. */
     label: string;
 };
 @Component()

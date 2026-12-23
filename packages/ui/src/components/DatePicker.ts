@@ -6,6 +6,7 @@ import { parseDate, dateRange, dateLabel } from "../internal/date";
 import { ControlledValue } from "../native-attributes";
 
 export type DatePickerProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'role'> & {
+    /** Unique ID of the input. Add a label with `for`, or `aria-label`. */
     id: string;
     /** yyyy-mm-dd, or empty. */
     value?: string;
@@ -17,7 +18,9 @@ export type DatePickerProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'r
     required?: boolean;
     disabled?: boolean;
     readonly?: boolean;
+    /** Called when the date changes. Empty after a clear. */
     onValueChange?: (iso: string) => unknown;
+    /** Locale of the calendar. The date field uses the browser's locale. */
     locale?: string;
     weekStartsOn?: number;
     today?: string;

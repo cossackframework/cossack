@@ -8,6 +8,7 @@ export type TabsItem = { value: string; icon?: unknown; content?: unknown; disab
 export type TabsListProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'aria-label' | 'aria-labelledby' | 'aria-orientation' | 'tabindex'>;
 export type TabsProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & {
     id: string;
+    /** Accessible name of the tab list. */
     label: string;
     value?: string;
     defaultValue?: string;

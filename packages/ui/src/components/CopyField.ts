@@ -4,13 +4,21 @@ import { Cossack, Component, Client, ClientState, createRef, type RefObject } fr
 import { Button } from "./Button";
 
 export type CopyFieldProps = GlobalAttributes<HTMLDivElement> & {
+    /** Text to copy. */
     value: string;
+    /** Accessible name of the field. */
     label: string;
+    /** Button text. Default: "Copy". */
     copyLabel?: string;
+    /** Button text after a copy. Default: "Copied." */
     copiedLabel?: string;
+    /** Shown when the browser refuses to copy. Default: "Copy it from the box." */
     copyFailedLabel?: string;
+    /** Uses a monospace font. Default: true. */
     mono?: boolean;
+    /** Visible lines. Default: the lines of the value. */
     rows?: number;
+    /** Called after a copy. */
     onCopy?: (value: string) => unknown;
 };
 
@@ -77,11 +85,17 @@ export class CopyField extends Cossack {
 }
 
 export type SecretNoticeProps = Omit<CopyFieldProps, 'label' | 'title'> & {
+    /** Accessible name of the field. */
     label: string;
+    /** Heading above the message. */
     title?: string | TemplateResult;
+    /** Default: "Copy it now. You will not see it again." */
     message?: string | TemplateResult;
+    /** Text under the field. */
     note?: string | TemplateResult;
+    /** Adds a Done button. The caller hides the notice. */
     onDone?: () => unknown;
+    /** Default: "Done". */
     doneLabel?: string;
 };
 

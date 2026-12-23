@@ -2,8 +2,11 @@ import { component, html, type TemplateResult } from '@cossackframework/renderer
 import { Alert } from '../../components/Alert.js';
 
 export interface PageHeaderOptions {
+    /** One line under the title. */
     description?: string;
+    /** Controls on the right, such as a filter. */
     actions?: TemplateResult | null;
+    /** Controls beside the title. */
     titleActions?: TemplateResult | null;
 }
 

@@ -10,11 +10,14 @@ export type FieldControlAttributes = Readonly<{
     'aria-invalid': 'true' | undefined;
 }>;
 export type FieldProps = GlobalAttributes<HTMLDivElement> & {
+    /** Visible label. */
     label: string;
+    /** Unique ID of the control. */
     for: string;
     hint?: string;
     error?: string;
     required?: boolean;
+    /** Renders the control. Spread the attributes on it. */
     control: (attributes: FieldControlAttributes) => unknown;
 };
 

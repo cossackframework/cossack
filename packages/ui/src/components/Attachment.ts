@@ -16,15 +16,21 @@ export type AttachmentThumbnailProps = Omit<GlobalAttributes<HTMLImageElement>,
     referrerpolicy?: ReferrerPolicy;
 };
 export type AttachmentProps = GlobalAttributes<HTMLDivElement> & {
+    /** File name. Also used in the default `removeLabel`. */
     name: string;
+    /** Formatted size, such as "2 MB". */
     size?: string;
+    /** Icon type. Default: from the file extension. */
     type?: AttachmentType;
     thumbnail?: string;
     thumbnailProps?: AttachmentThumbnailProps;
+    /** Status text. It does not change the color. */
     status?: string;
     statusVariant?: AttachmentStatusVariant;
+    /** Default: `Remove ${name}`. */
     removeLabel?: string;
     removeProps?: AttachmentRemoveProps;
+    /** Called on a click. The caller removes the file and moves the focus. */
     onRemove?: (event: ControlEvent<HTMLButtonElement, PointerEvent>) => unknown;
 };
 

@@ -11,7 +11,9 @@ export type ButtonProps = ButtonAttributes & {
         | "outline"
         | "ghost"
         | "link";
+    /** "icon" is a square button. Default: "default". */
     size?: "default" | "sm" | "lg" | "icon";
+    /** Uses the full width. */
     block?: boolean;
 }
 

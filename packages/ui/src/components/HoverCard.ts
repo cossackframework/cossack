@@ -6,6 +6,7 @@ import { HoverController, validateHover, type HoverSettings } from '../internal/
 export type HoverCardProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & HoverSettings & {
     /** The trigger must accept keyboard focus. */
     id: string;
+    /** Accessible name of the card. */
     label: string;
     content: unknown;
     contentProps?: Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'aria-modal' | 'aria-label'>;

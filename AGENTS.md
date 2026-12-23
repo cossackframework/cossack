@@ -14,6 +14,7 @@ Cossack is a full-stack TypeScript framework. One component runs on the server a
 
 ## Comments and docs
 - Write no comment by default. Write one short line only for a fact that the code cannot show, such as a platform limit or the reason for an odd order.
+- Keep a short `/** */` line on each public prop in `packages/ui`. `cossack docs`, the MCP server and editors show it.
 - Do not write that code is safe, correct or already checked. Do not trust such comments. Compare input and output.
 - Write docs in simple English. Say what it is, show the smallest example, then list options, limits and errors. Say each fact once.
 - Leave out history, ticket IDs, test evidence and internal details.

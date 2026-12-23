@@ -34,14 +34,19 @@ export interface BulkChoice {
 }
 
 export interface BulkBarLabels {
+    /** Name and empty choice of the select. Default: "Bulk actions". */
     bulkActions?: string;
+    /** Default: "Apply". */
     apply?: string;
+    /** Text after the number of selected rows. Default: "selected". */
     selected?: string;
 }
 
 export interface BulkBarOptions {
+    /** Unique per bar, such as `bulk-top`. */
     id: string;
     choices: readonly BulkChoice[];
+    /** Key of the chosen action, or empty. */
     value: string;
     count: number;
     choose(key: string): void;
@@ -61,27 +66,37 @@ export function bulkBar(options: BulkBarOptions): TemplateResult {
 }
 
 export interface ListColumn<T> {
+    /** Header text. Empty for a column of controls. */
     label: string | TemplateResult;
     cell(row: T): unknown;
+    /** Classes of the header and the cells. */
     class?: string;
+    /** Current sort order, for `aria-sort`. Pass a link as the label to make the header sortable. */
     sort?: 'ascending' | 'descending' | 'none';
 }
 
 export interface ListSelection<T> {
     selected: readonly string[];
+    /** Keys of the rows with a checkbox. Default: all. */
     selectable?: readonly string[];
     label(row: T): string;
     change(ids: string[]): void;
+    /** Name of the header checkbox. Default: "Select all". */
     selectAllLabel?: string;
 }
 
 export interface ListTableOptions<T> {
     rows: readonly T[];
     key(row: T): string;
+    /** Columns in order. Falsy entries are skipped. */
     columns: readonly (ListColumn<T> | false | null | undefined)[];
+    /** Adds row checkboxes and a "select all" box. */
     selection?: ListSelection<T>;
+    /** Accessible name of the table. Not visible. */
     caption?: string;
+    /** Shown when there are no rows. Default: "Nothing found." */
     empty?: string | TemplateResult;
+    /** Data attribute with the row key. Default: `data-row`. */
     rowAttribute?: string;
 }
 
@@ -117,13 +132,20 @@ export function listTable<T>(options: ListTableOptions<T>): TemplateResult {
 }
 
 export interface ListFiltersOptions {
+    /** Address of the list. The form uses GET. */
     action: string;
+    /** Values sent as hidden inputs, such as the sort. */
     hidden?: Readonly<Record<string, string>>;
+    /** Query name, value and placeholder of the search box. */
     search: { name: string; value: string; placeholder: string };
+    /** Filters before the search box. */
     filters?: TemplateResult | null;
     id?: string;
+    /** Button text. Default: "Filter". */
     filterLabel?: string;
+    /** Default: the Solar magnifier. */
     searchIcon?: IconEntry;
+    /** Text of a link that clears the search and filters but keeps `hidden`. Without it there is no link. */
     clearLabel?: string;
 }
 
@@ -147,10 +169,15 @@ export function listFilters(options: ListFiltersOptions): TemplateResult {
 }
 
 export interface ListFooterLabels {
+    /** Text after a count of one. Default: "item". */
     item?: string;
+    /** Text after other counts. Default: "items". */
     items?: string;
+    /** Accessible name. Default: "Pagination". */
     pagination?: string;
+    /** Default: "Previous page". */
     previous?: string;
+    /** Default: "Next page". */
     next?: string;
     page?(page: number): string;
 }
@@ -177,6 +204,7 @@ export function listFooter(options: ListFooterOptions): TemplateResult {
 }
 
 export interface RowAction {
+    /** Unique on the page. */
     id: string;
     label: string;
     href?: string;

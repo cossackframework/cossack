@@ -5,7 +5,9 @@ import { MenuController, menuEvent, menuIdentity, renderMenuItems, type MenuItem
 
 export type ContextMenuItem = MenuItem;
 export type ContextMenuProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'aria-disabled'> & {
+    /** Unique on the page. */
     id: string;
+    /** Accessible name of the menu. */
     menuLabel: string;
     items?: readonly ContextMenuItem[];
     disabled?: boolean;

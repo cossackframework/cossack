@@ -64,23 +64,33 @@ export type DashboardShellIcons = Partial<Record<'light' | 'dark' | 'expand' | '
 export type DashboardShellProps = {
     /** `mark` is markup and wins over `logo`. Set `logoOnly` when the logo already shows the name. */
     brand: DashboardShellBrand;
+    /** The signed-in user, in the account menu. */
     account: { name: string; email: string; avatar?: string | null };
+    /** The caller marks the active item. */
     navigation: readonly SidebarItem[];
+    /** Markup above the theme toggle and the account menu. */
     sidebarFooter?: TemplateResult;
+    /** Links in the account menu, above Log out. */
     accountLinks?: readonly DashboardShellLink[];
+    /** Shows only icons. The caller stores the value. */
     collapsed: boolean;
     onCollapsedChange(collapsed: boolean): unknown;
     onLogout(): unknown;
     onThemeToggle?(): unknown;
+    /** Entries of the command palette. Without them there is no palette. */
     commands?: readonly CommandItem[];
     onCommand?(id: string): unknown;
     onCommandSearch?(text: string): unknown;
     notices?: readonly DashboardShellNotice[];
+    /** Statuses in the taskbar. */
     statuses?: readonly DashboardShellStatus[];
+    /** Shows the taskbar on wide screens. Default: true. */
     taskbar?: boolean;
+    /** Message above the page. */
     error?: string;
     labels?: DashboardShellLabels;
     icons?: DashboardShellIcons;
+    /** Width of the open sidebar. Default: 248px. */
     width?: string;
 };
 

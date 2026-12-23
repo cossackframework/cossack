@@ -14,12 +14,15 @@ export type SidebarItem = SidebarLinkItem | SidebarGroupItem;
 export type SidebarNavProps = Omit<GlobalAttributes<HTMLElement>, 'id' | 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'>;
 export type SidebarProps = Omit<GlobalAttributes<HTMLElement>, 'id' | 'role' | 'hidden' | '?hidden' | 'inert' | '?inert' | 'aria-hidden'> & {
     id: string;
+    /** Accessible name of the navigation. */
     label: string;
     items?: readonly SidebarItem[];
     navProps?: SidebarNavProps;
+    /** Brand text. `brand` replaces it. */
     title?: string;
     brand?: unknown;
     footer?: unknown;
+    /** The caller stores the value. */
     collapsed?: boolean;
     width?: string;
     /** Called for normal clicks on links of the same origin. */
@@ -30,6 +33,7 @@ export type SidebarProps = Omit<GlobalAttributes<HTMLElement>, 'id' | 'role' | '
     collapseLabel?: string;
 } & ({ collapsible?: 'icon'; restoreFocusTo?: never } | {
     collapsible: 'offcanvas';
+    /** ID of the button that opens the sidebar. It gets the focus back. */
     restoreFocusTo: string;
 });
 

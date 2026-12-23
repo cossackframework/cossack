@@ -15,9 +15,13 @@ import { EyeClosedIcon } from "@cossackframework/solar-icons/eye-closed";
 export type PasswordInputProps = PasswordAttributes & {
     /** Omit it to let the browser keep the value, for example with autofill. */
     value?: string;
+    /** Disables the input and the reveal button. */
     disabled?: boolean;
+    /** Default: "default". */
     size?: "default" | "sm" | "lg";
+    /** Called before `@input`. */
     onValueChange?: (value: string, event: ControlEvent<HTMLInputElement, InputEvent>) => unknown;
+    /** Name of the reveal button. Default: "Show password". */
     showLabel?: string;
     hideLabel?: string;
 }

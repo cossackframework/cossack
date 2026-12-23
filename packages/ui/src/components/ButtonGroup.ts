@@ -3,6 +3,7 @@ import { Cossack, Component } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 
 export type ButtonGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby' | 'tabindex'> & {
+    /** Accessible name of the group. */
     label: string;
     orientation?: 'horizontal' | 'vertical';
     'data-orientation'?: never;

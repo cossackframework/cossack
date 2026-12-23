@@ -3,6 +3,7 @@ import { Cossack, Component } from "@cossackframework/core";
 import type { GlobalAttributes } from "../native-attributes";
 
 export type MarkerProps = GlobalAttributes<HTMLDivElement> & {
+    /** "unread" changes only the look. */
     variant?: "default" | "unread";
 };
 

@@ -5,8 +5,11 @@ import { Icon } from "../icons/Icon";
 import { AltArrowDownIcon as altArrowDownIcon } from "@cossackframework/solar-icons/alt-arrow-down";
 
 export type NativeSelectProps = SelectAttributes & {
+    /** Default: "default". */
     size?: "default" | "sm" | "lg";
+    /** "error" shows a red border. */
     variant?: "default" | "error";
+    /** Fits the content instead of the full width. */
     inline?: boolean;
 }
 

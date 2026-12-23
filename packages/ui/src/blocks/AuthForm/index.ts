@@ -11,6 +11,7 @@ export type AuthFormMode = 'login' | 'signup';
 export type AuthFormData = { mode: 'login'; email: string; password: string }
     | { mode: 'signup'; email: string; password: string; name: string };
 export interface AuthFormResult {
+    /** Text shown to the user. Do not pass a raw exception. */
     error?: string;
     fieldErrors?: Partial<Record<'email' | 'password' | 'name', string>>;
 }
@@ -24,8 +25,10 @@ export interface AuthFormLabels {
 }
 export type AuthFormNativeProps = Omit<FormAttributes, 'id' | 'action' | 'method' | 'enctype' | 'target' | 'novalidate' | '?novalidate' | 'aria-label' | 'aria-labelledby' | 'aria-busy'>;
 type SharedProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & {
+    /** Unique on the page. The labels use it. */
     id: string;
     onSubmit: (data: AuthFormData, context: AuthFormContext) => void | AuthFormResult | Promise<void | AuthFormResult>;
+    /** Sign-in providers to show. Default: none. */
     providers?: readonly AuthFormProvider[];
     onSocial?: (provider: string, context: AuthFormContext) => void | AuthFormResult | Promise<void | AuthFormResult>;
     disabled?: boolean;

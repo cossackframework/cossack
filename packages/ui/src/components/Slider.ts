@@ -3,11 +3,17 @@ import { html, classMap, live } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type SliderProps = RangeAttributes & {
+    /** Controlled value. */
     value?: number;
+    /** Default: 0. */
     min?: number;
+    /** Default: 100. */
     max?: number;
+    /** Default: 1. */
     step?: number;
+    /** Disables the slider. */
     disabled?: boolean;
+    /** Accessible name. Required without another label. */
     label?: string;
 }
 

@@ -3,7 +3,9 @@ import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type InputGroupProps = InputAttributes & {
+    /** Content before the input, such as an icon or a unit. */
     prefix?: unknown;
+    /** Content after the input, such as an icon or a button. */
     suffix?: unknown;
 }
 

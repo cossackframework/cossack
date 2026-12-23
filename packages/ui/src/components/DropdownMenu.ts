@@ -4,12 +4,14 @@ import type { ButtonAttributes, ControlEvent } from '../native-attributes';
 import { MenuController, menuEvent, menuIdentity, renderMenuItems, type MenuItem, type MenuPanelProps } from '../internal/menu';
 
 export type DropdownMenuProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'popovertarget' | 'popovertargetaction' | 'aria-haspopup' | 'aria-expanded' | 'aria-controls'> & {
+    /** Unique ID of the button. The menu ID is `${id}-menu`. */
     id: string;
     trigger?: unknown;
     side?: 'top' | 'bottom' | 'left' | 'right';
     align?: 'start' | 'center' | 'end';
     items?: readonly MenuItem[];
     block?: boolean;
+    /** Attributes and events of the menu element. */
     menuProps?: MenuPanelProps;
 };
 /** Your own children need role=menuitem and tabindex=-1. */

@@ -3,6 +3,7 @@ import { Cossack, Component, createRef, type RefObject } from "@cossackframework
 import { DialogController, type DialogControlProps } from "../internal/dialog";
 
 export type ModalProps = DialogControlProps & {
+    /** Tailwind class for the maximum width. Default: `max-w-lg`. */
     size?: string;
 };
 

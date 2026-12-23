@@ -3,8 +3,11 @@ import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type EmptyProps = Omit<GlobalAttributes<HTMLDivElement>, 'title'> & {
+    /** Icon or illustration. */
     icon?: unknown;
+    /** Title text. */
     title?: string;
+    /** Text under the title. */
     description?: string;
 }
 

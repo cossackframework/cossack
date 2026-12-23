@@ -4,6 +4,7 @@ import { Cossack, Component } from "@cossackframework/core";
 import type { GlobalAttributes, TableCellAttributes, TableHeadAttributes } from "../native-attributes";
 
 export type TableProps = GlobalAttributes<HTMLTableElement> & {
+    /** Gives every second row a background. */
     striped?: boolean;
     /** Attributes of the scroll wrapper. Other attributes go to the table. */
     wrapperProps?: GlobalAttributes<HTMLDivElement>;

@@ -127,8 +127,11 @@ export const toast = toastStore;
 
 export type ToasterProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby' | 'aria-live' | 'aria-atomic' | 'aria-relevant'> & {
     position?: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' | 'bottom-center';
+    /** Accessible name of the notification area. */
     label?: string;
+    /** Start of the name of each dismiss button. */
     dismissLabel?: string;
+    /** Default: the shared `toastStore`. It cannot change while mounted. */
     store?: ToastStore;
 };
 const positions = {

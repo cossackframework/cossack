@@ -3,15 +3,20 @@ import { Cossack, Component } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 
 export type SegmentBarItem = {
+    /** Unique in the bar. */
     id: string;
     label: string;
+    /** A number from 0. The width is its share of the total. */
     value: number;
+    /** Text of the value in the legend. Default: the number. */
     valueText?: string;
 };
 
 export type SegmentBarProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby'> & {
+    /** Accessible name of the bar. */
     label: string;
     items: readonly SegmentBarItem[];
+    /** Shows the legend. Default: true. */
     legend?: boolean;
 };
 
