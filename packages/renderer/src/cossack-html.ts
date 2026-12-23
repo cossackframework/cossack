@@ -1137,9 +1137,7 @@ class NodePart implements Part {
       reconcileNodeLists(blueprint.childNodes, existing, map, 'root', HYDRATION_DEV ? hydrationMetadata!.get(this) : undefined);
       rebindParts(parts, map);
       bindHydrationMetadata(parts, HYDRATION_DEV ? hydrationMetadata!.get(this) : undefined);
-      for (let i = 0; i < value.values.length; i++) {
-        if (parts[i]) parts[i]!.update(value.values[i]);
-      }
+      adoptValues(parts, value.values);
       this._cachedTemplateIdentity = templateIdentity(value);
       this._cachedParts = parts;
       if (this.startNode.isConnected) flushStyleAcquisitions();
@@ -1588,6 +1586,43 @@ const reapplySpreadClasses = (element: Element): void => {
   if (spreads) for (const spread of spreads) spread.reapplyClasses();
 };
 
+let adopting = false;
+
+const adoptValues = (parts: Part[], values: readonly unknown[]): void => {
+  const outer = adopting;
+  adopting = true;
+  try {
+    for (let i = 0; i < values.length; i++) parts[i]?.update(values[i]);
+  } finally { adopting = outer; }
+};
+
+const untouchedOption = (select: HTMLSelectElement): number => {
+  const options = Array.from(select.options);
+  const marked = options.findLastIndex((option) => option.hasAttribute('selected'));
+  return marked >= 0 ? marked : options.findIndex((option) => !option.disabled);
+};
+
+/** Keeps what the user entered before hydration, and sends the events that no listener heard. */
+const keepsUserInput = (element: Element, propName: string): boolean => {
+  if (!adopting) return false;
+  const isSelect = element instanceof HTMLSelectElement;
+  const toggles = propName === 'checked';
+  if (isSelect) {
+    if (propName !== 'value' || element.multiple || element.size > 1 || !element.options.length || element.selectedIndex === untouchedOption(element)) return false;
+  } else if (element instanceof HTMLInputElement && toggles) {
+    if (element.checked === element.defaultChecked) return false;
+  } else if (propName === 'value' && (element instanceof HTMLTextAreaElement ||
+    (element instanceof HTMLInputElement && !/^(?:checkbox|radio|hidden|file)$/.test(element.type)))) {
+    if (element.value === element.defaultValue) return false;
+  } else return false;
+  queueMicrotask(() => {
+    if (!element.isConnected || (element instanceof HTMLInputElement && element.type === 'radio' && !element.checked)) return;
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    if (isSelect || toggles || element !== element.ownerDocument.activeElement) element.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  return true;
+};
+
 class SpreadPart implements Part {
   constructor(readonly group: SpreadGroup, readonly spread: number) {}
   update(value: unknown) {
@@ -1662,8 +1697,11 @@ class SpreadGroup {
           this.element.removeEventListener((priorBind.listener as any).__eventName, priorBind.listener);
           this.bindStates.delete(key);
         }
+        const kept = !this.previousEntries.has(key) && val !== nothing && keepsUserInput(this.element, propName);
         if (val === nothing) {
           (this.element as any)[propName] = undefined;
+        } else if (kept && !(val instanceof BindResult)) {
+          continue;
         } else if (val instanceof BindResult && (propName === 'value' || propName === 'checked')) {
           this.applySpreadBind(key, propName, val);
         } else if (propName === 'value' && (this.element instanceof HTMLSelectElement ||
@@ -2012,7 +2050,10 @@ class AttributePart implements Part {
             this.element instanceof HTMLSelectElement
           : false;
       if (isFormProp) {
-        if (propName === 'checked') {
+        if (this.lastFormKind === null && keepsUserInput(this.element, propName)) {
+          this.lastFormKind = propName as 'value' | 'checked';
+          this.lastFormValue = propName === 'checked' ? Boolean(value) : value == null ? '' : String(value);
+        } else if (propName === 'checked') {
           const boolValue = Boolean(value);
           const shouldWrite = isLive
             ? (this.element as any).checked !== boolValue
@@ -2070,7 +2111,10 @@ class AttributePart implements Part {
     const component = bind.component as any;
 
     const current = resolveField(component, bind.fieldName);
-    if (propName === 'checked') {
+    if (this.lastFormKind === null && keepsUserInput(this.element, propName)) {
+      this.lastFormKind = propName;
+      this.lastFormValue = propName === 'checked' ? Boolean(current) : current == null ? '' : String(current);
+    } else if (propName === 'checked') {
       const boolValue = Boolean(current);
       if (this.lastFormKind !== 'checked' || this.lastFormValue !== boolValue) {
         el.checked = boolValue;
@@ -2604,9 +2648,7 @@ export const hydrate = (result: TemplateResult, container: Node, metadata?: Hydr
     reconcileNodeLists(blueprint.childNodes, renderedChildren(container), map, 'root', HYDRATION_DEV ? metadata : undefined);
     rebindParts(parts, map);
     bindHydrationMetadata(parts, metadata);
-    for (let i = 0; i < result.values.length; i++) {
-      if (parts[i]) parts[i]!.update(result.values[i]);
-    }
+    adoptValues(parts, result.values);
   } catch (e) {
     disposeFailedParts(parts);
     if (e instanceof HydrateMismatch) {

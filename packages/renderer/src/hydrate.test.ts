@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { html, renderToString, render, hydrate, unsafeHTML } from './cossack-html';
-import { repeat, key } from './directives';
+import { bind, live, repeat, key } from './directives';
 import { CossackElement } from './cossack-element';
 
 const ssrContainer = (result: ReturnType<typeof html>) => {
@@ -335,5 +335,67 @@ describe('mount() with hydration', () => {
     await inst.requestUpdate();
     expect(ssrEl.querySelector('button')).toBe(btn);
     expect(btn.textContent).toBe('Count: 5');
+  });
+});
+
+describe('input before hydration', () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const mount = (view: () => ReturnType<typeof html>, act: (container: HTMLElement) => void) => {
+    const container = ssrContainer(view());
+    document.body.append(container);
+    act(container);
+    hydrate(view(), container);
+    return container;
+  };
+
+  it('keeps typed text and tells the handler', async () => {
+    let name = 'server';
+    const events: string[] = [];
+    const view = () => html`<input .value=${name} @input=${(e: Event) => { name = (e.target as HTMLInputElement).value; events.push('input'); }} @change=${() => events.push('change')}><textarea .value=${'x'}></textarea>`;
+    const container = mount(view, (root) => { root.querySelector('input')!.value = 'typed'; });
+    const input = container.querySelector('input')!;
+    expect(input.value).toBe('typed');
+    await tick();
+    expect([name, events]).toEqual(['typed', ['input', 'change']]);
+    render(view(), container);
+    expect([input.value, container.querySelector('textarea')!.value]).toEqual(['typed', 'x']);
+    name = 'reset';
+    render(view(), container);
+    expect(input.value).toBe('reset');
+    container.remove();
+  });
+
+  it('keeps live(), bind(), spread, checkbox, radio and select input', async () => {
+    const state = { text: 'a', color: 'red' } as any;
+    let picked = 'one', on = true, spread = 's', liveText = 'l';
+    const view = () => html`<input id="bind" .value=${bind(state, 'text')}>
+      <input id="live" .value=${live(liveText)} @input=${(e: any) => { liveText = e.target.value; }}>
+      <input id="spread" ...=${{ '.value': spread, '@input': (e: any) => { spread = e.target.value; } }}>
+      <input id="check" type="checkbox" .checked=${on} @change=${(e: any) => { on = e.target.checked; }}>
+      <input id="one" type="radio" name="r" .checked=${picked === 'one'} @change=${() => { picked = 'one'; }}>
+      <input id="two" type="radio" name="r" .checked=${picked === 'two'} @change=${() => { picked = 'two'; }}>
+      <select id="select" .value=${bind(state, 'color')}><option value="red">r</option><option value="blue">b</option></select>`;
+    const container = mount(view, (root) => {
+      for (const id of ['bind', 'live', 'spread']) root.querySelector<HTMLInputElement>(`#${id}`)!.value = `${id}-typed`;
+      root.querySelector<HTMLInputElement>('#check')!.checked = false;
+      root.querySelector<HTMLInputElement>('#two')!.checked = true;
+      root.querySelector<HTMLSelectElement>('select')!.value = 'blue';
+    });
+    await tick();
+    expect({ ...state, picked, on, spread, liveText }).toMatchObject({ text: 'bind-typed', color: 'blue', picked: 'two', on: false, spread: 'spread-typed', liveText: 'live-typed' });
+    render(view(), container);
+    await tick();
+    expect(container.querySelector<HTMLSelectElement>('select')!.value).toBe('blue');
+    expect(container.querySelector<HTMLInputElement>('#two')!.checked).toBe(true);
+    container.remove();
+  });
+
+  it('sends no event for untouched fields', async () => {
+    const handler = vi.fn();
+    const container = mount(() => html`<div @input=${handler} @change=${handler}><input .value=${'a'}><input type="checkbox" .checked=${true}><select .value=${'2'}><option value="1">1</option><option value="2">2</option></select></div>`, () => {});
+    await tick();
+    expect(handler).not.toHaveBeenCalled();
+    expect(container.querySelector('select')!.value).toBe('2');
+    container.remove();
   });
 });

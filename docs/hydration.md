@@ -15,6 +15,10 @@ Hydration connects a component in the browser to the HTML from the server. If th
 
 For `state-type`, compare the value that the server sets with the initial value of the field. If the field is a union type on purpose, you can ignore the warning.
 
+## Input before hydration
+
+A visitor can type or choose before the JavaScript loads. For fields with `.value` or `.checked`, hydration keeps that input and then sends `input` and `change` events, so your handlers and `bind()` get it.
+
 ## Expected client-only differences
 
 If a component must differ in the browser, turn off the warnings for it and its children:
