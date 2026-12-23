@@ -80,6 +80,12 @@ export function numberPlaceholders(sql: string): string {
             const end = closing(sql, i, char);
             out += sql.slice(i, end + 1);
             i = end;
+        } else if (sql.startsWith('--', i) || sql.startsWith('/*', i)) {
+            const line = char === '-';
+            const close = sql.indexOf(line ? '\n' : '*/', i + 2);
+            const end = close < 0 ? sql.length : close + (line ? 1 : 2);
+            out += sql.slice(i, end);
+            i = end - 1;
         } else if (char === '?') out += `$p${++index}`;
         else out += char;
     }

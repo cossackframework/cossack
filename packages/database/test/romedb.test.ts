@@ -72,6 +72,7 @@ class Note extends BaseEntity {
 
 describe("RomeDB adapter", () => {
   it("numbers positional placeholders and leaves quoted text alone", () => {
+    expect(numberPlaceholders("SELECT a -- why? don't\nFROM t /* it's ? */ WHERE b = ?")).toBe("SELECT a -- why? don't\nFROM t /* it's ? */ WHERE b = $p1");
     expect(numberPlaceholders(`SELECT "a?" FROM t WHERE b = ? AND c = 'it''s?' AND d IN (?, ?)`))
       .toBe(`SELECT "a?" FROM t WHERE b = $p1 AND c = 'it''s?' AND d IN ($p2, $p3)`);
   });

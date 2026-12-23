@@ -68,6 +68,12 @@ export function numberPlaceholders(text: string): string {
       }
       out += text.slice(position, end + 1);
       position = end;
+    } else if (text.startsWith('--', position) || text.startsWith('/*', position)) {
+      const line = char === '-';
+      const close = text.indexOf(line ? '\n' : '*/', position + 2);
+      const end = close < 0 ? text.length : close + (line ? 1 : 2);
+      out += text.slice(position, end);
+      position = end - 1;
     } else if (char === "?") out += `$p${++index}`;
     else out += char;
   }

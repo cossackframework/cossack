@@ -17,6 +17,11 @@ describe('rqlDatabase', () => {
         expect(numberPlaceholders("SELECT ? FROM t WHERE a = '?' AND b = ?")).toBe("SELECT $p1 FROM t WHERE a = '?' AND b = $p2");
     });
 
+    it('skips comments', () => {
+        expect(numberPlaceholders("SELECT a -- why? don't\nFROM t /* it's ? */ WHERE b = ? AND c = 5 - 3 / ?")).toBe("SELECT a -- why? don't\nFROM t /* it's ? */ WHERE b = $p1 AND c = 5 - 3 / $p2");
+        expect(numberPlaceholders('SELECT ? -- end?')).toBe('SELECT $p1 -- end?');
+    });
+
     it('turns a statement with positional placeholders into a batch statement', () => {
         expect(rqlStatement({ sql: "INSERT INTO t (a, b) VALUES (?, ?) ON CONFLICT(a) DO NOTHING", params: ['x', 2] }))
             .toEqual({ rql: 'INSERT INTO t (a, b) VALUES ($p1, $p2) ON CONFLICT(a) DO NOTHING', params: { $p1: 'x', $p2: 2 } });

@@ -81,7 +81,7 @@ export class FilePendingWriteStore implements PendingWriteStore {
         }
         try {
             const stat = await handle.stat();
-            const linked = stat.nlink === 1 || (stat.nlink === 2 && await this.#linkedTemporary(id, stat));
+            const linked = stat.nlink === 1 || (stat.nlink === 2 && (await this.#linkedTemporary(id, stat) || (await handle.stat()).nlink === 1));
             if (!stat.isFile() || !linked || (!windows() && (stat.mode & 0o077) !== 0) || (typeof process.getuid === 'function' && stat.uid !== process.getuid()) || stat.size > MAX_FILE) {
                 throw new Error('pending write requires a private bounded regular file');
             }
