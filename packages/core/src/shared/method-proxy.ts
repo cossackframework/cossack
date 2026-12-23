@@ -45,18 +45,20 @@ function socketRoute(component: any): { ws: WebSocket | undefined; target: strin
 /** Milliseconds a call waits for a socket that is connecting. */
 const SOCKET_OPEN_WAIT_MS = 10_000;
 
-function deferredSocketCall(owner: object, name: string, waitMs: number, dispatch: () => ReturnType<typeof createRpcCall>): ReturnType<typeof createRpcCall> {
+function deferredSocketCall(owner: object, name: string, defaultTimeoutMs: number | undefined, dispatch: (timeoutMs: number | null) => ReturnType<typeof createRpcCall>): ReturnType<typeof createRpcCall> {
     const controller = new AbortController();
     let inner: ReturnType<typeof createRpcCall> | undefined;
     let interruption: RpcError | undefined;
     let deadline: ReturnType<typeof setTimeout> | undefined;
+    const started = Date.now();
     const operation = async function* (): AsyncGenerator<unknown, unknown> {
         try {
-            const open = await whenSocketOpen(owner, waitMs, controller.signal);
+            const open = await whenSocketOpen(owner, Math.min(defaultTimeoutMs ?? SOCKET_OPEN_WAIT_MS, SOCKET_OPEN_WAIT_MS), controller.signal);
             if (controller.signal.aborted) throw interruption ?? new RpcError('COSSACK_RPC_CANCELLED', 'RPC call was cancelled.');
             if (!open) throw new RpcError('COSSACK_RPC_TRANSPORT_UNAVAILABLE',
                 `The realtime connection did not open, so '${name}' was not dispatched.`);
-            inner = dispatch();
+            // The wait is part of the timeout. `deadline` replaces the default timeout.
+            inner = dispatch(deadline !== undefined || defaultTimeoutMs === undefined ? null : Math.max(1, defaultTimeoutMs - (Date.now() - started)));
             const iterator = inner[Symbol.asyncIterator]();
             while (true) {
                 const next = await iterator.next();
@@ -74,8 +76,9 @@ function deferredSocketCall(owner: object, name: string, waitMs: number, dispatc
         setTimeout: timeoutMs => {
             clearTimeout(deadline);
             deadline = setTimeout(() => {
-                interruption = new RpcError('COSSACK_RPC_TIMEOUT',
-                    `The call exceeded its ${timeoutMs}ms deadline. The server outcome is unknown and is never retried.`);
+                interruption = new RpcError('COSSACK_RPC_TIMEOUT', inner
+                    ? `The call exceeded its ${timeoutMs}ms deadline. The server outcome is unknown and is never retried.`
+                    : `The call exceeded its ${timeoutMs}ms deadline before the realtime connection opened, so '${name}' was not dispatched.`);
                 controller.abort();
             }, timeoutMs);
         },
@@ -431,9 +434,9 @@ export function proxyServerMethods(component: any, serverMethods: ServerMethodWs
             const { ws, target, owner } = socketRoute(component);
             if (ws && ws.readyState === WebSocket.OPEN) return dispatch(ws, target, args);
             if (owner && isSocketPending(owner)) {
-                return deferredSocketCall(owner, name, Math.min(defaultTimeoutMs ?? SOCKET_OPEN_WAIT_MS, SOCKET_OPEN_WAIT_MS), () => {
+                return deferredSocketCall(owner, name, defaultTimeoutMs, remainingMs => {
                     const route = socketRoute(component);
-                    return route.ws && route.ws.readyState === WebSocket.OPEN ? dispatch(route.ws, route.target, args)
+                    return route.ws && route.ws.readyState === WebSocket.OPEN ? dispatch(route.ws, route.target, args, remainingMs)
                         : rejectedRpcCall('COSSACK_RPC_TRANSPORT_UNAVAILABLE',
                             `The realtime connection is not open, so '${name}' was not dispatched.`, name);
                 });
@@ -442,7 +445,7 @@ export function proxyServerMethods(component: any, serverMethods: ServerMethodWs
             return rejectedRpcCall('COSSACK_RPC_TRANSPORT_UNAVAILABLE',
                 `The realtime connection is not open, so '${name}' was not dispatched.`, name);
         };
-        const dispatch = (ws: WebSocket, target: string, args: any[]): ReturnType<typeof createRpcCall> => {
+        const dispatch = (ws: WebSocket, target: string, args: any[], startTimeoutMs: number | null = defaultTimeoutMs ?? null): ReturnType<typeof createRpcCall> => {
             const requestId = crypto.randomUUID();
             const trace = import.meta.env?.DEV ? beginDevelopmentRpcTrace(component, 'websocket', requestId) : undefined;
 
@@ -454,10 +457,8 @@ export function proxyServerMethods(component: any, serverMethods: ServerMethodWs
             const controller = new AbortController();
             let interruptionError: RpcError | undefined;
             let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
-            let timeoutMs = defaultTimeoutMs;
-            const setDeadline = (timeout: number) => {
+            const setDeadline = (timeout: number, timeoutMs = timeout) => {
                 if (deadlineTimer !== undefined) clearTimeout(deadlineTimer);
-                timeoutMs = timeout;
                 deadlineTimer = setTimeout(() => {
                     interruptionError = new RpcError('COSSACK_RPC_TIMEOUT',
                         `The call exceeded its ${timeoutMs}ms deadline. The server outcome is unknown and is never retried.`, { requestId });
@@ -513,7 +514,7 @@ export function proxyServerMethods(component: any, serverMethods: ServerMethodWs
             }
             invalidateClientPageCache();
 
-            if (timeoutMs !== undefined) setDeadline(timeoutMs);
+            if (startTimeoutMs !== null) setDeadline(startTimeoutMs, defaultTimeoutMs);
             const operation = async function* (): AsyncGenerator<unknown, unknown> {
                 try {
                     while (true) {

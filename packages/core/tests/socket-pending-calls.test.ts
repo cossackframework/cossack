@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { proxyServerMethods } from '../src/shared/method-proxy';
 import { connectWebSocket, disconnectWebSocket } from '../src/shared/transport-connections';
+import { Server } from '../src/shared/decorators';
 import { rpc$ } from '../src/shared/rpc-stream';
 
 class MockWebSocket {
@@ -130,6 +131,26 @@ describe('calls while the realtime socket is pending', () => {
         MockWebSocket.instances[0].open();
         await vi.advanceTimersByTimeAsync(0);
         expect(MockWebSocket.instances[0].sent).toEqual([]);
+        disconnectWebSocket(component);
+    });
+
+    it('counts the wait as part of the default timeout, and an rpc$ timeout replaces it', async () => {
+        const component: any = makeComponent();
+        class Page { @Server({ timeout: 1000 }) increment() {} }
+        component.constructor = Page;
+        connectWebSocket(component);
+        proxyServerMethods(component, [{ name: 'increment', channel: 'global' }]);
+        const outcomes: string[] = [];
+        component.increment().catch((error: Error) => outcomes.push(`default: ${error.message}`));
+        rpc$(() => component.increment(), { timeout: 5000 }).catch((error: Error) => outcomes.push(`own: ${error.message}`));
+        await vi.advanceTimersByTimeAsync(600);
+        MockWebSocket.instances[0].open();
+        await vi.advanceTimersByTimeAsync(399);
+        expect(outcomes).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(outcomes).toEqual([expect.stringMatching(/^default: .*1000ms/)]);
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(outcomes[1]).toMatch(/^own: .*5000ms/);
         disconnectWebSocket(component);
     });
 
