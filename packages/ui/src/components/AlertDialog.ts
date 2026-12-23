@@ -4,12 +4,14 @@ import { DialogController, type DialogControlProps } from '../internal/dialog';
 import type { ControlEvent } from '../native-attributes';
 
 export type AlertDialogProps = Omit<DialogControlProps, 'id' | 'title' | 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'closeOnBackdrop'> & {
+    /** Unique on the page. */
     id: string;
     title: string;
     description?: string;
     cancelLabel?: string;
     actionLabel?: string;
     actionVariant?: 'primary' | 'destructive';
+    /** Disables the confirm button, such as while the action runs. */
     actionDisabled?: boolean;
     /** The dialog stays open. Close it when your work is done. */
     onAction?: (event: ControlEvent<HTMLButtonElement, PointerEvent>) => unknown;

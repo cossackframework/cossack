@@ -4,6 +4,7 @@ import type { GlobalAttributes, ControlEvent } from '../native-attributes';
 export type DialogControlProps = Omit<GlobalAttributes<HTMLDialogElement>, 'role' | 'aria-modal' | 'tabindex'> & {
     /** Set it to false in onOpenChange, or the dialog opens again. */
     open?: boolean;
+    /** Open at the start when `open` is not set. */
     defaultOpen?: boolean;
     closeOnBackdrop?: boolean;
     closeOnEscape?: boolean;

@@ -3,10 +3,14 @@ import { Cossack, Component } from "@cossackframework/core";
 import type { GlobalAttributes } from "../native-attributes";
 
 export type MessageProps = GlobalAttributes<HTMLDivElement> & {
+    /** Name of the sender. */
     name?: string;
+    /** Time as shown. */
     time?: string;
+    /** Machine-readable time. Needs `time`. */
     datetime?: string;
     variant?: "sent" | "received";
+    /** Avatar content. */
     avatar?: unknown;
 };
 

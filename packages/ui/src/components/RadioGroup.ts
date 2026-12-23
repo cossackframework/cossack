@@ -5,14 +5,21 @@ import { Cossack, Component } from "@cossackframework/core";
 export type RadioGroupItem = { value: string; label?: unknown; disabled?: boolean; id?: string };
 
 export type RadioGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-orientation'> & {
+    /** Form field name of all the radios. */
     name: string;
     /** Omit it to let the browser keep the state. */
     value?: string;
+    /** Direction of the layout. */
     orientation?: "horizontal" | "vertical";
+    /** The choices. */
     items?: readonly RadioGroupItem[];
+    /** Disables all the radios. */
     disabled?: boolean;
+    /** Requires a choice before the form submits. */
     required?: boolean;
+    /** ID of a form outside this element. */
     form?: string;
+    /** Called when the choice changes. */
     onValueChange?: (value: string, event: ControlEvent<HTMLInputElement>) => unknown;
 }
 

@@ -28,7 +28,9 @@ export function isSpriteEntry(entry: Readonly<IconEntry>): entry is SpriteIconEn
 export type IconProps = Omit<SvgAttributes, 'width' | 'height' | 'viewBox' | 'role' | 'aria-label' | 'aria-labelledby' | 'aria-hidden' | 'tabindex' | 'focusable'> & {
     /** This SVG is not sanitized, so use only artwork you trust. */
     entry: Readonly<IconEntry>;
+    /** Default: "line". */
     variant?: IconStyle;
+    /** Width and height in pixels. Default: 24. */
     size?: number;
     /** Omit it for a decorative icon. */
     label?: string;

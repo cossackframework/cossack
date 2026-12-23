@@ -1,5 +1,7 @@
 export type HoverSettings = {
+    /** Milliseconds before it opens on hover. Default: 300. */
     openDelay?: number;
+    /** Milliseconds before it closes. Default: 150. */
     closeDelay?: number;
     disabled?: boolean;
     side?: 'top' | 'bottom' | 'left' | 'right';

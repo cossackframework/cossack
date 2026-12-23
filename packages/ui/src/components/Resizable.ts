@@ -9,7 +9,9 @@ export type ResizableHandleProps = Omit<GlobalAttributes<HTMLDivElement>,
     'aria-orientation' | 'aria-valuemin' | 'aria-valuemax' | 'aria-valuenow' | 'aria-disabled' |
     '@keydown' | '@pointerdown' | '@pointermove' | '@pointerup' | '@pointercancel' | '@lostpointercapture'>;
 export type ResizableProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & {
+    /** Unique on the page. */
     id: string;
+    /** Accessible name of the first panel and the handle. */
     label: string;
     primary: unknown;
     secondary: unknown;
@@ -18,12 +20,16 @@ export type ResizableProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & {
     handleProps?: ResizableHandleProps;
     /** Percent of the space without the handle. */
     size?: number;
+    /** First size in percent. Default: 50. */
     defaultSize?: number;
+    /** Smallest size of each panel in percent, from 0 to 50. Default: 10. */
     minSize?: number;
+    /** Direction of the panels. */
     orientation?: 'horizontal' | 'vertical';
     /** Percent for one arrow key. Shift makes it ten times larger. Defaults to 1. */
     step?: number;
     disabled?: boolean;
+    /** Called with the new size. Update `size` if you control it. */
     onSizeChange?: (size: number) => unknown;
 };
 

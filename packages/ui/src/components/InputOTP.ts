@@ -8,9 +8,13 @@ type OTPAttributes = Pick<InputAttributes, keyof GlobalAttributes<HTMLInputEleme
 export type InputOTPProps = OTPAttributes & {
     /** 1 to 32. Defaults to 6. */
     length?: number;
+    /** Controlled code. Update it in `onValueChange`. */
     value?: string;
+    /** First code when `value` is not set. */
     defaultValue?: string;
+    /** Called when the code changes. */
     onValueChange?: (value: string, event: ControlEvent<HTMLInputElement>) => unknown;
+    /** Called after `onValueChange` when the user completes the code. */
     onComplete?: (value: string, event: ControlEvent<HTMLInputElement>) => unknown;
     size?: "sm" | "default" | "lg";
     autocomplete?: 'one-time-code' | 'off';

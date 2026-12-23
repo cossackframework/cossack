@@ -12,12 +12,14 @@ export type CarouselProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role'
     id: string;
     label: string;
     slides: readonly CarouselSlide[];
+    /** CSS width of a slide. Default: 100%. */
     slideSize?: string;
     viewportProps?: CarouselViewportProps;
     viewportLabel?: string;
     previousLabel?: string;
     nextLabel?: string;
     emptyLabel?: string;
+    /** Called with the visible slide after scrolling stops, or undefined when there are no slides. */
     onValueChange?: (value: string | undefined) => unknown;
 };
 

@@ -3,10 +3,12 @@ import { Client, ClientState, Component, Cossack } from "@cossackframework/core"
 import type { CodeEditorHandle } from "../internal/code-editor.client";
 
 export type CodeEditorProps = {
+    /** ID of the editor element. */
     id: string;
     value: string;
     /** `json`, `html`, `sql` or another name CodeMirror knows. Empty for plain text. */
     language?: string;
+    /** Accessible name. */
     label?: string;
     placeholder?: string;
     readOnly?: boolean;
@@ -14,6 +16,7 @@ export type CodeEditorProps = {
     original?: string;
     /** A JSON Schema for checks, completion and hover help. JSON only. */
     schema?: object;
+    /** Classes of the frame. Default: a bordered box. */
     class?: string;
     onChange?(value: string): void;
     /** Runs on Ctrl+Enter or Cmd+Enter. */

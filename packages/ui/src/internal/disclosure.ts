@@ -8,6 +8,7 @@ export type DisclosureProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & {
     open?: boolean;
     defaultOpen?: boolean;
     disabled?: boolean;
+    /** Called with the new state. Update `open` if you control it. */
     onOpenChange?: (open: boolean) => unknown;
     triggerProps?: DisclosureTriggerProps;
     panelProps?: DisclosurePanelProps;

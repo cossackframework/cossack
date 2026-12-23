@@ -7,7 +7,9 @@ import type { IconEntry } from '@cossackframework/solar-icons/types';
 import { ControlledValue } from '../../native-attributes.js';
 
 export type CommandItem = NativeCommandItem & {
+    /** SVG icon. Import single Solar entries. */
     readonly icon?: Readonly<IconEntry>;
+    /** Shown as a hint. It does not register a key. */
     readonly shortcut?: string;
 };
 type SharedProps = Omit<CommandProps, 'items' | 'renderItem' | 'grouped' | 'open' | 'defaultOpen' | 'onOpenChange' | 'onSelect'> & {

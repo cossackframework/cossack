@@ -21,11 +21,16 @@ export interface IconPickerCatalog {
 export type IconPickerSource = Readonly<Record<string, IconEntry>> | (() => Promise<Readonly<Record<string, IconEntry>>>) | IconPickerCatalog;
 
 export type IconPickerProps = {
+    /** Unique ID. The popover ID is `${id}-picker`. */
     id: string;
+    /** Name of the icon, or empty. */
     value: string;
     icons: IconPickerSource;
+    /** Style of the icons. Default: "line". */
     style?: IconStyle;
+    /** Accessible name. Default: "Icon". */
     label?: string;
+    /** Adds a "None" choice. Default: true. */
     allowEmpty?: boolean;
     disabled?: boolean;
     onChange?(name: string): void;

@@ -3,7 +3,9 @@ import { Cossack, Component } from "@cossackframework/core";
 import type { GlobalAttributes } from "../native-attributes";
 
 export type ScrollAreaProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby'> & {
+    /** Accessible name of the scroll area. */
     label: string;
+    /** A number is pixels. A string is a CSS length. */
     height?: number | string;
 };
 

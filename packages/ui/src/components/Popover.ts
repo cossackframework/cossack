@@ -4,10 +4,14 @@ import type { ButtonAttributes, GlobalAttributes } from "../native-attributes";
 
 export type PopoverContentProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'aria-modal'>;
 export type PopoverProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'popovertarget' | 'popovertargetaction' | 'aria-expanded' | 'aria-controls'> & {
+    /** Unique ID of the trigger. The content ID is `${id}-content`. */
     id: string;
+    /** Content of the button. It cannot contain controls. */
     trigger?: unknown;
     side?: "top" | "bottom" | "left" | "right";
+    /** Start and end follow the writing direction. */
     align?: "start" | "center" | "end";
+    /** Attributes and events of the content element. */
     contentProps?: PopoverContentProps;
 };
 

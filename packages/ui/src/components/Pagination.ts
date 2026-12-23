@@ -9,8 +9,11 @@ import { AltArrowRightIcon as altArrowRightIcon } from '@cossackframework/solar-
 export type PaginationButtonProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'tabindex' | 'disabled' | '?disabled' | 'aria-disabled' | 'aria-current' | 'aria-label' | 'aria-labelledby' | 'popovertarget' | 'popovertargetaction'>;
 export type PaginationLinkProps = Omit<AnchorAttributes, 'id' | 'href' | 'role' | 'tabindex' | 'aria-disabled' | 'aria-current' | 'aria-label' | 'aria-labelledby'>;
 type PaginationBase = Omit<GlobalAttributes<HTMLElement>, 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'> & {
+    /** Current page, from 1. */
     page: number;
+    /** 0 means no pages. */
     totalPages: number;
+    /** Page buttons to show, from 1 to 100. Default: 5. */
     maxButtons?: number;
     label?: string;
     previousLabel?: string;
@@ -24,6 +27,7 @@ export type PaginationProps = PaginationBase & ({
     href?: never;
     linkProps?: never;
 } | {
+    /** Address of a page. */
     href: (page: number) => string;
     linkProps?: PaginationLinkProps;
     onPageChange?: never;

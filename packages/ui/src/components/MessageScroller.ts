@@ -6,12 +6,14 @@ export type MessageScrollerViewportProps = Omit<GlobalAttributes<HTMLDivElement>
 export type MessageScrollerJumpProps = Omit<ButtonAttributes, 'type' | 'role' | 'aria-label' | 'aria-labelledby' | 'aria-controls' | 'popovertarget' | 'popovertargetaction'>;
 export type MessageScrollerProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & {
     id: string;
+    /** Accessible name of the scroll area. */
     label: string;
     viewportProps?: MessageScrollerViewportProps;
     jumpProps?: MessageScrollerJumpProps;
     jumpLabel?: string;
     /** CSS pixels from the bottom. Defaults to 80. */
     threshold?: number;
+    /** Position when it mounts. Default: "end". */
     initialPosition?: 'start' | 'end';
 };
 

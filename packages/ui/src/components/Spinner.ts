@@ -3,9 +3,13 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type SpinnerProps = Omit<SvgAttributes, 'role' | 'aria-label' | 'aria-labelledby' | 'aria-hidden' | 'aria-live' | 'aria-atomic' | 'tabindex' | 'focusable' | 'width' | 'height' | 'viewBox' | 'stroke' | 'stroke-width' | 'fill'> & {
+    /** Width and height in pixels. */
     size?: number;
+    /** Width of the ring in pixels. */
     stroke?: number;
+    /** Color class, such as `text-primary`. */
     color?: string;
+    /** Accessible name. Without it, screen readers skip the spinner. */
     label?: string;
 }
 

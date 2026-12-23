@@ -5,18 +5,26 @@ import { ControlledValue } from "../native-attributes";
 
 export type ComboboxOption = { value: string; label: string; disabled?: boolean };
 export type ComboboxProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'role' | 'aria-expanded' | 'aria-controls' | 'aria-activedescendant' | 'aria-autocomplete' | 'aria-haspopup'> & {
+    /** Unique ID of the input. Add a label with `for`, or `aria-label`. */
     id: string;
+    /** Values and labels must be unique and not empty. */
     options?: readonly ComboboxOption[];
+    /** Controlled value. Update it in `onValueChange`. */
     value?: string;
+    /** First value when `value` is not set. */
     defaultValue?: string;
+    /** Called when an option is chosen, not while typing. */
     onValueChange?: (value: string) => unknown;
+    /** Form field name. The form sends the value, not the label. */
     name?: string;
     form?: string;
     disabled?: boolean;
     readonly?: boolean;
     required?: boolean;
     placeholder?: string;
+    /** Text when no option matches. */
     emptyLabel?: string;
+    /** Message when a required value is missing. */
     requiredMessage?: string;
 };
 

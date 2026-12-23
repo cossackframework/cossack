@@ -5,7 +5,9 @@ import { Cossack, Component } from "@cossackframework/core";
 export type CheckboxProps = CheckControlAttributes & {
     /** Omit it to let the browser keep the state. */
     checked?: boolean;
+    /** Shows the mixed state. */
     indeterminate?: boolean;
+    /** Visible label. Used instead of the children. */
     label?: string;
 }
 

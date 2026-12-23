@@ -4,25 +4,30 @@ import { ControlledValue } from '../native-attributes';
 
 export interface DataTableSort { columnId: string; direction: 'asc' | 'desc' }
 export interface DataTableState {
+    /** Starts at 1. The caller loads the rows. */
     page: number;
     pageSize: number;
     filter: string;
     sort?: DataTableSort;
 }
 export type DataTableColumn<Row> = {
+    /** Unique column ID. Sort requests use it. */
     id: string;
     header: string;
     sortable?: boolean;
+    /** Content of the cell. Default: the value as text. */
     cell?: (row: Row) => unknown;
 } & ({ key: keyof Row; accessor?: never } | { key?: never; accessor: (row: Row) => unknown });
 
 export type DataTableProps<Row> = {
+    /** Unique prefix for element IDs. Keeps the focus when the URL changes. */
     id?: string;
     /** The rows of this page. The table does not sort or filter them. */
     rows: readonly Row[];
     columns: readonly DataTableColumn<Row>[];
     /** Must stay the same between pages, so do not use the row index. */
     getRowId: (row: Row) => string;
+    /** Visible name of the table. */
     caption: string;
     state: DataTableState;
     /** All matching rows, not only this page. */
@@ -39,6 +44,7 @@ export type DataTableProps<Row> = {
     selection?: ReadonlySet<string>;
     onSelectionChange?: (selection: Set<string>) => void;
     isRowSelectable?: (row: Row) => boolean;
+    /** Name of the row checkbox. Default: the row ID. */
     rowLabel?: (row: Row) => string;
 };
 

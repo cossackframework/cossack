@@ -3,7 +3,9 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type InputProps = InputAttributes & {
+    /** "error" shows a red border. */
     variant?: "default" | "error";
+    /** Default: "default". */
     size?: "default" | "sm" | "lg";
 }
 

@@ -8,24 +8,31 @@ import type { IconEntry } from '@cossackframework/solar-icons/types';
 export type StatTrend = 'up' | 'down' | 'neutral';
 export type StatTone = 'positive' | 'negative' | 'neutral';
 type StatIdentity = {
+    /** Unique in this list. Not an element ID. */
     readonly id: string;
     readonly label: string;
+    /** Formatted text or a finite number. */
     readonly value: string | number;
+    /** Decorative SVG icon. */
     readonly icon?: Readonly<IconEntry>;
 };
 export type StatItem = StatIdentity & (
     { readonly change?: never; readonly trend?: never; readonly tone?: never }
     | {
+        /** Translated text of the change, with its unit. */
         readonly change: string;
         /** Direction only. Use `tone` for good or bad. */
         readonly trend?: StatTrend;
+        /** Meaning of the change. It does not follow the direction. Default: neutral. */
         readonly tone?: StatTone;
     }
 );
 export type DashboardStatProps = Omit<GlobalAttributes<HTMLUListElement>, 'role'> & {
     stats: readonly StatItem[];
+    /** Columns from the md breakpoint. Default: 4. */
     columns?: 2 | 3 | 4;
     trendLabels?: Partial<Record<StatTrend, string>>;
+    /** Text that says what the positive and negative colors mean. */
     toneLabels?: Partial<Record<Exclude<StatTone, 'neutral'>, string>>;
 };
 const COLUMNS = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-2 md:grid-cols-3', 4: 'sm:grid-cols-2 md:grid-cols-4' } as const;

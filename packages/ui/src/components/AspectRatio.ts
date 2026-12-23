@@ -3,6 +3,7 @@ import { Cossack, Component } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 
 export type AspectRatioProps = GlobalAttributes<HTMLDivElement> & {
+    /** Width divided by height. Default: 1. */
     ratio?: number;
 };
 

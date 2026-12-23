@@ -4,6 +4,7 @@ import { DialogController, type DialogControlProps } from "../internal/dialog";
 
 export type SheetProps = DialogControlProps & {
     side?: "left" | "right" | "top" | "bottom";
+    /** CSS width or height of the panel. */
     size?: string;
     fullScreen?: boolean;
 };

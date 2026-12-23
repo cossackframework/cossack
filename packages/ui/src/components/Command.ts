@@ -12,16 +12,20 @@ export type CommandItem = {
 };
 export type CommandProps = Omit<DialogControlProps, 'id' | 'aria-label' | 'aria-labelledby' | 'onOpenChange'> & {
     id: string;
+    /** Accessible name of the palette. */
     label: string;
     items?: readonly CommandItem[];
     onSelect?: (id: string) => unknown;
     onOpenChange?: (open: boolean) => unknown;
+    /** Called when the search text changes, and with '' when the palette opens or closes. */
     onSearchChange?: (search: string) => unknown;
     /** Opens with Ctrl+K or Cmd+K. */
     shortcut?: boolean;
     /** Also opens while the user types in another field. Defaults to false. */
     shortcutInEditable?: boolean;
+    /** Groups the items by `group`. */
     grouped?: boolean;
+    /** Content of an item. Search still uses its label. */
     renderItem?: (item: Readonly<CommandItem>) => unknown;
     placeholder?: string;
     searchLabel?: string;

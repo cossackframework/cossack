@@ -2,11 +2,14 @@ import { html } from "@cossackframework/renderer";
 import { Client, Component, Cossack } from "@cossackframework/core";
 
 export type ColorPickerProps = {
+    /** ID of the color input. */
     id?: string;
     /** Any CSS color. The picker starts from black when it is not a hex color. */
     value: string;
+    /** Accessible name and tooltip. */
     label: string;
     disabled?: boolean;
+    /** Classes of the swatch. Default: a 2rem square. */
     class?: string;
     onChange?(value: string): void;
 };

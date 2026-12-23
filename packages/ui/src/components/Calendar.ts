@@ -5,6 +5,7 @@ import { ControlledValue } from "../native-attributes";
 import { parseDate, isoDate, dateFromParts, dateRange, clampDate, monthDays, shiftDays, shiftMonths } from "../internal/date";
 
 export type CalendarProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role'> & {
+    /** Unique on the page. */
     id: string;
     /** yyyy-mm-dd, or empty. */
     value?: string;
@@ -12,9 +13,12 @@ export type CalendarProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role'
     min?: string;
     max?: string;
     disabled?: boolean;
+    /** Allows navigation but no selection. */
     readonly?: boolean;
     onValueChange?: (iso: string) => unknown;
+    /** Called for each pick, also of the selected date. */
     onSelect?: (iso: string) => unknown;
+    /** Default: "en-US". */
     locale?: string;
     /** 0 is Sunday. Defaults to 0. */
     weekStartsOn?: number;

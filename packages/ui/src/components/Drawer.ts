@@ -4,7 +4,9 @@ import { DialogController, type DialogControlProps } from "../internal/dialog";
 
 export type DrawerProps = Omit<DialogControlProps, 'title'> & {
     side?: "top" | "bottom" | "left" | "right";
+    /** CSS width or height of the panel. */
     size?: string;
+    /** Heading and default accessible name. */
     title?: string;
     closeLabel?: string;
     showCloseButton?: boolean;

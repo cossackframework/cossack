@@ -4,17 +4,21 @@ import { Avatar } from './Avatar';
 import type { GlobalAttributes } from '../native-attributes';
 
 export interface AvatarGroupItem {
+    /** Unique in the group. */
     value: string;
     src?: string;
+    /** Name of the image. Empty for a decorative image. */
     alt: string;
 }
 export type AvatarGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby'> & {
     label: string;
     items: readonly AvatarGroupItem[];
+    /** Most avatars to show. Default: 5. */
     max?: number;
     size?: number;
     shape?: 'circle' | 'square';
     direction?: 'row' | 'row-reverse';
+    /** Overlap in pixels, smaller than `size`. Default: `size / 4`. */
     overlap?: number;
     ring?: boolean;
     overflowLabel?: (count: number) => string;

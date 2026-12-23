@@ -80,6 +80,7 @@ export async function palettesModule() {
 export interface UiPalette {
     readonly id: string;
     readonly label: string;
+    /** \`base\` colors surfaces and text. \`accent\` colors the primary color, rings and charts. */
     readonly kind: 'base' | 'accent';
     readonly light: readonly string[];
     readonly dark: readonly string[];

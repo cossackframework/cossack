@@ -3,6 +3,7 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type CardProps = GlobalAttributes<HTMLDivElement> & {
+    /** Lifts the card on hover. */
     hoverable?: boolean;
     /** Use it for content without CardHeader, CardBody or CardFooter. Defaults to none. */
     padding?: "none" | "sm" | "default" | "lg";
