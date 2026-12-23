@@ -16,9 +16,8 @@ const main = <T>(work: () => Promise<T>): Promise<T> => asMainAccount(() => acco
 /** How many network accounts are members of each added site. */
 export function siteMemberCounts(): Promise<Map<string, number>> {
     return main(async () => {
-        const counts = new Map<string, number>();
-        for (const member of await TenantMember.find({ take: 50_000 })) counts.set(member.tenantId, (counts.get(member.tenantId) ?? 0) + 1);
-        return counts;
+        const { rows } = await sql<{ tenantId: string; total: number }>`SELECT tenant_id AS tenantId, COUNT(*) AS total FROM tenant_members GROUP BY tenant_id`;
+        return new Map(rows.map(row => [row.tenantId, Number(row.total)]));
     });
 }
 

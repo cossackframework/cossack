@@ -3,7 +3,7 @@
 // written in the scope of the request (the site's own database on a site of a network).
 //
 // A role's ID is the ORM role's (`editor`), and its name what people read ("Editor").
-import { In, sql } from '@cossackframework/database';
+import { In, MoreThan, sql } from '@cossackframework/database';
 import { CmsError, type PeoplePort, type Person, type PersonRole } from '@cossackframework/cms/server';
 import { hashPassword } from '@cossackframework/auth';
 import { uuidv7 } from '#app/lib/uuid';
@@ -12,6 +12,20 @@ import { User } from '@/models/User';
 import { Role } from '@/models/Role';
 import { UserRole } from '@/models/UserRole';
 import { TenantMember } from '@/models/TenantMember';
+
+/** IDs of one statement: RomeDB binds at most 500 values. */
+const STATEMENT_IDS = 500;
+
+/** Every user of this site, read in pages by ID: one RomeDB statement returns at most 1,000 rows. */
+async function everyUser(): Promise<User[]> {
+    const users: User[] = [];
+    for (;;) {
+        const last = users.at(-1);
+        const page = await User.find({ ...(last ? { where: { id: MoreThan(last.id) } } : {}), order: { id: 'asc' }, take: STATEMENT_IDS });
+        users.push(...page);
+        if (page.length < STATEMENT_IDS) return users;
+    }
+}
 
 const ROLE_ID = /^[a-z][a-z0-9_-]{0,63}$/;
 
@@ -153,7 +167,7 @@ export const ormPeople: PeoplePort = {
     async adopt() {
         const counts = { network: 0, site: 0, pending: 0 };
         const tenant = currentTenant();
-        const users = await User.find({ take: 20_000 });
+        const users = await everyUser();
         if (!tenant) {
             // An export never gives a password or the network's role.
             for (const user of users) await User.update({ id: user.id }, { networkAdmin: false, tenantAccount: false });
@@ -161,7 +175,11 @@ export const ormPeople: PeoplePort = {
             return counts;
         }
         const ids = users.map(user => user.id);
-        const known = new Set(ids.length ? (await asMainAccount(() => accounts(() => User.find({ where: { id: In(ids) }, take: 20_000 })))).map(user => user.id) : []);
+        const known = new Set<string>();
+        for (let at = 0; at < ids.length; at += STATEMENT_IDS) {
+            const slice = ids.slice(at, at + STATEMENT_IDS);
+            for (const user of await asMainAccount(() => accounts(() => User.find({ where: { id: In(slice) }, take: slice.length })))) known.add(user.id);
+        }
         for (const user of users) {
             const member = known.has(user.id);
             await User.update({ id: user.id }, { tenantAccount: !member, networkAdmin: false, passwordHash: null });

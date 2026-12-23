@@ -3,7 +3,7 @@
  * 1,000 entries per file for each collection on the site, with their featured images, and one
  * file of term archives per taxonomy. Server-only.
  */
-import { ANONYMOUS, ARTICLE_TYPES, authorUrl } from '@cossackframework/cms';
+import { ANONYMOUS, ARTICLE_TYPES, authorUrl, CmsError, type RecordShape } from '@cossackframework/cms';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { isMembersOnly, isProtected } from './site';
 
@@ -65,7 +65,13 @@ async function newsUrls(cms: CmsHost): Promise<SitemapUrl[]> {
     const since = Date.now() - NEWS_WINDOW;
     const urls: SitemapUrl[] = [];
     for (const collection of collections) {
-        const page = await cms.resource(`cms/${collection.name}`).list({ where: { status: 'published', publishedAt: { gte: since } }, order: { field: 'publishedAt', direction: 'desc' }, limit: 100 }, { principal: ANONYMOUS }).catch(() => ({ records: [] }));
+        const repository = cms.resource(`cms/${collection.name}`);
+        const page = { records: [] as RecordShape[] };
+        for (let offset = 0; offset < 1000; offset += 100) {
+            const next = await repository.list({ where: { status: 'published', publishedAt: { gte: since } }, order: { field: 'publishedAt', direction: 'desc' }, limit: 100, offset }, { principal: ANONYMOUS }).catch(notPublic);
+            page.records.push(...next?.records ?? []);
+            if (!next?.more) break;
+        }
         // As in the other sitemaps: protected and members-only entries, and their titles, stay out.
         const records = page.records.filter(record => !(record.seo as { noindex?: boolean } | null)?.noindex && !isProtected(record) && !isMembersOnly(record));
         const found = await cms.entryUrls(collection, records);
@@ -95,16 +101,29 @@ function withAlternates(urls: readonly { id: string; url: string; locale: string
     return alternates;
 }
 
+/** A collection visitors may not read, or whose status they may not see, has nothing to list. Any other failure is the request's, not a shorter sitemap. */
+function notPublic(error: unknown): null {
+    if (error instanceof CmsError && ['CMS_UNAUTHENTICATED', 'CMS_FORBIDDEN', 'CMS_VALIDATION'].includes(error.code)) return null;
+    throw error;
+}
+
 /** Author pages: active users with a slug who own a published article. */
 async function authorUrls(cms: CmsHost): Promise<SitemapUrl[]> {
-    const urls: SitemapUrl[] = [];
     const collections = cms.collections().filter(collection => typeof collection.path === 'string' && collection.publishable !== false && ARTICLE_TYPES.has(collection.schema?.type ?? 'WebPage'));
-    for (const user of await cms.users.authors({ limit: 1000 })) {
-        let count = 0;
-        for (const collection of collections) count += await cms.resource(`cms/${collection.name}`).count({ where: { status: 'published' }, owner: user.id }, { principal: ANONYMOUS }).catch(() => 0);
-        if (count) urls.push({ url: authorUrl(user.slug)!, updatedAt: null });
+    const authors = await cms.users.authors({ limit: 1000 });
+    const published = new Set<string>();
+    for (const collection of collections) {
+        const repository = cms.resource(`cms/${collection.name}`);
+        // One read counts at most 30 filters. An author found in one collection is not counted in the next.
+        const left = authors.filter(user => !published.has(user.id));
+        for (let at = 0; at < left.length; at += 30) {
+            const batch = left.slice(at, at + 30);
+            const counts = await repository.countMany(batch.map(user => ({ where: { status: 'published' }, owner: user.id })), { principal: ANONYMOUS }).catch(notPublic);
+            if (!counts) break;
+            counts.forEach((count, index) => { if (count) published.add(batch[index]!.id); });
+        }
     }
-    return urls;
+    return authors.filter(user => published.has(user.id)).map(user => ({ url: authorUrl(user.slug)!, updatedAt: null }));
 }
 
 /** The URLs of one sitemap file, or null when there is no such file. */
@@ -116,8 +135,14 @@ export async function sitemapUrls(cms: CmsHost, file: string, options: { readonl
     if (terms) {
         const taxonomy = cms.taxonomies.declarations.find(entry => entry.name === terms[1]);
         if (!taxonomy?.path || taxonomy.noindex) return null;
-        const { items } = await cms.taxonomies.list(taxonomy.name, { limit: 200 });
-        return items.map(term => ({ url: `/${taxonomy.path}/${term.slug}`, updatedAt: term.updatedAt }));
+        const urls: SitemapUrl[] = [];
+        // A page holds at most 200 terms, and a sitemap file at most 50,000 URLs.
+        while (urls.length < 50_000) {
+            const { items, total } = await cms.taxonomies.list(taxonomy.name, { limit: 200, offset: urls.length });
+            urls.push(...items.map(term => ({ url: `/${taxonomy.path}/${term.slug}`, updatedAt: term.updatedAt })));
+            if (!items.length || urls.length >= total) break;
+        }
+        return urls;
     }
     const entries = /^([a-z][a-z0-9_]{0,40})-(\d{1,4})\.xml$/.exec(file);
     if (!entries) return null;

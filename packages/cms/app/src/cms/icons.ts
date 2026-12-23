@@ -58,9 +58,6 @@ export function hasIcon(name: string | undefined): boolean {
 /** The whole catalog for the icon picker: every category and its names, drawn through `icon()`. */
 export const ICON_CATALOG: IconPickerCatalog = Object.freeze({ categories: ICON_CATEGORIES, entry: (name: string) => icon(name) });
 
-/** Names offered for collections, in the builder's order. */
-export const COLLECTION_ICONS = Object.freeze(['document-text', 'notebook', 'box', 'bag-4', 'cart-large-2', 'shop', 'gallery', 'calendar-mark', 'map-point', 'star', 'bookmark', 'case', 'cup', 'home-2', 'notes', 'clipboard-list', 'graph', 'medal-ribbon', 'video-library', 'music-note', 'book', 'ticket', 'user-id', 'hashtag', 'widget-add']);
-
 /** A block's icon; plugin blocks naming an icon the catalog lacks get a generic one. */
 export function blockIcon(name: string | undefined): IconEntry {
     return icon(name, 'widget-4');

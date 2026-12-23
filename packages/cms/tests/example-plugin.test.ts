@@ -22,7 +22,8 @@ describe('the example plugin', () => {
     });
 
     it('is left out of the npm package, source archives and `cossack add cms`', () => {
-        const packed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: PACKAGE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) as { files: { path: string }[] }[];
+        // npm 12 answers with an object by package name, earlier versions with an array.
+        const packed = Object.values(JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: PACKAGE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))) as { files: { path: string }[] }[];
         const files = packed[0]!.files.map(file => file.path);
         expect(files.some(file => file.startsWith('app/src/plugins/default-theme/'))).toBe(true);
         expect(files.filter(file => file.startsWith(`${FOLDER}/`))).toEqual([]);
