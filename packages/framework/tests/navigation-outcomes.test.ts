@@ -48,6 +48,7 @@ class Component {
     _getServiceScope() { return this.scope; }
     _getWrappedTemplate() { return this.path; }
     _frameworkNavigateComplete() {}
+    _liveChildIds = new Map();
     _frameworkMount() {}
     _checkPreventNavigation() { return fixture.guard(); }
 }

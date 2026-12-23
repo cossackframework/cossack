@@ -22,6 +22,7 @@ import {
   demoCatalog,
   type DemoCatalogGroup,
 } from '../demo-catalog.js';
+import { CurrentPath } from '../components/CurrentPath.js';
 
 @Page({ transport: 'http' })
 export default class RootLayout extends Cossack {
@@ -166,6 +167,7 @@ export default class RootLayout extends Cossack {
                 class: 'pl-9',
               })}
             </div>
+            ${component(CurrentPath)}
             <div class="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground sm:flex">
               <kbd class="rounded border bg-muted px-1.5 py-0.5">Ctrl</kbd>
               <span>+</span>

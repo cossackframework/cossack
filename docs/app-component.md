@@ -46,7 +46,7 @@ On the server, a new `App` is created for every request. The browser receives it
 
 ## Navigation hooks
 
-`onNavigateComplete(pathname)` runs after the first load and after each navigation, on the App, the active layouts and the current page. A method with `@On('navigate-complete')` receives the same argument.
+`onNavigateComplete(pathname)` runs after the first load and after each navigation, on the App, the active layouts, the current page and then the mounted components. A method with `@On('navigate-complete')` receives the same argument.
 
 ```typescript
 @State() currentPath: string = '/';
