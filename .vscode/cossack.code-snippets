@@ -28,18 +28,20 @@
     "scope": "typescript",
     "body": [
       "import { Cossack, Page } from '@cossackframework/core';",
-      "import { html, component } from '@cossackframework/renderer';",
+      "import { html } from '@cossackframework/renderer';",
       "import { Layout } from '@/components/Layout';",
       "",
       "@Page({ transport: '${1|http,durable-object,websocket|}' })",
       "export default class ${2:PageName} extends Cossack {",
       "  render() {",
-      "    return component(Layout, { dir: 'ltr' }, html`",
-      "      <div>",
-      "        <h1>${3:Page Title}</h1>",
-      "        <p>${4:Page content}</p>",
-      "      </div>",
-      "    `);",
+      "    return html`",
+      "      <\\${Layout} dir=\"ltr\">",
+      "        <div>",
+      "          <h1>${3:Page Title}</h1>",
+      "          <p>${4:Page content}</p>",
+      "        </div>",
+      "      </\\${Layout}>",
+      "    `;",
       "  }",
       "}",
       ""
@@ -59,7 +61,7 @@
       "    return html`",
       "      <div class=\"${2:section-layout}\">",
       "        <h2>${3:Section Title}</h2>",
-      "        \${this.children}",
+      "        \\${this.children}",
       "      </div>",
       "    `;",
       "  }",
@@ -89,7 +91,7 @@
       "",
       "    return html`",
       "      <div ...=\\${rest}>",
-      "        \${this.children}",
+      "        \\${this.children}",
       "      </div>",
       "    `;",
       "  }",
@@ -129,7 +131,7 @@
       "",
       "  @Shared()",
       "  ${7:helperMethod}(): ${8:string} {",
-      "    return \`\${this.$2}\`;",
+      "    return `\\${this.$2}`;",
       "  }",
       "}",
       ""
@@ -292,7 +294,7 @@
       "  }",
       "",
       "  public head(context: HeadContext): HeadValue {",
-      "    return { title: \`${6:Title} - \${this.c.req.param('$4')}\` };",
+      "    return { title: `${6:Title} - \\${this.c.req.param('$4')}` };",
       "  }",
       "",
       "  render() {",
@@ -311,9 +313,9 @@
     "prefix": "ccompose",
     "scope": "typescript",
     "body": [
-      "\${component(${1:ComponentName}, { ${2:propName}: ${3:value}${4:, '@click': this.${5:handler}} }, \${6:html`<span>slot content</span>`\\})"
+      "<\\${${1:ComponentName}} ${2:propName}=\"${3:value}\"${4: @click=\\${this.${5:handler}\\}}>${6:<span>slot content</span>}</\\${$1}>"
     ],
-    "description": "Insert a component() call to compose a child component"
+    "description": "Insert a component tag to compose a child component"
   },
   "Cossack Auth Guard Middleware": {
     "prefix": "cauthguard",
@@ -330,5 +332,14 @@
       ""
     ],
     "description": "Create an auth guard middleware"
+  },
+  "Cossack Translation": {
+    "prefix": "ctranslate",
+    "scope": "typescript",
+    "body": [
+      "__('${1:Translation key}'${2:, { ${3:name}: '${4:value}' }})",
+      ""
+    ],
+    "description": "Insert a __() translation call (works without src/lang/ — returns the key itself)"
   }
 }

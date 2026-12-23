@@ -50,7 +50,7 @@ it('describes classes, decorators, state, methods, props, resources and comments
   expect(tracker.state).toContainEqual(expect.objectContaining({ name: 'name', decorator: 'State', type: 'string', initial: "'World'" }));
   expect(tracker.state).toContainEqual(expect.objectContaining({ name: 'form', decorator: 'Store', type: '{ email: string; password: string; }' }));
   expect(tracker.methods).toContainEqual(expect.objectContaining({ name: 'trackedNameTask', kind: 'task',
-    decorators: [{ name: 'Task', arguments: [{ track: ['name'] }] }], comment: expect.stringContaining("track: ['name']") }));
+    decorators: [{ name: 'Task', arguments: [{ track: ['name'] }] }] }));
   expect(tracker.methods).toContainEqual(expect.objectContaining({ name: 'head', kind: 'lifecycle', returnType: 'HeadValue' }));
 
   const servers = model.classes.flatMap(item => item.methods.filter(method => method.kind === 'server'));

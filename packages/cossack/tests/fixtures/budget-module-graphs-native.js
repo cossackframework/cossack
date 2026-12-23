@@ -17,7 +17,7 @@ export async function createBudgetModuleGraphFixture(mode, installedRoot, { star
   const { projectDir: root } = await createApp('app', { cwd: parent, adapter: 'cloudflare', preset: 'minimal', interactive: false });
   const modules = path.join(root, 'node_modules'); await fs.mkdir(modules);
   for (const name of await fs.readdir(path.join(dependencyRoot, 'node_modules'))) {
-    if (name.startsWith('.') || name === 'wrangler' || (!installedRoot && name === '@cossackframework')) continue;
+    if (name.startsWith('.') || name === 'wrangler' || (!installedRoot && (name === '@cossackframework' || name === 'cossack'))) continue;
     await fs.symlink(path.join(dependencyRoot, 'node_modules', name), path.join(modules, name), 'junction');
   }
   if (!installedRoot) {

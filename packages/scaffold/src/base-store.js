@@ -39,8 +39,8 @@ export async function pruneBases(projectDir) {
   for (const manifest of ['.cossack/scaffold.json', '.cossack/plugins.json']) {
     let source;
     try { source = await fs.readFile(path.join(projectDir, manifest), 'utf8'); }
-    catch { continue; }
-    // Without this return, a broken manifest deletes every stored file.
+    catch (error) { if (error.code === 'ENOENT') continue; return []; }
+    // A broken or unreadable manifest must not delete the stored files.
     try { collect(JSON.parse(source), referenced); } catch { return []; }
   }
   const directory = path.join(projectDir, BASE_DIRECTORY);

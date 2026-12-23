@@ -43,6 +43,15 @@ describe('merge bases', () => {
     expect(await fs.readdir(path.join(projectDir, BASE_DIRECTORY))).toEqual([kept]);
   });
 
+  it('deletes no base when a manifest cannot be read', async () => {
+    const projectDir = await minimalProject();
+    const stored = await putBase(projectDir, 'text');
+    // Reading a folder fails with EISDIR, like a file without permission fails with EACCES.
+    await fs.mkdir(path.join(projectDir, '.cossack/plugins.json'), { recursive: true });
+    expect(await pruneBases(projectDir)).toEqual([]);
+    expect(await readBase(projectDir, stored)).not.toBeNull();
+  });
+
   it('merges a local edit with a recipe change when a feature is added', async () => {
     const create = async () => {
       const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-scaffold-base-'));
