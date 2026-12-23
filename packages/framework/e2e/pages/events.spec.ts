@@ -46,6 +46,17 @@ test.describe('Events Page', () => {
   });
 });
 
+test('a component in a layout gets onNavigateComplete on load and on each navigation', async ({ page }) => {
+  await page.goto('/');
+  await waitForHydration(page);
+  const path = page.getByTestId('current-path');
+  await expect(path).toHaveText('/');
+  await page.locator('a[href="/contact"]').first().click();
+  await expect(path).toHaveText('/contact');
+  await page.goBack();
+  await expect(path).toHaveText('/');
+});
+
 test.describe('App @On("navigate-complete")', () => {
   test('should fire navigate-complete handler after SPA navigation', async ({ page }) => {
     await page.goto('/');

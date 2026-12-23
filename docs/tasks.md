@@ -129,10 +129,10 @@ export default class MyComponent extends Cossack {
 | Hook | Runs |
 | --- | --- |
 | `onMount()` | Once, after the first render in the browser. |
-| `onNavigateComplete(pathname)` | After the first load and after each client navigation, on the App, the active layouts, and the page. |
+| `onNavigateComplete(pathname)` | After the first load and after each client navigation, on the App, the active layouts, the page, and then the mounted components. |
 | `onCleanup()` | Before the component is destroyed. It can return a promise. |
 
-A page is created again on each navigation, so its `onMount()` runs again. The App and layouts stay, so use `onNavigateComplete()` there, for example for analytics.
+A page is created again on each navigation, so its `onMount()` runs again. The App, the layouts and the components in them stay, so use `onNavigateComplete()` there, for example to mark the active link of a menu. A component that mounts after the navigation, such as in a list that loads later, gets only `onMount()`.
 
 `destroy()` starts the cleanup, and `await destroyAsync()` waits for it.
 

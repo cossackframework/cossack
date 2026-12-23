@@ -2,6 +2,7 @@ import { captureNavigationFocus } from './navigation-focus.js';
 import { createNavigationTrace, emitNavigationDiagnostic, type NavigationTrace } from './navigation-diagnostics.js';
 import { NavigationOwner } from './navigation-owner.js';
 import { SharedPageRequests } from './shared-page-requests.js';
+import { notifyComponents } from './notify-components.js';
 import { getModuleDefault } from '../module-default.js';
 import {
   Cossack,
@@ -417,6 +418,9 @@ export async function createClientApp({
       layout._frameworkNavigateComplete(pathname);
     }
     currentPage?._frameworkNavigateComplete(pathname);
+    const notified = publication;
+    void notifyComponents([appInstance, ...currentLayoutInstances, ...(currentPage ? [currentPage] : [])], pathname,
+      () => publication === notified);
   };
 
   const prepareComponent = async (initialState: any, destination?: string, owner?: NavigationOwner, trace?: NavigationTrace) => {

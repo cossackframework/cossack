@@ -2440,7 +2440,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     /** Runs before the component is destroyed. Close connections and timers here. */
     public onCleanup(): void {}
 
-    /** Runs after each client navigation on the App, the layouts and the page. */
+    /** Runs after the first load and each client navigation, on the App, the layouts, the page and the mounted components. */
     public onNavigateComplete(pathname: string): void {}
 
     public _frameworkMount(): void {
@@ -2452,6 +2452,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
 
     public _frameworkNavigateComplete(pathname: string): void {
+        if (this.isInPhase(LifecyclePhase.Destroyed)) return;
         this.refreshVisibleTasks();
         for (const propertyKey of this._navigateCompleteHandlers) {
             const key = String(propertyKey);
