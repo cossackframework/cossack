@@ -171,12 +171,12 @@ export class SiteSearch {
             params.$locale = options.locale;
         }
         const filtered = options.locale !== undefined || wanted.length < shown.length;
-        const run = async (query: string) => {
+        const run = async (query: string, from = offset, size = perPage + 1) => {
             // A snippet beside ORDER BY would be cut for every hit, so pick the page first.
-            const onPage = `SELECT h.id, h.score FROM search::text('${SITE_SEARCH.index}', $query, $limit) h JOIN ${SITE_SEARCH.collection} s ON s.id = h.id WHERE ${conditions.join(' AND ')} ORDER BY h.score DESC, h.id LIMIT ${perPage + 1}${offset ? ` OFFSET ${offset}` : ''}`;
+            const onPage = `SELECT h.id, h.score FROM search::text('${SITE_SEARCH.index}', $query, $limit) h JOIN ${SITE_SEARCH.collection} s ON s.id = h.id WHERE ${conditions.join(' AND ')} ORDER BY h.score DESC, h.id LIMIT ${size}${from ? ` OFFSET ${from}` : ''}`;
             const result = await this.#host.db.read([{
                 rql: `SELECT s.collection, s.entry, search::snippet('${SITE_SEARCH.index}', s.text, $query, ${SITE_SEARCH.snippet}), p.score FROM (${onPage}) p JOIN ${SITE_SEARCH.collection} s ON s.id = p.id ORDER BY p.score DESC, p.id`,
-                params: { ...params, $query: query, $limit: Math.min((offset + perPage + 1) * (filtered ? 4 : 1), SITE_SEARCH.hits) },
+                params: { ...params, $query: query, $limit: Math.min((from + size) * (filtered ? 4 : 1), SITE_SEARCH.hits) },
             }], { ...(options.signal ? { signal: options.signal } : {}), workLimits: this.#host.readLimits }).catch(error => {
                 if (isSearchSyntaxError(error)) throw new CmsError('CMS_VALIDATION', 'That search could not be read.');
                 throw error;
@@ -185,7 +185,7 @@ export class SiteSearch {
         };
         let rows = await run(parsed.all);
         let loose = false;
-        if (!rows.length && page === 1 && parsed.any) {
+        if (!rows.length && parsed.any && (page === 1 || !(await run(parsed.all, 0, 1)).length)) {
             rows = await run(parsed.any);
             loose = rows.length > 0;
         }

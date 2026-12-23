@@ -207,7 +207,7 @@ export class EntryRoom extends Cossack {
         const users = await cms.users.getMany(missing).catch(() => new Map());
         for (const id of missing) {
             const user = users.get(id);
-            this.people.set(id, { user: id, name: user?.name || user?.email || id, avatar: user?.avatar ?? null, color: participantColor(id) });
+            this.people.set(id, { user: id, name: user?.name || __('Unnamed user'), avatar: user?.avatar ?? null, color: participantColor(id) });
         }
     }
 
@@ -386,7 +386,7 @@ export class EntryRoom extends Cossack {
 
     private async peerState(cms: CmsHost, peer: string, userId: string, presence: unknown): Promise<PeerState> {
         const user = await cms.users.get(userId).catch(() => null);
-        const state: PeerState = { peer, user: userId, name: user?.name || user?.email || userId, avatar: user?.avatar ?? null, color: participantColor(userId), at: Date.now(), presence: checkPresence(presence) };
+        const state: PeerState = { peer, user: userId, name: user?.name || __('Unnamed user'), avatar: user?.avatar ?? null, color: participantColor(userId), at: Date.now(), presence: checkPresence(presence) };
         this.people.set(userId, { user: userId, name: state.name, avatar: state.avatar, color: state.color });
         return state;
     }

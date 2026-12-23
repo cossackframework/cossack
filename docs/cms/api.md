@@ -191,7 +191,7 @@ Errors are `{ error, code, fields? }`:
 | `GET /export/<collection>` | Every entry that you may read, as `{ collection, exportedAt, items }`. |
 | `POST /import/<collection>` | Create entries from a JSON list or an export. An entry with an existing `id` or slug is updated. The answer is `{ created, updated, failed }`. |
 
-Parameters of the list: `status`, `q`, `term`, `locale`, `filter[field]`, `sort` (`field` or `field:desc`), `fields` (`title,slug`), `page`, `perPage` (default 10, at most 100) and `format=html`. A filter or sort on a protected field can read at most 1,000 matches. The answer then has `truncated: true`.
+Parameters of the list: `status`, `q`, `term`, `locale`, `filter[field]`, `sort` (`field` or `field:desc`), `fields` (`title,slug`), `page`, `perPage` (default 10, at most 100) and `format=html`. A filter or sort on a protected field can read at most 1,000 matches. The answer then has `truncated: true`. Pages reach the first 10,000 entries, and a later page gives a 422 error. Use the export to read more.
 
 ### Site content
 

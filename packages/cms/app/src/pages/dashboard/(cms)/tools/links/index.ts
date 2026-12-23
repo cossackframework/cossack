@@ -28,6 +28,7 @@ export default class LinksPage extends Cossack {
             const collections = cms.collections().filter(collection => typeof collection.path === 'string' && collection.slug !== false && !collection.managed && readable.has(`cms/${collection.name}`));
             const found: { record: RecordShape; collection: typeof collections[number]; url: string; links: string[] }[] = [];
             for (const collection of collections) {
+                if (found.length >= SCAN_LIMIT) { this.sampled = true; break; }
                 const resource = cms.resourceById(`cms/${collection.name}`);
                 const repository = cms.resource(resource.id);
                 const where: { [field: string]: FieldFilter } = collection.publishable === false ? {} : { status: 'published' };
@@ -47,7 +48,7 @@ export default class LinksPage extends Cossack {
                         found.push({ record, collection, url, links });
                     }
                     if (page.records.length < 100) break;
-                    if (offset + 100 >= SCAN_LIMIT) this.sampled = true;
+                    if (offset + 100 >= SCAN_LIMIT || found.length >= SCAN_LIMIT) this.sampled = true;
                 }
             }
             this.scanned = found.length;

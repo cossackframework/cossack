@@ -57,7 +57,8 @@ export class CmsComments {
     async list(options: CommentListOptions = {}): Promise<{ items: CommentShape[]; total: number }> {
         const { where, params } = conditions(options);
         const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
-        const offset = Math.min(Math.max(options.offset ?? 0, 0), 10_000);
+        const offset = Math.max(options.offset ?? 0, 0);
+        if (offset > 10_000) throw new CmsError('CMS_VALIDATION', 'The list reaches the first 10,000 rows. Filter it.');
         const counted = await this.#db.read([{ rql: `SELECT count(*) FROM cms_comments${where}`, ...(Object.keys(params).length ? { params } : {}) }]);
         const rows = await readPaged(this.#db, (size, at) => ({
             rql: `SELECT ${COLUMNS} FROM cms_comments${where} ORDER BY created_at DESC, id DESC LIMIT $limit OFFSET $offset`, params: { ...params, $limit: size, $offset: at },

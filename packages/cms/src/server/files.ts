@@ -125,7 +125,8 @@ export class FileService {
         if (problems.length) throw new CmsError('CMS_VALIDATION', problems.join(' '));
         await this.#db.write([{ rql: "UPDATE cms_files SET edits = $edits, updated_at = $now WHERE id = $id AND status = 'ready'",
             params: { $edits: clean ? JSON.stringify(clean) : null, $now: Math.max(this.#now(), file.updatedAt + 1), $id: id } }], WRITE);
-        await this.#dropVariants(id);
+        // The variants of older edits have other keys, and go with the file.
+        await this.#dropVariants(id).catch(error => console.warn(`[cms] could not remove the old sizes of file ${id}.`, error));
         return this.#placeholder((await this.get(id))!);
     }
 
@@ -179,8 +180,7 @@ export class FileService {
         const { head, body } = await peek(original.body, Math.min(HEAD_BYTES, original.size || HEAD_BYTES));
         if (imageHasAlpha(file.contentType, head)) {
             await body.cancel().catch(() => undefined);
-            if (file.placeholder) await this.#db.write([{ rql: "UPDATE cms_files SET placeholder = NULL WHERE id = $id AND status = 'ready'", params: { $id: file.id } }], WRITE);
-            return { ...file, placeholder: null };
+            return this.#clearPlaceholder(file);
         }
         let placeholder: string;
         try {
@@ -189,10 +189,15 @@ export class FileService {
         } catch (error) {
             if (!this.#warned) console.warn('[cms] could not make image placeholders.', error);
             this.#warned = true;
-            return file;
+            return this.#clearPlaceholder(file);
         }
         await this.#db.write([{ rql: "UPDATE cms_files SET placeholder = $placeholder WHERE id = $id AND status = 'ready'", params: { $placeholder: placeholder, $id: file.id } }], WRITE);
         return { ...file, placeholder };
+    }
+
+    async #clearPlaceholder(file: CmsFile): Promise<CmsFile> {
+        if (file.placeholder) await this.#db.write([{ rql: "UPDATE cms_files SET placeholder = NULL WHERE id = $id AND status = 'ready'", params: { $id: file.id } }], WRITE);
+        return { ...file, placeholder: null };
     }
 
     async variant(id: string, request: { width: number; height?: number; accept?: string; signal?: AbortSignal }): Promise<{ file: CmsFile; body: ReadableStream<Uint8Array>; contentType: string; size: number } | null> {
@@ -250,7 +255,17 @@ export class FileService {
 
     async #evictVariants(id: string, keys: readonly string[]): Promise<void> {
         if (!keys.length) return;
-        for (const key of keys) if (isVariantKey(key, id)) await this.#storage.delete(key).catch(() => undefined);
+        const failed: unknown[] = [];
+        const removed: string[] = [];
+        for (const key of keys) {
+            try { if (isVariantKey(key, id)) await this.#storage.delete(key); removed.push(key); }
+            catch (error) { failed.push(error); }
+        }
+        if (removed.length) await this.#forgetVariants(id, removed);
+        if (failed.length) throw failed[0];
+    }
+
+    async #forgetVariants(id: string, keys: readonly string[]): Promise<void> {
         const params: { [name: string]: string } = { $id: id };
         keys.forEach((key, index) => { params[`$k${index}`] = key; });
         await this.#db.write([{ rql: `DELETE FROM cms_file_variants WHERE file_id = $id AND key IN (${keys.map((_, index) => `$k${index}`).join(', ')})`, params }], WRITE);
@@ -534,8 +549,9 @@ export class FileService {
             const claimed = await this.#db.write([{ rql: "UPDATE cms_files SET status = 'deleting', updated_at = $now WHERE id = $id AND status IN ('pending', 'deleting') AND updated_at <= $before",
                 params: { $id: id!, $now: this.#now(), $before: before } }], WRITE);
             if (claimed.results[0]!.affected !== 1n) continue;
-            await this.#finishDelete(id as string);
-            removed++;
+            // A file that cannot be removed now stays for the next sweep.
+            try { await this.#finishDelete(id as string); removed++; }
+            catch (error) { console.warn(`[cms] could not remove file ${String(id)}.`, error); }
         }
         return { removed };
     }

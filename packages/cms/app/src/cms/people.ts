@@ -42,7 +42,9 @@ async function people(users: readonly User[]): Promise<Person[]> {
     const last = new Map(signIns.rows.map(row => [row.userId, row.at ? new Date(row.at).getTime() : null]));
     const network = new Set(admins.map(user => user.id));
     return users.map(user => Object.freeze({
-        id: user.id, email: user.email, name: user.name ?? '', avatar: user.avatar,
+        id: user.id, email: user.email,
+        // Visitors see the name, so it must not be the address.
+        name: user.name === user.email ? user.email.split('@')[0]! : user.name ?? '', avatar: user.avatar,
         status: user.status === 'active' ? 'active' as const : 'disabled' as const,
         roles: Object.freeze(assignments.filter(entry => entry.userId === user.id).map(entry => byId.get(entry.roleId)).filter((role): role is PersonRole => role !== undefined).sort((a, b) => a.id < b.id ? -1 : 1)),
         networkAdmin: network.has(user.id),
@@ -105,7 +107,7 @@ export const ormPeople: PeoplePort = {
         if (await User.exists({ email })) throw new CmsError('CMS_CONFLICT', 'A user with this email already exists.', { fields: { email: 'is taken.' } });
         const roles = await roleIds(input.roles ?? []);
         const id = input.id ?? uuidv7();
-        await User.insert({ id, email, name: input.name.trim() || email, passwordHash: input.password ? await hashPassword(input.password) : null, avatar: null, meta: null, status: 'active', tenantAccount: currentTenant() !== null, createdAt: new Date() });
+        await User.insert({ id, email, name: input.name.trim() || email.split('@')[0]!, passwordHash: input.password ? await hashPassword(input.password) : null, avatar: null, meta: null, status: 'active', tenantAccount: currentTenant() !== null, createdAt: new Date() });
         if (roles.length) await UserRole.insert(roles.map(roleId => ({ userId: id, roleId, createdAt: new Date() })));
         return (await people([(await User.findOne({ where: { id } }))!]))[0]!;
     },
@@ -155,7 +157,7 @@ export const ormPeople: PeoplePort = {
         const tenant = currentTenant();
         const users = await everyUser();
         if (!tenant) {
-            for (const user of users) await User.update({ id: user.id }, { networkAdmin: false, tenantAccount: false });
+            for (const user of users) await User.update({ id: user.id }, { networkAdmin: false, tenantAccount: false, passwordHash: null });
             counts.pending = users.length;
             return counts;
         }

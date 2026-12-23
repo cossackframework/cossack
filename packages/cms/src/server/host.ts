@@ -1096,7 +1096,7 @@ export class CmsHost {
         return locations;
     }
 
-    async rootSlugConflicts(resourceId: string, base: string, locale: string | null = null): Promise<string[]> {
+    async rootSlugConflicts(resourceId: string, base: string, locale: string | null = null, stem = `${base}-`): Promise<string[]> {
         const name = resourceId.startsWith('cms/') ? resourceId.slice(4) : '';
         const collection = this.#collections.get(name);
         if (!collection || collection.path !== '') return [];
@@ -1105,11 +1105,11 @@ export class CmsHost {
         if (languages.multilingual) for (const code of languages.all) reserved.add(code);
         for (const other of this.#collections.values()) if (other.path) reserved.add(other.path.split('/')[0]!);
         for (const taxonomy of this.#taxonomies.values()) if (taxonomy.path) reserved.add(taxonomy.path);
-        const taken = [...reserved].filter(word => word === base || word.startsWith(`${base}-`));
+        const taken = [...reserved].filter(word => word === base || word.startsWith(stem));
         const others = [...this.#collections.values()].filter(other => other.name !== name && other.path === '' && other.slug !== false);
         const statements = others.map(other => ({
             rql: `SELECT "slug" FROM ${this.resourceById(`cms/${other.name}`).storage} WHERE ("slug" = $slug OR "slug" LIKE $prefix)${locale ? ' AND "locale" = $locale' : ''} LIMIT 1000`,
-            params: { $slug: base, $prefix: `${base}-%`, ...(locale ? { $locale: locale } : {}) },
+            params: { $slug: base, $prefix: `${stem}%`, ...(locale ? { $locale: locale } : {}) },
         }));
         if (statements.length) for (const result of (await this.db.read(statements)).results) for (const row of result.rows) taken.push(row[0] as string);
         return taken;
@@ -1368,17 +1368,18 @@ export class CmsHost {
         } else {
             // A prefix redirect from `/` would catch every missing page.
             const repository = this.resource(`cms/${after.name}`);
-            const languages = await this.languages();
             const where: { [field: string]: FieldFilter } = after.publishable === false ? {} : { status: 'published' };
-            for (let offset = 0; offset < 1000; offset += 100) {
-                const page = await repository.list({ where, order: { field: 'createdAt', direction: 'asc' }, limit: 100, offset }, { principal: systemPrincipal('redirects') });
-                const urls = await this.entryUrls(after, page.records);
+            const context = { principal: systemPrincipal('redirects') };
+            let cursor: string | undefined;
+            do {
+                const page = await repository.list({ where, order: { field: 'createdAt', direction: 'asc' }, limit: 100, ...(cursor ? { after: cursor } : {}) }, context);
+                const [old, now] = [await this.entryUrls(before, page.records, context), await this.entryUrls(after, page.records, context)];
                 for (const record of page.records) {
-                    const to = urls.get(record.id);
-                    if (to && typeof record.slug === 'string') pairs.push({ from: `${this.localePrefix(record.locale, languages)}/${record.slug}`, to });
+                    const [from, to] = [old.get(record.id), now.get(record.id)];
+                    if (from && to && from !== to) pairs.push({ from, to });
                 }
-                if (!page.more) break;
-            }
+                cursor = page.next;
+            } while (cursor);
         }
         await this.redirects.record(pairs, by);
         if (after.path) await this.redirects.dropPrefix(`/${after.path}`);

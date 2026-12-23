@@ -168,7 +168,7 @@ export default class EntriesPage extends Cossack {
             if (this.search && Object.values(resource.fields).some(field => field.search)) {
                 const offset = Math.min((this.page - 1) * this.perPage, 10_000 - this.perPage - 1);
                 const found = await repository.search(this.search, { ...filter, limit: this.perPage + 1, offset }, context);
-                this.more = found.length > this.perPage;
+                this.more = found.length > this.perPage && offset === (this.page - 1) * this.perPage;
                 records = await openMatches(cms, resource.id, found.slice(0, this.perPage), context.principal);
                 this.total = offset + records.length;
             } else {

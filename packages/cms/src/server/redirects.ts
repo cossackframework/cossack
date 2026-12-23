@@ -30,7 +30,8 @@ export class CmsRedirects {
         if (options.kind) { conditions.push('kind = $kind'); params.$kind = options.kind; }
         const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
         const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
-        const offset = Math.min(Math.max(options.offset ?? 0, 0), 10_000);
+        const offset = Math.max(options.offset ?? 0, 0);
+        if (offset > 10_000) throw new CmsError('CMS_VALIDATION', 'The list reaches the first 10,000 rows. Filter it.');
         const result = await this.#db.read([
             { rql: `SELECT ${COLUMNS} FROM cms_redirects${where} ORDER BY updated_at DESC, id LIMIT ${limit} OFFSET ${offset}`, ...(conditions.length ? { params } : {}) },
             { rql: `SELECT count(*) FROM cms_redirects${where}`, ...(conditions.length ? { params } : {}) },

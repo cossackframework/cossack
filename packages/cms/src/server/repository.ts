@@ -4,7 +4,7 @@ import type { HookRegistry } from '@cossackframework/core/hooks';
 import { CmsError, isCmsError } from '../errors';
 import { translationGroupOf } from '../collections';
 import { FIELD_NAME, slugify, validateValue, type FieldDeclaration } from '../fields';
-import { blockId, blockMedia, blocksPlain, flattenBlocks, htmlBlocksChanged, textFieldProblem, validateBlocks, type Block } from '../blocks';
+import { blockId, blockMedia, blocksPlain, flattenBlocks, htmlBlocksChanged, textFieldProblem, validateBlocks, type Block, type BlockDeclaration } from '../blocks';
 import { fieldVisibility, indexedRowField, rowIndexPath, rowsPlain, rowsSearchable, rowUniqueProblem, withRowIds } from '../field-groups';
 import { normalizeRichText, richTextBlocks, richTextMedia, richTextPlain, withRichTextBlocks, type RichTextDoc } from '../richtext';
 import { searchedAsText, searchTextPath } from './schema';
@@ -182,7 +182,8 @@ export class ResourceRepository {
         const params: { [key: string]: Value } = { $query: text, $hits: Math.min(filtered ? (offset + limit) * 4 : offset + limit, 10_000) };
         let source = `search::text('${this.resource.storage}__text', $query, $hits)`;
         if (access !== 'allow' && access.owner && !access.where.length && !access.members.length) {
-            const owned = await this.#host.db.read([{ rql: `SELECT id FROM ${this.resource.storage} WHERE "_owner" = $owner LIMIT 4097`, params: { $owner: principalId(context.principal) } }], this.#readOptions(context));
+            const co = this.resource.coOwners;
+            const owned = await this.#host.db.read([{ rql: `SELECT id FROM ${this.resource.storage} WHERE ${co ? `("_owner" = $owner OR array::contains(${quote(co)}, $owner))` : '"_owner" = $owner'} LIMIT 4097`, params: { $owner: principalId(context.principal) } }], this.#readOptions(context));
             if (owned.results[0]!.rows.length > 4096) throw new CmsError('CMS_LIMIT', 'Search over more than 4096 owned records needs a separate collection per owner.');
             params.$allowed = owned.results[0]!.rows.map(row => row[0]!);
             source = `search::text('${this.resource.storage}__text', $query, $hits, $allowed)`;
@@ -247,6 +248,16 @@ export class ResourceRepository {
             const value = snapshot.data[name];
             if (value === undefined || validateValue(name, declaration, value) !== undefined) continue;
             patch[name] = value;
+        }
+        const files = [...new Set(Object.entries(patch).flatMap(([name, value]) => this.#filesOf(this.resource.fields[name]!, value)))];
+        if (files.length) {
+            const kept = new Set<string>();
+            for (let at = 0; at < files.length; at += 100) for (const file of await this.#readyFiles(files.slice(at, at + 100))) kept.add(file);
+            const missing = new Set(files.filter(file => !kept.has(file)));
+            if (missing.size) for (const [name, value] of Object.entries(patch)) {
+                const left = withoutFiles(value, missing, this.#host.blockTypes) ?? null;
+                if (validateValue(name, this.resource.fields[name]!, left) === undefined) patch[name] = left;
+            }
         }
         return this.update(id, patch, context);
     }
@@ -771,21 +782,30 @@ export class ResourceRepository {
         return Object.freeze({ ...draft, locale: (await this.#host.languages()).default });
     }
 
+    #filesOf(declaration: FieldDeclaration, value: unknown): string[] {
+        if (value === null || value === undefined) return [];
+        return declaration.media ? (Array.isArray(value) ? value as string[] : [value as string])
+            : declaration.kind === 'blocks' ? blockMedia(value as Block[], this.#host.blockTypes)
+            : declaration.kind === 'richtext' ? [...richTextMedia(value as RichTextDoc), ...blockMedia(richTextBlocks(value as RichTextDoc), this.#host.blockTypes)]
+            : declaration.fields ? groupMedia(declaration, value as { [key: string]: unknown }) : [];
+    }
+
+    async #readyFiles(ids: readonly string[]): Promise<string[]> {
+        const list = ids.map((_, index) => `$m${index}`).join(', ');
+        const found = await this.#host.db.read([{ rql: `SELECT id FROM cms_files WHERE status = 'ready' AND ${LIBRARY_KEYS} AND id IN (${list})`, params: Object.fromEntries(ids.map((file, index) => [`$m${index}`, file])) }]);
+        return found.results[0]!.rows.map(row => row[0] as string);
+    }
+
     async #checkReferences(draft: Draft, id: string | null): Promise<void> {
         for (const [name, value] of Object.entries(draft)) {
             const declaration = this.resource.fields[name]!;
             if (value === null || value === undefined) continue;
             if (declaration.taxonomy) await this.#host.taxonomies.assertTerms(declaration.taxonomy, value as string[], name);
-            const files = declaration.media ? (Array.isArray(value) ? value as string[] : [value as string])
-                : declaration.kind === 'blocks' ? blockMedia(value as Block[], this.#host.blockTypes)
-                : declaration.kind === 'richtext' ? [...richTextMedia(value as RichTextDoc), ...blockMedia(richTextBlocks(value as RichTextDoc), this.#host.blockTypes)]
-                : declaration.fields ? groupMedia(declaration, value as { [key: string]: unknown }) : [];
+            const files = this.#filesOf(declaration, value);
             if (files.length) {
                 const unique = [...new Set(files)];
                 if (unique.length > 100) throw new CmsError('CMS_VALIDATION', `${declaration.label ?? name} names too many files.`, { fields: { [name]: 'names too many files.' } });
-                const list = unique.map((_, index) => `$m${index}`).join(', ');
-                const found = await this.#host.db.read([{ rql: `SELECT count(*) FROM cms_files WHERE status = 'ready' AND ${LIBRARY_KEYS} AND id IN (${list})`, params: Object.fromEntries(unique.map((file, index) => [`$m${index}`, file])) }]);
-                if (Number(found.results[0]!.rows[0]![0] as bigint) !== unique.length) throw new CmsError('CMS_VALIDATION', `${declaration.label ?? name} names a missing file.`, { fields: { [name]: 'names a missing file.' } });
+                if ((await this.#readyFiles(unique)).length !== unique.length) throw new CmsError('CMS_VALIDATION', `${declaration.label ?? name} names a missing file.`, { fields: { [name]: 'names a missing file.' } });
             }
             if (declaration.kind === 'reference' && declaration.target === this.resource.id) {
                 // Walk up from the new parent to find a cycle.
@@ -824,7 +844,14 @@ export class ResourceRepository {
             const scope = declaration.uniqueBy ?? [];
             const value = draft[name] ?? (scope.some(other => draft[other] !== undefined) ? previous?.[name] : undefined);
             if (!declaration.slugFrom || !declaration.unique || typeof value !== 'string' || !value) continue;
-            const params: { [key: string]: Value } = { $slug: value, $prefix: `${value}-%`, ...(id ? { $key: id } : {}) };
+            const max = declaration.max ?? 200;
+            // Room for a suffix of up to four digits.
+            const stem = value.length > max - 5 ? value.slice(0, max - 5).replace(/-+$/, '') : `${value}-`;
+            const suffixed = (suffix: number) => {
+                const room = max - String(suffix).length - 1;
+                return `${value.length > room ? value.slice(0, room).replace(/-+$/, '') : value}-${suffix}`;
+            };
+            const params: { [key: string]: Value } = { $slug: value, $prefix: `${stem}%`, ...(id ? { $key: id } : {}) };
             const within = scope.map((other, index) => {
                 const current = draft[other] !== undefined ? draft[other] : previous?.[other];
                 if (current === null || current === undefined) return ` AND ${quote(other)} IS NULL`;
@@ -836,13 +863,11 @@ export class ResourceRepository {
             }], this.#readOptions(context));
             const taken = new Set(result.results[0]!.rows.map(row => row[0] as string));
             const locale = draft.locale !== undefined ? draft.locale : previous?.locale;
-            for (const slug of await this.#host.rootSlugConflicts(this.resource.id, value, typeof locale === 'string' ? locale : null)) taken.add(slug);
+            for (const slug of await this.#host.rootSlugConflicts(this.resource.id, value, typeof locale === 'string' ? locale : null, stem)) taken.add(slug);
             if (!taken.has(value)) continue;
             let suffix = 2;
-            while (taken.has(`${value}-${suffix}`)) suffix++;
-            const max = declaration.max ?? 200;
-            const base = value.length + String(suffix).length + 1 > max ? value.slice(0, max - String(suffix).length - 1).replace(/-+$/, '') : value;
-            adjusted = { ...(adjusted ?? draft), [name]: `${base}-${suffix}` };
+            while (taken.has(suffixed(suffix))) suffix++;
+            adjusted = { ...(adjusted ?? draft), [name]: suffixed(suffix) };
         }
         return adjusted ? Object.freeze(adjusted) : draft;
     }
@@ -1038,6 +1063,20 @@ export class ResourceRepository {
 }
 
 type Document = { [field: string]: Value };
+
+/** Copies `value` without the files in `missing`, and without the images and blocks that need one of them. */
+function withoutFiles(value: unknown, missing: ReadonlySet<string>, types: ReadonlyMap<string, BlockDeclaration>): unknown {
+    if (typeof value === 'string') return missing.has(value) ? undefined : value;
+    if (Array.isArray(value)) return value.map(item => withoutFiles(item, missing, types)).filter(item => item !== undefined);
+    if (value === null || typeof value !== 'object') return value;
+    const node = value as { readonly type?: unknown; readonly attrs?: { readonly mediaId?: unknown }; readonly data?: { readonly [name: string]: unknown } };
+    if (node.type === 'image' && typeof node.attrs?.mediaId === 'string' && missing.has(node.attrs.mediaId)) return undefined;
+    const copy: typeof node = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withoutFiles(item, missing, types)]).filter(([, item]) => item !== undefined));
+    if (node.attrs && !copy.attrs) return undefined;
+    const fields = node.data && typeof node.type === 'string' ? types.get(node.type)?.fields ?? {} : {};
+    const empty = (item: unknown) => item === undefined || (Array.isArray(item) && !item.length);
+    return Object.entries(fields).some(([name, declaration]) => declaration.media && declaration.required && !empty(node.data![name]) && empty(copy.data?.[name])) ? undefined : copy;
+}
 
 export function groupMedia(declaration: FieldDeclaration, value: { readonly [key: string]: unknown }): string[] {
     return Object.entries(declaration.fields ?? {}).filter(([, nested]) => nested.media).flatMap(([key]) => {

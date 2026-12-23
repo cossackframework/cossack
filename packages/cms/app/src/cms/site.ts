@@ -822,7 +822,7 @@ async function commentsView(cms: CmsHost, collection: CollectionDefinition, reco
         byParent.set(parent, [...(byParent.get(parent) ?? []), comment]);
     }
     const thread = (parent: string | null, level: number): CommentView[] => (byParent.get(parent) ?? []).map(comment => ({
-        id: comment.id, author: comment.userId ? users.get(comment.userId)?.name ?? comment.authorName : comment.authorName || __('Anonymous'),
+        id: comment.id, author: comment.userId ? users.get(comment.userId)?.name || comment.authorName || __('Anonymous') : comment.authorName || __('Anonymous'),
         authorUrl: /^https?:\/\//.test(comment.authorUrl) ? comment.authorUrl : null,
         avatar: comment.userId ? users.get(comment.userId)?.avatar ?? null : null,
         date: formatSiteDate(comment.createdAt, settings, { time: settings['general.timeFormat'] }),
@@ -850,6 +850,15 @@ function displayValue(kind: string, value: unknown, settings: SiteSettings): str
     return String(value);
 }
 
+/** `list()` refuses a larger offset. */
+const LIST_REACH = 10_000;
+/** Entries of each collection that an author page over several collections reads. */
+const MERGED_REACH = 1000;
+
+function pagesOf(total: number, perPage: number, reach: number): number {
+    return Math.max(1, Math.min(Math.ceil(total / perPage), Math.floor(reach / perPage) + 1));
+}
+
 export async function archive(cms: CmsHost, collection: CollectionDefinition, page: number, options: { where?: { [field: string]: FieldFilter }; base: string; perPage?: number; locale?: string }): Promise<Pick<ArchiveView, 'entries' | 'paging'>> {
     const perPage = options.perPage ?? await cms.settings.get('reading.postsPerPage');
     const languages = await cms.languages();
@@ -857,13 +866,14 @@ export async function archive(cms: CmsHost, collection: CollectionDefinition, pa
     const publishable = collection.publishable !== false;
     const where = { ...(publishable ? { status: 'published' } : {}), ...localeWhere(languages, options.locale ?? languages.default), ...(options.where ?? {}) };
     const order = publishable ? { field: 'publishedAt', direction: 'desc' as const } : { field: 'title', direction: 'asc' as const };
+    const offset = (page - 1) * perPage;
     const [list, total] = await Promise.all([
-        repository.list({ where, order, limit: Math.min(perPage, 100), offset: Math.min((page - 1) * perPage, 10_000) }, visitor),
+        offset > LIST_REACH ? { records: [] } : repository.list({ where, order, limit: Math.min(perPage, 100), offset }, visitor),
         repository.count({ where }, visitor),
     ]);
     let records = [...list.records];
     if (page === 1 && collection.name === 'posts' && !options.where) records = [...records.filter(record => record.sticky === true), ...records.filter(record => record.sticky !== true)];
-    return { entries: await entryViews(cms, collection, records), paging: { page, pages: Math.max(1, Math.ceil(total / perPage)), base: options.base } };
+    return { entries: await entryViews(cms, collection, records), paging: { page, pages: pagesOf(total, perPage, LIST_REACH), base: options.base } };
 }
 
 export type Resolved =
@@ -995,29 +1005,33 @@ export async function authorArchive(cms: CmsHost, user: CmsUser, page: number, b
     const languages = await cms.languages();
     const collections = authorCollections(cms);
     const where = { status: 'published', ...localeWhere(languages, locale ?? languages.default) };
-    const wanted = Math.min(page * perPage, 10_000);
+    // The entries of several collections are merged, so read each from the start.
+    const single = collections.length === 1;
+    const reach = single ? LIST_REACH : MERGED_REACH - perPage;
+    const offset = (page - 1) * perPage;
     const found: { collection: CollectionDefinition; record: RecordShape }[] = [];
     let total = 0;
     for (const collection of collections) {
         const repository = cms.resource(`cms/${collection.name}`);
         try {
-            const [list, count] = await Promise.all([
-                repository.list({ where, owner: user.id, order: { field: 'publishedAt', direction: 'desc' }, limit: Math.min(wanted, 100) }, visitor),
-                repository.count({ where, owner: user.id }, visitor),
-            ]);
-            total += count;
-            found.push(...list.records.map(record => ({ collection, record })));
+            total += await repository.count({ where, owner: user.id }, visitor);
+            if (offset > reach) continue;
+            for (let at = single ? offset : 0, more = true; more && at < offset + perPage; at += 100) {
+                const list = await repository.list({ where, owner: user.id, order: { field: 'publishedAt', direction: 'desc' }, limit: Math.min(offset + perPage - at, 100), offset: at }, visitor);
+                found.push(...list.records.map(record => ({ collection, record })));
+                more = list.more === true;
+            }
         } catch (error) { if (!isCmsError(error)) throw error; }
     }
     found.sort((a, b) => Number(b.record.publishedAt ?? 0) - Number(a.record.publishedAt ?? 0));
-    const slice = found.slice((page - 1) * perPage, page * perPage);
+    const slice = single ? found : found.slice(offset, offset + perPage);
     const entries: EntryView[] = [];
     for (const collection of collections) {
         const records = slice.filter(entry => entry.collection === collection).map(entry => entry.record);
         if (records.length) entries.push(...await entryViews(cms, collection, records));
     }
     entries.sort((a, b) => slice.findIndex(entry => entry.record.id === a.id) - slice.findIndex(entry => entry.record.id === b.id));
-    return { entries, paging: { page, pages: Math.max(1, Math.ceil(total / perPage)), base }, collection: collections.length === 1 ? collections[0]!.name : null };
+    return { entries, paging: { page, pages: pagesOf(total, perPage, reach), base }, collection: single ? collections[0]!.name : null };
 }
 
 export async function searchEntries(cms: CmsHost, query: string, options: { locale?: string; page?: number; base: string }): Promise<{ entries: EntryView[]; paging: Paging; loose: boolean }> {

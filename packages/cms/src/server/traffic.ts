@@ -90,12 +90,21 @@ export class CmsTraffic {
         const old = await this.#db.read([
             { rql: 'SELECT 1 FROM cms_crawler_visits WHERE day < $day LIMIT 1', params: { $day: day } },
             { rql: 'SELECT 1 FROM cms_not_found WHERE last_hit_at < $before AND hits < 3 LIMIT 1', params: { $before: now - 30 * 86_400_000 } },
+            { rql: 'SELECT path FROM cms_not_found ORDER BY hits DESC, last_hit_at DESC LIMIT 1 OFFSET $kept', params: { $kept: NOT_FOUND_KEPT } },
         ]).catch(swallowMissing);
         if (!old) return;
         if (old.results[0]!.rows.length) await this.#db.write([{ rql: 'DELETE FROM cms_crawler_visits WHERE day < $day', params: { $day: day } }], WRITE);
         if (old.results[1]!.rows.length) await this.#db.write([{ rql: 'DELETE FROM cms_not_found WHERE last_hit_at < $before AND hits < 3', params: { $before: now - 30 * 86_400_000 } }], WRITE);
+        if (!old.results[2]!.rows.length) return;
+        for (let round = 0; round < 20; round++) {
+            const removed = await this.#db.write([{ rql: 'DELETE FROM cms_not_found WHERE path IN (SELECT path FROM cms_not_found ORDER BY hits DESC, last_hit_at DESC LIMIT 500 OFFSET $kept)', params: { $kept: NOT_FOUND_KEPT } }], WRITE);
+            if (removed.results[0]!.affected < 500n) return;
+        }
     }
 }
+
+/** Any visitor can add a row. */
+const NOT_FOUND_KEPT = 5000;
 
 function swallowMissing(error: unknown): undefined {
     if (error instanceof ClientError && /cms_crawler_visits|cms_not_found|no such table|not found/i.test(error.message)) return undefined;

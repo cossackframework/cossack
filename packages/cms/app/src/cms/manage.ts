@@ -177,7 +177,7 @@ export async function entriesList(c: Context, name: string, query: Query): Promi
     const principal = c.get('principal');
     const collection = cms.collection(name);
     const repository = cms.resource(`cms/${collection.name}`);
-    const page = integer(query.page, 1, 1, 500);
+    const page = integer(query.page, 1, 1, 10_002);
     const perPage = integer(query.perPage, 10, 1, 100);
     const publishable = collection.publishable !== false;
     const where: Record<string, FieldFilter> = {};
@@ -248,8 +248,10 @@ export async function entriesList(c: Context, name: string, query: Query): Promi
         const items = await apiEntries(cms, collection, open.slice((shown - 1) * perPage, shown * perPage), html, principal);
         return { items: pickFields(items, query.fields), page: shown, pages, total: open.length, ...(truncated ? { truncated: true as const } : {}) };
     }
+    const offset = (page - 1) * perPage;
+    if (offset > 10_000) throw new CmsError('CMS_VALIDATION', 'Pages reach the first 10,000 entries. Filter the list, or use the export.');
     const [list, total] = await Promise.all([
-        repository.list({ where, order, limit: perPage, offset: Math.min((page - 1) * perPage, 10_000) }, { principal }),
+        repository.list({ where, order, limit: perPage, offset }, { principal }),
         repository.count({ where }, { principal }),
     ]);
     const items = await apiEntries(cms, collection, list.records, html, principal);
@@ -686,7 +688,7 @@ export async function commentsQueue(c: Context, query: Query): Promise<{ items: 
     if (!hasPermission(signedIn(c), PERMISSIONS.moderateComments)) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to moderate comments.');
     const status = query.status ?? 'pending';
     if (!(COMMENT_STATUSES as readonly string[]).includes(status)) throw new CmsError('CMS_VALIDATION', `status is one of ${COMMENT_STATUSES.join(', ')}.`);
-    const perPage = integer(query.perPage, 50, 1, 200);
+    const perPage = integer(query.perPage, 50, 1, 100);
     const page = integer(query.page, 1, 1, 10_000);
     const result = await c.get('cms').comments.list({ status: status as CommentStatus, limit: perPage, offset: (page - 1) * perPage, ...(typeof query.q === 'string' && query.q ? { search: query.q } : {}) });
     return { ...result, page, pages: Math.max(1, Math.ceil(result.total / perPage)) };
@@ -712,7 +714,7 @@ export async function commentDelete(c: Context, id: string): Promise<void> {
 export async function redirectsList(c: Context, query: Query): Promise<{ items: Redirect[]; total: number }> {
     const principal = signedIn(c);
     if (!hasPermission(principal, PERMISSIONS.manageRedirects)) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to manage redirects.');
-    const perPage = integer(query.perPage, 50, 1, 200);
+    const perPage = integer(query.perPage, 50, 1, 100);
     const page = integer(query.page, 1, 1, 10_000);
     return c.get('cms').redirects.list({ ...(typeof query.q === 'string' && query.q ? { search: query.q } : {}), limit: perPage, offset: (page - 1) * perPage });
 }

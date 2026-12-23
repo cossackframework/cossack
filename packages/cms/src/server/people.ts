@@ -114,7 +114,7 @@ export function memoryPeople(options: { now?: () => number; network?: PeoplePort
             if ([...users.values()].some(user => user.email === address)) throw new CmsError('CMS_CONFLICT', 'A user with this email already exists.', { fields: { email: 'is taken.' } });
             const id = input.id ?? crypto.randomUUID();
             if (users.has(id)) throw new CmsError('CMS_CONFLICT', 'A user with this ID already exists.');
-            users.set(id, { id, email: address, name: input.name.trim() || address, avatar: null, status: 'active', roles: checkRoles(input.roles ?? []), networkAdmin: false, account: 'site', createdAt: now(), lastSignInAt: null });
+            users.set(id, { id, email: address, name: input.name.trim() || address.split('@')[0]!, avatar: null, status: 'active', roles: checkRoles(input.roles ?? []), networkAdmin: false, account: 'site', createdAt: now(), lastSignInAt: null });
             return person(id)!;
         },
         async update(id, patch) {

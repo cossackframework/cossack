@@ -91,6 +91,9 @@ export class CollabSession {
     #reloading = false;
     #destroyed = false;
 
+    #failures = 0;
+    #retry: ReturnType<typeof setTimeout> | undefined;
+
     constructor(editor: Editor, options: CollabOptions) {
         this.#editor = editor;
         this.#transport = options.transport;
@@ -112,8 +115,13 @@ export class CollabSession {
             if (result.status === 'accepted') this.receive(result.version, steps, steps.map(() => this.#clientID));
             else if (result.status === 'behind') this.receive(result.version, result.steps, result.clientIDs);
             else void this.reload();
-        }).catch(() => { })
-            .finally(() => { this.#sending = false; if (!this.#destroyed) this.flush(); });
+        }).then(() => true, () => false).then(sent => {
+            this.#sending = false;
+            if (this.#destroyed) return;
+            if (sent) { this.#failures = 0; this.flush(); return; }
+            clearTimeout(this.#retry);
+            this.#retry = setTimeout(() => this.flush(), Math.min(30_000, 1000 * 2 ** this.#failures++));
+        });
     }
 
     /** `version` is the version after the last step. */
@@ -170,5 +178,6 @@ export class CollabSession {
 
     destroy(): void {
         this.#destroyed = true;
+        clearTimeout(this.#retry);
     }
 }

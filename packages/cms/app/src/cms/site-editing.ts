@@ -52,7 +52,7 @@ export async function siteDraft(cms: CmsHost, collection: CollectionDefinition, 
     return {
         collection: collection.name, id: record.id, rev: record.rev, view, values, previews: await mediaPreviews(cms, values, view), references,
         blocksField, bodyField, documents: await pageDocuments(cms, view, values, principal), changed: false, error: '', errors: {}, conflict: false, chooser: closedChooser(),
-        notes, people: Object.fromEntries([...users.values()].map(user => [user.id, { user: user.id, name: user.name || user.email, avatar: user.avatar, color: participantColor(user.id) }])),
+        notes, people: Object.fromEntries([...users.values()].map(user => [user.id, { user: user.id, name: user.name || __('Unnamed user'), avatar: user.avatar, color: participantColor(user.id) }])),
         me, admin: hasPermission(principal, PERMISSIONS.manageUsers), mentionable,
     };
 }

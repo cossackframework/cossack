@@ -519,7 +519,8 @@ function checkLevel(blocks: readonly Block[], inputs: readonly FormField[], type
         if (input.kind === 'rows') {
             const children = (blocks.length ? flattenBlocks(blocks).find(entry => entry._id === input._id) : undefined)?.children ?? [];
             const posted = postedRows(raw[input.name]);
-            const filled = (row: { [name: string]: unknown }) => input.inputs.some(child => !blank(readValue(child, row[child.name]).value));
+            const filled = (row: { [name: string]: unknown }) => input.inputs.some(child =>
+                (child.multiple ? readItems(child, row[child.name]) : [readValue(child, row[child.name])]).some(({ value, error }) => error !== undefined || !blank(value)));
             const count = posted.filter(filled).length;
             const most = Math.min(numberData(input.data.max) ?? FORM_ROW_LIMIT, FORM_ROW_LIMIT);
             const fewest = Math.max(numberData(input.data.min) ?? 0, input.required ? 1 : 0);

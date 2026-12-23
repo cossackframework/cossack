@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { getClientIp } from '@cossackframework/core';
 import type { MailTransport } from '@cossackframework/cms/server';
 
 export interface DevMail {
@@ -48,8 +49,13 @@ export function clearDevMail(): void {
     sent.length = 0;
 }
 
+const PROXY_HEADERS = ['x-forwarded-for', 'x-real-ip', 'cf-connecting-ip'];
+const LOOPBACK = /^(?:127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
+
 export function devMailOpen(c: Context, appUrl: string | undefined): boolean {
-    return local(appUrl) && local(c.req.url);
+    // A client chooses the Host header, so the addresses must be local too.
+    const addresses = [...PROXY_HEADERS.flatMap(name => c.req.header(name)?.split(',') ?? []), getClientIp(c)].filter(address => address !== undefined && address !== 'anonymous');
+    return local(appUrl) && local(c.req.url) && !c.req.header('forwarded') && addresses.every(address => LOOPBACK.test(address!.trim()));
 }
 
 function local(address: string | undefined): boolean {

@@ -5,7 +5,7 @@ import { updateSettingsOf } from './index';
 
 const CURSOR = 'maintenance.cursor';
 const NOTED_ENTRIES = 50;
-let notedCursor = 0;
+const notedCursors = new WeakMap<CmsHost, number>();
 
 export async function runNetworkMaintenance(network: CmsNetwork, options: { warm?: boolean; budgetMs?: number } = {}): Promise<void> {
     const started = Date.now();
@@ -58,13 +58,15 @@ export async function runMaintenance(cms: CmsHost, options: { warm?: boolean } =
 }
 
 async function purgeOrphanNotes(cms: CmsHost): Promise<void> {
-    const entries = await cms.notes.entries(NOTED_ENTRIES, notedCursor).catch(() => []);
-    notedCursor = entries.length < NOTED_ENTRIES ? 0 : notedCursor + entries.length;
+    const cursor = notedCursors.get(cms) ?? 0;
+    const entries = await cms.notes.entries(NOTED_ENTRIES, cursor).catch(() => []);
+    let kept = entries.length;
     const principal = systemPrincipal('maintenance');
     for (const entry of entries) {
         let exists = true;
         // The resource of a disabled plugin throws here. Keep its notes.
         try { exists = (await cms.resource(entry.resource).get(entry.recordId, { principal })) !== null; } catch { exists = true; }
-        if (!exists) await cms.notes.purgeEntry(entry.resource, entry.recordId).catch(() => undefined);
+        if (!exists) await cms.notes.purgeEntry(entry.resource, entry.recordId).then(() => { kept--; }, () => undefined);
     }
+    notedCursors.set(cms, entries.length < NOTED_ENTRIES ? 0 : cursor + kept);
 }

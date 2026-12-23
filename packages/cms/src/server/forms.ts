@@ -107,9 +107,13 @@ export class CmsForms {
     }
 
     async all(): Promise<LoadedForm[]> {
-        const page = await this.#host.resource('cms/forms').list({ order: { field: 'title', direction: 'asc' }, limit: 100 }, { principal: SYSTEM });
-        const second = page.more ? await this.#host.resource('cms/forms').list({ order: { field: 'title', direction: 'asc' }, limit: 100, offset: 100 }, { principal: SYSTEM }) : { records: [] };
-        return Promise.all([...page.records, ...second.records].filter(record => record.status !== 'trash').map(record => this.load(record)));
+        const records: RecordShape[] = [];
+        for (let offset = 0, more = true; more && offset <= 10_000; offset += 100) {
+            const page = await this.#host.resource('cms/forms').list({ order: { field: 'title', direction: 'asc' }, limit: 100, offset }, { principal: SYSTEM });
+            records.push(...page.records);
+            more = page.more === true;
+        }
+        return Promise.all(records.filter(record => record.status !== 'trash').map(record => this.load(record)));
     }
 
     async load(record: RecordShape): Promise<LoadedForm> {
@@ -248,7 +252,7 @@ export class CmsForms {
         if (ipHash && !(await this.#host.attempts.attempt('form', ipHash, 1, THROTTLE_MS))) throw new CmsError('CMS_LIMIT', 'You sent this form a moment ago. Wait a few seconds and try again.');
         // A claim stops parallel sends until the first one is stored.
         const claims: string[] = [];
-        const release = () => Promise.all(claims.map(key => this.#host.attempts.release('form-once', key).catch(() => undefined)));
+        const release = () => Promise.all(claims.splice(0).map(key => this.#host.attempts.release('form-once', key).catch(() => undefined)));
         const claim = async (key: string) => {
             const scoped = `${form.ref.id}:${key}`;
             if (!(await this.#host.attempts.attempt('form-once', scoped, 1, ONCE_CLAIM_MS))) return false;
@@ -266,7 +270,8 @@ export class CmsForms {
             throw error;
         }
         const releasing = async <T>(work: () => Promise<T>): Promise<T> => {
-            try { return await work(); } catch (error) { await release(); throw error; }
+            // An unconfirmed write can still arrive, so keep its claim and its files.
+            try { return await work(); } catch (error) { if (!isCmsError(error, 'CMS_UNCERTAIN')) await release(); throw error; }
         };
         const id = uuidv7();
         const op = uuidv7();
@@ -302,6 +307,7 @@ export class CmsForms {
                 }));
                 if (limited && !await this.#received(op)) throw new CmsError('CMS_FORBIDDEN', settings.closedMessage);
             } catch (error) {
+                if (isCmsError(error, 'CMS_UNCERTAIN')) throw error;
                 await release();
                 if (stashed.length) await this.#host.files?.discardPrivate(stashed).catch(() => undefined);
                 throw error;
@@ -573,7 +579,7 @@ export class CmsForms {
         for (const form of await this.all()) {
             const trashed = await this.#host.db.read([{ rql: `SELECT record::id(id) FROM ${form.resource.storage} WHERE status = 'trash' AND "_updatedAt" < $before LIMIT 500`, params: { $before: now - 30 * DAY } }]);
             const ids = trashed.results[0]!.rows.map(row => row[0] as string);
-            if (ids.length) emptied += await this.delete(form, ids, SYSTEM);
+            for (let at = 0; at < ids.length; at += KEYS_AT_ONCE) emptied += await this.delete(form, ids.slice(at, at + KEYS_AT_ONCE), SYSTEM);
         }
         return { emptied };
     }
@@ -589,7 +595,8 @@ export class CmsForms {
         const result = await this.#host.db.read([{ rql: 'SELECT data FROM cms_form_results WHERE id = $id AND form_id = $form AND expires_at >= $now', params: { $id: id, $form: formId, $now: this.#host.now() } }]);
         const data = result.results[0]!.rows[0]?.[0];
         if (typeof data !== 'string') return null;
-        await this.#host.db.write([{ rql: 'DELETE FROM cms_form_results WHERE id = $id', params: { $id: id } }], WRITE);
+        const taken = await this.#host.db.write([{ rql: 'DELETE FROM cms_form_results WHERE id = $id', params: { $id: id } }], WRITE);
+        if (taken.results[0]!.affected !== 1n) return null;
         try { return JSON.parse(data); } catch { return null; }
     }
 }
@@ -598,8 +605,10 @@ function filesScope(formId: string): string {
     return `forms/${formId}`;
 }
 
+const KEYS_AT_ONCE = 100;
+
 function submissionKeys(ids: readonly string[]): string[] {
-    return [...new Set(ids.filter(id => typeof id === 'string' && ID.test(id)))].slice(0, 100);
+    return [...new Set(ids.filter(id => typeof id === 'string' && ID.test(id)))].slice(0, KEYS_AT_ONCE);
 }
 
 /** A leading apostrophe stops spreadsheets from running the cell as a formula. */

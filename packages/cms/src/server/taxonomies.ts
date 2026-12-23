@@ -8,6 +8,9 @@ import { containsPattern, inList } from './users';
 import { uuidv7 } from '@cossackframework/core';
 import { readBatches, readByIds, readPaged } from './budget';
 import { uniqueFieldOf, type FieldValues } from './field-values';
+import { sha256Hex } from './tokens';
+
+const HASHED_SLUG = 'term-x';
 
 export type { TaxonomyDeclaration, TermShape };
 
@@ -275,11 +278,21 @@ export class CmsTaxonomies {
     async ensure(taxonomy: string, names: readonly string[], context: { principal: Principal }): Promise<string[]> {
         const declaration = this.declaration(taxonomy);
         if (declaration.hierarchical) throw new CmsError('CMS_VALIDATION', `${declaration.label} are chosen, not typed.`);
-        const wanted = [...new Map(names.map(name => name.trim()).filter(Boolean).slice(0, 50).map(name => [slugify(name, 120) || name.toLowerCase(), name])).entries()];
+        // A name with no ASCII letters gets a slug from its hash.
+        const wanted = [...new Map(await Promise.all(names.map(name => name.trim()).filter(Boolean).slice(0, 50)
+            .map(async name => [slugify(name, 120) || `${HASHED_SLUG}${(await sha256Hex(name.toLowerCase())).slice(0, 16)}`, name] as const))).entries()];
         if (!wanted.length) return [];
         const list = inList('s', wanted.map(([slug]) => slug));
         const existing = await this.#db.read([{ rql: `SELECT id, slug FROM cms_terms WHERE taxonomy = $taxonomy AND slug IN ${list.rql}`, params: { $taxonomy: taxonomy, ...list.params } }]);
         const bySlug = new Map(existing.results[0]!.rows.map(row => [row[1] as string, row[0] as string]));
+        // The slug of such a term can be different, for example when it was made in the dashboard.
+        const unnamed = wanted.filter(([slug]) => slug.startsWith(HASHED_SLUG) && !bySlug.has(slug));
+        if (unnamed.length) {
+            const spellings = inList('n', [...new Set(unnamed.flatMap(([, name]) => [name, name.toLowerCase()]))]);
+            const named = await this.#db.read([{ rql: `SELECT id, name FROM cms_terms WHERE taxonomy = $taxonomy AND name IN ${spellings.rql}`, params: { $taxonomy: taxonomy, ...spellings.params } }]);
+            const byName = new Map(named.results[0]!.rows.map(row => [(row[1] as string).toLowerCase(), row[0] as string]));
+            for (const [slug, name] of unnamed) { const id = byName.get(name.toLowerCase()); if (id) bySlug.set(slug, id); }
+        }
         const missing = wanted.filter(([slug]) => !bySlug.has(slug));
         if (missing.length) {
             if (!this.#canAssign(context.principal, declaration) && !hasPermission(context.principal, PERMISSIONS.manageTerms)) throw new CmsError('CMS_FORBIDDEN', `Not allowed to add ${declaration.label.toLowerCase()}.`);
@@ -288,7 +301,7 @@ export class CmsTaxonomies {
                 const id = uuidv7();
                 bySlug.set(slug, id);
                 return { rql: `INSERT INTO cms_terms (${COLUMNS}) VALUES ($id, $taxonomy, $name, $slug, '', NULL, $path, 0, $now, $now, '') ON CONFLICT (taxonomy, slug) DO NOTHING`,
-                    params: { $id: id, $taxonomy: taxonomy, $name: checkName(name), $slug: SLUG.test(slug) ? slug : slugify(slug) || `term-${id.slice(0, 8)}`, $path: `/${id}/`, $now: now } };
+                    params: { $id: id, $taxonomy: taxonomy, $name: checkName(name), $slug: slug, $path: `/${id}/`, $now: now } };
             });
             await this.#write(statements);
             const again = await this.#db.read([{ rql: `SELECT id, slug FROM cms_terms WHERE taxonomy = $taxonomy AND slug IN ${list.rql}`, params: { $taxonomy: taxonomy, ...list.params } }]);
