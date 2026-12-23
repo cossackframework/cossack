@@ -477,9 +477,9 @@ a:active {
     will-change: left, width, top, height;
 }
 
-/* Panel fade/slide on switch */
+/* Panel fade/slide on switch. Set `--cs-tabs-panel-animation: none` to turn it off. */
 .cs-tabs__panel {
-    animation: cs-tab-in 200ms ease-out;
+    animation: var(--cs-tabs-panel-animation, cs-tab-in 200ms ease-out);
 }
 @keyframes cs-tab-in {
     from {

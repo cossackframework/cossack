@@ -107,6 +107,8 @@ A controlled component shows `x` until the parent renders a new value. To reject
 a change, keep the old value. If `open` stays `true` after `onOpenChange(false,
 event)`, a dialog opens again.
 
+To turn off the panel animation of Tabs, set `--cs-tabs-panel-animation: none`.
+
 ## Theming
 
 `theme.css` defines the shadcn color variables (`--primary`, `--background`,

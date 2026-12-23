@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { waitForHydration } from '../fixtures/helpers';
 
 test.describe('View Transitions', () => {
@@ -141,22 +141,54 @@ test.describe('View Transitions', () => {
     expect(calls).toBeGreaterThanOrEqual(1);
   });
 
-  test('reduced-motion style tag is injected', async ({ page }) => {
-    const styleTag = page.locator('style#cossack-view-transitions-reduced-motion');
-    await expect(styleTag).toHaveCount(1);
+  const recordAnimations = (page: Page) => page.evaluate(() => {
+    const start = document.startViewTransition.bind(document);
+    (document as any).startViewTransition = (argument: any) => {
+      const transition = start(argument);
+      (window as any).__animations = transition.ready.then(() => document.getAnimations()
+        .filter(animation => (animation.effect as KeyframeEffect).pseudoElement?.startsWith('::view-transition'))
+        .map(animation => ({
+          target: (animation.effect as KeyframeEffect).pseudoElement,
+          name: (animation as CSSAnimation).animationName,
+          duration: animation.effect!.getTiming().duration,
+        })));
+      return transition;
+    };
+  });
+  const recorded = (page: Page): Promise<{ target: string; name: string; duration: number }[]> =>
+    page.evaluate(() => (window as any).__animations);
 
-    const content = await styleTag.textContent();
-    expect(content).toContain('prefers-reduced-motion');
-    expect(content).toContain('animation-duration: 0s');
+  test('transition types select the slide animations', async ({ page }) => {
+    await recordAnimations(page);
+    await page.locator('a[data-transition-types="nav-forward"]').first().click();
+    await expect(page.locator('a[data-transition-types="nav-back"]')).toBeVisible();
+    expect(await recorded(page)).toEqual(expect.arrayContaining([
+      { target: '::view-transition-old(root)', name: 'vt-slide-out-left', duration: 400 },
+      { target: '::view-transition-new(root)', name: 'vt-slide-in-right', duration: 400 },
+    ]));
+
+    await page.locator('a[data-transition-types="nav-back"]').click();
+    await expect(page.locator('a[data-transition-types="nav-forward"]')).toHaveCount(4);
+    expect(await recorded(page)).toEqual(expect.arrayContaining([
+      { target: '::view-transition-old(root)', name: 'vt-slide-out-right', duration: 400 },
+      { target: '::view-transition-new(root)', name: 'vt-slide-in-left', duration: 400 },
+    ]));
   });
 
-  test('reduced motion: animation durations are zeroed', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
+  test('a tab switch animates the tab content and not the page', async ({ page }) => {
+    await recordAnimations(page);
+    await page.locator('button.vt-tab-button', { hasText: 'details' }).click();
+    await expect(page.locator('.vt-tab-content')).toContainText('Technical specifications');
+    const targets = (await recorded(page)).map(animation => animation.target);
+    expect(targets).toContain('::view-transition-new(tab-content)');
+    expect(targets.filter(target => target.includes('(root)'))).toEqual([]);
+  });
 
-    const hasReducedMotionCSS = await page.evaluate(() => {
-      const style = document.getElementById('cossack-view-transitions-reduced-motion');
-      return style !== null && style.textContent?.includes('prefers-reduced-motion: reduce');
-    });
-    expect(hasReducedMotionCSS).toBe(true);
+  test('reduced motion removes the animation time', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await recordAnimations(page);
+    await page.locator('button.vt-tab-button', { hasText: 'details' }).click();
+    await expect(page.locator('.vt-tab-content')).toContainText('Technical specifications');
+    expect((await recorded(page)).filter(animation => animation.duration !== 0)).toEqual([]);
   });
 });

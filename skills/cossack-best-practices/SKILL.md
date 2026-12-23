@@ -77,6 +77,7 @@ Do not add an API route for your own pages. For read-only data that `render()` s
 | Buttons, inputs, dialogs | `@cossackframework/ui` | `ui.md` |
 | Focus in custom overlays | `focusTrap()`, `focusNext()` | `ui.md` |
 | Lists, conditions, classes, two-way binding | `repeat`, `when`, `choose`, `classMap`, `bind` | `directives.md` |
+| Animate navigation or a state change | `viewTransitions: true`, `this.startViewTransition()` | `view-transitions.md` |
 | Redirect | `this.redirect(url)`, not `location.href` | |
 | Title and social tags | `head(context)` that returns `HeadValue` | |
 | 404 and error pages | `404/index.ts`, `error/index.ts` | `errors.md` |

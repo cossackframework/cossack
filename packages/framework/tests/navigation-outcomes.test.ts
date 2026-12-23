@@ -119,6 +119,24 @@ afterEach(() => {
 });
 
 describe('navigation completion behavior', () => {
+    it('does not save the scroll position to a history entry whose page is not shown yet', async () => {
+        const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const { location } = window.history.state.__cossackNavigation;
+        const save = async (position: number) => {
+            const state = { __cossackNavigation: { location: { ...location, position }, scroll: { x: 0, y: 800 } } };
+            window.history.replaceState(state, '');
+            window.dispatchEvent(new Event('scroll'));
+            await frame();
+            return window.history.state.__cossackNavigation.scroll.y;
+        };
+        expect(await save(location.position + 1)).toBe(800);
+        expect(await save(location.position)).toBe(0);
+    });
+
+    it('adds the reduced motion rule without the viewTransitions option', () => {
+        expect(document.getElementById('cossack-view-transitions-reduced-motion')?.textContent).toContain('prefers-reduced-motion: reduce');
+    });
+
     it('settles superseded navigation before an ignored body finishes and rejects its stale cache write', async () => {
         let finishBody!: (html: string) => void;
         let requestSignal!: AbortSignal;
