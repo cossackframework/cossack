@@ -350,7 +350,7 @@ async function takeSecurity(userId: string): Promise<UserSecurity | null> {
 }
 
 async function giveSecurity(row: UserSecurity | null): Promise<void> {
-  if (row) await UserSecurity.insert({ userId: row.userId, totpSecret: row.totpSecret, totpConfirmedAt: row.totpConfirmedAt, totpLastStep: row.totpLastStep, recovery: row.recovery, updatedAt: new Date() });
+  if (row && !await UserSecurity.exists({ userId: row.userId })) await UserSecurity.insert({ userId: row.userId, totpSecret: row.totpSecret, totpConfirmedAt: row.totpConfirmedAt, totpLastStep: row.totpLastStep, recovery: row.recovery, updatedAt: new Date() });
 }
 
 /** Keeps the ID, the password and the authenticator app. Call this in the main database's scope. */
@@ -358,11 +358,13 @@ export async function moveAccount(tenant: TenantInfo, userId: string, to: 'main'
   required();
   const here = await withTenant(tenant, () => User.findOne({ where: { id: userId } }));
   if (!here) throw new ClientVisibleError('This tenant has no such user.');
+  const account = await User.findOne({ where: { id: userId } });
+  // A tenant account that is in the main database too is a move that stopped halfway. Finish it.
   if (to === 'main') {
     if (!here.tenantAccount) throw new ClientVisibleError('This is a shared account already.');
-    if (await User.exists({ email: here.email })) throw new ClientVisibleError('Another shared account has this email.');
+    if (!account && await User.exists({ email: here.email })) throw new ClientVisibleError('Another shared account has this email.');
     const kept = await withTenant(tenant, () => UserSecurity.findOne({ where: { userId } }));
-    await User.insert({ id: here.id, email: here.email, name: here.name, passwordHash: here.passwordHash, avatar: here.avatar, meta: here.meta, status: here.status, createdAt: here.createdAt });
+    if (!account) await User.insert({ id: here.id, email: here.email, name: here.name, passwordHash: here.passwordHash, avatar: here.avatar, meta: here.meta, status: here.status, createdAt: here.createdAt });
     await giveSecurity(kept);
     await TenantMember.upsert({ tenantId: tenant.id, userId, createdAt: new Date() }, ['tenantId', 'userId']);
     await withTenant(tenant, async () => {
@@ -372,13 +374,13 @@ export async function moveAccount(tenant: TenantInfo, userId: string, to: 'main'
     });
     return;
   }
-  if (here.tenantAccount) throw new ClientVisibleError('This is an account of this tenant already.');
-  const account = await User.findOne({ where: { id: userId } });
+  if (here.tenantAccount && !account) throw new ClientVisibleError('This is an account of this tenant already.');
   if (!account) throw new ClientVisibleError('Account not found.');
   if (account.networkAdmin) throw new ClientVisibleError('A network administrator keeps a shared account.');
   if ((await TenantMember.find({ where: { userId }, take: 3 })).some(member => member.tenantId !== tenant.id)) throw new ClientVisibleError('This account is a member of other tenants too.');
   const kept = await UserSecurity.findOne({ where: { userId } });
-  await withTenant(tenant, async () => {
+  if (here.tenantAccount) await withTenant(tenant, () => giveSecurity(kept));
+  else await withTenant(tenant, async () => {
     await sql`DELETE FROM sessions WHERE user_id = ${userId}`;
     await User.update({ id: userId }, { tenantAccount: true, passwordHash: account.passwordHash, email: account.email, name: account.name, status: account.status });
     await UserSecurity.delete({ userId });
