@@ -69,13 +69,19 @@ async function acquireLock(filename) {
   };
   try { return await claim(); } catch (caught) {
     if (caught.code !== 'EEXIST') throw caught;
-    let previous;
-    try { const stat = await fs.lstat(lockPath); if (!stat.isFile() || stat.size > 1024) throw error('STATE_BUSY'); previous = JSON.parse(await fs.readFile(lockPath, 'utf8')); }
+    let previous, text;
+    try { const stat = await fs.lstat(lockPath); if (!stat.isFile() || stat.size > 1024) throw error('STATE_BUSY'); text = await fs.readFile(lockPath, 'utf8'); previous = JSON.parse(text); }
     catch { throw error('STATE_BUSY'); }
     if (previous.host !== os.hostname() || !Number.isInteger(previous.pid) || previous.pid < 1) throw error('STATE_BUSY');
     try { process.kill(previous.pid, 0); throw error('STATE_BUSY'); }
     catch (probe) { if (probe.code !== 'ESRCH') throw error('STATE_BUSY'); }
-    await fs.rm(lockPath);
+    // Another process can replace the lock at the same time, so move it away and check it.
+    const moved = `${lockPath}.${randomBytes(8).toString('hex')}`;
+    try { await fs.rename(lockPath, moved); } catch { throw error('STATE_BUSY'); }
+    const same = await fs.readFile(moved, 'utf8') === text;
+    if (!same) await fs.link(moved, lockPath).catch(() => {});
+    await fs.rm(moved);
+    if (!same) throw error('STATE_BUSY');
     try { return await claim(); } catch { throw error('STATE_BUSY'); }
   }
 }

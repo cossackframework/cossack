@@ -254,3 +254,16 @@ it('does not replace creation proof with a different native deployment preview',
  expect(saved.preview.id).toBe('original-id'); expect(saved.deployment).toBeUndefined();
  expect(dependencies.fetch).not.toHaveBeenCalled();
 });
+
+it('lets one of two processes replace the lock of a stopped process', async () => {
+ await created();
+ const lock = path.join(root, '.cossack/preview.json.lock');
+ const live = JSON.stringify({ pid: process.pid, host: os.hostname() });
+ await fs.writeFile(lock, JSON.stringify({ pid: 2147483647, host: os.hostname() }));
+ const rename = fs.rename;
+ const spy = vi.spyOn(fs, 'rename').mockImplementationOnce(async (from, to) => { await fs.writeFile(lock, live); return rename(from, to); });
+ try { await expect(cleanupPreview(root, { accountId }, dependencies)).rejects.toMatchObject({ code: 'COSSACK_PREVIEW_STATE_BUSY' }); }
+ finally { spy.mockRestore(); }
+ expect(await fs.readFile(lock, 'utf8')).toBe(live);
+ expect((await fs.readdir(path.dirname(lock))).filter(name => name.includes('.lock.'))).toEqual([]);
+});
