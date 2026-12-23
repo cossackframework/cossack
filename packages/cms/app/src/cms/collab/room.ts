@@ -80,6 +80,7 @@ export interface RoomSnapshot {
     versions: Record<string, number>;
     hashes: Record<string, string>;
     rev: number;
+    change: number;
     peers: PeerState[];
     notes: Note[];
     people: Record<string, Someone>;
@@ -100,7 +101,8 @@ export interface RoomHandle {
     transport(path: string): CollabTransport;
     fresh(): Promise<RoomSnapshot>;
     presence(state: PeerPresence): void;
-    saved(): Promise<void>;
+    /** `since` is the `change` of the snapshot that the save started from. */
+    saved(since: number | undefined): Promise<void>;
     reload(): Promise<void>;
     note(action: NoteAction): Promise<Note | null>;
 }
@@ -260,10 +262,18 @@ export class EntryRoom extends Cossack {
     }
 
     private snapshot(): RoomSnapshot {
-        return { values: this.values, versions: this.versions(), hashes: this.hashes(), rev: this.rev, peers: [...this.roomPeers.values()], notes: this.notes, people: Object.fromEntries(this.people) };
+        return { values: this.values, versions: this.versions(), hashes: this.hashes(), rev: this.rev, change: this.change, peers: [...this.roomPeers.values()], notes: this.notes, people: Object.fromEntries(this.people) };
     }
 
-    private changed(): void {
+    private change = 0;
+    private fieldChanges = new Map<string, number>();
+
+    private changed(field: string): void {
+        this.fieldChanges.set(field, ++this.change);
+        this.schedulePersist();
+    }
+
+    private schedulePersist(): void {
         this.dirty = true;
         const now = Date.now();
         if (!this.persistSince) this.persistSince = now;
@@ -314,10 +324,15 @@ export class EntryRoom extends Cossack {
         if (diverged !== this.diverged) this.diverged = diverged;
     }
 
-    private async restart(cms: CmsHost, resets: string[]): Promise<RoomSnapshot> {
+    /** Loads the saved entry. Fields that changed after `since` keep the value of the room. */
+    private async restart(cms: CmsHost, resets: string[], since = Infinity): Promise<RoomSnapshot> {
         const record = await cms.resource(this.resourceId).get(this.entryId, { principal: systemPrincipal('collab') });
         if (!record) throw new Error('The entry does not exist.');
         const values = this.shared(await entryValues(cms, this.view!, record));
+        for (const [field, change] of this.fieldChanges) {
+            if (change > since && stableJson(values[field] ?? null) !== stableJson(this.values[field] ?? null)) values[field] = this.values[field];
+            else this.fieldChanges.delete(field);
+        }
         for (const [path, log] of this.logs) {
             const at = parseRichTextPath(path);
             if (!at || stableJson(this.docJson(at)) !== stableJson(this.docJson(at, values)) || resets.includes(path)) {
@@ -329,7 +344,7 @@ export class EntryRoom extends Cossack {
         this.values = values;
         this.rev = record.rev;
         this.baseRev = record.rev;
-        this.dirty = false;
+        this.dirty = this.fieldChanges.size > 0;
         this.diverged = false;
         await this.persist();
         return this.snapshot();
@@ -403,7 +418,7 @@ export class EntryRoom extends Cossack {
         if (!this.ownPeer(peer, principal) || typeof field !== 'string' || !this.scalarFields.has(field) || stableJson(value).length > VALUE_MAX) return { applied: false };
         if (this.htmlRefused(principal, value, this.values[field])) return { applied: false };
         this.values = { ...this.values, [field]: value };
-        this.changed();
+        this.changed(field);
         this.broadcastEvent('set', peer, field, value);
         return { applied: true };
     }
@@ -420,7 +435,7 @@ export class EntryRoom extends Cossack {
         if (!next || this.htmlRefused(principal, next, current)) return { applied: false, hash: treeHash(current) };
         this.values = { ...this.values, [field]: next };
         for (const path of this.docs.keys()) if (path.startsWith(`${field}:`) && !this.richTextAt(path)) { this.docs.delete(path); this.logs.delete(path); }
-        this.changed();
+        this.changed(field);
         const hash = treeHash(next);
         this.broadcastEvent('tree', peer, checked, hash);
         return { applied: true, hash };
@@ -482,7 +497,7 @@ export class EntryRoom extends Cossack {
         this.docs.set(path as string, doc);
         this.writeDoc(at, json);
         const next = log.push(steps, clientID);
-        this.changed();
+        this.changed(at.field);
         this.broadcastEvent('steps', path, steps, steps.map(() => clientID), next);
         return { status: 'accepted', version: next };
     }
@@ -592,11 +607,11 @@ export class EntryRoom extends Cossack {
     }
 
     @Server()
-    async saved(peer: unknown): Promise<RoomSnapshot> {
+    async saved(peer: unknown, since?: unknown): Promise<RoomSnapshot> {
         const { cms, principal } = this.contextOf();
         await this.load(cms);
         const resets: string[] = [];
-        const snapshot = await this.restart(cms, resets);
+        const snapshot = await this.restart(cms, resets, typeof since === 'number' ? since : undefined);
         const user = await cms.users.get(principal.id).catch(() => null);
         this.broadcastEvent('saved', user?.name || principal.id, snapshot.rev, snapshot, resets, this.ownPeer(peer, principal) ?? '');
         return snapshot;
@@ -712,7 +727,7 @@ export class EntryRoom extends Cossack {
                 room.current = { ...room.current, ...state };
                 if (room.joined) void room.presence(room.peerId, room.current).catch(() => undefined);
             },
-            saved: async () => { await room.saved(room.peerId); },
+            saved: async since => { await room.saved(room.peerId, since); },
             reload: async () => { await room.reload(); },
             note: action => room.note(room.peerId, action),
         };

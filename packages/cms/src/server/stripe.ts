@@ -97,7 +97,7 @@ export function stripePayments(options: StripePaymentsOptions): PaymentsProvider
             if (Math.abs(now() - timestamp * 1000) > STRIPE_TOLERANCE_MS) throw new CmsError('CMS_FORBIDDEN', 'The webhook is too old.');
             const expected = await hmacHex(options.webhookSecret, `${timestamp}.${body}`);
             if (!signatures.some(signature => signature.length === expected.length && timingSafeEqual(signature, expected))) throw new CmsError('CMS_FORBIDDEN', 'The webhook signature does not match.');
-            const event = JSON.parse(body) as { id: string; type: string; created: number; data: { object: Record<string, unknown> } };
+            const event = JSON.parse(body) as { id: string; type: string; created: number; data: { object: Record<string, unknown>; previous_attributes?: Record<string, unknown> } };
             const object = event.data?.object ?? {};
             const mapped = TYPES[event.type];
             if (!mapped) return null;
@@ -116,8 +116,9 @@ export function stripePayments(options: StripePaymentsOptions): PaymentsProvider
             const fromCheckout = event.type.startsWith('checkout.') || marked;
             const completes = (type === 'checkout.completed')
                 || (event.type === 'invoice.paid' && !(object.billing_reason === 'subscription_create' && marked));
-            // `amount_refunded` is the total refunded so far, not only this refund.
-            const amount = event.type === 'charge.refunded' ? (typeof object.amount_refunded === 'number' ? object.amount_refunded : null)
+            // `amount_refunded` is the total refunded so far.
+            const refundedBefore = Number(event.data.previous_attributes?.amount_refunded) || 0;
+            const amount = event.type === 'charge.refunded' ? (typeof object.amount_refunded === 'number' ? object.amount_refunded - refundedBefore : null)
                 : invoice ? (typeof object.amount_paid === 'number' && event.type === 'invoice.paid' ? object.amount_paid : typeof object.amount_due === 'number' ? object.amount_due : null)
                 : typeof object.amount_total === 'number' ? object.amount_total : typeof object.amount === 'number' ? object.amount : typeof object.amount_received === 'number' ? object.amount_received : null;
             return {

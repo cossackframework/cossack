@@ -463,11 +463,11 @@ export default class EntryEditor extends Cossack {
     }
 
     @Client()
-    private async announceSaved() {
+    private async announceSaved(change?: number) {
         const room = this.room;
         if (!room) return;
         this.savingSelf = true;
-        try { await room.saved(); } catch { }
+        try { await room.saved(change); } catch { }
         finally { this.savingSelf = false; }
     }
 
@@ -1282,7 +1282,14 @@ After the first save, `/new` keeps the saved ID until the address changes. */
         this.saving = true;
         this.error = '';
         this.message = '';
-        if (this.room) { try { this.onSnapshot(await this.room.fresh(), { initial: false, resets: [] }); } catch { } }
+        let change: number | undefined;
+        if (this.room) {
+            try {
+                const fresh = await this.room.fresh();
+                change = fresh.change;
+                this.onSnapshot(fresh, { initial: false, resets: [] });
+            } catch { }
+        }
         try { await this.save(this.values, intent, this.rev); }
         finally { this.saving = false; }
         if (this.error) this.revealErrorTab();
@@ -1290,7 +1297,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
             this.dirty = false;
             this.unsaved = false;
             this.autosaved = this.snapshot();
-            void this.announceSaved();
+            void this.announceSaved(change);
             this.persistNoteMoves();
             void this.settleUrl();
         }

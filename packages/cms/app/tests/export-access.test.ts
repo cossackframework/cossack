@@ -47,4 +47,17 @@ describe('export', () => {
         expect(items.map(item => item.id)).toEqual(['open', 'protected', 'members']);
         expect(items.find(item => item.id === 'protected')).toMatchObject({ password: 'hunter2', body: 'secret protected', url: '/posts/entry-protected' });
     });
+
+    it('exports every entry of a large collection', async () => {
+        const many = Array.from({ length: 10_350 }, (_, index) => record(`e${index}`, {}));
+        const cms = host(many, () => true);
+        const { editable } = cms.resource('cms/posts');
+        cms.resource = (() => ({ editable, list: async ({ after, offset }: { after?: string; offset?: number }) => {
+            expect(offset ?? 0).toBeLessThanOrEqual(10_000);
+            const start = after ? Number(after) : offset ?? 0;
+            return { records: many.slice(start, start + 100), ...(start + 100 < many.length ? { next: String(start + 100), more: true } : {}) };
+        } })) as never;
+        const items = await exported(cms, subscriber);
+        expect(new Set(items.map(item => item.id)).size).toBe(10_350);
+    });
 });

@@ -74,7 +74,7 @@ export interface PaymentEvent {
     readonly at: number;
     readonly provider: string;
     /** `checkout.pending` means the payment is on its way, such as a bank transfer.
-For `refund`, `amount` is the amount refunded. */
+For `refund`, `amount` is the amount of this refund. */
     readonly type: 'checkout.completed' | 'checkout.pending' | 'payment.succeeded' | 'payment.failed' | 'subscription.updated' | 'subscription.cancelled' | 'refund';
     readonly providerType: string;
     readonly checkoutId: string | null;

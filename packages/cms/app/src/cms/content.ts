@@ -411,8 +411,8 @@ export async function listUpTo(cms: CmsHost, resourceId: string, options: Omit<L
 export async function* exportEntries(cms: CmsHost, route: string, principal: Principal): AsyncGenerator<Record<string, unknown>[]> {
     const { resource, collection } = routeResource(cms, route);
     const repository = cms.resource(resource.id);
-    for (let offset = 0; offset <= 10_000; offset += 100) {
-        const page = await repository.list({ order: { field: 'createdAt', direction: 'asc' }, limit: 100, offset }, { principal });
+    for (let after: string | undefined; ;) {
+        const page = await repository.list({ order: { field: 'createdAt', direction: 'asc' }, limit: 100, ...(after ? { after } : {}) }, { principal });
         if (!page.records.length) return;
         const roles = principal.kind === 'user' ? principal.roles : [];
         const editable = await repository.editable(page.records, { principal });
@@ -424,7 +424,8 @@ export async function* exportEntries(cms: CmsHost, route: string, principal: Pri
         });
         const urls = collection ? await cms.entryUrls(collection, records) : new Map<string, string | null>();
         yield records.map(record => ({ ...record, ...(collection ? { url: urls.get(record.id) ?? null } : {}) }));
-        if (page.records.length < 100) return;
+        if (!page.next) return;
+        after = page.next;
     }
 }
 

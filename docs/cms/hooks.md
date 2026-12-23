@@ -58,7 +58,7 @@ All points have version 1. The name in parentheses is the export of `@cossackfra
 | `cms.payment.event` (`paymentEvent`) | action, outbox | 15 s | `eventId`, `provider`, `type`, `completes`, `checkoutId`, `fromCheckout`, `reference`, `customerEmail`, `amount`, `currency`, `metadata`, `object`. |
 | `cms.cache.purge` (`cachePurge`) | action, outbox | 15 s | `eventId`, `site`, `reason`, `tags`, `urls`. See [Cache](/docs/cms/cache.md). |
 
-The `type` of a payment event is `checkout.completed`, `checkout.pending`, `payment.succeeded`, `payment.failed`, `subscription.updated`, `subscription.cancelled` or `refund`. One payment sends several events. Use the one with `completes: true` to deliver an order.
+The `type` of a payment event is `checkout.completed`, `checkout.pending`, `payment.succeeded`, `payment.failed`, `subscription.updated`, `subscription.cancelled` or `refund`. One payment sends several events. Use the one with `completes: true` to deliver an order. For `refund`, `amount` is the amount of this refund, not the total.
 
 ### Forms
 

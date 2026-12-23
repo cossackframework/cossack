@@ -51,8 +51,8 @@ describe('payments', () => {
     it('tells a pending checkout from a paid one, and reports refunds and later payments with their order', async () => {
         const now = Date.parse('2026-11-07T12:00:00Z');
         const stripe = stripePayments({ secretKey: 'sk', webhookSecret: 'whsec_test', now: () => now });
-        const relay = async (type: string, object: Record<string, unknown>) => {
-            const body = JSON.stringify({ id: `evt_${type}`, type, created: Math.floor(now / 1000), data: { object } });
+        const relay = async (type: string, object: Record<string, unknown>, previous_attributes?: Record<string, unknown>) => {
+            const body = JSON.stringify({ id: `evt_${type}`, type, created: Math.floor(now / 1000), data: { object, previous_attributes } });
             return stripe.webhook(new Request('https://shop.test/x', { method: 'POST', headers: { 'stripe-signature': await sign('whsec_test', Math.floor(now / 1000), body) }, body }));
         };
         expect(await relay('checkout.session.completed', { id: 'cs_2', payment_status: 'unpaid', client_reference_id: 'order-10' })).toMatchObject({ type: 'checkout.pending', reference: 'order-10' });
@@ -73,7 +73,9 @@ describe('payments', () => {
         expect(invoiceIntent).toMatchObject({ completes: false });
         expect([completed, paid, firstInvoice, renewal, outside, invoiceIntent].map(event => paymentCompleted(event!))).toEqual([true, false, false, true, true, false]);
         expect(await relay('invoice.payment_failed', { id: 'in_4', billing_reason: 'subscription_cycle', amount_due: 900, currency: 'eur', parent: { subscription_details: subscription } })).toMatchObject({ type: 'payment.failed', completes: false, reference: 'sub-order', amount: 900 });
-        expect(await relay('charge.refunded', { id: 'ch_1', amount: 10000, amount_refunded: 1000, currency: 'usd', metadata: { reference: 'order-9' } })).toMatchObject({ type: 'refund', amount: 1000, reference: 'order-9' });
+        const charge = { id: 'ch_1', amount: 10000, currency: 'usd', metadata: { reference: 'order-9' } };
+        expect(await relay('charge.refunded', { ...charge, amount_refunded: 1000 }, { amount_refunded: 0 })).toMatchObject({ type: 'refund', amount: 1000, reference: 'order-9' });
+        expect(await relay('charge.refunded', { ...charge, amount_refunded: 3500 }, { amount_refunded: 1000 })).toMatchObject({ type: 'refund', amount: 2500 });
     });
 
     it('names a refunded subscription payment\'s order from its invoice', async () => {
