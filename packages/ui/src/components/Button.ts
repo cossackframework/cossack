@@ -3,6 +3,7 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type ButtonProps = ButtonAttributes & {
+    /** Visual style. Defaults to "default" (primary fill). */
     variant?:
         | "default"
         | "secondary"

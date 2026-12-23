@@ -379,7 +379,13 @@ it('builds a generated staging app and validates deployment without uploading', 
     });
     expect(slow.status).toBe(200);
     const slowReader = slow.body.getReader();
-    expect(new TextDecoder().decode((await slowReader.read()).value)).toContain('started');
+    const slowDecoder = new TextDecoder();
+    let slowText = '';
+    while (!slowText.includes('started')) {
+      const { value, done } = await slowReader.read();
+      expect(done, slowText).toBe(false);
+      slowText += slowDecoder.decode(value, { stream: true });
+    }
     await slowReader.cancel();
     await vi.waitFor(async () => {
       expect((await (await invoke('status')).json())._cossack_return).toEqual({ runs: 2, closed: 2 });
