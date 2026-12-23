@@ -20,7 +20,7 @@ export class MigrationRunner {
 
   async ensureTable(): Promise<void> {
     const q = this.orm.sql.id.bind(this.orm.sql);
-    await this.orm.executeFragment(this.orm.sql.fragment`
+    const create = () => this.orm.executeFragment(this.orm.sql.fragment`
       CREATE TABLE IF NOT EXISTS ${q(this.tableName)} (
         ${q("name")} varchar(255) PRIMARY KEY NOT NULL,
         ${q("checksum")} varchar(64) NOT NULL,
@@ -28,6 +28,8 @@ export class MigrationRunner {
         ${q("applied_at")} varchar(64) NOT NULL
       )
     `, "ddl");
+    // In PostgreSQL, IF NOT EXISTS fails when another connection creates the table at the same time.
+    await (this.orm.driver.dialect === "postgres" ? create().catch(create) : create());
   }
 
   async applied(options: { readonly readOnly?: boolean } = {}): Promise<readonly AppliedMigration[]> {
@@ -234,8 +236,7 @@ export class MigrationRunner {
               "insert",
             );
           };
-          await this.runMigration(status.migration.name, consolidate);
-          names.push(status.migration.name);
+          if (await this.runMigration(status.migration.name, consolidate, "pending")) names.push(status.migration.name);
           continue;
         }
       }
@@ -249,8 +250,7 @@ export class MigrationRunner {
         `;
         await this.executeAtomic(schema, bookkeeping, "insert");
       };
-      await this.runMigration(status.migration.name, apply);
-      names.push(status.migration.name);
+      if (await this.runMigration(status.migration.name, apply, "pending")) names.push(status.migration.name);
     }
     return names;
   }
@@ -274,8 +274,7 @@ export class MigrationRunner {
           "delete",
         );
       };
-      await this.runMigration(status.migration.name, revert);
-      names.push(status.migration.name);
+      if (await this.runMigration(status.migration.name, revert, "applied")) names.push(status.migration.name);
     }
     return names;
   }
@@ -300,13 +299,40 @@ export class MigrationRunner {
     `, "insert");
   }
 
-  private async runMigration(name: string, action: () => Promise<void>): Promise<void> {
+  /** Returns false when another process did it first. */
+  private async runMigration(name: string, action: () => Promise<void>, expected: "pending" | "applied"): Promise<boolean> {
     try {
-      if (this.orm.driver.capabilities.transactions) await this.orm.transaction(action);
-      else await action();
+      if (!this.orm.driver.capabilities.transactions) {
+        await action();
+        return true;
+      }
+      return await this.orm.transaction(() => this.locked(async () => {
+        const sql = this.orm.sql;
+        // MySQL commits after it releases the lock, so wait for the row of the other process.
+        const wait = this.orm.driver.dialect === "mysql" ? sql.fragment` FOR UPDATE` : sql.fragment``;
+        const { rows } = await this.orm.executeFragment(
+          sql.fragment`SELECT ${sql.id("name")} FROM ${sql.id(this.tableName)} WHERE ${sql.id("name")} = ${name}${wait}`, "select");
+        if (rows.length > 0 !== (expected === "applied")) return false;
+        await action();
+        return true;
+      }));
     } catch (cause) {
       throw new MigrationError(`Migration ${name} failed`, cause);
     }
+  }
+
+  private async locked<T>(action: () => Promise<T>): Promise<T> {
+    const sql = this.orm.sql;
+    if (this.orm.driver.dialect === "postgres") {
+      await this.orm.executeFragment(sql.fragment`SELECT pg_advisory_xact_lock(hashtext(current_schema() || ${`.${this.tableName}`}))`, "select");
+      return action();
+    }
+    if (this.orm.driver.dialect !== "mysql") return action();
+    const lock = sql.fragment`LEFT(CONCAT(${`${this.tableName}:`}, DATABASE()), 64)`;
+    const { rows } = await this.orm.executeFragment<{ held: unknown }>(sql.fragment`SELECT GET_LOCK(${lock}, 600) AS held`, "select");
+    if (Number(rows[0]?.held) !== 1) throw new MigrationError("Another process holds the migration lock.");
+    try { return await action(); }
+    finally { await this.orm.executeFragment(sql.fragment`SELECT RELEASE_LOCK(${lock}) AS released`, "select"); }
   }
 
   private sorted(): readonly Migration[] {

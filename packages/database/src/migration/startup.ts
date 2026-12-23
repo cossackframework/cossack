@@ -9,12 +9,23 @@ export async function applyPendingMigrations(orm: ORM, migrations: readonly Migr
     const runner = new MigrationRunner(orm, migrations);
     const statuses = await runner.status({ readOnly: true });
     if (!statuses.some((status) => status.state !== "applied")) return [];
-    try {
-      return await runner.up();
-    } catch (cause) {
-      const after = await runner.status({ readOnly: true });
-      if (after.some((status) => status.state !== "applied")) throw cause;
-      return [];
+    const applied = (items: typeof statuses) => items.filter((status) => status.state === "applied").length;
+    let before = applied(statuses);
+    for (;;) {
+      try {
+        return await runner.up();
+      } catch (cause) {
+        // Another server can apply the same migrations. Continue while the number of applied ones grows.
+        let now = before;
+        for (let waited = 0; now <= before; waited += 100) {
+          if (waited > 3000) throw cause;
+          if (waited) await new Promise((resolve) => setTimeout(resolve, 100));
+          const after = await runner.status({ readOnly: true });
+          now = applied(after);
+          if (now === after.length) return [];
+        }
+        before = now;
+      }
     }
   });
 }

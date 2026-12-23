@@ -105,8 +105,10 @@ pnpm exec cossack migration up --env staging --target remote
 - `--json` prints one object with `schemaVersion: 1`, `ok`, the target, the results and
   diagnostics.
 
-MySQL commits schema changes at once, so a failed migration can stay half applied. The
-migration check is not a lock: do not run two deployments at the same time.
+MySQL commits schema changes at once, so a failed migration can stay half applied.
+
+Servers that start together can call `applyPendingMigrations()`, and each migration runs once.
+PostgreSQL and MySQL use a lock. Other databases try again while another server makes progress.
 
 ## Destructive changes
 
