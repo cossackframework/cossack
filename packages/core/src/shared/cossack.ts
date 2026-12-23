@@ -4,6 +4,7 @@ import { logRuntimeFailure, type RuntimeFailureContext } from './server-diagnost
 import type { DevelopmentSocketDispatch } from './development-socket-dispatch';
 import { registerDevelopmentInspector, inspectDevelopmentScopes, developmentName, developmentData, type DevelopmentComponentDetails } from './development-inspection';
 import { enforceActionInput } from './action-input';
+import { serverMethodUploadLimit } from './upload-stream';
 import { enforceActionAuthorization, getAuthorizationFailure } from './action-authorization';
 import { collectServerMethodMetadata } from './server-method-metadata';
 // src/shared/cossack.ts
@@ -1739,6 +1740,9 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                     `${JSON.stringify(['crpc', root.__cossack_rpcOwner ?? root.constructor.name, actionClass.name])}:${action}`, limit, cancellation.controller.signal);
                 if (blocked) throw new RpcError('COSSACK_RPC_RATE_LIMITED', blocked.message);
                 if (cancellation.cancelled) return;
+            }
+            if (serverMethodUploadLimit(actionClass, action) !== undefined) {
+                throw new RpcError('COSSACK_RPC_REQUEST_INVALID', `'${action}' takes a streamed file: call it over HTTP or SSE.`);
             }
             // RT-02: enforce @Server({ input }) before the method runs; a
             // failed contract rejects with client-visible field errors.

@@ -19,7 +19,7 @@ export type RpcFailureStage =
   | 'coordinator-stream';
 
 export type RpcFailureCode = 'COSSACK_RPC_INTERNAL_ERROR' | 'COSSACK_RPC_CLEANUP_FAILED' | 'COSSACK_RPC_RESPONSE_TOO_LARGE'
-  | 'COSSACK_RPC_REQUEST_TOO_LARGE';
+  | 'COSSACK_RPC_REQUEST_TOO_LARGE' | 'COSSACK_RPC_UPLOAD_TOO_LARGE';
 
 const requestIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

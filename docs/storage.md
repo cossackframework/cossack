@@ -130,6 +130,10 @@ An HTTP server method can receive a `File` through the framework's multipart RPC
 Pass `file.stream()` and its declared size to `Storage.put` inside that method.
 Derive the object key and authorization context on the server. Avoid buffering the entire file with `arrayBuffer()`.
 
+The multipart body itself is held in memory, up to `rpc.maxUploadBytes` (32 MiB). For larger files, declare
+`@Server({ upload: { maxBytes } })` and take an `UploadStream`: its `stream()` and `size` go to `Storage.put` in the
+same way, and the bytes go from the request to the provider. See [Stream a large file](./rpc.md#stream-a-large-file).
+
 ## Provider transfer limits
 
 R2 and S3 providers choose the upload request from the declared `size`:

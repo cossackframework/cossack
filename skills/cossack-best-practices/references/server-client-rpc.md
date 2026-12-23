@@ -116,6 +116,7 @@ Arguments are serialized before crossing the wire. **Plain objects and arrays** 
 - DOM nodes
 - `Event` objects (pass `event.target.value`, not the event)
 - `File` / `Blob` use the supported multipart action path; do not encode them as JSON
+- For files over 32 MiB, declare `@Server({ upload: { maxBytes } })` and take an `UploadStream` (`name`, `type`, `size`, `stream()`); the client passes the `File`
 - Functions / class instances with non-serializable internal state
 
 Use the framework multipart action path for files, including form bindings. Progress support depends on the selected transport; never infer completed server writes from upload progress.

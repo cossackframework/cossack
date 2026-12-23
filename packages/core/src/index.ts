@@ -45,6 +45,7 @@ export * from './shared/rate-limit';
 export * from './shared/i18n';
 export { ActionValidationError, ClientVisibleError, isActionValidationError, isClientVisibleError } from './shared/errors';
 export * from './shared/rpc-stream';
+export { RPC_UPLOAD_STREAM_CONTENT_TYPE, UPLOAD_STREAM_BRAND, isUploadStream, serverMethodUploadLimit, uploadTooLarge, type ServerUploadOptions, type UploadStream } from './shared/upload-stream';
 
 export * from './client/navigation';
 export * from './shared/url-state';

@@ -22,6 +22,7 @@ import { rpcFormData, snapshotRpcPayload } from './rpc-files';
 import { readRpcJsonResponse, readRpcHttpError } from './rpc-json';
 import { awaitRpcResponse } from './rpc-response';
 import { TRANSPORT_ROUTES } from './transport-routes';
+import { rpcUploadStreamBody, serverMethodUploadLimit } from './upload-stream';
 import { createRpcCall, snapshotRpcValue, readRpcNativeResponse, RPC_NATIVE_RESPONSE_HEADER, readRpcStream, RPC_STREAM_CONTENT_TYPE, RpcError } from './rpc-stream';
 
 export interface ServiceScopeRequestContext {
@@ -387,6 +388,7 @@ export class ServiceScope {
         for (const action of Object.keys(serverMethods)) {
             if (clientMethods[action] || isSharedMethod(entry.serviceClass, action)) continue;
             const defaultTimeoutMs = validateServerMethodTimeout(serverMethods[action]?.timeout);
+            const streamLimit = serverMethodUploadLimit(entry.serviceClass, action);
             // One request-scoped RPC with the same contract as component calls:
             // promise or iterator consumption, stream frames, cancellation,
             // deadlines, and correlated RpcError failures.
@@ -437,14 +439,15 @@ export class ServiceScope {
                     const body = { service: { ownerRouteId: this.ownerRouteId, slot: entry.slot },
                         componentRouteId: page?.componentRouteId, pageParams: page?.metadata?.params ?? {},
                         action, payload: normalized.payload, state: requestState };
-                    upload = normalized.files.size > 0;
-                    const json = upload ? undefined : JSON.stringify(body);
-                    if (json !== undefined) requestBytes = new TextEncoder().encode(json).byteLength;
-                    request = fetch(upload ? TRANSPORT_ROUTES.upload : TRANSPORT_ROUTES.rpc, {
+                    const streamed = streamLimit === undefined ? undefined : rpcUploadStreamBody(action, body, normalized.files, streamLimit);
+                    upload = !streamed && normalized.files.size > 0;
+                    const json = streamed || upload ? undefined : JSON.stringify(body);
+                    requestBytes = streamed?.callBytes ?? (json === undefined ? undefined : new TextEncoder().encode(json).byteLength);
+                    request = fetch(json === undefined ? TRANSPORT_ROUTES.upload : TRANSPORT_ROUTES.rpc, {
                         method: 'POST',
-                        headers: { ...trace?.requestHeaders, 'X-Cossack-Request-Id': requestId, ...(upload ? {} : { 'Content-Type': 'application/json' }), Accept: `${RPC_STREAM_CONTENT_TYPE}, application/json` },
+                        headers: { ...trace?.requestHeaders, 'X-Cossack-Request-Id': requestId, ...(json === undefined ? {} : { 'Content-Type': 'application/json' }), Accept: `${RPC_STREAM_CONTENT_TYPE}, application/json` },
                         signal: controller.signal,
-                        body: json ?? rpcFormData(body, normalized.files),
+                        body: json ?? streamed?.body ?? rpcFormData(body, normalized.files),
                     });
                 } catch (cause) {
                     request = Promise.reject(cause instanceof RpcError ? cause : new RpcError(

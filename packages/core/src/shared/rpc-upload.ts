@@ -1,7 +1,7 @@
 import { RPC_NATIVE_RESPONSE_HEADER, RPC_STREAM_CONTENT_TYPE, RPC_STREAM_MAX_FRAME_BYTES, RpcError } from './rpc-stream';
 
 /** Keep native upload progress while exposing generator replies before load. */
-export function sendRpcUpload(url: string, body: FormData, signal: AbortSignal,
+export function sendRpcUpload(url: string, body: FormData | Blob, signal: AbortSignal,
     onProgress: (event: ProgressEvent) => void, clientRequestId?: string, extraHeaders?: Readonly<Record<string, string>>): Promise<Response> {
     return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();

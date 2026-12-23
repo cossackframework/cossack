@@ -15,6 +15,7 @@ import { readRpcJsonResponse, readRpcHttpError } from './rpc-json';
 import { awaitRpcResponse } from './rpc-response';
 import { sendRpcUpload } from './rpc-upload';
 import { rpcFormData } from './rpc-files';
+import { rpcUploadStreamBody, serverMethodUploadLimit } from './upload-stream';
 import { TRANSPORT_ROUTES } from './transport-routes';
 import { isSocketPending, whenSocketOpen, wsPendingCalls } from './transport-connections';
 import { isRealtimeComponent, isRealtimeHost, RealtimeHostContext } from './realtime-owner';
@@ -299,6 +300,7 @@ export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase
     for (const { name } of serverMethods) {
         if (isSharedMethod(component.constructor, name)) continue;
         const defaultTimeoutMs = serverMethodTimeout(component.constructor, name);
+        const streamLimit = serverMethodUploadLimit(component.constructor, name);
         const proxy = (...args: any[]) => {
             const initialState = component.getInitialStateFromWindow();
             const componentRouteId = resolveRouteId(initialState);
@@ -351,35 +353,41 @@ export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase
                 const liveState = callState(component, optimisticRequestState(component, component.getPublicState()));
                 requestState = liveState;
                 requestState = snapshotTransportState(liveState);
-                upload = files.size > 0;
-                if (files.size) {
-                    const formData = rpcFormData({ componentRouteId, target: component._id, action: name,
-                        state: requestState, payload, scopeKey: initialState?.scopeKey,
-                        pageRouteId: initialState?.componentRouteId,
-                        pageParams: initialState?.metadata?.params || {} }, files);
+                const call = {
+                    componentRouteId, target: component._id, action: name,
+                    state: requestState, payload, scopeKey: initialState?.scopeKey,
+                    // The page the browser is on. A persistent layout's
+                    // action runs under that page's guards and params.
+                    pageRouteId: initialState?.componentRouteId,
+                    pageParams: initialState?.metadata?.params || {},
+                };
+                if (files.size || streamLimit !== undefined) {
+                    let uploadBody: FormData | Blob;
+                    if (streamLimit !== undefined) {
+                        const streamed = rpcUploadStreamBody(name, call, files, streamLimit);
+                        uploadBody = streamed.body;
+                        // The server bounds the call like a JSON one; the file has its own limit.
+                        requestBytes = streamed.callBytes;
+                    } else {
+                        uploadBody = rpcFormData(call, files);
+                        upload = true;
+                    }
                     const property = `${name}Progress`;
                     // Fetch keeps native response streaming/backpressure. XHR
                     // is required only when the author requests upload progress.
                     request = typeof component.getProperty?.(property) === 'number'
-                        ? sendRpcUpload(`${TRANSPORT_ROUTES.upload}${window.location.search}`, formData, controller.signal, event => {
+                        ? sendRpcUpload(`${TRANSPORT_ROUTES.upload}${window.location.search}`, uploadBody, controller.signal, event => {
                             if (event.lengthComputable) {
                                 component.setProperty(property, event.loaded / event.total * 100);
                                 component.requestUpdate();
                             }
                         }, requestId, trace?.requestHeaders)
                         : fetch(`${TRANSPORT_ROUTES.upload}${window.location.search}`, {
-                            method: 'POST', body: formData, signal: controller.signal,
+                            method: 'POST', body: uploadBody, signal: controller.signal,
                             headers: { ...trace?.requestHeaders, 'X-Cossack-Request-Id': requestId, Accept: `${RPC_STREAM_CONTENT_TYPE}, application/json` },
                         });
                 } else {
-                    const body = JSON.stringify({
-                        componentRouteId, target: component._id, action: name,
-                        state: requestState, payload, scopeKey: initialState?.scopeKey,
-                        // The page the browser is on. A persistent layout's
-                        // action runs under that page's guards and params.
-                        pageRouteId: initialState?.componentRouteId,
-                        pageParams: initialState?.metadata?.params || {},
-                    });
+                    const body = JSON.stringify(call);
                     requestBytes = new TextEncoder().encode(body).byteLength;
                     request = fetch(`${TRANSPORT_ROUTES.rpc}${window.location.search}`, {
                         method: 'POST',
@@ -391,7 +399,7 @@ export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase
             } catch (cause) {
                 // Pre-dispatch validation already produced a path-accurate
                 // diagnostic; never bury it under a generic message.
-                if (cause instanceof RpcError && cause.code === 'COSSACK_RPC_SERIALIZATION_FAILED') {
+                if (cause instanceof RpcError) {
                     request = Promise.reject(cause);
                 } else {
                     const where = describeUnsupportedValue(payload) ?? describeUnsupportedValue(requestState);

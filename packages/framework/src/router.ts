@@ -30,7 +30,7 @@ import {
 } from '@cossackframework/core';
 import { enforceMethodRateLimit } from '@cossackframework/core';
 import { enforceActionInput, enforceActionAuthorization, getAuthorizationFailure, isActionValidationError, isClientVisibleError } from '@cossackframework/core';
-import { RPC_JSON_RESPONSE_MAX_BYTES, RPC_RESPONSE_LIMIT_HEADER, serverMethodResponseLimit, validateRpcByteLimit } from '@cossackframework/core';
+import { RPC_JSON_RESPONSE_MAX_BYTES, RPC_RESPONSE_LIMIT_HEADER, serverMethodResponseLimit, serverMethodUploadLimit, uploadTooLarge, validateRpcByteLimit } from '@cossackframework/core';
 
 /**
  * RPC allowlist that also accepts @Server methods on injected @Service
@@ -176,6 +176,7 @@ import {
   attachCoordinatorRuntime,
 } from './transports/sse.js';
 import { handleWebSocketProxy } from './transports/websocket.js';
+import { getRequestUpload } from './transports/upload-stream.js';
 import { readRpcRequest, RPC_JSON_REQUEST_MAX_BYTES, RPC_UPLOAD_REQUEST_MAX_BYTES } from './transports/http.js';
 import { discardRequestBody } from './request-body.js';
 import { protectTransport } from './transports/security.js';
@@ -663,6 +664,10 @@ export function createApp(options: CreateAppOptions = {}) {
   const unreadBodyLimit = options.rpc?.maxUploadBytes ?? RPC_UPLOAD_REQUEST_MAX_BYTES;
   app.use('*', async (c, next) => {
     await next();
+    // A streamed upload holds the body; one whose reply still reads it discards the rest itself.
+    const upload = getRequestUpload(c);
+    if (upload?.retained) return;
+    upload?.close();
     await discardRequestBody(c.req.raw, unreadBodyLimit);
   });
 
@@ -1316,6 +1321,19 @@ Route: ${escapeHtml(context.route)}</pre>`
     const runtimeInfo = await resolveRuntimeInfo();
     const runtime = runtimeInfo.adapter ?? (isCloudflareRuntime() ? 'cloudflare-workers' : runtimeInfo.platform);
     const logContextFor = (route: string): RpcFailureContext => ({ requestId, route, action, runtime, startedAt });
+    const upload = getRequestUpload(c);
+    /** Refuse a call whose file does not arrive the way its method takes it, before the file is read. */
+    const refuseUpload = (constructor: unknown, logContext: RpcFailureContext): Response | undefined => {
+      const limit = serverMethodUploadLimit(constructor, action);
+      if ((limit === undefined) !== (upload === undefined)) {
+        return c.json({ error: upload ? `'${action}' does not take a streamed upload` : `'${action}' takes one streamed file`,
+          code: 'COSSACK_RPC_REQUEST_INVALID', requestId }, 400);
+      }
+      if (!upload || limit === undefined || upload.size <= limit) return undefined;
+      const error = uploadTooLarge(upload.size, limit);
+      logRpcFailure(logContext, 'request', 'COSSACK_RPC_UPLOAD_TOO_LARGE', { bytes: upload.size, limitBytes: limit });
+      return c.json({ error: error.message, code: error.code, requestId }, 413);
+    };
 
     // Explicit layout-service RPC. The client addresses the owning layout and
     // stable service slot; no service fields or methods are projected onto a
@@ -1357,6 +1375,8 @@ Route: ${escapeHtml(context.route)}</pre>`
         }
         const rateLimited = await enforceMethodRateLimit(pageContext, owned.serviceClass, action, `crpc-service:${ownerRouteId}:${slot}`);
         if (rateLimited) return rateLimited;
+        const refused = refuseUpload(owned.serviceClass, logContext);
+        if (refused) return refused;
 
         let actionResult: unknown;
         try {
@@ -1392,10 +1412,14 @@ Route: ${escapeHtml(context.route)}</pre>`
             getState: serviceReplyState,
             cleanup: async () => {
               try { await requestScope.disposeAsync(); }
-              finally { await finishResponseLifetime?.(); }
+              finally {
+                try { await upload?.finish(c.req.raw, unreadBodyLimit); }
+                finally { await finishResponseLifetime?.(); }
+              }
             },
           });
           responseOwnsCleanup = true;
+          upload?.retain();
           return response;
         }
 
@@ -1406,9 +1430,13 @@ Route: ${escapeHtml(context.route)}</pre>`
         if (actionResult instanceof Response) {
           const finishResponseLifetime = retainResponseLifetime(c);
           responseOwnsCleanup = true;
+          upload?.retain();
           return await retainRpcResponseBody(actionResult, c.req.raw.signal, async () => {
             try { await requestScope.disposeAsync(); }
-            finally { await finishResponseLifetime?.(); }
+            finally {
+              try { await upload?.finish(c.req.raw, unreadBodyLimit); }
+              finally { await finishResponseLifetime?.(); }
+            }
           }, import.meta.env.DEV ? developmentRpcNative(c, requestId) : undefined, logContext);
         }
         const serialized = serializeRpcResult(actionResult, serviceReplyState());
@@ -1483,7 +1511,10 @@ Route: ${escapeHtml(context.route)}</pre>`
       try { await componentInstance?.destroyAsync(); }
       finally {
         try { await requestScope.disposeAsync(); }
-        finally { await finishResponseLifetime?.(); }
+        finally {
+          try { await upload?.finish(c.req.raw, unreadBodyLimit); }
+          finally { await finishResponseLifetime?.(); }
+        }
       }
     })();
 
@@ -1567,6 +1598,8 @@ Route: ${escapeHtml(context.route)}</pre>`
         const rateLimited = await enforceMethodRateLimit(componentContext, rateLimitConstructor, action,
           JSON.stringify(['crpc', componentPath, (rateLimitConstructor as typeof Cossack).name]));
         if (rateLimited) return rateLimited;
+        const refused = refuseUpload(getForwardedServerMethodClass(targetInstance, action) ?? targetInstance.constructor, logContext);
+        if (refused) return refused;
 
         if (typeof targetInstance[action] !== 'function') return c.json({ error: `Action '${action}' not found` }, 404);
 
@@ -1644,6 +1677,7 @@ Route: ${escapeHtml(context.route)}</pre>`
             cleanup,
           });
           responseOwnsCleanup = true;
+          upload?.retain();
           return response;
         }
 
@@ -1676,6 +1710,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           await publishScopeState();
           finishResponseLifetime = retainResponseLifetime(c);
           responseOwnsCleanup = true;
+          upload?.retain();
           return await retainRpcResponseBody(actionResult, componentContext.req.raw.signal, cleanup,
             import.meta.env.DEV ? developmentRpcNative(c, requestId) : undefined, logContext);
         }

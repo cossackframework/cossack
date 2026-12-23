@@ -3,6 +3,7 @@ import './metadata';
 import type { MiddlewareHandler, Context } from 'hono';
 import { isServer } from './environment';
 import { validateRpcByteLimit, validateServerMethodTimeout } from './server-method-metadata';
+import { validateServerUpload, type ServerUploadOptions } from './upload-stream';
 import { CossackOptions } from './cossack';
 import { createRef } from './ref';
 import { ValidationRule, ValidationConfig, ValidationRulesStore, StoreRuleMap, setValidationRules, flattenRuleTree } from './validation';
@@ -164,6 +165,12 @@ export interface ServerOptions {
    * and a `cossack.rpc.failure` log line. Use an HTTP route for bigger bodies.
    */
   maxResponseBytes?: number;
+  /**
+   * Take the call's one file as a stream (`UploadStream`), read from the request as the method
+   * consumes it, instead of a `File` held in memory. `maxBytes` limits this method's file;
+   * `rpc.maxUploadBytes` does not apply. HTTP and SSE calls only.
+   */
+  upload?: ServerUploadOptions;
   /** @internal Compiler marker for generated server$ loaders. */
   serverResource?: boolean;
   /**
@@ -199,6 +206,7 @@ export function Server(options: ServerOptions = {}): any {
 function registerServer(options: ServerOptions): any {
   const timeout = validateServerMethodTimeout(options.timeout);
   const maxResponseBytes = validateRpcByteLimit(options.maxResponseBytes, 'Server method maxResponseBytes');
+  const upload = validateServerUpload(options.upload);
   return (target: any, propertyKey: string | symbol, descriptor?: PropertyDescriptor) => {
     // Only methods (and function-valued fields, whose value is unknown at
     // decoration time) are RPC actions. Accessors and internal server-only
@@ -214,6 +222,7 @@ function registerServer(options: ServerOptions): any {
       ...(Object.hasOwn(options, 'authorize') ? { authorize: options.authorize } : {}),
       ...(timeout === undefined ? {} : { timeout }),
       ...(maxResponseBytes === undefined ? {} : { maxResponseBytes }),
+      ...(upload === undefined ? {} : { upload }),
       ...(options.serverResource ? { serverResource: true } : {}),
     };
     Reflect.defineMetadata('cossack:server-methods', serverMethods, target.constructor);

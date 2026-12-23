@@ -106,6 +106,7 @@ and typed-channel Server decorators retain authorizer input inference.
 | `input.object(shape)` | Plain objects, with unknown keys rejected at every declared object. `{ unknownKeys: 'strip' }` explicitly removes them at that object only. The parsed object is a new object with no prototype. |
 | `input.array(item, { minItems, maxItems })` | Dense arrays. Each item is parsed. Holes, accessor properties and extra array properties fail. Default maximum: 1,024 items. |
 | `input.file({ maxBytes, mediaTypes })` | Actual uploaded File instances, with optional byte limit and exact declared media type checks. File-shaped JSON objects fail. The media type is upload metadata, not a content inspection. |
+| `input.upload({ mediaTypes })` | The streamed file of a method declared `@Server({ upload: { maxBytes } })`, with an optional exact check of its declared media type. |
 
 JSON RPC serializes a Date as a string. Use `input.date({ coerce: true })` for
 such fields, even when the authored client argument is a Date. Strict

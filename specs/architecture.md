@@ -951,6 +951,17 @@ page/layout guards remain before component/service construction. Multipart calls
 therefore inherit JSON RPC's full layout ownership, input validation, scoped
 cleanup, SSE coordination, native response handling and response lifetimes.
 
+A method declared `@Server({ upload: { maxBytes } })` takes its one file as an
+`UploadStream`. The client sends `application/vnd.cossack.upload` to `/upload`: one line of
+JSON (the envelope of `/crpc`, and `file`: name, type, size), a newline, then the file's
+bytes, as one Blob the browser reads from disk. `readRpcRequest` reads only the line, within
+the JSON request limit, and keeps the body's reader in a `RequestUpload`
+(`transports/upload-stream.ts`). Guards, rate limits, input and authorization run while the
+file is unread. The dispatcher refuses a streamed file for another method, another request
+for a streaming method, and a declared size over `maxBytes`. The stream enforces the
+declared size. The router closes the upload and discards the unread body before it answers;
+a generator or native response retains it until its own cleanup.
+
 Core service proxies encode nested files through the shared multipart helpers.
 Component proxies use Fetch unless a numeric method-progress field selects XHR.
 The XHR bridge resolves a stream at response headers, forwards stable complete

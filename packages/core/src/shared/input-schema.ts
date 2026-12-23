@@ -1,5 +1,6 @@
 import { ActionValidationError } from './errors';
 import { validateValue, type ValidationRule } from './validation';
+import { isUploadStream, type UploadStream } from './upload-stream';
 
 const BRAND = /* @__PURE__ */ Symbol.for('cossack:input-schema:v1');
 const INVALID = Symbol('invalid-input');
@@ -56,6 +57,11 @@ function optionsRecord(raw: unknown, keys: readonly string[]): Record<string, un
         result[key] = descriptor.value;
     }
     return result;
+}
+function mediaTypeList(value: unknown): string[] | undefined {
+    if (value === undefined) return undefined;
+    if (!Array.isArray(value) || value.length > 128 || value.some(type => typeof type !== 'string' || !type || type.length > 128)) configuration();
+    return [...value as string[]];
 }
 function cancelled(state: State): void {
     if (state.signal?.aborted) throw new DOMException('Input validation was cancelled.', 'AbortError');
@@ -326,12 +332,20 @@ export const input = /* @__PURE__ */ Object.freeze({
     file(options: { maxBytes?: number; mediaTypes?: readonly string[] } = {}): InputSchema<File> {
         options = optionsRecord(options, ['maxBytes', 'mediaTypes']) as typeof options;
         const max = options.maxBytes;
-        if (Object.keys(options).some(key => !['maxBytes', 'mediaTypes'].includes(key)) || max !== undefined && (!Number.isSafeInteger(max) || max < 0)
-            || options.mediaTypes !== undefined && (!Array.isArray(options.mediaTypes) || options.mediaTypes.length > 128 || options.mediaTypes.some(type => typeof type !== 'string' || !type || type.length > 128))) configuration();
-        const types = options.mediaTypes && [...options.mediaTypes];
+        if (Object.keys(options).some(key => !['maxBytes', 'mediaTypes'].includes(key)) || max !== undefined && (!Number.isSafeInteger(max) || max < 0)) configuration();
+        const types = mediaTypeList(options.mediaTypes);
         return schema(async (value, state, path) => {
             if (typeof File === 'undefined' || !(value instanceof File)) return error(state, path, 'Expected an uploaded file.');
             if (max !== undefined && value.size > max) return error(state, path, 'File exceeds its size limit.');
+            if (types && !types.includes(value.type)) return error(state, path, 'File media type is not allowed.');
+            return value;
+        });
+    },
+    /** The streamed file of a method declared `@Server({ upload: { maxBytes } })`, which holds its size limit. */
+    upload(options: { mediaTypes?: readonly string[] } = {}): InputSchema<UploadStream> {
+        const types = mediaTypeList(optionsRecord(options, ['mediaTypes']).mediaTypes);
+        return schema(async (value, state, path) => {
+            if (!isUploadStream(value)) return error(state, path, 'Expected a streamed file.');
             if (types && !types.includes(value.type)) return error(state, path, 'File media type is not allowed.');
             return value;
         });

@@ -162,6 +162,53 @@ SSR warns about a component whose state is over half the limit. Change the
 limits with `createApp({ rpc: { maxRequestBytes, maxUploadBytes } })`.
 `maxRequestBytes` is at most 16 MiB.
 
+### Stream a large file
+
+A `File` argument is held in memory while the server reads the multipart body.
+For large files, declare `upload` on the method and take an `UploadStream`. The
+server reads the call, runs the page's guards, the rate limit, the input schema
+and `authorize`, and only then does the method read the file from the request:
+
+```typescript
+import { Client, ClientState, Cossack, Page, Server, type UploadStream } from '@cossackframework/core';
+
+@Page({ transport: 'http' })
+export default class FilesPage extends Cossack {
+  @ClientState() uploadProgress = 0; // Optional: reports the bytes sent.
+
+  @Server({ upload: { maxBytes: 100 * 1024 * 1024 } })
+  async upload(folder: string, file: UploadStream) {
+    const key = `${this.user!.id}/${crypto.randomUUID()}`;
+    await storage.put({ user: this.user }, key, file.stream(), { size: file.size, contentType: file.type });
+    return { key, name: file.name };
+  }
+
+  @Client()
+  async send(file: File) {
+    await this.upload('docs', file); // A browser File is an UploadStream.
+  }
+}
+```
+
+- `UploadStream` has `name`, `type`, `size` and `stream()`. Call `stream()` once,
+  before the method ends. A generator method can read it between yields.
+- `name` and `type` come from the browser. Do not use the name as a storage path,
+  and check the first bytes when the kind of file matters.
+- `size` is exact: the stream fails when the request carries more or fewer bytes.
+- `upload.maxBytes` is the limit of this method. `rpc.maxUploadBytes` does not
+  apply. The browser refuses a larger file before it sends it, and the server
+  answers 413; both reject with `COSSACK_RPC_UPLOAD_TOO_LARGE`. The other
+  arguments and the state stay under `rpc.maxRequestBytes`.
+- Each call takes exactly one file. Check it together with other arguments through
+  `input.args(input.string(), input.upload({ mediaTypes: ['image/png'] }))`.
+- It works for HTTP and SSE components and layout services, not over WebSocket.
+  On Cloudflare, an SSE scope runs one action at a time, so a slow upload there
+  delays the other actions of the scope.
+- The platform has limits too. Cloudflare limits the request body by plan, and
+  Node's HTTP server ends a request that takes over 5 minutes to arrive
+  (`server.requestTimeout`). For larger files, let the browser send the file to the
+  bucket with [`presignedUpload`](./storage.md#browser-uploads-of-any-size).
+
 Component uploads use Fetch by default and preserve native response streaming.
 To observe upload progress, declare a numeric client state field named after the
 method, such as `uploadProgress` for `upload()`. That selects XMLHttpRequest
