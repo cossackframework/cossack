@@ -82,7 +82,7 @@ export class DashboardStat extends Cossack {
             ${repeat<StatItem>(stats, stat => stat.id, stat => {
                 const tone = stat.tone ?? 'neutral';
                 return html`<li data-stat-id=${stat.id} class="cs-block__stat-card min-w-0">
-                    ${component(Card, { class: 'h-full min-w-0' }, html`<div class="flex items-start gap-3 min-w-0">
+                    ${component(Card, { padding: 'default', class: 'h-full min-w-0' }, html`<div class="flex items-start gap-3 min-w-0">
                         <dl class="min-w-0 flex-1 break-words">
                             <dt class="text-sm text-muted-foreground">${stat.label}</dt>
                             <dd class="text-2xl font-bold text-foreground mt-1">${stat.value}</dd>

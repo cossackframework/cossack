@@ -115,7 +115,7 @@ export default class DebounceDemo extends Cossack {
                 </p>
 
                 <div class="grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-5 mt-5">
-                    ${component(Card, {}, html`
+                    ${component(Card, { padding: 'default' }, html`
                         <h3>@Debounce(500) search</h3>
                         ${component(Input, {
                             '@input': this.handleInput,
@@ -126,7 +126,7 @@ export default class DebounceDemo extends Cossack {
                         <p>Last query: <strong>${this.lastQuery || '—'}</strong></p>
                     `)}
 
-                    ${component(Card, {}, html`
+                    ${component(Card, { padding: 'default' }, html`
                         <h3>@Server() @Debounce(500) search</h3>
                         ${component(Input, {
                             '@input': this.handleServerInput,
@@ -141,14 +141,14 @@ export default class DebounceDemo extends Cossack {
                         </ul>
                     `)}
 
-                    ${component(Card, {}, html`
+                    ${component(Card, { padding: 'default' }, html`
                         <h3>@Throttle(1000) click</h3>
                         ${component(Button, { '@click': this.countedClick }, 'Smash me')}
                         <p class="mt-2">Registered clicks (max 1/sec):</p>
                         <strong class="text-[2em] text-green-800">${this.throttleClicks}</strong>
                     `)}
 
-                    ${component(Card, {}, html`
+                    ${component(Card, { padding: 'default' }, html`
                         <h3>@Server() @RateLimit(max:3 / 10s)</h3>
                         ${component(Button, { variant: 'destructive', '@click': this.requestSave }, 'Save (server)')}
                         <p class="mt-2">Successful server saves (3 per 10s, then 429):</p>

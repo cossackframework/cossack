@@ -41,3 +41,7 @@ it.each([
     {stats:[{id:'x',label:'X',value:1,change:'+1',trend:'good'}]},
     {trendLabels:{up:''}}, {toneLabels:{positive:''}},
 ])('rejects invalid metrics/props %j', props=>expect(()=>output(props)).toThrow('DashboardStat'));
+
+it('pads its cards, which have no slots',()=>{
+    expect(output()).toMatch(/class="cs-card[^"]*\bp-6\b/);
+});

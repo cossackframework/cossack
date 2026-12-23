@@ -167,7 +167,7 @@ check needs one of these changes:
 | ButtonGroup | Give a `label`. |
 | AspectRatio | The ratio box is a CSS `aspect-ratio` element: change selectors that used the padding wrapper. |
 | Skeleton | A circle uses `circle: true` with `size`, not width and height. |
-| Card, Item | Rename `interactive` to `hoverable`. |
+| Card, Item | Rename `interactive` to `hoverable`. A Card has no padding by default: give `padding="default"` when its content is not in `CardHeader`, `CardBody` or `CardFooter`. |
 | Alert | Choose `announcement` (`assertive`, `polite` or `off`). Icons are imported entries. |
 | Progress | Give a `label`. An omitted `value` means unknown progress; pass 0 for zero. |
 | Field | Give `label`, `for` and a `control(attributes)` callback that spreads the attributes onto the control, instead of a child. |

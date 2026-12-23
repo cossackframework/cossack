@@ -21,6 +21,10 @@ test.describe('Demo navigation shell', () => {
     }
   });
 
+  test('pads the demo cards', async ({ page }) => {
+    await expect(page.locator('[data-demo-url="/contact"] .cs-card')).toHaveCSS('padding', '24px');
+  });
+
   test('filters navigation by page and category and announces an empty state', async ({ page }) => {
     const search = page.getByRole('searchbox', { name: 'Filter demos' });
 

@@ -73,7 +73,7 @@ export default class DemoPage extends Cossack {
 
     render() {
         return html`
-            ${component(Card, {},
+            ${component(Card, { padding: "default" },
                 html`
                     ${this.saved ? notice("Saved.", "success") : ""}
                     ${component(Label, { for: "email" }, "Email")}
@@ -90,6 +90,7 @@ export default class DemoPage extends Cossack {
 Key facts to convey:
 - **Button** variants: `default`, `secondary`, `destructive`, `outline`, `ghost`, `link`; sizes: `default`, `sm`, `lg`, `icon`.
 - **Icon** uses the **Solar** icon set (https://solar-icons.vercel.app/) in six styles: `line`, `bold`, `duotone`, `broken`, `outline`, `line-duotone`. It falls back to `line` when a requested style is missing.
+- **Card** has no padding of its own: pass `padding: "default"` (or `sm`, `lg`) for direct content, or compose `CardHeader`, `CardBody` and `CardFooter`, which pad themselves.
 - Event handlers pass through props with an `@` prefix, e.g. `"@click": this.save` (methods are auto-bound).
 
 Available component groups: Buttons & Actions, Forms & Inputs (Input, Textarea, NativeSelect, Checkbox, Switch, Slider, InputOTP, Calendar, DatePicker, …), Layout & Display (Card, Table, Avatar, Badge, Skeleton, Progress, Tooltip, Typography, Sidebar, …), Chat (Bubble, Message, MessageScroller, …), Overlay & Interactive (Modal, Popover, DropdownMenu, Sheet, Accordion, Tabs, Toaster, …).

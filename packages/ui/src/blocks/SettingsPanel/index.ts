@@ -169,7 +169,7 @@ export class SettingsPanel extends Cossack {
             ${repeat<SettingsSection>(sections, section => section.id, section => {
                 const titleId = `${id}-section-${encodeURIComponent(section.id)}`;
                 return html`<section aria-labelledby=${titleId}>
-                    ${component(Card, { class: 'min-w-0' }, html`
+                    ${component(Card, { padding: 'default', class: 'min-w-0' }, html`
                         <h3 id=${titleId} class="text-base font-semibold text-card-foreground break-words">${section.title}</h3>
                         ${section.description ? html`<p class="text-sm text-muted-foreground mt-1">${section.description}</p>` : null}
                         ${repeat<SettingsRow>(section.rows, row => row.key, row => {

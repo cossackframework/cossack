@@ -10,7 +10,7 @@ export default class DiDemo extends Cossack {
 
     render(): TemplateResult {
         return html`
-            ${component(Card, {}, html`
+            ${component(Card, { padding: 'default' }, html`
                 ${component(Typography, { variant: 'h1' }, 'Dependency Injection Demo')}
                 <p>This page uses a layout-scoped CounterService injected with @Inject.</p>
                 <div class="my-5 flex items-center gap-3">

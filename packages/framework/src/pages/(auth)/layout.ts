@@ -7,7 +7,7 @@ export default class AuthLayout extends Cossack {
   render() {
     return html`
       <div class="auth-layout flex min-h-[70vh] items-center justify-center">
-        ${component(Card, { class: 'w-full max-w-md' }, html`
+        ${component(Card, { padding: 'default', class: 'w-full max-w-md' }, html`
           <div class="mb-6 text-center">
             ${component(Typography, { variant: 'h2' }, 'Cossack Auth')}
           </div>

@@ -26,7 +26,7 @@ export default class TailwindDemo extends Cossack {
                     </div>
                 </div>
 
-                ${component(Card, { class: 'mb-6' }, html`
+                ${component(Card, { padding: 'default', class: 'mb-6' }, html`
                     <h2 class="text-xl font-semibold text-gray-800 mb-3">Interactive Counter</h2>
                     <p class="text-gray-500 mb-4">Count: <span class="text-2xl font-bold text-indigo-600" data-testid="counter-value">${this.counter}</span></p>
                     ${component(Button, {
