@@ -1,7 +1,5 @@
 import type { StudioProvider } from './schema-types.js';
 
-const identifierPattern = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
 export function quoteIdentifier(
   identifier: string,
   provider: StudioProvider = 'sqlite',
@@ -9,12 +7,6 @@ export function quoteIdentifier(
   if (!identifier) throw new Error('Database identifiers cannot be empty.');
   if (provider === 'mysql') return `\`${identifier.replaceAll('`', '``')}\``;
   return `"${identifier.replaceAll('"', '""')}"`;
-}
-
-export function assertIdentifier(identifier: string): void {
-  if (!identifierPattern.test(identifier)) {
-    throw new Error(`Invalid database identifier: ${identifier}`);
-  }
 }
 
 export function sqliteAffinity(type: string): 'integer' | 'real' | 'text' | 'blob' | 'numeric' {

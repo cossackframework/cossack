@@ -79,13 +79,6 @@ export function requestsHelp(argv) {
   return requested;
 }
 
-/** Normalize a possibly-array flag value to an array. */
-export function flagList(value) {
-  if (value === undefined || value === false) return [];
-  if (Array.isArray(value)) return value;
-  return [value];
-}
-
 /** Get a single string value for a flag. */
 export function flagString(value) {
   if (value === undefined || value === true) return undefined;

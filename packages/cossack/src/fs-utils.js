@@ -61,11 +61,6 @@ export async function readJsonIfExists(p) {
   }
 }
 
-/** sha256 hex digest of a string. */
-export function hashContent(content) {
-  return createHash('sha256').update(content, 'utf8').digest('hex');
-}
-
 /** sha256 hex digest of a file's contents, or null if missing. */
 export async function hashFile(p) {
   try {
