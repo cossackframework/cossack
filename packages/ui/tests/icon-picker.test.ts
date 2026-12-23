@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { component, render, renderToString } from '@cossackframework/renderer';
 import { IconPicker } from '../src/components/IconPicker';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
@@ -13,7 +13,7 @@ const ICONS: Record<string, IconEntry> = {
 // jsdom has no ResizeObserver; the popover watches its trigger with one.
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
-afterEach(() => { document.body.replaceChildren(); });
+afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals(); });
 
 it('renders the chosen icon on the trigger and a searchable grid', async () => {
     const html = renderToString(component(IconPicker, { id: 'pick', value: 'heart', icons: ICONS }));
@@ -56,7 +56,9 @@ it('loads a larger set the first time the picker opens', async () => {
 });
 
 it('browses a catalog by category, searches across all of them and keeps the icons picked last', async () => {
-    localStorage.removeItem('cs-icon-picker-recent');
+    // Node 25+ defines its own `localStorage`, undefined without --localstorage-file, over the DOM's.
+    const stored = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); } });
     const picked: string[] = [];
     const catalog = {
         categories: [
