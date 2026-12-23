@@ -209,8 +209,8 @@ importers:
         version: 14.0.3
     devDependencies:
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.28
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@22.20.1)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.1.7(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0)(yaml@2.9.0))
@@ -291,8 +291,8 @@ importers:
         specifier: ^22.19.0
         version: 22.20.1
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.28
       miniflare:
         specifier: 4.20260722.0
         version: 4.20260722.0(@types/node@22.20.1)
@@ -349,7 +349,7 @@ importers:
         version: link:../../ui
       '@hono/node-server':
         specifier: ^2.1.6
-        version: 2.1.6(hono@4.13.18)
+        version: 2.1.6(hono@4.13.28)
       '@romedb/client':
         specifier: 0.2.27
         version: 0.2.27
@@ -360,8 +360,8 @@ importers:
         specifier: workspace:*
         version: link:../../cossack
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.28
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -419,8 +419,8 @@ importers:
         specifier: ^22.19.0
         version: 22.20.1
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.28
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1
@@ -514,8 +514,8 @@ importers:
         specifier: workspace:*
         version: link:../ui
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.28
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@22.20.1)(happy-dom@21.0.4)(jsdom@29.1.1)(vite@8.1.7(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0)(yaml@2.9.0))
@@ -551,13 +551,13 @@ importers:
         version: link:../../ui
       '@hono/node-server':
         specifier: ^2.1.6
-        version: 2.1.6(hono@4.13.18)
+        version: 2.1.6(hono@4.13.28)
       cossack:
         specifier: workspace:*
         version: link:../../cossack
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.28
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -624,8 +624,8 @@ importers:
         specifier: ^22.19.0
         version: 22.20.1
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.28
       miniflare:
         specifier: 4.20260722.0
         version: 4.20260722.0(@types/node@22.20.1)
@@ -709,8 +709,8 @@ importers:
         specifier: ^4.3.3
         version: 4.3.3(vite@8.1.7(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0)(yaml@2.9.0))
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.28
       miniflare:
         specifier: 4.20260722.0
         version: 4.20260722.0(@types/node@22.20.1)
@@ -740,7 +740,7 @@ importers:
         version: link:../core
       '@hono/node-server':
         specifier: ^2.1.6
-        version: 2.1.6(hono@4.13.18)
+        version: 2.1.6(hono@4.13.28)
       nodemailer:
         specifier: ^10.4.0
         version: 10.4.0
@@ -755,8 +755,8 @@ importers:
         specifier: ^8.18.0
         version: 8.18.1
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.28
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -884,8 +884,8 @@ importers:
         specifier: workspace:*
         version: link:../ui
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.28
       prompts:
         specifier: ^2.4.2
         version: 2.4.2
@@ -933,8 +933,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       hono:
-        specifier: ^4.13.18
-        version: 4.13.18
+        specifier: ^4.13.26
+        version: 4.13.28
     devDependencies:
       '@cossackframework/renderer':
         specifier: workspace:*
@@ -2972,8 +2972,8 @@ packages:
   hastscript@9.0.1:
     resolution: {integrity: sha512-g7df9rMFX/SPi34tyGCyUBREQoKkapwdY/T04Qn9TDWfHhAYt4/I0gMVirzK5wEzeUqIjEB+LXC/ypb7Aqno5w==}
 
-  hono@4.13.18:
-    resolution: {integrity: sha512-H9q/E1XizaWstJxUW881dmLxEj+t/TrGGnyxINkm4+sK0qUwsMtFdo2BWI9Vs3cIS19MU6b6iCijoUoEf4f3DA==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   html-encoding-sniffer@6.0.0:
@@ -4753,9 +4753,9 @@ snapshots:
 
   '@hexagon/base64@1.1.28': {}
 
-  '@hono/node-server@2.1.6(hono@4.13.18)':
+  '@hono/node-server@2.1.6(hono@4.13.28)':
     dependencies:
-      hono: 4.13.18
+      hono: 4.13.28
 
   '@img/colour@1.1.0': {}
 
@@ -6102,7 +6102,7 @@ snapshots:
       property-information: 7.2.0
       space-separated-tokens: 2.0.2
 
-  hono@4.13.18: {}
+  hono@4.13.28: {}
 
   html-encoding-sniffer@6.0.0:
     dependencies:
