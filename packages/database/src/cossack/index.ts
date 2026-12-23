@@ -385,7 +385,3 @@ export function createDatabaseSessionStore(
     },
   };
 }
-
-export function rawStoreQuery(orm: ORM, fragment: SQLFragment) {
-  return orm.executeFragment(fragment);
-}

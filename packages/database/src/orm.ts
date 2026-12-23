@@ -254,22 +254,22 @@ export class ORM {
     const start = performance.now();
     try {
       const result = await this.driver.execute<Row>(compiled, finalOperation, signal);
-      this.log({
+      this.log(() => ({
         sql: redactSqlStructure(compiled.text),
         parameters: Object.freeze(compiled.parameters.map(redact)),
         durationMs: performance.now() - start,
         dialect: this.driver.dialect,
         operation: finalOperation, provider: this.inspectCapabilities().provider, outcome: "success",
-      });
+      }));
       return result as QueryResult<Row>;
     } catch (cause) {
-      this.log({
+      this.log(() => ({
         sql: redactSqlStructure(compiled.text),
         parameters: Object.freeze(compiled.parameters.map(redact)),
         durationMs: performance.now() - start,
         dialect: this.driver.dialect,
         operation: finalOperation, provider: this.inspectCapabilities().provider, outcome: "failure", code: "COSSACK_DATABASE_QUERY_FAILED",
-      });
+      }));
       throw cause instanceof QueryError
         ? cause
         : new QueryError(`Failed to execute ${finalOperation} query.`, compiled.text, cause);
@@ -374,15 +374,16 @@ export class ORM {
       changes[version.propertyName] = oldVersion + 1;
       (entity as unknown as Record<string, unknown>)[version.propertyName] = oldVersion + 1;
     }
-    const relationChanged = await this.syncJoinTables(entity, metadata, "update");
     if (Object.keys(changes).length) {
       const result = await this.model(metadata.target).update(where, changes);
       if (version && result.meta.rowsAffected === 0) {
         throw new QueryError(`Optimistic lock failed for ${metadata.modelName}; the row was updated elsewhere.`);
       }
       this.refreshSnapshot(entity, state);
-      await this.invokeHooks(entity, metadata, "after-update");
-    } else if (relationChanged) {
+    }
+    // After the row: a save that lost the optimistic lock must not replace the winner's relations.
+    const relationChanged = await this.syncJoinTables(entity, metadata, "update");
+    if (Object.keys(changes).length || relationChanged) {
       await this.invokeHooks(entity, metadata, "after-update");
     }
     return entity;
@@ -849,10 +850,13 @@ export class ORM {
     return result;
   }
 
-  private log(event: import("./adapter/types.js").LoggerEvent): void {
+  /** The event is built only for a logger: redacting a long statement takes milliseconds. */
+  private log(build: () => import("./adapter/types.js").LoggerEvent): void {
+    if (!this.logger) return;
     try {
+      const event = build();
       if (typeof this.logger === "function") this.logger(Object.freeze(event));
-      else this.logger?.query(Object.freeze(event));
+      else this.logger.query(Object.freeze(event));
     } catch { /* Diagnostic observers do not own query success or application transactions. */ }
   }
 
