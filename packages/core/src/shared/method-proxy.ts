@@ -17,6 +17,7 @@ import { sendRpcUpload } from './rpc-upload';
 import { rpcFormData } from './rpc-files';
 import { rpcUploadStreamBody, serverMethodUploadLimit } from './upload-stream';
 import { TRANSPORT_ROUTES } from './transport-routes';
+import { invalidateClientPageCache } from './page-cache';
 import { isSocketPending, whenSocketOpen, wsPendingCalls } from './transport-connections';
 import { isRealtimeComponent, isRealtimeHost, RealtimeHostContext } from './realtime-owner';
 
@@ -193,15 +194,6 @@ function runOptimisticHandler(
     return beginOptimisticCall(target, name, handler, stateKeys);
 }
 
-/**
- * Notify the client SPA (if present) after a server action has succeeded so it
- * can invalidate all cached route documents before a possible redirect.
- * Calling the framework-private hook when absent (SSR, tests) is a no-op.
- */
-function invalidateClientPageCache(): void {
-    (globalThis as { __cossack_invalidatePageCache?: () => void }).__cossack_invalidatePageCache?.();
-}
-
 /** Per-call loading and optimistic lifecycle shared by the transport proxies. */
 function createCallLifecycle(component: any, name: string, call: OptimisticCall, trace?: DevelopmentRpcTrace) {
     let cleaned = false;
@@ -283,8 +275,16 @@ function serverMethodTimeout(constructor: any, name: string): number | undefined
     return validateServerMethodTimeout(metadata[name]?.timeout);
 }
 
+/** A constructor-injected service whose methods run as actions of the component that holds it. */
+interface ForwardedService {
+    serviceClass: Function;
+    /** Copy the service's fields into the component's state before a call sends it. */
+    syncState(): void;
+}
+
 /** HTTP and SSE actions share a single response-local promise/iterator call. */
-export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase[], install: ProxyInstaller = installProxy(component)): void {
+export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase[], install: ProxyInstaller = installProxy(component), service?: ForwardedService): void {
+    const owner = service?.serviceClass ?? component.constructor;
     // Persistent App/layout instances outlive SPA navigations, which replace
     // the window state. Resolve scopeKey/pageParams (and a fallback route id)
     // on every call instead of freezing the first page's values.
@@ -295,13 +295,14 @@ export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase
         console.error('[Cossack] Cannot create HTTP proxies: componentRouteId not found in initial state.');
         return;
     }
-    const optimisticHandlers = collectOptimisticHandlers(component.constructor);
+    const optimisticHandlers = service ? {} : collectOptimisticHandlers(component.constructor);
     const stateKeys = getAllReactiveStateKeys(component.constructor);
     for (const { name } of serverMethods) {
-        if (isSharedMethod(component.constructor, name)) continue;
-        const defaultTimeoutMs = serverMethodTimeout(component.constructor, name);
-        const streamLimit = serverMethodUploadLimit(component.constructor, name);
+        if (isSharedMethod(owner, name)) continue;
+        const defaultTimeoutMs = serverMethodTimeout(owner, name);
+        const streamLimit = serverMethodUploadLimit(owner, name);
         const proxy = (...args: any[]) => {
+            service?.syncState();
             const initialState = component.getInitialStateFromWindow();
             const componentRouteId = resolveRouteId(initialState);
             const optimisticCall = runOptimisticHandler(component, name, args, optimisticHandlers[name], stateKeys);
@@ -605,7 +606,12 @@ export function proxyServerMethods(component: any, serverMethods: ServerMethodWs
                         if (frame.type === 'error') throw new RpcError(frame.code, frame.message,
                             { requestId, fieldErrors: frame.fieldErrors });
                         apply(frame.state);
-                        if (frame.type === 'done') { succeed(); return frame.value; }
+                        if (frame.type === 'done') {
+                            // A page prefetched while the action ran may predate its changes.
+                            invalidateClientPageCache();
+                            succeed();
+                            return frame.value;
+                        }
                         yield frame.value;
                     }
                 } catch (error) {

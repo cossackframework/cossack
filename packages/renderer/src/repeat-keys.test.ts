@@ -70,3 +70,17 @@ describe('repeat() with duplicate keys', () => {
     expect(container.querySelectorAll('li').length).toBe(2);
   });
 });
+
+describe('repeat() removals', () => {
+  it('leaves the remaining rows in place when earlier rows are removed', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    render(list(['a', 'b', 'c', 'd']), container);
+    const kept = [...container.querySelectorAll('li')].slice(1);
+    const insert = vi.spyOn(Node.prototype, 'insertBefore');
+    render(list(['b', 'c', 'd']), container);
+    expect(insert).not.toHaveBeenCalled();
+    expect([...container.querySelectorAll('li')]).toEqual(kept);
+    container.remove();
+  });
+});

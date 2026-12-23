@@ -1602,14 +1602,26 @@ class NodePart implements Part {
       else oldPartsMap.set(key, [part]);
     });
     const newParts: NodePart[] = [];
-    const newKeys: unknown[] = [];
+    const newKeys = items.map((item, index) => keyFn(item, index));
+    // Dispose of the rows that left before placing the others: a removed row
+    // still in the DOM would make every row after it look out of place and move,
+    // which drops focus and reloads iframes in rows that did not change.
+    const wanted = new Map<unknown, number>();
+    for (const key of newKeys) wanted.set(key, (wanted.get(key) ?? 0) + 1);
+    const removed = [...unkeyed];
+    oldPartsMap.forEach((queue, key) => removed.push(...queue.splice(wanted.get(key) ?? 0)));
+    if (removed.length) {
+      const gone = new Set(removed);
+      this._childParts = this._childParts.filter(part => !gone.has(part));
+      this._partKeys = [];
+      removed.forEach(part => part.dispose());
+    }
     const occurrences = new Map<unknown, number>();
     let duplicateKey = false;
     let insertAfterNode: Node = this.startNode;
     try {
       items.forEach((item, index) => {
-        const key = keyFn(item, index);
-        newKeys.push(key);
+        const key = newKeys[index];
         const occurrence = occurrences.get(key) ?? 0;
         occurrences.set(key, occurrence + 1);
         if (occurrence > 0) duplicateKey = true;
@@ -1631,8 +1643,6 @@ class NodePart implements Part {
       if (duplicateKey && RENDERER_DEV) {
         console.warn('[cossack/renderer] repeat() received a duplicate key. Keys must be unique; duplicates are matched by position and lose identity when the list reorders.');
       }
-      oldPartsMap.forEach((queue) => queue.forEach((part) => part.dispose()));
-      unkeyed.forEach((part) => part.dispose());
       this._childParts = newParts;
       this._partKeys = newKeys;
     } catch (error) {

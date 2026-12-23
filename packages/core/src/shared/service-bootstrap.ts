@@ -4,9 +4,8 @@ import { collectServerMethodMetadata } from './server-method-metadata';
 // src/shared/service-bootstrap.ts
 import './metadata';
 import { getServiceMetadata, isService } from './container';
-import { RESERVED_STATE_KEYS } from './component-types';
 import { isSharedMethod } from './shared-method';
-import { TRANSPORT_ROUTES } from './transport-routes';
+import { proxyHttpMethods } from './method-proxy';
 import { createStoreProxy, isPlainObjectOrArray } from './store';
 import { noteInjectedUnsentKey, noteStateWrite, recordStateWrites } from './call-state';
 
@@ -273,101 +272,23 @@ export function forwardServiceMethods(component: any, serviceInstance: any): voi
 }
 
 /**
- * Client-side: create HTTP fetch proxies for service @Server-only methods.
- * Uses the same /crpc endpoint as the component's own proxies.
+ * Client-side: run a service's @Server methods as HTTP actions of the component that
+ * constructor-injects it, through the component's own proxies: failures reject with an
+ * `RpcError`, and streams, uploads, deadlines and cancellation work alike. The reply's state
+ * reaches the service through the component's pass-through properties.
  */
 export function proxyServiceMethods(component: any, serviceInstance: any): void {
-    const serverMethods = collectServerMethodMetadata(serviceInstance.constructor);
-    const clientMethods = Reflect.getMetadata('cossack:client-methods', serviceInstance.constructor) || {};
-    const serviceStateMeta = getServiceState(serviceInstance);
-    const serviceStateKeys = Object.keys(serviceStateMeta);
-
-    // Only proxy methods that are @Server-only (not @Shared, not @Client)
-    const serverOnlyMethods = Object.keys(serverMethods).filter(
-        name => !clientMethods[name] && !isSharedMethod(serviceInstance.constructor, name)
-    );
-
-    if (serverOnlyMethods.length === 0) return;
-
-    // Get componentRouteId the same way proxyHttpMethods does
-    const initialState = component.getInitialStateFromWindow();
-    const isAppComponent = component.constructor.name === 'App';
-    const componentRouteId = isAppComponent
-        ? initialState?.appRouteId
-        : component.__cossack_componentRouteId || initialState?.componentRouteId;
-    const scopeKey = initialState?.scopeKey;
-
-    if (!componentRouteId) return;
-
-    for (const methodName of serverOnlyMethods) {
-        const proxy = async (...args: any[]) => {
-            // Build state from the service's @State properties, without its `send: false` fields
-            const state: Record<string, any> = {};
-            const unsent = collectReactiveMetadata(serviceInstance.constructor).unsent;
-            for (const key of serviceStateKeys) {
-                if (!unsent.has(key)) state[key] = serviceInstance[key];
-            }
-
-            component.loading[methodName] = (component.loading[methodName] || 0) + 1;
-            component.requestUpdate();
-
-            try {
-                const response = await fetch(TRANSPORT_ROUTES.rpc, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        componentRouteId,
-                        target: component._id,
-                        action: methodName,
-                        state,
-                        payload: args,
-                        scopeKey,
-                        // Read at call time: a persistent layout outlives the page.
-                        pageRouteId: component.getInitialStateFromWindow()?.componentRouteId,
-                        pageParams: component.getInitialStateFromWindow()?.metadata?.params || {},
-                    }),
-                });
-
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
-
-                const data = await response.json() as Record<string, any>;
-
-                if (data._cossack_redirect) {
-                    window.location.href = data._cossack_redirect;
-                    return data._cossack_return;
-                }
-
-                let returnValue;
-                if ('_cossack_return' in data) {
-                    returnValue = data._cossack_return;
-                    delete data._cossack_return;
-                }
-
-                // Sync updated state back to the service instance
-                for (const key in data) {
-                    if (RESERVED_STATE_KEYS.has(key)) continue;
-                    serviceInstance[key] = data[key];
-                }
-
-                component.requestUpdate();
-                return returnValue;
-            } catch (error) {
-                console.error(`Error calling service action '${methodName}':`, error);
-            } finally {
-                if (component.loading[methodName] > 0) {
-                    component.loading[methodName]--;
-                }
-                if (!component.loading[methodName] || component.loading[methodName] <= 0) {
-                    delete component.loading[methodName];
-                }
-                component.requestUpdate();
-            }
-        };
-
-        serviceInstance[methodName] = proxy;
-    }
+    const serviceClass = serviceInstance.constructor;
+    const clientMethods = Reflect.getMetadata('cossack:client-methods', serviceClass) || {};
+    const methods = Object.keys(collectServerMethodMetadata(serviceClass))
+        .filter(name => !clientMethods[name] && !isSharedMethod(serviceClass, name))
+        .map(name => ({ name }));
+    if (methods.length === 0) return;
+    const stateKeys = Object.keys(getServiceState(serviceInstance));
+    proxyHttpMethods(component, methods, (name, proxy) => { serviceInstance[name] = proxy; }, {
+        serviceClass,
+        syncState: () => { for (const key of stateKeys) component._stateContainer.setPublic(key, serviceInstance[key]); },
+    });
 }
 
 /**

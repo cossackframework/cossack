@@ -220,3 +220,22 @@ it('keys one in-process instance by component and server-computed target', async
   expect(runtime.instanceCount).toBe(3);
   for (const socket of sockets) socket.close();
 });
+
+it('delivers a call sent while the component is still being created', async () => {
+  const component = page();
+  let ready!: () => void;
+  const created = new Promise<void>(resolve => { ready = resolve; });
+  const { url } = await host((app, runtime) => {
+    app.get('/ws/:target', c => runtime.handleWebSocketUpgrade(c, {
+      target: 'user:one', componentId: 'page', createComponent: async () => { await created; return component as any; },
+    } as any));
+  });
+  const { socket, state } = connected(url);
+  await new Promise(resolve => socket.once('open', resolve));
+  socket.send(JSON.stringify({ type: 'action', action: 'save', payload: [], requestId: crypto.randomUUID() }));
+  await new Promise(resolve => setTimeout(resolve, 50));
+  ready();
+  await state;
+  await vi.waitFor(() => expect(component.executeAction).toHaveBeenCalledOnce());
+  socket.close();
+});

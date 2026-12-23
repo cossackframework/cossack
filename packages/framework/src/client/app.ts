@@ -115,7 +115,7 @@ export interface CreateClientAppOptions {
  * a page whose state was mutated server-side never serves stale content.
  */
 const PAGE_CACHE_MAX = 20;
-type CachedPage = { html: string; state: any; lang?: string; url: string };
+type CachedPage = { state: any; lang?: string; url: string };
 const pageCache = new Map<string, CachedPage>();
 let pageCacheEpoch = 0;
 
@@ -268,7 +268,7 @@ async function fetchPage(url: string, signal?: AbortSignal, trace: NavigationTra
     if (!response.ok && !validBoundary) throw new Error(`Failed to load page: ${response.status} ${response.statusText}`);
 
     if (parsed) {
-      const data = { html, state: parsed.state, lang: parsed.lang, url: response.url || new URL(key, window.location.href).href };
+      const data = { state: parsed.state, lang: parsed.lang, url: response.url || new URL(key, window.location.href).href };
       preloadPageModules(parsed.modulePreloads);
       // An RPC may have invalidated the cache while this prefetch was in
       // flight. Return its result to the original caller, but never let that
@@ -325,8 +325,9 @@ export async function createClientApp({
   // The SSR route is already available without a fetch. Seed it so navigating
   // away and back honours the documented zero-network revisit behaviour.
   if (!window.__INITIAL_STATE__?._cossackBoundary) pageCache.set(pageCacheKey(window.location.href), {
-    html: document.documentElement.outerHTML,
-    state: window.__INITIAL_STATE__,
+    // Copied before hydration, whose stores edit the state object in place.
+    state: structuredClone(window.__INITIAL_STATE__),
+    lang: document.documentElement.lang,
     url: new URL(pageCacheKey(window.location.href), window.location.href).href,
   });
 
@@ -945,7 +946,7 @@ export async function createClientApp({
           await owner.wait(triggerAppUpdate(() => !owner.signal.aborted));
       }
 
-      const { state, lang, url: responseUrl } = await owner.wait(fetchPage(url, owner.signal, trace));
+      const { state: cachedState, lang, url: responseUrl } = await owner.wait(fetchPage(url, owner.signal, trace));
       if (seq !== navigationSequence) {
         // A newer navigation began while this page was loading: discard the
         // late response — it must never commit over the newer navigation.
@@ -965,6 +966,8 @@ export async function createClientApp({
       if (!destination.hash) destination.hash = requestedUrl.hash;
       const destinationUrl = destination.pathname + destination.search + destination.hash;
       const redirected = destination.pathname !== requestedUrl.pathname || destination.search !== requestedUrl.search;
+      // The page's stores edit their state in place: the cached copy stays as the server sent it.
+      const state = structuredClone(cachedState);
       applyPageLocale(state.__cossackLang, lang ?? '');
       prepared = await owner.wait(prepareComponent(state, destinationUrl, owner, trace));
       let ownerDisposed = false;

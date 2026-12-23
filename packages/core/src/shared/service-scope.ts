@@ -22,6 +22,7 @@ import { rpcFormData, snapshotRpcPayload } from './rpc-files';
 import { readRpcJsonResponse, readRpcHttpError } from './rpc-json';
 import { awaitRpcResponse } from './rpc-response';
 import { TRANSPORT_ROUTES } from './transport-routes';
+import { invalidateClientPageCache } from './page-cache';
 import { rpcUploadStreamBody, serverMethodUploadLimit } from './upload-stream';
 import { createRpcCall, snapshotRpcValue, readRpcNativeResponse, RPC_NATIVE_RESPONSE_HEADER, readRpcStream, RPC_STREAM_CONTENT_TYPE, RpcError } from './rpc-stream';
 
@@ -469,10 +470,12 @@ export class ServiceScope {
                         }
                         if (response.headers.get(RPC_NATIVE_RESPONSE_HEADER) === 'native') {
                             const value = await readRpcNativeResponse(response, controller.signal);
+                            invalidateClientPageCache();
                             success = true;
                             return value;
                         }
                         if (response.headers.get('Content-Type')?.split(';', 1)[0] === RPC_STREAM_CONTENT_TYPE) {
+                            let invalidated = false;
                             for await (const frame of readRpcStream(response, controller.signal)) {
                                 if (frame.requestId !== requestId) {
                                     requestId = frame.requestId;
@@ -481,6 +484,7 @@ export class ServiceScope {
                                 trace?.stream(frame);
                                 if (frame.type === 'error') throw new RpcError(frame.code, frame.message,
                                     { requestId: frame.requestId, fieldErrors: frame.fieldErrors });
+                                if (!invalidated) { invalidateClientPageCache(); invalidated = true; }
                                 if (frame.state && typeof frame.state === 'object') {
                                     apply(frame.state as Record<string, unknown>);
                                 }
@@ -489,6 +493,7 @@ export class ServiceScope {
                             }
                         }
                         const data = await readRpcJsonResponse(response, 'service', controller.signal);
+                        invalidateClientPageCache();
                         if (typeof (data as any)._cossack_redirect === 'string') {
                             success = true;
                             window.location.href = (data as any)._cossack_redirect;

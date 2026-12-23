@@ -150,6 +150,9 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
       closeUnauthorizedSocket(ws);
       return;
     }
+    // The browser sends as soon as the handshake ends. Hold its frames until the component
+    // exists and the listeners below are attached.
+    ws.pause();
     try {
       const entry = await acquire(upgrade);
       if (stopped || ws.readyState !== WebSocket.OPEN) { await prune(); return; }
@@ -174,10 +177,14 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
           ws.close(1013, 'Runtime unavailable');
         }).finally(() => entry.actions.delete(action));
       });
+      ws.resume();
       await entry.runtime.sendInitialState(ws);
     } catch (error) {
       logRuntimeFailure({ runtime: 'node' }, 'initialization');
       ws.close(1013, 'Runtime unavailable');
+    } finally {
+      // A refused socket still has to read the peer's close frame.
+      ws.resume();
     }
   };
   const dispose = (): Promise<void> => {

@@ -54,7 +54,7 @@ export type StoreProxyTrigger = (storeKey: string, path: string) => void;
  * aliased objects but is an accepted tradeoff for identity stability and
  * cycle-safety. Most stores have a tree shape (no aliasing) and are unaffected.
  */
-const childProxyCache = new WeakMap<StoreProxyTrigger, Map<object, object>>();
+const childProxyCache = new WeakMap<StoreProxyTrigger, WeakMap<object, object>>();
 
 /** Maps every store proxy (top-level and nested) back to its raw target. */
 const storeProxyRaw = new WeakMap<object, object>();
@@ -121,12 +121,13 @@ export function createStoreProxy(
     basePath: string = storeKey,
 ): Record<PropertyKey, unknown> {
     target = toRawStoreValue(target);
-    const inner = childProxyCache.get(trigger) ?? new Map<object, object>();
-    if (inner.size === 0) childProxyCache.set(trigger, inner);
+    let inner = childProxyCache.get(trigger);
+    if (!inner) childProxyCache.set(trigger, inner = new WeakMap<object, object>());
+    const proxies = inner;
 
     // Reuse an existing proxy for this raw target (within this trigger scope)
     // so identity is stable across paths (including cycles back to the root).
-    const existing = inner.get(target);
+    const existing = proxies.get(target);
     if (existing) {
         return existing as Record<PropertyKey, unknown>;
     }
@@ -146,7 +147,7 @@ export function createStoreProxy(
                 // The child proxy carries the nested path so mutations report
                 // `storeKey.a.b`, not just `storeKey`.
                 const childPath = `${basePath}.${String(prop)}`;
-                const cached = inner.get(raw)
+                const cached = proxies.get(raw)
                     ?? createStoreProxy(
                         value as Record<PropertyKey, unknown>,
                         storeKey,
@@ -184,7 +185,7 @@ export function createStoreProxy(
         },
     };
     const proxy = new Proxy(target, handler);
-    inner.set(target, proxy);
+    proxies.set(target, proxy);
     storeProxyRaw.set(proxy, target);
     return proxy;
 }

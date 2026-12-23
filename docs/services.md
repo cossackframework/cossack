@@ -349,6 +349,9 @@ When a matching explicit layout declaration exists, constructor injection uses
 that scoped instance. Otherwise it falls back to the legacy DI container and
 honors `@Service({ scope: 'singleton' | 'transient' })`.
 
+Its server methods run as actions of the component. A failed call rejects with an
+`RpcError`, as a call of the component's own method does.
+
 The `scope` option controls only that legacy fallback. A class explicitly listed
 in `services` always has one instance owned by that layout scope. Prefer explicit
 layout ownership for shared reactive state or request-aware work. The legacy global

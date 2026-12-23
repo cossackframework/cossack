@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { describe, it, expect, vi } from 'vitest';
 import { Context } from 'hono';
-import { handleSseEndpoint, registerSseStoreEntry, resolveSseScopeKey, syncSseState, __sseStoreSize, __sweepSseStore, __resetSseStore, SSE_STORE_IDLE_TTL_MS } from '../src/transports/sse';
+import { handleSseEndpoint, registerSseStoreEntry, resolveSseScopeKey, syncSseState, __sseStoreSize, __sseStoreState, __sweepSseStore, __resetSseStore, SSE_STORE_IDLE_TTL_MS } from '../src/transports/sse';
 import type { RouterContext } from '../src/route-ids';
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
 
@@ -115,6 +115,19 @@ describe('SSE store bounding (connection counting)', () => {
         // Disconnect → entry kept (connection count decremented).
         controller.abort();
         expect(__sseStoreSize()).toBe(1);
+    });
+
+    it('keeps the entries of live connections when the store is over its bound', async () => {
+        const ctx = makeCtx();
+        const controller = new AbortController();
+        for (let i = 0; i < 505; i++) {
+            registerSseStoreEntry(ctx, '/src/pages/sse/index.ts', `user:${i}`, { count: i });
+            await handleSseEndpoint(ctx)(makeSignalContext({ id: String(i) }, `user:${i}`, controller));
+        }
+        expect(__sseStoreSize()).toBe(505);
+        expect(__sseStoreState('sse_page:user:0')).toEqual({ count: 0 });
+        controller.abort();
+        expect(__sseStoreSize()).toBe(500);
     });
 
     it('publishes a newer cursor to an existing subscriber after SSR replaces its entry', async () => {

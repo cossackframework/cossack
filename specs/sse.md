@@ -211,8 +211,8 @@ contracts:
 
 - The store is an in-memory `Map` keyed by `componentRouteId:scopeKey` with LRU
   bounding (500 entries), enforced on every insert (SSR registration and
-  subscription cold start) and disconnect. Eviction prefers entries without
-  live connections. Entries with no live connection expire 60 s after their
+  subscription cold start) and disconnect. Eviction takes only entries
+  without live connections, so an open stream never loses its state. Entries with no live connection expire 60 s after their
   last activity (SSR, connect, disconnect, or sync), so SSR renders that never
   open a subscription do not retain component instances and request contexts.
   State is per-process: not shared across machine boundaries, not persisted

@@ -78,8 +78,8 @@ function nextLocalSseCursor(): number {
 
 /**
  * Drop entries idle (no live connection) past the TTL, then evict the least
- * recently active entry — preferring ones without connections — while the
- * store exceeds its bound. Runs on every insert and disconnect.
+ * recently active idle entry while the store exceeds its bound. An entry with
+ * a connection stays: its subscriber would keep an open stream without updates. Runs on every insert and disconnect.
  */
 function enforceSseStoreBound(now = Date.now(), keep?: string): void {
     for (const [key, entry] of sseStateStore) {
@@ -88,14 +88,11 @@ function enforceSseStoreBound(now = Date.now(), keep?: string): void {
     while (sseStateStore.size > SSE_STORE_MAX) {
         let oldestKey: string | undefined;
         let oldestTime = Infinity;
-        let oldestIdle = false;
         for (const [k, v] of sseStateStore) {
-            if (k === keep) continue;
-            const idle = v.connectionCount === 0;
-            if ((idle && !oldestIdle) || (idle === oldestIdle && v.lastActive < oldestTime)) {
+            if (k === keep || v.connectionCount > 0) continue;
+            if (v.lastActive < oldestTime) {
                 oldestTime = v.lastActive;
                 oldestKey = k;
-                oldestIdle = idle;
             }
         }
         if (oldestKey === undefined) break;
