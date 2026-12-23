@@ -379,6 +379,13 @@ describe('composition', () => {
     expect(files.get('src/style.css').content.toString()).toContain('@cossackframework/ui/theme/themes/green.css');
   });
 
+  it('styles transition types with the selector for types', async () => {
+    const files = await renderRecipe(resolveRecipe({ preset: 'minimal', features: ['ui'] }));
+    const css = files.get('src/style.css').content.toString();
+    expect(css).toContain(':root:active-view-transition-type(nav-forward)::view-transition-old(root)');
+    expect(css).not.toMatch(/::view-transition-(?:old|new)\(\./);
+  });
+
   it('imports the CMS block styles only with the cms feature', async () => {
     const plain = await renderRecipe(resolveRecipe({ preset: 'minimal', features: ['ui'] }));
     expect(plain.get('src/style.css').content.toString()).not.toContain('cms/blocks.css');

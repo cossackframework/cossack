@@ -78,55 +78,31 @@
  *   @import "@cossackframework/ui/theme/themes/zinc.css";
  */
 
-/*
- * View Transition animations.
- *
- * These MUST live in a global stylesheet (not component-scoped <style> tags)
- * because the old page component is destroyed before the transition animation
- * plays. The pseudo-elements ::view-transition-old/new exist at the document
- * root during animation playback, so the CSS needs to be present regardless
- * of which page is currently mounted.
- */
+/* These rules must be global: the styles of a page are gone when its transition runs. */
 @media (prefers-reduced-motion: no-preference) {
-    /* Forward navigation: old slides left, new slides in from right */
-    ::view-transition-old(.nav-forward) {
-        animation-name: vt-slide-out-left;
-        animation-duration: 0.4s;
-        animation-timing-function: ease-in;
-        animation-fill-mode: both;
+    :root:active-view-transition-type(nav-forward)::view-transition-old(root) {
+        animation: vt-slide-out-left 0.4s ease-in both;
     }
-    ::view-transition-new(.nav-forward) {
-        animation-name: vt-slide-in-right;
-        animation-duration: 0.4s;
-        animation-timing-function: ease-out;
-        animation-fill-mode: both;
+    :root:active-view-transition-type(nav-forward)::view-transition-new(root) {
+        animation: vt-slide-in-right 0.4s ease-out both;
     }
+    :root:active-view-transition-type(nav-back)::view-transition-old(root) {
+        animation: vt-slide-out-right 0.4s ease-in both;
+    }
+    :root:active-view-transition-type(nav-back)::view-transition-new(root) {
+        animation: vt-slide-in-left 0.4s ease-out both;
+    }
+}
 
-    /* Back navigation: reverse direction */
-    ::view-transition-old(.nav-back) {
-        animation-name: vt-slide-out-right;
-        animation-duration: 0.4s;
-        animation-timing-function: ease-in;
-        animation-fill-mode: both;
-    }
-    ::view-transition-new(.nav-back) {
-        animation-name: vt-slide-in-left;
-        animation-duration: 0.4s;
-        animation-timing-function: ease-out;
-        animation-fill-mode: both;
-    }
-
-    /* Same-route tab switch: crossfade */
-    ::view-transition-old(.tab-switch) {
-        animation-name: vt-fade-out;
-        animation-duration: 0.25s;
-        animation-fill-mode: both;
-    }
-    ::view-transition-new(.tab-switch) {
-        animation-name: vt-fade-in;
-        animation-duration: 0.25s;
-        animation-fill-mode: both;
-    }
+/* Only the tab content changes, so the rest of the page stays live. */
+:root:active-view-transition-type(tab-switch) {
+    view-transition-name: none;
+}
+:root:active-view-transition-type(tab-switch) .vt-tab-content {
+    view-transition-name: tab-content;
+}
+:root:active-view-transition-type(tab-switch)::view-transition {
+    pointer-events: none;
 }
 
 @keyframes vt-slide-out-left {
@@ -140,10 +116,4 @@
 }
 @keyframes vt-slide-in-left {
     from { transform: translateX(-100%); }
-}
-@keyframes vt-fade-out {
-    to { opacity: 0; }
-}
-@keyframes vt-fade-in {
-    from { opacity: 0; }
 }

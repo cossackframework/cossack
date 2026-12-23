@@ -245,6 +245,9 @@ export async function createClientApp({
     if (scrollSaveFrame !== undefined) return;
     scrollSaveFrame = window.requestAnimationFrame(() => {
       scrollSaveFrame = undefined;
+      // On back and forward, the browser is on the new history entry before its page shows.
+      const entry = getNavigationHistoryLocation(window.history.state);
+      if (entry && (entry.group !== committedHistory.group || entry.position !== committedHistory.position)) return;
       saveCurrentScrollPosition();
     });
   }, { passive: true });
@@ -303,22 +306,21 @@ export async function createClientApp({
     document.body.appendChild(progressBar);
   }
 
-  if (viewTransitionsEnabled) {
+  // Needed without `viewTransitions` too: a component can call startViewTransition().
+  if (!document.getElementById('cossack-view-transitions-reduced-motion')) {
     const reducedMotionStyle = document.createElement('style');
     reducedMotionStyle.id = 'cossack-view-transitions-reduced-motion';
-    if (!document.getElementById(reducedMotionStyle.id)) {
-      reducedMotionStyle.textContent = `
-        @media (prefers-reduced-motion: reduce) {
-          ::view-transition-old(*),
-          ::view-transition-new(*),
-          ::view-transition-group(*) {
-            animation-duration: 0s !important;
-            animation-delay: 0s !important;
-          }
+    reducedMotionStyle.textContent = `
+      @media (prefers-reduced-motion: reduce) {
+        ::view-transition-old(*),
+        ::view-transition-new(*),
+        ::view-transition-group(*) {
+          animation-duration: 0s !important;
+          animation-delay: 0s !important;
         }
-      `;
-      document.head.appendChild(reducedMotionStyle);
-    }
+      }
+    `;
+    document.head.appendChild(reducedMotionStyle);
   }
 
   let clientServiceRoot = createRootServiceScope();
@@ -752,11 +754,6 @@ export async function createClientApp({
     const requestedHistory = getNavigationHistoryLocation(window.history.state);
     let navigationCommitted = false;
     let restorationAttempted = false;
-    if (navigationType === 'traverse' && scrollSaveFrame !== undefined) {
-      // The browser has already moved to the new history entry, so a late save overwrites it.
-      window.cancelAnimationFrame(scrollSaveFrame);
-      scrollSaveFrame = undefined;
-    }
 
     try {
       if (!force && currentPage && !isDisplayingLoadingState) {

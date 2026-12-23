@@ -24,7 +24,7 @@ createClientApp({
 
 Navigation now cross-fades between pages. A [loading page](./loading.md) appears before the transition starts.
 
-If the user prefers reduced motion, the framework turns these animations off.
+If the user prefers reduced motion, the framework turns off all view transition animations, also those of `this.startViewTransition()`.
 
 ## Navigation Scroll Behavior
 
@@ -56,23 +56,19 @@ Types let you use different animations, for example for forward and back. Separa
 
 ```css
 @media (prefers-reduced-motion: no-preference) {
-    ::view-transition-old(.nav-forward) {
-        animation-name: slide-out-left;
-        animation-duration: 0.4s;
-        animation-timing-function: ease-in;
-        animation-fill-mode: both;
+    :root:active-view-transition-type(nav-forward)::view-transition-old(root) {
+        animation: slide-out-left 0.4s ease-in both;
     }
-    ::view-transition-new(.nav-forward) {
-        animation-name: slide-in-right;
-        animation-duration: 0.4s;
-        animation-timing-function: ease-out;
-        animation-fill-mode: both;
+    :root:active-view-transition-type(nav-forward)::view-transition-new(root) {
+        animation: slide-in-right 0.4s ease-out both;
     }
 }
 
 @keyframes slide-out-left { to { transform: translateX(-100%); } }
 @keyframes slide-in-right { from { transform: translateX(100%); } }
 ```
+
+`::view-transition-old(.name)` does not match a type. It matches a `view-transition-class`.
 
 Put this CSS in `src/style.css`. Styles inside a component are removed with the old page, before the animation runs.
 
@@ -96,7 +92,7 @@ export default class Tabs extends Cossack {
     switchTab(name: string) {
         this.startViewTransition(() => {
             this.activeTab = name;
-        });
+        }, ['tab-switch']);
     }
 
     render() {
@@ -113,11 +109,23 @@ export default class Tabs extends Cossack {
 }
 ```
 
-Pass types as the second argument: `this.startViewTransition(callback, ['expand'])`. On the server, the callback runs without a transition.
+The second argument is a list of types. On the server, the callback runs without a transition.
+
+By default, the whole page fades and ignores clicks during the animation. To animate only the tab content, add this to `src/style.css`:
+
+```css
+:root:active-view-transition-type(tab-switch) { view-transition-name: none; }
+:root:active-view-transition-type(tab-switch) .tab-content { view-transition-name: tab-content; }
+:root:active-view-transition-type(tab-switch)::view-transition { pointer-events: none; }
+```
+
+Without the type, `:root { view-transition-name: none; }` also turns off the page animation of navigation.
+
+The `Tabs` component of `@cossackframework/ui` animates its underline and panel itself. If you put it in a view transition, set `--cs-tabs-panel-animation: none` on it, so that the panel does not animate twice.
 
 ## Named Elements (Morph)
 
-If both states have an element with the same `view-transition-name`, the browser morphs one into the other:
+If both states have an element with the same `view-transition-name`, the browser morphs one into the other. A name must be on the page only once, or the browser skips the animation.
 
 ```css
 .card-image-1 { view-transition-name: item-1; }   /* list page */
