@@ -116,6 +116,12 @@ Post body.
     expect(result.code.match(/unsafeHTML\(/g)).toHaveLength(1);
   });
 
+  it('keeps the whitespace of a table inside the table', async () => {
+    const { html } = await processMarkdown('before\n\n| a |\n| - |\n| b |\n', 'table.md');
+    expect(html).toContain('<p>before</p>\n<table>\n<thead>');
+    expect(html).toContain('<td>b</td>\n</tr>');
+  });
+
   it('generates a table of contents whose links match heading ids', async () => {
     const { html } = await processMarkdown(`# Guide
 
