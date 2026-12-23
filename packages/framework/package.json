@@ -281,7 +281,7 @@
     "@cossackframework/ui": "workspace:*",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/vite": "^4.3.3",
-    "hono": "^4.13.18",
+    "hono": "^4.13.26",
     "miniflare": "4.20260722.0",
     "reflect-metadata": "^0.2.2",
     "tailwindcss": "^4.3.3",
@@ -291,7 +291,7 @@
     "wrangler": "^4.114.0"
   },
   "peerDependencies": {
-    "hono": "^4.13.18",
+    "hono": "^4.13.26",
     "vite": "^8.1.7"
   },
   "engines": {
