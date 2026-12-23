@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setClientAddress } from '@cossackframework/core';
 import { STATIC_ASSET_DIRECTORY } from '@cossackframework/core/static-assets';
@@ -10,6 +11,12 @@ import type { createNodeAdapter } from './adapter';
 
 type Variables = Record<string, string | undefined>;
 type Bindings = Record<string, unknown>;
+
+/** `import.meta.url` has no symbolic links, but `process.argv` can. */
+export function isEntry(entry: string, script: string): boolean {
+    try { return entry === pathToFileURL(realpathSync(script)).href; }
+    catch { return false; }
+}
 
 export interface NodeApplicationOptions {
     runtime: ReturnType<typeof createNodeAdapter>;
@@ -54,7 +61,7 @@ export async function nodeApplication(options: NodeApplicationOptions): Promise<
             bindings.EMAIL = createNodeEmailSender({
                 host: variables.SMTP_HOST,
                 port: Number(variables.SMTP_PORT ?? 587),
-                secure: variables.SMTP_SECURE === 'true',
+                ...(variables.SMTP_SECURE ? { secure: variables.SMTP_SECURE === 'true' } : {}),
                 auth: { user, pass },
                 from: variables.MAIL_FROM ?? 'no-reply@example.com',
             });
@@ -63,7 +70,7 @@ export async function nodeApplication(options: NodeApplicationOptions): Promise<
     };
     const env: Bindings = options.dev ? {} : await createEnv();
 
-    if (process.argv[1] && options.entry === pathToFileURL(process.argv[1]).href) {
+    if (process.argv[1] && isEntry(options.entry, process.argv[1])) {
         // Rate limits use the address of the socket, because a client can send any IP header.
         const fetch = (request: Request, node?: { incoming?: { socket?: { remoteAddress?: string } } }) => {
             setClientAddress(request, node?.incoming?.socket?.remoteAddress);

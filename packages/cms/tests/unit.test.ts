@@ -355,6 +355,9 @@ describe('content helpers', () => {
         expect(clean).not.toMatch(/script|onload|onclick|javascript|evil\.example|foreignObject|<set/i);
         expect(clean).toContain('<use href="#ok"/>');
         expect(clean).toContain('<circle r="1" fill="none"/>');
+        const hidden = sanitizeSvg('<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="http://www.w3.org/2000/svg" xmlns:l="http://www.w3.org/1999/xlink"><x:script>alert(1)</x:script>'
+            + '<scr<script></script>ipt>alert(2)</script><a l:href="javascript:alert(3)"/><?xml-stylesheet type="text/xsl" href="#x"?></svg>')!;
+        expect(hidden).not.toMatch(/<\/?(?:x:)?script|javascript|xml-stylesheet/i);
         expect(sanitizeSvg('<html><body>no</body></html>')).toBeNull();
     });
 

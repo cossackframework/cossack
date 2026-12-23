@@ -10,7 +10,6 @@ import { processMarkdown } from './src/markdown-processor.ts';
 import { fileURLToPath } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { workspaceDependencies } from './dev/workspace-dependencies.ts';
-import { cossackDevTools } from './dev/devtools.ts';
 
 const demoIconDependencies = [
   '@cossackframework/solar-icons/add-circle',
@@ -76,7 +75,6 @@ export default defineConfig({
     cossackMiddlewares(),
     cossackConfig(),
     cossackSsg(),
-    ...(process.env.VITEST ? [] : [cossackDevTools()]),
   ],
   build: {
     minify: true,

@@ -190,8 +190,10 @@ async function endSessionsEverywhere(userId: string): Promise<void> {
   await sql`DELETE FROM sessions WHERE user_id = ${userId} AND kind = ${AUTH}`;
   if (!authOptions.tenants.enabled) return;
   const memberships = await TenantMember.find({ where: { userId }, take: 500 });
-  for (const membership of memberships) {
-    const tenant = await Tenant.findOne({ where: { id: membership.tenantId } });
+  // A network administrator signs in to tenants without a membership.
+  const reached = await TenantSession.find({ where: { userId }, take: 2000 });
+  for (const tenantId of new Set([...memberships, ...reached].map((entry) => entry.tenantId))) {
+    const tenant = await Tenant.findOne({ where: { id: tenantId } });
     if (tenant) await withTenant(tenant, async () => { await sql`DELETE FROM sessions WHERE user_id = ${userId} AND kind = ${AUTH}`; }).catch((error) => console.warn(`[tenants] could not end the sessions of ${tenant.slug}`, error));
   }
   await TenantSession.delete({ userId });
@@ -1035,6 +1037,16 @@ export async function revokeSessionsOf(c: Context, userId: string): Promise<void
   await sql`DELETE FROM sessions WHERE user_id = ${userId} AND id <> ${getCookie(c, SESSION_COOKIE) ?? ''}
     AND kind = ${AUTH}`;
   await endReachedOfUser(userId, getCookie(c, SESSION_COOKIE) ?? '');
+  });
+}
+
+/** Signs the user out everywhere. With `keep`, the session of that request stays. */
+export async function endUserSessions(userId: string, keep?: Context): Promise<void> {
+  if (keep) return revokeSessionsOf(keep, userId);
+  if (currentTenant()) await Session.delete({ userId });
+  else await accounts(async () => {
+    await endSessionsEverywhere(userId);
+    await Session.delete({ userId });
   });
 }
 

@@ -17,7 +17,6 @@ function optionsOf(config: OAuthProviderConfig<GoogleProviderOptions>): GooglePr
 export function createGoogleProvider(
     opts: GoogleProviderOptions = {},
 ): OAuthProviderDefinition {
-    const issuerRoot = opts.issuer ?? 'https://accounts.google.com';
     const fallback = createNormalizer({
         id: 'sub',
         name: 'name',
@@ -27,7 +26,7 @@ export function createGoogleProvider(
 
     return {
         id: 'google',
-        authorizeUrl: `${issuerRoot}/o/oauth2/v2/auth`,
+        authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
         tokenUrl: 'https://oauth2.googleapis.com/token',
         userInfoUrl: 'https://openidconnect.googleapis.com/v1/userinfo',
         scopes: ['openid', 'email', 'profile'],

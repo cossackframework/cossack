@@ -146,7 +146,8 @@ export function detectBrowserLocale(
     const entries = acceptLanguage
         .split(',')
         .map((part) => {
-            const [tag, q] = part.trim().split(';q=');
+            const [tag, ...params] = part.split(';');
+            const q = params.map((param) => /^\s*q\s*=\s*([\d.]+)\s*$/i.exec(param)?.[1]).find(Boolean);
             const quality = q ? parseFloat(q) : 1;
             return {
                 tag: tag.trim().toLowerCase(),
@@ -310,6 +311,8 @@ function dispatchLocaleError(error: unknown): void {
 }
 
 /** Browser only. Loads the catalog, saves the choice in a cookie and sends `localechange`. */
+let localeRequest = 0;
+
 export async function setLocale(locale: string): Promise<void> {
     if (isServer) {
         throw new Error(
@@ -336,12 +339,14 @@ export async function setLocale(locale: string): Promise<void> {
         );
     }
 
+    const request = ++localeRequest;
     try {
         await ensureCatalog(resolved);
     } catch (err) {
         dispatchLocaleError(err);
         throw err;
     }
+    if (request !== localeRequest) return;
 
     currentLocale = resolved;
     writeLocaleCookie(resolved);

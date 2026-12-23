@@ -276,9 +276,9 @@ export function blockStyleAttributes(block: { readonly style?: BlockStyle; reado
     return { className: ['cms-block', ...(box ? ['cms-box'] : []), ...classes, ...extra].join(' '), style: rules.join('; '), id, nosnippet, ...(video && video.contentType.startsWith('video/') ? { video } : {}), ...(element ? { image: element } : {}) };
 }
 
-/** To a browser, `u\72l(` is `url(`. */
+/** To a browser, `u\72l(` is `url(`, and `/*` in a string starts no comment. */
 function cssTokens(css: string): string {
-    return css.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, '')
+    return css.replace(/\\[\s\S]|"(?:\\[\s\S]|[^"\\\n\r\f])*"?|'(?:\\[\s\S]|[^'\\\n\r\f])*'?|\/\*[\s\S]*?(?:\*\/|$)/g, token => token.startsWith('/*') ? '' : token)
         .replace(/\\(?:([0-9a-f]{1,6})[ \t\n\r\f]?|\r\n|([\s\S]))/gi, (match, hex: string | undefined, char: string | undefined) => {
             if (hex !== undefined) { const point = parseInt(hex, 16); return point > 0 && point <= 0x10ffff && (point < 0xd800 || point > 0xdfff) ? String.fromCodePoint(point) : '\ufffd'; }
             return char === undefined || /[\n\r\f]/.test(char) ? '' : char;

@@ -73,6 +73,8 @@ export async function adapterCommand(args, ctx) {
         ctx.out.line(
           'Review `DB_PATH` in `.env`, then run `cossack migration up`.',
         );
+      } else if (result.databaseChange.target !== 'turso') {
+        ctx.out.line('Configure the database connection, then run `cossack migration up`.');
       } else {
         const environment = result.targetAdapter === 'cloudflare' ? '.dev.vars' : '.env';
         ctx.out.line(

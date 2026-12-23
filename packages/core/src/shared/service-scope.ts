@@ -25,6 +25,7 @@ import { TRANSPORT_ROUTES } from './transport-routes';
 import { invalidateClientPageCache } from './page-cache';
 import { rpcUploadStreamBody, serverMethodUploadLimit } from './upload-stream';
 import { createRpcCall, snapshotRpcValue, readRpcNativeResponse, RPC_NATIVE_RESPONSE_HEADER, readRpcStream, RPC_STREAM_CONTENT_TYPE, RpcError } from './rpc-stream';
+import { collectClientMethodMetadata } from './reactive-metadata';
 
 export interface ServiceScopeRequestContext {
     context?: Context;
@@ -353,7 +354,7 @@ export class ServiceScope {
         if (typeof window === 'undefined' || this.clientProxyInstalled.has(entry.instance)) return;
         if (!this.ownerRouteId) return;
         const serverMethods = collectServerMethodMetadata(entry.serviceClass);
-        const clientMethods = Reflect.getMetadata('cossack:client-methods', entry.serviceClass) || {};
+        const clientMethods = collectClientMethodMetadata(entry.serviceClass);
         for (const action of Object.keys(serverMethods)) {
             if (clientMethods[action] || isSharedMethod(entry.serviceClass, action)) continue;
             const defaultTimeoutMs = validateServerMethodTimeout(serverMethods[action]?.timeout);

@@ -66,7 +66,7 @@ it('captures and inspects in Chromium without invoking an application action or 
         }));
         page.on('pageerror', error => errors.push(error.message));
         page.on('response', response => { if (response.status() >= 400) refused.push(`${response.status()} ${response.statusText()} ${response.url()}`); });
-        page.on('request', request => { if (request.url().includes('localhost:3333')) editorRequests.push(request.url()); });
+        page.on('request', request => { if (request.url().includes('__open-in-editor')) editorRequests.push(request.url()); });
         page.on('console', message => { if (message.type() === 'info') logs.push(message.text()); });
         await page.goto(server.resolvedUrls!.local[0]);
         await page.waitForFunction(() => !!(window as any).fixture, undefined, { timeout: 10000 }).catch(async error => { throw new Error(`${error.message}\n${page.url()}\n${await page.content()}\n${[...refused, ...errors].join('\n')}`); });

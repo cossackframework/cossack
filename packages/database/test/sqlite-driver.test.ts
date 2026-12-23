@@ -60,4 +60,34 @@ describe("SQLite driver", () => {
       await orm.close();
     }
   });
+
+  it("reports the affected rows of WITH … UPDATE", async () => {
+    const orm = createORM({ adapter: await nodeSQLite(), entities: [Ledger] });
+    try {
+      await orm.run(async () => {
+        await new SchemaBuilder().createTable(orm.schema().entities[0]!).execute(orm);
+        await Ledger.insert([{ id: 1, label: "a" }, { id: 2, label: "b" }]);
+        const updated = await orm.sql`WITH picked AS (SELECT 1 AS id) UPDATE ledger SET label = 'c' WHERE id IN (SELECT id FROM picked)`;
+        expect(updated.meta.rowsAffected).toBe(1);
+        const read = await orm.sql`WITH picked AS (SELECT 'update it' AS label) SELECT replace(label, 'update', 'x') AS label FROM picked`;
+        expect(read.rows).toEqual([{ label: "x it" }]);
+      });
+    } finally {
+      await orm.close();
+    }
+  });
+
+  it("keeps the first error when the database already ended the transaction", async () => {
+    const orm = createORM({ adapter: await nodeSQLite(), entities: [Ledger] });
+    try {
+      await orm.run(async () => {
+        await expect(orm.transaction(async () => {
+          await orm.sql`ROLLBACK`;
+          throw new Error("the real reason");
+        })).rejects.toThrow("the real reason");
+      });
+    } finally {
+      await orm.close();
+    }
+  });
 });

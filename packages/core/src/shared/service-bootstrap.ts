@@ -7,6 +7,7 @@ import { isSharedMethod } from './shared-method';
 import { proxyHttpMethods } from './method-proxy';
 import { createStoreProxy, isPlainObjectOrArray } from './store';
 import { noteInjectedUnsentKey, noteStateWrite, recordStateWrites } from './call-state';
+import { collectClientMethodMetadata } from './reactive-metadata';
 
 type ServiceRuntime = {
     values: Map<string, unknown>;
@@ -183,7 +184,7 @@ export function registerServiceState(component: any, serviceInstance: any): void
 
 export function forwardServiceMethods(component: any, serviceInstance: any): void {
     const serverMethods = collectServerMethodMetadata(serviceInstance.constructor);
-    const clientMethods = Reflect.getMetadata('cossack:client-methods', serviceInstance.constructor) || {};
+    const clientMethods = collectClientMethodMetadata(serviceInstance.constructor);
     const serviceStateMeta = getServiceState(serviceInstance);
     const serviceStateKeys = Object.keys(serviceStateMeta);
     const stateContainer = component._stateContainer;
@@ -216,7 +217,7 @@ export function forwardServiceMethods(component: any, serviceInstance: any): voi
 
 export function proxyServiceMethods(component: any, serviceInstance: any): void {
     const serviceClass = serviceInstance.constructor;
-    const clientMethods = Reflect.getMetadata('cossack:client-methods', serviceClass) || {};
+    const clientMethods = collectClientMethodMetadata(serviceClass);
     const methods = Object.keys(collectServerMethodMetadata(serviceClass))
         .filter(name => !clientMethods[name] && !isSharedMethod(serviceClass, name))
         .map(name => ({ name }));

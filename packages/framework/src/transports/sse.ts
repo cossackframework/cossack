@@ -238,10 +238,7 @@ export function handleSseEndpoint(ctx: RouterContext) {
             return new Response('Origin not allowed', { status: 403 });
         }
         const { componentRouteId } = c.req.param();
-        let requestedScopeKey = c.req.query('scopeKey');
-        if (requestedScopeKey && requestedScopeKey.includes('%')) {
-            try { requestedScopeKey = decodeURIComponent(requestedScopeKey); } catch { }
-        }
+        const requestedScopeKey = c.req.query('scopeKey');
         const componentPath = ctx.routeIdMap.get(componentRouteId);
         if (!componentPath) return new Response('Invalid component ID', { status: 400 });
 

@@ -86,10 +86,11 @@ describe('createAuthorizer — requireRole (OR semantics)', () => {
         expect(res.status).toBe(401);
     });
 
-    it('allows everything when no roles required', async () => {
+    it('refuses an empty list of roles or permissions', () => {
         const guard = createAuthorizer<User>(baseOpts);
-        const res = await run(guard.requireRole(), { id: 'u', roles: [], permissions: [] });
-        expect(res.status).toBe(200);
+        expect(() => guard.requireRole()).toThrow(TypeError);
+        expect(() => guard.requireAllRoles()).toThrow(TypeError);
+        expect(() => guard.requireAllPermissions()).toThrow(TypeError);
     });
 });
 

@@ -9,7 +9,7 @@ import type {
 } from "../adapter/types.js";
 import type { CompiledQuery } from "../sql/fragment.js";
 import { createAsyncLocalScope } from "../adapter/scope.js";
-import { capabilities, isMySQLSavepointControl, meta, postgresTypes, type PostgresTypes } from "./helpers.js";
+import { capabilities, isMySQLSavepointControl, meta, postgresTypes, rollback, withWrites, type PostgresTypes } from "./helpers.js";
 import { UnsupportedCapabilityError } from "../errors.js";
 import {
   introspectMySQL,
@@ -68,7 +68,7 @@ class SQLiteDriver implements Driver {
             this.database.exec("COMMIT");
             return result;
           } catch (cause) {
-            this.database.exec("ROLLBACK");
+            await rollback(() => this.database.exec("ROLLBACK"));
             throw cause;
           }
         } finally {
@@ -103,7 +103,7 @@ class SQLiteDriver implements Driver {
   private run<Row>(query: CompiledQuery, operation: QueryOperation): QueryResult<Row> {
     const start = performance.now();
     const statement = this.database.prepare(query.text);
-    const reads = operation === "select" || /^\s*(SELECT|WITH|PRAGMA|EXPLAIN)/i.test(query.text);
+    const reads = !withWrites(query.text) && (operation === "select" || /^\s*(SELECT|WITH|PRAGMA|EXPLAIN)/i.test(query.text));
     if (reads || /\bRETURNING\b/i.test(query.text)) {
       const rows = statement.all(...query.parameters) as Row[];
       return { rows, meta: meta("sqlite", operation, start, { rowsAffected: reads ? 0 : rows.length }) };
@@ -133,7 +133,7 @@ interface PGClient {
     rowCount?: number | null;
     command?: string;
   }>;
-  release?(): void;
+  release?(destroy?: boolean): void;
   end?(): Promise<void>;
 }
 
@@ -166,16 +166,17 @@ class PostgresDriver implements Driver {
   async transaction<T>(callback: (driver: Driver) => Promise<T>): Promise<T> {
     const client = this.owner ? await this.owner.connect() : this.client;
     const driver = new PostgresDriver(client);
-    await client.query("BEGIN");
+    let broken = false;
     try {
+      await client.query("BEGIN");
       const result = await callback(driver);
       await client.query("COMMIT");
       return result;
     } catch (cause) {
-      await client.query("ROLLBACK");
+      broken = !await rollback(() => client.query("ROLLBACK"));
       throw cause;
     } finally {
-      if (this.owner) client.release?.();
+      if (this.owner) client.release?.(broken);
     }
   }
 
@@ -248,7 +249,7 @@ class MySQLDriver implements Driver {
       await connection.commit();
       return result;
     } catch (cause) {
-      await connection.rollback();
+      await rollback(() => connection.rollback());
       throw cause;
     } finally {
       if (this.pool) connection.release?.();

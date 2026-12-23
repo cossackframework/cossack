@@ -1,7 +1,8 @@
+import type { Context } from 'hono';
 import { In, sql } from '@cossackframework/database';
 import { ClientVisibleError } from '@cossackframework/core';
 import { uuidv7 } from '../lib/uuid';
-import { canInvite, hashPassword, removeAccount, sendInvitation, type PublicUser } from '../auth';
+import { canInvite, endUserSessions, hashPassword, removeAccount, sendInvitation, type PublicUser } from '../auth';
 import { accounts, currentTenant } from '../tenants';
 import { joinCurrentTenant, leaveCurrentTenant, requireAnotherNetworkAdmin, tenantOwnAccount } from './tenants';
 import * as security from './security';
@@ -23,6 +24,7 @@ export interface UserSummary {
   lastSignedInAt: string | null;
   roles: RoleAssignment[];
   badge?: string;
+  networkAdmin?: boolean;
 }
 
 export interface UserDetail extends UserSummary {
@@ -117,8 +119,8 @@ export async function listUsers(options: ListUsersOptions = {}): Promise<ListUse
     : sql.fragment``;
 
   const [pageResult, countResult] = await Promise.all([
-    sql<{ id: string; email: string; name: string | null; avatar: string | null; createdAt: string; tenantAccount: boolean | number }>`
-      SELECT u.id, u.email, u.name, u.avatar, u.created_at AS createdAt, u.tenant_account AS tenantAccount
+    sql<{ id: string; email: string; name: string | null; avatar: string | null; createdAt: string; tenantAccount: boolean | number; isNetworkAdmin: boolean | number }>`
+      SELECT u.id, u.email, u.name, u.avatar, u.created_at AS createdAt, u.tenant_account AS tenantAccount, u.network_admin AS isNetworkAdmin
       FROM users u
       WHERE 1 = 1 ${searchFilter} ${roleFilter}
       ORDER BY u.created_at DESC
@@ -130,8 +132,9 @@ export async function listUsers(options: ListUsersOptions = {}): Promise<ListUse
     `,
   ]);
   const tenant = currentTenant() !== null;
-  const items: UserSummary[] = pageResult.rows.map(({ tenantAccount, ...row }) => ({
+  const items: UserSummary[] = pageResult.rows.map(({ tenantAccount, isNetworkAdmin, ...row }) => ({
     ...row,
+    ...(isNetworkAdmin ? { networkAdmin: true } : {}),
     ...(tenant && !tenantAccount ? { badge: authOptions.accountLabels.shared } : {}),
     name: row.name ?? '',
     lastSignedInAt: null,
@@ -170,6 +173,7 @@ export async function getUser(id: string): Promise<UserDetail | null> {
     createdAt: user.createdAt.toISOString(),
     lastSignedInAt: (await lastSignIns([id])).get(id) ?? null,
     roles: parseRoles(await roleRowsForUsers([id])),
+    ...(user.networkAdmin ? { networkAdmin: true } : {}),
     ...(currentTenant() && !user.tenantAccount ? { lockedProfile: authOptions.accountLabels.sharedNotice } : {}),
   };
 }
@@ -228,13 +232,15 @@ export async function setUserStatus(id: string, status: 'active' | 'disabled'): 
   if (currentTenant() && !await tenantOwnAccount(id)) throw new ClientVisibleError(SHARED_ACCOUNT);
   if (status === 'disabled') await leaveActive(id, 'disabled', network => adminGuard.disableAccount(id, network), user => user.status === 'disabled');
   else await User.update({ id }, { status });
-  if (status === 'disabled') await sql`DELETE FROM sessions WHERE user_id = ${id} AND kind = 'auth'`;
+  if (status === 'disabled') await endUserSessions(id);
 }
 
-export async function changeUserPassword(id: string, newPassword: string): Promise<void> {
+/** Pass `keep` when users change their own password, so that they stay signed in here. */
+export async function changeUserPassword(id: string, newPassword: string, keep?: Context): Promise<void> {
   if (currentTenant() && !await tenantOwnAccount(id)) throw new ClientVisibleError(SHARED_ACCOUNT);
   if (!(await User.exists({ id }))) throw new ClientVisibleError('User not found.');
   await User.update({ id }, { passwordHash: await hashPassword(newPassword) });
+  await endUserSessions(id, keep);
 }
 
 async function requireAnotherAdmin(userId: string, change: string, keeps = false): Promise<void> {

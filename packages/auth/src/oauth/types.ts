@@ -34,7 +34,6 @@ export interface GoogleProviderOptions {
     hostedDomain?: string;
     /** Request a refresh token. Google then asks for consent on every sign-in. */
     offlineAccess?: boolean;
-    issuer?: string;
 }
 
 export interface GitLabProviderOptions {

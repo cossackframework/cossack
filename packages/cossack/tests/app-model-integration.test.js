@@ -46,7 +46,7 @@ it('covers every discovered route and layout', async () => {
 it('describes classes, decorators, state, methods, props, resources and comments', () => {
   const tracker = classNamed('TaskTrackerDemo');
   expect(tracker).toMatchObject({ kind: 'page', exported: true, extends: 'Cossack', decorators: [{ name: 'Page', arguments: [{ transport: 'http' }] }] });
-  expect(tracker.comment).toMatch(/^TaskTrackerDemo — demonstrates/);
+  expect(tracker.comment).toMatch(/^@Task with `track` runs/);
   expect(tracker.state).toContainEqual(expect.objectContaining({ name: 'name', decorator: 'State', type: 'string', initial: "'World'" }));
   expect(tracker.state).toContainEqual(expect.objectContaining({ name: 'form', decorator: 'Store', type: '{ email: string; password: string; }' }));
   expect(tracker.methods).toContainEqual(expect.objectContaining({ name: 'trackedNameTask', kind: 'task',

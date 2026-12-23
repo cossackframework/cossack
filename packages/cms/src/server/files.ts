@@ -523,7 +523,8 @@ export class FileService {
     }
 
     async sweep(options: { limit?: number } = {}): Promise<{ removed: number }> {
-        const before = this.#now() - this.#staleMs;
+        // A presigned upload can finish until its URL expires.
+        const before = this.#now() - (this.#storage.presign ? Math.max(this.#staleMs, this.#presignSeconds * 1000) : this.#staleMs);
         const result = await this.#db.read([{
             rql: "SELECT id FROM cms_files WHERE status IN ('pending', 'deleting') AND updated_at <= $before ORDER BY updated_at LIMIT $limit",
             params: { $before: before, $limit: options.limit ?? 50 },

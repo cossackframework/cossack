@@ -1,6 +1,7 @@
-import { blockMedia, hasPermission, PERMISSIONS, richTextMedia, type Block, type FieldDeclaration, type Principal, type RichTextDoc } from '@cossackframework/cms';
+import { blockMedia, hasPermission, isCmsError, PERMISSIONS, richTextMedia, type Block, type FieldDeclaration, type Principal, type RichTextDoc } from '@cossackframework/cms';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { recordTitle } from '@cossackframework/cms';
+import { listUpTo } from './content';
 
 export interface MediaUse { title: string; href: string; kind: string; status: string }
 
@@ -29,8 +30,11 @@ export async function mediaUsage(cms: CmsHost, id: string, principal: Principal)
     const found: MediaUse[] = [];
     for (const collection of cms.collections()) {
         const resource = cms.resourceById(`cms/${collection.name}`);
-        const page = await cms.resource(resource.id).list({ limit: SCAN, ...(collection.publishable === false ? {} : { where: { status: { ne: 'trash' } } }) }, { principal }).catch(() => ({ records: [] }));
-        for (const record of page.records) {
+        const records = await listUpTo(cms, resource.id, collection.publishable === false ? {} : { where: { status: { ne: 'trash' } } }, principal, SCAN).catch(error => {
+            if (isCmsError(error) && error.code === 'CMS_FORBIDDEN') return [];
+            throw error;
+        });
+        for (const record of records) {
             if (!uses(record, resource.fields, id, cms.blockTypes)) continue;
             found.push({ title: recordTitle(record, resource.titleField), href: `/dashboard/content/${collection.name}/${record.id}`, kind: collection.singular, status: typeof record.status === 'string' ? record.status : '' });
         }

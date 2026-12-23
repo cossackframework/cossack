@@ -25,8 +25,15 @@ export function canAssignRoles(user: PublicUser | null | undefined): boolean {
     return holds(permissionsOf(user), 'role:update');
 }
 
-export function canManageAccess(user: PublicUser | null | undefined, target: { id: string }): boolean {
-    return !!user && (user.id === target.id || canAssignRoles(user));
+interface ManagedAccount {
+    roles: readonly { id?: string; name: string; permissions?: readonly string[] }[];
+    networkAdmin?: boolean;
+}
+
+export function canManageAccess(user: PublicUser | null | undefined, target: ManagedAccount & { id: string }): boolean {
+    if (!user) return false;
+    if (user.id === target.id) return true;
+    return canAssignRoles(user) && canManageUser(user, target);
 }
 
 export const requireRoleManager: MiddlewareHandler = guard.requirePermission('role:update');
@@ -37,7 +44,7 @@ export function canGrantRoles(user: PublicUser | null | undefined, roles: readon
     return roles.every(role => role.id !== ADMIN_ROLE || held.includes('*')) && holdsAll(held, roles.flatMap(role => role.permissions));
 }
 
-export function canManageUser(user: PublicUser | null | undefined, target: { roles: readonly { id?: string; name: string; permissions?: readonly string[] }[] }): boolean {
-    if (!user) return false;
+export function canManageUser(user: PublicUser | null | undefined, target: ManagedAccount): boolean {
+    if (!user || (target.networkAdmin && !user.networkAdmin)) return false;
     return holdsAll(permissionsOf(user), permissionsOf({ roles: target.roles.map(role => ({ id: role.id, name: role.name, permissions: role.permissions ?? [] })) }));
 }

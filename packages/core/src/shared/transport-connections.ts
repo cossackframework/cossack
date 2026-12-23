@@ -5,6 +5,7 @@ import { isSharedMethod } from './shared-method';
 import { transportPath } from './transport-routes';
 import { rpcCancellations, validateRpcFrame, RPC_STREAM_MAX_FRAME_BYTES, RpcError, type RpcStreamFrame, type RpcSocket } from './rpc-stream';
 import { isRealtimeComponent, realtimeComponentId, type RealtimeDescriptor } from './realtime-owner';
+import { collectClientMethodMetadata, collectEventHandlers } from './reactive-metadata';
 
 export type SocketFrameSink = (frame: RpcStreamFrame, interrupted?: boolean, bytes?: number) => void;
 
@@ -264,14 +265,14 @@ export function connectWebSocket(component: any): void {
                 component.requestUpdate();
             } else if (data.type === 'client-action') {
                 const { action, payload } = data;
-                const clientMethods = Reflect.getMetadata('cossack:client-methods', component.constructor) || {};
+                const clientMethods = collectClientMethodMetadata(component.constructor);
                 if (clientMethods[action] && !isSharedMethod(component.constructor, action) && component.hasMethod(action)) {
                     const method = component.getMethod(action);
                     (method as any)(...payload);
                 }
             } else if (data.type === 'event') {
                 const { eventName, payload } = data;
-                const eventHandlers = Reflect.getMetadata('cossack:event-handlers', component.constructor) || {};
+                const eventHandlers = collectEventHandlers(component.constructor);
                 if (eventHandlers[eventName]) {
                     for (const handlerMethod of eventHandlers[eventName]) {
                         if (!isCurrent()) return;
@@ -442,7 +443,7 @@ export function connectSSE(component: any): void {
         if (!isCurrent()) return;
         try {
             const { eventName, payload } = JSON.parse((event as any).data);
-            const eventHandlers = Reflect.getMetadata('cossack:event-handlers', component.constructor) || {};
+            const eventHandlers = collectEventHandlers(component.constructor);
             if (eventHandlers[eventName]) {
                 for (const handlerMethod of eventHandlers[eventName]) {
                     if (!isCurrent()) return;
@@ -461,7 +462,7 @@ export function connectSSE(component: any): void {
         if (!isCurrent()) return;
         try {
             const { action, payload } = JSON.parse((event as any).data);
-            const clientMethods = Reflect.getMetadata('cossack:client-methods', component.constructor) || {};
+            const clientMethods = collectClientMethodMetadata(component.constructor);
             if (clientMethods[action] && !isSharedMethod(component.constructor, action) && component.hasMethod(action)) {
                 const method = component.getMethod(action);
                 (method as any)(...payload);

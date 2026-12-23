@@ -19,6 +19,7 @@ import { TRANSPORT_ROUTES } from './transport-routes';
 import { invalidateClientPageCache } from './page-cache';
 import { isSocketPending, whenSocketOpen, wsPendingCalls } from './transport-connections';
 import { isRealtimeComponent, isRealtimeHost, RealtimeHostContext } from './realtime-owner';
+import { collectClientMethodMetadata, collectMethodRegistrations, collectTaskRegistrations } from './reactive-metadata';
 
 type ProxyInstaller = (name: string, proxy: (...args: any[]) => any) => void;
 
@@ -576,33 +577,27 @@ export function setupServerMethodProxies(component: any): void {
         }));
 
     const clientSafeMethods = new Set(
-        Object.keys(Reflect.getMetadata('cossack:client-methods', component.constructor) || {})
+        Object.keys(collectClientMethodMetadata(component.constructor))
     );
     const optimisticHandlers = collectOptimisticHandlers(component.constructor);
-    const computedMethods = Reflect.getMetadata('computed', component.constructor) || {};
 
     Object.values(optimisticHandlers || {}).forEach((handler: any) => clientSafeMethods.add(handler));
-    Object.keys(computedMethods || {}).forEach(key => clientSafeMethods.add(key));
 
     const preventNavigationMethod = Reflect.getMetadata('cossack:prevent-navigation', component.constructor);
     if (preventNavigationMethod) {
         clientSafeMethods.add(preventNavigationMethod);
     }
 
-    const taskMethods = Reflect.getMetadata('cossack:tasks', component.constructor) || [];
-    taskMethods.forEach((reg: { propertyKey: string }) => clientSafeMethods.add(reg.propertyKey));
+    collectTaskRegistrations(component.constructor, false).forEach(reg => clientSafeMethods.add(String(reg.propertyKey)));
 
-    const clientTaskMethods = Reflect.getMetadata('cossack:client-tasks', component.constructor) || [];
-    clientTaskMethods.forEach((reg: { propertyKey: string }) => clientSafeMethods.add(reg.propertyKey));
-
-    const visibleTaskMethods = Reflect.getMetadata('cossack:visible-tasks', component.constructor) || [];
+    const visibleTaskMethods = collectMethodRegistrations(component.constructor, 'cossack:visible-tasks');
     visibleTaskMethods.forEach((item: { propertyKey: string }) => clientSafeMethods.add(item.propertyKey));
 
-    const domEvents = Reflect.getMetadata('cossack:dom-events', component.constructor) || [];
+    const domEvents = collectMethodRegistrations(component.constructor, 'cossack:dom-events');
     domEvents.forEach((item: { propertyKey: string }) => clientSafeMethods.add(item.propertyKey));
-    const documentEvents = Reflect.getMetadata('cossack:document-events', component.constructor) || [];
+    const documentEvents = collectMethodRegistrations(component.constructor, 'cossack:document-events');
     documentEvents.forEach((item: { propertyKey: string }) => clientSafeMethods.add(item.propertyKey));
-    const windowEvents = Reflect.getMetadata('cossack:window-events', component.constructor) || [];
+    const windowEvents = collectMethodRegistrations(component.constructor, 'cossack:window-events');
     windowEvents.forEach((item: { propertyKey: string }) => clientSafeMethods.add(item.propertyKey));
 
     const pageOptions: PageOptions | undefined = Reflect.getMetadata('page:options', component.constructor);

@@ -331,7 +331,7 @@ describe('Validation', () => {
             class TestClass {
                 @Validate({
                     rules: { required: true },
-                    config: { trigger: 'blur', runOn: 'client', errorProperty: 'validationErrors', debounce: 300 }
+                    config: { trigger: 'blur', runOn: 'client', errorProperty: 'validationErrors' }
                 })
                 field = '';
             }
@@ -340,7 +340,6 @@ describe('Validation', () => {
             expect(rules.field.config.trigger).toBe('blur');
             expect(rules.field.config.runOn).toBe('client');
             expect(rules.field.config.errorProperty).toBe('validationErrors');
-            expect(rules.field.config.debounce).toBe(300);
         });
 
         it('should allow chaining @Validate on same property', () => {
@@ -519,7 +518,7 @@ describe('Validation', () => {
                 resolveFirst(true);
                 resolveSecond(false);
 
-                await Promise.all([p1, p2]);
+                expect(await Promise.all([p1, p2])).toEqual([false, false]);
 
                 const errors = comp.getProperty('errors');
                 expect(errors.field).toBe('Invalid value');

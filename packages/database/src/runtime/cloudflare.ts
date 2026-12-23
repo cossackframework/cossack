@@ -7,7 +7,7 @@ import type {
   QueryResult,
 } from "../adapter/types.js";
 import type { CompiledQuery } from "../sql/fragment.js";
-import { capabilities, isMySQLSavepointControl, meta, postgresTypes, type PostgresTypes } from "./helpers.js";
+import { capabilities, isMySQLSavepointControl, meta, postgresTypes, rollback, type PostgresTypes } from "./helpers.js";
 import {
   introspectMySQL,
   introspectPostgres,
@@ -180,7 +180,7 @@ class HyperdrivePostgresDriver implements Driver {
       await client.query("COMMIT");
       return result;
     } catch (cause) {
-      await client.query("ROLLBACK");
+      await rollback(() => client.query("ROLLBACK"));
       throw cause;
     } finally {
       await client.end();
@@ -252,7 +252,7 @@ class HyperdriveMySQLDriver implements Driver {
       await connection.commit();
       return result;
     } catch (cause) {
-      await connection.rollback();
+      await rollback(() => connection.rollback());
       throw cause;
     } finally {
       await connection.end();

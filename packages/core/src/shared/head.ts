@@ -86,15 +86,16 @@ export function mergeHead(context: HeadContext, value: HeadValue): HeadTag[] {
   const result: HeadTag[] = [];
   if (title) result.push({ tag: 'title', children: title });
 
-  // Only for this level, because the inner tags already hold the inherited values.
-  if (value.description) {
-    result.push({ tag: 'meta', attributes: { name: 'description', content: value.description } });
-    result.push({ tag: 'meta', attributes: { property: 'og:description', content: value.description } });
-  }
-  if (value.image) {
-    result.push({ tag: 'meta', attributes: { property: 'og:image', content: value.image } });
-    result.push({ tag: 'meta', attributes: { name: 'twitter:image', content: value.image } });
-  }
+  // `context` holds the inner levels, and the innermost value wins.
+  const add = (key: 'name' | 'property', name: string, content: string | undefined) => {
+    if (content && !meta.some((tag) => tag.attributes?.[key] === name)) {
+      result.push({ tag: 'meta', attributes: { [key]: name, content } });
+    }
+  };
+  add('name', 'description', value.description);
+  add('property', 'og:description', value.description);
+  add('property', 'og:image', value.image);
+  add('name', 'twitter:image', value.image);
 
   result.push(...meta);
   result.push(...links);

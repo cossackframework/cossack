@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createTurnstileVerifier, TurnstileConfigurationError } from '../src/turnstile';
-import { validateObject } from '../../core/src/shared/validation';
+import { validateObject } from '@cossackframework/core';
 const options = { secret: 'PRIVATE_SECRET', expectedHostname: 'forms.example.test', expectedAction: 'submit' };
 const ok = () => Response.json({ success: true, hostname: options.expectedHostname, action: options.expectedAction });
 const fetcher = (fn: (...args: any[]) => any) => vi.fn(fn) as unknown as typeof fetch;

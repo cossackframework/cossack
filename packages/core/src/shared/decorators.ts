@@ -270,7 +270,6 @@ export function Validate(options: ValidateDecoratorOptions = {}): PropertyDecora
       trigger: 'all',
       runOn: 'both',
       errorProperty: 'errors',
-      debounce: 0,
       ...options.config,
     };
 

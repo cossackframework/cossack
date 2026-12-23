@@ -46,4 +46,21 @@ describe('where a media file is used', () => {
         expect(uses.map(use => use.kind)).toEqual(['Category']);
         expect(asked).toEqual({ terms: 1, users: 0 });
     });
+
+    it('lists the entries that show it, over several pages', async () => {
+        const { cms } = site();
+        const all = Array.from({ length: 150 }, (_, index) => ({ id: `p${index}`, title: `Post ${index}`, status: 'published', image: index === 140 ? FILE : null }));
+        const limits: number[] = [];
+        Object.assign(cms, {
+            collections: () => [{ name: 'posts', singular: 'Post' }],
+            resourceById: () => ({ id: 'cms/posts', titleField: 'title', fields: { title: { kind: 'string' }, image: { kind: 'string', media: true } } }),
+            resource: () => ({ list: async ({ limit, offset }: { limit: number; offset: number }) => {
+                limits.push(limit);
+                return { records: all.slice(offset, offset + limit), more: offset + limit < all.length };
+            } }),
+        });
+        const uses = await mediaUsage(cms, FILE, userPrincipal('editor', ['editor'], ['cms/*']));
+        expect(uses[0]).toEqual({ title: 'Post 140', href: '/dashboard/content/posts/p140', kind: 'Post', status: 'published' });
+        expect(Math.max(...limits)).toBeLessThanOrEqual(100);
+    });
 });

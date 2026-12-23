@@ -279,7 +279,7 @@ export default class EditUserPage extends Cossack {
             const target = await getUser(id);
             if (!target || !current || !(await passwordMatches(id, current))) throw new ClientVisibleError(__('The current password is incorrect.'));
         }
-        await changeUserPassword(id, password);
+        await changeUserPassword(id, password, id === this.user?.id ? this.c : undefined);
     }
 
     render() {

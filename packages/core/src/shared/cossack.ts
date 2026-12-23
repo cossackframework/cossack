@@ -72,7 +72,7 @@ import {
     getForwardedServerMethodClass,
 } from './service-bootstrap';
 import { StateContainer } from './state-container';
-import { collectReactiveMetadata, collectTaskRegistrations } from './reactive-metadata';
+import { collectClientMethodMetadata, collectMetadataRecord, collectMethodRegistrations, collectReactiveMetadata, collectTaskRegistrations } from './reactive-metadata';
 import { noteOptimisticWrite } from './optimistic-state';
 import { createStoreProxy, isPlainObjectOrArray, matchesTrackedPath, toRawStoreValue } from './store';
 import { snapshotNavigationDraft } from './navigation-draft';
@@ -1651,7 +1651,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     private setupLifecycleEventHandlers() {
         if (this.isServer) return;
 
-        const domEvents = Reflect.getMetadata('cossack:dom-events', this.constructor) || [];
+        const domEvents = collectMethodRegistrations(this.constructor, 'cossack:dom-events');
         for (const { eventName, propertyKey } of domEvents) {
             if (eventName === 'mount') {
                 if (this.hasMethod(propertyKey)) {
@@ -1688,7 +1688,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         const range = this.container ? undefined
             : (this as unknown as Record<symbol, { readonly start: Comment; readonly end: Comment } | undefined>)[rangeKey];
         if (range && typeof document !== 'undefined') {
-            const domEvents = Reflect.getMetadata('cossack:dom-events', this.constructor) || [];
+            const domEvents = collectMethodRegistrations(this.constructor, 'cossack:dom-events');
             const inRange = (node: unknown): boolean => node instanceof Node
                 && (range.start.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
                 && (range.end.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
@@ -1711,7 +1711,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         }
         const onTarget: EventTarget | undefined = range ? undefined : this.container
             || (this._frameworkBootstrapped && typeof document !== 'undefined' ? document : undefined);
-        const domEvents = Reflect.getMetadata('cossack:dom-events', this.constructor) || [];
+        const domEvents = collectMethodRegistrations(this.constructor, 'cossack:dom-events');
         if (!onTarget && !range) {
             for (const { eventName } of domEvents) {
                 if (eventName === 'mount' || eventName === 'navigate-complete') continue;
@@ -1730,7 +1730,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         }
 
         if (typeof document !== 'undefined') {
-            const documentEvents = Reflect.getMetadata('cossack:document-events', this.constructor) || [];
+            const documentEvents = collectMethodRegistrations(this.constructor, 'cossack:document-events');
             for (const { eventName, propertyKey, options } of documentEvents) {
                 if (this.hasMethod(propertyKey)) {
                     const method = this.getMethod(propertyKey);
@@ -1740,7 +1740,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         }
 
         if (typeof window !== 'undefined') {
-            const windowEvents = Reflect.getMetadata('cossack:window-events', this.constructor) || [];
+            const windowEvents = collectMethodRegistrations(this.constructor, 'cossack:window-events');
             for (const { eventName, propertyKey, options } of windowEvents) {
                 if (this.hasMethod(propertyKey)) {
                     const method = this.getMethod(propertyKey);
@@ -1755,8 +1755,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         if (this.isServer) return;
 
         const apply = (metaKey: 'cossack:debounce' | 'cossack:throttle', wrap: (fn: Function, ms: number) => Function, kind: string) => {
-            const entries: Record<string, number> | undefined = Reflect.getMetadata(metaKey, this.constructor);
-            if (!entries) return;
+            const entries = collectMetadataRecord<number>(this.constructor, metaKey);
             for (const propertyKey of Object.keys(entries)) {
                 const ms = entries[propertyKey];
                 if (!this.hasMethod(propertyKey)) {
@@ -1783,7 +1782,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     private setupVisibleTasks() {
         if (this.isServer) return;
 
-        const visibleTasks = Reflect.getMetadata('cossack:visible-tasks', this.constructor) || [];
+        const visibleTasks = collectMethodRegistrations(this.constructor, 'cossack:visible-tasks');
         for (const { propertyKey, options } of visibleTasks) {
             const strategy = options.strategy || 'intersection-observer';
 
@@ -2109,7 +2108,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
 
     @Server()
     private proxyClientMethods() {
-        const clientMethods = Reflect.getMetadata('cossack:client-methods', this.constructor) || {};
+        const clientMethods = collectClientMethodMetadata(this.constructor);
         for (const key in clientMethods) {
             if (isSharedMethod(this.constructor, key)) continue;
             if (!this.hasMethod(key)) continue;
@@ -2447,8 +2446,8 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     public _frameworkMount(): void {
         this.setupVisibleTasks();
         this.setupLifecycleEventHandlers();
-        this.setupEventListeners();
         this.setupRateLimitedMethods();
+        this.setupEventListeners();
         this.onMount();
     }
 
@@ -2468,7 +2467,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
 
     private refreshVisibleTasks() {
-        const visibleTasks = Reflect.getMetadata('cossack:visible-tasks', this.constructor) || [];
+        const visibleTasks = collectMethodRegistrations(this.constructor, 'cossack:visible-tasks');
         for (const { propertyKey, options } of visibleTasks) {
             const observerInfo = this._visibleTaskObservers?.get(propertyKey);
             if (!observerInfo) continue;

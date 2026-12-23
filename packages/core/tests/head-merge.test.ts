@@ -51,6 +51,14 @@ describe('mergeHead category accumulation', () => {
     expect(title?.children).toBe('App - Page');
   });
 
+  it('uses the description and image of the innermost level once', () => {
+    const page = mergeHead(emptyCtx(), { description: 'page', image: '/page.png' });
+    const final = mergeHead(buildHeadContext(page), { description: 'app', image: '/app.png' });
+    expect(final.map((tag) => tag.attributes?.content)).toEqual(['page', 'page', '/page.png', '/page.png']);
+    const own = mergeHead(emptyCtx(), { description: 'a', meta: [{ tag: 'meta', attributes: { name: 'description', content: 'b' } }] });
+    expect(own.filter((tag) => tag.attributes?.name === 'description')).toHaveLength(1);
+  });
+
   it('keeps child title when parent does not override it', () => {
     const ctx = buildHeadContext([{ tag: 'title', children: 'Child' }]);
     const result = mergeHead(ctx, { meta: [] });

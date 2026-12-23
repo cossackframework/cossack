@@ -189,6 +189,13 @@ async function tenants(database) {
     expect((await globex.action(login, 'login', [{ email: grace.email, password: grace.password }])).error ?? '').toBe('');
     expect(await globex.page('/dashboard/users')).toContain(grace.email);
     expect((await second.request('/dashboard/tenants')).status).toBe(302);
+
+    const fresh = 'test-password-new';
+    await owner.action(userPage, 'applyPasswordChange', [fresh, admin.password, fresh], { params: { id: idOf(admin.email) } });
+    expect((await owner.request('/dashboard')).status).toBe(200);
+    await owner.action(userPage, 'applyPasswordChange', [fresh, '', fresh], { params: { id: idOf(grace.email) } });
+    expect([(await second.request('/dashboard')).status, (await globex.request('/dashboard')).status]).toEqual([302, 302]);
+    expect((await on('app.test').action(login, 'login', [{ email: grace.email, password: fresh }])).error ?? '').toBe('');
   } finally { await server.close(); }
 }
 

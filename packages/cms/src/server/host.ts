@@ -1190,7 +1190,8 @@ export class CmsHost {
         // A translation that the principal cannot read still exists, so do not start a second one.
         const existing = (await this.translations(collection, source, { principal: systemPrincipal('translations') })).get(locale);
         if (existing) {
-            if ((await repository.getMany([existing.id], { principal })).has(existing.id)) return existing;
+            const visible = (await repository.getMany([existing.id], { principal })).get(existing.id);
+            if (visible) return visible;
             throw new CmsError('CMS_CONFLICT', `A ${languageName(locale)} translation exists that you cannot open.`);
         }
         const input: { [field: string]: unknown } = {};
@@ -2211,11 +2212,14 @@ export class CmsHost {
                 if (redirect === 'manual' || !location()) return response;
                 if (redirect === 'error') throw new TypeError(`Plugin ${name}'s request was redirected.`);
                 if (method !== 'GET' && method !== 'HEAD') return response;
-                const headers = init?.headers ?? (input instanceof Request ? input.headers : undefined);
+                const given = init?.headers ?? (input instanceof Request ? input.headers : undefined);
+                const headers = given && new Headers(given);
                 const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
                 for (let hop = 0; hop < 5 && location(); hop++) {
-                    url = new URL(location()!, url);
-                    check(url);
+                    const next = new URL(location()!, url);
+                    check(next);
+                    if (next.origin !== url.origin) for (const name of ['authorization', 'cookie', 'proxy-authorization']) headers?.delete(name);
+                    url = next;
                     await response.body?.cancel().catch(() => undefined);
                     response = await this.#fetch(url.href, { method, redirect: 'manual', ...(headers ? { headers } : {}), ...(signal ? { signal } : {}) });
                 }

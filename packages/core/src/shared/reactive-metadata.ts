@@ -89,3 +89,57 @@ function buildTaskMetadata(constructor: Function): TaskMetadata {
         .map(({ propertyKey, track }) => Object.freeze({ propertyKey, track })));
     return { server: side('server-tasks'), client: side('client-tasks') };
 }
+
+/** The most derived class is first. */
+function classChain(constructor: unknown): Function[] {
+    const chain: Function[] = [];
+    let current = typeof constructor === 'function' ? constructor : null;
+    while (current && current !== Function.prototype) { chain.push(current); current = Object.getPrototypeOf(current); }
+    return chain;
+}
+
+/** Merges a metadata record of a class and its base classes. The most derived class wins. */
+export function collectMetadataRecord<T = any>(constructor: unknown, key: string): Record<string, T> {
+    const result: Record<string, T> = Object.create(null);
+    for (const current of classChain(constructor)) {
+        for (const [name, value] of Object.entries((Reflect.getOwnMetadata(key, current) ?? {}) as Record<string, T>)) {
+            if (!Object.hasOwn(result, name)) result[name] = value;
+        }
+    }
+    return result;
+}
+
+export interface MethodRegistration { propertyKey: string; eventName: string; options: any }
+
+/** The registrations of a class and its base classes, base class first. A subclass replaces an equal one. */
+export function collectMethodRegistrations(constructor: unknown, key: string): MethodRegistration[] {
+    let result: MethodRegistration[] = [];
+    for (const current of classChain(constructor).reverse()) {
+        const own = (Reflect.getOwnMetadata(key, current) ?? []) as MethodRegistration[];
+        result = result.filter(entry => !own.some(item => item.propertyKey === entry.propertyKey && item.eventName === entry.eventName));
+        result.push(...own);
+    }
+    return result;
+}
+
+export function collectEventHandlers(constructor: unknown): Record<string, string[]> {
+    const result: Record<string, string[]> = Object.create(null);
+    for (const current of classChain(constructor).reverse()) {
+        const own = (Reflect.getOwnMetadata('cossack:event-handlers', current) ?? {}) as Record<string, string[]>;
+        for (const [name, methods] of Object.entries(own)) result[name] = [...new Set([...(result[name] ?? []), ...methods])];
+    }
+    return result;
+}
+
+/** A subclass that declares a `@Client` method of its base class as `@Server` makes it a server method. */
+export function collectClientMethodMetadata(constructor: unknown): Record<string, any> {
+    const result: Record<string, any> = Object.create(null);
+    const decided = new Set<string>();
+    for (const current of classChain(constructor)) {
+        const client = (Reflect.getOwnMetadata('cossack:client-methods', current) ?? {}) as Record<string, any>;
+        const server = (Reflect.getOwnMetadata('cossack:server-methods', current) ?? {}) as Record<string, any>;
+        for (const name of Object.keys(client)) if (!decided.has(name)) result[name] = client[name];
+        for (const name of [...Object.keys(client), ...Object.keys(server)]) decided.add(name);
+    }
+    return result;
+}

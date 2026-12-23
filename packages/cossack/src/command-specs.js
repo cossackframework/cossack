@@ -93,7 +93,7 @@ export const commandSpecs = {
       head: bool('Generate a head() method.', { when: ['page', 'p'] }),
       title: str('Page title.', { when: ['page', 'p'] }),
       description: str('Page description.', { when: ['page', 'p'] }),
-      'no-index': bool('Disable search indexing.', { aliases: ['ni'], when: ['page', 'p'] }),
+      'no-index': bool('Write a flat file, without a folder and index.ts.', { aliases: ['ni'], when: ['page', 'p'] }),
     } }),
   delete: new CommandSpec({ name: 'delete', aliases: ['d'], globals: mutations,
     positionals: ['type', 'name'], minPositionals: 2 }),

@@ -143,8 +143,8 @@ export function enableDevTools(): BrowserDevTools | undefined {
       if (result) console.info('[Cossack DevTools] Component snapshot', result);
       else console.info('[Cossack DevTools] No registered component for this source marker.');
     } else {
-      void fetch(`http://localhost:3333/open?file=${encodeURIComponent(found.file)}`)
-        .catch(() => console.warn('[Cossack DevTools] Source editor service is unavailable.'));
+      void fetch(`${import.meta.env.BASE_URL}__open-in-editor?file=${encodeURIComponent(found.file)}`)
+        .catch(() => console.warn('[Cossack DevTools] The development server did not open the file.'));
     }
   };
   const onPageHide = (event: PageTransitionEvent) => { if (!event.persisted) tools.dispose(); else hide(); };

@@ -1,4 +1,5 @@
 import { resolveStatePath } from './store';
+import { collectMetadataRecord } from './reactive-metadata';
 
 export interface ValidationRule {
   required?: boolean;
@@ -105,7 +106,6 @@ export interface ValidationConfig {
   trigger?: 'input' | 'blur' | 'submit' | 'all';
   runOn?: 'client' | 'server' | 'both';
   errorProperty?: string;
-  debounce?: number;
 }
 
 export interface ValidateOptions {
@@ -445,7 +445,7 @@ export async function validateObject<T>(
 }
 
 export function getValidationRules(target: any): ValidationRulesStore {
-  return Reflect.getMetadata('cossack:validation', target.constructor) || {};
+  return collectMetadataRecord(target.constructor, 'cossack:validation');
 }
 
 export function setValidationRules(
@@ -540,14 +540,26 @@ export async function validateProperty(
     }
 
     const value = resolveStatePath(component, propertyName);
-    const { rules: validationRules, config } = propertyRules;
+    const requestId = bumpRequestId(component, propertyName);
+    const result = runValidation(component, propertyName, propertyRules, value, requestId);
+    let latest = latestValidations.get(component);
+    if (!latest) latestValidations.set(component, latest = new Map());
+    latest.set(propertyName, result);
+    return result;
+}
 
+const latestValidations = new WeakMap<object, Map<string, Promise<boolean>>>();
+
+/** A call that a newer call replaced gives the result of the newer one. */
+function latestValidation(component: object, propertyName: string): Promise<boolean> {
+    return latestValidations.get(component)!.get(propertyName)!;
+}
+
+async function runValidation(component: any, propertyName: string, propertyRules: ValidationRulesStore[string], value: unknown, requestId: number): Promise<boolean> {
+    const { rules: validationRules, config } = propertyRules;
     const runOn = config.runOn || 'both';
     const shouldRunOnClient = runOn === 'client' || runOn === 'both';
     const shouldRunOnServer = runOn === 'server' || runOn === 'both';
-
-    const requestId = bumpRequestId(component, propertyName);
-
     let isValid = true;
 
     if (!component.isServer && shouldRunOnClient) {
@@ -559,7 +571,7 @@ export async function validateProperty(
             try {
                 const asyncResult = await validateValueAsync(value, validationRules, component);
                 if (getLatestRequestId(component, propertyName) !== requestId) {
-                    return isValid;
+                    return latestValidation(component, propertyName);
                 }
                 isValid = asyncResult.valid;
                 if (!asyncResult.valid) {
@@ -567,7 +579,7 @@ export async function validateProperty(
                 }
             } catch (e) {
                 if (getLatestRequestId(component, propertyName) !== requestId) {
-                    return isValid;
+                    return latestValidation(component, propertyName);
                 }
                 isValid = false;
                 setValidationError(component, propertyName, 'Validation failed');
@@ -578,7 +590,7 @@ export async function validateProperty(
     if (component.isServer && shouldRunOnServer) {
         const result = await validateValueAsync(value, validationRules, component);
         if (getLatestRequestId(component, propertyName) !== requestId) {
-            return isValid;
+            return latestValidation(component, propertyName);
         }
         isValid = isValid && result.valid;
         if (!result.valid) {

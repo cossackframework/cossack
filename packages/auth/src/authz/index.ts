@@ -39,6 +39,11 @@ function defaultOnUnauthorized(c: Context, reason: UnauthorizedReason): Response
     return c.json({ error: 'Forbidden' }, 403);
 }
 
+/** An empty list is a mistake that would let every signed-in user in. */
+function requireNames(guard: string, names: readonly string[]): void {
+    if (names.length === 0) throw new TypeError(`${guard}() needs at least one name. Use requireUser for any signed-in user.`);
+}
+
 export function createAuthorizer<User>(options: AuthorizerOptions<User>): AuthorizerKit {
     const onUnauthorized = options.onUnauthorized ?? defaultOnUnauthorized;
 
@@ -53,14 +58,11 @@ export function createAuthorizer<User>(options: AuthorizerOptions<User>): Author
     };
 
     const requireRole =
-        (...roles: string[]): MiddlewareHandler =>
-        async (c, next) => {
+        (...roles: string[]): MiddlewareHandler => {
+        requireNames('requireRole', roles);
+        return async (c, next) => {
             const user = await getUser(c);
             if (!user) return onUnauthorized(c, 'unauthenticated');
-            if (roles.length === 0) {
-                await next();
-                return;
-            }
             if (!options.hasRole) {
                 return onUnauthorized(c, 'forbidden');
             }
@@ -72,16 +74,14 @@ export function createAuthorizer<User>(options: AuthorizerOptions<User>): Author
             }
             return onUnauthorized(c, 'forbidden');
         };
+        };
 
     const requireAllRoles =
-        (...roles: string[]): MiddlewareHandler =>
-        async (c, next) => {
+        (...roles: string[]): MiddlewareHandler => {
+        requireNames('requireAllRoles', roles);
+        return async (c, next) => {
             const user = await getUser(c);
             if (!user) return onUnauthorized(c, 'unauthenticated');
-            if (roles.length === 0) {
-                await next();
-                return;
-            }
             if (!options.hasRole) {
                 return onUnauthorized(c, 'forbidden');
             }
@@ -91,6 +91,7 @@ export function createAuthorizer<User>(options: AuthorizerOptions<User>): Author
                 }
             }
             await next();
+        };
         };
 
     const requirePermission =
@@ -108,14 +109,11 @@ export function createAuthorizer<User>(options: AuthorizerOptions<User>): Author
         };
 
     const requireAllPermissions =
-        (...permissions: string[]): MiddlewareHandler =>
-        async (c, next) => {
+        (...permissions: string[]): MiddlewareHandler => {
+        requireNames('requireAllPermissions', permissions);
+        return async (c, next) => {
             const user = await getUser(c);
             if (!user) return onUnauthorized(c, 'unauthenticated');
-            if (permissions.length === 0) {
-                await next();
-                return;
-            }
             if (!options.hasPermission) {
                 return onUnauthorized(c, 'forbidden');
             }
@@ -125,6 +123,7 @@ export function createAuthorizer<User>(options: AuthorizerOptions<User>): Author
                 }
             }
             await next();
+        };
         };
 
     const ensureSync = (

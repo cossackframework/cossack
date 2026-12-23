@@ -249,6 +249,7 @@ describe('essentials helpers', () => {
         expect(customCssProblem('@im\\port "x.css";')).toBe('Additional CSS cannot use @import.');
         expect(customCssProblem('.a { background: image-set("https://evil.example/x" 1x) }')).toBe('Additional CSS cannot load images.');
         expect(customCssProblem('.a::before { content: "\\2014" } /* a comment */')).toBeUndefined();
+        expect(customCssProblem('.a { content: "/*"; background: u\\72l(https://evil.example/x); content: "*/" }')).toBe('Additional CSS cannot use url().');
         const doc = normalizeRichText({ type: 'doc', content: [{ type: 'cmsBlock', attrs: { _id: 'q', type: 'core/quote', data: { text: 'q' }, style: { background: 'brand' } } }] });
         expect(richTextBlocks(doc)[0]).toMatchObject({ _id: 'q', style: { background: 'brand' } });
         expect(() => normalizeRichText({ type: 'doc', content: [{ type: 'cmsBlock', attrs: { _id: 'q', type: 'core/quote', data: { text: 'q' }, style: { background: 'Bad' } } }] })).toThrow();

@@ -34,6 +34,17 @@ export function meta(
   };
 }
 
+/** True for `WITH … INSERT`, `UPDATE` or `DELETE`, which reads no rows without `RETURNING`. */
+export function withWrites(text: string): boolean {
+  return /^\s*WITH\b/i.test(text) &&
+    /\b(?:INSERT|REPLACE\s+INTO|UPDATE|DELETE)\b/i.test(text.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`|--[^\n]*|\/\*[\s\S]*?\*\//g, " "));
+}
+
+/** Keeps the error of the transaction when the rollback fails too, such as on a lost connection. */
+export async function rollback(run: () => unknown): Promise<boolean> {
+  try { await run(); return true; } catch { return false; }
+}
+
 /** MySQL cannot prepare SAVEPOINT statements, so they use `query()`. */
 export function isMySQLSavepointControl(query: { readonly text: string; readonly parameters: readonly unknown[] }): boolean {
   return query.parameters.length === 0 &&

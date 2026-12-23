@@ -53,13 +53,22 @@ export function fileType(name: string, declared: string): string {
 }
 
 /** Pattern-based, so it can miss script. The media route's CSP is the main protection. */
+const BLOCKED = '(?:[\\w.-]+:)?(?:script|foreignObject|iframe|embed|object|set|animate|animateTransform|animateMotion|handler|listener)\\b';
+const BLOCKED_ELEMENT = new RegExp(`<(${BLOCKED})[^>]*>[\\s\\S]*?</\\1\\s*>`, 'gi');
+const BLOCKED_TAG = new RegExp(`</?${BLOCKED}[^>]*>`, 'gi');
+
 export function sanitizeSvg(text: string): string | null {
     if (!/^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(text)) return null;
     let clean = text.replace(/<!DOCTYPE[^>]*(?:\[[\s\S]*?\])?[^>]*>/gi, '');
-    clean = clean.replace(/<(script|foreignObject|iframe|embed|object|set|animate|animateTransform|animateMotion|handler|listener)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '').replace(/<(script|foreignObject|iframe|embed|object|set|animate|animateTransform|animateMotion|handler|listener)\b[^>]*\/?>/gi, '');
+    clean = clean.replace(/<\?(?!xml\s)[\s\S]*?\?>/gi, '');
+    // Removing one element can join the two halves of another.
+    for (let before = ''; before !== clean;) {
+        before = clean;
+        clean = clean.replace(BLOCKED_ELEMENT, '').replace(BLOCKED_TAG, '');
+    }
     clean = clean.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-    clean = clean.replace(/\s+(href|xlink:href|src|action|formaction|data)\s*=\s*("|')\s*(?:javascript|data|vbscript)\s*:[^"']*\2/gi, '');
-    clean = clean.replace(/\s+(href|xlink:href)\s*=\s*("|')(?!#)[^"']*\2/gi, '');
+    clean = clean.replace(/\s+((?:[\w.-]+:)?href|src|action|formaction|data)\s*=\s*("|')\s*(?:javascript|data|vbscript)\s*:[^"']*\2/gi, '');
+    clean = clean.replace(/\s+((?:[\w.-]+:)?href)\s*=\s*("|')(?!#)[^"']*\2/gi, '');
     clean = clean.replace(/url\(\s*(?:"|')?\s*(?!#)[^)]*\)/gi, 'none');
     return clean;
 }
