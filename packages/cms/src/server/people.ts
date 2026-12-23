@@ -1,43 +1,28 @@
-// The people port: what the CMS needs from whoever keeps accounts, roles and sign-in.
-//
-// The CMS does not keep accounts itself. The application fills this port from the dashboard
-// package's services (`specs/cms-on-dashboard.md`), and the CMS keeps only what is its own
-// about a user, beside the port's record and under the same ID: the author slug and the
-// values of the field groups attached to users.
 import { CmsError } from '../errors';
 
-/** A role as the port gives it. `id` is what settings, rules and permissions name: `admin`, `editor`. */
 export interface PersonRole {
     readonly id: string;
-    /** The name people read, such as "Editor". */
     readonly name: string;
     readonly permissions: readonly string[];
 }
 
-/** A user of this site, as the port gives them. */
 export interface Person {
     readonly id: string;
     readonly email: string;
     readonly name: string;
     readonly avatar: string | null;
     readonly status: 'active' | 'disabled';
-    /** The roles the user holds on this site, in ID order. */
     readonly roles: readonly PersonRole[];
-    /** A network administrator: every permission on every site, whatever roles the site gave. */
+    /** Has every permission on every site. */
     readonly networkAdmin: boolean;
-    /** `site`: an account of this site only. `network`: an account every site of the network shares. */
     readonly account: 'site' | 'network';
     readonly createdAt: number;
-    /** When the user last started a session on this site, or null when never. */
     readonly lastSignInAt: number | null;
 }
 
 export interface PeopleListOptions {
-    /** Part of a name or an email. */
     readonly search?: string;
-    /** Only holders of this role. */
     readonly role?: string;
-    /** Default 50, at most 200. */
     readonly limit?: number;
     readonly offset?: number;
 }
@@ -45,65 +30,35 @@ export interface PeopleListOptions {
 export interface PersonInput {
     readonly email: string;
     readonly name: string;
-    /** Without one the account cannot sign in with a password until it sets one. */
     readonly password?: string;
     readonly roles?: readonly string[];
     readonly id?: string;
 }
 
-/**
- * Accounts, members and roles of one site. Every method is about this site: `list` gives its
- * members, `roles` its roles. A user who is not a member of the site is not found.
- */
 export interface PeoplePort {
-    /** The users with these IDs. Unknown IDs are left out. At most 200 a call. */
+    /** At most 200 IDs. Unknown IDs are left out. */
     getMany(ids: readonly string[]): Promise<Map<string, Person>>;
     findByEmail(email: string): Promise<Person | null>;
-    /** By name, then ID. */
     list(options?: PeopleListOptions): Promise<{ readonly users: readonly Person[]; readonly total: number }>;
     count(): Promise<number>;
     roles(): Promise<readonly PersonRole[]>;
     role(id: string): Promise<PersonRole | null>;
-    /** Make the role, or give an existing one these permissions: the CMS's and plugins' default roles. */
     defineRole(role: PersonRole): Promise<PersonRole>;
-    /** Throws `CMS_CONFLICT` when the email is taken and `CMS_VALIDATION` for an unknown role. */
     create(input: PersonInput): Promise<Person>;
-    /** False when there is no such user. */
     update(id: string, patch: { readonly name?: string; readonly email?: string; readonly avatar?: string | null }): Promise<boolean>;
     setRoles(id: string, roles: readonly string[]): Promise<void>;
-    /** False when there is no such user. */
     delete(id: string): Promise<boolean>;
-    /**
-     * The IDs of the users here whose picture's address starts with this, 50 at most: the media
-     * library asks who uses a file as a profile picture. Without it, pictures are not counted.
-     */
     withAvatar?(prefix: string): Promise<readonly string[]>;
-    /**
-     * Make an account that the whole network shares a member of this site, with these roles, when
-     * the application has such accounts. Null when there is no such account.
-     */
+    /** Returns null when there is no such network account. */
     join?(accountId: string, roles: readonly string[]): Promise<Person | null>;
-    /**
-     * How many accounts are this site's own: on a site of a network the ones that exist there
-     * only, elsewhere every account. An import needs none. Default: `count()`.
-     */
     ownCount?(): Promise<number>;
-    /**
-     * After a site's export was imported into this site's tables: make its users people of
-     * this site. Each becomes a member whose account the network already has, or an account
-     * of this site without a password (it sets one with Forgot password). Answers how many of each.
-     */
     adopt?(): Promise<{ readonly network: number; readonly site: number; readonly pending: number }>;
 }
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}$/;
 const ROLE_ID = /^[a-z][a-z0-9_-]{0,63}$/;
 
-/**
- * A people port that keeps everything in memory: for tests, and for trying the CMS without
- * an application around it. It follows the rules an application's port must follow.
- */
-export function memoryPeople(options: { now?: () => number; /** The accounts a network shares, for a site of it: `join` makes one a member here. */ network?: PeoplePort } = {}): PeoplePort & { /** Mark a user as a network administrator, or as disabled. */ set(id: string, patch: { networkAdmin?: boolean; status?: 'active' | 'disabled'; lastSignInAt?: number | null }): void } {
+export function memoryPeople(options: { now?: () => number; network?: PeoplePort } = {}): PeoplePort & { set(id: string, patch: { networkAdmin?: boolean; status?: 'active' | 'disabled'; lastSignInAt?: number | null }): void } {
     const now = options.now ?? Date.now;
     const users = new Map<string, Omit<Person, 'roles'> & { roles: string[] }>();
     const roles = new Map<string, PersonRole>();
@@ -190,7 +145,6 @@ export function memoryPeople(options: { now?: () => number; /** The accounts a n
     };
 }
 
-/** The permission patterns a person holds: every role's, or everything for a network administrator. */
 export function personPermissions(person: Pick<Person, 'roles' | 'networkAdmin'>): string[] {
     if (person.networkAdmin) return ['*'];
     return [...new Set(person.roles.flatMap(role => role.permissions))].sort();

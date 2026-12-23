@@ -15,7 +15,6 @@ source.pages['/src/pages/missing/index.ts'] = { NamedHelper };
 source.layouts['/src/pages/(app)/layout.ts'] = { AHelper: NamedHelper, default: GeneratedLayout };
 
 it('resolves generated page and layout socket targets through the compiler registry', async () => {
-    // Registry lookup requires neither a platform constructor nor storage I/O.
     const object = Object.create(AppDurableObject.prototype) as AppDurableObject;
     expect([...await object.getComponentRegistry()]).toEqual([
         ['/src/pages/(app)/rooms/[id]/index.ts', GeneratedPage],

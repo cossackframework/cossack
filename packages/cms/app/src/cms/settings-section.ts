@@ -2,12 +2,6 @@ import { Client, Component, Cossack } from '@cossackframework/core';
 import { html, type TemplateResult } from '@cossackframework/renderer';
 import { settingsSectionId } from './settings-search';
 
-/**
- * One section of the Settings page: its heading and its controls, in the shell the menu scrolls
- * to. Every section renders its controls at once, so the whole catalog is on the page: search
- * matches show without loading anything, and the layout is final when the menu scrolls to a
- * section. `onConnect` tells the page where the section is, for the menu's current item.
- */
 @Component()
 export class SettingsSection extends Cossack {
     declare props: { id: string; heading: TemplateResult; content: () => TemplateResult; onConnect?: (id: string, element: Element | undefined) => void };
@@ -21,8 +15,7 @@ export class SettingsSection extends Cossack {
     }
 
     onCleanup() {
-        // Teardown also runs on the server after rendering. The parent's `onConnect` is a client
-        // method there, which cannot be sent from an HTTP render and would only log a warning.
+        // Cleanup also runs after a server render, where `onConnect` does not exist.
         if (this.isServer) return;
         this.element = undefined;
         this.props.onConnect?.(this.props.id, undefined);

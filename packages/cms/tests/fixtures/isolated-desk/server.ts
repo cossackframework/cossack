@@ -1,4 +1,3 @@
-// An isolated plugin for tests/isolate-worker.test.ts: a filter, an action and a command.
 import { beforeWrite, afterCommit } from '@cossackframework/cms';
 import type { PluginContext } from '@cossackframework/cms/server';
 

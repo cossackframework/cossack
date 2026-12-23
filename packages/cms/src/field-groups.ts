@@ -1,18 +1,7 @@
-/**
- * Field groups: meta boxes built from blocks. A group lays typed fields out with the core
- * layout blocks and attaches to collections, taxonomies, users or menu items; its field
- * blocks compile to field declarations, so storage, the API and themes see fields, never
- * layout. A repeater is a field block whose children are the fields of its rows, nested
- * without limit; a field block with Multiple on holds several values of its kind. Pure
- * functions, shared by the dashboard and the host.
- */
 import { field, fieldProblems, FIELD_NAME, ITEM_LIMITS, ROW_ID, ROW_LIMITS, validateValue, type FieldDeclaration, type FieldKind } from './fields';
 import { FIELD_BLOCK_KINDS, flattenBlocks, validateBlocks, type Block, type BlockDeclaration, type FieldBlockKind } from './blocks';
 import { conditionShows, type FormValue, type FormValues } from './form-builder';
 
-// --- Field blocks -------------------------------------------------------------------------
-
-/** The builder's field types as the picker shows them. */
 export const FIELD_BLOCK_TYPES: readonly { readonly kind: FieldBlockKind; readonly label: string; readonly icon: string; readonly description: string }[] = Object.freeze([
     { kind: 'text', label: 'Single line', icon: 'text-field', description: 'One line of text, such as a subtitle or SKU.' },
     { kind: 'textarea', label: 'Long text', icon: 'text-square', description: 'Plain paragraphs.' },
@@ -38,19 +27,15 @@ const INDEX = field.boolean({ default: false, label: 'Filterable', description: 
 const SEARCH = field.boolean({ default: false, label: 'Searchable' });
 const DEFAULT = field.string({ max: 500, label: 'Default value' });
 const MAX_LENGTH = field.integer({ min: 1, max: 100_000, label: 'Maximum length' });
-/** Several values of the kind: a text with Multiple on is a list of texts, an image a gallery. */
 const MULTIPLE_SETTINGS: { readonly [name: string]: FieldDeclaration } = {
     multiple: field.boolean({ default: false, label: 'Multiple', description: 'Several values, added one at a time.' }),
     minItems: field.integer({ min: 0, max: ITEM_LIMITS.max, label: 'Fewest values' }),
     maxItems: field.integer({ min: 1, max: ITEM_LIMITS.max, label: 'Most values' }),
     addLabel: field.string({ max: 60, label: 'Add button', description: 'The button that adds a value; "Add new" when empty.' }),
 };
-/** Translations of an entry share the field's value instead of translating it. */
 const SHARED = field.boolean({ default: false, label: 'Same in every language', description: 'One value for an entry and its translations: saving one copies it to the others.' });
-/** Field kinds that are one value by nature. */
 const SINGLE_KINDS: ReadonlySet<FieldBlockKind> = new Set<FieldBlockKind>(['boolean', 'blocks', 'repeater']);
 
-/** The fields every field block has, then its own, then the Multiple settings unless the kind is one value by nature. */
 export function fieldBlockFields(own: { readonly [name: string]: FieldDeclaration } = {}, options: { readonly multiple?: boolean } = {}): { [name: string]: FieldDeclaration } {
     return { label: LABEL, name: NAME, description: HELP, required: REQUIRED, width: WIDTH, ...own, ...(options.multiple === false ? {} : MULTIPLE_SETTINGS) };
 }
@@ -61,7 +46,6 @@ const declare = (kind: FieldBlockKind, own: { readonly [name: string]: FieldDecl
 };
 
 
-/** Built-in field blocks, one per builder type. */
 export const FIELD_BLOCKS: readonly BlockDeclaration[] = Object.freeze([
     declare('text', { max: MAX_LENGTH, unique: field.boolean({ default: false, label: 'Unique', description: 'No two entries share a value.' }), index: INDEX, search: SEARCH, defaultValue: DEFAULT, shared: SHARED }),
     declare('textarea', { max: MAX_LENGTH, search: SEARCH }),
@@ -82,10 +66,8 @@ export const FIELD_BLOCKS: readonly BlockDeclaration[] = Object.freeze([
     }, { children: {} }),
 ]);
 
-/** Kinds a row field can have an index on: scalar values an array index can hold. */
 const INDEXABLE_ROW_KINDS = new Set<FieldKind>(['string', 'enum', 'integer', 'number', 'boolean', 'datetime', 'reference']);
 
-/** The declaration one field block describes. Its repeater children are the rows' fields. */
 export function fieldBlockDeclaration(block: Block, types: ReadonlyMap<string, BlockDeclaration>): FieldDeclaration | null {
     const kind = types.get(block.type)?.field?.kind;
     if (!kind) return null;
@@ -95,7 +77,7 @@ export function fieldBlockDeclaration(block: Block, types: ReadonlyMap<string, B
     const flag = (key: string) => data[key] === true;
     const required = flag('required');
     const multiple = flag('multiple') && !SINGLE_KINDS.has(kind);
-    // A unique text, or a searched list of texts, is always translated.
+    // Unique texts and searched lists stay translated, whatever the shared setting says.
     const shared = flag('shared') && !['textarea', 'markdown', 'blocks', 'repeater'].includes(kind) && !(kind === 'text' && (flag('unique') && !multiple || multiple && flag('search')));
     const common: Partial<FieldDeclaration> = {
         label: text('label') || text('name'),
@@ -114,11 +96,9 @@ export function fieldBlockDeclaration(block: Block, types: ReadonlyMap<string, B
     const bounds = { ...(max !== undefined ? { max } : {}), ...(min !== undefined ? { min } : {}) };
     const index = flag('index') ? { index: true } : {};
     const search = flag('search') ? { search: true } : {};
-    // A multiple field's default is one value per line; an empty line is no value.
     const defaultText = text('defaultValue');
     const defaults = multiple ? defaultText.split('\n').map(line => line.trim()).filter(Boolean) : defaultText ? [defaultText] : [];
     const fallback = <T extends string | number>(values: readonly T[]): { default?: T | readonly T[] } => !values.length ? {} : multiple ? { default: values } : { default: values[0]! };
-    // A single optional value may be null; a multiple one is an empty list.
     const optional = multiple ? {} : { nullable: !required };
     switch (kind) {
         case 'text': return field.string({ ...common, ...(max !== undefined ? { max } : {}), ...(flag('unique') && !multiple ? { unique: true } : index), ...search, ...fallback(defaults) });
@@ -143,10 +123,6 @@ export function fieldBlockDeclaration(block: Block, types: ReadonlyMap<string, B
     }
 }
 
-/**
- * The fields a group's blocks declare, in document order: field blocks become declarations,
- * layout blocks contribute what they hold, and a repeater's children are its rows' fields.
- */
 export function fieldGroupDeclarations(blocks: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>): { [name: string]: FieldDeclaration } {
     const fields: { [name: string]: FieldDeclaration } = {};
     const visit = (list: readonly Block[]) => {
@@ -163,12 +139,10 @@ export function fieldGroupDeclarations(blocks: readonly Block[], types: Readonly
     return fields;
 }
 
-/** The field blocks of a group at any depth, repeater children included. */
 export function flattenGroupFields(blocks: readonly Block[]): Block[] {
     return flattenBlocks(blocks).filter(block => block.type.startsWith('field/'));
 }
 
-/** The field block kind a declaration is edited as. */
 export function fieldBlockKindOf(declaration: FieldDeclaration): FieldBlockKind {
     switch (declaration.kind) {
         case 'string': return declaration.media ? 'media' : 'text';
@@ -185,7 +159,6 @@ export function fieldBlockKindOf(declaration: FieldDeclaration): FieldBlockKind 
     }
 }
 
-/** The field block that edits a declaration, with its rows' fields as children. */
 export function fieldBlockOf(name: string, declaration: FieldDeclaration, id = name): Block {
     const kind = fieldBlockKindOf(declaration);
     const data: { [key: string]: unknown } = { name, label: declaration.label ?? name };
@@ -211,52 +184,40 @@ export function fieldBlockOf(name: string, declaration: FieldDeclaration, id = n
     return { _id: id, type: `field/${kind}`, data, ...(children ? { children } : {}) };
 }
 
-/** A layout for declared fields: one field block each, in order. */
 export function layoutOf(fields: { readonly [name: string]: FieldDeclaration }, order: readonly string[] = []): Block[] {
     const names = [...order.filter(name => Object.hasOwn(fields, name)), ...Object.keys(fields).filter(name => !order.includes(name))];
     return names.map(name => fieldBlockOf(name, fields[name]!));
 }
 
-// --- Groups -------------------------------------------------------------------------------
-
-/** Where a field group shows. `order` places the box among the target's groups; the group's own `order` is the fallback. */
 export type FieldGroupTarget = { readonly kind: 'collection' | 'taxonomy'; readonly name: string; readonly order?: number } | { readonly kind: 'users' | 'menus'; readonly order?: number };
 
 export interface FieldGroup {
-    /** 1-40 letters, digits, `_` or `-`. */
     readonly id: string;
     readonly title: string;
     readonly description?: string;
-    /** Where the box shows in an entry editor. Terms, users and menu items have one column. */
     readonly placement?: 'main' | 'sidebar';
-    /** Boxes of one target in ascending order, for targets without their own `order`. */
     readonly order?: number;
     readonly targets: readonly FieldGroupTarget[];
     readonly blocks: readonly Block[];
-    /** The plugin whose manifest ships the group: seeded when the plugin is granted, read-only in the dashboard. */
     readonly plugin?: string;
 }
 
 export const FIELD_GROUP_ID = /^[A-Za-z0-9_-]{1,40}$/;
 export const FIELD_GROUP_LIMITS = Object.freeze({ title: 120, description: 500, targets: 50 });
 
-/** Whether two targets are the same place; their order does not count. */
 export function sameTarget(a: FieldGroupTarget, b: FieldGroupTarget): boolean {
     return a.kind === b.kind && ('name' in a ? a.name : '') === ('name' in b ? b.name : '');
 }
 
-/** A group's place among a target's boxes: the target's order, or the group's. */
 export function targetOrder(group: FieldGroup, target: FieldGroupTarget): number {
     return group.targets.find(entry => sameTarget(entry, target))?.order ?? group.order ?? 0;
 }
 
-/** The groups attached to a target, in their order there, then by the group's order and ID. */
 export function groupsForTarget(groups: readonly FieldGroup[], target: FieldGroupTarget): FieldGroup[] {
     return groups.filter(group => group.targets.some(entry => sameTarget(entry, target)))
         .sort((a, b) => targetOrder(a, target) - targetOrder(b, target) || (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
 }
 
-/** The group with the target attached at `order` (in its place when already there), or without it. */
 export function withTarget(group: FieldGroup, target: FieldGroupTarget, attached: boolean, order?: number): FieldGroup {
     const { order: _order, ...place } = target;
     const next = { ...place, ...(order !== undefined ? { order } : {}) };
@@ -265,11 +226,6 @@ export function withTarget(group: FieldGroup, target: FieldGroupTarget, attached
     return { ...group, targets: index === -1 ? [...group.targets, next] : group.targets.map((entry, at) => at === index ? next : entry) };
 }
 
-/**
- * Problems in a group, with its blocks checked as a field group: empty when valid. `scope`
- * names the target's own fields, which the group's cannot take and conditions may test.
- * Returns the checked blocks too, with names filled in from labels.
- */
 export function fieldGroupProblems(group: FieldGroup, types: ReadonlyMap<string, BlockDeclaration>, scope: readonly string[] = []): { problems: string[]; blocks: Block[]; fields: { [name: string]: FieldDeclaration } } {
     const problems: string[] = [];
     if (typeof group?.id !== 'string' || !FIELD_GROUP_ID.test(group.id)) problems.push('The ID must be 1-40 letters, digits, underscores or hyphens.');
@@ -295,7 +251,6 @@ export function fieldGroupProblems(group: FieldGroup, types: ReadonlyMap<string,
     return { problems, blocks: checked.blocks, fields };
 }
 
-/** A row field with an index must hold a scalar an array index can hold. */
 function rowIndexProblems(name: string, declaration: FieldDeclaration): string[] {
     if (declaration.kind !== 'rows') return [];
     return Object.entries(declaration.fields ?? {}).flatMap(([sub, nested]) => [
@@ -304,12 +259,8 @@ function rowIndexProblems(name: string, declaration: FieldDeclaration): string[]
     ]);
 }
 
-// --- Rows ---------------------------------------------------------------------------------
-
-/** A row of a rows field, as stored. */
 export type Row = { readonly _id?: string; readonly [field: string]: unknown };
 
-/** Rows with an `_id` on each, from `next` when missing; nested rows too. */
 export function withRowIds(declaration: FieldDeclaration, value: unknown, next: () => string): unknown {
     if (declaration.kind !== 'rows' || !Array.isArray(value)) return value;
     const taken = new Set(value.map(row => (row as Row)?._id).filter((id): id is string => typeof id === 'string'));
@@ -324,7 +275,6 @@ export function withRowIds(declaration: FieldDeclaration, value: unknown, next: 
     });
 }
 
-/** Paths of the indexed or unique row fields at any depth, as field names from the top-level rows field. */
 export function indexedRowPaths(fields: { readonly [name: string]: FieldDeclaration }): string[][] {
     const paths: string[][] = [];
     const visit = (declaration: FieldDeclaration, path: readonly string[]) => {
@@ -339,7 +289,6 @@ export function indexedRowPaths(fields: { readonly [name: string]: FieldDeclarat
     return paths;
 }
 
-/** The indexed or unique row field a path such as `['team', 'links', 'kind']` names, or null. */
 export function indexedRowField(fields: { readonly [name: string]: FieldDeclaration }, path: readonly string[]): FieldDeclaration | null {
     let declaration = fields[path[0]!];
     for (const name of path.slice(1)) {
@@ -349,17 +298,15 @@ export function indexedRowField(fields: { readonly [name: string]: FieldDeclarat
     return path.length > 1 && declaration && (declaration.index || declaration.unique) && INDEXABLE_ROW_KINDS.has(declaration.kind) && !declaration.multiple ? declaration : null;
 }
 
-/** The RomeDB array index path of a row field: `team.links.kind` steps into each row as `team.*.links.*.kind`. */
+/** RomeDB steps into arrays with `*`, as in `team.*.links.*.kind`. */
 export function rowIndexPath(path: readonly string[]): string {
     return path.join('.*.');
 }
 
-/** Whether a rows field has a searchable field at any depth, so its text is kept beside the document. */
 export function rowsSearchable(declaration: FieldDeclaration): boolean {
     return declaration.kind === 'rows' && Object.values(declaration.fields ?? {}).some(nested => nested.search === true || rowsSearchable(nested));
 }
 
-/** The text of a rows value's searchable fields, at any depth. */
 export function rowsPlain(declaration: FieldDeclaration, value: unknown): string {
     if (declaration.kind !== 'rows' || !Array.isArray(value)) return '';
     const parts: string[] = [];
@@ -375,7 +322,6 @@ export function rowsPlain(declaration: FieldDeclaration, value: unknown): string
     return parts.filter(Boolean).join('\n');
 }
 
-/** Whether a rows value repeats a value of a unique row field, at any depth. The first repeated path. */
 export function rowUniqueProblem(name: string, declaration: FieldDeclaration, value: unknown): string | undefined {
     if (declaration.kind !== 'rows') return undefined;
     for (const [sub, nested] of Object.entries(declaration.fields ?? {})) {
@@ -390,11 +336,6 @@ export function rowUniqueProblem(name: string, declaration: FieldDeclaration, va
     return undefined;
 }
 
-/**
- * Problems in a target's meta values (terms, users, menu items) against its groups' fields:
- * unknown names, invalid values, missing required fields. The values come back with row IDs.
- */
-/** A key of meta the host keeps beside the fields, such as a user's recent blocks. */
 export const SYSTEM_META = /^_[a-z][a-z0-9_]{0,39}$/;
 
 export function metaProblems(fields: { readonly [name: string]: FieldDeclaration }, value: unknown, next: () => string): { errors: { [name: string]: string }; values: { [name: string]: unknown } } {
@@ -403,9 +344,9 @@ export function metaProblems(fields: { readonly [name: string]: FieldDeclaration
     if (value === undefined || value === null) return { errors, values };
     if (typeof value !== 'object' || Array.isArray(value)) return { errors: { meta: 'must be an object of fields.' }, values };
     for (const [name, entry] of Object.entries(value as { [name: string]: unknown })) {
-        // `_` keys are the host's own, such as `_recent_blocks`: field names cannot start with `_`, so they are kept as they are.
+        // Keys that start with `_` belong to the host. Field names cannot start with `_`.
         if (SYSTEM_META.test(name)) { if (entry !== undefined && entry !== null) values[name] = entry; continue; }
-        // Own keys only: `constructor` or `__proto__` must not find Object's members.
+        // Names such as `constructor` must not find members of Object.
         const declaration = Object.hasOwn(fields, name) ? fields[name] : undefined;
         if (!declaration) { errors[name] = 'is not a field here.'; continue; }
         if (entry === undefined || entry === null || entry === '') continue;
@@ -419,9 +360,6 @@ export function metaProblems(fields: { readonly [name: string]: FieldDeclaration
     return { errors, values };
 }
 
-// --- Conditions ---------------------------------------------------------------------------
-
-/** Entry values as conditions read them: text, numbers, yes or no and lists of text; the rest does not count. */
 export function conditionValues(values: { readonly [name: string]: unknown }): FormValues {
     const result: { [name: string]: FormValue } = {};
     for (const [name, value] of Object.entries(values)) {
@@ -431,17 +369,11 @@ export function conditionValues(values: { readonly [name: string]: unknown }): F
     return result;
 }
 
-/** A hidden field's key: the block's ID at the top, `<repeater>=<row id>/…/<block id>` in a row. */
 export function hiddenKey(rowPath: readonly { name: string; id: string }[], blockId: string): string {
     return [...rowPath.map(row => `${row.name}=${row.id}`), blockId].join('/');
 }
 
-/**
- * Which blocks of a group its conditions hide for these values, as `hiddenKey`s, and the
- * values with hidden fields cleared, rows included. A field in a row sees the row's values
- * over the rows above it over the top level; hidden fields count as empty, so conditions
- * that depend on them follow. Settles in a few rounds; a cycle stops at the last.
- */
+/** Hidden fields count as empty. This can hide more fields, so it runs in rounds. */
 export function fieldVisibility(blocks: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>, values: { readonly [name: string]: unknown }, scope: FormValues = {}): { hidden: ReadonlySet<string>; values: { [name: string]: unknown } } {
     const fieldCount = flattenBlocks(blocks).filter(block => types.get(block.type)?.field).length;
     let current: { [name: string]: unknown } = { ...values };
@@ -474,7 +406,6 @@ export function fieldVisibility(blocks: readonly Block[], types: ReadonlyMap<str
     return { hidden, values: current };
 }
 
-/** The values without the fields `hidden` names, rows included. */
 export function clearHidden(blocks: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>, values: { readonly [name: string]: unknown }, hidden: ReadonlySet<string>): { [name: string]: unknown } {
     const clear = (list: readonly Block[], own: { [name: string]: unknown }, rowPath: readonly { name: string; id: string }[]) => {
         for (const block of list) {

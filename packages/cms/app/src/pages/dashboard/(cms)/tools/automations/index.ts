@@ -9,17 +9,9 @@ import { linkButton, notice, pageHeader, shortDate } from '#app/cms/ui';
 interface Form { id: string; name: string; event: AutomationEvent; collection: string; form: string; to: string; subject: string; text: string; active: boolean }
 const EMPTY: Form = { id: '', name: '', event: 'entry.published', collection: '', form: '', to: '', subject: '{{ $.title }} was published', text: '{{ $.title }}\n{{ $.url }}', active: true };
 
-/**
- * Tools → Automations: when something happens on the site (an entry is published, a form is
- * submitted, a payment completes), send an email. Templates take the event's variables as
- * {{ $.title }}, {{ $.url }}, {{ $.collection }}, {{ $.values.email }}, {{ $.customerEmail }}. Runs ride
- * the outbox, so a failing action is retried and its last error is shown here. Posting the
- * same events to a URL is Tools → Webhooks.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSettings)] })
 export default class AutomationsPage extends Cossack {
     @State() items: Automation[] = [];
-    /** Automations that run as nobody: saved before they had an author, or imported with one who is not on this site. */
     @State() ownerless: string[] = [];
     @State() collections: { name: string; label: string }[] = [];
     @State() forms: { slug: string; title: string }[] = [];
@@ -42,7 +34,6 @@ export default class AutomationsPage extends Cossack {
     async load(id: string) {
         const cms = this.c.get('cms');
         this.items = await cms.automations.list();
-        // Each runs as its author; one with no author who can still act is skipped until someone switches it on again.
         const authors = [...new Set(this.items.map(item => item.author).filter((author): author is string => Boolean(author) && !author!.startsWith('system:')))];
         const acting = new Set((await Promise.all(authors.map(async author => (await cms.users.principal(author).catch(() => null)) ? author : null))).filter(Boolean));
         this.ownerless = this.items.filter(item => !item.author || (!item.author.startsWith('system:') && !acting.has(item.author))).map(item => item.id);

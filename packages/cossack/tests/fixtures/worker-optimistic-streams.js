@@ -165,7 +165,7 @@ export async function checkWorkerOptimisticStreams(server,serverUrl,cookie) {
       const page=await context.newPage(),errors=[],requests=[],socketRequests=[];
       page.on('pageerror',error=>errors.push(error.message));
       page.on('websocket',socket=>socket.on('framesent',event=>{
-        try {socketRequests.push(JSON.parse(String(event.payload)));} catch { /* Non-RPC frame. */ }
+        try {socketRequests.push(JSON.parse(String(event.payload)));} catch { }
       }));
       page.on('request',request=>{if(new URL(request.url()).pathname==='/crpc')requests.push(request.postDataJSON());});
       await page.goto(origin+'/resource-check/optimistic-streams/'+transport);
@@ -178,8 +178,6 @@ export async function checkWorkerOptimisticStreams(server,serverUrl,cookie) {
         if(['malformed','truncated','after-terminal'].includes(failure)) {
           await page.route('**/crpc**',async route=>{
             if(route.request().postDataJSON().payload?.[0]?.scope!==scope)return route.continue();
-            // Consume a real, bounded two-frame response after the actual write
-            // commits, then damage the delivery. Business dispatch is unchanged.
             const reply=await route.fetch({maxRedirects:0,maxRetries:0});expect(reply.status()).toBe(200);
             const bytes=await reply.body();expect(bytes.length).toBeLessThan(16384);
             const frames=bytes.toString('utf8').trim().split('\n').map(line=>JSON.parse(line));
@@ -229,15 +227,12 @@ export async function checkWorkerOptimisticStreams(server,serverUrl,cookie) {
         expect(await audit(scope)).toMatchObject({count:1,mutations:1});expect(errors).toEqual([]);
         await page.unroute('**/crpc**');
       }
-      // Cloudflare removes an idle object from memory after ten seconds and keeps its sockets.
-      // The next call wakes it on the same connection.
       if(transport==='durable-object')await page.waitForTimeout(12000);
       for (const useService of [false,true]) {
         const scope=transport+':'+(useService?'service':'component')+':paused-deadline';
         const first=await page.evaluate(async({scope,useService})=>{
           const host=window.__optimisticStreams;
-          // The deadline also covers the writes before the first yield, and a busy disk can make them
-          // slow. So hold this call's deadline timer, and let the test fire it after the yield.
+          // Hold the deadline timer, because a busy disk can delay the first yield.
           const setTimer=window.setTimeout; window.__expireCall=undefined;
           window.setTimeout=(run,delay,...args)=>{if(delay===31000)window.__expireCall=run; return setTimer(run,delay,...args);};
           let call;
@@ -266,7 +261,6 @@ export async function checkWorkerOptimisticStreams(server,serverUrl,cookie) {
       }
       if(transport==='sse') {
         await page.goto(origin+'/resource-check/optimistic-streams/example');
-        // Input and clicks before hydration would be lost.
         await browserExpect.poll(() => page.evaluate(() => window.__cossackReady)).toBe(true);
         await browserExpect(page.locator('#optimistic-example-read')).toHaveText('0');
         await page.locator('input[name="draft"]').fill('keep example draft');

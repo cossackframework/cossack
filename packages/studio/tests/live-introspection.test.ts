@@ -1,18 +1,5 @@
-// Studio introspection against real PostgreSQL and MySQL servers.
-//
-// Runs only when COSSACK_TEST_POSTGRES_URL and/or COSSACK_TEST_MYSQL_URL are
-// set (docs/testing.md), and skips otherwise. With COSSACK_TEST_REQUIRE_LIVE=1
-// (`pnpm test:databases`) a missing URL fails instead. The tests create and
-// drop their own `sl_*` objects (live-schema-fixture.ts) in the database the
-// URL names.
-//
-// The pinned results in __snapshots__/live-introspection.*.json were recorded
-// with the earlier per-table introspection (three or four queries per table)
-// and must not change. The PostgreSQL file was re-recorded once on purpose,
-// when keys and foreign keys moved to pg_catalog, to add the fixture objects
-// that the information_schema queries read wrongly. Re-record them only for
-// an intended change, against the pinned server images in
-// scripts/test-live-databases.mjs.
+// Runs only with COSSACK_TEST_POSTGRES_URL or COSSACK_TEST_MYSQL_URL.
+// Record the snapshots again only for an intended change, with the server images of scripts/test-live-databases.mjs.
 import { createORM } from '@cossackframework/database';
 import { mysql, postgres } from '@cossackframework/database/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -42,7 +29,6 @@ if (process.env.COSSACK_TEST_REQUIRE_LIVE === '1' && (!urls.postgres || !urls.my
   );
 }
 
-/** Record every statement the connection runs from now on. */
 function recordQueries(connection: LocalStudioConnection): string[] {
   const queries: string[] = [];
   const execute = connection.execute.bind(connection);
@@ -92,7 +78,6 @@ for (const dialect of ['postgres', 'mysql'] as const) {
       const studio = new StudioDatabase(connection);
       queries.length = 0;
       const schema = await studio.getSchema();
-      // Version, object list, then columns, indexes and foreign keys of every table.
       expect(queries).toHaveLength(5);
       const objects = fixtureObjects(schema.objects);
       expect(objects.filter((object) => object.kind === 'table')).toHaveLength(fixtureCounts(dialect).tables);
@@ -149,7 +134,6 @@ for (const dialect of ['postgres', 'mysql'] as const) {
         onUpdate: 'NO ACTION',
         onDelete: 'CASCADE',
       }]);
-      // Foreign key order, not table column order.
       expect(foreignKeys('sl_dup_right')).toEqual([{
         name: 'sl_dup_fk',
         referencedTable: 'sl_warehouses',
@@ -167,10 +151,8 @@ for (const dialect of ['postgres', 'mysql'] as const) {
         onUpdate: 'NO ACTION',
         onDelete: 'NO ACTION',
       }]);
-      // One foreign key, not one more per partition of sl_part.
       expect(foreignKeys('sl_part_refs')?.map((foreignKey) => [foreignKey.name, foreignKey.referencedTable]))
         .toEqual([['sl_part_refs_part_fk', 'sl_part']]);
-      // The referenced column has a unique index but no unique constraint.
       expect(foreignKeys('sl_badges')?.map((foreignKey) => [foreignKey.name, foreignKey.referencedTable]))
         .toEqual([['sl_badges_employee_fk', 'sl_employees']]);
     }, 60_000);
@@ -200,7 +182,6 @@ for (const dialect of ['postgres', 'mysql'] as const) {
           orm: createORM({ adapter: await postgres(readerUrl.href), entities: [] }),
           info: { provider: 'postgres', label: 'live postgres reader' },
         });
-        // information_schema hides every constraint from this role.
         const visible = await reader.execute(
           `SELECT COUNT(*) AS count FROM information_schema.table_constraints WHERE table_name LIKE 'sl\\_%'`,
         );
@@ -225,7 +206,6 @@ for (const dialect of ['postgres', 'mysql'] as const) {
       const objects = fixtureObjects(schema.objects);
       queries.length = 0;
       for (const object of objects) await studio.getDefinition(object.name);
-      // MySQL defers SHOW CREATE to one query per displayed object.
       expect(queries).toHaveLength(dialect === 'mysql' ? objects.length : 0);
       expect(queries.every((sql) => sql.startsWith('SHOW CREATE '))).toBe(true);
 

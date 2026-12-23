@@ -10,11 +10,6 @@ import { actionButton } from '#app/cms/network-view';
 interface Waiting { id: string; topic: string; attempts: number; availableAt: number; plugins: string[] | null }
 interface Dead { id: string; topic: string; attempts: number; at: number; plugins: string[] }
 
-/**
- * Tools → Jobs: the outbox (after-commit events, webhooks' sources, cache purges, plugin jobs)
- * as it stands: what waits, what failed for good and for which plugins, and the plugins'
- * schedules with their next time. Retry or drop a failed event; run the queue now.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSettings)] })
 export default class JobsPage extends Cossack {
     @State() waiting: Waiting[] = [];

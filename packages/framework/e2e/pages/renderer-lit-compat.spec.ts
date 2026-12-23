@@ -18,10 +18,6 @@ test.describe('Renderer Lit compatibility demos', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/renderer/lit-compat');
     await expect(page.locator('[data-renderer-lit-demo]')).toBeVisible();
-    // The demo markup is present from SSR before client hydration finishes.
-    // Wait for Cossack's readiness signal, then yield two animation frames so
-    // the async mount/update and nested component hydration microtasks settle
-    // before any test captures DOM node identity.
     await waitForHydration(page);
     await page.evaluate(() => new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
@@ -100,7 +96,6 @@ test.describe('Renderer Lit compatibility demos', () => {
     await expect(childSibling).toHaveCSS('color', 'rgb(185, 28, 28)');
     await expect(projected).toHaveCSS('color', 'rgb(37, 99, 235)');
 
-    // Two StyledCard instances share one head stylesheet; none sits in the body.
     const styleIds = await headStyleIds(page);
     expect(styleIds.length).toBeGreaterThanOrEqual(4);
     expect(new Set(styleIds).size).toBe(styleIds.length);
@@ -116,7 +111,6 @@ test.describe('Renderer Lit compatibility demos', () => {
     });
     const ssrIds = await headStyleIds(page);
     expect(ssrIds.length).toBeGreaterThanOrEqual(4);
-    // Hydration adopted the server-rendered elements instead of adding copies.
     await page.evaluate(() => {
       for (const style of document.head.querySelectorAll('style[data-cossack-style]')) (style as any).__fromServer = true;
     });
@@ -125,12 +119,10 @@ test.describe('Renderer Lit compatibility demos', () => {
     expect(await page.evaluate(() => [...document.head.querySelectorAll('style[data-cossack-style]')]
       .every((style) => (style as any).__fromServer === true))).toBe(true);
 
-    // The directives page has no styled components: the last teardown removes them.
     await (await sidebarLink(page, '/renderer/directives')).click();
     await expect(page).toHaveURL(/\/renderer\/directives$/);
     await expect(page.locator('head style[data-cossack-style]')).toHaveCount(0);
 
-    // Navigating back inserts each scope once again, without a document load.
     await (await sidebarLink(page, '/renderer/lit-compat')).click();
     await expect(page).toHaveURL(/\/renderer\/lit-compat$/);
     await expect(page.locator('[data-demo-card]')).toHaveCount(2);
@@ -143,11 +135,6 @@ test.describe('Renderer Lit compatibility demos', () => {
 
 test.describe('Renderer Lit compatibility hydration', () => {
   test('hydrates the demo navigation without rewriting the server-rendered active page', async ({ page }) => {
-    // Hydration adopts server output that matches the first client render, so
-    // the navigation must not change at all. The layout used to start its
-    // client path at "/", so hydration marked Home active, rewrote the
-    // disclosure indicators of two groups in both sidebars and, in dev,
-    // logged one cossack.hydration.mismatch per indicator.
     const mismatches: string[] = [];
     page.on('console', (message) => {
       if (message.text().includes('cossack.hydration.mismatch')) mismatches.push(message.text());

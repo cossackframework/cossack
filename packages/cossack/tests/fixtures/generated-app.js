@@ -1,5 +1,3 @@
-// Shared helpers for the generated-runtime-*.test.js integration files: cached
-// generated apps (see linked-app.js), CLI/Vite/tsc runners and a production Node server.
 import { afterAll, expect } from 'vitest';
 import { chromium, expect as browserExpect } from '@playwright/test';
 import fs from 'node:fs/promises';
@@ -11,42 +9,27 @@ import { createLinkedApp, repository } from './linked-app.js';
 import { reapStaleRomeDBServices } from './romedb-reaper.js';
 
 export { repository };
-// Before the first generated app of this process: stop `romedb serve` processes an earlier run
-// left under a removed temp folder (see romedb-reaper.js). Once per worker; a failure to list
-// processes never fails a test.
 let reaped;
 const reapOnce = () => (reaped ??= reapStaleRomeDBServices().catch(() => []));
 export const CMS_EDITOR_PACKAGES = ['@tiptap/core', '@tiptap/pm', '@tiptap/starter-kit', '@tiptap/extension-document', '@tiptap/extension-image', '@tiptap/extension-text-align', '@tiptap/extensions', 'prosemirror-collab'];
 const roots = [];
-/** Removes `parent` in the next cleanupRoots(), for tests that create their own temp app. */
 export function trackRoot(parent) { roots.push(parent); }
-/** Register as `afterEach(cleanupRoots)` in each test file using project(). */
 export async function cleanupRoots() { await Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true }))); }
-// Generated apps are copied from a cached scaffold+linked base (see fixtures/linked-app.js).
-// `owner` collects parents to remove: per test by default, or a describe-level list for shared apps.
 export async function project(adapter, features = [], options = {}, owner = roots) {
   await reapOnce();
   const { parent, root } = await createLinkedApp({ adapter, features, options, prefix: 'cossack-runtime-build-', install: [
     ...(features.includes('dashboard') || features.includes('cms') ? ['@cossackframework/solar-icons'] : []),
-    // The CMS editor's TipTap packages are not repository dependencies.
     ...(features.includes('cms') ? CMS_EDITOR_PACKAGES : []),
   ] });
   owner.push(parent);
   return root;
 }
-// A describe-level generated app built once in beforeAll and shared by several cases.
 export function sharedApps() {
   const parents = [];
   afterAll(async () => { await Promise.all(parents.splice(0).map(root => fs.rm(root, { recursive: true, force: true }))); });
   return (adapter, features = [], options = {}) => project(adapter, features, options, parents);
 }
-/**
- * The application Durable Object of a generated Cloudflare app. Every such app binds
- * `COSSACK_OBJECT` to `AppDurableObject` with a `realtime-v1` migration (co-editing needs it), so
- * a fixture keeps that binding, or points it at a class of its own by renaming the class in the
- * binding and its migration. A second `COSSACK_OBJECT` binding fails wrangler's validation.
- * Returns false for an app without wrangler.jsonc (Node).
- */
+/** Reuse the COSSACK_OBJECT binding. Wrangler refuses a second one. */
 export async function useAppDurableObject(root, className = 'AppDurableObject') {
   const configPath = path.join(root, 'wrangler.jsonc');
   let config;
@@ -74,8 +57,6 @@ export const cossack = (root, args, options = {}) => run(process.execPath, [path
   { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024, ...options });
 export { routeId } from './route-id.js';
 export async function typecheck(root, label) {
-  // Configuration a mounted package serves (auth, cms) is typed by .cossack/config.d.ts, which
-  // `cossack typecheck` writes before tsc.
   await cossack(root, ['config', '--generate']).catch(() => {});
   try { return await run('pnpm', ['exec', 'tsc', '--noEmit'], { cwd: root, timeout: 60000, maxBuffer: 1024 * 1024 }); }
   catch (error) { throw new Error(`${label}: ${error.stdout}\n${error.stderr}`); }
@@ -137,7 +118,6 @@ export async function productionServer(root, environment = {}) {
   return { origin: /RECIPE_ORIGIN=(http:\/\/127\.0\.0\.1:\d+)/.exec(output)[1], close, diagnostics: () => output };
 }
 
-// docs/examples/state-mechanisms.ts as a page, checked in production and development.
 export async function writeStateExample(root) {
   const pageFile = path.join(root, 'src/pages/state-example/index.ts');
   await fs.mkdir(path.dirname(pageFile), { recursive: true });

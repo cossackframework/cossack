@@ -1,43 +1,20 @@
-/**
- * Build-time registry of realtime child components (Node only; used by the
- * Vite plugin).
- *
- * A realtime component is a class decorated with `@Component` from
- * `@cossackframework/core` whose literal options set
- * `transport: 'durable-object'`. Each one gets a stable id, `<file>#<export>`,
- * where `<file>` is its source path from the project root, or `<package>/<path>`
- * for a file that a mounted package serves. The server builds a
- * realtime component only from this registry: a WebSocket upgrade names an id,
- * never a module, and the id must be registered. The SSR/worker environment
- * imports the registry through `virtual:cossack-realtime-components`; the
- * client receives nothing but the id, attached to the class.
- */
+/** Realtime components by id, `<file>#<export>`. A WebSocket request names an id, not a module. */
 import { parseSync } from 'vite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { importSpecifier, mountedPackages, servedFile } from './package-mounts.js';
 
-type AstNode = any; // Oxc nodes, narrowed by their type tags.
+type AstNode = any;
 
 export const REALTIME_COMPONENTS_MODULE_ID = 'virtual:cossack-realtime-components';
-/** Static property that carries a realtime component's registry id in both environments. */
 export const REALTIME_COMPONENT_ID_PROPERTY = '__cossackRealtimeId';
 
 export interface RealtimeComponentFact {
-    /** Stable registry id: `<file>#<export name>`. */
     id: string;
-    /**
-     * Source path from the project root, for example `/src/components/CartBadge.ts`, or
-     * `<package>/<path>` for a mounted package's file.
-     */
     file: string;
-    /** Import specifier of the module, when it is not `file`. */
     source?: string;
-    /** Absolute path of the module, when the scan read it from disk. */
     path?: string;
-    /** Name the module exports the class under (`default` for a default export). */
     exportName: string;
-    /** Local class binding. */
     className: string;
     line: number;
 }
@@ -56,7 +33,6 @@ export interface RealtimeRegistryScan {
 
 const lineAt = (code: string, offset: number) => code.slice(0, offset).split('\n').length;
 
-/** Local names of `Component` imported from core, and namespace imports of core. */
 function componentDecorators(program: AstNode) {
     const names = new Set<string>();
     const namespaces = new Set<string>();
@@ -72,7 +48,6 @@ function componentDecorators(program: AstNode) {
     return { names, namespaces };
 }
 
-/** Exported names per local binding. */
 function exportedNames(program: AstNode) {
     const exports = new Map<string, string[]>();
     const add = (local: string, exported: string) => exports.set(local, [...exports.get(local) ?? [], exported]);
@@ -98,7 +73,6 @@ function exportedNames(program: AstNode) {
     return exports;
 }
 
-/** `{ transport: 'durable-object' }` options of one decorator, or undefined when not realtime. */
 function realtimeOptions(decorator: AstNode, decorators: ReturnType<typeof componentDecorators>): { scope: boolean | null } | undefined {
     const call = decorator.expression;
     if (call?.type !== 'CallExpression') return undefined;
@@ -121,10 +95,6 @@ function realtimeOptions(decorator: AstNode, decorators: ReturnType<typeof compo
     return realtime ? { scope } : undefined;
 }
 
-/**
- * Realtime components declared in one module. `file` is the module's path
- * from the project root (`/src/...`).
- */
 export function findRealtimeComponents(code: string, file: string): RealtimeRegistryScan {
     const result: RealtimeRegistryScan = { components: [], diagnostics: [] };
     if (!code.includes('durable-object')) return result;
@@ -170,11 +140,6 @@ export function findRealtimeComponents(code: string, file: string): RealtimeRegi
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', '.cossack']);
 
-/**
- * The label a module's realtime components are registered under: `/src/...` for the
- * application's file, `<package>/<path>` for a mounted package's, so an id never holds an
- * install path. Null for a file that is neither.
- */
 export function realtimeFileLabel(projectRoot: string, path: string): string | null {
     const served = servedFile(projectRoot, path);
     if (served) return `${served.package.name}/${served.path}`;
@@ -183,7 +148,6 @@ export function realtimeFileLabel(projectRoot: string, path: string): string | n
 }
 const isSource = (name: string) => name.endsWith('.ts') && !name.endsWith('.d.ts') && !/\.(test|spec)\.ts$/.test(name);
 
-/** Scan every TypeScript source under `<projectRoot>/src` and under each mounted package's served root. */
 export function scanRealtimeComponents(projectRoot: string): RealtimeRegistryScan {
     const result: RealtimeRegistryScan = { components: [], diagnostics: [] };
     const source = join(projectRoot, 'src');
@@ -199,7 +163,6 @@ export function scanRealtimeComponents(projectRoot: string): RealtimeRegistrySca
             try { code = readFileSync(path, 'utf8'); } catch { continue; }
             const file = realtimeFileLabel(projectRoot, path) ?? '/' + relative(projectRoot, path).replaceAll('\\', '/');
             const found = findRealtimeComponents(code, file);
-            // The module is imported from where it is, which the label does not say for a package.
             result.components.push(...found.components.map(component => ({ ...component, source: importSpecifier(projectRoot, path), path })));
             result.diagnostics.push(...found.diagnostics);
         }
@@ -209,11 +172,6 @@ export function scanRealtimeComponents(projectRoot: string): RealtimeRegistrySca
     return result;
 }
 
-/**
- * Source of `virtual:cossack-realtime-components`. The SSR/worker environment
- * imports exactly the registered realtime components; the client environment
- * gets an empty registry.
- */
 export function realtimeRegistryModule(components: readonly RealtimeComponentFact[], ssr: boolean): string {
     if (!ssr || !components.length) return 'export default { components: {} };\n';
     const files = [...new Set(components.map(component => component.file))];
@@ -223,7 +181,6 @@ export function realtimeRegistryModule(components: readonly RealtimeComponentFac
     return `${imports.join('\n')}\nexport default { components: {\n${entries.join('\n')}\n} };\n`;
 }
 
-/** Statements that attach each registry id to its class, appended to the declaring module. */
 export function realtimeIdAssignments(components: readonly RealtimeComponentFact[]): string {
     return components.map(component => `\nif (typeof ${component.className} === 'function') Object.defineProperty(${component.className}, ` +
         `${JSON.stringify(REALTIME_COMPONENT_ID_PROPERTY)}, { value: ${JSON.stringify(component.id)} });`).join('') + (components.length ? '\n' : '');

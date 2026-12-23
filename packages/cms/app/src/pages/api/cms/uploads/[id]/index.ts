@@ -1,7 +1,6 @@
 import type { Context } from 'hono';
 import { apiError, writeAllowed } from '#app/cms/content-api';
 
-/** The bytes of an upload begun at `POST /api/cms/uploads`, when the bucket does not take them directly. */
 export const PUT = async (c: Context) => {
     const refused = writeAllowed(c);
     if (refused) return refused;

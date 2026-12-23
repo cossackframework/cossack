@@ -19,9 +19,7 @@ const steps = workflow.jobs.publish.steps;
 describe('release publishing coverage', () => {
   it('publishes every public workspace package with idempotent recursive publishes', () => {
     const commands = steps.map(step => step.run ?? '').join('\n');
-    // pnpm -r publish skips versions already on the registry, so a failed run can be re-run.
     expect(commands).toContain("pnpm -r --filter '!cossack' publish --access public --no-git-checks");
-    // cossack depends on framework (which devDepends on cossack), so it goes last.
     expect(commands.indexOf('pnpm -r --filter cossack publish --access public --no-git-checks'))
       .toBeGreaterThan(commands.indexOf("--filter '!cossack' publish"));
     expect(commands).not.toMatch(/pnpm publish --filter/);
@@ -37,8 +35,6 @@ describe('release publishing coverage', () => {
   it('keeps test-utils internal and keeps the publish job identity', () => {
     const internal = JSON.parse(readFileSync(path.join(root, 'packages/test-utils/package.json'), 'utf8'));
     expect(internal.private).toBe(true);
-    // The release verifier and the CLI package allowlist name only packages
-    // that pnpm -r publish actually publishes.
     const published = packages.map(pkg => pkg.name);
     const privatePackages = manifests('packages').filter(pkg => pkg.private).map(pkg => pkg.name);
     expect([...publishedPackageNames].sort()).toEqual([...published].sort());
@@ -51,7 +47,6 @@ describe('release publishing coverage', () => {
     expect(workflow.jobs.publish.permissions['id-token']).toBe('write');
   });
   it('runs every package test suite before publishing', () => {
-    // publish waits for the integration and e2e workflows of the same run.
     expect(workflow.jobs.publish.needs).toEqual(expect.arrayContaining(['verify-release', 'integration', 'e2e']));
     expect(workflow.jobs.integration.uses).toBe('./.github/workflows/integration-tests.yml');
     expect(workflow.jobs.e2e).toMatchObject({ needs: 'verify-release', uses: './.github/workflows/e2e-tests.yml' });
@@ -67,8 +62,6 @@ describe('release publishing coverage', () => {
       'pnpm --filter @cossackframework/framework run test:e2e', 'pnpm --filter @cossackframework/studio exec playwright test']) {
       expect(e2eRuns, command).toContain(command);
     }
-    // Called from publish.yml the event is release or workflow_dispatch, so
-    // the optional suites (tarball run, Studio) are never skipped.
     const detection = e2eSteps.find(step => step.id === 'changes');
     expect(detection.env.EVENT_NAME).toBe('${{ github.event_name }}');
     expect(detection.run).toContain('"$EVENT_NAME" != pull_request && "$EVENT_NAME" != push');

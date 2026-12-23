@@ -15,7 +15,6 @@ class JsonApi extends Cossack {
 @Page({ transport: 'http' })
 class TextApi extends Cossack {
     async post() {
-        // A handler that catches its own read error still answers 413.
         try { await this.c.req.text(); } catch { /* ignored */ }
         return this.c.json({ ok: true });
     }
@@ -100,7 +99,6 @@ describe('createApiHandler — body limit', () => {
         expect(res.status).toBe(200);
         expect(await res.json()).toEqual({ size: 10 });
         expect(RawApi.seen).toBe(original);
-        // Without a declared length the body is wrapped, and bounded.
         await kept.request('/raw', { method: 'POST', body: streamOf(10), duplex: 'half' } as RequestInit);
         expect(RawApi.seen).not.toBe(original);
     });

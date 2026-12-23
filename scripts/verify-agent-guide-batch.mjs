@@ -10,7 +10,6 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 const execute = promisify(execFile);
 const repository = fileURLToPath(new URL('../', import.meta.url));
 
-/** Run changed package-owned examples from a retained installation, without repacking unchanged packages. */
 export async function verifyAgentGuideBatch(projectDir, selection) {
   projectDir = await fs.realpath(projectDir);
   const installed = createRequire(path.join(projectDir, 'package.json'));
@@ -85,7 +84,6 @@ console.log(item.pkg+':'+item.guide+':'+item.example);
       const result = await node([runtime, JSON.stringify(item)]).catch(error => { throw new Error(item.guide + '\n' + String(error.stdout) + String(error.stderr), { cause: error }); });
       assert.equal(withoutNodeSqliteWarning(result.stderr), ''); outputs.push(result.stdout.trim()); console.log(result.stdout.trim());
     }
-    // MCP reads the same installed metadata; this does not execute examples.
     const mcpRequire = createRequire(path.join(repository, 'packages/cossack/package.json'));
     const { Client } = await import(mcpRequire.resolve('@modelcontextprotocol/client'));
     const { StdioClientTransport } = await import(mcpRequire.resolve('@modelcontextprotocol/client/stdio'));

@@ -14,8 +14,6 @@ const repository = path.resolve(fileURLToPath(new URL('../../../..', import.meta
 const execute = promisify(execFile);
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 
-// The SDK is a test client. Every server-side CLI/compiler/scaffold import must
-// resolve from the actual tarball consumer, never a workspace library link.
 export async function verifyAgentReleaseScenario(installedRoot) {
   const consumer = await fs.realpath(installedRoot);
   const relativeConsumer = path.relative(repository, consumer);
@@ -114,8 +112,6 @@ export async function verifyAgentReleaseScenario(installedRoot) {
     const created = await cli(['create', 'app', '--adapter=cloudflare', '--preset=minimal', '--yes'], evidence);
     assert.equal(created.data.status, 'created');
     await fs.symlink(path.join(consumer, 'node_modules'), path.join(app, 'node_modules'), 'dir');
-    // Keep authored dependencies bound to the same retained tarballs. The recipe
-    // may propose additional packages; this scenario does not execute their UI.
     const consumerPackage = JSON.parse(await fs.readFile(path.join(consumer, 'package.json'), 'utf8'));
     const appPackage = JSON.parse(await fs.readFile(path.join(app, 'package.json'), 'utf8'));
     for (const [name, reference] of Object.entries(consumerPackage.dependencies)) {
@@ -238,8 +234,6 @@ export async function verifyAgentReleaseScenario(installedRoot) {
     try {
       await client?.close();
     } finally {
-      // Retain authored files and evidence; detach the shared immutable dependency
-      // tree so future cleanup cannot accidentally recurse into the consumer.
       await fs.rm(path.join(app, 'node_modules'), { force: true });
     }
   }

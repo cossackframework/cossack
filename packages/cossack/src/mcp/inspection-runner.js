@@ -16,15 +16,6 @@ async function stamp(file) {
   } catch { return '-'; }
 }
 
-/**
- * Identify the dependency state a warm worker has loaded. Inspections read
- * project files (sources, catalogs, Wrangler config) fresh on every call, so
- * the only state a reused worker keeps is its module cache: the project's
- * Wrangler (imported from the project) and the installed CLI/framework
- * modules. The fingerprint covers what changes when those change: the
- * project manifest, the nearest lockfile and install markers, and the
- * resolved Wrangler manifest (real path, size, mtime, inode).
- */
 export async function dependencyFingerprint(root) {
   const parts = [`package.json=${await stamp(path.join(root, 'package.json'))}`];
   for (let directory = root; ; directory = path.dirname(directory)) {
@@ -32,7 +23,6 @@ export async function dependencyFingerprint(root) {
     if (stamps.slice(0, LOCKFILES.length).some(value => value !== '-')) { parts.push(`${directory}=${stamps.join(',')}`); break; }
     if (path.dirname(directory) === directory) break;
   }
-  // resolve.paths() lists candidate folders without touching Node's resolution cache.
   for (const directory of createRequire(path.join(root, 'package.json')).resolve.paths('wrangler') ?? []) {
     const manifest = path.join(directory, 'wrangler', 'package.json');
     const value = await stamp(manifest);
@@ -43,16 +33,6 @@ export async function dependencyFingerprint(root) {
   return parts.join('|');
 }
 
-/**
- * Runs inspections in a small pool of reusable workers, so repeated calls
- * keep Wrangler and the TypeScript compiler loaded. A call owns its worker
- * while it runs, so cancellation and deadlines terminate only that call's
- * synchronous compiler work. A worker returns to the pool only after a clean
- * result with an unchanged dependency fingerprint; a crash, cancellation,
- * timeout, invalid result or an exception inside the inspection retires it.
- * Idle workers are unreferenced, expire after `idleTimeout`, and are
- * terminated by `close()`.
- */
 export class InspectionRunner {
   #workers = new Set();
   #idle = [];
@@ -71,9 +51,7 @@ export class InspectionRunner {
     this.workerUrl = workerUrl;
     this.fingerprint = fingerprint;
   }
-  /** Calls in progress. */
   get activeCount() { return this.#active; }
-  /** Live workers, busy or idle. */
   get workerCount() { return this.#workers.size; }
   async close() {
     this.#closed = true;
@@ -103,7 +81,6 @@ export class InspectionRunner {
   }
   #spawn(key) {
     const worker = new Worker(this.workerUrl, { workerData: { root: this.root }, stdout: true, stderr: true });
-    // Wrangler/compiler output must never become MCP protocol output or expose values.
     worker.stdout.resume(); worker.stderr.resume();
     const entry = { worker, key, call: null, idleTimer: undefined };
     this.#workers.add(entry);
@@ -134,8 +111,6 @@ export class InspectionRunner {
       const timer = setTimeout(() => { void finish(failure('COSSACK_MCP_TIMEOUT')); }, this.timeout);
       signal?.addEventListener('abort', cancel, { once: true });
       entry.call = {
-        // The worker serializes and measures the result (inspection-result.js),
-        // so an oversized result never crosses into this thread.
         message: message => {
           const { error, value } = decodeInspectionResult(message);
           void finish(error ? failure(error) : null, value, !error && message.recycle !== true);

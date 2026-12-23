@@ -1,4 +1,3 @@
-/** Node-only project budget tooling. Never expose raw Wrangler output. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -13,7 +12,6 @@ const localMetrics = new Set(['localStartupProfileMs', 'localStartupActiveMs']);
 const metrics = new Set(['uploadKiB', 'gzipUploadKiB', 'providerStartupMs', ...localMetrics]);
 const invalid = () => Object.assign(new Error('Build budgets must use supported metrics and positive finite warning/error limits.'), { code: 'COSSACK_BUILD_BUDGET_INVALID' });
 
-/** Literal project settings only; never evaluate application config to read budgets. */
 export async function readBuildBudgets(root: string): Promise<BuildBudgets> {
   let manifest;
   try { manifest = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')); }
@@ -22,7 +20,6 @@ export async function readBuildBudgets(root: string): Promise<BuildBudgets> {
   return input === undefined ? {} : validateBuildBudgets(input);
 }
 
-/** Shared literal limits contract for primary and auxiliary Workers. */
 export function validateBuildBudgets(input: unknown): BuildBudgets {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid();
   const result: BuildBudgets = {};
@@ -37,7 +34,6 @@ export function validateBuildBudgets(input: unknown): BuildBudgets {
   return result;
 }
 
-/** Parse only Wrangler's public size summary, never retain arbitrary tool output. */
 export function evaluateBuildBudgets(budgets: BuildBudgets, output: unknown, local: Partial<StartupProfileMeasurements> = {}) {
   const text = typeof output === 'string' ? output.replace(/\x1b\[[0-9;]*m/g, '') : '';
   const matches = [...text.matchAll(/^\s*Total Upload: (\d+\.\d{2}) KiB \/ gzip: (\d+\.\d{2}) KiB\s*$/gm)];
@@ -55,7 +51,7 @@ export function evaluateBuildBudgets(budgets: BuildBudgets, output: unknown, loc
         message: `${metric} is unavailable from local deployment validation; its configured budget was not verified.` });
       continue;
     }
-    // Wrangler rounds to .01 KiB: require the entire rounding interval to fit.
+    // Wrangler rounds to 0.01 KiB.
     const upper = isLocal ? value : value + 0.005;
     const severity = limits.error !== undefined && upper > limits.error ? 'error'
       : limits.warning !== undefined && upper > limits.warning ? 'warning' : undefined;
@@ -81,7 +77,7 @@ async function measure(root: string, artifact: string, options: BudgetToolOption
     let stdout = ''; let bytes = 0; let overflow = false; let timedOut = false;
     const stop = () => { try { if (isolated && child.pid) process.kill(-child.pid, 'SIGKILL'); else if (child.pid) {
       spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', shell: false }).on('error', () => child.kill('SIGKILL'));
-    } else child.kill('SIGKILL'); } catch { /* Already stopped. */ } };
+    } else child.kill('SIGKILL'); } catch { } };
     const timer = setTimeout(() => { timedOut = true; stop(); }, Number.isFinite(options.timeoutMs) && options.timeoutMs! > 0 ? options.timeoutMs! : 30000);
     timer.unref();
     const capture = (chunk: Buffer, retain: boolean) => {

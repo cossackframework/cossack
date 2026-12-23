@@ -1,6 +1,5 @@
 import { RPC_NATIVE_RESPONSE_HEADER, RPC_STREAM_CONTENT_TYPE, RPC_STREAM_MAX_FRAME_BYTES, RpcError } from './rpc-stream';
 
-/** Keep native upload progress while exposing generator replies before load. */
 export function sendRpcUpload(url: string, body: FormData | Blob, signal: AbortSignal,
     onProgress: (event: ProgressEvent) => void, clientRequestId?: string, extraHeaders?: Readonly<Record<string, string>>): Promise<Response> {
     return new Promise((resolve, reject) => {
@@ -36,8 +35,7 @@ export function sendRpcUpload(url: string, body: FormData | Blob, signal: AbortS
             if (!stream || closed) return;
             try {
                 const text = xhr.responseText;
-                // Only complete lines are stable during progressive UTF-8
-                // decoding. Never re-encode an incomplete character/frame.
+                // The last line can end in the middle of a character.
                 while (true) {
                     const newline = text.indexOf('\n', offset);
                     if (newline < 0) break;
@@ -62,8 +60,7 @@ export function sendRpcUpload(url: string, body: FormData | Blob, signal: AbortS
         xhr.responseType = 'arraybuffer';
         xhr.upload.onprogress = onProgress;
         xhr.onreadystatechange = () => {
-            // responseType can change at HEADERS_RECEIVED, before LOADING.
-            // https://xhr.spec.whatwg.org/#the-responsetype-attribute
+            // XHR allows a new `responseType` only before the LOADING state.
             if (xhr.readyState !== 2 || closed || stream) return;
             const responseHeaders = headers();
             knownRequestId = responseHeaders.get('X-Cossack-Request-Id') ?? knownRequestId;

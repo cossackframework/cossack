@@ -22,7 +22,6 @@ describe.skipIf(!live)('unrestricted plugins', () => {
         module: {
             register(context: PluginContext) {
                 if (!contexts.has(manifest.name)) contexts.set(manifest.name, context);
-                // No `hooks` in the manifest: only an unrestricted plugin gets this far.
                 if (manifest.permissions?.unrestricted) context.hooks.addFilter(beforeWrite, draft => { writes++; return draft; });
             },
         },

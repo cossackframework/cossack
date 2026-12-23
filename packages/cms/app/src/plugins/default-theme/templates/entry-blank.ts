@@ -1,8 +1,4 @@
-/**
- * A blank canvas for landing and marketing pages: the entry's blocks and nothing else. The
- * layout leaves out its header and footer for this template, so the content owns the page.
- * Choose it under Template in the editor's sidebar.
- */
+/** Shows only the entry's blocks. The layout omits its header and footer for this template. */
 import { html, type TemplateResult } from '@cossackframework/renderer';
 import type { EntryContext } from '@cossackframework/cms';
 

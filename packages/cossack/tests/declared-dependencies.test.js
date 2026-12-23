@@ -22,7 +22,6 @@ function sourceFiles(directory) {
   });
 }
 
-/** Module specifiers from real import syntax (not text inside template strings). */
 function specifiers(file) {
   const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const found = [];

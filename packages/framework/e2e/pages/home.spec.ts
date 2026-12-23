@@ -90,7 +90,6 @@ for (const route of ['/', '/config-demo']) {
       observer.observe(document, { childList: true, subtree: true });
     });
     const response = await page.goto(route);
-    // Production HTML is minified, so attribute quotes may be dropped.
     expect(await response!.text()).toMatch(/id="?app-wrapper\b/);
     await waitForHydration(page);
     expect(await page.evaluate(() => (window as any).__ssrAppShell === document.getElementById('app-wrapper'))).toBe(true);

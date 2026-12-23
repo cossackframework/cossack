@@ -1,24 +1,7 @@
-/**
- * Policy lints for rendered plugins (`src/plugins/<name>/`). Plugins are trusted build-time
- * modules, so their source must stay within what their manifest declares:
- *
- * - COSSACK_PLUGIN_RAW_QUERY: no RomeDB client, host internals or RomeQL text. Data goes
- *   through `context.cms` repositories.
- * - COSSACK_PLUGIN_NETWORK: no global fetch, sockets or HTTP modules for other hosts; use
- *   `context.fetch` with a literal URL on a host in `permissions.network`.
- * - COSSACK_PLUGIN_PERMISSION: permissions and resources the code names must be declared.
- * - COSSACK_PLUGIN_SECRET: no host secrets or `process.env`.
- * - COSSACK_PLUGIN_HOOK: handlers only for extension points the manifest declares.
- *
- * A plugin with `permissions.unrestricted` passes all of these except parsing, and gets the
- * warning COSSACK_PLUGIN_UNRESTRICTED instead. These lints read honest code; they are not a sandbox.
- *
- * Source is parsed, never executed.
- */
+/** These lints read honest code. They are not a sandbox. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-/** CMS extension points by their exported binding name in `@cossackframework/cms`. */
 export const EXTENSION_POINT_EXPORTS = Object.freeze({
   beforeWrite: 'cms.resource.before-write', afterCommit: 'cms.resource.after-commit', cachePurge: 'cms.cache.purge', paymentEvent: 'cms.payment.event',
   formValidate: 'cms.form.validate', formBeforeSubmit: 'cms.form.before-submit', formPrefill: 'cms.form.prefill',
@@ -28,28 +11,21 @@ export const EXTENSION_POINT_EXPORTS = Object.freeze({
   dashboardNotices: 'cms.dashboard.notices', dashboardTaskbar: 'cms.dashboard.taskbar', siteMarkdown: 'cms.site.markdown', siteEntryView: 'cms.site.entry-view', siteCreated: 'cms.site.created',
   userBeforeRegister: 'cms.user.before-register', userRegistered: 'cms.user.registered', userSignedIn: 'cms.user.signed-in', mailBeforeSend: 'cms.mail.before-send',
 });
-/** Permissions the CMS host defines. */
 export const HOST_PERMISSIONS = Object.freeze(['cms:dashboard']);
 const SECRET = /^(?:ROMEDB_TOKEN|ROMEDB_URL|APP_SECRET|CMS_SETUP_CODE|OAUTH_SECRET)$|(?:_SECRET|_TOKEN|_PASSWORD|_KEY)$/;
-// Statement text in upper case, as RomeQL is written; prose such as "Select a role from…" does not match.
+// Upper case only, so prose such as "Select a role from" does not match.
 const SQL = /^\s*(?:SELECT|INSERT|UPDATE|DELETE|UPSERT|CREATE|DEFINE|REMOVE|DROP|ALTER|RELATE|INFO|BEGIN|COMMIT|WITH)\s[\s\S]*\b(?:FROM|INTO|SET|TABLE|FIELD|INDEX|SCHEMA|FOR|WHERE|AS)\b/;
 const NETWORK_MODULES = new Set(['node:http', 'node:https', 'node:net', 'node:tls', 'node:dgram', 'http', 'https', 'net', 'tls', 'dgram', 'cloudflare:sockets', 'undici', 'ws']);
 const DB_METHODS = new Set(['read', 'write', 'prepareWrite', 'submit', 'recover', 'writeAtomic', 'warm']);
 
-/**
- * Lint one rendered plugin. `files` are `{ path, source }` with project-relative paths;
- * `parse(filename, source)` returns `{ program, errors }` like Vite's `parseSync`.
- */
 export function lintPlugin({ manifest, files, parse }) {
   const diagnostics = [];
   const name = manifest?.name ?? 'unknown';
-  // Its resources, and the site collections it ships, stored as cms/<name>.
   const own = new Set([...(manifest?.resources ?? []).map(resource => `${name}/${resource.name}`), ...(manifest?.collections ?? []).map(collection => `cms/${collection.name}`)]);
   const granted = new Set(Object.keys(manifest?.permissions?.resources ?? {}));
   const defined = new Set(manifest?.permissions?.define ?? []);
   const hosts = manifest?.permissions?.network ?? [];
   const hooks = new Set((manifest?.hooks ?? []).map(hook => hook.point));
-  // Capabilities the manifest asks for; a context member used without its permission is a lint error, as the host would refuse it.
   const permissions = manifest?.permissions ?? {};
   const capabilities = { files: permissions.files === true, mail: permissions.mail === true, jobs: permissions.jobs === true, cache: permissions.cache === true, ai: permissions.ai === true, unrestricted: permissions.unrestricted === true, payments: permissions.payments === true,
     users: Array.isArray(permissions.users) && permissions.users.length > 0, secrets: Array.isArray(permissions.secrets) && permissions.secrets.length > 0 };
@@ -57,7 +33,6 @@ export function lintPlugin({ manifest, files, parse }) {
   const ownPermission = permission => [...own].some(id => ['*', 'read', 'create', 'update', 'delete'].some(action => permission === `${id}:${action}`));
   const knownPermission = permission => defined.has(permission) || HOST_PERMISSIONS.includes(permission) || ownPermission(permission);
 
-  // Manifest data that names permissions.
   const manifestFile = `src/plugins/${name}/plugin.json`;
   const unrestricted = permissions.unrestricted === true;
   const report = (file, code, message, offset = 0, source = '') => {
@@ -144,7 +119,6 @@ export function lintPlugin({ manifest, files, parse }) {
           const method = node.callee && (node.callee.type === 'MemberExpression' || node.callee.type === 'StaticMemberExpression') ? propertyName(node.callee) : undefined;
           const first = node.arguments?.[0];
           if (callee === 'fetch' || callee === 'globalThis.fetch' || callee === 'window.fetch' || callee === 'self.fetch') {
-            // Same-origin calls from components are fine; other hosts need the granted context.fetch.
             const url = literalUrl(first);
             if (url === undefined || !url.startsWith('/') || url.startsWith('//')) fail('COSSACK_PLUGIN_NETWORK', 'Plugins call other hosts with context.fetch and a literal URL on a host in permissions.network.', node);
           } else if (method === 'fetch') {
@@ -178,7 +152,6 @@ export function lintPlugin({ manifest, files, parse }) {
             if (!hooks.has(point)) fail('COSSACK_PLUGIN_HOOK', `${point} is not declared in the manifest hooks.`, node);
           }
           if (callee === 'env' && typeof stringValue(first) === 'string' && SECRET.test(stringValue(first))) fail('COSSACK_PLUGIN_SECRET', `Plugins do not read host secrets (${stringValue(first)}).`, node);
-          // Request context: the host only as c.get('cms').pluginCms('<own name>'); never the auth kit.
           if (method === 'get' && (stringValue(first) === 'cms' || stringValue(first) === 'cmsAuth')) {
             const scoped = stringValue(first) === 'cms' && parent && (parent.type === 'MemberExpression' || parent.type === 'StaticMemberExpression') && propertyName(parent) === 'pluginCms';
             if (!scoped) fail('COSSACK_PLUGIN_RAW_QUERY', `Plugins use c.get('cms').pluginCms('${name}'), not the whole host.`, node);
@@ -199,7 +172,6 @@ export function lintPlugin({ manifest, files, parse }) {
   return diagnostics;
 }
 
-/** Read and lint every rendered plugin in a project. */
 export async function lintProjectPlugins(root, { only, parse } = {}) {
   const parser = parse ?? (await import('vite')).parseSync;
   const directory = path.join(root, 'src/plugins');
@@ -225,7 +197,6 @@ export async function lintProjectPlugins(root, { only, parse } = {}) {
   return results;
 }
 
-/** Vite plugin: plugin policy errors fail builds and are reported in development. */
 export function cossackPluginPolicy() {
   let root = process.cwd();
   return {
@@ -270,7 +241,6 @@ function walk(node, visit, parent = null) {
   }
 }
 
-/** `context.<name>`: a capability of the plugin context. */
 function isCapabilityOf(node, name) {
   return !!node && (node.type === 'MemberExpression' || node.type === 'StaticMemberExpression') && propertyName(node) === name && node.object?.type === 'Identifier' && node.object.name === 'context';
 }
@@ -310,7 +280,6 @@ function stringValue(node) {
   return undefined;
 }
 
-/** A literal URL, or the literal prefix of a template whose origin is fixed. */
 function literalUrl(node) {
   const text = stringValue(node);
   if (text !== undefined) return text;

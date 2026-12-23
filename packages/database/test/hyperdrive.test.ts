@@ -44,7 +44,6 @@ describe("Hyperdrive drivers", () => {
     expect(shared).toMatchObject({ connects: 1, ends: 0 });
     expect(shared.queries).toEqual(["SELECT 1", "SELECT 2", "SELECT 3"]);
 
-    // A transaction owns one dedicated connection for all of its statements.
     await driver.transaction(async (transaction) => { await transaction.execute(query("UPDATE t")); });
     const dedicated = FakePGClient.created[1]!;
     expect(dedicated.queries).toEqual(["BEGIN", "UPDATE t", "COMMIT"]);

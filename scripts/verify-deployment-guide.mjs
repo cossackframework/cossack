@@ -8,7 +8,6 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 const exec = promisify(execFile);
 
-/** Execute the public installation/deployment path with an already installed tarball tree. */
 export async function verifyDeploymentGuide(projectDir) {
   const installed = await fs.realpath(path.join(projectDir, 'node_modules/cossack'));
   assert.ok(installed.startsWith(projectDir + path.sep), 'Guide acceptance requires an installed CLI');
@@ -17,7 +16,6 @@ export async function verifyDeploymentGuide(projectDir) {
   const env = { ...process.env, PATH: `${path.join(projectDir, 'node_modules/.bin')}${path.delimiter}${process.env.PATH ?? ''}`, CLOUDFLARE_ENV: '', CLOUDFLARE_API_TOKEN: '', CLOUDFLARE_API_KEY: '',
     CLOUDFLARE_EMAIL: '', CLOUDFLARE_ACCOUNT_ID: '', WRANGLER_SEND_METRICS: 'false',
     WRANGLER_SEND_ERROR_REPORTS: 'false', WRANGLER_HIDE_BANNER: 'true', DO_NOT_TRACK: '1',
-    // Miniflare otherwise fetches a cached cf metadata sample even for local type generation.
     CLOUDFLARE_CF_FETCH_ENABLED: 'false', CI: 'true' };
   const guard = path.join(scratch, 'offline.cjs');
   const attempts = path.join(scratch, 'remote-attempts');
@@ -49,7 +47,6 @@ require('node:module').syncBuiltinESMExports();`);
     const original = await fs.readFile(configFile, 'utf8');
     const initial = await invoke(root, ['check', 'cloudflare'], false);
     assert.ok(initial.diagnostics.some(item => item.code === 'COSSACK_APP_URL_INVALID'), 'Generated placeholder must fail before upload');
-    // This is the public, documented production URL setting, not a private fixture bridge.
     await fs.writeFile(configFile, original.replace('https://example.com', 'https://guide-acceptance.cossack.test'));
     await invoke(root, ['inspect', 'cloudflare']);
     await invoke(root, ['check', 'cloudflare']);
@@ -68,7 +65,6 @@ require('node:module').syncBuiltinESMExports();`);
     } };
     await fs.writeFile(configFile, JSON.stringify(config, null, 2));
     await fs.writeFile(path.join(root, '.dev.vars.staging'), 'APP_SECRET=local-guide-only\nGUIDE_DEPLOY_SECRET=local-guide-only\n');
-    // These are authored public application pages, consumed by the generated SSG plugin.
     const page = path.join(root, 'src/pages/guide-static');
     await fs.mkdir(page, { recursive: true });
     await fs.writeFile(path.join(page, 'index.ts'), `import { Cossack, Page } from '@cossackframework/core';
@@ -85,7 +81,6 @@ export default class GuideStatic extends Cossack { render() { return html\`<h1>G
     assert.ok(html.includes('Guide static acceptance'));
     const sitemap = await fs.readFile(path.join(root, 'dist/client/sitemap.xml'), 'utf8');
     assert.ok(sitemap.includes('https://staging-guide.cossack.test/guide-static'));
-    // Local SSG needs local secrets, but the final deploy dry-run must not claim remote ones exist.
     await fs.rm(path.join(root, '.dev.vars.staging'));
     await fs.rm(path.join(root, '.dev.vars'));
     const stagedDryRun = await invoke(root, ['deploy', '--env', 'staging', '--dry-run']);
@@ -119,7 +114,6 @@ export default class GuideStatic extends Cossack { render() { return html\`<h1>G
         await new Promise(resolve => setTimeout(resolve, 200));
       }
       if (!ready) {
-        // The JSON lifecycle keeps the child's output out of the protocol; rerun plainly to learn why Vite stopped.
         const plain = await new Promise(resolve => { let text = ''; const retry = spawn(process.execPath, [cli, 'dev', '--env', 'staging', '--host', '127.0.0.1', '--port', String(port + 1)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
           retry.stdout.on('data', chunk => { text += chunk; }); retry.stderr.on('data', chunk => { text += chunk; });
           const timer = setTimeout(() => retry.kill('SIGKILL'), 45000); retry.on('close', () => { clearTimeout(timer); resolve(text); }); });

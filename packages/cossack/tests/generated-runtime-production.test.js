@@ -1,7 +1,3 @@
-// Generated production apps: navigation ownership, shared Node/Cloudflare apps with
-// additive fixtures, source boundaries, typed URLs and production lifecycle utilities.
-// Split from one file so the four groups run in parallel; shared helpers live in
-// fixtures/generated-app.js.
 import { writeTestUtilitiesAcceptance, checkTestUtilitiesAcceptance } from './fixtures/test-utils-acceptance.js';
 import { writeAuthPrimitivesAcceptance, checkAuthPrimitives } from './fixtures/auth-primitives-acceptance.js';
 import { writeSessionDashboardAcceptance, checkSessionDashboard } from './fixtures/session-dashboard-acceptance.js';
@@ -77,7 +73,6 @@ describe('navigation ownership in generated production Node and workerd apps', (
   }, 120000);
 });
 
-// Additive fixtures for the shared generated production Node app below.
 async function writeRpcViews(root) {
   const write = async (relative, source) => {
     await fs.mkdir(path.dirname(path.join(root, relative)), { recursive: true });
@@ -302,8 +297,6 @@ async function writeOptimisticRollback(root) {
 }
 async function writeNodeOptimisticRecovery(root) {
   await writeWorkerOptimisticRecovery(root);
-  // Process-owned records survive the fresh component instances for HTTP RPC.
-  // Native Worker acceptance uses the same UI against actual D1 records.
   await fs.writeFile(path.join(root, 'src/private-optimistic-recovery.ts'), `
     const records = new Map<string, {count:number;mutations:number;reads:number}>();
     function record(scope:string) {
@@ -386,8 +379,6 @@ async function oldInputRouteId(root) {
 }
 const oldInputEnvironment = { APP_SECRET: 'old-input-native-application-secret' };
 
-// One generated Node app carries every additive (non-conflicting) fixture: one
-// scaffold, one Vite build, one typecheck, then a fresh production server per case.
 describe('shared generated production Node app', () => {
   const shared = sharedApps();
   let root, urlBackend;
@@ -403,10 +394,8 @@ describe('shared generated production Node app', () => {
     await writeNodeOptimisticRecovery(root);
     await writeNodeOptimisticSse(root);
     await writeNodeOptimisticStreams(root);
-    // Same as the generated `typecheck` script: route types first, then tsc.
     await cossack(root, ['routes', '--generate', '--json']);
     await typecheck(root, 'Generated shared Node app types');
-    // These fixtures were never part of a typecheck; they join after it.
     await writeUrlStateAcceptance(root, urlBackend.origin);
     await writeNodeLivePage(root);
     await vite(root, []);
@@ -696,10 +685,8 @@ describe('shared generated production Cloudflare app', () => {
     await fs.writeFile(configPath, JSON.stringify(config));
     await writeOldInputAcceptance(root, repository);
     await run(process.execPath, [path.join(repository, 'node_modules/wrangler/bin/wrangler.js'), 'types'], { cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' }, timeout: 30000 });
-    // Same as the generated `typecheck` script: route types first, then tsc.
     await cossack(root, ['routes', '--generate', '--json']);
     await typecheck(root, 'Generated shared Cloudflare app types');
-    // The URL state fixture was never part of a typecheck; it joins after it.
     await writeUrlStateAcceptance(root, urlBackend.origin);
     await vite(root, []);
   }, 300000);
@@ -715,8 +702,6 @@ describe('shared generated production Cloudflare app', () => {
   it('executes declared API contracts in a generated production cloudflare app', async () => {
     await checkApiContractRoutes(root);
     const harness = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json') }] });
-    // Exercise the same HTTP listener browsers use, including rejected bodies
-    // followed by fresh requests, rather than Miniflare's synthetic dispatch.
     try { const { url: origin } = await harness.listen(); await checkApiContractAcceptance((url, options) => fetch(new URL(url, origin), options)); }
     finally { await harness.close(); }
   }, 120000);
@@ -769,8 +754,6 @@ it.each(['node', 'cloudflare'])('selects and hydrates source boundaries in a gen
     } finally { await browser.close(); await harness.close(); }
   }
 }, 120000);
-// Node parity with Cloudflare's `["/*", "!/assets/*"]` routing: only hashed
-// build output skips the framework; public/ files pass global and page policies.
 it('serves hashed build output before the framework and public files behind policies in a generated production node app', async () => {
   const root = await project('node');
   await fs.writeFile(path.join(root, 'src/bootstrap/middlewares.ts'), `
@@ -805,7 +788,6 @@ it('serves hashed build output before the framework and public files behind poli
   const request = (url, init = {}) => fetch(runtime.origin + url, { redirect: 'manual', ...init });
   const open = { 'x-vault': 'open' };
   try {
-    // Hashed output: served before the framework, so global middleware never runs.
     const client = await request(`/${clientFile}`);
     expect(client.status).toBe(200);
     expect(client.headers.get('content-type')).toBe('application/javascript');
@@ -823,13 +805,11 @@ it('serves hashed build output before the framework and public files behind poli
     const partial = await request(`/${clientFile}`, { headers: { range: 'bytes=0-9' } });
     expect(partial.status).toBe(206);
     expect(await partial.text()).toBe(clientBody.slice(0, 10));
-    // A missing hashed file continues to the framework's 404 pipeline.
     const missing = await request('/assets/missing.00000000.js');
     expect(missing.status).toBe(404);
     expect(missing.headers.get('x-node-pipeline')).toBe('ran');
     await missing.body?.cancel();
 
-    // A public file inside a page namespace passes that page's policy first.
     const denied = await request('/vault/record.txt');
     expect(denied.status).toBe(403);
     expect(await denied.text()).toBe('vault denied');
@@ -853,18 +833,15 @@ it('serves hashed build output before the framework and public files behind poli
     const recordRange = await request('/vault/record.txt', { headers: { ...open, range: 'bytes=0-4' } });
     expect(recordRange.status).toBe(206);
     expect(await recordRange.text()).toBe('vault');
-    // Known HTML aliases pass the page policy, then redirect to the canonical route.
     const alias = await request('/vault/index.html');
     expect(alias.status).toBe(403);
     await alias.body?.cancel();
     const allowedAlias = await request('/vault/index.html', { headers: open });
     expect(allowedAlias.status).toBe(308);
     expect(allowedAlias.headers.get('location')).toBe('/vault');
-    // Missing public files continue to SSR and its 404 handling.
     const missingRecord = await request('/vault/missing.txt', { headers: open });
     expect(missingRecord.status).toBe(404);
     await missingRecord.body?.cancel();
-    // Global middleware protects public files that have no page.
     const guarded = await request('/guarded/record.txt');
     expect(guarded.status).toBe(401);
     expect(await guarded.text()).toBe('global denied');
@@ -894,7 +871,6 @@ it('generates typed URLs that execute real grouped, dynamic, catch-all and API h
     }
     export { Home as default };
   `);
-  // The minimal recipe uses pages/index/index.ts. Keep one resolved owner.
   await fs.rm(path.join(root, 'src/pages/index'), { recursive: true, force: true });
   for (const [file, label] of [['layout.ts', 'root'], ['(account)/layout.ts', 'group']]) {
     await write('src/pages/' + file, `
@@ -931,8 +907,6 @@ it('generates typed URLs that execute real grouped, dynamic, catch-all and API h
       @Page() export default class Boundary extends Cossack{render(){return html\`<p>${marker}</p>\`;}}
     `);
   }
-  // This source is checked through the generated virtual import and published declarations.
-  // It lives outside the route tree so its negative examples never become handlers.
   await write('src/route-types.ts', `import {routes} from 'virtual:cossack-routes';
     routes('/users/[id]',{id:'ok'});routes('/docs/[...path]',{path:['intro']});routes('/');
     // @ts-expect-error required parameter

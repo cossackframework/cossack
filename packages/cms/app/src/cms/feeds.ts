@@ -1,8 +1,3 @@
-/**
- * Syndication feeds: RSS 2.0, Atom and JSON Feed of a collection's published entries, the whole
- * collection or one term's, sized and filled by Settings → Reading. Audio blocks become
- * enclosures (RSS) and attachments (JSON Feed), so a feed of a podcast collection plays.
- */
 import { ANONYMOUS, blocksPlain, entryUrl, isCmsError, recordTitle, richTextExcerpt, richTextHtml, richTextPlain, type Block, type CollectionDefinition, type RichTextDoc } from '@cossackframework/cms';
 import { renderMarkdown, excerptOf, type CmsHost, type CmsFile } from '@cossackframework/cms/server';
 import { blocksHtml } from './content';
@@ -34,7 +29,6 @@ export interface Feed {
 const escape = (text: string) => text.replace(/[<>&'"]/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[character]!);
 const cdata = (text: string) => `<![CDATA[${text.replaceAll(']]>', ']]]]><![CDATA[>')}]]>`;
 
-/** Which collection and term a feed path names, or null when the path names nothing: `/feed`, `/feed/atom`, `/feed/<collection>`, `/feed/<collection>/json`. */
 export function feedTarget(cms: CmsHost, segments: readonly string[]): { collection: CollectionDefinition; format: FeedFormat } | null {
     const rest = [...segments];
     let format: FeedFormat = 'rss';
@@ -45,7 +39,6 @@ export function feedTarget(cms: CmsHost, segments: readonly string[]): { collect
     return collection ? { collection, format } : null;
 }
 
-/** The feed's entries: the newest published of the collection, of one term when `term` names a slug of one of its taxonomies. */
 export async function buildFeed(cms: CmsHost, options: { collection: CollectionDefinition; origin: string; self: string; term?: string | null }): Promise<Feed> {
     const { collection, origin } = options;
     const settings = await cms.settings.all();
@@ -67,7 +60,7 @@ export async function buildFeed(cms: CmsHost, options: { collection: CollectionD
         if (!matched) return { title, description, home: `${origin}/`, self: options.self, items: [] };
     }
     const page = await resource.list({ where: where as never, order: { field: 'publishedAt', direction: 'desc' }, limit: settings['reading.feedItems'] }, { principal: ANONYMOUS });
-    // Feed readers send no password cookie or session: protected and members-only entries stay out.
+    // Feed readers have no session, so leave out protected and members-only entries.
     const records = page.records.filter(record => !isProtected(record) && !isMembersOnly(record));
     const blocksOf = (record: Record<string, unknown>) => Array.isArray(record.content) ? record.content as Block[] : [];
     const mediaIds = new Set<string>();
@@ -98,7 +91,6 @@ function flat(blocks: readonly Block[]): Block[] {
     return blocks.flatMap(block => [block, ...flat(block.children ?? [])]);
 }
 
-/** The feed as text with its content type. */
 export function renderFeed(feed: Feed, format: FeedFormat): { body: string; contentType: string } {
     if (format === 'json') {
         return { contentType: 'application/feed+json; charset=utf-8', body: JSON.stringify({
@@ -129,7 +121,6 @@ export function renderFeed(feed: Feed, format: FeedFormat): { body: string; cont
         + `<atom:link href="${escape(feed.self)}" rel="self" type="application/rss+xml"/><description>${escape(feed.description)}</description>${items}</channel></rss>\n` };
 }
 
-/** Answer a feed request, or 404 for a path that names no collection. */
 export async function feedResponse(cms: CmsHost, request: Request, segments: readonly string[]): Promise<Response> {
     const target = feedTarget(cms, segments);
     if (!target) return new Response('Not found', { status: 404 });

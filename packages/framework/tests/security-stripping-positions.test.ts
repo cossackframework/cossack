@@ -9,7 +9,6 @@ import {
   transformServerResources,
 } from '../src/vite-security-plugin';
 
-/** Client transform as the plugin runs it. */
 const client = (code: string) => transformCossackClass(code, '/src/pages/x/index.ts', isClientSafeMethod, BUILTIN_METHODS, true);
 const server = (code: string) => injectAutomaticServerMethodMetadata(code, '/src/pages/x/index.ts', isClientSafeMethod, BUILTIN_METHODS);
 const imports = `import { Cossack, Page, Server, Client } from '@cossackframework/core';\n`;

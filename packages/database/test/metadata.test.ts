@@ -147,7 +147,6 @@ describe("metadata", () => {
     const orm = createORM({ adapter: { driver: new MemoryDriver("postgres") }, entities: [SizedAccount, SizedNote] });
     const note = orm.schema().entities.find((entity) => entity.modelName === "SizedNote")!;
     const column = (name: string) => note.columns.find((candidate) => candidate.columnName === name);
-    // Without the referenced size, varchar(64) keys got a varchar(255) join column and drift checks always failed.
     expect(column("account_handle")).toMatchObject({ logicalType: "varchar", length: 64 });
     expect(column("account_email")).toMatchObject({ logicalType: "varchar", length: 255 });
     expect(column("account_code")).toMatchObject({ logicalType: "decimal", precision: 12, scale: 2 });

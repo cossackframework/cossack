@@ -12,12 +12,6 @@ import {
   transformCossackClass,
 } from '../src/vite-security-plugin';
 
-// Class discovery is fail closed. A class is stripped when it is a framework
-// class, left alone when it is a plain class, and the client build fails when
-// it extends a base that discovery cannot classify and stripping would change
-// it. Imported bases are classified by reading the module they come from, the
-// same way in the client and server builds.
-
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'cossack-class-discovery-')); });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -37,7 +31,6 @@ const server = (code: string, id: string) =>
 const core = `import { Cossack, Page, Server, Client, html } from '@cossackframework/core';\n`;
 const frameworkBase = `${core}export class BasePage extends Cossack { render() { return ''; } }\n`;
 const plainBase = `export class BasePage { greet() { return 'hi'; } }\n`;
-/** A subclass whose `loadSecrets` would be stripped, and whose `remove` is an automatic RPC endpoint. */
 const subclass = (importLine: string, base = 'BasePage') => `${importLine}
 export default class ReportPage extends ${base} {
   render() { return html\`<button @click=\${() => this.remove()}>x</button>\`; }
@@ -138,9 +131,7 @@ describe('bases discovery cannot classify', () => {
   it('fails for an alias it cannot follow', () => {
     const source = subclass(`import { BasePage } from '@app/base-page';`);
     const id = file('src/pages/reports/index.ts', source);
-    // Not a Vite alias and not an installed package: for example a TypeScript `paths` entry.
     expect(() => client(source, id)).toThrow(/cannot classify class ReportPage/);
-    // A configured alias that names no module.
     expect(() => client(source, id, [{ find: '@app', replacement: join(root, 'missing') }])).toThrow(/cannot classify class ReportPage/);
   });
 
@@ -242,7 +233,6 @@ describe('dev-time automatic RPC endpoint log', () => {
     expect(info).toHaveBeenCalledTimes(2);
     expect(info.mock.calls[0][0]).toContain('src/pages/todo/index.ts: automatic RPC endpoints Todo.remove ');
     expect(info.mock.calls[1][0]).toContain('automatic RPC endpoints Todo.remove, Todo.toggle ');
-    // Explicit @Server methods are not automatic endpoints.
     expect(info.mock.calls.flat().join('\n')).not.toContain('Todo.save');
   });
 

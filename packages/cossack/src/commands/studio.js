@@ -82,8 +82,6 @@ function runMachineStudio(entry, options, timeout) {
     const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeout);
     child.on('message', message => {
       if (message?.event !== 'ready' || ready || timedOut) return;
-      // Only public loopback metadata crosses the child boundary. Never emit
-      // the Studio launch token or application-provided arbitrary objects.
       const origin = `http://127.0.0.1:${options.port ?? 4983}`;
       if (message.origin !== origin && message.origin !== `http://localhost:${options.port ?? 4983}`) return;
       ready = true;

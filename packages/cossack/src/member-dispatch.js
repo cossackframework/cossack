@@ -1,4 +1,3 @@
-/** Declaration precedence, not proof of constructor/decorator/runtime effects. */
 export function resolveDeclarationDispatch(facts, source) {
   const scope = 'Declared instance fields and prototype members; runtime property mutations are not evaluated.';
   const unknown = reason => ({ status: 'unknown', scope, reason, members: [] });
@@ -34,8 +33,6 @@ export function resolveDeclarationDispatch(facts, source) {
     }
     for (const [name, entry] of own) prototype.set(name, entry);
   }
-  // All instance fields shadow every prototype member, regardless of which
-  // class supplied the nearest prototype declaration. Derived fields win.
   for (const [name, entry] of fields) prototype.set(name, entry);
   return { status: 'resolved', scope, members: [...prototype.values()] };
 }

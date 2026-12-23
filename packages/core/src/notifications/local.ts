@@ -1,7 +1,7 @@
 import type { NotificationClaim, NotificationFinish, NotificationRecord, NotificationRecipient, NotificationStore } from './contracts';
 interface StoredNotification { record: NotificationRecord; token?: string; expiresAt?: number; sending?: 'provider' | 'none'; }
 export type MemoryNotificationSnapshot = readonly [string, StoredNotification][];
-/** Explicit process-only test store. Snapshots simulate restart; they are not durable storage. */
+/** Keeps notifications in memory, for tests. */
 export class MemoryNotificationStore implements NotificationStore {
     readonly durability = 'process' as const;
     private records: Map<string, StoredNotification>;

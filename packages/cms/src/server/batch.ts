@@ -1,37 +1,22 @@
-/**
- * Write batches: several record writes that commit together in one RomeDB request, or not at
- * all, under guards that count other records in the same request. Each write is prepared as it
- * would be alone (access, validation, write filters); every condition the batch needs (the
- * guards, each record still as it was read, a membership) becomes a `cms_assertions` row whose
- * CHECK rolls the whole request back when it does not hold.
- */
 import { ClientError, MAX_STATEMENTS, RequestTooLargeError, statementBytes, UncertainWriteError, type Statement } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import type { RecordShape } from '../records';
 import { assertionStatements, isAssertionFailure, type BatchGuard, type BatchWrite, type OperationContext, type PreparedWrite } from './repository';
 import type { CmsHost } from './host';
 
-/** Writes and guards one batch takes. */
 export const BATCH_LIMITS = Object.freeze({ writes: 10, guards: 10 });
 
-/** The resource a batch write names. */
 export function batchResource(write: BatchWrite): string {
     return 'create' in write ? write.create : 'update' in write ? write.update : write.delete;
 }
 
-/** What a batch refused names: a guard by its name, or a record by `<resource>:<id>`. */
 interface Condition {
     readonly name: string;
     readonly kind: 'guard' | 'record' | 'member';
     readonly statement: Statement;
 }
 
-/**
- * Run the writes in order, in one request: every one commits, or none does. Returns each
- * write's record as the principal reads it (null for a delete). Refusals: `CMS_CONFLICT` when
- * a guard does not hold or a record changed since it was read (`fields` names them),
- * `CMS_FORBIDDEN` for a membership the principal lacks, and what each write refuses alone.
- */
+/** Runs every write in one request. All commit, or none does. */
 export async function writeBatch(host: CmsHost, writes: readonly BatchWrite[], context: OperationContext & { readonly guards?: readonly BatchGuard[] }): Promise<(RecordShape | null)[]> {
     if (!Array.isArray(writes) || writes.length < 1 || writes.length > BATCH_LIMITS.writes) throw new CmsError('CMS_VALIDATION', `A batch has 1-${BATCH_LIMITS.writes} writes.`);
     const guards = context.guards ?? [];
@@ -41,7 +26,7 @@ export async function writeBatch(host: CmsHost, writes: readonly BatchWrite[], c
         if (!guard || typeof guard.name !== 'string' || !/^[A-Za-z0-9_.:-]{1,80}$/.test(guard.name) || names.has(guard.name)) throw new CmsError('CMS_VALIDATION', 'Each guard needs a distinct name of letters, digits, dots, colons, underscores or hyphens.');
         names.add(guard.name);
     }
-    // A record written twice would be checked against its first state only.
+    // A second write of the same record would be checked against its first state only.
     const touched = new Set<string>();
     for (const write of writes) {
         if (!write || typeof write !== 'object') throw new CmsError('CMS_VALIDATION', 'A write creates, updates or deletes a record.');
@@ -60,7 +45,7 @@ export async function writeBatch(host: CmsHost, writes: readonly BatchWrite[], c
             ...write.assertions.map(statement => ({ name: `${write.resource}:${write.id}`, kind: 'member' as const, statement })),
         ]),
     ];
-    // The first write's operation ID names the request: its audit row is how recovery knows the batch committed.
+    // Recovery finds this ID in the audit row and knows that the batch committed.
     const op = prepared[0]!.op;
     const assertions = assertionStatements(conditions.map(condition => condition.statement), op);
     const statements = [...assertions.insert, ...prepared.flatMap(write => write.statements), ...assertions.remove];
@@ -85,10 +70,6 @@ export async function writeBatch(host: CmsHost, writes: readonly BatchWrite[], c
     return prepared.map(write => write.record);
 }
 
-/**
- * Which conditions did not hold, read again after the refusal: the batch reports them by name.
- * A condition that changed back since is not named; the refusal stands.
- */
 async function refusal(host: CmsHost, conditions: readonly Condition[], context: OperationContext, cause: ClientError): Promise<CmsError> {
     let failed: Condition[] = [];
     try {
@@ -96,7 +77,7 @@ async function refusal(host: CmsHost, conditions: readonly Condition[], context:
             ...(context.signal ? { signal: context.signal } : {}), workLimits: host.readLimits,
         });
         failed = conditions.filter((_, index) => Number(result.results[index]!.rows[0]?.[0] ?? 0) !== 1);
-    } catch { /* the refusal stands without names */ }
+    } catch { }
     if (failed.some(condition => condition.kind === 'member') && failed.every(condition => condition.kind === 'member')) {
         return new CmsError('CMS_FORBIDDEN', 'A record of the batch is somewhere you are not a member.', { cause, fields: Object.fromEntries(failed.map(condition => [condition.name, 'is not yours to write there.'])) });
     }

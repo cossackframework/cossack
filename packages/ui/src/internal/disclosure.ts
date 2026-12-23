@@ -8,7 +8,6 @@ export type DisclosureProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & {
     open?: boolean;
     defaultOpen?: boolean;
     disabled?: boolean;
-    /** Proposes the next open state. Controlled callers must update open. */
     onOpenChange?: (open: boolean) => unknown;
     triggerProps?: DisclosureTriggerProps;
     panelProps?: DisclosurePanelProps;
@@ -30,24 +29,18 @@ export function restoreDisclosureFocus(open: boolean, panel?: HTMLElement, trigg
     if (!open && panel?.contains(panel.ownerDocument.activeElement) && trigger?.isConnected && !trigger.matches(':disabled')) trigger.focus({ preventScroll: true });
 }
 
-/** The resting style also works during SSR, before any DOM measurements. */
 export function disclosureStyle(open: boolean): string {
     return `height: ${open ? "auto" : "0"}; overflow: ${open ? "visible" : "hidden"};`;
 }
 
-/**
- * The closed panel's hidden attribute: find-in-page can still reveal it (the panel then fires
- * beforematch), except while disabled. Browsers without until-found treat it as plain hidden.
- */
+/** `until-found` lets the browser's page search open the panel. */
 export function disclosureHidden(open: boolean, disabled?: boolean): boolean | "until-found" {
     return open ? false : disabled ? true : "until-found";
 }
 
-/** Share height animation without retaining a height clamp on open content. */
 export class DisclosureController {
     private open?: boolean;
     private animation?: Animation;
-    /** The hidden value a collapsing panel gets back when its animation ends. */
     private concealed: string | null = null;
 
     constructor(
@@ -65,14 +58,10 @@ export class DisclosureController {
         const { open, wrapper, content } = this.read();
         if (!wrapper || !content || open === this.open) return;
 
-        // A closing panel's hidden attribute skips its content, which then measures and paints
-        // as empty: it stays off until the collapse ends, which also restores it after a
-        // find-in-page reveal the owner did not accept.
+        // A panel with `hidden` measures as empty, so remove it until the animation ends.
         const concealed = open ? null : wrapper.getAttribute("hidden") ?? this.concealed ?? "until-found";
         if (!open) wrapper.removeAttribute("hidden");
 
-        // A running animation still overrides the newly rendered resting style.
-        // Read its current height before cancelling to allow smooth reversals.
         const from = this.animation
             ? wrapper.getBoundingClientRect().height
             : this.open ? content.getBoundingClientRect().height : 0;
@@ -102,10 +91,6 @@ export class DisclosureController {
         };
     }
 
-    /**
-     * Find-in-page already removed the panel's hidden attribute: show it at rest, with no
-     * opening animation, before the owner proposes the open state.
-     */
     revealed() {
         const { wrapper } = this.read();
         this.cancel();

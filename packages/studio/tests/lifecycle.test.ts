@@ -78,7 +78,6 @@ describe('Studio readiness and disposal', () => {
       expect(malformed.status).toBe(400);
       expect(await malformed.text()).toBe('Bad Request');
 
-      // Under test the server entry is not built, so loading it fails.
       const failed = await fetch(`${origin}/`, { headers: { cookie } });
       expect(failed.status).toBe(500);
       const body = await failed.text();

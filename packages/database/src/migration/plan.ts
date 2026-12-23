@@ -61,7 +61,6 @@ export function operationStatements(operations: readonly MigrationOperation[], o
   }).map((statement, index) => Object.freeze({ ...statement, order: index + 1 })));
 }
 
-/** Detach executable values so later application mutations cannot change an approved batch. */
 export function snapshotOperation(operation: MigrationOperation): MigrationOperation {
   if (!(operation instanceof SQLFragment)) return structuredClone(operation);
   return new SQLFragment(operation.nodes.map(node => node.kind === 'fragment'

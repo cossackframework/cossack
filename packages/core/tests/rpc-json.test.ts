@@ -11,7 +11,6 @@ const encoder = new TextEncoder();
 
 function wire(bytes: Uint8Array, status = 200) {
     return new Response(new ReadableStream({ start(controller) {
-        // A byte at a time exercises UTF-8 boundaries without browser decoding.
         for (const byte of bytes) controller.enqueue(new Uint8Array([byte]));
         controller.close();
     } }), { status, headers });
@@ -64,7 +63,6 @@ describe('ordinary RPC envelope boundaries', () => {
         const limited = (bytes: number, limit: string) => new Response(body(bytes), { headers: { ...headers, 'X-Cossack-Rpc-Limit': limit } });
         await expect(readRpcJsonResponse(limited(RPC_JSON_RESPONSE_MAX_BYTES + 10, String(2 * RPC_JSON_RESPONSE_MAX_BYTES)), 'component')).resolves.toHaveProperty('padding');
         await expect(readRpcJsonResponse(limited(100, '64'), 'component')).rejects.toMatchObject({ code: 'COSSACK_RPC_RESPONSE_TOO_LARGE' });
-        // A limit over 16 MiB, or no number, is the default 1 MiB.
         await expect(readRpcJsonResponse(limited(RPC_JSON_RESPONSE_MAX_BYTES + 10, String(64 * RPC_JSON_RESPONSE_MAX_BYTES)), 'component')).rejects.toMatchObject({ code: 'COSSACK_RPC_RESPONSE_TOO_LARGE' });
         await expect(readRpcJsonResponse(limited(RPC_JSON_RESPONSE_MAX_BYTES + 10, 'lots'), 'component')).rejects.toMatchObject({ code: 'COSSACK_RPC_RESPONSE_TOO_LARGE' });
     });
@@ -143,7 +141,6 @@ describe('ordinary JSON lifetime through the public component proxy', () => {
         proxyHttpMethods(component, [{ name: 'save' }]);
         const call = component.__cossack_proxies.get('save')();
         const result = Promise.resolve(call);
-        // Observe rejection immediately; deadline/cancel can settle before assertions.
         void result.catch(() => {});
         return { body, cancel, response, fetchMock, component, call, result };
     }

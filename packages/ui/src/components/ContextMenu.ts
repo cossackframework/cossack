@@ -5,15 +5,12 @@ import { MenuController, menuEvent, menuIdentity, renderMenuItems, type MenuItem
 
 export type ContextMenuItem = MenuItem;
 export type ContextMenuProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'aria-disabled'> & {
-    /** Stable page-unique context region ID. */
     id: string;
-    /** Accessible menu name, distinct from the context region's name. */
     menuLabel: string;
     items?: readonly ContextMenuItem[];
     disabled?: boolean;
     menuProps?: MenuPanelProps;
 };
-/** Context action menu with pointer and Shift+F10/ContextMenu-key activation. */
 @Component()
 export class ContextMenu extends Cossack {
     declare props: ContextMenuProps;

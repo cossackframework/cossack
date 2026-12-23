@@ -1,14 +1,3 @@
-/**
- * The editor on the public site, loaded only in edit mode. Click a block to edit its fields
- * in a sheet at the side, as the dashboard's editor does, with Apply and Cancel; click the body
- * to edit it as one document in the rich text editor. The Blocks panel shows the page's
- * documents (the header, the entry's content, the footer areas), each a tree: drag a block, or
- * use the arrow keys, to move it among its siblings or into and out of containers; a locked
- * document (areas, for users without `cms:appearance`) is shown but selects nothing. The Entry
- * panel edits the title, slug, terms and other fields. The device toggle narrows the
- * content root. The editor's controls sit in the middle of the site taskbar, between its start
- * menu and its user menu. Changes stay in the page's draft until saved.
- */
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Button, Checkbox, Icon, MultiSelect, Sheet } from '@cossackframework/ui';
@@ -27,7 +16,7 @@ import { reorderBlocks, type DraftBlock, type SiteDocument, type SiteEditorProps
 import { CONTROL } from './ui';
 
 const BODY_EDITOR = 'site-editor-body';
-/** The removal buttons' icon; a fresh template each time, as the renderer keys templates by instance. */
+/** Make a new template each time, because the renderer keys templates by instance. */
 const trash = () => html`<span class="inline-flex [&_svg]:size-3.5">${component(Icon, { entry: icon('trash-bin-trash'), size: 14 })}</span>`;
 const PANEL = 'fixed z-50 flex flex-col overflow-hidden border border-border bg-background text-foreground shadow-2xl';
 const STYLE = `
@@ -38,15 +27,12 @@ const STYLE = `
 [data-cms-edit][data-cms-locked]:hover > * { outline-style: dotted; outline-color: color-mix(in oklab, var(--muted-foreground, #64748b) 70%, transparent); }
 `;
 
-/** A block's form, in the sheet at the side of the page. */
-interface BlockForm { id: string; /** The document the block is in. */ doc: string; values: Record<string, unknown>; style: StyleValues; tab: BlockTab; errors: Record<string, string> }
-/** A block embedded in the body, edited from the rich text editor. */
+interface BlockForm { id: string; doc: string; values: Record<string, unknown>; style: StyleValues; tab: BlockTab; errors: Record<string, string> }
 interface EmbeddedForm { id: string; type: string; values: Record<string, unknown>; errors: Record<string, string> }
-type ChooserTarget = { kind: 'block' | 'embedded' | 'entry'; field: string } | { kind: 'richtext'; /** The editor to insert into; the body's by default. */ editor?: string }
-    | { kind: 'style'; /** The block form's background image or video. */ property: 'image' | 'video' };
-interface Drag { /** The document whose list is dragged. */ doc: string; from: number; to: number; y: number; depth: number; moved: boolean }
+type ChooserTarget = { kind: 'block' | 'embedded' | 'entry'; field: string } | { kind: 'richtext'; editor?: string }
+    | { kind: 'style'; property: 'image' | 'video' };
+interface Drag { doc: string; from: number; to: number; y: number; depth: number; moved: boolean }
 type Device = 'desktop' | 'tablet' | 'phone';
-/** A row of the Blocks panel, by document and block. */
 const rowKey = (doc: string, id: string) => `${doc}\u0000${id}`;
 const DEVICE_LABELS: { readonly [key in Device]: string } = { desktop: 'Desktop', tablet: 'Tablet', phone: 'Phone' };
 
@@ -59,9 +45,7 @@ export class SiteEditor extends Cossack {
     @ClientState() private drag: Drag | null = null;
     @ClientState() private announcement = '';
     @ClientState() private device: Device = 'desktop';
-    /** The document the block operations work on: `entry`, or an area's key. */
     @ClientState() private doc = 'entry';
-    // Notes: the rail and its state; the notes themselves live in the draft, written through the content API.
     @ClientState() private notesOpen = false;
     @ClientState() private notesFilter: NoteStatus = 'open';
     @ClientState() private composer: NoteComposer | null = null;
@@ -72,7 +56,6 @@ export class SiteEditor extends Cossack {
     @ClientState() private detachedNotes: string[] = [];
     private chooserTarget: ChooserTarget | null = null;
     private root?: HTMLElement;
-    /** The Blocks panel's list of each document. */
     private lists = new Map<string, HTMLElement>();
     private rows = new Map<string, HTMLElement>();
     private handles = new Map<string, HTMLElement>();
@@ -83,14 +66,10 @@ export class SiteEditor extends Cossack {
     private readonly onDocumentClick = (event: MouseEvent) => {
         const target = event.target as Element | null;
         if (!target || this.root?.contains(target) || target.closest('dialog, [role="dialog"]')) return;
-        // The nearest block of this page: blocks rendered from elsewhere, such as a form's inputs, are
-        // marked too, so clicking one selects the block that shows them (the Form block). Each marker
-        // names its document: the entry, or a widget area.
         const docOf = (node: Element) => node.getAttribute('data-cms-doc') ?? 'entry';
         let marker = target.closest('[data-cms-edit]');
         while (marker && marker.getAttribute('data-cms-edit') === 'block' && !findBlock(this.blocksOf(docOf(marker)), marker.getAttribute('data-block-id') ?? '')) marker = marker.parentElement?.closest('[data-cms-edit]') ?? null;
         if (!marker) return;
-        // Links and buttons inside blocks do not navigate while editing.
         event.preventDefault();
         event.stopPropagation();
         if (marker.getAttribute('data-cms-edit') === 'body') { this.openPanel('body'); return; }
@@ -102,7 +81,6 @@ export class SiteEditor extends Cossack {
 
     private readonly onKey = (event: KeyboardEvent) => {
         if (event.key !== 'Escape' || event.defaultPrevented) return;
-        // A block's form is a dialog: its own cancel closes it (`closeForm`).
         if (this.form) return;
         if (this.embedded) this.embedded = null;
         else if (this.panel) this.panel = null;
@@ -115,7 +93,6 @@ export class SiteEditor extends Cossack {
     private readonly onResize = () => this.placeBar();
 
     onMount() {
-        // The frame alone has no entry: its documents are the whole editor, so the Blocks panel opens at once.
         if (!this.props.draft.collection) this.panel = 'blocks';
         this.style = document.createElement('style');
         this.style.textContent = STYLE;
@@ -142,11 +119,6 @@ export class SiteEditor extends Cossack {
         document.documentElement.style.removeProperty('--cms-taskbar-end');
     }
 
-    /**
-     * Place the editing controls in the middle of the site taskbar: between its start menu and its
-     * user menu, which the bar keeps while editing (`taskbar.ts`). Without a taskbar (narrow
-     * screens show none) the controls span the bottom of the page.
-     */
     @Client()
     private placeBar() {
         const bar = document.querySelector('[data-cms-taskbar]');
@@ -160,27 +132,18 @@ export class SiteEditor extends Cossack {
         if (root.getPropertyValue('--cms-taskbar-end') !== right) root.setProperty('--cms-taskbar-end', right);
     }
 
-    /**
-     * Mark the selected block on the page. The page re-renders blocks after each change, so
-     * a mutation observer (set up in onMount) marks it again; `updated` is not a lifecycle the
-     * client bundle keeps.
-     */
+    /** The observer in `onMount` runs this again after each page render. */
     @Client()
     private syncSelection() {
         for (const marker of document.querySelectorAll('[data-cms-selected]')) if (marker.getAttribute('data-block-id') !== this.form?.id || (marker.getAttribute('data-cms-doc') ?? 'entry') !== this.form?.doc) marker.removeAttribute('data-cms-selected');
         if (this.form) this.markerFor(this.form.id, this.form.doc)?.setAttribute('data-cms-selected', '');
     }
 
-    /** A block's marker on the page, in its document. */
     @Client()
     private markerFor(id: string, doc = this.doc): Element | null {
         return document.querySelector(`[data-cms-edit="block"][data-cms-doc="${CSS.escape(doc)}"][data-block-id="${CSS.escape(id)}"]`);
     }
 
-    /**
-     * Select a block added in the panel once the draft holds it and the page shows it: the
-     * draft's new values and the page's preview of them arrive after this component rendered.
-     */
     private selectWhenShown(id: string, tries = 40) {
         const doc = this.doc;
         setTimeout(() => {
@@ -190,11 +153,8 @@ export class SiteEditor extends Cossack {
         }, 50);
     }
 
-    // --- Draft ---------------------------------------------------------------------
-
     private get values(): EditorValues { return this.props.draft.values; }
 
-    /** Unsaved changes anywhere: the entry or a document. */
     @Client()
     private changed(): boolean {
         return this.props.draft.changed || this.props.draft.documents.some(document => document.changed);
@@ -205,13 +165,11 @@ export class SiteEditor extends Cossack {
         return this.props.draft.documents.find(document => document.key === key);
     }
 
-    /** Whether the user may change a document: the entry always (they opened the editor), an area with `cms:appearance`. Reached from the page's click handler, so client-safe by decorator. */
     @Client()
     private editableDoc(key: string): boolean {
         return key === 'entry' ? true : this.documentOf(key)?.editable === true;
     }
 
-    /** A document's blocks: the entry's blocks field, or an area's. */
     @Client()
     private blocksOf(key: string): DraftBlock[] {
         if (key === 'entry') {
@@ -223,14 +181,12 @@ export class SiteEditor extends Cossack {
 
     private blocks(): DraftBlock[] { return this.blocksOf(this.doc); }
 
-    /** Every block of a document's tree in order, with its depth, container and position. */
     private placesOf(key: string): BlockPlace<DraftBlock>[] {
         return placeBlocks(this.blocksOf(key));
     }
 
     private places(): BlockPlace<DraftBlock>[] { return this.placesOf(this.doc); }
 
-    /** The document holding a block; the current one when none does. */
     @Client()
     private docWith(id: string): string {
         if (findBlock(this.blocksOf(this.doc), id)) return this.doc;
@@ -242,12 +198,10 @@ export class SiteEditor extends Cossack {
         return this.props.draft.view.blocks.find(block => block.name === type);
     }
 
-    /** The block types a document offers: the entry's field may limit them; areas take anything but synced patterns, as Widgets does. */
     private optionsFor(key: string): BlockOption[] {
         return key === 'entry' ? this.props.draft.view.blocks : this.props.draft.view.blocks.filter(block => block.name !== 'core/pattern');
     }
 
-    /** The block types the document allows at the top level; empty for all. */
     private allowedIn(key: string): string[] {
         if (key !== 'entry') return [];
         const field = this.props.draft.view.fields.find(entry => entry.name === this.props.draft.blocksField);
@@ -285,9 +239,6 @@ export class SiteEditor extends Cossack {
         return text ? text.replace(/[*_#>`]/g, '').slice(0, 80) : '';
     }
 
-    // --- Blocks ----------------------------------------------------------------------
-
-    /** Open a block's form in the sheet. */
     @Client()
     private select(id: string, _marker: Element | null = null) {
         this.doc = this.docWith(id);
@@ -300,7 +251,6 @@ export class SiteEditor extends Cossack {
         };
     }
 
-    /** Close the form; from a nested block's form, Escape selects its container instead. */
     @Client()
     private closeForm(toParent = false) {
         const parent = toParent && this.form ? this.places().find(place => place.block._id === this.form!.id)?.parent ?? null : null;
@@ -331,19 +281,16 @@ export class SiteEditor extends Cossack {
         if (!form || !block || !option) return;
         const errors = this.check(option, form.values);
         if (Object.keys(errors).length) { this.form = { ...form, errors }; return; }
-        // Blocks keep control values, as the dashboard editor does; saving converts them.
         this.setBlocksOf(form.doc, updateBlock(this.blocksOf(form.doc), form.id, entry => withStyle({ ...entry, data: { ...form.values } }, form.style, this.otherIds(form.id))));
         this.form = null;
     }
 
-    /** Field errors of a block form, required fields included. */
     private check(option: BlockOption, values: Record<string, unknown>): Record<string, string> {
         const { input, errors } = editorInput(option.fields, values);
         for (const field of option.fields) if (field.required && (input[field.name] === undefined || input[field.name] === '' || input[field.name] === null)) errors[field.name] ??= __('is required.');
         return errors;
     }
 
-    /** Add a block at the end of a document, or inside a container. */
     @Client()
     private add(type: string, parent: string | null = null, key?: string, variation?: string) {
         this.doc = parent ? this.docWith(parent) : key ?? this.doc;
@@ -354,7 +301,6 @@ export class SiteEditor extends Cossack {
         this.selectWhenShown(block._id);
     }
 
-    /** Where a block sits after a move, for the announcement. */
     private position(blocks: readonly DraftBlock[], id: string): string {
         const place = placeBlocks(blocks).find(entry => entry.block._id === id);
         if (!place) return '';
@@ -394,7 +340,6 @@ export class SiteEditor extends Cossack {
         this.setBlocks(removeBlock(this.blocks(), id), `${this.label(block)} ${__('removed.')}`);
     }
 
-    /** Narrow the content root to a device's width; the layout blocks respond to it. */
     @Client()
     private setDevice(device: Device) {
         this.device = device;
@@ -409,8 +354,6 @@ export class SiteEditor extends Cossack {
         if (marker) marker.firstElementChild?.scrollIntoView({ block: 'center' });
         requestAnimationFrame(() => this.select(id, marker));
     }
-
-    // --- Dragging, as the menu editor does: rows with depths; sideways changes the depth ---
 
     @Client()
     private startDrag(event: PointerEvent, doc: string, index: number) {
@@ -435,7 +378,7 @@ export class SiteEditor extends Cossack {
         if (!drag.moved && Math.abs(event.clientY - pointer.y) < 4 && Math.abs(event.clientX - pointer.x) < 12) return;
         const y = event.clientY - list.getBoundingClientRect().top;
         const places = this.placesOf(drag.doc);
-        // The subtree moves with its root: rows inside it are not drop targets.
+        // A block cannot be dropped inside itself.
         const size = placeBlocks([places[drag.from]!.block]).length;
         const rest = places.map((_, index) => index).filter(index => index < drag.from || index >= drag.from + size);
         let to = 0;
@@ -476,8 +419,6 @@ export class SiteEditor extends Cossack {
         this.shift(id, move);
     }
 
-    // --- Body ------------------------------------------------------------------------------
-
     @Client()
     private openPanel(panel: 'entry' | 'blocks' | 'body') {
         this.form = null;
@@ -488,7 +429,6 @@ export class SiteEditor extends Cossack {
     private closeBody() {
         this.panel = null;
         this.embedded = null;
-        // Render the page from the edited body.
         this.props.onChange(this.values, true);
     }
 
@@ -527,13 +467,10 @@ export class SiteEditor extends Cossack {
         this.embedded = null;
     }
 
-    // --- Notes: review threads, through the content API (the site has no room) -------------
-
     private openRoots(): Note[] {
         return this.props.draft.notes.filter(note => !note.parentId && note.status === 'open');
     }
 
-    /** Open threads on a block, counting the passages inside it. */
     private blockNoteCount(id: string): number {
         return this.openRoots().filter(note => { const target = parseNoteTarget(note.target); return !!target && noteBlock(target)?.block === id; }).length;
     }
@@ -543,7 +480,6 @@ export class SiteEditor extends Cossack {
         return view.fields.find(field => field.name === name)?.label ?? view.taxonomies.find(taxonomy => taxonomy.name === name)?.label ?? name;
     }
 
-    /** The notes of a rich text document, for its editor, and the toolbar's Note. */
     private notesFor(path: string): Partial<Pick<RichTextFieldProps, 'notes' | 'onNote'>> {
         const marks = this.props.draft.notes.filter(note => !note.parentId && note.status === 'open' && note.target === `text:${path}`).map(note => ({ id: note.id, range: note.range, quote: note.quote }));
         return {
@@ -600,7 +536,6 @@ export class SiteEditor extends Cossack {
         if (block) document.querySelector(`[data-cms-edit="block"][data-block-id="${CSS.escape(block.block)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
 
-    /** Open the rail on a block's notes, the first open thread there chosen. */
     @Client()
     private showBlockNotes(id: string) {
         const first = this.openRoots().find(note => { const target = parseNoteTarget(note.target); return !!target && noteBlock(target)?.block === id; });
@@ -613,7 +548,6 @@ export class SiteEditor extends Cossack {
         return `/api/cms/content/${this.props.draft.collection}/${this.props.draft.id}/notes`;
     }
 
-    /** A call to the content API as the signed-in editor; the answer's JSON, or its error as a message. */
     private async noteRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
         const response = await fetch(path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
         if (response.status === 204) return undefined as T;
@@ -638,7 +572,6 @@ export class SiteEditor extends Cossack {
         finally { this.notesBusy = false; }
     }
 
-    /** Change a note's text or a thread's status; the answer replaces the note. */
     @Client()
     private async patchNote(id: string, body: { body?: string; status?: NoteStatus }) {
         this.notesBusy = true;
@@ -678,8 +611,6 @@ export class SiteEditor extends Cossack {
         });
     }
 
-    // --- Media -----------------------------------------------------------------------------
-
     @Client()
     private openChooser(target: ChooserTarget, multiple: boolean) {
         this.chooserTarget = target;
@@ -687,7 +618,6 @@ export class SiteEditor extends Cossack {
         this.props.onSearchMedia(this.props.draft.chooser.search);
     }
 
-    /** The kind of file a target's field asks for first: its declared kinds, images otherwise. */
     private fileKind(target: ChooserTarget): string {
         if (target.kind === 'richtext') return 'image';
         if (target.kind === 'style') return target.property;
@@ -728,13 +658,6 @@ export class SiteEditor extends Cossack {
         this.props.onSearchMedia('');
     }
 
-    // --- Rendering -------------------------------------------------------------------------
-
-    /**
-     * The block's form in a sheet at the side, as the dashboard's block panel: a header with the
-     * block's name, its move buttons and a close button, the settings scrolling between, and
-     * Remove at the left, Cancel and Apply at the right of the fixed bottom. Escape in a nested block's form selects its container.
-     */
     private formSheet(): TemplateResult {
         const form = this.form;
         const block = form ? findBlock(this.blocks(), form.id) : undefined;
@@ -796,12 +719,10 @@ export class SiteEditor extends Cossack {
         </form>`;
     }
 
-    /** The IDs of every other block in the block's document, which a custom block ID may not repeat. */
     private otherIds(id: string): ReadonlySet<string> {
         return new Set(this.placesOf(this.docWith(id)).map(place => place.block._id).filter(entry => entry !== id));
     }
 
-    /** Whether the block can move into the sibling above it. */
     private canGoIn(id: string): boolean {
         const blocks = this.blocksOf(this.docWith(id));
         return shiftBlock(blocks, id, 'in', declarationsOf(this.props.draft.view.blocks)) !== blocks;
@@ -812,7 +733,6 @@ export class SiteEditor extends Cossack {
             class="rounded border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer disabled:cursor-default disabled:opacity-40" @click=${run}>${label}</button>`;
     }
 
-    /** The page's documents in page order: the header, the entry's content, the patterns the page shows, then the other areas. */
     private documents(): { key: string; label: string; editable: boolean; document: SiteDocument | null }[] {
         const all = this.props.draft.documents;
         const of = (document: SiteDocument) => ({ key: document.key, label: document.label, editable: document.editable, document });
@@ -828,7 +748,6 @@ export class SiteEditor extends Cossack {
         </div>`;
     }
 
-    /** One document's tree, its inserter and, for an area, its save state. */
     private documentSection({ key, label, editable, document: doc }: { key: string; label: string; editable: boolean; document: SiteDocument | null }, titled: boolean): TemplateResult {
         const places = this.placesOf(key);
         const drag = this.drag?.doc === key ? this.drag : null;
@@ -945,7 +864,6 @@ export class SiteEditor extends Cossack {
         if (!this.panel) return null;
         const titles = { entry: __('Entry'), blocks: __('Blocks'), body: __('Text') };
         const body = this.panel === 'entry' ? this.entryPanel() : this.panel === 'blocks' ? this.blocksPanel() : this.bodyPanel();
-        // The open Notes rail takes the right edge: the panel sits beside it.
         return html`<aside role="dialog" aria-label=${titles[this.panel]} class=${`${PANEL} bottom-12 right-4 top-4 w-[min(30rem,calc(100vw-2rem))] rounded-lg`} style=${this.notesOpen ? 'right: 27rem' : ''}>
             <header class="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
                 <div role="heading" aria-level="2" class="text-base font-semibold">${titles[this.panel]}</div>
@@ -967,7 +885,6 @@ export class SiteEditor extends Cossack {
         const device = (name: Device) => html`<button type="button" aria-pressed=${this.device === name ? 'true' : 'false'} data-device=${name} title=${__(DEVICE_LABELS[name])}
             class=${`rounded-full px-2 py-1 text-xs border-none cursor-pointer ${this.device === name ? 'bg-muted text-foreground' : 'bg-transparent text-muted-foreground hover:text-foreground'}`}
             @click=${() => this.setDevice(name)}>${__(DEVICE_LABELS[name])}</button>`;
-        // In the taskbar's middle, between its start menu and its user menu (`placeBar`); the whole bottom edge without a taskbar.
         return html`<div role="region" aria-label=${__('Editing')} data-site-editor-bar class="fixed bottom-0 z-50 flex h-10 items-center gap-1 overflow-x-auto border-t border-border bg-background/95 px-2 text-foreground backdrop-blur md:border-t-0 md:bg-transparent md:backdrop-blur-none"
             style="left: var(--cms-taskbar-start, 0px); right: var(--cms-taskbar-end, 0px)">
             ${draft.collection ? tab('entry', __('Entry')) : null}

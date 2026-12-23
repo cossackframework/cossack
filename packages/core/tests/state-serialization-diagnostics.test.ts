@@ -43,7 +43,7 @@ describe('public state diagnostics', () => {
         page.getPublicState();
         shared.self = shared;
         page.getPublicState();
-        expect(warn).toHaveBeenCalledTimes(2); // repaired fields can produce a new diagnostic
+        expect(warn).toHaveBeenCalledTimes(2);
     });
 
     it('does not invoke getters, toJSON or toStringTag during a diagnostic read', () => {

@@ -16,46 +16,18 @@ import {
     githubProvider,
 } from './providers';
 
-/**
- * Kit returned by {@link createOAuth}. Provides per-provider redirect + callback
- * handlers that can be mounted directly as Hono routes.
- *
- * @example
- * ```ts
- * const oauth = createOAuth({ secret: env.SECRET, stateStore, providers: { github: {...} } });
- * app.get('/auth/github/redirect', oauth.redirect('github'));
- * app.get('/auth/github/callback', oauth.callback('github', {
- *   async onUser(user, tokens, c) { /* ...create session... *\/; return c.redirect('/'); },
- * }));
- * ```
- */
 export interface OAuthKit {
-    /**
-     * Returns a Hono handler that redirects to the provider's authorize URL,
-     * setting a signed state+PKCE cookie first.
-     */
     redirect: (provider: string) => MiddlewareHandler;
-    /**
-     * Returns a Hono handler that processes the OAuth callback, verifies state,
-     * exchanges the code, fetches the user, and invokes `onUser`.
-     */
     callback: (
         provider: string,
         opts: {
             onUser: OAuthUserCallback;
             onError?: OAuthErrorCallback;
-            /** Override the default `/` success redirect. */
             successRedirect?: string;
         },
     ) => MiddlewareHandler;
 }
 
-/**
- * Build the internal provider-definition registry from a user config.
- * First-party providers are pre-registered with their defaults; the user's
- * per-provider `provider` option (e.g. `{ provider: { hostedDomain: '...' } }`)
- * is honored for the configurable ones (Google/GitLab/Microsoft).
- */
 function buildDefinitions(
     config: CreateOAuthConfig,
 ): Record<string, OAuthProviderDefinition> {
@@ -85,13 +57,6 @@ function buildDefinitions(
     return defs;
 }
 
-/**
- * Create an OAuth kit with one or more providers.
- *
- * @param config.credentials - one entry per provider: `{ clientId, clientSecret, redirectUrl, scopes? }`.
- * @param config.secret      - HMAC signing secret for the state cookie (env-provided).
- * @param config.customProviders - additional {@link OAuthProviderDefinition}s keyed by id.
- */
 export function createOAuth(config: CreateOAuthConfig): OAuthKit {
     try { return buildOAuthKit(config); }
     catch (error) { throw safeOAuthError(error, 'COSSACK_OAUTH_CONFIGURATION_INVALID'); }

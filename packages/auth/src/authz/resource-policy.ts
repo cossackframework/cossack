@@ -3,7 +3,6 @@ import { HTTPException } from 'hono/http-exception';
 
 export type ResourceAuthorizationCode = 'COSSACK_AUTH_UNAUTHENTICATED' | 'COSSACK_AUTH_FORBIDDEN';
 
-/** Deliberate denial, with a fixed public message and an HTTP/RPC marker. */
 export class ResourceAuthorizationError extends HTTPException {
     readonly authorizationCode: ResourceAuthorizationCode;
     constructor(code: ResourceAuthorizationCode, requestId: string = crypto.randomUUID()) {
@@ -37,9 +36,8 @@ export interface ResourcePolicy<Resource, Action extends string> {
     can(context: Context, action: Action, resource: Resource | undefined | null, options?: ResourcePolicyOptions): Promise<boolean>;
     authorize(context: Context, action: Action, resource: Resource | undefined | null, options?: ResourcePolicyOptions): Promise<Resource>;
     permissions(context: Context, resource: Resource | undefined | null, options?: ResourcePolicyOptions): Promise<Readonly<Record<Action, boolean>>>;
-    /** Adapter for @Server({ authorize }); lookup always uses parsed input/server context. */
+    /** For `@Server({ authorize })`. The lookup gets the parsed input. */
     action<Input>(action: Action, lookup: Lookup<Resource, Input>): (input: Input, options: ResourceLookupContext) => Promise<boolean>;
-    /** Request-specific record lookup, before an API/page handler executes. */
     middleware(action: Action, lookup: (context: Context, options: ResourcePolicyOptions) => Resource | undefined | null | Promise<Resource | undefined | null>): MiddlewareHandler;
 }
 
@@ -60,13 +58,10 @@ async function owned<T>(signal: AbortSignal, operation: () => T | Promise<T>): P
         abort(signal); return result;
     } catch (cause) {
         abort(signal);
-        // Only this kit's explicit decisions are public denials. A lookup/rule
-        // throwing an HTTP exception still represents an internal failure.
         throw new Error('[Cossack Auth] Resource policy callback failed.', {cause});
     } finally { signal.removeEventListener('abort', onAbort); }
 }
 
-/** Define named actions once, retaining their union and the application's resource/user types. */
 export function createResourcePolicy<Resource, User>() {
     return <const R extends Rules<User, Resource>>(rules: R): ResourcePolicy<Resource, Extract<keyof R, string>> => {
         if (!rules || typeof rules !== 'object' || Array.isArray(rules)

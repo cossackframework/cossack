@@ -1,7 +1,6 @@
 import { collectReactiveMetadata } from './reactive-metadata';
 import { noteOptimisticWrite } from './optimistic-state';
 import { collectServerMethodMetadata } from './server-method-metadata';
-// src/shared/service-bootstrap.ts
 import './metadata';
 import { getServiceMetadata, isService } from './container';
 import { isSharedMethod } from './shared-method';
@@ -20,7 +19,6 @@ const serviceRuntimes = new WeakMap<object, ServiceRuntime>();
 
 const forwardedServerMethods = new WeakMap<object, Map<string, { constructor: Function; method: Function }>>();
 
-/** Return metadata only for an unchanged, framework-installed service forwarder. */
 export function getForwardedServerMethodClass(component: any, action: unknown): Function | undefined {
     if (typeof action !== 'string') return undefined;
     const registered = forwardedServerMethods.get(component)?.get(action);
@@ -28,13 +26,6 @@ export function getForwardedServerMethodClass(component: any, action: unknown): 
 }
 
 
-/**
- * Bootstrap a service instance: set up @State properties as simple
- * getters/setters on the service instance.
- *
- * Proxying of @Server methods is handled by the parent component's
- * _bootstrapServices(), not here.
- */
 export function bootstrapService(
     instance: any,
 ): void {
@@ -54,8 +45,6 @@ export function bootstrapService(
         return;
     }
 
-    // Initialize @State properties as simple getters/setters.
-    // The parent component handles re-renders via its RPC response handler.
     for (const key of stateKeys) {
         runtime.values.set(key, instance[key]);
 
@@ -99,14 +88,12 @@ export function bootstrapService(
     }
 }
 
-/** Return only the service's public @State/@Store fields. */
 export function getServiceState(instance: any): Record<string, unknown> {
     bootstrapService(instance);
     const runtime = serviceRuntimes.get(instance)!;
     return Object.fromEntries(runtime.values);
 }
 
-/** Apply a serialized public service-state overlay. Unknown keys are ignored. */
 export function hydrateServiceState(instance: any, state: unknown): void {
     bootstrapService(instance);
     if (!state || typeof state !== 'object') return;
@@ -116,7 +103,6 @@ export function hydrateServiceState(instance: any, state: unknown): void {
     }
 }
 
-/** Subscribe a rendering consumer to this service's reactive state. */
 export function subscribeToService(
     instance: any,
     listener: (key: string, value: unknown) => void,
@@ -127,18 +113,6 @@ export function subscribeToService(
     return () => runtime.listeners.delete(listener);
 }
 
-// ========== Component service bootstrap helpers ==========
-// These functions are extracted from the Cossack class body and accept the
-// component instance as the first argument. They access private component
-// fields via `as any` casts — same pattern as bootstrapService() above.
-
-/**
- * Bootstrap services injected via constructor parameters.
- * - Initializes @State reactive properties on services
- * - Registers service state on the component so RPC round-trips work
- * - Server: creates forwarding methods so `this.increment()` delegates to the service
- * - Client: creates HTTP fetch proxies for service @Server methods
- */
 export function bootstrapServices(component: any): void {
     const paramTypes: any[] = Reflect.getMetadata('design:paramtypes', component.constructor) || [];
 
@@ -146,20 +120,14 @@ export function bootstrapServices(component: any): void {
         if (isService(dep)) {
             const serviceInstance = findServiceInstance(component, dep);
             if (serviceInstance) {
-                // Explicit layout-scoped services have their own state slots,
-                // subscriptions, and RPC route. Never flatten them onto a
-                // component (which would reintroduce name collisions).
+                // Layout services keep their own state, so their names cannot collide with component fields.
                 if (component._isExplicitlyScopedService?.(dep, serviceInstance)) {
                     component._subscribeScopedConstructorService?.(dep);
                     continue;
                 }
                 assertNoSingletonState(dep);
-                // Set up @State getters/setters on the service
                 bootstrapService(serviceInstance);
 
-                // Register service @State properties on the component so the
-                // RPC mechanism (apply state → call action → getPublicState)
-                // works transparently for service state.
                 registerServiceState(component, serviceInstance);
 
                 if (component.isServer) {
@@ -172,12 +140,7 @@ export function bootstrapServices(component: any): void {
     }
 }
 
-/**
- * Undeclared constructor dependencies come from the global container. A
- * singleton lives for the whole isolate, so bridging its @State/@Store onto a
- * component would let one request's client-sent state leak into another
- * user's request. Such services must be owned by a layout (request-safe).
- */
+/** A singleton lives for the whole isolate, so its state would reach other users. */
 function assertNoSingletonState(serviceClass: any): void {
     if (getServiceMetadata(serviceClass)?.scope !== 'singleton') return;
     const { state, store } = collectReactiveMetadata(serviceClass);
@@ -190,30 +153,20 @@ function assertNoSingletonState(serviceClass: any): void {
         + "or use @Service({ scope: 'transient' }) for per-component state.");
 }
 
-/**
- * Register service @State properties on the component's state container
- * and create pass-through getters/setters. This makes the RPC mechanism
- * work: the router applies state to the component, the forwarding method
- * syncs it to the service, and getPublicState() returns the service's values.
- */
 export function registerServiceState(component: any, serviceInstance: any): void {
     const serviceStateMeta = getServiceState(serviceInstance);
     const stateContainer = component._stateContainer;
     const { unsent } = collectReactiveMetadata(serviceInstance.constructor);
 
     for (const key of Object.keys(serviceStateMeta)) {
-        // Register in component's state container so getPublicState() includes it
         stateContainer.setPublic(key, serviceInstance[key]);
-        // The component's calls leave the service's `send: false` fields out too.
         if (unsent.has(key)) noteInjectedUnsentKey(component, key);
 
-        // Create pass-through property: component.key ↔ service.key
         Object.defineProperty(component, key, {
             get: () => serviceInstance[key],
             set: (newValue: any) => {
                 noteStateWrite(component, key);
                 serviceInstance[key] = newValue;
-                // Keep state container in sync for getPublicState()
                 stateContainer.setPublic(key, newValue);
 
                 if (component.isServer) {
@@ -228,11 +181,6 @@ export function registerServiceState(component: any, serviceInstance: any): void
     }
 }
 
-/**
- * Server-side: create forwarding methods on the component instance
- * that delegate to the corresponding service method, and sync state
- * back to the component's state container after execution.
- */
 export function forwardServiceMethods(component: any, serviceInstance: any): void {
     const serverMethods = collectServerMethodMetadata(serviceInstance.constructor);
     const clientMethods = Reflect.getMetadata('cossack:client-methods', serviceInstance.constructor) || {};
@@ -241,15 +189,12 @@ export function forwardServiceMethods(component: any, serviceInstance: any): voi
     const stateContainer = component._stateContainer;
 
     for (const methodName of Object.keys(serverMethods)) {
-        // Skip @Shared/@Client methods — they run locally
         if (clientMethods[methodName] || isSharedMethod(serviceInstance.constructor, methodName)) continue;
-        // Only forward if component doesn't already have this method
         if (component.hasMethod(methodName)) continue;
 
         const original = serviceInstance[methodName];
         if (typeof original === 'function') {
             component[methodName] = async (...args: any[]) => {
-                // The service's assignments are the component's: its reply carries them.
                 const writes = recordStateWrites(serviceInstance);
                 let result: unknown;
                 try { result = await original.apply(serviceInstance, args); }
@@ -257,8 +202,6 @@ export function forwardServiceMethods(component: any, serviceInstance: any): voi
                     writes.stop();
                     for (const key of writes.keys) noteStateWrite(component, key);
                 }
-                // Sync service state back to component's state container
-                // so getPublicState() returns updated values
                 for (const key of serviceStateKeys) {
                     stateContainer.setPublic(key, serviceInstance[key]);
                 }
@@ -271,12 +214,6 @@ export function forwardServiceMethods(component: any, serviceInstance: any): voi
     }
 }
 
-/**
- * Client-side: run a service's @Server methods as HTTP actions of the component that
- * constructor-injects it, through the component's own proxies: failures reject with an
- * `RpcError`, and streams, uploads, deadlines and cancellation work alike. The reply's state
- * reaches the service through the component's pass-through properties.
- */
 export function proxyServiceMethods(component: any, serviceInstance: any): void {
     const serviceClass = serviceInstance.constructor;
     const clientMethods = Reflect.getMetadata('cossack:client-methods', serviceClass) || {};
@@ -291,22 +228,13 @@ export function proxyServiceMethods(component: any, serviceInstance: any): void 
     });
 }
 
-/**
- * Find a service instance of the given type among the component's properties.
- * Scans own properties for instances matching the service class.
- */
 export function findServiceInstance(component: any, serviceClass: new (...args: any[]) => any): any | null {
-    // Check all own properties for an instance of the service class
     for (const key of Object.keys(component)) {
         const value = component[key];
         if (value instanceof serviceClass) {
             return value;
         }
     }
-    // Also check prototype chain properties that might have been set via constructor
-    // Check TypeScript "parameter properties" (constructor(private x: X))
-    // These are stored as own properties on the instance, so Object.keys should find them
-    // But also try accessing known metadata
     const paramTypes: any[] = Reflect.getMetadata('design:paramtypes', component.constructor) || [];
     const paramNames = getConstructorParamNames(component);
     for (let i = 0; i < paramTypes.length; i++) {
@@ -320,10 +248,6 @@ export function findServiceInstance(component: any, serviceClass: new (...args: 
     return null;
 }
 
-/**
- * Get constructor parameter names by parsing the constructor source.
- * This is needed to match reflect-metadata param types to actual property names.
- */
 export function getConstructorParamNames(component: any): string[] {
     const proto = Object.getPrototypeOf(component);
     const constructorStr = proto.constructor.toString();
@@ -333,10 +257,8 @@ export function getConstructorParamNames(component: any): string[] {
     return match[1]
         .split(',')
         .map((param: string) => {
-            // Handle TypeScript parameter properties: "private x: Type" or "public x: Type"
             const parts = param.trim().split(/\s+/);
             if (parts.length < 2) return '';
-            // Check if it has an access modifier (private/protected/public/readonly)
             const modifiers = ['private', 'protected', 'public', 'readonly'];
             let nameIdx = 0;
             while (nameIdx < parts.length && modifiers.includes(parts[nameIdx])) {

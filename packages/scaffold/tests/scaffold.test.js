@@ -52,14 +52,12 @@ describe('recipe resolution', () => {
     const local = await fs.readFile(path.join(root, '.dev.vars'), 'utf8');
     const example = await fs.readFile(path.join(root, '.dev.vars.example'), 'utf8');
     const ignored = await fs.readFile(path.join(root, '.gitignore'), 'utf8');
-    // The recipe is recorded in package.json; no secret goes with it.
     const manifest = await fs.readFile(path.join(root, 'package.json'), 'utf8');
     const secret = local.match(/^APP_SECRET=(.+)$/m)?.[1];
     expect(secret).toMatch(/^[\w-]{43}$/);
     expect(config.vars).not.toHaveProperty('APP_SECRET');
     expect(config.secrets.required).toEqual(expect.arrayContaining(['APP_SECRET', 'OAUTH_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']));
     expect(config.d1_databases[0]).not.toHaveProperty('database_id');
-    // Hashed build output skips the Worker; everything else runs its policies.
     expect(config.assets).toEqual({ binding: 'ASSETS', run_worker_first: ['/*', '!/assets/*'], html_handling: 'drop-trailing-slash' });
     expect(ignored).toContain('.dev.vars*\n');
     expect(ignored).toContain('.env*\n');
@@ -160,11 +158,9 @@ describe('recipe resolution', () => {
     expect(files.has('worker-configuration.d.ts')).toBe(false);
     expect(files.has('vitest.config.ts')).toBe(true);
     expect(files.has('scripts/dev.js')).toBe(adapter === 'node');
-    // One call: what the configuration holds is the preset's to decide (cossack/vite).
     expect(files.get('vite.config.ts').content.toString()).toContain("import { cossackApp } from 'cossack/vite';");
     if (adapter === 'node') {
       const entry = files.get('src/index.ts').content.toString();
-      // The server itself is the adapter's: static files, bindings and shutdown.
       expect(entry).toContain('export const { app, createEnv, env } = await nodeApplication({');
       expect(entry).not.toContain('createStaticAssets');
     }
@@ -183,7 +179,6 @@ describe('recipe resolution', () => {
     }
     expect(files.has('src/orm/factory.ts')).toBe(recipe.resolvedFeatures.includes('database'));
     expect(files.has('orm.config.ts')).toBe(recipe.resolvedFeatures.includes('database'));
-    // Sign-in and the dashboard are served from their package; the project holds its choices.
     expect(files.has('src/auth.ts')).toBe(false);
     expect(files.has('src/pages/dashboard/layout.ts')).toBe(false);
     expect(files.has('src/dashboard.config.ts')).toBe(recipe.resolvedFeatures.includes('auth'));
@@ -269,7 +264,6 @@ describe('composition', () => {
 
     const added = await addFeature(project.projectDir, 'markdown', { interactive: false });
     expect(added.status).toBe('added');
-    // The preset uses the framework's processor for the feature; the framework brings its dependencies.
     expect(added.changes.writes.map(change => change.path)).toEqual(['package.json']);
     let pkg = JSON.parse(await read('package.json'));
     expect(pkg.cossack.features).toEqual(['markdown']);
@@ -391,7 +385,6 @@ describe('composition', () => {
     expect(plain.has('src/cms/blocks.css')).toBe(false);
     const cms = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'minimal', features: ['cms'] }));
     expect(cms.get('src/style.css').content.toString()).toContain('@import "@cossackframework/ui/theme/palettes.css";\n@import "@cossackframework/cms/app/cms/blocks.css";');
-    // The stylesheet is the package's; the project holds no copy.
     expect(cms.has('src/cms/blocks.css')).toBe(false);
   });
 
@@ -539,7 +532,6 @@ describe('composition', () => {
     expect(compactReadme).toContain('requires both `database_name` and `database_id` for a remote binding');
     expect(compactReadme).toContain('pnpm exec wrangler d1 list');
     expect(compactReadme).not.toContain('replace the placeholder `database_id`');
-    // The README holds what this project has: no Hyperdrive, CMS or marker text in a D1 project.
     expect(compactReadme).not.toContain('Hyperdrive');
     expect(compactReadme).not.toContain('## CMS');
     expect(compactReadme).not.toContain('@cossack:');
@@ -689,7 +681,6 @@ describe('composition', () => {
       interactive: false,
     });
     expect(result.recipe.dashboardModules).toEqual(['sessions', 'settings']);
-    // The modules are a value: the package serves every module's pages.
     expect(result.changes.writes.map((change) => change.path).sort()).toEqual(['package.json', 'src/dashboard.config.ts']);
     expect(await fs.readFile(path.join(project.projectDir, 'src/dashboard.config.ts'), 'utf8')).toContain("modules: ['sessions', 'settings'],");
   });
@@ -1040,7 +1031,7 @@ describe('prompt navigation and cancellation', () => {
 
 it('derives capability requirements only from selected recipe features', () => {
   const minimal = resolveRecipe({ adapter: 'node', preset: 'minimal' });
-  expect(recipeCapabilityRequirements(minimal)).toEqual([]); // Default sqlite choice is inactive.
+  expect(recipeCapabilityRequirements(minimal)).toEqual([]);
   const recipe = resolveRecipe({ adapter: 'node', preset: 'database' });
   const source = { file: 'package.json' };
   expect(recipeCapabilityRequirements(recipe)).toEqual([{ feature: 'database/sqlite', source, requires: { filesystem: true } }]);
@@ -1118,7 +1109,6 @@ it.each(['resource', 'mutation', 'scoped-service', 'protected-route'])('composes
 
 it.each([
   { features: ['database'], auth: false, rbac: false },
-  // Roles come with ORM sign-in, whatever the dashboard shows.
   { features: ['auth'], auth: true, rbac: true },
   { features: ['dashboard'], dashboardModules: ['sessions'], auth: true, rbac: true },
   { features: ['dashboard'], dashboardModules: ['users'], auth: true, rbac: true },

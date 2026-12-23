@@ -202,7 +202,6 @@ describe('serveStatic conditional and range requests', () => {
         const bytes = new Uint8Array(1000).map((_value, index) => index % 251);
         const file = path.join(root, 'data.bin');
         fs.writeFileSync(file, bytes);
-        // Last-Modified is a strong validator only when it is at least one second old.
         const past = new Date(Date.now() - 60_000);
         fs.utimesSync(file, past, past);
         const app = new Hono();
@@ -233,7 +232,6 @@ describe('serveStatic conditional and range requests', () => {
             expect(fresh.status).toBe(200);
             expect((await fresh.arrayBuffer()).byteLength).toBe(1000);
         }
-        // If-None-Match takes precedence over If-Modified-Since.
         const mismatch = await app.request('/data.bin', { headers: { 'if-none-match': 'W/"0-0"', 'if-modified-since': lastModified } });
         expect(mismatch.status).toBe(200);
         await mismatch.arrayBuffer();
@@ -293,13 +291,11 @@ describe('serveStatic conditional and range requests', () => {
         const partial = await app.request('/data.bin', { headers: { range: 'bytes=0-9', 'if-range': lastModified } });
         expect(partial.status).toBe(206);
         expect((await partial.arrayBuffer()).byteLength).toBe(10);
-        // A weak ETag never matches strongly, and a different date means the file changed.
         for (const value of [etag, etag.slice(2), new Date(Date.parse(lastModified) - 1000).toUTCString()]) {
             const full = await app.request('/data.bin', { headers: { range: 'bytes=0-9', 'if-range': value } });
             expect(full.status, value).toBe(200);
             expect((await full.arrayBuffer()).byteLength).toBe(1000);
         }
-        // A modification time within the last second is not a strong validator.
         fs.utimesSync(file, new Date(), new Date());
         const recent = await app.request('/data.bin', { headers: { range: 'bytes=0-9', 'if-range': lastModifiedOf(file) } });
         expect(recent.status).toBe(200);
@@ -337,7 +333,6 @@ describe('serveStatic conditional and range requests', () => {
         const root = fixture();
         const size = 64 * 1024 * 1024;
         const file = path.join(root, 'large.bin');
-        // A sparse file: creating it does not write 64 MiB.
         fs.writeFileSync(file, 'head');
         fs.truncateSync(file, size);
         const app = new Hono();

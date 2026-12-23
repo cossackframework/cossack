@@ -3,36 +3,22 @@ import { html, type TemplateResult, component } from '@cossackframework/renderer
 import { cache } from '@/cache';
 import { Alert, Button, Typography } from '@cossackframework/ui';
 
-// Demonstrates the server-side cache facade. All cache calls live inside a
-// `@Server()` method (the cache is server-only, resolved per-request from
-// `src/config/cache.ts`). Results are written to `@State` so they render on the
-// client. Uses the default in-memory store (zero config).
-//
-// The demo caches the current datetime, waits a few seconds, then reads it
-// back. If the cache works, the read value is the *original* timestamp — not
-// the current time — proving the value survived from the write.
-
 @Page({
     transport: 'http',
 })
 export default class CacheExample extends Cossack {
-    // The timestamp written into the cache.
     @State()
     private storedAt: string = '';
 
-    // The timestamp read back from the cache.
     @State()
     private cachedAt: string = '';
 
-    // The actual current time when the read happened, for comparison.
     @State()
     private readAt: string = '';
 
-    // Whether the cached value matched the stored value (cache hit).
     @State()
     private cacheHit: boolean = false;
 
-    // Elapsed milliseconds between write and read (the artificial delay).
     @State()
     private elapsedMs: number = 0;
 
@@ -43,35 +29,22 @@ export default class CacheExample extends Cossack {
         };
     }
 
-    /**
-     * Caches the current datetime under a fixed key, waits ~3 seconds, then
-     * reads it back. If the cache works, the read value is the original write
-     * time (not the current time after the delay).
-     */
     @Server()
     async runCacheTest() {
-        // 1. Capture the current time and cache it (TTL: 60s — comfortably
-        //    longer than the delay below).
         const writeTime = new Date();
         this.storedAt = writeTime.toISOString();
         await cache.set('cache-example:datetime', writeTime.toISOString(), 60_000);
 
-        // 2. Wait ~3 seconds. The "real" current time advances; the cached
-        //    value must NOT (if the cache is working).
         const delayMs = 3000;
         const start = Date.now();
         await new Promise((resolve) => setTimeout(resolve, delayMs));
         this.elapsedMs = Date.now() - start;
 
-        // 3. Read the cached value back. On a cache hit this is the original
-        //    timestamp from step 1 — it will NOT match the current time.
         const readTime = new Date();
         this.readAt = readTime.toISOString();
         const cached = await cache.get<string>('cache-example:datetime');
         this.cachedAt = cached ?? '(miss — cache returned undefined)';
 
-        // 4. The cache works iff the cached value equals what we stored (and
-        //    is older than the current time by ~the delay).
         this.cacheHit = cached === writeTime.toISOString();
     }
 

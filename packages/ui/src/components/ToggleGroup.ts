@@ -16,7 +16,6 @@ export type ToggleGroupProps = ToggleGroupBase & (
     { type: 'multiple'; value?: readonly string[]; defaultValue?: readonly string[]; onValueChange?: (value: string[]) => unknown }
 );
 
-/** Named group of native toggle buttons; single selection can be cleared. */
 @Component()
 export class ToggleGroup extends Cossack {
     declare props: ToggleGroupProps;
@@ -25,7 +24,6 @@ export class ToggleGroup extends Cossack {
     private initialSelected?: readonly string[];
     private indicator?: HTMLSpanElement;
     private resize?: ResizeObserver;
-    /** The group and buttons the observer watches, and what the indicator was last placed for: a render that changes neither reads no layout. */
     private observed: Element[] = [];
     private placed = '';
     private repairFocus?: HTMLButtonElement;
@@ -73,7 +71,6 @@ export class ToggleGroup extends Cossack {
         queueMicrotask(() => {
             if (generation !== this.generation || !group.isConnected) return;
             this.resize ??= new ResizeObserver(() => this.updateIndicator());
-            // A resize of the group or a button moves the indicator, so they are watched again only when they changed.
             const buttons = this.buttons(), elements = [group, ...buttons];
             const watched = elements.length === this.observed.length && elements.every((element, index) => element === this.observed[index]);
             if (!watched) {
@@ -86,11 +83,9 @@ export class ToggleGroup extends Cossack {
                 const enabled = buttons.filter(button => !button.matches(':disabled'));
                 (enabled.find(button => button === previous) ?? enabled.find(button => this.isSelected(button.dataset.value!)) ?? enabled[0] ?? group).focus({ preventScroll: true });
             }
-            // Placing it reads the button's offsets, which lays out the page: a render that changed neither skips it.
             if (!watched || this.placed !== this.placement()) this.updateIndicator();
         });
     }
-    // Direction moves the buttons without resizing them, which the observer would not see.
     private placement() { return this.indicator ? `${this.selection().join(' ')}|${this.props.orientation}|${String(this.props.dir)}` : ''; }
     private updateIndicator() {
         const group = this.groupRef.value, indicator = this.indicator;
@@ -120,7 +115,6 @@ export class ToggleGroup extends Cossack {
             if (typeof name !== 'string' || !name.trim()) throw new Error('ToggleGroup rich labels require a nonempty ariaLabel.');
             values.add(item.value);
         }
-        // Capture defaults even when the initial render has no items.
         const selected = this.selection();
         const enabled = disabled ? [] : items.filter(item => !item.disabled);
         const roving = enabled.find(item => item.value === this.focusedValue)?.value ?? enabled.find(item => selected.includes(item.value))?.value ?? enabled[0]?.value;

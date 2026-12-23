@@ -1,13 +1,3 @@
-/**
- * Automations run: the host turns its outbox events (entries, forms, payments) into variables
- * and asks this service to run the active automations that match. An email goes out as the
- * site. A failure is kept on the automation as its last error; one that can pass on another
- * try is thrown, so the outbox retries the delivery, and the automations that already sent for
- * it are skipped then. An automation emails what its event carries, so saving or switching one
- * on needs read access to that: the entries of its collection, or form submissions. It runs as
- * the user who did: with their permissions at the time it runs, and an entry without the fields
- * they may not read.
- */
 import type { RomeDB } from '@cossackframework/romedb';
 import type { BindingScopes } from '../bindings';
 import { automationMatches, automationProblems, renderAutomationTemplate, type Automation, type AutomationAction, type AutomationConditions, type AutomationEvent, type AutomationInput } from '../automations';
@@ -25,9 +15,7 @@ export interface AutomationsOptions {
     readonly mailFrom?: string;
     readonly now?: () => number;
     readonly changed?: () => void | Promise<void>;
-    /** The principal of an automation's author as of now, or null when they can no longer act (deleted, disabled). */
     readonly principal?: (userId: string) => Promise<Principal | null>;
-    /** An entry as the principal may read it: without the fields they may not. */
     readonly redact?: (collection: string, record: Record<string, unknown>, principal: Principal) => Promise<Record<string, unknown>>;
 }
 
@@ -43,7 +31,6 @@ export class CmsAutomations {
     }
 
     async list(): Promise<Automation[]> {
-        // Conditions and actions are JSON: many automations may come in smaller reads.
         const rows = await readPaged(this.#db, (size, at) => ({ rql: `SELECT ${COLUMNS} FROM cms_automations ORDER BY created_at, id LIMIT $limit OFFSET $offset`, params: { $limit: size, $offset: at } }), 500, 0);
         return rows.map(rowOf);
     }
@@ -55,7 +42,6 @@ export class CmsAutomations {
         return row ? rowOf(row) : null;
     }
 
-    /** Create or change an automation; problems are refused as `CMS_VALIDATION`, data the principal may not read as `CMS_FORBIDDEN`. */
     async save(input: AutomationInput, options: { id?: string; principal: Principal }): Promise<Automation> {
         const problems = automationProblems(input);
         if (problems.length) throw new CmsError('CMS_VALIDATION', problems.join(' '));
@@ -83,7 +69,6 @@ export class CmsAutomations {
             const current = await this.get(id);
             if (current) assertReads(principal, current.event, current.conditions?.collection);
         }
-        // Whoever switches one on takes it over: it runs as them from then on.
         const result = await this.#db.write([active
             ? { rql: 'UPDATE cms_automations SET active = 1, updated_at = $now, author = $author WHERE id = $id', params: { $id: id, $now: this.#now(), $author: authorOf(principal) } }
             : { rql: 'UPDATE cms_automations SET active = 0, updated_at = $now WHERE id = $id', params: { $id: id, $now: this.#now() } }], WRITE);
@@ -95,27 +80,16 @@ export class CmsAutomations {
         await this.#options.changed?.();
     }
 
-    /**
-     * The active automations of these events whose conditions hold, in one read. Conditions name
-     * a collection or a form only, so a caller asks before it gathers what an automation sends
-     * (the entry's address, the site, the user who acted) and gathers nothing when none matches.
-     */
     async matching(events: readonly AutomationEvent[], vars: { readonly collection?: string; readonly form?: string }): Promise<Automation[]> {
         return (await this.list()).filter(entry => entry.active && events.some(event => automationMatches(entry, event, vars)));
     }
 
-    /**
-     * Run every active automation of the event whose conditions hold: of all of them, or of
-     * `among` (what `matching` answered for this delivery). Each failure is recorded on its
-     * automation; the first error is thrown after the rest ran, so the outbox retries the
-     * delivery (an email sent before a failure is sent again then: keep actions idempotent at the receiver).
-     */
+    /** Throws the first error after all have run, so the outbox retries the delivery. */
     async run(event: AutomationEvent, vars: Record<string, unknown>, scopes: Omit<BindingScopes, 'entry'> = {}, delivery?: string, among?: readonly Automation[]): Promise<{ ran: string[]; failed: string[] }> {
         const ran: string[] = [];
         const failed: string[] = [];
         let first: unknown;
         const matching = (among ?? await this.list()).filter(entry => entry.active && automationMatches(entry, event, vars));
-        // On a retry of the same delivery, the automations that sent already are done.
         const done = delivery && matching.length ? await this.#done(matching.map(entry => doneKey(entry.id, delivery))) : new Set<string>();
         for (const automation of matching) {
             const key = delivery ? doneKey(automation.id, delivery) : null;
@@ -129,7 +103,7 @@ export class CmsAutomations {
                 ran.push(automation.id);
             } catch (error) {
                 failed.push(automation.id);
-                // Nothing to send to, or no sender: another try fails the same way, so it is only recorded.
+                // Another try fails the same way, so it is only recorded.
                 if (!(error instanceof AutomationSkipped)) first ??= error;
                 await this.#db.write([{ rql: 'UPDATE cms_automations SET last_run_at = $now, last_error = $error WHERE id = $id', params: { $id: automation.id, $now: this.#now(), $error: String((error as Error)?.message ?? error).slice(0, 500) } }], WRITE).catch(() => undefined);
             }
@@ -143,10 +117,6 @@ export class CmsAutomations {
         return new Set(result.results[0]!.rows.map(row => row[0] as string));
     }
 
-    /**
-     * The event's variables as the automation's author may read them: refused when they can no
-     * longer act or read what the event carries, and an entry without the fields they may not read.
-     */
     async #asAuthor(automation: Automation, event: AutomationEvent, vars: Record<string, unknown>): Promise<Record<string, unknown>> {
         if (!this.#options.principal) return vars;
         const author = automation.author;
@@ -168,22 +138,18 @@ export class CmsAutomations {
     }
 }
 
-/** Automations that sent for a delivery are remembered this long: past the outbox's retries. */
 const DONE_MS = 8 * 24 * 60 * 60 * 1000;
 
 function doneKey(id: string, delivery: string): string {
     return `automation:${id}:${delivery}`.slice(0, 200);
 }
 
-/** Who an automation runs as: a user's ID, or `system:<reason>` for host work (setup, imports, tests). */
 function authorOf(principal: Principal): string | null {
     return principal.kind === 'anonymous' ? null : principalId(principal);
 }
 
-/** A failure another try would repeat: recorded on the automation, not retried. */
 class AutomationSkipped extends Error {}
 
-/** Whether the principal may read what an automation of this event sends: entries of the collection (all collections without one), or form submissions and payments. */
 function assertReads(principal: Principal, event: AutomationEvent, collection: string | undefined): void {
     const permission = event === 'form.submitted' ? PERMISSIONS.manageSubmissions
         : event === 'payment.completed' ? PERMISSIONS.manageSettings

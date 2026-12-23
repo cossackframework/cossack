@@ -41,16 +41,12 @@ export class ValidationDemo extends Cossack {
     })
     website: string = '';
 
-    // Demo field with customAsync validation
     @State()
     @Validate({
         rules: {
             required: false,
             customAsync: async (value: string, component: any) => {
-                // Skip validation if empty (not required)
                 if (!value || value.trim() === '') return true;
-                // Call server method via proxy - works in both WS and HTTP modes
-                // The component parameter gives us access to @Server() methods
                 try {
                     return await component.validateDiscountCode(value);
                 } catch (e) {
@@ -73,10 +69,8 @@ export class ValidationDemo extends Cossack {
     @State()
     formData: Record<string, string> = {};
 
-    // Server method to validate discount codes
     @Server()
     async validateDiscountCode(code: string): Promise<boolean> {
-        // Simulate server-side validation (e.g., database lookup)
         await new Promise(resolve => setTimeout(resolve, 100));
         const validCodes = ['SAVE10', 'SAVE20', 'WELCOME', 'VIP50', 'FREESHIP'];
         return validCodes.includes(code.toUpperCase());
@@ -91,16 +85,11 @@ export class ValidationDemo extends Cossack {
     @Client()
     handleInput(field: string, event: Event) {
         (this as any)[field] = (event.target as HTMLInputElement).value;
-        // Validate on input — fields configured with trigger
-        // 'blur' or 'submit' will be skipped here (returns true without running
-        // validators).
         this.validateProperty(field, 'input');
     }
 
     @Client()
     handleBlur(field: string, event: Event) {
-        // Validate on blur — fields configured with trigger 'input' or 'submit'
-        // will be skipped here.
         this.validateProperty(field, 'blur');
     }
 
@@ -109,7 +98,6 @@ export class ValidationDemo extends Cossack {
         event.preventDefault();
         this.submitted = false;
 
-        // Validate all fields
         const isValid = await this.validateAll();
 
         if (isValid) {

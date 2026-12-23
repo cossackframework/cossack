@@ -5,12 +5,6 @@ import { proxyServerMethods } from '../src/shared/method-proxy';
 import { connectWebSocket, disconnectWebSocket } from '../src/shared/transport-connections';
 import { rpc$ } from '../src/shared/rpc-stream';
 
-/**
- * A call made while the component's socket is connecting or reconnecting
- * waits for it to open and then dispatches, instead of failing with
- * "The realtime connection is not open".
- */
-
 class MockWebSocket {
     static OPEN = 1;
     static CONNECTING = 0;

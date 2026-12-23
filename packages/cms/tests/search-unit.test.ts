@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isSearchSyntaxError, searchQuery, searchWords, SEARCH_LIMITS } from '../src/search';
 
-/** The embedded engine, when its native addon loads here, to run the parser's output for real. */
 const engine = await import('@romedb/node').then(module => {
     const db = new module.Database(':memory:');
     db.execute('CREATE TABLE docs');

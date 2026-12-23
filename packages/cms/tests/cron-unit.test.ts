@@ -23,16 +23,13 @@ describe('cron expressions', () => {
 
     it('walks days, months and years', () => {
         expect(next('0 0 1 1 *', '2026-03-01T00:00:00Z')).toBe('2027-01-01T00:00:00.000Z');
-        // 2026-11-07 is a Saturday; 2 is Monday.
         expect(next('0 9 * * 2', '2026-11-07T12:00:00Z')).toBe('2026-11-09T09:00:00.000Z');
         expect(next('0 9 * * MON', '2026-11-07T12:00:00Z')).toBe('2026-11-09T09:00:00.000Z');
-        // November has 30 days.
         expect(next('0 12 31 * *', '2026-11-07T00:00:00Z')).toBe('2026-12-31T12:00:00.000Z');
         expect(next('30 6 29 2 *', '2026-01-01T00:00:00Z')).toBe('2028-02-29T06:30:00.000Z');
     });
 
     it('matches either day field when both restrict', () => {
-        // The 1st (a Tuesday in December 2026) or any Friday: the first Friday after the 1st comes before the next 1st.
         expect(next('0 0 1 * 6', '2026-12-01T00:00:00Z')).toBe('2026-12-04T00:00:00.000Z');
         expect(next('0 0 1 * 6', '2026-12-26T00:00:00Z')).toBe('2027-01-01T00:00:00.000Z');
     });

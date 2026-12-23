@@ -1,10 +1,5 @@
-/**
- * Passkey ceremonies in the browser through SimpleWebAuthn: create a passkey for the
- * signed-in user, or sign in with one. The server makes the options and checks the answers.
- */
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 
-/** Whether this browser can create and use passkeys. */
 export const passkeysSupported = typeof window !== 'undefined' && typeof window.PublicKeyCredential === 'function';
 
 export async function createPasskey(options: unknown) {

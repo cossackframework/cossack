@@ -31,7 +31,6 @@ import { createSQLTag, type SQLTag } from "./sql/tag.js";
 import { uuidv7 } from "./uuid.js";
 
 interface ScopeContext {
-  /** When this scope opened, among the scopes of every ORM. */
   readonly sequence: number;
   readonly root: ORM;
   readonly orm: ORM;
@@ -122,10 +121,7 @@ export class ORM {
   run<T>(callback: () => T): T {
     this.assertOpen();
     const current = this.context();
-    // Already in this ORM's scope, and no other ORM's scope was opened inside it.
     if (current?.root === this && currentORM() === current.orm) return callback();
-    // Inside another ORM's scope that was opened within this one (a tenant's database inside
-    // the application's): the same scope again, in front, so models reach this ORM.
     const context: ScopeContext = current?.root === this
       ? { ...current, sequence: nextScopeSequence() }
       : { sequence: nextScopeSequence(), root: this, orm: this, driver: this.driver, transactionDepth: 0 };
@@ -185,7 +181,6 @@ export class ORM {
     });
   }
 
-  /** @internal Substitute a driver in this ORM's scope for disconnected tooling. */
   runWithDriver<T>(driver: Driver, callback: (orm: ORM) => T): T {
     this.assertOpen();
     const orm = this.scopedClone(driver);
@@ -280,14 +275,12 @@ export class ORM {
     return encodeValue(column, value, this.driver.dialect);
   }
 
-  /** Builds an entity from a database row and awaits its `@AfterLoad` hooks. */
   async hydrate<T extends BaseEntity>(metadata: EntityMetadata, row: Record<string, unknown>): Promise<T> {
     const entity = new metadata.target() as T;
     const snapshot: Record<string, unknown> = {};
     for (const column of metadata.columns) {
       if (!(column.columnName in row)) {
-        // Unloaded (for example `select: false`) columns stay undefined so a class
-        // field default can never be mistaken for a change and written back.
+        // Set unloaded columns to undefined, or save() writes a class field default to the database.
         (entity as unknown as Record<string, unknown>)[column.propertyName] = undefined;
         continue;
       }
@@ -296,7 +289,6 @@ export class ORM {
       snapshot[column.propertyName] = cloneValue(value);
     }
     const raw = { ...row };
-    // Relation loading matches rows by key, so a record link is kept as the key it points at.
     for (const column of metadata.columns) {
       if (column.recordTable && column.columnName in raw) raw[column.columnName] = decodeValue(column, raw[column.columnName]);
     }
@@ -350,8 +342,6 @@ export class ORM {
     }
 
     await this.invokeHooks(entity, metadata, "before-update");
-    // Cascaded relations may receive their keys here, and a reassigned owning
-    // relation updates its join column, so both must run before change detection.
     await this.saveCascades(entity, metadata, "update");
     this.syncRelationColumns(entity, metadata, state.original);
     const changes: Record<string, unknown> = {};
@@ -381,7 +371,7 @@ export class ORM {
       }
       this.refreshSnapshot(entity, state);
     }
-    // After the row: a save that lost the optimistic lock must not replace the winner's relations.
+    // Runs after the row update: a save that loses the optimistic lock keeps the winner's relations.
     const relationChanged = await this.syncJoinTables(entity, metadata, "update");
     if (Object.keys(changes).length || relationChanged) {
       await this.invokeHooks(entity, metadata, "after-update");
@@ -389,7 +379,6 @@ export class ORM {
     return entity;
   }
 
-  /** Removes the entity's row. With a `@DeleteDateColumn` it stamps the column instead, unless `force` is set. */
   async remove<T extends BaseEntity>(entity: T, options: DeleteOptions = {}): Promise<T> {
     const state = this.stateFor(entity);
     await this.invokeHooks(entity, state.metadata, "before-remove");
@@ -407,7 +396,6 @@ export class ORM {
     return entity;
   }
 
-  /** Clears the entity's `@DeleteDateColumn` so reads see its row again. */
   async restore<T extends BaseEntity>(entity: T): Promise<T> {
     const state = this.stateFor(entity);
     const deleteDate = state.metadata.columns.find((column) => column.deleteDate);
@@ -417,7 +405,6 @@ export class ORM {
       this.primaryWhere(entity, state.metadata),
       { [deleteDate.propertyName]: null },
     );
-    // Only the delete date was written; other pending changes stay pending for save().
     state.original[deleteDate.propertyName] = null;
     return entity;
   }
@@ -425,11 +412,9 @@ export class ORM {
   async reload<T extends BaseEntity>(entity: T): Promise<T> {
     const state = this.stateFor(entity);
     const record = entity as unknown as Record<string, unknown>;
-    // Reload the default columns plus any `select: false` column this instance holds.
     const defaults = new Set(defaultSelectColumns(state.metadata));
     const columns = state.metadata.columns.filter((column) =>
       defaults.has(column) || record[column.propertyName] !== undefined || state.original[column.propertyName] !== undefined);
-    // A soft-deleted row is still the entity's row: reload it too.
     const fresh = await this.model(state.metadata.target).query().withDeleted()
       .addSelect(...columns.map((column) => column.propertyName) as never[])
       .where(this.primaryWhere(entity, state.metadata) as never)
@@ -469,11 +454,8 @@ export class ORM {
           (entity as unknown as Record<string, unknown>)[property] = key == null ? null : (byKey.get(String(key)) ?? null);
         }
       } else if (relation.kind === "one-to-many" || relation.kind === "one-to-one") {
-        // One-to-many, and the inverse side of a one-to-one: the target holds the join column.
         const single = relation.kind === "one-to-one";
         const inverse = targetMetadata.relations.find((candidate) => candidate.propertyName === relation.inverseProperty);
-        // The child's join column references this field, which is not always the primary key
-        // (for example `@JoinColumn({ referencedColumnName: "email" })`).
         const ownerColumn = inverse?.referencedProperty
           ? metadata.columnByProperty.get(inverse.referencedProperty)
           : metadata.primaryColumns[0];
@@ -567,7 +549,6 @@ export class ORM {
     return this.context()?.root === this;
   }
 
-  /** @internal When this ORM's current scope opened, or 0 outside one: the highest is the innermost. */
   currentScopeSequence(): number {
     const context = this.context();
     return context?.root === this ? context.sequence : 0;
@@ -698,11 +679,6 @@ export class ORM {
     }
   }
 
-  /**
-   * Copies owning relation keys into their join column properties. For a loaded
-   * entity (`original` given) an explicitly changed join column property wins over
-   * a relation object that still points at the previously stored key.
-   */
   private syncRelationColumns(
     entity: BaseEntity,
     metadata: EntityMetadata,
@@ -714,7 +690,6 @@ export class ORM {
       const related = record[relation.propertyName];
       if (related !== null && (!related || typeof related !== "object")) continue;
       const key = related === null ? null : (related as Record<string, unknown>)[relation.referencedProperty];
-      // An unsaved related entity has no key yet; never turn that into NULL.
       if (key === undefined) continue;
       if (original && relation.joinProperty in original) {
         const current = record[relation.joinProperty];
@@ -748,7 +723,6 @@ export class ORM {
         [join.inverseJoinColumn]:
           (target as Record<string, unknown>)[join.inverseReferencedProperty] as import("./adapter/types.js").DatabaseValue,
       }));
-      // Each join row binds two parameters; keep every statement within the provider limit.
       const { parameterLimit, batchLimit } = this.driver.capabilities;
       const rowsPerStatement = Math.max(1, Math.min(batchLimit, Math.floor(parameterLimit / 2)));
       for (let index = 0; index < rows.length; index += rowsPerStatement) {
@@ -757,31 +731,20 @@ export class ORM {
           operation: "insert",
         });
       }
-      // Replacing the rows is all-or-nothing: a failed insert must not leave the DELETE applied.
       await this.executeAtomically(statements);
       changed = true;
     }
     return changed;
   }
 
-  /**
-   * Run statements as one unit and give each one's result: one interactive transaction, or
-   * one provider batch where there is none (D1, RomeDB), which is also one request. Inside a
-   * transaction they join it. A provider with neither runs them one after another.
-   *
-   * Use it for a check and its write that must not be separated, such as a counter with a
-   * limit: pass `sql.fragment` statements, and read `meta.rowsAffected` of the one that decides.
-   */
+  /** Runs statements as one transaction, or as one batch on D1 and RomeDB.
+Use it for a check and a write that belong together, such as a counter with a limit. */
   async atomic(statements: readonly SQLFragment[]): Promise<readonly QueryResult[]> {
     const scoped = this.currentScopedORM();
     if (scoped !== this) return scoped.atomic(statements);
     return this.executeAtomically(statements.map((fragment) => ({ fragment, operation: inferOperation(compileSQL(fragment, dialectFor(this.driver.dialect)).text) })));
   }
 
-  /**
-   * Runs statements in one interactive transaction, or one provider batch (D1),
-   * or sequentially when already inside a transaction or neither is available.
-   */
   private async executeAtomically(
     statements: readonly { fragment: SQLFragment; operation: QueryOperation }[],
   ): Promise<readonly QueryResult[]> {
@@ -826,7 +789,6 @@ export class ORM {
     const limit = Math.max(1, this.driver.capabilities.parameterLimit);
     for (let index = 0; index < values.length; index += limit) {
       const chunk = values.slice(index, index + limit);
-      // The lookup property is the relation key, so load it even when it is `select: false`.
       result.push(...await this.model(metadata.target).query().addSelect(property as never)
         .where({ [property]: In(chunk) } as never).getMany());
     }
@@ -841,7 +803,6 @@ export class ORM {
     const result: BaseEntity[] = [];
     const limit = Math.max(1, this.driver.capabilities.parameterLimit);
     for (let index = 0; index < values.length; index += limit) {
-      // A join column that holds record links is compared with links, not with bare keys.
       const column = metadata.columns.find((candidate) => candidate.columnName === physicalColumn);
       const chunk = values.slice(index, index + limit).map((value) => column?.recordTable ? this.encode(column, value) : value);
       const fragment = this.sql.fragment`${this.sql.id(physicalColumn)} IN (${this.sql.join(chunk as never[])})`;
@@ -850,14 +811,13 @@ export class ORM {
     return result;
   }
 
-  /** The event is built only for a logger: redacting a long statement takes milliseconds. */
   private log(build: () => import("./adapter/types.js").LoggerEvent): void {
     if (!this.logger) return;
     try {
       const event = build();
       if (typeof this.logger === "function") this.logger(Object.freeze(event));
       else this.logger.query(Object.freeze(event));
-    } catch { /* Diagnostic observers do not own query success or application transactions. */ }
+    } catch { }
   }
 
   private assertOpen(): void {
@@ -872,7 +832,6 @@ function redact(value: unknown): string {
   return `<${typeof value}>`;
 }
 
-/** Deep snapshot so nested mutations (for example inside JSON columns) are detected as changes. */
 function cloneValue(value: unknown): unknown {
   if (value instanceof Date) return new Date(value);
   if (value instanceof Uint8Array) return value.slice();

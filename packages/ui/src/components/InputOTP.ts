@@ -6,15 +6,11 @@ import { ControlledValue } from "../native-attributes";
 type OTPAttributes = Pick<InputAttributes, keyof GlobalAttributes<HTMLInputElement> |
     'name' | 'form' | 'required' | '?required' | 'disabled' | '?disabled' | 'readonly' | '?readonly' | 'enterkeyhint'>;
 export type InputOTPProps = OTPAttributes & {
-    /** Number of digit slots, from 1 to 32. Default 6. */
+    /** 1 to 32. Defaults to 6. */
     length?: number;
-    /** Controlled code. Update this in onValueChange to accept edits. */
     value?: string;
-    /** Initial code when value is omitted. */
     defaultValue?: string;
-    /** Called for a changed code with the native input event. */
     onValueChange?: (value: string, event: ControlEvent<HTMLInputElement>) => unknown;
-    /** Called for a changed, complete code after onValueChange. Not called for initial/parent values. */
     onComplete?: (value: string, event: ControlEvent<HTMLInputElement>) => unknown;
     size?: "sm" | "default" | "lg";
     autocomplete?: 'one-time-code' | 'off';
@@ -37,7 +33,6 @@ function compose<E extends Event>(own: (event: E) => unknown, supplied: Listener
     return supplied instanceof PreventDefaultResult ? preventDefault(listener, { novalidate: supplied.novalidate }) : listener;
 }
 
-/** One native one-time-code input with decorative digit slots. Label the input through id/for or aria-label. */
 @Component()
 export class InputOTP extends Cossack {
     declare props: InputOTPProps;
@@ -105,7 +100,7 @@ export class InputOTP extends Cossack {
         let active = true;
         const reset = (event: Event) => {
             if (event.target !== input.form) return;
-            // Reset defaults run after event listeners and can be canceled by the app.
+            // The browser resets the fields after this event, and a listener can cancel it.
             queueMicrotask(() => {
                 if (!active || event.defaultPrevented) return;
                 this.composingInput = null;
@@ -152,7 +147,6 @@ export class InputOTP extends Cossack {
             this.props.onValueChange?.(next, event);
             if (next.length === length) this.props.onComplete?.(next, event);
         }
-        // Controlled parents can reject an edit; restore their value after callbacks.
         void this.requestUpdate();
     }
 

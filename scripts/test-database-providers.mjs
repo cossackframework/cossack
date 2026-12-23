@@ -53,9 +53,6 @@ async function port() {
   return value;
 }
 
-// Requires native PostgreSQL/MySQL executables and the database optional drivers.
-// Override their paths with COSSACK_POSTGRES_BIN_DIR / COSSACK_MYSQL_BINARY.
-// These loopback, trust-authenticated instances are disposable local tests only.
 export async function runDatabaseProviders() {
   if (process.platform === 'win32') throw new Error('Native provider acceptance requires POSIX process groups');
   const evidence = await mkdtemp(join(tmpdir(), 'cossack-provider-acceptance-'));

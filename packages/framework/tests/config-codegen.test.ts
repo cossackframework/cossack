@@ -7,8 +7,6 @@ import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 const compiler = join(dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin/tsc');
-// The limit for one `tsc` child process. A test that runs the compiler gets this limit for each run, so that
-// a slow compiler fails with its own output and not with the 5 s default of the test.
 const compilerTimeout = 30000;
 import { generateConfigTypes } from '../src/config-codegen';
 import { cossackConfig } from '../src/vite-plugin';

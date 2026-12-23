@@ -1,9 +1,5 @@
 import { BaseEntity, Column, Entity, PrimaryColumn } from '@cossackframework/database';
 
-/**
- * A short-lived step of a sign-in: a password waiting for its second factor (`signin`), or a
- * passkey ceremony (`passkey-register`, `passkey-signin`). Its random ID goes to the browser.
- */
 @Entity({ tableName: 'auth_challenges' })
 export class AuthChallenge extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })
@@ -18,7 +14,6 @@ export class AuthChallenge extends BaseEntity {
   @Column({ type: 'text', name: 'challenge' })
   declare challenge: string;
 
-  /** Wrong codes given for a pending sign-in. */
   @Column({ type: 'integer', name: 'attempts' })
   declare attempts: number;
 

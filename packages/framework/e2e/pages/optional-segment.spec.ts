@@ -40,7 +40,6 @@ test.describe('Optional route segment', () => {
     await page.getByTestId('optional-confirm').click();
     await expect(page.getByTestId('optional-confirmed')).toHaveText('Server parameter: none');
 
-    // Client navigation: the document was never reloaded.
     expect(await page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument)).toBe(true);
   });
 });

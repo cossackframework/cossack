@@ -1,15 +1,8 @@
-/**
- * Search and answer-engine data, client-safe: the structured-data types a collection can map
- * its fields to, title and description templates, robots directives, author profile fields
- * and the JSON-LD graph of a site page. The app's `seo.ts` gathers the inputs on the server.
- */
 import { field, type FieldDeclaration } from './fields';
 
-/** Structured-data types a collection's entries can be; `none` emits no JSON-LD for them. */
 export const SCHEMA_TYPES = ['Article', 'BlogPosting', 'NewsArticle', 'WebPage', 'Product', 'Event', 'Recipe', 'Person', 'Organization', 'LocalBusiness', 'VideoObject', 'none'] as const;
 export type SchemaType = (typeof SCHEMA_TYPES)[number];
 
-/** Types whose entries are articles: they carry an author, a publisher and dates. */
 export const ARTICLE_TYPES: ReadonlySet<SchemaType> = new Set<SchemaType>(['Article', 'BlogPosting', 'NewsArticle']);
 
 export const SCHEMA_TYPE_LABELS: { readonly [type in SchemaType]: string } = {
@@ -20,11 +13,9 @@ export const SCHEMA_TYPE_LABELS: { readonly [type in SchemaType]: string } = {
 export interface SchemaProperty {
     readonly name: string;
     readonly label: string;
-    /** What the field should hold, shown as a hint. */
     readonly hint: string;
 }
 
-/** Properties of each type an entry's fields can fill; the title, description, image, dates and author come from the core fields. */
 export const SCHEMA_PROPERTIES: { readonly [type in SchemaType]: readonly SchemaProperty[] } = {
     Article: [], BlogPosting: [], NewsArticle: [], WebPage: [], none: [],
     Product: [
@@ -63,31 +54,23 @@ export const SCHEMA_PROPERTIES: { readonly [type in SchemaType]: readonly Schema
     ],
 };
 
-/** How a collection's entries appear as structured data: the type and which fields fill its properties. */
 export interface CollectionSchema {
     readonly type: SchemaType;
-    /** Schema property → field name of the collection, for the type's `SCHEMA_PROPERTIES`. */
     readonly map?: { readonly [property: string]: string };
 }
 
-/** Robots directives of a collection's entries and archive. */
 export interface CollectionRobots {
-    /** Entries are kept out of search engines. */
     readonly noindex?: boolean;
-    /** Links on entries are not followed. */
     readonly nofollow?: boolean;
-    /** The archive is kept out of search engines. */
     readonly archiveNoindex?: boolean;
 }
 
-/** Templates for a collection's titles and descriptions; see `renderSeoTemplate`. Empty uses Settings → SEO. */
 export interface CollectionSeoTemplates {
     readonly title?: string;
     readonly description?: string;
     readonly archiveTitle?: string;
 }
 
-/** Problems in a collection's `schema`, `robots` and `seoTemplates`; empty when valid. */
 export function collectionSeoProblems(input: { schema?: unknown; robots?: unknown; seoTemplates?: unknown; fields?: readonly string[] }): string[] {
     const problems: string[] = [];
     const schema = input.schema as CollectionSchema | undefined;
@@ -110,26 +93,17 @@ export function collectionSeoProblems(input: { schema?: unknown; robots?: unknow
     return problems;
 }
 
-// --- Templates ----------------------------------------------------------------------------
-
-/** Variables a title or description template can use, as `%name%`. */
 export const SEO_TEMPLATE_VARIABLES = Object.freeze({
     title: 'The entry, archive or term title', sep: 'The title separator', site: 'The site title', tagline: 'The tagline', excerpt: 'The entry\'s excerpt or summary',
     term: 'The term, on its archive', taxonomy: 'The taxonomy, on a term archive', author: 'The author', collection: 'The collection\'s plural label', page: 'The page number, from the second page on', date: 'The publication date',
 });
 export type SeoTemplateVariable = keyof typeof SEO_TEMPLATE_VARIABLES;
 
-/** Settings → SEO's default templates. */
 export const SEO_TEMPLATE_DEFAULTS = Object.freeze({
     home: '%site% %sep% %tagline%', entry: '%title% %sep% %site%', archive: '%title% %sep% %site%', term: '%term% %sep% %site%', author: '%author% %sep% %site%', search: 'Search results for “%title%” %sep% %site%',
     description: '%excerpt%',
 });
 
-/**
- * Render a template: `%var%` tokens are replaced, unknown ones removed, and separators left
- * dangling by empty values are dropped, so `%title% %sep% %site%` with no site title reads
- * as the title alone. A page number is appended when the template does not place it.
- */
 export function renderSeoTemplate(template: string, variables: Partial<Record<SeoTemplateVariable, string | number | null | undefined>>): string {
     const sep = String(variables.sep ?? '–').trim() || '–';
     const page = Number(variables.page ?? 1);
@@ -141,29 +115,24 @@ export function renderSeoTemplate(template: string, variables: Partial<Record<Se
         const value = Object.hasOwn(variables, name) ? variables[name as SeoTemplateVariable] : undefined;
         return value === undefined || value === null ? '' : String(value).trim();
     });
-    // Collapse separators around empty values: at the ends, or two in a row.
     const parts = text.split('\u0000').map(part => part.replace(/\s+/g, ' ').trim()).filter(Boolean);
     return parts.join(` ${sep} `);
 }
 
-// --- Robots -------------------------------------------------------------------------------
-
 export type ImagePreview = 'none' | 'standard' | 'large';
 
 export interface RobotsOptions {
-    /** The whole site is hidden: `noindex, nofollow`. */
     readonly hidden?: boolean;
     readonly noindex?: boolean;
     readonly nofollow?: boolean;
     readonly nosnippet?: boolean;
-    /** Characters of the page engines may quote; null or a negative number for no limit. */
+    /** Null or a negative number means no limit. */
     readonly maxSnippet?: number | null;
     readonly maxImagePreview?: ImagePreview;
-    /** Bing: do not keep a cached copy, which also keeps the page out of Copilot's training. */
+    /** Bing keeps no cached copy, which also keeps the page out of Copilot's training. */
     readonly noarchive?: boolean;
 }
 
-/** The `robots` meta content, or empty when every engine default applies. */
 export function robotsDirectives(options: RobotsOptions): string {
     if (options.hidden) return 'noindex, nofollow';
     const parts: string[] = [];
@@ -176,9 +145,6 @@ export function robotsDirectives(options: RobotsOptions): string {
     return parts.join(', ');
 }
 
-// --- Authors ------------------------------------------------------------------------------
-
-/** A user's public profile, kept in `meta`: shown on author pages and as the `Person` of their entries. */
 export const AUTHOR_FIELDS: { readonly [name: string]: FieldDeclaration } = Object.freeze({
     bio: field.text({ max: 1000, label: 'Bio', description: 'A few sentences about you, shown on your author page.' }),
     jobTitle: field.string({ max: 100, label: 'Job title' }),
@@ -186,22 +152,17 @@ export const AUTHOR_FIELDS: { readonly [name: string]: FieldDeclaration } = Obje
     profiles: field.text({ max: 2000, label: 'Profiles', description: 'Links to your profiles elsewhere, one per line: social accounts, Wikidata, an ORCID.' }),
 });
 
-/** `/author/<slug>`, with the language prefix. */
 export function authorUrl(slug: string | null | undefined, prefix = ''): string | null {
     return slug ? `${prefix}/author/${slug}` : null;
 }
 
-/** URLs out of a text with one per line, http(s) only. */
 export function urlList(text: unknown): string[] {
     if (Array.isArray(text)) return text.filter((entry): entry is string => typeof entry === 'string' && /^https?:\/\//.test(entry.trim())).map(entry => entry.trim());
     if (typeof text !== 'string') return [];
     return text.split(/\r?\n|,\s+/).map(line => line.trim()).filter(line => /^https?:\/\/[^\s]+$/.test(line));
 }
 
-// --- Structured data graph ----------------------------------------------------------------
-
 export interface SchemaImage {
-    /** Absolute URL. */
     readonly url: string;
     readonly width?: number | null;
     readonly height?: number | null;
@@ -209,13 +170,11 @@ export interface SchemaImage {
 }
 
 export interface SchemaSite {
-    /** `https://example.com`, no trailing slash. */
     readonly origin: string;
     readonly name: string;
     readonly tagline: string;
     readonly locale: string;
     readonly representation: 'organization' | 'person';
-    /** The organization's or person's name; the site title when empty. */
     readonly publisherName: string;
     readonly logo: SchemaImage | null;
     readonly sameAs: readonly string[];
@@ -223,7 +182,6 @@ export interface SchemaSite {
 
 export interface SchemaAuthor {
     readonly name: string;
-    /** The author page, absolute; null when author pages are off. */
     readonly url: string | null;
     readonly image?: string | null;
     readonly description?: string;
@@ -236,31 +194,22 @@ export interface SchemaBreadcrumb { readonly name: string; readonly url: string 
 
 export interface SchemaPage {
     readonly kind: 'entry' | 'home' | 'archive' | 'term' | 'search' | 'author';
-    /** Absolute. */
     readonly url: string;
     readonly title: string;
     readonly description: string;
     readonly locale: string;
     readonly image?: SchemaImage | null;
-    /** ISO 8601. */
     readonly published?: string;
     readonly modified?: string;
-    /** Ancestors, top first, the current page left out. */
     readonly breadcrumbs?: readonly SchemaBreadcrumb[];
-    /** Entries: the collection's type and its mapped properties, already schema-shaped. */
     readonly type?: SchemaType;
     readonly properties?: { readonly [property: string]: unknown };
-    /** Who wrote the entry, the main author first; each becomes a Person. */
     readonly authors?: readonly SchemaAuthor[];
     readonly keywords?: readonly string[];
     readonly section?: string;
-    /** Things the page is about: terms with a `sameAs` URL. */
     readonly about?: readonly { readonly name: string; readonly sameAs?: string }[];
-    /** Author pages: the person shown. */
     readonly profile?: SchemaAuthor;
-    /** The entry's summary, as `abstract`. */
     readonly abstract?: string;
-    /** Questions and answers blocks that asked for FAQPage markup. */
     readonly faq?: readonly { readonly question: string; readonly answer: string }[];
 }
 
@@ -277,12 +226,6 @@ function personNode(id: string, author: SchemaAuthor): Node {
     return clean({ '@type': 'Person', '@id': id, name: author.name, url: author.url ?? author.website ?? undefined, image: author.image ?? undefined, description: author.description, jobTitle: author.jobTitle, sameAs: [...(author.website && author.url ? [author.website] : []), ...(author.sameAs ?? [])] });
 }
 
-/**
- * The JSON-LD of a site page as one `@graph`: the publisher (Organization or Person), the
- * WebSite, the page (WebPage, CollectionPage, SearchResultsPage or ProfilePage) with its
- * image and breadcrumbs, and for entries the typed node: an Article with its author, or a
- * Product, Event, Recipe and the like with the collection's mapped properties.
- */
 export function schemaGraph(site: SchemaSite, page: SchemaPage): { '@context': 'https://schema.org'; '@graph': Node[] } {
     const root = `${site.origin}/`;
     const publisherId = `${root}#${site.representation === 'person' ? 'person' : 'organization'}`;
@@ -314,7 +257,6 @@ export function schemaGraph(site: SchemaSite, page: SchemaPage): { '@context': '
         graph.push({ '@type': 'BreadcrumbList', '@id': breadcrumbId, itemListElement: [...page.breadcrumbs, { name: page.title, url: page.url }].map((crumb, index, all) => clean({ '@type': 'ListItem', position: index + 1, name: crumb.name, item: index === all.length - 1 ? undefined : crumb.url })) });
     }
     const authors = (page.authors ?? []).map((author, index) => ({ author, id: author.url ? `${author.url}#person` : `${page.url}#author${index ? `-${index + 1}` : ''}` }));
-    // One author is a reference, several a list of them.
     const authorRef = authors.length > 1 ? authors.map(entry => ref(entry.id)) : authors.length ? ref(authors[0]!.id) : undefined;
     const about = page.about?.map(thing => clean({ '@type': 'Thing', name: thing.name, sameAs: thing.sameAs }));
     if (type && ARTICLE_TYPES.has(type)) {
@@ -342,10 +284,6 @@ export function schemaGraph(site: SchemaSite, page: SchemaPage): { '@context': '
     return { '@context': 'https://schema.org', '@graph': graph };
 }
 
-/**
- * Values of a type's mapped properties, schema-shaped, from an entry's fields: dates become
- * ISO strings, minutes durations, media URLs, line lists arrays, and prices an `Offer`.
- */
 export function schemaProperties(schema: CollectionSchema, record: { readonly [field: string]: unknown }, fields: { readonly [name: string]: FieldDeclaration }, resolve: { mediaUrl(id: string): string | null; now?: number }): { [property: string]: unknown } {
     const map = schema.map ?? {};
     const allowed = new Set(SCHEMA_PROPERTIES[schema.type].map(property => property.name));
@@ -404,23 +342,16 @@ function schemaValue(property: string, declaration: FieldDeclaration, value: unk
     return Array.isArray(value) ? value.map(String) : value;
 }
 
-// --- Crawlers -----------------------------------------------------------------------------
-
 export interface CrawlerGroup {
     readonly id: 'search' | 'aiSearch' | 'aiTraining' | 'fetchers';
     readonly label: string;
     readonly description: string;
-    /** User-agent tokens, as robots.txt names them. */
     readonly bots: readonly string[];
-    /** False for agents that fetch a page a person asked for: robots.txt does not stop them. */
+    /** False for agents that fetch a page for a person, because they ignore robots.txt. */
     readonly blockable: boolean;
 }
 
-/**
- * Crawlers by what they do with the page, for Settings → Crawlers. The lists ship with the
- * package and are revised with releases; a bot that is not listed is treated like a search
- * engine. `Google-Extended` is training *and* grounding in Gemini, so it sits with training.
- */
+/** `Google-Extended` covers both training and grounding in Gemini. */
 export const CRAWLER_GROUPS: readonly CrawlerGroup[] = Object.freeze([
     { id: 'search', label: 'Search engines', description: 'Index pages for search results, and feed the answers built on those results (AI Overviews, AI Mode, Copilot).', bots: ['Googlebot', 'Bingbot', 'Applebot', 'DuckDuckBot', 'YandexBot', 'Baiduspider', 'Slurp'], blockable: true },
     { id: 'aiSearch', label: 'AI search and answers', description: 'Index pages for AI assistants that cite sources: ChatGPT search, Claude, Perplexity.', bots: ['OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot', 'DuckAssistBot'], blockable: true },
@@ -432,20 +363,13 @@ export interface CrawlerSettings {
     readonly allowSearch: boolean;
     readonly allowAiSearch: boolean;
     readonly allowAiTraining: boolean;
-    /** Add Cloudflare's `Content-Signal` line stating the same preferences. */
     readonly contentSignals: boolean;
 }
 
-/** The user-agent groups robots.txt blocks: a `User-agent` line per bot, then `Disallow: /`. */
 export function blockedCrawlerGroups(settings: CrawlerSettings): CrawlerGroup[] {
     return CRAWLER_GROUPS.filter(group => group.blockable && (group.id === 'search' ? !settings.allowSearch : group.id === 'aiSearch' ? !settings.allowAiSearch : group.id === 'aiTraining' ? !settings.allowAiTraining : false));
 }
 
-/**
- * robots.txt of the site: the application's private paths kept out, blocked crawler groups,
- * the optional Content-Signal preference, extra rules and the sitemap. Hidden sites get
- * `Disallow: /` alone.
- */
 export function robotsTxtLines(input: { hidden: boolean; crawlers: CrawlerSettings; extra: string; sitemapUrl: string; disallow?: readonly string[] }): string[] {
     if (input.hidden) return ['User-agent: *', 'Disallow: /'];
     const lines = ['User-agent: *', ...(input.disallow ?? ['/dashboard/', '/api/', '/auth/', '/preview/', '/indexnow/']).map(path => `Disallow: ${path}`)];
@@ -464,10 +388,8 @@ export function robotsTxtLines(input: { hidden: boolean; crawlers: CrawlerSettin
     return lines;
 }
 
-/** Search engine crawlers that are not in `CRAWLER_GROUPS` (never blocked), recognised for visit counts. */
 const SEARCH_AGENTS = ['Googlebot', 'Bingbot', 'bingbot', 'Applebot', 'DuckDuckBot', 'YandexBot', 'Baiduspider', 'Slurp', 'Google-InspectionTool', 'Storebot-Google', 'GoogleOther', 'AdsBot-Google'];
 
-/** The crawler a user agent string names, with its group, or null for browsers and unknown agents. */
 export function crawlerOf(userAgent: string): { agent: string; group: CrawlerGroup['id'] | 'search' } | null {
     if (!userAgent) return null;
     const lower = userAgent.toLowerCase();

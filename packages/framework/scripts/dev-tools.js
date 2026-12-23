@@ -19,10 +19,6 @@ const server = http.createServer((req, res) => {
     const file = parsedUrl.query.file;
     if (file) {
       console.log('[DevTools] Opening:', file);
-      // Use 'code' command which should be available in PATH (WSL/Linux)
-      // The -g flag opens file at line/column if provided (e.g. file:10:5)
-      // We use shell: true to ensure environment variables (like PATH) are respected
-      // detached: true and unref() ensure we don't wait for the editor process
       const child = spawn('code', ['-g', String(file)], { 
           stdio: 'ignore', 
           shell: true,

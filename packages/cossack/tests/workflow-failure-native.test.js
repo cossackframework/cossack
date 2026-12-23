@@ -19,7 +19,6 @@ it('retries an actual native step and consumes an external event through the gen
   const identity = invoked.value;
   expect(identity).toMatchObject({ name: 'approval', version: 1, scope: { tenantId: 'trusted-fixture', actorId: 'fixture-user' } });
   await expect.poll(async () => (await call('audit', { identity })).value, { timeout: 30000 }).toEqual([{ kind: 'attempt', n: 2 }, { kind: 'first', n: 1 }]);
-  // Effects prove the retry; no claim about the provider's waiting status is made.
   const invalid = await call('event', { identity, payload: { approved: 'PRIVATE_BAD_EVENT' } });
   expect(invalid.status).toBe(400);
   expect(invalid.value).toEqual({ code: 'WORKFLOW_EVENT_INVALID' });
@@ -41,7 +40,6 @@ it('reports terminal native failure without leaking private provider errors', as
   expect(inspected.value).toMatchObject({ status: 'failed', code: 'WORKFLOW_FAILED' });
   expect(inspected.text).not.toMatch(/PRIVATE_|payload|output|message/);
   expect((await call('audit', { identity })).value).toEqual([{ kind: 'failure', n: 1 }, { kind: 'first', n: 1 }]);
-  // Read native status only inside this test to establish that a genuine provider failure occurred.
   const env = await runtime.getWorker().getEnv();
   const native = await (await env.WORKFLOWS.get(identity.id)).status();
   expect(native.status).toBe('errored');

@@ -1,7 +1,6 @@
 import type { Context } from 'hono';
 import { writeAllowed, writeBody } from '#app/cms/content-api';
 
-/** The block types a user inserted last, newest first, kept in their meta as `_recent_blocks`. */
 const KEY = '_recent_blocks';
 const MOST = 6;
 
@@ -10,7 +9,6 @@ function recent(meta: { readonly [field: string]: unknown } | undefined): string
     return Array.isArray(value) ? value.filter((type): type is string => typeof type === 'string').slice(0, MOST) : [];
 }
 
-/** The signed-in user's recent block types, for the block inserter's Recent section. */
 export const GET = async (c: Context) => {
     const principal = c.get('principal');
     if (principal?.kind !== 'user') return c.json({ types: [] });
@@ -18,7 +16,6 @@ export const GET = async (c: Context) => {
     return c.json({ types: recent(user?.meta) }, 200, { 'cache-control': 'private, no-store' });
 };
 
-/** Remember a block type the user just inserted: `{ "type": "core/heading" }`. */
 export const POST = async (c: Context) => {
     const refused = writeAllowed(c);
     if (refused) return refused;

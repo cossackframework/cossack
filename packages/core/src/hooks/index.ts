@@ -1,24 +1,10 @@
-/**
- * Typed local extension points: actions notify, filters transform a value.
- *
- * - An explicit registry instance. No global state, sandbox or RPC.
- * - Deterministic order: priority (lower first), then plugin name, then registration order.
- * - Each handler call gets a fresh frozen context with a signal and a deadline.
- * - Payloads and filter inputs are frozen copies; a filter returns its next value.
- * - Filters stop at the first error. Actions run every handler and report each outcome.
- */
-
 export type HookKind = 'action' | 'filter';
 
-/** A named, versioned extension point. Create with {@link defineAction} or {@link defineFilter}. */
 export interface ExtensionPoint<Kind extends HookKind = HookKind, Value = unknown, Input = unknown> {
     readonly kind: Kind;
     readonly name: string;
-    /** Incremented for incompatible payload or value changes. */
     readonly version: number;
-    /** Default per-handler deadline in milliseconds. */
     readonly timeoutMs: number;
-    /** Phantom types; never set at runtime. */
     readonly __value?: Value;
     readonly __input?: Input;
 }
@@ -29,16 +15,12 @@ export type FilterPoint<Value, Input = undefined> = ExtensionPoint<'filter', Val
 export interface HookContext {
     readonly point: string;
     readonly version: number;
-    /** Plugin that registered the handler being called. */
     readonly plugin: string;
-    /** Aborts on caller cancellation or when the deadline passes. */
     readonly signal: AbortSignal;
-    /** Unix milliseconds by which this handler must finish. */
     readonly deadline: number;
 }
 
 export interface FilterContext<Input> extends HookContext {
-    /** Frozen, read-only input that accompanies the value. */
     readonly input: Input;
 }
 
@@ -46,19 +28,16 @@ export type ActionHandler<Payload> = (payload: Payload, context: HookContext) =>
 export type FilterHandler<Value, Input> = (value: Value, context: FilterContext<Input>) => Value | Promise<Value>;
 
 export interface HandlerOptions {
-    /** Owner of the handler, such as a plugin name. */
     plugin: string;
-    /** Lower runs first. Default 10. */
+    /** Lower runs first. Default: 10. */
     priority?: number;
-    /** Extension point version the handler was written for. Defaults to the point's version. */
     version?: number;
 }
 
 export interface InvokeOptions {
     signal?: AbortSignal;
-    /** Per-handler deadline. Defaults to the point's `timeoutMs`. */
     timeoutMs?: number;
-    /** Run only the handlers of these plugins, for example to retry failed deliveries. */
+    /** Run only the handlers of these plugins, such as to retry failed ones. */
     only?: readonly string[];
     now?: () => number;
 }
@@ -92,7 +71,7 @@ export interface ActionOutcome {
 export interface ActionReport {
     readonly ok: boolean;
     readonly outcomes: readonly ActionOutcome[];
-    /** Plugins whose handler did not succeed; pass them as `only` to retry. */
+    /** Plugins whose handler failed. Pass them as `only` to retry. */
     readonly failed: readonly string[];
 }
 
@@ -146,7 +125,6 @@ export class HookRegistry {
         return this.#add(point, handler as Entry['handler'], options, 'filter');
     }
 
-    /** Stop accepting registrations, for example after boot. */
     freeze(): this {
         this.#frozen = true;
         return this;
@@ -154,13 +132,12 @@ export class HookRegistry {
 
     get frozen(): boolean { return this.#frozen; }
 
-    /** Registered handlers in invocation order, for inspection. */
     handlers(point?: ExtensionPoint): readonly RegisteredHandler[] {
         const lists = point ? [this.#entries.get(point.name) ?? []] : [...this.#entries.values()];
         return lists.flat().map(entry => Object.freeze({ point: entry.point.name, kind: entry.point.kind, plugin: entry.plugin, priority: entry.priority, sequence: entry.sequence }));
     }
 
-    /** Run every action handler in order. Each outcome is reported; none stops the others. */
+    /** Runs every handler, also after one fails. */
     async doAction<Payload>(point: ActionPoint<Payload>, payload: Payload, options: InvokeOptions = {}): Promise<ActionReport> {
         const frozen = snapshot(payload);
         const outcomes: ActionOutcome[] = [];
@@ -181,7 +158,7 @@ export class HookRegistry {
         return Object.freeze({ ok: failed.length === 0, outcomes: Object.freeze(outcomes), failed: Object.freeze(failed) });
     }
 
-    /** Pass the value through each filter in order. The first error rejects with a {@link HookError}. */
+    /** Runs the filters in order. The first error rejects with a `HookError`. */
     async applyFilters<Value, Input>(point: FilterPoint<Value, Input>, value: Value, ...[input, options]: Input extends undefined ? [input?: Input, options?: InvokeOptions] : [input: Input, options?: InvokeOptions]): Promise<Value> {
         const frozenInput = snapshot(input);
         let current = value;
@@ -248,7 +225,7 @@ async function invoke(entry: Entry, value: unknown, input: unknown, point: Exten
                 if (options.signal?.aborted) reject(new HookError('COSSACK_HOOK_CANCELLED', point.name, entry.plugin, options.signal.reason));
             }, { once: true });
         });
-        // A late handler keeps running, but its result is ignored once the deadline passes.
+        // A handler that misses the deadline keeps running, but its result is ignored.
         return await Promise.race([Promise.resolve().then(() => entry.handler(value, context)), settled]);
     } catch (error) {
         if (error instanceof HookError && error.plugin === entry.plugin && error.point === point.name) throw error;
@@ -259,14 +236,9 @@ async function invoke(entry: Entry, value: unknown, input: unknown, point: Exten
     }
 }
 
-/** Keys a copy never takes: assigning `__proto__` would set the copy's prototype from payload data. */
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-/**
- * Deep-copy plain objects and arrays, then freeze them. Other objects are shared as-is. A
- * `__proto__`, `constructor` or `prototype` key (own keys `JSON.parse` makes) is left out, so
- * request JSON passed as a payload cannot give handlers inherited properties.
- */
+/** `JSON.parse` makes own keys such as `__proto__`, and copying them would change the prototype. */
 function snapshot<T>(value: T, depth = 0): T {
     if (depth > 64) throw new RangeError('Hook payload nesting exceeds 64');
     if (value === null || typeof value !== 'object') return value;

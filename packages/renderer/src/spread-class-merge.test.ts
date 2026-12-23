@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { html, hydrate, nothing, render, renderToString, type TemplateResult } from './cossack-html';
 
-// SSR merges a spread `class` into the element's own class attribute. The tag
-// is read with the shared tokenizer, so the result must match the client for
-// every quoting style and for markup-like text in other attribute values.
 const ssrElement = (template: TemplateResult) => {
   const container = document.createElement('div');
   container.innerHTML = renderToString(template);
@@ -76,9 +73,6 @@ describe('SSR spread class merge', () => {
   });
 });
 
-// The client adds spread classes to the element's own class list, whichever
-// side of the spread the class attribute is on. SSR must render the same
-// class attribute in every order, and hydration must keep it.
 describe('spread class order: SSR matches the client', () => {
   type Spread = Record<string, unknown>;
   const cases: [string, (spread: Spread) => TemplateResult, Spread, string][] = [
@@ -123,7 +117,6 @@ describe('spread class order: SSR matches the client', () => {
         expect(container.firstElementChild).toBe(element);
         expect(element.getAttribute('class')).toBe(expected);
         expect(warn).not.toHaveBeenCalled();
-        // A later render behaves exactly like the same update on the client.
         const next = { ...spread, class: 'n' };
         render(template(next), container);
         const client = document.createElement('div');

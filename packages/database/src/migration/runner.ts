@@ -32,8 +32,6 @@ export class MigrationRunner {
 
   async applied(options: { readonly readOnly?: boolean } = {}): Promise<readonly AppliedMigration[]> {
     if (options.readOnly) {
-      // Schema introspection deliberately hides migration bookkeeping. Query
-      // the catalog directly, without creating a history table on fresh targets.
       const sql = this.orm.sql;
       const query = this.orm.driver.dialect === "sqlite"
         ? sql.fragment`PRAGMA table_info(${sql.id(this.tableName)})`
@@ -70,7 +68,6 @@ export class MigrationRunner {
     return result;
   }
 
-  /** Accept current definitions for named applied migrations without running them. */
   async rehash(
     names: readonly string[], options: { readonly dryRun?: boolean } = {},
   ): Promise<readonly MigrationRehashResult[]> {
@@ -78,7 +75,6 @@ export class MigrationRunner {
     if (new Set(names).size !== names.length) throw new MigrationError("Rehash migration names must be unique.");
     const update = async (): Promise<readonly MigrationRehashResult[]> => {
       const statuses = new Map((await this.status({ readOnly: true })).map(status => [status.migration.name, status]));
-      // Validate the entire selection before changing any history row.
       const entries = names.map(name => {
         const status = statuses.get(name);
         if (!status) throw new MigrationError(`Unknown migration ${name}.`);
@@ -104,7 +100,6 @@ export class MigrationRunner {
       ? this.orm.transaction(update) : update();
   }
 
-  /** Inspect declarative operations only. Application callbacks are never invoked. */
   async plan(direction: "up" | "down" = "up"): Promise<readonly MigrationPlanEntry[]> {
     const appliedRows = await this.applied({ readOnly: true });
     const history = new Set(appliedRows.map(item => item.name));
@@ -170,7 +165,6 @@ export class MigrationRunner {
     return result;
   }
 
-  /** Plans are bound to this live runner/connection and cannot be imported from JSON. */
   async applyPlan(plan: readonly MigrationPlanEntry[]): Promise<readonly string[]> {
     const evidence = this.planned.get(plan);
     if (!evidence || plan.some(entry => !entry.complete)) throw new MigrationError("Cannot apply an incomplete or foreign migration plan.");

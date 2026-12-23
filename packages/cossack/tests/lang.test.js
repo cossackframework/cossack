@@ -32,22 +32,18 @@ describe('lang publish', () => {
     const parsed = readLang('en');
     expect(parsed).toHaveProperty('welcome');
     expect(parsed).toHaveProperty('apples');
-    // Pluralization string kept intact.
     expect(parsed.apples).toContain('|');
   });
 
   it('refuses to overwrite without --force', async () => {
     expect(await langCommand(['publish'], ctx)).toBe(0);
-    // Second run skips and reports success (exit 0 with exists message).
     expect(await langCommand(['publish'], ctx)).toBe(0);
-    // Ensure original contents preserved.
     const parsed = readLang('en');
     expect(parsed).toHaveProperty('welcome');
   });
 
   it('overwrites with --force', async () => {
     await langCommand(['publish'], ctx);
-    // Corrupt the file; --force should restore the starter catalog.
     fs.writeFileSync(
       path.join(tmp, 'src/lang/en.json'),
       '{ "changed": true }',
@@ -65,7 +61,6 @@ describe('lang publish', () => {
     expect(await langCommand(['publish'], ctx)).toBe(0);
     const file = path.join(tmp, 'src/lang/es.json');
     expect(fs.existsSync(file)).toBe(true);
-    // Non-default locales seed empty values against the starter keys.
     const parsed = readLang('es');
     expect(Object.keys(parsed)).toEqual(
       expect.arrayContaining(['welcome', 'apples']),
@@ -75,7 +70,6 @@ describe('lang publish', () => {
 
   it('mirrors an existing en.json when publishing another locale', async () => {
     await langCommand(['publish'], ctx);
-    // Customize en.json before publishing es.
     fs.writeFileSync(
       path.join(tmp, 'src/lang/en.json'),
       JSON.stringify({ custom: 'Custom' }) + '\n',
@@ -97,7 +91,7 @@ describe('lang publish', () => {
 
 describe('lang add', () => {
   it('creates an empty catalog for a new locale', async () => {
-    await langCommand(['publish'], ctx); // establish en first
+    await langCommand(['publish'], ctx);
     expect(await langCommand(['add', 'fr'], ctx)).toBe(0);
     const parsed = readLang('fr');
     expect(Object.keys(parsed)).toEqual(
@@ -122,7 +116,6 @@ describe('lang add', () => {
   it('overwrites with --force', async () => {
     await langCommand(['publish'], ctx);
     await langCommand(['add', 'fr'], ctx);
-    // Mutate the fr file.
     fs.writeFileSync(
       path.join(tmp, 'src/lang/fr.json'),
       '{ "touched": true }',
@@ -178,9 +171,6 @@ describe('lang dispatch', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// publish auto-wiring (root.ts + wrangler.jsonc)
-// ---------------------------------------------------------------------------
 function writeFile(rel, content) {
   const full = path.join(tmp, rel);
   fs.mkdirSync(path.dirname(full), { recursive: true });
@@ -208,7 +198,6 @@ describe('lang publish auto-wires root.ts', () => {
       'export const template = `<html lang="{{ cossackLang }}"><body>{{ cossackBody }}</body></html>`;',
     );
     await langCommand(['publish'], ctx);
-    // Still has the placeholder, unchanged.
     expect(readFile('src/root.ts')).toContain('{{ cossackLang }}');
   });
 
@@ -219,7 +208,6 @@ describe('lang publish auto-wires root.ts', () => {
   });
 
   it('prints a note when root.ts does not exist', async () => {
-    // No root.ts created — the publish command should note its absence.
     expect(await langCommand(['publish'], ctx)).toBe(0);
   });
 
@@ -250,14 +238,12 @@ describe('lang publish auto-wires wrangler.jsonc', () => {
       '{\n  "vars": {\n    "APP_LOCALE": "es"\n  }\n}\n',
     );
     await langCommand(['publish'], ctx);
-    // Should not have added a duplicate or changed the value.
     const wrangler = readFile('wrangler.jsonc');
     expect(wrangler.match(/APP_LOCALE/g)).toHaveLength(1);
     expect(wrangler).toContain('"es"');
   });
 
   it('skips silently when there is no wrangler.jsonc (Node adapter)', async () => {
-    // No wrangler.jsonc — should not error.
     expect(await langCommand(['publish'], ctx)).toBe(0);
   });
 

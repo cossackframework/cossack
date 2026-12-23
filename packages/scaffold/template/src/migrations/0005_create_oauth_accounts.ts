@@ -16,7 +16,6 @@ const up = [
 
 export default {
   name: '0005_create_oauth_accounts',
-  // Operations are authoritative for read-only plans and migration execution.
   operations: {
     up,
     down: [

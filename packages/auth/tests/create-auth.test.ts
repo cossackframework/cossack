@@ -67,7 +67,6 @@ describe('createAuth — middleware', () => {
             expect(reached).toBe(false);
             expect(thrown).toBeInstanceOf(AuthError);
             expect(thrown).toMatchObject({ code, stage: name });
-            // The application's failure handler can read the cause; the diagnostic itself never holds it.
             expect((thrown as Error).cause).toBe(cause);
             expect((thrown as Error).message).not.toContain(privateValue);
             expect(JSON.stringify(thrown)).not.toContain(privateValue);
@@ -148,8 +147,6 @@ describe('createAuth — middleware', () => {
     });
 
     it('degrades to guest when validateSessionId throws (e.g. sessions table missing)', async () => {
-        // Regression: a stale session cookie when the DB/schema is unavailable
-        // must not 500 every route — the request should render as a guest.
         const kit = createAuth<User>({
             extractSessionId: () => 'stale-cookie',
             validateSessionId: async () => {
@@ -369,8 +366,6 @@ describe('createAuth — createLoginHandler request guards', () => {
         const request = new Request('http://localhost/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: stream, duplex: 'half' } as RequestInit);
         const res = await app.request(request);
         expect(res.status).toBe(413);
-        // An endless stream is read only past the limit, and left for the framework's drain:
-        // cancelling it here would break the next request on a Workers keep-alive connection.
         expect(pulls).toBeLessThan(10);
         expect(cancelled).toBe(false);
         expect(request.body!.locked).toBe(false);
@@ -460,7 +455,6 @@ describe('createAuth — reusable createSession', () => {
         });
         expect(typeof kit.createSession).toBe('function');
 
-        // Simulate an OAuth-style caller reusing auth.createSession.
         const user: User = { id: 'u1', email: 'a@b.io', name: 'Tan' };
         const { headers } = (await kit.createSession!(user, undefined as never))!;
         expect(captured).toEqual(user);
@@ -507,9 +501,7 @@ describe('createAuth — reusable createSession', () => {
             extractSessionId: () => undefined,
             validateSessionId: async () => null,
             resolveUserById: async () => null,
-            // no createSession on the provider
         });
-        // Omitting both creators exercises the runtime guard.
         const loginHandler = kit.createLoginHandler({
             validateCredentials: async () => user,
         });

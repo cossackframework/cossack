@@ -1,5 +1,5 @@
 import type { Reporter, Vitest, TestSpecification, TestModule, TestRunEndReason } from 'vitest/node';
-/** Opt-in local test evidence for Vitest 4. Configure alongside your normal reporter. */
+/** Records local test results for Vitest 4. Add it beside your normal reporter. */
 export default class CossackTestReporter implements Reporter {
     onInit(context: Vitest): void;
     onTestRunStart(specifications: ReadonlyArray<TestSpecification>): Promise<void>;

@@ -23,7 +23,6 @@ describe.skipIf(!live)('cache purges', () => {
     beforeAll(async () => {
         const hooks = createHookRegistry();
         cms = createCMS({ db: service.database(), modules: [contentModule], hooks, siteUrl: 'https://cache.example', purgers: [purger] });
-        // A plugin's handler for another CDN sees the same events.
         hooks.addAction(cachePurge, event => { seenByPlugin.push(event.reason); }, { plugin: 'acme' });
         expect((await cms.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });

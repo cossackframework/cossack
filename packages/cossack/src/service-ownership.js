@@ -303,7 +303,6 @@ function inheritedPageServices(ts, resolver, root, filePath) {
   return unknown('The layout inheritance chain could not be resolved.');
 }
 
-/** Resolve layout service expressions through static imports without executing modules. */
 export async function inspectServiceOwnership(root, layoutPaths) {
   const results = new Map();
   if (!layoutPaths.length) return results;

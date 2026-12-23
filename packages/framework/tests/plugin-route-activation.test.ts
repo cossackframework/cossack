@@ -72,7 +72,6 @@ describe('plugin route activation', () => {
     expect(hook.status).toBe(404);
     expect(await hook.json()).toEqual({ error: 'Not Found', code: 'COSSACK_NOT_FOUND' });
     expect(handled).not.toHaveBeenCalled();
-    // Application routes are untouched.
     expect((await app.request('/', { headers: html_ })).status).toBe(200);
   });
 
@@ -87,7 +86,6 @@ describe('plugin route activation', () => {
     const sse = await app.request(`/sse/${id}?scopeKey=user:anonymous`, { headers: { origin: 'http://localhost', 'x-guard': 'deny' } });
     expect(sse.status).toBe(404);
     active.add('support-desk');
-    // Active: the plugin's own guard is what answers now.
     const guarded = await rpc();
     expect(guarded.status).toBe(418);
     expect(await guarded.text()).toBe('plugin guard');

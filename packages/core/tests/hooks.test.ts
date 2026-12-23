@@ -70,7 +70,6 @@ describe('hook registry', () => {
         hooks.addAction(afterCommit, () => { seen.push('second'); }, { plugin: 'b' });
         const report = await hooks.doAction(afterCommit, { id: 'p1' }, { signal: controller.signal });
         expect(seen).toEqual(['first']);
-        // Cancellation while a handler runs wins the race; its late result is ignored.
         expect(report.outcomes.map(outcome => outcome.status)).toEqual(['cancelled', 'cancelled']);
         await expect(hooks.applyFilters(beforeWrite, { title: 'x', tags: [] }, { resource: 'r', user: { id: 'u' } }, { signal: controller.signal }))
             .resolves.toEqual({ title: 'x', tags: [] });

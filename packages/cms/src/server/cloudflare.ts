@@ -1,31 +1,20 @@
-/**
- * The Cloudflare purger: purges the zone's cache by tag and by URL through the API. The token
- * needs Zone → Cache Purge, and Zone → Zone Read unless the zone ID is given: the zone is then
- * found by the site's host and its parent domains, and remembered for a day in the site's
- * cache. A 429 or 5xx retries through the outbox; another refusal is recorded and dropped.
- */
 import { PurgeError, type CachePurger, type PurgeContext } from './purge';
 import type { CachePurgeEvent } from '../hooks';
 
 export const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4';
-/** Tags or URLs one purge request takes. */
 const PER_REQUEST = 30;
 const ZONE_TTL = 24 * 60 * 60_000;
 const MISSING_TTL = 10 * 60_000;
 
 export interface CloudflarePurgerOptions {
-    /** An API token with Zone → Cache Purge, and Zone → Zone Read when `zoneId` is not given. */
+    /** Needs Zone Cache Purge, and Zone Read when `zoneId` is not set. */
     readonly token: string;
-    /** The zone to purge; without it the zone is looked up by host. */
     readonly zoneId?: string;
-    /** The hosts the site answers at, for the zone lookup. */
     readonly hosts: () => readonly string[] | Promise<readonly string[]>;
     readonly fetch?: typeof globalThis.fetch;
-    /** The API's base URL, for tests. */
     readonly api?: string;
 }
 
-/** The zones a host may belong to, from the host itself up to its registrable parent. */
 export function zoneCandidates(host: string): string[] {
     const name = host.trim().toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
     if (!name || name === 'localhost' || name.endsWith('.localhost') || /^[\d.]+$/.test(name) || name.includes(':')) return [];
@@ -56,7 +45,6 @@ export function cloudflarePurger(options: CloudflarePurgerOptions): CachePurger 
         return json;
     };
 
-    /** The zone of a host, from the cache or the API; '' when no zone of the account serves it. */
     const zoneOf = async (host: string, context: PurgeContext): Promise<string> => {
         const key = `cloudflare.zone:${host.toLowerCase()}`;
         const known = await context.cache.get<string>(key);

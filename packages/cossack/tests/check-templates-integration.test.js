@@ -17,7 +17,6 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true })));
 });
 
-/** A copy of the renderer's template fixtures as a standalone project. */
 async function project({ defects = true } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-check-templates-'));
   roots.push(root);
@@ -72,7 +71,6 @@ import { Card } from './components';
 
 export const view = () => html\`<div>\${component(Card, { title: 'Card' })}</div>\`;
 `);
-  // The CLI runs --json commands in a child process and accepts only error, warning and info.
   const run = async (...flags) => JSON.parse((await promisify(execFile)(process.execPath, [cli, 'check', 'templates', '--json', ...flags], { cwd, timeout: 120_000 })).stdout);
   const quiet = await run();
   expect(quiet).toMatchObject({ command: 'check', ok: true, data: { scope: 'templates', errors: 0, warnings: 0, hints: 1 }, diagnostics: [] });

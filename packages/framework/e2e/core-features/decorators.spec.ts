@@ -23,14 +23,13 @@ test.describe('Decorators', () => {
       page.on('websocket', socket => {
         if (!new URL(socket.url()).pathname.startsWith('/ws/')) return;
         const record = (target: Array<Record<string, unknown>>, payload: string | Buffer) => {
-          try { target.push(JSON.parse(String(payload))); } catch { /* ping/pong */ }
+          try { target.push(JSON.parse(String(payload))); } catch { }
         };
         socket.on('framesent', frame => record(sent, frame.payload));
         socket.on('framereceived', frame => record(received, frame.payload));
       });
       await page.goto('/optimistic-counter');
       await waitForHydration(page);
-      // The initial Durable Object state-update must land before reading the value.
       await expect.poll(() => received.some(frame => frame.type === 'state-update')).toBe(true);
 
       const count = page.getByText(/^\s*Count: \d+\s*$/).first();
@@ -38,8 +37,6 @@ test.describe('Decorators', () => {
       const initialValue = await readCount();
 
       await page.getByRole('button', { name: 'Increment (+1)', exact: true }).click();
-      // The server sleeps 1s in increment(); the optimistic handler must render
-      // the new value while the action is still unacknowledged.
       await expect.poll(readCount).toBeGreaterThanOrEqual(initialValue + 1);
       const action = sent.find(frame => frame.type === 'action' && frame.action === 'increment');
       expect(action).toBeDefined();
@@ -104,5 +101,4 @@ test.describe('Decorators', () => {
       await expect(size).toHaveText(`${viewportSize!.width + 100}x${viewportSize!.height}`);
     });
   });
-  // @Ref coverage lives in e2e/pages/refs.spec.ts.
 });

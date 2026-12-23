@@ -1,8 +1,3 @@
-/**
- * Server helpers for editing an entry on the public site. Every call checks again that the
- * signed-in user may update the entry; drafts render like previews and save through the
- * dashboard editor's save, with its revision check.
- */
 import { CmsError, flattenBlocks, hasPermission, participantColor, PERMISSIONS, recordTitle, richTextBlocks, type Block, type CollectionDefinition, type EntryView, type Principal, type RecordShape, type RichTextDoc } from '@cossackframework/cms';
 import type { FormRequest } from './site-forms';
 import type { CmsHost } from '@cossackframework/cms/server';
@@ -12,7 +7,6 @@ import { closedChooser } from './media-chooser';
 import { activePresets, entryViews } from './site';
 import type { DraftBlock, SiteDocument, SiteDraft, SiteEditable } from './site-editor';
 
-/** The entry when the principal may update it, read as them; otherwise null. */
 export async function editableRecord(cms: CmsHost, collection: string, id: string, principal: Principal): Promise<{ collection: CollectionDefinition; record: RecordShape } | null> {
     if (principal.kind !== 'user') return null;
     try {
@@ -26,17 +20,11 @@ export async function editableRecord(cms: CmsHost, collection: string, id: strin
     }
 }
 
-/** The bar's links for an entry the principal may edit, or null. */
 export async function siteEditable(cms: CmsHost, collection: string, id: string, principal: Principal): Promise<SiteEditable | null> {
     const found = await editableRecord(cms, collection, id, principal);
     return found ? { collection: found.collection.name, id, dashboard: `/dashboard/content/${found.collection.name}/${id}` } : null;
 }
 
-/**
- * Who a new note could mention: the site's active users other than the viewer, by name. Their
- * email addresses show only to a viewer who may manage users (anyone who may edit one entry
- * opens this list); a user without a name is listed as such.
- */
 export async function mentionableUsers(cms: CmsHost, principal: Principal): Promise<{ id: string; name: string }[]> {
     if (principal.kind !== 'user') return [];
     const emails = hasPermission(principal, PERMISSIONS.manageUsers);
@@ -45,7 +33,6 @@ export async function mentionableUsers(cms: CmsHost, principal: Principal): Prom
         .map(user => ({ id: user.id, name: user.name || (emails ? user.email : __('Unnamed user')) }));
 }
 
-/** A draft of the saved entry: its editor view and control values, blocks' data as control values too. */
 export async function siteDraft(cms: CmsHost, collection: CollectionDefinition, record: RecordShape, principal: Principal): Promise<SiteDraft> {
     const view = await editorView(cms, collection.name, principal);
     const values = await entryValues(cms, view, record);
@@ -58,7 +45,6 @@ export async function siteDraft(cms: CmsHost, collection: CollectionDefinition, 
         const target = cms.resourceById(field.target);
         references[field.name] = page.records.filter(entry => entry.id !== record.id).map(entry => ({ id: entry.id, title: recordTitle(entry, target.titleField) }));
     }
-    // The entry's notes, with who wrote them, and who a new note could mention.
     const me = principal.kind === 'user' ? principal.id : '';
     const notes = await cms.notes.forEntry(`cms/${collection.name}`, record.id).catch(() => []);
     const users = await cms.users.getMany([...new Set([me, ...notes.map(note => note.userId)].filter(Boolean))]);
@@ -71,11 +57,6 @@ export async function siteDraft(cms: CmsHost, collection: CollectionDefinition, 
     };
 }
 
-/**
- * A draft without an entry, for a page that is a list (the home page's latest posts, an archive,
- * a term): the frame alone is edited, through the areas and the patterns on the page. Only for
- * users who may change areas; null otherwise.
- */
 export async function frameDraft(cms: CmsHost, principal: Principal): Promise<SiteDraft | null> {
     if (principal.kind !== 'user' || !hasPermission(principal, PERMISSIONS.manageAppearance)) return null;
     const view: EditorView = {
@@ -89,10 +70,6 @@ export async function frameDraft(cms: CmsHost, principal: Principal): Promise<Si
     };
 }
 
-/**
- * The page's documents beside the entry: the active theme's areas, then the synced patterns the
- * page shows, in the entry's blocks and rich text, in the areas and in the menus' panels.
- */
 export async function pageDocuments(cms: CmsHost, view: EditorView, values: EditorValues, principal: Principal): Promise<SiteDocument[]> {
     const areas = await siteDocuments(cms, view.blocks, principal);
     const ids = new Set<string>();
@@ -112,7 +89,6 @@ export async function pageDocuments(cms: CmsHost, view: EditorView, values: Edit
     return [...areas, ...await patternDocuments(cms, [...ids], view.blocks, principal)];
 }
 
-/** Synced patterns as documents: their blocks as control values, editable when the user may update the pattern. */
 async function patternDocuments(cms: CmsHost, ids: readonly string[], options: readonly BlockOption[], principal: Principal): Promise<SiteDocument[]> {
     if (!ids.length) return [];
     const repository = cms.resource('cms/patterns');
@@ -127,10 +103,6 @@ async function patternDocuments(cms: CmsHost, ids: readonly string[], options: r
     });
 }
 
-/**
- * The active theme's widget areas as documents the editor edits beside the entry: the saved
- * blocks, or the theme's defaults, as control values. Editable with `cms:appearance`.
- */
 export async function siteDocuments(cms: CmsHost, options: readonly BlockOption[], principal: Principal): Promise<SiteDocument[]> {
     const editable = principal.kind === 'user' && hasPermission(principal, PERMISSIONS.manageAppearance);
     const saved = await cms.areas.all().catch(() => new Map<string, { readonly blocks: readonly Block[]; readonly revision: number }>());
@@ -140,7 +112,6 @@ export async function siteDocuments(cms: CmsHost, options: readonly BlockOption[
     });
 }
 
-/** Save the changed documents, each over the revision it started from. A conflict or an error stays on its document; the others still save. */
 export async function saveDocuments(cms: CmsHost, documents: readonly SiteDocument[], options: readonly BlockOption[], principal: Principal): Promise<SiteDocument[]> {
     const types = new Map(options.map(option => [option.name, option]));
     const known = (await cms.areaLocations()).map(area => area.name);
@@ -165,7 +136,6 @@ export async function saveDocuments(cms: CmsHost, documents: readonly SiteDocume
     return result;
 }
 
-/** Blocks as the site previews them, converted from the editor's control values, by area name or pattern ID; a list that does not convert keeps what is saved. */
 export function areaDraftBlocks(areas: readonly { name: string; blocks: EditorBlock[] }[], options: readonly BlockOption[]): Map<string, readonly Block[]> {
     const types = new Map(options.map(option => [option.name, option]));
     const drafts = new Map<string, readonly Block[]>();
@@ -176,43 +146,28 @@ export function areaDraftBlocks(areas: readonly { name: string; blocks: EditorBl
     return drafts;
 }
 
-/** The editor's pattern drafts as the site previews them (`patternDrafts` of the views). */
 export function patternDraftBlocks(patterns: readonly { id: string; blocks: EditorBlock[] }[], options: readonly BlockOption[]): Map<string, readonly Block[]> {
     return areaDraftBlocks(patterns.map(pattern => ({ name: pattern.id, blocks: pattern.blocks })), options);
 }
 
-/**
- * The entry as the site shows it with the draft's values, like a preview, with its forms and the
- * draft's patterns. Callers have checked the principal may edit the entry, so nothing of it is
- * locked: a members-only or protected entry shows its content to its editor. Invalid values throw.
- */
 export async function draftEntry(cms: CmsHost, collection: CollectionDefinition, record: RecordShape, values: EditorValues, forms?: FormRequest, documents: readonly SiteDocument[] = [], options: readonly BlockOption[] = []): Promise<EntryView> {
     const input = await entryInput(cms, collection.name, values);
-    // Typed tags are names until the save creates their terms; the preview keeps the saved ones.
+    // New tags have no terms before the save, so the preview shows the saved tags.
     for (const name of Object.keys(input)) if (cms.resourceById(`cms/${collection.name}`).fields[name]?.taxonomy) delete input[name];
     const patterns = documents.filter(document => document.kind === 'pattern' && document.changed);
     return (await entryViews(cms, collection, [{ ...record, ...input }], { full: true, editable: new Set([record.id]), ...(forms ? { forms } : {}), ...(patterns.length ? { patternDrafts: patternDraftBlocks(patterns.map(pattern => ({ id: pattern.name, blocks: pattern.blocks })), options) } : {}) }))[0]!;
 }
 
-/**
- * The block options a draft's documents are checked and saved with, as the host has them for
- * this principal: the draft itself is page state the client sends back, so never its copy.
- */
+/** The client sends the draft back, so do not trust its copy of the block options. */
 export async function draftBlockOptions(cms: CmsHost, draft: Pick<SiteDraft, 'collection'>, principal: Principal): Promise<BlockOption[]> {
     if (!draft.collection) return principal.kind === 'user' && hasPermission(principal, PERMISSIONS.manageAppearance) ? blockOptions(cms) : [];
     return (await editorView(cms, draft.collection, principal)).blocks;
 }
 
-/** Save the draft over the revision it started from. A newer save makes a CMS_CONFLICT. */
 export function saveDraft(cms: CmsHost, draft: Pick<SiteDraft, 'collection' | 'id' | 'rev'>, values: EditorValues, principal: Principal): Promise<RecordShape> {
     return saveEntry(cms, draft.collection, draft.id, values, 'update', draft.rev, principal);
 }
 
-/**
- * Files for the media chooser of the draft's editor: someone who may edit the entry, or for a
- * frame-only draft (areas and patterns), someone who may change the site's appearance. The draft
- * comes from the page's state, which the client sends back, so it is checked here, not trusted.
- */
 export async function draftMedia(cms: CmsHost, draft: Pick<SiteDraft, 'collection' | 'id'>, search: string, principal: Principal, kind = '') {
     if (principal.kind !== 'user') return null;
     const allowed = draft.collection ? Boolean(await editableRecord(cms, draft.collection, draft.id, principal)) : hasPermission(principal, PERMISSIONS.manageAppearance);

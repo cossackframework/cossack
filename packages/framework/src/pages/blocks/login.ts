@@ -26,21 +26,18 @@ import {
 export default class LoginBlocks extends Cossack {
     @ClientState() tab = 0;
 
-    // ── Form state (two-way bound via `bind(this, 'field')`) ──
     @State() @Validate({ rules: { required: true, email: true, message: 'Enter a valid email' }, config: { trigger: 'blur' } })
     email = '';
     @State() @Validate({ rules: { required: true, minLength: 8, message: 'At least 8 characters' }, config: { trigger: 'blur' } })
     password = '';
     @State() name = '';
     @State() submitted = false;
-    // Validation errors store — the framework writes validation errors here.
     @Store() errors: Record<string, string> = {};
 
     public head(_context: HeadContext): HeadValue {
         return { title: 'Login Blocks' };
     }
 
-    // ── Submit handler — validates then "logs in". Uses preventDefault pattern. ──
     @Client()
     async handleSubmit(e: Event) {
         e.preventDefault();
@@ -97,7 +94,6 @@ export default class LoginBlocks extends Cossack {
         `;
     }
 
-    /** Shared form fields — two-way bound, validated. */
     private formFields(showName = false): TemplateResult {
         return html`
             ${showName ? html`
@@ -131,7 +127,6 @@ export default class LoginBlocks extends Cossack {
         `;
     }
 
-    // ─── login-01: Simple centered card ───────────────────────────
     private simpleCard(): TemplateResult {
         return html`
             <div class="flex items-center justify-center min-h-[500px] px-4">
@@ -161,7 +156,6 @@ export default class LoginBlocks extends Cossack {
         `;
     }
 
-    // ─── login-02: Split-screen with cover image ──────────────────
     private splitScreen(): TemplateResult {
         return html`
             <div class="grid lg:grid-cols-2 min-h-[500px] rounded-lg overflow-hidden border border-border max-w-5xl mx-auto">
@@ -191,7 +185,6 @@ export default class LoginBlocks extends Cossack {
         `;
     }
 
-    // ─── login-03: Centered card on muted background with logo ────
     private centeredLogo(): TemplateResult {
         return html`
             <div class="flex items-center justify-center min-h-[500px] bg-muted px-4">
@@ -219,7 +212,6 @@ export default class LoginBlocks extends Cossack {
         `;
     }
 
-    // ─── login-04: Split card with multi-social icons ─────────────
     private splitCard(): TemplateResult {
         return html`
             <div class="flex items-center justify-center min-h-[500px] px-4">

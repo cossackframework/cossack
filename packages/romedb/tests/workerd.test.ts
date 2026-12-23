@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { liveRomeDBTests, startRomeDBService, type RomeDBTestService } from '../src/testing';
 
-/** Qualifies the Web API client and the Durable Object pending store inside workerd. */
 const live = liveRomeDBTests() ? describe : describe.skip;
 
 live('RomeDB on workerd', () => {

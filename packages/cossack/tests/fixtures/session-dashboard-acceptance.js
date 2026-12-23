@@ -6,7 +6,6 @@ const privateValue = 'PRIVATE_DASHBOARD_DATABASE_PASSWORD_DATA';
 
 export async function writeSessionDashboardAcceptance(root) {
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
-  // A screen of the project in the dashboard's navigation (DashboardConfig.navigation): one any user sees, one for administrators.
   const config = path.join(root, 'src/dashboard.config.ts');
   await fs.writeFile(config, (await fs.readFile(config, 'utf8')).replace(/\n};\s*$/, `
   navigation: [
@@ -15,7 +14,6 @@ export async function writeSessionDashboardAcceptance(root) {
   ],
 };
 `));
-  // Fixture-only setup and inspection. The dashboard itself runs unmodified.
   await fs.writeFile(path.join(root, 'src/pages/api/session-dashboard-contract.ts'), `
 import { input as schema } from '@cossackframework/core';
 import { defineApi } from '@cossackframework/framework/api';

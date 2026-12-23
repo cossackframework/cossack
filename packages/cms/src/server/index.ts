@@ -1,4 +1,3 @@
-// Server-only CMS host. Import from server code; the security transform keeps it out of the client.
 export { CmsHost, createCMS, DEFAULT_RESERVED_PATHS, lockedCopy, PLUGIN_ENABLED, type SiteLanguages, type ThemeInfo, type PluginAuthorView, type CmsOptions, type CmsProjectOptions, type CmsProjectConfig, type CmsModule, type PluginContext, type PluginUnrestricted, type PluginCms, type PluginResource, type PluginRegistrationLike, type ActivationStatus, type PluginStatus, type CommandHandler, type CommandContext, type ThemeLoader, type ThemeLoaders, type ThemeLoaderContext, type ThemeLoaderInput, type LayoutLoaderContext, type EntryLoaderContext, type ArchiveLoaderContext } from './host';
 export { isLockedRecord, lockedView, withheldFieldNames } from './locked';
 export { ResourceRepository, type OperationContext, type ListOptions, type ListFilter, type FieldFilter, type BatchWrite, type BatchGuard, type PreparedWrite } from './repository';

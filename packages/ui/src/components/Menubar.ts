@@ -7,7 +7,6 @@ import { AltArrowDownIcon as altArrowDownIcon } from '@cossackframework/solar-ic
 
 export type MenubarTriggerProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'tabindex' | 'disabled' | '?disabled' | 'aria-disabled' | 'aria-label' | 'aria-labelledby' | 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'popovertarget' | 'popovertargetaction'>;
 export type MenubarMenu = {
-    /** Stable identity within this menubar. Labels can change independently. */
     value: string;
     label: string;
     disabled?: boolean;
@@ -24,7 +23,7 @@ export type MenubarProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' 
 };
 type MenubarEntry = { menu: MenuController; trigger?: HTMLButtonElement; panel?: HTMLDivElement };
 
-/** Horizontal application actions. Disabled actions remain focusable; navigation links belong in NavigationMenu. */
+/** For actions. Use NavigationMenu for links. */
 @Component()
 export class Menubar extends Cossack {
     declare props: MenubarProps;

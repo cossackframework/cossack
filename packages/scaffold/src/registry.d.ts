@@ -1,11 +1,9 @@
-/** Pure recipe metadata without Node ambient types. */
 import type { CapabilityDiagnostic } from '@cossackframework/core/runtime-capabilities';
 
 export type Adapter = 'cloudflare' | 'node';
 export type Preset = 'minimal' | 'database' | 'auth' | 'full-stack';
 export type Feature = 'ui' | 'database' | 'studio' | 'auth' | 'dashboard' | 'markdown' | 'examples' | 'resource' | 'mutation' | 'scoped-service' | 'protected-route' | 'jobs' | 'turnstile' | 'schedules' | 'notifications' | 'workflows' | 'cms';
 export declare const FEATURE_CONFLICTS: readonly { features: readonly Feature[]; reason: string }[];
-/** Where auth keeps users, roles and sessions: the CMS on RomeDB, or the ORM `database` feature. */
 export declare function authStore(features: readonly Feature[]): 'cms' | 'database';
 export type AuthMethod = 'credentials' | 'magic-link' | 'oauth';
 export type DatabaseProvider = 'd1' | 'sqlite' | 'turso' | 'postgres' | 'mysql' | 'hyperdrive-postgres' | 'hyperdrive-mysql';
@@ -56,20 +54,17 @@ export declare const FEATURE_REGISTRY: Record<Feature, { requires: Feature[] }>;
 export declare const PRESET_REGISTRY: Record<Preset, { features: Feature[]; dashboardModules?: readonly DashboardModule[] }>;
 export declare const DATABASE_PROVIDERS: Record<DatabaseProvider, { adapters: readonly Adapter[] }>;
 export declare function parseList(value: unknown): string[];
-/** Why `name` cannot be a project (package and Cloudflare Worker) name, or null when it can. */
 export declare function projectNameProblem(name: string): string | null;
 export declare function resolveFeatures(features: Feature[] | string): Feature[];
 export declare function removeFeature(features: Feature[] | string, feature: Feature): Feature[];
 export declare function resolveDashboardModules(value: DashboardModule[] | string | undefined, dashboardSelected: boolean): DashboardModule[];
 export declare function resolveRecipe(options?: CreateAppOptions): ScaffoldRecipe;
 
-/** Serializable selected recipe requirements, compatible with framework build checks. */
 export interface RecipeCapabilityUse {
   feature: string;
   source: { file: string };
   requires: { transports?: readonly ('http' | 'sse' | 'durable-object')[]; filesystem?: boolean; cloudflareBindings?: readonly string[] };
 }
 export declare function recipeCapabilityRequirements(recipe: ScaffoldRecipe): RecipeCapabilityUse[];
-/** Where jobs, schedules and notifications keep their ledger: the CMS's RomeDB database in a CMS project, otherwise the `JOB_STATE` D1 database. */
 export declare function jobLedger(recipe: ScaffoldRecipe): 'romedb' | 'd1';
 export declare function recipeCapabilityDiagnostics(recipe: ScaffoldRecipe): CapabilityDiagnostic[];

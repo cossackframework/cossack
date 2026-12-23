@@ -98,7 +98,6 @@ describe('menus', () => {
         expect(menuProblems([deep]).join(' ')).toMatch(/5 levels/);
         expect(menuProblems(Array.from({ length: 301 }, (_, index) => item(`i${index}`)))).toEqual([expect.stringMatching(/at most 300/)]);
         expect(normalizeMenu([{ ...item('n'), kind: 'term', taxonomy: 'tags', term: 't1', url: '/ignored', newTab: false }])).toEqual([{ id: 'n', kind: 'term', label: 'N', taxonomy: 'tags', term: 't1', children: [] }]);
-        // Headings group links without a URL; descriptions and panels (a pattern ID) are kept on any kind.
         expect(menuProblems([{ id: 'h', kind: 'heading', label: 'Shop', children: [item('a')] }])).toEqual([]);
         expect(menuProblems([{ id: 'h', kind: 'heading', label: ' ', children: [] }])).toEqual([expect.stringMatching(/headings need a label/)]);
         expect(menuProblems([item('p', [], { panel: 'not an id!' })])).toEqual([expect.stringMatching(/panel is a pattern/)]);
@@ -115,13 +114,10 @@ describe('menus', () => {
 
     it('moves a subtree with the depths that fit the drop position', () => {
         const rows = flattenMenu(tree);
-        // b (with c) before e: no shallower than e, at most one deeper than d.
         expect(dropDepths(rows, 1, 2)).toEqual({ min: 0, max: 2 });
         expect(ids(moveRows(rows, 1, 2, 0))).toBe('a0 d1 b0 c1 e0');
         expect(ids(moveRows(rows, 1, 2, 2))).toBe('a0 d1 b2 c3 e0');
-        // Between a and its child d, b stays a child: it cannot adopt d.
         expect(ids(moveRows(rows, 1, 1, 0))).toBe('a0 b1 c2 d1 e0');
-        // e to the top.
         expect(ids(moveRows(rows, 4, 0, 3))).toBe('e0 a0 b1 c2 d1');
     });
 
@@ -163,10 +159,8 @@ describe('themes', () => {
         expect(assembleSiteTheme({ ui: {} })).toBeUndefined();
         expect(assembleSiteTheme({ templates: { layout: { default: layout }, entry: { default: entry }, archive: { default: archive }, 'not-found': { default: posts }, 'entry-posts': { default: posts } } }))
             .toEqual({ layout, entry, archive, notFound: posts, templates: { 'entry-posts': posts } });
-        // ui.ts wins slot by slot and adds its own specific templates.
         expect(assembleSiteTheme({ ui: { theme: { entry: override, templates: { term: override } } }, templates: { layout: { default: layout }, entry: { default: entry }, 'entry-posts': { default: posts } } }))
             .toEqual({ layout, entry: override, templates: { 'entry-posts': posts, term: override } });
-        // A file without a default export leaves the slot empty, which validation reports.
         expect(siteThemeProblems(assembleSiteTheme({ templates: { layout: {}, entry: { default: entry }, archive: { default: archive } } }))).toEqual(['theme.layout must be a function.']);
         expect(siteThemeProblems({ layout, entry, archive, templates: { 'entry-posts': posts, 'page-about': posts, term: 'x' } }))
             .toEqual([expect.stringMatching(/^theme\.templates\.page-about: name it/), 'theme.templates.term must be a function.']);
@@ -185,14 +179,12 @@ describe('themes', () => {
         expect(name(archiveTemplate(theme, { kind: 'term', collection: 'posts', taxonomy: 'tag' }))).toBe('term');
         expect(name(archiveTemplate({ ...theme, templates: { 'archive-products': named('archive-products') } }, { kind: 'term', collection: 'products', taxonomy: 'tag' }))).toBe('archive-products');
         expect(name(archiveTemplate(theme, { kind: 'home', collection: 'posts', taxonomy: null }))).toBe('home');
-        // No search template: the archive.
         expect(name(archiveTemplate(theme, { kind: 'search', collection: null, taxonomy: null }))).toBe('archive');
     });
 
     it('lists template candidates, which loaders follow too', () => {
         expect(templateCandidates({ kind: 'entry', collection: 'posts' })).toEqual(['entry-posts', 'entry']);
         expect(templateCandidates({ kind: 'entry', collection: 'pages', template: 'entry-wide' })).toEqual(['entry-wide', 'entry-pages', 'entry']);
-        // Only entry templates can be chosen for an entry.
         expect(templateCandidates({ kind: 'entry', collection: 'pages', template: 'archive-posts' })).toEqual(['entry-pages', 'entry']);
         expect(templateCandidates({ kind: 'entry', collection: 'my_things' })).toEqual(['entry-my_things', 'entry']);
         expect(templateCandidates({ kind: 'term', collection: 'posts', taxonomy: 'tags' })).toEqual(['term-tags', 'term', 'archive-posts', 'archive']);
@@ -222,18 +214,15 @@ describe('themes', () => {
         expect(Object.keys(layered.blocks as object)).toEqual(['x/a', 'x/b']);
         expect(layerSiteThemes(undefined, child)).toBe(child);
         expect(layerSiteThemes(parent, undefined)).toBe(parent);
-        // Assembled from files, the parent's first.
         const files = (stems: string[]) => Object.fromEntries(stems.map(stem => [stem, { default: () => stem }]));
         expect(Object.keys(assembleSiteTheme({ templates: files(['entry']) }, { templates: files(['layout', 'entry', 'archive']) }) as object)).toEqual(['layout', 'entry', 'archive']);
         expect(themeProblems({ label: 'X', extends: 'Bad Name', areas: { Side: '' } })).toEqual(['theme.extends must name a theme plugin.', expect.stringMatching(/theme.areas: Side must be/), expect.stringMatching(/theme.areas.Side needs a label/)]);
-        // An area may carry default blocks: a label and a block list, checked as a saved area would be.
         expect(themeProblems({ label: 'X', areas: { header: { label: 'Header', blocks: [{ _id: 'logo', type: 'core/site-logo', data: {} }] } } })).toEqual([]);
         expect(themeProblems({ label: 'X', areas: { header: { label: 'Header', blocks: 'nope' } } })).toEqual([expect.stringMatching(/theme.areas.header.blocks must be a list/)]);
         expect(themeProblems({ label: 'X', areas: { header: { blocks: [] } } })).toEqual([expect.stringMatching(/theme.areas.header needs a label/)]);
         const themed = (areas: unknown) => manifestProblems({ schemaVersion: 1, name: 'paper', version: '1.0.0', theme: { label: 'Paper', areas } });
         expect(themed({ header: { label: 'Header', blocks: [{ _id: 'row', type: 'core/group', data: { direction: 'row' }, children: [{ _id: 'menu', type: 'core/navigation', data: { location: 'primary' } }] }] } })).toEqual([]);
         expect(themed({ header: { label: 'Header', blocks: [{ _id: 'h', type: 'core/heading', data: { text: 'Hi', level: 'h9' } }] } })).toEqual([expect.stringMatching(/theme.areas.header.blocks h.level/)]);
-        // A plugin's block is checked when its plugin is active; the manifest asks only that it be a block.
         expect(themed({ header: { label: 'Header', blocks: [{ _id: 'x', type: 'shop/cart', data: { count: 3 } }] } })).toEqual([]);
     });
 

@@ -18,8 +18,6 @@ describe('native RPC response completion', () => {
     });
     it.each([204, 205, 304])('preserves status %s when a runtime exposes an empty body stream', async status => {
         const original = new Response(new ReadableStream({ start(controller) { controller.close(); } }));
-        // Model the browser/bridge response shape without constructing an
-        // invalid status/body pair through the stricter local constructor.
         Object.defineProperty(original, 'status', { value: status });
         const response = await readRpcNativeResponse(original);
         expect(response.status).toBe(status); expect(response.body).toBeNull();
@@ -98,8 +96,6 @@ describe('native RPC response completion', () => {
             cancel() { return cleanup; },
         }));
         const pending = readRpcNativeResponse(original);
-        // Attach rejection handling before the producer fails, then verify the
-        // original transport failure survives and the late rejection is observed.
         const result = pending.catch(error => error);
         rejectCleanup(new Error('producer cleanup failed'));
         expect(await result).toMatchObject({ code: 'COSSACK_RPC_RESPONSE_TOO_LARGE' });

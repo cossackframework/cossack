@@ -9,7 +9,6 @@ const packages = path.resolve(import.meta.dirname, '../..');
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true }))); });
 
-/** A project with the CLI and renderer installed and one page. */
 async function project(page: string) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-template-build-'));
   roots.push(root);
@@ -54,7 +53,6 @@ export const view = () => html\`<div />\`;
 
 it('starts its worker without the options of an inline script', async () => {
   const { workerExecArgv } = await import('../src/vite-template-diagnostics.ts');
-  // `node --input-type=module -e "<script>"`, as a test starts a development server.
   expect(workerExecArgv(['--input-type=module', '-e', 'await server.listen()', '--max-old-space-size=4096'])).toEqual(['--max-old-space-size=4096']);
   expect(workerExecArgv(['--eval=1', '--print', '2', '--conditions=development'])).toEqual(['--conditions=development']);
   expect(workerExecArgv([])).toEqual([]);

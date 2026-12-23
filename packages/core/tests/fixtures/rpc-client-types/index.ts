@@ -1,4 +1,3 @@
-// Compile the authored source against the published entry, without Vite.
 import { Client, Cossack, CossackService, Server, Service, rpc$, type RpcCall, type RpcYield, type RpcSerialized } from '@cossackframework/core';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;

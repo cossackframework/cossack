@@ -1,8 +1,3 @@
-/**
- * Redirects for paths without content: exact sources (`/old`) and prefixes (`/old/*` →
- * `/new/*`). The host records automatic 301s when a published entry's URL changes, in the
- * same batch as the change; administrators manage the rest under Tools → Redirects.
- */
 import type { RomeDB, Statement, Value } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import { containsPattern } from './users';
@@ -17,7 +12,6 @@ export class CmsRedirects {
     readonly #db: RomeDB;
     readonly #now: () => number;
     #prefixes: { at: number; rules: Promise<Redirect[]> } | undefined;
-    /** Called after a committed change: a redirect's source may be a cached page or a cached 404. */
     readonly #changed: (() => void | Promise<void>) | undefined;
 
     constructor(db: RomeDB, options: { now?: () => number; changed?: () => void | Promise<void> } = {}) {
@@ -50,7 +44,6 @@ export class CmsRedirects {
         return row ? redirectOf(row) : null;
     }
 
-    /** Create a redirect, or change the one with `id`. Sources are unique. */
     async save(input: RedirectInput, options: { id?: string; by?: string | null } = {}): Promise<Redirect> {
         const problems = redirectProblems(input);
         if (problems.length) throw new CmsError('CMS_VALIDATION', problems.join(' '));
@@ -81,10 +74,6 @@ export class CmsRedirects {
         await this.#changed?.();
     }
 
-    /**
-     * The redirect for a path without content: an exact source first, then the longest prefix.
-     * `location` is the target with a prefix's rest; null for 410.
-     */
     async match(path: string): Promise<{ redirect: Redirect; location: string | null } | null> {
         const clean = redirectPath(path);
         if (!PATH.test(clean)) return null;
@@ -101,23 +90,17 @@ export class CmsRedirects {
         }
         if (!best) return null;
         if (best.status === 410) return { redirect: best, location: null };
-        // The rest never starts a new authority: `/blog//evil.com` or `/blog/\\evil.com` with a `/*`
-        // target would otherwise send the browser to `//evil.com`.
+        // `/blog//evil.com` must not become `//evil.com`, which is another site.
         const rest = clean.slice(best.source.length - 2).replace(/^[/\\]+/, '');
         const location = best.target.endsWith('/*') ? `${best.target.slice(0, -2)}${rest ? `/${rest}` : ''}` || '/' : best.target;
         return { redirect: best, location: siteLocation(location) };
     }
 
-    /** Count a use of a redirect. */
     async hit(id: string): Promise<void> {
         await this.#db.write([{ rql: 'UPDATE cms_redirects SET hits = hits + 1, last_hit_at = $now WHERE id = $id', params: { $id: id, $now: this.#now() } }], WRITE);
     }
 
-    /**
-     * Statements recording `from` → `to` after a URL changed, each guarded by `guard` (RomeQL that is
-     * true only when the change committed): the new URL stops being a redirect source,
-     * redirects to the old URL follow it, and the old URL redirects to the new one.
-     */
+    /** `guard` is a RomeQL condition. The statements run only when it holds. */
     automatic(from: string, to: string, options: { guard?: string; params?: { [key: string]: Value }; by?: string | null; prefix?: boolean } = {}): Statement[] {
         const source = redirectPath(from);
         const target = redirectPath(to);
@@ -138,13 +121,11 @@ export class CmsRedirects {
         ];
     }
 
-    /** Remove the prefix redirect of a path that serves content again, such as a collection's restored path. */
     async dropPrefix(path: string): Promise<void> {
         await this.#db.write([{ rql: 'DELETE FROM cms_redirects WHERE source = $source AND prefix = 1', params: { $source: `${redirectPath(path)}/*` } }], WRITE);
         this.#prefixes = undefined;
     }
 
-    /** Write automatic redirects outside a content change, such as after a path setting changed. */
     async record(pairs: readonly { from: string; to: string; prefix?: boolean }[], by: string | null): Promise<void> {
         const statements = pairs.flatMap(pair => this.automatic(pair.from, pair.to, { by, ...(pair.prefix ? { prefix: true } : {}) }));
         for (const batch of await requestBatches(this.#db, statements)) await this.#db.write(batch, WRITE);
@@ -177,7 +158,7 @@ function strip(statement: { rql: string; params: { [key: string]: Value | undefi
     return Object.keys(params).length ? { rql: statement.rql, params } : { rql: statement.rql };
 }
 
-/** A redirect location that stays on this site when it is a path: `//host` and `/\\host` become `/host`. */
+/** Browsers read `//host` and `/\host` as another site. */
 function siteLocation(location: string): string {
     return location.startsWith('/') ? location.replace(/^[/\\]+/, '/') : location;
 }

@@ -54,8 +54,6 @@ it.skipIf(!toolRoot)('persists empty creation proof before real Wrangler deploym
   });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const api = `http://127.0.0.1:${server.address().port}/client/v4`;
-  // Only the destination is replaced by a loopback fixture. Commands and their
-  // real native JSON/exit behavior remain the installed Wrangler implementation.
   const runner = (args, options) => new Promise(resolve => {
     const child = execFile(process.execPath, [binary, ...args], { cwd: options.cwd, env: { ...options.env, CLOUDFLARE_API_BASE_URL: api, WRANGLER_SEND_ERROR_REPORTS: 'false', CLOUDFLARE_CF_FETCH_ENABLED: 'false' }, timeout: options.timeoutMs, maxBuffer: options.maxOutputBytes, signal: options.signal, detached: process.platform !== 'win32' }, (error, stdout) => resolve({ exitCode: error ? typeof error.code === 'number' ? error.code : 1 : 0, stdout }));
     const kill = () => { try { if (process.platform === 'win32') child.kill('SIGKILL'); else process.kill(-child.pid, 'SIGKILL'); } catch {} };

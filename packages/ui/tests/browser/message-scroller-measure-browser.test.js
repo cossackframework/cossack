@@ -7,8 +7,6 @@ import { createServer } from 'node:http';
 
 const { build } = await import(toolRequire.resolve('vite'));
 
-// A long transcript must not read the layout of every row, or the same rows
-// again, while the reader only scrolls. Rows are measured again after a resize.
 it('measures MessageScroller rows at most once per frame and only after geometry changes', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-scroller-measure-'));
   let server, browser;
@@ -57,7 +55,6 @@ draw();window.ready=true;
     await page.waitForFunction(() => window.ready && window.transcript);
     const viewport = page.locator('#transcript-viewport');
     await page.waitForFunction(() => { const vp = document.querySelector('#transcript-viewport'); return vp.scrollHeight - vp.clientHeight - vp.scrollTop < 1; });
-    // Leave the bottom so the jump button is already shown and no re-render happens while scrolling.
     await viewport.evaluate(el => { el.addEventListener('scroll', () => window.stats.scrolls++); el.scrollTop = el.scrollHeight / 2; });
     await page.locator('.cs-message-scroller__jump').waitFor();
     await page.evaluate(() => window.settle());
@@ -71,7 +68,6 @@ draw();window.ready=true;
     await viewport.hover();
     for (let step = 0; step < 15; step++) { await page.mouse.wheel(0, -150); await page.evaluate(() => window.settle()); }
     for (let step = 0; step < 15; step++) { await page.mouse.wheel(0, 150); await page.evaluate(() => window.settle()); }
-    // A burst of input events before one frame is still one measurement pass.
     await viewport.evaluate(async el => { for (let event = 0; event < 8; event++) el.dispatchEvent(new WheelEvent('wheel', { deltaY: 10, bubbles: true })); await window.settle(); });
     await page.evaluate(() => window.settle());
     const scrolling = await page.evaluate(() => window.snapshot());
@@ -79,12 +75,10 @@ draw();window.ready=true;
     expect(scrolling.reconciles).toBe(0);
     expect(scrolling.passes).toBeGreaterThan(80);
     expect(scrolling.maxPassesPerFrame).toBe(1);
-    // Every row was read at most once: scrolling reads only rows not measured before.
     expect(scrolling.rowsRead).toBeGreaterThan(20);
     expect(scrolling.maxReadsPerRow).toBe(1);
     expect(await page.evaluate(() => window.anchorError())).toBeLessThan(1);
 
-    // A resize changes row heights: the observers discard cached geometry.
     await page.evaluate(() => window.resetStats());
     await page.evaluate(() => window.resize('300px'));
     await page.evaluate(() => window.settle());

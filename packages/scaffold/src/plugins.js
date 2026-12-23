@@ -1,12 +1,4 @@
-/**
- * Plugin recipes: render a plugin package into `src/plugins/<name>/` as application source.
- *
- * A plugin package carries `cossack-plugin.json` (named by `package.json#cossack.plugin`)
- * and a source tree. Packages are read as data, never executed: npm installs use
- * `--ignore-scripts`, tarballs are unpacked in memory, and nothing is imported.
- * Rendered files are tracked by hash in `.cossack/plugins.json`, so upgrades keep
- * local edits and report a conflict when a locally edited file also changed upstream.
- */
+/** Reads plugin packages as data and does not run their code. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
@@ -20,9 +12,7 @@ export const PLUGIN_MANIFEST_DEFAULT = 'cossack-plugin.json';
 export const PLUGINS_DIRECTORY = 'src/plugins';
 export const PLUGINS_STATE = '.cossack/plugins.json';
 export const PLUGIN_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-/** Names owned by Cossack recipes. */
 export const RESERVED_PLUGIN_NAMES = new Set(['cms', 'cossack', 'core', 'framework', 'app', 'system', 'form', 'editor']);
-/** The CMS's own hook owners (cms-comments, cms-cache, ...) use this prefix. */
 export const RESERVED_PLUGIN_PREFIX = 'cms-';
 
 const MAX_FILES = 2_000;
@@ -42,7 +32,6 @@ export class PluginError extends Error {
   }
 }
 
-/** Structural checks shared by every plugin. Hosts such as the CMS validate their own fields. */
 export function validatePluginManifest(manifest, packageJson) {
   const problems = [];
   if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) return ['The plugin manifest must be a JSON object.'];
@@ -68,7 +57,6 @@ export function validatePluginManifest(manifest, packageJson) {
   return problems;
 }
 
-/** Read a plugin from a package directory as data. */
 export async function readPluginDirectory(directory) {
   const root = await fs.realpath(directory);
   const packageJson = await readJsonFile(await insidePackage(root, 'package.json'), MAX_MANIFEST_BYTES, 'package.json');
@@ -79,8 +67,7 @@ export async function readPluginDirectory(directory) {
   checkManifest(manifest, packageJson);
   const files = new Map();
   let total = 0;
-  // The source folder (and every folder on the way to it) must be the package's own, not a link
-  // to somewhere else on this machine: realpath it and keep it inside the package.
+  // A link in the package can point to any folder on this machine, so check the real path.
   const base = await insidePackage(root, sourceRoot);
   const walk = async (directoryPath, prefix) => {
     let entries;
@@ -103,7 +90,6 @@ export async function readPluginDirectory(directory) {
   return finishPackage(packageJson, manifest, files);
 }
 
-/** `relative` resolved through any links, refused unless it stays inside the package `root` (already real). */
 async function insidePackage(root, relative) {
   const target = path.join(root, relative);
   let real;
@@ -116,7 +102,6 @@ async function insidePackage(root, relative) {
   return real;
 }
 
-/** Read a plugin from an npm tarball (`npm pack` output) in memory. */
 export async function readPluginTarball(file) {
   const archive = await fs.readFile(file);
   if (archive.length > MAX_TOTAL_BYTES) throw new PluginError('COSSACK_PLUGIN_SOURCE_LIMIT', 'The plugin tarball exceeds 16 MiB.');
@@ -143,7 +128,6 @@ export async function readPluginTarball(file) {
   return finishPackage(packageJson, manifest, files);
 }
 
-/** Files to write under `src/plugins/<name>/`, including the rendered `plugin.json`. */
 export function renderPlugin(plugin) {
   const rendered = new Map();
   const capability = `plugin:${plugin.manifest.name}`;
@@ -170,12 +154,6 @@ export async function readPluginState(projectDir) {
   }
 }
 
-/**
- * Plan writes and deletes for one plugin against its recorded hashes:
- * unchanged local files follow upstream; a locally edited file that upstream also
- * changed is merged over its stored base, and is a conflict when the merge is not clean
- * or it has no base; a locally edited file that upstream did not change is kept.
- */
 export async function planPlugin(projectDir, rendered, previousFiles = {}, force = false) {
   const writes = [], deletes = [], conflicts = [], preserved = [];
   for (const [rel, entry] of rendered) {
@@ -210,11 +188,6 @@ export async function planPlugin(projectDir, rendered, previousFiles = {}, force
   return { writes, deletes, conflicts, preserved };
 }
 
-/**
- * Render a plugin into the project.
- * `source`: a package directory, an npm tarball (`.tgz`), or an npm package spec.
- * Options: `force`, `dryRun`, `install(spec, projectDir)` for npm specs.
- */
 export async function addPlugin(projectDir, source, options = {}) {
   const root = path.resolve(projectDir);
   const resolved = await resolvePluginSource(root, source, options);
@@ -232,7 +205,6 @@ export async function addPlugin(projectDir, source, options = {}) {
   return applyPluginRender(root, state, plugin, resolved.record, previous, options, previous ? 'upgraded' : 'added');
 }
 
-/** Re-render an installed plugin from its recorded source, or from `options.source`. */
 export async function upgradePlugin(projectDir, name, options = {}) {
   const root = path.resolve(projectDir);
   const state = await readPluginState(root);
@@ -244,7 +216,6 @@ export async function upgradePlugin(projectDir, name, options = {}) {
   return applyPluginRender(root, state, resolved.plugin, resolved.record, previous, options, 'upgraded');
 }
 
-/** Delete a rendered plugin's unmodified files. Locally edited files are conflicts unless forced. */
 export async function removePlugin(projectDir, name, options = {}) {
   const root = path.resolve(projectDir);
   const state = await readPluginState(root);
@@ -260,10 +231,6 @@ export async function removePlugin(projectDir, name, options = {}) {
   return { status: 'removed', name, changes: plan };
 }
 
-/**
- * Rendered plugins plus installed packages that declare `package.json#cossack.plugin`.
- * Reads manifests only; never imports package code.
- */
 export async function listPlugins(projectDir) {
   const root = path.resolve(projectDir);
   const state = await readPluginState(root);
@@ -278,8 +245,6 @@ export async function listPlugins(projectDir) {
     } else candidates.push(entry.name);
   }
   for (const name of candidates.sort()) {
-    // The same containment as readPluginDirectory: package.json and the manifest it names are
-    // read only inside the package (pnpm links the package itself; links out of it are refused).
     const packageRoot = await fs.realpath(path.join(modules, name)).catch(() => null);
     if (!packageRoot) continue;
     const packageJson = await insidePackage(packageRoot, 'package.json').then(file => readJsonFile(file, MAX_MANIFEST_BYTES, 'package.json')).catch(() => null);
@@ -298,7 +263,6 @@ export async function listPlugins(projectDir) {
   return { rendered, installed };
 }
 
-/** Minimal semantic version range check: `*`, `x`, exact, `^`, `~`, comparators, spaces (and) and `||` (or). */
 export function satisfies(version, range) {
   const parsed = parseRange(range);
   const v = parseVersion(version);
@@ -309,14 +273,12 @@ export function satisfies(version, range) {
   }));
 }
 
-/** The danger message of a plugin asking for unrestricted access. */
 export function unrestrictedWarning(name) {
   return `DANGER: plugin "${name}" asks for unrestricted access. It can do anything: read and change all content and accounts, use the database directly, read the application's secrets, reach every site and send data anywhere. It skips the build's plugin checks, and its code can run as soon as the application starts, before anyone grants it in the dashboard. Install it only if you trust its author.`;
 }
 
 async function applyPluginRender(root, state, plugin, record, previous, options, status) {
   const name = plugin.manifest.name;
-  // Accepted once per plugin, so a later upgrade does not ask again; an upgrade that adds it does.
   const unrestricted = plugin.manifest.permissions?.unrestricted === true;
   if (unrestricted && !options.allowUnrestricted && !options.dryRun && previous?.unrestricted !== true) {
     throw new PluginError('COSSACK_PLUGIN_UNRESTRICTED', unrestrictedWarning(name));
@@ -325,7 +287,6 @@ async function applyPluginRender(root, state, plugin, record, previous, options,
   if (compatibility.length) {
     throw new PluginError('COSSACK_PLUGIN_INCOMPATIBLE', `Plugin "${name}" requires ${compatibility.join(', ')}.`, { requirements: compatibility });
   }
-  // Kept in the application where it could run isolated: chosen once, kept by upgrades.
   const inApp = options.inApp === true || (options.inApp === undefined && previous?.inApp === true);
   const rendered = renderPlugin(inApp ? { ...plugin, manifest: { ...plugin.manifest, isolation: false } } : plugin);
   const plan = await planPlugin(root, rendered, previous?.files ?? {}, options.force);
@@ -357,15 +318,13 @@ async function applyAtomically(root, rendered, plan, nextState, previousFiles = 
       for (const change of dependencies) pkg.dependencies[change.name] = change.to;
       await writeAtomic(path.join(root, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
     }
-    // Record what the plugin owns now. A preserved local edit keeps its upstream baseline,
-    // so a later upstream change to that file is reported as a conflict.
+    // Keep the old hash of a locally edited file, so the next upgrade sees the conflict.
     const preserved = new Set(plan.preserved.map(change => change.path));
     for (const plugin of Object.values(nextState.plugins)) {
       if (plugin.files && Object.keys(plugin.files).length) continue;
       plugin.files = {};
       for (const [rel, entry] of rendered) {
         const baseline = previousFiles[rel]?.hash;
-        // `hash` names the upstream text the file descends from, and `base` its stored copy for merges.
         plugin.files[rel] = preserved.has(rel) && baseline
           ? { capability: entry.capability, hash: baseline, ...(previousFiles[rel].base ? { base: previousFiles[rel].base } : {}) }
           : { capability: entry.capability, hash: hash(entry.content), base: await putBase(root, entry.content) };
@@ -406,11 +365,7 @@ async function resolvePluginSource(root, source, options) {
   return { plugin, record: { type: 'npm', spec: packageName } };
 }
 
-/**
- * How to start pnpm with `args`. Node refuses to spawn a `.cmd` shim without a shell on Windows
- * (EINVAL), so there it runs pnpm's own entry when pnpm started this process, and otherwise
- * `pnpm.cmd` through the shell with arguments that need no quoting.
- */
+/** On Windows, Node refuses to run a `.cmd` file without a shell. */
 export function pnpmInvocation(args, { platform = process.platform, env = process.env, execPath = process.execPath } = {}) {
   if (platform !== 'win32') return { command: 'pnpm', args: [...args], shell: false };
   const entry = String(env.npm_execpath ?? '');
@@ -423,7 +378,6 @@ export function pnpmInvocation(args, { platform = process.platform, env = proces
   return { command: 'pnpm.cmd', args: [...args], shell: true };
 }
 
-/** Install without lifecycle scripts, so the package never runs during installation. */
 function installPackage(spec, cwd) {
   return new Promise((resolve, reject) => {
     const invocation = pnpmInvocation(['add', '--save-dev', '--ignore-scripts', spec]);

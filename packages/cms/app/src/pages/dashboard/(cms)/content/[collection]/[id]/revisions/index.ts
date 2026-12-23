@@ -7,14 +7,8 @@ import { notice, pageHeader, shortDate } from '#app/cms/ui';
 
 interface RevisionOption { revision: number; at: number; actor: string }
 
-/** Fields every write changes; comparing them says nothing. */
 const UNCOMPARED = new Set(['translationGroup']);
 
-/**
- * Compare two revisions of an entry field by field: text and JSON in a code editor's diff, with
- * the words added and removed beneath prose, and restore an older one. Restoring keeps the
- * entry's status, publication time, URL and language.
- */
 @Page({ transport: 'http' })
 export default class RevisionsPage extends Cossack {
     @State() route = '';
@@ -72,7 +66,6 @@ export default class RevisionsPage extends Cossack {
     @Server()
     async restore(revision: number) {
         const cms = this.c.get('cms');
-        // The entry the URL names, not the client's state; the revision it last saw stays its own.
         this.route = this.c.req.param('collection') ?? '';
         this.id = this.c.req.param('id') ?? '';
         try {

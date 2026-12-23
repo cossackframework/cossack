@@ -1,8 +1,3 @@
-/**
- * A burst of requests to one site on Workers (reports.md, 2026-11-19): a request's database calls
- * end with it, requests that shared a read it started read again for themselves, and a failed
- * read is never kept as an answer (the network off, the main site, an open policy).
- */
 import { afterEach, describe, expect, it } from 'vitest';
 import { Hono, type Context } from 'hono';
 import { ClientError, type RomeDB, type Statement } from '@cossackframework/romedb';
@@ -16,7 +11,6 @@ type Reply = (statements: Statement[]) => unknown;
 const empty = { results: [{ columns: [], rows: [], affected: 0n }], sequence: 1 };
 const rows = (...lists: unknown[][][]) => ({ results: lists.map(list => ({ columns: [], rows: list, affected: 0n })), sequence: 1 });
 
-/** A database stand-in that answers each read with `reply`, or throws what it returns when that is an error. */
 function fakeDb(reply: Reply): RomeDB & { reads: Statement[][] } {
     const reads: Statement[][] = [];
     return {
@@ -44,7 +38,6 @@ describe('shared reads under a burst', () => {
         const settings = new CmsSettings(db, []);
         await expect(settings.all()).resolves.toBeDefined();
         expect(db.reads).toHaveLength(2);
-        // This request's own end is not retried for ever.
         const always = fakeDb(() => cancelled());
         await expect(new CmsSettings(always, []).all()).rejects.toMatchObject({ code: 'RDB_CANCELLED' });
         expect(always.reads).toHaveLength(2);
@@ -66,7 +59,6 @@ describe('shared reads under a burst', () => {
         await expect(network.enabled()).rejects.toMatchObject({ code: 'RDB_LIMIT' });
         fail = false;
         await expect(network.enabled()).resolves.toBe(true);
-        // Before setup the table does not exist: the network is off.
         const before = new CmsNetwork({ db: fakeDb(() => missing('cms_network')), host: stubHost, sites: memorySites() });
         await expect(before.enabled()).resolves.toBe(false);
     });
@@ -75,7 +67,6 @@ describe('shared reads under a burst', () => {
         const open = () => fakeDb(() => empty);
         const before = new CmsNetwork({ db: fakeDb(() => empty), host: stubHost, open, sites: memorySites() });
         await expect(before.resolve('blog.example.com')).resolves.toEqual({ kind: 'site', site: MAIN });
-        // The registry is the application's: when it cannot count the sites, the request fails.
         const busy = new CmsNetwork({ db: fakeDb(() => empty), host: stubHost, open, sites: { ...memorySites(), count: async () => { throw full(); } } });
         await expect(busy.resolve('blog.example.com')).rejects.toMatchObject({ code: 'RDB_LIMIT' });
     });
@@ -94,7 +85,6 @@ describe('shared reads under a burst', () => {
 describe('a request\'s database calls', () => {
     afterEach(() => { setRequestContextGetter(null); });
 
-    /** An app whose route runs `route` inside the CMS's request lifetime, with the context reachable as core's request context. */
     function app(route: (signal: () => AbortSignal | undefined) => Promise<Response>) {
         const hono = new Hono();
         let current: Context | undefined;

@@ -1,4 +1,3 @@
-/** Node-only verification shared by CLI deployment and direct Vite budgets. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -23,8 +22,6 @@ function deploymentTarget(config: Record<string, any>, field: string, root: stri
   const directory = path.dirname(config.configPath ?? path.join(root, 'wrangler.jsonc'));
   return (config.d1_databases ?? []).map((binding: Record<string, any>) => ({
     ...binding,
-    // Vite rewrites this source-relative tooling path in its generated config.
-    // Compare resolved directories, preserving every other binding setting.
     migrations_dir: path.resolve(directory, binding.migrations_dir ?? 'migrations'),
     migrations_pattern: binding.migrations_pattern === undefined ? undefined : path.resolve(directory, binding.migrations_pattern.replace(/\\/g, '/')),
   }));
@@ -37,7 +34,6 @@ export class DeploymentError extends Error {
   }
 }
 
-/** Require the built artifact to match the selected source configuration. */
 export async function inspectBuiltDeployment(root: string, expected: Record<string, any>) {
   const redirectPath = path.join(root, '.wrangler/deploy/config.json');
   let artifact;
@@ -52,7 +48,6 @@ export async function inspectBuiltDeployment(root: string, expected: Record<stri
   return inspectDeploymentArtifact(root, artifact, expected);
 }
 
-/** Verify an independently selected artifact; auxiliary Workers omit assets. */
 export async function inspectDeploymentArtifact(root: string, artifact: string, expected: Record<string, any>, includeAssets = true) {
   const built = await readCloudflareDeclarationConfig(root, artifact, '');
   for (const field of TARGET_FIELDS) {
@@ -67,10 +62,7 @@ export async function inspectDeploymentArtifact(root: string, artifact: string, 
         `Built assets.${field} differs from the selected Cloudflare environment.`);
     }
   }
-  // Cloudflare serves the pattern's `/assets/*` without the Worker. Hashed
-  // output written elsewhere still works but invokes the Worker per request.
   if (includeAssets && isFrameworkAssetPattern(built.assets?.run_worker_first) && typeof built.assets?.directory === 'string') {
-    // Wrangler keeps assets.directory relative to the configuration file.
     const directory = path.resolve(path.dirname(built.configPath ?? artifact), built.assets.directory);
     let manifest: unknown;
     try { manifest = JSON.parse(await fs.readFile(path.join(directory, '.vite/manifest.json'), 'utf8')); }

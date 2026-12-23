@@ -1,42 +1,24 @@
-/**
- * The HTML part of the emails the CMS sends, laid out from their plain text: the site's name
- * (and logo) above, the message in a card, the footer below. Inline CSS and tables only, so it
- * renders alike in Gmail, Outlook and Apple Mail; system fonts, and no image but the site's own.
- * Client-safe; the host's mailer (`host.mail`) calls it for every message.
- */
-
-/** The button and link color when Settings → Email has none. */
 export const MAIL_ACCENT = '#2563eb';
 
 export interface MailLayout {
-    /** The message's subject: the document's title. */
     readonly subject: string;
-    /** The plain-text part; the body is made from it. */
     readonly text: string;
     readonly site: {
         readonly title: string;
-        /** The site's address, such as `https://example.com`: the header and the footer link to it. */
         readonly url?: string;
-        /** An absolute http(s) image URL, shown before the title. */
         readonly logo?: string;
     };
-    /** Plain text under the message, such as a postal address. */
     readonly footer?: string;
-    /** Hex color of the button and links. Default {@link MAIL_ACCENT}. */
     readonly accent?: string;
-    /** The button's text, when one line of the message is an address alone. Default `Open link`. */
     readonly action?: string;
-    /** The document's language. Default `en`. */
     readonly lang?: string;
 }
 
 const FONT = `-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
 const COLORS = { page: '#f4f4f5', card: '#ffffff', border: '#e4e4e7', text: '#27272a', heading: '#18181b', muted: '#71717a', quote: '#d4d4d8' } as const;
-/** A URL in running text; trailing punctuation is trimmed after. */
 const URL_IN_TEXT = /https?:\/\/[^\s<>"`]+/g;
 const LONE_URL = /^https?:\/\/[^\s<>"`]+$/;
 
-/** The whole HTML document of a message. */
 export function mailHtml(layout: MailLayout): string {
     const accent = hexColor(layout.accent) ?? MAIL_ACCENT;
     const link = contrast(accent, COLORS.card) >= 3 ? accent : COLORS.heading;
@@ -75,12 +57,6 @@ export function mailHtml(layout: MailLayout): string {
 </html>`;
 }
 
-/**
- * A message's plain text as HTML: everything escaped, paragraphs at blank lines, line breaks
- * kept, bare http(s) addresses linked, and `>` lines as a quote. When exactly one line of the
- * text is an address alone, it becomes a button, with the address under it for clients that
- * hide buttons.
- */
 export function mailBodyHtml(text: string, options: { readonly accent?: string; readonly link?: string; readonly action?: string } = {}): string {
     const accent = hexColor(options.accent) ?? MAIL_ACCENT;
     const link = hexColor(options.link) ?? (contrast(accent, COLORS.card) >= 3 ? accent : COLORS.heading);
@@ -113,7 +89,6 @@ function button(url: string, label: string, accent: string, link: string): strin
         + `<p style="margin:0 0 16px 0;font-size:13px;line-height:20px;color:${COLORS.muted};">If the button does not work, open this address: ${anchor(url, link)}</p>`;
 }
 
-/** Escaped lines joined by `<br>`, with their addresses linked. */
 function lines(text: string, color: string): string {
     return text.split('\n').map(line => linked(line, color)).join('<br>\n');
 }
@@ -134,7 +109,6 @@ function anchor(url: string, color: string, label = url): string {
     return `<a href="${escapeHtml(url)}" target="_blank" style="color:${color};text-decoration:underline;word-break:break-all;">${escapeHtml(label)}</a>`;
 }
 
-/** Drop the punctuation a sentence puts after an address, and closing brackets it does not open. */
 function trimUrl(url: string): string {
     let end = url.length;
     while (end > 0) {
@@ -159,7 +133,6 @@ function httpUrl(value: string | undefined): string | null {
     } catch { return null; }
 }
 
-/** `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` as opaque `#rrggbb`; null for anything else. */
 function hexColor(value: unknown): string | null {
     if (typeof value !== 'string') return null;
     const match = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(value.trim());

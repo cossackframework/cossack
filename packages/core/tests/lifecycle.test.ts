@@ -1,8 +1,6 @@
-// tests/lifecycle.test.ts
 import 'reflect-metadata';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
-// Mock environment to be client-side
 vi.mock('../src/shared/environment', () => ({
   isServer: false,
 }));
@@ -17,10 +15,6 @@ vi.mock('@cossackframework/renderer', () => {
     const renderToString = vi.fn();
     const createContext = <T>(defaultValue: T) => ({ defaultValue, _id: Math.random().toString() });
     class CossackElement {
-        // Internals that Cossack.performUpdate() reads via getElementInternal().
-        // The real CossackElement initializes these in its constructor; the mock
-        // must too, or performUpdate() throws (e.g. "willUpdate is not a
-        // function", "__notifyListeners is not a function").
         public __changedProperties: Map<string | number | symbol, unknown> = new Map();
         public __controllers: any[] = [];
         public __updatePromise: Promise<boolean> | null = null;
@@ -63,9 +57,6 @@ class LifecycleComponent extends Cossack<{}> {
     public visibleTaskRunCount = 0;
     public renderCount = 0;
 
-    // performUpdate() calls shouldUpdate() from the CossackElement base, which
-    // is stubbed out by the renderer mock. Override to return true so the
-    // @Task-during-performUpdate regression test enters the render branch.
     shouldUpdate(): boolean {
         return true;
     }
@@ -79,7 +70,6 @@ class LifecycleComponent extends Cossack<{}> {
     runVisible() {
         this.visibleTaskRunCount++;
         return () => {
-            // cleanup
         };
     }
 
@@ -329,26 +319,17 @@ describe('Lifecycle Hooks', () => {
         });
 
         it('should execute tasks during render', async () => {
-            await component.bootstrap(); // runs once
+            await component.bootstrap();
             component.taskRunCount = 0;
 
-            // Calling _render directly simulates an SSR re-render
             component._render();
             expect(component.taskRunCount).toBe(1);
         });
 
         it('should execute tasks during performUpdate (client prop-driven re-render)', async () => {
-            // Regression guard: performUpdate() is the client update path
-            // (triggered by requestUpdate on prop/state change). Tasks were
-            // previously only wired into _render() (SSR) and bootstrap(), so
-            // prop-driven client re-renders silently skipped @Task methods.
             await component.bootstrap();
             component.taskRunCount = 0;
 
-            // performUpdate reads __changedProperties / __controllers from the
-            // CossackElement internal. shouldUpdate() defaults to true, so a
-            // non-empty changed map is enough to enter the render branch where
-            // runTasks() now fires.
             (component as any).__changedProperties = new Map([['open', false]]);
             (component as any).__controllers = [];
             await (component as any).performUpdate();
@@ -358,8 +339,6 @@ describe('Lifecycle Hooks', () => {
 
     describe('@ServerTask', () => {
         it('should NOT run on client (skipped by runTasks)', async () => {
-            // This test file mocks isServer = false (client environment).
-            // @ServerTask methods should not be called during runTasks.
             class ClientEnvComponent extends Cossack<{}> {
                 public serverTaskRan = false;
                 shouldUpdate() { return true; }
@@ -382,7 +361,6 @@ describe('Lifecycle Hooks', () => {
             }
             const c = new ServerEnvComponent();
             (c as any).isServer = true;
-            // Pass context as a Hono-like object for the server bootstrap path.
             await c.bootstrap({
                 container: { innerHTML: '' },
                 context: {
@@ -404,7 +382,6 @@ describe('Lifecycle Hooks', () => {
                 render() { return { strings: [''], values: [] } as any; }
             }
             const c = new ClientTaskComponent();
-            // Test file mocks isServer = false (client environment).
             await c.bootstrap();
             expect(c.clientTaskRan).toBe(true);
         });
@@ -441,12 +418,9 @@ describe('Lifecycle Hooks', () => {
             }
             const c = new TrackedComponent();
             await c.bootstrap();
-            // Mount run fires once regardless of track.
             expect(c.runCount).toBe(1);
             c.runCount = 0;
 
-            // Simulate a state change to 'a' populating _dirtyPaths, then a
-            // client prop-driven re-render (the performUpdate path).
             (c as any).__changedProperties = new Map([['a', 1]]);
             (c as any).__controllers = [];
             (c as any)._dirtyPaths = new Set(['a']);
@@ -466,7 +440,6 @@ describe('Lifecycle Hooks', () => {
             await c.bootstrap();
             c.runCount = 0;
 
-            // 'b' changed, but the task only tracks 'a' → must not run.
             (c as any).__changedProperties = new Map([['b', 2]]);
             (c as any).__controllers = [];
             (c as any)._dirtyPaths = new Set(['b']);
@@ -486,14 +459,12 @@ describe('Lifecycle Hooks', () => {
             await c.bootstrap();
             c.runCount = 0;
 
-            // A sibling nested field changed — must NOT run.
             (c as any).__changedProperties = new Map([['store', {}]]);
             (c as any).__controllers = [];
             (c as any)._dirtyPaths = new Set(['store.user.name']);
             await (c as any).performUpdate();
             expect(c.runCount).toBe(0);
 
-            // The tracked leaf changed — must run.
             (c as any).__changedProperties = new Map([['store', {}]]);
             (c as any)._dirtyPaths = new Set(['store.user.zip']);
             await (c as any).performUpdate();
@@ -531,7 +502,6 @@ describe('Lifecycle Hooks', () => {
             await c.bootstrap();
             c.runCount = 0;
 
-            // Any change should fire the untracked task.
             (c as any).__changedProperties = new Map([['anything', true]]);
             (c as any).__controllers = [];
             (c as any)._dirtyPaths = new Set(['anything']);
@@ -540,9 +510,6 @@ describe('Lifecycle Hooks', () => {
         });
 
         it('preserves dirty paths when runTasks is re-entered (race guard)', async () => {
-            // Regression for the early-return-drops-paths bug: if runTasks is
-            // already in progress (isRunningTasks), a second run must NOT clear
-            // _dirtyPaths — the in-progress run should still observe them.
             class RaceComponent extends Cossack<{}> {
                 public runCount = 0;
                 shouldUpdate() { return true; }
@@ -554,16 +521,11 @@ describe('Lifecycle Hooks', () => {
             await c.bootstrap();
             c.runCount = 0;
 
-            // Start a run and keep it in-flight by making the task await.
-            // Simulate: runTasks returns false (bail) because isRunningTasks is
-            // already true, and verify the paths are preserved in _dirtyPaths.
-            (c as any).isRunningTasks = true; // simulate an in-progress run
+            (c as any).isRunningTasks = true;
             (c as any).__changedProperties = new Map([['a', 1]]);
             (c as any).__controllers = [];
             (c as any)._dirtyPaths = new Set(['a']);
             await (c as any).performUpdate();
-            // performUpdate's runTasks bailed; paths must survive for the
-            // in-progress run to pick up.
             expect([...(c as any)._dirtyPaths]).toContain('a');
         });
     });
@@ -584,10 +546,8 @@ describe('Lifecycle Hooks', () => {
             }
             const c = new CleanupComponent();
             await c.bootstrap();
-            // Mount run registered cleanup-1 (not yet invoked).
             expect(cleanups).toEqual([]);
 
-            // First tracked re-run: cleanup-1 fires, then task runs (runCount 2).
             (c as any).__changedProperties = new Map([['a', 1]]);
             (c as any).__controllers = [];
             (c as any)._dirtyPaths = new Set(['a']);
@@ -616,16 +576,9 @@ describe('Lifecycle Hooks', () => {
 
     describe('connectedCallback (child component mount)', () => {
         it('should fire onMount via connectedCallback for child components', () => {
-            // Regression guard: child components rendered via component() go
-            // through connectedCallback() but NOT bootstrap(). Without the fix
-            // in connectedCallback(), their onMount() / setupEventListeners()
-            // would never fire.
             const child = new LifecycleComponent();
-            // Simulate the renderer connecting a child component.
             (child as any).isServer = false;
             child.connectedCallback();
-            // onMount was overridden to... actually it's not overridden here.
-            // But _frameworkMount() sets isMounted. Verify it was set.
             expect((child as any).isMounted).toBe(true);
         });
     });
@@ -663,11 +616,9 @@ describe('Lifecycle Hooks', () => {
             const container = { innerHTML: '' };
             await component.bootstrap({ container: container as any });
             
-            // Simulate intersection
             const entry: IntersectionObserverEntry = {
                 isIntersecting: true,
                 target: container as any,
-                // other props
                 boundingClientRect: {} as any,
                 intersectionRatio: 1,
                 intersectionRect: {} as any,
@@ -678,9 +629,6 @@ describe('Lifecycle Hooks', () => {
             observerCallback([entry], observerMock);
 
             expect(component.visibleTaskRunCount).toBe(1);
-            // The new implementation unobserves the element after firing (so
-            // selector-matched siblings can fire independently), rather than
-            // disconnecting the whole observer.
             expect(observerMock.unobserve).toHaveBeenCalledWith(container);
         });
 

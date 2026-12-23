@@ -7,7 +7,6 @@ import { notice, pageHeader } from '#app/cms/ui';
 
 interface StepView { id: string; description: string; rql: string[] }
 
-/** The schema plan: additive DDL and explicit steps, applied one atomic batch at a time. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSchema)] })
 export default class SchemaPage extends Cossack {
     @State() steps: StepView[] = [];

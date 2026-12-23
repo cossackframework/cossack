@@ -11,10 +11,7 @@ function literal(value: unknown): string {
   return `'${String(value).replaceAll("'", "''")}'`;
 }
 
-/**
- * MySQL requires a DATETIME(3) default to use the same precision:
- * `DATETIME(3) DEFAULT CURRENT_TIMESTAMP` is rejected as an invalid default.
- */
+/** MySQL needs the same precision in a DATETIME(3) column and its default. */
 function columnDefault(column: ColumnSchema, type: string, dialect: Dialect): string {
   const precision = dialect.name === "mysql" ? /^datetime\((\d)\)$/i.exec(type)?.[1] : undefined;
   if (precision && typeof column.default === "string" && /^CURRENT_TIMESTAMP$/i.test(column.default)) {
@@ -67,7 +64,6 @@ function foreignKeys(entity: EntitySchema, dialect: Dialect): string[] {
     });
 }
 
-/** An indexed column; in a document table "profile.city" names a field inside a nested object. */
 function indexColumn(column: string, document: boolean, dialect: Dialect): string {
   return document ? column.split(".").map((part) => dialect.quoteIdentifier(part)).join(".") : dialect.quoteIdentifier(column);
 }
@@ -82,7 +78,6 @@ export function createTableDDL(entity: EntitySchema, dialect: Dialect): string[]
   const columns = entity.columns.map((column) => columnDDL(column, dialect));
   columns.push(...foreignKeys(entity, dialect));
   const statements = [
-    // A table without a column list is a document table (RomeDB): its fields are not declared.
     document
       ? `CREATE TABLE ${dialect.quoteIdentifier(entity.tableName)}`
       : `CREATE TABLE ${dialect.quoteIdentifier(entity.tableName)} (\n  ${columns.join(",\n  ")}\n)`,
@@ -96,7 +91,6 @@ export function createTableDDL(entity: EntitySchema, dialect: Dialect): string[]
       `  ${dialect.quoteIdentifier(join.joinColumn)} ${dialect.mapType(join.referencedLogicalType)} NOT NULL,\n` +
       `  ${dialect.quoteIdentifier(join.inverseJoinColumn)} ${dialect.mapType(join.inverseReferencedLogicalType)} NOT NULL,\n` +
       `  PRIMARY KEY (${dialect.quoteIdentifier(join.joinColumn)}, ${dialect.quoteIdentifier(join.inverseJoinColumn)})` +
-      // A document table cannot be the target of a foreign key: that side holds the record's key only.
       (document ? "" : `,\n  FOREIGN KEY (${dialect.quoteIdentifier(join.joinColumn)}) REFERENCES ${dialect.quoteIdentifier(entity.tableName)} (${dialect.quoteIdentifier(join.referencedColumn)}) ON DELETE CASCADE`) +
       (relation.targetModel === "document" ? "" : `,\n  FOREIGN KEY (${dialect.quoteIdentifier(join.inverseJoinColumn)}) REFERENCES ${dialect.quoteIdentifier(relation.targetTableName ?? relation.targetEntity)} (${dialect.quoteIdentifier(join.inverseReferencedColumn)}) ON DELETE CASCADE`) +
       `\n)`,
@@ -121,8 +115,6 @@ export function renderOperation(operation: SchemaOperation, dialect: Dialect): r
           dialect.name,
         );
       }
-      // Type changes are supported here; other alterations require explicit SQL
-      // so no requested constraint/default change is silently discarded.
       for (const key of [...new Set([...Object.keys(operation.before), ...Object.keys(operation.after)])] as (keyof ColumnSchema)[]) {
         if (!["logicalType", "databaseType", "length", "precision", "scale", "array"].includes(key) &&
           JSON.stringify(operation.before[key]) !== JSON.stringify(operation.after[key])) {

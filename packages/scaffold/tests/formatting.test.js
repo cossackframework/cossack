@@ -35,13 +35,10 @@ export const plain = (name: string) => html\`<div class="a"   id="x"><p>Hello \$
 `;
     const once = await format(source);
     expect(await format(once)).toBe(once);
-    // Plain templates are formatted as HTML.
     expect(once).toContain('<div class="a" id="x">\n');
     expect(once).toContain('<input type="text" .value=${name} ?disabled=${!name} />');
-    // Prettier cannot parse component tags as HTML, so it leaves their template as written.
     expect(once).toContain('<${Card} hoverable padding="sm" title=${title}>');
     expect(once).toContain('</${Card}>');
-    // Formatted markup still parses without template problems.
     for (const literal of once.matchAll(/html`([^`]*)`/g)) {
       expect(parseTemplate(literal[1].split(/\$\{[^}]*\}/)).problems).toEqual([]);
     }

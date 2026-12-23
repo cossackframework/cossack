@@ -5,7 +5,6 @@ import { html } from '@cossackframework/renderer';
 import { proxyHttpMethods } from '../../core/src/shared/method-proxy';
 import { computeRouteIds } from '../src/route-ids';
 
-/** `@Server({ upload: { maxBytes } })`: the method reads its file from the request. */
 const { registry, seen } = vi.hoisted(() => ({
     registry: { pages: {} as Record<string, any>, layouts: {}, loadings: {} },
     seen: { runs: 0, sentWhenCalled: -1, sent: 0, denied: false, leaked: undefined as any },
@@ -54,7 +53,6 @@ registry.pages[path] = { default: FilesPage };
 const routeId = computeRouteIds([path], []).routePathToIdMap.get(path)!;
 const { createApp } = await import('../src/router');
 
-/** A request body that counts what the server pulled from it. */
 function body(call: Record<string, unknown>, file: Uint8Array, chunkBytes = 16 * KIB) {
     const line = new TextEncoder().encode(`${JSON.stringify({ componentRouteId: routeId, state: {}, ...call })}\n`);
     const all = new Uint8Array(line.length + file.length);
@@ -114,7 +112,7 @@ describe('a streamed upload', () => {
         seen.denied = true;
         expect((await upload('save', 10, { payload: ['', marker] })).status).toBe(403);
         expect(seen.runs).toBe(0);
-        expect(seen.sent).toBeGreaterThan(10); // the unread body is still discarded
+        expect(seen.sent).toBeGreaterThan(10);
     });
 
     it('bounds the call like a JSON one', async () => {

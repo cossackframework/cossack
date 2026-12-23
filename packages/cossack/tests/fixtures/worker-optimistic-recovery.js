@@ -139,8 +139,6 @@ export async function checkWorkerOptimisticRecovery(server, serverUrl, sessionCo
         await page.route('**/crpc**', async route => {
           const body = route.request().postDataJSON();
           if (body.action === (service ? 'incrementService' : 'incrementPersisted')) {
-            // The real server finished, its D1 write committed, and the whole
-            // response was consumed before the browser deliberately loses it.
             const response = await route.fetch({maxRedirects:0,maxRetries:0});
             expect(response.status()).toBe(200); consumed = await response.json();
             expect(await audit(transport)).toMatchObject({count:before.count+1,mutations:before.mutations+1});
@@ -162,8 +160,6 @@ export async function checkWorkerOptimisticRecovery(server, serverUrl, sessionCo
         expect(await audit(transport)).toEqual({count:before.count+1,mutations:before.mutations+1,reads:before.reads+1});
         expect(errors).toEqual([]); await page.unroute('**/crpc**');
       }
-      // Consume a real committed service response, but hold browser delivery
-      // until the originating page exits and new consumers inject the service.
       requests.length = 0;
       const beforeRetained = await audit(transport);
       let release, committed;
@@ -199,8 +195,6 @@ export async function checkWorkerOptimisticRecovery(server, serverUrl, sessionCo
       expect(requests.filter(body => body.action === 'incrementService')).toHaveLength(1);
       await page.unroute('**/crpc**');
 
-      // A real server input rejection never writes D1. Its preview is removed
-      // after returning to a page that did not start the invocation.
       let releaseInvalid;
       const invalidGate = new Promise(resolve => { releaseInvalid = resolve; });
       await page.route('**/crpc**', async route => { await invalidGate; await route.continue(); });

@@ -1,19 +1,9 @@
-// tests/api-getFormData.test.ts
 import 'reflect-metadata';
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { Cossack, Page, storeRules } from '@cossackframework/core';
 import { createApiHandler } from '../src/api-handler';
 
-/**
- * Regression test: `this.c.getFormData<T>()` must work from an API handler.
- *
- * The API-handler path assigns the context itself (it does NOT go through the
- * page-render bootstrap), so it must wrap the raw Hono context with
- * `createCossackContext` — otherwise `getFormData` is undefined at runtime
- * (TypeError: this.c.getFormData is not a function), while the type system
- * still believes it exists. This test exercises the real dispatch path.
- */
 interface MyForm {
   name: string;
   email: string;

@@ -1,8 +1,3 @@
-/**
- * The browser's part of a tabs block: the tab buttons show their panel, the arrow keys, Home and
- * End move between them, and a link to a panel's id opens its tab. Without this every panel shows
- * under its title, so the content is never out of reach.
- */
 const enhanced = new WeakSet<HTMLElement>();
 
 export function enhanceTabs(root: HTMLElement): void {

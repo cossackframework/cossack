@@ -28,7 +28,6 @@ const packageDirectories = [
   'auth',
   'romedb',
   'cms',
-  // The sign-in pages and the dashboard of projects on the database ORM, mounted like the CMS.
   'dashboard',
   'ui',
   'framework',
@@ -90,14 +89,11 @@ async function useTarballs(projectDir, tarballs, { documentation = false } = {})
     if (pkg.dependencies?.[name]) pkg.dependencies[name] = target;
     else if (pkg.devDependencies?.[name]) pkg.devDependencies[name] = target;
   }
-  // cossack imports the scaffold engine at startup. Keeping it as a direct
-  // local tarball ensures the smoke test never falls back to the npm release.
+  // Without this entry the test installs the scaffold from npm.
   pkg.devDependencies = {
     ...(pkg.devDependencies ?? {}),
     '@cossackframework/scaffold': `file:${tarballs.get('@cossackframework/scaffold')}`,
   };
-  // Guidance fixtures need directly resolvable packages, without composing
-  // their features into the minimal application.
   if (documentation) for (const name of [
     '@cossackframework/ui', '@cossackframework/auth', '@cossackframework/database',
     '@cossackframework/node-adapter', '@cossackframework/studio', '@cossackframework/romedb', '@cossackframework/cms',
@@ -107,9 +103,7 @@ async function useTarballs(projectDir, tarballs, { documentation = false } = {})
   }
   await fs.writeFile(packagePath, JSON.stringify(pkg, null, 2) + '\n');
 
-  // pnpm 11 moved overrides out of package.json's `pnpm` field. Keep the
-  // tarball acceptance project compatible with both pnpm 10 and 11 by writing
-  // the workspace setting used by current generated applications.
+  // pnpm 11 does not read overrides from package.json.
   const workspace = parseDocument(await fs.readFile(workspacePath, 'utf8'));
   if (workspace.errors.length) throw workspace.errors[0];
   for (const [name, target] of Object.entries(overrides)) workspace.setIn(['overrides', name], target);
@@ -117,9 +111,6 @@ async function useTarballs(projectDir, tarballs, { documentation = false } = {})
 }
 
 async function installGeneratedProject(projectDir) {
-  // Scaffold commands intentionally update package.json without installing.
-  // CI enables frozen lockfiles by default, so allow this temporary project's
-  // lockfile to follow each recipe and adapter change.
   await run('pnpm', [
     'install',
     '--prefer-offline',
@@ -357,7 +348,6 @@ async function verifyNodeProductionAssets(projectDir) {
           break;
         }
       } catch {
-        // The server may still be starting; retry until the deadline.
       }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
@@ -385,9 +375,6 @@ async function verifyNodeProductionAssets(projectDir) {
   }
 }
 
-// Representative release matrix: portable resources, validated mutations and
-// scoped services on every web target; auth/database/dashboard on Node and
-// its bidirectional D1 switch. Native Workflow lifecycle is a separate gate.
 async function writeReleaseComposition(projectDir) {
   for (const feature of ['resource', 'mutation', 'scoped-service']) {
     await run('pnpm', ['exec', 'cossack', 'add', feature, '--yes'], { cwd: projectDir });
@@ -558,8 +545,6 @@ export default class PackagingSsgPage extends Cossack {
   if (!ejectedButton.includes('export class Button')) {
     throw new Error('UI component ejection did not use the packaged source');
   }
-  // Auth/session middleware runs while SSG renders the example pages. Apply
-  // the generated schema before the first build, as the starter instructs.
   await run('pnpm', ['run', 'migrate'], { cwd: projectDir });
   await run('pnpm', ['run', 'build'], { cwd: projectDir });
   await fs.access(path.join(
@@ -573,7 +558,6 @@ export default class PackagingSsgPage extends Cossack {
     'adapter',
     'cloudflare',
     '--database=d1',
-    // The harness deliberately changed published semver pins to local tarballs.
     '--force',
     '--yes',
   ], { cwd: projectDir });
@@ -582,7 +566,6 @@ export default class PackagingSsgPage extends Cossack {
   await run('pnpm', ['run', 'migrate'], { cwd: projectDir });
   await run('pnpm', ['run', 'build'], { cwd: projectDir });
   await verifyGeneratedMigrationPlans(projectDir);
-  // The recipe is recorded in package.json#cossack.
   const cloudflareManifest = JSON.parse(await fs.readFile(path.join(projectDir, 'package.json'), 'utf8')).cossack;
   if (cloudflareManifest.runtime !== 'cloudflare') {
     throw new Error('Node to Cloudflare smoke switch did not update the manifest');
@@ -617,9 +600,6 @@ export default class PackagingSsgPage extends Cossack {
   console.log(`Bidirectional local package smoke test passed: ${projectDir}`);
 }
 
-// Resume only the checks invalidated by a final generated Node repair. The
-// caller must install the repaired artifact set and reconcile its generated
-// sources first; this never republishes or silently regenerates the project.
 const resumeNodeProject = process.argv.find(argument => argument.startsWith('--resume-node-acceptance='))?.slice('--resume-node-acceptance='.length);
 if (resumeNodeProject) {
   const projectDir = path.resolve(resumeNodeProject);

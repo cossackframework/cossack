@@ -9,7 +9,6 @@ vi.mock('../src/cms/content', () => ({ groupsView: async () => ({ fields: [] }),
 
 const { POST } = await import('../src/pages/api/cms/users/[id]/meta');
 
-/** A request signed in with an application password: a principal, no session user. */
 function tokenRequest(permissions: string[]) {
     const vars: Record<string, unknown> = {
         principal: userPrincipal('manager', ['editor'], permissions),

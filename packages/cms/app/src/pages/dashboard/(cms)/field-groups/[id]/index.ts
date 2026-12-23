@@ -14,11 +14,6 @@ import { notice, pageHeader } from '#app/cms/ui';
 interface Draft { id: string; title: string; description: string; placement: 'main' | 'sidebar'; order: string }
 interface TargetChoice { kind: FieldGroupTarget['kind']; name: string; label: string }
 
-/**
- * Edit a field group, or make one at `/new`: its title, where its box shows, the targets it
- * is attached to, and its fields laid out in the block tree, all in one step. Saving plans
- * the targets' indexes; entries keep values of fields that are removed.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageCollections)] })
 export default class FieldGroupPage extends Cossack {
     @State() draft: Draft | null = null;
@@ -30,9 +25,7 @@ export default class FieldGroupPage extends Cossack {
     @State() error = '';
     @State() confirmDelete = false;
 
-    /** True until the group is saved for the first time. */
     @State() fresh = false;
-    /** The plugin the group comes from; such a group is read-only here. */
     @State() plugin = '';
 
     head(): HeadValue {
@@ -48,7 +41,6 @@ export default class FieldGroupPage extends Cossack {
     async load(id: string) {
         const cms = this.c.get('cms');
         this.fresh = id === 'new';
-        // A new group starts empty, attached to the collection the collection manager came from.
         const collection = this.fresh ? this.c.req.query('collection') ?? '' : '';
         const group = this.fresh
             ? { id: '', title: '', description: '', placement: 'main' as const, order: undefined, blocks: [] as Block[],
@@ -76,7 +68,6 @@ export default class FieldGroupPage extends Cossack {
     toggleTarget(choice: TargetChoice, checked: boolean) {
         const target: FieldGroupTarget = choice.kind === 'collection' || choice.kind === 'taxonomy' ? { kind: choice.kind, name: choice.name } : { kind: choice.kind };
         const same = (entry: FieldGroupTarget) => entry.kind === target.kind && ('name' in entry ? entry.name : '') === choice.name;
-        // A target already there keeps its place among the target's boxes.
         if (checked && this.targets.some(same)) return;
         this.targets = checked ? [...this.targets, target] : this.targets.filter(entry => !same(entry));
     }
@@ -103,7 +94,6 @@ export default class FieldGroupPage extends Cossack {
         const converted = blocksInput(blocks, new Map(options.map(option => [option.name, option])));
         if ('error' in converted) { this.error = `${__('Fields')}: ${converted.error}`; return; }
         const order = draft.order.trim() === '' ? undefined : Number(draft.order);
-        // The group the URL names; a new group's ID comes from its title.
         const route = this.c.req.param('id') ?? '';
         const fresh = route === 'new';
         const id = fresh ? collectionName(draft.title).replaceAll('_', '-') : route;
@@ -140,7 +130,6 @@ export default class FieldGroupPage extends Cossack {
     render() {
         const draft = this.draft;
         if (!draft) return notice(this.error || __('This field group does not exist.'), 'error');
-        // Conditions may test what every target has: an entry's core fields are the common ground.
         const scope = CORE_FIELDS.map(name => ({ name, label: name }));
         return html`<div class="space-y-6">
             ${pageHeader(this.fresh ? __('New field group') : draft.title, {

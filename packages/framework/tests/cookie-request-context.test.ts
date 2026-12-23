@@ -1,4 +1,3 @@
-// tests/cookie-request-context.test.ts
 import 'reflect-metadata';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { Hono } from 'hono';
@@ -6,21 +5,11 @@ import { cookie, getRequestContext, __resetRequestContextForTests } from '@cossa
 import { createRequestContextMiddleware } from '../src/middlewares/request-context';
 import { runWithContext, ensureRequestContextAlsWired } from '../src/request-context-als';
 
-/**
- * Tests for `cookie()` + the request-context ALS. Exercises:
- *   - `getRequestContext()` is undefined outside a scope
- *   - `cookie()` throws outside a scope
- *   - via the real middleware: get/set/delete round-trip on the response
- *   - `cookie()` works inside a downstream middleware
- */
 function makeApp() {
     const app = new Hono();
     app.use('*', createRequestContextMiddleware());
 
-    // A downstream middleware that reads a cookie (proves the Context is in
-    // scope for middlewares registered after the request-context one).
     app.use('*', async (c, next) => {
-        // cookie() must resolve to this request's Context here.
         c.header('X-Seen-Theme', cookie().get('theme') ?? 'none');
         await next();
     });
@@ -55,10 +44,7 @@ describe('request-context + cookie() — scope errors', () => {
     });
 
     it('cookie() resolves inside a runWithContext scope', async () => {
-        // The beforeEach reset the getter; re-wire it for this test.
         ensureRequestContextAlsWired();
-        // Build a realistic enough Context for hono/cookie: getCookie reads
-        // `c.req.raw.headers`. A real Request gives us that.
         const fakeReq = new Request('https://test/');
         const fakeC = {
             req: { raw: fakeReq, header: (n: string) => fakeReq.headers.get(n), url: 'https://test/' },
@@ -67,7 +53,6 @@ describe('request-context + cookie() — scope errors', () => {
         } as any;
         let captured: string | undefined;
         await runWithContext(fakeC, async () => {
-            // get on a context with no cookies → undefined (no throw).
             captured = cookie().get('anything');
         });
         expect(captured).toBeUndefined();
@@ -83,7 +68,6 @@ describe('request-context middleware — cookie() end-to-end', () => {
         });
         const body = (await res.json()) as any;
         expect(body.theme).toBe('ocean');
-        // The downstream middleware also saw it via cookie().
         expect(res.headers.get('X-Seen-Theme')).toBe('ocean');
     });
 

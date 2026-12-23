@@ -1,9 +1,3 @@
-/**
- * Taxonomies: categories, tags and plugin vocabularies as rows of `cms_terms`. Each term
- * stores the path of ancestor IDs (`/a/b/`), so a subtree is one prefix match, a move is
- * one UPDATE of that prefix, and a delete moves the children to the parent in the same
- * batch. Records hold term IDs in indexed arrays.
- */
 import { ClientError, type RomeDB, type Statement, type Value } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import { slugify } from '../fields';
@@ -17,7 +11,6 @@ import { uniqueFieldOf, type FieldValues } from './field-values';
 
 export type { TaxonomyDeclaration, TermShape };
 
-/** Where records reference a taxonomy: one indexed array field of a resource collection. */
 export interface TermUsage {
     readonly resource: string;
     readonly storage: string;
@@ -28,16 +21,11 @@ export interface TermInput {
     readonly name?: string;
     readonly slug?: string;
     readonly description?: string;
-    /** Parent term ID, or null for a top-level term. Hierarchical taxonomies only. */
     readonly parent?: string | null;
-    /** Solar icon name, such as `tag`, or empty for none. */
     readonly icon?: string;
-    /** Values of the field groups attached to the taxonomy; omitted fields keep their values. */
     readonly meta?: { readonly [field: string]: unknown };
 }
 
-/** A target's meta, checked against its field groups: errors by field, or the values to store. */
-/** Checks meta against the field groups; Custom HTML in it needs `principal` to hold `cms:html`. */
 export type MetaCheck = (meta: unknown, previous: { readonly [field: string]: unknown } | null, principal?: Principal) => Promise<{ readonly [field: string]: unknown }>;
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -60,20 +48,13 @@ export class CmsTaxonomies {
     readonly #changed: (() => void | Promise<void>) | undefined;
 
     constructor(db: RomeDB, options: {
-        /** Current declarations: built-in and those defined in the dashboard. */
         taxonomies: () => ReadonlyMap<string, TaxonomyDeclaration>;
         usage: (taxonomy: string) => readonly TermUsage[];
-        /** Whether the principal may write records that use the taxonomy (to add tags while editing). */
         canAssign: (principal: Principal, taxonomy: TaxonomyDeclaration) => boolean;
-        /** Statements to add when a term's slug changes, such as a redirect, run only when `guard` holds. */
         slugChanged?: (taxonomy: TaxonomyDeclaration, from: string, to: string, guard: { rql: string; params: { [key: string]: Value } }) => Statement[];
-        /** The `cms.term.before-save` filter: plugins adjust or refuse a term before it is written. */
         beforeSave?: (draft: TermDraft, input: TermWriteInput) => Promise<TermDraft>;
-        /** The meta check for a taxonomy's field groups. */
         checkMeta?: (taxonomy: string) => MetaCheck;
-        /** Where a taxonomy's terms keep their field values: a document beside each term. Null while the taxonomy has no fields. */
         fields?: (taxonomy: string) => FieldValues | null;
-        /** Called after a committed change, for the host to purge the site's pages: terms show on entries and in menus. */
         changed?: () => void | Promise<void>;
         now?: () => number;
     }) {
@@ -97,7 +78,6 @@ export class CmsTaxonomies {
         return taxonomy;
     }
 
-    /** Where records use the taxonomy. */
     usage(taxonomy: string): readonly TermUsage[] { return this.#usage(taxonomy); }
 
     async get(id: string): Promise<TermShape | null> {
@@ -107,15 +87,10 @@ export class CmsTaxonomies {
     async getMany(ids: readonly string[]): Promise<Map<string, TermShape>> {
         const wanted = [...new Set(ids.filter(id => typeof id === 'string' && ID.test(id)))].slice(0, 200);
         if (!wanted.length) return new Map();
-        // Terms hold a description and meta: many may come in smaller reads.
         const rows = await readByIds(this.#db, wanted, slice => { const list = inList('t', slice); return { rql: `SELECT ${COLUMNS} FROM cms_terms WHERE id IN ${list.rql}`, params: list.params }; });
         return new Map((await this.#terms(rows)).map(term => [term.id, term]));
     }
 
-    /**
-     * The terms whose field values name this media file, 50 at most. One statement per taxonomy
-     * that has fields, read together; a site without term fields costs no read.
-     */
     async usingFile(fileId: string): Promise<TermShape[]> {
         const stores = [...this.#taxonomies().keys()].map(name => this.#fields?.(name)).filter((store): store is FieldValues => store !== null && store !== undefined);
         const ids: string[] = [];
@@ -136,7 +111,6 @@ export class CmsTaxonomies {
         return row ? (await this.#terms([row]))[0]! : null;
     }
 
-    /** Terms by name, with search and pagination. */
     async list(taxonomy: string, options: { search?: string; limit?: number; offset?: number } = {}): Promise<{ items: TermShape[]; total: number }> {
         this.declaration(taxonomy);
         const params: { [key: string]: Value } = { $taxonomy: taxonomy };
@@ -148,10 +122,6 @@ export class CmsTaxonomies {
         return { items: await this.#terms(rows), total: Number(counted.results[0]!.rows[0]![0] as bigint) };
     }
 
-    /**
-     * Terms from their rows, with their field values. The values are documents beside the rows,
-     * one table per taxonomy that has fields: a taxonomy without fields costs no read.
-     */
     async #terms(rows: readonly (readonly Value[])[]): Promise<TermShape[]> {
         const byTaxonomy = new Map<string, string[]>();
         for (const row of rows) byTaxonomy.set(row[1] as string, [...(byTaxonomy.get(row[1] as string) ?? []), row[0] as string]);
@@ -167,7 +137,6 @@ export class CmsTaxonomies {
         return rows.map(row => termOf(row, values.get(row[0] as string) ?? NO_VALUES));
     }
 
-    /** Every term in tree order: each parent before its children, siblings by name. */
     async tree(taxonomy: string): Promise<TermShape[]> {
         this.declaration(taxonomy);
         const terms = await this.#terms(await readPaged(this.#db, (size, at) => ({ rql: `SELECT ${COLUMNS} FROM cms_terms WHERE taxonomy = $taxonomy ORDER BY path LIMIT $limit OFFSET $offset`, params: { $taxonomy: taxonomy, $limit: size, $offset: at } }), MAX_TERMS, 0));
@@ -188,14 +157,12 @@ export class CmsTaxonomies {
         return ordered;
     }
 
-    /** The term's ancestors, root first. */
     async ancestors(term: TermShape): Promise<TermShape[]> {
         const ids = term.path.split('/').filter(Boolean).slice(0, -1);
         const found = await this.getMany(ids);
         return ids.map(id => found.get(id)).filter((entry): entry is TermShape => entry !== undefined);
     }
 
-    /** The term and every term below it. */
     async subtree(id: string): Promise<string[]> {
         const term = await this.get(id);
         if (!term) return [];
@@ -203,7 +170,6 @@ export class CmsTaxonomies {
         return result.results[0]!.rows.map(row => row[0] as string);
     }
 
-    /** Records that reference each term, across the resources that use the taxonomy. */
     async counts(taxonomy: string, ids: readonly string[]): Promise<Map<string, number>> {
         const usage = this.#usage(taxonomy);
         const counts = new Map(ids.map(id => [id, 0]));
@@ -233,18 +199,16 @@ export class CmsTaxonomies {
             $id: id, $taxonomy: taxonomy, $name: name, $slug: slug, $description: checkDescription(draft.description), $parent: parent?.id ?? null,
             $path: `${parent?.path ?? '/'}${id}/`, $depth: parent ? parent.depth + 1 : 0, $now: now, $parentPath: parent?.path ?? null, $icon: checkIcon(draft.icon),
         };
-        // A parent that moved or disappeared since it was read inserts nothing.
+        // A parent that moved since it was read inserts nothing.
         const guard = parent ? ' WHERE EXISTS (SELECT 1 FROM cms_terms WHERE id = $parent AND path = $parentPath)' : '';
         const result = await this.#write([
             bound(`INSERT INTO cms_terms (${COLUMNS}) SELECT $id, $taxonomy, $name, $slug, $description, $parent, $path, $depth, $now, $now, $icon${guard}`, params),
-            // The term's field values, in the same write and only when the term was made.
             ...this.#values(taxonomy, id, draft.meta ?? {}, null, { rql: 'EXISTS (SELECT 1 FROM cms_terms WHERE id = $tId)', params: { $tId: id } }),
         ]);
         if (result.results[0]!.affected !== 1n) throw new CmsError('CMS_CONFLICT', 'The parent changed while the term was saved. Try again.');
         return (await this.get(id))!;
     }
 
-    /** Rename, re-slug, describe or move a term. A move rewrites the subtree's paths in the same batch. */
     async update(id: string, input: TermInput, context: { principal: Principal }): Promise<TermShape> {
         this.#authorize(context.principal);
         const term = await this.get(id);
@@ -272,7 +236,6 @@ export class CmsTaxonomies {
             parentId = parent?.id ?? null;
             const depth = parent ? parent.depth + 1 : 0;
             const parentGuard = parent ? ' AND EXISTS (SELECT 1 FROM cms_terms p WHERE p.id = $parent AND p.path = $parentPath)' : '';
-            // The subtree moves only while its old path and the new parent's path are unchanged.
             statements.push(bound(`UPDATE cms_terms SET path = $path || substr(path, $oldLength + 1), depth = depth + $delta, updated_at = $now
                 WHERE taxonomy = $taxonomy AND path LIKE $oldPrefix${parentGuard}`, {
                 $path: path, $oldLength: term.path.length, $delta: depth - term.depth, $now: now, $taxonomy: term.taxonomy, $oldPrefix: `${term.path}%`,
@@ -282,7 +245,6 @@ export class CmsTaxonomies {
         statements.push({ rql: `UPDATE cms_terms SET name = $name, slug = $slug, description = $description, parent_id = $parentId, icon = $icon, updated_at = $now WHERE id = $id AND path = $path`,
             params: { $name: name, $slug: slug, $description: description, $parentId: parentId, $icon: icon, $now: now, $id: id, $path: path } });
         const own = statements.length - 1;
-        // The term's field values, in the same write and only when the term's own update applied.
         const applied = { rql: 'EXISTS (SELECT 1 FROM cms_terms WHERE id = $tId AND slug = $tSlug AND updated_at = $tNow)', params: { $tId: id, $tSlug: slug, $tNow: now } };
         if (draft.meta !== term.meta) statements.push(...this.#values(term.taxonomy, id, draft.meta ?? {}, term.meta, applied));
         if (slug !== term.slug && this.#slugChanged) {
@@ -293,10 +255,6 @@ export class CmsTaxonomies {
         return (await this.get(id))!;
     }
 
-    /**
-     * Delete a term. Its children move to its parent in the same batch. Records keep the ID,
-     * which readers ignore once the term is gone.
-     */
     async delete(id: string, context: { principal: Principal }): Promise<void> {
         this.#authorize(context.principal);
         const term = await this.get(id);
@@ -314,10 +272,6 @@ export class CmsTaxonomies {
         if (result.results[2]!.affected !== 1n) throw new CmsError('CMS_CONFLICT', 'The term changed while it was deleted. Reload and try again.');
     }
 
-    /**
-     * Term IDs for names typed into a flat taxonomy's field, creating the missing terms.
-     * Anyone who may write a record that uses the taxonomy may add its terms this way.
-     */
     async ensure(taxonomy: string, names: readonly string[], context: { principal: Principal }): Promise<string[]> {
         const declaration = this.declaration(taxonomy);
         if (declaration.hierarchical) throw new CmsError('CMS_VALIDATION', `${declaration.label} are chosen, not typed.`);
@@ -333,7 +287,6 @@ export class CmsTaxonomies {
             const statements = missing.map(([slug, name]) => {
                 const id = uuidv7();
                 bySlug.set(slug, id);
-                // A term another request created first wins; its ID is read back below.
                 return { rql: `INSERT INTO cms_terms (${COLUMNS}) VALUES ($id, $taxonomy, $name, $slug, '', NULL, $path, 0, $now, $now, '') ON CONFLICT (taxonomy, slug) DO NOTHING`,
                     params: { $id: id, $taxonomy: taxonomy, $name: checkName(name), $slug: SLUG.test(slug) ? slug : slugify(slug) || `term-${id.slice(0, 8)}`, $path: `/${id}/`, $now: now } };
             });
@@ -344,7 +297,6 @@ export class CmsTaxonomies {
         return wanted.map(([slug]) => bySlug.get(slug)!).filter(Boolean);
     }
 
-    /** Throw unless every ID is a term of the taxonomy. */
     async assertTerms(taxonomy: string, ids: readonly string[], field: string): Promise<void> {
         this.declaration(taxonomy);
         if (!ids.length) return;
@@ -356,15 +308,12 @@ export class CmsTaxonomies {
         if (Number(result.results[0]!.rows[0]![0] as bigint) !== unique.length) throw new CmsError('CMS_VALIDATION', `${field} names a term that does not exist.`, { fields: { [field]: 'names a missing term.' } });
     }
 
-    /** The draft after the before-save filter, when the host has one. */
-    /** Statements that store a term's field values, applied only while `guard` holds. Nothing for a taxonomy without fields. */
     #values(taxonomy: string, id: string, values: { readonly [field: string]: unknown }, previous: { readonly [field: string]: unknown } | null, guard: { rql: string; params: { [key: string]: Value } }): Statement[] {
         const store = this.#fields?.(taxonomy);
         if (!store || (!Object.keys(values).length && !Object.keys(previous ?? {}).length)) return [];
         return store.save(id, values, previous, crypto.randomUUID(), guard);
     }
 
-    /** The statement that removes a deleted term's field values, once its row is gone. */
     #removed(taxonomy: string, id: string): Statement[] {
         const store = this.#fields?.(taxonomy);
         if (!store) return [];
@@ -372,7 +321,6 @@ export class CmsTaxonomies {
         return [{ rql: `${remove.rql} AND NOT EXISTS (SELECT 1 FROM cms_terms WHERE id = $tId)`, params: { ...remove.params, $tId: id } }];
     }
 
-    /** The meta to store: the field groups' check, or the input as given when the taxonomy has none. */
     async #meta(taxonomy: string, meta: unknown, previous: { readonly [field: string]: unknown } | null, principal: Principal): Promise<{ readonly [field: string]: unknown }> {
         if (this.#checkMeta) return this.#checkMeta(taxonomy)(meta, previous, principal);
         if (meta === undefined) return previous ?? {};
@@ -400,7 +348,6 @@ export class CmsTaxonomies {
         return parent;
     }
 
-    /** The slug, or the first free `slug-2`, `slug-3`, … in the taxonomy. */
     async #uniqueSlug(taxonomy: string, base: string, except: string | null): Promise<string> {
         const result = await this.#db.read([bound(`SELECT slug FROM cms_terms WHERE taxonomy = $taxonomy AND (slug = $slug OR slug LIKE $prefix ESCAPE '\\')${except ? ' AND id != $except' : ''} LIMIT 1000`,
             { $taxonomy: taxonomy, $slug: base, $prefix: `${base.replace(/[\\%_]/g, character => `\\${character}`)}-%`, $except: except })]);
@@ -413,7 +360,6 @@ export class CmsTaxonomies {
             await this.#changed?.();
             return result;
         } catch (error) {
-            // A unique field of the term's document, or the term's slug.
             const name = error instanceof ClientError && error.outcome === 'rolled-back' ? uniqueFieldOf(error.message) : undefined;
             if (name !== undefined) throw new CmsError('CMS_CONFLICT', 'Another term has the same value in a unique field.', name ? { fields: { [name]: 'is taken.' } } : {});
             if (error instanceof ClientError && error.outcome === 'rolled-back' && /UNIQUE|constraint/i.test(error.message)) throw new CmsError('CMS_CONFLICT', 'A term with this slug already exists.', { fields: { slug: 'is taken.' } });
@@ -422,7 +368,6 @@ export class CmsTaxonomies {
     }
 }
 
-/** `base`, or `base-N` with the smallest N ≥ 2 not in `taken`. */
 export function freeSlug(base: string, taken: readonly string[]): string {
     const used = new Set(taken);
     if (!used.has(base)) return base;
@@ -445,7 +390,6 @@ function termOf(row: readonly Value[], meta: { readonly [field: string]: unknown
     });
 }
 
-/** Stored meta as an object; anything else reads as empty. */
 export function parseMeta(value: unknown): { readonly [field: string]: unknown } {
     if (typeof value !== 'string' || !value) return Object.freeze({});
     try {

@@ -1,9 +1,4 @@
-// The network's registry of sites on the dashboard package's tenants: a site is a tenant
-// whose ID and slug are the site's ID, with its domains in `tenant_domains` and its members
-// in `tenant_members`. The CMS library's `CmsNetwork` reads and writes sites through this
-// (`SitesStore`); the creation step of a site that is still being made is a network setting.
-//
-// Every call runs against the main database, whichever site the request is for.
+// Every call here runs on the main database, whichever site the request is for.
 import { In } from '@cossackframework/database';
 import { CmsError, MAIN_SITE, siteHost, type SiteDomain, type SiteRecord, type SitesStore, type SiteStatus } from '@cossackframework/cms/server';
 import { accounts, asMainAccount, forgetTenantHosts } from '#app/tenants';

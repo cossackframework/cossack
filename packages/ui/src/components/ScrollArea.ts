@@ -3,16 +3,10 @@ import { Cossack, Component } from "@cossackframework/core";
 import type { GlobalAttributes } from "../native-attributes";
 
 export type ScrollAreaProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby'> & {
-    /** Accessible name for this scrollable region. */
     label: string;
-    /** Viewport height. Numbers are nonnegative CSS pixels; strings are CSS lengths. */
     height?: number | string;
 };
 
-/** Native scroll viewport. Attributes, styles and events all target the scrolling div.
- * Keyboard focus defaults to tabindex=0; callers can set -1 when another control
- * supplies keyboard access. Keep the region name short and specific.
- */
 @Component()
 export class ScrollArea extends Cossack {
     declare props: ScrollAreaProps;

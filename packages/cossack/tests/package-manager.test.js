@@ -75,7 +75,6 @@ describe('packageManagerInvocation', () => {
   });
 
   it('runs the PATH command outside Windows even when npm_execpath names the manager', () => {
-    // PATH wrappers (version managers, test stubs) must keep working on POSIX.
     const env = { npm_execpath: '/home/me/.local/share/pnpm/pnpm.cjs' };
     expect(packageManagerInvocation('pnpm', ['install'], { platform: 'linux', env, execPath: '/usr/bin/node' }))
       .toEqual({ command: 'pnpm', args: ['install'], shell: false });

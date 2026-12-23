@@ -24,7 +24,6 @@ describe('embeds', () => {
             expect(embedUrl(url)).toBeNull();
             expect(EMBED_URL.test(url)).toBe(false);
         }
-        // A provider's page that is not a post, video or track: the field takes the host, the page shows nothing.
         expect(EMBED_URL.test('https://x.com/cossack')).toBe(true);
         expect(embedUrl('https://x.com/cossack')).toBeNull();
         expect(EMBED_URL.test('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC')).toBe(true);

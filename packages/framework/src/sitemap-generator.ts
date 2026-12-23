@@ -2,7 +2,6 @@ import type { MarkdownFrontmatter } from './markdown-frontmatter.js';
 import { classifyRoute } from './route-ids.js';
 import type { Cossack, PageOptions } from '@cossackframework/core';
 
-// Re-export types from core
 export type { PageOptions, SsgOptions } from '@cossackframework/core';
 
 export interface SsgRoute {
@@ -27,12 +26,6 @@ export interface SitemapEntry {
   priority?: number;
 }
 
-/**
- * Check if a route should be excluded from the sitemap.
- * API routes, 404 pages, and error pages are excluded. Classification uses
- * whole path segments (the router's `classifyRoute`), so `/error-codes` and
- * `/404-stories` stay while `/api` and `/blog/404` are dropped.
- */
 function shouldExcludeRoute(routePath: string): boolean {
   let path = routePath;
   if (/^https?:\/\//.test(path)) {
@@ -43,16 +36,10 @@ function shouldExcludeRoute(routePath: string): boolean {
   return classifyRoute(path) !== 'page';
 }
 
-/**
- * Format a date to ISO 8601 format (YYYY-MM-DD).
- */
 function formatDate(date: Date): string {
   return date.toISOString().split('T')[0];
 }
 
-/**
- * Generate a sitemap XML string from SSG routes.
- */
 export function generateSitemap(
   routes: SsgRoute[],
   options: SitemapOptions
@@ -69,13 +56,11 @@ export function generateSitemap(
   const entries: SitemapEntry[] = routes
     .filter((route) => !shouldExcludeRoute(route.routePath))
     .map((route) => {
-      // Normalize route path (ensure it starts with /)
       let routePath = route.routePath;
       if (!routePath.startsWith('/')) {
         routePath = '/' + routePath;
       }
 
-      // Remove trailing slashes except for root
       if (routePath !== '/' && routePath.endsWith('/')) {
         routePath = routePath.slice(0, -1);
       }
@@ -86,12 +71,11 @@ export function generateSitemap(
         changefreq: defaultChangefreq,
         priority:
           routePath === '/'
-            ? 1.0 // Homepage gets highest priority
+            ? 1.0
             : defaultPriority,
       };
     });
 
-  // Build sitemap XML
   const urlEntries = entries
     .map(
       (entry) => `  <url>
@@ -109,9 +93,6 @@ ${urlEntries}
 </urlset>`;
 }
 
-/**
- * Escape special XML characters.
- */
 function escapeXml(str: string): string {
   return str
     .replace(/&/g, '&amp;')
@@ -121,9 +102,6 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&apos;');
 }
 
-/**
- * Generate a sitemap index XML for multiple sitemaps.
- */
 export function generateSitemapIndex(
   sitemaps: { loc: string; lastmod: Date }[],
   options: Pick<SitemapOptions, 'baseUrl'>
@@ -145,10 +123,6 @@ ${sitemapEntries}
 </sitemapindex>`;
 }
 
-/**
- * Generate a sitemap XML string from an array of URL strings.
- * This is useful for SSG when you have the actual rendered URLs.
- */
 export function generateSitemapFromUrls(
   urls: string[],
   options: SitemapOptions
@@ -170,7 +144,6 @@ export function generateSitemapFromUrls(
         if (canonical.username || canonical.password) throw new Error('Sitemap canonical URLs must not contain credentials.');
         return { loc: canonical.href, lastmod: lastmodStr, changefreq: defaultChangefreq, priority: defaultPriority };
       }
-      // Normalize route path
       let routePath = url;
       if (!routePath.startsWith('/')) {
         routePath = '/' + routePath;
@@ -187,7 +160,6 @@ export function generateSitemapFromUrls(
       };
     });
 
-  // Build sitemap XML
   const urlEntries = entries
     .map(
       (entry) => `  <url>

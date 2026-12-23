@@ -1,13 +1,8 @@
-/**
- * Entries as Markdown, for agents and assistants that ask for `text/markdown`: rich text and
- * the core blocks become headings, paragraphs, lists, quotes, code and images. Client-safe.
- */
 import { blockIsData, flattenBlocks, type Block, type BlockDeclaration } from './blocks';
 import { richTextBlocks, safeImageUrl, safeLinkUrl, type RichTextDoc, type RichTextNode } from './richtext';
 
 const escapeText = (text: string) => text.replace(/([\\`*_{}[\]<>])/g, '\\$1');
 
-/** What the conversion reads besides the document: file URLs by media ID, and a rewrite of each text run (bindings). */
 interface MarkdownContext {
     readonly media: (id: string) => string | null;
     readonly text: (text: string) => string;
@@ -67,23 +62,17 @@ function nodeMarkdown(node: RichTextNode, depth: number, context: MarkdownContex
     }
 }
 
-/** What the Markdown conversions take: file URLs by media ID, and `text`, which rewrites text before it is written, such as resolving bindings. Code keeps its text. */
 export interface MarkdownOptions {
     readonly media?: (id: string) => string | null;
     readonly text?: (text: string) => string;
 }
 
-/** A rich text document as Markdown; embedded blocks render through `block`. */
 export function richTextMarkdown(doc: RichTextDoc | null | undefined, options: MarkdownOptions & { block?: (block: Block) => string } = {}): string {
     if (!doc || !Array.isArray(doc.content)) return '';
     const context: MarkdownContext = { media: options.media ?? (() => null), text: options.text ?? (text => text) };
     return doc.content.map(node => node.type === 'cmsBlock' ? options.block?.(richTextBlocks({ type: 'doc', content: [node] })[0]!) ?? '' : nodeMarkdown(node, 0, context)).filter(Boolean).join('\n\n');
 }
 
-/**
- * Blocks as Markdown: the core text and media blocks by shape, other blocks by their text
- * fields (as `blocksPlain` reads them). Data blocks and forms render nothing.
- */
 export function blocksMarkdown(blocks: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>, options: MarkdownOptions & { mediaAlt?: (id: string) => string } = {}): string {
     const media = options.media ?? (() => null);
     const alt = options.mediaAlt ?? (() => '');
@@ -94,7 +83,6 @@ export function blocksMarkdown(blocks: readonly Block[], types: ReadonlyMap<stri
         const type = types.get(block.type);
         if (!type || blockIsData(type) || type.input) return '';
         const data = block.data;
-        // Text fields resolve as on the page; code and media IDs stay as written.
         const raw = (name: string) => typeof data[name] === 'string' ? data[name] as string : '';
         const text = (name: string) => resolve(raw(name));
         switch (block.type) {
@@ -136,7 +124,6 @@ export function blocksMarkdown(blocks: readonly Block[], types: ReadonlyMap<stri
         }
     };
     for (const block of flattenBlocks(blocks)) {
-        // Containers render through their children, which the flattening lists after them.
         if (block.children?.length && !['core/richtext'].includes(block.type)) continue;
         const text = render(block);
         if (text.trim()) parts.push(text.trim());
@@ -156,7 +143,6 @@ export interface EntryMarkdownInput {
     readonly body: string;
 }
 
-/** One entry as a Markdown document with a front-matter header, the way agents read pages. */
 export function entryMarkdown(input: EntryMarkdownInput): string {
     const quote = (value: string) => JSON.stringify(value);
     const header = [
@@ -168,7 +154,6 @@ export function entryMarkdown(input: EntryMarkdownInput): string {
     return `---\n${header.join('\n')}\n---\n\n# ${input.title}\n\n${input.description ? `${input.description}\n\n` : ''}${input.body}\n`;
 }
 
-/** A table as GFM when every cell is one paragraph; cells of several blocks join their lines with spaces. The first row is the header. */
 function tableMarkdown(node: RichTextNode, depth: number, context: MarkdownContext): string {
     const rows = (node.content ?? []).map(row => (row.content ?? []).map(cell =>
         (cell.content ?? []).map(child => nodeMarkdown(child, depth, context)).filter(Boolean).join(' ').replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|').trim()));

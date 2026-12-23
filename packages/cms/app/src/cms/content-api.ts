@@ -1,8 +1,3 @@
-/**
- * The content API: published entries as JSON, with rich text as its JSON document so apps
- * render it their own way, and writes for signed-in users and application passwords. Requests
- * act as the signed-in user or the password's owner, otherwise as a visitor.
- */
 import type { Context } from 'hono';
 import { ClientVisibleError } from '@cossackframework/core';
 import type { Principal } from '@cossackframework/cms';
@@ -13,8 +8,6 @@ import { entryLock } from './site';
 
 export interface ApiEntry { [field: string]: unknown; id: string; url: string | null }
 
-/** Entries with their public URLs and, with `?format=html`, their rich text and blocks rendered. */
-/** Fields a locked entry's readers do not get (`withheldFieldNames`): all but the core fields, taxonomies and lock flags. */
 export function withheldFields(cms: CmsHost, collection: CollectionDefinition): Set<string> {
     return withheldFieldNames(cms.resourceById(`cms/${collection.name}`).fields);
 }
@@ -22,8 +15,6 @@ export function withheldFields(cms: CmsHost, collection: CollectionDefinition): 
 export async function apiEntries(cms: CmsHost, collection: CollectionDefinition, records: readonly RecordShape[], html: boolean, principal?: Principal): Promise<ApiEntry[]> {
     const repository = cms.resource(`cms/${collection.name}`);
     const fields = Object.entries(cms.resourceById(`cms/${collection.name}`).fields);
-    // The password itself never leaves. A protected entry's fields stay with those who may edit
-    // it, and a members-only entry's with signed-in users: others get its core fields alone.
     const withheld = withheldFields(cms, collection);
     const editable = principal === undefined ? new Set<string>() : await repository.editable(records, { principal });
     records = records.map(record => {
@@ -47,7 +38,6 @@ export async function apiEntries(cms: CmsHost, collection: CollectionDefinition,
     }));
 }
 
-/** Synced patterns the entries' content and rich text use, by ID: their title and blocks. */
 export async function apiPatterns(cms: CmsHost, collection: CollectionDefinition, records: readonly { readonly [field: string]: unknown }[]): Promise<Record<string, { title: string; content: readonly Block[] }>> {
     const fields = Object.entries(cms.resourceById(`cms/${collection.name}`).fields);
     const rich = fields.filter(([, field]) => field.kind === 'richtext').map(([name]) => name);
@@ -61,32 +51,23 @@ export async function apiPatterns(cms: CmsHost, collection: CollectionDefinition
     return Object.fromEntries([...found].map(([id, record]) => [id, { title: String(record.title ?? ''), content: Array.isArray(record.content) ? record.content as Block[] : [] }]));
 }
 
-/** JSON for a CMS error (its status) or another error meant for people (400); anything else is rethrown. */
 export function apiError(c: Context, error: unknown): Response {
     if (isCmsError(error)) return c.json({ error: error.message, code: error.code, ...(error.fields ? { fields: error.fields } : {}) }, error.status as 400 | 401 | 403 | 404 | 409 | 422 | 503);
     if (error instanceof ClientVisibleError) return c.json({ error: error.message, code: 'CMS_VALIDATION' }, 400);
     throw error;
 }
 
-/** Visitors' answers can be cached briefly; signed-in answers are private. */
 export function apiHeaders(c: Context): void {
     c.header('cache-control', c.get('principal')?.kind === 'user' ? 'private, no-store' : 'public, max-age=60');
 }
 
-/**
- * Whether a write may proceed: application passwords carry no cookies, so only session
- * requests need the same-origin check that stops cross-site forgery.
- */
+/** Application passwords use no cookies, so only session requests need the same-origin check. */
 export function writeAllowed(c: Context): Response | null {
     if (!c.get('cms.token') && !isSameOriginPost(c.req.raw)) return c.json({ error: 'Cross-site writes are not allowed.', code: 'CMS_FORBIDDEN' }, 403);
     if (c.get('principal')?.kind !== 'user') return c.json({ error: 'Sign in, or send an application password.', code: 'CMS_UNAUTHENTICATED' }, 401, { 'www-authenticate': 'Bearer' });
     return null;
 }
 
-/**
- * The request's body as a Request of its own, read up to `maxBytes`: null past it, whether or not
- * the request declared its length, so a chunked post cannot make the server buffer without limit.
- */
 export async function cappedRequest(c: Context, maxBytes: number): Promise<Request | null> {
     const raw = c.req.raw;
     const declared = Number(raw.headers.get('content-length'));
@@ -111,7 +92,6 @@ export async function cappedRequest(c: Context, maxBytes: number): Promise<Reque
     return new Request(raw.url, { method: raw.method, headers, body });
 }
 
-/** The JSON object a write sends, or a 400 answer. */
 export async function writeBody(c: Context): Promise<Record<string, unknown> | Response> {
     try {
         const body: unknown = await c.req.json();
@@ -120,11 +100,6 @@ export async function writeBody(c: Context): Promise<Record<string, unknown> | R
     return c.json({ error: 'Send the fields as a JSON object.', code: 'CMS_VALIDATION' }, 400);
 }
 
-/**
- * Answer a management operation: its result as JSON (204 when it returns nothing), or its error.
- * Reads are private to the caller; writes need a signed-in user, the same-origin check for
- * sessions, and a JSON object body, handed to `work`.
- */
 export async function answer(c: Context, work: (body: Record<string, unknown>) => Promise<unknown>, options: { write?: boolean; status?: 200 | 201 } = {}): Promise<Response> {
     let body: Record<string, unknown> = {};
     if (options.write) {

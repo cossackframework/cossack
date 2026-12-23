@@ -7,12 +7,6 @@ import { component, html } from '@cossackframework/renderer';
 import { createNodeAdapter } from '../../node-adapter/src/adapter';
 import { computeRouteIds } from '../src/route-ids';
 
-/**
- * Realtime state shared across different page files, on the Node runtime:
- * a realtime layout is one live instance per layout plus scope key, shared by
- * every page below it; a realtime child component is one live instance per
- * registry id plus scope key, shared by every page that embeds it.
- */
 const { registry, realtime, guardLog } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} },
   realtime: { components: {} as Record<string, any> },
@@ -20,7 +14,6 @@ const { registry, realtime, guardLog } = vi.hoisted(() => ({
 }));
 vi.mock('virtual:cossack-pages', () => ({ default: registry }));
 vi.mock('virtual:cossack-realtime-components', () => ({ default: realtime }));
-// Test-only authentication: the user comes from a header this fixture trusts.
 vi.mock('virtual:cossack-middlewares', () => ({ default: [async (c: any, next: () => Promise<void>) => {
   const id = c.req.header('x-test-user');
   if (id) {
@@ -57,7 +50,6 @@ const cartId = '/src/components/CartBadge.ts#CartBadge';
 const emptyId = '/src/components/EmptyScope.ts#EmptyScope';
 const throwingId = '/src/components/ThrowingScope.ts#ThrowingScope';
 for (const [id, Class] of [[cartId, CartBadge], [emptyId, EmptyScope], [throwingId, ThrowingScope]] as const) {
-  // What the Vite plugin attaches to each registered class.
   Object.defineProperty(Class, '__cossackRealtimeId', { value: id });
   realtime.components[id] = Class;
 }
@@ -112,7 +104,6 @@ async function ssr(path: string, user?: string): Promise<Record<string, any>> {
 const layoutTarget = async (path: string, user?: string) => (await ssr(path, user))._layout_stack[0].state.realtime?.target as string | undefined;
 const cartTarget = async (path: string, user?: string) => (await ssr(path, user)).realtimeComponents?.[cartId] as string | undefined;
 
-/** The page the browser is on: its route id and params. */
 const pages = {
   inbox: { page: ids.get(inboxPath)!, pathname: '/inbox', params: {} },
   item: (item: string) => ({ page: ids.get(itemPath)!, pathname: `/items/${item}`, params: { item } }),
@@ -164,8 +155,6 @@ describe('a realtime layout shared by different page files', () => {
     expect(alice).toBe(instanceName('layout', layoutPath, 'user:alice'));
     expect(await layoutTarget('/items/one', 'alice')).toBe(alice);
     expect(await layoutTarget('/inbox', 'bob')).toBe(instanceName('layout', layoutPath, 'user:bob'));
-    // The per-user scope fails closed for an anonymous visitor: the page
-    // renders, its layout has no target and stays offline.
     expect(await layoutTarget('/inbox')).toBeUndefined();
     expect((await ssr('/inbox')).realtimeComponents).toBeUndefined();
   });
@@ -178,11 +167,9 @@ describe('a realtime layout shared by different page files', () => {
     expect(await onInbox.first).toEqual({ type: 'state-update', state: { notifications: 0 } });
     expect(await onItem.first).toEqual({ type: 'state-update', state: { notifications: 0 } });
     expect(runtime.instanceCount).toBe(before + 1);
-    // Server methods run in the shared instance, with each caller's page params.
     expect(await onInbox.call('notify')).toMatchObject({ type: 'done', value: 1 });
     expect(await onItem.next('state-update')).toEqual({ type: 'state-update', state: { notifications: 1 } });
     expect((await onItem.call('whoami')).value).toEqual({ user: 'alice', item: 'one', notifications: 1 });
-    // A later tab joins with the live state, not the layout's defaults.
     const tab = layout(target, pages.item('two'), 'alice');
     expect(await tab.first).toEqual({ type: 'state-update', state: { notifications: 1 } });
 
@@ -196,15 +183,12 @@ describe('a realtime layout shared by different page files', () => {
     const target = (await layoutTarget('/inbox', 'alice'))!;
     guardLog.length = 0;
     expect(await layout(target, pages.item('layout-denied'), 'alice').status).toBe(403);
-    // Only the layout's guard stack runs, not the page's own guards.
     expect(guardLog).toEqual(['layout:layout-denied']);
     guardLog.length = 0;
     const allowed = layout(target, pages.item('blocked'), 'alice');
     expect(await allowed.status).toBe(101);
     await allowed.first;
-    // The upgrade, and again the delivery of the snapshot frame.
     expect(guardLog).toEqual(['layout:blocked', 'layout:blocked']);
-    // A page outside the layout, forged params or an unknown page never reach a guard.
     guardLog.length = 0;
     for (const on of <PageRef[]>[pages.public, { ...pages.item('one'), params: {} }, { ...pages.item('one'), params: { item: 'one', role: 'admin' } },
       { ...pages.inbox, page: 'cmp_unknown' }]) {
@@ -222,7 +206,6 @@ describe('a realtime layout shared by different page files', () => {
       expect(await intruder.first).toMatchObject({ type: 'authorization-error', code: 'COSSACK_REALTIME_AUTH_CHANGED' });
     }
     expect(runtime.instanceCount).toBe(before);
-    // A layout file or route path never addresses a layout without its page.
     expect(await open(alice, { routePath: layoutPath }, pages.inbox, 'alice').status).toBe(400);
   });
 });
@@ -260,7 +243,6 @@ describe('a realtime child component embedded in different page files', () => {
     const allowed = cart(target, pages.item('ok'), 'alice');
     expect(await allowed.status).toBe(101);
     await allowed.first;
-    // The upgrade, and again the delivery of the snapshot frame.
     expect(guardLog).toEqual(['layout:ok', 'page:ok', 'cart', 'layout:ok', 'page:ok', 'cart']);
     guardLog.length = 0;
     for (const on of <PageRef[]>[{ ...pages.item('one'), params: {} }, { ...pages.inbox, params: { item: 'x' } }, { ...pages.inbox, page: 'cmp_unknown' }]) {
@@ -292,7 +274,6 @@ describe('a realtime child component embedded in different page files', () => {
     expect(await peer.call('add')).toMatchObject({ type: 'done', value: 1 });
     const removed = vi.spyOn(CartBadge.prototype as any, 'add');
     try {
-      // The registry no longer resolves a scope key for this component.
       const scope = Reflect.getMetadata('page:options', CartBadge).scope;
       Reflect.getMetadata('page:options', CartBadge).scope = () => '';
       try {

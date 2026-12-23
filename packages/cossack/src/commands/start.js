@@ -25,7 +25,6 @@ export async function startCommand(args, ctx) {
       return runProjectTool(root, 'wrangler', ['dev', ...args], { cwd: root });
     }
 
-    // Process-based web adapters share the built entry and bounded lifecycle.
     const entry = path.resolve(root, 'dist/server/index.js');
     if (!(await exists(entry))) {
       throw Object.assign(new Error('dist/server/index.js not found. Run pnpm run build first.'), {

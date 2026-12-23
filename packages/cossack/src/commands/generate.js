@@ -126,7 +126,6 @@ async function generateComponent(raw, root, ctx) {
 }
 
 async function generateLayout(raw, root, ctx) {
-  // layout lives at src/pages/<name>/layout.ts (matches contact/layout.ts)
   const dirLeaf = toKebab(raw.split('/').pop());
   const segments = raw.split('/').filter(Boolean).slice(0, -1).map(toKebab);
   const dir = path.resolve(root, 'src/pages', ...segments, dirLeaf);
@@ -155,7 +154,6 @@ async function generateService(raw, root, ctx) {
   return report(target, result, ctx);
 }
 
-/** `cossack g model Invoice` — scaffolds a decorated Active Record entity. */
 async function generateModel(raw, root, ctx) {
   const t = resolveFileTarget(raw, 'models', { pascal: true });
   const target = path.resolve(root, `${t.full}${t.ext}`);
@@ -164,7 +162,6 @@ async function generateModel(raw, root, ctx) {
   return report(target, result, ctx);
 }
 
-/** `cossack g migration create_users` — src/migrations/<timestamp>_create_users.ts */
 async function generateMigration(raw, root, ctx) {
   const t = resolveMigrationTarget(raw);
   const target = path.resolve(root, t.full);
@@ -173,7 +170,6 @@ async function generateMigration(raw, root, ctx) {
   return report(target, result, ctx);
 }
 
-/** `cossack g seeder users` — src/seeders/<kebab>.ts */
 async function generateSeeder(raw, root, ctx) {
   const t = resolveFileTarget(raw, 'seeders', { pascal: false });
   const target = path.resolve(root, `${t.full}${t.ext}`);
@@ -189,8 +185,6 @@ function report(target, result, ctx) {
     case 'overwrote': return out.file('overwritten', target);
     case 'dry-run': return out.file('planned', target);
     case 'skipped':
-      // A blocking failure with a code: numeric-only results would emit an
-      // envelope without diagnostics (CLI-03 review finding).
       out.file('skipped', target);
       throw Object.assign(
         new Error(`Refusing to overwrite ${path.relative(ctx.cwd ?? process.cwd(), target)}. Use --force to overwrite.`),

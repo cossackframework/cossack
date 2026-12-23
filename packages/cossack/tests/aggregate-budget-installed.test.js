@@ -28,8 +28,6 @@ it.skipIf(!gate).each([false, true])('reuses native installed CLI measurement ba
     const nativeBin = path.resolve(path.dirname(nativeManifestFile), typeof nativeManifest.bin === 'string' ? nativeManifest.bin : nativeManifest.bin.wrangler);
     const counter = path.join(root, 'private-native-tool-counts.jsonl');
     const launcher = path.join(modules, 'wrangler'); await fs.mkdir(launcher);
-    // Keep the native library entry intact. Only the CLI launcher records fixed
-    // command/phase names, then runs the actual unchanged installed executable.
     await fs.writeFile(path.join(launcher, 'package.json'), JSON.stringify({ name: 'wrangler', version: nativeManifest.version, main: nativeMain, bin: { wrangler: 'launcher.cjs' } }));
     await fs.writeFile(path.join(launcher, 'launcher.cjs'), `
 const fs=require('node:fs');

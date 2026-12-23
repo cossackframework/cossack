@@ -4,7 +4,6 @@ import { parseTemplate, templateContextAt, type TemplateNode } from './template-
 const strings = (template: TemplateStringsArray, ..._values: unknown[]) => [...template];
 const codes = (input: readonly string[], options?: { svg?: boolean }) => parseTemplate(input, options).problems.map((problem) => problem.code);
 
-/** A compact view of the tree: tags, components and binding indices. */
 const shape = (nodes: readonly TemplateNode[]): unknown[] => nodes.flatMap((node): unknown[] => {
   switch (node.type) {
     case 'element': return [{ [node.tag]: shape(node.children) }];
@@ -63,7 +62,6 @@ describe('parseTemplate', () => {
     expect(codes(strings`<svg><path d="M0" /><circle r="1"/></svg>`)).toEqual([]);
     expect(codes(strings`<path d="M0" />`, { svg: true })).toEqual([]);
     expect(codes(strings`<div />`)).toEqual(['COSSACK_TEMPLATE_SELF_CLOSING_ELEMENT']);
-    // A binding directly before `/>` is the whole value; the slash closes the tag.
     expect(codes(strings`<input ...=${1}/>`)).toEqual([]);
     expect(codes(strings`<input .value=${1}/>`)).toEqual([]);
     expect(parseTemplate(strings`<input .value=${1}/>`).nodes[0]).toMatchObject({ selfClosing: true, attributes: [{ name: '.value', segments: ['', ''] }] });
@@ -116,7 +114,6 @@ describe('parseTemplate', () => {
 });
 
 describe('templateContextAt', () => {
-  /** The context where `|` is, in a template written as one string. */
   const at = (text: string, options?: { svg?: boolean }) => {
     const cursor = text.indexOf('|');
     const strings = text.replace('|', '').split('$$');

@@ -13,15 +13,6 @@ function optionsOf(config: OAuthProviderConfig<MicrosoftProviderOptions>): Micro
     return config.provider ?? {};
 }
 
-/**
- * Microsoft (Azure AD v2.0 / OIDC) provider.
- *
- * Default scopes: `['openid', 'email', 'profile', 'User.Read']`. The `tenant`
- * option controls the authority (`common`, `organizations`, `consumers`, or a
- * GUID). Email/name are read from the `id_token` claims with userinfo fallback.
- * `email` comes only from the `email` claim, which Microsoft does not verify;
- * `emailVerified` is `true` only when the optional `xms_edov` claim is `true`.
- */
 export function createMicrosoftProvider(
     opts: MicrosoftProviderOptions = {},
 ): OAuthProviderDefinition {
@@ -42,8 +33,7 @@ export function createMicrosoftProvider(
         scopes: ['openid', 'email', 'profile', 'User.Read'],
         normalizeUser: (raw, tokens: TokenSet): OAuthUser => {
             const claims = tokens.idToken ? decodeJwtPayload(tokens.idToken) : {};
-            // Only the `email` claim is an email. `preferred_username` is a
-            // UPN and Graph `mail` is admin-editable; neither proves ownership.
+            // `preferred_username` is a UPN and an admin can edit Graph `mail`, so neither proves ownership.
             const merged: Record<string, unknown> = {
                 ...raw,
                 ...claims,
@@ -52,8 +42,7 @@ export function createMicrosoftProvider(
                 id: claims.oid ?? claims.sub ?? raw.id,
             };
             const user = fallback(merged, tokens);
-            // `xms_edov` (optional claim) asserts the email domain is verified
-            // by the tenant. Without it the `email` claim is unverified.
+            // Microsoft sends `xms_edov` only when the app registration enables this optional claim.
             return { ...user, emailVerified: !!user.email && claims.xms_edov === true };
         },
     };

@@ -10,7 +10,6 @@ describe('withRequestScope (RT-29)', () => {
         await withRequestScope({ context }, async () => {
             expect(getRequestContext()).toBe(context);
         });
-        // The getter is reset after the scope ends.
         expect(getRequestContext()).toBeUndefined();
     });
 
@@ -29,7 +28,6 @@ describe('withRequestScope (RT-29)', () => {
         await expect(withRequestScope({ context }, async () => {
             throw new Error('boom');
         })).rejects.toThrow('boom');
-        // The request-context getter is restored even on failure.
         expect(getRequestContext()).toBeUndefined();
     });
 
@@ -98,7 +96,6 @@ describe('controlledAsync (RT-29)', () => {
         deferred.resolve('value');
         expect(deferred.settled).toBe(true);
         await expect(deferred.promise).resolves.toBe('value');
-        // Late resolve/reject calls after settlement are ignored.
         deferred.reject(new Error('too late'));
         await expect(deferred.promise).resolves.toBe('value');
     });

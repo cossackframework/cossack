@@ -23,7 +23,7 @@ export default [
     },
     rules: {
       ...tseslint.configs.recommended.rules,
-      'no-undef': 'off', // TypeScript handles this
+      'no-undef': 'off',
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/explicit-module-boundary-types': 'off'

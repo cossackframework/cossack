@@ -9,7 +9,6 @@ vi.mock('virtual:cossack-pages', () => ({ default: registry }));
 vi.mock('virtual:cossack-middlewares', () => ({ default: [] }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
 
-/** Paths the router lets application routes own. */
 const allowed = ['/crpcx', '/websocket', '/sse-info', '/ws', '/sse', '/crpc/x', '/upload/files', '/api/crpc', '/wsx/chat'];
 for (const path of allowed) {
   @Page({ transport: 'http' })
@@ -43,7 +42,6 @@ describe('reserved transport paths', () => {
   });
 
   it('covers every route the router registers ahead of application routes', () => {
-    // Global middleware is registered as '/*'; application routes are the pages above.
     const framework = new Set(createApp().routes.map(route => route.path).filter(path => path !== '/*' && !allowed.includes(path)));
     for (const path of framework) expect(findReservedTransportPath(path), path).toBeDefined();
     for (const route of Object.values(TRANSPORT_ROUTES)) expect(framework).toContain(route);

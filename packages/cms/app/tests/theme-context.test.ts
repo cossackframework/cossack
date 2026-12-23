@@ -16,7 +16,6 @@ describe('the context templates receive', () => {
         const context = themeContext(fallbackTheme, { name: null, options: { accent: 'red' }, site, menus }, () => false);
         expect(context.site).toEqual({ ...site, menus, languages: [] });
         expect(context.helpers.options).toEqual({ accent: 'red' });
-        // Before setup there is no site yet: blanks, not a crash.
         expect(siteBasics({})).toMatchObject({ title: '', homeUrl: '/', searchUrl: '/search', breadcrumbs: [], menus: {}, languages: [] });
     });
 

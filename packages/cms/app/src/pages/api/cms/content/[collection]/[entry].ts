@@ -3,12 +3,6 @@ import { CmsError } from '@cossackframework/cms';
 import { answer, apiHeaders, writeAllowed, writeBody } from '#app/cms/content-api';
 import { entryDelete, entryRead, entryUpdate } from '#app/cms/manage';
 
-/**
- * One entry by slug (published only) or by ID (whatever the reader may see, such as their own
- * drafts): `GET /api/cms/content/posts/hello-world`. `?preview=<token>` reads an unpublished
- * entry through its preview link. The answer lists the synced patterns its rich text uses and,
- * on a site with several languages, its translations.
- */
 export const GET = (c: Context) => answer(c, async () => {
     const preview = c.req.query('preview');
     const view = await entryRead(c, c.req.param('collection') ?? '', c.req.param('entry') ?? '', { ...(preview ? { preview } : {}), html: c.req.query('format') === 'html' });
@@ -17,10 +11,6 @@ export const GET = (c: Context) => answer(c, async () => {
     return view;
 });
 
-/**
- * Change an entry: `PATCH /api/cms/content/posts/<id>` with `rev` (the revision you read, or
- * an `If-Match` header) and the fields to change. A stale revision answers 409.
- */
 export const PATCH = async (c: Context) => {
     const refused = writeAllowed(c);
     if (refused) return refused;
@@ -32,7 +22,6 @@ export const PATCH = async (c: Context) => {
     return answer(c, () => entryUpdate(c, c.req.param('collection') ?? '', c.req.param('entry') ?? '', fields, expected));
 };
 
-/** Delete an entry permanently: `DELETE /api/cms/content/posts/<id>?rev=3`. */
 export const DELETE = async (c: Context) => {
     const refused = writeAllowed(c);
     if (refused) return refused;

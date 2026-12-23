@@ -1,4 +1,3 @@
-/** Development mail (requests.md C6): on a local APP_URL the sites' mail is kept and listed at /api/cms/dev/mail. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import { clearDevMail, devMail, devMailTransport } from '../app/src/cms/dev-mail';

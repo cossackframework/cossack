@@ -16,12 +16,10 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 
-/** An application that mounts the fixture package: a workspace link, or a copy as an install leaves it. */
 async function application(mode: 'linked' | 'packed', files: Record<string, string> = {}) {
   const root = await mkdtemp(join(tmpdir(), `cossack-package-routes-${mode}-`));
   roots.push(root);
   await mkdir(join(root, 'node_modules/@fixture'), { recursive: true });
-  // The application's own dependencies, as installed for this package.
   for (const name of await readdir(dependencies)) {
     if (!name.startsWith('.')) await symlink(join(dependencies, name), join(root, 'node_modules', name), 'dir').catch(() => {});
   }
@@ -78,26 +76,20 @@ describe('a mounted package in a real build', () => {
       const { chunks, manifest } = await chunksOf(root, 'entry.ts', false);
       const code = chunks.map(chunk => chunk.code).sort().join('\n');
       for (const marker of SERVER_ONLY) expect(code.includes(marker), `${mode}: ${marker}`).toBe(false);
-      // The served page reached the browser with its client method, the application's host module and layouts.
       expect(code).toContain('KIT_CLIENT_MARKER');
       expect(code).toContain('HOST_MODULE');
       expect(code).toContain('data-kit-layout');
       expect(code).toContain('KIT_PLUGIN_PAGE');
-      // The realtime component's id names the package, not where it is installed.
       expect(code).toContain('"@fixture/page-package/components/Counter.ts#Counter"');
       expect(code).not.toContain('.pnpm');
-      // The build manifest has the served page under its real path, which the preloads use.
       const pageKey = Object.keys(manifest).find(key => key.endsWith('page-package/app/src/pages/kit/index.ts'));
       expect(pageKey, mode).toBeDefined();
-      // Each served module's code as the browser gets it, keyed by its path under the served root.
       built[mode] = Object.fromEntries(chunks.flatMap(chunk => Object.entries(chunk.modules))
-        .filter(([id]) => id.includes('/page-package/app/src/'))// The bundler's region comment names the file's location; everything else is the module's code.
+        .filter(([id]) => id.includes('/page-package/app/src/'))
         .map(([id, module]) => [id.split('/page-package/app/src/')[1]!, (module.code ?? '').replace(/^\/\/#region .*$/m, '//#region')]).sort());
     }
-    // Byte for byte: where the package is installed changes nothing in the client's code.
     expect(Object.keys(built.linked!)).toEqual(['components/Counter.ts', 'pages/api/kit/ping.ts', 'pages/kit/index.ts', 'pages/kit/layout.ts', 'plugins/kit-plugin/pages/kit-plugin/index.ts']);
     expect(built.packed).toEqual(built.linked);
-    // Decorators are compiled with the application's settings in both.
     expect(built.packed!['pages/kit/index.ts']).toContain('__decorate(');
     expect(built.packed!['pages/kit/index.ts']).not.toMatch(/^\s*@\w+\(/m);
   }, 120000);
@@ -108,12 +100,10 @@ describe('a mounted package in a real build', () => {
       const root = await application(mode);
       const server = (await chunksOf(root, 'server.ts', true)).chunks.map(chunk => chunk.code).join('\n');
       for (const marker of SERVER_ONLY) expect(server.includes(marker), `${mode}: ${marker}`).toBe(true);
-      // The registry builds the realtime component from the package's file, and config joins under its file name.
       expect(server).toContain('"@fixture/page-package/components/Counter.ts#Counter"');
       const client = (await chunksOf(root, 'entry.ts', false)).chunks.map(chunk => chunk.code).join('\n');
       const generated = [...new Set(server.match(/__cossack_server_resource_\w+/g))].sort();
       expect(generated).toHaveLength(1);
-      // The browser calls the method the server registered.
       expect(client).toContain(generated[0]);
       names.push(generated);
     }
@@ -127,7 +117,6 @@ describe('a mounted package in a real build', () => {
     const code = (await chunksOf(root, 'entry.ts', false)).chunks.map(chunk => chunk.code).join('\n');
     expect(code).toContain('APP_OVERRIDE');
     expect(code).not.toContain('KIT_CLIENT_MARKER');
-    // The package's layout still wraps the application's page.
     expect(code).toContain('data-kit-layout');
   }, 120000);
 

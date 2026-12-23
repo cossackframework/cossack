@@ -1,10 +1,6 @@
 import type { Context } from 'hono';
 import { commandInput, isCmsError, isSameOriginPost } from '@cossackframework/cms';
 
-/**
- * Plugin commands (`cossack <plugin>:<command>`) run here, as the signed-in user, behind the
- * same permissions as the dashboard. Input is checked against the manifest's options.
- */
 export const POST = async (c: Context) => {
     if (!isSameOriginPost(c.req.raw)) return c.json({ error: 'Forbidden', code: 'CMS_FORBIDDEN' }, 403);
     const cms = c.get('cms');

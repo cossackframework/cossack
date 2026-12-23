@@ -14,7 +14,6 @@ type StringTaskPath<Value, Depth extends unknown[] = []> =
             Key | `${Key}.${StringTaskPath<NonNullable<Value[Key]>, [...Depth, unknown]>}`;
     }[Extract<keyof Value, string>] : never;
 
-/** Public field paths, including nested objects and array indices (up to six segments). */
 export type TaskDependencyPath<Host> = 0 extends (1 & Host) ? string | symbol :
     StringTaskPath<Host> | Extract<keyof Host, symbol>;
 
@@ -25,21 +24,18 @@ type WritableTaskKeys<Values> = {
         Equal<{ [Field in Key]: Values[Field] }, { -readonly [Field in Key]: Values[Field] }, Key, never>;
 }[keyof Values] & string;
 
-/** Whole reactive-field replacements. Nested stores must retain their full field shape. */
 export type TaskCommit<Values extends object> = Partial<Pick<Values, WritableTaskKeys<Values>>>;
 
-/** One task execution's ownership. Keep this context when work cannot be canceled. */
 export interface TaskContext<Values extends object = Record<string, unknown>> {
     readonly signal: AbortSignal;
     readonly task: string | symbol;
     readonly component: string;
     readonly trigger: string;
     readonly isCurrent: boolean;
-    /** Apply reactive field values synchronously; return false for obsolete/disposed executions. */
+    /** Set reactive fields. Returns false when this run is out of date. */
     commit(values: TaskCommit<Values>): boolean;
 }
 
-/** An invalid commit contract, distinct from a failure in task setup or cleanup. */
 export class TaskCommitError extends Error {
     constructor(detail: string) {
         super(`[Cossack] Invalid task commit: ${detail}`);

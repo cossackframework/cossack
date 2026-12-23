@@ -1,24 +1,4 @@
-// src/ssg-entry.ts
-//
-// SSG orchestration entry, loaded through Vite's `runnerImport()` by the
-// `cossackSsg` Vite plugin (see vite-ssg-plugin.ts). Because it runs inside an
-// ephemeral `RunnableDevEnvironment`, it can import the `cossack*` virtual
-// modules AND the framework's SSR renderer tree (./ssg-renderer, ./root, ...)
-// through Vite's full transform pipeline — including the `.mdx`/`.md` →
-// Cossack-class transform.
-//
-// This file is NOT imported at config-evaluation time (it would pull the
-// decorator-heavy SSR runtime into the config bundle and break vitest config
-// loading). It is only ever reached via `runnerImport(SSG_ENTRY_ID)` from the
-// plugin's `closeBundle` hook.
-//
-// IMPORTANT: all Vite-runner-resolved imports (virtual modules, the project's
-// App, the html template, locale catalogs) MUST be evaluated during the
-// module's initial load — i.e. at the top level or inside the top-level await
-// below. `runnerImport` closes the ephemeral environment as soon as the
-// module's top-level evaluation completes, so any `import()` deferred to the
-// later `runSsg()` call would hit a "module runner has been closed" error.
-// `runSsg` therefore only consumes values captured here at load time.
+// Import everything at the top level. The Vite runner closes when this module has loaded.
 
 import { logRuntimeFailure } from '@cossackframework/core/server-diagnostics';
 import { SsgPublicRouteError } from './ssg-request.js';
@@ -54,16 +34,9 @@ export interface SsgResult {
   failed: { routePath: string; error: string }[];
 }
 
-// ---------------------------------------------------------------------------
-// Eager initialization — runs during the module's initial load (before the
-// ephemeral runner environment is closed). Everything the later `runSsg` call
-// needs from Vite MUST be resolved here.
-// ---------------------------------------------------------------------------
-
 const configuredRoot = import.meta.env.COSSACK_SSG_ROOT;
 const projectRoot = typeof configuredRoot === 'string' && configuredRoot ? configuredRoot : process.cwd();
 
-// Eagerly resolve catalogs for each render's isolated locale scope.
 const catalogs: Record<string, Record<string, string>> = {};
 await Promise.all(
   supportedLocales.map(async (locale) => {
@@ -73,35 +46,17 @@ await Promise.all(
 );
 const locale = { catalogs, defaultLocale };
 
-// Load the project's App + html template now (through Vite's runner, while the
-// environment is still open). Deferred imports inside `runSsg` would fail with
-// "module runner has been closed".
 const AppComponent = await loadAppComponent();
 const htmlTemplate = await loadHtmlTemplate();
 
-// ---------------------------------------------------------------------------
-// Public API (called by the plugin after runnerImport returns)
-// ---------------------------------------------------------------------------
-
-/**
- * Run the SSG build. Uses the page/config/locale registries and App/template
- * already resolved at module load time. Renders each route marked
- * `@Page({ ssg: true })` (plus all `.md`/`.mdx` pages, which default to SSG)
- * to static HTML via {@link renderSsgPage}. Returns rendered HTML pairs for
- * the plugin to write to disk.
- */
 export async function runSsg(args: RunSsgArgs): Promise<SsgResult> {
   _renderedHtml.length = 0;
   const baseUrl = args.baseUrl ?? 'https://example.com';
-  // The registry is imported from the SSR build, where layouts are eagerly
-  // loaded (see vite-plugin.ts: `{ eager: true }` for SSR). The union type
-  // reflects the client's lazy shape; narrow here since SSG is server-only.
   const { pages, layouts: allLayouts, owners = {} } = registry as {
     pages: Record<string, any>;
     layouts: Record<string, any>;
     owners?: Record<string, string>;
   };
-  // SSG renders only application pages, which a plugin's layouts never wrap.
   const layouts = Object.fromEntries(Object.entries(allLayouts).filter(([key]) => owners[key] === undefined));
 
   const ssgRoutes = collectSsgRoutes(pages, layouts, owners);
@@ -123,7 +78,6 @@ export async function runSsg(args: RunSsgArgs): Promise<SsgResult> {
     outcome.diagnostic = { code, message };
     failed.push({ routePath: outcome.routePath, error: `${code}: ${message}` });
   };
-  // Validate every output before invoking application render hooks.
   for (const route of ssgRoutes) {
     const started = performance.now();
     let paramsList: Record<string, string>[];
@@ -158,7 +112,6 @@ export async function runSsg(args: RunSsgArgs): Promise<SsgResult> {
           || Object.values(params).some(value => typeof value !== 'string')) throw new Error();
         outcome.params = { ...params };
         outcome.routePath = resolveStaticRoutePath(outputRoute, params);
-        // Backslashes, query/hash syntax and parent segments cannot name static output.
         if (!outcome.routePath.startsWith('/') || /[\\?#\u0000]/.test(outcome.routePath)
           || outcome.routePath.split('/').some(segment => segment === '.' || segment === '..')) throw new Error();
         outcome.outputPath = path.resolve(args.outDir, ...outcome.routePath.split('/').filter(Boolean), 'index.html');
@@ -197,23 +150,16 @@ export async function runSsg(args: RunSsgArgs): Promise<SsgResult> {
       _renderedHtml.push({ routePath: outcome.routePath, html, ...(route.frontmatter ? { canonicalUrl: new URL(route.frontmatter.canonical ?? resolveStaticRoutePath(route.routePath, outcome.params!), baseUrl).href } : {}) });
     } catch (error) {
       let publicRouteFailure = false;
-      try { publicRouteFailure = error instanceof SsgPublicRouteError; } catch { /* hostile exceptions stay private */ }
+      try { publicRouteFailure = error instanceof SsgPublicRouteError; } catch { }
       reject(outcome, publicRouteFailure ? 'COSSACK_SSG_NOT_PUBLIC' : 'COSSACK_RUNTIME_FAILED',
         publicRouteFailure ? 'Static HTML requires a public request-independent route.' : 'Static HTML rendering failed.');
       logRuntimeFailure({ runtime: 'node', component: 'ssg-entry' }, 'dispatch');
     } finally { outcome.durationMs = performance.now() - started; }
   }
-  // A failed build never exposes a partial HTML publication batch.
   if (failed.length) _renderedHtml.length = 0;
   return { rendered, failed, outcomes };
 }
 
-/**
- * Rendered HTML is stashed here (rather than written to disk from this module)
- * so the entry never writes to the output directory — file writes are owned by
- * the plugin, which resolves the final `outDir` and handles the output
- * listing. The plugin drains this after `runSsg` returns and writes the files.
- */
 export interface RenderedPage {
   routePath: string;
   html: string;
@@ -225,10 +171,6 @@ export function drainRenderedHtml(): RenderedPage[] {
   _renderedHtml.length = 0;
   return out;
 }
-
-// ---------------------------------------------------------------------------
-// App + html template loading (runs eagerly at module load — see header)
-// ---------------------------------------------------------------------------
 
 async function loadAppComponent(): Promise<{ new (...args: any[]): any } | undefined> {
   const resolved = path.resolve(projectRoot, 'src/App.ts');

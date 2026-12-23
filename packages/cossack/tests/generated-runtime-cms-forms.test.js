@@ -1,7 +1,3 @@
-// Forms in a generated application against a local `romedb serve`: a form built from input
-// blocks and placed on a page with `core/form`, posted as HTML without JavaScript (errors and
-// typed values come back once after the redirect) and as JSON, with conditions, the spam trap,
-// the per-address throttle, the cross-site check and the submissions API.
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -17,7 +13,6 @@ const doc = (...content) => ({ type: 'doc', content });
 const paragraph = value => ({ type: 'paragraph', content: [{ type: 'text', text: value }] });
 const input = (id, type, data, extra = {}) => ({ _id: id, type: `form/${type}`, data: { label: id, ...data }, ...extra });
 
-/** A contact form: two columns of name and email, a topic, a message, and a phone number shown when "call me" is ticked. */
 const CONTACT = [
   { _id: 'row', type: 'core/columns', data: {}, children: [
     { _id: 'c1', type: 'core/column', data: {}, children: [input('n', 'text', { name: 'name', label: 'Your name', required: true })] },
@@ -30,7 +25,6 @@ const CONTACT = [
   input('h', 'hidden', { name: 'source', label: 'Source', defaultValue: 'site' }),
 ];
 
-/** Set the site up, and place the contact form on a published page at /write-to-us. */
 async function contactPage(origin, routeIds, diagnostics) {
   const web = browserless(origin, routeIds, diagnostics);
   expect((await web.post('/auth/setup', SETUP)).headers.get('location')).toBe('/dashboard');
@@ -46,7 +40,6 @@ async function contactPage(origin, routeIds, diagnostics) {
   return { web, form: created.item };
 }
 
-/** A booking: an email, guest names (a multiple input), and up to three passengers, each a name, a special-meal box and, when ticked, the meal. */
 const BOOKING = [
   input('e', 'email', { name: 'email', label: 'Email', required: true }),
   input('gn', 'text', { name: 'guests', label: 'Guest names', multiple: true, maxItems: 3, minLength: 2, maxLength: 10, addLabel: 'Add guest' }),
@@ -57,7 +50,6 @@ const BOOKING = [
   ] }),
 ];
 
-/** Publish the booking form and place it on a page at /book. */
 async function bookingPage(web) {
   const json = async (pathname, body) => {
     const response = await web.request(pathname, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -75,9 +67,7 @@ const INBOX = 'dashboard/(cms)/forms/[id]/submissions/index.ts';
 async function forms(origin, routeIds, diagnostics) {
   const { web, form } = await contactPage(origin, routeIds, diagnostics);
 
-  // The page renders the form as HTML; the phone waits for its condition; the hidden field has its default.
   const html = await (await fetch(`${origin}/write-to-us?source=ad`)).text();
-  // The page's HTML is minified: attribute quotes are optional.
   expect(html).toMatch(/action="?\/api\/cms\/forms\/contact"?/);
   expect(html).toMatch(/name="?_started"? value="?\d+"?/);
   expect(html).toMatch(/data-cms-when="?p"?[^>]*data-hidden/);
@@ -87,9 +77,7 @@ async function forms(origin, routeIds, diagnostics) {
   expect(headless.inputs.map(entry => entry.name)).toEqual(['name', 'email', 'topic', 'message', 'callMe', 'phone', 'source']);
   expect(headless.open).toBe(true);
 
-  // Without JavaScript: a post with errors returns to the page once, with the errors and what was typed.
   const started = String(Date.now() - 60_000);
-  // Workers read the sender from cf-connecting-ip, Node from x-forwarded-for.
   const send = (fields, ip, headers = {}) => web.request('/api/cms/forms/contact', { method: 'POST', headers: { 'x-forwarded-for': ip, 'cf-connecting-ip': ip, ...headers }, body: new URLSearchParams({ _page: '/write-to-us', _started: started, ...fields }) });
   const invalid = await send({ name: 'Bo', email: 'not mail', message: '', callMe: 'on' }, '198.51.100.1');
   expect(invalid.status).toBe(303);
@@ -99,12 +87,10 @@ async function forms(origin, routeIds, diagnostics) {
   contains(visible(returned), 'Enter an email address, such as name@example.com.');
   contains(visible(returned), 'This field is required.');
   expect(returned).toMatch(/name="?name"?[^>]*value="?Bo"?/);
-  // The ticked box shows the phone again, which is now required.
   expect(returned).not.toMatch(/data-cms-when="?p"?[^>]*data-hidden/);
   expect(returned).toMatch(/name="?callMe"? value="?on"? checked/);
   lacks(visible(await (await fetch(origin + back)).text()), 'This field is required.');
 
-  // With the browser's script: JSON answers.
   const sent = await send({ name: 'Cy', email: 'cy@example.com', topic: 'support', message: 'Hello *there*' }, '198.51.100.2', { accept: 'application/json' });
   expect(sent.status).toBe(201);
   expect((await sent.json()).confirmation).toEqual({ kind: 'message', html: '<p>Thanks, <strong>Cy</strong>!</p>\n' });
@@ -114,20 +100,16 @@ async function forms(origin, routeIds, diagnostics) {
   expect(errors.status).toBe(422);
   expect((await errors.json()).fields).toEqual({ email: 'This field is required.', message: 'This field is required.' });
 
-  // A good post without JavaScript shows the confirmation in place of the form.
   const good = await send({ name: 'Ed', email: 'ed@example.com', message: 'Hi', callMe: 'on', phone: '+44 20 7946 0000', source: 'ad' }, '198.51.100.4');
   const thanks = visible(await (await fetch(origin + good.headers.get('location'))).text());
   contains(thanks, 'Thanks, <strong>Ed</strong>!');
   lacks(thanks, 'Your name');
 
-  // Bots: the trap stores spam and answers like a real submission.
   const trapped = await send({ name: 'Bot', email: 'bot@example.com', message: 'Buy', _website: 'http://spam.example' }, '198.51.100.5', { accept: 'application/json' });
   expect(trapped.status).toBe(201);
-  // Cross-site posts are refused.
   const forged = await fetch(`${origin}/api/cms/forms/contact`, { method: 'POST', headers: { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' }, body: new URLSearchParams({ name: 'x' }) });
   expect(forged.status).toBe(403);
 
-  // The submissions API needs cms:submissions; values are typed, metadata kept.
   expect((await fetch(`${origin}/api/cms/forms/contact/submissions`)).status).toBe(401);
   const inbox = await (await web.request('/api/cms/forms/contact/submissions')).json();
   expect(inbox.items.map(item => [item.values.name, item.values.callMe, item.values.source])).toEqual([['Ed', true, 'ad'], ['Cy', false, undefined]]);
@@ -136,7 +118,6 @@ async function forms(origin, routeIds, diagnostics) {
   const spam = await (await web.request('/api/cms/forms/contact/submissions?status=spam')).json();
   expect(spam.items.map(item => item.values.name)).toEqual(['Bot']);
 
-  // The dashboard: the section counts new submissions; the forms list; the inbox; one submission.
   contains(await web.page('/dashboard'), 'Forms (2)');
   const list = await web.page('/dashboard/forms');
   contains(list, 'Contact');
@@ -150,18 +131,14 @@ async function forms(origin, routeIds, diagnostics) {
   contains(detail, '+44 20 7946 0000');
   contains(detail, '198.51.100.4');
   contains(detail, '/write-to-us');
-  // Opening a submission marks it read.
   contains(await web.page('/dashboard'), 'Forms (1)');
-  // Bulk actions run through the inbox's server method.
   await web.action(INBOX, 'apply', [[cy.id], 'trash'], { params: { id: form.id } });
   expect((await (await web.request('/api/cms/forms/contact/submissions?status=trash')).json()).items.map(item => item.id)).toEqual([cy.id]);
   await web.action(INBOX, 'apply', [[cy.id], 'read'], { params: { id: form.id } });
-  // The export: a header from the inputs' labels, a row per submission, formulas defused.
   const exported = await web.request('/api/cms/forms/contact/submissions/export');
   expect(exported.headers.get('content-type')).toBe('text/csv; charset=utf-8');
   expect(exported.headers.get('content-disposition')).toMatch(/^attachment; filename="contact-submissions-\d{4}-\d{2}-\d{2}\.csv"$/);
   const bytes = new Uint8Array(await exported.arrayBuffer());
-  // A byte order mark, so spreadsheets read the file as UTF-8.
   expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
   const csv = new TextDecoder().decode(bytes).split('\r\n');
   expect(csv[0]).toBe('Submitted at,Status,Your name,Email,Topic,Message,Call me,Phone,Source,IP address,Page,Browser,User,Note,ID');
@@ -169,12 +146,10 @@ async function forms(origin, routeIds, diagnostics) {
   expect(csv[2]).toContain(',read,Cy,cy@example.com,Support,Hello *there*,No,,,198.51.100.2,');
   expect(csv).toHaveLength(4);
   expect((await fetch(`${origin}/api/cms/forms/contact/submissions/export`)).status).toBe(401);
-  // The form's editor names its slug and links to its submissions.
   const editor = await web.page(`/dashboard/content/forms/${form.id}`);
   contains(editor, 'Place the form on a page with the Form block and this slug.');
   contains(editor, `/dashboard/forms/${form.id}/submissions`);
 
-  // A repeater: the page starts with one row and a hidden, disabled template row the script copies.
   const booking = await bookingPage(web);
   const book = await (await fetch(`${origin}/book`)).text();
   expect(book).toMatch(/name="?pax\[r1\]\[name\]"?/);
@@ -185,12 +160,10 @@ async function forms(origin, routeIds, diagnostics) {
   const described = await (await fetch(`${origin}/api/cms/forms/booking`)).json();
   expect(described.inputs[1]).toMatchObject({ name: 'guests', kind: 'string', multiple: true });
   expect(described.inputs[2]).toMatchObject({ name: 'pax', kind: 'rows', inputs: [{ name: 'name', kind: 'string' }, { name: 'special', kind: 'boolean' }, { name: 'meal', kind: 'string' }] });
-  // A multiple input: one control per value, a hidden template item with its control disabled, and Add and Remove that work without the script.
   expect(book).toMatch(/data-cms-multiple="?guests"?/);
   expect(book).toMatch(/<fieldset disabled[^>]*>[\s\S]*?name="?guests"?[^>]*aria-label="?Guest names 0"?/);
   expect(book).toMatch(/name="?_add"? value="?guests"?/);
   const post = (fields, ip, headers = {}) => web.request('/api/cms/forms/booking', { method: 'POST', headers: { 'x-forwarded-for': ip, 'cf-connecting-ip': ip, ...headers }, body: new URLSearchParams({ _page: '/book', _started: started, ...fields }) });
-  // Without the script, Add posts the form back and it returns with one more row, nothing checked.
   const added = await post({ 'pax[r1][name]': 'Ada', _add: 'pax' }, '198.51.100.11');
   expect(added.status).toBe(303);
   const twoRows = await (await fetch(origin + added.headers.get('location'))).text();
@@ -201,18 +174,14 @@ async function forms(origin, routeIds, diagnostics) {
   const twoItems = await (await fetch(origin + addedItem.headers.get('location'))).text();
   expect(twoItems).toMatch(/name="?guests"? [^>]*value="?Ann"?/);
   expect(twoItems.match(/data-cms-error="?guests\.[0-9]+"?/g)).toHaveLength(3);
-  // An item that fails its check is marked where it sits.
   const longItem = await web.request('/api/cms/forms/booking', { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.17', 'cf-connecting-ip': '198.51.100.17' },
     body: new URLSearchParams([['_page', '/book'], ['_started', started], ['email', 'ada@example.com'], ['pax[a][name]', 'Ada'], ['guests', 'Ann'], ['guests', 'A very long guest name']]) });
   const withLong = await (await fetch(origin + longItem.headers.get('location'))).text();
   expect(withLong).toMatch(/data-cms-server-error="?guests\.2"?[^>]*>(?:<!--[^>]*-->)?Use at most 10 characters\./);
-  // A post with errors: the meal is required where the box is ticked; the error sits in the row.
   const wrongRows = await post({ 'pax[a][name]': 'Ada', 'pax[a][special]': 'on', 'pax[b][name]': 'Bob', email: 'ada@example.com' }, '198.51.100.12');
   const withErrors = await (await fetch(origin + wrongRows.headers.get('location'))).text();
-  // The renderer marks the text with a comment.
   expect(withErrors).toMatch(/data-cms-server-error="?pax\.a\.meal"?[^>]*>(?:<!--[^>]*-->)?This field is required\./);
   expect(withErrors).toMatch(/name="?pax\[b\]\[name\]"? [^>]*value="?Bob"?/);
-  // JSON rows: ids are given, unticked boxes are no, the confirmation lists the rows.
   const sentRows = await web.request('/api/cms/forms/booking', { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.14', 'cf-connecting-ip': '198.51.100.14', accept: 'application/json', 'content-type': 'application/json' },
     body: JSON.stringify({ _started: started, email: 'ada@example.com', guests: ['Ann', 'Bea'], pax: [{ name: 'Ada', special: true, meal: 'Vegan' }, { name: 'Bob' }] }) });
   expect(sentRows.status).toBe(201);
@@ -222,7 +191,6 @@ async function forms(origin, routeIds, diagnostics) {
   expect((await tooMany.json()).fields).toEqual({ pax: 'Add at most 3 Passenger rows.' });
   const bookings = await (await web.request('/api/cms/forms/booking/submissions')).json();
   expect(bookings.items.map(item => item.values)).toEqual([{ email: 'ada@example.com', guests: ['Ann', 'Bea'], pax: [{ _id: 'r1', name: 'Ada', special: true, meal: 'Vegan' }, { _id: 'r2', name: 'Bob', special: false }] }]);
-  // The inbox counts the rows; the submission shows them as a table; the export has them in one cell.
   contains(await web.page(`/dashboard/forms/${booking.id}/submissions`), 'Passenger × 2');
   const bookingDetail = await web.page(`/dashboard/forms/${booking.id}/submissions/${bookings.items[0].id}`);
   contains(bookingDetail, 'Vegan');
@@ -234,7 +202,6 @@ async function forms(origin, routeIds, diagnostics) {
   return { web };
 }
 
-/** A built Node app on its own database. */
 async function nodeApp() {
   const root = await project('node', ['cms']);
   await vite(root, []);
@@ -286,11 +253,9 @@ describe.skipIf(!liveRomeDBTests())('generated CMS forms', () => {
       await page.goto(`${origin}/write-to-us`);
       await page.waitForFunction(() => window.__cossackReady === true);
       const form = page.getByRole('form', { name: 'Contact' });
-      // The phone shows once "Call me" is ticked.
       await browserExpect(form.getByLabel('Phone')).toBeHidden();
       await form.getByLabel('Call me').check();
       await browserExpect(form.getByLabel('Phone')).toBeVisible();
-      // Sending empty shows the server's checks in place and focuses the first field.
       await form.getByRole('button', { name: 'Submit' }).click();
       await browserExpect(page.locator('#form-contact-name-error')).toHaveText('This field is required.');
       await browserExpect(page.locator('#form-contact-phone-error')).toHaveText('This field is required.');
@@ -304,7 +269,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS forms', () => {
       await form.getByLabel('Topic').selectOption('support');
       await form.getByLabel('Message').fill('Please call.');
       await form.getByLabel('Phone').fill('+1 555 0100');
-      // People take more than two seconds; faster posts are kept as spam.
       await page.waitForTimeout(2_100);
       await form.getByRole('button', { name: 'Submit' }).click();
       await browserExpect(page.getByRole('status').filter({ hasText: 'Thanks, Ada!' })).toBeVisible();
@@ -314,7 +278,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS forms', () => {
       const inbox = await (await web.request('/api/cms/forms/contact/submissions')).json();
       expect(inbox.items.map(item => item.values)).toEqual([{ name: 'Ada', email: 'ada@example.com', topic: 'support', message: 'Please call.', callMe: true, phone: '+1 555 0100', source: 'site' }]);
 
-      // A repeater in the browser: Add copies a row, conditions settle per row, Remove drops one, the limit disables Add.
       await bookingPage(web);
       await page.goto(`${origin}/book`);
       await page.waitForFunction(() => window.__cossackReady === true);
@@ -338,7 +301,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS forms', () => {
       await rows.nth(2).getByRole('button', { name: 'Remove' }).click();
       await browserExpect(rows).toHaveCount(2);
       await browserExpect(booking.getByRole('button', { name: 'Add another' })).toBeEnabled();
-      // A multiple input in the browser: a value too short is marked where it sits, Add copies a control, Remove drops one and the rest renumber.
       const guests = booking.locator('[data-cms-multiple="guests"] [data-cms-items] > [data-cms-item]');
       await browserExpect(guests).toHaveCount(1);
       await booking.getByRole('textbox', { name: 'Guest names 1', exact: true }).fill('Z');
@@ -351,7 +313,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS forms', () => {
       await browserExpect(guests).toHaveCount(1);
       await browserExpect(booking.getByRole('textbox', { name: 'Guest names 1', exact: true })).toHaveValue('Bea');
       await browserExpect(page.locator('#form-booking-guests-1-error')).toHaveText('');
-      // Sending without the email shows the check; a row's own check sits in its row.
       await booking.getByRole('button', { name: 'Submit' }).click();
       await browserExpect(page.locator('#form-booking-email-error')).toHaveText('This field is required.');
       await rows.nth(1).getByLabel('Special meal').check();
@@ -366,7 +327,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS forms', () => {
       expect(bookings.items.map(item => item.values.pax.map(row => [row.name, row.special, row.meal]))).toEqual([[['Ada', true, 'Vegan'], ['Bob', false, undefined]]]);
       expect(bookings.items[0].values.guests).toEqual(['Bea']);
 
-      // In the dashboard: a new form from input blocks, a field shown on a checkbox, and an email.
       const context = await browser.newContext();
       await context.addCookies([...web.jar].map(([name, value]) => ({ name, value, url: origin })));
       const admin = await context.newPage();
@@ -379,13 +339,11 @@ describe.skipIf(!liveRomeDBTests())('generated CMS forms', () => {
         await picker.getByLabel('Search blocks').fill(search);
         await picker.getByRole('button', { name, exact: true }).click();
         await browserExpect(picker).toBeHidden();
-        // A new block opens its panel at once; the steps below open it again by its Edit button.
         const opened = admin.getByRole('dialog', { name });
         await browserExpect(opened).toBeVisible();
         await admin.keyboard.press('Escape');
         await browserExpect(opened).toBeHidden();
       };
-      // A block's settings, conditional logic included, are in its panel.
       const editBlock = async (region, type, fill) => {
         await admin.getByRole('region', { name: region }).getByRole('button', { name: `Edit ${type}` }).click();
         const panel = admin.getByRole('dialog', { name: type });
@@ -408,10 +366,8 @@ describe.skipIf(!liveRomeDBTests())('generated CMS forms', () => {
         await panel.getByLabel('Value', { exact: true }).fill('true');
       });
       await browserExpect(admin.getByRole('region', { name: 'Text 3' }).getByText('Shown if…')).toBeVisible();
-      // Notifications and the form's settings have their own tab; the publish box stays beside it.
       await admin.getByRole('tab', { name: 'Settings' }).click();
       await admin.getByRole('button', { name: 'Add notification' }).click();
-      // Forms publish like other content: a draft is nowhere on the site.
       await admin.getByLabel('Status', { exact: true }).selectOption('published');
       await admin.getByRole('button', { name: 'Publish', exact: true }).click();
       await admin.waitForURL(/\/dashboard\/content\/forms\/[0-9a-f-]{36}\?tab=settings$/);
@@ -420,7 +376,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS forms', () => {
       expect(built.blocks[2].when).toEqual({ rules: [{ field: 'tellUsMore', op: 'is', value: 'true' }] });
       const saved = await (await web.request(`/api/cms/content/forms/${built.id}`)).json();
       expect(saved.item.notifications.rules).toEqual([expect.objectContaining({ label: 'Admin notification', to: '{admin_email}' })]);
-      // Other content does not offer input blocks.
       await admin.goto(`${origin}/dashboard/content/posts/new`);
       await ready();
       await admin.locator('#field-content-add-top').click();

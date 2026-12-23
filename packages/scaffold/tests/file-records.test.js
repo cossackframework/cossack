@@ -20,8 +20,6 @@ const exists = file => fs.access(file).then(() => true, () => false);
 const json = async file => JSON.parse(await fs.readFile(file, 'utf8'));
 const version = async () => (await json(new URL('../package.json', import.meta.url))).version;
 
-// A project's files are its own: the packages it mounts serve what a release changes, so the
-// scaffold records no hash and no upstream text of them. Its recipe is in package.json.
 describe('projects that record no files', () => {
   it('creates a CMS project without a manifest or a base store', async () => {
     const root = await project({ adapter: 'cloudflare', features: ['cms'] });
@@ -50,7 +48,6 @@ describe('projects that record no files', () => {
     const root = await project({ adapter: 'cloudflare', features: ['cms'] });
     const manifestFile = path.join(root, 'package.json');
     const entry = path.join(root, 'src/index.ts');
-    // The project's own edit, and a template the project raised itself.
     await fs.writeFile(entry, (await fs.readFile(entry, 'utf8')).replace("import { App } from './App';", "import { App } from './App';\nimport './instrumentation';"));
     const pkg = await json(manifestFile);
     pkg.cossack.template = '0.8.0';
@@ -65,7 +62,6 @@ describe('projects that record no files', () => {
     expect(merged).toContain('if (schedules.list().some(schedule => schedule.cron === controller.cron)) await schedules.scheduled(controller);');
     expect(merged).toContain('cmsScheduled(env, ctx);');
     expect(await exists(path.join(root, 'src/schedules/index.ts'))).toBe(true);
-    // The recipe is recorded where it was; the project's template and its own keys stay.
     expect((await json(manifestFile)).cossack).toMatchObject({ features: expect.arrayContaining(['schedules', 'cms']), template: '0.8.0', buildBudgets: { uploadKiB: { warning: 900 } } });
     expect(await exists(path.join(root, '.cossack'))).toBe(false);
 
@@ -112,7 +108,6 @@ describe('projects that record no files', () => {
     expect(manifest).toMatchObject({ recordsFiles: false, templateVersion: '0.9.0', explicitFeatures: ['cms'] });
     expect(manifest.files).toBeUndefined();
     expect(manifest.dependencyBaseline).toBeUndefined();
-    // The next change writes the recipe to package.json and removes the old records.
     await addFeature(root, 'resource', { interactive: false });
     expect(await exists(path.join(root, '.cossack/scaffold.json'))).toBe(false);
     expect((await json(path.join(root, 'package.json'))).cossack.features).toEqual(expect.arrayContaining(['resource', 'cms']));

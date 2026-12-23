@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// Load the components as browser code so @Client methods retain their bodies.
 Object.defineProperty(globalThis, 'window', {
   value: { document: {} },
   configurable: true,

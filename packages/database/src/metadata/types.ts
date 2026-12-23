@@ -11,10 +11,7 @@ import type {
 
 export type EntityTarget<T extends object = BaseEntity> = new (...args: never[]) => T;
 
-/**
- * Prevents legacy decorator metadata from eagerly evaluating a related class
- * in circular ESM model graphs while preserving the property's TypeScript type.
- */
+/** Use for a related class in a circular import, so decorator metadata does not evaluate it. */
 export type Relation<T> = T;
 
 export interface EntityOptions {
@@ -22,11 +19,7 @@ export interface EntityOptions {
   readonly tableName?: string;
   readonly renamedFrom?: string;
   readonly virtual?: boolean;
-  /**
-   * `"document"` stores the entity in a RomeDB document table: fields keep their types,
-   * `json` columns hold nested objects and arrays, the primary column is the record's `id`,
-   * and a relation to another document entity is stored as a record link. Default `"relational"`.
-   */
+  /** `"document"` stores the entity in a RomeDB document table. Default `"relational"`. */
   readonly model?: EntityModel;
 }
 

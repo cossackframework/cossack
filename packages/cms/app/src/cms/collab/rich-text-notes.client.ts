@@ -1,24 +1,14 @@
-/**
- * Notes on passages of rich text, drawn as decorations: an amber underline on each noted
- * passage, stronger on the thread open in the rail, mapped along as the document changes so
- * a note stays on its words while people type around it. A stored range that no longer holds
- * its quote is put back on the nearest occurrence of the quote; a quote that is gone detaches
- * the note, and the rail shows it on the block instead. The `.client.ts` name keeps ProseMirror
- * out of server bundles.
- */
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Node } from '@tiptap/pm/model';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { findQuote, type NoteRange } from '@cossackframework/cms';
 
-/** A text note as the page knows it: its last range, and the words it was left on. */
 export interface NoteMarkInput {
     readonly id: string;
     readonly range: NoteRange | null;
     readonly quote: string;
 }
 
-/** A text note as it sits in the document now. */
 export interface NoteMark {
     readonly id: string;
     readonly from: number;
@@ -32,9 +22,7 @@ interface NotesState {
 }
 
 export interface NotesPluginOptions {
-    /** A noted passage was clicked. */
     onClick(id: string): void;
-    /** The passages moved, or the notes were placed: where every note that could be placed sits now. */
     onMoved(marks: readonly NoteMark[]): void;
 }
 
@@ -51,7 +39,6 @@ function ensureStyle(): void {
     document.head.appendChild(style);
 }
 
-/** The document's text with, for each character, the position it sits at. */
 function flatten(doc: Node): { text: string; positions: number[] } {
     let text = '';
     const positions: number[] = [];
@@ -60,7 +47,7 @@ function flatten(doc: Node): { text: string; positions: number[] } {
             for (let index = 0; index < node.text.length; index++) positions.push(position + index);
             text += node.text;
         } else if (node.isBlock && text && !text.endsWith('\n')) {
-            // Blocks are separated so a quote never spans two of them.
+            // The separator stops a quote from matching across two blocks.
             positions.push(position);
             text += '\n';
         }
@@ -69,10 +56,6 @@ function flatten(doc: Node): { text: string; positions: number[] } {
     return { text, positions };
 }
 
-/**
- * Where a note's words are now: its range when it still holds the quote, else the nearest
- * occurrence of the quote, else nothing. Without a quote the range stands as it is.
- */
 export function anchorNote(doc: Node, input: NoteMarkInput): NoteRange | null {
     const size = doc.content.size;
     const range = input.range && input.range.to <= size ? input.range : null;
@@ -91,7 +74,6 @@ function decorate(doc: Node, marks: readonly NoteMark[], active: string | null):
         .map(mark => Decoration.inline(mark.from, mark.to, { class: mark.id === active ? 'cms-note cms-note-active' : 'cms-note', 'data-note': mark.id })));
 }
 
-/** The notes plugin: notes are set through a transaction's meta; the document's changes move them. */
 export function notesPlugin(options: NotesPluginOptions): Plugin<NotesState> {
     return new Plugin<NotesState>({
         key: notesKey,
@@ -100,7 +82,6 @@ export function notesPlugin(options: NotesPluginOptions): Plugin<NotesState> {
             apply(transaction, value) {
                 const meta = transaction.getMeta(notesKey) as { inputs: readonly NoteMarkInput[]; active: string | null } | undefined;
                 if (meta) {
-                    // A note already placed keeps the place the document's changes carried it to; a new one is put on its words; one no longer listed goes.
                     const placed = new Map(value.marks.map(mark => [mark.id, mark]));
                     const marks = meta.inputs.flatMap(input => {
                         const known = placed.get(input.id);
@@ -132,7 +113,6 @@ export function notesPlugin(options: NotesPluginOptions): Plugin<NotesState> {
     });
 }
 
-/** Place the notes in an editor's document; the plugin answers through `onMoved` with where each one sits. */
 export function setNotes(view: { state: import('@tiptap/pm/state').EditorState; dispatch(tr: import('@tiptap/pm/state').Transaction): void }, inputs: readonly NoteMarkInput[], active: string | null): void {
     view.dispatch(view.state.tr.setMeta(notesKey, { inputs, active }).setMeta('addToHistory', false));
 }

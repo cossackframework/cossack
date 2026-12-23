@@ -1,7 +1,5 @@
-// tests/flash.test.ts
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-// Mock the environment so we can toggle isServer (mirrors i18n.test.ts).
 vi.mock('../src/shared/environment', () => ({
     get isServer() {
         return (globalThis as any).__MOCK_IS_SERVER ?? false;
@@ -26,7 +24,6 @@ function setEnv(server: boolean) {
     (globalThis as any).__MOCK_IS_SERVER = server;
 }
 
-/** Build a fresh per-request store for tests. */
 function makeStore(seed: Record<string, unknown> = {}): FlashStore {
     return { outgoing: {}, incoming: { ...seed } };
 }
@@ -37,14 +34,12 @@ describe('flash — environment gating', () => {
     it('writers are no-ops on the client (no store)', () => {
         setEnv(false);
         setFlashStoreGetter(() => makeStore());
-        // No throw, just silently ignored.
         flash('x', 'y');
         expect(flash('x', 'y')).toBeUndefined();
     });
 
     it('readers return undefined without a store', () => {
         setEnv(true);
-        // No setter wired → requestStore() returns undefined.
         expect(flashed('x')).toBeUndefined();
         expect(old('x')).toBeUndefined();
         expect(hasFlashed('x')).toBe(false);
@@ -64,8 +59,6 @@ describe('flash — writers (outgoing)', () => {
         setFlashStoreGetter(() => store);
         flash('success', 'Saved!');
         expect(store.outgoing.success).toBe('Saved!');
-        // Writers go to `outgoing`, not `incoming`, so flashed() (a reader)
-        // doesn't see it within the same request.
         expect(flashed('success')).toBeUndefined();
     });
 
@@ -171,7 +164,6 @@ describe('flash — old input (namespaced)', () => {
         const store = makeStore();
         setFlashStoreGetter(() => store);
         flashInput({ name: 'Alice', email: 'a@x.com' }, { fields: ['name', 'email'] });
-        // The whole object is under __input, not spread at the top level.
         expect(store.outgoing).toEqual({ __input: { name: 'Alice', email: 'a@x.com' } });
         expect(store.outgoing.name).toBeUndefined();
     });
@@ -183,13 +175,10 @@ describe('flash — old input (namespaced)', () => {
     });
 
     it('old and flashed do not collide on the same key name', () => {
-        // This is the core reason flashInput is namespaced: flashing a message
-        // under "name" and stashing submitted input whose field is also "name"
-        // must not overwrite each other.
         const store = makeStore();
         setFlashStoreGetter(() => store);
-        flash('name', 'This is a message');       // message
-        flashInput({ name: 'Alice' }, { fields: ['name'] });             // submitted input
+        flash('name', 'This is a message');
+        flashInput({ name: 'Alice' }, { fields: ['name'] });
         expect(store.outgoing.name).toBe('This is a message');
         expect((store.outgoing as any).__input.name).toBe('Alice');
     });
@@ -210,10 +199,6 @@ describe('flash — old input (namespaced)', () => {
     it('old handles a plain key and a dot key distinctly', () => {
         setFlashStoreGetter(() => makeStore({ __input: { name: 'Alice', 'a.b': 'literal' } }));
         expect(old('name')).toBe('Alice');
-        // A literal dot key still works via the dot-path resolver only if there
-        // is no nesting; here 'a.b' resolves into { a: { b: 'literal' } } which
-        // doesn't exist, so it returns undefined. This is the documented
-        // tradeoff: dot-paths are the convention, matching validation rules.
         expect(old('a.b')).toBeUndefined();
     });
 
@@ -290,7 +275,6 @@ describe('flash — reset for tests', () => {
         setEnv(true);
         setFlashStoreGetter(() => makeStore());
         __resetFlashForTests();
-        // Now there's no getter → readers no-op.
         expect(flashed('x')).toBeUndefined();
     });
 });

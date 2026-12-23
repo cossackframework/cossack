@@ -1,9 +1,5 @@
 import 'reflect-metadata';
 import { transformWithOxc, parseSync } from 'vite';
-/**
- * Unit tests for vite-security-plugin
- * Tests the code stripping functionality to ensure server-only code is properly removed from client bundles.
- */
 
 import { describe, it, expect, afterEach } from 'vitest';
 import { writeFileSync, rmSync } from 'node:fs';
@@ -129,12 +125,10 @@ describe('ORM and session server-only imports', () => {
     const result = stripClientServerOnlyImports(source, '/src/pages/users/index.ts');
     expect(result).not.toMatch(/\bModel\b/);
     expect(result).toContain('user: Generated<number> | null');
-    // A runtime value referenced next to type-only names still fails.
     expect(() => stripClientServerOnlyImports(`
       import { type Selectable, Model } from '@cossackframework/database';
       export const leaked: Selectable<{}> = Model;
     `, '/src/leak.ts')).toThrow(/server-only import.*\(Model\)/);
-    // The full client transform accepts a page using database types in @State.
     const page = `
       import { Cossack, Page, State, Server } from '@cossackframework/core';
       import type { Generated } from '@cossackframework/database';
@@ -150,7 +144,6 @@ describe('ORM and session server-only imports', () => {
     const transformed = (cossackSecurityPlugin().transform as Function)
       .call({ environment: { name: 'client' } }, page, '/src/pages/users/index.ts');
     expect(transformed.code).not.toMatch(/\bModel\b/);
-    // Enums are runtime code.
     expect(() => stripClientServerOnlyImports(`
       import { Model } from '@cossackframework/database';
       export enum Kind { A = Model.kind }
@@ -290,9 +283,7 @@ describe('server$ compiler macro', () => {
     expect(server).toBeTruthy();
     expect(client).toBe(server);
     expect(windows).toBe(server);
-    // Direct calls agree with the build when given the same root.
     expect(method(transformServerResources(source, '/x/y/src/pages/users/index.ts', undefined, '/x/y'))).toBe(server);
-    // A different project-relative path yields a different name.
     expect(method(runPlugin('/home/ci/build-a', '/home/ci/build-a/src/pages/admin/index.ts', 'ssr'))).not.toBe(server);
   });
 
@@ -391,7 +382,6 @@ describe('vite-security-plugin', () => {
     });
 
     it('should not confuse @On with @OnEvent (word boundary)', () => {
-      // The regex must match @On but should also still match @OnEvent via the alternation
       expect(isClientSafeMethod(['@OnEvent("foo")'], 'myMethod', BUILTIN_METHODS)).toBe(true);
       expect(isClientSafeMethod(['@On("foo")'], 'myMethod', BUILTIN_METHODS)).toBe(true);
     });
@@ -691,11 +681,6 @@ export class TestPage extends Cossack {
     });
 
     it('preserves undecorated arrow-function class fields (common event-handler pattern)', () => {
-      // Arrow-function class fields are commonly used as event handlers
-      // (e.g. @click=${this.handler}) and the transitive-preservation pass
-      // can't see bare template references, so undecorated arrow fields are
-      // preserved by default to avoid breaking apps. Only @Server arrow
-      // fields are stripped (see the member-kind suite below).
       const code = `
 @Page()
 export class TestPage extends Cossack {
@@ -721,8 +706,6 @@ export class TestPage extends Cossack {
 }`;
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      // @Server arrow field is stubbed with a rest-param signature (class
-      // field initializers forbid `arguments`).
       expect(result).toContain('dbQuery = async (...args) =>');
       expect(result).not.toContain('SECRET_SHOULD_BE_STRIPPED');
       expect(result).toContain("__cossack_proxies?.get('dbQuery')");
@@ -791,7 +774,6 @@ export class TestPage extends Cossack {
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
       expect(result).toContain('render() {');
-      // Should preserve the template literal content
       expect(result).toContain('<div>');
       expect(result).toContain('${this.nestedCall()}');
     });
@@ -840,7 +822,6 @@ export class TestPage extends Cossack {
 }`;
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      // Constructor should be preserved
       expect(result).toContain('constructor() {');
       expect(result).toMatch(/super\(/);
       expect(result).toContain("this.value = 'init'");
@@ -858,7 +839,6 @@ export class TestPage extends Cossack {
 }`;
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      // @Shared should take precedence (appears later in decorator order)
       expect(result).toContain('conflictingMethod() {');
       expect(result).toContain("return 'conflict'");
     });
@@ -894,17 +874,13 @@ export class TestPage extends Cossack {
 }`;
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      // @Server method should be registered for RPC proxying
       expect(result).toContain('__registerServerOnlyMethods()');
       expect(result).toContain('["loadData"]');
       expect(result).toContain("channel: 'global'");
-      // Undecorated init must NOT be registered — its stub should throw, not RPC.
       expect(result).not.toContain('init"');
     });
 
     it('should NOT inject metadata registration when no @Server methods exist', () => {
-      // A class with only undecorated helpers (no @Server) should not get a
-      // __registerServerOnlyMethods constructor — those helpers fail loudly.
       const code = `
 @Page()
 export class TestPage extends Cossack {
@@ -1001,7 +977,6 @@ export class CounterPage extends Cossack {
     }
 }`;
 
-      // The browser build refuses the reference: the stripped helper would throw if called.
       expect(() => transformCossackClass(
         code,
         'counter.ts',
@@ -1127,17 +1102,14 @@ export class CounterHttp extends Cossack {
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
 
-      // init should be stubbed (no decorator = server-only)
       expect(result).toContain('init() {');
       expect(result).toContain("__cossack_proxies?.get('init')");
       expect(result).not.toContain('this.count = 0');
 
-      // increment and decrement should be stubbed
       expect(result).toContain('increment() {');
       expect(result).toContain("__cossack_proxies?.get('increment')");
       expect(result).not.toContain('this.count++');
 
-      // head and render should be preserved
       expect(result).toContain('head() {');
       expect(result).toContain('return { title:');
       expect(result).toContain('render() {');
@@ -1145,10 +1117,6 @@ export class CounterHttp extends Cossack {
     });
 
     it('stubs get()/init() on a pure API route (no @Server required)', () => {
-      // Mirrors src/pages/api/class-based.ts: a class with no render() and an
-      // undecorated get(). get() must be stripped (server-only) — but because
-      // bootstrap() no longer invokes get()/init() on the client, no RPC proxy
-      // is needed and the user does not have to decorate it with @Server().
       const code = `
 import { Cossack, Page } from '@cossackframework/core';
 
@@ -1166,7 +1134,6 @@ export class ClassBasedApi extends Cossack {
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
 
-      // get()/post() should be stubbed (no client-safe decorator)
       expect(result).toContain('get() {');
       expect(result).toContain("__cossack_proxies?.get('get')");
       expect(result).not.toContain("Hello from class!");
@@ -1224,19 +1191,15 @@ export class OptimisticCounter extends Cossack {
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
 
-      // @Computed getter should be preserved
       expect(result).toContain('get displayCount()');
       expect(result).toContain('return (this.loading[\'increment\'] > 0)');
 
-      // @Optimistic method should be preserved
       expect(result).toContain('applyOptimisticIncrement() {');
       expect(result).toContain('this.optimisticCount++');
 
-      // @Client arrow function property should be preserved
       expect(result).toContain('toggleDetails = () => {');
       expect(result).toContain('this.showDetails = !this.showDetails');
 
-      // @Server method should be stubbed
       expect(result).toContain('increment() {');
       expect(result).toContain("__cossack_proxies?.get('increment')");
       expect(result).not.toContain('await new Promise');
@@ -1269,17 +1232,13 @@ export default class LifecycleDemo extends Cossack {
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
 
-      // init is called from @Client reload(), so it is transitively preserved
-      // (full body kept) — not stubbed.
       expect(result).toContain('init() {');
       expect(result).toContain('setTimeout');
       expect(result).not.toContain("__cossack_proxies?.get('init')");
 
-      // reload should be preserved
       expect(result).toContain('reload() {');
       expect(result).toContain('await this.init()');
 
-      // render should be preserved
       expect(result).toContain('render() {');
       expect(result).toContain('html`');
     });
@@ -1303,7 +1262,6 @@ export class TestPage extends Cossack {
 }`;
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      // setupReveal body must be preserved (no stub, no proxy lookup)
       expect(result).toContain('setupReveal() {');
       expect(result).toContain('new IntersectionObserver');
       expect(result).not.toContain("__cossack_proxies?.get('setupReveal')");
@@ -1355,16 +1313,12 @@ export class TestPage extends Cossack {
 }`;
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      // helper is preserved
       expect(result).toContain("return 'kept'");
-      // @Server method is stubbed and secret is stripped
       expect(result).toContain("__cossack_proxies?.get('fetchData')");
       expect(result).not.toContain('SECRET');
     });
 
     it('does NOT register a stripped undecorated helper in cossack:server-methods metadata', () => {
-      // An undecorated, unreachable helper is stubbed, but it must not be
-      // registered as an RPC method — so its stub throws loudly.
       const code = `
 @Page()
 export class TestPage extends Cossack {
@@ -1378,9 +1332,7 @@ export class TestPage extends Cossack {
 }`;
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      // No metadata injection at all (no @Server methods).
       expect(result).not.toContain('__registerServerOnlyMethods');
-      // The helper is stubbed.
       expect(result).toContain("__cossack_proxies?.get('unreachableHelper')");
     });
 
@@ -1418,7 +1370,6 @@ export class TestPage extends Cossack {
 }`;
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      // The dev stub must contain a throw with guidance text.
       expect(result).toContain('throw new Error');
       expect(result).toContain('stripped from the client bundle');
     });
@@ -1557,9 +1508,7 @@ export class P extends Cossack {
 }`;
 
     const result = stripSsgGenerateStaticParams(code);
-    // Decorator value was stripped...
     expect(result).toContain('generateStaticParams: async () => []');
-    // ...but the template-literal copy is preserved verbatim.
     expect(result).toContain('generateStaticParams: async () => { return SECRET; }');
   });
 
@@ -1617,31 +1566,21 @@ export class UserProfile extends Cossack {
 
     const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
 
-    // generateStaticParams body stripped
     expect(result).toContain('generateStaticParams: async () => []');
     expect(result).not.toContain('SECRET_DB_KEY');
     expect(result).not.toContain('sql.select');
-    // Other decorator options preserved
     expect(result).toContain('enabled: true');
     expect(result).toContain("transport: 'http'");
-    // Class-body stripping still works (init stubbed)
     expect(result).toContain("__cossack_proxies?.get('init')");
     expect(result).not.toContain('SHOULD_BE_STRIPPED');
-    // render preserved
     expect(result).toContain('render() {');
     expect(result).toContain('User Profile');
   });
 
   describe('constructor metadata injection (no duplicate constructor)', () => {
 
-    /**
-     * Count top-level `constructor(` occurrences in the transformed class body.
-     * A class with a duplicate constructor is a syntax error, so this must
-     * always be exactly 1 (or 0) when @Server methods are present.
-     */
     function countTopLevelConstructors(result: string): number {
       const classBodyStart = result.indexOf('{', result.indexOf('class'));
-      // Match `constructor` at brace depth 0 of the class body, followed by (.
       let depth = 0;
       let count = 0;
       for (let i = classBodyStart; i < result.length; i++) {
@@ -1675,9 +1614,7 @@ export class TestPage extends Cossack {
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
       const count = countTopLevelConstructors(result);
       expect(count).toBe(1);
-      // The existing constructor body must be preserved.
       expect(result).toContain("console.log('custom ctor')");
-      // The registration call must be injected (once).
       const regCount = (result.match(/new\.target as any\)\.__registerServerOnlyMethods\?\.\(\)/g) || []).length;
       expect(regCount).toBe(1);
     });
@@ -1694,7 +1631,6 @@ export class TestPage extends Cossack {
   render() { return html\`<p>hi</p>\`; }
 }`;
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      // Exactly one constructor injected.
       expect(countTopLevelConstructors(result)).toBe(1);
       expect(result).toMatch(/super\(/);
       expect(result).toContain('__registerServerOnlyMethods');
@@ -1711,7 +1647,6 @@ export class CounterService {
 }`;
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
       expect(countTopLevelConstructors(result)).toBe(1);
-      // No super() since the class does not extend anything.
       expect(result).not.toMatch(/super\s*\(/);
     });
 
@@ -1729,11 +1664,9 @@ export class TestPage extends Cossack {
 }`;
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
       expect(countTopLevelConstructors(result)).toBe(1);
-      // The __registerServerOnlyMethods call must run inside the constructor.
-      expect(result).toContain('doThing'); // method name listed in registration
+      expect(result).toContain('doThing');
       const regCount = (result.match(/new\.target as any\)\.__registerServerOnlyMethods\?\.\(\)/g) || []).length;
       expect(regCount).toBe(1);
-      // Constructor params preserved.
       expect(result).toContain('public foo: string');
     });
 
@@ -1755,8 +1688,6 @@ export class TestPage extends Cossack {
   describe('regex literals in method bodies (no brace corruption)', () => {
 
     it('strips a server method whose body contains a regex with a closing brace', () => {
-      // The `}` inside /}/ previously decremented the method's brace depth,
-      // truncating the body and leaking the rest (incl. the secret + a later method).
       const code = `
 @Page()
 export class TestPage extends Cossack {
@@ -1769,12 +1700,9 @@ export class TestPage extends Cossack {
   render() { return html\`<p>hi</p>\`; }
 }`;
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      // The secret in the server-only (undecorated) method must be stripped.
       expect(result).not.toContain('LEAK_ME');
-      // The render() method (after the regex-containing method) must still be intact.
       expect(result).toContain('render() {');
       expect(result).toContain('<p>hi</p>');
-      // And validate must have been stubbed (proxied).
       expect(result).toContain("__cossack_proxies?.get('validate')");
     });
 
@@ -1795,15 +1723,12 @@ export class TestPage extends Cossack {
 }`;
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
       expect(result).not.toContain('SHOULD_NOT_LEAK');
-      // The @Client method after must be preserved (proves the boundary wasn't corrupted).
       expect(result).toContain('handle() {');
       expect(result).toContain('this.x++');
       expect(result).toContain('render() {');
     });
 
     it('does not treat a division operator as a regex (preserves client methods)', () => {
-      // Ensure the regex/division heuristic doesn\'t misfire on plain division
-      // inside a preserved (@Client) method.
       const code = `
 @Page()
 export class TestPage extends Cossack {
@@ -1883,11 +1808,9 @@ export class TestPage extends Cossack {
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
       expect(result).not.toContain('DB_KEY');
       expect(result).not.toContain('sql.query');
-      // Async arrow stub uses rest params (class fields forbid `arguments`).
       expect(result).toContain('dbQuery = async (...args) =>');
       expect(result).toContain("__cossack_proxies?.get('dbQuery')");
       expect(result).toContain('proxy.apply(this, args)');
-      // Following render() intact (boundary not corrupted).
       expect(result).toContain('render() {');
     });
 
@@ -1931,7 +1854,6 @@ export class TestPage extends Cossack {
   render() { return html\`<p>cmp</p>\`; }
 }`;
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      // render() after the computed-name method must remain intact (no corruption).
       expect(result).toContain('render() {');
       expect(result).toContain('<p>cmp</p>');
     });
@@ -1954,15 +1876,10 @@ export class TestPage extends Cossack {
   });
 });
 
-// Cases that the previous regex/brace scanner mishandled; the AST-driven
-// rewrite fixes them. These guard against regressions if the discovery logic
-// ever moves back to text scanning.
 describe('vite-security-plugin — AST-driven bug fixes', () => {
 
 
   it('stubs a single-statement @Server method body', () => {
-    // Previously: a one-line body like `{ this.count++; }` was not detected
-    // by the brace scanner, so `increment` was neither stubbed nor registered.
     const code = `
 @Page()
 export class Counter extends Cossack {
@@ -1975,9 +1892,6 @@ export class Counter extends Cossack {
   });
 
   it('stubs a @Server method declared after a @State field', () => {
-    // Previously: a `@State() field = value;` before a `@Server` method broke
-    // the brace scanner, so the method was not stubbed. The AST is immune to
-    // field/method ordering.
     const code = `
 @Page()
 export class Counter extends Cossack {
@@ -2029,8 +1943,6 @@ export class Page extends Cossack {
   });
 
   it('does not treat a server-call comment as a real call edge', () => {
-    // A `// this.serverOnly()` comment must NOT pull serverOnly into the
-    // preserved set. The AST ignores comment text entirely.
     const code = `
 @Page()
 export class Page extends Cossack {
@@ -2043,19 +1955,12 @@ export class Page extends Cossack {
   render() { return html\`<p>x</p>\`; }
 }`;
     const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-    // serverOnly was not preserved (the comment is not a call), so it's stubbed
-    // and its secret does not leak.
     expect(result).not.toContain('COMMENT_SECRET');
     expect(result).toContain("__cossack_proxies?.get('serverOnly')");
     expect(result).toContain("'kept'");
   });
 
   it('registers @Server methods for RPC even when the class declares a constructor', () => {
-    // Regression: the metadata-injection pass must append BOTH the registration
-    // CALL into the existing constructor AND the static
-    // __registerServerOnlyMethods() definition. Previously the static method was
-    // skipped when a constructor existed, so @Server methods were never
-    // registered for RPC proxying and the client stub 403'd.
     const code = `
 @Page()
 export class Page extends Cossack {
@@ -2065,20 +1970,13 @@ export class Page extends Cossack {
   render() { return html\`<p>x</p>\`; }
 }`;
     const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-    // The registration CALL is in the constructor...
     expect(result).toMatch(/__registerServerOnlyMethods\?\.\(\)/);
-    // ...AND the static method definition is present (this is the regression).
     expect(result).toMatch(/static\s+__registerServerOnlyMethods\(\)/);
-    // Exactly one constructor (no duplicate).
     expect((result.match(/constructor\s*\(/g) || []).length).toBe(1);
     expect(result).not.toContain('SAVE_KEY');
   });
 
   it('walks function-valued class fields when computing transitive preservation', () => {
-    // Regression: a preserved function field (e.g. a @Client handler) that
-    // calls a helper must pull that helper into the preserved set. Previously
-    // only MethodDefinition bodies were walked, so the helper was stubbed and
-    // its secret leaked.
     const code = `
 @Page()
 export class Page extends Cossack {
@@ -2088,7 +1986,6 @@ export class Page extends Cossack {
   render() { return html\`<p>x</p>\`; }
 }`;
     const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-    // helper() was reached from the preserved field, so it survives.
     expect(result).toContain('FIELD_HELPER_SECRET');
     expect(result).not.toContain("__cossack_proxies?.get('helper')");
   });
@@ -2149,18 +2046,8 @@ export class Page extends Cossack {
 
 });
 
-// ---------------------------------------------------------------------------
-// Server-only module detection & stubbing
-// ---------------------------------------------------------------------------
-// Regression for the `node:async_hooks` leak: a user service module that does
-// `import { sql } from '@cossackframework/database'` pulls ALS into the client
-// bundle. The security plugin must auto-detect such modules and stub their
-// named exports on the client (same pattern as src/auth.ts).
 describe('server-only module detection', () => {
-  // Unique counter so every temp file path is distinct across tests (avoids any
-  // cross-test contamination from same-named files).
   let seq = 0;
-  /** Write a temp .ts file and return its path. Cleaned up via afterEach. */
   function tempFile(name: string, contents: string): string {
     const path = join(tmpdir(), `cossack-sec-${seq++}-${name}`);
     writeFileSync(path, contents, 'utf-8');
@@ -2173,7 +2060,6 @@ describe('server-only module detection', () => {
     return p;
   };
 
-  // Best-effort cleanup of temp files created across tests.
   afterEach(() => {
     for (const p of createdPaths.splice(0)) {
       try { rmSync(p, { force: true }); } catch { /* ignore */ }
@@ -2203,11 +2089,6 @@ describe('server-only module detection', () => {
     });
 
     it('does NOT flag a module importing only from @cossackframework/auth (guard must run on client)', () => {
-      // The auth package is pure TypeScript (hono type imports only, no Node
-      // built-ins). createAuthorizer / `guard` must run on the client so
-      // `@Page({ middlewares: [guard.requireRole('admin')] })` can evaluate at
-      // module load. (A file that uses the server-only createAuth + sql is caught
-      // by the @cossackframework/database rule or the src/auth.ts special-case.)
       const p = track(tempFile('rbac.ts', `import { createAuthorizer } from '@cossackframework/auth';\nexport const guard = createAuthorizer({ hasRole: () => true });\n`));
       expect(isServerOnlyModule(p)).toBe(false);
     });
@@ -2218,7 +2099,6 @@ describe('server-only module detection', () => {
     });
 
     it('does NOT flag a type-only import from @cossackframework/database', () => {
-      // `import type` erases at compile time and never pulls runtime code.
       const p = track(tempFile('model.ts', `import type { BaseEntity } from '@cossackframework/database';\nexport interface User { id: BaseEntity<string>; }\n`));
       expect(isServerOnlyModule(p)).toBe(false);
     });
@@ -2236,7 +2116,6 @@ describe('server-only module detection', () => {
       expect(stub).toContain('// [cossack-security] services/users is server-only');
       expect(stub).toContain("export const listUsers = stub('listUsers');");
       expect(stub).toContain("export const deleteUser = stub('deleteUser');");
-      // The throwing error references the module label.
       expect(stub).toContain("'services/users.' + name + ' is server-only");
     });
 
@@ -2244,7 +2123,6 @@ describe('server-only module detection', () => {
       const p = track(tempFile('types.ts', `import { sql } from '@cossackframework/database';\nexport const listUsers = () => [];\nexport type User = { id: string };\n`));
       const stub = generateServerOnlyStub(p, 'svc');
       expect(stub).toContain("export const listUsers = stub('listUsers');");
-      // `export type User` must NOT produce a runtime stub binding.
       expect(stub).not.toContain("export const User");
     });
 
@@ -2731,13 +2609,11 @@ describe('server-only application folders in the browser build', () => {
     expect(stub).not.toContain('@cossackframework/auth');
     expect(stub).not.toContain('server/db');
     const module = await evaluate(stub);
-    // A page decorator builds its guards at load: that works and does nothing.
     expect(typeof module.guard.requireRole('admin')).toBe('function');
     expect(module.requireUser).toBeTruthy();
     expect(module.default).toBeTruthy();
     expect(module.guard.then).toBeUndefined();
     expect(await load('client', 'src/plugins/shop/middlewares.ts')).toContain('export const shopOnly');
-    // The server loads the real module.
     expect(await load('ssr', 'src/middlewares/auth.ts')).toBeUndefined();
   });
 

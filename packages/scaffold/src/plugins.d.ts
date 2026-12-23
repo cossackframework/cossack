@@ -9,14 +9,10 @@ export interface PluginManifest {
   schemaVersion: 1;
   name: string;
   version: string;
-  /** Source directory inside the package. Default `plugin`. */
   source?: string;
   description?: string;
-  /** Package name to version range, checked against installed versions. */
   compatibility?: Record<string, string>;
-  /** Runtime packages the rendered source imports, added to the application. */
   dependencies?: Record<string, string>;
-  /** Host-specific fields, such as CMS permissions, hooks and resources. */
   [field: string]: unknown;
 }
 
@@ -50,15 +46,13 @@ export interface PluginChangeSet {
 export interface PluginRenderOptions {
   force?: boolean;
   dryRun?: boolean;
-  /** Install an npm spec; default runs `pnpm add --save-dev --ignore-scripts`. False requires it installed. */
+  /** Defaults to `pnpm add --save-dev --ignore-scripts`. With `false` the package must be installed. */
   install?: false | ((spec: string, projectDir: string) => Promise<void>);
-  /** Installed versions checked against `compatibility`, such as `{ '@cossackframework/framework': '0.9.0' }`. */
   versions?: Record<string, string>;
-  /** Upgrade only: render from this source instead of the recorded one. */
   source?: string;
-  /** Accept a plugin asking for unrestricted access; without it, rendering fails with COSSACK_PLUGIN_UNRESTRICTED. */
+  /** Without this, a plugin with unrestricted access is refused. */
   allowUnrestricted?: boolean;
-  /** Keep the plugin in the application where it could run isolated: renders `isolation: false`. Upgrades keep the choice. */
+  /** Runs the plugin in the application and not in its own Worker. */
   inApp?: boolean;
 }
 
@@ -68,9 +62,7 @@ export interface PluginRenderResult {
   package: string;
   version: string;
   from: string | null;
-  /** The plugin asks for unrestricted access. */
   unrestricted?: boolean;
-  /** Rendered with `inApp`. */
   inApp?: boolean;
   changes: PluginChangeSet;
   dependencies: { name: string; from: null; to: string }[];
@@ -85,7 +77,6 @@ export declare class PluginError extends Error {
 export declare function unrestrictedWarning(name: string): string;
 export declare function validatePluginManifest(manifest: unknown, packageJson?: { version?: string }): string[];
 export declare function readPluginDirectory(directory: string): Promise<PluginPackage>;
-/** How to start pnpm with `args` on this platform; Windows needs pnpm's own entry or the shell. */
 export declare function pnpmInvocation(args: readonly string[], options?: { platform?: string; env?: Record<string, string | undefined>; execPath?: string }): { command: string; args: string[]; shell: boolean };
 export declare function readPluginTarball(file: string): Promise<PluginPackage>;
 export declare function renderPlugin(plugin: PluginPackage): Map<string, { content: Buffer; capability: string }>;

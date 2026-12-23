@@ -1,8 +1,3 @@
-// Notes in a generated CMS application on Node: two signed-in users open one entry; one leaves
-// a note on a selected passage, the other sees the underline and the thread at once and replies
-// with a mention; the first's dashboard lists the thread; resolving and reopening travel; typing
-// before the passage keeps the note on its words, as does a save and a reload; the content API
-// reads and writes notes with the same rules; and the Writing setting holds publishing.
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -30,7 +25,6 @@ async function nodeApp() {
   return { root, server, routeIds, close: async () => { await server.close(); await database.stop(); } };
 }
 
-/** A browser page signed in as a client, on the entry's editor, with its page errors collected. */
 async function open(browser, origin, client, url, errors) {
   const context = await browser.newContext();
   await context.addCookies([...client.jar].map(([name, value]) => ({ name, value, url: origin })));
@@ -41,7 +35,6 @@ async function open(browser, origin, client, url, errors) {
   return page;
 }
 
-/** A JSON write to the API as a signed-in session: same-origin, as the browser would send it. */
 const json = (client, origin, method, pathname, body) => client.request(pathname, {
   method, headers: { 'content-type': 'application/json', origin, 'sec-fetch-site': 'same-origin' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });
@@ -65,7 +58,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       const id = created.id;
       const url = `${origin}/dashboard/content/posts/${id}`;
       const notesApi = `/api/cms/content/posts/${id}/notes`;
-      // A webhook for the notes of every collection; its deliveries are queued as notes are left and resolved.
       const hooked = await ada.action(WEBHOOKS, 'save', [{ id: '', name: 'Notes hook', url: `${origin}/hooks/notes`, events: ['note.created', 'note.resolved'], collections: [], active: true }]);
       expect(hooked.error ?? '').toBe('');
       const hookId = hooked.selected;
@@ -80,7 +72,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       await browserExpect(adaText).toHaveText('Hello world', { timeout: 20_000 });
       await browserExpect(eveText).toHaveText('Hello world', { timeout: 20_000 });
 
-      // Ada selects "Hello" and leaves a note on it: the rail opens with the quote, and the words are underlined for both.
       await adaText.click();
       await adaPage.keyboard.press('Home');
       for (let step = 0; step < 5; step++) await adaPage.keyboard.press('Shift+ArrowRight');
@@ -93,7 +84,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       await browserExpect(evePage.locator('[data-block-tree-item="rt"] .cms-note')).toHaveText('Hello', { timeout: 10_000 });
       await browserExpect(evePage.locator('[data-notes-toggle]')).toHaveAttribute('data-notes-toggle', '1');
 
-      // Eve opens the rail from the header, reads the note and replies, mentioning Ada from the picker.
       await evePage.locator('[data-notes-toggle]').click();
       await browserExpect(evePage.locator('[data-notes-rail] [data-note-thread]')).toContainText('Needs a source.');
       await browserExpect(evePage.locator('[data-notes-rail] [data-note-thread]')).toContainText('“Hello”');
@@ -105,7 +95,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       await evePage.locator('[data-note-composer] button[type="submit"]').click();
       await browserExpect(adaPage.locator('[data-notes-rail] [data-note-thread] [data-note]')).toHaveCount(2, { timeout: 10_000 });
       await browserExpect(adaPage.locator('[data-notes-rail] [data-mention]')).toHaveText('@Ada');
-      // A subscriber who can read the entry gets no editor: neither its notes nor the people list, nor its server methods.
       await ada.action('dashboard/users/new/index.ts', 'create', ['Sam', 'sam@example.com', 'sam password 1', ['subscriber']]);
       const sam = browserless(origin, app.routeIds, diagnostics);
       await sam.action('auth/login/index.ts', 'login', [{ email: 'sam@example.com', password: 'sam password 1' }]);
@@ -119,23 +108,18 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       expect(exported.error).toMatch(/cannot edit/);
       expect(exported.json ?? '').toBe('');
       await expect(sam.action(EDITOR, 'reloadRestricted', [], { params: { collection: 'posts', id }, state: { route: 'posts', id } })).rejects.toThrow(/cannot edit/);
-      // Ada changes her own words from the pen icon on her note; Eve reads the new text.
       await adaPage.locator('[data-notes-rail] [data-note] [aria-label="Edit"]').first().click();
       await adaPage.locator('[data-notes-rail] textarea[id^="entry-notes-edit-"]').fill('Needs a source, please.');
       await adaPage.locator('[data-notes-rail] [data-note] form button[type="submit"]').click();
       await browserExpect(evePage.locator('[data-notes-rail] [data-note-thread]')).toContainText('Needs a source, please.', { timeout: 10_000 });
-      // Eve is an editor, not an administrator: Ada's note has no remove button for her, her own reply has one.
       await browserExpect(evePage.locator('[data-notes-rail] [data-note] [aria-label="Remove thread"]')).toHaveCount(0);
       await browserExpect(evePage.locator('[data-notes-rail] [data-note] [aria-label="Remove"]')).toHaveCount(1);
-      // Ada's dashboard lists the thread for her, with the words it quotes.
       const home = await ada.page('/dashboard');
       expect(home).toContain('Notes for you');
       expect(home).toContain('“Hello”');
 
-      // Eve resolves: the underline and the count go for Ada; reopening brings them back.
       await evePage.locator('[data-note-thread] button:has-text("Resolve")').click();
       await browserExpect(adaPage.locator('[data-notes-toggle]')).toHaveAttribute('data-notes-toggle', '0', { timeout: 10_000 });
-      // The webhook has a delivery queued for the note and one for the reply, and one for the resolution.
       await browserExpect.poll(async () => (await ada.action(WEBHOOKS, 'load', [hookId])).deliveries.map(delivery => delivery.event).sort(), { timeout: 10_000 })
         .toEqual(['note.created', 'note.created', 'note.resolved']);
       await browserExpect(adaPage.locator('[data-block-tree-item="rt"] .cms-note')).toHaveCount(0);
@@ -143,7 +127,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       await evePage.locator('[data-note-thread][data-status="resolved"] button:has-text("Reopen")').click();
       await browserExpect(adaPage.locator('[data-block-tree-item="rt"] .cms-note')).toHaveText('Hello', { timeout: 10_000 });
 
-      // Ada types before the passage: the note stays on its words for both; a save writes the new place back; a reload finds it.
       await adaText.click();
       await adaPage.keyboard.press('Home');
       await adaPage.keyboard.type('Yes, ');
@@ -158,7 +141,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       await adaPage.waitForFunction(() => window.__cossackReady === true);
       await browserExpect(adaPage.locator('[data-block-tree-item="rt"] .cms-note')).toHaveText('Hello', { timeout: 20_000 });
 
-      // The API: Ada notes the title, Eve may not change Ada's words or remove them, Ada resolves and removes.
       const posted = await json(ada, origin, 'POST', notesApi, { target: 'field:title', body: 'Shorter title?' });
       const postedText = await posted.text();
       expect(posted.status, postedText).toBe(201);
@@ -177,7 +159,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       expect((await json(ada, origin, 'DELETE', `/api/cms/notes/${titleNote.id}`)).status).toBe(204);
       expect((await (await ada.request(notesApi)).json()).threads).toHaveLength(1);
 
-      // With the Writing setting on, the open thread holds publishing until it is resolved.
       await ada.action(SETTINGS, 'saveAll', [{ document: { writing: { requireResolvedNotes: true } }, languages: null, permalinks: null, groups: {} }]);
       const entry = (await (await ada.request(`/api/cms/content/posts/${id}`)).json()).item;
       const held = await ada.action(EDITOR, 'save', [{ ...values, title: entry.title, content: entry.content, status: 'published' }, 'publish', entry.rev], { params: { collection: 'posts', id }, state: { route: 'posts', id } });
@@ -188,7 +169,6 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       expect(published.error ?? '').toBe('');
       expect(published.savedStatus).toBe('published');
 
-      // Live Edit on the published page: the bar's Notes opens the same threads, and a reply written there goes through the API.
       const live = (await (await ada.request(`/api/cms/content/posts/${id}`)).json()).item.url;
       expect(live, 'the published entry has a URL').toMatch(/\S/);
       const sitePage = await open(browser, origin, ada, `${/^https?:/.test(live) ? live : origin + live}?edit`, errors);

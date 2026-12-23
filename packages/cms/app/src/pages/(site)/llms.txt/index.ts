@@ -5,7 +5,6 @@ import { siteOrigin } from '#app/cms/seo';
 import { trackCrawler } from '#app/cms/traffic';
 import { cacheHeaders } from '#app/cms/cache';
 
-/** `/llms.txt`: the site for AI assistants, as Settings → SEO allows. Off with the site hidden from search engines. */
 @Page({ transport: 'http' })
 export default class LlmsTxt extends Cossack {
     async get() {

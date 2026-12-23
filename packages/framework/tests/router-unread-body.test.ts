@@ -3,12 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Cossack, Page, Server } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
-/**
- * On Workers, a response sent while the request body is still unread leaves
- * the client writing after the response and breaks the next request on the
- * same connection. Whatever the pipeline leaves unread must be read to the end
- * before the response is returned.
- */
+/** On Workers, an unread request body breaks the next request on the connection. */
 const { registry } = vi.hoisted(() => ({ registry: { pages: {} as Record<string, unknown>, layouts: {}, loadings: {} } }));
 vi.mock('virtual:cossack-pages', () => ({ default: registry }));
 vi.mock('virtual:cossack-middlewares', () => ({ default: [] }));

@@ -12,11 +12,6 @@ const TYPES: Record<RedirectStatus, string> = { 301: '301 Moved permanently', 30
 interface Form { id: string; source: string; target: string; status: RedirectStatus; note: string }
 const EMPTY: Form = { id: '', source: '', target: '', status: 301, note: '' };
 
-/**
- * Redirects for addresses without content. The CMS adds 301s itself when a published entry's
- * address changes; add your own for moved or retired pages. A source ending in `/*` matches
- * everything below it, and a target ending in `/*` keeps the rest of the path.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageRedirects)] })
 export default class RedirectsPage extends Cossack {
     @State() items: Redirect[] = [];
@@ -26,7 +21,6 @@ export default class RedirectsPage extends Cossack {
     @State() kind: '' | 'auto' | 'manual' = '';
     @State() form: Form = { ...EMPTY };
     @State() error = '';
-    /** What the last save did. */
     @State() message = '';
     @State() pendingDelete: Redirect | null = null;
 
@@ -40,7 +34,6 @@ export default class RedirectsPage extends Cossack {
         this.kind = kind === 'auto' || kind === 'manual' ? kind : '';
         const page = Number(this.c.req.query('page'));
         this.page = Number.isSafeInteger(page) && page > 0 ? page : 1;
-        // Tools → Health links a missing path here to redirect it.
         const source = (this.c.req.query('source') ?? '').slice(0, 500);
         if (source.startsWith('/')) this.form = { ...EMPTY, source };
         await this.load();

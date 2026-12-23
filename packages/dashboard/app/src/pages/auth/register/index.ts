@@ -27,14 +27,10 @@ export default class RegisterPage extends Cossack {
     form: RegisterForm = { name: '', email: '', password: '' };
 
     @State() error = '';
-    /** The confirmation email went out; no session yet. */
     @State() sent = false;
-    /** The account waits for an administrator's approval; no session yet. */
     @State() pending = false;
     @State() closed = false;
-    /** The Turnstile site key while the bot check is on. */
     @State() botKey: string | null = null;
-    /** Where to go once the account is made: the `redirect` query. Checked again on use. */
     @State() returnTo = '';
 
     async init() {
@@ -56,7 +52,6 @@ export default class RegisterPage extends Cossack {
         }
     }
 
-    /** A field marked wrong is checked again as it is edited, so its message goes once the value is fixed. A submit checks every field. */
     @Client()
     async recheck(field: 'email' | 'password', value: string) {
         this.form[field] = value;
@@ -76,7 +71,6 @@ export default class RegisterPage extends Cossack {
             headers.forEach((value, key) => this.c.header(key, value));
             this.redirect(returnPath(this.returnTo) ?? config('auth.redirectAfterLogin'));
         } catch (error) {
-            // Only known, safe messages reach the page; anything else stays generic.
             this.error = isClientVisibleError(error) && REGISTRATION_MESSAGES.has(error.message)
                 ? error.message
                 : 'Could not create the account. Try again or sign in.';

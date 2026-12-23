@@ -59,7 +59,6 @@ describe.skipIf(!live)('editorial access', () => {
         app.get('/', async c => { await entryUpdate(c, 'posts', record.id, { status: 'scheduled', publishedAt: clock + 60_000 }, 1); return c.text('scheduled'); });
         app.onError((error, c) => c.text((error as Error).message, 422));
         expect((await app.request('/')).status).toBe(422);
-        // Any writer, not only the editor and the API: a plugin or automation writing as the system.
         await expect(cms.resource('cms/posts').update(record.id, { status: 'published' }, { principal: system, expectedRevision: 1 })).rejects.toMatchObject({ fields: { status: 'Open notes hold publishing.' } });
         clock += 61_000; await cms.runSchedule();
         expect(await cms.resource('cms/posts').get(record.id, { principal: system })).toMatchObject({ status: 'draft' });
@@ -77,7 +76,6 @@ describe.skipIf(!live)('editorial access', () => {
     it('opens the Live Edit media chooser only to the entry\'s editor, or to an appearance manager without an entry', async () => {
         const reader = userPrincipal('reader', ['subscriber'], []);
         const designer = userPrincipal('designer', ['designer'], ['cms:appearance']);
-        // A draft the client forged without a collection is not a pass to the library.
         expect(await draftMedia(cms, { collection: '', id: '' }, '', reader)).toBeNull();
         expect(await draftMedia(cms, { collection: '', id: '' }, '', designer)).toEqual([]);
         expect(await draftMedia(cms, { collection: 'posts', id: 'member' }, '', reader)).toBeNull();
@@ -117,13 +115,11 @@ describe.skipIf(!live)('editorial access', () => {
             expect((await app.request('/app.articles/one/join/peer_alice')).status).toBe(200);
             principal = editor;
             expect((await app.request('/app.articles/one/join/peer_editor')).status).toBe(200);
-            // The editor learned Alice's peer ID from her presence; changes in her name are refused.
             told.length = 0;
             expect(await (await app.request('/app.articles/one/set/peer_alice?title=Forged')).json()).toEqual({ applied: false });
             await app.request('/app.articles/one/leave/peer_alice');
             expect(told).toEqual([]);
             expect(await (await app.request('/app.articles/one/peers')).json()).toEqual(expect.arrayContaining(['peer_alice', 'peer_editor']));
-            // Joining under her ID is refused too; their own peer works.
             expect((await app.request('/app.articles/one/join/peer_alice')).status).toBe(500);
             expect(await (await app.request('/app.articles/one/set/peer_editor?title=Own')).json()).toEqual({ applied: true });
             principal = alice;
@@ -144,7 +140,6 @@ describe.skipIf(!live)('editorial access', () => {
             expect(await (await app.request('/app.articles/one/join/peer_victim')).json()).toBe(true);
             principal = editor;
             for (let i = 0; i < 10_000; i++) await app.request(`/app.articles/one/presence/flood_${String(i).padStart(5, '0')}`);
-            // Past a user's share, fresh IDs are refused, and the live peer keeps its ID.
             expect(await (await app.request('/app.articles/one/join/flood_extra_1')).json()).toBe(false);
             expect(await (await app.request('/app.articles/one/set/peer_victim?title=Forged')).json()).toEqual({ applied: false });
             principal = alice;
@@ -163,7 +158,6 @@ describe.skipIf(!live)('editorial access', () => {
         app.get('/:collection/:id/set/:peer', requireEntryEditor, async c => c.json(await room.set(c.req.param('peer'), 'title', c.req.query('title'))));
         try {
             expect(await (await app.request('/app.articles/one/join/peer_sleepy')).json()).toBe(true);
-            // Her background tab falls silent and times out of the room.
             room.roomPeers.get('peer_sleepy')!.at = 0;
             room.presenceChanged();
             expect(room.roomPeers.has('peer_sleepy')).toBe(false);
@@ -171,7 +165,6 @@ describe.skipIf(!live)('editorial access', () => {
             await app.request('/app.articles/one/presence/peer_sleepy');
             expect(await (await app.request('/app.articles/one/join/peer_sleepy')).json()).toBe(false);
             expect(await (await app.request('/app.articles/one/set/peer_sleepy?title=Forged')).json()).toEqual({ applied: false });
-            // Her tab wakes up and takes its place again.
             principal = alice;
             expect(await (await app.request('/app.articles/one/join/peer_sleepy')).json()).toBe(true);
             expect(await (await app.request('/app.articles/one/set/peer_sleepy?title=Back')).json()).toEqual({ applied: true });
@@ -187,12 +180,10 @@ describe.skipIf(!live)('editorial access', () => {
         app.get('/:collection/:id/join/:peer', requireEntryEditor, async c => c.json(await room.join(c.req.param('peer'), {}).then(() => true, () => false)));
         app.get('/:collection/:id/leave/:peer', requireEntryEditor, async c => { await room.leave(c.req.param('peer')); return c.json(null); });
         try {
-            // Tabs that join and leave never use up the user's share.
             for (let i = 0; i < 60; i++) {
                 expect(await (await app.request(`/app.articles/one/join/tab_${String(i).padStart(4, '0')}`)).json()).toBe(true);
                 await app.request(`/app.articles/one/leave/tab_${String(i).padStart(4, '0')}`);
             }
-            // An ID given up is free for anyone.
             principal = editor;
             expect(await (await app.request('/app.articles/one/join/tab_0000')).json()).toBe(true);
         } finally { clearInterval(room.editorsTimer); clearTimeout(room.persistTimer); }
@@ -264,25 +255,21 @@ describe.skipIf(!live)('editorial access', () => {
         now.mockImplementation(() => clock);
         try {
             expect((await app.request('/app.articles/one')).status).toBe(200);
-            // Past the cached answer, the entry read fails once: the earlier answer stands.
             clock += 10_000;
             const get = vi.spyOn(resource, 'get').mockRejectedValueOnce(new Error('connection reset'));
             const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
             expect((await app.request('/app.articles/one')).status).toBe(200);
             expect(warn).toHaveBeenCalled();
             warn.mockRestore();
-            // Frames during the outage do not read again until the backoff passes; then it reads and still allows.
             expect((await app.request('/app.articles/one')).status).toBe(200);
             expect(get).toHaveBeenCalledTimes(1);
             clock += ACCESS_BACKOFF + 1;
             expect((await app.request('/app.articles/one')).status).toBe(200);
             expect(get).toHaveBeenCalledTimes(2);
             get.mockRestore();
-            // A user without a cached answer is refused when the check fails.
             principal = userPrincipal('room-newcomer', ['editor'], ['cms:dashboard', 'cms/*']);
             vi.spyOn(resource, 'get').mockRejectedValueOnce(new Error('connection reset'));
             expect((await app.request('/app.articles/one')).status).not.toBe(200);
-            // A missing entry is a definite refusal, even with an earlier answer.
             principal = alice;
             clock += 10_000;
             expect((await app.request('/app.articles/missing-entry')).status).not.toBe(200);
@@ -301,7 +288,6 @@ describe.skipIf(!live)('editorial access', () => {
         vi.spyOn(console, 'warn').mockImplementation(() => {});
         try {
             expect((await app.request('/app.articles/one')).status).toBe(200);
-            // The database stays down: one read per backoff, and the earlier yes holds until the grace runs out.
             const get = vi.spyOn(resource, 'get').mockRejectedValue(new CmsError('CMS_UNAVAILABLE', 'database down'));
             let reads = 0;
             for (let elapsed = 6000; elapsed <= ACCESS_GRACE; elapsed += 250) {
@@ -313,7 +299,6 @@ describe.skipIf(!live)('editorial access', () => {
             clock = Date.UTC(2031, 6, 1) + ACCESS_GRACE + ACCESS_BACKOFF + 1;
             expect((await app.request('/app.articles/one')).status).toBe(403);
             get.mockRestore();
-            // A plugin turned off (or a migration pending) is a lasting answer: refused at once, whatever was allowed before.
             clearRoomAccess();
             clock += 60_000;
             expect((await app.request('/app.articles/one')).status).toBe(200);

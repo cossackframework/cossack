@@ -1,10 +1,3 @@
-/**
- * Schema planner. Reads the live catalog through INFO, diffs it against resource
- * declarations and plans additive DDL; renames, backfills, tightened constraints and
- * drops are explicit versioned steps. Each step is one atomic batch sent with
- * the next schema generation (or, before host step 11, `ifSequence` from the planning read), recorded
- * in the relational migration ledger.
- */
 import { indexedRowPaths, rowIndexPath, rowsSearchable } from '../field-groups';
 import { ClientError, compareVersions, MAX_STATEMENTS, encodeValue, type RomeDB, type Statement, type Value } from '@cossackframework/romedb';
 import { storageCheck, storageType, type FieldDeclaration } from '../fields';
@@ -59,11 +52,8 @@ export interface CatalogTable {
 }
 
 export interface LedgerState {
-    /** Applied host step versions. */
     host: Set<number>;
-    /** Applied explicit steps by resource ID. */
     explicit: Map<string, Set<number>>;
-    /** Declaration hash recorded by the latest step of each resource. */
     hashes: Map<string, string>;
 }
 
@@ -72,12 +62,10 @@ export interface Catalog {
     readonly engineVersion: string;
     readonly tables: ReadonlyMap<string, CatalogTable>;
     readonly ledger: LedgerState;
-    /** The last schema generation, or null before host step 11 made the table. */
     readonly generation: number | null;
 }
 
 export interface PlannedStep {
-    /** Ledger ID: unique per step. Explicit and host steps reuse theirs, so they apply once. */
     readonly id: string;
     readonly resource: string | null;
     readonly owner: string;
@@ -98,10 +86,8 @@ export interface SchemaPlan {
     readonly sequence: number;
     readonly engineVersion: string;
     readonly steps: readonly PlannedStep[];
-    /** Changes the planner will not make: a resource with a blocked change is not migrated. */
     readonly blocked: readonly SchemaProblem[];
     readonly warnings: readonly SchemaProblem[];
-    /** Resources whose catalog and ledger match their declaration. */
     readonly current: readonly string[];
 }
 
@@ -113,15 +99,13 @@ export interface MigrationReport {
     readonly replans: number;
 }
 
-/** A step's statements per request: the rest of the request holds its ledger rows, the generation claim and attached statements. */
+/** The rest of the request holds the ledger rows, the generation claim and attached statements. */
 const MAX_STEP_STATEMENTS = MAX_STATEMENTS - 4;
-/** The first RomeDB release that indexes paths into arrays of objects, as `team.*.kind`. */
 export const ROW_INDEX_ENGINE_VERSION = '0.2.11';
 const quote = (name: string) => `"${name}"`;
 const literal = (value: string | number | boolean | null): string =>
     value === null ? 'NULL' : typeof value === 'string' ? `'${value.replaceAll("'", "''")}'` : String(value);
 
-/** The collection a resource declaration requires. Deterministic for a declaration. */
 export function collectionSpec(resource: Resource, storageOf: (resourceId: string) => string): CollectionSpec {
     const system: FieldSpec[] = [
         spec('_rev', { kind: 'integer', required: true, min: 1 }, storageOf),
@@ -130,10 +114,9 @@ export function collectionSpec(resource: Resource, storageOf: (resourceId: strin
         spec('_updatedAt', { kind: 'datetime', required: true }, storageOf),
         spec('_owner', { kind: 'string', nullable: true, max: 80 }, storageOf),
     ];
-    // Schemaless collections type only the system fields; the host validates the rest.
+    // The database types only the system fields of these collections. The host checks the rest.
     const declared = resource.schemaless ? [] : Object.entries(resource.fields).flatMap(([name, declaration]) => [
         spec(name, declaration, storageOf),
-        // A searchable rich text, blocks or multiple field keeps its plain text beside the document.
         ...(searchedAsText(declaration) ? [spec(searchTextPath(name), { kind: 'text', nullable: true }, storageOf)] : []),
     ]);
     const indexes: IndexSpec[] = [{ name: `${resource.storage}___updated`, kind: 'scalar', paths: ['_updatedAt'], unique: false }];
@@ -142,7 +125,6 @@ export function collectionSpec(resource: Resource, storageOf: (resourceId: strin
         if (declaration.unique) indexes.push({ name: `${resource.storage}__u_${name.toLowerCase()}`, kind: 'scalar', paths: [...(declaration.uniqueBy ?? []), name], unique: true });
         else if (declaration.index || declaration.kind === 'reference') indexes.push({ name: `${resource.storage}__${name.toLowerCase()}`, kind: declaration.multiple ? 'array' : 'scalar', paths: [name], unique: false });
     }
-    // A row field's index steps into every row of each rows field above it.
     for (const path of indexedRowPaths(resource.fields)) indexes.push({ name: `${resource.storage}__r_${path.join('__').toLowerCase()}`, kind: 'array', paths: [rowIndexPath(path)], unique: false });
     for (const index of resource.indexes) indexes.push({ name: `${resource.storage}__i_${index.name}`, kind: 'scalar', paths: [...index.fields], unique: index.unique === true });
     const searchable = Object.entries(resource.fields).filter(([, declaration]) => declaration.search || rowsSearchable(declaration))
@@ -167,17 +149,14 @@ function spec(name: string, declaration: FieldDeclaration, storageOf: (resourceI
     };
 }
 
-/** Where a searchable rich text or blocks field's plain text is stored, for the full-text index. */
 export function searchTextPath(field: string): string {
     return `_text_${field}`;
 }
 
-/** Whether a field is searched through its plain text beside the document: rich text, blocks, rows and multiple fields. */
 export function searchedAsText(declaration: FieldDeclaration): boolean {
     return (declaration.search === true && (declaration.kind === 'richtext' || declaration.kind === 'blocks' || declaration.multiple === true)) || rowsSearchable(declaration);
 }
 
-/** `DEFINE FIELD` for a spec; `overwrite` replaces an existing definition. */
 export function defineFieldRql(collection: string, field: FieldSpec, options: { overwrite?: boolean; optional?: boolean } = {}): string {
     let rql = `DEFINE FIELD ${options.overwrite ? 'OVERWRITE ' : ''}${quote(field.name)} ON ${collection} TYPE ${field.elementType ? `array<${field.elementType}>` : field.type}`;
     if (field.required && !options.optional) rql += ' REQUIRED';
@@ -191,33 +170,22 @@ export function defineFieldRql(collection: string, field: FieldSpec, options: { 
 export function indexRql(collection: string, index: IndexSpec): string {
     const paths = index.paths.map(indexPath).join(', ');
     if (index.kind === 'fulltext') return `CREATE SEARCH INDEX ${index.name} ON ${collection}(${paths}) USING FULLTEXT`;
-    // One entry per element, so `array::contains(field, $value)` seeks.
+    // One entry per element, so `array::contains(field, $value)` can use the index.
     if (index.kind === 'array') return `CREATE SEARCH INDEX ${index.name} ON ${collection}(${paths}) USING ARRAY`;
     return `CREATE ${index.unique ? 'UNIQUE ' : ''}INDEX ${index.name} ON ${collection} (${paths})`;
 }
 
-/** An index path with each field quoted: `team.*.kind` becomes `"team".*."kind"`. */
 function indexPath(path: string): string {
     return path.split('.').map(part => part === '*' ? part : quote(part)).join('.');
 }
 
-/** Catalog reads before host step 11, when they must all see one sequence. */
 const PRE_GENERATION_ATTEMPTS = 25;
 
-/** The tables and their models, in a form two reads can be compared by. */
 function tableList(info: { tables?: { name: string; model: string }[] }): string {
     return JSON.stringify((info.tables ?? []).map(table => [table.name, table.model]).sort((a, b) => a[0]!.localeCompare(b[0]!)));
 }
 
-/**
- * Read the catalog. The table definitions may take several reads; each one repeats the table
- * list and the migration ledger, and the catalog is consistent when they match the first read's.
- * Every schema change commits ledger rows in the same batch, so writes to other rows, which land
- * all the time on a busy site, do not make the read start over. A schema change does.
- */
 export async function readCatalog(db: RomeDB, collections: readonly string[], options: { signal?: AbortSignal } = {}): Promise<Catalog> {
-    // Before host step 11, every read must see one sequence, which a busy site's other writes
-    // move: those reads get more attempts, a short random pause apart.
     let attempts = 5;
     for (let attempt = 0; attempt < attempts; attempt++) {
         if (attempt > 0 && attempts > 5) await new Promise(resolve => setTimeout(resolve, 10 + Math.floor(Math.random() * 40 * Math.min(attempt, 5))));
@@ -254,10 +222,8 @@ export async function readCatalog(db: RomeDB, collections: readonly string[], op
             const rows = (index: number) => result.results[index]!.rows;
             const ledgerRows = JSON.stringify(ledgerStatements.map((_, index) => rows(1 + index)), (_key, value) => typeof value === 'bigint' ? `${value}n` : value);
             if (result.sequence !== first.sequence) {
-                // Before host step 11 a migration guards on the global sequence alone, so every read
-                // must see the same one: a table altered between chunks would go unnoticed otherwise.
+                // Without generations, only the global sequence shows that a table changed between reads.
                 if (!generations) { consistent = false; break; }
-                // Something was written since: go on only if it was not the schema.
                 if (tableList(rows(0)[0]![0] as { tables?: { name: string; model: string }[] }) !== listed || (ledgerSeen !== undefined && ledgerRows !== ledgerSeen)) { consistent = false; break; }
             }
             if (ledgerSeen === undefined) {
@@ -281,18 +247,14 @@ export async function readCatalog(db: RomeDB, collections: readonly string[], op
             }
         }
         if (!consistent) continue;
-        // A ledger with steps this build does not have belongs to another build: planning against it would be wrong.
         const unknown = unknownHostSteps(ledger.host);
         if (unknown.length) throw new CmsError('CMS_SCHEMA_MISMATCH', hostSchemaMismatch(unknown));
         const details = await db.preflight(options);
-        // The schema is as read up to the last read, so migrations guard on that sequence (the
-        // first one, before host step 11, since every read then saw it).
         return { sequence, engineVersion: details.engineVersion!, tables, ledger, generation };
     }
     throw new Error('The database schema kept changing while it was read; retry the migration.');
 }
 
-/** Plan host tables, then each resource in ID order. Pure: the same inputs give the same RomeQL. */
 export async function planSchema(resources: readonly Resource[], catalog: Catalog): Promise<SchemaPlan> {
     const steps: PlannedStep[] = [];
     const blocked: SchemaProblem[] = [];
@@ -331,7 +293,6 @@ export async function planSchema(resources: readonly Resource[], catalog: Catalo
             if (!resource.schemaless) statements.push({ rql: `DEFINE SCHEMA ON ${collection.name} STRICT` });
             for (const index of collection.indexes) statements.push({ rql: indexRql(collection.name, index) });
             resourceSteps.push(...chunkSteps(resource, 'additive', 0, `Create ${resource.id}`, statements, hash));
-            // A new collection has nothing to migrate; record its explicit steps as applied.
             for (const step of resource.migrations) resourceSteps.push(explicitStep(resource, step, [], hash));
         } else {
             const additive: Statement[] = [];
@@ -342,7 +303,6 @@ export async function planSchema(resources: readonly Resource[], catalog: Catalo
                 const existing = catalogFields.get(field.name);
                 if (!existing) {
                     if (field.required && !field.hasDefault) {
-                        // Expand first: add the field as optional; a declared tighten step makes it required.
                         additive.push({ rql: defineFieldRql(collection.name, field, { optional: true }) });
                         if (!pendingFor('tighten', field.name)) problems.push({ resource: resource.id, field: field.name, message: `${field.name} is new and required. Declare a backfill (if records exist) and a tighten step, or make it optional.` });
                     } else additive.push({ rql: defineFieldRql(collection.name, field) });
@@ -365,14 +325,12 @@ export async function planSchema(resources: readonly Resource[], catalog: Catalo
                 if (!existing) { additive.push({ rql: indexRql(collection.name, index) }); continue; }
                 const paths = (existing.paths ?? (existing.path ? [existing.path] : [])).map(path => path.join('.'));
                 if (existing.kind !== index.kind || existing.unique !== index.unique || paths.join(',') !== index.paths.join(',')) {
-                    // Schemaless collections rebuild a changed index, such as full-text search over a new field; strict ones rename it.
                     if (resource.schemaless) additive.push({ rql: `DROP INDEX ${index.name}` }, { rql: indexRql(collection.name, index) });
                     else problems.push({ resource: resource.id, message: `Index ${index.name} differs from the database. Rename the index to replace it.` });
                 }
             }
             for (const name of catalogIndexes.keys()) {
                 if (!name.startsWith(`${collection.name}__`) || collection.indexes.some(index => index.name === name)) continue;
-                // Dropping an index loses no data; schemaless collections drop the ones they no longer declare.
                 if (resource.schemaless) additive.push({ rql: `DROP INDEX ${name}` });
                 else warnings.push({ resource: resource.id, message: `Index ${name} is no longer declared.` });
             }
@@ -383,7 +341,6 @@ export async function planSchema(resources: readonly Resource[], catalog: Catalo
                 resourceSteps.push(explicitStep(resource, step, statements, hash));
             }
             if (!resourceSteps.length && catalog.ledger.hashes.get(resource.id) !== hash && !problems.length) {
-                // Equivalent declaration with a new hash (for example a label change): record it.
                 resourceSteps.push(...chunkSteps(resource, 'additive', 0, `Record ${resource.id}`, [], hash));
             }
         }
@@ -394,17 +351,11 @@ export async function planSchema(resources: readonly Resource[], catalog: Catalo
     return { sequence: catalog.sequence, engineVersion: catalog.engineVersion, steps, blocked, warnings, current };
 }
 
-/**
- * Apply a plan step by step. A sequence conflict (another write landed) re-plans from a
- * fresh catalog read; any other failure stops, leaving earlier steps applied.
- */
 export interface MigrateOptions {
     signal?: AbortSignal;
     maxReplans?: number;
     now?: () => number;
-    /** Apply host steps and only these resources' steps. */
     only?: readonly string[];
-    /** Statements committed with the last step of a resource, such as its stored definition. */
     attach?: (resource: string) => readonly Statement[];
 }
 
@@ -423,9 +374,7 @@ export async function migrate(db: RomeDB, resources: readonly Resource[], option
         for (const step of steps) {
             try {
                 const attached = step.resource && last.get(step.resource) === step ? options.attach?.(step.resource) ?? [] : [];
-                // With the generations table, the batch takes the next generation: another migration
-                // since the plan holds it, and the batch rolls back. Without it (a database before host
-                // step 11), any write since the plan does.
+                // A migration that landed since the plan holds this generation, so the batch rolls back.
                 const at = now();
                 const claim: Statement[] = generation === null ? [] : [{ rql: 'INSERT INTO cms_schema_generations (id, at) VALUES ($generation, $at)', params: { $generation: generation + 1, $at: at } }];
                 const result = await db.write([...step.statements, ...ledgerStatements(step, plan.engineVersion, at), ...claim, ...attached], {
@@ -446,10 +395,6 @@ export async function migrate(db: RomeDB, resources: readonly Resource[], option
     }
 }
 
-/**
- * For a schema change made outside `migrate` (dropping a collection's or a form's table): take the
- * next generation, so a migration planned before it collides and plans again.
- */
 export function nextGenerationStatement(at: number): Statement {
     return { rql: 'INSERT INTO cms_schema_generations (id, at) SELECT coalesce(max(id), 0) + 1, $at FROM cms_schema_generations', params: { $at: at } };
 }
@@ -470,7 +415,6 @@ function fieldDrift(desired: FieldSpec, existing: CatalogField): string[] {
     if (desired.nullable !== existing.nullable) drift.push('nullable');
     if (desired.flexible !== existing.flexible) drift.push('flexible');
     if (desired.hasDefault !== existing.has_default || (desired.hasDefault && JSON.stringify(encodeValue(desired.default)) !== JSON.stringify(encodeValue(existing.default)))) {
-        // Number fields keep integral defaults as integers; compare by value.
         if (!(desired.hasDefault && existing.has_default && sameNumber(desired.default, existing.default))) drift.push('default');
     }
     if ((desired.check ?? null) !== (existing.check ?? null)) drift.push('check');
@@ -485,7 +429,6 @@ function sameNumber(a: Value, b: Value): boolean {
 function explicitStatements(collection: CollectionSpec, step: MigrationStep, catalog: Map<string, CatalogField>, schemaless: boolean): Statement[] | string {
     const table = collection.name;
     if (schemaless) {
-        // Only stored values change; the host validates the declared fields.
         switch (step.kind) {
             case 'backfill': return [{ rql: `UPDATE ${table} SET ${quote(step.field)} = $value WHERE ${quote(step.field)} IS NULL`, params: { $value: step.value } }];
             case 'rename': return [{ rql: `UPDATE ${table} SET ${quote(step.to)} = ${quote(step.from)} WHERE ${quote(step.to)} IS NULL AND ${quote(step.from)} IS NOT NULL` }];
@@ -540,10 +483,6 @@ function hostStep(step: HostStep): PlannedStep {
     return { id: `cms#host-${step.version}`, resource: null, owner: 'cms', kind: 'host', version: step.version, description: step.description, statements: step.statements, declarationHash: null };
 }
 
-/**
- * Ledger rows written in the same batch as the step. Additive step IDs embed the
- * declaration hash and chunk, so re-planning the same declaration cannot record twice.
- */
 function ledgerStatements(step: PlannedStep, engineVersion: string, now: number): Statement[] {
     const statements: Statement[] = [{
         rql: 'INSERT INTO cms_migrations (id, kind, owner, resource, version, declaration_hash, rql, engine_version, applied_at) VALUES ($id, $kind, $owner, $resource, $version, $hash, $rql, $engine, $at)',

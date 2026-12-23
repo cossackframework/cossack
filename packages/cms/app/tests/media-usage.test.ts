@@ -6,7 +6,6 @@ vi.stubGlobal('__', (text: string) => text);
 
 const FILE = '018f2f6e-0000-7000-8000-000000000001';
 
-/** A site without entries or widget areas: what uses the file is a term and two users. */
 function site() {
     const asked = { terms: 0, users: 0 };
     const cms = {

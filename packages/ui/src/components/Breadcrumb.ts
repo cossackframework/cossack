@@ -10,16 +10,12 @@ export type BreadcrumbItem = { value: string } &
     ({ href: string; linkProps?: BreadcrumbLinkProps; textProps?: never } |
      { href?: undefined; textProps?: BreadcrumbTextProps; linkProps?: never });
 export type BreadcrumbProps = Omit<GlobalAttributes<HTMLElement>, 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'> & {
-    /** Accessible name of the navigation landmark. Default: Breadcrumb. */
     label?: string;
-    /** Stable items in hierarchy order. The final item is the current page. */
     items?: readonly BreadcrumbItem[];
-    /** Decorative text between items. Default: /. */
     separator?: string;
     listProps?: BreadcrumbListProps;
 };
 
-/** Native navigation trail with stable item identity and optional current-page links. */
 @Component()
 export class Breadcrumb extends Cossack {
     declare props: BreadcrumbProps;

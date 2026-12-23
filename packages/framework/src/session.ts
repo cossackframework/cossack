@@ -7,20 +7,14 @@ const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_CONTEXT_KEY = 'session';
 const SESSION_STORE_CONTEXT_KEY = 'sessionStore';
 
-/**
- * ORM-agnostic persistent session contract. Applications can provide the ORM
- * store from `@cossackframework/database/cossack`, or any structurally compatible
- * implementation.
- */
+/** Implement this for your own session store, or use the one in `@cossackframework/database/cossack`. */
 export interface SessionStore {
   create(ttlMs?: number): Promise<string>;
   has(sessionId: string): Promise<boolean>;
   load(sessionId: string): Promise<Record<string, unknown>>;
   get<T = unknown>(sessionId: string, key: string): Promise<T | undefined>;
   getAll(sessionId: string): Promise<Record<string, unknown>>;
-  /** Mutate one key without replacing unrelated concurrent writes. */
   set(sessionId: string, key: string, value: unknown, ttlMs?: number): Promise<void>;
-  /** Remove one key without replacing unrelated concurrent writes. */
   unset(sessionId: string, key: string): Promise<void>;
   destroy(sessionId: string): Promise<void>;
   bindUser(sessionId: string, userId: string): Promise<void>;
@@ -38,31 +32,17 @@ export interface SessionHandle {
 }
 
 export interface SessionMiddlewareOptions {
-  /**
-   * Store instance or per-request factory. If omitted, the middleware reads a
-   * `sessionStore` value previously set on the Hono context.
-   */
   store?: SessionStore | ((context: Context) => SessionStore | Promise<SessionStore>);
-  /** Anonymous-session cookie name. Defaults to `cossack_sid`. */
   cookieName?: string;
-  /** Sliding session TTL in milliseconds. Defaults to 30 days. */
+  /** Milliseconds. Each write extends it. Defaults to 30 days. */
   ttl?: number;
-  /** Reuse an auth-managed session ID when one is available. */
   authCookieReader?: (
     context: Context,
   ) => string | undefined | Promise<string | undefined>;
-  /** Whether anonymous cookies are HTTP-only. Defaults to true. */
   httpOnly?: boolean;
-  /**
-   * The cookie `Secure` attribute. `'auto'` (default) sets it for HTTPS request
-   * URLs, and for `X-Forwarded-Proto: https` only when `trustProxy` is true.
-   */
+  /** `'auto'` (default) sets `Secure` for HTTPS requests. */
   secure?: boolean | 'auto';
-  /**
-   * Trust `X-Forwarded-Proto` from a TLS-terminating proxy (nginx, Fly, a load
-   * balancer). Enable only when that proxy always overwrites the header; a
-   * client can otherwise send it. Defaults to false.
-   */
+  /** Turn on only behind a proxy that overwrites `X-Forwarded-Proto`. Defaults to false. */
   trustProxy?: boolean;
 }
 
@@ -70,7 +50,6 @@ function isSecureRequest(context: Context, secure: boolean | 'auto', trustProxy:
   if (typeof secure === 'boolean') return secure;
   if (context.req.url.startsWith('https://')) return true;
   if (!trustProxy) return false;
-  // The first value is the original client-facing hop.
   return context.req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase() === 'https';
 }
 
@@ -109,13 +88,11 @@ export function createSessionMiddleware(
     }
     if (!sessionId) sessionId = getCookie(context, cookieName);
 
-    // Unknown/expired IDs must never become caller-chosen store keys.
     if (sessionId && !await store.has(sessionId)) {
       sessionId = undefined;
       authProvidedId = false;
     }
     let issuedAnonymousId = false;
-    // A write slides the stored expiry, so the browser cookie must slide too.
     let written = false;
     if (!sessionId) {
       sessionId = await store.create(ttl);
@@ -175,7 +152,6 @@ export function createSessionMiddleware(
   };
 }
 
-/** Return the session bound to the active framework request context. */
 export function session(): SessionHandle {
   const context = getRequestContext();
   const current = context?.get(SESSION_CONTEXT_KEY) as SessionHandle | undefined;

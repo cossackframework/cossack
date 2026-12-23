@@ -3,13 +3,7 @@ import { isCmsError } from '@cossackframework/cms';
 import { routeResource } from '#app/cms/content';
 import { writeAllowed, writeBody } from '#app/cms/content-api';
 
-/**
- * The editor's autosave: `POST /api/cms/content/<collection>/<id>/autosave` stores the signed-in
- * user's unsaved form values for an entry (`new` before its first save) and answers `{ at }`.
- * A plain request, apart from the page's server methods, so the editor's state is not re-applied
- * and the page does not re-render while someone is typing. `<collection>` may also be a plugin
- * resource's route, `<owner>.<name>`.
- */
+/** This is not a server method, because its state update re-renders the page while someone types. */
 export const POST = async (c: Context) => {
     const refused = writeAllowed(c);
     if (refused) return refused;

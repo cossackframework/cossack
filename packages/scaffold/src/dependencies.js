@@ -1,11 +1,9 @@
 const SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
 
-/** Record recipe dependency values separately from the merged application package. */
 export function dependencyBaseline(pkg) {
   return Object.fromEntries(SECTIONS.map(section => [section, { ...(pkg[section] ?? {}) }]));
 }
 
-/** Three-way dependency merge. A missing owned dependency is an intentional edit. */
 export function planDependencyChanges(current, desired, previous = {}, { force = false } = {}) {
   const next = dependencyBaseline(current);
   const baseline = dependencyBaseline(previous);

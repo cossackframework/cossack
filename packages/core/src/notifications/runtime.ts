@@ -7,7 +7,7 @@ export function escapeNotificationHtml(value: string): NotificationHtml {
     if (typeof value !== 'string') invalid();
     return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!)) as NotificationHtml;
 }
-/** Literal markup is author-trusted; every interpolation is escaped as text. */
+/** Escapes every inserted value. */
 export function notificationHtml(strings: TemplateStringsArray, ...values: readonly (string | number | boolean | null | undefined)[]): NotificationHtml {
     return strings.reduce((result, literal, index) => result + literal + (index < values.length ? escapeNotificationHtml(String(values[index] ?? '')) : ''), '') as NotificationHtml;
 }
@@ -77,7 +77,6 @@ export interface NotificationRuntimeOptions<T extends NotificationRegistry> {
     namespace: string;
     templates: T;
     store: NotificationStore;
-    /** Compose this with the existing jobs dispatcher using id as its stable key. */
     dispatch(id: string, recipient: Readonly<NotificationRecipient>): Promise<unknown>;
     preferences(context: { recipient: Readonly<NotificationRecipient>; template: keyof T & string; channel: NotificationChannel }): boolean | Promise<boolean>;
     email?: { provider: EmailDeliveryProvider; from: string };
@@ -94,7 +93,7 @@ export interface NotificationRuntime<T extends NotificationRegistry> {
     inspect(id: string): Promise<NotificationInspection | undefined>;
     list(recipient: Pick<NotificationRecipient, 'tenantId' | 'userId'>, options?: { limit?: number }): Promise<readonly InAppNotification[]>;
     setRead(id: string, recipient: Pick<NotificationRecipient, 'tenantId' | 'userId'>, read: boolean): Promise<boolean>;
-    /** Call only after authenticating an actual provider delivery receipt/webhook. */
+    /** Call it only for a delivery receipt that you authenticated. */
     recordDelivered(id: string, evidence: { messageId: string }): Promise<boolean>;
 }
 export function createNotificationRuntime<T extends NotificationRegistry>(options: NotificationRuntimeOptions<T>): NotificationRuntime<T> {
@@ -149,7 +148,7 @@ export function createNotificationRuntime<T extends NotificationRegistry>(option
                 rejected = Object.getOwnPropertyDescriptor(error, 'outcome')?.value === 'rejected';
                 retryable = Object.getOwnPropertyDescriptor(error, 'retryable')?.value === true;
             }
-            // A current rejection cannot disprove earlier ambiguous acceptance.
+            // An earlier send can have been accepted, so a rejection now does not prove failure.
             const uncertain = claim.sending === 'provider' || !rejected;
             const code = uncertain ? 'NOTIFICATION_DELIVERY_UNKNOWN' : 'NOTIFICATION_PROVIDER_REJECTED';
             const safeRetry = rejected ? retryable : provider.idempotency === 'provider';
@@ -159,7 +158,7 @@ export function createNotificationRuntime<T extends NotificationRegistry>(option
         try {
             status = response && Object.getOwnPropertyDescriptor(response, 'status');
             messageId = response && Object.getOwnPropertyDescriptor(response, 'messageId');
-        } catch { /* An untrustworthy receipt is uncertain, not rejection. */ }
+        } catch { }
         if (!status || !('value' in status) || status.value !== 'provider-accepted' || (messageId && (!('value' in messageId) || (messageId.value !== undefined && !bounded(messageId.value, 256))))) {
             return finish(provider.idempotency === 'provider' && record.attempt < maxAttempts ? 'queued' : 'unknown', 'NOTIFICATION_DELIVERY_UNKNOWN');
         }

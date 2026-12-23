@@ -141,7 +141,7 @@ describe('finite command success / failure / dry-run matrix', () => {
     envelope(await execute(['create', 'app', '--adapter=node', '--preset=minimal', '--json']), 'create');
     expect(await fs.readFile(path.join(root, 'app/package.json'), 'utf8')).toContain('"name": "app"');
     envelope(await execute(['create', 'app', '--adapter=node', '--preset=minimal', '--json']), 'create', false);
-  }, 65000); // Three independently bounded 20-second CLI processes plus setup.
+  }, 65000);
 
   it('add/remove plan identical files and apply without prompts or secret values', async () => {
     const cwd = await application();
@@ -159,15 +159,13 @@ describe('finite command success / failure / dry-run matrix', () => {
     expect(await fs.readFile(path.join(cwd, '.env'), 'utf8')).toContain('environment-private-value');
     expect(envelope(await execute(['remove', 'ui', '--json']), 'remove').data.status).toBe('absent');
     envelope(await execute(['add', 'ui', '--json'], { cwd }), 'add');
-    // A file that removing the feature deletes: an edited one stops the removal. (A file the
-    // recipe rewrites, such as src/App.ts, is merged with the edit instead.)
     const ownedUI = 'src/stores.client.ts';
     await fs.appendFile(path.join(cwd, ownedUI), '\n/* local edit */\n');
     const modified = await snapshot(cwd);
     const bad = envelope(await execute(['remove', 'ui', '--json'], { cwd }), 'remove', false);
     expect(bad.diagnostics[0].code).toBe('COSSACK_FEATURE_REMOVE_FAILED');
     expect(await snapshot(cwd)).toEqual(modified);
-  }, 30_000); // Multiple real CLI subprocesses and whole-project snapshots.
+  }, 30_000);
 
   it('generate/delete plan and apply affected paths', async () => {
     const cwd = await application();
@@ -182,7 +180,7 @@ describe('finite command success / failure / dry-run matrix', () => {
     envelope(await execute(['delete', 'component', 'Badge', '--json'], { cwd }), 'delete');
     expect(await snapshot(cwd)).toEqual(before);
     envelope(await execute(['delete', 'component', 'Badge', '--json'], { cwd }), 'delete', false);
-  }, 30_000); // Several real CLI subprocesses; match neighboring integration cases.
+  }, 30_000);
 
   it('lang publishes and adds catalogs, and formats the default-locale failure', async () => {
     const cwd = await application();
@@ -194,10 +192,9 @@ describe('finite command success / failure / dry-run matrix', () => {
     expect(JSON.parse(await fs.readFile(path.join(cwd, 'src/lang/es.json'), 'utf8'))).toHaveProperty('welcome');
     const failed = envelope(await execute(['lang', 'add', 'en', '--json'], { cwd }), 'lang', false);
     expect(failed.diagnostics[0].code).toBe('COSSACK_LOCALE_DEFAULT');
-  }, 30_000); // Several real CLI subprocesses; match neighboring integration cases.
+  }, 30_000);
 
   it.each(['build', 'ssg'])('%s isolates successful project output', async command => {
-    // These lifecycle fixtures exercise Node tooling, without Cloudflare artifact budgets.
     await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ dependencies: { '@cossackframework/node-adapter': '^0.9.0' } }));
     const tools = path.join(root, 'tools');
     await fs.mkdir(tools);
@@ -216,7 +213,6 @@ describe('finite command success / failure / dry-run matrix', () => {
     await fs.writeFile(path.join(root, 'wrangler.jsonc'), '{"APP_SECRET":"parser-private-value"');
     const bad = envelope(await execute([command, 'cloudflare', '--json']), command, false);
     expect(bad.diagnostics[0].code).toBe('COSSACK_WRANGLER_CONFIG_INVALID');
-    // Two separately bounded CLI processes can exceed Vitest's five-second default.
   }, 45000);
 
   it.each(['inspect', 'check'])('%s cloudflare succeeds with valid local configuration', async command => {
@@ -315,7 +311,7 @@ describe('finite command success / failure / dry-run matrix', () => {
     envelope(await execute(['--version', '--typo', '--json']), 'version', false);
     expect(envelope(await execute(['unknown:action', '--json']), 'unknown:action', false)
       .diagnostics[0].code).toBe('COSSACK_COMMAND_UNKNOWN');
-  }, 30_000); // Several real CLI subprocesses; match neighboring integration cases.
+  }, 30_000);
 
   it('info excludes noisy package-manager version output', async () => {
     const tools = path.join(root, 'tools'); await fs.mkdir(tools);
@@ -400,7 +396,6 @@ describe('lifecycle process event contract', () => {
       await fs.writeFile(path.join(root, 'dist/server/index.js'),
         'require("node:fs").writeFileSync("started.txt", "yes"); console.log("server-private-value"); setInterval(() => {}, 10000);');
     } else {
-      // dev runs the project's installed Vite, never one found on PATH.
       await installedVite('require("node:fs").writeFileSync("started.txt", "yes"); console.log("vite-private-value"); setInterval(() => {}, 10000);');
     }
     const result = await execute([command, '--json'], { stopOnStarted: true, stopDelay: 500, env });
@@ -428,7 +423,6 @@ describe('lifecycle process event contract', () => {
   });
 
   it.each(['build', 'ssg'])('%s --env reaches Vite and reports the resolved target', async command => {
-    // These lifecycle fixtures exercise Node tooling, without Cloudflare artifact budgets.
     await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ dependencies: { '@cossackframework/node-adapter': '^0.9.0' } }));
     const tools = path.join(root, 'tools'); await fs.mkdir(tools);
     await fs.writeFile(path.join(tools, 'vite'), '#!/usr/bin/env node\nrequire("node:fs").writeFileSync("selected-env.txt", process.env.CLOUDFLARE_ENV || "");', { mode: 0o755 });

@@ -1,7 +1,6 @@
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 export function invalidSchedule(): never { throw new Error('[Cossack] Invalid schedule definition. Check names, five-field UTC cron syntax, JSON payload, and explicit scope.'); }
-/** Conservative provider-compatible syntax validation, not a local clock evaluator. */
 export function validateScheduleCron(raw: unknown): string {
     if (typeof raw !== 'string' || raw.length > 256) invalidSchedule();
     const expression = raw.trim().toUpperCase().replace(/\s+/g, ' ');

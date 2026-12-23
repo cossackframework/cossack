@@ -5,7 +5,7 @@ import type { GlobalAttributes, ControlEvent } from '../native-attributes';
 export type AvatarProps = Omit<GlobalAttributes<HTMLSpanElement>,
     'role' | 'aria-label' | 'aria-labelledby' | 'aria-hidden' | 'tabindex' | 'autofocus' | '?autofocus' | 'contenteditable'> & {
     src?: string;
-    /** Meaningful name; use an explicit empty string for decorative avatars. */
+    /** Use an empty string for a decorative image. */
     alt: string;
     size?: number;
     shape?: 'circle' | 'square';
@@ -16,7 +16,6 @@ export type AvatarProps = Omit<GlobalAttributes<HTMLSpanElement>,
     onImageError?: (event: ControlEvent<HTMLImageElement>) => unknown;
 };
 
-/** Stable image semantics with source-owned failure recovery and noninteractive fallback content. */
 @Component()
 export class Avatar extends Cossack {
     declare props: AvatarProps;
@@ -31,7 +30,7 @@ export class Avatar extends Cossack {
     private attachImage(element: Element, version: number) {
         const image = element as HTMLImageElement;
         this.currentImage = image;
-        // A cached image may finish before hydration attaches load/error listeners.
+        // A cached image can finish before hydration adds the listeners.
         queueMicrotask(() => {
             if (this.ownsImage(image, version) && image.complete && image.naturalWidth === 0) this.failedRequest = version;
         });

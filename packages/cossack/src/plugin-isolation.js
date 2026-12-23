@@ -5,16 +5,11 @@ import { PLUGIN_LOADER_BINDING, pluginPlacement } from '@cossackframework/framew
 import { detectProjectRuntime } from '@cossackframework/scaffold';
 import { createJsoncEditor, jsoncProperty, parseJsoncObject } from './jsonc-edit.js';
 
-/**
- * Where a rendered plugin's server code runs in this application, as its build will decide
- * (specs/cms-plugin-isolation.md): `isolated` in a Worker of its own on Cloudflare, or `app`.
- */
 export async function pluginRuntime(root, name) {
   const runtime = (await detectProjectRuntime(root)) ?? 'node';
   return { ...pluginPlacement(root, { name, version: '', manifest: `src/plugins/${name}/plugin.json`, directory: path.resolve(root, 'src/plugins', name) }, runtime), runtime };
 }
 
-/** One line for people: what the build will enforce for this plugin. */
 export function runtimeLine(name, placement) {
   if (placement.mode === 'isolated') {
     return placement.server
@@ -26,10 +21,7 @@ export function runtimeLine(name, placement) {
 
 const has = config => Array.isArray(config?.worker_loaders) && config.worker_loaders.some(entry => entry?.binding === PLUGIN_LOADER_BINDING);
 
-/**
- * Add the Worker Loader binding (`worker_loaders`, `LOADER`) to the Wrangler configuration and
- * each of its environments, which do not inherit bindings. Returns the file it changed, or null.
- */
+/** Wrangler environments do not inherit bindings, so each one gets its own. */
 export async function ensureWorkerLoader(root) {
   const file = await findCloudflareConfig(root);
   if (!file) return null;

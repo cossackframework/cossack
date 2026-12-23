@@ -9,11 +9,6 @@ import { notice, pageHeader } from '#app/cms/ui';
 
 interface Match { id: string; title: string; href: string; fields: string[]; count: number }
 
-/**
- * Tools → Find and replace: a word or phrase across a collection's titles, excerpts, summaries,
- * Markdown and rich text, previewed before it is applied. Each changed entry gets a revision,
- * so a replacement can be undone entry by entry.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSettings)] })
 export default class ReplacePage extends Cossack {
     @State() collections: { name: string; label: string }[] = [];
@@ -43,7 +38,6 @@ export default class ReplacePage extends Cossack {
         else await this.run(this.collection, this.find, this.replace, this.matchCase, false);
     }
 
-    /** Scan up to a thousand entries; with `apply`, write the replacement to every matching entry. */
     @Server({ input: input.args(input.string({ maxLength: 2000 }), input.string({ maxLength: 2000 }), input.string({ maxLength: 2000 }), input.boolean(), input.boolean()) })
     async run(collection: string, find: string, replace: string, matchCase: boolean, apply: boolean) {
         this.error = '';
@@ -68,8 +62,7 @@ export default class ReplacePage extends Cossack {
                 const page = await resource.list({ limit: 100, offset, order: { field: 'updatedAt', direction: 'desc' } }, { principal });
                 const editable = await resource.editable(page.records, { principal });
                 for (const record of page.records) {
-                    // Only entries this user may change are searched: a count over one they may not would
-                    // tell what a protected or members-only entry says.
+                    // A match count reveals protected text, so search only entries that this user can change.
                     if (!editable.has(record.id)) continue;
                     this.scanned++;
                     const changed: Record<string, unknown> = {};

@@ -46,7 +46,6 @@ describe('nested component server$ hydration', () => {
             get item() { return this.__serverResource('item', loader, { initial: 0 }); }
             render() { return html`<span>${this.item}</span>`; }
         }
-        // Simulate the server side: the child resolved its resource during SSR.
         const serverChild = new Child();
         serverChild._id = 'root:0';
         void serverChild.item;

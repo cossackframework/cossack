@@ -1,113 +1,67 @@
 import { richTextProblem } from './richtext';
 import { ICON_NAME_SET } from './icons';
 
-/**
- * Field kinds of a resource declaration. Each kind maps to one RomeDB field type and
- * CHECK, validates write input, and maps stored values to a JSON-safe public value.
- */
-
 export type FieldKind =
     | 'string' | 'text' | 'enum' | 'integer' | 'bigint' | 'number' | 'boolean'
     | 'datetime' | 'reference' | 'json' | 'vector' | 'blocks' | 'richtext' | 'rows';
 
-/** Kinds `field.list()` builds a multiple field of. */
 export type ListItemKind = 'string' | 'integer' | 'number';
 
-/** Kinds a field can hold several values of, as an array of the kind's values. */
 export const MULTIPLE_KINDS: ReadonlySet<FieldKind> = new Set<FieldKind>(['string', 'text', 'enum', 'integer', 'number', 'datetime', 'reference', 'json', 'richtext']);
-/** Items a multiple field holds at most, by default; media and references hold fewer. */
 export const ITEM_LIMITS = Object.freeze({ max: 1000, media: 200 });
 
 export interface FieldDeclaration {
     readonly kind: FieldKind;
-    /** Must be present on create. A required field cannot be added to existing records without a backfill step. */
+    /** Existing records need a backfill step before a field becomes required. */
     readonly required?: boolean;
-    /** A present field may hold null. */
     readonly nullable?: boolean;
-    /** Constant default for new records; a multiple field's is a list of values. */
     readonly default?: string | number | boolean | null | readonly (string | number | boolean)[];
     readonly label?: string;
     readonly description?: string;
-    /** string/text: maximum length in characters; rows: the most rows. On a multiple field, the rule of every item. */
+    /** Maximum characters for text, value for numbers, or rows. Applies to each item of a multiple field. */
     readonly max?: number;
-    /** string/text: minimum length; integer/number: minimum value; rows: the fewest rows. On a multiple field, the rule of every item. */
+    /** Minimum characters for text, value for numbers, or rows. Applies to each item of a multiple field. */
     readonly min?: number;
-    /**
-     * The field holds several values of its kind, stored as an array, each checked with the
-     * kind's rules: a multiple string with `max: 80` holds strings of at most 80 characters.
-     * Required means at least one item. Not for booleans, blocks, rows, vectors or big integers.
-     */
+    /** Stores an array of values. A required field needs at least one item. */
     readonly multiple?: boolean;
-    /** multiple: the fewest items. */
     readonly minItems?: number;
-    /** multiple: the most items; 1000 by default, 200 for media and references. */
+    /** The default is 1000, or 200 for media and references. */
     readonly maxItems?: number;
-    /** multiple: the editor's Add button text; "Add new" by default. */
     readonly addLabel?: string;
-    /** enum: allowed values. */
     readonly values?: readonly string[];
-    /** enum: labels for values, by value. */
     readonly choices?: { readonly [value: string]: string };
-    /** string: regular expression checked on write by the host. */
     readonly pattern?: string;
-    /** reference: target resource ID (`owner/name`). */
     readonly target?: string;
-    /** vector: dimensions. */
     readonly dimensions?: number;
-    /** Include in the resource's full-text index. */
     readonly search?: boolean;
-    /** Enforce uniqueness with a unique index. */
     readonly unique?: boolean;
-    /** With `unique`: unique among records with the same values of these fields, such as a slug per `locale`. */
+    /** The value is unique among records with the same values in these fields. */
     readonly uniqueBy?: readonly string[];
-    /**
-     * Content collections: `false` keeps one value for an entry and its translations, such as a
-     * price or an SKU. Saving any of them copies the value to the others. Text, rich text, blocks,
-     * rows, slugs and unique fields are always translated.
-     */
+    /** `false` shares one value between an entry and its translations. */
     readonly translatable?: boolean;
-    /** Create a scalar index. */
     readonly index?: boolean;
-    /** Field-level access: permissions needed to read or write the field. */
     readonly access?: { readonly read?: string; readonly write?: string };
-    /** string: derive a URL slug from this field when the value is empty. Unique slugs get `-2`, `-3`, … */
     readonly slugFrom?: string;
-    /** multiple string: IDs of terms in this taxonomy, checked on write. */
     readonly taxonomy?: string;
-    /** string: the ID of a ready media file, checked on write; several when multiple. */
     readonly media?: boolean;
-    /** media: the kinds of file the chooser lists first, such as `['image']`; images when omitted. Every kind stays a click away. */
     readonly kinds?: readonly FieldMediaKind[];
-    /** string: the editor offers a choice of the site's forms (the value is a slug), collections (a name) or terms (an ID). */
     readonly choicesFrom?: ChoiceSource;
-    /** string: the name of an icon of the catalog (`ICON_CATEGORIES`), chosen with the icon picker and checked on write. */
     readonly icon?: boolean;
-    /** string: the URL of a profile on a social network; the host adds the network's icon to the rendered block's `icons`, by URL. */
     readonly brand?: boolean;
-    /** blocks, richtext: the block types allowed; all when omitted. */
     readonly blocks?: readonly string[];
-    /** blocks: the field holds a form, so input blocks and conditions are allowed in it. */
     readonly form?: boolean;
-    /** Where the dashboard editor shows the field. Default: by kind. */
     readonly placement?: 'main' | 'sidebar';
-    /** text: how the dashboard edits and the site renders the value. */
-    /** text: `markdown` for a short passage with formatting, `code` for source edited in a code editor. */
     readonly format?: 'plain' | 'markdown' | 'code';
-    /** text with format code: the code editor's language, such as `html`; a block's own `language` field wins. */
     readonly language?: string;
-    /** json: a group of declared subfields; the value is an object of them, each optional. rows: the fields of each row. */
     readonly fields?: { readonly [name: string]: FieldDeclaration };
 }
 
 
-/** A row's identity: 1-40 letters, digits, `_` or `-`, distinct within its list. */
 export const ROW_ID = /^[A-Za-z0-9_-]{1,40}$/;
-/** Rows a field holds at most, by default and at the limit. */
 export const ROW_LIMITS = Object.freeze({ default: 200, max: 1000, depth: 8 });
 
 type Options = Omit<FieldDeclaration, 'kind'>;
 
-/** Field builders. Every option is data, so declarations serialize into plugin manifests. */
 export const field = {
     string: (options: Options = {}): FieldDeclaration => ({ kind: 'string', max: 255, ...options }),
     text: (options: Options = {}): FieldDeclaration => ({ kind: 'text', max: 100_000, ...options }),
@@ -119,49 +73,25 @@ export const field = {
     /** Unix milliseconds. */
     datetime: (options: Options = {}): FieldDeclaration => ({ kind: 'datetime', ...options }),
     reference: (target: string, options: Options = {}): FieldDeclaration => ({ kind: 'reference', target, ...options }),
-    /** A JSON object. Values must be plain JSON. */
     json: (options: Omit<Options, 'default'> = {}): FieldDeclaration => ({ kind: 'json', ...options }),
-    /** A multiple field of a scalar kind: an array of strings, integers or numbers. */
     list: (items: ListItemKind, options: Options = {}): FieldDeclaration => ({ kind: items, multiple: true, ...options }),
     vector: (dimensions: number, options: Omit<Options, 'default'> = {}): FieldDeclaration => ({ kind: 'vector', dimensions, ...options }),
-    /** A unique URL slug derived from another field when left empty. */
     slug: (from: string, options: Options = {}): FieldDeclaration => ({ kind: 'string', max: 200, pattern: SLUG_PATTERN, unique: true, slugFrom: from, ...options }),
-    /** Term IDs of a taxonomy, such as `categories`. Indexed, so records can be listed by term. */
     terms: (taxonomy: string, options: Omit<Options, 'default'> = {}): FieldDeclaration => ({ kind: 'string', multiple: true, taxonomy, index: true, ...options }),
-    /** A media file ID; with `multiple`, several. */
     media: (options: Options = {}): FieldDeclaration => ({ kind: 'string', max: 80, media: true, nullable: true, ...options }),
-    /** An icon of the catalog by name, drawn in the site's icon style. */
     icon: (options: Options = {}): FieldDeclaration => ({ kind: 'string', max: 60, pattern: '(?:[a-z0-9]+(?:-[a-z0-9]+)*)?', icon: true, ...options }),
-    /** Several media file IDs. */
     gallery: (options: Options = {}): FieldDeclaration => ({ kind: 'string', max: 80, media: true, multiple: true, ...options }),
-    /** An ordered list of content blocks, optionally limited to some block types. */
     blocks: (options: Omit<Options, 'default'> = {}): FieldDeclaration => ({ kind: 'blocks', ...options }),
-    /** A rich text document (ProseMirror JSON) edited in the WYSIWYG editor; `blocks` limits the blocks it can embed. */
     richText: (options: Omit<Options, 'default'> = {}): FieldDeclaration => ({ kind: 'richtext', ...options }),
-    /**
-     * An object of declared subfields, such as an entry's SEO settings. Subfields are scalars,
-     * media or multiple ones of those; each is optional and validated like a field.
-     */
     group: (fields: { readonly [name: string]: FieldDeclaration }, options: Omit<Options, 'default' | 'fields'> = {}): FieldDeclaration => ({ kind: 'json', fields, nullable: true, ...options }),
-    /**
-     * A list of rows, each an object of the declared fields with an `_id`, as a repeater: at
-     * most `max` rows. Rows nest when a field is itself rows.
-     */
     rows: (fields: { readonly [name: string]: FieldDeclaration }, options: Omit<Options, 'default' | 'fields'> = {}): FieldDeclaration => ({ kind: 'rows', fields, ...options }),
 };
 
-/** Kinds a group's subfields can have. */
 const GROUP_KINDS = new Set<FieldKind>(['string', 'text', 'enum', 'integer', 'number', 'boolean', 'datetime']);
-/** Kinds a row's fields can have: anything a value in a document can be, but the big or special ones. */
 const ROW_KINDS = new Set<FieldKind>(['string', 'text', 'enum', 'integer', 'number', 'boolean', 'datetime', 'reference', 'json', 'rows']);
 
-/** Lowercase letters and digits separated by single hyphens. */
 export const SLUG_PATTERN = '[a-z0-9]+(?:-[a-z0-9]+)*';
 
-/**
- * A URL slug: accents removed, lowercase ASCII letters and digits joined by single
- * hyphens, at most `max` characters. Empty when the text has no such characters.
- */
 export function slugify(text: string, max = 200): string {
     const ascii = String(text ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').replace(/ß/g, 'ss').replace(/[æÆ]/g, 'ae').replace(/[øØ]/g, 'o');
     const slug = ascii.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -170,16 +100,13 @@ export function slugify(text: string, max = 200): string {
 
 export const FIELD_NAME = /^[a-z][a-zA-Z0-9]{0,62}$/;
 export const TAXONOMY_NAME = /^[a-z][a-zA-Z0-9]{0,40}$/;
-/** The kinds of media file a field may ask for, as the library filters them. */
 export const FIELD_MEDIA_KINDS = Object.freeze(['image', 'video', 'audio', 'document', 'archive'] as const);
 export type FieldMediaKind = typeof FIELD_MEDIA_KINDS[number];
-/** What a string field's choice can come from. */
 export const CHOICE_SOURCES = Object.freeze(['forms', 'collections', 'terms', 'locations', 'authors', 'roles'] as const);
 export type ChoiceSource = typeof CHOICE_SOURCES[number];
 const ENUM_VALUE = /^[A-Za-z0-9_.-]{1,64}$/;
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 
-/** Check a declaration's own consistency. Returns problems; empty when valid. */
 export function fieldProblems(name: string, declaration: FieldDeclaration, depth = 0): string[] {
     const problems: string[] = [];
     const at = `field ${name}`;
@@ -212,7 +139,6 @@ export function fieldProblems(name: string, declaration: FieldDeclaration, depth
         if (kind !== 'string') problems.push(`${at}: pattern applies to string fields only.`);
         else try { new RegExp(declaration.pattern, 'u'); } catch { problems.push(`${at}: pattern is not a valid regular expression.`); }
     }
-    // Rows are searched through their fields' own `search` flags.
     if (declaration.search && !['string', 'text', 'richtext', 'blocks'].includes(kind)) problems.push(`${at}: only string, text, rich text and blocks fields can be searched.`);
     if (declaration.unique && ['json', 'vector', 'text', 'blocks', 'richtext', 'rows'].includes(kind)) problems.push(`${at}: ${kind} fields cannot be indexed.`);
     else if (declaration.unique && multiple) problems.push(`${at}: multiple fields cannot be unique.`);
@@ -221,7 +147,6 @@ export function fieldProblems(name: string, declaration: FieldDeclaration, depth
         problems.push(`${at}: translatable is true or false; text, rich text, blocks, rows, vectors, slugs and unique fields are always translated.`);
     }
     if (declaration.uniqueBy !== undefined && (!declaration.unique || !Array.isArray(declaration.uniqueBy) || !declaration.uniqueBy.length || declaration.uniqueBy.length > 3 || declaration.uniqueBy.some(other => typeof other !== 'string' || other === name))) problems.push(`${at}: uniqueBy names 1-3 other fields and applies to unique fields.`);
-    // A multiple field of a scalar kind has an array index on its path; the big kinds cannot be indexed.
     if (declaration.index && ['json', 'vector', 'text', 'blocks', 'richtext', 'rows'].includes(kind)) problems.push(`${at}: ${kind} fields cannot be indexed.`);
     if (declaration.blocks !== undefined && ((kind !== 'blocks' && kind !== 'richtext') || !Array.isArray(declaration.blocks) || declaration.blocks.some(name => typeof name !== 'string' || !/^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/.test(name)))) problems.push(`${at}: blocks lists block type names and applies to blocks and rich text fields.`);
     if (declaration.form !== undefined && (kind !== 'blocks' || typeof declaration.form !== 'boolean')) problems.push(`${at}: form applies to blocks fields and is true or false.`);
@@ -243,7 +168,6 @@ export function fieldProblems(name: string, declaration: FieldDeclaration, depth
         if (declaration.min !== undefined && (!Number.isSafeInteger(declaration.min) || declaration.min < 0)) problems.push(`${at}: min rows must be a whole number.`);
         for (const [sub, nested] of entries) {
             if (!nested || !ROW_KINDS.has(nested.kind)) { problems.push(`${at}.${sub}: row fields cannot be blocks, rich text, vectors or big integers.`); continue; }
-            // An index on a row field is an array index on its path; uniqueness is within the entry.
             if (nested.slugFrom) problems.push(`${at}.${sub}: row fields cannot be derived.`);
             problems.push(...fieldProblems(sub, nested, depth + 1).map(problem => problem.replace(/^field /, `${at}.`)));
         }
@@ -267,7 +191,6 @@ export function fieldProblems(name: string, declaration: FieldDeclaration, depth
     return problems;
 }
 
-/** RomeDB field type for a declaration: a multiple field is an array of its kind's type. */
 export function storageType(declaration: FieldDeclaration, references: (target: string) => string): string {
     if (declaration.multiple) return `array<${storageType({ ...declaration, multiple: false }, references)}>`;
     switch (declaration.kind) {
@@ -283,10 +206,8 @@ export function storageType(declaration: FieldDeclaration, references: (target: 
     }
 }
 
-/** Deterministic CHECK expression, or undefined. Strings are validated, never interpolated raw. */
 export function storageCheck(name: string, declaration: FieldDeclaration): string | undefined {
     const checks: string[] = [];
-    // The host checks a multiple field's items.
     if (declaration.multiple) return undefined;
     if ((declaration.kind === 'string' || declaration.kind === 'text') && declaration.max !== undefined) checks.push(`length(${name}) <= ${declaration.max}`);
     if ((declaration.kind === 'string' || declaration.kind === 'text') && declaration.min !== undefined) checks.push(`length(${name}) >= ${Math.trunc(declaration.min)}`);
@@ -297,7 +218,6 @@ export function storageCheck(name: string, declaration: FieldDeclaration): strin
     return checks.length ? checks.join(' AND ') : undefined;
 }
 
-/** Validate one input value. Returns an error message, or undefined when valid. */
 export function validateValue(name: string, declaration: FieldDeclaration, value: unknown): string | undefined {
     if (value === null) return declaration.nullable ? undefined : 'cannot be null.';
     if (declaration.multiple) {
@@ -315,7 +235,6 @@ export function validateValue(name: string, declaration: FieldDeclaration, value
     switch (declaration.kind) {
         case 'string': case 'text': {
             if (typeof value !== 'string') return 'must be text.';
-            // Blank text does not fill a required field.
             if (declaration.required && !value.trim()) return 'is required.';
             if (/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value)) return 'must be well-formed text.';
             const length = [...value].length;
@@ -352,7 +271,6 @@ export function validateValue(name: string, declaration: FieldDeclaration, value
             for (const [key, entry] of Object.entries(value as { [key: string]: unknown })) {
                 const nested = Object.hasOwn(declaration.fields, key) ? declaration.fields[key] : undefined;
                 if (!nested) return `has no subfield ${key}.`;
-                // A missing or null subfield is unset.
                 const error = entry === null ? undefined : validateValue(key, nested, entry);
                 if (error) return `${nested.label ?? key} ${error}`;
             }
@@ -404,7 +322,7 @@ function isJsonObject(value: unknown, depth: number): boolean {
 
 function isJsonValue(value: unknown, depth: number): boolean {
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
-    // Integral numbers are stored as int64; unsafe ones would lose precision.
+    // Unsafe integers lose precision when stored as int64.
     if (typeof value === 'number') return Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value));
     if (Array.isArray(value)) return depth <= 32 && value.every(entry => isJsonValue(entry, depth + 1));
     return isJsonObject(value, depth);

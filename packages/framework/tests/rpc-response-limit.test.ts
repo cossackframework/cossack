@@ -15,7 +15,6 @@ class RecordsPage extends Cossack {
     @State() note = '';
     @Server() records(bytes: number) { return 'x'.repeat(bytes); }
     @Server({ maxResponseBytes: 4 * KIB * KIB }) archive(bytes: number) { return 'x'.repeat(bytes); }
-    /** The state a call changes counts too. */
     @Server() fill(bytes: number) { this.note = 'x'.repeat(bytes); }
     render() { return html`records`; }
 }
@@ -43,7 +42,6 @@ describe('server method response limit', () => {
         expect(body.error).toContain("'records'");
         expect(logged).toHaveBeenCalledWith(expect.objectContaining({ event: 'cossack.rpc.failure', action: 'records', stage: 'response',
             code: 'COSSACK_RPC_RESPONSE_TOO_LARGE', limitBytes: KIB * KIB, bytes: expect.any(Number) }));
-        // State a method changes counts toward the limit.
         expect((await call(app, 'fill', 2 * KIB * KIB)).status).toBe(500);
         const small = await call(app, 'records', 10);
         expect(small.status).toBe(200);

@@ -9,8 +9,6 @@ it('renders generated login labels and validation descriptions onto the actual i
   const source = files.get('src/pages/auth/login/index.ts').content.toString();
   const start = source.lastIndexOf('    render() {');
   expect(start).toBeGreaterThan(0);
-  // Execute the generated render method with the real renderer/UI. The page's
-  // auth submission service is outside this field-composition regression.
   const method = source.slice(start, source.lastIndexOf('}'));
   const { code } = transformSync(`const page = { ${method} };`, { loader: 'ts', target: 'es2022' });
   const page = new Function('html', 'component', 'Field', 'Input', 'PasswordInput', 'Alert', 'Button', '__', 'bind', code + '\nreturn page;')(

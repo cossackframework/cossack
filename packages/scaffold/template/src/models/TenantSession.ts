@@ -1,10 +1,6 @@
 import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '@cossackframework/database';
 
-/**
- * Which tenants a session of the main host reached, in the main database. A tenant keeps its
- * sessions in its own database; this row is how ending the main session finds and ends the
- * sessions made from it. The session is named by its public ID, which rotation keeps.
- */
+/** Which tenants a main session reached, so signing out ends those sessions too. */
 @Entity({ tableName: 'tenant_sessions' })
 export class TenantSession extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'session_public_id', length: 36 })

@@ -9,12 +9,6 @@ import { createInstance } from '../src/shared/container';
 import { Inject, Service } from '../src/shared/decorators';
 import { ServiceScope } from '../src/shared/service-scope';
 
-/**
- * RT-05 acceptance: a slow first execution cannot overwrite the results of a
- * newer execution; dependency changes cancel stale work; disposal cancels
- * everything; failures report the task, component, and trigger.
- */
-
 function flush(times = 6) {
     return new Promise(resolve => setTimeout(resolve, times));
 }
@@ -109,14 +103,14 @@ describe('task cancellation and staleness (RT-05)', () => {
                 const query = this.query;
                 const slow = query === 'a';
                 await new Promise(resolve => setTimeout(resolve, slow ? 80 : 5));
-                expect(signal.aborted).toBe(slow); // the slow first run was cancelled
+                expect(signal.aborted).toBe(slow);
                 if (signal.aborted) return;
                 applied.push(query);
                 this.results = [query];
             }
         }
         const page = new SearchPage();
-        await page.bootstrap({ skipInit: true }); // bootstrap run starts the slow 'a' execution
+        await page.bootstrap({ skipInit: true });
         (page as any).query = 'b';
         await flush(4);
         await vi.waitFor(() => expect(applied).toEqual(['b']), { timeout: 1000 });
@@ -135,9 +129,9 @@ describe('task cancellation and staleness (RT-05)', () => {
         }
         const job = new Job();
         await job.bootstrap({ skipInit: true });
-        await flush(2); // let the task start
+        await flush(2);
         await job.destroyAsync();
-        expect(seen.length === 0 || seen[0] === true).toBe(true); // aborted before applying
+        expect(seen.length === 0 || seen[0] === true).toBe(true);
     });
 
     it('reports the task name, component, and trigger on failure', async () => {
@@ -149,8 +143,6 @@ describe('task cancellation and staleness (RT-05)', () => {
         }
         const page = new Failing();
         await page.bootstrap({ skipInit: true });
-        // The bootstrap run fails first; observe it, then trigger a dependency
-        // change and assert the SECOND failure names the trigger.
         await vi.waitFor(() => expect(errorSpy).toHaveBeenCalled(), { timeout: 1000 });
         errorSpy.mockClear();
         (page as any).value = 2;
@@ -194,10 +186,10 @@ describe('task cancellation and staleness (RT-05)', () => {
             }
         }
         const page = new Deterministic();
-        await page.bootstrap({ skipInit: true }); // slow 'a' starts
+        await page.bootstrap({ skipInit: true });
         (page as any).query = 'b';
         resolvers[1]('fresh');
-        resolvers[0]('stale'); // stale resolves last: must not apply
+        resolvers[0]('stale');
         await flush(6);
         expect(applied).toEqual(['fresh']);
         await page.destroyAsync();

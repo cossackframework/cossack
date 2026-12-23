@@ -39,7 +39,6 @@ class FakeConnection implements StudioConnection {
 
 type CatalogRow = Record<string, unknown>;
 
-/** Flatten per-table catalog rows into schema-wide rows with `table_name`. */
 function schemaWide(byTable: Record<string, CatalogRow[]>): CatalogRow[] {
   return Object.entries(byTable)
     .flatMap(([table, rows]) => rows.map((row) => ({ table_name: table, ...row })));
@@ -102,8 +101,6 @@ function postgresConnection() {
   return new FakeConnection(
     { provider: 'postgres', label: 'app', remote: false },
     (sql, parameters) => {
-      // These views hide constraints and view definitions from roles that can
-      // only SELECT, so keys, foreign keys and views come from pg_catalog.
       if (/information_schema\.(table_constraints|key_column_usage|referential_constraints|views)\b/.test(sql)) {
         throw new Error(`PostgreSQL introspection read a privilege-filtered view: ${sql}`);
       }
@@ -264,7 +261,7 @@ function mysqlConnection(options: { showCreate?: boolean } = {}) {
         return { rows: schemaWide(MYSQL_INDEXES) };
       }
       if (sql.includes('FROM information_schema.key_column_usage AS key_usage')) {
-        // `usage` is a reserved word in MySQL; it fails as an alias.
+        // `usage` is a reserved word in MySQL.
         expect(sql).not.toMatch(/\busage\./);
         expect(parameters).toEqual([]);
         return { rows: schemaWide(MYSQL_FOREIGN_KEYS) };
@@ -297,10 +294,6 @@ function mysqlConnection(options: { showCreate?: boolean } = {}) {
   );
 }
 
-/**
- * A PostgreSQL or MySQL catalog with `tables` tables (each with a primary key,
- * a unique index and a foreign key) and one view.
- */
 function largeCatalogConnection(provider: 'postgres' | 'mysql', tables: number) {
   const names = Array.from({ length: tables }, (_, index) => `table_${index}`);
   return new FakeConnection(
@@ -637,7 +630,6 @@ describe('MySQL Studio adapter', () => {
       sqlDeferred: true,
     });
 
-    // A schema reload defers definitions again.
     expect((await studio.getSchema(true)).objects.find((object) => object.name === 'users'))
       .toMatchObject({ sql: null, sqlDeferred: true });
   });
@@ -684,8 +676,6 @@ describe('PostgreSQL and MySQL schema loads', () => {
         await studio.getSchema(true);
         counts.push(connection.queries.length);
       }
-      // Version, object list, columns, indexes, foreign keys; the version is
-      // read once per StudioDatabase.
       expect(counts).toEqual([5, 4, 5, 4]);
     },
   );

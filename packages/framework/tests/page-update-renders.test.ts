@@ -48,7 +48,6 @@ function payload() {
   };
 }
 
-/** Let the update and the app's render that follows it finish. */
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 afterEach(() => {
@@ -56,8 +55,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// Typing in an editor changes page state on every keystroke: each change is one render of
-// the page, composed into its layouts, not a render of its own and another for the app.
 describe('a page state change', () => {
   it('renders the page once, and once for a handler that sets several fields', async () => {
     window.history.replaceState({}, '', '/editor');

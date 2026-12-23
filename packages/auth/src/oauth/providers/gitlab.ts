@@ -13,12 +13,6 @@ function isConfirmed(record: Record<string, unknown>): boolean {
     return (typeof record.confirmed_at === 'string' && record.confirmed_at.length > 0) || record.confirmed === true;
 }
 
-/**
- * GitLab OAuth2 provider.
- *
- * Default scopes: `['read_user']`. Only confirmed addresses are returned: the
- * primary email of a confirmed account, else a confirmed `/user/emails` entry.
- */
 export function createGitLabProvider(opts: GitLabProviderOptions = {}): OAuthProviderDefinition {
     const root = (opts.baseUrl ?? 'https://gitlab.com').replace(/\/$/, '');
     const base = createNormalizer({
@@ -29,11 +23,6 @@ export function createGitLabProvider(opts: GitLabProviderOptions = {}): OAuthPro
         avatar: 'avatar_url',
     });
 
-    /**
-     * The primary `email` is used only when the account is confirmed
-     * (`confirmed_at`). Otherwise the first confirmed secondary address from
-     * `/user/emails` is used. Unconfirmed addresses are never returned.
-     */
     async function resolveEmail(
         raw: Record<string, unknown>,
         tokens: TokenSet,

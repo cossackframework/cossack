@@ -12,7 +12,6 @@ function decodeMessage(message) {
   try { const parsed = JSON.parse(message); return object(parsed) ? parsed : undefined; } catch { return undefined; }
 }
 
-/** Validate raw provider evidence. This never maps a stack locally or replaces missing metrics. */
 export function verifyHostedObservability(evidence) {
   const missing = [];
   const require = (ok, criterion) => { if (!ok) missing.push(criterion); };
@@ -38,8 +37,6 @@ export function verifyHostedObservability(evidence) {
   require(correlated.length > 0 && correlated.every(isSafeFailure),
     'Exact safe failure-event fields, expected route/action/runtime, fixed code/stage and finite nonnegative duration');
   const secrets = Array.isArray(evidence?.sensitiveValues) ? evidence.sensitiveValues : [];
-  // Workers Logs adds `level` to source; all other source fields must remain the exact safe event.
-  // Tail delivery alone does not prove durable provider ingestion.
   const persisted = evidence?.persistedEvidence;
   const persistedRecords = Array.isArray(persisted?.events?.events) ? persisted.events.events : [];
   const stored = persistedRecords.filter(record => record?.dataset === 'cloudflare-workers' &&
@@ -56,7 +53,6 @@ export function verifyHostedObservability(evidence) {
   require(providerIngested, 'Persisted Workers Logs completed nondry query with owned Worker, matching UUID, exact safe event and provider record identity');
   const safeOutputs = JSON.stringify({ events, storedEvents, response: request.body });
   require(secrets.length > 0 && secrets.every(value => typeof value === 'string' && value.length > 0 && !safeOutputs.includes(value)), 'Sensitive-value redaction in framework events and public failure response');
-  // Raw tail envelopes may contain private provider metadata; retain them privately, not as public events.
   const startup = typeof deployment.stdout === 'string' ? /\bWorker Startup Time:\s*(\d+(?:\.\d+)?)\s*ms\b/i.exec(deployment.stdout) : null;
   const startupMs = startup ? Number(startup[1]) : undefined;
   require(startupMs !== undefined && Number.isFinite(startupMs) && startupMs >= 0, 'Native deployment provider Worker Startup Time measurement');
@@ -87,7 +83,6 @@ export async function verifyHostedObservabilityFile(file) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.argv[2]) throw new Error('Usage: node cloudflare-hosted-observability.js <private-evidence.json>');
   const result = await verifyHostedObservabilityFile(process.argv[2]);
-  // Only bounded results are public; never print evidence, tokens, response body or exception text.
   console.log(JSON.stringify(result, null, 2));
   if (!result.passed) process.exitCode = 1;
 }

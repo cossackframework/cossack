@@ -1,4 +1,3 @@
-/** Private Node-only identity for supported local Worker budget measurements. */
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { constants } from 'node:fs';
@@ -18,20 +17,14 @@ const nativePackages: Record<string, string> = {
   'win32 x64 LE': '@cloudflare/workerd-windows-64',
 };
 
-/** Inventory caps; exceeding any of them declines reuse. */
 export interface BudgetInventoryLimits {
-  /** Non-tool files hashed across all Worker inventories and sources. */
   files: number;
-  /** Directories traversed across all Worker inventories. */
   directories: number;
-  /** Directory entries listed across all Worker inventories. */
   entries: number;
 }
 
-/** @internal Default inventory caps; exported so tests can assert them. */
 export const BUDGET_INVENTORY_LIMITS: Readonly<BudgetInventoryLimits> = Object.freeze({ files: 4096, directories: 4096, entries: 8192 });
 
-/** Unsupported or changing inventories decline reuse; they never invent evidence. */
 export async function fingerprintBudgetInventory(root: string, artifacts: string[], sourceFiles: string[], context: string,
   includeStartupRuntime = false, limits: Partial<BudgetInventoryLimits> = {}): Promise<string | undefined> {
   const { files: maxFiles, directories: maxDirectories, entries: maxEntries } = { ...BUDGET_INVENTORY_LIMITS, ...limits };
@@ -46,7 +39,6 @@ export async function fingerprintBudgetInventory(root: string, artifacts: string
       return path.join(project, path.relative(path.resolve(root), resolved));
     };
     const ordinaryPath = async (file: string) => {
-      // Reject symbolic path components; realpath alone would permit a symbolic leaf.
       if (await realpath(file) !== file) throw Error();
       const stat = await lstat(file, { bigint: true });
       if (!stat.isFile() || stat.isSymbolicLink()) throw Error();
@@ -94,15 +86,11 @@ export async function fingerprintBudgetInventory(root: string, artifacts: string
       const after = await lstat(directory, { bigint: true });
       if (before.ino !== after.ino || before.size !== after.size || before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs ||
         JSON.stringify(entries) !== JSON.stringify(await readdir(directory))) throw Error();
-      // Wrangler creates empty .wrangler/tmp directories during dry runs.
-      // Empty directories contribute no modules; a later file still changes
-      // this digest, and every traversed directory retains race/cap checks.
       if (populated.length) digest.update(JSON.stringify(['directory', directory, populated]));
       return populated.length > 0;
     };
     for (const input of artifacts) {
       const artifact = projectFile(input); const directory = path.dirname(artifact);
-      // Read through the same bounded, checked descriptor used for the digest.
       const config = JSON.parse((await hashFile(artifact, false, 1024 * 1024))!);
       if (config.no_bundle !== true || typeof config.main !== 'string' || config.build?.command || config.site || config.unsafe ||
         config.wasm_modules || config.text_blobs || config.data_blobs) return;
@@ -131,8 +119,6 @@ export async function fingerprintBudgetInventory(root: string, artifacts: string
       const override = process.env.MINIFLARE_WORKERD_PATH;
       digest.update(JSON.stringify(['runtime', override ?? null, process.env.MINIFLARE_WORKERD_AUTOGATES ?? null]));
       let binary: string;
-      // Miniflare passes this command directly to spawn. Bare names use PATH,
-      // so resolving them against the project would bind a different binary.
       if (override !== undefined) {
         if (!path.isAbsolute(override)) return;
         binary = override;

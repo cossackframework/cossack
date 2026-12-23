@@ -3,17 +3,16 @@ import type { EventEmitter } from 'node:events';
 import type { ServerHttp2Session } from 'node:http2';
 import type { Socket } from 'node:net';
 
-/** Operations shared by Node HTTP, HTTPS and HTTP/2 compatibility servers. */
 export interface NodeShutdownServer extends Pick<EventEmitter, 'on' | 'off'> {
   close(callback: () => void): unknown;
   closeIdleConnections?(): void;
   closeAllConnections?(): void;
 }
 export interface NodeShutdownOptions {
-  /** Deadline for HTTP requests and runtime cleanup together. Default: 10 seconds. */
+  /** Milliseconds. Default: 10,000. */
   timeoutMs?: number;
   dispose(): Promise<void>;
-  /** Called once after draining or the deadline. Signal handlers do not call process.exit. */
+  /** Exit the process here. The signal handlers do not. */
   onComplete?: (result: NodeShutdownResult) => void;
 }
 export interface NodeShutdownResult {
@@ -22,7 +21,7 @@ export interface NodeShutdownResult {
   cleanupFailed: boolean;
 }
 
-/** Explicit process ownership: stop accepting HTTP, dispose the runtime, and bound draining. */
+/** On SIGTERM or SIGINT, takes no new requests, disposes the runtime and waits for open ones. */
 export function installNodeShutdown(server: NodeShutdownServer, options: NodeShutdownOptions) {
   const timeout = options.timeoutMs ?? 10_000;
   if (!Number.isFinite(timeout) || timeout <= 0) throw new TypeError('Shutdown timeout must be positive and finite');
@@ -67,7 +66,7 @@ export function installNodeShutdown(server: NodeShutdownServer, options: NodeShu
     clearTimeout(timer);
     if (forced) {
       server.closeAllConnections?.();
-      // Includes upgraded sockets, which closeAllConnections deliberately excludes.
+      // `closeAllConnections` leaves out upgraded sockets.
       for (const session of sessions) session.destroy();
       for (const socket of sockets) socket.destroy();
     }

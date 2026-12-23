@@ -1,19 +1,5 @@
-/**
- * The frame of a dashboard: the sidebar with the brand and the navigation, the account menu,
- * the light and dark toggle, the Ctrl/Meta+K palette, the notices above every screen and the
- * taskbar. The application decides who the user is and what they may open, and passes it in:
- * the shell reads no store, no session and no database.
- *
- *   <${DashboardShell} brand=${{ name: 'Acme', logo: '/logo.svg' }} account=${account}
- *       navigation=${items} accountLinks=${links} collapsed=${this.collapsed}
- *       onCollapsedChange=${(next: boolean) => this.setCollapsed(next)} onLogout=${() => this.logout()}>
- *       ${this.children}
- *   </${DashboardShell}>
- *
- * A screen with navigation of its own marks its root `data-subnav`: the main area then drops
- * its padding. The taskbar's Screen options and Help buttons open the `#screen-options` and
- * `#screen-help` popovers a screen renders, and show only on screens that have them.
- */
+/** The dashboard's frame: sidebar, account menu, theme toggle, command palette and taskbar.
+A page that sets `data-subnav` on its root gets no padding. */
 import { Component, Cossack, Image } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
@@ -28,14 +14,12 @@ import { Icon } from '../../icons/Icon.js';
 import { CommandPalette, type CommandItem } from '../CommandPalette/index.js';
 import { notice, type NoticeTone } from '../DashboardPage/index.js';
 
-/** A link of the account menu, such as Profile or Sessions. */
 export interface DashboardShellLink {
     label: string;
     href: string;
     icon?: IconEntry;
 }
 
-/** A message above every screen. With `href`, the whole message links there. */
 export interface DashboardShellNotice {
     id: string;
     tone: NoticeTone;
@@ -43,7 +27,6 @@ export interface DashboardShellNotice {
     href?: string;
 }
 
-/** What waits for the user, in the taskbar: a link with an optional count. */
 export interface DashboardShellStatus {
     id: string;
     label: string;
@@ -68,7 +51,6 @@ export interface DashboardShellLabels {
     help?: string;
 }
 
-/** The brand of {@link DashboardShellProps}: a name and an image (`logo`) or markup (`mark`). */
 export interface DashboardShellBrand {
     name: string;
     logo?: string;
@@ -80,40 +62,25 @@ export interface DashboardShellBrand {
 export type DashboardShellIcons = Partial<Record<'light' | 'dark' | 'expand' | 'logout', IconEntry>>;
 
 export type DashboardShellProps = {
-    /**
-     * The site the dashboard belongs to. Its logo and name link to `href` (default `/`).
-     * `logo` is an image's address; `mark` is markup in its place, such as a letter mark, and
-     * wins over `logo`. `logoOnly`: the logo or mark already shows the name.
-     */
+    /** `mark` is markup and wins over `logo`. Set `logoOnly` when the logo already shows the name. */
     brand: DashboardShellBrand;
-    /** The signed-in user, in the account menu. */
     account: { name: string; email: string; avatar?: string | null };
-    /** The sidebar's items; the caller marks the active one. */
     navigation: readonly SidebarItem[];
-    /** Markup at the top of the sidebar's footer, above the theme toggle and the account menu, such as an organization switcher. */
     sidebarFooter?: TemplateResult;
-    /** The account menu's links, above Log out. */
     accountLinks?: readonly DashboardShellLink[];
-    /** Sidebar collapsed to icons; the caller keeps it, such as in a cookie. */
     collapsed: boolean;
     onCollapsedChange(collapsed: boolean): unknown;
     onLogout(): unknown;
-    /** Shows the light and dark toggle; the caller switches the theme. */
     onThemeToggle?(): unknown;
-    /** The palette's entries; without them there is no palette. */
     commands?: readonly CommandItem[];
     onCommand?(id: string): unknown;
     onCommandSearch?(text: string): unknown;
     notices?: readonly DashboardShellNotice[];
-    /** The taskbar's statuses. */
     statuses?: readonly DashboardShellStatus[];
-    /** Shows the taskbar along the bottom on wider screens. Default: true. */
     taskbar?: boolean;
-    /** A message above the screen, such as why signing out failed. */
     error?: string;
     labels?: DashboardShellLabels;
     icons?: DashboardShellIcons;
-    /** The sidebar's width when open. Default: 248px. */
     width?: string;
 };
 
@@ -125,7 +92,6 @@ const LABELS: Required<DashboardShellLabels> = {
 
 const ICONS: Required<DashboardShellIcons> = { light: { line: SunIcon }, dark: { line: MoonIcon }, expand: { line: AltArrowRightIcon }, logout: { line: Logout3Icon } };
 
-/** The brand's mark or logo image at `size` pixels; nothing when the brand has neither. `alt` names it when it stands for the name. */
 function logo(brand: DashboardShellBrand, size: number, className: string, alt = ''): TemplateResult | null {
     if (brand.mark) return alt
         ? html`<span class="inline-flex shrink-0 items-center justify-center" role="img" aria-label=${alt}>${brand.mark}</span>`
@@ -145,7 +111,6 @@ export class DashboardShell extends Cossack {
         const { brand, account } = props;
         const home = brand.href ?? '/';
         const iconClass = 'inline-flex items-center justify-center [&_svg]:size-4';
-        // Only one theme icon shows, so `hidden` must not share the element with `inline-flex`.
         const themeIcon = 'items-center justify-center [&_svg]:size-4';
         const statusTone = (tone: DashboardShellStatus['tone']) => tone === 'error' ? 'text-destructive' : tone === 'warning' ? 'text-warning-text' : 'text-muted-foreground';
         const taskbarButton = 'hidden h-7 cursor-pointer items-center gap-1 rounded-md border-none bg-transparent px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground';
@@ -170,8 +135,7 @@ export class DashboardShell extends Cossack {
                     collapsed: props.collapsed,
                     onCollapsedChange: (next: boolean) => props.onCollapsedChange(next),
                     items: props.navigation,
-                    // Both theme labels render; the .dark class on <html> shows the current one, so the
-                    // server's markup matches before the theme is known.
+                    // The server does not know the theme, so render both labels and let CSS hide one.
                     footer: html`
                         ${props.sidebarFooter ? html`<div data-sidebar-footer>${props.sidebarFooter}</div>` : null}
                         ${props.onThemeToggle ? html`<div class="flex items-center gap-1">

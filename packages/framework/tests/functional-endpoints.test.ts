@@ -16,12 +16,10 @@ class NotAComponent { static handled = false; }
 
 registry.pages['/src/pages/index.ts'] = { default: Home };
 registry.pages['/src/pages/404/index.ts'] = { default: NotFound };
-// Endpoints by their exports, at paths that are not under /api.
 registry.pages['/src/pages/feed.xml/index.ts'] = { GET: (c: any) => c.text('<rss/>', 200, { 'content-type': 'application/rss+xml' }) };
 registry.pages['/src/pages/webhooks/crm/index.ts'] = { POST: async (c: any) => c.json({ received: await c.req.json() }) };
 registry.pages['/src/pages/downloads/[file]/index.ts'] = { default: (c: any) => c.text(`download ${c.req.param('file')}`) };
 registry.pages['/src/pages/private/report/index.ts'] = { GET: () => { throw Object.assign(new Error('no'), { authorizationCode: 'COSSACK_AUTH_FORBIDDEN' }); } };
-// A default export that is a class but not a component is neither a page nor a handler.
 registry.pages['/src/pages/legacy/index.ts'] = { default: NotAComponent, GET: () => { NotAComponent.handled = true; return new Response('leaked'); } };
 const { createApp } = await import('../src/router');
 

@@ -16,7 +16,6 @@ const references = { d1_databases: 'database_id', kv_namespaces: 'id', r2_bucket
 const unsupported = ['services', 'workflows', 'queues', 'hyperdrive', 'vectorize', 'analytics_engine_datasets', 'dispatch_namespaces', 'send_email', 'mtls_certificates', 'pipelines', 'secrets_store_secrets', 'artifacts', 'flagship', 'ratelimits', 'worker_loaders', 'vpc_services', 'browser', 'ai', 'images', 'stream', 'media', 'unsafe', 'tail_consumers'];
 const hasItems = value => Array.isArray(value) ? value.length > 0 : value && typeof value === 'object' ? Object.values(value).some(hasItems) : !!value;
 
-/** Deliberately narrow: native previews do not create isolated external bindings. */
 export function validatePreviewConfig(config, accountId) {
   if (!accountPattern.test(accountId ?? '') || /^0+$/.test(accountId)) throw error('ACCOUNT_REQUIRED');
   if (config.account_id && config.account_id.toLowerCase() !== accountId.toLowerCase()) throw error('ACCOUNT_MISMATCH');
@@ -70,8 +69,6 @@ async function acquireLock(filename) {
   };
   try { return await claim(); } catch (caught) {
     if (caught.code !== 'EEXIST') throw caught;
-    // A terminated local CLI leaves its lock behind. A transferred CI artifact
-    // contains only the journal; never remove a live or foreign-host lock.
     let previous;
     try { const stat = await fs.lstat(lockPath); if (!stat.isFile() || stat.size > 1024) throw error('STATE_BUSY'); previous = JSON.parse(await fs.readFile(lockPath, 'utf8')); }
     catch { throw error('STATE_BUSY'); }
@@ -100,8 +97,6 @@ async function load(filename, accountId) {
   return value;
 }
 async function build(root) {
-  // Reuse the deployment gate, including declared configuration, source stripping
-  // and configured build budgets, without nested output in the public protocol.
   const result = await runCaptured(process.execPath, [fileURLToPath(new URL('../bin/cossack.js', import.meta.url)), 'deploy', '--dry-run', '--json'], { cwd: root, shell: false, timeoutMs: 240_000, maxOutputBytes: 128 * 1024, env: { CLOUDFLARE_ENV: '', COSSACK_COMMAND_TIMEOUT_MS: '235000' } });
   let parsed;
   try { parsed = JSON.parse(result.stdout); } catch { throw error('BUILD_FAILED'); }
@@ -122,7 +117,7 @@ async function smoke(url, route, request) {
 }
 
 const pathFields = [['main'], ['base_dir'], ['tsconfig'], ['assets', 'directory'], ['site', 'bucket']];
-/** Wrangler resolves these relative to the config file; pin them to the artifact directory. */
+/** Wrangler resolves these paths from the folder of the config file. */
 function absolutizeConfigPaths(config, directory) {
   for (const keys of pathFields) {
     const parent = keys.slice(0, -1).reduce((value, key) => value && typeof value === 'object' ? value[key] : undefined, config);
@@ -130,13 +125,12 @@ function absolutizeConfigPaths(config, directory) {
     if (parent && typeof parent === 'object' && typeof parent[key] === 'string' && parent[key] && !path.isAbsolute(parent[key])) parent[key] = path.resolve(directory, parent[key]);
   }
 }
-/** Remove the private directory on completion, process exit or a termination signal. */
 function trackPrivateDirectory(directory) {
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
   const removeSync = () => { try { fsSync.rmSync(directory, { recursive: true, force: true }); } catch {} };
   const onSignal = signal => {
     removeSync(); detach();
-    // Preserve default termination unless the CLI installed its own handler.
+    // A signal listener turns off Node's default exit, so send the signal again.
     if (process.listenerCount(signal) === 0) process.kill(process.pid, signal);
   };
   const detach = () => { process.off('exit', removeSync); for (const signal of signals) process.off(signal, onSignal); };
@@ -153,12 +147,10 @@ export async function createPreview(root, options, dependencies = {}) {
   const inspection = await (dependencies.inspect ?? inspectDeployment)(root);
   const { preview, retained } = validatePreviewConfig(inspection.config, accountId);
   const secretBindings = await readPreviewSecrets(root, options.secretsFile, inspection.config.secrets?.required ?? []);
-  // Validate before any build, journal write, authenticated read or mutation.
   if (!smokePath.startsWith('/') || smokePath.startsWith('//') || smokePath.includes('\\')) throw error('SMOKE_PATH_INVALID');
   if (dryRun) return { status: 'planned', accountId, worker: inspection.config.name, resources: retained, requiredSecrets: secretBindings.map(binding => binding.name), effects: { localWrites: 0, cloudWrites: 0 }, limitations: ['Existing staging bindings are retained; shared unsupported bindings require separate deployment.', 'Remote CI acceptance is not established by a local plan.'] };
   const provider = dependencies.provider ?? createWranglerPreviewProvider(root, { accountId });
   if ((await provider.verify()).status !== 'verified') throw error('PROVIDER_UNVERIFIED');
-  // No overwrite: an earlier failed operation must stay inspectable.
   await fs.mkdir(path.dirname(filename), { recursive: true });
   const lock = await acquireLock(filename);
   try {
@@ -167,14 +159,10 @@ export async function createPreview(root, options, dependencies = {}) {
     const artifactConfig = JSON.parse(await fs.readFile(artifact, 'utf8'));
     const nonce = randomBytes(16).toString('hex');
     const journal = { schemaVersion: 1, accountId, worker: inspection.config.name, name: `cossack-${name.slice(0,20)}-${nonce.slice(0,16)}`, tag: `cossack:${nonce}`, status: 'intent', resources: retained };
-    // Recheck the actual artifact before preparing a preview; Vite must not
-    // substitute a Worker or bind another account after source inspection.
     if (artifactConfig.name !== journal.worker || artifactConfig.account_id && artifactConfig.account_id.toLowerCase() !== accountId.toLowerCase()) throw error('ARTIFACT_MISMATCH');
     const prepared = { ...artifactConfig, account_id: accountId, previews: { ...preview, ...(secretBindings.length ? { unsafe: { bindings: secretBindings } } : {}) } };
     delete prepared.env;
-    // Wrangler has no preview secrets-file flag, so the prepared config carries
-    // secret values. Keep it in a private temporary directory outside the
-    // project (never the build output) and resolve artifact-relative paths.
+    // Wrangler has no secrets-file flag for previews, so this config holds secret values.
     absolutizeConfigPaths(prepared, path.dirname(path.resolve(root, artifact)));
     const privateDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-preview-'));
     const removePrivate = trackPrivateDirectory(privateDirectory);
@@ -185,8 +173,6 @@ export async function createPreview(root, options, dependencies = {}) {
       if ((await provider.inspect(journal.worker, journal.name)).status !== 'absent') throw error('NAME_NOT_AVAILABLE');
       await save(filename, journal);
       if (provider.createEmptyPreview) {
-        // Persist independent creation identity before any deployment attempt.
-        // An intent/name alone cannot authorize cleanup after a lost response.
         const creation = await provider.createEmptyPreview(journal.worker, journal.name);
         if (creation.status !== 'created' || creation.preview?.name !== journal.name) {
           journal.status = 'unknown'; await save(filename, journal); throw error('CREATE_UNKNOWN');
@@ -209,14 +195,10 @@ export async function createPreview(root, options, dependencies = {}) {
 }
 
 async function inspectOwned(provider, journal) {
-  // Latest deployment evidence both recovers a lost receipt and prevents an
-  // older tagged version from authorizing removal after someone else redeploys.
   if (provider.recoverDeployment) {
     const recovered = await provider.recoverDeployment(journal.worker, journal.name, journal.tag);
     if (recovered.status === 'absent' && recovered.code === 'COSSACK_CF_PREVIEW_ABSENT') return { status: 'absent' };
     if (recovered.status === 'absent' && recovered.code === 'COSSACK_CF_PREVIEW_DEPLOYMENT_ABSENT') {
-      // A present, never-deployed preview is removable only with the exact
-      // creation response saved before deployment, independently re-read now.
       if (!journal.preview || journal.deployment || !recovered.preview ||
         recovered.preview.name !== journal.name || recovered.preview.id !== journal.preview.id ||
         recovered.preview.createdOn !== journal.preview.createdOn) throw error('OWNERSHIP_UNPROVEN');
@@ -226,7 +208,6 @@ async function inspectOwned(provider, journal) {
     if (journal.preview && (recovered.preview.id !== journal.preview.id || recovered.preview.createdOn !== journal.preview.createdOn) || journal.deployment && recovered.deployment.id !== journal.deployment.id) throw error('OWNERSHIP_UNPROVEN');
     return { status: 'owned', preview: recovered.preview, deployment: recovered.deployment };
   }
-  // Test/providers without recovery still require their original persisted proof.
   const remote = await provider.inspect(journal.worker, journal.name);
   if (remote.status === 'absent') return { status: 'absent' };
   if (remote.status !== 'present') throw error('INSPECTION_UNKNOWN');
@@ -253,13 +234,12 @@ export async function cleanupPreview(root, options, dependencies = {}) {
     if (ownership.status !== 'absent') {
       if (!journal.preview || ownership.deployment && !journal.deployment) {
         Object.assign(journal, { preview: ownership.preview, ...(ownership.deployment ? { deployment: ownership.deployment } : {}) });
-        await save(filename, journal); // Persist recovered provider proof before removal.
+        await save(filename, journal);
       }
       const configPath = `${filename}.${randomBytes(8).toString('hex')}.cleanup.json`;
       await fs.writeFile(configPath, JSON.stringify({ name: journal.worker, account_id: journal.accountId, previews: {} }), { flag: 'wx', mode: 0o600 });
       try {
         const result = await provider.remove(configPath, journal.worker, journal.preview.id);
-        // Lost delete responses can converge only after provider-confirmed absence.
         const remaining = await provider.inspect(journal.worker, journal.name);
         if (remaining.status !== 'absent') { journal.status = 'unknown'; await save(filename, journal); throw error(result.status === 'removed' ? 'DELETE_NOT_CONFIRMED' : 'DELETE_UNKNOWN'); }
       } finally { await fs.rm(configPath, { force: true }); }

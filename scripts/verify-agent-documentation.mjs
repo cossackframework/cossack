@@ -12,7 +12,6 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const exec = promisify(execFile);
-// Only the test client comes from the repository. The server and CLI run from the installation.
 const require = createRequire(new URL('../packages/cossack/package.json', import.meta.url));
 const { Client } = await import(require.resolve('@modelcontextprotocol/client'));
 const { StdioClientTransport } = await import(require.resolve('@modelcontextprotocol/client/stdio'));
@@ -26,8 +25,7 @@ export async function verifyAgentDocumentation(projectDir, { runtime = 'cloudfla
   await fs.mkdir(scratch);
   const guard = path.join(scratch, 'offline.cjs');
   const attempts = path.join(scratch, 'network-attempts');
-  // Applies to this Node process and MCP workers. Record attempts even if code swallows errors.
-  // This exercises Node network APIs, not OS isolation against hostile native addons.
+  // Blocks network calls in Node, and writes each attempt to a file.
   await fs.writeFile(guard, `const fs = require('node:fs');
 const deny = () => { fs.appendFileSync(${JSON.stringify(attempts)}, new Error('network attempt').stack + '\\n'); throw new Error('OFFLINE_ACCEPTANCE'); };
 globalThis.fetch = deny;
@@ -58,7 +56,6 @@ require('node:module').syncBuiltinESMExports();
   };
   const client = new Client({ name: 'installed-docs-acceptance', version: '1' });
   try {
-    // Prove the guard works before relying on a zero-attempt result.
     await assert.rejects(exec(process.execPath, [...nodeArgs, '--eval', 'fetch("https://example.invalid")'], { env }), /OFFLINE_ACCEPTANCE/);
     assert.match(await fs.readFile(attempts, 'utf8'), /network attempt/);
     await fs.unlink(attempts);
@@ -78,8 +75,6 @@ require('node:module').syncBuiltinESMExports();
       assert.equal(pkg.version, manifest.version);
     }
 
-    // This harness executes only the repository-owned examples selected here.
-    // The documentation tool itself only returns source text.
     const installedRequire = createRequire(path.join(projectDir, 'package.json'));
     const examples = [];
     const uiExamples = [];
@@ -153,9 +148,6 @@ require('node:module').syncBuiltinESMExports();
       target: 'ES2022', module: 'NodeNext', strict: true, noEmitOnError: true,
       experimentalDecorators: true, emitDecoratorMetadata: true,
       rootDir: scratch, outDir: path.join(scratch, 'compiled'),
-      // Match the workspace's declaration-checking policy. Published Cloudflare
-      // declarations can refer to generated Worker globals absent in this
-      // runtime-neutral example harness.
       skipLibCheck: true, types: [], lib: ['ES2022', 'DOM', 'DOM.Iterable'],
     }, files: examples }));
     const tsc = path.join(path.dirname(installedRequire.resolve('typescript/package.json')), 'bin/tsc');
@@ -164,9 +156,6 @@ require('node:module').syncBuiltinESMExports();
       file, path.join(scratch, 'compiled', path.basename(file, '.ts') + '.mjs'),
     ]));
     if (uiExamples.length) {
-      // The UI barrel exposes Solar icon TypeScript source. Bundle this
-      // repository-owned examples before Node execution, as the app's Vite
-      // pipeline does for installed UI dependencies.
       const bundlerRequire = createRequire(installedRequire.resolve('tsx/package.json'));
       const bundler = pathToFileURL(bundlerRequire.resolve('esbuild')).href;
       const bundleScript = path.join(scratch, 'bundle-ui-example.mjs');
@@ -204,9 +193,6 @@ for (const { entry, outfile } of ${JSON.stringify(bundleEntries)}) esbuild.build
     assert.equal(preparedD1.length, 1);
     assert.ok(!preparedD1[0].text.includes(hostileD1Value), 'D1 values must not be interpolated into SQL text');
     assert.deepEqual(preparedD1[0].values, [hostileD1Value]);
-    // Derive the native fixture's date from the installed public Cloudflare
-    // profile, including when the consumer itself targets Node.
-    // Creation writes files only; the existing offline guard prevents requests.
     const nativeProfileName = 'agent-docs-native-profile';
     const nativeProfileResult = await exec(process.execPath, [...nodeArgs, cli,
       'create', nativeProfileName, '--adapter=cloudflare', '--preset=minimal',
@@ -330,19 +316,12 @@ export default {
       await d1Worker.close();
     }
     console.log(`Compiled and executed ${examples.length} packaged usage examples against installed exports; D1 and prepared configuration passed real workerd acceptance.`);
-    // Enumerate remaining package-owned guides so new families cannot silently
-    // fall outside the installed CI gate's original curated runtime fixtures.
     const additional = Object.fromEntries(catalog.data.packages.filter(pkg => pkg.installed &&
-      // Auth, RomeDB and the CMS publish TypeScript source; romedb-cms-guide-coverage.test.js type-checks their examples.
       !['cossack', '@cossackframework/solar-icons', '@cossackframework/auth', '@cossackframework/romedb', '@cossackframework/cms'].includes(pkg.name))
       .map(pkg => [pkg.name, pkg.guidance.guides.filter(guide => !testedGuides.has(pkg.name + ':' + guide.id)).map(guide => guide.id)])
       .filter(([, ids]) => ids.length));
     if (Object.keys(additional).length) await verifyAgentGuideBatch(projectDir, additional);
 
-    // Auth publishes TypeScript source. Check its examples with bundler
-    // resolution, then bundle and execute under the guard. The tsx loader
-    // attempts local IPC even when invoked directly; do not weaken the guard.
-    // This is an explicit repository-owned test, never a discovery operation.
     const auth = catalog.data.packages.find(pkg => pkg.name === '@cossackframework/auth');
     assert.equal(auth.guidance.status, 'available');
     assert.equal(auth.guidance.version, auth.version);
@@ -425,8 +404,6 @@ for (let i = 0; i < sources.length; i++) esbuild.buildSync({
     assert.equal(authRemote.isError, false);
     assert.deepEqual(authRemote.structuredContent.data, authDocs.data);
 
-    // Compile and execute the public reporter from installed tarballs. Only the
-    // authored fixture runs; CLI and MCP readers themselves never execute tests.
     const reporterConfig = path.join(scratch, 'reporter.config.ts');
     await fs.writeFile(reporterConfig, `import { defineConfig } from 'vitest/config';
 import Reporter from 'cossack/vitest-reporter';
@@ -445,8 +422,6 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
     }, files: [reporterConfig] }));
     await exec(process.execPath, [...nodeArgs, tsc, '-p', reporterTypes], { cwd: projectDir, env, timeout: 60_000 });
     const vitest = path.join(path.dirname(installedRequire.resolve('vitest/package.json')), 'vitest.mjs');
-    // Vitest starts its own local infrastructure; the offline guard applies to
-    // evidence readers, not the test runner.
     await exec(process.execPath, [vitest, 'run', '--config', reporterConfig], { cwd: projectDir, env, timeout: 60_000 });
     const evidence = await invoke(['test-results', '--json']);
     assert.equal(evidence.ok, true);
@@ -461,8 +436,6 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
     assert.equal(staleEvidence.structuredContent.data.freshness.status, 'changed');
     console.log('Installed Vitest reporter, public types and offline CLI/MCP evidence parity passed.');
 
-    // The app and dev server use installed packages; CLI/MCP readers retain the
-    // network guard while the browser drives real component and service actions.
     for(const transport of ['http','sse','durable-object'])await verifyDevelopmentTraceApplication(projectDir,{
       transport,runtime,
       async onRecorded({snapshot,recorded}) {
@@ -491,8 +464,6 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
       console.log('Installed Node cold WebSocket startup, source reload, HMR and binding parity passed.');
     }
 
-    // Real UI declarations must expose prop documentation and typed native attributes
-    // through both transports, while retaining unresolved platform diagnostics.
     const ui = await invoke(['docs', '--package', '@cossackframework/ui', '--symbols', '--json']);
     assert.equal(ui.ok, true);
     const uiPackage = ui.data.packages[0];
@@ -859,10 +830,9 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
     assert.deepEqual(uiRemote.structuredContent.data, uiFiltered.data);
     console.log('Installed UI prop descriptions and index contracts match across CLI/MCP.');
 
-    // A running MCP server must refresh installed facts after a package change.
     const manifestPath = path.join(projectDir, 'node_modules', renderer.name, 'package.json');
     const original = await fs.readFile(manifestPath, 'utf8');
-    // Replace rather than overwrite an inode that pnpm could share with its store.
+    // pnpm can share this file with its store, so replace it instead of writing into it.
     const replaceManifest = async text => {
       await fs.writeFile(manifestPath + '.acceptance', text);
       await fs.rename(manifestPath + '.acceptance', manifestPath);

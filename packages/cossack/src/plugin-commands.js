@@ -1,8 +1,3 @@
-/**
- * `cossack <plugin>:<command>`: commands declared in a rendered plugin manifest. Help and
- * options come from the manifest; the handler runs in the application, as a signed-in
- * dashboard user, behind the same permissions as the dashboard.
- */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { findProjectRoot } from './fs-utils.js';
@@ -13,7 +8,6 @@ import { loginKey, readLogins } from './cms/logins.js';
 
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
-/** The manifest command for `plugin:command`, or undefined. Reads data only. */
 export async function findPluginCommand(raw, cwd = process.cwd()) {
   const [plugin, name, ...extra] = String(raw).split(':');
   if (extra.length || !NAME.test(plugin ?? '') || !/^[a-z][a-z0-9-]{0,40}$/.test(name ?? '')) return undefined;
@@ -55,9 +49,7 @@ export async function runPluginCommand(raw, rest, found) {
   const parsed = parseOptions(rest.filter(argument => argument !== '--json'), command);
   if (parsed.problems.length) return commandFailure(ctx, label, 'COSSACK_OPTION_INVALID', parsed.problems.join(' '));
   const environment = await readEnvironment(root);
-  // The same rules as `cossack cms`: --url and COSSACK_CMS_URL confirm the address. APP_URL,
-  // from the shell or the project's .env, is only what this folder names: a loaded project .env
-  // lands in the shell too, so credentials from the environment go there only when it is local.
+  // A project's .env also lands in the shell, so APP_URL does not confirm an address.
   const url = (parsed.url ?? (process.env.COSSACK_CMS_URL || process.env.APP_URL || environment.APP_URL || '')).replace(/\/$/, '');
   if (!url) return commandFailure(ctx, label, 'COSSACK_PLUGIN_COMMAND_CREDENTIALS', 'Set --url (or COSSACK_CMS_URL, or APP_URL in the project).');
   let origin;
@@ -65,9 +57,6 @@ export async function runPluginCommand(raw, rest, found) {
   catch { return commandFailure(ctx, label, 'COSSACK_CMS_URL_INVALID', `${url} is not a URL.`); }
   const source = parsed.url !== undefined ? 'flag' : process.env.COSSACK_CMS_URL ? 'env' : 'project';
   const allowHttp = httpAllowed({ 'allow-http': parsed.allowHttp }, process.env);
-  // An application password signs in first: COSSACK_CMS_TOKEN, then the stored login for the
-  // address (`cossack cms login`). Email and CMS_PASSWORD are the fallback; a site with a bot
-  // check or required two-step sign-in refuses them, and the CMS's reason is shown.
   const stored = (await readLogins(process.env)).logins[loginKey(origin, undefined)]?.token;
   const token = process.env.COSSACK_CMS_TOKEN || stored;
   const email = parsed.email ?? process.env.CMS_EMAIL;
@@ -104,7 +93,6 @@ export async function runPluginCommand(raw, rest, found) {
     response = await fetch(`${origin}/api/cms/commands/${plugin}/${command.name}`, { method: 'POST', headers, body: JSON.stringify({ input: parsed.values }) });
     body = await response.json().catch(() => ({}));
   } finally {
-    // A password session exists for this one command: end it rather than leave it signed in.
     if (usePassword) await fetch(`${origin}/api/auth/session`, { method: 'DELETE', redirect: 'manual', headers: { origin, 'sec-fetch-site': 'same-origin', cookie: cookies.join('; ') } }).catch(() => {});
   }
   if (!response.ok && body?.code === 'CMS_SECOND_FACTOR_REQUIRED') {
@@ -131,7 +119,6 @@ function parseOptions(argv, command) {
     const take = () => inline ?? argv[++index];
     if (flag === 'url') { url = take(); continue; }
     if (flag === 'email') { email = take(); continue; }
-    // The CLI's own flag, as on every `cossack cms` command: plain HTTP to a development host.
     if (flag === 'allow-http' && inline === undefined) { allowHttp = true; continue; }
     const rule = options[flag];
     if (!rule) { problems.push(`--${flag} is not an option of ${command.name}.`); continue; }

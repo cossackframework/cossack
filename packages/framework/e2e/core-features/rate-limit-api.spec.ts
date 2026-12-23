@@ -3,7 +3,6 @@ import { waitForHydration } from '../fixtures/helpers';
 
 test.describe('@RateLimit', () => {
   test('functional API route wrapper blocks after max with 429 + Retry-After', async ({ page }) => {
-    // Load any page so the browser origin is the dev server.
     await page.goto('/debounce');
     await waitForHydration(page);
 
@@ -14,7 +13,6 @@ test.describe('@RateLimit', () => {
       statuses.push(last.status());
     }
 
-    // 3 allowed (max), the 4th is rejected.
     expect(statuses).toEqual([200, 200, 200, 429]);
     expect(last!.headers()['retry-after']).toBeTruthy();
   });
@@ -37,8 +35,6 @@ test.describe('@RateLimit', () => {
         return { status: res.status, retryAfter: res.headers.get('Retry-After') };
       }, componentRouteId);
 
-    // max: 3 per 10s — the first three run on the server, the fourth is 429'd
-    // at the dispatch boundary (before the method body executes).
     const r1 = await call();
     const r2 = await call();
     const r3 = await call();

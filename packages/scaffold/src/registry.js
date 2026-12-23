@@ -10,12 +10,7 @@ export const DASHBOARD_MODULES = ['users', 'sessions', 'settings', 'roles'];
 
 const WORKER_NAME = /^[a-z0-9-]+$/;
 
-/**
- * Why `name` cannot be a project name, or null when it can. A project name is
- * both the package.json name and the Cloudflare Worker name, so it follows the
- * stricter of the two rules: 1-63 lowercase letters, digits and dashes that do
- * not start or end with a dash, and not a Node.js built-in module name.
- */
+/** The name is also the Cloudflare Worker name, which allows 63 characters. */
 export function projectNameProblem(name) {
   if (typeof name !== 'string' || name.length === 0) return 'The project name is empty.';
   if (name.length > 63) return 'The project name must be 63 characters or fewer (Cloudflare Worker name limit).';
@@ -43,24 +38,17 @@ export const FEATURE_REGISTRY = {
   schedules: { requires: ['jobs'] },
   notifications: { requires: ['jobs'] },
   workflows: { requires: [] },
-  // RomeDB CMS: content, media, taxonomies, settings and plugins in the shared dashboard.
-  // Accounts, roles and sessions are the dashboard package's, on the ORM in the CMS's database.
   cms: { requires: ['ui', 'auth', 'dashboard', 'markdown'] },
 };
 
-/** Features that cannot be selected together, with the reason. */
 export const FEATURE_CONFLICTS = [
-  // The examples' home page and static blog replace the CMS's home page and sitemap, and on
-  // Workers their static rendering fails with the CMS mounted.
   { features: ['cms', 'examples'], reason: 'The CMS serves the site\'s pages, so it cannot be combined with examples. Leave out examples (with cossack create, use --preset minimal, the default with cms; in a project, run cossack remove examples first).' },
 ];
 
-/** The preset `cossack create` uses: a CMS project starts from the CMS alone, not the framework's examples. */
 export function defaultPreset(features) {
   return features.includes('cms') ? 'minimal' : 'full-stack';
 }
 
-/** Where auth keeps users, roles and sessions: the CMS (RomeDB) or the ORM (`database`). */
 export function authStore(features) {
   return features.includes('cms') ? 'cms' : 'database';
 }
@@ -87,7 +75,6 @@ export const DATABASE_PROVIDERS = {
   mysql: { adapters: ['node'] },
   'hyperdrive-postgres': { adapters: ['cloudflare'] },
   'hyperdrive-mysql': { adapters: ['cloudflare'] },
-  // RomeDB through the ORM: a file in the process or a URL on Node, a URL on Workers.
   romedb: { adapters: ADAPTERS },
 };
 
@@ -130,8 +117,7 @@ export function removeFeature(explicit, feature) {
   const selected = new Set(requested.filter((selectedFeature) =>
     !resolveFeatures([selectedFeature]).includes(feature),
   ));
-  // Studio may add database support to an otherwise data-free project. Removing
-  // Studio intentionally leaves that useful setup in place.
+  // Studio needs a database. Removing Studio keeps it.
   if (feature === 'studio' && requested.includes('studio')) selected.add('database');
   return FEATURES.filter((candidate) => selected.has(candidate));
 }
@@ -165,9 +151,6 @@ export function resolveRecipe(options = {}) {
     if (conflict.features.every(feature => resolvedFeatures.includes(feature))) throw new Error(conflict.reason);
   }
 
-  // The CMS is on RomeDB, and its accounts (the ORM's tables) are in the same database. A CMS
-  // project has no other: a database an older release read for one (its default then, d1 or
-  // sqlite) is not a choice, and `cossack create` and `add` refuse one a person names.
   const database = resolvedFeatures.includes('cms') ? 'romedb'
     : options.database ?? (adapter === 'cloudflare' ? 'd1' : 'sqlite');
   if (!DATABASE_PROVIDERS[database]) {
@@ -188,7 +171,6 @@ export function resolveRecipe(options = {}) {
   if (resolvedFeatures.includes('auth') && authMethods.includes('oauth') && oauth.length === 0) {
     throw new Error(`OAuth authentication requires at least one provider: ${OAUTH_PROVIDERS.join(', ')}`);
   }
-  // The CMS's first administrator is created with a password, and every account can have one.
   if (authStore(resolvedFeatures) === 'cms' && !authMethods.includes('credentials')) {
     throw new Error('The cms feature always signs in with email and password. Add oauth to it: --auth-methods credentials,oauth.');
   }
@@ -221,11 +203,6 @@ export function resolveRecipe(options = {}) {
   return recipe;
 }
 
-/**
- * Where jobs, schedules and notifications keep their ledger: a CMS project's RomeDB database,
- * which needs no other binding, or the `JOB_STATE` D1 database.
- */
-/** The project keeps its ORM tables in RomeDB (`--database romedb`). */
 export function ormOnRomeDB(recipe) {
   return recipe.resolvedFeatures.includes('database') && recipe.config.database === 'romedb';
 }
@@ -234,22 +211,17 @@ export function jobLedger(recipe) {
   return recipe.resolvedFeatures.includes('cms') ? 'romedb' : 'd1';
 }
 
-/** Host support for what the recipe selects. Recorded recipes remain inspectable. */
 export function recipeCapabilityDiagnostics(recipe) {
   return checkCapabilityRequirements(recipe.adapter, recipeCapabilityRequirements(recipe))
-    // Binding configuration/remote readiness remain build/deploy checks.
     .filter(result => result.code !== 'COSSACK_CAPABILITY_BINDING_MISSING');
 }
 
-/** Requirements selected by the recipe, separate from discovered page transports. */
 export function recipeCapabilityRequirements(recipe) {
   const requirements = [];
   const add = (feature, requires) => requirements.push({
-    // Where the recipe is recorded.
     feature, source: { file: 'package.json' }, requires,
   });
   if (recipe.resolvedFeatures.includes('workflows')) add('workflows/cloudflare', { cloudflareBindings: ['WORKFLOWS'] });
-  // A RomeDB ledger is in the CMS's database, which the cms requirement already names.
   const ledger = jobLedger(recipe) === 'd1' ? ['JOB_STATE'] : [];
   if (recipe.resolvedFeatures.includes('jobs')) add('jobs/cloudflare-queues', { cloudflareBindings: ['JOBS', ...ledger] });
   if (recipe.resolvedFeatures.includes('schedules')) add('schedules/cloudflare-cron', { cloudflareBindings: ['JOBS', ...ledger] });
@@ -267,7 +239,6 @@ export function recipeCapabilityRequirements(recipe) {
     if (recipe.config.database.startsWith('hyperdrive-')) {
       add(`database/${recipe.config.database}`, { cloudflareBindings: ['HYPERDRIVE'] });
     }
-    // Unconfirmed writes are kept in a Durable Object on Workers and in files on Node.
     if (recipe.config.database === 'romedb') {
       add('database/romedb', recipe.adapter === 'cloudflare' ? { cloudflareBindings: ['ROMEDB_PENDING'] } : { filesystem: true });
     }

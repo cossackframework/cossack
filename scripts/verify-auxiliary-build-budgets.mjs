@@ -6,7 +6,6 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const exec = promisify(execFile);
 
-/** Installed local multi-Worker acceptance; no auxiliary upload is performed. */
 export async function verifyAuxiliaryBuildBudgets(projectDir) {
   const files = ['package.json', 'wrangler.jsonc', 'vite.config.ts'];
   const saved = await Promise.all(files.map(file => fs.readFile(path.join(projectDir, file), 'utf8')));
@@ -37,7 +36,6 @@ export async function verifyAuxiliaryBuildBudgets(projectDir) {
       assert.ok(report.data.auxiliaryBuildBudgets.workers[0].buildBudgets.measurements[0].value > 0);
       assert.ok(report.diagnostics.some(item => item.code === 'COSSACK_BUILD_BUDGET_EXCEEDED' && item.severity === 'warning'));
       assert.ok(!stdout.includes('PRIVATE_AUXILIARY_SENTINEL'));
-      // A complete auxiliary batch is recorded in a signed v2 receipt without private values.
       const receipt = await fs.readFile(path.join(projectDir, '.cossack/build-budget-receipt.json'), 'utf8');
       const parsed = JSON.parse(receipt);
       assert.equal(parsed.version, 2);
@@ -52,7 +50,6 @@ export async function verifyAuxiliaryBuildBudgets(projectDir) {
       assert.equal(error.code, 1);
       const report = JSON.parse(error.stdout);
       assert.equal(report.ok, false);
-      // The signed batch keeps the specific budget failure rather than a generic build error.
       assert.equal(report.diagnostics[0].code, 'COSSACK_BUILD_BUDGET_EXCEEDED');
       assert.ok(!error.stdout.includes('PRIVATE_AUXILIARY_SENTINEL'));
     }

@@ -1,4 +1,3 @@
-/** Cloudflare owns durable steps; generated modules live outside the route tree. */
 export function workflowsRecipeFiles() {
   return {
     'src/workflows.json': JSON.stringify([{ name: 'approval', version: 1, binding: 'WORKFLOWS', className: 'ApprovalWorkflow' }], null, 2) + '\n',

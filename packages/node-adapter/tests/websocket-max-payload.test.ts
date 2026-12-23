@@ -13,7 +13,6 @@ async function listen(server: ReturnType<typeof createServer>) {
   return (server.address() as { port: number }).port;
 }
 
-/** Opens a socket, waits for the first state frame, sends `bytes` and resolves with the close code. */
 async function closeCodeAfterSending(url: string, origin: string, bytes: number) {
   const socket = new WebSocket(url, { headers: { origin } });
   await new Promise((resolve, reject) => { socket.once('message', resolve); socket.once('error', reject); });

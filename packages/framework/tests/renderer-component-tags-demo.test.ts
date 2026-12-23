@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { renderToString } from '@cossackframework/renderer/server';
 import ComponentTagsDemo from '../src/pages/renderer/component-tags';
 
-/** The opening tag of the element with this id. */
 const openingTag = (output: string, id: string) => output.match(new RegExp(`<[a-z]+[^>]* id="${id}"[^>]*>`))?.[0] ?? '';
 
 describe('renderer component tags demo', () => {
@@ -19,7 +18,6 @@ describe('renderer component tags demo', () => {
     expect(live).toContain('data-pinned');
     expect(output).toMatch(/id="tile-live"[^>]*>\s*<strong data-heading>Clicked 0 times<\/strong>/);
 
-    // Later attributes override the spread; the spread's other props remain.
     expect(openingTag(output, 'tile-spread')).toContain('data-tone="accent"');
     expect(output).toMatch(/id="tile-spread"[^>]*>\s*<strong data-heading>Spread, then override<\/strong>[\s\S]*?<span data-count>7<\/span>/);
   });

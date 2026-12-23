@@ -1,4 +1,3 @@
-/** Entry cards, pagination and the list that archives, the home page and search share. */
 import { html, type TemplateResult } from '@cossackframework/renderer';
 import type { ArchiveView, EntryView, Paging } from '@cossackframework/cms';
 import { image } from './media';
@@ -15,7 +14,6 @@ function card(entry: EntryView): TemplateResult {
     </article>`;
 }
 
-/** The URL of a page of a list: the base, with `page=N` added to its query after the first. */
 export function pageHref(paging: Paging, page: number): string {
     return page > 1 ? `${paging.base}${paging.base.includes('?') ? '&' : '?'}page=${page}` : paging.base;
 }

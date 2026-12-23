@@ -10,7 +10,6 @@ function section(onConnect: (id: string, element: Element | undefined) => void) 
 describe('settings section teardown', () => {
     it('does not notify the page on the server, where onConnect is a client method', () => {
         const onConnect = vi.fn();
-        // Node is the server: teardown after rendering must not reach the client-method proxy.
         section(onConnect).onCleanup();
         expect(onConnect).not.toHaveBeenCalled();
     });

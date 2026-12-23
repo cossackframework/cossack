@@ -12,10 +12,6 @@ import { AppPasswords } from '#app/dashboard/app-passwords';
 
 const date = (value: number | null) => value ? new Date(value).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '—';
 
-/**
- * Account security: two-step sign-in with an authenticator app (and recovery codes),
- * passkeys, and application passwords for apps and scripts that use the content API.
- */
 @Page({ transport: 'http' })
 export default class SecurityPage extends Cossack {
     @State() available = false;
@@ -30,7 +26,6 @@ export default class SecurityPage extends Cossack {
     @State() required = false;
     @State() recovered = false;
     @State() error = '';
-    /** What the last action did, beside the errors. */
     @State() message = '';
 
     head(): HeadValue {
@@ -51,8 +46,6 @@ export default class SecurityPage extends Cossack {
         this.status = await securityStatus(user.id);
         this.tokens = await listApiTokens(user.id);
     }
-
-    // --- Authenticator app -------------------------------------------------------
 
     @Server()
     async beginSetup() {
@@ -95,8 +88,6 @@ export default class SecurityPage extends Cossack {
     }
 
 
-    // --- Passkeys ------------------------------------------------------------------
-
     @Client()
     async addPasskey() {
         this.error = '';
@@ -132,9 +123,6 @@ export default class SecurityPage extends Cossack {
         await this.load();
     }
 
-    // --- Application passwords -----------------------------------------------------
-
-    /** Returns whether the password was created; the form keeps its values otherwise. */
     @Server()
     async addToken(name: string, scope: 'read' | 'write', expiresInDays: number): Promise<boolean> {
         this.error = '';
@@ -154,7 +142,6 @@ export default class SecurityPage extends Cossack {
         await this.load();
     }
 
-    /** The passkeys, added and removed here, or listed with a link to the host that keeps them. */
     private passkeys(): TemplateResult {
         const elsewhere = this.status.passkeysManagedAt;
         const list = this.status.passkeys.length ? html`<ul class="divide-y divide-border rounded-md border border-border">${this.status.passkeys.map(passkey => html`<li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
@@ -240,7 +227,6 @@ export default class SecurityPage extends Cossack {
     }
 }
 
-/** A default passkey name from the browser, such as `Chrome on macOS`. */
 function navigatorName(): string {
     const agent = navigator.userAgent;
     const browser = /Edg\//.test(agent) ? 'Edge' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : 'Browser';

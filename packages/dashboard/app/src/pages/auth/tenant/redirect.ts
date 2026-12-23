@@ -3,12 +3,10 @@ import { setCookie } from 'hono/cookie';
 import { issueTenantHandoff, sharedSignInAvailable, tenantHandoffTarget, tenantSignInUrl, type PublicUser } from '#app/auth';
 import { returnPath } from '#app/auth-input';
 
-/** Where a visitor who still has to sign in was going: kept on the main host for ten minutes. */
 const TENANT_RETURN_COOKIE = 'tenant_return';
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
-/** A form of this host's own page sent the request: another site cannot press Continue for the visitor. */
 function ownForm(c: Context): boolean {
     const site = c.req.header('sec-fetch-site')?.toLowerCase();
     if (site === 'same-origin') return true;
@@ -18,10 +16,7 @@ function ownForm(c: Context): boolean {
     return origin === url.origin || (c.req.header('x-forwarded-proto')?.toLowerCase() === 'https' && origin === `https://${url.host}`);
 }
 
-/**
- * A tenant's own domain is run by the tenant: a code sent there can be read there. So the
- * visitor says yes on the main host first, and sees which account and which site it is for.
- */
+/** The owner of a tenant's domain can read a code sent there, so ask the visitor first. */
 function confirmation(c: Context, target: { name: string; host: string }, user: PublicUser, fields: Record<string, string>): Response {
     const inputs = Object.entries(fields).map(([name, value]) => `<input type="hidden" name="${escape(name)}" value="${escape(value)}">`).join('');
     return c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Sign in to ${escape(target.name)}</title>
@@ -41,19 +36,11 @@ async function handoff(c: Context, host: string, state: string, next: string | n
     return c.redirect(issued.url);
 }
 
-/**
- * Shared sign-in, on the main host: a tenant's host sent the visitor here. A signed-in member
- * goes back with a one-time code; anyone else signs in first and is brought back here. With
- * `auto=1` the tenant's host sent the visitor on its own, and nobody is asked to sign in.
- * For a tenant's own domain the visitor confirms first (`POST`), and is never sent on their own.
- */
 export const GET = async (c: Context) => {
     if (!sharedSignInAvailable) return c.notFound();
     const host = c.req.query('host') ?? '';
     const state = c.req.query('state') ?? '';
     const next = returnPath(c.req.query('next'));
-    // The visitor did not ask to come: without a session here, or without a place in the tenant,
-    // they go back to the tenant's own sign-in page.
     const auto = c.req.query('auto') === '1';
     const user = c.get('user') as PublicUser | undefined;
     if (auto && !user) {
@@ -67,7 +54,6 @@ export const GET = async (c: Context) => {
     }
     const target = await tenantHandoffTarget(host);
     if (target?.custom) {
-        // Nobody is signed in to a tenant's own domain without asking for it.
         if (auto) {
             const back = await tenantSignInUrl(c, host);
             return back ? c.redirect(back) : c.notFound();
@@ -77,11 +63,9 @@ export const GET = async (c: Context) => {
     return handoff(c, host, state, next, auto);
 };
 
-/** The visitor pressed Continue on this host's confirmation page. */
 export const POST = async (c: Context) => {
     if (!sharedSignInAvailable) return c.notFound();
     if (!ownForm(c)) return c.text('Forbidden', 403);
-    // Only a signed-in visitor saw the page whose form this is.
     if (!c.get('user')) return c.text('Sign in first.', 401);
     let form: FormData;
     try { form = await c.req.formData(); }

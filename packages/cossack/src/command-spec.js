@@ -1,16 +1,3 @@
-/**
- * Shared command specification: one source of truth for accepted flags,
- * positional arguments, and machine-readable failures (CLI-02/CLI-03).
- *
- * Every command declares a spec and uses shared preflight validation, which
- * validates unknown options and positional counts before any effect, and
- * emits the versioned JSON envelope under `--json` with stable codes:
- *
- *   COSSACK_OPTION_UNKNOWN     Flag is not accepted by this command.
- *   COSSACK_OPTION_VALUE_REQUIRED  Flag needs a value.
- *   COSSACK_ARGUMENT_UNEXPECTED   Extra positional argument.
- *   COSSACK_ARGUMENT_MISSING      Required positional argument absent.
- */
 import path from 'node:path';
 import { diagnosticCode, diagnosticMessage, writeResult } from './output.js';
 
@@ -21,7 +8,6 @@ export const GLOBAL_FLAGS = {
   help: { type: 'boolean', aliases: ['h'], repeated: 'last', description: 'Show command help.' },
 };
 
-/** Shared parser, preflight, and help metadata. */
 export class CommandSpec {
   constructor({ name, aliases = [], flags = {}, globals = Object.keys(GLOBAL_FLAGS),
     positionals = [], minPositionals = 0, forwardsArgs = false, subcommands, check }) {
@@ -108,7 +94,6 @@ export class CommandSpec {
       code: 'COSSACK_ARGUMENT_MISSING', severity: 'error',
       message: `'${this.name}' requires ${minPositionals} positional argument(s): ${positionals.slice(args.length).join(', ')}.`,
     });
-    // Custom constraints only run after type validation, before any project import.
     if (!diagnostics.length && this.check) diagnostics.push(...this.check(args, flags));
     return diagnostics;
   }
@@ -133,7 +118,6 @@ export class CommandSpec {
   }
 }
 
-/** Help is read-only and never needs a project or required positional values. */
 export function showCommandHelp(spec, args, ctx, help) {
   if (typeof help !== 'function' || !(ctx.flags?.help === true || ctx.flags?.h === true ||
       ['help', '--help', '-h'].includes(args[0]))) return false;
@@ -142,7 +126,6 @@ export function showCommandHelp(spec, args, ctx, help) {
   return true;
 }
 
-/** Validate direct API calls as well as dispatcher calls. Does not emit success. */
 export function validateCommand(spec, args, ctx) {
   const diagnostics = spec.validate(args, ctx.flags ?? {});
   if (diagnostics.length) {
@@ -156,12 +139,6 @@ export function validateCommand(spec, args, ctx) {
   return true;
 }
 
-/**
- * Run a command handler under its spec: validate first, then execute.
- * Handlers may return a data object (emitted in the JSON envelope), an exit
- * code number (process-forwarding commands; emitted as `{ exitCode }` under
- * `--json`), or nothing. Failures produce coded diagnostics and exit code 1.
- */
 export async function runWithSpec(spec, args, ctx, handler, help) {
   if (showCommandHelp(spec, args, ctx, help)) return 0;
   if (!validateCommand(spec, args, ctx)) return 1;
@@ -201,17 +178,11 @@ export async function runWithSpec(spec, args, ctx, handler, help) {
   }
 }
 
-/**
- * One formatter for command output (CLI-03): handlers record structured
- * effects and print human lines through the same object. Under `--json`
- * nothing prints; the recorded effects become the envelope's `data`.
- */
 export function createCommandOutput(ctx) {
   const json = ctx.flags?.json === true;
   const effects = [];
   return {
     effects,
-    /** Record a file effect (`created|overwritten|planned|planned-delete|skipped|preserved|deleted`). */
     file(action, target) {
       const relative = path.relative(process.cwd(), target);
       effects.push({ action, path: relative });
@@ -221,11 +192,8 @@ export function createCommandOutput(ctx) {
       }
       return action === 'skipped' ? 1 : 0;
     },
-    /** Human-only informational line (never part of the JSON result). */
     line(text) { if (!json) console.log(text); },
-    /** Human-only warning line (never part of the JSON result). */
     warn(text) { if (!json) console.error(text); },
-    /** The structured result data for the JSON envelope. */
     data(extra = {}) { return { effects, ...extra }; },
   };
 }

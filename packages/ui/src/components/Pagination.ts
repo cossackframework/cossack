@@ -9,11 +9,8 @@ import { AltArrowRightIcon as altArrowRightIcon } from '@cossackframework/solar-
 export type PaginationButtonProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'tabindex' | 'disabled' | '?disabled' | 'aria-disabled' | 'aria-current' | 'aria-label' | 'aria-labelledby' | 'popovertarget' | 'popovertargetaction'>;
 export type PaginationLinkProps = Omit<AnchorAttributes, 'id' | 'href' | 'role' | 'tabindex' | 'aria-disabled' | 'aria-current' | 'aria-label' | 'aria-labelledby'>;
 type PaginationBase = Omit<GlobalAttributes<HTMLElement>, 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'> & {
-    /** Controlled page (1-based); values above the current count display the last page. */
     page: number;
-    /** Zero means there are no pages. */
     totalPages: number;
-    /** Sliding window size, excluding first/last shortcuts. Integer 1–100; default 5. */
     maxButtons?: number;
     label?: string;
     previousLabel?: string;
@@ -27,7 +24,6 @@ export type PaginationProps = PaginationBase & ({
     href?: never;
     linkProps?: never;
 } | {
-    /** Native navigation; retains open-in-new-tab and modified-click behavior. */
     href: (page: number) => string;
     linkProps?: PaginationLinkProps;
     onPageChange?: never;
@@ -37,7 +33,6 @@ type PageControl = { key: string; page: number; label: string; current: boolean;
 type PageEntry = PageControl | { key: string; gap: true };
 type PaginationListener = ((event: ControlEvent<HTMLButtonElement, PointerEvent>) => unknown) | ((event: ControlEvent<HTMLAnchorElement, PointerEvent>) => unknown) | PreventDefaultResult | null | typeof nothing | undefined;
 
-/** Controlled page selection or native URL navigation with ordinary Tab behavior. */
 @Component()
 export class Pagination extends Cossack {
     declare props: PaginationProps;
@@ -46,7 +41,6 @@ export class Pagination extends Cossack {
     private generation = 0;
     private controlled = new ControlledValue<number>();
 
-    /** Previous and Next build on a page the parent has not rendered yet. */
     @Client()
     private choose(control: PageControl) {
         const { page, totalPages, onPageChange } = this.props;

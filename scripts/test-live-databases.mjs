@@ -1,21 +1,5 @@
-// `pnpm test:databases`: the live PostgreSQL, MySQL and RomeDB suites, run
-// locally before a release (docs/testing.md).
-//
-// The RomeDB client and CMS suites start `romedb serve` themselves. They need a
-// RomeDB 0.2.14+ executable: set COSSACK_TEST_ROMEDB_BIN or put `romedb` on PATH.
-//
-// With COSSACK_TEST_POSTGRES_URL and COSSACK_TEST_MYSQL_URL both set, the
-// suites use those databases. Otherwise this script starts the pinned
-// PostgreSQL and MySQL images with Docker on free loopback ports, waits until
-// both accept connections, and always removes the containers afterwards, also
-// after a failure or Ctrl+C.
-//
-// Then, with COSSACK_TEST_REQUIRE_LIVE=1 so that nothing skips for a missing
-// URL, it builds the workspace and runs the database tests, the Studio live
-// introspection tests and the Studio MySQL browser test. It runs every suite
-// and exits non-zero if any of them fails.
-//
-// Options: --no-build skips `pnpm build` when the packages are already built.
+// Runs the live database tests. Starts PostgreSQL and MySQL in Docker unless both
+// COSSACK_TEST_POSTGRES_URL and COSSACK_TEST_MYSQL_URL are set. --no-build skips the build.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
@@ -23,8 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { stopOwnedProcess } from './test-database-providers.mjs';
 
-// Pinned by tag and multi-arch index digest. Update both together:
-// docker buildx imagetools inspect postgres:18.x / mysql:8.0.x
+// Update the tag and the digest together: docker buildx imagetools inspect <image>
 export const POSTGRES_IMAGE =
   'postgres:18.6@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336';
 export const MYSQL_IMAGE =
@@ -42,7 +25,7 @@ const SUITES = [
   },
   {
     name: 'account migrations and last-administrator writes on PostgreSQL and MySQL',
-    // One file at a time: both create the account tables in the same two databases.
+    // Both files use the same tables, so run one at a time.
     args: ['--filter', '@cossackframework/scaffold', 'run', 'test', '--watch=false', '--no-file-parallelism', 'tests/account-migrations-live.test.js', 'tests/admin-guard-live.test.js'],
   },
   {
@@ -82,12 +65,6 @@ function checkInterrupted() {
   if (interrupted) throw new Interrupted(`Interrupted by ${interrupted}`);
 }
 
-/**
- * Run a command. `capture` collects stdout and stderr; otherwise the output
- * goes to this terminal. `owned` runs it in its own process group, which a
- * signal stops as a whole. Commands never read the terminal: a process outside
- * the foreground group that touches it would stop.
- */
 function run(command, args, { capture = false, env = process.env, owned = false } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
@@ -139,7 +116,6 @@ async function ensureImage(image) {
   if (result.code !== 0) throw new Error(`docker pull ${image} failed with exit code ${result.code}`);
 }
 
-/** Start a container with a health check and return its published host port. */
 async function startContainer(containers, { name, image, port, env, healthCommand }) {
   await ensureImage(image);
   checkInterrupted();
@@ -180,7 +156,6 @@ async function waitForHealthy(name, timeoutMs = 180_000) {
   throw new Error(`${name} was not healthy after ${timeoutMs / 1000} seconds`);
 }
 
-/** Wait until the server answers a query through the published port. */
 async function waitForQuery(label, query, timeoutMs = 60_000) {
   const deadline = Date.now() + timeoutMs;
   let lastError;
@@ -230,16 +205,15 @@ async function startDatabases(containers) {
     image: POSTGRES_IMAGE,
     port: 5432,
     env: { POSTGRES_USER: 'cossack', POSTGRES_PASSWORD: 'cossack', POSTGRES_DB: 'cossack_test' },
-    // Over TCP: the image's initialization server listens on the socket only.
+    // Use TCP: the image first starts a temporary server on the socket only.
     healthCommand: 'pg_isready -U cossack -d cossack_test -h 127.0.0.1',
   });
   const mysqlPort = await startContainer(containers, {
     name: mysqlName,
     image: MYSQL_IMAGE,
     port: 3306,
-    // A non-UTC server: the MySQL adapter must still read and write UTC.
     env: { MYSQL_ROOT_PASSWORD: 'cossack', MYSQL_DATABASE: 'cossack_test', TZ: 'Asia/Bangkok' },
-    // Over TCP: the image's initialization server runs with --skip-networking.
+    // Use TCP: the image first starts a temporary server without a network.
     healthCommand: 'mysqladmin ping -h 127.0.0.1 -pcossack',
   });
   return {
@@ -252,11 +226,9 @@ async function startDatabases(containers) {
   };
 }
 
-/** Remove the containers; false when Docker could not remove them. */
 async function removeContainers(containers) {
   if (!containers.length) return true;
   log(`removing ${containers.join(', ')}`);
-  // -v also removes the anonymous data volumes both images declare.
   const result = await docker(['rm', '--force', '--volumes', ...containers]);
   if (result.code !== 0 && !/No such container/i.test(result.stderr)) {
     fail(`could not remove the containers, remove them with: docker rm -f -v ${containers.join(' ')}\n${result.stderr}`);
@@ -284,7 +256,6 @@ async function main() {
       }
       urls = await startDatabases(containers);
     }
-    // Build while the containers initialize.
     if (build) {
       log('building the workspace (pass --no-build to skip)');
       const result = await run(pnpm, ['build'], { owned: true });

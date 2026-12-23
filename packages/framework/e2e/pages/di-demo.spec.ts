@@ -25,14 +25,11 @@ test.describe('DI Demo Page', () => {
   test('should increment counter via service', async ({ page }) => {
     await waitForHydration(page);
 
-    // Verify initial state
     const body = await page.locator('body').textContent();
     expect(body).toContain('Count: 0');
 
-    // Click increment
     await page.click('button:has-text("+")');
 
-    // Wait for the count to update to 1
     await page.waitForFunction(() => {
       const text = document.body.textContent || '';
       const match = text.match(/Count:\s*(\d+)/);
@@ -47,7 +44,6 @@ test.describe('DI Demo Page', () => {
   test('should decrement counter via service', async ({ page }) => {
     await waitForHydration(page);
 
-    // First increment to 1
     await page.click('button:has-text("+")');
     await page.waitForFunction(() => {
       const text = document.body.textContent || '';
@@ -55,7 +51,6 @@ test.describe('DI Demo Page', () => {
       return match ? parseInt(match[1], 10) === 1 : false;
     });
 
-    // Now decrement back to 0
     await page.click('button:has-text("-")');
     await page.waitForFunction(() => {
       const text = document.body.textContent || '';
@@ -70,7 +65,6 @@ test.describe('DI Demo Page', () => {
   test('should handle multiple increments', async ({ page }) => {
     await waitForHydration(page);
 
-    // Click increment 3 times
     for (let i = 0; i < 3; i++) {
       await page.click('button:has-text("+")');
       await page.waitForFunction((expected) => {
@@ -153,7 +147,6 @@ test.describe('DI Demo Page', () => {
     });
     expect(forged.status()).toBe(403);
     expect((await forged.json()).error).toContain('not a callable service method');
-    // A service call runs under a named page; without one it never reaches a guard.
     const pageless = await request.post('/crpc', {
       headers: { origin: new URL(page.url()).origin },
       data: { service: target, action: 'increment', payload: [], state: { count: 0 } },

@@ -1,13 +1,4 @@
-// src/middlewares/request-context.ts
-//
-// The first middleware in the stack. Scopes the Hono `Context` into
-// AsyncLocalStorage so `cookie()` / `session()` / `getRequestContext()` work
-// context-free from anywhere downstream — including user middlewares (auth,
-// db), locale/flash, SSR handlers, and /crpc.
-//
-// Must run BEFORE everything else so those downstream callers have the Context
-// in scope. See `router.ts` (it's registered ahead of the configured-middlewares
-// loop, locale, and flash).
+// Runs first, so cookie(), session() and getRequestContext() work in every later middleware.
 
 import type { MiddlewareHandler } from 'hono';
 import { assertResponseHeadersMutable, RESPONSE_HEADER_STATE_KEY, type ResponseHeaderState } from '@cossackframework/core';
@@ -23,8 +14,7 @@ export function createRequestContextMiddleware(): MiddlewareHandler {
         const headers: ResponseHeaderState = { committed: false };
         c.set(RESPONSE_HEADER_STATE_KEY, headers);
         const writeHeader = c.header.bind(c);
-        // Hono cookie/auth helpers also use c.header. Keep middleware's outgoing
-        // header phase open, then reject writes from later stream pulls/cleanup.
+        // Hono helpers also call c.header, which has no effect after the response starts.
         c.header = (name, value, options) => {
             assertResponseHeadersMutable(c);
             writeHeader(name, value, options);

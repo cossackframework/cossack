@@ -1,4 +1,3 @@
-/** Node-only static schedule tooling. Never imports application modules or dispatches work. */
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { validateScheduleDefinitions, validateScheduleCron, type ScheduleDefinition } from '@cossackframework/core/schedules';
@@ -19,7 +18,6 @@ export async function readScheduleDefinitions(root: string) {
         throw new SchedulePreflightError('COSSACK_SCHEDULES_INVALID');
     }
 }
-/** The cron the CMS's Worker entry runs its maintenance on (scaffold cms-recipe). */
 const CMS_MAINTENANCE_CRON = '* * * * *';
 async function mountsCms(root: string): Promise<boolean> {
     try {
@@ -43,7 +41,7 @@ export async function inspectSchedules(root: string, environment?: string) {
                 const crons = config.triggers?.crons;
                 if (!Array.isArray(crons)) throw new SchedulePreflightError('COSSACK_SCHEDULE_TRIGGERS_MISMATCH');
                 const declared = [...new Set(definitions.map(item => item.cron))].sort();
-                // A mounted CMS adds its own every-minute maintenance cron, which no schedule needs to declare.
+                // The CMS adds its own cron, so no schedule declares it.
                 const owned = await mountsCms(root) ? [CMS_MAINTENANCE_CRON] : [];
                 const configured = [...new Set(crons.map(validateScheduleCron))].filter(cron => declared.includes(cron) || !owned.includes(cron)).sort();
                 if (JSON.stringify(configured) !== JSON.stringify(declared)) throw new SchedulePreflightError('COSSACK_SCHEDULE_TRIGGERS_MISMATCH');

@@ -7,11 +7,9 @@ import { relative } from 'node:path';
 import type { NodeUpgradeServer } from './adapter';
 import { isTransportPath } from '@cossackframework/core/transport-routes';
 
-/** Structural application entry; this tooling never imports the framework. */
 export interface NodeDevelopmentEntry {
     app: { fetch(request: Request, env?: Record<string, unknown>): Response | Promise<Response> };
     env?: Record<string, unknown>;
-    /** Build server bindings from Vite's environment files and process overrides. */
     createEnv?(variables: Record<string, string | undefined>): Record<string, unknown> | Promise<Record<string, unknown>>;
     runtime?: {
         attach?(server: NodeUpgradeServer, fetch: (request: Request) => Response | Promise<Response>): () => void;
@@ -19,9 +17,8 @@ export interface NodeDevelopmentEntry {
     };
 }
 export interface NodeDevelopmentOptions {
-    /** Vite server entry, relative to the project root. */
     entry?: string;
-    /** Maximum time to wait for application cleanup when closing Vite. */
+    /** Milliseconds. Default: 5000. */
     shutdownTimeoutMs?: number;
 }
 interface LoadedEntry {
@@ -31,11 +28,7 @@ interface LoadedEntry {
     detach?: () => void;
 }
 
-/**
- * `isRunnableDevEnvironment` is an `instanceof` check. When this package is
- * linked or Vite is installed twice, the server's environment comes from the
- * application's Vite copy and fails that check, so also accept the runner shape.
- */
+/** The `instanceof` check fails when a second copy of Vite is installed. */
 function isRunnableEnvironment(environment: DevEnvironment): environment is RunnableDevEnvironment {
     if (isRunnableDevEnvironment(environment)) return true;
     const runner = (environment as Partial<RunnableDevEnvironment>).runner;
@@ -43,7 +36,6 @@ function isRunnableEnvironment(environment: DevEnvironment): environment is Runn
         && typeof environment.moduleGraph?.invalidateAll === 'function';
 }
 
-/** Serve generated Node applications through Vite's SSR environment. */
 export function cossackNode(options: NodeDevelopmentOptions = {}): Plugin {
     const timeout = options.shutdownTimeoutMs ?? 5000;
     if (!Number.isFinite(timeout) || timeout <= 0) throw new TypeError('shutdownTimeoutMs must be positive and finite');
@@ -54,14 +46,12 @@ export function cossackNode(options: NodeDevelopmentOptions = {}): Plugin {
         apply: 'serve',
         config: () => ({
             appType: 'custom',
-            // Installed packages are otherwise loaded directly by Node, where
-            // import.meta.env.DEV is absent and socket trace guards stay disabled.
+            // Node loads external packages without Vite, so they have no `import.meta.env.DEV`.
             environments: { ssr: { resolve: {
                 noExternal: ['@cossackframework/node-adapter', '@cossackframework/core'],
             } } },
         }),
         configureServer(server) {
-            // Embedded servers own their HTTP listener and runtime lifecycle.
             if (server.config.server.middlewareMode) return;
             const environment = server.environments.ssr;
             if (!isRunnableEnvironment(environment)) throw new Error('Cossack Node development requires a runnable Vite SSR environment');
@@ -95,7 +85,6 @@ export function cossackNode(options: NodeDevelopmentOptions = {}): Plugin {
                     while (!stopped) {
                         const expected = revision;
                         if (dirty) {
-                            // Reload only the server graph. Browser HMR keeps its own connection and cache.
                             environment.moduleGraph.invalidateAll();
                             environment.runner.clearCache();
                             dirty = false;
@@ -115,8 +104,7 @@ export function cossackNode(options: NodeDevelopmentOptions = {}): Plugin {
                     }
                     throw new Error('Cossack Node development server is closing');
                 })().catch(error => {
-                    // A failed binding factory may already have retired its runtime.
-                    // The next request must evaluate a fresh entry before retrying.
+                    // The entry can be disposed already, so load a new one next time.
                     dirty = true;
                     throw error;
                 }).finally(() => { loading = undefined; });
@@ -176,14 +164,12 @@ export function cossackNode(options: NodeDevelopmentOptions = {}): Plugin {
                 if (this.environment.name !== 'ssr' || !refresh) return;
                 const source = relative(server.config.root, file).replaceAll('\\', '/');
                 const serverSource = /\.[cm]?[jt]sx?$|\.mdx?$/.test(source) && !source.includes('node_modules/');
-                // Outside the project Vite watches only workspace-linked packages: a page added to
-                // one or removed from it changes the route list before any module imports it.
+                // A new page in a linked package changes the routes before any module imports it.
                 const linkedTree = source.startsWith('../') && type !== 'update';
                 if (!modules.length && !(serverSource && (linkedTree || (source.startsWith('src/') && !source.startsWith('src/client/'))))) return;
                 if (type !== 'delete') await read();
                 try { await refresh(); }
                 catch (error) { server.config.logger.error(`[cossack node] reload failed: ${error}`); }
-                // This plugin replaced the SSR graph; do not ask its runner to reload it a second time.
                 return [];
             },
         },

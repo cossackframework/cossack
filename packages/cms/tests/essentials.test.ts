@@ -20,7 +20,6 @@ function memoryStorage(): StorageProvider & { objects: Map<string, Uint8Array> }
     };
 }
 
-/** A PNG header of the given size: enough for the signature check, the dimensions and the color type (truecolor, or with an alpha channel). */
 function png(width: number, height: number, options: { alpha?: boolean } = {}): Uint8Array<ArrayBuffer> {
     const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 0, 0, 0, 0, 0, 8, options.alpha ? 6 : 2, 0, 0, 0]);
     new DataView(bytes.buffer).setUint32(16, width);
@@ -78,7 +77,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const other = createCMS({ db: service.database(), modules: [contentModule] });
         await other.ready();
         expect(Object.keys(other.collection('posts').fields)).toEqual(reordered);
-        // Ledger IDs include the time; the clock stands still in this suite.
         clock += 1000;
         await cms.saveCollection({ ...posts, fields: { ...posts.fields } }, admin);
     });
@@ -157,19 +155,16 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const moved = await repository.update(post.id, { slug: 'moved-post' }, { principal: editor, expectedRevision: 1 });
         expect(await cms.redirects.match('/posts/moving-post')).toMatchObject({ location: '/posts/moved-post', redirect: { status: 301, kind: 'auto' } });
         const again = await repository.update(post.id, { slug: 'moved-again' }, { principal: editor, expectedRevision: moved.rev });
-        // Older redirects follow, so there are no chains.
         expect(await cms.redirects.match('/posts/moving-post')).toMatchObject({ location: '/posts/moved-again' });
         await repository.update(post.id, { slug: 'moving-post' }, { principal: editor, expectedRevision: again.rev });
         expect(await cms.redirects.match('/posts/moving-post')).toBeNull();
         expect(await cms.redirects.match('/posts/moved-post')).toMatchObject({ location: '/posts/moving-post' });
-        // Drafts have no public URL to keep.
         const draft = await repository.create({ title: 'Quiet draft' }, { principal: editor });
         await repository.update(draft.id, { slug: 'quiet-renamed' }, { principal: editor, expectedRevision: 1 });
         expect(await cms.redirects.match('/posts/quiet-draft')).toBeNull();
 
         clock += 1000;
         await cms.saveCollection({ ...cms.collection('posts'), path: 'blog' }, admin);
-        // The redirects follow from the outbox job the save queued with the new path.
         expect(await cms.redirects.match('/posts/anything/else')).toBeNull();
         await cms.outbox.dispatch({ limit: 100 });
         expect(await cms.redirects.match('/posts/moving-post')).toMatchObject({ location: '/blog/moving-post' });
@@ -178,7 +173,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         clock += 1000;
         await cms.saveCollection({ ...cms.collection('posts'), path: 'posts' }, admin);
         await cms.outbox.dispatch({ limit: 100 });
-        // Two moves before either job runs: both old paths reach the latest one.
         clock += 1000;
         await cms.saveCollection({ ...cms.collection('posts'), path: 'journal' }, admin);
         clock += 1000;
@@ -191,7 +185,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await cms.outbox.dispatch({ limit: 100 });
         expect(await cms.redirects.match('/posts/moving-post')).toBeNull();
 
-        // Category permalinks: the first category's slug before the post name; a change of category redirects.
         const [sports, culture] = (await Promise.all([cms.taxonomies.create('categories', { name: 'Sports' }, { principal: editor }), cms.taxonomies.create('categories', { name: 'Culture' }, { principal: editor })])).map(term => term.id);
         await expect(cms.saveCollection({ ...cms.collection('pages'), permalink: 'category' }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         await cms.saveCollection({ ...cms.collection('posts'), permalink: 'category' }, admin);
@@ -207,14 +200,12 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const [news] = await cms.taxonomies.ensure('tags', ['Old news'], { principal: editor });
         await cms.taxonomies.update(news!, { slug: 'news' }, { principal: editor });
         expect(await cms.redirects.match('/tag/old-news')).toMatchObject({ location: '/tag/news' });
-        // A taxonomy that moves keeps its term archives answering at the old path.
         clock += 1000;
         await cms.saveTaxonomy({ ...cms.taxonomies.declaration('tags'), path: 'topic' }, admin);
         await cms.outbox.dispatch({ limit: 100 });
         expect(await cms.redirects.match('/tag/news')).toMatchObject({ location: '/topic/news' });
         await cms.saveTaxonomy({ ...cms.taxonomies.declaration('tags'), path: 'tag' }, admin);
         await cms.outbox.dispatch({ limit: 100 });
-        // Moving back serves the old path again, with no redirect loop between the two.
         expect(await cms.redirects.match('/tag/missing-term')).toBeNull();
         expect(await cms.redirects.match('/topic/news')).toMatchObject({ location: '/tag/news' });
 
@@ -225,7 +216,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await expect(cms.redirects.save({ source: '/retired', target: '/x' })).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
         const external = await cms.redirects.save({ source: '/shop/*', target: 'https://shop.example.com/*', status: 302 });
         expect(await cms.redirects.match('/shop/boots')).toMatchObject({ location: 'https://shop.example.com/boots' });
-        // A prefix moved to the root never builds a protocol-relative location from the rest.
         await cms.redirects.save({ source: '/moved/*', target: '/*' });
         expect(await cms.redirects.match('/moved/about')).toMatchObject({ location: '/about' });
         expect(await cms.redirects.match('/moved//evil.example')).toMatchObject({ location: '/evil.example' });
@@ -239,7 +229,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await expect(cms.webhooks.save({ name: 'Plain', url: 'http://example.com/hook', events: ['entry.published'] })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         const hook = await cms.webhooks.save({ name: 'Rebuild', url: 'https://build.example.com/hook', events: ['entry.published', 'entry.deleted'], collections: ['posts'] }, { collections: cms.collections().map(entry => entry.name) });
         expect(hook.secret).toMatch(/^whsec_/);
-        // The listing tells webhooks apart without any of the secret's characters.
         expect((await cms.webhooks.list()).find(entry => entry.id === hook.id)?.secretHint).toBe('whsec_');
         await cms.outbox.dispatch({ limit: 100 });
         await cms.webhooks.dispatch({ limit: 50 });
@@ -254,7 +243,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const delivery = sent[0]!;
         expect(JSON.parse(delivery.body)).toMatchObject({ event: 'entry.published', collection: 'posts', previousStatus: 'draft', entry: { id: post.id, title: 'Hook me', url: '/posts/hook-me' } });
         expect(delivery.headers.get('x-cossack-event')).toBe('entry.published');
-        // The secret comes with the new webhook, and again only by asking for it; lists leave it out.
         expect(JSON.stringify(await cms.webhooks.list())).not.toContain(hook.secret!);
         expect(await cms.webhooks.secret(hook.id)).toBe(hook.secret);
         expect(await verifyWebhookSignature(hook.secret!, delivery.headers.get('x-cossack-timestamp')!, delivery.body, delivery.headers.get('x-cossack-signature')!)).toBe(true);
@@ -278,7 +266,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const post = await repository.create({ title: 'Discuss', status: 'published' }, { principal: editor });
         expect(post.commentsOpen).toBe(true);
         let address = 0;
-        // Each comment a second later, from its own address unless one is given.
         const comment = (input: Record<string, string>, ip = `10.0.1.${++address}`) => {
             clock += 1000;
             return cms.postComment({ collection: 'posts', entry: post.id, authorName: 'Ann', authorEmail: 'ann@example.com', content: 'Nice post', ...input }, { principal: ANONYMOUS, ip });
@@ -288,7 +275,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await expect(comment({}, '10.0.0.1').then(() => comment({}, '10.0.0.1'))).rejects.toMatchObject({ code: 'CMS_LIMIT' });
         await cms.moderateComments([first.comment.id], 'approved', editor);
         await expect(cms.moderateComments([first.comment.id], 'spam', author)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        // An anonymous commenter only claims an email, so returning under it is still held; links and blocked words are held or spam.
         expect((await comment({ content: 'Again' })).comment.status).toBe('pending');
         expect((await comment({ content: 'See https://a.example and https://b.example' })).comment.status).toBe('pending');
         await cms.settings.update('discussion', { blockedWords: 'casino' }, { principal: admin });
@@ -309,7 +295,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await cms.settings.update('discussion', { defaultOpen: false }, { principal: admin });
         expect((await repository.create({ title: 'Closed by default' }, { principal: editor })).commentsOpen).toBe(false);
         await cms.settings.update('discussion', { defaultOpen: true, blockedWords: '' }, { principal: admin });
-        // Deleting the entry takes its comments along, once the outbox runs.
         const closed = (await repository.get(post.id, { principal: editor }))!;
         await repository.delete(post.id, { principal: editor, expectedRevision: closed.rev });
         await cms.outbox.dispatch({ limit: 100 });
@@ -330,11 +315,8 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const widget = await products.create({ title: 'Widget', price: 10, tagline: 'Handy' }, { principal: ann });
         const french = await cms.translateEntry('products', widget.id, 'fr', ann);
         expect(french).toMatchObject({ price: 10, tagline: 'Handy' });
-        // Saving either copies the price to the other and moves the other's revision on.
         const cheaper = await products.update(french.id, { price: 12, tagline: 'Pratique' }, { principal: ann, expectedRevision: french.rev });
         expect(await products.get(widget.id, { principal: ann })).toMatchObject({ price: 12, tagline: 'Handy', rev: widget.rev + 1 });
-        // The other translation's change is audited and announced like any update of it, from an
-        // outbox job queued in the update.
         const queued = await cms.db.read([{ rql: "SELECT count() FROM cms_audit WHERE record_id = $key AND action = 'update'", params: { $key: widget.id } }]);
         expect(Number(queued.results[0]!.rows[0]![0])).toBe(0);
         await cms.outbox.dispatch({ limit: 100 });
@@ -346,10 +328,8 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const announced = rows.results[1]!.rows.map(row => JSON.parse(row[0] as string)).filter(event => event.id === widget.id);
         expect(announced).toEqual([expect.objectContaining({ revision: widget.rev + 1, record: expect.objectContaining({ price: 12, tagline: 'Handy' }) })]);
         await expect(products.update(widget.id, { title: 'Stale' }, { principal: ann, expectedRevision: widget.rev })).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
-        // An unchanged value copies nothing.
         await products.update(french.id, { title: 'Bidule', price: 12 }, { principal: ann, expectedRevision: cheaper.rev });
         expect((await products.get(widget.id, { principal: ann }))!.rev).toBe(widget.rev + 1);
-        // Bob owns a translation of an entry Ann owns: neither can change the shared price alone.
         const gadget = await products.create({ title: 'Gadget', price: 5 }, { principal: ann });
         const theirs = await products.create({ title: 'Gadget FR', price: 5, locale: 'fr' }, { principal: bob });
         await cms.db.write([{ rql: `UPDATE ${cms.resourceById('cms/products').storage} SET "translationGroup" = $group WHERE id = type::record('${cms.resourceById('cms/products').storage}', $key)`, params: { $group: gadget.id, $key: theirs.id } }]);
@@ -357,7 +337,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(await products.update(gadget.id, { title: 'Gadget 2' }, { principal: ann, expectedRevision: gadget.rev })).toMatchObject({ title: 'Gadget 2', price: 5 });
         expect((await products.get(theirs.id, { principal: bob }))!.price).toBe(5);
         expect(await products.updatable([gadget.id, theirs.id], { principal: bob })).toEqual(new Set([theirs.id]));
-        // More translations than one check covers: the shared field is refused, not half copied.
         const crowded = await products.create({ title: 'Crowded', price: 1 }, { principal: admin });
         const storage = cms.resourceById('cms/products').storage;
         for (let start = 0; start < 101; start += 25) {
@@ -383,24 +362,20 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const gizmo = await gizmos.create({ title: 'Gizmo', price: 10, notes }, { principal: admin });
         const translations = [];
         for (const locale of languages) translations.push(await cms.translateEntry('gizmos', gizmo.id, locale, admin));
-        // Eight translations of about 7 KB each: one request could not carry their history rows.
         const saved = await gizmos.update(gizmo.id, { price: 12 }, { principal: admin, expectedRevision: gizmo.rev });
         expect(saved.price).toBe(12);
         for (const translation of translations) expect(await gizmos.get(translation.id, { principal: admin })).toMatchObject({ price: 12, rev: translation.rev + 1, notes });
         const job = await cms.db.read([{ rql: "SELECT payload FROM cms_outbox WHERE topic = 'resource.shared'" }]);
         const event = job.results[0]!.rows.map(row => JSON.parse(row[0] as string)).find(entry => entry.id === gizmo.id);
         expect(event).toMatchObject({ topic: 'resource.shared', resource: 'cms/gizmos', group: gizmo.id });
-        // A translation saved again before the job runs wrote its own rows; the job leaves it alone.
         const [first] = translations;
         await gizmos.update(first!.id, { title: 'Gizmo again' }, { principal: admin, expectedRevision: first!.rev + 1 });
         await cms.outbox.dispatch({ limit: 100 });
         const updates = async () => (await cms.db.read([{ rql: "SELECT record_id, revision FROM cms_audit WHERE resource = 'cms/gizmos' AND action = 'update'" }])).results[0]!.rows.map(row => `${row[0]}:${Number(row[1])}`).sort();
         const expected = [`${gizmo.id}:${gizmo.rev + 1}`, `${first!.id}:${first!.rev + 2}`, ...translations.slice(1).map(translation => `${translation.id}:${translation.rev + 1}`)].sort();
         expect(await updates()).toEqual(expected);
-        // A retried job, after a lost answer say, writes nothing twice.
         await gizmos.sharedSideEffects(event);
         expect(await updates()).toEqual(expected);
-        // An entry whose save would not fit one request is refused plainly.
         await expect(gizmos.update(gizmo.id, { notes: 'x'.repeat(70_000) }, { principal: admin, expectedRevision: saved.rev })).rejects.toMatchObject({ code: 'CMS_LIMIT', message: expect.stringContaining('too large to save') });
         await cms.saveLanguages({ default: 'en', others: [] }, admin);
     });
@@ -411,7 +386,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const reviewer: Principal = { kind: 'user', id: 'reviewer', roles: [], permissions: ['cms/posts:read'] };
         await expect(posts.revisions(post.id, { principal: reviewer })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         const open = await posts.update(post.id, { password: '' }, { principal: editor, expectedRevision: post.rev });
-        // The open revision reads; the protected one before it does not, for the reviewer alone.
         expect((await posts.revisions(post.id, { principal: reviewer })).map(entry => entry.revision)).toEqual([open.rev]);
         expect(await posts.revision(post.id, post.rev, { principal: reviewer })).toBeNull();
         expect((await posts.revision(post.id, post.rev, { principal: editor }))!.data.password).toBe('hunter2');
@@ -424,24 +398,19 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(await cms.languages()).toEqual({ default: 'en', others: ['fr'], all: ['en', 'fr'], multilingual: true, prefixDefault: false });
         expect((await pages.get(about.id, { principal: editor }))?.locale).toBe('en');
         const french = await cms.translateEntry('pages', about.id, 'fr', editor);
-        // Each language has its own slugs, so the translation keeps the original's.
         expect(french).toMatchObject({ locale: 'fr', translationGroup: about.id, status: 'draft', title: 'About', slug: 'about' });
         expect((await cms.translateEntry('pages', about.id, 'fr', editor)).id).toBe(french.id);
-        // Joining a group is translateEntry's: a save naming another entry's group is refused.
         await expect(pages.create({ title: 'Mine', locale: 'fr', translationGroup: about.id }, { principal: editor })).rejects.toMatchObject({ code: 'CMS_VALIDATION', fields: { translationGroup: expect.any(String) } });
         const loose = await pages.create({ title: 'Loose' }, { principal: editor });
         await expect(pages.update(loose.id, { translationGroup: about.id }, { principal: editor, expectedRevision: loose.rev })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        // Keeping the group, or leaving it, stays open.
         expect((await pages.update(french.id, { translationGroup: about.id, title: 'About' }, { principal: editor, expectedRevision: french.rev })).rev).toBe(french.rev + 1);
         await pages.delete(loose.id, { principal: editor, expectedRevision: loose.rev });
-        // A protected or members-only entry is translated only by those who may edit it.
         const reader: Principal = { kind: 'user', id: 'reader-1', roles: [], permissions: ['cms/pages:read', 'cms/pages:create'] };
         const secret = await pages.create({ title: 'Secret', password: 'open sesame', status: 'published' }, { principal: editor });
         await expect(cms.translateEntry('pages', secret.id, 'fr', reader)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         expect(await cms.translateEntry('pages', secret.id, 'fr', editor)).toMatchObject({ password: 'open sesame', locale: 'fr' });
         const second = await pages.create({ title: 'About' }, { principal: editor });
         expect(second).toMatchObject({ locale: 'en', slug: 'about-2' });
-        // Moving an entry to another language checks its slug there.
         const moved = await pages.update(second.id, { locale: 'fr' }, { principal: editor, expectedRevision: second.rev });
         expect(moved).toMatchObject({ locale: 'fr', slug: 'about-2' });
         const third = await pages.create({ title: 'About', locale: 'fr' }, { principal: editor });
@@ -450,11 +419,9 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await pages.delete(third.id, { principal: editor, expectedRevision: third.rev });
         const published = await pages.update(french.id, { title: 'À propos', slug: 'a-propos', status: 'published' }, { principal: editor, expectedRevision: french.rev + 1 });
         expect((await cms.entryUrls(cms.collection('pages'), [about, published]))).toEqual(new Map([[about.id, '/about'], [french.id, '/fr/a-propos']]));
-        // Language in URLs → Every language: the default's pages take its code too.
         await cms.saveLanguages({ default: 'en', others: ['fr'], urls: 'all' }, admin);
         expect((await cms.languages()).prefixDefault).toBe(true);
         expect((await cms.entryUrls(cms.collection('pages'), [about, published]))).toEqual(new Map([[about.id, '/en/about'], [french.id, '/fr/a-propos']]));
-        // The page Settings → Reading shows on the front is the home page: it and its translations take their language's home address, not their slugs'.
         await cms.settings.update('reading', { showOnFront: 'page', pageOnFront: about.id }, { principal: admin });
         const home = (await pages.get(about.id, { principal: editor }))!;
         expect((await cms.entryUrls(cms.collection('pages'), [home, published]))).toEqual(new Map([[about.id, '/en'], [french.id, '/fr']]));
@@ -463,13 +430,11 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect((await cms.entryUrls(cms.collection('pages'), [about]))).toEqual(new Map([[about.id, '/en/about']]));
         expect(await cms.archiveUrl(cms.collection('posts'), 'en')).toBe('/en/posts');
         await expect(cms.saveLanguages({ default: 'en', others: ['fr'], urls: 'some' as 'all' }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        // Saving without a mode keeps it.
         await cms.saveLanguages({ default: 'en', others: ['fr'] }, admin);
         expect((await cms.languages()).prefixDefault).toBe(true);
         await cms.saveLanguages({ default: 'en', others: ['fr'], urls: 'hide-default' }, admin);
         expect([...(await cms.translations(cms.collection('pages'), about)).keys()]).toEqual(['en', 'fr']);
         expect([...(await cms.translations(cms.collection('pages'), published)).keys()]).toEqual(['fr', 'en']);
-        // A page cannot take a language code as its slug.
         expect((await pages.create({ title: 'fr', status: 'published' }, { principal: editor })).slug).toBe('fr-2');
         expect(await cms.archiveUrl(cms.collection('posts'), 'fr')).toBe('/fr/posts');
         const menu = await cms.menus.create({ name: 'Main', items: [{ id: 'about', kind: 'entry', label: '', collection: 'pages', entry: about.id, children: [] }] }, { principal: admin });
@@ -489,12 +454,10 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const post = await repository.create({ title: 'SEO', seo: { title: 'Better title', description: 'Summary', noindex: true, canonical: '/elsewhere', nosnippet: false, maxSnippet: 160 } }, { principal: editor });
         expect(post.seo).toEqual({ title: 'Better title', description: 'Summary', noindex: true, canonical: '/elsewhere', nosnippet: false, maxSnippet: 160 });
         await expect(repository.create({ title: 'SEO', seo: { maxSnippet: -5 } }, { principal: editor })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        // Site collections carry a summary; it is a core field, so groups cannot take the name.
         expect((await repository.create({ title: 'Summed', summary: 'In short.' }, { principal: editor })).summary).toBe('In short.');
         await expect(repository.create({ title: 'Summed', summary: 'x'.repeat(601) }, { principal: editor })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         expect(cms.resourceById('cms/patterns').fields.summary).toBeUndefined();
 
-        // Collections choose their structured data type, robots directives and title templates; built-in ones keep them across upgrades.
         await expect(cms.saveCollection({ ...cms.collection('posts'), schema: { type: 'Product', map: { price: 'nope' } } }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         await cms.saveCollection({ ...cms.collection('posts'), schema: { type: 'NewsArticle' }, robots: { archiveNoindex: true }, seoTemplates: { title: '%title% %sep% %site% News' } }, admin);
         expect(cms.collection('posts')).toMatchObject({ schema: { type: 'NewsArticle' }, robots: { archiveNoindex: true }, seoTemplates: { title: '%title% %sep% %site% News' }, builtin: true });
@@ -509,7 +472,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const repository = cms.resource('cms/posts');
         await cms.outbox.dispatch({ limit: 100 });
         sent.length = 0;
-        // Off by default: nothing is sent and there is no key.
         const quiet = await repository.create({ title: 'Quiet', status: 'published' }, { principal: editor });
         await cms.outbox.dispatch({ limit: 100 });
         expect(sent.filter(call => call.url.includes('indexnow'))).toHaveLength(0);
@@ -518,7 +480,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const key = await cms.indexnow.key();
         expect(key).toMatch(/^[a-f0-9]{32}$/);
         expect(await cms.settings.get('indexnow.key')).toBe(key);
-        // A draft pings nothing; publishing it pings its URL with the key file's location.
         const draft = await repository.create({ title: 'Ping me' }, { principal: editor });
         await cms.outbox.dispatch({ limit: 100 });
         expect(sent.filter(call => call.url.includes('indexnow'))).toHaveLength(0);
@@ -528,7 +489,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(ping).toBeDefined();
         expect(JSON.parse(ping!.body)).toEqual({ host: 'essentials.example', key, keyLocation: `https://essentials.example/indexnow/${key}.txt`, urlList: ['https://essentials.example/posts/ping-me'] });
         expect(ping!.headers.get('content-type')).toContain('application/json');
-        // A server error is retried by the outbox; a client error is not.
         sent.length = 0;
         answer = 503;
         await repository.update(quiet.id, { title: 'Quiet, changed' }, { principal: editor, expectedRevision: quiet.rev });
@@ -539,9 +499,7 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(sent.filter(call => call.url.includes('indexnow'))).toHaveLength(2);
         expect(cms.indexnow.recent[0]).toMatchObject({ status: 200, urls: ['https://essentials.example/posts/quiet'] });
         await cms.settings.update('indexnow', { enabled: false }, { principal: admin });
-        // Sitemap entries carry what the news and hreflang sitemaps need.
         expect((await cms.sitemapEntries('posts')).find(entry => entry.url === '/posts/ping-me')).toMatchObject({ id: draft.id, title: 'Ping me', translationGroup: null, publishedAt: expect.any(Number) });
-        // Search engines can't open protected or members-only entries, so their URLs stay out.
         await cms.resource('cms/posts').create({ title: 'Locked', slug: 'locked-story', status: 'published', password: 'secret' }, { principal: admin });
         await cms.resource('cms/posts').create({ title: 'Members', slug: 'members-story', status: 'published', membersOnly: true }, { principal: admin });
         const listed = (await cms.sitemapEntries('posts')).map(entry => entry.url);
@@ -561,7 +519,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(visits.map(visit => [visit.agent, visit.group, visit.total])).toEqual([['GPTBot', 'aiTraining', 3], ['OAI-SearchBot', 'aiSearch', 1]]);
         expect(visits[0]!.byKind).toEqual({ entry: 2, sitemap: 1 });
         expect(visits[0]!.lastDay).toBe(new Date(clock).toISOString().slice(0, 10));
-        // Missing pages: counted by path, probes for other software skipped, forgotten once redirected.
         expect(await cms.traffic.recordNotFound('/old-page?utm=1', 'https://referrer.example/list')).toBe(true);
         await cms.traffic.recordNotFound('/old-page/', null);
         expect(await cms.traffic.recordNotFound('/wp-login.php')).toBe(false);
@@ -579,20 +536,17 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(twin.slug).toBe('ada-lovelace-2');
         expect((await cms.users.bySlug('ada-lovelace'))?.id).toBe(ada.id);
         expect(await cms.users.bySlug('Ada Lovelace')).toBeNull();
-        // Renaming keeps the slug; a slug given is checked and made unique.
         await cms.users.update(ada.id, { name: 'Augusta Ada King' });
         expect((await cms.users.get(ada.id))?.slug).toBe('ada-lovelace');
         await cms.users.update(twin.id, { slug: 'ada-lovelace' });
         expect((await cms.users.get(twin.id))?.slug).toBe('ada-lovelace-2');
         await cms.users.update(twin.id, { slug: 'countess' });
         expect((await cms.users.get(twin.id))?.slug).toBe('countess');
-        // The profile is validated like a field group's meta; unknown keys are refused.
         await expect(cms.users.update(ada.id, { meta: { bio: 'x'.repeat(1001) } })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         await expect(cms.users.update(ada.id, { meta: { website: 'javascript:alert(1)' } })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         await expect(cms.users.update(ada.id, { meta: { favouriteColor: 'blue' } })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         await cms.users.update(ada.id, { meta: { bio: 'First programmer.', jobTitle: 'Analyst', website: 'https://ada.example', profiles: 'https://x.com/ada\nnot a url' } });
         expect((await cms.users.get(ada.id))?.meta).toMatchObject({ bio: 'First programmer.', jobTitle: 'Analyst', website: 'https://ada.example' });
-        // Users from before author pages get a slug the first time the site needs one.
         await cms.db.write([{ rql: 'DELETE FROM cms_authors WHERE user_id = $id', params: { $id: ada.id } }], { kind: 'cms.users' });
         expect((await cms.users.get(ada.id))?.slug).toBeNull();
         const withSlugs = await cms.users.withSlugs(await cms.users.getMany([ada.id]));
@@ -606,13 +560,11 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await expect(posts.create({ title: 'Sneaky', content: html('<script>alert(1)</script>') }, { principal: editor }))
             .rejects.toMatchObject({ code: 'CMS_VALIDATION', fields: { content: expect.stringContaining('Custom HTML') } });
         const post = await posts.create({ title: 'Embed', content: html('<iframe src="https://maps.example"></iframe>') }, { principal: admin });
-        // Others keep it as it is and change the rest; changing or copying the HTML is refused, removing it is not.
         const kept = await posts.update(post.id, { title: 'Embed and text', content: post.content }, { principal: editor, expectedRevision: post.rev });
         await expect(posts.update(post.id, { content: html('<script>alert(1)</script>') }, { principal: editor, expectedRevision: kept.rev })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         await expect(posts.update(post.id, { content: [...(kept.content as unknown[]), { _id: 'copy', type: 'core/html', data: { html: '<iframe src="https://maps.example"></iframe>' } }] }, { principal: editor, expectedRevision: kept.rev }))
             .rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         expect((await posts.update(post.id, { content: [{ _id: 'p', type: 'core/paragraph', data: { text: 'Hi' } }] }, { principal: editor, expectedRevision: kept.rev })).content).toHaveLength(1);
-        // Widgets take the same rule.
         const designer: Principal = { kind: 'user', id: 'designer-1', roles: [], permissions: ['cms:appearance'] };
         const known = ['html-test'];
         await expect(cms.areas.save('html-test', html('<b>x</b>'), { principal: designer, expectedRevision: 0, known })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
@@ -625,13 +577,11 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const otherId = other.kind === 'user' ? other.id : '';
         const post = await posts.create({ title: 'Together' }, { principal: author });
         expect(post.authors).toEqual([authorId]);
-        // Only people who edit others' entries choose authors; the list as it is may be sent back.
         await expect(posts.update(post.id, { authors: [authorId, otherId] }, { principal: author, expectedRevision: post.rev })).rejects.toMatchObject({ code: 'CMS_VALIDATION', fields: { authors: expect.stringContaining('others') } });
         const same = await posts.update(post.id, { title: 'Together again', authors: [authorId] }, { principal: author, expectedRevision: post.rev });
         await expect(posts.update(post.id, { title: 'Taken' }, { principal: other, expectedRevision: same.rev })).rejects.toBeTruthy();
         const shared = await posts.update(post.id, { authors: [otherId, authorId] }, { principal: editor, expectedRevision: same.rev });
         expect(shared.authors).toEqual([otherId, authorId]);
-        // A co-author edits it now, and finds it among their own.
         const edited = await posts.update(post.id, { title: 'Together, edited' }, { principal: other, expectedRevision: shared.rev });
         expect(edited.title).toBe('Together, edited');
         expect((await posts.list({ owner: otherId, limit: 50 }, { principal: other })).records.map(record => record.id)).toContain(post.id);
@@ -641,7 +591,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
     it('keeps system meta such as recent blocks beside the profile fields', async () => {
         const user = await cms.users.create({ email: 'recent@example.com', name: 'Recent' });
         expect(await cms.users.setSystemMeta(user.id, '_recent_blocks', ['core/heading', 'core/image'])).toBe(true);
-        // Saving profile fields keeps it, and field checks leave it alone.
         await cms.users.update(user.id, { meta: { bio: 'Writes.' } });
         expect((await cms.users.get(user.id))?.meta).toMatchObject({ bio: 'Writes.', _recent_blocks: ['core/heading', 'core/image'] });
         await expect(cms.users.setSystemMeta(user.id, 'recent', [])).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
@@ -653,7 +602,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const bytes = png(3000, 2000);
         const file = await cms.files!.upload({ name: 'photo.png', contentType: 'image/png', size: bytes.length, body: new Response(bytes).body! }, { principal: editor });
         expect(imageSrcset({ ...file, version: file.updatedAt }).split(', ').map(entry => entry.split(' ')[1])).toEqual(['320w', '640w', '960w', '1280w', '1920w', '2560w']);
-        // The upload made a blurred placeholder: the image 16 pixels wide, as WebP.
         expect(file.placeholder).toBe(`data:image/webp;base64,${btoa('webp:16x11')}`);
         expect(transforms).toEqual([{ width: 16, height: 11, format: 'webp', rect: { x: 0, y: 0, width: 3000, height: 2000 } }]);
         const variant = await cms.files!.variant(file.id, { width: 700, accept: 'image/avif,image/webp,*/*' });
@@ -664,7 +612,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await expect(cms.files!.setEdits(file.id, { crop: { x: 2900, y: 0, width: 200, height: 100 } }, { principal: editor })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         const cropped = await cms.files!.setEdits(file.id, { crop: { x: 1000, y: 0, width: 2000, height: 2000 }, focus: { x: 1, y: 0.5 } }, { principal: editor });
         expect(cropped.edits).toEqual({ crop: { x: 1000, y: 0, width: 2000, height: 2000 }, focus: { x: 1, y: 0.5 } });
-        // The placeholder follows the crop.
         expect(cropped.placeholder).toBe(`data:image/webp;base64,${btoa('webp:16x16')}`);
         expect(transforms.at(-1)).toEqual({ width: 16, height: 16, format: 'webp', rect: { x: 1000, y: 0, width: 2000, height: 2000 } });
         expect([...storage.objects.keys()].filter(key => key.startsWith('cms/variants/'))).toEqual([]);
@@ -673,7 +620,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await cms.files!.variant(file.id, { width: 4000 });
         expect(transforms.at(-1)).toMatchObject({ width: 2000, height: 2000 });
         await expect(cms.files!.setEdits(file.id, null, { principal: other })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        // An image with an alpha channel gets no placeholder: the blur would show through its transparent pixels.
         const made = transforms.length;
         const logo = png(500, 500, { alpha: true });
         const clear = await cms.files!.upload({ name: 'logo.png', contentType: 'image/png', size: logo.length, body: new Response(logo).body! }, { principal: editor });
@@ -686,17 +632,13 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const bytes = png(2000, 1000);
         const file = await cms.files!.upload({ name: 'bounded.png', contentType: 'image/png', size: bytes.length, body: new Response(bytes).body! }, { principal: editor });
         const keys = () => [...storage.objects.keys()].filter(key => key.startsWith(`cms/variants/${file.id}/`));
-        // Concurrent first requests share one transform.
         const before = transforms.length;
         await Promise.all([1, 2, 3].map(() => cms.files!.variant(file.id, { width: 640, accept: 'image/webp' })));
         expect(transforms.length - before).toBe(1);
-        // A new title or alt text makes no new variants.
         await cms.files!.update(file.id, { title: 'Renamed', alt: 'New alt' }, { principal: editor });
         await cms.files!.variant(file.id, { width: 640, accept: 'image/webp' });
         expect(transforms.length - before).toBe(1);
         expect(keys()).toHaveLength(1);
-        // Any width and height maps to one of a few kept shapes: a sweep of 2,000 heights at every
-        // width makes each shape once, and asking again makes nothing.
         const sweep = async () => { for (const width of [100, 320, 700, 1280]) for (let height = 1; height < 2000; height += 37) await cms.files!.variant(file.id, { width, height, accept: 'image/png' }); };
         await sweep();
         const swept = keys().length;
@@ -705,10 +647,8 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await sweep();
         expect(transforms).toHaveLength(made);
         expect(keys()).toHaveLength(swept);
-        // A square icon asks for a square.
         await cms.files!.variant(file.id, { width: 192, height: 192, accept: 'image/webp' });
         expect(transforms.at(-1)).toMatchObject({ width: 320, height: 320 });
-        // Past the cap (left by changed widths), the original is served: no transform, no row.
         const filler = Array.from({ length: MAX_FILE_VARIANTS }, (_, i) => `cms/variants/${file.id}/old/${i}.webp`);
         for (let i = 0; i < filler.length; i += 32) {
             await cms.db.write(filler.slice(i, i + 32).map(key => ({ rql: 'INSERT INTO cms_file_variants (key, file_id, created_at, size) VALUES ($key, $id, 0, 1)', params: { $key: key, $id: file.id } })));
@@ -716,11 +656,9 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const capped = transforms.length;
         expect(await cms.files!.variant(file.id, { width: 2560, height: 2560 * 9 / 21, accept: 'image/avif' })).toBeNull();
         expect(transforms).toHaveLength(capped);
-        // A variant row naming another file's object (as an edited export could) never deletes it.
         const foreign = 'cms/variants/someone-else/x/1x1.png';
         storage.objects.set(foreign, new Uint8Array([1]));
         await cms.db.write([{ rql: 'INSERT INTO cms_file_variants (key, file_id, created_at, size) VALUES ($key, $id, 0, 1)', params: { $key: foreign, $id: file.id } }]);
-        // Rows past one page (500) are removed with their objects too.
         const extra = Array.from({ length: 520 }, (_, i) => `cms/variants/${file.id}/legacy/${i}.webp`);
         for (const key of extra) storage.objects.set(key, new Uint8Array([1]));
         for (let i = 0; i < extra.length; i += 32) {
@@ -736,7 +674,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
     it('deletes only a file\'s own stored object, whatever key its row names', async () => {
         const bytes = png(10, 10);
         const forged = await cms.files!.upload({ name: 'forged.png', contentType: 'image/png', size: bytes.length, body: new Response(bytes).body! }, { principal: editor });
-        // A row from an imported export that names an object the file does not own.
         const other = 'cms/variants/someone-else/o/320x320.webp';
         storage.objects.set(other, new Uint8Array([1]));
         await cms.db.write([{ rql: "UPDATE cms_files SET key = $key, status = 'deleting', updated_at = 0 WHERE id = $id", params: { $key: other, $id: forged.id } }]);
@@ -780,7 +717,6 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
 
     it('applies changed built-in collections and new host tables on the next request', async () => {
         const extended: CmsModule = { ...contentModule, collections: contentModule.collections!.map(entry => entry.name === 'pages' ? { ...entry, fields: { ...entry.fields, summary2: field.string({ label: 'Teaser' }) } } : entry) };
-        // As if a new build of the package added host step 5.
         await service.database().write([
             { rql: "DELETE FROM cms_migrations WHERE id = 'cms#host-5'" },
             ...['cms_drafts', 'cms_notes', 'cms_note_mentions', 'cms_schedules', 'cms_automations', 'cms_crawler_visits', 'cms_not_found'].map(table => ({ rql: `DROP TABLE ${table}` })),

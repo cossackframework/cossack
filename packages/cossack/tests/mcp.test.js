@@ -318,9 +318,6 @@ it.each(['cancel', 'close', 'signal'])('releases busy stdio documentation worker
   }));
   await fs.writeFile(declaration, 'export declare function example(): void;');
   const preload = path.join(root, 'observe-workers.cjs');
-  // Delay a real compiler file read, after the SDK request owns a real worker.
-  // Observe native worker exits separately from client promise settlement.
-  // No production test hooks or replacement MCP handlers are involved.
   await fs.writeFile(preload, `
     const fs = require('node:fs');
     const path = require('node:path');

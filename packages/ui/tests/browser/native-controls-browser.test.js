@@ -135,7 +135,6 @@ window.verifySelectBindings=async()=>{
     await page.keyboard.press('Tab');await browserExpect(toggle).toBeFocused();
     await browserExpect(page.locator('.cs-switch__track')).not.toHaveCSS('box-shadow','none');
     await page.keyboard.press('Space');await browserExpect(toggle).toBeChecked();
-    // The native checkbox exposes its checked state; a static aria-checked would go stale.
     await browserExpect(toggle).not.toHaveAttribute('aria-checked');
     await page.getByRole('button',{name:'Save',exact:true}).click();await browserExpect(page.locator('#submits')).toHaveText('1');
     expect(await page.evaluate(()=>window.formData)).toEqual({email:'user@example.test',accepted:'yes',enabled:'yes',plan:'free',level:'1500'});

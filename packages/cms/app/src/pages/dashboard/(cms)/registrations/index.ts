@@ -9,10 +9,6 @@ import { actionButton } from '#app/cms/network-view';
 
 interface Waiting { id: string; name: string; email: string; verified: boolean; createdAt: number }
 
-/**
- * Users → Registrations: the accounts that wait for an administrator's approval, when Settings →
- * General asks for it. Approve one to let them sign in (they get an email), or delete it.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageUsers)] })
 export default class RegistrationsPage extends Cossack {
     @State() waiting: Waiting[] = [];
@@ -27,7 +23,6 @@ export default class RegistrationsPage extends Cossack {
     async init() {
         const cms = this.c.get('cms');
         this.required = await cms.settings.get('general.approveRegistrations');
-        // Accounts and their approval are the dashboard package's.
         this.waiting = await registrations();
         this.message = flashed<string>('registrations.message') ?? '';
         this.error = flashed<string>('registrations.error') ?? '';

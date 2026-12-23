@@ -10,26 +10,12 @@ import { themeStore } from '../../stores.client';
 const sunIcon = { line: sunIconSvg };
 const moonIcon = { line: moonIconSvg };
 const hamburgerIcon = { line: hamburgerIconSvg };
-/**
- * Public layout: header (logo + nav + theme toggle) and footer shared by all
- * marketing-style pages. Nav links are auth-aware: a logged-in visitor sees
- * Dashboard; a logged-out visitor sees Login + Register.
- *
- * Desktop nav uses the NavigationMenu component; on mobile a hamburger button
- * opens a slide-in Sheet with the same links. Theme state mirrors the App /
- * dashboard layout (both manipulate the same `<html>.dark` class + cookie).
- *
- * This is a URL-stripped route group — the parens in `(public)` mean pages
- * here keep their normal URL (e.g. `(public)/index.ts` serves `/`), they only
- * share this layout.
- */
+/** Header and footer of the public pages. `(public)` is not part of the URL. */
 @Page({ transport: 'http' })
 export default class PublicLayout extends Cossack {
     appName = server$(() => config('app.name'), { initial: 'Cossack' });
     @State() theme: 'light' | 'dark' = 'dark';
     @State() mobileNavOpen = false;
-    /** Auth-aware nav data — computed server-side in init() so it serializes
-     *  and the client never re-derives it from this.user (undefined on client). */
     @State() navSections: NavigationMenuSection[] = [];
     @State() mobileLinks: any[] = [];
     @State() primaryCta: { label: string; href: string } = { label: '', href: '' };
@@ -51,17 +37,12 @@ export default class PublicLayout extends Cossack {
     }
 
     async init() {
-        // A valid cookie lets SSR render the matching toggle icon. With no
-        // cookie, root.ts resolves the system preference before first paint
-        // and the themeStore subscription synchronizes this state on mount.
         const savedTheme = this.c ? getCookie(this.c, 'cs-theme') : undefined;
         if (savedTheme === 'light' || savedTheme === 'dark') {
             this.theme = savedTheme;
         }
 
-        // Build the nav data once, server-side. this.user is available here
-        // (request-scoped) but NOT on client re-renders, so derive here and
-        // store as @State.
+        // `this.user` has only public fields in the browser, so build the links on the server.
         const isLoggedIn = !!this.user;
         const docsItems = [{ value: 'docs', label: __('Docs'), href: 'https://cossack.dev/docs', description: __('Guides, API reference, examples') }];
         const starterItems = [
@@ -94,8 +75,6 @@ export default class PublicLayout extends Cossack {
 
     @Client()
     toggleTheme() {
-        // The opposite of what shows. Back to the system's scheme forgets the choice, so the
-        // page follows the system again; a choice that differs from it is kept until undone.
         const theme = themeStore.get() === 'dark' ? 'light' : 'dark';
         const system = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.cookie = theme === system ? 'cs-theme=; Path=/; Max-Age=0; SameSite=Lax' : `cs-theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`;

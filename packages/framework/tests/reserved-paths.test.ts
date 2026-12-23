@@ -19,7 +19,6 @@ async function fixture(files: Record<string, string>) {
 }
 
 const page = 'export default class Route {}';
-/** One route file per reserved path, with the path it must report. */
 const reserved: [file: string, pattern: string, reservedPath: string][] = [
   ['src/pages/crpc/index.ts', '/crpc', '/crpc'],
   ['src/pages/upload.ts', '/upload', '/upload'],
@@ -28,7 +27,6 @@ const reserved: [file: string, pattern: string, reservedPath: string][] = [
   ['src/pages/ws/[room].ts', '/ws/:room', '/ws/'],
   ['src/pages/ws/chat/[...path]/index.ts', '/ws/chat/:path{.+}', '/ws/'],
 ];
-/** Routes beside the reservations that the router lets pages own. */
 const nearMisses = [
   'src/pages/crpcx/index.ts', 'src/pages/websocket.ts', 'src/pages/sse-info/index.ts', 'src/pages/ws/index.ts', 'src/pages/sse.ts',
   'src/pages/crpc/x/index.ts', 'src/pages/upload/files.ts', 'src/pages/api/crpc.ts', 'src/pages/[slug].ts', 'src/pages/ws/404/index.ts',
@@ -59,7 +57,6 @@ describe('reserved transport paths check', () => {
     const root = await fixture({ 'public/assets/logo.svg': '<svg/>', 'src/pages/assets/index.ts': page, 'src/pages/crpc.ts': page });
     expect(checkReservedPaths(root).map(diagnostic => diagnostic.code)).toEqual([
       'COSSACK_ASSETS_NAMESPACE_RESERVED', 'COSSACK_ASSETS_NAMESPACE_RESERVED', 'COSSACK_TRANSPORT_ROUTE_RESERVED']);
-    // Callers that already discovered routes are not rescanned.
     expect(checkReservedPaths(root, { routes: [], publicDir: false })).toEqual([]);
   });
 });

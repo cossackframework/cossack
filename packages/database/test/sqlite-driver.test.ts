@@ -33,7 +33,6 @@ describe("SQLite driver", () => {
             await tick();
             throw new Error("requested rollback");
           }),
-          // A statement outside any transaction must not join (or be rolled back with) another one.
           (async () => { await tick(); await Ledger.insert({ id: 6, label: "outside" }); })(),
         ]);
         expect(results.map((result) => result.status)).toEqual(["fulfilled", "fulfilled", "rejected", "fulfilled"]);

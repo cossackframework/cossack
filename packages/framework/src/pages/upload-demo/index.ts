@@ -4,12 +4,11 @@ import { Alert, Card, Progress, Typography } from '@cossackframework/ui';
 
 const MAX_BYTES = 100 * 1024 * 1024;
 
-/** A server method that reads a large file from the request, without holding it in memory. */
 @Page({ transport: 'http' })
 export default class UploadDemo extends Cossack {
     @ClientState() result = '';
     @ClientState() error = '';
-    /** Named after the method, so the browser reports the bytes it sent. */
+    /** The name is the method name plus `Progress`, so the browser fills it in. */
     @ClientState() uploadProgress = 0;
 
     head(_context: HeadContext): HeadValue {
@@ -18,7 +17,8 @@ export default class UploadDemo extends Cossack {
 
     @Server({ upload: { maxBytes: MAX_BYTES } })
     async upload(file: UploadStream) {
-        // A real page pipes the stream to storage: storage.put(context, key, file.stream(), { size: file.size }).
+        // A real page pipes the stream to storage:
+        // storage.put(context, key, file.stream(), { size: file.size })
         const reader = file.stream().getReader();
         let bytes = 0;
         let chunks = 0;

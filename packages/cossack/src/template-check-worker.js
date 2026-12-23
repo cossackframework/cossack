@@ -1,9 +1,3 @@
-/**
- * Worker thread for development template diagnostics. The Vite plugin posts
- * `{ files }` (changed files, or none for the first check) and receives every
- * application file's diagnostics, so the dev server never blocks on the
- * TypeScript program.
- */
 import { parentPort, workerData } from 'node:worker_threads';
 import { createTemplateChecker } from './template-check.js';
 

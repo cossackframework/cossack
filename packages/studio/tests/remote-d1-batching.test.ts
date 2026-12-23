@@ -11,7 +11,6 @@ import { chunkStatements } from '../src/lib/batch';
 const { unstable_splitSqlQuery: splitSql } = createRequire(import.meta.url)('wrangler') as {
   unstable_splitSqlQuery(sql: string): string[];
 };
-// PRAGMAs D1 allows; the others fail with SQLITE_AUTH like on D1.
 const D1_PRAGMAS = new Set([
   'table_list', 'table_info', 'table_xinfo', 'index_list', 'index_info', 'index_xinfo',
   'quick_check', 'foreign_key_check', 'foreign_key_list', 'case_sensitive_like',
@@ -19,11 +18,6 @@ const D1_PRAGMAS = new Set([
   'reverse_unordered_selects', 'foreign_keys', 'defer_foreign_keys', 'optimize',
 ]);
 
-/**
- * A stand-in for `wrangler d1 execute --remote --json --command`: each call
- * is one Wrangler process. Statements of one command run as one D1 batch in
- * a transaction, against an in-memory SQLite database.
- */
 class FakeWrangler {
   readonly database = new DatabaseSync(':memory:');
   commands: string[][] = [];
@@ -60,7 +54,6 @@ class FakeWrangler {
     return { stdout: JSON.stringify(results), stderr: '', exitCode: 0 };
   };
 
-  /** Wrangler processes started since the last call. */
   take(): string[][] {
     const commands = this.commands;
     this.commands = [];
@@ -103,7 +96,6 @@ describe('remote D1 batching', () => {
     createTables(3);
     const small = await studio.getSchema();
     expect(small.objects).toHaveLength(3);
-    // sqlite_version(), object list, per-object PRAGMAs, per-index PRAGMAs.
     expect(wrangler.take()).toHaveLength(4);
     wrangler.database.exec(Array.from({ length: 9 }, (_, index) =>
       `CREATE TABLE extra${index} (id INTEGER PRIMARY KEY, label TEXT);` +

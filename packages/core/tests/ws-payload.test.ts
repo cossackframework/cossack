@@ -2,15 +2,8 @@ import 'reflect-metadata';
 import { describe, it, expect, vi } from 'vitest';
 import { proxyServerMethods } from '../src/shared/method-proxy';
 
-/**
- * Verifies that object arguments are transported over WebSocket (regression:
- * the WS payload filter previously dropped ALL objects, so
- * this.updateItem({ id: 5 }) sent an empty payload), and that every call
- * follows the request-scoped realtime RPC contract.
- */
-
 class MockWS {
-    readyState = 1; // OPEN
+    readyState = 1;
     sent: string[] = [];
     send(data: string) { this.sent.push(data); }
     close() {}
@@ -41,7 +34,6 @@ describe('WS payload keeps serializable objects', () => {
 
         proxyServerMethods(component, [{ name: 'updateItem', channel: 'global' }]);
 
-        // Call the proxied server method with an object argument.
         void component.updateItem({ id: 5, name: 'task' });
 
         expect(ws.sent.length).toBe(1);
@@ -64,7 +56,6 @@ describe('WS payload keeps serializable objects', () => {
         void component.mix('keep', [1, 2, { a: 3 }], 42, node);
 
         const msg = JSON.parse(ws.sent[0]);
-        // DOM node replaced with null (same as HTTP); primitive + array kept.
         expect(msg.payload).toEqual(['keep', [1, 2, { a: 3 }], 42, null]);
     });
 

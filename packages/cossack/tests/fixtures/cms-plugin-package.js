@@ -1,5 +1,3 @@
-// A CMS plugin package: a resource, a before-write hook, a dashboard view, a slot widget,
-// a block type and a command. Variants break one policy rule each, or change the schema.
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,14 +20,11 @@ export function deskManifest(version, overrides = {}) {
       access: { read: 'authenticated', create: 'authenticated', update: { any: ['owner', { permission: 'support-desk/tickets:update' }] }, delete: { permission: 'support-desk/tickets:delete' } },
     }],
     blocks: [{ name: 'support-desk/contact', label: 'Support contact', fields: { email: { kind: 'string', required: true, max: 120, label: 'Email' } } }],
-    // A pattern of a core block and the plugin's own, stored when the plugin is granted.
     patterns: [{ slug: 'contact-card', title: 'Contact card', blocks: [{ _id: 'h', type: 'core/heading', data: { text: 'Talk to us', level: 'h2' } }, { _id: 'c', type: 'support-desk/contact', data: { email: 'help@example.com' } }] }],
-    // A field group for posts, stored when the plugin is granted, and a Support tab holding it while the plugin is active.
     fieldGroups: [{ id: 'support-desk-support', title: 'Support', targets: [{ kind: 'collection', name: 'posts' }],
       blocks: [{ _id: 'priority', type: 'field/choice', data: { label: 'Priority', name: 'supportPriority', choices: ['low', 'high'] } }] }],
     editor: [{ collection: 'posts', tabs: [{ _id: 'support', type: 'editor/tab', data: { label: 'Support' }, children: [{ _id: 'box', type: 'editor/box', data: { box: 'group:support-desk-support' } }] }] }],
     hooks: [{ point: 'cms.resource.before-write', version: 1 }, { point: 'cms.cache.purge', version: 1 }],
-    // Capabilities beyond its data: jobs (and the schedule below), the cache and mail; granted with the rest.
     permissions: { resources: { 'cms/posts': ['read'] }, define: ['support-desk:triage'], jobs: true, cache: true, mail: true },
     schedules: [{ name: 'heartbeat', cron: '* * * * *', description: 'Logs that the desk is alive.' }],
     ui: { slots: { 'dashboard.nav': [{ label: 'Support', href: '/dashboard/support' }] } },
@@ -126,7 +121,6 @@ export const violations = {
   permission: { 'server.ts': server(`  context.commands.add('noop', async (_input, { principal }) => hasPermission(principal, 'cms:users'));\n`).replace("import { beforeWrite } from '@cossackframework/cms';", "import { beforeWrite, hasPermission } from '@cossackframework/cms';") },
 };
 
-/** A plugin asking for unrestricted access and using it, in code the lints refuse from any other plugin. */
 export async function packVault(version = '1.0.0') {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), `vault-cms-${version}-`));
   const all = {
@@ -154,11 +148,6 @@ export function register(context: PluginContext) {
   return { directory, tarball: path.join(directory, stdout.trim().split('\n').pop()) };
 }
 
-/**
- * A plugin with only server code: on Cloudflare it runs isolated, on Node in the application.
- * Its probe reaches for the global fetch and process in ways the build's lints cannot see, so
- * only the Worker it runs in stops it.
- */
 export async function packIsolated(version = '1.0.0') {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), `tickets-probe-${version}-`));
   const all = {
@@ -226,7 +215,6 @@ export function register(context: PluginContext) {
   return { directory, tarball: path.join(directory, stdout.trim().split('\n').pop()) };
 }
 
-/** Write the package and pack it; returns `{ directory, tarball }`. */
 export async function packDesk(version, { files = {}, manifest = {} } = {}) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), `support-desk-cms-${version}-`));
   const all = {

@@ -2,13 +2,11 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-/** Upstream text of owned files, named by its sha256. Committed, so a fresh clone can merge. */
 export const BASE_DIRECTORY = '.cossack/base';
 
 const SHA256 = /^[0-9a-f]{64}$/;
 const sha256 = content => createHash('sha256').update(content).digest('hex');
 
-/** Store one upstream text and return its name. */
 export async function putBase(projectDir, content) {
   const name = sha256(content);
   const file = path.join(projectDir, BASE_DIRECTORY, name);
@@ -20,7 +18,6 @@ export async function putBase(projectDir, content) {
   return name;
 }
 
-/** The stored text, or null when the manifest names none or the blob is gone. */
 export async function readBase(projectDir, name) {
   if (typeof name !== 'string' || !SHA256.test(name)) return null;
   try {
@@ -37,14 +34,13 @@ function collect(value, into) {
   }
 }
 
-/** Delete every blob that neither the scaffold manifest nor the plugin manifest names. */
 export async function pruneBases(projectDir) {
   const referenced = new Set();
   for (const manifest of ['.cossack/scaffold.json', '.cossack/plugins.json']) {
     let source;
     try { source = await fs.readFile(path.join(projectDir, manifest), 'utf8'); }
     catch { continue; }
-    // An unreadable manifest must not empty the store.
+    // Without this return, a broken manifest deletes every stored file.
     try { collect(JSON.parse(source), referenced); } catch { return []; }
   }
   const directory = path.join(projectDir, BASE_DIRECTORY);

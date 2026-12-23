@@ -1,8 +1,3 @@
-/**
- * The Network section of the main site's Settings page, for network admins: whether the install
- * runs a network of sites, and what new sites start with. It saves through the network, not the
- * site's settings document.
- */
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { Checkbox, Field, Input, NativeSelect } from '@cossackframework/ui';
 import { html, type TemplateResult, component } from '@cossackframework/renderer';
@@ -22,14 +17,10 @@ export interface NetworkSettingsInput {
     siteRegistration: boolean;
 }
 export interface NetworkSettingsData extends NetworkSettingsInput {
-    /** What new sites' addresses end with while `subdomainSuffix` is empty. */
     fallbackSuffix: string;
-    /** Themes and plugins new sites may start with: those the network neither hides nor runs everywhere. */
     themes: { name: string; label: string }[];
     plugins: string[];
-    /** Whether this install opens and creates site databases. */
     canAddSites: boolean;
-    /** Added sites that answer while the network is on: active or archived. */
     sites: number;
 }
 export interface NetworkSettingsResult { data: NetworkSettingsData | null; error: string; fields: Record<string, string> }
@@ -48,7 +39,6 @@ export async function loadNetworkSettings(network: CmsNetwork): Promise<NetworkS
     };
 }
 
-/** Called by the authorized page; the network also checks that the principal is a network admin. */
 export async function saveNetworkSettings(network: CmsNetwork, principal: Principal, input: NetworkSettingsInput): Promise<NetworkSettingsResult> {
     const text = (value: unknown) => typeof value === 'string';
     if (!input || typeof input.enabled !== 'boolean' || ![input.name, input.subdomainSuffix, input.defaultTheme, input.defaultLanguage].every(text)
@@ -60,7 +50,6 @@ export async function saveNetworkSettings(network: CmsNetwork, principal: Princi
             defaultPlugins: input.defaultPlugins, defaultLanguage: input.defaultLanguage.trim().toLowerCase(), siteExports: input.siteExports, siteRegistration: input.siteRegistration,
         };
         const saved = await network.settings();
-        // Turning the network on or off leaves the rest alone, even when a stored value went stale.
         if (Object.entries(patch).some(([key, value]) => JSON.stringify(value) !== JSON.stringify(saved[key as keyof NetworkSettings]))) await network.saveSettings(patch, { principal });
         return { data: await loadNetworkSettings(network), error: '', fields: {} };
     } catch (error) {
@@ -76,9 +65,7 @@ export const networkDraft = (data: NetworkSettingsData): NetworkSettingsInput =>
 export type NetworkSettingsProps = {
     draft: SettingsDraft;
     initial: NetworkSettingsData;
-    /** Matching search entries, as `network.<field>`; every field when absent. */
     fields?: readonly string[];
-    /** Field problems from the last save, by field name. */
     errors?: Readonly<Record<string, string>>;
 };
 

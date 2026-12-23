@@ -3,7 +3,6 @@ import path from 'node:path';
 import { createServer } from 'node:http';
 import { expect } from 'vitest';
 import { expect as browserExpect } from '@playwright/test';
-// A real HTTP boundary counts resource reads independently of browser RPC logs.
 export async function createUrlStateBackend() {
   const reads = [];
   const server = createServer((request, response) => {
@@ -195,7 +194,6 @@ export async function checkUrlStateBrowser(browser, origin, backend) {
     const initial = await page.goto(origin + '/list?search=old&utm=a%20b#rows');
     expect(initial.status()).toBe(200); expect(await initial.text()).toContain('old:1:name:');
     await browserExpect(page.locator('#query-items')).toHaveText('old:1:name:'); await settled(); expect(rpc).toHaveLength(0); expectReads(['old',1]);
-    // Drafts typed before hydration would be lost.
     await browserExpect.poll(() => page.evaluate(() => window.__cossackReady)).toBe(true);
     await page.locator('#page-draft').fill('unsaved page'); await page.locator('#layout-draft').fill('unsaved layout'); await page.locator('#service-draft').fill('unsaved service');
     await page.locator('#draft-file').setInputFiles({name:'draft.txt',mimeType:'text/plain',buffer:Buffer.from('draft')});
@@ -218,8 +216,6 @@ export async function checkUrlStateBrowser(browser, origin, backend) {
     await page.locator('#remember-draft').click();
     await page.locator('#change-query').click(); await browserExpect(page.locator('#query-items')).toHaveText('雪 & books:2:price:a,b');
     await page.evaluate(() => window.__lateCachedDraft());
-    // An old closure still holds the disposed page's proxy. Force a new-owner
-    // render so shared raw-target corruption cannot hide behind stale DOM.
     await page.evaluate(() => { window.__lateDraftWrite(); delete window.__lateDraftWrite; });
     await page.locator('#redraw-draft').click();
     await browserExpect(page.locator('#draft-revision')).toHaveText('1');
@@ -230,7 +226,7 @@ export async function checkUrlStateBrowser(browser, origin, backend) {
     await browserExpect(page.locator('#layout-summary')).toHaveText('雪 & books:2');
     await checkNestedDrafts();
     const changed = new URL(page.url()); expect(changed.searchParams.get('utm')).toBe('a b'); expect(changed.hash).toBe('#rows');
-    await settled(); expect(rpc).toHaveLength(0); expectReads(['雪 & books',2]); // Matching SSR data satisfies the same query-derived dependencies.
+    await settled(); expect(rpc).toHaveLength(0); expectReads(['雪 & books',2]);
     await page.goBack(); await browserExpect(page.locator('#query-items')).toHaveText('old:1:name:');
     await page.goForward(); await browserExpect(page.locator('#query-items')).toHaveText('雪 & books:2:price:a,b');
     await browserExpect(page.locator('#page-draft')).toHaveValue('unsaved page');
@@ -270,8 +266,6 @@ export async function checkUrlStateBrowser(browser, origin, backend) {
       {slot:'layout-child',text:'layout-child leaf draft',file:''},
     ]));
     await settled(); expectReads();
-    // The actual App owns an unrelated promise that never settles. Navigation
-    // must render through its own completion path and release the stale cache.
     await page.evaluate(() => { window.__queryTestApp.__updatePromise=new Promise(()=>{}); });
     await page.locator('#replace-query').click(); await browserExpect(page.locator('#query-items')).toHaveText('雪 & books:3:price:a,b');
     expect(await page.evaluate(() => history.length)).toBe(length); await settled(); expect(rpc).toHaveLength(0); expectReads(['雪 & books',3]);
@@ -303,8 +297,6 @@ export async function checkUrlStateBrowser(browser, origin, backend) {
     await page.locator('#toggle-guard').click(); await page.locator('#page-only').click();
     await browserExpect(page.locator('#query-outcome')).toHaveText('canceled'); expect(page.url()).toBe(beforePrevented);
     await browserExpect(page.locator('#query-items')).toHaveText('rapid:4:price:a,b');
-    // The guard must restore the exact history entry after browser back has
-    // already changed the address. Confirmation resumes that original entry.
     await page.evaluate(() => history.replaceState({...history.state,applicationKey:'kept'},'',location.href));
     const checks = Number(await page.locator('#guard-checks').textContent());
     const historyLength = await page.evaluate(() => history.length);
@@ -335,8 +327,6 @@ export async function checkUrlStateBrowser(browser, origin, backend) {
     await browserExpect(page.locator('#query-items')).toHaveText('rapid:4:price:a,b');
     await browserExpect(page.locator('#file-name')).toHaveText('draft.txt');
     await page.unroute(failedBack); await settled(); expectReads();
-    // Hold an actual SSR response, edit the still-active drafts, then commit a
-    // newer query before releasing the obsolete response.
     let capturedResolve;
     const captured = new Promise(resolve => { capturedResolve = resolve; });
     const held = url => url.pathname === '/list' && url.searchParams.get('page') === '5' && url.searchParams.get('search') === 'rapid';
@@ -349,8 +339,6 @@ export async function checkUrlStateBrowser(browser, origin, backend) {
     await browserExpect.poll(() => Boolean(release)).toBe(true); await captured;
     expect(page.url()).toBe(beforePrevented); await browserExpect(page.locator('#query-loading')).toHaveCount(0);
     expectReads(['rapid',5]);
-    // Back supersedes the pending page-5 intent. Replace the restored entry,
-    // then traverse forward while the obsolete response remains held.
     await page.evaluate(() => history.back());
     await browserExpect(page.locator('#query-items')).toHaveText('雪 & books:3:price:a,b');
     await settled(); expectReads(['雪 & books',3]);

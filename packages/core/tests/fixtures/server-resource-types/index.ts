@@ -104,7 +104,6 @@ class RuntimeChecked extends Cossack {
 }
 void RuntimeChecked;
 
-// Complete public-export recovery example from docs/optimistic.md.
 interface CounterStore {
     read(): Promise<{ count: number }>;
     increment(): Promise<void>;
@@ -133,7 +132,6 @@ export class DurableCounter extends Cossack<Env, { Resources: 'counter' }> {
             const result = await this.reconcile$(failure, 'counter');
             this.recovery = result.state;
             if (result.state === 'failed') {
-                // result.error belongs to the read. Keep the mutation failure above.
                 this.recovery = 'Read failed. Refresh when the connection is available.';
             }
         }

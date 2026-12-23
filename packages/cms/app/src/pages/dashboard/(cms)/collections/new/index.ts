@@ -8,7 +8,6 @@ import { requireAny } from '#app/cms/guards';
 import { ICON_CATALOG } from '#app/cms/icons';
 import { notice, pageHeader } from '#app/cms/ui';
 
-/** A new collection: its names and icon; the builder takes over once it exists. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageCollections)] })
 export default class NewCollectionPage extends Cossack {
     @State() draft = { label: '', singular: '', icon: 'box' };

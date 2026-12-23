@@ -1,11 +1,3 @@
-/** Bounded request-body reading shared by declared APIs and RPC transports. */
-
-/**
- * Read a body stream into memory, failing as soon as more than `limit` bytes
- * arrive. The stream is always cancelled afterwards so a hostile client cannot
- * keep the request alive. `read` lets callers wrap reads (for example with an
- * abort signal).
- */
 export async function readBoundedBody(
     body: ReadableStream<Uint8Array>,
     limit: number,
@@ -34,13 +26,7 @@ export async function readBoundedBody(
     }
 }
 
-/**
- * Wait briefly for a request-body cancellation before the response is sent.
- * On Workers, a cancellation still running after the response tries to read
- * the request stream and raises an uncaught "Can't read from request stream
- * after response has been sent", which can bring down the isolate. A hostile
- * stream may never settle, so the wait is bounded.
- */
+/** On Workers, a body that is still being cancelled after the response raises an uncaught error. */
 export async function settleCancel(cancellation: Promise<unknown>, timeoutMs = 1000): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
@@ -50,21 +36,12 @@ export async function settleCancel(cancellation: Promise<unknown>, timeoutMs = 1
     clearTimeout(timer);
 }
 
-/**
- * Discard an unread request body before rejecting the request. Reading it to
- * the end (within `limit`) lets the upstream connection finish sending, so a
- * keep-alive connection stays usable; cancelling an unread body instead left
- * the sender writing after the response and broke the next request on Workers.
- * Bodies over `limit` are cancelled. A body read partway and released (such as
- * `getFormData` refusing an oversized form) is drained the same way; a body read
- * to its end gives nothing more to read.
- */
+/** On Workers, cancelling an unread body breaks the next request on the connection, so read it. */
 export async function discardRequestBody(request: Request, limit: number, timeoutMs = DISCARD_TIMEOUT_MS): Promise<void> {
     if (!request.body || request.body.locked) return;
     const reader = request.body.getReader();
     let size = 0;
-    // A client sending a byte now and then would hold the response for as long
-    // as it likes: past the deadline the rest of the body is cancelled.
+    // A client that sends very slowly holds the response open without this limit.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<'timeout'>(resolve => { timer = setTimeout(() => resolve('timeout'), timeoutMs); });
     try {
@@ -84,10 +61,8 @@ export async function discardRequestBody(request: Request, limit: number, timeou
     }
 }
 
-/** How long `discardRequestBody` reads before it cancels the rest. */
 export const DISCARD_TIMEOUT_MS = 5000;
 
-/** True when a declared Content-Length already exceeds `limit`. */
 export function declaredLengthExceeds(headers: Headers, limit: number): boolean {
     const declared = headers.get('Content-Length')?.trim();
     return declared !== undefined && /^\d+$/.test(declared) && Number(declared) > limit;

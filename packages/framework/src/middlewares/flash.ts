@@ -1,25 +1,3 @@
-// src/middlewares/flash.ts
-//
-// Global flash-data middleware. Owns the two-phase cookie lifecycle:
-//
-//   1. INCOMING: verify the `cossack_flash` cookie and seed the per-request
-//      `incoming` bucket. Page requests consume it; background transports
-//      preserve valid data for the next page.
-//   2. OUTGOING (after the handler returns): if the handler wrote anything via
-//      `flash()` / `flashInput()` (the `outgoing` bucket is non-empty), sign
-//      it and set the `cossack_flash` cookie on the response. This is what
-//      carries the data across the redirect to the next GET.
-//
-// Flash data is short-lived (maxAge ~30s — only needs to survive one redirect)
-// and signed (HMAC-SHA256) so it can't be tampered with. Because flash
-// messages render into HTML, signing is required, not optional.
-//
-// Requires a signing secret from the environment (`APP_SECRET`, with legacy
-// fallbacks to `COSSACK_SECRET` and bare `SECRET`). The middleware throws a
-// clear error only when flash is actually used (a cookie is present OR the
-// handler wrote outgoing data) — apps that never use flash pay no cost and
-// need no secret.
-
 import type { MiddlewareHandler } from 'hono';
 import { isTransportPath } from '../transport-routes.js';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
@@ -28,8 +6,7 @@ import { ensureFlashAlsWired, runWithFlash } from '../flash-context.js';
 import { getSseCoordinator, isCloudflareRuntime } from '../transports/sse.js';
 
 const COOKIE_NAME = 'cossack_flash';
-// Only needs to survive one redirect (POST -> GET). The same duration is
-// signed into the payload and checked by the server, not only by the browser.
+// Seconds. Long enough for one redirect.
 const DEFAULT_MAX_AGE = 30;
 
 interface SignedFlashPayload {
@@ -86,7 +63,6 @@ function purgeExpiredProcessFlashClaims(now: number): void {
     }
 }
 
-/** Process/isolate-local replay guard for Node when no durable store is configured. */
 function claimProcessFlash(nonce: string, expiresAt: number): 'claimed' | 'replayed' | 'full' {
     const now = Date.now();
     purgeExpiredProcessFlashClaims(now);
@@ -94,14 +70,12 @@ function claimProcessFlash(nonce: string, expiresAt: number): 'claimed' | 'repla
     if (processFlashClaims.has(nonce)) return 'replayed';
     if (processFlashClaims.size >= processFlashClaimCapacity) return 'full';
 
-    // This check-and-insert is synchronous, so overlapping requests in this
-    // JavaScript isolate have exactly one winner before either can yield again.
+    // Keep the check and this insert without an await between them.
     processFlashClaims.set(nonce, expiresAt);
     pushFlashClaimExpiry({ nonce, expiresAt });
     return 'claimed';
 }
 
-/** @internal Reset the module-local replay guard in focused tests. */
 export function __resetProcessFlashClaimsForTests(capacity = DEFAULT_PROCESS_FLASH_CLAIM_CAPACITY): void {
     if (!Number.isSafeInteger(capacity) || capacity < 1) throw new RangeError('Flash claim capacity must be positive.');
     processFlashClaims.clear();
@@ -120,17 +94,11 @@ function isSignedFlashPayload(value: unknown): value is SignedFlashPayload {
 }
 
 export interface FlashMiddlewareOptions {
-    /** Env var name to read the signing secret from. Defaults to APP_SECRET. */
     secretEnvName?: string;
-    /** Cookie max-age in seconds. Defaults to 30. */
+    /** Seconds. Defaults to 30. */
     maxAge?: number;
 }
 
-/**
- * Resolve the signing secret from the request env. Returns undefined if not set.
- * We don't throw here — we throw only when flash is actually exercised, so
- * apps that never use flash aren't forced to configure a secret.
- */
 function resolveSecret(c: any, envName: string): string | undefined {
     return c.env?.[envName] ?? c.env?.COSSACK_SECRET ?? c.env?.SECRET;
 }
@@ -148,14 +116,10 @@ export function createFlashMiddleware(
         ensureFlashAlsWired();
         const transport = isTransportPath(c.req.path);
 
-        // 1. INCOMING: verify; consume only outside background transports.
         let incoming: Record<string, unknown> = {};
         const token = getCookie(c, COOKIE_NAME);
         if (token) {
             const secret = resolveSecret(c, secretEnvName);
-            // If there's a cookie but no secret, we can't verify it — drop it
-            // silently rather than crash the whole request. (A misconfigured
-            // secret shouldn't take down unrelated pages.)
             if (secret) {
                 const payload = await verifyValue<unknown>(token, secret);
                 if (isSignedFlashPayload(payload)) {
@@ -190,13 +154,9 @@ export function createFlashMiddleware(
                     }
                 }
             }
-            // Background RPC/realtime requests must not consume a message meant
-            // for the next page. Invalid tokens still get removed immediately.
             if (!transport || !Object.keys(incoming).length) deleteCookie(c, COOKIE_NAME, { path: '/' });
         }
 
-        // 2. Run the whole request inside the flash scope. Writes via flash()
-        //    accumulate in `outgoing`; reads via flashed() pull from `incoming`.
         const store: FlashStore = { outgoing: {}, incoming,
             assertWritable: () => {
                 assertResponseHeadersMutable(c, 'write flash data');
@@ -206,16 +166,7 @@ export function createFlashMiddleware(
             } };
         await runWithFlash(store, () => next());
 
-        // 3. OUTGOING: if the handler flashed anything, sign + set the cookie
-        //    so it survives the redirect to the next request.
-        // An RPC validation/application failure must not replace unrelated
-        // incoming flash data with partially accumulated outgoing state.
         if (transport && c.res.status >= 400) return;
-        // flash().keep() / reflash(): carry the marked incoming values to one
-        // more request. A page request consumed them, so they need a new
-        // cookie. A background transport left the cookie in place: it is
-        // rewritten only when this request also flashed, and then the kept
-        // values join the new cookie instead of being replaced by it.
         if (!transport || Object.keys(store.outgoing).length > 0) {
             Object.assign(store.outgoing, keptFlash(store));
         }

@@ -1,8 +1,3 @@
-/**
- * Builds the site taskbar's view for the signed-in user and the page they are on. Server-only:
- * the site layout's `server$` resource runs it during render, after the page's `init()` has
- * described the page through `c.set('cms.taskbar', …)`.
- */
 import type { Context } from 'hono';
 import { settingsSectionHref } from './settings-search';
 import type { User } from '@cossackframework/core';
@@ -44,18 +39,16 @@ export async function siteTaskbar(c: Context, user: User | undefined): Promise<T
             user: { name: user.name || user.email, email: user.email, avatar: user.avatar ?? null, links: account },
         };
     } catch {
-        // Before setup, or while content is unavailable, the bar stays away rather than failing the page.
+        // Hide the taskbar when content is unavailable, so the page still renders.
         return null;
     }
 }
 
-/** The current page's tools: editing the entry shown, or managing what the page lists. */
 function pageContext(cms: CmsHost, principal: Principal, resolved: Resolved | { kind: 'unavailable' } | undefined, page: TaskbarPage | undefined, path: string): TaskbarView['context'] {
     const can = (permission: string) => hasPermission(principal, permission);
     const links: TaskbarLink[] = [];
     const entry = page?.entry ?? null;
     if (entry) {
-        // Live Edit edits the page in place; Edit opens the entry in the dashboard's editor.
         links.push({ label: 'Edit', href: entry.dashboard, icon: icon('pen') });
         return { status: entry.status || null, edit: entry.inPlace ? `${path}?edit` : null, links };
     }
@@ -72,6 +65,5 @@ function pageContext(cms: CmsHost, principal: Principal, resolved: Resolved | { 
     } else if (kind === 'home' && can(PERMISSIONS.manageSettings)) {
         links.push({ label: 'Reading settings', href: settingsSectionHref('reading'), icon: icon('settings') });
     }
-    // A list page: the header and footer are still editable in place for whoever may change the theme's areas.
     return { status: null, edit: page?.frame ? `${path}?edit` : null, links };
 }

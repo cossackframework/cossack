@@ -13,13 +13,11 @@ import { listTable } from '#app/dashboard/list-table';
 import { importRequest, importSummary, sendsExport } from '#app/cms/site-import';
 import { sendExport } from '#app/cms/import.client';
 
-/** `movable`: the account can change kind here, a network account only when it belongs to this site alone and does not run the network. */
 interface Member { id: string; name: string; email: string; roles: string; account: 'site' | 'network'; movable: boolean }
 
-/** One site: its name, domains (with the check that makes one primary), members and state. */
 @Page({ transport: 'http', middlewares: [requireNetworkAdmin()] })
 export default class NetworkSite extends Cossack {
-    /** A site export arrives as the request body and is read as a stream, so it may be large. */
+    /** 4 GiB. The export is read as a stream. */
     static maxBodyBytes = 4 * 1024 * 1024 * 1024;
 
     @State() id = '';
@@ -31,9 +29,7 @@ export default class NetworkSite extends Cossack {
     @State() roles: { id: string; name: string }[] = [];
     @State() home = '';
     @State() dashboard = '';
-    /** The site's export request: who asked and when, and the approval while it lasts. */
     @State() exportRequest: { by: string; at: number; approvedAt: number | null; expiresAt: number | null } | null = null;
-    /** Whether an export can be imported: into a new site, or again after an import stopped. */
     @State() importState: 'new' | 'stopped' | 'running' | 'used' = 'used';
     @State() importing = false;
     @State() importError = '';
@@ -51,7 +47,6 @@ export default class NetworkSite extends Cossack {
         Object.assign(this, { id: record.id, name: record.name, status: record.status, createdAt: record.createdAt, domains: [...record.domains] }, siteLinks(this.c, networkSite(record)));
         if (record.status !== 'creating') {
             const host = net.hostOf(networkSite(record));
-            // The site's users and roles are in its own database.
             const [users, roles] = await net.inSite(networkSite(record), async () => [(await host.users.list({ limit: 100 })).items, await host.users.roles()] as const);
             const network = users.filter(user => user.account === 'network').map(user => user.id);
             const [sites, runsNetwork] = await Promise.all([siteMemberships(network), networkAdminIds()]);
@@ -74,7 +69,6 @@ export default class NetworkSite extends Cossack {
     async post() {
         if (!isSameOriginPost(this.c.req.raw)) return this.c.text('Forbidden', 403);
         const id = this.c.req.param('id') ?? '';
-        // An export sent as the request body; everything else is a form.
         if (sendsExport(this.c)) return this.importSite(id, true);
         const form = await this.c.req.formData();
         const value = (name: string) => String(form.get(name) ?? '').trim();
@@ -126,13 +120,11 @@ export default class NetworkSite extends Cossack {
         return this.redirect(`/dashboard/network/sites/${id}`);
     }
 
-    /** Fill the site from an export: in the request body, or a form's file. */
     private async importSite(id: string, raw: boolean) {
         const net = network(this.c);
         try {
             const record = await net.sites.get(id);
             if (!record || record.status === 'creating') throw new Error(__('There is no such site.'));
-            // The import writes the site's users, which are in its own database.
             flash('network.message', importSummary(await net.inSite(networkSite(record), () => importRequest(this.c, net.hostOf(networkSite(record))))));
             return raw ? this.c.json({ next: `/dashboard/network/sites/${id}` }) : this.redirect(`/dashboard/network/sites/${id}`);
         } catch (error) {
@@ -143,7 +135,6 @@ export default class NetworkSite extends Cossack {
         }
     }
 
-    /** Send the export as the request body, so a large file is read as a stream. */
     @Client()
     async upload(event: SubmitEvent) {
         event.preventDefault();
@@ -194,7 +185,6 @@ export default class NetworkSite extends Cossack {
                 ${listTable<Member>({
                     rows: this.members, key: member => member.id, rowAttribute: 'data-member', empty: __('This site has no members.'),
                     columns: [
-                        // Site accounts are the site's own: the network lists only its accounts.
                         { label: __('Member'), cell: member => html`${member.account === 'network' ? html`<a href=${`/dashboard/network/users/${member.id}`} class="font-medium text-foreground no-underline hover:text-primary">${member.name}</a>`
                                 : html`<span class="font-medium text-foreground">${member.name}</span> ${component(Badge, { variant: 'outline' }, __('Site account'))}`}
                             <span class="block text-xs text-muted-foreground">${member.email}</span>` },

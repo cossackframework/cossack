@@ -6,7 +6,6 @@ import type { LoadedForm } from '@cossackframework/cms/server';
 import { requireAny } from '#app/cms/guards';
 import { linkButton, notice, pageHeader, shortDate } from '#app/cms/ui';
 
-/** Columns the inbox shows: the form's first inputs, as Gravity Forms' entry list. */
 const COLUMNS = 4;
 const PAGE_SIZE = 25;
 
@@ -21,10 +20,6 @@ const BULK: Record<Tab, [string, string][]> = {
     trash: [['read', 'Restore'], ['delete', 'Delete permanently']],
 };
 
-/**
- * A form's submissions: status tabs with counts, search over the text answers, the newest
- * first a page at a time, bulk actions and a CSV export. Needs `cms:submissions`.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSubmissions)] })
 export default class SubmissionsPage extends Cossack {
     @State() form: { id: string; title: string; slug: string } | null = null;

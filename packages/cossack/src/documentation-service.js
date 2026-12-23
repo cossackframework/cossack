@@ -8,7 +8,6 @@ import { commandSpecs } from './command-specs.js';
 import { readPackageVersion } from './pkg.js';
 
 function commandCatalog() {
-  // Command metadata is package-owned. No application configuration is loaded.
   return Object.values(commandSpecs).map(spec => ({
     name: spec.name, aliases: spec.aliases, positionals: spec.positionals,
     minPositionals: spec.minPositionals, forwardsArgs: spec.forwardsArgs,
@@ -16,7 +15,6 @@ function commandCatalog() {
   }));
 }
 
-/** Fresh offline facts from the bound project's installed manifests, not workspace sources. */
 export async function readDocumentation(root, { package: selected, symbols = false, symbol } = {}) {
   if (selected !== undefined && !COSSACK_PACKAGES.includes(selected)) {
     throw Object.assign(new Error('Select a supported Cossack package.'), { code: 'COSSACK_DOCS_PACKAGE_UNKNOWN' });
@@ -40,8 +38,6 @@ export async function readDocumentation(root, { package: selected, symbols = fal
     const map = exports && typeof exports === 'object' && !Array.isArray(exports) && Object.keys(exports).some(key => key.startsWith('.'))
       ? exports : exports === undefined ? {} : { '.': exports };
     const discovered = await discoverExports(folder, name, map);
-    // A legacy main is an implicit root import, not an explicit exports map.
-    // Report declared file targets without claiming Node/Vite runtime support.
     let implicitEntry = null;
     if (exports === undefined) {
       const relative = value => value.startsWith('./') ? value : './' + value;

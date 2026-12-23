@@ -1,43 +1,22 @@
-// shared/runtime-capabilities.ts
-//
-// Explicit capability model for the supported runtimes (RT-25). Transports,
-// realtime coordination, storage, and scheduled handlers differ per runtime;
-// agents and build checks must see those differences instead of discovering
-// them at deployment. Capability status distinguishes:
-//
-//   available        The runtime supports it and the required bindings exist.
-//   missing-binding  The runtime supports it, but a required binding is absent.
-//   adapter-required A separate integration is needed; the built-in adapter does not provide it.
-//   unsupported      The current runtime profile does not support it.
-
 export type RuntimeName = 'cloudflare' | 'node' | 'unknown';
 
 export type CapabilityStatus = 'available' | 'missing-binding' | 'adapter-required' | 'unsupported';
 
 export interface CapabilityRequirement {
-    /** Transport protocols pages may use. */
     transports?: readonly ('http' | 'sse' | 'durable-object')[];
-    /** Durable, cross-instance realtime coordination (SSE coordinator). */
     realtimeCoordination?: boolean;
-    /** Process-local realtime (single-instance WebSocket runtime). */
     processLocalRealtime?: boolean;
-    /** Durable page state across runtime restarts (stateful WebSocket pages). */
     durableState?: boolean;
-    /** Cron/scheduled handlers. */
     scheduledHandlers?: boolean;
-    /** Serverless object storage (R2-style bindings). */
+    /** Object storage bindings, such as R2. */
     serverlessStorage?: boolean;
-    /** Named native Cloudflare bindings required by selected features. */
     cloudflareBindings?: readonly string[];
-    /** Direct filesystem access. */
     filesystem?: boolean;
 }
 
 interface RuntimeProfile extends Omit<RequirementSet, 'cloudflareBindings'> {
     cloudflareBindings: boolean;
-    /** Supported by the host, but not dispatched by the built-in runtime adapter. */
     adapterRequirements?: readonly (keyof RequirementSet)[];
-    /** Bindings that upgrade a capability from missing-binding to available. */
     bindingRequirements: Partial<Record<keyof RequirementSet, readonly string[]>>;
 }
 
@@ -78,11 +57,9 @@ const PROFILES: Record<Exclude<RuntimeName, 'unknown'>, RuntimeProfile> = {
 export interface CapabilityResult {
     capability: keyof RequirementSet;
     status: CapabilityStatus;
-    /** Missing binding names (never values) when status is missing-binding. */
     missingBindings: string[];
 }
 
-/** A selected feature's requirements and the declaration that selected it. */
 export interface CapabilityUse {
     feature: string;
     source: { file: string; line?: number; column?: number };
@@ -98,7 +75,6 @@ export interface CapabilityDiagnostic {
     missingBindings: string[];
 }
 
-/** Shared by build/recipe consumers; binding names alone are sufficient. */
 export function checkCapabilityRequirements(
     runtime: RuntimeName,
     uses: readonly CapabilityUse[],
@@ -127,11 +103,6 @@ function profileFor(runtime: RuntimeName): RuntimeProfile | undefined {
     return runtime === 'unknown' ? undefined : PROFILES[runtime];
 }
 
-/**
- * Evaluate one capability for a runtime against the actual environment
- * bindings. `env` is the request/build environment binding map; only key
- * presence is inspected, never values.
- */
 export function evaluateCapability(
     runtime: RuntimeName,
     capability: keyof RequirementSet,
@@ -162,13 +133,11 @@ export function evaluateCapability(
         : { capability, status: 'available', missingBindings: [] };
 }
 
-/** Whether a page transport can run on the runtime at all. */
 export function supportsTransport(runtime: RuntimeName, transport: string): boolean {
     const profile = profileFor(runtime);
     return profile ? profile.transports.some(candidate => candidate === transport) : false;
 }
 
-/** Check a specific page transport; support does not imply durable state. */
 export function evaluateTransportCapability(
     runtime: RuntimeName,
     transport: string,
@@ -183,7 +152,6 @@ export function evaluateTransportCapability(
     return { capability, status: missingBindings.length ? 'missing-binding' : 'available', missingBindings };
 }
 
-/** All capability results for a runtime, for inspection and CLI output. */
 export function describeRuntimeCapabilities(
     runtime: RuntimeName,
     env: Record<string, unknown> | undefined,
@@ -202,7 +170,6 @@ export function describeRuntimeCapabilities(
     return results;
 }
 
-/** Human/agent-readable summary line for diagnostics (names only). */
 export function formatCapabilityResult(result: CapabilityResult): string {
     if (result.status === 'available') return `${result.capability}: available`;
     if (result.status === 'adapter-required') return `${result.capability}: requires an adapter integration; not provided by the built-in runtime adapter`;

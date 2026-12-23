@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// @Client methods need the browser environment flag at module initialization.
 vi.stubGlobal('window', { document: {} });
 const { Accordion } = await import('../src/components/Accordion');
 const { Collapsible } = await import('../src/components/Collapsible');

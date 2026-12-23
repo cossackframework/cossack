@@ -7,7 +7,6 @@ import { inProcessRunner, isolatedRegistration } from './isolation-runner';
 const admin = systemPrincipal('isolation tests');
 const owner = userPrincipal('owner', ['administrator'], [PERMISSIONS.dashboard, PERMISSIONS.managePlugins]);
 
-/** An isolated plugin: everything it does goes through stand-ins, the runner and the bridge. */
 const desk: CmsPluginManifest = {
     schemaVersion: 1, name: 'desk', version: '1.0.0',
     resources: [{ name: 'tickets', fields: { subject: { kind: 'string', required: true, max: 120 }, status: { kind: 'string', max: 20 } } }],
@@ -15,7 +14,6 @@ const desk: CmsPluginManifest = {
     commands: [{ name: 'close-all', description: 'Close every open ticket.' }],
     permissions: { jobs: true },
 } as CmsPluginManifest;
-/** An application plugin on the same point, to show where the isolated one's handlers run. */
 const audit: CmsPluginManifest = { schemaVersion: 1, name: 'audit', version: '1.0.0', hooks: [{ point: 'cms.resource.before-write', version: 1 }] };
 
 describe.skipIf(!live)('isolated plugins in the host', () => {
@@ -31,13 +29,10 @@ describe.skipIf(!live)('isolated plugins in the host', () => {
             context.jobs.handle('notify', (payload, { principal }) => { ran.push({ payload, principal }); });
             context.commands.add('close-all', async (_input, { principal }) => {
                 const tickets = context.cms.resource('desk/tickets');
-                // The plugin's own principal works on its own resources.
                 const own = { principal: systemPrincipal('plugin:desk') };
                 const page = await tickets.list({ limit: 50 } as never, own);
                 for (const ticket of page.records) await tickets.update(ticket.id, { status: 'closed' }, { ...own, expectedRevision: ticket.rev } as never);
-                // The principal it was given is accepted too; the owner may not read tickets.
                 const given = await tickets.list({ limit: 1 } as never, { principal }).then(() => 'allowed', (error: { code?: string }) => error.code);
-                // Acting as someone it was not given is refused by the bridge.
                 const forged = userPrincipal('forged', ['administrator'], [PERMISSIONS.dashboard]);
                 const refused = await tickets.list({ limit: 1 } as never, { principal: forged }).then(() => 'allowed', (error: { code?: string }) => error.code);
                 return { closed: page.records.length, given, forged: refused };
@@ -83,7 +78,6 @@ describe.skipIf(!live)('isolated plugins in the host', () => {
     });
 
     it('runs commands as the principal given, and refuses any other', async () => {
-        // The given principal reaches the repository, which applies its access rules; a forged one never does.
         expect(await cms.runCommand('desk', 'close-all', {}, { principal: owner })).toEqual({ closed: 2, given: 'CMS_FORBIDDEN', forged: 'CMS_FORBIDDEN' });
         const closed = await cms.resource('desk/tickets').list({ limit: 10 } as never, { principal: admin });
         expect(closed.records.map(record => (record as { status?: string }).status)).toEqual(['closed', 'closed']);

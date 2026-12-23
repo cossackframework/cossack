@@ -10,17 +10,11 @@ interface Draft { title: string; url: string; note: string }
 const STATUSES = ['draft', 'pending', 'scheduled', 'published'] as const;
 const EMPTY: Draft = { title: '', url: '', note: '' };
 
-/**
- * The plugin's screen at /dashboard/example, which the manifest's `ui.slots['dashboard.nav']`
- * links from the navigation. It reads and writes through the host as the signed-in user:
- * `pluginCms('example')` gives the plugin's own records and the ones it is granted (posts, to
- * read), and every call is authorized for the principal passed in. The route answers only
- * while the plugin is active.
- */
+/** `ui.slots['dashboard.nav']` in the manifest links to this screen.
+`pluginCms('example')` gives the plugin's own records and the records it is granted. */
 @Page({ transport: 'http' })
 export default class ExampleScreen extends Cossack {
     @State() bookmarks: Bookmark[] = [];
-    /** Posts by status, or null when the plugin or the user may not read posts. */
     @State() posts: { status: string; count: number }[] | null = null;
     @State() draft: Draft = { ...EMPTY };
     @State() error = '';
@@ -31,7 +25,7 @@ export default class ExampleScreen extends Cossack {
     }
 
     async init() {
-        // The "Add to reading list" quick action under entries opens this screen with the entry's title and address.
+        // The quick action in `server.ts` opens this screen with these values.
         this.draft = { title: this.c.req.query('title') ?? '', url: this.c.req.query('url') ?? '', note: '' };
         await this.load();
     }
@@ -75,7 +69,6 @@ export default class ExampleScreen extends Cossack {
         await this.attempt('Removed from the reading list.', principal => this.c.get('cms').pluginCms('example').resource('example/bookmarks').delete(id, { principal, expectedRevision: rev }));
     }
 
-    /** Run a write as the signed-in user; a refusal, such as the plugin's own address check, shows as the screen's error. */
     private async attempt(success: string, write: (principal: ReturnType<typeof this.c.get<'principal'>>) => Promise<unknown>): Promise<void> {
         this.error = '';
         this.message = '';

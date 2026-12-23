@@ -67,7 +67,7 @@ export default defineConfig({ test: {
       });
       expect(stderr).toBe('');
       const cli = JSON.parse(stdout);
-      expect(cli.ok).toBe(true); // Reading a recorded failure succeeds.
+      expect(cli.ok).toBe(true);
       expect(cli.data).toEqual(result.data);
     }
     expect(ids.size).toBe(cases.length);

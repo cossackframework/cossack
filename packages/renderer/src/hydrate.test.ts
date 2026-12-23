@@ -3,10 +3,6 @@ import { html, renderToString, render, hydrate, unsafeHTML } from './cossack-htm
 import { repeat, key } from './directives';
 import { CossackElement } from './cossack-element';
 
-/**
- * Helper: produce a container whose innerHTML is the SSR output of `result`,
- * the same way the framework delivers server-rendered HTML to the client.
- */
 const ssrContainer = (result: ReturnType<typeof html>) => {
   const container = document.createElement('div');
   container.innerHTML = renderToString(result, { hydrate: true });
@@ -56,7 +52,6 @@ describe('hydrate() — DOM preservation', () => {
 
     hydrate(html`<div class="static">Hello</div>`, container);
 
-    // The exact same element node must survive hydration.
     expect(container.querySelector('div')).toBe(originalDiv);
     expect(container.querySelector('div')!.firstChild).toBe(originalText);
   });
@@ -91,7 +86,6 @@ describe('hydrate() — DOM preservation', () => {
     hydrate(tpl('active'), container);
     expect(container.querySelector('div')!.getAttribute('class')).toBe('btn active');
 
-    // Subsequent render() reconciles via the cached parts (no wipe).
     render(tpl('disabled'), container);
     expect(container.querySelector('div')!.getAttribute('class')).toBe('btn disabled');
   });
@@ -112,30 +106,24 @@ describe('hydrate() — DOM preservation', () => {
 
   it('hydrates nested templates preserving the subtree', () => {
     const inner = (v: string) => html`<b>${v}</b>`;
-    // Helper so both calls share the SAME tagged-template strings array
-    // (tagged-template caching is per source location).
     const outer = (v: string) => html`<div>${inner(v)}</div>`;
     const container = ssrContainer(outer('x'));
     const bold = container.querySelector('b')!;
 
     hydrate(outer('x'), container);
 
-    // The <b> element survives hydration (adopted, not rebuilt).
     expect(container.querySelector('b')).toBe(bold);
     expect(bold.textContent).toBe('x');
 
-    // And updates flow through the adopted parts.
     render(outer('y'), container);
     expect(container.querySelector('b')).toBe(bold);
     expect(bold.textContent).toBe('y');
   });
 
   it('falls back to a full render when the DOM does not match the template', () => {
-    // Container has totally different content from the template.
     const container = document.createElement('div');
     container.innerHTML = '<p>unrelated</p>';
 
-    // Should not throw; should produce the correct rendered output.
     expect(() => hydrate(html`<div class="btn ${'active'}">x</div>`, container)).not.toThrow();
     expect(container.querySelector('div')!.getAttribute('class')).toBe('btn active');
   });
@@ -159,15 +147,10 @@ describe('hydrate() — DOM preservation', () => {
   });
 
   it('falls back when the existing DOM has extra nodes beyond the template', () => {
-    // Correct SSR content, but with an extra trailing element that the
-    // template doesn't manage (e.g. injected by a browser extension). The
-    // end-of-walk check must reject this so the stale node isn't orphaned.
     const container = document.createElement('div');
     container.innerHTML = '<div>Hello</div><span>extra</span>';
 
     expect(() => hydrate(html`<div>Hello</div>`, container)).not.toThrow();
-    // Fell back to a full render: the stale <span> is gone and the template
-    // owns the container.
     expect(container.querySelector('span')).toBeNull();
     expect(container.querySelector('div')!.textContent).toBe('Hello');
   });
@@ -179,9 +162,6 @@ describe('hydrate() — DOM preservation', () => {
   });
 
   it('tolerates whitespace differences (minified SSR vs unminified template)', () => {
-    // Simulate production: SSR output is minified (no whitespace between
-    // tags), while the client compiles the blueprint from the unminified
-    // template literal (which has newlines/indentation).
     const container = document.createElement('div');
     container.innerHTML = '<ul><li>a</li><li>b</li></ul>';
     const li0 = container.querySelectorAll('li')[0];
@@ -192,15 +172,11 @@ describe('hydrate() — DOM preservation', () => {
       <li>b</li>
     </ul>`, container);
 
-    // Despite the whitespace mismatch, nodes are preserved (true hydration).
     expect(container.querySelectorAll('li')[0]).toBe(li0);
     expect(container.querySelectorAll('li')[1]).toBe(li1);
   });
 
   it('hydrates a node-position value that is itself a template with top-level markers', () => {
-    // The inner template emits its OWN CRP markers at the top level of the
-    // value region, so the reconcile must use depth-aware marker matching
-    // (not pair the outer start with the first inner /CRP).
     const inner = (v: string) => html`${v} - text`;
     const outer = (v: string) => html`<div>${inner(v)}</div>`;
     const container = ssrContainer(outer('a'));
@@ -208,7 +184,6 @@ describe('hydrate() — DOM preservation', () => {
     hydrate(outer('a'), container);
     expect(container.querySelector('div')!.textContent).toBe('a - text');
 
-    // Update flows through.
     render(outer('b'), container);
     expect(container.querySelector('div')!.textContent).toBe('b - text');
   });
@@ -229,11 +204,9 @@ describe('hydrate() — components & lists (adoption)', () => {
     const ssrSpan = container.querySelector('span.badge')!;
 
     hydrate(embed(), container);
-    // Component render runs via an async requestUpdate(); let it flush.
     await Promise.resolve();
     await Promise.resolve();
 
-    // The exact SSR <span> survives hydration (not rebuilt).
     expect(container.querySelector('span.badge')).toBe(ssrSpan);
     expect(ssrSpan.textContent).toBe('new');
   });
@@ -272,7 +245,6 @@ describe('hydrate() — components & lists (adoption)', () => {
     hydrate(list(['a', 'b']), container);
     const after = container.querySelectorAll('li');
     expect(after.length).toBe(2);
-    // Same node identity — the SSR <li>s were adopted.
     expect(after[0]).toBe(ssrItems[0]);
     expect(after[1]).toBe(ssrItems[1]);
     expect(after[0].textContent).toBe('a');
@@ -285,11 +257,10 @@ describe('hydrate() — components & lists (adoption)', () => {
     hydrate(list(['a', 'b']), container);
     const item0 = container.querySelectorAll('li')[0];
 
-    // Append a third item — the adopted part should reconcile, keeping item0.
     render(list(['a', 'b', 'c']), container);
     const after = container.querySelectorAll('li');
     expect(after.length).toBe(3);
-    expect(after[0]).toBe(item0); // original item preserved across update
+    expect(after[0]).toBe(item0);
     expect(after[2].textContent).toBe('c');
   });
 
@@ -326,7 +297,6 @@ describe('hydrate() — components & lists (adoption)', () => {
     const ssrBold = container.querySelector('b')!;
 
     hydrate(tpl('<b>raw</b>'), container);
-    // The SSR <b> is preserved, not reparsed.
     expect(container.querySelector('b')).toBe(ssrBold);
     expect(ssrBold.textContent).toBe('raw');
   });
@@ -336,8 +306,6 @@ describe('hydrate() — components & lists (adoption)', () => {
     const container = document.createElement('div');
     container.innerHTML = renderToString(list(['a', 'b']), { hydrate: true });
 
-    // Client template has a different length than the SSR DOM. Hydration must
-    // not throw and must produce the correct (rebuilt) output.
     expect(() => hydrate(list(['a', 'b', 'c']), container)).not.toThrow();
     expect(container.querySelectorAll('li').length).toBe(3);
   });
@@ -351,13 +319,11 @@ describe('mount() with hydration', () => {
         return html`<button class="cnt">Count: ${this.n}</button>`;
       }
     }
-    // Simulate SSR: render to string with markers, put in a container.
     const ssrEl = document.createElement('div');
     const tmp = new Counter();
     ssrEl.innerHTML = renderToString(tmp.render()!, { hydrate: true });
     const btn = ssrEl.querySelector('button')!;
 
-    // Mount with hydration: the existing <button> must be preserved.
     const inst = new Counter();
     inst.mount(ssrEl, true);
     await Promise.resolve();
@@ -365,7 +331,6 @@ describe('mount() with hydration', () => {
     expect(ssrEl.querySelector('button')).toBe(btn);
     expect(btn.textContent).toBe('Count: 0');
 
-    // Update: value flows through to the same node.
     inst.n = 5;
     await inst.requestUpdate();
     expect(ssrEl.querySelector('button')).toBe(btn);

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { recoverAccount, recoveryCode, RecoveryError, RECOVERY_CODE_MIN_LENGTH } from '../src/cms/recovery';
 
-/** Only the environment and the host's rate limit matter before the code is checked. */
 function context(env: Record<string, unknown>, attempts = { allowed: true }, extra: Record<string, unknown> = {}) {
     const host = { attempts: { attempt: async () => attempts.allowed }, ...extra };
     return { env, get: (name: string) => name === 'cms' ? host : name === 'site' ? { id: 'main', host: null } : undefined, req: { header: () => undefined, raw: new Request('http://cms.test/api/cms/recovery') } } as never;

@@ -1,9 +1,3 @@
-/**
- * The browser's part of a carousel block: arrows and dots (or thumbnails) move the
- * scroll-snapping track, the arrow keys do the same when it has focus, and autoplay advances it
- * until it is hovered, focused or hidden. Several slides may show at once; the track then moves
- * one slide at a time and stops at the last full view. Without this the track still scrolls and swipes.
- */
 const enhanced = new WeakSet<HTMLElement>();
 
 export function enhanceCarousel(root: HTMLElement): void {
@@ -15,7 +9,6 @@ export function enhanceCarousel(root: HTMLElement): void {
     if (!track || slides.length < 2) return;
     root.setAttribute('data-enhanced', '');
     let current = 0;
-    // The first slide of the last full view: with three showing of five, the track stops at the third.
     const step = () => (slides[1]!.offsetLeft - slides[0]!.offsetLeft) || track.clientWidth || 1;
     const last = () => Math.max(slides.length - Math.max(Math.round(track.clientWidth / step()), 1), 0);
     const show = (index: number) => {
@@ -27,7 +20,6 @@ export function enhanceCarousel(root: HTMLElement): void {
         current = Math.min(Math.round(track.scrollLeft / step()), slides.length - 1);
         dots.forEach((dot, index) => {
             dot.setAttribute('aria-selected', index === current ? 'true' : 'false');
-            // A thumbnail strip follows the slide shown.
             if (index === current && dot.classList.contains('cms-carousel-thumb')) dot.parentElement?.scrollTo({ left: dot.offsetLeft - dot.parentElement.clientWidth / 2 + dot.clientWidth / 2, behavior: 'smooth' });
         });
     };
@@ -38,7 +30,6 @@ export function enhanceCarousel(root: HTMLElement): void {
         if (event.key === 'ArrowRight') { event.preventDefault(); show(current + 1); }
         if (event.key === 'ArrowLeft') { event.preventDefault(); show(current - 1); }
     });
-    // Autoplay: every interval, unless the pointer or the focus is on the carousel, or the page is hidden.
     if (root.dataset.autoplay !== 'true') return;
     const interval = Math.min(Math.max(Number(root.dataset.interval) || 5, 2), 30) * 1000;
     let paused = false;

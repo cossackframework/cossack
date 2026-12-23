@@ -1,6 +1,5 @@
 import type { HydrationDiagnosticMetadata } from '@cossackframework/renderer';
 
-/** Safe authored boundary identity. Never retain an absolute source directory. */
 export function hydrationBoundaryMetadata(ctor: Function): HydrationDiagnosticMetadata {
     const source = Object.getOwnPropertyDescriptor(ctor, '__source')?.value;
     const rawFile = source && Object.getOwnPropertyDescriptor(source, 'file')?.value;
@@ -22,7 +21,6 @@ function shape(value: unknown): string | undefined {
     return Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null ? 'object' : undefined;
 }
 
-/** Soft development hint comparing the public initializer shape, never values. */
 export function diagnoseHydrationState(initializer: unknown, hydrated: unknown, field: string,
     metadata?: HydrationDiagnosticMetadata): void {
     if (metadata?.expectedClientOnly || !/^[A-Za-z_$][\w$]{0,127}$/.test(field)) return;
@@ -45,5 +43,5 @@ export function diagnoseHydrationState(initializer: unknown, hydrated: unknown, 
         }
     };
     try { inspect(initializer, hydrated, `public.${field}`, 0); }
-    catch { /* Diagnostics must never run authored accessors or break hydration. */ }
+    catch { }
 }

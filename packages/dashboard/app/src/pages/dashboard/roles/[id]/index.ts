@@ -60,10 +60,8 @@ export default class EditRolePage extends Cossack {
 
     @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 }), input.array(input.string({ maxLength: 200 }), { maxItems: 1000 })) })
     async save(name: string, permissions: string[]) {
-        // The role the URL names, never one the client's state names.
         const role = await getRole(this.c.req.param('id') ?? '');
         if (!role) throw new ClientVisibleError(__('Role not found'));
-        // The roles service checks each permission (and that the actor holds it) before saving.
         await updateRole(role.id, { name, permissions: permissions as Permission[] });
     }
 

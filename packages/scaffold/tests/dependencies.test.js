@@ -55,7 +55,6 @@ describe('dependency ownership', () => {
       const app = await createApp('app', { cwd: root, adapter: 'node', preset: 'minimal', interactive: false });
       const file = path.join(app.projectDir, 'package.json');
       const pkg = JSON.parse(await fs.readFile(file, 'utf8'));
-      // A pin and a package of the project's own. What the recipe renders now is the baseline.
       pkg.dependencies.hono = '^999.0.0';
       pkg.dependencies['user-package'] = '^1.0.0';
       await fs.writeFile(file, JSON.stringify(pkg));
@@ -79,7 +78,6 @@ describe('dependency ownership', () => {
       const after = JSON.parse(await fs.readFile(file, 'utf8'));
       expect(after.dependencies).toEqual(before.dependencies);
       expect(after.devDependencies).toEqual(before.devDependencies);
-      // The recipe's option is the only change.
       expect(after.cossack.options).toEqual({ theme: 'blue' });
     } finally { await fs.rm(root, { recursive: true, force: true }); }
   });

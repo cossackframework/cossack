@@ -9,11 +9,6 @@ interface LinkedEntry { id: string; title: string; url: string; collection: stri
 
 const SCAN_LIMIT = 2000;
 
-/**
- * Internal links across the site's published entries: which entries nothing links to
- * (orphans), which cornerstone entries have few links, and the most linked. Read on request
- * from the entries' content, as a visitor sees them; sites with more than 2,000 entries are sampled.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageRedirects, PERMISSIONS.manageCollections)] })
 export default class LinksPage extends Cossack {
     @State() entries: LinkedEntry[] = [];
@@ -29,7 +24,6 @@ export default class LinksPage extends Cossack {
         const cms = this.c.get('cms');
         const host = new URL(this.c.req.url).host;
         try {
-            // Visitors' view of the site: collections they cannot read (private ones) have no public pages.
             const readable = new Set(cms.readable(ANONYMOUS).map(resource => resource.id));
             const collections = cms.collections().filter(collection => typeof collection.path === 'string' && collection.slug !== false && !collection.managed && readable.has(`cms/${collection.name}`));
             const found: { record: RecordShape; collection: typeof collections[number]; url: string; links: string[] }[] = [];
@@ -108,7 +102,6 @@ export default class LinksPage extends Cossack {
     }
 }
 
-/** A link without its query and fragment, and without a trailing slash, as entry URLs are compared. */
 function path(href: string): string {
     const clean = href.split(/[?#]/)[0]!;
     return clean.length > 1 ? clean.replace(/\/+$/, '') : clean;

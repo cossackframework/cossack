@@ -1,4 +1,3 @@
-/** The permalink form used by the unified Settings page. */
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { Checkbox, Field, Input } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
@@ -20,7 +19,6 @@ export function loadPermalinkSettings(cms: CmsHost, origin: string): PermalinkSe
         bases: taxonomies.map(({ name, path }) => ({ name, path })) };
 }
 
-/** Called by the authorized page; CmsHost also checks schema-edit permissions. */
 export async function savePermalinkSettings(cms: CmsHost, principal: Principal, input: PermalinkSettingsInput, origin: string): Promise<PermalinkSettingsResult> {
     const fields: Record<string, string> = {};
     try {
@@ -46,7 +44,6 @@ export type PermalinksSettingsProps = {
     draft: SettingsDraft;
     initial: PermalinkSettingsData;
     fields?: readonly string[];
-    /** Field problems from the last save, by field name. */
     errors?: Readonly<Record<string, string>>;
 };
 

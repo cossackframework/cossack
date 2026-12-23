@@ -1,5 +1,4 @@
-// RomeDB's client and typed values (`@romedb/client`: Web APIs only, so it also runs on
-// Workers). `RecordId` is RomeDB's `Record`, renamed so it does not hide TypeScript's `Record`.
+// `RecordId` is RomeDB's `Record`, renamed so it does not hide TypeScript's `Record`.
 export {
     connect,
     normalizeUrl,
@@ -30,11 +29,9 @@ export {
     type PortableValue,
 } from '@romedb/client';
 
-// JSON transport for SSR state, RPC and plugin boundaries, and row helpers
 export { toTransport, fromTransport, TRANSPORT_VERSION, type TransportValue } from './transport';
 export { objects, first, one, scalar, affected, DuplicateColumnError, CardinalityError, type Row } from './rows';
 
-// Request bindings, engine preflight and exact recovery
 export {
     RomeDB,
     createRomeDB,
@@ -74,8 +71,6 @@ export {
     type PendingCursor,
 } from './pending';
 
-// Databases created and deleted by name: a Cloud organization or romedb serve --directory
 export { organizationDatabases, type DatabaseDirectory } from './directory';
 
-// D1-shaped facade for portable SQL ledgers
 export { rqlDatabase, rqlStatement, numberPlaceholders, type RqlDatabase, type RqlStatement, type RqlBound, type RqlDatabaseOptions } from './rql';

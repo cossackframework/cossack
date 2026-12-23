@@ -75,7 +75,6 @@ it.each(['process close', 'durable close', 'durable error'] as const)('cancels a
         await vi.waitFor(() => expect(hit).toHaveBeenCalledTimes(1));
         if (kind === 'process close') runtime.removeClient(peer);
         else {
-            // These callbacks need no initialized component or platform storage.
             const object = Object.create(CossackDurableObject.prototype) as CossackDurableObject;
             if (kind === 'durable close') await object.webSocketClose(peer as any, 1000, '', true);
             else await object.webSocketError(peer as any);

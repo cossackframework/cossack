@@ -15,7 +15,6 @@ import { openMatches } from '#app/cms/site';
 
 const PAGE_SIZE = 20;
 
-/** The list's own quick actions for an entry, before plugins change them: links for Edit and View, the rest run by the list. */
 function builtinActions(record: RecordShape, options: { base: string; url: string | null; canCreate: boolean; publishable: boolean }): EntryAction[] {
     const action = (id: BuiltinEntryAction, label: string, extra: Partial<EntryAction> = {}): EntryAction => ({ id, label, ...extra });
     if (record.status === 'trash') return [action('restore', __('Restore')), action('delete-permanently', __('Delete permanently'), { danger: true })];
@@ -34,35 +33,21 @@ interface Row {
     slug: string;
     status: string;
     url: string | null;
-    /** Who wrote the entry, the main author first. */
     authors: { id: string; name: string; avatar: string | null }[];
-    /** Who has the entry open in its room right now. */
     editing: Someone[];
-    /** Open review notes on the entry. */
     notes: number;
     locale: string;
-    /** Every site language: this entry, its translation, or none yet. */
     languages: { code: string; label: string; id: string | null; status: string }[];
     terms: string[];
     date: string;
     dateLabel: string;
-    /** The entry's featured image, when the collection has one. */
     image: { url: string; alt: string; caption: string } | null;
-    /** The quick actions under the row: the built-in ones as plugins left them, and theirs. */
     actions: EntryAction[];
 }
 
 type Sort = '' | 'title' | 'date';
-/** A bulk action: a built-in status change, or a plugin's. */
 type BulkKey = 'trash' | 'restore' | 'delete' | 'publish' | 'draft' | `plugin:${number}`;
 
-/**
- * Entries of one collection or resource, WordPress style: status tabs, a filter row, sortable
- * columns, checkboxes with bulk actions, and quick actions under each title. Plugins add
- * actions, bulk actions and columns through the `cms.dashboard.*` filters. Screen options,
- * opened from the taskbar, hide columns and set the entries a page lists, kept per collection
- * in the browser's `cs-screen-entries-<collection>` cookie.
- */
 @Page({ transport: 'http' })
 export default class EntriesPage extends Cossack {
     @Ref() declare importFile: RefObject<HTMLInputElement>;
@@ -71,7 +56,6 @@ export default class EntriesPage extends Cossack {
     @State() singular = '';
     @State() publishable = false;
     @State() canCreate = false;
-    /** The last import's outcome, until the next load. */
     @State() imported: ImportReport | null = null;
     @State() importing = false;
     @State() status = 'all';
@@ -79,7 +63,6 @@ export default class EntriesPage extends Cossack {
     @State() term = '';
     @State() taxonomy: { name: string; label: string; terms: TermOption[] } | null = null;
     @State() page = 1;
-    /** A search found more entries than this page shows. */
     @State() more = false;
     @State() total = 0;
     @State() counts: { key: string; label: string; count: number }[] = [];
@@ -89,9 +72,7 @@ export default class EntriesPage extends Cossack {
     @State() pendingDelete: Row | null = null;
     @State() hasSlug = false;
     @State() hasImage = false;
-    /** Languages to filter by, on a site with several. */
     @State() languages: { code: string; label: string }[] = [];
-    /** The language listed: one at a time on a site with several, the default first; `all` lists every entry. */
     @State() locale = '';
     @State() defaultLocale = '';
     @State() sort: Sort = '';
@@ -100,11 +81,8 @@ export default class EntriesPage extends Cossack {
     @State() bulk = '';
     @State() pluginBulk: EntryAction[] = [];
     @State() columns: EntryColumn[] = [];
-    /** A bulk action waiting for confirmation. */
     @State() pendingBulk: { key: BulkKey; label: string; text: string } | null = null;
-    /** A plugin action with a question, waiting for confirmation. */
     @State() pendingAction: { row: Row; action: EntryAction } | null = null;
-    /** Screen options: entries a page lists, and the optional columns hidden, by ID. */
     @State() perPage = PAGE_SIZE;
     @State() hidden: string[] = [];
 
@@ -112,7 +90,6 @@ export default class EntriesPage extends Cossack {
         return { title: this.label || 'Content' };
     }
 
-    /** Server methods act on the collection the URL names, never on the client's state. */
     private fromRoute(): void {
         this.route = this.c.req.param('collection') ?? '';
     }
@@ -147,7 +124,7 @@ export default class EntriesPage extends Cossack {
         this.singular = collection?.singular ?? __('entry');
         this.publishable = Boolean(collection && collection.publishable !== false);
         this.hasSlug = Boolean(collection && collection.slug !== false);
-        // Screen options arrive with the client's state over RPC: keep them in bounds.
+        // The client can change these values, so keep them in range.
         this.perPage = clampPerPage(this.perPage, PAGE_SIZE);
         this.hidden = Array.isArray(this.hidden) ? this.hidden.filter(id => typeof id === 'string').slice(0, 50) : [];
         const languages = await cms.languages();
@@ -162,7 +139,6 @@ export default class EntriesPage extends Cossack {
             const declaration = cms.taxonomies.declaration(taxonomyName);
             this.taxonomy = { name: taxonomyName, label: declaration.label, terms: await termOptions(cms, taxonomyName) };
         }
-        // The featured image: the collection's own, or the first single media field.
         const imageField = resource.fields.featuredImage?.media ? 'featuredImage' : Object.entries(resource.fields).find(([, field]) => field.kind === 'string' && field.media)?.[0];
         this.hasImage = Boolean(imageField && cms.files);
         const repository = cms.resource(resource.id);
@@ -180,7 +156,6 @@ export default class EntriesPage extends Cossack {
         try {
             const language: { [field: string]: FieldFilter } = this.locale && this.locale !== 'all' ? { locale: this.locale } : {};
             const counts = await repository.countMany(tabs.map(tab => ({ ...tab.filter, where: { ...(tab.filter.where ?? {}), ...language } })), context);
-            // Empty tabs other than All and Published stay out of the way, as in WordPress.
             this.counts = tabs.map((tab, index) => ({ key: tab.key, label: tab.label, count: counts[index]! }))
                 .filter(tab => tab.count > 0 || ['all', 'published'].includes(tab.key) || tab.key === this.status);
             const tab = tabs.find(entry => entry.key === this.status) ?? tabs[0]!;
@@ -191,14 +166,12 @@ export default class EntriesPage extends Cossack {
             let records: readonly RecordShape[];
             this.more = false;
             if (this.search && Object.values(resource.fields).some(field => field.search)) {
-                // Search knows no total: a page asks for one more entry to tell whether another follows.
                 const offset = Math.min((this.page - 1) * this.perPage, 10_000 - this.perPage - 1);
                 const found = await repository.search(this.search, { ...filter, limit: this.perPage + 1, offset }, context);
                 this.more = found.length > this.perPage;
                 records = await openMatches(cms, resource.id, found.slice(0, this.perPage), context.principal);
                 this.total = offset + records.length;
             } else {
-                // The Date column sorts by the publication time on the Published and Scheduled tabs, by the last change elsewhere.
                 const dateField = this.publishable && ['published', 'scheduled'].includes(this.status) ? 'publishedAt' : 'updatedAt';
                 const order = this.sort === 'title' ? { field: resource.titleField ?? 'title', direction: this.dir } : { field: this.sort === 'date' ? dateField : 'updatedAt', direction: this.sort ? this.dir : 'desc' as const };
                 const [page, total] = await Promise.all([
@@ -209,7 +182,6 @@ export default class EntriesPage extends Cossack {
                 this.total = total;
             }
             const owners = await cms.users.getMany([...new Set(records.flatMap(record => entryAuthors(record)))]);
-            // Who is editing each entry now, from its room's draft row.
             const editing = await cms.drafts.editors(resource.id, records.map(record => record.id)).catch(() => new Map<string, string[]>());
             const editors = await cms.users.getMany([...new Set([...editing.values()].flat())]);
             const noteCounts = await cms.notes.counts(resource.id, records.map(record => record.id)).catch(() => new Map<string, number>());
@@ -250,7 +222,6 @@ export default class EntriesPage extends Cossack {
         }
     }
 
-    /** Import a JSON export or list of entries chosen in the file input. */
     @Client()
     async pickImport(event: Event) {
         const input = event.target as HTMLInputElement;
@@ -260,7 +231,6 @@ export default class EntriesPage extends Cossack {
         this.importing = true;
         try { await this.importJson(await file.text()); }
         finally { this.importing = false; }
-        // What the import did; the entries it could not take are listed below the message.
         if (!this.error && this.imported) this.message = `${this.imported.created} ${__('created')}, ${this.imported.updated} ${__('updated')}${this.imported.failed.length ? `, ${this.imported.failed.length} ${__('failed')}` : ''}.`;
     }
 
@@ -311,7 +281,6 @@ export default class EntriesPage extends Cossack {
         await this.load();
     }
 
-    /** A draft copy of the entry, kept in this list with a link to edit it. */
     @Server()
     async duplicate(id: string) {
         this.fromRoute();
@@ -326,7 +295,6 @@ export default class EntriesPage extends Cossack {
         await this.load();
     }
 
-    /** Run a plugin's action for one entry. */
     @Server()
     async runAction(id: string, index: number) {
         this.fromRoute();
@@ -338,7 +306,7 @@ export default class EntriesPage extends Cossack {
             const { resource } = routeResource(cms, this.route);
             const record = await cms.resource(resource.id).get(id, { principal });
             if (!record) throw new Error('missing');
-            // The action is read again from the plugins, so the client cannot name a command of its own.
+            // Read the action from the plugins again, because the client can send any index.
             const action = (await listExtras(cms, resource.id, [record], principal)).actions[id]?.filter(entry => entry.command)[index];
             if (!action?.command) throw new Error('missing');
             await runEntryCommand(cms, action, { resource: resource.id, id }, principal, this.c.req.raw.signal);
@@ -349,7 +317,6 @@ export default class EntriesPage extends Cossack {
         await this.load();
     }
 
-    /** Apply a bulk action to the selected entries, one by one, and report what went wrong. */
     @Server({ input: input.args(input.array(input.object({ id: input.string({ minLength: 1, maxLength: 200 }), rev: input.number({ integer: true, min: 0 }) }), { maxItems: 1000 }), input.string({ maxLength: 2000 })) })
     async applyBulk(entries: { id: string; rev: number }[], key: string) {
         this.fromRoute();
@@ -400,7 +367,6 @@ export default class EntriesPage extends Cossack {
         this.selected = ids;
     }
 
-    /** The bulk actions the current tab offers. */
     private bulkChoices(): { key: BulkKey; label: string; confirm?: string }[] {
         const trashed = this.status === 'trash';
         const builtin: { key: BulkKey; label: string; confirm?: string }[] = !this.publishable ? [{ key: 'delete', label: __('Delete'), confirm: __('The selected entries and their revisions will be deleted. This cannot be undone.') }]
@@ -424,7 +390,6 @@ export default class EntriesPage extends Cossack {
         await this.applyBulk(entries, key);
     }
 
-    /** Open an entry's translation in a language, starting it as a draft copy. */
     @Server()
     async translate(id: string, locale: string) {
         this.fromRoute();
@@ -435,7 +400,6 @@ export default class EntriesPage extends Cossack {
         } catch (error) { this.error = isCmsError(error) ? error.message : __('The translation could not be started.'); }
     }
 
-    /** The entry's language and its translations: a link to each, a button to start a missing one. */
     private languagesCell(row: Row): TemplateResult {
         const chip = 'inline-flex h-6 min-w-8 items-center justify-center rounded border px-1.5 text-[11px] font-medium no-underline';
         return html`<div class="flex flex-wrap gap-1" data-translations>${row.languages.map(language => {
@@ -472,7 +436,6 @@ export default class EntriesPage extends Cossack {
         return `/dashboard/content/${this.route}${query ? `?${query}` : ''}`;
     }
 
-    /** A column heading that sorts the list: a click sorts ascending, another turns it around. */
     private sortable(label: string, key: Sort): TemplateResult {
         const active = this.sort === key;
         const next = active && this.dir === 'asc' ? 'desc' : 'asc';
@@ -481,7 +444,6 @@ export default class EntriesPage extends Cossack {
             <span class="inline-flex [&_svg]:size-3.5" aria-hidden="true">${component(Icon, { entry: icon(active ? (this.dir === 'asc' ? 'alt-arrow-up' : 'alt-arrow-down') : 'sort-vertical'), size: 14 })}</span></a>`;
     }
 
-    /** The featured image as a small thumbnail; hovering or focusing it shows the picture large, with its alt text and caption. */
     private thumbnail(row: Row): TemplateResult {
         if (!row.image) return html`<span class="flex size-10 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-muted-foreground [&_svg]:size-4" aria-hidden="true">${component(Icon, { entry: icon('gallery'), size: 16 })}</span>`;
         const image = row.image;
@@ -497,7 +459,6 @@ export default class EntriesPage extends Cossack {
                 <img src=${image.url} alt="" class="size-10 rounded-md border border-border bg-muted object-cover" loading="lazy"></a>`);
     }
 
-    /** One author's picture, or the authors' as a group, with their names as the tooltip. */
     private authorCell(row: Row): TemplateResult {
         if (!row.authors.length) return html`<span class="text-muted-foreground">—</span>`;
         const names = row.authors.map(author => author.name).join(', ');
@@ -508,12 +469,10 @@ export default class EntriesPage extends Cossack {
         return component(Tooltip, { id: tip, label: names }, html`<span tabindex="0" aria-describedby=${tip} aria-label=${names} class="inline-flex rounded-full">${pictures}</span>`);
     }
 
-    /** The bulk action select and its Apply button, above and below the table. */
     private bulkBar(position: 'top' | 'bottom'): TemplateResult {
         return bulkBar({ id: `bulk-${position}`, choices: this.bulkChoices(), value: this.bulk, count: this.selected.length, choose: key => { this.bulk = key as BulkKey; }, apply: () => this.submitBulk() });
     }
 
-    /** Runs a built-in quick action; Edit and View are links. */
     @Client()
     runBuiltin(row: Row, id: string) {
         if (id === 'duplicate') void this.duplicate(row.id);
@@ -522,7 +481,6 @@ export default class EntriesPage extends Cossack {
         else if (id === 'delete' || id === 'delete-permanently') this.pendingDelete = row;
     }
 
-    /** The row's quick actions as words between bars; plugins change them through `cms.dashboard.entry-actions`. */
     private quickActions(row: Row): TemplateResult {
         const separator = html`<span aria-hidden="true" class="text-muted-foreground">|</span>`;
         const items = row.actions.map(entry => {
@@ -536,7 +494,6 @@ export default class EntriesPage extends Cossack {
         return html`<div class="mt-1 flex flex-wrap items-center gap-2 text-xs opacity-80 group-hover:opacity-100 focus-within:opacity-100" data-quick-actions>${items.flatMap((item, index) => index ? [separator, item] : [item])}</div>`;
     }
 
-    /** The columns Screen options can hide; the title always shows. */
     private optionalColumns(): { id: string; label: string }[] {
         return [
             ...(this.hasSlug ? [{ id: 'slug', label: __('Slug') }] : []),
@@ -548,7 +505,6 @@ export default class EntriesPage extends Cossack {
         ];
     }
 
-    /** Screen options: the columns to show and the entries a page lists, applied together. */
     private screenPanel() {
         return screenOptions(html`<form data-screen-options class="space-y-3" @submit=${(event: Event) => this.applyScreen(event)}>
             <fieldset class="space-y-1.5">
@@ -562,14 +518,12 @@ export default class EntriesPage extends Cossack {
         </form>`);
     }
 
-    /** Keep the chosen Screen options in their cookie; a new page size lists the first page again. */
     @Client()
     async applyScreen(event: Event) {
         event.preventDefault();
-        // A submit event's target is the form, wherever the listener sits.
         const form = new FormData(event.target as HTMLFormElement);
         const checked = new Set(form.getAll('column').map(String));
-        // Columns this list does not offer now (another language setup, a plugin turned off) keep their choice.
+        // Keep the choice for columns that this list does not offer now.
         const offered = this.optionalColumns().map(column => column.id);
         const hidden = [...this.hidden.filter(id => !offered.includes(id)), ...offered.filter(id => !checked.has(id))];
         const perPage = clampPerPage(form.get('perPage'), this.perPage);
@@ -668,7 +622,6 @@ export default class EntriesPage extends Cossack {
             ${component(AlertDialog, {
                 id: 'bulk-action-dialog',
                 open: this.pendingBulk !== null,
-                // Closed dialogs still need their labels.
                 title: this.pendingBulk ? `${this.pendingBulk.label} ${this.selected.length} ${this.selected.length === 1 ? this.singular.toLowerCase() : this.label.toLowerCase()}?` : __('Apply'),
                 description: this.pendingBulk?.text ?? '',
                 cancelLabel: __('Cancel'),

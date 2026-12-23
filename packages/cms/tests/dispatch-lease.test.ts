@@ -6,8 +6,6 @@ import { Outbox } from '../src/server/outbox';
 import { pluginJob } from '../src/hooks';
 import { live, romedbService } from './helpers';
 
-// A dispatcher works through its batch one row at a time. When the batch outlasts its lease,
-// another dispatcher claims the rest; the first must not send or run those rows again.
 describe.skipIf(!live)('dispatch leases', () => {
     const service = romedbService();
     let cms: CmsHost;
@@ -20,7 +18,6 @@ describe.skipIf(!live)('dispatch leases', () => {
         const hooks: CmsWebhooks = new CmsWebhooks(cms.db, { now: () => clock, fetch: async (_input, init) => {
             sent.push(JSON.parse(String(init?.body)).eventId);
             clock += 9_000;
-            // Seven sends in, the batch lease (60 s) has run out and another dispatcher starts.
             if (!second && sent.length === 7) { second = hooks.dispatch({ limit: 50 }); await second; }
             return new Response('ok');
         } });

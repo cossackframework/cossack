@@ -6,8 +6,6 @@ import { expect } from 'vitest';
 
 const privateValue = 'PRIVATE_NATIVE_OAUTH_TOKEN_CODE_VERIFIER_DATABASE';
 
-// Loopback-only provider deliberately accepts repeated codes. The app's state
-// store must stop replay before this provider or application mapping runs.
 export async function createOAuthFixtureProvider() {
   const exchanges = [];
   const profiles = [];
@@ -125,7 +123,6 @@ export async function checkOAuthReplay(request, provider) {
   const bound = await begin('bound');
   await safeDiagnostic(await bound.callback('&provider=other'), 'COSSACK_OAUTH_STATE_UNAVAILABLE', 'state', 400);
   expect(provider.exchanges.some(row => row.code === 'bound')).toBe(false);
-  // Test purpose and database expiry independently of the signed cookie lifetime.
   for (const phase of ['expire', 'purpose']) {
     const flow = await begin(phase);
     expect((await request('/api/oauth-contract?phase=' + phase + '&key=' + flow.key)).status).toBe(200);

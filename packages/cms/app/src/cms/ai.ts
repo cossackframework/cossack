@@ -1,17 +1,10 @@
-/**
- * The application's AI provider for the CMS: Anthropic when `ANTHROPIC_API_KEY` is set, else the
- * Workers AI binding `AI` when the Worker has one, else none. `ANTHROPIC_MODEL` and
- * `WORKERS_AI_MODEL` pick the model.
- */
+/** Uses Anthropic when `ANTHROPIC_API_KEY` is set, else the Workers AI binding `AI`, else none. */
 import { checkAiRequest, type AiProvider, type AiRequest } from '@cossackframework/cms/server';
 
 export interface AiBindings {
-    /** An Anthropic API key; `ANTHROPIC_MODEL` picks the model (default claude-sonnet-5-5). */
     ANTHROPIC_API_KEY?: string;
     ANTHROPIC_MODEL?: string;
-    /** Anthropic's API base, for tests. */
     ANTHROPIC_API_URL?: string;
-    /** Cloudflare Workers AI; `WORKERS_AI_MODEL` picks the model. */
     AI?: { run(model: string, input: unknown): Promise<unknown> };
     WORKERS_AI_MODEL?: string;
 }
@@ -23,7 +16,6 @@ export function aiProvider(env: AiBindings, fetcher: typeof fetch = globalThis.f
     return null;
 }
 
-/** Anthropic's Messages API. */
 export function anthropic(key: string, model: string, api: string, fetcher: typeof fetch): AiProvider {
     return {
         name: 'anthropic',
@@ -41,7 +33,6 @@ export function anthropic(key: string, model: string, api: string, fetcher: type
     };
 }
 
-/** Cloudflare Workers AI through its binding. */
 export function workersAi(binding: { run(model: string, input: unknown): Promise<unknown> }, model: string): AiProvider {
     return {
         name: 'workers-ai',

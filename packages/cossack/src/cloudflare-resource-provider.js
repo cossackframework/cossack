@@ -48,7 +48,6 @@ function commandRunner(binary) {
     child.once('close', exitCode => finish({ exitCode, stdout: Buffer.concat(chunks).toString('utf8') }));
   });
 }
-/** Read-only account-scoped discovery. No command creates, deploys or deletes resources. */
 export function createWranglerResourceProvider(projectRoot, options) {
   const accountId = identifier(data(options, 'accountId'), ACCOUNT)?.toLowerCase();
   if (!accountId) throw new Error('COSSACK_CF_ACCOUNT_INVALID: provide an explicit 32-hex Cloudflare account ID.');

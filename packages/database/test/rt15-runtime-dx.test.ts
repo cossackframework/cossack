@@ -101,7 +101,6 @@ it('keeps tied offset pages in primary-key order, handles offset without limit a
     expect(await query.count()).toBe(6); expect(await query.sum('id')).toBe(21);
     expect((await query.getMany()).map(record => record.id)).toEqual([3, 4]);
     expect(() => OrderedRecord.query().orderBy('rank', 'desc;DROP' as 'desc')).toThrow('direction');
-    // A column projection without the primary key still pages (ordered by the key).
     expect(await OrderedRecord.query().select('rank').offset(4).limit(2).getMany()).toEqual([{ rank: 1 }, { rank: 1 }]);
     expect(await OrderedRecord.findOne({ where: { id: 3 }, select: ['name'] })).toMatchObject({ name: 'record' });
     expect(() => OrderedRecord.query().selectRaw(sql`rank`).limit(2).toSQL()).toThrow('explicit unique ordering');

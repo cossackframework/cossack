@@ -1,42 +1,24 @@
-/**
- * Stripe as the payments provider: Checkout Sessions over its REST API (form-encoded, no SDK),
- * and webhooks verified with the signing secret (HMAC-SHA256 over `t.payload`, five minutes of
- * tolerance). The events the CMS relays: a completed checkout (pending while its payment is
- * on its way, completed or failed when it arrives), a succeeded or failed payment, a paid or
- * failed invoice (a subscription's payments), a subscription change or end, a refund. Others
- * answer 200 and are not relayed.
- *
- * Which event completes a payment (`completes`, what `payment.completed` fires for) rests on
- * documented fields only: a paid checkout, and a paid invoice unless it is the first invoice
- * (`billing_reason: subscription_create`) of a subscription a CMS checkout made, which that
- * checkout already completed. A payment intent repeats one of those, so it never completes.
- */
 import { CmsError } from '../errors';
 import type { PaymentEvent } from '../hooks';
 import { checkCheckout, type Checkout, type CheckoutInput, type PaymentsProvider } from './payments';
 import { sha256Hex, timingSafeEqual } from './tokens';
 
 export const STRIPE_API = 'https://api.stripe.com';
-/** The metadata key that marks a payment or subscription a CMS checkout made. */
 const CHECKOUT_MARK = 'cms_checkout';
-/** How old a webhook's timestamp may be. */
 export const STRIPE_TOLERANCE_MS = 5 * 60_000;
-/** How long a webhook waits for a lookup in Stripe's API before relaying without it. */
 export const STRIPE_LOOKUP_MS = 5_000;
 
 export interface StripePaymentsOptions {
     readonly secretKey: string;
-    /** The endpoint's signing secret (`whsec_…`); without it webhooks are refused. */
     readonly webhookSecret?: string;
     readonly api?: string;
     readonly fetch?: typeof globalThis.fetch;
     readonly now?: () => number;
-    /** How long a webhook waits for a lookup in Stripe's API; {@link STRIPE_LOOKUP_MS} by default. */
     readonly lookupMs?: number;
 }
 
 const TYPES: { readonly [stripe: string]: PaymentEvent['type'] } = {
-    // A completed checkout whose payment is still on its way (a bank transfer, SEPA) is pending until one of the async events says how it went.
+    // Bank transfers are pending until an async event gives the result.
     'checkout.session.completed': 'checkout.completed', 'checkout.session.async_payment_succeeded': 'checkout.completed', 'checkout.session.async_payment_failed': 'payment.failed',
     'payment_intent.succeeded': 'payment.succeeded', 'payment_intent.payment_failed': 'payment.failed',
     'invoice.paid': 'payment.succeeded', 'invoice.payment_failed': 'payment.failed',
@@ -48,13 +30,7 @@ export function stripePayments(options: StripePaymentsOptions): PaymentsProvider
     const api = (options.api ?? STRIPE_API).replace(/\/$/, '');
     const fetcher = options.fetch ?? globalThis.fetch;
     const now = options.now ?? Date.now;
-    /**
-     * A GET of Stripe's API; nothing when Stripe has no such object. When Stripe does not answer
-     * in time, is rate limiting or fails (429, 5xx), the webhook fails too (`CMS_UNAVAILABLE`),
-     * so Stripe sends it again instead of the event going out without the order it belongs to.
-     * Any other refusal (a key without read access, say) would answer the same on every retry,
-     * until Stripe drops the event or disables the endpoint: the event goes out without it.
-     */
+    /** A 429, a 5xx or no answer fails the webhook, so Stripe sends it again. */
     const lookup = async <T>(path: string): Promise<T | undefined> => {
         let response: Response;
         try {
@@ -70,16 +46,12 @@ export function stripePayments(options: StripePaymentsOptions): PaymentsProvider
         }
         try { return await response.json() as T; } catch { throw new CmsError('CMS_UNAVAILABLE', 'Stripe answered a lookup with something other than JSON.'); }
     };
-    /** The metadata of an invoice's subscription, or nothing when Stripe does not answer. */
     const invoiceMetadata = async (id: string): Promise<Record<string, unknown> | undefined> => {
         if (!/^in_[A-Za-z0-9]{1,200}$/.test(id)) return undefined;
         const data = await lookup<{ parent?: { subscription_details?: { metadata?: Record<string, unknown> } }; subscription_details?: { metadata?: Record<string, unknown> } }>(`/v1/invoices/${id}`);
         return data?.parent?.subscription_details?.metadata ?? data?.subscription_details?.metadata;
     };
-    /**
-     * The invoice a charge paid. Charges name it (`invoice`) before Stripe's 2025-03-31 (basil) API
-     * version; from then on the invoice's payment record links it to the charge's payment intent.
-     */
+    /** Charges do not name their invoice since Stripe's 2025-03-31 API version. */
     const chargeInvoice = async (charge: Record<string, unknown>): Promise<string | undefined> => {
         if (typeof charge.invoice === 'string') return charge.invoice;
         const intent = charge.payment_intent;
@@ -98,9 +70,7 @@ export function stripePayments(options: StripePaymentsOptions): PaymentsProvider
             form.set('cancel_url', input.cancelUrl);
             if (input.customerEmail) form.set('customer_email', input.customerEmail);
             if (input.reference) form.set('client_reference_id', input.reference);
-            // The session's metadata stays on the session: the payment and subscription it makes carry their own copy,
-            // with the reference, so their later events (payments, invoices, refunds) name the order too.
-            // Both are marked as a checkout's, so the first invoice of its subscription is not counted twice.
+            // Stripe does not copy session metadata to the payment or subscription.
             const carried = { ...(input.metadata ?? {}), ...(input.reference ? { reference: input.reference } : {}), [CHECKOUT_MARK]: '1' };
             for (const [key, value] of Object.entries(carried)) form.set(input.mode === 'subscription' ? `subscription_data[metadata][${key}]` : `payment_intent_data[metadata][${key}]`, value);
             if (input.priceId) { form.set('line_items[0][price]', input.priceId); form.set('line_items[0][quantity]', '1'); }
@@ -133,11 +103,9 @@ export function stripePayments(options: StripePaymentsOptions): PaymentsProvider
             if (!mapped) return null;
             const type: PaymentEvent['type'] = event.type === 'checkout.session.completed' && object.payment_status === 'unpaid' ? 'checkout.pending' : mapped;
             const invoice = event.type.startsWith('invoice.');
-            // An invoice has no metadata of its own for a subscription: its subscription's copy is in
-            // `parent.subscription_details` (`subscription_details` before Stripe's 2025 API versions).
+            // Stripe's 2025 API versions moved `subscription_details` under `parent`.
             const subscription = (object.parent as { subscription_details?: { metadata?: unknown } } | undefined)?.subscription_details ?? (object.subscription_details as { metadata?: unknown } | undefined);
             let given = (invoice ? subscription?.metadata : object.metadata) as Record<string, unknown> | undefined;
-            // A refunded subscription payment's charge has no metadata; its invoice's subscription has the order's.
             if (event.type === 'charge.refunded' && !Object.keys(given ?? {}).length) {
                 const paid = await chargeInvoice(object);
                 if (paid) given = await invoiceMetadata(paid);
@@ -148,7 +116,7 @@ export function stripePayments(options: StripePaymentsOptions): PaymentsProvider
             const fromCheckout = event.type.startsWith('checkout.') || marked;
             const completes = (type === 'checkout.completed')
                 || (event.type === 'invoice.paid' && !(object.billing_reason === 'subscription_create' && marked));
-            // A refund's amount is what was refunded, not the charge it came from; an invoice's is what was paid.
+            // `amount_refunded` is the total refunded so far, not only this refund.
             const amount = event.type === 'charge.refunded' ? (typeof object.amount_refunded === 'number' ? object.amount_refunded : null)
                 : invoice ? (typeof object.amount_paid === 'number' && event.type === 'invoice.paid' ? object.amount_paid : typeof object.amount_due === 'number' ? object.amount_due : null)
                 : typeof object.amount_total === 'number' ? object.amount_total : typeof object.amount === 'number' ? object.amount : typeof object.amount_received === 'number' ? object.amount_received : null;
@@ -169,5 +137,4 @@ async function hmacHex(secret: string, text: string): Promise<string> {
     return [...new Uint8Array(signature)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** The event ID Stripe gives, for tests and logs. */
 export { sha256Hex as stripeHash };

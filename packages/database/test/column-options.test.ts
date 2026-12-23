@@ -25,7 +25,6 @@ class Member extends BaseEntity {
   @Column({ type: "varchar" })
   declare email: string;
 
-  // A class default must never be mistaken for a change to an unloaded column.
   @Column({ type: "varchar", select: false })
   passwordHash = "";
 
@@ -77,19 +76,16 @@ it("omits select:false columns by default and loads them on explicit selection",
       expect(extended?.passwordHash).toBe("SECRET_HASH");
       expect(extended?.email).toBe("ada@example.com");
 
-      // Saving an entity without the hidden column keeps it and the version check intact.
       found!.email = "grace@example.com";
       await found!.save();
       expect(found!.version).toBe(2);
       expect((await Member.query().addSelect("passwordHash").getOne())?.passwordHash).toBe("SECRET_HASH");
 
-      // reload() keeps hidden columns unloaded unless this instance holds them.
       await found!.reload();
       expect(found!.passwordHash).toBeUndefined();
       await extended!.reload();
       expect(extended!.passwordHash).toBe("SECRET_HASH");
 
-      // Relation loading still has the join column.
       const withTeam = await Member.findOne({ where: { id: found!.id }, relations: ["team"] });
       expect(withTeam?.team?.name).toBe("core");
       const withMembers = await Team.findOne({ where: { id: team.id }, relations: ["members"] });

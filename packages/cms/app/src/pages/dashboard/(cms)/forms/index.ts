@@ -7,7 +7,6 @@ import { listTable, rowActions } from '#app/dashboard/list-table';
 import { requireAny } from '#app/cms/guards';
 import { linkButton, notice, pageHeader } from '#app/cms/ui';
 
-/** What a bulk action writes to each selected form. */
 const BULK_PATCHES: Record<string, Record<string, unknown>> = {
     on: { enabled: true }, off: { enabled: false }, publish: { status: 'published' }, draft: { status: 'draft' },
 };
@@ -19,16 +18,11 @@ interface Row {
     fields: number;
     fresh: number;
     kept: number;
-    /** Why the form takes nothing now; empty while it is open. */
     closed: string;
     enabled: boolean;
     published: boolean;
 }
 
-/**
- * Forms, as Gravity Forms lists them: each with its new and kept submissions and whether it
- * takes submissions now. Editing opens the entry editor; submissions open the inbox.
- */
 @Page({ transport: 'http', middlewares: [requireAny('cms/forms:read', 'cms/forms:update', 'cms/forms:create', PERMISSIONS.manageSubmissions)] })
 export default class FormsPage extends Cossack {
     @State() rows: Row[] = [];
@@ -38,7 +32,6 @@ export default class FormsPage extends Cossack {
     @State() canDelete = false;
     @State() selected: string[] = [];
     @State() bulk = '';
-    /** A bulk action waiting for confirmation. */
     @State() pendingBulk: BulkChoice | null = null;
     @State() message = '';
     @State() error = '';
@@ -71,7 +64,6 @@ export default class FormsPage extends Cossack {
         this.selected = this.selected.filter(id => this.rows.some(row => row.id === id));
     }
 
-    /** Status changes for editors, deletion for those who may delete forms. */
     private bulkChoices(): BulkChoice[] {
         return [
             ...(this.canEdit ? [{ key: 'on', label: __('Accept submissions') }, { key: 'off', label: __('Stop submissions') }, { key: 'publish', label: __('Publish') }, { key: 'draft', label: __('Unpublish') }] : []),
@@ -93,7 +85,6 @@ export default class FormsPage extends Cossack {
         await this.applyBulk(this.selected, key);
     }
 
-    /** Apply a bulk action form by form; the repository checks each write against the forms' access rules. */
     @Server()
     async applyBulk(ids: string[], key: string) {
         this.message = '';
@@ -157,7 +148,6 @@ export default class FormsPage extends Cossack {
             ${component(AlertDialog, {
                 id: 'bulk-forms-dialog',
                 open: this.pendingBulk !== null,
-                // Closed dialogs still need their labels.
                 title: this.pendingBulk ? `${this.pendingBulk.label} ${this.selected.length} ${this.selected.length === 1 ? __('form') : __('forms')}?` : __('Apply'),
                 description: this.pendingBulk?.confirm ?? '',
                 cancelLabel: __('Cancel'),

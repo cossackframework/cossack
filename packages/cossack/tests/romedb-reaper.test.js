@@ -7,9 +7,7 @@ const processes = [
   { pid: 11, args: 'romedb serve --directory /tmp/cossack-runtime-build-abc/storage/romedb/sites --create --port 4324' },
   { pid: 12, args: '/home/me/.local/bin/romedb serve /tmp/cossack-romedb-XyZ123/test.romedb --create --port 41000 --token-file /tmp/cossack-romedb-XyZ123/token' },
   { pid: 13, args: 'romedb serve --directory /tmp/cossack-romedb-dir-Qwe/ --create --port 41001 --token-file /tmp/cossack-romedb-dir-Qwe/romedb.token' },
-  // Live: its folder still exists.
   { pid: 14, args: 'romedb serve /tmp/cossack-runtime-build-live/storage/romedb/app.romedb --port 4325' },
-  // Not test services.
   { pid: 20, args: 'romedb serve /home/me/app/storage/romedb/app.romedb --port 4323' },
   { pid: 21, args: 'romedb serve --directory /home/me/Sites/fastdb/.local/tmp/romedb-directory-sdk-kMqQXr/sites --create --port 46247' },
   { pid: 22, args: 'node vitest --run tests/generated-runtime-cms.test.js /tmp/cossack-runtime-build-abc' },

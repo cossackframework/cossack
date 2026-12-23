@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 const sourceRoot = resolve(import.meta.dirname, 'src');
 
 export default defineConfig({
-  // Let the consuming application select diagnostics instead of erasing them in this library build.
+  // The application's Vite mode decides, so do not replace it in the library build.
   define: { 'import.meta.env.DEV': 'import.meta.env?.DEV' },
   build: {
     lib: {
@@ -20,9 +20,6 @@ export default defineConfig({
       formats: ['es'],
     },
     rolldownOptions: {
-      // Let application bundlers consume the focused css-tree entry points
-      // directly instead of copying its internal node_modules layout into the
-      // published renderer package.
       external: [
         'parse5',
         'css-tree/parser',
@@ -30,9 +27,7 @@ export default defineConfig({
         'css-tree/walker',
       ],
       output: {
-        // Keep source modules separate in the published package. Downstream
-        // application builds can then tree-shake unused renderer exports
-        // instead of receiving one opaque pre-bundled module.
+        // Separate modules, so that applications can drop unused exports.
         preserveModules: true,
         preserveModulesRoot: sourceRoot,
         banner: (chunk) => chunk.facadeModuleId?.startsWith(sourceRoot)

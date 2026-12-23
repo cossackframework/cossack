@@ -28,7 +28,6 @@ const config: OAuthProviderConfig = {
 };
 
 function mockContext(path: string): new () => any {
-    // We only need c.req.raw.url for resolveRedirectUrl; build a minimal stub.
     return {
         req: { raw: new Request(path) },
     } as unknown as new () => any;
@@ -192,8 +191,6 @@ describe('parseTokenResponse', () => {
     });
 
     it('coerces string expires_in to a number (form-encoded responses)', () => {
-        // Many providers return expires_in as a string, especially in
-        // application/x-www-form-urlencoded responses.
         const tokens = parseTokenResponse('access_token=at&expires_in=3600&token_type=bearer');
         expect(tokens.expiresIn).toBe(3600);
         expect(typeof tokens.expiresIn).toBe('number');
@@ -323,7 +320,6 @@ describe('fetchUserInfo', () => {
 describe('provider definitions', () => {
     describe('github', () => {
         it('falls back to /user/emails when email is null', async () => {
-            // Force a sequence: first userinfo returns null email, second /user/emails returns list.
             mockFetch([
                 { body: { id: 1, login: 'u', email: null, avatar_url: 'a' } },
                 {
@@ -355,14 +351,10 @@ describe('provider definitions', () => {
 
         it('never returns an unverified address', async () => {
             const cases: Array<{ profile: string | null; emails: unknown }> = [
-                // Attacker-added secondary address, no verified primary.
                 { profile: null, emails: [{ email: 'victim@e.io', primary: false, verified: false }] },
-                // Unverified primary.
                 { profile: null, emails: [{ email: 'victim@e.io', primary: true, verified: false }] },
-                // Profile email that /user/emails does not mark verified.
                 { profile: 'victim@e.io', emails: [{ email: 'victim@e.io', primary: true, verified: false }] },
                 { profile: 'victim@e.io', emails: [] },
-                // Endpoint returned a non-list body.
                 { profile: 'victim@e.io', emails: { message: 'nope' } },
             ];
             for (const { profile, emails } of cases) {
@@ -385,7 +377,6 @@ describe('provider definitions', () => {
     describe('google', () => {
         it('passes hostedDomain and offlineAccess as authorize params', () => {
             const def = createGoogleProvider({ hostedDomain: 'acme.com', offlineAccess: true });
-            // No cast needed: OAuthProviderConfig<GoogleProviderOptions> types the `provider` bag.
             const configWithOpts: OAuthProviderConfig<GoogleProviderOptions> = {
                 ...config,
                 provider: { hostedDomain: 'acme.com', offlineAccess: true },
@@ -452,7 +443,6 @@ describe('provider definitions', () => {
 
         it('prefers id_token claims when normalizing', async () => {
             const def = createGoogleProvider();
-            // JWT payload {"sub":"sub-123","email":"claims@e.io","name":"Claims","picture":"pic"}
             const payload = btoa(JSON.stringify({ sub: 'sub-123', email: 'claims@e.io', email_verified: true, name: 'Claims', picture: 'pic' }));
             const idToken = `hdr.${payload}.sig`;
             const user = await def.normalizeUser({ sub: 'other', email: 'raw@e.io' }, { accessToken: 'at', idToken });
@@ -567,7 +557,7 @@ describe('provider definitions', () => {
             const idToken = `hdr.${payload}.sig`;
             const user = await def.normalizeUser({}, { accessToken: 'at', idToken });
             expect(user.id).toBe('oid-1');
-            expect(user.email).toBe('jp@e.io'); // explicit email claim wins
+            expect(user.email).toBe('jp@e.io');
             expect(user.name).toBe('Msft');
         });
     });

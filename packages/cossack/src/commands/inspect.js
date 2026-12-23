@@ -26,7 +26,6 @@ async function inspectRoutes(args, ctx, command) {
     }
     return 0;
   }
-  // `inspect routes <route>` / `explain <route>`: facts with reasons.
   const root = await findProjectRoot(ctx.cwd);
   const effective = await buildEffectiveRouteModel(root, { environment: ctx.flags.env ?? process.env.CLOUDFLARE_ENV });
   const explanation = explainRoute(effective, target);
@@ -42,7 +41,6 @@ async function inspectRoutes(args, ctx, command) {
   return 0;
 }
 
-/** Validate statically available route facts; never execute project modules. */
 async function checkRoutes(ctx) {
   try {
     const root = await findProjectRoot(ctx.cwd);
@@ -135,7 +133,6 @@ export function checkCommand(args, ctx) {
   return inspectCloudflare(args, ctx, 'check');
 }
 
-/** Template diagnostics over the project's TypeScript program; never executes project modules. */
 async function checkTemplates(ctx) {
   try {
     const root = await findProjectRoot(ctx.cwd);
@@ -145,7 +142,6 @@ async function checkTemplates(ctx) {
     const counts = { errors: count('error'), warnings: count('warning'), hints: count('hint') };
     const ok = counts.errors === 0;
     if (ctx.flags.json === true) {
-      // Result envelopes carry error, warning and info; hints are info, listed with --verbose.
       const listed = diagnostics.filter(item => item.severity !== 'hint' || ctx.flags.verbose === true);
       writeResult('check', { ok, data: { scope: 'templates', files, ...counts }, diagnostics: listed.map(({ code, severity, message, file, line, column, source }) =>
         ({ code, severity: severity === 'hint' ? 'info' : severity, message, file, line, column, source })) });

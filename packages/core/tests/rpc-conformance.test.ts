@@ -19,23 +19,12 @@ import { forwardServiceMethods } from '../src/shared/service-bootstrap';
 import { describeUnsupportedValue, rpc$, readRpcStream, RPC_STREAM_CONTENT_TYPE, RpcError } from '../src/shared/rpc-stream';
 import { RateLimit, InMemoryRateLimitStore, setRateLimitStore, __resetRateLimitForTests } from '../src/shared/rate-limit';
 
-// The realtime server component must take the server lifecycle (no client
-// proxies on its actions); client surfaces in this suite are plain mocks.
 vi.mock('../src/shared/environment', () => ({ isServer: true }));
-
-/**
- * RT-01 conformance: WebSocket transport and explicit service RPC follow the
- * same request-scoped contract as HTTP/SSE component calls — one dispatched
- * mutation per call, promise-or-iterator consumption, correlated errors,
- * cancellation, deadlines, and uncertain-outcome semantics.
- */
 
 class Shared {
     ready = false;
 }
 
-// Server-side component: executed by the in-memory runtime through real
-// executeAction dispatch (no window → server environment).
 class ServerComponent extends Cossack {
     @State() count = 0;
     runs = 0;
@@ -104,7 +93,6 @@ function makeClientComponent() {
     return component;
 }
 
-/** Loopback socket pair wiring the client proxy to the real server runtime. */
 function makeLoopback(runtime: InMemoryWebSocketRuntime) {
     const serverSocket = { readyState: 1, sent: [] as string[], send: (data: string) => deliverToClient(data) };
     const clientSocket: any = {
@@ -119,7 +107,7 @@ function makeLoopback(runtime: InMemoryWebSocketRuntime) {
         close() { clientSocket.readyState = 3; },
     };
     clientSocket.onmessage = ({ data }: { data: string }) => {
-        try { routeSocketFrame(clientSocket, JSON.parse(data)); } catch { /* not JSON */ }
+        try { routeSocketFrame(clientSocket, JSON.parse(data)); } catch { }
     };
     const deliverToClient = (data: string) => {
         clientSocket.onmessage?.({ data });
@@ -139,8 +127,6 @@ describe('realtime (WebSocket) RPC conformance', () => {
         __resetRateLimitForTests();
         (globalThis as any).WebSocket = Object.assign(class {}, { OPEN: 1 });
         server = createInstance(ServerComponent) as ServerComponent;
-        // Initialize the reactive state container without the full bootstrap
-        // lifecycle (which expects a request context).
         server.connectedCallback();
         runtime = new InMemoryWebSocketRuntime(server);
         client = makeClientComponent();
@@ -388,7 +374,6 @@ describe('realtime (WebSocket) RPC conformance', () => {
         await consumer;
         expect(values).toEqual([]);
         expect(client.count).toBe(2);
-        // Exactly one action frame for this method was dispatched.
         const dispatched = sockets.clientSocket.sent.filter((raw: string) => JSON.parse(raw).action === 'ordinary');
         expect(dispatched).toHaveLength(1);
     });
@@ -404,7 +389,6 @@ describe('realtime (WebSocket) RPC conformance', () => {
         await consumer;
         await expect(Promise.resolve(call)).rejects.toMatchObject({ code: 'COSSACK_RPC_CANCELLED' });
         expect(client.loading.stream).toBeUndefined();
-        // The cancel message terminated the server-side generator.
         expect(sockets.clientSocket.sent.some((raw: string) => JSON.parse(raw).type === 'cancel')).toBe(true);
     });
 
@@ -547,7 +531,6 @@ describe('realtime (WebSocket) RPC conformance', () => {
         expect(frames.at(-1)).toMatchObject({
             type: 'error', requestId: 'forged', code: 'COSSACK_RPC_FORBIDDEN',
         });
-        // The runtime remains usable for legitimate calls afterwards.
         sockets.clientSocket.onmessage = ({ data }: { data: string }) => routeSocketFrame(sockets.clientSocket, JSON.parse(data));
         await expect(Promise.resolve(client.ordinary(1))).resolves.toBe(1);
     });
@@ -738,8 +721,6 @@ describe('serialization diagnostics by value path (RT-01)', () => {
 
     it('HTTP proxy serialization failures name the offending argument path', async () => {
         const component = makeClientComponent();
-        // Client component without window-independent HTTP proxies: exercise
-        // the proxy through proxyHttpMethods with stubbed fetch/globals.
         (globalThis as any).window = { location: { search: '' } };
         const fetchMock = vi.fn(async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } }));
         vi.stubGlobal('fetch', fetchMock);

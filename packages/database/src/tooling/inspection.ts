@@ -10,7 +10,6 @@ import { dialectFor } from '../dialect/dialects.js';
 import type { OrmSchema } from '../schema/types.js';
 import type { DriverCapabilities, DialectCapabilities } from '../adapter/types.js';
 
-/** Stable shared facts, independent of Studio's editable row presentation. */
 export interface DatabaseInspection {
   readonly schemaVersion: 1;
   readonly defaultValues: 'omitted';
@@ -52,7 +51,6 @@ function structuralSchema(schema: OrmSchema): OrmSchema {
     columns: entity.columns.map(({ default: _default, ...column }) => column) })) };
 }
 
-/** Inspect a borrowed connection. Its caller retains ownership and disposal. */
 export async function inspectDatabase(orm: ORM, migrations: NonNullable<ORMConfig['migrations']> = []): Promise<DatabaseInspection> {
   return orm.run(async () => {
     const runner = new MigrationRunner(orm, migrations);
@@ -71,7 +69,6 @@ export async function inspectDatabase(orm: ORM, migrations: NonNullable<ORMConfi
   });
 }
 
-/** Own a temporary connection and always close it, including inspection failure. */
 export async function inspectConfiguredDatabase(config: ORMConfig, context: ORMToolingContext): Promise<DatabaseInspection> {
   const orm = await createORMFromConfig(config, { ...context, readOnly: true });
   try { return await inspectDatabase(orm, config.migrations); }

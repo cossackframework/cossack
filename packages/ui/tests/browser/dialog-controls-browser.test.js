@@ -79,7 +79,7 @@ window.fresh=(name,next={})=>{window.unmount();Control={Modal,Sheet,Drawer}[name
       await page.evaluate(()=>{window.veto=false;window.update({closeOnEscape:false});});await page.keyboard.press('Escape');expect(await dialog.evaluate(el=>el.open)).toBe(true);
       await page.evaluate(()=>window.update({closeOnEscape:true}));await page.keyboard.press('Escape');
       await page.waitForFunction(()=>window.events.some(e=>e[0]==='close'));await browserExpect(dialog).toBeVisible();
-      await page.waitForFunction(()=>document.querySelector('#dialog').matches(':modal')); // Rejected controlled close reopens.
+      await page.waitForFunction(()=>document.querySelector('#dialog').matches(':modal'));
       await page.evaluate(()=>{window.accept=true;});await page.getByLabel('Name').fill('Ada');await page.getByRole('button',{name:'Save',exact:true}).click();
       await browserExpect(dialog).not.toBeVisible();await browserExpect.poll(()=>page.evaluate(()=>window.events.filter(e=>e[0]==='close').at(-1))).toEqual(['close','dialog','saved']);
       const count=await page.evaluate(()=>window.events.filter(e=>e[0]==='close').length);

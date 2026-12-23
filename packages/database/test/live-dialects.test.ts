@@ -1,20 +1,5 @@
-// Live runs of the ORM against real database engines.
-//
-// SQLite (node:sqlite) and embedded Turso always run. D1 runs on Miniflare's
-// local D1 when `miniflare` can be imported. PostgreSQL and MySQL run only when
-// a connection URL is set, and are skipped otherwise:
-//
-//   COSSACK_TEST_POSTGRES_URL=postgres://user:pass@127.0.0.1:5432/cossack_test
-//   COSSACK_TEST_MYSQL_URL=mysql://user:pass@127.0.0.1:3306/cossack_test
-//
-// Point them at a dedicated, disposable database: the suite drops and creates
-// its own `live_*` tables. Set COSSACK_TEST_REQUIRE_LIVE=1 as well to fail
-// instead of skipping when either URL is missing. `pnpm test:databases` starts
-// both servers and sets all three variables (docs/testing.md).
-//
-// Offset-less timestamps must decode as UTC whatever the process time zone is,
-// so the suite runs in UTC+7. A local-time parse anywhere in a driver or codec
-// shows up as a 7 hour (or one day) error.
+// PostgreSQL and MySQL run only with COSSACK_TEST_POSTGRES_URL and COSSACK_TEST_MYSQL_URL. Use disposable databases.
+// The suite runs in UTC+7 to show timestamps that are parsed as local time.
 const previousTimeZone = process.env.TZ;
 process.env.TZ = "Asia/Bangkok";
 
@@ -59,10 +44,6 @@ afterAll(() => {
   else process.env.TZ = previousTimeZone;
 });
 
-// ---------------------------------------------------------------------------
-// Entities. Listed in creation order: referenced tables first.
-// ---------------------------------------------------------------------------
-
 @Entity({ tableName: "live_teams" })
 class Team extends BaseEntity {
   @PrimaryGeneratedColumn() declare id: number;
@@ -82,7 +63,6 @@ class Role extends BaseEntity {
 class Member extends BaseEntity {
   @PrimaryGeneratedColumn() declare id: number;
   @Column({ type: "varchar", unique: true }) declare email: string;
-  // A class default must never be mistaken for a change to an unloaded column.
   @Column({ type: "varchar", select: false }) passwordHash = "";
   @Column({ type: "varchar", update: false }) declare externalId: string;
   @Column({ type: "varchar", insert: false, nullable: true }) declare computed: string | null;
@@ -107,7 +87,6 @@ class Badge extends BaseEntity {
 class Note extends BaseEntity {
   @PrimaryGeneratedColumn() declare id: number;
   @Column({ type: "varchar" }) declare body: string;
-  // Joins on a non-primary unique column.
   @ManyToOne(() => Team, (team) => team.notes, { nullable: true })
   @JoinColumn({ name: "team_slug", referencedColumnName: "slug" })
   declare teamBySlug: Relation<Team> | null;
@@ -132,23 +111,11 @@ class Event extends BaseEntity {
 const entities = [Team, Role, Member, Badge, Note, Ledger, Event];
 const tableNames = ["live_member_roles", "live_badges", "live_notes", "live_members", "live_roles", "live_teams", "live_ledger", "live_events"];
 
-// ---------------------------------------------------------------------------
-// Targets
-// ---------------------------------------------------------------------------
-
 interface Target {
   readonly name: string;
-  /** Why this target is skipped, or undefined when it runs. */
   readonly skip: string | undefined;
-  /** Interactive transactions (D1 has none). */
   readonly transactions: boolean;
-  /** Two transactions can be open at once on separate connections. */
   readonly parallelTransactions: boolean;
-  /**
-   * False when the adapter cannot set the session time zone to UTC. Hyperdrive
-   * pools server connections, so CURRENT_TIMESTAMP defaults through its MySQL
-   * adapter follow the server's time zone.
-   */
   readonly utcSession?: false;
   open(): Promise<{ adapter: Adapter; dispose?: () => Promise<void> }>;
 }
@@ -165,7 +132,6 @@ async function importMiniflare(): Promise<typeof import("miniflare") | undefined
 const miniflare = await importMiniflare();
 const { postgres: postgresUrl, mysql: mysqlUrl } = liveDatabaseUrls();
 
-/** The Hyperdrive binding shape, pointed straight at a database server. */
 function hyperdriveBinding(url: string): HyperdriveBinding {
   const parsed = new URL(url);
   return {
@@ -178,7 +144,6 @@ function hyperdriveBinding(url: string): HyperdriveBinding {
   };
 }
 
-/** Cloudflare adapters take the request scope from the application (see docs/runtimes.md). */
 function withScope(adapter: Adapter): Adapter {
   return { ...adapter, scope: createAsyncLocalScope(new AsyncLocalStorage()) };
 }
@@ -244,7 +209,6 @@ const targets: Target[] = [
   },
 ];
 
-/** Drops referencing tables first; `tableNames` is in that order. */
 async function dropTables(orm: ORM): Promise<void> {
   const dialect = orm.driver.dialect;
   for (const table of tableNames) {
@@ -312,7 +276,6 @@ for (const target of targets) {
         expect(members.map((member) => member.roles.map((role) => role.name).sort())).toEqual([["admin", "editor"], ["editor"], []]);
         expect(members.map((member) => member.badge?.label ?? null)).toEqual(["founder", null, null]);
         expect(members[0]!.team).toBeInstanceOf(Team);
-        // One team object per row, loaded in one batch, never a shared mutable instance mix-up.
         expect(members[0]!.team!.id).toBe(core.id);
 
         const teams = await Team.find({ with: ["members", "notes"], order: { slug: "asc" } });
@@ -385,14 +348,12 @@ for (const target of targets) {
               await orm.sql`INSERT INTO live_ledger (id, label) VALUES (${4}, ${"second"})`;
             }),
             orm.transaction(async () => {
-              // Every write path inside the transaction must roll back with it.
               await Ledger.insert({ id: 5, label: "rolled back" });
               await Ledger.create({ id: 6, label: "rolled back" }).save();
               await orm.sql`INSERT INTO live_ledger (id, label) VALUES (${7}, ${"rolled back"})`;
               await tick();
               throw new Error("requested rollback");
             }),
-            // A statement outside any transaction must not join (or be rolled back with) another one.
             (async () => { await tick(); await Ledger.insert({ id: 8, label: "outside" }); })(),
           ]);
           expect(results.map((result) => result.status)).toEqual(["fulfilled", "fulfilled", "rejected", "fulfilled"]);
@@ -408,14 +369,12 @@ for (const target of targets) {
             await Ledger.insert({ id, label: `tx-${index}` });
             bothWritten[index]!.resolve();
             await proceed.promise;
-            // Each transaction sees its own write, never the other's uncommitted one.
             expect((await Ledger.find({ order: { id: "asc" } })).map((row) => row.id)).toEqual([id]);
             if (fail) throw new Error("requested rollback");
           });
           const first = run(0, 1, false);
           const second = run(1, 2, true);
           await Promise.all(bothWritten.map((item) => item.promise));
-          // Both transactions are open at once; nothing is visible outside them yet.
           expect(await Ledger.count()).toBe(0);
           proceed.resolve();
           const outcome = await Promise.allSettled([first, second]);
@@ -463,7 +422,6 @@ for (const target of targets) {
 
     describe("datetime round-trips", () => {
       const precise = new Date(Date.UTC(2026, 0, 2, 3, 4, 5, 6));
-      // 23:30 UTC is already the next day in UTC+7; 999 ms must not round into the next second.
       const lateNight = new Date(Date.UTC(2026, 0, 2, 23, 30, 59, 999));
 
       live("round-trips datetime and date values exactly in a non-UTC process", async () => {
@@ -481,7 +439,6 @@ for (const target of targets) {
         expect(third?.at).toBeNull();
         expect(third?.day).toBeNull();
 
-        // Updating through the entity keeps the exact value as well.
         first!.at = lateNight;
         await first!.save();
         expect((await Event.findOne({ where: { id: 1 } }))?.at?.toISOString()).toBe(lateNight.toISOString());
@@ -493,7 +450,6 @@ for (const target of targets) {
           if (Number(skew.rows[0]?.skew) !== 0) skip("the MySQL server time zone is not UTC; Hyperdrive needs a UTC server (docs/models.md)");
         }
         const before = new Date(Date.now() - 5_000);
-        // The database fills created_at and updated_at.
         await orm.sql`INSERT INTO live_events (id, name) VALUES (${1}, ${"database default"})`;
         await Event.create({ id: 2, name: "application", at: precise }).save();
         const stored = (await Event.findOne({ where: { id: 1 } }))!;
@@ -504,7 +460,6 @@ for (const target of targets) {
         const application = (await Event.findOne({ where: { id: 2 } }))!;
         expect(Math.abs(application.createdAt.getTime() - Date.now())).toBeLessThan(60_000);
 
-        // Database defaults and application-written timestamps compare in one order.
         const recent = await Event.find({ where: { createdAt: MoreThan(before) }, order: { id: "asc" } });
         expect(recent.map((event) => event.id)).toEqual([1, 2]);
         expect(await Event.count({ createdAt: MoreThan(new Date(Date.now() + 3_600_000)) } as never)).toBe(0);
@@ -543,7 +498,6 @@ for (const target of targets) {
         expect(JSON.stringify(await Member.query().getRawMany())).not.toContain("SECRET_HASH");
 
         expect((await Member.find({ select: ["id", "passwordHash"] }))[0]?.passwordHash).toBe("SECRET_HASH");
-        // find({ select }) loads only the listed columns (docs/models.md).
         const listed = (await Member.find({ select: ["email"] }))[0] as Member | undefined;
         expect(listed?.email).toBe("ada@example.com");
         expect(listed?.id).toBeUndefined();
@@ -552,7 +506,6 @@ for (const target of targets) {
         expect(extended?.passwordHash).toBe("SECRET_HASH");
         expect(extended?.email).toBe("ada@example.com");
 
-        // Saving an entity without the hidden column keeps it and the version check intact.
         found!.email = "grace@example.com";
         await found!.save();
         expect(found!.version).toBe(2);
@@ -563,7 +516,6 @@ for (const target of targets) {
         await extended!.reload();
         expect(extended!.passwordHash).toBe("SECRET_HASH");
 
-        // Relation loading still has the join column.
         const withTeam = await Member.findOne({ where: { id: found!.id }, relations: ["team"] });
         expect(withTeam?.team?.slug).toBe("core");
         expect(withTeam?.passwordHash).toBeUndefined();

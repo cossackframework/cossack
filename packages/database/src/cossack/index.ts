@@ -21,14 +21,7 @@ export type MiddlewareNext = () => Promise<void>;
 export type ORMFactory<Context extends MiddlewareContext = MiddlewareContext> =
   (context: Context) => ORM | Promise<ORM>;
 
-/**
- * Scope an ORM to all downstream request work.
- *
- * An ORM instance is caller-owned and is never closed by middleware. An ORM
- * created by a request factory is owned by middleware and is always closed,
- * including when downstream throws. A framework streaming response can retain
- * cleanup until its body completes or is cancelled.
- */
+/** Runs requests in an ORM scope. It closes an ORM that a factory made, but not one you pass in. */
 export function ormMiddleware<Context extends MiddlewareContext>(
   source: ORM | ORMFactory<Context>,
   contextKey = "orm",
@@ -211,9 +204,7 @@ export interface DatabaseSessionStore {
   load(sessionId: string): Promise<Record<string, unknown>>;
   get<T = unknown>(sessionId: string, key: string): Promise<T | undefined>;
   getAll(sessionId: string): Promise<Record<string, unknown>>;
-  /** Atomically updates one key while preserving unrelated concurrent writes. */
   set(sessionId: string, key: string, value: unknown, ttlMs?: number): Promise<void>;
-  /** Atomically removes one key while preserving unrelated concurrent writes. */
   unset(sessionId: string, key: string): Promise<void>;
   destroy(sessionId: string): Promise<void>;
   bindUser(sessionId: string, userId: string): Promise<void>;
@@ -241,7 +232,6 @@ function serializeSessionValue(key: string, value: unknown): string | undefined 
   return Object.hasOwn(object, key) ? JSON.stringify(object[key]) : undefined;
 }
 
-/** Apply one bag-key change in SQL so concurrent distinct keys cannot erase each other. */
 async function mutateSessionKey(
   orm: ORM,
   table: string,
@@ -349,8 +339,7 @@ export function createDatabaseSessionStore(
     },
     async set(sessionId: string, key: string, value: unknown, ttlMs = DEFAULT_SESSION_TTL_MS): Promise<void> {
       const scoped = getORM();
-      // A single-key SQL mutation preserves unrelated concurrent session
-      // writes. Read/merge/write here loses keys across Workers or adapters.
+      // A read, merge and write here loses keys when two requests run at once.
       await mutateSessionKey(scoped, table, sessionId, key, serializeSessionValue(key, value), ttlMs);
     },
     async unset(sessionId: string, key: string): Promise<void> {

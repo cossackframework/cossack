@@ -14,31 +14,21 @@ interface PluginRow {
     logo: string | null;
     cover: string | null;
     themeOnly: boolean;
-    /** Asks for unrestricted access: a danger notice, and a grant of its own. */
     unrestricted: boolean;
-    /** Its server code runs in a Worker of its own, or in the application with only the build's checks. */
     runtime: 'isolated' | 'app';
     active: boolean;
     reason: string;
     missing: string[];
     settings: boolean;
-    /** The network runs it on every site; site admins cannot turn it off. */
     networkActive: boolean;
 }
 
 type PluginFilter = 'all' | 'active' | 'inactive' | 'themes';
 
-/**
- * Plugins rendered into src/plugins/, as a table with search, a status filter and bulk
- * enable and disable (a plain form, so it works without JavaScript). A plugin runs only after its schema is migrated and an
- * administrator grants what its manifest requests; an upgrade that requests more needs a new grant.
- * Themes alone have nothing to grant and are chosen under Appearance.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.managePlugins)] })
 export default class PluginsPage extends Cossack {
     @State() plugins: PluginRow[] = [];
     @State() message = '';
-    /** Only a network admin can grant unrestricted access. */
     @State() networkAdmin = false;
     @ClientState() search = '';
     @ClientState() filter: PluginFilter = 'all';
@@ -51,7 +41,6 @@ export default class PluginsPage extends Cossack {
         const status = await this.c.get('cms').status();
         const configurable = new Set(hasPermission(this.c.get('principal'), PERMISSIONS.manageSettings)
             ? this.c.get('cms').settings.catalog({ principal: this.c.get('principal') }).map(group => group.plugin).filter(Boolean) : []);
-        // Plugins the network hides are not offered.
         this.plugins = status.plugins.filter(plugin => plugin.network !== 'hidden').map(plugin => ({
             name: plugin.name, version: plugin.version, description: plugin.description, author: plugin.author, logo: plugin.logo, cover: plugin.cover, themeOnly: plugin.themeOnly, unrestricted: plugin.unrestricted, runtime: plugin.runtime,
             active: plugin.active, reason: plugin.reason ?? '', missing: [...plugin.missing], settings: configurable.has(plugin.name), networkActive: plugin.network === 'network',
@@ -63,14 +52,13 @@ export default class PluginsPage extends Cossack {
     async post() {
         if (!isSameOriginPost(this.c.req.raw)) return this.c.text('Forbidden', 403);
         const form = await this.c.req.formData();
-        // A row's button names its plugin and action (`grant:name`); the bulk bar sends the checked `plugins` and `_action`.
         const row = String(form.get('_row') ?? '');
         const action = row ? row.slice(0, row.indexOf(':')) : String(form.get('_action') ?? '');
         const names = row ? [row.slice(row.indexOf(':') + 1)] : [...new Set([...form.getAll('plugins'), form.get('plugin')].map(value => String(value ?? '')).filter(Boolean))];
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');
         if (action !== 'grant' && action !== 'disable') { flash('cms.message', 'Choose an action.'); return this.redirect('/dashboard/plugins'); }
-        // Only a row's own ticked box confirms unrestricted access, so a bulk grant never does.
+        // Only a row's own checkbox confirms unrestricted access. A bulk grant does not.
         const accepted = new Set(row ? form.getAll('accept-unrestricted').map(String) : []);
         const messages: string[] = [];
         for (const name of names.slice(0, 100)) {

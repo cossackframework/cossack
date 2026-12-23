@@ -41,7 +41,6 @@ async function optimize(_rest, ctx) {
       { code: 'COSSACK_IMAGE_QUALITY_INVALID' });
   }
 
-  // 2. Walk src/, collect every Image() usage with a local src + dimensions.
   const srcDir = path.resolve(root, 'src');
   const publicDir = path.resolve(root, 'public');
   const files = await listFiles(srcDir);
@@ -68,13 +67,11 @@ async function optimize(_rest, ctx) {
     return ctx.out.data({ status: 'empty', format, quality, optimized: 0, planned: 0, skipped: 0 });
   }
 
-  // Planning is useful without a converter installed and never launches it.
   const bin = ctx.dryRun ? undefined : await detectImagemagick();
   if (!ctx.dryRun && !bin) throw Object.assign(
     new Error('ImageMagick is not installed. Install ImageMagick to run cossack image optimize.'),
     { code: 'COSSACK_IMAGE_PROVIDER_MISSING' });
 
-  // 3. Run ImageMagick for each unique (src, size) pair.
   let optimized = 0;
   let planned = 0;
   let skipped = 0;
@@ -85,7 +82,6 @@ async function optimize(_rest, ctx) {
     if (seen.has(key)) continue;
     seen.add(key);
 
-    // Resolve the source file under public/ (Vite serves public/* at /).
     const relPath = job.src.replace(/^\//, '');
     const inPath = path.resolve(publicDir, relPath);
     if (!isInside(publicDir, inPath)) {
@@ -137,8 +133,6 @@ async function optimize(_rest, ctx) {
       ctx.out.file(outputExists ? 'overwritten' : 'created', outPath);
       optimized++;
     } catch {
-      // Converter stderr may contain application paths or source excerpts.
-      // Keep its output out of the machine protocol.
       diagnostics.push({ code: 'COSSACK_IMAGE_CONVERSION_FAILED', severity: 'error',
         message: `Image conversion failed for ${job.src}. Check the source and ImageMagick format support.`, path: job.from });
       skipped++;
@@ -158,14 +152,12 @@ function isInside(root, target) {
   return relative !== '' && !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`);
 }
 
-/** Detect ImageMagick: prefer IM7 `magick`, fall back to IM6 `convert`. */
 async function detectImagemagick() {
   for (const bin of ['magick', 'convert']) {
     try {
       await execFileP(bin, ['--version'], { timeout: 5_000 });
       return bin;
     } catch {
-      /* try next */
     }
   }
   return null;

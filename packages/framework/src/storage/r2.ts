@@ -9,7 +9,6 @@ export interface R2StorageMultipart {
     complete(parts: { partNumber: number; etag: string }[]): Promise<R2StorageMetadata>;
     abort(): Promise<void>;
 }
-/** A narrow structural binding; no Workers global types or Node dependencies. */
 export interface R2StorageBucket {
     createMultipartUpload(key: string, options?: { httpMetadata?: { contentType?: string }; customMetadata?: Record<string, string> }): Promise<R2StorageMultipart>;
     put(key: string, value: Uint8Array, options?: { httpMetadata?: { contentType?: string }; customMetadata?: Record<string, string> }): Promise<R2StorageMetadata | null>;
@@ -18,17 +17,13 @@ export interface R2StorageBucket {
     delete(key: string): Promise<void>;
 }
 const PART_SIZE = 5 * 1024 * 1024;
-/**
- * Bodies up to one part use a single put: they are buffered exactly as one
- * multipart part would be, so peak memory is unchanged and 2 requests are saved.
- */
+/** R2 needs one request here and three for a multipart upload. */
 export const STORAGE_SINGLE_PUT_MAX_BYTES = PART_SIZE;
 export function storageProviderFailure(code = 'COSSACK_STORAGE_PROVIDER_FAILED'): StorageError {
     return new StorageError(code, code === 'COSSACK_STORAGE_ABORTED' ? 'Storage operation cancelled.' : 'Storage provider operation failed.');
 }
 export function checkStorageSignal(signal?: AbortSignal): void { if (signal?.aborted) throw storageProviderFailure('COSSACK_STORAGE_ABORTED'); }
 
-/** Cleanup failures never expose provider errors or indefinitely delay a failed request. */
 export async function storageCleanup(operation: (signal: AbortSignal) => Promise<unknown>): Promise<void> {
     const controller = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -38,10 +33,6 @@ export async function storageCleanup(operation: (signal: AbortSignal) => Promise
         ]);
     } finally { if (timer !== undefined) clearTimeout(timer); }
 }
-/**
- * Chooses the upload strategy before any provider request. A declared size is
- * required: an invalid or missing size is rejected instead of opening an upload.
- */
 export function storageSinglePut(size: number): boolean {
     checkStorageSize(size);
     return size <= STORAGE_SINGLE_PUT_MAX_BYTES;
@@ -49,13 +40,11 @@ export function storageSinglePut(size: number): boolean {
 function checkStorageSize(size: number): void {
     if (!Number.isSafeInteger(size) || size < 0 || size > PART_SIZE * 10000) throw storageProviderFailure('COSSACK_STORAGE_SIZE_MISMATCH');
 }
-/** Reads a single-put body into one exact-length buffer and confirms the source ended. */
 export async function storageSingleBody(body: ReadableStream<Uint8Array>, size: number, signal?: AbortSignal): Promise<Uint8Array> {
     let value: Uint8Array = new Uint8Array();
     for await (const part of storageParts(body, size, signal)) value = part;
     return value;
 }
-/** Bounded buffering, exact byte-count validation, and cancellation of a blocked source. */
 export async function* storageParts(body: ReadableStream<Uint8Array>, size: number, signal?: AbortSignal): AsyncGenerator<Uint8Array> {
     checkStorageSize(size);
     checkStorageSignal(signal);

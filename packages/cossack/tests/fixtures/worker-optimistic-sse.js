@@ -77,8 +77,6 @@ export async function writeWorkerOptimisticSse(root) {
         <span id="sse-loading">\${(this.loading.increment??0)+(this.loading.streamIncrement??0)}</span>\`; }
     }
   `);
-  // Test-owned publication controls use the real namespace and snapshot API.
-  // They never replace the production subscription handler or browser EventSource.
   await write('src/pages/api/rpc-check/optimistic-sse.ts', `
     import type { Context } from 'hono';
     import type { SseDurableObject } from '@cossackframework/framework/SseDurableObject';
@@ -105,8 +103,6 @@ export async function writeWorkerOptimisticSse(root) {
   const middlewareFile=path.join(root,'src/bootstrap/middlewares.ts');
   const middleware=await fs.readFile(middlewareFile,'utf8');
   const marker='const middlewares: MiddlewareHandler[] = [';
-  // The Node shared fixture has no custom middleware array. Native acceptance
-  // uses this exact array and owns only the controlled response-end wrapper.
   if(middleware.includes(marker)) await fs.writeFile(middlewareFile,middleware.replace(marker,`${marker}
     async (c,next)=>{
       await next();
@@ -177,7 +173,6 @@ export async function checkWorkerOptimisticSse(server, serverUrl, sessionCookie,
     expect(await audit()).toEqual({count:1,operations:[{id:'one'}]});
     await page.waitForFunction(()=>window.__sseFrames.some(frame=>frame.data.count===1));
     await browserExpect(page.locator('#sse-loading')).toHaveText('1');
-    // Its own authoritative broadcast must confirm the increment, not add it twice.
     await browserExpect(page.locator('#sse-count')).toHaveText('1');
     await publish(6);
     await browserExpect(page.locator('#sse-count')).toHaveText('6');

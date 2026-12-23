@@ -75,7 +75,7 @@ window.fresh=(next={})=>{window.unmount();props=next;window.events=[];window.act
     await page.locator('#outside').focus();await page.evaluate(()=>window.update({open:true,actionDisabled:false}));await browserExpect(cancel).toBeFocused();
     await page.evaluate(()=>{window.veto=true;});await page.keyboard.press('Escape');expect(await dialog.evaluate(el=>el.open)).toBe(true);
     await page.evaluate(()=>{window.veto=false;window.update({closeOnEscape:false});});await page.keyboard.press('Escape');expect(await dialog.evaluate(el=>el.open)).toBe(true);
-    await page.evaluate(()=>window.update({closeOnEscape:true}));await cancel.click();await page.waitForFunction(()=>window.events.filter(e=>e[0]==='close').length===2);await browserExpect(dialog).toBeVisible(); // Rejected controlled dismissal reopens.
+    await page.evaluate(()=>window.update({closeOnEscape:true}));await cancel.click();await page.waitForFunction(()=>window.events.filter(e=>e[0]==='close').length===2);await browserExpect(dialog).toBeVisible();
     await page.evaluate(()=>{window.accept=true;});await page.keyboard.press('Escape');await browserExpect(dialog).not.toBeVisible();await browserExpect(page.locator('#outside')).toBeFocused();
     const count=await page.evaluate(()=>window.events.filter(e=>e[0]==='close').length);
     await page.evaluate(()=>window.update({open:true}));await browserExpect(dialog).toBeVisible();await page.evaluate(()=>window.update({open:false}));await browserExpect(dialog).not.toBeVisible();

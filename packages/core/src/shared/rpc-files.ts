@@ -1,6 +1,5 @@
 import { snapshotRpcValue } from './rpc-stream';
 
-/** File arguments belong to multipart; all other values use the JSON contract. */
 export function snapshotRpcPayload(payload: unknown[]): { payload: unknown[]; files: Map<string, File> } {
     const files = new Map<string, File>();
     const isFile = (value: object) => typeof File !== 'undefined' && value instanceof File;

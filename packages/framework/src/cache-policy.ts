@@ -1,4 +1,3 @@
-/** Private cache validation. Public durations are integer milliseconds. */
 export const CACHE_MAX_KEY_BYTES = 512;
 export const CACHE_MAX_VALUE_BYTES = 1024 * 1024;
 export const CACHE_MAX_BATCH_ENTRIES = 128;
@@ -24,14 +23,12 @@ export function cacheExpiry(ttlMs?: number): number | undefined {
     return expiresAt;
 }
 
-/** A value serialized once: the JSON text and its UTF-8 byte length. */
 export type CacheJson = { readonly raw: string; readonly bytes: number };
 
-/** Serialize and size-check a value once; `undefined` means absent. */
 export function cacheJsonValue(value: unknown): CacheJson | undefined {
     if (value === undefined) return undefined;
     let raw: string | undefined;
-    try { raw = JSON.stringify(value); } catch { /* Report no payload or secret values. */ }
+    try { raw = JSON.stringify(value); } catch { }
     const bytes = raw === undefined ? Infinity : encoder.encode(raw).length;
     if (raw === undefined || bytes > CACHE_MAX_VALUE_BYTES) {
         throw new Error('[Cossack] Cache values must serialize to JSON of at most 1 MiB.');
@@ -52,7 +49,6 @@ export function cacheKeys(keys: unknown): asserts keys is string[] {
 
 export type PreparedCacheEntry = { key: string; raw?: string | undefined; bytes?: number | undefined; expiresAt?: number | undefined; ttlMs?: number | undefined };
 
-/** Snapshot values and validate the entire batch before performing any writes. */
 export function prepareCacheEntries(entries: unknown): PreparedCacheEntry[] {
     if (!Array.isArray(entries) || entries.length > CACHE_MAX_BATCH_ENTRIES) {
         throw new Error('[Cossack] Cache batches accept at most 128 entries.');
@@ -77,7 +73,6 @@ export function cacheNamespace(namespace: unknown): asserts namespace is string 
     }
 }
 
-/** Framed keys prevent namespace/key pairs from sharing the same KV record. */
 export function cacheKvKey(namespace: string, key: string): string {
     cacheKey(key);
     const framed = JSON.stringify([namespace, key]);

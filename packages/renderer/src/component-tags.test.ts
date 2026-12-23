@@ -7,7 +7,6 @@ import { isComponentResult, type ComponentResult } from './component';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** The ComponentResult inside a component() wrapper template. */
 const componentOf = (value: unknown): ComponentResult => {
   const inner = (value as TemplateResult).values[0];
   if (!isComponentResult(inner)) throw new Error('expected a component() result');

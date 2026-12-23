@@ -6,24 +6,16 @@ import { requireAny } from '#app/cms/guards';
 import { notice, pageHeader, shortDate } from '#app/cms/ui';
 import { actionButton } from '#app/cms/network-view';
 
-/** How this site may export its database: at once, or through a network admin's approval. */
 type ExportAccess =
     | { kind: 'download' }
     | { kind: 'request' }
     | { kind: 'requested'; at: number }
     | { kind: 'approved'; until: number };
 
-/**
- * Tools → Export: this site's database as a JSON file, or a `.romedb` file where the install
- * can make one. The main site, and sites the network lets export themselves, download at once;
- * other sites ask a network admin, then download for 7 days after the approval.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSettings)] })
 export default class ExportPage extends Cossack {
     @State() access: ExportAccess = { kind: 'download' };
-    /** Whether this user may download the export: it holds every account and submission. */
     @State() exportable = false;
-    /** Whether this user may have this site's `.romedb` file. */
     @State() files = false;
     @State() message = '';
     @State() error = '';
@@ -44,7 +36,6 @@ export default class ExportPage extends Cossack {
         this.error = flashed<string>('export.error') ?? '';
     }
 
-    /** A network admin, or someone who manages users and holds every permission a role gives: the export holds them all. */
     private async mayExport(): Promise<boolean> {
         const principal = this.c.get('principal');
         if (isNetworkAdmin(principal)) return true;
@@ -59,7 +50,6 @@ export default class ExportPage extends Cossack {
         const site = this.c.get('site');
         const network = this.c.get('network');
         try {
-            // Asking for an export, or withdrawing a request or an approval, is for those who may download it.
             if (!await this.mayExport()) throw new Error(__('You cannot export this site.'));
             if (!site || site.id === MAIN_SITE) throw new Error(__('This site downloads its export at once.'));
             if (action === 'request') {

@@ -92,17 +92,13 @@ describe('plugin pages', () => {
     const plugin = cossackPages();
     (plugin.configResolved as Function).call({}, { root, publicDir: false, base: '/' });
     const client = (plugin.load as Function).call({ environment: { name: 'client' } }, '\0virtual:cossack-pages') as string;
-    // A plugin page keeps its route key and loads from its real path.
     expect(client).toContain('"/src/pages/admin/tickets/index.ts": () => import("/src/plugins/support-desk/pages/admin/tickets/index.ts"),');
     expect(client).toContain('"/src/pages/admin/tickets/layout.ts": () => import("/src/plugins/support-desk/pages/admin/tickets/layout.ts"),');
-    // Loading states are eager in every environment.
     expect(client).toMatch(/import \* as (\w+) from "\/src\/plugins\/support-desk\/pages\/admin\/tickets\/loading\.ts";[\s\S]*"\/src\/pages\/admin\/tickets\/loading\.ts": \1,/);
-    // The router asks the host whether a plugin's routes answer, by route key.
     expect(client).toContain('const owners = {"/src/pages/admin/tickets/index.ts":"support-desk","/src/pages/admin/tickets/layout.ts":"support-desk","/src/pages/admin/tickets/loading.ts":"support-desk"};');
     expect(client).toContain('const sources = {};');
     expect(client).toContain('export default { pages, layouts, loadings, components, owners, sources, handlers }');
     const server = (plugin.load as Function).call({ environment: { name: 'ssr' } }, '\0virtual:cossack-pages') as string;
-    // The server keeps the real paths, which key the build manifest.
     expect(server).toContain('"/src/pages/admin/tickets/index.ts":"/src/plugins/support-desk/pages/admin/tickets/index.ts"');
     expect(server).not.toContain('() => import(');
   });
@@ -125,11 +121,9 @@ describe('plugin registry', () => {
     expect(client).not.toContain('server.ts');
     expect(client).not.toContain('plugin.json');
     expect(client).toMatch(/import \* as \w+ from "\/src\/plugins\/support-desk\/ui\.ts";/);
-    // Logos, covers and theme stylesheets and fonts are build assets in both environments.
     expect(client).toMatch(/import \w+ from "\/src\/plugins\/support-desk\/assets\/logo\.svg\?url";/);
     expect(client).not.toContain('notes.txt');
     expect(client).toContain('assets: assetsOf(plugin.name)');
-    // Theme templates are one module per file, in both environments.
     expect(client).toMatch(/import \* as \w+ from "\/src\/plugins\/support-desk\/templates\/entry\.ts";/);
     expect(client).not.toContain('entry.test.ts');
     expect(client).toContain('templates: templatesOf(plugin.name)');
@@ -152,7 +146,6 @@ describe('plugin registry', () => {
 });
 
 describe('plugin translations, configuration and middleware', () => {
-  /** Run a generated module: each import becomes the JSON content of the file it names. */
   function evaluate<T>(root: string, source: string): T {
     const load = (specifier: string) => ({ default: JSON.parse(readFileSync(join(root, specifier), 'utf8')) });
     const body = source
@@ -163,7 +156,6 @@ describe('plugin translations, configuration and middleware', () => {
     return new Function('__load', body)(load) as T;
   }
 
-  /** The generated catalog module of a project that holds these catalogs. */
   function langModule(environment: 'ssr' | 'client', files: Record<string, Record<string, string>>) {
     const root = project(Object.fromEntries(Object.entries(files).map(([file, messages]) => [file.slice(1), JSON.stringify(messages)])));
     const plugin = cossackLang();
@@ -183,10 +175,8 @@ describe('plugin translations, configuration and middleware', () => {
       '/src/plugins/lang-vi/translations/vi.json': { Hello: 'Xin chào', Bye: 'Tạm biệt' },
       '/src/plugins/lang-vi/translations/vi/support-desk.json': { title: 'Bàn hỗ trợ' },
     });
-    // Plugins' own catalogs join existing locales only; packs add theirs.
     expect(lang.supportedLocales).toEqual(['en', 'vi']);
     expect(await lang.loadCatalog('en')).toEqual({ Hello: 'Hello', Bye: 'Bye', 'support-desk::title': 'Support desk' });
-    // Application keys override packs, and packs override a plugin's own catalog.
     expect(await lang.loadCatalog('vi')).toEqual({ Hello: 'Xin chào', Bye: 'Tạm biệt (app)', 'support-desk::title': 'Bàn hỗ trợ', 'support-desk::open': 'Mở' });
     expect(await lang.loadCatalog('de')).toBeUndefined();
   });
@@ -229,11 +219,9 @@ describe('plugin translations, configuration and middleware', () => {
     const server = (plugin.load as Function).call({ environment: { name: 'ssr' } }, '\0virtual:cossack-middlewares') as string;
     expect(server).toMatch(/import \* as \w+ from "\/src\/plugins\/support-desk\/middlewares\.ts";/);
     expect(server.indexOf('"/src/bootstrap/middlewares.ts"')).toBeLessThan(server.indexOf('/src/plugins/support-desk/middlewares.ts'));
-    // Tagged with the plugin's name, so the router runs them only while the plugin is active.
     expect(server).toContain('cossackPlugin: plugin');
     const client = (plugin.load as Function).call({ environment: { name: 'client' } }, '\0virtual:cossack-middlewares') as string;
     expect(client).not.toContain('plugins');
-    // A project with no registry file has an empty list.
     const empty = cossackMiddlewares();
     (empty.configResolved as Function).call({}, { root: project({}) });
     expect((empty.load as Function).call({ environment: { name: 'ssr' } }, '\0virtual:cossack-middlewares')).toContain('const modules = {\n};');

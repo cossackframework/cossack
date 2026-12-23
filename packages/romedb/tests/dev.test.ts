@@ -57,7 +57,6 @@ live('startLocalRomeDB', () => {
             const again = await startLocalRomeDB({ url, root, binary, log: message => messages.push(message) });
             expect(again).toMatchObject({ started: false, token: service!.token });
         } finally { await service?.stop(); }
-        // The second start opens the existing file instead of creating one.
         const restarted = await startLocalRomeDB({ url, root, binary, log: message => messages.push(message) });
         try { expect(restarted?.token).toBe(service!.token); }
         finally { await restarted?.stop(); }
@@ -109,7 +108,6 @@ directories('startLocalSites', () => {
         const root = await mkdtemp(path.join(os.tmpdir(), 'cossack-romedb-sites-'));
         roots.push(root);
         const port = await freePort();
-        // It holds the port without answering HTTP, so nothing mistakes it for a service to reuse.
         const holder = createServer(socket => socket.destroy());
         await new Promise<void>(resolve => holder.listen(port, '127.0.0.1', resolve));
         const sites = await startLocalSites({ port, root, binary, log: () => {} });

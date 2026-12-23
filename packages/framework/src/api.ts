@@ -1,4 +1,3 @@
-/** Declared native HTTP contracts. This entry uses only portable Web APIs. */
 import type { Context } from 'hono';
 import { createServerFailureContext, logServerFailure } from './server-logging.js';
 import { discardRequestBody, readBoundedBody } from './request-body.js';
@@ -14,25 +13,23 @@ type ArrayKeys<S extends ApiSchemas> = 'query' extends keyof S ? {
 }[keyof RawInputOf<NonNullable<S['query']>>] & string : never;
 export interface ApiContext<I> { input: I; c: Context; signal: AbortSignal; }
 declare const CONTRACT: unique symbol;
-/** A native Hono handler, with type-only parsed/raw/wire contracts. */
 export type ApiHandler<I, R, O> = ((c: Context) => Promise<Response>) & {
     readonly [CONTRACT]: { input: I; raw: R; output: O };
 };
 export type ApiInput<H> = H extends ApiHandler<infer I, any, any> ? I : unknown;
 export type ApiRawInput<H> = H extends ApiHandler<any, infer R, any> ? R : unknown;
 export type ApiOutput<H> = H extends ApiHandler<any, any, infer O> ? O : unknown;
-/** The router gives a default function precedence over named HTTP handlers. */
 export type ApiMethods<M> = M extends { default: infer Default } ? Default extends (...args: any[]) => any ? { '*': Default } : {}
     : Pick<M, Extract<keyof M, 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'>>;
 
 interface Common<S extends ApiSchemas> {
     input?: S & { [K in Exclude<keyof S, keyof ApiSchemas>]: never };
-    /** Repeated scalar query keys reject. Listed array keys stay arrays even with one value. */
+    /** Keys that stay arrays with one value. Other repeated keys are an error. */
     queryArrays?: readonly ArrayKeys<S>[];
     authorize?: (context: ApiContext<Parsed<S>>) => boolean | Promise<boolean>;
-    /** Time to produce headers/JSON, including parsing and authorization. Default: 10 seconds. */
+    /** Default 10 seconds, including parsing and authorization. */
     timeoutMs?: number;
-    /** Actual streamed JSON request bytes. Default: 1 MiB; maximum: 16 MiB. */
+    /** Default 1 MiB, maximum 16 MiB. */
     maxBodyBytes?: number;
 }
 export function defineApi<const S extends ApiSchemas = {}, O extends InputSchema<any, any> = never>(
@@ -99,7 +96,6 @@ export function defineApi(definition: Common<ApiSchemas> & { output?: InputSchem
             check();
             return c.newResponse(serialized, { headers: { 'Content-Type': 'application/json; charset=UTF-8' } });
         } catch (error) {
-            // An output schema failure is a server bug, never a public input error.
             const denial = stage !== 'output' && getAuthorizationFailure(error);
             const failure = signal.aborted ? signal.reason
                 : error instanceof ApiFailure ? error
@@ -168,8 +164,7 @@ function cancelBody(value: unknown) {
 function preserveResponse(c: Context, response: Response) {
     const headers = new Headers(response.headers);
     const cookies = [...new Set([...c.res.headers.getSetCookie(), ...headers.getSetCookie()])];
-    // Hono merges context cookies again when a middleware chain finalizes.
-    // Keep one combined list on that context rather than appending it twice.
+    // Hono merges the cookies of the context again, so set the list once.
     if (cookies.length) {
         c.res.headers.delete('Set-Cookie');
         for (const cookie of cookies) c.res.headers.append('Set-Cookie', cookie);
@@ -177,7 +172,6 @@ function preserveResponse(c: Context, response: Response) {
     }
     return c.newResponse(response.body, new Response(null, { status: response.status, headers }));
 }
-/** Observe abandoned callbacks and cancel a late native body without waiting for ignored application I/O. */
 function owned<T>(run: () => T | PromiseLike<T>, signal: AbortSignal): Promise<T> {
     if (signal.aborted) return Promise.reject(signal.reason);
     return new Promise((resolve, reject) => {

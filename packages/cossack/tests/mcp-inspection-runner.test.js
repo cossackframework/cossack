@@ -12,8 +12,6 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true })));
 });
 
-// A stand-in for inspection-worker.js that reports which worker served the
-// call and how many calls that worker has served.
 const echoWorker = `
 import { parentPort, threadId, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
@@ -100,9 +98,6 @@ it('does not reuse a worker after a thrown inspection, a crash or a timeout', as
   const canceled = runner.run({ hang: true }, controller.signal);
   setTimeout(() => controller.abort(), 20);
   await expect(canceled).rejects.toMatchObject({ code: 'COSSACK_MCP_CANCELED' });
-  // The cancellation lands while a worker holds the call, which retires that worker (a new
-  // one answers), or before any worker took it, which leaves the idle worker to answer its
-  // second call. Which one depends on the machine; a worker that hung never answers again.
   const afterCancel = await runner.run({});
   expect(afterCancel.ok).toBe(true);
   expect(afterCancel.calls).toBe(afterCancel.threadId === afterTimeout.threadId ? 2 : 1);

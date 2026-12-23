@@ -21,8 +21,6 @@ async function command(root, file, args, environment) {
   }
 }
 
-/** Fresh installed full-stack acceptance. Every native D1 schema statement
- * comes from the generated public migration plan, never a fixture DDL list. */
 export async function verifyGeneratedMigrationPlans(installedProject, { cloudflareTools = installedProject } = {}) {
   const gate = await fs.realpath(installedProject);
   const modules = path.join(gate, 'node_modules');
@@ -42,8 +40,6 @@ export async function verifyGeneratedMigrationPlans(installedProject, { cloudfla
   try {
     await command(temporary, cli, ['create', 'application', '--adapter=cloudflare', '--preset=full-stack', '--oauth=github', '--package-manager=pnpm', '--yes'], environment);
     await fs.mkdir(path.join(root, 'node_modules'), { recursive: true });
-    // Borrow installed packages only. Missing platform tools may come from a
-    // second installed gate; framework packages always come from the first.
     for (const entry of await fs.readdir(modules)) {
       if (entry.startsWith('.')) continue;
       if (entry.startsWith('@')) {
@@ -60,8 +56,6 @@ export async function verifyGeneratedMigrationPlans(installedProject, { cloudfla
       await fs.mkdir(path.dirname(target), { recursive: true });
       await fs.symlink(source, target, 'junction');
     }
-    // Full-stack declares reflect-metadata directly; a minimal documentation
-    // gate can have it installed only beneath Database's dependency graph.
     const reflection = path.join(root, 'node_modules/reflect-metadata');
     if (!await fs.stat(reflection).catch(() => null)) {
       const databaseRoot = await fs.realpath(path.join(modules, '@cossackframework/database'));
@@ -102,9 +96,6 @@ export async function verifyGeneratedMigrationPlans(installedProject, { cloudfla
       'Planning must not create application or bookkeeping tables (D1 platform tables are independent)');
     console.log('Installed read-only migration plan passed: nine complete migrations, no authored schema/history tables.');
 
-    // The generated full-stack static render uses its ORM middleware. Apply
-    // generated authoritative operations to its isolated local build database.
-    // Native runtime below uses a different, explicitly empty D1 database.
     await json(['migration', 'up', '--local']);
     await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
     await fs.writeFile(path.join(root, 'src/pages/api/migration-acceptance.ts'), `import type { Context } from 'hono';

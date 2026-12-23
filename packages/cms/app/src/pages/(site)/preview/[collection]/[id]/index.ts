@@ -7,17 +7,11 @@ import { entryTemplate, withContentFields, siteContent, siteTheme, themeContext,
 import { contentMenus, siteInfo, type SiteInfo } from '#app/cms/site';
 import type { MenuItemView } from '@cossackframework/cms';
 
-/**
- * An entry as the site will show it, whatever its status. Its editors see their newest
- * autosave; anyone with a preview link (`?token=`) sees the saved entry. Never indexed or cached.
- */
 @Page({ transport: 'http' })
 export default class PreviewPage extends Cossack {
     @State() entry: EntryView | null = null;
-    /** The theme's menus, for Navigation blocks in the entry's content. */
     @State() menus: Record<string, readonly MenuItemView[]> = {};
     @State() site: SiteInfo | null = null;
-    /** A form's preview: the Form block alone, on the site's page layout. */
     @State() form: RenderedBlock | null = null;
     @State() title = '';
     @State() status = '';
@@ -56,7 +50,6 @@ export default class PreviewPage extends Cossack {
                 if (saved && await repository.canUpdate(saved, { principal })) {
                     record = stored = saved;
                     this.editUrl = `/dashboard/content/${collection.name}/${id}`;
-                    // Unsaved changes from the editor show in place of the saved ones.
                     const autosave = await cms.latestAutosave(resourceId, id, principal);
                     if (autosave && autosave.at > saved.updatedAt && autosave.data && typeof autosave.data === 'object') {
                         const input = await entryInput(cms, collection.name, autosave.data as Record<string, unknown>).catch(() => null);
@@ -70,7 +63,6 @@ export default class PreviewPage extends Cossack {
             }
             this.status = String(record.status ?? '');
             if (collection.name === 'forms') {
-                // A form has no page of its own: its preview is the Form block on an empty page.
                 this.title = typeof record.title === 'string' ? record.title : '';
                 const saved = await cms.forms.load(stored);
                 this.form = await formPreviewBlock(cms, saved, record, { query: {}, principal, url: this.c.req.path });
@@ -78,7 +70,6 @@ export default class PreviewPage extends Cossack {
                 this.data = await themeData(cms, this.theme, 'layout', site, principal);
                 return;
             }
-            // The preview is for the entry's editor or the holder of its preview link: nothing is locked for them.
             this.entry = (await entryViews(cms, collection, [record], { full: true, editable: new Set([record.id]), forms: { query: {}, principal, url: this.c.req.path } }))[0]!;
             this.menus = await contentMenus(cms, this.theme, this.entry.content, { locale: this.entry.locale });
             this.site = await siteInfo(cms, this.entry.locale, { url: this.c.req.url, page: { kind: 'entry', collection, record, locale: this.entry.locale } });
@@ -89,7 +80,6 @@ export default class PreviewPage extends Cossack {
         }
     }
 
-    /** The strip above the preview: its status, and the way back. */
     private banner() {
         return html`<div role="status" class="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-foreground">
             <span><strong>${__('Preview')}</strong> · ${this.status === 'published' ? __('Published') : __('Not published')}${this.autosaved ? html` · ${__('with unsaved changes')}` : null}</span>

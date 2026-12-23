@@ -5,17 +5,13 @@ import { registerStyleFinalizer } from './style-runtime';
 export { CSSResult } from './css-result';
 export type { CSSResultGroup } from './css-result';
 
-// Register through the used factory rather than a module side effect. Merely
-// re-exporting css from the public barrel must not retain the CSS parser.
+// Register on first use, so that bundlers can drop unused CSS code.
 const createCSSResult = (text: string): CSSResult => {
   registerStyleFinalizer(finalizeStyles);
   return createResult(text);
 };
 
-/**
- * Construct component CSS. Interpolations are intentionally restricted to
- * numbers and other CSSResult values; use unsafeCSS() for reviewed raw text.
- */
+/** Takes numbers and other `css` values. Use `unsafeCSS()` for other text. */
 export const css = (strings: TemplateStringsArray, ...values: unknown[]): CSSResult => {
   let text = strings[0];
   for (let i = 0; i < values.length; i++) {
@@ -35,5 +31,5 @@ export const css = (strings: TemplateStringsArray, ...values: unknown[]): CSSRes
   return createCSSResult(text);
 };
 
-/** Mark a reviewed raw value as trusted CSS for interpolation into css``. */
+/** Adds text to `css` unchanged. Do not pass user input. */
 export const unsafeCSS = (value: unknown): CSSResult => createCSSResult(String(value));

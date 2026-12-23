@@ -1,42 +1,10 @@
 import type { OAuthProviderDefinition, OAuthUser, TokenSet } from './types';
 
-/**
- * Helper for declaring a custom OAuth 2.0 provider. Pure type passthrough —
- * documents intent and gives a single import surface for community providers.
- *
- * @example
- * ```ts
- * const discord = defineOAuthProvider({
- *   id: 'discord',
- *   authorizeUrl: 'https://discord.com/oauth2/authorize',
- *   tokenUrl: 'https://discord.com/api/oauth2/token',
- *   userInfoUrl: 'https://discord.com/api/users/@me',
- *   scopes: ['identify', 'email'],
- *   normalizeUser: (raw) => ({
- *     id: String(raw.id),
- *     nickname: raw.username as string,
- *     email: raw.email as string | null,
- *     avatar: raw.avatar
- *       ? `https://cdn.discordapp.com/avatars/${raw.id}/${raw.avatar}.png`
- *       : undefined,
- *     raw,
- *   }),
- * });
- * ```
- */
 export function defineOAuthProvider(definition: OAuthProviderDefinition): OAuthProviderDefinition {
     return definition;
 }
 
-/**
- * Decode the payload of a JWT (id_token) without verifying its signature.
- *
- * Signature verification is intentionally skipped: by the time we decode an
- * `id_token`, it was obtained directly from the provider's token endpoint over
- * TLS, so we trust its provenance. (OIDC spec recommends verifying, but for
- * a non-OIDC-library convenience layer this is an acceptable trade-off and is
- * the same approach Laravel Socialite takes.) Returns `{}` on any parse error.
- */
+/** Does not verify the signature. Use it only for tokens that come directly from the provider. */
 export function decodeJwtPayload(jwt: string): Record<string, unknown> {
     try {
         const parts = jwt.split('.');
@@ -51,11 +19,6 @@ export function decodeJwtPayload(jwt: string): Record<string, unknown> {
     }
 }
 
-/**
- * Build a normalizer that maps fields from a raw provider payload by key,
- * falling back to sensible defaults. Useful for first-party providers whose
- * response shape is stable.
- */
 export interface FieldMap {
     id?: string;
     nickname?: string;

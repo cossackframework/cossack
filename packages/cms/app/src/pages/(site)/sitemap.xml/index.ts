@@ -6,7 +6,6 @@ import { sitemapFiles, staticPages, xmlEscape } from '#app/cms/sitemaps';
 import { trackCrawler } from '#app/cms/traffic';
 import { cacheHeaders } from '#app/cms/cache';
 
-/** The sitemap index: one sitemap per 1,000 entries of each collection on the site, and one per taxonomy. */
 @Page({ transport: 'http' })
 export default class SitemapIndex extends Cossack {
     async get() {

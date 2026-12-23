@@ -11,7 +11,6 @@ test.describe('Tailwind Demo Page', () => {
     const h1 = page.locator('h1');
     await expect(h1).toHaveText('Tailwind CSS Demo');
 
-    // Verify Tailwind classes are present in the DOM
     const card = page.locator('.bg-blue-50');
     expect(await card.count()).toBe(1);
     expect(await card.getAttribute('class')).toContain('rounded-lg');
@@ -19,27 +18,20 @@ test.describe('Tailwind Demo Page', () => {
 
   test('should apply Tailwind utility styles', async ({ page }) => {
     const h1 = page.locator('h1');
-    // Wait for Tailwind's CSS to apply before reading computed styles — in dev
-    // mode the stylesheet loads async, so a one-shot getComputedStyle can race
-    // and return defaults before text-3xl / font-bold are evaluated.
+    // The stylesheet loads asynchronously in development.
     await expect(async () => {
       const fontSize = await h1.evaluate((el) => getComputedStyle(el).fontSize);
-      // text-3xl → 1.875rem (30px)
       expect(parseFloat(fontSize)).toBeGreaterThanOrEqual(28);
     }).toPass({ timeout: 5000 });
 
     await expect(async () => {
       const fontWeight = await h1.evaluate((el) => getComputedStyle(el).fontWeight);
-      // font-bold → 700
       expect(fontWeight).toBe('700');
     }).toPass({ timeout: 5000 });
   });
 
   test('should have responsive grid layout', async ({ page }) => {
     const grid = page.locator('.grid');
-    // Wait for Tailwind's CSS to apply before reading computed style — in dev
-    // mode the stylesheet loads async, so a one-shot getComputedStyle can race
-    // and return '' before the .grid utility is evaluated.
     await expect(async () => {
       const display = await grid.evaluate((el) => getComputedStyle(el).display);
       expect(display).toBe('grid');
@@ -68,19 +60,15 @@ test.describe('Tailwind Demo Page', () => {
 
 
   test('should preserve styles after client-side navigation', async ({ page }) => {
-    // Verify initial page has Tailwind content
     const h1 = page.locator('h1');
     await expect(h1).toHaveText('Tailwind CSS Demo');
 
-    // Navigate away using a link in the Layout sidebar
     await page.click('a[href="/"]');
     await waitForHydration(page);
 
-    // Navigate back to tailwind-demo
     await page.goto('/tailwind-demo');
     await waitForHydration(page);
 
-    // Verify Tailwind classes are still present after navigation
     const h1After = page.locator('h1');
     await expect(h1After).toHaveText('Tailwind CSS Demo');
 

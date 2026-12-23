@@ -40,8 +40,6 @@ process.on('message',async()=>{await server.close();process.exit(0);});
     await expect.poll(() => spawnFailed || child.exitCode !== null || /COMPILER_BROWSER_ORIGIN=/.test(output), { timeout: 45000 }).toBe(true);
     let refusedMalformedStartup = false;
     if (child.exitCode !== null || spawnFailed) {
-      // A malformed server may correctly refuse startup before exposing any HTTP endpoint.
-      // Generic process death, module resolution failure, and missing native tools do not pass.
       expect(spawnFailed).toBe(false);
       expect(child.exitCode).not.toBe(0);
       expect(output.replace(/\u001b\[[0-9;]*m/g, '')).toContain('compiler-browser.ts');
@@ -62,9 +60,6 @@ process.on('message',async()=>{await server.close();process.exit(0);});
     page.on('console', message => diagnostics.push(message.text()));
     page.on('pageerror', error => diagnostics.push(error.message));
     const assertPublic = async () => {
-      // Native HMR may replace the document while the privacy snapshot is read.
-      // Retry only that transient navigation error; privacy assertions stay
-      // outside the retry loop and can never be retried into a passing state.
       const deadline = Date.now() + 5000;
       let snapshot;
       while (!snapshot) {
@@ -107,7 +102,6 @@ process.on('message',async()=>{await server.close();process.exit(0);});
     diagnostics.length = 0;
     phase = 'malformed-hmr';
     await fs.writeFile(filename, malformed);
-    // A real invalidated browser module produces an HMR error, reload, or update frame.
     await expect.poll(() => frames.some(frame => /"type":"(?:error|full-reload|update)"/.test(frame)), { timeout: 20000 }).toBe(true);
     phase = 'malformed-http';
     let fault;
@@ -124,8 +118,6 @@ process.on('message',async()=>{await server.close();process.exit(0);});
     expect(child.exitCode).toBeNull();
     return { startup: refusedMalformedStartup ? 'refused-with-private-parse-diagnostic' : 'redacted', hmr: 'redacted', recovered: true };
   } finally {
-    // Private, best-effort receipts must never replace an assertion failure or
-    // prevent ownership cleanup. Keep raw browser channels out of CLI output.
     try {
       const diagnosticDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-compiler-browser-private-'));
       await fs.chmod(diagnosticDirectory, 0o700);

@@ -6,7 +6,6 @@ const admin: Principal = { kind: 'user', id: 'admin-1', roles: ['admin'], permis
 const noop = () => null as never;
 const templates = { layout: { default: noop }, entry: { default: noop }, archive: { default: noop } };
 
-/** A portfolio theme: reads posts through a granted read, and misbehaves on purpose for the other keys. */
 const folioLoaders: ThemeLoaders = {
     layout: context => ({ title: (context as LayoutLoaderContext).site.title }),
     'entry-posts': async ({ entry, cms, principal }: EntryLoaderContext) => {
@@ -24,7 +23,6 @@ const plainLoaders: ThemeLoaders = {
     entry: async ({ cms, principal }) => ({ posts: (await cms.resource('cms/posts').list({}, { principal })).records }),
 };
 
-/** A theme that ships the collection it is designed for, and reads it in a loader. */
 const portfolioLoaders: ThemeLoaders = {
     'entry-projects': async ({ entry, cms, principal }: EntryLoaderContext) => {
         const list = await cms.resource('cms/projects').list({ where: { status: 'published' }, limit: 10 }, { principal });
@@ -39,21 +37,17 @@ const plugins: PluginRegistrationLike[] = [
         manifest: { schemaVersion: 1, name: 'folio', version: '1.0.0', theme: { label: 'Folio', locations: { primary: 'Primary menu' }, areas: { footer: 'Footer widgets', header: { label: 'Header', blocks: [{ _id: 'hi', type: 'core/paragraph', data: { text: 'Hi from Folio' } }] } },
             options: { accent: { kind: 'enum', values: ['blue', 'red'], default: 'blue', label: 'Accent' } },
             presets: { colors: [{ slug: 'base', name: 'Base', value: '#ffffff' }, { slug: 'brand', name: 'Brand', value: '#2563eb' }] } }, permissions: { resources: { 'cms/posts': ['read'] } },
-            // A field group for menu items, stored when the theme is active even though the plugin itself is never granted.
             fieldGroups: [{ id: 'folio-menu', title: 'Menu item details', targets: [{ kind: 'menus' }], blocks: [{ _id: 'badge', type: 'field/text', data: { name: 'badge', label: 'Badge', max: 20 } }] }] },
     },
-    // Only a theme: active without a grant, so its loaders run, but it may read nothing.
     { name: 'plain', version: '1.0.0', templates: { ...templates, 'entry-wide': { default: noop }, 'entry-posts': { default: noop } }, module: { loaders: plainLoaders },
         manifest: { schemaVersion: 1, name: 'plain', version: '1.0.0', theme: { label: 'Plain' } } },
     { name: 'portfolio', version: '1.0.0', templates, module: { loaders: portfolioLoaders },
         manifest: { schemaVersion: 1, name: 'portfolio', version: '1.0.0', theme: { label: 'Portfolio' }, collections: [projects] } },
-    // A child theme: its own entry template and loader over folio's layout and loaders.
     { name: 'folio-dark', version: '1.0.0', templates: { entry: { default: noop }, 'entry-dark': { default: noop } }, module: { loaders: { 'entry-posts': () => ({ child: true }) } },
         manifest: { schemaVersion: 1, name: 'folio-dark', version: '1.0.0', theme: { label: 'Folio Dark', extends: 'folio', locations: { footer: 'Footer menu' }, areas: { sidebar: 'Sidebar' },
             options: { tone: { kind: 'enum', values: ['dark', 'darker'], default: 'dark', label: 'Tone' } }, presets: { colors: [{ slug: 'brand', name: 'Brand', value: '#60a5fa' }] } } } },
     { name: 'orphan', version: '1.0.0', templates, manifest: { schemaVersion: 1, name: 'orphan', version: '1.0.0', theme: { label: 'Orphan', extends: 'missing' } } },
     { name: 'grandchild', version: '1.0.0', manifest: { schemaVersion: 1, name: 'grandchild', version: '1.0.0', theme: { label: 'Grandchild', extends: 'folio-dark' } } },
-    // A collection name that is taken makes the plugin invalid, and nothing of it is hosted.
     { name: 'clash', version: '1.0.0', manifest: { schemaVersion: 1, name: 'clash', version: '1.0.0', collections: [{ ...projects, label: 'Clash' }, { ...projects, name: 'posts' }] } },
 ];
 
@@ -89,7 +83,6 @@ describe.skipIf(!live)('themes: loaders', () => {
         const [first] = (await cms.resource('cms/posts').list({ where: { title: 'First' } }, { principal: admin })).records;
         const entry = { id: first!.id, collection: 'posts', locale: 'en' } as never;
         expect(await cms.themeData('folio', ['entry-wide', 'entry-posts', 'entry'], { entry }, { principal: ANONYMOUS })).toEqual({ related: ['Second'] });
-        // No loader among the candidates.
         expect(await cms.themeData('folio', ['not-found'], { entry }, { principal: ANONYMOUS })).toEqual({});
         expect(await cms.themeData(null, ['entry'], { entry }, { principal: ANONYMOUS })).toEqual({});
     });
@@ -122,13 +115,11 @@ describe.skipIf(!live)('themes: loaders', () => {
         await cms.grantPlugin('portfolio', admin);
         expect(cms.collection('projects')).toMatchObject({ plugin: 'portfolio', builtin: true, path: 'projects', label: 'Projects' });
         expect(cms.collections().map(collection => collection.name)).toContain('projects');
-        // Editors work with it like posts: cms/* covers it.
         const editor: Principal = { kind: 'user', id: 'editor-1', roles: ['editor'], permissions: ['cms:dashboard', 'cms/*'] };
         const rocket = await cms.resource('cms/projects').create({ title: 'Rocket', client: 'ACME', status: 'published' }, { principal: editor });
         await cms.resource('cms/projects').create({ title: 'Skates', client: 'Road Runner', status: 'published' }, { principal: editor });
         expect((await cms.entryUrls(cms.collection('projects'), [rocket])).get(rocket.id)).toBe('/projects/rocket');
         expect(await cms.archiveUrl(cms.collection('projects'))).toBe('/projects');
-        // The theme reads its own collection without a grant of its own.
         expect(await cms.themeData('portfolio', ['entry-projects', 'entry'], { entry: { id: rocket.id } } as never, { principal: ANONYMOUS })).toEqual({ related: [{ title: 'Skates', client: 'Road Runner' }] });
         await cms.revokePlugin('portfolio', admin);
         expect(cms.collections().map(collection => collection.name)).not.toContain('projects');
@@ -144,7 +135,6 @@ describe.skipIf(!live)('themes: loaders', () => {
 
     it('lets an editor choose one of the active theme\'s templates for an entry', async () => {
         await cms.activateTheme('plain', admin);
-        // Templates named after a collection apply to it already, so they are not offered.
         expect(await cms.entryTemplates()).toEqual(['entry-wide']);
         expect(cms.resourceById('cms/pages').fields.template).toMatchObject({ kind: 'string', nullable: true });
         expect(cms.resourceById('cms/patterns').fields.template).toBeUndefined();
@@ -153,7 +143,6 @@ describe.skipIf(!live)('themes: loaders', () => {
         expect(page.template).toBe('entry-wide');
         await expect(pages.create({ title: 'Other', template: 'entry-nope' }, { principal: admin })).rejects.toMatchObject({ code: 'CMS_VALIDATION', fields: { template: 'is not a template of the active theme.' } });
         await expect(pages.create({ title: 'Other', template: 'Wide' }, { principal: admin })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        // After a theme switch the stored name stays, so other edits still save; choosing it again does not.
         await cms.activateTheme('folio', admin);
         expect(await cms.entryTemplates()).toEqual([]);
         const edited = await pages.update(page.id, { title: 'About us' }, { principal: admin, expectedRevision: page.rev });
@@ -167,15 +156,12 @@ describe.skipIf(!live)('themes: loaders', () => {
         const child = themes.get('folio-dark')!;
         expect(child).toMatchObject({ parent: 'folio', problems: [], locations: [{ name: 'primary', label: 'Primary menu' }, { name: 'footer', label: 'Footer menu' }],
             areas: [{ name: 'footer', label: 'Footer widgets', defaults: [] }, { name: 'header', label: 'Header', defaults: [{ _id: 'hi', type: 'core/paragraph' }] }, { name: 'sidebar', label: 'Sidebar', defaults: [] }] });
-        // Its option values are its own, with its parent's options and its own.
         expect(child.options).toMatchObject({ id: 'folio-dark', fields: { accent: { kind: 'enum' }, tone: { kind: 'enum' } } });
-        // Its presets layer over its parent's by slug.
         expect(child.presets.colors).toEqual([{ slug: 'brand', name: 'Brand', value: '#60a5fa' }, { slug: 'base', name: 'Base', value: '#ffffff' }]);
         expect(themes.get('plain')!.presets).toEqual({});
         expect(themes.get('orphan')!.problems).toEqual(['It extends missing, which is not an installed theme.']);
         expect(themes.get('grandchild')!.problems).toEqual(['Its parent theme folio-dark extends another theme; themes extend one level.']);
         expect(cms.themeLoaders('folio-dark').sort()).toEqual(['archive', 'entry', 'entry-posts', 'home', 'layout', 'search']);
-        // The child's loader wins for its key; the parent's runs for the others, with the parent's grant.
         expect(await cms.themeData('folio-dark', ['entry-posts', 'entry'], { entry: {} } as never, { principal: ANONYMOUS })).toEqual({ child: true });
         expect(await cms.themeData('folio-dark', ['layout'], { site: { title: 'Site' } } as never, { principal: ANONYMOUS })).toEqual({ title: 'Site' });
         await cms.activateTheme('folio-dark', admin);
@@ -184,17 +170,14 @@ describe.skipIf(!live)('themes: loaders', () => {
     });
 
     it('stores the field groups the active theme ships, without a grant', async () => {
-        // Folio was active by default when the host first loaded, so its group is stored; the plugin itself was never granted.
         expect(cms.fieldGroupsFor({ kind: 'menus' }).map(group => group.id)).toEqual(['folio-menu']);
         expect((await cms.fieldGroups.all()).find(group => group.id === 'folio-menu')).toMatchObject({ plugin: 'folio', title: 'Menu item details' });
-        // As an application starts: the host loads before setup, the site is set up, and the group is stored as the site loads next.
         const fresh = await service.fresh();
         try {
             const other = createCMS({ db: fresh.db, modules: [contentModule], plugins });
             await other.ready();
             expect(other.fieldGroupsFor({ kind: 'menus' })).toEqual([]);
             expect((await other.migrate()).failed).toBeUndefined();
-            // The setup page's call after migrating.
             await other.ready({ force: true });
             expect(other.fieldGroupsFor({ kind: 'menus' }).map(group => group.id)).toEqual(['folio-menu']);
         } finally { await fresh.stop(); }
@@ -203,7 +186,6 @@ describe.skipIf(!live)('themes: loaders', () => {
     it('saves widget areas with a revision check', async () => {
         const areas = await cms.areaLocations();
         expect(areas.filter(area => area.active).map(area => area.name)).toEqual(['footer', 'header', 'sidebar']);
-        // The theme's defaults come with the area; the store itself holds nothing until the site saves.
         expect(areas.find(area => area.name === 'header')).toMatchObject({ defaults: [{ _id: 'hi' }], theme: 'folio-dark', active: true });
         const known = areas.map(area => area.name);
         const editor: Principal = { kind: 'user', id: 'editor-1', roles: ['editor'], permissions: ['cms:dashboard', 'cms/*'] };
@@ -215,7 +197,6 @@ describe.skipIf(!live)('themes: loaders', () => {
         await expect(cms.areas.save('sidebar', [], { principal: admin, expectedRevision: 0, known })).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
         expect((await cms.areas.save('sidebar', blocks.slice(1), { principal: admin, expectedRevision: 1, known })).revision).toBe(2);
         await expect(cms.areas.save('nowhere', [], { principal: admin, expectedRevision: 0, known })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        // Resetting forgets the site's blocks: the defaults show again, with revision 0.
         expect((await cms.areas.save('header', blocks, { principal: admin, expectedRevision: 0, known })).revision).toBe(1);
         await expect(cms.areas.reset('header', { principal: editor, known })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         await cms.areas.reset('header', { principal: admin, known });
@@ -253,13 +234,11 @@ describe.skipIf(!live)('themes: loaders', () => {
             .rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         const saved = await cms.areas.save('sidebar', blocks.slice(0, 1), { principal: admin, expectedRevision: 2, known });
         expect(saved.blocks).toEqual([{ _id: 'p', type: 'core/paragraph', data: { text: 'Styled' }, style: { background: 'brand', align: 'center' }, layout: { anchor: 'intro', className: 'hero' } }]);
-        // A design block supports color and spacing; an unsupported property is dropped, not refused (the unit tests cover the drop).
         const divider = await cms.areas.save('sidebar', [{ _id: 'd', type: 'core/divider', data: {}, style: { ...blocks[1]!.style, fontSize: 'large' } }], { principal: admin, expectedRevision: 3, known });
         expect(divider.blocks[0]).toEqual({ _id: 'd', type: 'core/divider', data: { orientation: 'horizontal', thickness: 'thin', width: 'full' }, style: { background: 'brand', padding: 'large' } });
         const settings = await cms.settings.update('appearance', { presets: { 'folio-dark': { colors: { brand: '#0a0' }, custom: [{ slug: 'mine', name: 'Mine', value: '#123' }] } }, customCss: '.hero { color: red }' }, { principal: admin });
         expect(settings['appearance.presets']).toEqual({ 'folio-dark': { colors: { brand: '#0a0' }, custom: [{ slug: 'mine', name: 'Mine', value: '#123' }] } });
         expect(settings['appearance.customCss']).toBe('.hero { color: red }');
-        // Every write path checks the CSS, not only the Customize screen.
         await expect(cms.settings.update('appearance', { customCss: '@import url(//evil.example/x.css);' }, { principal: admin })).rejects.toMatchObject({ code: 'CMS_VALIDATION', fields: { customCss: 'Additional CSS cannot use @import.' } });
         await expect(cms.settings.update('appearance', { presets: { 'folio-dark': { colors: { brand: 'url(x)' } } } }, { principal: admin })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
     });

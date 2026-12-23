@@ -15,7 +15,6 @@ vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, 
 class CatchAll extends Cossack { render() { return html`<main>site page</main>`; } }
 @Page()
 class Events extends Cossack { render() { return html`<main>plugin events</main>`; } }
-// An app layout's guard over the plugin's page: it must not run for a page that steps aside.
 @Page({ middlewares: [async (c: any, next: any) => { guarded.count++; if (c.req.header('x-deny')) return c.text('denied', 403); await next(); }] })
 class Area extends Cossack { render() { return html`<section>${this.children}</section>`; } }
 const feed = vi.fn((c: any) => c.text('plugin feed'));
@@ -41,7 +40,6 @@ describe('inactive plugin routes', () => {
     const hook = await app.request('/events/feed', { headers: { accept: 'text/html' } });
     expect(await hook.text()).toContain('site page');
     expect(feed).not.toHaveBeenCalled();
-    // Active, the plugin's routes answer as before.
     on = true;
     expect(await (await app.request('/events', { headers: { accept: 'text/html' } })).text()).toContain('plugin events');
     expect(await (await app.request('/events/feed')).text()).toBe('plugin feed');

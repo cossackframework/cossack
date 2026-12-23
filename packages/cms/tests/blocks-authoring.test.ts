@@ -27,7 +27,6 @@ describe('what a theme or plugin adds to the block library', () => {
         expect(blockProblems({ ...block, variations: [{ name: 'a', label: 'A', data: { size: 'big' } }] })).toEqual(['block acme/card: variation a: data names size, which is not a field of the block.']);
         expect(blockProblems({ ...block, variations: [{ name: 'a', label: 'A', icon: 'Nope', data: {} }] })).toEqual(['block acme/card: variation a: icons are Solar icon names.']);
         expect(blockProblems({ ...block, variations: [{ name: 'a', label: '', data: {} }] })).toEqual(['block acme/card: variation a: needs a label of at most 80 characters.']);
-        // Every core block, variations included, is valid; the group's are the hero and the row.
         for (const declaration of CORE_BLOCKS) expect(blockProblems(declaration), declaration.name).toEqual([]);
         expect(CORE_BLOCKS.find(declaration => declaration.name === 'core/group')!.variations!.map(variation => variation.name)).toEqual(['hero', 'row']);
     });

@@ -224,7 +224,6 @@ describe('generic session middleware', () => {
     const forwarded = { 'x-forwarded-proto': 'https' };
     expect(await setCookieFor({}, 'https://app.example/')).toMatch(/; Secure/);
     expect(await setCookieFor({}, 'http://app.example/')).not.toMatch(/; Secure/);
-    // The header is caller-controlled unless a trusted proxy sets it.
     expect(await setCookieFor({}, 'http://app.example/', forwarded)).not.toMatch(/; Secure/);
     expect(await setCookieFor({ trustProxy: true }, 'http://app.example/', forwarded)).toMatch(/; Secure/);
     expect(await setCookieFor({ trustProxy: true }, 'http://app.example/', { 'x-forwarded-proto': 'https, http' })).toMatch(/; Secure/);
@@ -260,10 +259,8 @@ describe('generic session middleware', () => {
     app.post('/set', async (context) => { await session().set('cart', 1); return context.text('ok'); });
     app.post('/unset', async (context) => { await session().unset('cart'); return context.text('ok'); });
     const anonymous = cookieValue(await app.request('/set', { method: 'POST' }), 'cossack_sid')!;
-    // unset() changes the row but neither its expiry nor the cookie.
     const unset = await app.request('/unset', { method: 'POST', headers: { cookie: `cossack_sid=${anonymous}` } });
     expect(unset.headers.getSetCookie()).toEqual([]);
-    // An auth-managed ID slides its stored row, but its cookie belongs to the auth provider.
     const before = store.rows.get(authId)!.expiresAt;
     const written = await app.request('/set', { method: 'POST', headers: { 'x-auth-session': authId } });
     expect(written.headers.getSetCookie()).toEqual([]);

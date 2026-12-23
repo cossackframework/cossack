@@ -24,7 +24,6 @@ describe('lifecycle phase', () => {
             override onMount() { seen.push(`mount:${this.getPhase()}`); }
             render() { return html`<p>${this.count}</p>`; }
         }
-        // Cossack.willUpdate() enters Updating, then calls the renderer's willUpdate.
         vi.spyOn(CossackElement.prototype, 'willUpdate').mockImplementation(function (this: CossackElement) {
             if (this instanceof Page) seen.push(`update:${this.getPhase()}`);
         });
@@ -33,7 +32,6 @@ describe('lifecycle phase', () => {
         expect(page.getPhase()).toBe(LifecyclePhase.Creating);
 
         await page.bootstrap({ container, initialState: emptyState });
-        // onMount runs inside bootstrap(); the page then rests in Mounted.
         expect(page.getPhase()).toBe(LifecyclePhase.Mounted);
         await settle();
         expect(container.textContent).toBe('0');
@@ -68,7 +66,6 @@ describe('lifecycle phase', () => {
         expect(container.textContent).toBe('b');
         expect(child.getPhase()).toBe(LifecyclePhase.Mounted);
 
-        // Removing the child destroys it.
         render(html`<div></div>`, container);
         expect(child.getPhase()).toBe(LifecyclePhase.Destroyed);
     });
@@ -79,7 +76,6 @@ describe('lifecycle phase', () => {
             render() { return html``; }
         }
         const broken = new Broken();
-        // The server bootstrap requires a request context.
         await expect(broken.bootstrap({})).rejects.toThrow(/Context must be provided/);
         expect(broken.getPhase()).toBe(LifecyclePhase.Creating);
     });

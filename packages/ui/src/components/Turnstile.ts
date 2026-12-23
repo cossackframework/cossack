@@ -20,7 +20,7 @@ export type TurnstileProps = {
     onTokenChange?: (token: string) => void;
     onExpired?: () => void;
     onError?: (error: TurnstileError) => void;
-    /** Test/custom loader only: client callbacks never replace server verification. */
+    /** For tests. The server must still check the token. */
     loadClient?: TurnstileLoader;
 };
 
@@ -56,7 +56,6 @@ export class Turnstile extends Cossack {
     private clearToken() {
         this.token = '';
         this.props.onTokenChange?.('');
-        // Clear transport synchronously, before the next reactive render.
         const input = this.host?.parentElement?.querySelector('input');
         if (input) input.value = '';
     }
@@ -66,10 +65,9 @@ export class Turnstile extends Cossack {
         this.abort = undefined;
         const widget = this.widget;
         this.widget = undefined;
-        if (widget !== undefined) { try { this.client?.remove(widget); } catch { /* Disposal must still invalidate callbacks. */ } }
+        if (widget !== undefined) { try { this.client?.remove(widget); } catch { } }
         this.client = undefined;
     }
-    /** Recreate the widget, invalidating callbacks from the previous challenge. */
     @Client()
     async reset(): Promise<void> {
         const generation = ++this.generation;
@@ -85,8 +83,6 @@ export class Turnstile extends Cossack {
             if (!active()) return;
             this.clearToken(); this.status = 'error'; void this.requestUpdate(); this.props.onError?.(error);
         };
-        // Renderer refs run before newly cloned template nodes are adopted.
-        // Resolve the document only after that synchronous insertion completes.
         await Promise.resolve();
         if (!active()) return;
         let client: TurnstileClient;

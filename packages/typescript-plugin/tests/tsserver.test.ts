@@ -5,8 +5,6 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-// Runs the JavaScript tsserver an editor such as VS Code runs, with the plugin
-// listed in the fixture project's tsconfig.json and found in its node_modules.
 const packages = path.resolve(import.meta.dirname, '../..');
 const tsserver = path.join(path.dirname(createRequire(import.meta.url).resolve('typescript-api/package.json')), 'lib/tsserver.js');
 
@@ -42,7 +40,6 @@ const request = (command: string, args: object) => new Promise<any>((resolve, re
   server.stdin.write(`${JSON.stringify({ seq: id, type: 'request', command, arguments: args })}\n`);
 });
 
-/** 1-based line and offset of a marker in the view. */
 const at = (marker: string, delta = 0) => {
   const index = VIEW.indexOf(marker) + delta;
   const before = VIEW.slice(0, index).split('\n');
@@ -63,7 +60,6 @@ beforeAll(async () => {
   file = path.join(root, 'src/view.ts');
   await fs.writeFile(file, VIEW);
 
-  // VS Code passes typescript.tsserver.pluginPaths as probe locations.
   server = spawn(process.execPath, [tsserver, '--disableAutomaticTypingAcquisition', '--pluginProbeLocations', root], { stdio: 'pipe' });
   let buffer = '';
   server.stdout.setEncoding('utf8');

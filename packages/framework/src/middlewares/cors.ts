@@ -10,12 +10,7 @@ export interface CorsConfig {
   exposeHeaders: string[];
   credentials: boolean;
   maxAge: number;
-  /**
-   * Paths outside `/api` the built-in CORS also covers, such as `/webhooks` or
-   * `/feed.xml`: an entry covers that exact path and everything below it.
-   * `/api` and `/api/*` are always covered. Pages and framework transports are
-   * not meant to be listed; an entry without a leading slash never matches.
-   */
+  /** More paths for CORS, such as `/webhooks`, with everything below them. `/api` is always included. */
   paths?: string[];
 }
 
@@ -30,7 +25,6 @@ export const defaultCorsConfig: CorsConfig = {
   paths: [],
 };
 
-/** Whether the built-in CORS applies to a request path: `/api`, or a configured path and its descendants. */
 export function isCorsPath(path: string, extra: readonly string[] = []): boolean {
   if (path === '/api' || path.startsWith('/api/')) return true;
   return extra.some((entry) => {
@@ -92,10 +86,8 @@ function resolvedConfig(value: Partial<CorsConfig> | undefined): CorsConfig {
   return { ...defaultCorsConfig, ...value };
 }
 
-/** Built-in CORS for convention-based API routes (`/api` and `/api/*`) and configured `paths`. */
 export function createCorsMiddleware(
   getConfig: () => Partial<CorsConfig> | undefined = () =>
-    // Optional middleware config need not exist in the application's typed registry.
     (config as (key: string) => unknown)('cors') as Partial<CorsConfig> | undefined,
 ): MiddlewareHandler {
   return async (c, next) => {
@@ -106,10 +98,7 @@ export function createCorsMiddleware(
       throw new Error('[Cossack] Invalid CORS configuration: credentials cannot be enabled with the global "*" origin. Configure explicit origins instead.');
     }
 
-    // Hono's CORS middleware terminates every OPTIONS request with 204. Only
-    // an OPTIONS request carrying both required preflight headers is actually
-    // a CORS preflight; ordinary OPTIONS requests must reach the application's
-    // middleware and explicit route handler.
+    // Hono answers every OPTIONS request with 204, so pass on those that are not a preflight.
     if (
       c.req.method === 'OPTIONS' &&
       (!c.req.header('origin') || !c.req.header('access-control-request-method'))

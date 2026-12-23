@@ -16,14 +16,6 @@ function freePort() {
   });
 }
 
-// requests.md C8 (ACME, 2026-11-19): adding src/plugins/<name>/middlewares.ts while `pnpm dev`
-// ran answered every request with 500 ("Cannot read properties of undefined (reading 'modules')")
-// until the server restarted. The served CMS had an import cycle through the pages registry, and
-// the new file changed the order the development server evaluated it in: the dashboard registry
-// read `authOptions.modules` before auth-options.ts had run (tests/served-import-cycles.test.ts in
-// the CMS package keeps that code free of cycles). Here: a set-up site with the plugin granted,
-// whose new middleware runs at once and shares a module with its server code.
-// Needs a RomeDB executable, like the other live CMS suites; CI without one skips it.
 it.skipIf(!liveRomeDBTests())('keeps answering, and runs the new middleware, when a granted plugin gains middlewares.ts while the Workers development server runs', async () => {
   const root = await project('cloudflare', ['cms']);
   const devVars = await fs.readFile(path.join(root, '.dev.vars'), 'utf8');
@@ -53,7 +45,6 @@ it.skipIf(!liveRomeDBTests())('keeps answering, and runs the new middleware, whe
     const web = browserless(origin, {}, () => output);
     const setup = await web.post('/auth/setup', { code: 'setup', siteTitle: 'Probe', name: 'Ada', email: 'ada@example.com', password: 'long password' });
     expect(setup.headers.get('location'), output).toBe('/dashboard');
-    // Unrestricted access is confirmed on the plugin's own row.
     await web.post('/dashboard/plugins', { _row: 'grant:probe', 'accept-unrestricted': 'probe' });
     await fs.writeFile(path.join(plugin, 'middlewares.ts'), "import type { MiddlewareHandler } from 'hono';\nimport { scope } from './server/scope';\n" +
       "const probe: MiddlewareHandler = async (c, next) => { await scope.run({ signal: c.req.raw.signal }, next); c.header('x-probe', 'ran'); };\nexport default [probe];\n");

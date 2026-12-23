@@ -7,7 +7,6 @@ import {
 const block = (id: string, type = 'core/paragraph', data: Record<string, unknown> = { text: id }, children?: Block[]): Block => ({ _id: id, type, data, ...(children ? { children } : {}) });
 const ids = (blocks: readonly Block[]): unknown => blocks.map(entry => entry.children ? { [entry._id]: ids(entry.children) } : entry._id);
 
-/** Apply ops one by one, as the room does; every op must apply. */
 function apply(blocks: readonly Block[], ops: readonly TreeOp[]): Block[] {
     let current: readonly Block[] = blocks;
     for (const op of ops) {
@@ -58,14 +57,12 @@ describe('pending keys', () => {
         expect(pending.accepts(scalarKey('title'))).toBe(false);
         pending.settled(scalarKey('title'));
         expect(pending.accepts(scalarKey('title'))).toBe(true);
-        // An extra settle is harmless.
         pending.settled(scalarKey('title'));
         expect(pending.size).toBe(0);
         expect(patchKey('content', 'b1', 'data.text')).toBe('block:content:b1:data.text');
     });
 
     it('converges two editors typing in one field through the room', () => {
-        // The room applies in arrival order; an editor ignores what arrived before its own last change.
         const room: string[] = [];
         const alice = new PendingKeys();
         let aliceValue = 'A1';
@@ -120,11 +117,9 @@ describe('tree ops', () => {
         ];
         const ops = treeOps('content', before, after);
         expect(ops.filter(op => op.kind === 'remove').map(op => (op as { id: string }).id).sort()).toEqual(['b', 'cols']);
-        // The new group carries its own new children; `y` (kept) gets a move into it.
         const insert = ops.find(op => op.kind === 'insert') as Extract<TreeOp, { kind: 'insert' }>;
         expect(ids([insert.block])).toEqual([{ new: ['n1', 'n2'] }]);
         expect(ops).toContainEqual({ kind: 'move', field: 'content', id: 'y', parent: 'new', after: 'n1' });
-        // c2 climbs to the top level, keeps z, and takes x from c1 before cols goes.
         expect(ops).toContainEqual({ kind: 'move', field: 'content', id: 'c2', parent: null, after: 'new' });
         expect(ops).toContainEqual({ kind: 'move', field: 'content', id: 'x', parent: 'c2', after: 'z' });
         expect(ids(apply(before, ops))).toEqual(ids(after));
@@ -159,7 +154,6 @@ describe('tree ops', () => {
         expect(applyTreeOp(before, { kind: 'insert', field: 'content', block: { _id: 'bad id!', type: 'core/paragraph', data: {} }, parent: null, after: null })).toBeNull();
         expect(applyTreeOp(before, { kind: 'patch', field: 'content', id: 'a', path: 'constructor', value: 1 })).toBeNull();
         expect(applyTreeOp(before, { kind: 'patch', field: 'content', id: 'a', path: 'style', value: 'loud' })).toBeNull();
-        // An anchor that went away puts the block last in its parent.
         const moved = applyTreeOp(before, { kind: 'move', field: 'content', id: 'a', parent: 'c1', after: 'gone' })!;
         expect(ids(moved)).toEqual([{ cols: [{ c1: ['x', 'a'] }, { c2: ['y', 'z'] }] }, 'b']);
     });
@@ -186,7 +180,6 @@ describe('step log', () => {
         expect(log.since(1)).toEqual({ version: 2, steps: ['s2'], clientIDs: [7] });
         expect(log.since(2)).toEqual({ version: 2, steps: [], clientIDs: [] });
         log.push(['s3', 's4'], 'bob');
-        // Only the last three steps are kept: version 0 is too far back.
         expect(log.since(0)).toBeNull();
         expect(log.since(1)).toEqual({ version: 4, steps: ['s2', 's3', 's4'], clientIDs: [7, 'bob', 'bob'] });
         expect(log.since(5)).toBeNull();

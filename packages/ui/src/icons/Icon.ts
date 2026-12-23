@@ -3,7 +3,6 @@ import { Cossack, Component } from '@cossackframework/core';
 import type { IconStyle, IconEntry } from '@cossackframework/solar-icons/types';
 import type { SvgAttributes } from '../native-attributes';
 
-/** Normalize an artwork style or supported alias. Unknown styles reject. */
 export function normalizeStyle(style: string): IconStyle {
     if (typeof style !== 'string') throw new Error('Icon style must be a string.');
     switch (style.trim().toLowerCase()) {
@@ -17,11 +16,7 @@ export function normalizeStyle(style: string): IconStyle {
     }
 }
 
-/**
- * An icon drawn from a sprite: `href` is the sprite's URL with the symbol's fragment, such as
- * `/api/cms/icons/line?v=1a2b#home-2`. Assignable to `IconEntry`, so maps and props that hold
- * inline artwork hold these too; `variant` does not apply (a style is another sprite).
- */
+/** An icon in an SVG sprite. `href` is the sprite's URL with `#name`. */
 export interface SpriteIconEntry extends IconEntry {
     readonly href: string;
 }
@@ -31,17 +26,14 @@ export function isSpriteEntry(entry: Readonly<IconEntry>): entry is SpriteIconEn
 }
 
 export type IconProps = Omit<SvgAttributes, 'width' | 'height' | 'viewBox' | 'role' | 'aria-label' | 'aria-labelledby' | 'aria-hidden' | 'tabindex' | 'focusable'> & {
-    /** Trusted SVG artwork imported from Solar or authored locally. This is not sanitized. */
+    /** This SVG is not sanitized, so use only artwork you trust. */
     entry: Readonly<IconEntry>;
-    /** Artwork style. Native style remains CSS. Defaults to line. */
     variant?: IconStyle;
-    /** Positive finite width and height in pixels. Defaults to 24. */
     size?: number;
-    /** Informative alternative text. Omit or use an empty string for decoration. */
+    /** Omit it for a decorative icon. */
     label?: string;
 };
 
-/** Native SVG bindings for attributes/events; only the explicitly trusted artwork is raw. */
 @Component()
 export class Icon extends Cossack {
     declare props: IconProps;

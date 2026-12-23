@@ -12,7 +12,6 @@ const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(import.meta.url);
 
 it("imports tooling without loader IPC and still loads TypeScript configuration on demand", async () => {
-  // Keep the fixture below the package so external dependencies resolve normally.
   const scratch = await mkdtemp(join(packageRoot, ".tooling-import-"));
   try {
     const bundle = join(scratch, "tooling.mjs");
@@ -50,7 +49,6 @@ for (const name of ['loadORMConfig', 'inspectDatabase', 'createORMFromConfig', '
 }
 `]);
     expect(inspection.stderr).toBe("");
-    // Loader IPC errors can be swallowed. Check the receipt, not only exit code.
     await assert.rejects(readFile(attempts), { code: "ENOENT" });
 
     const config = join(scratch, "orm.config.ts");

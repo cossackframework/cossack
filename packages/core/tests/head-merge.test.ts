@@ -24,12 +24,10 @@ describe('mergeHead category accumulation', () => {
     const result = mergeHead(ctx, value);
     const linkHrefs = result.filter((t) => t.tag === 'link').map((t) => t.attributes!.href);
 
-    // Child canonical is preserved AND parent stylesheet is appended.
     expect(linkHrefs).toEqual(['/a', '/fonts.css']);
   });
 
   it('accumulates meta + scripts through a multi-level merge (page -> app)', () => {
-    // Page level
     const pageCtx = emptyCtx();
     const pageValue: HeadValue = {
       title: 'Page',
@@ -37,7 +35,6 @@ describe('mergeHead category accumulation', () => {
     };
     const afterPage = mergeHead(pageCtx, pageValue);
 
-    // App level receives the page's accumulated tags as context.
     const appCtx = buildHeadContext(afterPage);
     const appValue: HeadValue = {
       title: 'App - Page',
@@ -48,10 +45,10 @@ describe('mergeHead category accumulation', () => {
     const descriptions = final.filter((t) => t.tag === 'meta' && t.attributes?.name === 'description');
     const themeColors = final.filter((t) => t.tag === 'meta' && t.attributes?.name === 'theme-color');
 
-    expect(descriptions).toHaveLength(1); // page description survives
-    expect(themeColors).toHaveLength(1); // app meta appended
+    expect(descriptions).toHaveLength(1);
+    expect(themeColors).toHaveLength(1);
     const title = final.find((t) => t.tag === 'title');
-    expect(title?.children).toBe('App - Page'); // title still overrides
+    expect(title?.children).toBe('App - Page');
   });
 
   it('keeps child title when parent does not override it', () => {
@@ -61,19 +58,10 @@ describe('mergeHead category accumulation', () => {
   });
 });
 
-/**
- * Regression for the router's head-merge pipeline. The router merges inside-out:
- * page -> innermost layout -> ... -> outermost layout -> global App, feeding each
- * level the accumulated tags as context. This pins that order so a refactor
- * cannot silently invert precedence (page-specific tags must survive; arrays
- * accumulate child-first; a level that omits a field keeps the child's value).
- */
 describe('router head-merge pipeline order', () => {
-  // Replicates router.ts: page.head -> merge -> layouts[length-1..0] -> app.
   function pipeline(
     pageHead: HeadValue,
-    layoutHeads: HeadValue[], // ordered outermost-first to match a directory stack;
-                              // the router walks innermost-first, so we reverse here.
+    layoutHeads: HeadValue[],
     appHead: HeadValue,
   ) {
     const empty = buildHeadContext([]);
@@ -102,15 +90,11 @@ describe('router head-merge pipeline order', () => {
       { links: [{ tag: 'link', attributes: { rel: 'preconnect', href: 'https://cdn' } }] },
     );
     const hrefs = tags.filter((t) => t.tag === 'link').map((t) => t.attributes!.href);
-    // Page canonical kept AND layout/app links appended.
     expect(hrefs).toEqual(['/post/1', '/layout.css', 'https://cdn']);
   });
 
   it('lets the App compose/brand the title from accumulated context', () => {
-    // Simulate an App that reads the incoming title and adds a brand suffix.
     const appHead: HeadValue = {};
-    // The App pattern: title = ctx.title ? ctx.title + ' | Site' : 'Site'.
-    // We model it by computing against the page title directly here.
     const tags = pipeline(
       { title: 'Hello' },
       [],

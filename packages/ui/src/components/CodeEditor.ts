@@ -3,34 +3,24 @@ import { Client, ClientState, Component, Cossack } from "@cossackframework/core"
 import type { CodeEditorHandle } from "../internal/code-editor.client";
 
 export type CodeEditorProps = {
-    /** The element ID of the editor's surface. */
     id: string;
     value: string;
-    /** `json`, `javascript`, `typescript`, `html`, `css`, `markdown`, `sql`, or any name CodeMirror's language data knows (`postgresql`, `sqlite`, `python`…); empty for plain text. */
+    /** `json`, `html`, `sql` or another name CodeMirror knows. Empty for plain text. */
     language?: string;
-    /** Spoken name of the editor, for assistive technology. */
     label?: string;
     placeholder?: string;
     readOnly?: boolean;
-    /** Show the value as a unified diff against this text, read-only. */
+    /** Shows a read-only diff against this text. */
     original?: string;
-    /** JSON only: a JSON Schema the document is linted against, with completion and hover help from it. */
+    /** A JSON Schema for checks, completion and hover help. JSON only. */
     schema?: object;
-    /** Classes of the frame; the default gives a bordered box with a minimum height. */
     class?: string;
     onChange?(value: string): void;
-    /** Ctrl+Enter (Cmd+Enter on a Mac) in the editor, such as running a query; without it the key inserts a line. */
+    /** Runs on Ctrl+Enter or Cmd+Enter. */
     onSubmit?(value: string): void;
 };
 
-/**
- * Cossack UI CodeEditor — a CodeMirror 6 editor with syntax highlighting, loaded in the
- * browser on first use. The server renders the text in a plain box, so the page is complete
- * before the editor arrives and without JavaScript. A server build leaves CodeMirror out: the
- * framework drops the `import()` of a `.client` module there.
- *
- *   <${CodeEditor} id="body" language="json" .value=${text} .onChange=${value => (this.text = value)} />
- */
+/** A CodeMirror 6 editor. The browser loads it on first use, and until then a plain box shows the text. */
 @Component()
 export class CodeEditor extends Cossack {
     declare props: CodeEditorProps;
@@ -40,7 +30,6 @@ export class CodeEditor extends Cossack {
     private surface?: HTMLElement;
     private language = "";
 
-    /** A value, language, compared text, read-only or schema set from outside reaches the editor; its own edits come back unchanged and are left alone. */
     @Client()
     updated(changed: Map<string | number | symbol, unknown>) {
         super.updated(changed);
@@ -51,7 +40,6 @@ export class CodeEditor extends Cossack {
         this.handle.configure(this.mountOptions());
     }
 
-    /** The options read at mount that may change later; a diff is always read-only. */
     @Client()
     private mountOptions() {
         return { readOnly: this.props.readOnly === true || this.props.original !== undefined, original: this.props.original ?? null, schema: this.props.schema ?? null };
@@ -90,7 +78,6 @@ export class CodeEditor extends Cossack {
 
     render(): TemplateResult {
         const frame = this.props.class ?? "min-h-[8rem] rounded-md border border-input bg-background shadow-xs focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]";
-        // Until the editor mounts, the text sits in a box of the same shape; the editor replaces it.
         return html`<div class=${`cs-code-editor ${frame} overflow-hidden text-sm`} data-language=${this.props.language ?? ""}>
             ${this.failed ? html`<p role="alert" class="px-3 py-2 text-xs text-destructive">The code editor could not load. Reload the page to try again.</p>` : null}
             <div id=${this.props.id} class="cs-code-editor__surface" ref=${(element: Element) => this.connect(element)}>

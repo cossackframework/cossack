@@ -7,11 +7,6 @@ import { registerTenant, tenantOrigin, tenantRegistrationOpen, tenantsAvailable,
 
 const FIELD = 'h-9 rounded-md border border-input bg-background px-3 text-sm';
 
-/**
- * Your tenants, on the main host: the ones your account is a member of, and a form to make one
- * of your own while the network's registration is on (Tenants → Registration). You are the
- * new tenant's administrator.
- */
 @Page({ transport: 'http' })
 export default class RegisterTenantPage extends Cossack {
     @State() mine: { name: string; address: string | null }[] = [];

@@ -26,15 +26,12 @@ describe.skipIf(!live)('starter content', () => {
         expect(pages.records.map(record => [record.title, record.slug, record.status])).toEqual([['Contact', 'contact', 'published']]);
         expect(forms.map(form => [form.ref.title, form.ref.slug, form.published, form.ref.inputs.map(input => input.name)])).toEqual([['Contact Form', 'contact-form', true, ['name', 'email', 'message']]]);
         expect(terms.map(term => term.slug)).toEqual(['uncategorized']);
-        // The post is in the category, which is also the default for posts saved without one.
         expect(posts.records[0]!.categories).toEqual([terms[0]!.id]);
         expect(await cms.settings.get('writing.defaultCategory')).toBe(terms[0]!.id);
-        // The page places the form, and the form is on the site.
         const content = pages.records[0]!.content as { type: string; data: { form?: string } }[];
         expect(content.map(block => block.type)).toEqual(['core/richtext', 'core/form']);
         expect(content[1]!.data.form).toBe('contact-form');
         expect((await cms.forms.get('contact-form'))?.published).toBe(true);
-        // A site with content is left alone.
         expect(await seedStarterContent(cms, { principal: admin })).toEqual({ seeded: false });
         expect((await cms.resource('cms/posts').list({}, { principal: admin })).records).toHaveLength(1);
     });

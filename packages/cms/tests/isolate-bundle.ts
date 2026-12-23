@@ -5,7 +5,6 @@ const CMS = fileURLToPath(new URL('../src/index.ts', import.meta.url));
 const ISOLATE = fileURLToPath(new URL('../src/isolate.ts', import.meta.url));
 const FIXTURE = fileURLToPath(new URL('./fixtures/isolated-desk/', import.meta.url));
 
-/** Bundle one module as the framework would for a Worker: platform modules stay imports, the package resolves to its source. */
 export async function bundleModule(entry: string): Promise<string> {
     const build = await rolldown({
         input: 'entry',
@@ -24,7 +23,6 @@ export async function bundleModule(entry: string): Promise<string> {
     }
 }
 
-/** The isolated-desk fixture as its Worker's module: what the framework's `pluginIsolation` produces. */
 export function bundleFixturePlugin(): Promise<string> {
     return bundleModule(`import * as plugin from ${JSON.stringify(`${FIXTURE}server.ts`)};
 import manifest from ${JSON.stringify(`${FIXTURE}plugin.json`)};

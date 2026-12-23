@@ -1,4 +1,3 @@
-/** Node-only shared storage for Vite, CLI and MCP. Never imports application code. */
 import fs from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
@@ -57,7 +56,6 @@ function parseRecord(json: string): DevelopmentTraceRecord {
         !Number.isSafeInteger(r.receivedAt) || r.receivedAt < 0) throw invalid();
     return { ...r, snapshot: parseDevelopmentTrace(JSON.stringify(r.snapshot)) };
 }
-/** Caller serializes writes. One server owns one writer, with a bounded pending request policy. */
 export async function writeDevelopmentTrace(root: string, serverId: string, json: string): Promise<DevelopmentTraceRecord> {
     if (!DEVELOPMENT_TRACE_SESSION.test(serverId)) throw invalid();
     const snapshot = parseDevelopmentTrace(json), canonicalRoot = await fs.realpath(root);

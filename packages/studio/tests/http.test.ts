@@ -89,7 +89,6 @@ describe('Studio static assets', () => {
     temporaryDirectories.push(parent);
     const root = path.join(parent, 'client');
     await mkdir(path.join(root, 'assets'), { recursive: true });
-    // The file a traversal out of the asset root would reach.
     await writeFile(path.join(parent, 'package.json'), '{"secret":true}');
     const target = responseSink();
     const served = await serveStudioAsset({

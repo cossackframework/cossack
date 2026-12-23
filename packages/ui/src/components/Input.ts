@@ -3,9 +3,7 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type InputProps = InputAttributes & {
-    /** Visual style. "error" applies destructive borders/ring. */
     variant?: "default" | "error";
-    /** Control size. Defaults to "default" (h-9). */
     size?: "default" | "sm" | "lg";
 }
 
@@ -21,11 +19,6 @@ const SIZES: Record<NonNullable<InputProps["size"]>, string> = {
     lg: "h-10 rounded-md px-4 text-base",
 };
 
-/**
- * Cossack UI Input — token-driven text control.
- *
- * Use as a component tag: `<${Input} type="email" placeholder="you@ex.com" .value=${this.email} @input=${handler} />`.
- */
 @Component()
 export class Input extends Cossack {
     declare props: InputProps;

@@ -31,7 +31,6 @@ describe('section blocks', () => {
             { _id: 'space', type: 'core/spacer', data: { size: 'large' } },
         ];
         expect(validateBlocks(page, types).errors).toEqual({});
-        // An icon outside the site set, a stat that is not a number, an embed URL from elsewhere, a section outside its accordion.
         expect(validateBlocks([{ _id: 'c', type: 'core/card', data: { title: 'Fast', icon: 'rocket-ship-9000' } }], types).errors).toEqual({ 'c.icon': 'is not a known icon.' });
         expect(validateBlocks([{ _id: 's', type: 'core/stat', data: { value: '24/7' } }], types).errors).toEqual({ 's.value': 'has an invalid format.' });
         expect(validateBlocks([{ _id: 'm', type: 'core/map', data: { url: 'https://evil.example/maps/embed?pb=1' } }], types).errors).toEqual({ 'm.url': 'has an invalid format.' });
@@ -74,7 +73,6 @@ describe('section blocks', () => {
         expect(brandIcon('https://acme.example/feed')?.title).toBe('RSS');
         expect(brandIcon('mailto:hi@acme.test')).toBeNull();
         expect(brandIcon('not a url')).toBeNull();
-        // A path is what the renderer draws; every icon has one.
         expect(brandIcon('https://github.com/acme')?.path).toMatch(/^M[\d.]/);
     });
 

@@ -12,44 +12,27 @@ type Variables = Record<string, string | undefined>;
 type Bindings = Record<string, unknown>;
 
 export interface NodeApplicationOptions {
-    /** The runtime adapter the framework application was created with. */
     runtime: ReturnType<typeof createNodeAdapter>;
-    /** The framework application's `fetch`. */
     fetch(request: Request, env: never): Response | Promise<Response>;
-    /** `import.meta.url` of the entry module: the built entry is `dist/server/index.js`, beside `dist/client`. */
+    /** Pass `import.meta.url` of the entry module. */
     entry: string;
-    /** `import.meta.env?.DEV` of the entry module. The Vite plugin makes the bindings in development. */
+    /** Pass `import.meta.env?.DEV` of the entry module. */
     dev?: boolean;
-    /** More bindings, made from the environment variables. They replace the defaults of the same name. */
+    /** More bindings. They replace the defaults with the same name. */
     bindings?(variables: Variables): Bindings | Promise<Bindings>;
-    /** Runs once the production server listens, with the bindings. */
+    /** Runs when the production server starts. */
     started?(env: Bindings): void;
 }
 
 export interface NodeApplication {
-    /** The Hono application: hashed build output first, then the framework. */
     app: Hono;
-    /** The binding factory, which production and the Node Vite plugin share. */
     createEnv(variables?: Variables): Promise<Bindings>;
-    /** The production bindings; empty in development. */
     env: Bindings;
 }
 
-/**
- * The Node server of a Cossack application. A project's `src/index.ts` exports its result:
- *
- *   export const runtime = createNodeAdapter();
- *   const frameworkApp = createApp({ AppComponent: App, htmlTemplate: template, runtimeAdapter: runtime });
- *   export const { app, createEnv, env } = await nodeApplication({
- *     runtime, fetch: frameworkApp.fetch, entry: import.meta.url, dev: import.meta.env?.DEV,
- *   });
- *
- * It starts the server when the entry module is the program Node runs (`node dist/server/index.js`).
- */
+/** The Node server of an application. It starts when Node runs the entry module. */
 export async function nodeApplication(options: NodeApplicationOptions): Promise<NodeApplication> {
     const app = new Hono();
-    // Hashed build output skips the request pipeline, as Cloudflare serves the directory
-    // without the Worker. Missing files continue to the framework.
     app.use(`/${STATIC_ASSET_DIRECTORY}/*`, serveStatic({
         root: fileURLToPath(new URL(`../client/${STATIC_ASSET_DIRECTORY}`, options.entry)),
         prefix: `/${STATIC_ASSET_DIRECTORY}`,
@@ -58,9 +41,6 @@ export async function nodeApplication(options: NodeApplicationOptions): Promise<
             ? 'public, max-age=31536000, immutable'
             : 'public, max-age=0, must-revalidate',
     }));
-    // Everything else, including public/ files, runs global and page policies first; the
-    // framework serves those files from ASSETS. Delegation preserves the framework's custom
-    // 404 handler and request scope.
     app.all('*', c => options.fetch(c.req.raw, c.env as never));
 
     const createEnv = async (variables: Variables = process.env): Promise<Bindings> => {
@@ -84,7 +64,7 @@ export async function nodeApplication(options: NodeApplicationOptions): Promise<
     const env: Bindings = options.dev ? {} : await createEnv();
 
     if (process.argv[1] && options.entry === pathToFileURL(process.argv[1]).href) {
-        // Record the socket peer so rate limits never trust client-supplied IP headers.
+        // Rate limits use the address of the socket, because a client can send any IP header.
         const fetch = (request: Request, node?: { incoming?: { socket?: { remoteAddress?: string } } }) => {
             setClientAddress(request, node?.incoming?.socket?.remoteAddress);
             return app.fetch(request, env);

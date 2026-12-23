@@ -13,7 +13,6 @@ describe('variant shapes', () => {
         const shapes = new Set<number>();
         for (let height = 1; height <= 10_000; height++) shapes.add(snapAspect(800 / height));
         expect(shapes.size).toBeLessThanOrEqual(VARIANT_ASPECTS.length);
-        // 12 widths × (whole image + each shape) × 3 formats.
         expect(MAX_FILE_VARIANTS).toBe(12 * (1 + VARIANT_ASPECTS.length) * 3);
     });
 });

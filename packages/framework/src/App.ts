@@ -15,11 +15,9 @@ export class App extends Cossack {
 
     @On('navigate-complete')
     logNavigation(pathname: string) {
-        // App, active layouts, and the current page all receive this lifecycle
-        // event. Multiple handlers per component are supported.
         this.lastNavigatedPath = pathname;
 
-        // This is a part of e2e test so do NOT remove it.
+        // The e2e tests read this log line.
         console.log('[App] @On("navigate-complete")', pathname);
     }
 

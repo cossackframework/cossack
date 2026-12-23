@@ -1,44 +1,15 @@
-// src/cache.ts
-//
-// Server-side cache, inspired by Laravel's cache system. A pluggable store
-// interface with memory / KV / Durable Object drivers, driven by a Laravel-style
-// config file (`src/config/cache.ts`). The `cache` facade resolves the default
-// store per-request from the config system (`config('cache.default')`), while
-// built-in stores use binding identity and custom stores belong to their request.
-//
-// Lives in `@cossackframework/framework` (not core) because it needs direct
-// access to the config system, which is framework-owned. Bindings (KV/DO
-// namespaces) are resolved from the request env via `getRequestContext().env`
-// (the core injection point the framework wires once at startup).
-//
-// Public TTLs are integer milliseconds. KV retention converts to whole seconds;
-// a stored epoch timestamp independently enforces logical cache expiration.
-
 import { storageCapabilities, readStorageCapabilities, assertStorageRequirements, storageRequirements, type StorageCapabilities, type StorageRequirements } from '@cossackframework/core/storage-capabilities';
 import { getRequestContext } from '@cossackframework/core';
 import { config } from './config.js';
 import { cacheKey, cacheKeys, cacheExpiry, cacheJson, cacheJsonValue, cacheNamespace, cacheKvKey, prepareCacheEntries, CACHE_MAX_BATCH_BYTES,
     type CacheJson, type PreparedCacheEntry } from './cache-policy.js';
 
-/** Default maximum live entries in an in-memory store. */
 const DEFAULT_MAX_ENTRIES = 10_000;
 
-/** Default TTL (milliseconds) when none is given to facade `set`. */
-const DEFAULT_TTL_MS = 3_600_000; // 1 hour
+/** Milliseconds. */
+const DEFAULT_TTL_MS = 3_600_000;
 
-// ---------------------------------------------------------------------------
-// Store interface
-// ---------------------------------------------------------------------------
-
-/**
- * Pluggable cache storage backend. Implement this to back the cache with
- * anything — Cloudflare KV, a Durable Object, D1, Redis, etc. Register an
- * instance via {@link CacheManager.extend} or declare it in `config/cache.ts`.
- *
- * Values are stored as-is by the built-in stores (JSON-serialized for the
- * persistent backends). Implementations must treat `undefined` as "absent" —
- * `set(key, undefined)` is equivalent to `delete(key)`.
- */
+/** Implement this for your own cache backend. Treat `undefined` as a missing value. */
 export interface CacheStore {
     readonly capabilities?: StorageCapabilities;
     get<T = unknown>(key: string): Promise<T | undefined>;
@@ -51,76 +22,47 @@ export interface CacheStore {
     deleteMany(keys: string[]): Promise<void>;
 }
 
-/** A single write in a `setMany` batch. */
 export interface CacheEntry<T = unknown> {
     key: string;
     value: T;
     ttlMs?: number;
 }
 
-/**
- * Built-in stores accept a value the facade already serialized and size-checked,
- * so one write serializes the value once. Module-private: custom stores keep the
- * public `CacheStore` contract and receive a JSON snapshot instead.
- */
 const writeJson = Symbol('cossack.cache.writeJson');
 const writeManyJson = Symbol('cossack.cache.writeManyJson');
 interface JsonCacheWriter {
-    /** Inputs are validated by the caller: key, ttlMs and the serialized value. */
     [writeJson](key: string, json: CacheJson | undefined, ttlMs: number | undefined): Promise<void>;
-    /** Entries come from `prepareCacheEntries`. */
     [writeManyJson](entries: PreparedCacheEntry[]): Promise<void>;
 }
 
 const encoder = new TextEncoder();
-
-// ---------------------------------------------------------------------------
-// In-memory store (default)
-// ---------------------------------------------------------------------------
 
 interface MemoryEntry {
     readonly key: string;
     readonly raw: string;
     readonly expiresAt?: number;
     readonly bytes: number;
-    /** Neighbours in recency order, least recently used first. */
     older?: MemoryEntry;
     newer?: MemoryEntry;
-    /** Neighbours in the entry's {@link ExpiryIndex} bucket. */
     expiryBucket: number;
     expiryPrevious?: MemoryEntry;
     expiryNext?: MemoryEntry;
 }
 
-/** Deadlines are integers below 2^53, so a deadline and the floor differ in at most 53 bits. */
 const EXPIRY_BUCKETS = 54;
 
-/** One more than the highest bit in which `deadline` and `floor` differ; 0 when equal. */
 function expiryBucket(deadline: number, floor: number): number {
     if (deadline === floor) return 0;
     const high = Math.floor(deadline / 2 ** 32) ^ Math.floor(floor / 2 ** 32);
     return high ? 64 - Math.clz32(high) : 32 - Math.clz32((deadline ^ floor) >>> 0);
 }
 
-/**
- * Entries that have a deadline, kept in a radix heap. An entry sits in the bucket
- * named by the highest bit in which its deadline differs from `floor`. Every
- * deadline is at least `floor`, so a lower bucket holds earlier deadlines and
- * bucket 0 holds deadlines equal to `floor`. `floor` never passes the clock, so a
- * new deadline is never below it. Looking for expired entries only moves entries
- * into strictly lower buckets, at most 53 times in an entry's life. Writes at
- * capacity therefore cost amortised O(1) instead of a scan of every entry.
- */
 class ExpiryIndex {
     private buckets: (MemoryEntry | undefined)[] = new Array(EXPIRY_BUCKETS);
     private floor = 0;
     private size = 0;
 
-    /** Index an entry whose deadline is after `now`. */
     add(entry: MemoryEntry, now: number): void {
-        // An empty index follows the clock, so deadlines share their high bits
-        // with the floor. Otherwise only a clock that moved backwards produces a
-        // deadline below the floor.
         if (!this.size) this.floor = now;
         else if (entry.expiresAt! < this.floor) this.rebase(now);
         this.size++;
@@ -135,21 +77,16 @@ class ExpiryIndex {
         this.size--;
     }
 
-    /** An entry whose deadline is at or before `now`, or `undefined` when none is. */
     expired(now: number): MemoryEntry | undefined {
         for (;;) {
             let index = 0;
             while (index < EXPIRY_BUCKETS && !this.buckets[index]) index++;
             if (index === EXPIRY_BUCKETS || now < this.floor) return undefined;
             if (index === 0) return this.buckets[0];
-            // Deadlines in this bucket keep the floor's bits above `index - 1` and set
-            // that bit, so they lie in [low, low + 2^(index - 1)).
             const span = 2 ** (index - 1);
             const low = this.floor - this.floor % (2 * span) + span;
             if (now < low) return undefined;
             if (now >= low + span - 1) return this.buckets[index];
-            // Part of the bucket has expired. Raise the floor to `low`, which has
-            // passed and is at most every deadline, and split the bucket.
             this.floor = low;
             let entry = this.buckets[index];
             this.buckets[index] = undefined;
@@ -173,7 +110,6 @@ class ExpiryIndex {
         this.buckets[bucket] = entry;
     }
 
-    /** Lower the floor to `now`, or to an earlier deadline still indexed. O(n), after a clock change only. */
     private rebase(now: number): void {
         const entries: MemoryEntry[] = [];
         let floor = now;
@@ -186,22 +122,12 @@ class ExpiryIndex {
     }
 }
 
-/**
- * Simple in-process cache. At `maxEntries` (default 10 000) or `maxBytes`, every
- * expired entry is removed before the least recently used live entry is evicted.
- * Both steps use linked indexes rather than a scan, so a write costs amortised
- * O(1) at any capacity.
- *
- * Per-process — a single Node.js instance or one Workers isolate. Not shared
- * across instances or regions. For shared/global cache data, use a KV, Durable
- * Object, or database store.
- */
+/** Cache in the memory of one process or isolate. Other instances do not see it. */
 export class InMemoryCacheStore implements CacheStore {
     readonly capabilities = storageCapabilities('cache', 'memory');
     private readonly entries = new Map<string, MemoryEntry>();
     private readonly expiry = new ExpiryIndex();
     private readonly maxEntries: number;
-    /** Least and most recently used entries. */
     private oldest: MemoryEntry | undefined;
     private newest: MemoryEntry | undefined;
     private bytes = 0;
@@ -252,7 +178,6 @@ export class InMemoryCacheStore implements CacheStore {
         await this[writeManyJson](prepareCacheEntries(entries));
     }
     async [writeManyJson](prepared: PreparedCacheEntry[]): Promise<void> {
-        // Check every entry against maxBytes before the first write.
         const sizes = prepared.map(entry => this.entryBytes(entry));
         prepared.forEach((entry, index) => this.write(entry, sizes[index]));
     }
@@ -274,7 +199,6 @@ export class InMemoryCacheStore implements CacheStore {
         this.bytes -= entry.bytes;
     }
 
-    /** Mark an entry as the most recently used. */
     private touch(entry: MemoryEntry): void {
         if (entry === this.newest) return;
         if (entry.older) entry.older.newer = entry.newer; else this.oldest = entry.newer;
@@ -285,7 +209,6 @@ export class InMemoryCacheStore implements CacheStore {
         this.newest = entry;
     }
 
-    /** Key plus value UTF-8 bytes, reusing the length measured at serialization. */
     private entryBytes(entry: { key: string; raw?: string; bytes?: number }): number {
         if (entry.raw === undefined) return 0;
         const bytes = encoder.encode(entry.key).length + (entry.bytes ?? encoder.encode(entry.raw).length);
@@ -299,8 +222,6 @@ export class InMemoryCacheStore implements CacheStore {
         if (input.raw === undefined || (input.expiresAt !== undefined && now >= input.expiresAt)) return;
         const full = () => this.entries.size >= this.maxEntries || this.bytes + bytes > this.maxBytes;
         if (full()) {
-            // Expired entries go first, then the least recently used. Each entry
-            // leaves once, so the work is paid for by the write that added it.
             for (let expired = this.expiry.expired(now); expired; expired = this.expiry.expired(now)) this.remove(expired);
             while (this.oldest && full()) this.remove(this.oldest);
         }
@@ -317,20 +238,10 @@ function isExpired(expiresAt?: number): boolean {
     return expiresAt !== undefined && Date.now() >= expiresAt;
 }
 
-/** The text JSON.stringify({ version: 1, value, expiresAt }) produces, for serialized `value`. */
 function kvEnvelope(raw: string, expiresAt?: number): string {
     return `{"version":1,"value":${raw}${expiresAt === undefined ? '' : `,"expiresAt":${expiresAt}`}}`;
 }
 
-// ---------------------------------------------------------------------------
-// KV store (eventually consistent)
-// ---------------------------------------------------------------------------
-
-/**
- * Structural subset of Cloudflare's `KVNamespace` (the methods we use). Declared
- * locally so the store doesn't depend on generated types; a real `KVNamespace`
- * binding is structurally compatible and can be passed directly.
- */
 export interface CacheKvNamespace {
     get(key: string, options?: { type?: 'text' | 'json' | 'arrayBuffer' | 'stream' }): Promise<unknown>;
     put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
@@ -339,20 +250,10 @@ export interface CacheKvNamespace {
 }
 
 export interface KvCacheStoreOptions {
-    /** Framed KV namespace. Default `'cossack:cache:'`. */
     namespace?: string;
 }
 
-/**
- * Cache store backed by Cloudflare KV (or any KV-like namespace).
- *
- * Values are JSON envelopes with an expiration timestamp. Native retention
- * is rounded up to whole seconds (minimum 60); reads enforce logical expiry.
- *
- * > **Eventually consistent.** KV reads can be stale across locations,
- * > and there is no atomic read-modify-write. Fine for most cache use cases; if
- * > you need strict consistency, use a Durable Object store instead.
- */
+/** Cloudflare KV cache. Reads can be stale in other locations. */
 export class KvCacheStore implements CacheStore {
     readonly capabilities = storageCapabilities('cache', 'kv');
     private readonly namespace: string;
@@ -377,8 +278,7 @@ export class KvCacheStore implements CacheStore {
                 isExpired(entry.expiresAt)) return undefined;
             return entry.value as T;
         } catch { return undefined; }
-        // KV reads may be stale. Never delete based on an expired/corrupt read:
-        // a newer write could already exist at the owner. Native retention cleans up.
+        // This read can be stale, so a delete here can remove a newer value.
     }
 
     async set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void> {
@@ -405,8 +305,6 @@ export class KvCacheStore implements CacheStore {
     }
     async getMany<T = unknown>(keys: string[]): Promise<(T | undefined)[]> {
         cacheKeys(keys);
-        // Use the documented single-key API. Optional fake bulk methods are not
-        // part of Cloudflare's KV contract and must not change reply semantics.
         for (const key of keys) this.k(key);
         return Promise.all(keys.map(key => this.get<T>(key)));
     }
@@ -423,14 +321,6 @@ export class KvCacheStore implements CacheStore {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Durable Object store (strongly consistent)
-// ---------------------------------------------------------------------------
-
-/**
- * Structural subset of Cloudflare's `DurableObjectNamespace` (the methods we
- * use). Declared locally so the store doesn't depend on generated types.
- */
 export interface CacheDurableObjectNamespace {
     idFromName(name: string): unknown;
     get(
@@ -439,21 +329,7 @@ export interface CacheDurableObjectNamespace {
     ): { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> };
 }
 
-/**
- * Durable Object holding the cache. **One instance holds the entire cache** —
- * the store routes every key to the same DO (`idFromName('default')`). Uses DO
- * transactional storage (`state.storage`) so entries persist across eviction.
- *
- * @example wrangler.jsonc
- * ```jsonc
- * {
- *   "durable_objects": {
- *     "bindings": [{ "name": "CACHE_DO", "class_name": "CacheDurableObject" }]
- *   },
- *   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CacheDurableObject"] }]
- * }
- * ```
- */
+/** One instance holds the whole cache. */
 export class CacheDurableObject {
     constructor(public state: DurableObjectState, public env: unknown) {}
 
@@ -525,7 +401,6 @@ export class CacheDurableObject {
                 default: return new Response(null, { status: 405 });
             }
         } catch {
-            // Private wire errors never expose payloads, key values, or storage errors.
             return Response.json({ error: validated ? 'Cache storage operation failed.' : 'Cache request failed; check keys, JSON and ttlMs.' }, { status: validated ? 500 : 400 });
         }
     }
@@ -546,7 +421,6 @@ export class CacheDurableObject {
     }
 }
 
-/** Strongly consistent storage owned by one Durable Object, with request-owned stubs. */
 export class DurableObjectCacheStore implements CacheStore {
     readonly capabilities = storageCapabilities('cache', 'durable-object');
     constructor(private readonly ns: CacheDurableObjectNamespace) {
@@ -562,7 +436,6 @@ export class DurableObjectCacheStore implements CacheStore {
 
     private async request(path: string, init: RequestInit, operation: string, json: boolean, missing = false): Promise<unknown> {
         return cacheIo(async signal => {
-            // Construct a fresh I/O stub in the current request, never in the constructor.
             const pending = Promise.resolve(this.ns.get(this.ns.idFromName('default')).fetch(path, { ...init, signal }));
             void pending.then(response => { if (signal.aborted && response instanceof Response) discardCacheBody(response.body); }, () => {}).catch(() => {});
             const response = await cacheAbortable(pending, signal);
@@ -610,8 +483,6 @@ export class DurableObjectCacheStore implements CacheStore {
         await this[writeManyJson](prepareCacheEntries(entries));
     }
     async [writeManyJson](entries: PreparedCacheEntry[]): Promise<void> {
-        // Splice the serialized values into the batch: the same text that
-        // JSON.stringify([{ key, value, ttlMs }]) produces, sized without re-encoding them.
         let bytes = 2 + Math.max(0, entries.length - 1);
         const parts = entries.map(entry => {
             const key = JSON.stringify(entry.key);
@@ -631,7 +502,7 @@ export class DurableObjectCacheStore implements CacheStore {
 }
 
 function discardCacheBody(body: ReadableStream | null): void {
-    if (body) { try { void body.cancel().catch(() => {}); } catch { /* Detached cleanup. */ } }
+    if (body) { try { void body.cancel().catch(() => {}); } catch { } }
 }
 
 function cacheAbortable<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -672,44 +543,24 @@ async function readCacheJson(body: ReadableStream<Uint8Array> | null, signal: Ab
         text += decoder.decode();
         try { return JSON.parse(text); } catch { throw new Error('[Cossack] Invalid cache JSON reply.'); }
     } finally {
-        try { void reader.cancel().catch(() => {}); } catch { /* Detached cleanup. */ }
-        try { reader.releaseLock(); } catch { /* Pending producer read owns the lock. */ }
+        try { void reader.cancel().catch(() => {}); } catch { }
+        try { reader.releaseLock(); } catch { }
     }
 }
 
-// ---------------------------------------------------------------------------
-// Store spec (config-driven store declarations)
-// ---------------------------------------------------------------------------
-
-/**
- * A cache store declared in `config/cache.ts`. The `driver` names which built-in
- * store to build; `binding` names a Worker binding (resolved from the request
- * env) for KV/DO stores. Unknown options are passed through to the store.
- */
 export interface CacheStoreSpec {
-    /** Guarantees required before store operations. Unsupported or unknown traits reject. */
     requires?: StorageRequirements;
     driver: 'memory' | 'kv' | 'durable-object' | 'database' | (string & {});
-    /** Name of the Worker binding (KV/DO). Resolved from the request env. */
     binding?: string;
-    /** Framed KV namespace. Default `'cossack:cache:'`. */
     namespace?: string;
     [option: string]: unknown;
 }
 
-/** Shape of the `config/cache.ts` file (without the factory wrapper). */
 export interface CacheConfig {
-    /** Name of the default store (a key in `stores`). */
     default: string;
-    /** Named store declarations. */
     stores: Record<string, CacheStoreSpec>;
 }
 
-// ---------------------------------------------------------------------------
-// CacheManager — binding-owned built-ins and request-owned custom selections
-// ---------------------------------------------------------------------------
-
-/** Factory that builds a {@link CacheStore} from a spec + env bindings. */
 export type CacheStoreFactory = (spec: CacheStoreSpec, env: Record<string, any>) => CacheStore;
 
 type Selection = { factory: CacheStoreFactory; specKey: string; envFields: [string, unknown][]; store: CacheStore };
@@ -732,7 +583,6 @@ function validName(value: unknown): value is string {
     return typeof value === 'string' && /^[a-zA-Z0-9_.-]{1,128}$/.test(value);
 }
 
-/** Custom options are bounded JSON data, never credentials in diagnostic output. */
 function snapshotSpec(input: unknown): CacheStoreSpec {
     let nodes = 0;
     const visit = (value: unknown, depth: number): unknown => {
@@ -767,14 +617,12 @@ function validateStore(store: CacheStore): CacheStore {
     return store;
 }
 
-/** Register a custom factory. Custom selections belong to the current request. */
+/** Registers a cache driver. The factory runs for each request. */
 export function extendCacheDriver(driver: string, factory: CacheStoreFactory): void {
     if (!validName(driver) || typeof factory !== 'function') throw cacheConfigError('driver factory');
     driverFactories.set(driver, factory);
-    // Factory identity in a request selection invalidates only that driver.
 }
 
-/** @internal Reset all manager state — tests only. */
 export function __resetCacheForTests(): void {
     driverFactories.clear(); builtinFactories.clear(); memoryStores.clear();
     bindingStores = new WeakMap(); requestStores = new WeakMap(); defaultStoreOverride = null;
@@ -801,7 +649,6 @@ function resolveBinding(name: string, env: Record<string, any>, driver: 'kv' | '
     return binding;
 }
 
-/** Only a genuinely absent config selects the process-local default. */
 function readCacheConfig(): CacheConfig | undefined {
     const cfg: unknown = config('cache');
     if (cfg === undefined) return undefined;
@@ -837,7 +684,6 @@ function buildStore(input: CacheStoreSpec, name: string): CacheStore {
     if (factory === builtinFactories.get(spec.driver) && ['memory', 'kv', 'durable-object'].includes(spec.driver)) {
         let bucket = memoryStores;
         if (spec.driver !== 'memory') {
-            // Inspect actual binding and its shape BEFORE reading a memoized store.
             const binding = resolveBinding(spec.binding ?? (spec.driver === 'kv' ? 'CACHE' : 'CACHE_DO'), env, spec.driver as 'kv' | 'durable-object');
             bucket = bindingStores.get(binding) ?? new Map();
             bindingStores.set(binding, bucket);
@@ -849,9 +695,6 @@ function buildStore(input: CacheStoreSpec, name: string): CacheStore {
         const store = checked(validateStore(factory(spec, env)));
         bucket.set(key, store); return store;
     }
-    // Custom factories may read every spec field and request binding/credential.
-    // Never reuse their constructed store across requests. Same-request mutable
-    // selections rebuild; remember() still captures its provider before await.
     const fields = Object.keys(env).sort().map(key => [key, env[key]] as [string, unknown]);
     const bucket = context ? requestStores.get(context) ?? new Map<string, Selection>() : undefined;
     const cached = bucket?.get(name);
@@ -869,15 +712,8 @@ function resolveDefaultStore(): CacheStore {
     return cfg ? resolveNamedStore(cfg.default) : buildStore({ driver: 'memory' }, '__default');
 }
 
-// ---------------------------------------------------------------------------
-// Per-store facade (bound to one store)
-// ---------------------------------------------------------------------------
-
-/** A cache facade bound to a single store (the default, or a named one). */
 export interface StoreBoundCache {
-    /** Inspect the current selection; no cache operation is dispatched. */
     inspect(): StorageCapabilities;
-    /** Add required guarantees; nested requirements cannot weaken existing ones. */
     require(requirements: StorageRequirements): StoreBoundCache;
     get<T = unknown>(key: string): Promise<T | undefined>;
     set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void>;
@@ -891,7 +727,6 @@ export interface StoreBoundCache {
     remember<T>(key: string, ttlMs: number, fn: () => T | Promise<T>): Promise<T>;
 }
 
-/** Built-in write methods; a subclass that overrides one keeps its override. */
 const builtinWrites = new Set<unknown>([InMemoryCacheStore, KvCacheStore, DurableObjectCacheStore]
     .flatMap(store => [store.prototype.set, store.prototype.setMany]));
 
@@ -900,7 +735,6 @@ function jsonWriter(store: CacheStore, method: 'set' | 'setMany'): JsonCacheWrit
     return typeof writer[writeJson] === 'function' && builtinWrites.has(store[method]) ? writer as JsonCacheWriter : undefined;
 }
 
-/** Write a value serialized once. Custom stores receive a JSON snapshot. */
 async function writeValue(store: CacheStore, key: string, json: CacheJson | undefined, ttlMs: number): Promise<void> {
     const writer = jsonWriter(store, 'set');
     if (writer) await writer[writeJson](key, json, ttlMs);
@@ -975,32 +809,9 @@ function bindToStore(getStore: () => CacheStore): StoreBoundCache {
     };
 }
 
-// ---------------------------------------------------------------------------
-// `cache` facade
-// ---------------------------------------------------------------------------
-
-/**
- * Server-side cache facade, inspired by Laravel's `Cache`. The default store is
- * resolved per-request from `config('cache.default')`; named stores via
- * {@link cache.store}. Register custom/external drivers via
- * {@link extendCacheDriver}.
- *
- * TTLs are in **milliseconds**.
- *
- * @example
- * ```ts
- * import { cache } from '@cossackframework/framework/cache';
- *
- * await cache.set<User>('user:1', user, 300_000);          // default store
- * const u = await cache.get<User>('user:1');
- * const settings = await cache.remember('settings', 600_000, () => loadSettings());
- * await cache.store('kv').set('key', 'value', 60_000);     // named store
- * ```
- */
+/** Server-side cache. TTLs are in milliseconds. */
 export const cache: StoreBoundCache & {
-    /** Access a named store declared in `config/cache.ts`. */
     store(name: string): StoreBoundCache;
-    /** Override the default store directly (advanced). */
     setDefaultStore(store: CacheStore): void;
 } = {
     ...bindToStore(resolveDefaultStore),

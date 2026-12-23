@@ -1,6 +1,3 @@
-// Realtime state shared across different page files: a realtime layout with a
-// per-user scope, and a realtime child component embedded in several pages.
-// The same fixture runs in a generated production Node app and in workerd.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from 'vitest';
@@ -19,8 +16,6 @@ export async function writeRealtimeSharedAcceptance(root) {
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, code);
   };
-  // Test-only identity source. This is not an authentication example. A
-  // replayed realtime check carries the captured reference, not the cookie.
   await write('src/bootstrap/middlewares.ts', `export default [async (c: any, next: () => Promise<void>) => {
     const replayed = c.get('cossack.realtimeIdentity')?.data?.reference;
     const cookie = /(?:^|;\\s*)test-viewer=([A-Za-z0-9_-]+)/.exec(c.req.header('cookie') ?? '')?.[1];
@@ -54,13 +49,11 @@ export async function writeRealtimeSharedAcceptance(root) {
       }
     }
   `);
-  // Registered realtime components whose scope fails closed.
   await write('src/components/BrokenScopes.ts', `
     import { Component, Cossack } from '@cossackframework/core';
     @Component({ transport: 'durable-object', scope: () => '' }) export class EmptyScope extends Cossack {}
     @Component({ transport: 'durable-object', scope: () => { throw new Error('scope failed'); } }) export class ThrowingScope extends Cossack {}
   `);
-  // A child without a transport runs in its realtime page's instance.
   await write('src/components/Echo.ts', `
     import { Client, ClientState, Component, Cossack, Server } from '@cossackframework/core';
     import { html } from '@cossackframework/renderer';
@@ -123,7 +116,6 @@ export async function writeRealtimeSharedAcceptance(root) {
     @Page({ transport: 'durable-object' })
     export default class EchoRoom extends Cossack { render() { return html\`<h1>Echo room</h1>\${component(Echo)}\`; } }
   `);
-  // Cloudflare: the application Durable Object the generated app binds hosts every realtime owner.
   await useAppDurableObject(root);
 }
 
@@ -136,7 +128,6 @@ async function initialState(origin, pathname, user) {
 const layoutState = state => state._layout_stack.find(entry => entry.path === layoutPath).state;
 const onPage = state => ({ page: state.componentRouteId, pathname: state.pathname, params: JSON.stringify(state.metadata.params) });
 
-/** Upgrade `/ws/:target`: the HTTP status, and the first frame of an accepted socket. */
 function upgrade(origin, target, query, user) {
   return new Promise((resolve, reject) => {
     const url = `${origin.replace('http', 'ws')}/ws/${encodeURIComponent(target)}?${new URLSearchParams(query)}`;
@@ -150,21 +141,17 @@ function upgrade(origin, target, query, user) {
   });
 }
 
-/** Targets, guards and fail-closed scopes on the wire. */
 export async function checkRealtimeSharedProtocol(origin) {
   const a = await initialState(origin, '/live-a', 'alice');
   const b = await initialState(origin, '/live-b/one', 'alice');
   const shop = await initialState(origin, '/shop', 'alice');
   const bob = await initialState(origin, '/live-a', 'bob');
   const anonymous = await initialState(origin, '/live-a');
-  // One layout instance per user for both pages; one component instance per
-  // user for every page that embeds it.
   expect(layoutState(a).realtime.target).toBe(layoutState(b).realtime.target);
   expect(layoutState(bob).realtime.target).not.toBe(layoutState(a).realtime.target);
   expect(a.realtimeComponents[cartId]).toBe(b.realtimeComponents[cartId]);
   expect(shop.realtimeComponents[cartId]).toBe(a.realtimeComponents[cartId]);
   expect(bob.realtimeComponents[cartId]).not.toBe(a.realtimeComponents[cartId]);
-  // An anonymous visitor gets the page, without realtime targets.
   expect(layoutState(anonymous).realtime).toBeUndefined();
   expect(anonymous.realtimeComponents).toBeUndefined();
 
@@ -174,21 +161,17 @@ export async function checkRealtimeSharedProtocol(origin) {
   const aliceCart = a.realtimeComponents[cartId];
   expect(await upgrade(origin, aliceLayout, { ...layout, ...onPage(b) }, 'alice')).toMatchObject({ status: 101, frame: { type: 'state-update' } });
   expect(await upgrade(origin, aliceCart, { ...cart, ...onPage(shop) }, 'alice')).toMatchObject({ status: 101, frame: { type: 'state-update' } });
-  // Forged targets are recomputed and rejected.
   for (const [target, owner] of [[layoutState(bob).realtime.target, layout], [bob.realtimeComponents[cartId], cart], [aliceLayout, cart]]) {
     expect(await upgrade(origin, target, { ...owner, ...onPage(a) }, 'alice'))
       .toMatchObject({ status: 101, frame: { type: 'authorization-error', code: 'COSSACK_REALTIME_AUTH_CHANGED' } });
   }
-  // A forged registry id, or a page outside the layout, never reaches an instance.
   for (const id of ['/src/components/Missing.ts#Missing', '/src/components/Echo.ts#Echo', layoutPath]) {
     expect((await upgrade(origin, aliceCart, { component: id, ...onPage(a) }, 'alice')).status).toBe(400);
   }
   expect((await upgrade(origin, aliceLayout, { ...layout, ...onPage(shop) }, 'alice')).status).toBe(400);
-  // The hosting page's policy decides on the page's checked params.
   const blocked = { ...onPage(b), pathname: '/live-b/blocked', params: JSON.stringify({ item: 'blocked' }) };
   expect((await upgrade(origin, aliceCart, { ...cart, ...blocked }, 'alice')).status).toBe(403);
   expect((await upgrade(origin, aliceCart, { ...cart, ...onPage(b), params: JSON.stringify({ item: 'one', role: 'admin' }) }, 'alice')).status).toBe(400);
-  // Anonymous users are rejected, and a scope that is empty or throws fails closed.
   expect((await upgrade(origin, aliceLayout, { ...layout, ...onPage(a) })).status).toBe(401);
   expect((await upgrade(origin, aliceCart, { ...cart, ...onPage(a) })).status).toBe(401);
   expect((await upgrade(origin, aliceCart, { component: emptyId, ...onPage(a) }, 'alice')).status).toBe(403);
@@ -212,7 +195,6 @@ async function open(context, url) {
 }
 const owned = (sockets, key) => sockets.filter(url => url.searchParams.has(key));
 
-/** Two page files, two tabs, two users, client navigation and an anonymous visitor. */
 export async function checkRealtimeSharedBrowser(browser, origin) {
   const alice = await signedIn(browser, origin, 'alice');
   const bob = await signedIn(browser, origin, 'bob');
@@ -224,23 +206,19 @@ export async function checkRealtimeSharedBrowser(browser, origin) {
       await browserExpect(page.getByTestId('layout-status')).toHaveText('open');
       await browserExpect(page.getByTestId('cart-status')).toHaveText('open');
     }
-    // Each owner has exactly one connection of its own; the pages have none.
     expect(owned(first.sockets, 'layout')).toHaveLength(1);
     expect(owned(first.sockets, 'component')).toHaveLength(1);
     expect(owned(first.sockets, 'routePath')).toHaveLength(0);
 
-    // Layout state set from page A is live on page B, and component state the other way.
     const layoutBefore = Number(await second.page.getByTestId('layout-count').textContent());
     await first.page.getByTestId('layout-notify').click();
     await browserExpect(second.page.getByTestId('layout-count')).toHaveText(String(layoutBefore + 1));
     const cartBefore = Number(await first.page.getByTestId('cart-count').textContent());
     await second.page.getByTestId('cart-add').click();
     await browserExpect(first.page.getByTestId('cart-count')).toHaveText(String(cartBefore + 1));
-    // A page outside the layout that embeds the component joins with the live state.
     const shop = await open(alice, `${origin}/shop`);
     await browserExpect(shop.page.getByTestId('cart-count')).toHaveText(String(cartBefore + 1));
 
-    // Client navigation between the pages keeps the layout and its one connection.
     await first.page.getByTestId('to-b').click();
     await browserExpect(first.page.getByRole('heading', { name: 'Page B one' })).toBeVisible();
     await browserExpect(first.page.getByTestId('layout-count')).toHaveText(String(layoutBefore + 1));
@@ -249,11 +227,9 @@ export async function checkRealtimeSharedBrowser(browser, origin) {
     await first.page.getByTestId('to-a').click();
     await browserExpect(first.page.getByRole('heading', { name: 'Page A' })).toBeVisible();
     expect(owned(first.sockets, 'layout')).toHaveLength(1);
-    // The page's component is the new page's own, and still the user's instance.
     await browserExpect(first.page.getByTestId('cart-status')).toHaveText('open');
     await browserExpect(first.page.getByTestId('cart-count')).toHaveText(String(cartBefore + 1));
 
-    // Another user is isolated.
     const other = await open(bob, `${origin}/live-a`);
     await browserExpect(other.page.getByTestId('layout-status')).toHaveText('open');
     await browserExpect(other.page.getByTestId('cart-status')).toHaveText('open');
@@ -262,14 +238,12 @@ export async function checkRealtimeSharedBrowser(browser, origin) {
     await browserExpect(other.page.getByTestId('layout-count')).toHaveText(String(bobLayout + 1));
     await browserExpect(second.page.getByTestId('layout-count')).toHaveText(String(layoutBefore + 2));
 
-    // An anonymous visitor gets the page, and no realtime connection.
     const guest = await open(anonymous, `${origin}/live-a`);
     await browserExpect(guest.page.getByRole('heading', { name: 'Page A' })).toBeVisible();
     await browserExpect(guest.page.getByTestId('layout-status')).toHaveText('closed');
     await browserExpect(guest.page.getByTestId('cart-status')).toHaveText('closed');
     expect(guest.sockets).toEqual([]);
 
-    // A child without a transport uses its realtime page's one connection.
     const room = await open(alice, `${origin}/echo-room`);
     const rpc = [];
     room.page.on('request', request => { if (new URL(request.url()).pathname === '/crpc') rpc.push(request.url()); });

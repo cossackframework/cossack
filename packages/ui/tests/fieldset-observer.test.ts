@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Refs run before a client render adopts its cloned nodes, so the fieldset
-// walk must wait until the control is in the document.
 import { afterEach, expect, it, vi } from 'vitest';
 import { component, html, render } from '@cossackframework/renderer';
 import { Combobox } from '../src/components/Combobox';

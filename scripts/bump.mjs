@@ -1,37 +1,9 @@
-/**
- * Bump the version of every workspace package in lockstep.
- *
- * Usage:
- *   pnpm bump <version>      e.g. pnpm bump 0.7.5
- *   pnpm bump <keyword>      e.g. pnpm bump patch | minor | major
- *   pnpm bump <version> --dry-run
- *
- * What it does:
- *   1. Sets `version` in every packages/* package.json and in the root
- *      package.json to the target (publish.yml requires all of them to match
- *      the release tag).
- *   2. Rewrites any `^<oldVersion>` range whose key is an in-monorepo package
- *      name to `^<newVersion>`. This covers standard dependency sections and
- *      the nested `scaffold.dependencyVersions` map uniformly.
- *   3. Sets `CMS_VERSION` in packages/cms/src/version.ts, which the CMS sends
- *      to the update server.
- *   4. Sets `version` in skills/.claude-plugin/plugin.json.
- *
- * What it deliberately does NOT do:
- *   - Touch `workspace:*` specifiers. pnpm rewrites those to real ranges at
- *     `pnpm publish` time, so they must stay literal in source.
- *   - Touch external packages (e.g. @cossackframework/solar-icons) that live
- *     outside this repo. Only packages found in the packages folder are bumped.
- *   - Touch git. Commit and tag are left to you.
- *   - Tell sites about the release. The CMS's update server is a separate, private
- *     repository: add the version to its release list and deploy it after the
- *     packages are on npm.
- */
+/** Sets one version for every package: `pnpm bump <version | patch | minor | major> [--dry-run]`.
+It does not commit, tag or publish. */
 import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// fileURLToPath, not URL#pathname: pathname is `/C:/...` and percent-encoded on Windows.
 const PACKAGES_DIR = fileURLToPath(new URL('../packages/', import.meta.url));
 const ROOT_PACKAGE = fileURLToPath(new URL('../package.json', import.meta.url));
 const CMS_VERSION_FILE = fileURLToPath(new URL('../packages/cms/src/version.ts', import.meta.url));
@@ -46,7 +18,6 @@ async function readJson(path) {
   return JSON.parse(await readFile(path, 'utf8'));
 }
 
-/** Stringify with 2-space indent + trailing newline (matches repo convention). */
 function stringify(json) {
   return JSON.stringify(json, null, 2) + '\n';
 }
@@ -61,13 +32,11 @@ async function collectPackages() {
       const pkg = await readJson(pkgPath);
       out.push({ dir: name, path: pkgPath, json: pkg });
     } catch {
-      // not a package directory (no package.json) — skip
     }
   }
   return out;
 }
 
-/** Bump a single component of a semver string. */
 function bumpKeyword(version, keyword) {
   const match = /^(\d+)\.(\d+)\.(\d+)/.exec(version);
   if (!match) {
@@ -93,19 +62,10 @@ function assertSemver(v, label) {
   }
 }
 
-/**
- * Names of packages that live in THIS repo — the only ones whose ranges we
- * rewrite. External packages sharing the scope (e.g. @cossackframework/solar-icons)
- * are excluded because they're never found under packages/*.
- */
 function inRepoNames(packages) {
   return new Set(packages.map((p) => p.json.name));
 }
 
-/**
- * Walk a JSON value, rewriting any `^<oldVersion>` or `~<oldVersion>` string
- * whose parent key is an in-repo package name. Mutates and returns the value.
- */
 function rewriteRanges(value, oldVersion, newVersion, inRepo, parentKey) {
   if (Array.isArray(value)) {
     return value.map((v) => rewriteRanges(v, oldVersion, newVersion, inRepo, null));
@@ -186,9 +146,8 @@ async function main() {
     next.version = newVersion;
     rewriteRanges(next, oldVersion, newVersion, inRepo, null);
 
-    // Count how many ranges changed in this package for the report.
     const beforeRanges = countScopedRanges(json, oldVersion, inRepo);
-    const changedRanges = beforeRanges; // version + matched ranges all rewritten
+    const changedRanges = beforeRanges;
     totalRangeBumps += changedRanges;
 
     log(`  ${json.name.padEnd(32)} version${changedRanges ? ` +${changedRanges} range(s)` : ''}`);
@@ -203,7 +162,6 @@ async function main() {
     await writeFile(ROOT_PACKAGE, stringify({ ...workspace, version: newVersion }), 'utf8');
   }
 
-  // The CMS reports this constant to the update server; a test keeps it equal to package.json.
   log(`  ${'(cms) src/version.ts'.padEnd(32)} ${newVersion}`);
   if (!dryRun) {
     const source = await readFile(CMS_VERSION_FILE, 'utf8');

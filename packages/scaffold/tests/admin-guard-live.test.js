@@ -1,7 +1,3 @@
-// The dashboard's last-administrator writes (packages/dashboard/app/src/services/admin-guard.ts)
-// on real engines, sent at once. SQLite always runs; PostgreSQL and MySQL run when
-// COSSACK_TEST_POSTGRES_URL and COSSACK_TEST_MYSQL_URL name disposable databases, which
-// `pnpm test:databases` sets (docs/testing.md). RomeDB: packages/romedb/tests/admin-guard.test.ts.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { transformSync } from 'esbuild';
@@ -47,7 +43,6 @@ describe.each(targets)('the last administrator on $name', target => {
     const count = async fragment => Number((await run(fragment, 'select')).rows[0].total);
     const admins = () => count(sql.fragment`SELECT COUNT(*) AS total FROM user_roles ur INNER JOIN users u ON u.id = ur.user_id WHERE ur.role_id = 'admin' AND u.status = 'active'`);
     const networkAdmins = () => count(sql.fragment`SELECT COUNT(*) AS total FROM users WHERE network_admin = TRUE AND status = 'active'`);
-    /** Six active accounts, each an administrator and a network administrator, and one member. */
     const seed = async () => {
       await run(sql.unsafe('DELETE FROM user_roles'), 'delete');
       await run(sql.unsafe('DELETE FROM users'), 'delete');
@@ -58,7 +53,6 @@ describe.each(targets)('the last administrator on $name', target => {
         if (id !== 'member') await run(sql.fragment`INSERT INTO user_roles (user_id, role_id, created_at) VALUES (${id}, ${'admin'}, ${'2026-01-01T00:00:00.000Z'})`, 'insert');
       }
     };
-    /** Every write at once; how many the database let through. */
     const atOnce = async write => (await Promise.all(PEOPLE.map(id => write(id)))).filter(Boolean).length;
     try {
       await orm.run(async () => {
@@ -69,7 +63,6 @@ describe.each(targets)('the last administrator on $name', target => {
         await seed();
         expect(await atOnce(id => guard.removeAdminRole(id))).toBe(PEOPLE.length - 1);
         expect(await admins()).toBe(1);
-        // Someone without the role is not a row the write changes.
         expect(await guard.removeAdminRole('member')).toBe(false);
 
         await seed();
@@ -80,7 +73,6 @@ describe.each(targets)('the last administrator on $name', target => {
         expect(await atOnce(id => guard.disableAccount(id, true))).toBe(PEOPLE.length - 1);
         expect(await admins()).toBe(1);
         expect(await networkAdmins()).toBe(1);
-        // An account that is neither is disabled freely, and a second time changes nothing.
         expect(await guard.disableAccount('member', true)).toBe(true);
         expect(await guard.disableAccount('member', true)).toBe(false);
 
@@ -90,7 +82,6 @@ describe.each(targets)('the last administrator on $name', target => {
         expect(await count(sql.unsafe('SELECT COUNT(*) AS total FROM users'))).toBe(2);
         expect(await guard.deleteAccountRow('member', true)).toBe(true);
 
-        // In a tenant only the admin role counts: the last network administrator's row may go.
         await seed();
         await run(sql.fragment`DELETE FROM user_roles WHERE user_id <> ${'a1'}`, 'delete');
         expect(await atOnce(id => id === 'a1' ? false : guard.deleteAccountRow(id, false))).toBe(PEOPLE.length - 1);
@@ -98,7 +89,6 @@ describe.each(targets)('the last administrator on $name', target => {
         expect(await guard.disableAccount('a1', false)).toBe(false);
         expect(await admins()).toBe(1);
 
-        // A removal and a suspension of the two remaining administrators, at once.
         for (let round = 0; round < 5; round++) {
           await seed();
           await run(sql.fragment`DELETE FROM user_roles WHERE user_id NOT IN (${'a1'}, ${'a2'})`, 'delete');

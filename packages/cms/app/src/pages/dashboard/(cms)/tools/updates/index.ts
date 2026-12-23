@@ -8,7 +8,6 @@ import { clearRequest, requestUpdate, updateHook, updateStatus, type UpdateStatu
 import { managesUpdates } from '#app/dashboard/access';
 import { notice, pageHeader, shortDate } from '#app/cms/ui';
 
-/** Holders of the updates permission on the main site; in a network, its administrators. */
 const requireUpdates = defineServerMiddleware(async (c, next) => {
     if (await managesUpdates(c, c.get('principal') ?? ANONYMOUS)) { await next(); return; }
     return c.redirect('/dashboard');
@@ -16,11 +15,6 @@ const requireUpdates = defineServerMiddleware(async (c, next) => {
 
 const EMPTY: UpdateStatus = { installed: '', checking: true, checkedAt: null, available: null, error: '', request: null, hook: false, progressUrl: null };
 
-/**
- * Tools → Updates: the installed version, the latest one the update server named, and a button
- * that asks the project's pipeline to update the site. A running site cannot change its own
- * code: the pipeline runs `cossack upgrade`, and the project's deploy ships the result.
- */
 @Page({ transport: 'http', middlewares: [requireUpdates] })
 export default class UpdatesPage extends Cossack {
     @State() status: UpdateStatus = EMPTY;
@@ -48,7 +42,7 @@ export default class UpdatesPage extends Cossack {
         const by = principal.kind === 'user' ? principal.id : 'system';
         try {
             if (action === 'update') {
-                // An older build cannot open the database after the update: the person confirms a backup first.
+                // An older version cannot open the database after the update.
                 if (form.get('backup') !== 'yes') throw new Error(__('Confirm that you have a backup first.'));
                 const request = await requestUpdate(network, updateSettings(env), updateHook(env), by);
                 await this.c.get('cms').audit.record({ actor: by, action: 'request-update', resource: 'cms/updates', recordId: request.version }).catch(() => undefined);

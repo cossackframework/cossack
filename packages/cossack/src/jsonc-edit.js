@@ -1,12 +1,5 @@
 import ts from 'typescript-api';
 
-/**
- * Comment-preserving JSON/JSONC editing. Values are located with the
- * TypeScript JSON parser and edits replace or insert only the affected byte
- * ranges, so unrelated formatting and comments stay untouched.
- */
-
-/** Parse JSON/JSONC text that must contain an object. Returns null when invalid. */
 export function parseJsoncObject(text, file = 'config.jsonc') {
   const source = ts.parseJsonText(file, text);
   const errors = [...source.parseDiagnostics];
@@ -15,22 +8,15 @@ export function parseJsoncObject(text, file = 'config.jsonc') {
   return { source, value, root: source.statements[0]?.expression };
 }
 
-/** The initializer of an authored property, if any. */
 export function jsoncProperty(node, key) {
   return node?.properties?.find(item => item.name?.text === key)?.initializer;
 }
 
-/** Leading whitespace of the line containing `offset`. */
 function indentation(text, offset) {
   const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
   return /^[ \t]*/.exec(text.slice(lineStart, offset))[0];
 }
 
-/**
- * Collect `set(node, key, value)` edits against `text` and apply them at once.
- * `apply()` throws `{ code: 'COSSACK_JSONC_EDIT_AMBIGUOUS' }` when two edits
- * target the same position in incompatible ways.
- */
 export function createJsoncEditor(text, source) {
   const edits = [];
   const set = (node, key, value) => {
@@ -43,7 +29,6 @@ export function createJsoncEditor(text, source) {
     }
     const last = node.properties.at(-1);
     const comma = last && !node.properties.hasTrailingComma ? ',' : '';
-    // Insert next to the last authored property rather than replacing its comments.
     const position = last ? last.end + (node.properties.hasTrailingComma ? 1 : 0) : node.getStart(source) + 1;
     const indent = last ? indentation(text, last.getStart(source)) : indentation(text, node.getStart(source)) + '  ';
     const entry = `\n${indent}${JSON.stringify(key)}: ${JSON.stringify(value)},`;

@@ -12,7 +12,6 @@ export interface ProviderCapabilityReport {
   readonly parameterLimit: number;
   readonly batchLimit: number;
 }
-/** Driver declarations describe local support, not remote connectivity or server versions. */
 export function inspectProviderCapabilities(driver: Driver, provider: unknown = driver.dialect): ProviderCapabilityReport {
   const capabilities = driver.capabilities;
   const interactive = capabilities.transactions && typeof driver.transaction === 'function';

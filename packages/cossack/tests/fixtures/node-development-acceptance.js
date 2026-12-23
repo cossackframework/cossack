@@ -6,7 +6,6 @@ import {WebSocket} from 'ws';
 import {expect} from '@playwright/test';
 import { ownProcessGroup } from './process-group.js';
 
-/** Exercise the installed app/configuration, without injecting a runtime bridge. */
 export async function verifyNodeDevelopmentApplication(root, mode = 'vite') {
   const files = ['src/pages/live/index.ts', '.env.development'];
   const backups = new Map();
@@ -30,7 +29,6 @@ export async function verifyNodeDevelopmentApplication(root, mode = 'vite') {
     console.log('dev server → http://localhost:' + server.httpServer.address().port);
     process.once('SIGTERM', async () => { await server.close(); process.exit(0); });
   `];
-  // Its own process group: the dev server starts `romedb serve` children, which the SIGKILL fallback must reach too.
   const child = spawn(process.execPath, args, {
     cwd: root, env: { ...process.env, PORT: '0', VITEST: '', COSSACK_LOCAL: '', APP_URL: '', NODE_DEV_OVERRIDE: 'process-value' }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32',
   });
@@ -55,7 +53,6 @@ export async function verifyNodeDevelopmentApplication(root, mode = 'vite') {
     const [hmrMessage] = await once(hmr, 'message');
     expect(JSON.parse(String(hmrMessage)).type).toBe('connected');
     const connect = async () => {
-      // Connect to the target SSR emitted, encoded as one path segment, as the browser does.
       const html = await (await fetch(origin + '/live')).text();
       const target = JSON.parse(/window\.__INITIAL_STATE__ = (.*?)<\/script>/s.exec(html)[1]).realtimeTarget;
       const query = new URLSearchParams({ routePath: '/live', pathname: '/live', params: '{}' });
@@ -90,7 +87,6 @@ export async function verifyNodeDevelopmentApplication(root, mode = 'vite') {
     child.kill('SIGTERM');
     const kill = setTimeout(() => killGroup('SIGKILL'), 10000);
     const [code, signal] = await exited;
-    // Normally the dev server stopped its romedb children itself; this reaches any it left.
     killGroup('SIGTERM');
     clearTimeout(kill);
     expect(signal, output).toBeNull();

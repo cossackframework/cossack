@@ -37,11 +37,7 @@ export class LocalStudioConnection implements StudioConnection {
       this.executeOn(this.orm.driver, text, parameters)));
   }
 
-  /**
-   * Hold the connection for several statements. Drivers with interactive
-   * transactions (SQLite, Turso, PostgreSQL, MySQL) run them atomically;
-   * others, such as D1, run them in order without rollback.
-   */
+  /** D1 has no interactive transactions, so its statements run without rollback. */
   transaction<T>(
     callback: (execute: StudioExecutor, atomic: boolean) => Promise<T>,
   ): Promise<T> {

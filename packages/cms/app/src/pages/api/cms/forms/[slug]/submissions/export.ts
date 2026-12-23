@@ -2,10 +2,6 @@ import type { Context } from 'hono';
 import { SUBMISSION_STATUSES, type SubmissionStatus } from '@cossackframework/cms';
 import { apiError } from '#app/cms/content-api';
 
-/**
- * A form's submissions as CSV, newest first: `GET /api/cms/forms/contact/submissions/export`,
- * or `?status=spam` for one status. For a session or an application password with `cms:submissions`.
- */
 export const GET = async (c: Context) => {
     const cms = c.get('cms');
     const principal = c.get('principal');
@@ -14,7 +10,7 @@ export const GET = async (c: Context) => {
         if (!form) return c.json({ error: 'This form does not exist.', code: 'CMS_NOT_FOUND' }, 404);
         const status = c.req.query('status');
         const rows = cms.forms.csv(form, (SUBMISSION_STATUSES as readonly string[]).includes(status ?? '') ? { status: status as SubmissionStatus } : {}, principal);
-        // The first chunk checks the permission before anything is sent.
+        // Read the first chunk before the response starts, so a permission error can still set the status.
         const first = await rows.next();
         const encoder = new TextEncoder();
         const body = new ReadableStream<Uint8Array>({

@@ -96,10 +96,6 @@ it.each(['invalid parameters', 'duplicate output', 'protected output'])('rejects
   } finally { vi.unstubAllEnvs(); rmSync(root, { recursive: true, force: true }); }
 }, 60_000);
 
-// A global bootstrap middleware that redirects the anonymous request (for
-// example to a login page) makes the public route non-public. The real build
-// fails before any HTML or sitemap is published, and the previous successful
-// output is cleared rather than surviving as a deployable stale page.
 it('rejects a route redirected by global bootstrap middleware without publishing HTML or a sitemap', async () => {
   const { root, outDir, write } = fixture();
   vi.stubEnv('VITEST', '');

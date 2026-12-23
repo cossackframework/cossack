@@ -25,7 +25,6 @@ export async function pluginsCommand(args, ctx) {
   });
 }
 
-/** `cossack add plugin <source>`: render a plugin package directory, tarball or npm package. */
 export async function addPluginCommand(source, ctx) {
   ctx.out ??= createCommandOutput(ctx);
   if (!source) throw Object.assign(new Error('Name a plugin package directory, .tgz tarball or npm package.'), { code: 'COSSACK_ARGUMENT_MISSING' });
@@ -49,7 +48,6 @@ async function listCommand(root, ctx) {
   return ctx.out.data({ rendered, installed });
 }
 
-/** Policy lints for rendered plugins: the same checks the build runs. */
 async function checkCommand(root, ctx, only) {
   const results = await lintProjectPlugins(root, only ? { only } : {});
   if (only && !results.length) throw Object.assign(new Error(`No rendered plugin named "${only}".`), { code: 'COSSACK_PLUGIN_UNKNOWN' });
@@ -64,11 +62,6 @@ async function checkCommand(root, ctx, only) {
     : data;
 }
 
-/**
- * Rendering stops at a plugin asking for unrestricted access until someone accepts it: its code
- * can run as soon as the application starts. A terminal asks, defaulting to no; anything else
- * needs --allow-unrestricted, and --yes and --force do not count.
- */
 async function renderWithConsent(run, ctx, seen) {
   try { return await run({ allowUnrestricted: ctx.flags['allow-unrestricted'] === true }); }
   catch (error) {
@@ -109,7 +102,6 @@ async function renderCommand(root, ctx, run, subject) {
   else if (result.status === 'removed') ctx.out.line(`Removed plugin ${result.name}.`);
   else ctx.out.line(`${planned ? 'Would render' : result.status === 'added' ? 'Rendered' : 'Upgraded'} ${result.name} ${result.version}${result.from ? ` (from ${result.from})` : ''} into src/plugins/${result.name}/.`);
   if (dependencies.length && !planned) ctx.out.line(`Added dependencies: ${dependencies.map(change => `${change.name}@${change.to}`).join(', ')}. Run \`pnpm install\`.`);
-  // Where its server code will run, and the binding the first isolated plugin needs on Cloudflare.
   const placement = planned || result.status === 'removed' ? null : await pluginRuntime(root, result.name);
   if (placement) ctx.out.line(runtimeLine(result.name, placement));
   let binding = null;
@@ -138,7 +130,6 @@ function options(ctx) {
   return { force: ctx.force, dryRun: ctx.dryRun, ...(ctx.flags['in-app'] === true ? { inApp: true } : {}) };
 }
 
-/** Installed Cossack package versions, read from manifests only, for compatibility ranges. */
 async function installedVersions(root) {
   const versions = {};
   for (const name of COSSACK_PACKAGES) {

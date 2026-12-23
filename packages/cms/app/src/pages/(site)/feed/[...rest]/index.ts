@@ -2,7 +2,6 @@ import { Cossack, Page } from '@cossackframework/core';
 import { feedResponse } from '#app/cms/feeds';
 import { trackCrawler } from '#app/cms/traffic';
 
-/** `/feed/atom`, `/feed/json`, `/feed/<collection>` and `/feed/<collection>/<format>`, with `?term=<slug>` on each. */
 @Page({ transport: 'http' })
 export default class FeedOf extends Cossack {
     async get() {

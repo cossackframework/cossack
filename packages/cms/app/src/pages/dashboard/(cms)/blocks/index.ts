@@ -7,16 +7,13 @@ import { requireAny } from '#app/cms/guards';
 import { blockIcon, blockIconColor, icon } from '#app/cms/icons';
 import { pageHeader } from '#app/cms/ui';
 
-/** The Style tab's properties as words; the advanced background's details fold into their main property. */
 const STYLE_LABELS: Record<string, string> = { background: 'background', text: 'text color', padding: 'padding', margin: 'margin', fontSize: 'font size', align: 'alignment', gradient: 'gradient', image: 'background image', overlay: 'overlay', video: 'background video' };
 
 interface BlockRow { name: string; label: string; description: string; keywords: string[]; icon: string; category: BlockCategory; plugin: string; fields: { name: string; label: string; type: string; required: boolean }[]; holds: string; parent: string; style: string }
 
-/** The block types available to blocks fields, by category: built-in ones and those of active plugins. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageCollections)] })
 export default class BlocksPage extends Cossack {
     @State() blocks: BlockRow[] = [];
-    /** Filters the list as you type: label, name, keywords, description and category. */
     @ClientState() search = '';
 
     head(): HeadValue {

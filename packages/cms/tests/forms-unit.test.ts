@@ -10,7 +10,6 @@ import {
 const types: ReadonlyMap<string, BlockDeclaration> = new Map([...CORE_BLOCKS, ...FORM_BLOCKS].map(block => [block.name, block]));
 const input = (id: string, type: string, data: { [key: string]: unknown }, extra: Partial<Block> = {}): Block => ({ _id: id, type: `form/${type}`, data: { label: id, ...data }, ...extra });
 
-/** A contact form: name, email, a topic, a message, and a phone number shown when "call me" is ticked. */
 const contact: Block[] = [
     { _id: 'row', type: 'core/columns', data: {}, children: [
         { _id: 'c1', type: 'core/column', data: {}, children: [input('n', 'text', { name: 'name', label: 'Your name', required: true })] },
@@ -35,7 +34,6 @@ describe('form blocks', () => {
             'block acme/rating: input.kind is one of string, text, email, url, phone, number, boolean, date, choice, choices, rows, file.',
             'block acme/rating: an input block declares string fields name and label.',
         ]);
-        // Inputs and conditions belong to forms.
         expect(validateBlocks([input('n', 'text', { name: 'name' })], types).errors).toEqual({ n: 'form/text goes only in a form.' });
         expect(validateBlocks([{ _id: 'p', type: 'core/paragraph', data: { text: 'x' }, when: { rules: [{ field: 'a', op: 'empty' }] } }], types).errors).toEqual({ p: 'conditions apply only in forms and field groups.' });
     });
@@ -45,7 +43,6 @@ describe('form blocks', () => {
         expect(formInputs(blocks, types).map(entry => [entry.name, entry.kind, entry.required])).toEqual([
             ['name', 'string', true], ['email', 'email', true], ['topic', 'choice', true], ['message', 'text', true], ['callMe', 'boolean', false], ['phone', 'phone', true],
         ]);
-        // Defaults fill in.
         expect(blocks[2]!.data).toMatchObject({ rows: 5, maxLength: 20, required: true });
         expect(blocks[2]!.data).not.toHaveProperty('minLength');
         const named = validateBlocks([input('a', 'text', { label: 'Your e-mail address' }), input('b', 'text', { label: 'Your e-mail address' }), input('c', 'text', { label: 'yourEMailAddress2', name: 'yourEMailAddress2' })], types, { form: true });
@@ -70,7 +67,6 @@ describe('form blocks', () => {
         expect(blockConditionProblem({ rules: [{ field: 'a', op: 'like' }] })).toContain("op is one of is, isNot");
         expect(blockConditionProblem({ rules: [{ field: 'A b', op: 'is' }] })).toBe('a condition rule names a form field.');
         expect(blockConditionProblem({ rules: [{ field: 'a', op: 'is' }], other: 1 })).toBe('block when takes action, match and rules.');
-        // Stored conditions keep only what differs from the defaults.
         const [block] = validateBlocks([input('a', 'text', { name: 'a' }), input('b', 'text', { name: 'b' }, { when: { action: 'show', match: 'all', rules: [{ field: 'a', op: 'empty', value: 'x' }] } })], types, { form: true }).blocks.slice(1);
         expect(block!.when).toEqual({ rules: [{ field: 'a', op: 'empty' }] });
     });
@@ -94,7 +90,6 @@ describe('conditions', () => {
             input('d', 'text', { name: 'other' }, { when: { action: 'hide', match: 'any', rules: [{ field: 'more', op: 'is', value: 'true' }, { field: 'why', op: 'notEmpty' }] } }),
         ];
         const off = formVisibility(blocks, types, { more: false, details: 'stale', why: 'stale' });
-        // The group is hidden, so `details` counts as empty and `why` hides too.
         expect([...off.hidden].sort()).toEqual(['b', 'c', 'g']);
         expect(off.values).toEqual({ more: false });
         const on = formVisibility(blocks, types, { more: true, details: 'x' });
@@ -115,7 +110,6 @@ describe('submissions', () => {
         const blocks = checked();
         const ok = validateSubmission(blocks, types, { name: ' Ada ', email: 'ada@example.com', topic: 'support', message: 'Line one\r\nTwo', phone: 'ignored' });
         expect(ok.errors).toEqual({});
-        // The phone is hidden while "call me" is not ticked, so it is not required or kept.
         expect(ok.values).toEqual({ name: 'Ada', email: 'ada@example.com', topic: 'support', message: 'Line one\nTwo', callMe: false });
         const bad = validateSubmission(blocks, types, { email: 'not mail', topic: 'other', message: 'x'.repeat(21), callMe: 'on' });
         expect(bad.errors).toEqual({
@@ -141,7 +135,6 @@ describe('submissions', () => {
         });
         expect(validateSubmission(blocks, types, { count: 'many', day: '2025-12-31', pick: [] }).errors).toMatchObject({ count: 'Enter a number.', day: 'Choose 2026-01-01 or later.', pick: 'Choose at least one option.' });
         expect(validateSubmission(blocks, types, { count: 11 }).errors.count).toBe('Enter 10 or less.');
-        // Form data: every value of checkboxes, one of the others.
         const data = new FormData();
         data.append('pick', 'a'); data.append('pick', 'b'); data.append('site', 'https://a.example'); data.append('site', 'https://b.example');
         expect(formDataValues(data, formInputs(blocks, types))).toEqual({ site: 'https://a.example', pick: ['a', 'b'] });
@@ -176,7 +169,6 @@ describe('submissions', () => {
 });
 
 describe('repeaters', () => {
-    /** A booking: a contact email, passengers (name, seat, a meal shown when "special meal" is ticked), and a note shown for 3 passengers or more. */
     const booking: Block[] = [
         input('e', 'email', { name: 'email', label: 'Email', required: true }),
         input('r', 'repeater', { name: 'pax', label: 'Passengers', rowLabel: 'Passenger', min: 1, max: 4 }, { children: [
@@ -203,7 +195,6 @@ describe('repeaters', () => {
         expect(inputs[1]!.inputs.map(entry => [entry.name, entry.kind, entry.parent])).toEqual([['name', 'string', 'pax'], ['seat', 'choice', 'pax'], ['special', 'boolean', 'pax'], ['meal', 'string', 'pax'], ['lounge', 'string', 'pax']]);
         expect(flatFormInputs(inputs).map(entry => entry.name)).toEqual(['email', 'pax', 'name', 'seat', 'special', 'meal', 'lounge', 'groupNote']);
         expect(blocks[1]!.data).toMatchObject({ addLabel: 'Add another', rowLabel: 'Passenger', min: 1, max: 4 });
-        // A row may reuse a top-level name; a repeater cannot hold a repeater; a top-level block cannot show on a row's input.
         const wrong = validateBlocks([
             input('e', 'email', { name: 'email' }),
             input('r', 'repeater', { name: 'pax' }, { children: [
@@ -231,30 +222,24 @@ describe('repeaters', () => {
             { _id: 'b', name: 'Bob', seat: 'window' }, { _id: 'a', name: 'Ada', special: 'on', meal: 'Vegan' }, { _id: 'zz', seat: 'aisle' },
         ] });
         const check = validateSubmission(blocks, types, formDataValues(data, inputs));
-        // The third row lacks its name; the meal is required only where "special meal" is ticked; the lounge needs a VIP address.
         expect(check.errors).toEqual({ 'pax.zz.name': 'This field is required.' });
         expect(check.values).toEqual({ email: 'ada@example.com', pax: [
             { _id: 'b', name: 'Bob', seat: 'window', special: false }, { _id: 'a', name: 'Ada', special: true, meal: 'Vegan' }, { _id: 'zz', seat: 'aisle', special: false },
         ] });
         expect([...check.hidden]).toEqual(['b:ml', 'b:vip', 'a:vip', 'zz:ml', 'zz:vip']);
-        // One passenger hides the group note, so it is neither kept nor required.
         const one = validateSubmission(blocks, types, { email: 'a@b.co', pax: [{ name: 'Solo' }], groupNote: 'dropped' });
         expect(one.hidden.has('g')).toBe(true);
         expect(one.values).toEqual({ email: 'a@b.co', pax: [{ _id: 'r1', name: 'Solo', special: false }] });
-        // JSON rows without ids get numbered ones; a VIP address shows the lounge and three passengers show the note.
         const json = validateSubmission(blocks, types, { email: 'ada@vip.example', groupNote: 'Together', pax: [{ name: 'A', lounge: 'yes' }, { name: 'B' }, { name: 'C', _id: 'c' }] });
         expect(json.errors).toEqual({});
         expect(json.values).toEqual({ email: 'ada@vip.example', groupNote: 'Together', pax: [{ _id: 'r1', name: 'A', special: false, lounge: 'yes' }, { _id: 'r2', name: 'B', special: false }, { _id: 'c', name: 'C', special: false }] });
         expect(json.hidden.has('g')).toBe(false);
-        // Too few, too many, not a list.
         expect(validateSubmission(blocks, types, { email: 'a@b.co' }).errors).toEqual({ pax: 'Add at least 1 Passenger.' });
         expect(validateSubmission(blocks, types, { email: 'a@b.co', pax: Array.from({ length: 5 }, () => ({ name: 'x' })) }).errors).toEqual({ pax: 'Add at most 4 Passenger rows.' });
         expect(validateSubmission(blocks, types, { email: 'a@b.co', pax: 'nope' }).errors).toEqual({ pax: 'Send the rows as a list.' });
-        // Rows nobody filled in are dropped before the count: an empty form's starting row is not a passenger.
         expect(validateSubmission(blocks, types, { email: 'a@b.co', pax: [{ _id: 'x', name: '', special: '' }] }).errors).toEqual({ pax: 'Add at least 1 Passenger.' });
         const blankRow = validateSubmission(blocks, types, { email: 'a@b.co', pax: [{ _id: 'x', name: '' }, { _id: 'y', name: 'Yan' }] });
         expect(blankRow.values.pax).toEqual([{ _id: 'y', name: 'Yan', special: false }]);
-        // The blank row's conditions still settle, so the page hides its meal until the box is ticked.
         expect([...blankRow.hidden]).toEqual(['g', 'x:ml', 'x:vip', 'y:ml', 'y:vip']);
         expect(FORM_ROW_LIMIT).toBe(50);
     });
@@ -280,7 +265,6 @@ describe('repeaters', () => {
 });
 
 describe('multiple inputs', () => {
-    /** A guest list: an email, guest names (at most 3, 10 characters each), ages, and a note shown when a guest is called Zed. */
     const guests: Block[] = [
         input('e', 'email', { name: 'email', label: 'Email', required: true }),
         input('g', 'text', { name: 'guests', label: 'Guest names', multiple: true, minItems: 1, maxItems: 3, maxLength: 10, addLabel: 'Add guest' }),
@@ -303,7 +287,6 @@ describe('multiple inputs', () => {
         const inputs = formInputs(checkedGuests(), types);
         expect(inputs.map(entry => [entry.name, entry.multiple])).toEqual([['email', false], ['guests', true], ['ages', true], ['remark', false], ['pax', false]]);
         expect(inputs[4]!.inputs[0]).toMatchObject({ name: 'tags', multiple: true, parent: 'pax' });
-        // The setting means nothing on a kind that does not take it.
         expect(formInputs([input('s', 'select', { name: 'topic', options: ['a'], multiple: true })], types)[0]!.multiple).toBe(false);
         expect(FORM_ITEM_LIMIT).toBe(50);
     });
@@ -318,16 +301,13 @@ describe('multiple inputs', () => {
         data.append('pax[r1][tags]', 'vip'); data.append('pax[r1][tags]', 'late');
         expect(formDataValues(data, inputs)).toEqual({ email: 'ada@example.com', guests: ['Ann', '', 'A name too long'], ages: ['30', 'x'], pax: [{ _id: 'r1', tags: ['vip', 'late'] }] });
         const check = validateSubmission(blocks, types, formDataValues(data, inputs));
-        // Errors name the item's position as posted; the blank item is dropped and does not count.
         expect(check.errors).toEqual({ 'guests.3': 'Use at most 10 characters.', 'ages.2': 'Enter a number.' });
         expect(check.values).toEqual({ email: 'ada@example.com', guests: ['Ann'], ages: [30], pax: [{ _id: 'r1', tags: ['vip', 'late'] }] });
-        // JSON: a list, or one scalar as one item; the condition reads the items joined.
         const json = validateSubmission(blocks, types, { email: 'a@b.co', guests: 'Zed', ages: [1, 2.5], remark: 'Zed is here' });
         expect(json.errors).toEqual({ 'ages.2': 'Enter a whole number.' });
         expect(json.values).toEqual({ email: 'a@b.co', guests: ['Zed'], ages: [1], remark: 'Zed is here', pax: [] });
         expect(json.hidden.has('n')).toBe(false);
         expect(validateSubmission(blocks, types, { email: 'a@b.co', guests: ['Ann'] }).hidden.has('n')).toBe(true);
-        // Too few, too many, required.
         expect(validateSubmission(blocks, types, { email: 'a@b.co' }).errors).toEqual({ guests: 'This field is required.' });
         expect(validateSubmission(blocks, types, { email: 'a@b.co', guests: [''] }).errors).toEqual({ guests: 'This field is required.' });
         expect(validateSubmission(blocks, types, { email: 'a@b.co', guests: ['A', 'B', 'C', 'D'] }).errors).toEqual({ guests: 'Add at most 3 values.' });
@@ -391,20 +371,16 @@ describe('file uploads', () => {
         const cv = file('cv.pdf', 1000, 'application/pdf');
         const good = validateSubmission(blocks, types, { resume: [cv, file('me.png', 2000, 'image/png')] });
         expect(good.errors).toEqual({});
-        // The posted files themselves stay in the values: the host stores them once the submission is valid.
         expect(good.values.resume).toEqual([cv, expect.any(File)]);
         expect(validateSubmission(blocks, types, {}).errors).toEqual({ resume: 'Choose a file.' });
-        // A control left empty posts a nameless empty file: no file.
         expect(validateSubmission(blocks, types, { resume: [file('', 0)] }).errors).toEqual({ resume: 'Choose a file.' });
         expect(validateSubmission(blocks, types, { resume: [cv, cv, cv] }).errors).toEqual({ resume: 'Choose at most 2 files.' });
         expect(validateSubmission(blocks, types, { resume: [file('big.pdf', 1024 * 1024 + 1)] }).errors).toEqual({ resume: 'big.pdf is larger than 1 MB.' });
         expect(validateSubmission(blocks, types, { resume: [file('empty.pdf', 0)] }).errors).toEqual({ resume: 'empty.pdf is empty.' });
         expect(validateSubmission(blocks, types, { resume: [file('page.html', 10, 'image/png')] }).errors).toEqual({ resume: 'page.html is not an allowed type. Choose .pdf, image/*.' });
-        // One file unless several are allowed; text is not a file.
         const single = form(upload());
         expect(validateSubmission(single, types, { resume: [file('a.pdf', 5), file('b.pdf', 5)] }).errors).toEqual({ resume: 'Choose one file.' });
         expect(validateSubmission(single, types, { resume: 'cv.pdf' })).toMatchObject({ errors: {}, values: {} });
-        // Form data carries the files under the input's name; conditions see how many there are.
         const data = new FormData();
         data.append('resume', cv);
         data.append('name', 'Ada');
@@ -455,7 +431,6 @@ describe('the forms collection', () => {
         await expect(save({ body, settings: { oncePerEmail: 'email' }, notifications: { rules: [{ id: 'admin', label: 'Admin', to: '{admin_email}', subject: 'New {form:title}', body: '{all_fields}' }] } })).resolves.toBeDefined();
         const failure = await save({ body, settings: { oncePerEmail: 'name' } }).catch((error: Error) => (error.cause as Error).message);
         expect(failure).toBe('One submission per address needs an email field; name is not one.');
-        // Other resources pass through.
         await expect(hooks.applyFilters(beforeWrite, { x: 1 }, { resource: 'cms/posts', action: 'create', id: null, previous: null, actor: { kind: 'user', id: 'u' } })).resolves.toEqual({ x: 1 });
     });
 
@@ -492,7 +467,6 @@ describe('plugins and forms', () => {
         expect(manifestProblems(manifest)).toEqual([]);
         expect(requestedGrants(manifest as never)).toEqual(['hook:cms.form.submitted', 'hook:cms.form.validate']);
         expect(manifestProblems({ ...manifest, hooks: [{ point: 'cms.form.sent', version: 1 }] })).toEqual(['hooks: cms.form.sent is not a CMS extension point.']);
-        // A plugin's input block is checked like the built-in ones.
         const types = new Map([...FORM_BLOCKS, manifest.blocks[0] as BlockDeclaration].map(block => [block.name, block]));
         const blocks = validateBlocks([{ _id: 'r', type: 'acme/rating', data: { label: 'How did we do?' } }], types, { form: true }).blocks;
         expect(formInputs(blocks, types).map(input => [input.name, input.kind])).toEqual([['howDidWeDo', 'number']]);

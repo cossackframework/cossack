@@ -1,11 +1,4 @@
-/**
- * The rich text editor: TipTap (ProseMirror) configured to the CMS document contract, which
- * `rich-text-schema.ts` defines for the editor and the entry room alike. The `.client.ts` name
- * keeps TipTap out of server bundles; the server receives a stub. Only the nodes and marks the
- * host accepts are registered, so pasted content is reduced to them, and links and images are
- * filtered by the same URL rules as on save. With `collab`, the editor takes part in the
- * entry's room: its steps go there, and the room's steps come back.
- */
+/** The `.client.ts` name keeps TipTap out of server bundles. */
 import { Editor, type NodeViewRendererProps } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
 import { safeImageUrl, safeLinkUrl, type EmbeddedBlock, type RichTextDoc } from '@cossackframework/cms';
@@ -23,29 +16,19 @@ export type RichTextCommand =
 
 export interface RichTextHandle {
     run(command: RichTextCommand): void;
-    /** Link the selection, or the word at the cursor. */
     link(href: string, newTab: boolean): void;
-    /** The link at the selection, for the link form. */
     linkAt(): { href: string; newTab: boolean } | null;
     insertImage(image: { src: string; alt: string; mediaId?: string }): void;
     insertLink(text: string, href: string): void;
-    /** Plain text at the cursor, such as a `{{ $.price }}` binding. */
     insertText(text: string): void;
     insertBlock(block: EmbeddedBlock): void;
     updateBlock(id: string, data: EmbeddedBlock['data']): void;
-    /** Insert a document's content after the top-level node holding the cursor, such as a pattern's copy. */
     insertContent(doc: RichTextDoc): void;
-    /** Replace an embedded block with a document's content, such as when detaching a synced pattern. */
     replaceBlock(id: string, doc: RichTextDoc): void;
-    /** Replace the whole document from outside (a restored autosave, a saved entry), without reporting it as a change. */
     setContent(doc: RichTextDoc | null): void;
-    /** The current selection, as ProseMirror positions. */
     selection(): { anchor: number; head: number };
-    /** The document's text between two positions. */
     textBetween(from: number, to: number): string;
-    /** Place the notes on their passages (with `notes`); the plugin answers through `onMoved` with where each one sits. */
     setNotes(inputs: readonly NoteMarkInput[], active: string | null): void;
-    /** The editor's part in the room, with `collab`. */
     collab: CollabSession | null;
     focus(): void;
     destroy(): void;
@@ -55,24 +38,17 @@ export interface RichTextOptions {
     content: RichTextDoc | null;
     label: string;
     placeholder: string;
-    /** Classes of the editable surface. */
     className: string;
     blockLabel(type: string): string;
-    /** A line describing the block's content in the editor. */
     blockSummary(block: EmbeddedBlock): string;
     onChange(doc: RichTextDoc): void;
-    /** Names of the formats active at the selection, for the toolbar. */
     onSelection(active: string[]): void;
     onEditBlock(block: EmbeddedBlock): void;
-    /** The selection moved: its ProseMirror positions, for other editors' carets. */
     onCaret?(anchor: number, head: number): void;
-    /** Take part in the entry's room: the document comes from it and steps go through it. */
     collab?: CollabOptions;
-    /** Show notes on passages, and say when they move or are clicked. */
     notes?: NotesPluginOptions;
 }
 
-/** The editor's card for an embedded block: the block's name and Edit and Remove buttons. */
 function blockCard(options: RichTextOptions): BlockView {
     return () => ({ node: initial, editor, getPos }: NodeViewRendererProps) => {
         let node = initial;
@@ -220,7 +196,6 @@ export function mountRichText(element: HTMLElement, options: RichTextOptions): R
             chain().insertContent({ type: 'text', text }).run();
         },
         insertBlock(block) {
-            // Blocks sit between top-level nodes: after the one holding the cursor.
             const { $from } = editor.state.selection;
             const position = $from.depth ? $from.after(1) : $from.pos;
             chain().insertContentAt(position, { type: 'cmsBlock', attrs: { _id: block._id, type: block.type, data: block.data } }).run();

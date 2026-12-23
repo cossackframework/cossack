@@ -3,13 +3,11 @@ import { Cossack, Component } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 
 export type ButtonGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby' | 'tabindex'> & {
-    /** Accessible group name. Children retain their own names and behavior. */
     label: string;
     orientation?: 'horizontal' | 'vertical';
     'data-orientation'?: never;
 };
 
-/** Named visual group of direct native buttons/links; no toolbar or selection behavior. */
 @Component()
 export class ButtonGroup extends Cossack {
     declare props: ButtonGroupProps;

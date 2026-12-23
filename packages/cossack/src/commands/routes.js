@@ -9,11 +9,7 @@ const spec = commandSpecs.routes;
 export async function routesCommand(args, ctx) {
   return runWithSpec(spec, args, ctx, async () => {
   const root = await findProjectRoot(ctx.cwd);
-  // Effective metadata (RT-07): params, layout ancestry, boundaries, and
-  // source-level @Page options come from the effective model; the compact
-  // model still drives the human table.
   const effective = await buildEffectiveRouteModel(root, { environment: ctx.flags.env ?? process.env.CLOUDFLARE_ENV, includeMarkdown: ctx.flags.markdown });
-  // The compact model (route table input) comes from the same discovery pass.
   const model = effective.routeModel;
   let generation;
   if (ctx.flags.generate === true) {
@@ -51,14 +47,12 @@ export async function routesCommand(args, ctx) {
     for (const page of group) {
       console.log(formatRow(method(page.kind), route, sourceLabel(page)));
     }
-    // show layout stack for the first page on this route
     const layouts = layoutStackForPage(group[0].filePath, layoutKeys);
     for (const lp of layouts) {
       console.log(formatRow('LAYOUT', '  \u2514 layout', sourceLabel(model.layouts.find((layout) => layout.filePath === lp) ?? { filePath: lp })));
     }
   }
 
-  // orphan layouts (no page in their subtree) — surface them too
   const usedLayouts = new Set();
   for (const page of model.pages) {
     for (const lp of layoutStackForPage(page.filePath, layoutKeys)) {
@@ -83,7 +77,6 @@ export async function routesCommand(args, ctx) {
   });
 }
 
-/** A route's file, and the package that serves it when the application does not. */
 function sourceLabel(entry) {
   return entry.package ? `${entry.filePath}  (${entry.package})` : entry.filePath;
 }

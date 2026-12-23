@@ -1,7 +1,3 @@
-/**
- * Autosaves: the editor's unsaved form values, one row per user and entry, so a closed tab or
- * a crash loses at most a few seconds of work. `new` stands for an entry not saved yet.
- */
 import type { RomeDB } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import { checkDraftSize, type SharedFieldsOf } from './drafts';
@@ -25,7 +21,6 @@ export class CmsAutosaves {
         this.#shared = options.sharedFields ?? (() => []);
     }
 
-    /** Store the values, replacing the user's previous autosave of the entry, capped as a draft is. */
     async save(resource: string, recordId: string, userId: string, data: unknown): Promise<number> {
         check(recordId, userId);
         const json = JSON.stringify(data ?? null);
@@ -52,7 +47,6 @@ export class CmsAutosaves {
         await this.#db.write([{ rql: 'DELETE FROM cms_autosaves WHERE id = $id', params: { $id: key(resource, recordId, userId) } }], WRITE);
     }
 
-    /** Drop autosaves older than `olderThanMs` (default 30 days). */
     async purge(olderThanMs = 30 * 24 * 60 * 60 * 1000): Promise<void> {
         const old = await this.#db.read([{ rql: 'SELECT 1 FROM cms_autosaves WHERE at <= $before LIMIT 1', params: { $before: this.#now() - olderThanMs } }]);
         if (!old.results[0]!.rows.length) return;

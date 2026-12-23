@@ -4,14 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 
-/**
- * Use createRequire to obtain the real, unshimmed `node:fs`.
- *
- * The framework's vitest configuration inherits the Cloudflare SSR/Workers
- * environment, which replaces `node:fs` with an unenv shim that does not
- * implement the file system. Going through `createRequire` bypasses Vite's
- * SSR resolver so we get the real Node.js built-in.
- */
+/** The Workers test environment replaces `node:fs`. createRequire gets the real one. */
 const require = createRequire(import.meta.url);
 const fs = require('node:fs') as typeof import('node:fs');
 const os = require('node:os') as typeof import('node:os');

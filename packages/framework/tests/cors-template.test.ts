@@ -14,6 +14,4 @@ describe('starter CORS configuration', () => {
     expect(source).toContain("origins(env('CORS_ORIGINS'))");
   });
 
-  // Generated apps receive CORS_ENABLED / CORS_ORIGINS through .dev.vars or
-  // .env; the scaffold's template-drift test covers that output.
 });

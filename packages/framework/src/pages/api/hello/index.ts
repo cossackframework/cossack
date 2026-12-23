@@ -1,5 +1,3 @@
-// Hono-style API routes
-// The default export handles GET requests
 export default (c: any) => {
     return c.json({
         success: true,
@@ -7,7 +5,6 @@ export default (c: any) => {
     }, 201, { 'X-Custom-Header': 'Cossack-Framework' });
 };
 
-// Named exports handle other HTTP methods
 export const POST = async (c: any) => {
     const body = await c.req.json();
     return c.json({

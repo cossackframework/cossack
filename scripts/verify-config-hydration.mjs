@@ -16,13 +16,12 @@ function privateAbsent(text, location) {
   for (const marker of markers) assert.ok(!text.includes(marker), `Private configuration leaked into ${location}`);
 }
 
-/** Installed application acceptance: private config is read, but never published as public state. */
 export async function verifyConfigHydration(projectDir) {
   const require = createRequire(path.join(projectDir, 'package.json'));
   const framework = await fs.realpath(path.join(projectDir, 'node_modules/@cossackframework/framework'));
   assert.ok(framework.startsWith(projectDir + path.sep), 'Use an installed framework tarball');
   const scratch = path.join(projectDir, '.config-hydration-acceptance');
-  await fs.mkdir(scratch); // Refuse to replace any authored acceptance directory.
+  await fs.mkdir(scratch);
   const backups = new Map();
   const directories = [];
   const createdDirectories = new Set();
@@ -51,14 +50,12 @@ export async function verifyConfigHydration(projectDir) {
     await preserveDirectory(path.join(projectDir, 'dist'), 'original-dist');
     await preserveDirectory(path.join(projectDir, '.wrangler'), 'original-wrangler');
     await preserveDirectory(path.join(projectDir, 'node_modules/.vite'), 'original-vite-cache');
-    // Wrangler's declared secret names control local binding injection.
     const wranglerConfig = ['wrangler.jsonc', 'wrangler.json', 'wrangler.toml'].map(name => path.join(projectDir, name));
     for (const configFile of wranglerConfig) {
       try { await fs.access(configFile); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
       const wrangler = await import(require.resolve('wrangler'));
       const { rawConfig } = wrangler.experimental_readRawConfig({ config: configFile });
       const required = [...new Set([...(rawConfig.secrets?.required ?? []), CLASSIFICATION])];
-      // This acceptance targets generated JSON/JSONC applications.
       if (configFile.endsWith('.toml')) throw new Error('Config hydration acceptance requires a generated Wrangler JSON/JSONC application.');
       await write(configFile, JSON.stringify({ ...rawConfig, secrets: { ...rawConfig.secrets, required } }, null, 2));
       break;
@@ -66,7 +63,6 @@ export async function verifyConfigHydration(projectDir) {
     const devVars = path.join(projectDir, '.dev.vars');
     await save(devVars);
     await write(devVars, (backups.get(devVars)?.toString('utf8') ?? '') + `\n${CLASSIFICATION}=${JSON.stringify(SECRET)}\n`);
-    // The Node adapter uses Vite dotenv instead of Workers dev.vars.
     const dotenv = path.join(projectDir, '.env.local');
     await save(dotenv);
     await write(dotenv, (backups.get(dotenv)?.toString('utf8') ?? '') + `\n${CLASSIFICATION}=${JSON.stringify(SECRET)}\n`);

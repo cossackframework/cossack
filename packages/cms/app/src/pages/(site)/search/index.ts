@@ -3,14 +3,11 @@ import type { ArchiveView, ThemeData } from '@cossackframework/cms';
 import { pageNumber, searchBase, searchEntries, siteInfo, themeData, themeState, type SiteInfo, type ThemeState } from '#app/cms/site';
 import { archiveTemplate, siteContent, siteTheme, themeContext } from '#app/cms/site-view';
 
-/** Search published entries of every collection on the site. */
 @Page({ transport: 'http' })
 export default class SearchPage extends Cossack {
     @State() view: ArchiveView = { kind: 'search', collection: null, taxonomy: null, title: '', description: '', entries: [], paging: { page: 1, pages: 1, base: '/search' }, query: '' };
     @State() theme: ThemeState = { name: null, options: {} };
-    /** What the theme's loader for search returned. */
     @State() data: ThemeData = {};
-    /** The site's title, logo and URLs, for the template's `site`. */
     @State() site: SiteInfo | null = null;
 
     head(): HeadValue {

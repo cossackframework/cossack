@@ -5,23 +5,6 @@ import { Cossack, Page } from '@cossackframework/core';
 import { createApp } from '../src/router';
 import { createApiHandler } from '../src/api-handler';
 
-/**
- * Unit tests for class-based API routes.
- *
- * Verifies the two fixes for class components that omit `render()` (i.e. pure
- * API routes, like `src/pages/api/class-based.ts`):
- *   - GET returns JSON (routed through the API handler), not HTML
- *   - POST/PUT/DELETE continue to return JSON
- *
- * And a regression check that a normal page (with `render()`) still returns
- * HTML on GET.
- *
- * Uses Hono's built-in app.request() to dispatch mock requests through the full
- * middleware/handler stack without starting an HTTP server. The
- * `src/pages/api/class-based.ts` page is auto-discovered via the
- * `virtual:cossack-pages` module (registered by the cossackPages vite plugin in
- * the framework's vitest config).
- */
 describe('class-based API routes', () => {
   const app = createApp();
 
@@ -79,7 +62,6 @@ describe('class-based API routes', () => {
   });
 
   it('regression: a page with render() still returns HTML on GET', async () => {
-    // The index page (`src/pages/index/index.ts`) overrides render().
     const res = await app.request('/');
 
     expect(res.headers.get('content-type')).toMatch(/text\/html/);
@@ -88,18 +70,10 @@ describe('class-based API routes', () => {
   });
 });
 
-/**
- * Direct unit tests for createApiHandler's method-resolution logic, isolated
- * from the global page registry. Verifies the get()/init() alias: when a class
- * defines only init() (not get()), GET must invoke init() rather than the
- * base-class get() no-op. Regression for an earlier bug where `in` was used
- * instead of hasOwnProperty, causing the inherited base get() to always match.
- */
 describe('createApiHandler method resolution', () => {
   it('falls back to init() when get() is not overridden', async () => {
     @Page({ transport: 'http' })
     class InitOnlyApi extends Cossack {
-      // No get() override — only init().
       async init() {
         return this.c.json({ handler: 'init' });
       }
@@ -135,7 +109,6 @@ describe('createApiHandler method resolution', () => {
   it('returns 405 when neither get() nor init() is overridden', async () => {
     @Page({ transport: 'http' })
     class NeitherApi extends Cossack {
-      // Neither get() nor init() — only post().
       async post() {
         return this.c.json({ ok: true });
       }

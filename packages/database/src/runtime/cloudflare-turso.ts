@@ -63,7 +63,6 @@ class CloudflareTursoDriver implements Driver {
   }
 }
 
-/** Workers-safe remote Turso adapter using the current fetch-only client. */
 export async function turso(
   options: string | CloudflareTursoOptions,
 ): Promise<Adapter> {

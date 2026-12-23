@@ -3,11 +3,9 @@ import { Cossack, Component } from "@cossackframework/core";
 import type { GlobalAttributes } from "../native-attributes";
 
 export type MarkerProps = GlobalAttributes<HTMLDivElement> & {
-    /** Visual style only; unread does not announce or move focus. */
     variant?: "default" | "unread";
 };
 
-/** A readable date/section label between decorative lines. Children must be phrasing content. */
 @Component()
 export class Marker extends Cossack {
     declare props: MarkerProps;

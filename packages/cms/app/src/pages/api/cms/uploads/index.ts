@@ -1,12 +1,6 @@
 import type { Context } from 'hono';
 import { apiError, writeAllowed, writeBody } from '#app/cms/content-api';
 
-/**
- * Start an upload the browser sends itself: answers where to PUT the bytes. With a bucket that
- * presigns (S3, R2 through its S3 API) the URL is the bucket's and `direct` is true; otherwise
- * the bytes go to `PUT /api/cms/uploads/<id>` on this application. Either way the browser
- * then posts `/api/cms/uploads/<id>/complete`, which checks the bytes and makes the file.
- */
 export const POST = async (c: Context) => {
     const refused = writeAllowed(c);
     if (refused) return refused;

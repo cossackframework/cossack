@@ -6,10 +6,6 @@ import { requireNetworkAdmin } from '#app/cms/guards';
 import { network } from '#app/cms/network-ui';
 import { submitButton } from '#app/cms/network-view';
 
-/**
- * Network → Updates: sites whose schema has host steps to apply after a deploy. Each site
- * applies its own when it next loads; this applies them now, ten sites at a time.
- */
 @Page({ transport: 'http', middlewares: [requireNetworkAdmin()] })
 export default class NetworkUpdates extends Cossack {
     @State() pending: { id: string; name: string; steps: number }[] = [];

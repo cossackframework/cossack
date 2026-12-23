@@ -1,12 +1,3 @@
-/**
- * The browser's part of a site form, loaded once a form is on the page. It applies the form's
- * conditions as values change, shows the checks the server will make as fields are left and
- * on sending, and sends the form in the background: the confirmation shows in place, or the
- * browser goes to the form's page. The form works the same without it.
- *
- * It writes only into elements the page renders empty (`data-cms-error`, `data-cms-form-error`,
- * `data-cms-form-done`) and toggles attributes, so the page's own rendering stays intact.
- */
 import { formDataValues, formInputs, inputHtmlName, inputKey, TEMPLATE_ROW, validateSubmission, type Block, type BlockDeclaration, type InputKind } from '@cossackframework/cms';
 
 const enhanced = new WeakSet<HTMLFormElement>();
@@ -29,9 +20,8 @@ export function enhanceForm(form: HTMLFormElement): void {
     const done = form.querySelector<HTMLElement>('[data-cms-form-done]');
     const fields = form.querySelector<HTMLElement>('[data-cms-form-fields]');
     const submit = form.querySelector<HTMLButtonElement>('[data-cms-form-submit]');
-    // A repeater's template row and a multiple input's template item are not part of the form: their boxes and controls stay out of every check.
     const live = <T extends Element>(selector: string) => [...form.querySelectorAll<T>(selector)].filter(element => !element.closest('[data-cms-row-template], [data-cms-item-template]'));
-    /** The item an error key names: `tags.2` is the second control named tags. Input names never end in a number. */
+    /** Error keys can end in an item number: `tags.2` is the second `tags` control. */
     const itemOf = (key: string) => /^(.*)\.(\d+)$/.exec(key);
     const controls = (key: string) => {
         const item = itemOf(key);
@@ -39,7 +29,6 @@ export function enhanceForm(form: HTMLFormElement): void {
         const all = live<HTMLInputElement>('input, select, textarea').filter(control => control.name === name);
         return item ? all.slice(Number(item[2]) - 1, Number(item[2])) : all;
     };
-    /** The keys of every input on the page now, rows included, in page order. */
     const keys = () => live<HTMLElement>('[data-cms-error]').map(element => element.dataset.cmsError ?? '').filter(Boolean);
 
     const show = (errors: { readonly [name: string]: string }, server = false) => {
@@ -65,7 +54,6 @@ export function enhanceForm(form: HTMLFormElement): void {
         if (first) controls(first)[0]?.focus();
     };
 
-    // The server's message about a field, from a post that came back, gives way once the field changes.
     const changed = (event: Event) => {
         const name = (event.target as HTMLInputElement | null)?.name;
         const key = name ? inputKey(name) : '';
@@ -79,7 +67,6 @@ export function enhanceForm(form: HTMLFormElement): void {
         if (name && !name.startsWith('_')) { touched.add(inputKey(name)); apply(); }
     });
 
-    // Repeaters: Add copies the template row under a fresh id; Remove drops a row. Rows are numbered and the buttons follow the limits.
     const settle = (repeater: HTMLElement) => {
         const rows = [...repeater.querySelectorAll<HTMLElement>('[data-cms-rows] > [data-cms-row]')];
         const min = Number(repeater.dataset.min) || 0;
@@ -93,7 +80,6 @@ export function enhanceForm(form: HTMLFormElement): void {
         const add = repeater.querySelector<HTMLButtonElement>('[data-cms-row-add]');
         if (add) add.disabled = rows.length >= max;
     };
-    // Multiple inputs: items are numbered by position, so ids, error keys and Remove values follow every add or remove.
     const settleItems = (group: HTMLElement) => {
         const items = [...group.querySelectorAll<HTMLElement>('[data-cms-items] > [data-cms-item]')];
         const key = group.dataset.cmsMultiple ?? '';

@@ -22,11 +22,6 @@ function overlap(start, end, cell) {
   return Math.max(0, Math.min(end, cell + 1) - Math.max(start, cell));
 }
 
-/**
- * Downsample the original 100×54 artwork while retaining its shaded edges.
- * Weighted block sampling looks considerably cleaner than dropping rows and
- * columns, especially in narrow terminals.
- */
 export function resizeBanner(width = MAX_WIDTH, height = MAX_HEIGHT, source = SOURCE) {
   const lines = sourceLines(source);
   const sourceWidth = Math.max(...lines.map((line) => line.length));

@@ -6,18 +6,12 @@ import { guard } from '#app/services/rbac';
 import { timeAgo } from '#app/dashboard/time-ago';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
 
-/**
- * Users → Registrations: the accounts that wait before they can sign in, for their email's
- * confirmation or for an administrator's approval (src/dashboard.config.ts: `registration`).
- * Approve one to let them sign in (they get an email), or delete it.
- */
 @Page({ transport: 'http', middlewares: [guard.requireRole('admin')] })
 export default class RegistrationsPage extends Cossack {
     @State() waiting: Registration[] = [];
     @State() required = false;
     @State() message = '';
     @State() error = '';
-    /** The request's time, so the server and the browser render the same ages. */
     @State() now = 0;
 
     head(): HeadValue {

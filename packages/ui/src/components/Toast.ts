@@ -12,7 +12,7 @@ import type { GlobalAttributes } from '../native-attributes';
 export type ToastVariant = 'default' | 'success' | 'warning' | 'destructive';
 export interface ToastOptions {
     variant?: ToastVariant;
-    /** Active presenter milliseconds before dismissal. Zero stays until explicitly dismissed. */
+    /** Milliseconds. 0 keeps the toast open. */
     duration?: number;
 }
 export interface ToastItem {
@@ -30,11 +30,10 @@ export interface ToastStore {
     error(message: string, options?: Omit<ToastOptions, 'variant'>): string;
     dismiss(id: string): void;
     clear(): void;
-    /** Permanently release this store. Do not dispose the shared default store. */
     dispose(): void;
 }
 export interface ToastStoreOptions {
-    /** Most toasts kept at once. Showing another drops the oldest. Default 5. */
+    /** A new toast removes the oldest one. Defaults to 5. */
     maxToasts?: number;
 }
 interface ToastPresenter { pause(reason: string, paused: boolean): void; release(): void; }
@@ -45,7 +44,6 @@ function requireBrowser() {
     if (typeof window === 'undefined' || typeof document === 'undefined') throw new Error('Toast writes and subscriptions require a browser. Return server results to a client handler first.');
 }
 
-/** Create an isolated browser notification queue. It owns no timers until a Toaster mounts. */
 export function createToastStore({ maxToasts = 5 }: ToastStoreOptions = {}): ToastStore {
     if (!Number.isInteger(maxToasts) || maxToasts < 1 || maxToasts > 100) throw new Error('Toast maxToasts must be an integer from 1 to 100.');
     let items: readonly ToastItem[] = Object.freeze([]), disposed = false, mounted = false;
@@ -74,8 +72,7 @@ export function createToastStore({ maxToasts = 5 }: ToastStoreOptions = {}): Toa
         const { duration = 4000, variant = 'default' } = options;
         if (typeof duration !== 'number' || !Number.isFinite(duration) || duration < 0 || duration > 2147483647) throw new Error('Toast duration must be finite milliseconds from 0 to 2147483647.');
         if (!variants.includes(variant)) throw new Error('Toast variant is invalid.');
-        // Drop the oldest instead of throwing: toast.error() often runs in a catch
-        // block, and a throw there would mask the original error.
+        // Do not throw here: toast.error() often runs in a catch block.
         const kept = items.slice(Math.max(0, items.length - maxToasts + 1));
         for (const item of items) if (!kept.includes(item)) cancel(item.id);
         const id = `toast-${++nextToastId}`;
@@ -124,17 +121,14 @@ export function createToastStore({ maxToasts = 5 }: ToastStoreOptions = {}): Toa
     return store;
 }
 
-/** Browser-only convenience store. Mount one default Toaster in the application root. */
+/** Needs one Toaster in your App component. */
 export const toastStore: ToastStore = createToastStore();
 export const toast = toastStore;
 
 export type ToasterProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby' | 'aria-live' | 'aria-atomic' | 'aria-relevant'> & {
     position?: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' | 'bottom-center';
-    /** Accessible notification region name. */
     label?: string;
-    /** Prefix for each dismissal button's accessible name. */
     dismissLabel?: string;
-    /** Store identity stays fixed for the lifetime of this presenter. */
     store?: ToastStore;
 };
 const positions = {
@@ -142,8 +136,6 @@ const positions = {
     'bottom-right': 'bottom-0 right-0', 'bottom-left': 'bottom-0 left-0',
     'bottom-center': 'bottom-0 left-1/2 -translate-x-1/2',
 };
-// A toast looks like an inline status message: a tinted, bordered card in the page's text color,
-// with the tone carried by its border, background and icon.
 const styles: Record<ToastVariant, string> = {
     default: 'border-border bg-card', success: 'border-success/40 bg-success/10',
     warning: 'border-warning/40 bg-warning/10', destructive: 'border-destructive/40 bg-destructive/10',
@@ -153,7 +145,6 @@ const icons: Record<ToastVariant, { entry: IconEntry; tone: string }> = {
     warning: { entry: DangerTriangleIcon, tone: 'text-warning-text' }, destructive: { entry: DangerCircleIcon, tone: 'text-destructive' },
 };
 
-/** A named notification region with one live announcer and owned browser lifecycle. */
 @Component()
 export class Toaster extends Cossack {
     declare props: ToasterProps;
@@ -171,9 +162,7 @@ export class Toaster extends Cossack {
         if (!presenters.has(store)) throw new Error('Toaster requires a live store from createToastStore.');
         if (this.connectedStore && this.connectedStore !== store) throw new Error('Toaster store cannot change while mounted. Remount the presenter.');
         if (this.children != null && this.children !== false && this.children !== '') throw new Error('Toaster renders store messages, not children.');
-        // popover="manual" puts the region in the top layer once shown, above
-        // modal dialogs that make the rest of the document inert. The resets
-        // undo the UA popover box; fixed/z-index remain the fallback.
+        // A popover shows above modal dialogs.
         return html`<div class=${`cs-toaster fixed z-[100] inset-auto m-0 border-0 bg-transparent overflow-visible flex flex-col gap-2 p-4 pointer-events-none w-full max-w-[432px] ${positions[position]}`}
             popover="manual" ...=${rest} role="region" aria-label=${label} tabindex="-1" ref=${(element: Element) => { this.rootElement = element as HTMLDivElement; this.schedulePresenter(); }}>
             <div class="sr-only" role="status" aria-live="polite" aria-atomic="false" aria-relevant="additions">${repeat(this.toasts, item => item.id, item => html`<div>${item.message}</div>`)}</div>
@@ -218,10 +207,7 @@ export class Toaster extends Cossack {
         root.addEventListener('mouseenter', enter); root.addEventListener('mouseleave', leave); root.addEventListener('keydown', keydown);
         document.addEventListener('visibilitychange', visibility); window.addEventListener('blur', blur); window.addEventListener('focus', focus);
         visibility(); presenter.pause('window', !document.hasFocus()); presenter.pause('focus', root.contains(document.activeElement));
-        // A modal <dialog> makes everything outside it inert, the top layer
-        // included. While one is open, the region moves into the topmost modal
-        // and shows as a manual popover, so it paints above the dialog and stays
-        // interactive. It returns to its own place when the last modal closes.
+        // A modal makes everything outside it inert, so move the toasts into it.
         const topLayer = typeof root.showPopover === 'function' && root.hasAttribute('popover');
         const home = { parent: root.parentNode, next: root.nextSibling };
         const modals = () => { try { return [...document.querySelectorAll<HTMLDialogElement>('dialog:modal')]; } catch { return []; } };
@@ -244,7 +230,6 @@ export class Toaster extends Cossack {
             unsubscribe?.();
             observer.disconnect();
             if (topLayer && root.matches(':popover-open')) root.hidePopover();
-            // The renderer removes the region only from its own place.
             if (root.parentNode !== home.parent) root.remove();
             root.removeEventListener('focusin', focusIn); root.removeEventListener('focusout', focusOut);
             root.removeEventListener('mouseenter', enter); root.removeEventListener('mouseleave', leave); root.removeEventListener('keydown', keydown);

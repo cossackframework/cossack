@@ -7,7 +7,6 @@ vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
 vi.stubGlobal('env', (_name: string, fallback: string) => fallback);
 const { POST } = await import('../src/pages/api/cms/forms/[slug]/index');
 
-/** A published form with a multiple input; one-time results and attempt counts are kept in memory. */
 function app() {
     const saved: unknown[] = [];
     const counts = new Map<string, number>();
@@ -17,7 +16,6 @@ function app() {
                 ? { published: true, ref: { id: 'f1', slug: 'signup', inputs: [{ name: 'tags', kind: 'string', multiple: true, data: {} }] }, settings: { closedMessage: '' } }
                 : null,
             saveResult: async (_form: string, result: unknown) => { saved.push(result); return `k${saved.length}`; },
-            // A submission with the tag "bad" fails validation; any other is accepted.
             submit: async (_form: string, values: Record<string, unknown>) => {
                 if (JSON.stringify(values).includes('bad')) throw new CmsError('CMS_VALIDATION', 'Check the fields marked below.', { fields: { tags: 'is not allowed.' } });
                 return { confirmation: { kind: 'message', message: 'Thanks.' }, submission: { id: 's1' } };

@@ -1,19 +1,17 @@
 import { AuthError, authOperation } from './errors';
 
-/** Applications can supply another server-side hashing implementation. */
 export interface PasswordHasher {
     hash(password: string): Promise<string>;
     verify(password: string, stored: string): Promise<boolean>;
-    /** This must inspect the stored format without deriving a key. */
     needsRehash?(stored: string): boolean;
 }
 
 export interface PasswordHasherOptions {
-    /** PBKDF2-HMAC-SHA256 work factor. Default: 100,000. Verify runtime limits before raising it. */
+    /** PBKDF2 iterations. Default: 100,000, the most that Cloudflare Workers accepts. */
     iterations?: number;
-    /** Maximum stored work factor accepted for verification. Default: iterations. */
+    /** Stored hashes with more iterations do not verify. Default: `iterations`. */
     maxIterations?: number;
-    /** Maximum UTF-8 password bytes. Default: 1,024. Inputs are never truncated or normalized. */
+    /** Longer passwords are refused. Default: 1,024. */
     maxPasswordBytes?: number;
 }
 
@@ -26,7 +24,6 @@ function bytes(value: string): Uint8Array<ArrayBuffer> {
     return Uint8Array.from(value.match(/../g)!, part => Number.parseInt(part, 16));
 }
 
-/** Web Crypto only. The stored format includes its algorithm and work factor. */
 export function createPasswordHasher(options: PasswordHasherOptions = {}): PasswordHasher {
     const iterations = options.iterations ?? 100_000;
     const maxIterations = options.maxIterations ?? iterations;
@@ -73,7 +70,6 @@ export function createPasswordHasher(options: PasswordHasherOptions = {}): Passw
         },
         needsRehash(stored: string) {
             const parsed = parse(stored);
-            // Never replace a valid stronger work factor with a weaker one.
             return !parsed || parsed.iterations < iterations;
         },
     });

@@ -26,9 +26,7 @@ export default class MutationPage extends Cossack {
 
   @Server({ input: submissionInput })
   async submitMessage(input: InputOf<typeof submissionInput>): Promise<string> {
-    // Only validated arguments reach this method. Add authorization and a
-    // service/database write here when adapting this public demonstration.
-    // HTTP component state is not durable storage. This example saves nothing.
+    // This example saves nothing. Check permissions and write to your database here.
     return `Submission received for ${input.email.toLowerCase()}.`;
   }
 
@@ -50,8 +48,6 @@ export default class MutationPage extends Cossack {
     this.clearErrors();
     try {
       if (!await this.validateAll()) return;
-      // Pass an explicit snapshot. Client-only form state is not sent as
-      // authoritative component state, and the server revalidates the payload.
       this.acknowledgment = await this.submitMessage({ ...this.form });
       this.form = { email: '', message: '' };
     } catch (error) {

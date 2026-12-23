@@ -4,11 +4,6 @@ import { html, component, bind } from '@cossackframework/renderer';
 import { authSessions, completeSetup, setupRequired } from '#app/auth';
 import { setupInput, type SetupInput } from '#app/auth-input';
 
-/**
- * First run: create the first account, which administers the site. The page asks for
- * SETUP_CODE from the environment, so a visitor cannot claim a fresh deployment, and works
- * only while no account exists.
- */
 @Page({ transport: 'http' })
 export default class SetupPage extends Cossack {
     @State() done = false;
@@ -39,7 +34,6 @@ export default class SetupPage extends Cossack {
             headers.forEach((value, key) => this.c.header(key, value));
             this.redirect(config('auth.redirectAfterLogin'));
         } catch (error) {
-            // Only messages written for the visitor reach the page.
             this.error = isClientVisibleError(error) ? error.message : 'The administrator could not be created.';
         }
     }

@@ -3,28 +3,20 @@ import { Cossack, Component } from "@cossackframework/core";
 import type { GlobalAttributes } from "../native-attributes";
 
 export interface BubbleReaction {
-    /** Decorative emoji or icon character. */
     emoji: string;
-    /** Localized text equivalent, for example "Like". */
     label: string;
-    /** Nonnegative safe integer. Zero remains visible; omit for no count. */
     count?: number;
 }
 
 export type BubbleProps = GlobalAttributes<HTMLDivElement> & {
     variant?: "sent" | "received";
     shape?: "default" | "pill" | "square";
-    /** Display text; without datetime this stays ordinary text. */
     time?: string;
-    /** HTML machine-readable timestamp. Requires nonempty time text. */
     datetime?: string;
-    /** Display-only reactions. Interactive reaction controls belong in child content. */
     reactions?: readonly BubbleReaction[];
-    /** Accessible name for the reaction list. Defaults to "Reactions". */
     reactionsLabel?: string;
 };
 
-/** A display bubble with native child content, readable reactions and optional time metadata. */
 @Component()
 export class Bubble extends Cossack {
     declare props: BubbleProps;

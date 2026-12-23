@@ -2,21 +2,15 @@ import { html } from "@cossackframework/renderer";
 import { Cossack, Component, Client, createRef, type RefObject } from "@cossackframework/core";
 import type { ButtonAttributes, GlobalAttributes } from "../native-attributes";
 
-/** Native panel attributes/events. Its identity and popover mode belong to Popover. */
 export type PopoverContentProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'aria-modal'>;
 export type PopoverProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'popovertarget' | 'popovertargetaction' | 'aria-expanded' | 'aria-controls'> & {
-    /** Stable, page-unique trigger ID. The content ID is `${id}-content`. */
     id: string;
-    /** Noninteractive content inside the button. Supply a visible or ARIA name. */
     trigger?: unknown;
     side?: "top" | "bottom" | "left" | "right";
-    /** Start/end follows the trigger's writing direction on the horizontal axis. */
     align?: "start" | "center" | "end";
-    /** Attributes/events for the content div. Choose semantics appropriate to its content. */
     contentProps?: PopoverContentProps;
 };
 
-/** Native nonmodal auto popover. The browser owns toggling, light dismiss and focus. */
 @Component()
 export class Popover extends Cossack {
     declare props: PopoverProps;
@@ -46,7 +40,6 @@ export class Popover extends Cossack {
             const document = panel.ownerDocument, window = document.defaultView;
             let active = true;
             const position = () => this.position();
-            // This listener is separate from the supplied native @toggle callback.
             panel.addEventListener('toggle', position);
             document.addEventListener('scroll', position, true);
             window?.addEventListener('resize', position);
@@ -59,7 +52,7 @@ export class Popover extends Cossack {
             const button = this.button;
             if (button) {
                 disabled.observe(button, { attributes: true, attributeFilter: ['disabled'] });
-                // Refs run before a client render adopts its nodes; walk ancestors once connected.
+                // Refs run before the element is in the page.
                 queueMicrotask(() => {
                     if (!active) return;
                     for (let ancestor = button.parentElement; ancestor; ancestor = ancestor.parentElement) {

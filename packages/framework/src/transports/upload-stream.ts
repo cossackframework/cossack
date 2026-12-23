@@ -5,17 +5,12 @@ import { discardRequestBody } from '../request-body.js';
 const UPLOAD_KEY = 'cossack:rpc-upload';
 const NEWLINE = 0x0a;
 
-/**
- * The file of a streamed upload request, after its call was read. It holds the request body's
- * reader, so nothing else reads or discards the body until `close()`.
- */
 export class RequestUpload implements UploadStream {
     readonly [UPLOAD_STREAM_BRAND] = true;
     readonly name: string;
     readonly type: string;
     readonly size: number;
     #reader: ReadableStreamDefaultReader<Uint8Array>;
-    /** File bytes that arrived in the chunk that ended the call. */
     #buffered: Uint8Array | undefined;
     #started = false;
     #closed = false;
@@ -38,7 +33,6 @@ export class RequestUpload implements UploadStream {
                 if (received === this.size) { controller.close(); return; }
                 const chunk = await this.#read();
                 received += chunk?.byteLength ?? 0;
-                // The size is what the limit was checked against, and what storage was told.
                 if (!chunk || received > this.size) {
                     throw new RpcError('COSSACK_RPC_REQUEST_INVALID', `The upload does not carry the ${this.size} bytes it declared.`);
                 }
@@ -59,20 +53,17 @@ export class RequestUpload implements UploadStream {
         }
     }
 
-    /** A streaming reply still reads the file after the handler returned: its cleanup calls `finish`. */
     retain(): void { this.#retained = true; }
     get retained(): boolean { return this.#retained; }
 
-    /** Let go of the request body. A read the method left pending rejects. */
     close(): void {
         if (this.#closed) return;
         this.#closed = true;
-        // workerd refuses to release a reader with a read pending: cancel the body then.
+        // workerd does not release a reader with a pending read, so cancel the body.
         try { this.#reader.releaseLock(); }
         catch { void this.#reader.cancel().catch(() => {}); }
     }
 
-    /** End a retained upload: discard what the method did not read, as the router does for other requests. */
     async finish(request: Request, discardLimit: number): Promise<void> {
         if (!this.#retained) return;
         this.close();
@@ -83,7 +74,6 @@ export class RequestUpload implements UploadStream {
 export const setRequestUpload = (c: Context, upload: RequestUpload): void => { c.set(UPLOAD_KEY, upload); };
 export const getRequestUpload = (c: Context): RequestUpload | undefined => c.get(UPLOAD_KEY) as RequestUpload | undefined;
 
-/** Read the call that starts a streamed upload, up to `limit` bytes, and leave the file unread. */
 export async function readUploadCall(body: ReadableStream<Uint8Array>, limit: number, tooLarge: () => Error):
     Promise<{ call: string; reader: ReadableStreamDefaultReader<Uint8Array>; rest: Uint8Array }> {
     const reader = body.getReader();
@@ -102,7 +92,6 @@ export async function readUploadCall(body: ReadableStream<Uint8Array>, limit: nu
             if (end >= 0) return { call, reader, rest: next.value.subarray(end + 1) };
         }
     } catch (error) {
-        // The router discards the rest of the body before it answers.
         reader.releaseLock();
         throw error;
     }

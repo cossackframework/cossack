@@ -1,28 +1,17 @@
-/**
- * Site settings, declared as groups of fields. Declarations are data and client-safe; the
- * host stores one row per key and validates writes against these declarations.
- */
 import { CACHE_HOLDS, type CacheHold } from './cache';
 import { field, type FieldDeclaration, type FieldMediaKind } from './fields';
 import { DEFAULT_ICON_STYLE, ICON_STYLE_LABELS, ICON_STYLES, type IconStyleName } from './icons';
 import { SEO_TEMPLATE_DEFAULTS } from './seo';
 import { hasPermission, PERMISSIONS, type Principal } from './permissions';
 
-/** Choices filled in by the host when a form renders, such as the list of roles. */
-/** Where a setting's choices come from; `media` lists the library's images by their URL. */
 export type SettingSource = 'roles' | 'pages' | 'categories' | 'timezones' | 'media';
-/** String settings keep their scalar value while offering a richer editor. */
 export type SettingControl = 'color' | 'file' | 'icon-style' | 'palette' | 'checklist';
 
 export interface SettingDeclaration extends FieldDeclaration {
     readonly source?: SettingSource;
-    /** color: a hex color; file: an HTTP(S) or root-relative file URL; icon-style and palette: an enum shown with a preview; checklist: the source's choices as checkboxes, stored as their values joined by commas. */
     readonly control?: SettingControl;
-    /** file control: the kinds the media chooser lists first; other kinds remain available. */
     readonly fileKinds?: readonly FieldMediaKind[];
-    /** Labels for enum values. */
     readonly choices?: { readonly [value: string]: string };
-    /** Display section within a plugin's settings; it does not change the stored key. */
     readonly section?: string;
 }
 
@@ -33,37 +22,25 @@ export interface SettingsSection {
 }
 
 export interface SettingsGroup {
-    /** Lowercase name, such as `general`. Keys are `<group>.<field>`. */
     readonly id: string;
     readonly label: string;
     readonly description?: string;
     readonly fields: { readonly [name: string]: SettingDeclaration };
-    /** Permission needed to change the group. Default `cms:settings`; Appearance groups use `cms:appearance`. */
+    /** The default is `cms:settings`. */
     readonly permission?: string;
-    /** Shown as a subpage of this group, such as Crawlers under SEO; keys keep the group's own ID. */
     readonly parent?: string;
-    /** An icon of the dashboard's set beside its name in the Settings navigation. */
     readonly icon?: string;
-    /** Opt into the shared scalar JSON editor and its validated save operation. */
     readonly json?: boolean;
-    /** Plugin owner, assigned by the host, never by a plugin's declaration. */
     readonly plugin?: string;
     readonly sections?: readonly SettingsSection[];
 }
 
-/** Role IDs separated by commas, such as `admin,editor`, or nothing. */
 const ROLE_LIST = '(?:[A-Za-z0-9_-]{1,80}(?:,[A-Za-z0-9_-]{1,80}){0,19})?';
 
-/** The roles a comma-separated setting names, such as `general.twoFactorRoles`. */
 export function settingRoles(value: unknown): string[] {
     return typeof value === 'string' ? [...new Set(value.split(',').map(role => role.trim()).filter(Boolean))] : [];
 }
 
-/**
- * Whether General settings ask this principal for two-step sign-in: someone who can use the
- * dashboard, while `general.requireTwoFactor` is on, holding one of the roles
- * `general.twoFactorRoles` names when it names any.
- */
 export function twoFactorRequired(principal: Principal, settings: { readonly required: unknown; readonly roles: unknown }): boolean {
     if (settings.required !== true || principal.kind !== 'user' || !hasPermission(principal, PERMISSIONS.dashboard)) return false;
     const roles = settingRoles(settings.roles);
@@ -73,7 +50,6 @@ export function twoFactorRequired(principal: Principal, settings: { readonly req
 export const DATE_FORMATS = Object.freeze({ long: 'October 16, 2026', medium: 'Oct 16, 2026', iso: '2026-10-16', us: '10/16/2026', eu: '16/10/2026' });
 export const TIME_FORMATS = Object.freeze({ '12h': '3:45 pm', '24h': '15:45' });
 
-/** General and Media settings belong to the host; content modules add Writing and Reading. */
 export const general: SettingsGroup = {
     id: 'general',
     json: true,
@@ -118,20 +94,17 @@ export const media: SettingsGroup = {
     },
 };
 
-/** The base palettes of `@cossackframework/ui/theme/palettes.css` the dashboard can use, and the accents. */
 export const DASHBOARD_PALETTES = Object.freeze(['neutral', 'zinc', 'gray', 'slate', 'stone'] as const);
 export const DASHBOARD_ACCENTS = Object.freeze(['neutral', 'blue', 'green', 'red'] as const);
 export type DashboardPalette = typeof DASHBOARD_PALETTES[number];
 export type DashboardAccent = typeof DASHBOARD_ACCENTS[number];
 
-/** Site-wide look of the interface: the icon style everywhere, and the dashboard's colors. */
 export const interfaceGroup: SettingsGroup = {
     id: 'interface',
     json: true,
     icon: 'monitor',
     label: 'Interface',
     fields: {
-        /** The Solar style every icon is drawn in, on the site and in the dashboard. */
         iconStyle: { ...field.enum(ICON_STYLES, { default: DEFAULT_ICON_STYLE, label: 'Icon style', description: 'How icons are drawn on the site and in the dashboard.' }), choices: ICON_STYLE_LABELS, control: 'icon-style' },
         palette: { ...field.enum(DASHBOARD_PALETTES, { default: 'neutral', label: 'Dashboard colors', description: 'The dashboard\'s surfaces and text, in light and dark mode. The site keeps its theme\'s colors.' }),
             choices: { neutral: 'Neutral', zinc: 'Zinc', gray: 'Gray', slate: 'Slate', stone: 'Stone' }, control: 'palette' },
@@ -140,8 +113,6 @@ export const interfaceGroup: SettingsGroup = {
     },
 };
 
-/** The active theme, a plugin name. Changed under Appearance → Themes. */
-/** How administrators arrange the dashboard's navigation (Appearance → Dashboard menu); checked by `dashboardMenuProblems` on write. */
 export const dashboard: SettingsGroup = {
     id: 'dashboard',
     icon: 'sidebar-minimalistic',
@@ -159,9 +130,7 @@ export const appearance: SettingsGroup = {
     permission: 'cms:appearance',
     fields: {
         theme: field.string({ max: 64, default: '', pattern: '(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?', label: 'Theme' }),
-        /** The site's color changes and additions, by theme: `{ [theme]: { colors: { [slug]: value }, custom: Preset[] } }`. Checked by `presetOverridesProblem` on write. */
         presets: field.json({ label: 'Colors' }),
-        /** Site-wide CSS added under Customize; `customCssProblem` keeps it to styling. */
         customCss: field.text({ max: 20_000, default: '', label: 'Additional CSS' }),
     },
 };
@@ -196,7 +165,6 @@ export const reading: SettingsGroup = {
     },
 };
 
-/** Comments: who can post, what is held for moderation, and who is told. */
 export const discussion: SettingsGroup = {
     id: 'discussion',
     json: true,
@@ -219,10 +187,8 @@ export const discussion: SettingsGroup = {
     },
 };
 
-/** Separators between an entry's title and the site title in `<title>`. */
 export const TITLE_SEPARATORS = Object.freeze({ dash: '–', pipe: '|', hyphen: '-', dot: '·', slash: '/', colon: ':' });
 
-/** Site-wide search and sharing settings; entries override them in their SEO box. */
 export const seo: SettingsGroup = {
     id: 'seo',
     json: true,
@@ -251,7 +217,6 @@ export const seo: SettingsGroup = {
     },
 };
 
-/** Which crawlers robots.txt lets in, by what they do with the pages. */
 export const crawlers: SettingsGroup = {
     id: 'crawlers',
     json: true,
@@ -267,7 +232,6 @@ export const crawlers: SettingsGroup = {
     },
 };
 
-/** IndexNow: pings Bing, Yandex, Naver and Seznam when entries change. */
 export const indexnow: SettingsGroup = {
     id: 'indexnow',
     json: true,
@@ -281,7 +245,6 @@ export const indexnow: SettingsGroup = {
     },
 };
 
-/** Cache: how long the caches in front of the site may hold its pages. Purging is the host's `purge` service and Tools → Cache. */
 export const cache: SettingsGroup = {
     id: 'cache',
     json: true,
@@ -294,7 +257,6 @@ export const cache: SettingsGroup = {
     },
 };
 
-/** How the emails the site sends look: each goes out as plain text with an HTML part laid out from it. */
 export const email: SettingsGroup = {
     id: 'email',
     json: true,
@@ -308,8 +270,6 @@ export const email: SettingsGroup = {
     },
 };
 
-/** The site's languages: others under `/<code>/`, the default one too when `urls` is `all`. */
-/** Page views are counted by an outside service: a count here would be a database write per view, past the cache. */
 export const analytics: SettingsGroup = {
     id: 'analytics',
     json: true,
@@ -334,7 +294,6 @@ export const languages: SettingsGroup = {
     },
 };
 
-/** Values of the built-in groups, with defaults applied. */
 export interface SiteSettings {
     'general.siteTitle': string;
     'general.tagline': string;
@@ -348,7 +307,6 @@ export interface SiteSettings {
     'general.timeFormat': keyof typeof TIME_FORMATS;
     'general.weekStartsOn': 'sunday' | 'monday' | 'saturday';
     'general.requireTwoFactor': boolean;
-    /** Role IDs separated by commas; empty for everyone who can use the dashboard. */
     'general.twoFactorRoles': string;
     'general.maintenance': 'off' | 'maintenance' | 'soon';
     'general.maintenanceMessage': string;
@@ -430,7 +388,6 @@ export interface SiteSettings {
     readonly [key: string]: unknown;
 }
 
-/** Format a time in the site's timezone and date format. */
 export function formatSiteDate(value: number, settings: Pick<SiteSettings, 'general.timezone' | 'general.dateFormat'>, options: { time?: false | keyof typeof TIME_FORMATS } = {}): string {
     const timeZone = validTimeZone(settings['general.timezone']) ? settings['general.timezone'] : 'UTC';
     const date = new Date(value);

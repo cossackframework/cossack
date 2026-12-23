@@ -38,7 +38,6 @@ it('builds on the parent value again once the parent re-renders', () => {
     const onValueChange = vi.fn();
     const control = group({ type: 'multiple', value: ['c'], onValueChange });
     control.toggle('a');
-    // The parent rejects the edit and re-renders with its own value.
     control.props = { ...control.props };
     control.toggle('b');
     expect(onValueChange.mock.lastCall).toEqual([['c', 'b']]);

@@ -75,7 +75,6 @@ describe.skipIf(!live)('collections built in the dashboard', () => {
         const indexes = (info.results[0]!.rows[0]![0] as { indexes: { name: string }[] }).indexes.map(index => index.name);
         expect(indexes).not.toContain('r__cms__products__u_sku');
         const after = (await entries.get(before.id, { principal: admin }))!;
-        // The stored number no longer fits the text field: it reads as the default.
         expect(after).toMatchObject({ price: null, color: 'red', sku: 'RS-1' });
         expect(after).not.toHaveProperty('content');
         const updated = await entries.update(before.id, { price: 'on request', color: 'blue' }, { principal: admin, expectedRevision: after.rev });
@@ -88,7 +87,6 @@ describe.skipIf(!live)('collections built in the dashboard', () => {
         await other.ready();
         expect((await other.resource('cms/products').list({}, { principal: admin })).records).toHaveLength(1);
         await cms.saveCollection({ ...products, fields: { ...products.fields, weight: field.number({ label: 'Weight' }) } }, admin);
-        // The other host still holds the old definition; its next write reloads it.
         const entry = await other.resource('cms/products').create({ title: 'Heavy', price: 3, weight: 2.5 }, { principal: admin });
         expect(entry).toMatchObject({ weight: 2.5 });
     });
@@ -117,21 +115,16 @@ describe.skipIf(!live)('collections built in the dashboard', () => {
     it('deletes collections and taxonomies only when nothing depends on them', async () => {
         await expect(cms.deleteTaxonomy('brands', admin)).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
         await expect(cms.deleteTaxonomy('categories', admin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        // A deleted collection takes its entries' comments along.
         const comment = { resource: 'cms/products', recordId: 'p1', parentId: null, userId: null, authorName: 'Ann', authorEmail: 'ann@example.com', authorUrl: '', content: 'Nice', status: 'approved' as const, ipHash: null, userAgent: null };
         await cms.comments.create({ ...comment, id: 'c-products-1' });
         await cms.comments.create({ ...comment, id: 'c-posts-1', resource: 'cms/posts' });
-        // A comment guarded on its entry is not added once the entry is gone.
         await expect(cms.comments.create({ ...comment, id: 'c-gone-1' }, { rql: 'EXISTS (SELECT 1 FROM cms_comments WHERE id = $missing)', params: { $missing: 'none' } })).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
         expect(await cms.comments.get('c-gone-1')).toBeNull();
-        // And its entries' revisions.
         await cms.db.write([
             { rql: "INSERT INTO cms_revisions (id, resource, record_id, revision, data, actor, at) VALUES ('cms/products:p1:1', 'cms/products', 'p1', 1, '{}', 'admin-1', 1)" },
             { rql: "INSERT INTO cms_revisions (id, resource, record_id, revision, data, actor, at) VALUES ('cms/posts:kept:1', 'cms/posts', 'kept', 1, '{}', 'admin-1', 1)" },
         ]);
         await cms.deleteCollection('products', admin);
-        // From the outbox, queued in the batch that dropped the collection. A comment posted
-        // after the delete belongs to a collection made again under the name, and stays.
         expect(await cms.comments.get('c-products-1')).not.toBeNull();
         await cms.comments.create({ ...comment, id: 'c-products-again' });
         await cms.db.write([{ rql: "UPDATE cms_comments SET created_at = created_at + 60000 WHERE id = 'c-products-again'" }]);
@@ -141,7 +134,6 @@ describe.skipIf(!live)('collections built in the dashboard', () => {
         expect(await cms.comments.get('c-posts-1')).not.toBeNull();
         const revisions = await cms.db.read([{ rql: "SELECT id FROM cms_revisions WHERE id IN ('cms/products:p1:1', 'cms/posts:kept:1')" }]);
         expect(revisions.results[0]!.rows.map(row => row[0])).toEqual(['cms/posts:kept:1']);
-        // Posts were relabelled Articles above, so they sort first.
         expect(cms.collections().map(collection => collection.name)).toEqual(['posts', 'pages', 'patterns']);
         expect(() => cms.resource('cms/products')).toThrow(/Unknown resource/);
         const tables = await cms.db.read([{ rql: 'INFO FOR DB' }]);

@@ -125,7 +125,6 @@ describe('plugin policy', () => {
         });
       }
     `;
-    // Nothing declared: every member (jobs, secrets, mail, files, cache, users) and the secret itself are reported.
     expect(codes(source).sort()).toEqual([...Array(6).fill('COSSACK_PLUGIN_PERMISSION'), 'COSSACK_PLUGIN_SECRET']);
     const granted = { permissions: { ...manifest.permissions, jobs: true, mail: true, files: true, cache: true, users: ['read'], secrets: ['STRIPE_SECRET_KEY'] } };
     expect(codes(source, granted)).toEqual([]);

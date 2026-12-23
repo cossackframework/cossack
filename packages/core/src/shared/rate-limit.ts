@@ -1,4 +1,3 @@
-// src/shared/rate-limit.ts
 import './metadata';
 import { storageCapabilities, storageRequirements, readStorageCapabilities, assertStorageRequirements, type StorageCapabilities, type StorageRequirements } from './storage-capabilities';
 import { assertRateLimitKey as assertKey, rateLimitNamespace, rateLimitStorageKey, redisEndpoint, redisToken } from './rate-limit-policy';
@@ -8,55 +7,22 @@ export { RATE_LIMIT_RESPONSE_MAX_BYTES, type RateLimitHitOptions } from './rate-
 
 export const RATE_LIMIT_METADATA_KEY = 'cossack:rate-limit';
 
-/**
- * Options for a rate limit. All fields are optional.
- *
- * @example
- * ```ts
- * { window: 60_000, max: 10 } // 10 requests per minute per key
- * ```
- */
 export interface RateLimitOptions {
-    /** Required provider guarantees. Unknown or unsupported traits reject before I/O. */
     requires?: StorageRequirements;
-    /**
-     * Positive safe-integer fixed-window milliseconds. Default `60_000`.
-     */
+    /** Milliseconds. Default: 60,000. */
     window?: number;
-    /**
-     * Non-negative safe-integer maximum per window/key. Default `60`; zero denies all.
-     */
+    /** Requests allowed per window. Default: 60. 0 refuses all. */
     max?: number;
-    /**
-     * Function returning the identity bucket to count against. Receives the
-     * Hono `Context`. Default: the authenticated user id if present, otherwise
-     * the client IP (so anonymous abuse is still bounded).
-     */
+    /** Who to count. Default: the user ID, or the client IP. */
     key?: (c: Context) => string;
-    /**
-     * Body of the `429` response. Default `'Too Many Requests'`.
-     */
     message?: string;
-    /** Counter decision deadline in milliseconds, including body EOF. Default 5000. */
     backendTimeoutMs?: number;
 }
 
-/**
- * Pluggable storage backend for rate-limit counters. The default
- * {@link InMemoryRateLimitStore} is per-process and therefore exact only for a
- * single instance (Node.js adapter, a single Durable Object replica, etc.).
- *
- * For multi-instance/edge deployments where a single attacker can land on
- * different instances, provide a shared store via {@link setRateLimitStore}
- * (e.g. backed by Durable Objects, KV, D1, or Upstash). Only `hit` is required.
- */
+/** Where the counts are kept. The default store counts for one process only. */
 export interface RateLimitStore {
     readonly capabilities?: StorageCapabilities;
-    /**
-     * Increment the counter for `key`. If the window has elapsed since the last
-     * reset, start a fresh window with count `1`. Must return the current count
-     * and the epoch-millis timestamp at which the window resets.
-     */
+    /** Count one request. `resetAt` is in Unix milliseconds. */
     hit(key: string, windowMs: number, options?: RateLimitHitOptions): Promise<{ count: number; resetAt: number }> | { count: number; resetAt: number };
 }
 
@@ -103,36 +69,23 @@ function readCounter(value: unknown): RateLimitCounter {
     return { count, resetAt };
 }
 
-/** Buckets examined per capacity insert by the incremental expiry sweep. */
 const MEMORY_SWEEP_BATCH = 8;
 
 interface MemoryBucket {
     readonly key: string;
     count: number;
     readonly resetAt: number;
-    /** Neighbours in window-start order (oldest first). */
     older?: MemoryBucket;
     newer?: MemoryBucket;
 }
 
-/**
- * Simple in-memory fixed-window counter holding at most `maxEntries` buckets
- * (default 10 000). Buckets form a list in window-start order. When full,
- * expired buckets are dropped from the oldest end and an incremental sweep
- * reclaims a few expired buckets hidden behind longer windows; then the
- * bucket whose window started earliest is evicted to admit the new caller.
- * Every hit is O(1), so a flood of distinct keys cannot turn inserts into
- * scans. Eviction forgets those callers' spent quota, so size `maxEntries`
- * above the expected live caller count or use a shared provider for strict
- * limits.
- */
+/** Counters in memory. When full, the oldest window is dropped and its count is lost. */
 export class InMemoryRateLimitStore implements RateLimitStore {
     readonly capabilities = storageCapabilities('rate-limit', 'memory');
     private readonly entries = new Map<string, MemoryBucket>();
     private readonly maxEntries: number;
     private oldest: MemoryBucket | undefined;
     private newest: MemoryBucket | undefined;
-    /** Next bucket the incremental expiry sweep examines (wraps to the oldest). */
     private sweep: MemoryBucket | undefined;
 
     constructor(maxEntries = 10_000) {
@@ -155,7 +108,6 @@ export class InMemoryRateLimitStore implements RateLimitStore {
         }
         if (existing) this.remove(existing);
         else if (this.entries.size >= this.maxEntries) this.makeRoom(now);
-        // A new window joins the newest end, so list order tracks window start.
         const bucket: MemoryBucket = { key, count: 1, resetAt: now + windowMs, older: this.newest };
         if (this.newest) this.newest.newer = bucket; else this.oldest = bucket;
         this.newest = bucket;
@@ -163,7 +115,6 @@ export class InMemoryRateLimitStore implements RateLimitStore {
         return { count: 1, resetAt: bucket.resetAt };
     }
 
-    /** Drop every expired entry. Exposed for testing/custom stores. */
     prune(now: number): void {
         for (let bucket = this.oldest; bucket;) {
             const next = bucket.newer;
@@ -172,13 +123,9 @@ export class InMemoryRateLimitStore implements RateLimitStore {
         }
     }
 
-    /** Free one slot in amortized O(1): expired buckets first, then the oldest window. */
     private makeRoom(now: number): void {
-        // Equal windows expire in list order, so expired buckets cluster at the
-        // oldest end; each removal is paid for by that bucket's own insert.
         while (this.oldest && now >= this.oldest.resetAt) this.remove(this.oldest);
-        // A long window started early can hide shorter expired ones behind it.
-        // Sweep a bounded batch per capacity insert instead of a full scan.
+        // A long window can hide shorter ones that expired, so check a few on each insert.
         const batch = Math.min(MEMORY_SWEEP_BATCH, this.entries.size);
         for (let examined = 0; examined < batch && this.entries.size >= this.maxEntries; examined++) {
             const bucket = this.sweep ?? this.oldest;
@@ -186,9 +133,7 @@ export class InMemoryRateLimitStore implements RateLimitStore {
             this.sweep = bucket.newer;
             if (now >= bucket.resetAt) this.remove(bucket);
         }
-        // Evict the oldest live window rather than rejecting the new caller:
-        // throwing here would let a flood of distinct keys deny service to
-        // every rate-limited endpoint until those windows expire.
+        // Refusing new keys would let a flood of keys block everyone.
         if (this.entries.size >= this.maxEntries && this.oldest) this.remove(this.oldest);
     }
 
@@ -201,47 +146,16 @@ export class InMemoryRateLimitStore implements RateLimitStore {
     }
 }
 
-/**
- * Structural subset of Cloudflare's `KVNamespace` (the `get`/`put` methods we
- * use). Declared locally so the store doesn't depend on the generated
- * `worker-configuration.d.ts`; a real `KVNamespace` binding is structurally
- * compatible and can be passed directly.
- */
 export interface RateLimitKvNamespace {
     get(key: string): Promise<string | null>;
     put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
 }
 
 export interface KvRateLimitStoreOptions {
-    /** Prefix for KV keys. Default `'cossack:rl:'`. */
     namespace?: string;
 }
 
-/**
- * Rate-limit store backed by Cloudflare KV (or any KV-like namespace). Use it
- * via {@link setRateLimitStore} so limits hold across Worker instances/regions
- * (the default {@link InMemoryRateLimitStore} is per-process).
- *
- * KV storage TTL is rounded to seconds with a 60-second minimum. The stored
- * millisecond deadline controls logical expiry, including shorter windows.
- *
- * @example
- * ```ts
- * import { setRateLimitStore, KvRateLimitStore, type RateLimitKvNamespace } from '@cossackframework/core';
- *
- * // Call once during setup for a process with one fixed binding.
- * export function configureLimiter(bindings: { RATE_LIMITS: RateLimitKvNamespace }) {
- *   setRateLimitStore(new KvRateLimitStore(bindings.RATE_LIMITS));
- * }
- * ```
- *
- * > **Caveat — approximate, not exact.** KV is *eventually consistent* and has
- * > no atomic increment, so a concurrent burst from the same caller can
- * > under-count (two reads see the old value before either write lands). In
- * > There is no strict bound on under-counting across regions. KV also limits
- * > writes to one per key per second; write failures reject the action. For
- * > burst traffic or strict limits, use Durable Objects or Redis.
- */
+/** Counts are approximate: KV has no atomic increment and allows one write per second to a key. */
 export class KvRateLimitStore implements RateLimitStore {
     readonly capabilities = storageCapabilities('rate-limit', 'kv');
     private readonly namespace: string;
@@ -269,7 +183,7 @@ export class KvRateLimitStore implements RateLimitStore {
             const next = readCounter(entry && now < entry.resetAt
                 ? { count: entry.count + 1, resetAt: entry.resetAt }
                 : { count: 1, resetAt: now + windowMs });
-            // Storage retention must not expire the counter before its logical window.
+            // KV refuses a TTL below 60 seconds.
             const ttl = Math.max(60, Math.ceil((next.resetAt - now) / 1000));
             await this.kv.put(kvKey, JSON.stringify(next), { expirationTtl: ttl });
             assertRateLimitNotAborted(signal);
@@ -290,42 +204,12 @@ export class KvRateLimitStore implements RateLimitStore {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Durable Object store (strongly consistent — recommended for strict limits)
-// ---------------------------------------------------------------------------
-
-/**
- * Structural subset of Cloudflare's `DurableObjectNamespace` (just the methods
- * we use). Declared locally so the store doesn't depend on generated types; a
- * real binding is structurally compatible.
- */
 export interface RateLimitDurableObjectNamespace {
     idFromName(name: string): unknown;
     get(id: unknown): { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> };
 }
 
-/**
- * Durable Object that holds a single rate-limit counter. Deploy one and bind it
- * in `wrangler.jsonc` (see {@link DurableObjectRateLimitStore}). Because the
- * store routes each key to its own DO via `idFromName(key)`, every bucket is
- * its own single-threaded consistency point — making this the **strictly
- * accurate** option (unlike the eventually-consistent KV store).
- *
- * The counter and fixed deadline are persisted together in a storage
- * transaction. Eviction does not restore a spent budget. An alarm removes the
- * expired record; the deadline, rather than alarm delivery, controls expiry.
- * Uses the transactional KV API, available on SQLite and legacy DO storage.
- *
- * @example wrangler.jsonc
- * ```jsonc
- * {
- *   "durable_objects": {
- *     "bindings": [{ "name": "RATE_LIMIT_DO", "class_name": "RateLimitDurableObject" }]
- *   },
- *   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimitDurableObject"] }]
- * }
- * ```
- */
+/** Holds one exact counter. Export it from the Worker and bind it in the Wrangler config. */
 export class RateLimitDurableObject {
     state: DurableObjectState;
     env: any;
@@ -367,31 +251,13 @@ export class RateLimitDurableObject {
                 await txn.delete(RATE_LIMIT_COUNTER_KEY);
                 await txn.deleteAlarm();
             } else {
-                // A delayed alarm for the old window must leave a newer one intact.
                 await txn.setAlarm(counter.resetAt);
             }
         });
     }
 }
 
-/**
- * Strongly-consistent rate-limit store backed by a {@link RateLimitDurableObject}.
- * Each key maps to its own DO (`idFromName(key)`), so limits are exact even
- * across Worker instances and regions. This is Cloudflare's recommended pattern
- * for precise rate limiting.
- *
- * @example
- * ```ts
- * import { setRateLimitStore, DurableObjectRateLimitStore, RateLimitDurableObject, type RateLimitDurableObjectNamespace } from '@cossackframework/core';
- *
- * export { RateLimitDurableObject };
- *
- * // Call once during setup for a process with one fixed binding.
- * export function configureLimiter(bindings: { RATE_LIMIT_DO: RateLimitDurableObjectNamespace }) {
- *   setRateLimitStore(new DurableObjectRateLimitStore(bindings.RATE_LIMIT_DO));
- * }
- * ```
- */
+/** Exact counters across all instances, with one Durable Object for each key. */
 export class DurableObjectRateLimitStore implements RateLimitStore {
     readonly capabilities = storageCapabilities('rate-limit', 'durable-object');
     constructor(private readonly ns: RateLimitDurableObjectNamespace) {
@@ -412,54 +278,19 @@ export class DurableObjectRateLimitStore implements RateLimitStore {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Redis store (zero-dependency, Upstash REST — works on Workers + Node)
-// ---------------------------------------------------------------------------
-
-/** Redis/Upstash connection details for {@link RedisRateLimitStore}. */
 export interface RedisRateLimitStoreOptions {
-    /** Upstash REST URL. Defaults to `UPSTASH_REDIS_REST_URL` env var. */
+    /** Default: `UPSTASH_REDIS_REST_URL`. */
     url?: string;
-    /** Upstash REST token. Defaults to `UPSTASH_REDIS_REST_TOKEN` env var. */
+    /** Default: `UPSTASH_REDIS_REST_TOKEN`. */
     token?: string;
-    /** Key prefix. Default `'cossack:rl:'`. */
     namespace?: string;
-    /** Custom fetch (testing). Defaults to the global `fetch`. */
     fetch?: (input: string, init?: RequestInit) => Promise<Response>;
 }
 
-/**
- * Atomic INCR + conditional PEXPIRE + PTTL in a single round-trip via EVAL.
- * Returns `{ count, pttlMs }`. PEXPIRE is only set on the first increment of a
- * window (count === 1), so the window is fixed, not sliding.
- */
 const REDIS_RATE_LIMIT_SCRIPT =
     "local c=redis.call('INCR',KEYS[1]) if c==1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]) end return {c,redis.call('PTTL',KEYS[1])}";
 
-/**
- * Redis rate-limit store using Upstash REST on Cloudflare Workers and Node.js,
- * with zero external dependencies. Configure it from your Worker `env` (set in
- * `wrangler.jsonc`) using {@link redisRateLimitStoreFromEnv}, or pass the
- * URL/token directly.
- *
- * Counting uses a single atomic `EVAL` (`INCR` + conditional `PEXPIRE`), so it
- * is exact under concurrency (unlike the read-then-write KV store).
- *
- * @example wrangler.jsonc
- * ```jsonc
- * { "vars": { "UPSTASH_REDIS_REST_URL": "https://xxx.upstash.io" } }
- * // Set UPSTASH_REDIS_REST_TOKEN using wrangler secret put or local .dev.vars.
- * ```
- * @example
- * ```ts
- * import { redisRateLimitStoreFromEnv, setRateLimitStore } from '@cossackframework/core';
- *
- * // Call once during setup for a process with one fixed backend.
- * export function configureLimiter(env: Record<string, string | undefined>) {
- *   setRateLimitStore(redisRateLimitStoreFromEnv(env));
- * }
- * ```
- */
+/** Exact counters through the Upstash REST API, on Workers and Node. */
 export class RedisRateLimitStore implements RateLimitStore {
     readonly capabilities = storageCapabilities('rate-limit', 'redis');
     private readonly url: string;
@@ -508,11 +339,6 @@ export class RedisRateLimitStore implements RateLimitStore {
     }
 }
 
-/**
- * Build a {@link RedisRateLimitStore} from a Worker `env` (the standard place
- * Upstash credentials are injected). Reads `UPSTASH_REDIS_REST_URL` /
- * `UPSTASH_REDIS_REST_TOKEN`. Throws if they are not set.
- */
 export function redisRateLimitStoreFromEnv(
     env: Record<string, string | undefined>,
     options: Omit<RedisRateLimitStoreOptions, 'url' | 'token'> = {},
@@ -538,38 +364,23 @@ interface StoreSelection {
 }
 let configuredStores = new WeakMap<object, StoreSelection & { store: RateLimitStore }>();
 
-/**
- * Set an intentional process-wide store override. This takes precedence over
- * environment selection. Do not set per-request stores here; use `rateLimit`
- * and bindings on the request environment for automatic selection instead.
- */
+/** Use one store for the whole process. This overrides the `rateLimit` setting. */
 export function setRateLimitStore(store: RateLimitStore): void {
     if (!hasMethod(store, 'hit')) throw new Error('[Cossack] Rate-limit store requires a hit method.');
     manualStore = store;
 }
 
-/** @internal Resolve this environment's store, or the manual/process default. */
 export function getRateLimitStore(env?: Record<string, unknown>): RateLimitStore {
     return configureRateLimitFromEnv(env);
 }
 
-/** @internal Reset all module state — tests only. */
 export function __resetRateLimitForTests(): void {
     defaultStore = undefined;
     manualStore = undefined;
     configuredStores = new WeakMap();
 }
 
-/**
- * Resolve `rateLimit` (or `RATE_LIMIT`) from this request's environment.
- * `durable-object`/`do`, `redis`/`upstash`, and `kv` require their own bindings
- * or credentials. Unset configuration uses the process-local memory store.
- * Invalid explicit configuration throws; it never falls back to another store.
- * Unchanged environment/binding/credential selections reuse a store. Changes
- * are read on each call. The returned store belongs to this selection and does
- * not modify a process-wide "last configured store". Manual overrides win.
- * @internal — invoked automatically by `evaluateRateLimit`; exported for tests.
- */
+/** Reads the `rateLimit` setting: `kv`, `durable-object`, `redis` or memory. */
 export function configureRateLimitFromEnv(env: Record<string, unknown> | undefined): RateLimitStore {
     if (manualStore) return manualStore;
     if (env == null) return processDefaultStore();
@@ -618,13 +429,7 @@ export function configureRateLimitFromEnv(env: Record<string, unknown> | undefin
 const clientAddresses = new WeakMap<Request, string>();
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9a-z-]+$/;
 
-/**
- * Record the transport peer address for `request` (the TCP socket's remote
- * address). Runtime adapters call this before dispatching so
- * {@link getClientIp} can bucket anonymous callers without trusting
- * client-controlled headers. Node entries pass
- * `incoming.socket.remoteAddress`.
- */
+/** Node adapters call this, so that `getClientIp()` does not need client headers. */
 export function setClientAddress(request: Request, address: string | undefined | null): void {
     if (typeof address === 'string' && address) clientAddresses.set(request, address);
 }
@@ -648,26 +453,13 @@ function socketAddress(c: Context): string | undefined {
     const raw = c.req?.raw;
     const recorded = raw ? clientAddresses.get(raw) : undefined;
     if (recorded) return recorded;
-    // @hono/node-server's default bindings: `{ incoming }` (or `{ server: { incoming } }`).
     const env = (c as unknown as { env?: Record<string, any> }).env;
     const incoming = env?.incoming ?? env?.server?.incoming;
     const address = incoming?.socket?.remoteAddress;
     return typeof address === 'string' && address ? address : undefined;
 }
 
-/**
- * Client IP used for anonymous rate-limit buckets. Client-supplied proxy
- * headers are ignored unless the deployment says who sets them:
- *
- * - `RATE_LIMIT_TRUST_PROXY` (or `rateLimitTrustProxy`) in the request
- *   environment names the one header your reverse proxy overwrites. For
- *   `x-forwarded-for` the right-most hop (appended by that proxy) is used.
- * - On Cloudflare Workers, `cf-connecting-ip` is set by Cloudflare and trusted.
- * - Otherwise the transport peer address recorded by the adapter
- *   ({@link setClientAddress}) or `@hono/node-server`'s `incoming` binding.
- *
- * Falls back to `'anonymous'` (one shared bucket) when none is available.
- */
+/** Ignores proxy headers unless `RATE_LIMIT_TRUST_PROXY` names the one your proxy sets. */
 export function getClientIp(c: Context): string {
     const header = (name: string) => (c.req.header?.(name) as string | undefined | null) || '';
     const trusted = trustedProxyHeader((c as unknown as { env?: Record<string, unknown> }).env);
@@ -683,22 +475,11 @@ export function getClientIp(c: Context): string {
     return socketAddress(c) || 'anonymous';
 }
 
-/**
- * Default rate-limit key: the authenticated user's id if available, otherwise
- * the client IP. Pass {@link RateLimitOptions.key} to bucket by something else
- * (e.g. `c => getClientIp(c)` for anonymous-only, or a tenant id).
- */
 export function defaultRateLimitKey(c: Context): string {
     const user = (c.get as (key: string) => unknown)('user') as { id?: string } | undefined;
     return user && user.id ? `user:${user.id}` : `ip:${getClientIp(c)}`;
 }
 
-/**
- * @internal Evaluate a rate limit against the selected request store. Returns a `429`
- * `Response` when the caller has exceeded the limit, or `null` when allowed.
- * `scopeKey` namespaces the counter (e.g. per route or per server method) so
- * limits on one endpoint don't consume another's budget.
- */
 export async function enforceRateLimit(
     c: Context,
     scopeKey: string,
@@ -713,7 +494,6 @@ export async function enforceRateLimit(
     return response;
 }
 
-/** @internal Shared counter decision for HTTP responses and socket frames. */
 export async function evaluateRateLimit(
     c: Context,
     scopeKey: string,
@@ -749,11 +529,6 @@ export async function evaluateRateLimit(
     return { message: options.message ?? 'Too Many Requests', retryAfter };
 }
 
-/**
- * Read the `@RateLimit` options registered for `action` on a class (or any of
- * its ancestors via the prototype chain). Returns `undefined` when the method
- * has no limit. Mirrors the chain walk in `isRpcCallableAction`.
- */
 export function getRateLimitForAction(constructor: unknown, action: string): RateLimitOptions | undefined {
     if (!action) return undefined;
     let proto: object | null = typeof constructor === 'function' ? constructor : null;
@@ -770,12 +545,6 @@ export function getRateLimitForAction(constructor: unknown, action: string): Rat
     return undefined;
 }
 
-/**
- * @internal Enforce the `@RateLimit` declared on a server method (or class-based
- * API handler). Looks up the options via {@link getRateLimitForAction}; returns a
- * `429` response or `null`. Used by the `/crpc`, `/upload`, and class-based API
- * dispatch paths.
- */
 export async function enforceMethodRateLimit(
     c: Context,
     constructor: unknown,
@@ -789,47 +558,17 @@ export async function enforceMethodRateLimit(
 
 type HonoHandler = (c: Context) => unknown;
 
-/**
- * Rate-limit a handler or method. Three call styles:
- *
- * 1. **Method decorator** (for `@Server` methods and class-based API handlers):
- *    ```ts
- *    @Server()
- *    @RateLimit({ window: 60_000, max: 10 })
- *    save() { ... }
- *    ```
- *
- * 2. **Handler wrapper with options** (functional API routes):
- *    ```ts
- *    export const GET = RateLimit({ window: 60_000, max: 10 }, (c) => c.json([...]));
- *    ```
- *
- * 3. **Handler wrapper with defaults** (`window: 60s`, `max: 60`):
- *    ```ts
- *    export const GET = RateLimit((c) => c.json([...]));
- *    ```
- *
- * The decorator form stores metadata (`cossack:rate-limit`) which the framework
- * enforces at the RPC/API dispatch boundary. The wrapper forms guard the handler
- * directly. Both resolve the same request-environment {@link RateLimitStore}.
- *
- * > Decorators cannot legally be applied to a standalone `const` export in
- * > TypeScript, so functional API routes use the wrapper forms (2/3) rather than
- * > `@RateLimit`.
- */
+/** Use it on a `@Server` method, or wrap an API handler: `RateLimit(options, handler)`. */
 export function RateLimit(options: RateLimitOptions): MethodDecorator;
 export function RateLimit<T extends HonoHandler>(handler: T): T;
 export function RateLimit<T extends HonoHandler>(options: RateLimitOptions, handler: T): T;
 export function RateLimit(first: RateLimitOptions | HonoHandler, second?: HonoHandler): any {
-    // Form 2: RateLimit(options, handler)
     if (typeof second === 'function') {
         return wrapHandler(first as RateLimitOptions, second);
     }
-    // Form 3: RateLimit(handler)
     if (typeof first === 'function') {
         return wrapHandler({}, first);
     }
-    // Form 1: RateLimit(options) -> method decorator
     const opts = first as RateLimitOptions;
     return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
         const store: Record<string, RateLimitOptions> = Reflect.hasOwnMetadata(RATE_LIMIT_METADATA_KEY, target.constructor)
@@ -841,15 +580,12 @@ export function RateLimit(first: RateLimitOptions | HonoHandler, second?: HonoHa
     };
 }
 
-/**
- * The matched route template (`/api/items/:id`), so every concrete path of one
- * route shares a budget. Falls back to the concrete path outside a Hono router.
- */
+/** The route pattern, so that `/items/1` and `/items/2` share one limit. */
 function rateLimitRoute(c: Context): string {
     try {
         const template = (c.req as { routePath?: unknown }).routePath;
         if (typeof template === 'string' && template) return template;
-    } catch { /* not routed through Hono */ }
+    } catch { }
     return c.req.path;
 }
 
@@ -862,7 +598,6 @@ function wrapHandler(options: RateLimitOptions, handler: HonoHandler): HonoHandl
     };
 }
 
-/** Inspect a request-selected store without charging any counter. */
 export function inspectRateLimitStore(env?: Record<string, unknown>): StorageCapabilities {
     return readStorageCapabilities(configureRateLimitFromEnv(env).capabilities, 'rate-limit');
 }

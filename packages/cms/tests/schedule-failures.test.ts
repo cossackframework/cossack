@@ -13,7 +13,6 @@ describe.skipIf(!live)('scheduled entries that fail', () => {
     beforeAll(async () => {
         const hooks = createHookRegistry();
         cms = createCMS({ db: service.database(), modules: [contentModule], hooks, now: () => clock });
-        // A plugin that refuses to publish entries titled "Refused", every time.
         hooks.addFilter(beforeWrite, (draft, { input }) => {
             if (String(input.previous?.title ?? '').startsWith('Refused') && draft.status === 'published') throw new CmsError('CMS_VALIDATION', 'Not this one.');
             return draft;
@@ -30,7 +29,6 @@ describe.skipIf(!live)('scheduled entries that fail', () => {
         clock = at + 1;
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
-            // A page of two: both refused, so the run reads past them to the entry that publishes.
             expect(await cms.runSchedule({ limit: 2 })).toEqual({ published: 1, unpublished: 0 });
             expect(error).toHaveBeenCalledTimes(3);
         } finally { error.mockRestore(); }

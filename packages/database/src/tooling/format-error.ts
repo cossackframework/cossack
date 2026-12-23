@@ -1,4 +1,3 @@
-/** Render driver diagnostics without dumping connection options or parameters. */
 export function formatError(error: unknown): string {
   const lines: string[] = [];
   const seen = new Set<unknown>();

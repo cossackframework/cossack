@@ -3,7 +3,6 @@ import { recordSchema } from '@cossackframework/cms';
 import { apiError, apiHeaders } from '#app/cms/content-api';
 import { routeResource } from '#app/cms/content';
 
-/** The JSON Schema of a content type's entries: `GET /api/cms/schema/posts`. For validating writes and imports. */
 export const GET = async (c: Context) => {
     try {
         const { resource } = routeResource(c.get('cms'), c.req.param('collection') ?? '');

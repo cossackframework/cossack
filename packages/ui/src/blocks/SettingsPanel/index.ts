@@ -10,7 +10,6 @@ import { ControlledValue } from '../../native-attributes.js';
 
 export type SettingsValues = Readonly<Record<string, boolean | string>>;
 type RowIdentity = {
-    /** Stable key, unique across this panel, and default native field name. */
     readonly key: string;
     readonly label: string;
     readonly hint?: string;
@@ -29,11 +28,9 @@ export interface SettingsSection {
     readonly rows: readonly SettingsRow[];
 }
 type SharedProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'tabindex'> & {
-    /** Stable page-unique ID used for fields and descriptions. */
     id: string;
     sections: readonly SettingsSection[];
     disabled?: boolean;
-    /** Required when button rows exist. Actions never submit or reset a form. */
     onAction?: (key: string) => unknown;
 };
 export type SettingsPanelProps = SharedProps & (
@@ -41,15 +38,13 @@ export type SettingsPanelProps = SharedProps & (
     | { values?: never; defaultValues?: SettingsValues; onValuesChange?: (values: SettingsValues) => unknown }
 );
 
-/** Native settings controls. Applications own persistence, authorization and action errors. */
 @Component()
 export class SettingsPanel extends Cossack {
     declare props: SettingsPanelProps;
     @ClientState() private localValues: SettingsValues | undefined;
     private initialValues?: SettingsValues;
     private controlled?: boolean;
-    // A controlled parent applies onValuesChange in a later render. Until it replaces
-    // props, edits build on, and controls show, the last emitted values.
+    // The parent updates its props in a later render, so show the last sent values until then.
     private pending = new ControlledValue<Record<string, boolean | string>>();
     private root = createRef<HTMLDivElement>();
     private connected = false;
@@ -65,7 +60,6 @@ export class SettingsPanel extends Cossack {
             if (row.type === 'button') continue;
             const value = Object.hasOwn(source, row.key) ? source[row.key] : row.type === 'switch' ? false : '';
             if (typeof value !== (row.type === 'switch' ? 'boolean' : 'string')) throw new Error(`SettingsPanel value for ${row.key} must match its control type.`);
-            // Define rather than assign so keys such as __proto__ remain ordinary data.
             Object.defineProperty(result, row.key, { value, enumerable: true, configurable: true, writable: true });
         }
         return result;
@@ -75,7 +69,6 @@ export class SettingsPanel extends Cossack {
         return this.snapshot(this.props.values ?? this.localValues ?? this.initialValues);
     }
     private controlId(key: string) { return `${this.props.id}-field-${encodeURIComponent(key)}`; }
-    /** Values the controls show and the next edit builds on: pending emitted values, then props. */
     private shownValues(): Record<string, boolean | string> { return this.pending.base(this.props, this.currentValues()); }
     private syncControls() {
         const values = this.shownValues();
@@ -216,8 +209,6 @@ export class SettingsPanel extends Cossack {
         this.emitChange(next);
     }
     private emitChange(next: Record<string, boolean | string>) {
-        // Controls show the emitted values until the parent re-renders. Writing
-        // stale props back here would revert the keystroke and move the caret.
         this.pending.emit(this.props, next);
         try { this.props.onValuesChange?.({ ...next }); }
         catch (error) { this.pending.reset(); throw error; }

@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Tooltips and hover cards act like popover="hint" in every browser: one open
-// at a time, and no open delay while moving between triggers.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { HoverController } from '../src/internal/hover';
 
@@ -40,7 +38,6 @@ it('closes a focused tooltip when another opens on hover', () => {
     enter(second.wrapper); vi.advanceTimersByTime(300);
     expect(open.has(second.panel)).toBe(true);
     expect(open.has(first.panel)).toBe(false);
-    // Not a dismissal: interest in the first trigger opens it again.
     enter(first.wrapper);
     expect(open.has(first.panel)).toBe(true);
     expect(open.has(second.panel)).toBe(false);
@@ -57,7 +54,6 @@ it('skips the open delay while other hover content is open', () => {
     expect(open.has(first.panel)).toBe(false);
     leave(second.wrapper); vi.advanceTimersByTime(150);
     expect(open.has(second.panel)).toBe(false);
-    // Nothing is open now, so the delay applies again.
     enter(first.wrapper); vi.advanceTimersByTime(100);
     expect(open.has(first.panel)).toBe(false);
     first.controller.disconnect(); second.controller.disconnect();

@@ -13,10 +13,7 @@ import { ownProcessGroup } from './process-group.js';
 
 const browserExpect=expect;
 
-// The browser driver is a repository test client. Vite and every application
-// dependency resolve from root, including when root contains installed tarballs.
 export async function verifyDevelopmentTraceApplication(root,{onRecorded,additionalAllowedPaths=[],transport='http',runtime='cloudflare',https=false,launcher}) {
-  // Repeated installed runs must not inherit the SSE coordinator's durable state.
   const scope='trace-acceptance-'+randomUUID();
   const files=['src/pages/api/trace-context.ts','vite.config.ts','src/services/TraceCounter.ts','src/pages/layout.ts','src/pages/index.ts',...(transport==='durable-object'&&runtime==='cloudflare'?['wrangler.jsonc','src/index.ts']:[])];
   const backups=new Map();
@@ -34,7 +31,6 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
     tls={key:await fs.readFile(key,'utf8'),cert:await fs.readFile(cert,'utf8')};
   }
   if(transport==='durable-object'&&runtime==='cloudflare') {
-    // The generated COSSACK_OBJECT binding points at this fixture's class instead of adding a second binding.
     await useAppDurableObject(root,'TraceAcceptanceObject');
     await fs.appendFile(path.join(root,'src/index.ts'), "\nexport { AppDurableObject as TraceAcceptanceObject } from '@cossackframework/framework';\n");
   }
@@ -104,8 +100,6 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
   `);
   try {await promisify(execFile)('pnpm',['exec','tsc','--noEmit'],{cwd:root,timeout:30000,maxBuffer:1024*1024});}
   catch(error){throw new Error(`Generated trace types: ${error.stdout}\n${error.stderr}`);}
-  // This fixture rewrites the app's transport and entry graph between runs.
-  // Do not reuse Vite's optimized SSR chunks from the previous generated graph.
   await fs.rm(path.join(root,'node_modules/.vite'),{recursive:true,force:true});
   let cliOrigin;
   let cliArgs;
@@ -125,7 +119,6 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
     process.once('message',async()=>{await server.close();process.exit(0);});
   `];
   const child=spawn(process.execPath,cliArgs??viteArgs,{cwd:root,env:{...process.env,PATH:(launcher?.binDirectory??path.join(root,'node_modules/.bin'))+path.delimiter+process.env.PATH,NODE_ENV:'development',VITEST:'',WRANGLER_SEND_METRICS:'false'},stdio:['ignore','pipe','pipe',...(launcher?[]:['ipc'])],detached:process.platform!=='win32'});
-  // Its own process group: `cossack dev` starts `romedb serve` children, which the SIGKILL fallback and the final SIGTERM reach too.
   const killGroup=ownProcessGroup(child);
   let output='',stdout='';child.stdout.on('data',data=>{output+=data;stdout+=data;});child.stderr.on('data',data=>{output+=data;});
   const exited=once(child,'exit');let browser;
@@ -138,7 +131,6 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
     },{timeout:30000}).toBeTruthy();
     const origin=cliOrigin??/TRACE_ORIGIN=(https?:\/\/127\.0\.0\.1:\d+)/.exec(output)[1];
     page.on('pageerror',error=>errors.push(error.message));
-    // Count document requests: same-document history updates issue none.
     let documentLoads=0;page.on('request',request=>{if(request.isNavigationRequest()&&request.frame()===page.mainFrame())documentLoads++;});
     page.on('request',request=>{if(request.url().includes('development-trace'))output+='\nTRACE_MODULE='+request.url();});
     page.on('console',message=>{if(message.type()==='error')output+='\nBROWSER_ERROR='+message.text();});
@@ -203,8 +195,7 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
     for(const method of ['nativeBody','nativeEmpty','componentNative'])expect(JSON.stringify(recorded.snapshot.events)).not.toContain(method);
     await onRecorded({snapshot,recorded});
     expect(errors).toEqual([]);
-    // A dependency Vite first sees while the page loads re-bundles shared chunks
-    // and forces a reload, which a page still fetching its modules can miss.
+    // Vite reloads the page when it finds a new dependency during the load.
     expect(documentLoads,'Vite reloaded the page during its first load; pre-bundle the dependencies it discovered').toBe(1);
   } catch(error) {throw new Error(`${error.stack}\nGenerated Vite output:\n${output}`);}
   finally {

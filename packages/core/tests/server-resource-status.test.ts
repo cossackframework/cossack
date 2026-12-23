@@ -4,11 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { Cossack } from '../src/shared/cossack';
 import { State } from '../src/shared/decorators';
 
-/**
- * RT-03: public resource lifecycle status — pending (with stale over existing
- * data), ready, error, refresh/retry, and dependency invalidation.
- */
-
 function deferred<T>() {
     let resolve!: (value: T) => void;
     let reject!: (reason?: unknown) => void;
@@ -55,7 +50,6 @@ describe('resourceStatus$ (RT-03)', () => {
         expect(host.resourceStatus$('item')).toMatchObject({ state: 'pending', value: 0 });
         await Promise.all(host.__serverResourcePending());
         expect(loader).toHaveBeenCalledOnce();
-        // An untyped/dynamic caller still fails without invoking arbitrary getters.
         await expect((host.refresh$ as (name: string) => Promise<void>)('unrelated')).rejects.toThrow(/Unknown server\$ resource/);
         await host.destroyAsync();
         const fresh = new Fields();
@@ -126,7 +120,6 @@ describe('resourceStatus$ (RT-03)', () => {
         await host.bootstrap({ skipInit: true, initialState: {
             public: { id: 7 }, serverResources: { item: { argsKey: '[7]', value: 70 } },
         } });
-        // No getter read has bound the generated method yet.
         await host.refresh$('item');
         expect(loader.mock.calls).toEqual([[7]]);
         host.id = 8;
@@ -209,7 +202,6 @@ describe('resourceStatus$ (RT-03)', () => {
         const host = new Fields();
         vi.spyOn(host, 'requestUpdate').mockResolvedValue(true);
         expect(() => host.invalidate$('item')).not.toThrow();
-        // Binding never dispatches the loader; the next read starts it fresh.
         expect(loader).not.toHaveBeenCalled();
         expect(host.item).toBe(0);
         await Promise.all(host.__serverResourcePending());
@@ -342,7 +334,6 @@ describe('load$', () => {
         host.gates.get('b')!.resolve('lead b');
         await expect(value).resolves.toBe('lead b');
         expect(host.calls).toEqual(['b']);
-        // A resolved invocation is returned without another request.
         await expect(host.load$('lead')).resolves.toBe('lead b');
         expect(host.calls).toEqual(['b']);
     });

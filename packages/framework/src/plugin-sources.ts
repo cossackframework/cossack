@@ -1,11 +1,3 @@
-/**
- * Node-only discovery of rendered plugin source under `src/plugins/<name>/`.
- *
- * Plugins are application source rendered at build time (`cossack add plugin`).
- * Their pages overlay the application's page tree: `src/plugins/<p>/pages/a/index.ts`
- * routes exactly like `src/pages/a/index.ts`, inherits the same layouts and
- * boundaries, and a path both define is a build error. Nothing scans at request time.
- */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { scanPagesDir } from './route-codegen.js';
@@ -14,21 +6,14 @@ import { createHash } from 'node:crypto';
 import { moduleMap, mountedPackages, projectPath, rewriteServedImports, type MapEntry } from './package-mounts.js';
 
 export const PLUGINS_DIRECTORY = 'src/plugins';
-/** Plugin directory names: lowercase letters, digits and single hyphens. */
 export const PLUGIN_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-/** Separator between a plugin name and its translation or config key. */
 export const PLUGIN_NAMESPACE_SEPARATOR = '::';
 
 export const PLUGINS_MODULE_ID = 'virtual:cossack-plugins';
-/** Rendered manifest beside each plugin's source. */
 export const PLUGIN_MANIFEST_FILE = 'plugin.json';
-/** Optional server entry; the registry imports it in server environments only. */
 export const PLUGIN_SERVER_ENTRY = 'server.ts';
-/** Optional UI entry (components for host slots); imported in every environment. */
 export const PLUGIN_UI_ENTRY = 'ui.ts';
-/** A theme's templates, one default export per file; imported in every environment. */
 export const PLUGIN_TEMPLATES = 'templates/*.ts';
-/** Files a plugin ships, served as build assets: its logo and cover, and a theme's stylesheets and fonts. */
 export const PLUGIN_ASSETS = 'assets/*.{png,jpg,jpeg,webp,gif,avif,svg,css,woff2,woff,ttf,otf}';
 
 export class PluginSourceError extends Error {
@@ -44,17 +29,10 @@ export class PluginSourceError extends Error {
 
 export interface PluginLocation {
   name: string;
-  /** Absolute directory of the plugin's source. */
   directory: string;
-  /** The mounted package that serves it; absent for a plugin rendered into the application. */
   package?: string;
 }
 
-/**
- * Every plugin, sorted by name: those rendered under `src/plugins/` and those a mounted
- * package serves. An application plugin shadows a package's plugin of the same name as a whole.
- * Invalid directory names are an error.
- */
 export function pluginLocations(projectRoot: string): PluginLocation[] {
   const locations = new Map<string, PluginLocation>();
   const directory = resolve(projectRoot, PLUGINS_DIRECTORY);
@@ -77,26 +55,19 @@ export function pluginLocations(projectRoot: string): PluginLocation[] {
   return [...locations.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
-/** Plugin names, sorted. */
 export function listPlugins(projectRoot: string): string[] {
   return pluginLocations(projectRoot).map(location => location.name);
 }
 
-/** What an application file or plugin replaces in a mounted package. */
 export interface PackageOverride {
-  /** The application path that wins: a route key, or `src/plugins/<name>`. */
   path: string;
   package: string;
-  /** The package file or directory left out of the build. */
   file: string;
 }
 
-/** Where a route key's module comes from. */
 export interface PageOrigin {
   kind: 'app' | 'package' | 'plugin';
-  /** The package or plugin name. */
   name?: string;
-  /** Absolute path of the module. */
   file: string;
 }
 
@@ -105,29 +76,17 @@ export interface PageSources {
   layoutKeys: string[];
   markdownKeys: string[];
   loadingKeys: string[];
-  /**
-   * Route key (`/src/pages/...`) to the module's path as the project sees it: `/src/...`
-   * inside the project, a path through `..` or `node_modules` for a mounted package.
-   */
   sources: Record<string, string>;
-  /** Route key to the plugin that renders it, for plugin pages only. */
   plugins: Record<string, string>;
-  /** Route key to where its module comes from. */
   origins: Record<string, PageOrigin>;
-  /** Package files that an application file replaces. */
   overrides: PackageOverride[];
 }
 
-/** Map a plugin page module ID to its route key. Other paths return unchanged. */
 export function pluginPageKey(file: string): string {
   return file.replace(/^\/src\/plugins\/[^/]+\/pages\//, '/src/pages/');
 }
 
-/**
- * Application, package and plugin pages as one tree, keyed like `src/pages`.
- * An application file overrides a package file of the same key or the same URL.
- * Any other pair of sources for one key is a conflict.
- */
+/** An application file replaces a package file with the same key or URL. Other duplicates are errors. */
 export function scanPageSources(projectRoot: string, includeMarkdown = false): PageSources {
   const result: PageSources = { pageKeys: [], layoutKeys: [], markdownKeys: [], loadingKeys: [], sources: {}, plugins: {}, origins: {}, overrides: [] };
   interface Root { kind: PageOrigin['kind']; name?: string; plugin?: string; directory: string; keyPrefix: string; file?: string }
@@ -138,7 +97,6 @@ export function scanPageSources(projectRoot: string, includeMarkdown = false): P
   }
   const locations = pluginLocations(projectRoot);
   for (const location of locations) roots.push({ kind: 'plugin', name: location.name, plugin: location.name, directory: join(location.directory, 'pages'), keyPrefix: '/src/pages/' });
-  // A package's plugin that an application plugin shadows is reported once, as a whole.
   for (const mounted of mountedPackages(projectRoot)) for (const path of mounted.plugins) {
     const name = path.split('/')[1]!;
     if (locations.find(location => location.name === name)?.package !== mounted.name && existsSync(join(mounted.root, path))) {
@@ -169,14 +127,12 @@ export function scanPageSources(projectRoot: string, includeMarkdown = false): P
     for (const key of only(scanned.pageKeys)) add(result.pageKeys, key);
     for (const key of only(scanned.layoutKeys)) add(result.layoutKeys, key);
     for (const key of only(loadings)) add(result.loadingKeys, key);
-    // With Markdown routes enabled these keys are also page keys, added above.
     for (const key of only(scanned.markdownKeys)) {
       if (result.origins[key] && result.origins[key]!.kind !== root.kind) continue;
       result.markdownKeys.push(key);
       result.sources[key] ??= projectPath(projectRoot, join(root.directory, key.slice(root.keyPrefix.length)));
     }
   }
-  // An application page also replaces a package page that answers the same URL under another key.
   const applicationRoutes = new Map(result.pageKeys.filter(key => result.origins[key]!.kind === 'app').map(key => [filePathToHttpRoute(key), key]));
   for (const key of [...result.pageKeys]) {
     const origin = result.origins[key]!;
@@ -196,15 +152,10 @@ export function scanPageSources(projectRoot: string, includeMarkdown = false): P
   return result;
 }
 
-/**
- * One line per override, for the dev server and the build to print. An override that
- * `cossack eject` recorded (`.cossack/scaffold.json`) also says when the package changed its
- * file since the copy was made: `pnpm up` alone does not merge that change, `cossack upgrade` does.
- */
 export function overrideReport(projectRoot: string, overrides: readonly PackageOverride[]): string[] {
   let ejected: Record<string, { package?: string; version?: string; source?: string; unit?: string; base?: string }> = {};
   try { ejected = JSON.parse(readFileSync(join(projectRoot, '.cossack/scaffold.json'), 'utf8')).ejected ?? {}; }
-  catch { /* No manifest, or no record: the override is reported without its history. */ }
+  catch { }
   const mounted = mountedPackages(projectRoot);
   return overrides.map(override => {
     const line = `[cossack] ${override.path} overrides ${override.package}`;
@@ -227,15 +178,11 @@ export function overrideReport(projectRoot: string, overrides: readonly PackageO
 export interface RenderedPlugin {
   name: string;
   version: string;
-  /** Manifest path as the project sees it (through `..` or `node_modules` for a package's plugin). */
   manifest: string;
-  /** Absolute directory of the plugin's source. */
   directory: string;
-  /** The mounted package that serves it. */
   package?: string;
 }
 
-/** Read each rendered manifest as data and check its identity. Never imports plugin code. */
 export function readRenderedPlugins(projectRoot: string): RenderedPlugin[] {
   return pluginLocations(projectRoot).map(({ name, directory, package: served }) => {
     const manifest = projectPath(projectRoot, join(directory, PLUGIN_MANIFEST_FILE)).slice(1);
@@ -261,10 +208,6 @@ function filesOf(directory: string, test: (name: string) => boolean): string[] {
   return readdirSync(directory, { withFileTypes: true }).filter(entry => !entry.isDirectory() && test(entry.name)).map(entry => entry.name).sort();
 }
 
-/**
- * A plugin's files of one kind as map entries, keyed `/src/plugins/<name>/<path>` wherever
- * the plugin's source is: `relative` is a file, or a directory (trailing slash) with a filter.
- */
 export function pluginEntries(plugins: readonly PluginLocation[], relative: string, test: (name: string) => boolean = () => true): MapEntry[] {
   const entries: MapEntry[] = [];
   for (const plugin of plugins) {
@@ -278,13 +221,8 @@ export function pluginEntries(plugins: readonly PluginLocation[], relative: stri
   return entries;
 }
 
-/**
- * Source of `virtual:cossack-plugins` for one environment. With `isolation`, server entries of
- * plugins that run isolated are left out of the application and carried as code instead.
- */
 export function pluginRegistryModule(projectRoot: string, plugins: readonly RenderedPlugin[], server: boolean,
   isolation?: Readonly<Record<string, { readonly mode: 'isolated' | 'app' }>>): string {
-  // Explicit imports, keyed as if every plugin were under src/plugins: a package's plugin is outside the project.
   const ui = `${moduleMap('uiModules', projectRoot, pluginEntries(plugins, PLUGIN_UI_ENTRY), { eager: true })}
     ${moduleMap('templateModules', projectRoot, pluginEntries(plugins, 'templates/', moduleFile), { eager: true })}
     ${moduleMap('assetUrls', projectRoot, pluginEntries(plugins, 'assets/', name => ASSET_EXTENSION.test(name)), { eager: true, query: '?url', importDefault: true })}
@@ -297,7 +235,6 @@ export function pluginRegistryModule(projectRoot: string, plugins: readonly Rend
       return Object.freeze(Object.fromEntries(Object.entries(templateModules).filter(([file]) => file.startsWith(prefix)).map(([file, module]) => [file.slice(prefix.length, -3), module])));
     }`;
   if (!server) {
-    // The browser learns names, versions and UI modules; manifests and server entries stay on the server.
     return `${ui}
     const plugins = Object.freeze(${JSON.stringify(plugins.map(({ name, version }) => ({ name, version })))}.map(plugin => Object.freeze({ ...plugin, ui: uiModules['/${PLUGINS_DIRECTORY}/' + plugin.name + '/${PLUGIN_UI_ENTRY}'] ?? null, templates: templatesOf(plugin.name), assets: assetsOf(plugin.name) })));
     export { plugins };
@@ -305,7 +242,6 @@ export function pluginRegistryModule(projectRoot: string, plugins: readonly Rend
     `;
   }
   const isolated = Object.entries(isolation ?? {}).filter(([, entry]) => entry.mode === 'isolated').map(([name]) => name).sort();
-  // Isolated plugins' server code never enters the application bundle.
   const serverEntries = pluginEntries(plugins.filter(plugin => !isolated.includes(plugin.name)), PLUGIN_SERVER_ENTRY);
   return `
     ${moduleMap('manifests', projectRoot, pluginEntries(plugins, PLUGIN_MANIFEST_FILE), { eager: true, importDefault: true })}
@@ -339,7 +275,6 @@ export function pluginRegistryModule(projectRoot: string, plugins: readonly Rend
   `;
 }
 
-/** Directories watched for route changes: `src/pages` and each plugin's `pages`. */
 export function pageDirectories(projectRoot: string): string[] {
   return [resolve(projectRoot, 'src/pages'), ...pluginLocations(projectRoot).map(plugin => join(plugin.directory, 'pages')),
     ...mountedPackages(projectRoot).flatMap(mounted => mounted.pages.map(path => join(mounted.root, path.endsWith('/') ? path : join(path, '..'))))];

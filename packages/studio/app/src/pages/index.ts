@@ -331,14 +331,9 @@ export default class StudioPage extends Cossack {
       this.syncUrl(true);
     }, ['studio-tab']);
     if (tab === 'pragmas') await this.refreshPragmas();
-    // The view transition may switch `this.tab` after this point.
     if (tab === 'structure') await this.ensureDefinition(tab);
   }
 
-  /**
-   * Load the selected object's definition when the Structure tab shows it and
-   * introspection deferred it (MySQL reads SHOW CREATE per object).
-   */
   @Client()
   async ensureDefinition(tab: StudioTab = this.tab) {
     const object = this.activeObject;
@@ -535,7 +530,6 @@ export default class StudioPage extends Cossack {
         JSON.stringify(this.queryHistory.slice(0, 200)),
       );
     } catch {
-      // History is optional when browser storage is disabled or full.
     }
   }
 
@@ -1066,7 +1060,6 @@ export default class StudioPage extends Cossack {
       );
       this.insertTemporalDefaults = defaults;
     } catch {
-      // The browser-clock fallback remains usable if the server clock cannot be read.
     }
   }
 
@@ -1114,7 +1107,6 @@ export default class StudioPage extends Cossack {
       this.setInsertValue(name, defaults.timestamp);
       this.insertTemporalDefaults = defaults;
     } catch {
-      // Keep the timestamp captured when the insert sheet opened.
     }
   }
 

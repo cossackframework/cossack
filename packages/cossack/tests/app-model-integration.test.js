@@ -4,7 +4,6 @@ import { appModelSchema, validateAppModel } from '@cossackframework/core/app-mod
 import { specsCommand } from '../src/commands/specs.js';
 import { buildEffectiveRouteModel } from '../src/scan-routes.js';
 
-// The framework package's own application is the fixture.
 const framework = fileURLToPath(new URL('../../framework', import.meta.url));
 let model;
 

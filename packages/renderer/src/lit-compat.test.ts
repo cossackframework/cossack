@@ -94,7 +94,7 @@ describe('nothing', () => {
     render(template('shown'), container);
     const paragraph = container.firstElementChild!;
     render(template(nothing), container);
-    expect(paragraph.childNodes).toHaveLength(2); // managed anchor comments only
+    expect(paragraph.childNodes).toHaveLength(2);
     expect(paragraph.textContent).toBe('');
     render(template('again'), container);
     expect(paragraph.textContent).toBe('again');
@@ -269,7 +269,6 @@ describe('Light DOM component styles', () => {
     }
     const scope = new Styled()._getStyleScopeId()!;
 
-    // SSR: the markup carries no style; the collected style goes to <head>.
     const embedded = () => html`${component(Styled)}`;
     const { result: markup, styles } = collectComponentStyles(() => renderToString(embedded(), { hydrate: true }));
     expect(markup).not.toContain('<style');
@@ -286,7 +285,6 @@ describe('Light DOM component styles', () => {
     expect(headStyles(scope)).toHaveLength(1);
     expect(headStyles(scope)[0]).toBe(ssrStyle);
 
-    // A client mount of another instance reuses the adopted head style.
     const instance = new Styled();
     const container = document.createElement('div');
     document.body.appendChild(container);

@@ -9,13 +9,6 @@ import { createApp } from '@cossackframework/scaffold';
 const bin = fileURLToPath(new URL('../bin/cossack.js', import.meta.url));
 const installedVersion = JSON.parse(await fs.readFile(new URL('../../scaffold/package.json', import.meta.url), 'utf8')).version;
 
-/**
- * CLI-03 regressions for selected command families — exactly
- * one parseable JSON envelope on stdout under `--json` (no banners, no
- * interleaved tool output), structured diagnostics with stable codes and
- * nonzero exits on failure, and no writes for dry runs.
- */
-
 let tmp;
 let liveChildren;
 
@@ -41,7 +34,6 @@ function runCli(argv, options = {}) {
   });
 }
 
-/** Exactly one JSON envelope on stdout; anything else is a contract failure. */
 function parseEnvelope(stdout) {
   const lines = stdout.split('\n').filter(line => line.trim());
   expect(lines, `expected one JSON line, got: ${stdout}`).toHaveLength(1);
@@ -80,7 +72,6 @@ describe('adapter, image, upgrade, and Studio machine contracts', () => {
     await fs.mkdir(toolDir);
     await fs.writeFile(path.join(toolDir, 'vite'), '#!/usr/bin/env node\n' +
       'console.log("project-private-value"); console.error("parser-private-value"); process.exit(1);\n', { mode: 0o755 });
-    // Build resolves the project's Vite package bin; SSG still uses PATH.
     const viteRoot = path.join(tmp, 'node_modules/vite');
     await fs.mkdir(viteRoot, { recursive: true });
     await fs.writeFile(path.join(viteRoot, 'package.json'), JSON.stringify({ name: 'vite', version: '7.0.0', bin: { vite: './vite.js' } }));
@@ -97,7 +88,6 @@ describe('adapter, image, upgrade, and Studio machine contracts', () => {
 
   async function project(preservePackage = false) {
     const result = await createApp('app', { cwd: tmp, adapter: 'node', preset: 'minimal', interactive: false });
-    // Keep registry access out of file-planning fixtures.
     if (!preservePackage) await fs.writeFile(path.join(result.projectDir, 'package.json'), '{"name":"app","type":"module"}\n');
     return result.projectDir;
   }
@@ -175,7 +165,6 @@ describe('adapter, image, upgrade, and Studio machine contracts', () => {
     expect(planned.code).toBe(0);
     expect(planned.stderr).toBe('');
     const plan = parseEnvelope(planned.stdout).data.plan;
-    // No project file is compared: the plan has dependencies, and nothing to write here.
     expect(plan.files.writes).toEqual([]);
     expect(plan.dependencies).toMatchObject({ updates: [], additions: [], removals: [] });
     expect(await fs.readFile(path.join(cwd, 'package.json'), 'utf8')).toBe(before);
@@ -213,7 +202,6 @@ describe('adapter, image, upgrade, and Studio machine contracts', () => {
 
   it('upgrade rejects a stale plan if files change during registry resolution', async () => {
     const cwd = await project();
-    // A file the upgrade may write changes while the release is being resolved.
     const file = path.join(cwd, 'pnpm-workspace.yaml');
     const packageSource = JSON.stringify({ name: 'app', type: 'module',
       dependencies: { '@cossackframework/core': '^0.8.3' } });
@@ -271,7 +259,7 @@ describe('adapter, image, upgrade, and Studio machine contracts', () => {
     expect(timeout.code).toBe(1);
     expect(timeout.stderr).toBe('');
     expect(parseEnvelope(timeout.stdout).diagnostics[0].code).toBe('COSSACK_STUDIO_STARTUP_TIMEOUT');
-  }, 65000); // Three subprocesses retain their independent 20-second bounds.
+  }, 65000);
 });
 afterEach(async () => {
   const running = liveChildren.size;
@@ -317,7 +305,6 @@ describe('routes and inspection', () => {
     const users = result.data.routes.find(route => route.params?.length);
     expect(users).toMatchObject({ route: '/dashboard/users/:id', transport: 'sse' });
     expect(users.layouts).toContain('/src/pages/dashboard/layout.ts');
-    // Service ownership is an inspection fact: ask the explain surface.
     const explained = await runCli(['inspect', 'routes', '/dashboard/users/:id', '--json']);
     const explanation = parseEnvelope(explained.stdout);
     expect(explanation.data.reasons.join('\n')).toContain('Users (/src/pages/dashboard/layout.ts)');
@@ -447,7 +434,6 @@ describe('generate', () => {
       code: 'COSSACK_FILE_EXISTS',
       message: expect.stringContaining('CartBadge.ts'),
     });
-    // The failure path prints nothing human to stdout under --json.
     expect(duplicate.stdout.split('\n').filter(l => l.trim())).toHaveLength(1);
   });
 
@@ -479,8 +465,6 @@ describe('add', () => {
 describe('lifecycle commands', () => {
   it('build --json fails outside a project with one envelope', async () => {
     const { code, stdout } = await runCli(['build', '--json']);
-    // vite is absent in the bare fixture: the failure must still be one
-    // envelope with a nonzero exit (or a successful envelope with exitCode).
     const result = parseEnvelope(stdout);
     expect(result.command).toBe('build');
     if (result.ok) expect(result.data.exitCode).not.toBe(0);
@@ -488,7 +472,6 @@ describe('lifecycle commands', () => {
   }, 30_000);
 
   it('dev/start --json report unavailable tools or build artifacts without logs', async () => {
-    // dev resolves the project's installed Vite; without it no process starts.
     for (const [command, code] of [['dev', 'COSSACK_PROJECT_TOOL_MISSING'], ['start', 'COSSACK_SERVER_ENTRY_MISSING']]) {
       const result = await runCli([command, '--json'], { env: { ...process.env, PATH: '/nonexistent' } });
       expect(result.code, command).toBe(1);

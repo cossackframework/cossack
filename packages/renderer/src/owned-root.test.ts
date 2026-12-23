@@ -22,7 +22,6 @@ it('attaches roots without publishing and prevents old or detached roots from ov
     expect(container.textContent).toBe('first');
     second.text = 'second'; await second.requestUpdate();
     expect(container.textContent).toBe('second');
-    // Rollback can reuse the original listener while its owner remains alive.
     current = first; first.text = 'restored'; await first.requestUpdate();
     expect(container.textContent).toBe('restored');
     detachFirst(); first.text = 'detached'; await first.requestUpdate();

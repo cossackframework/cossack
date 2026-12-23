@@ -1,40 +1,27 @@
-/**
- * Forms placed on site pages. Each `core/form` block gets its form's view: the form's blocks
- * rendered, every input with its value and error, from the post that came back (`?form=`
- * and `?result=`) or from the form's defaults and the page's query. Server-only.
- */
 import {
     escapeHtml, flatFormInputs, formVisibility, isRows, rowValues, TEMPLATE_ROW, validateSubmission,
     type Block, type FormField, type FormRow, type FormValue, type FormValues, type FormView, type InputKind, type ItemsView, type PostedValue, type Principal, type RenderedBlock, type RepeaterView,
 } from '@cossackframework/cms';
 import { renderMarkdown, type CmsHost, type LoadedForm } from '@cossackframework/cms/server';
 
-/** What a page tells its forms about the request. */
 export interface FormRequest {
-    /** The page's query: `form` and `result` after a post, and values for hidden fields. */
     readonly query: { readonly [name: string]: string };
     readonly principal: Principal;
-    /** The page's path, where a post returns. */
     readonly url: string;
 }
 
-/** What a form post keeps for its page, read once after the redirect. */
 export interface FormResult {
-    /** `edit`: the form again with these values, after a row was added or removed without the page's script. */
     readonly kind: 'success' | 'error' | 'edit';
-    /** Escaped HTML: the confirmation, or what went wrong. */
     readonly html: string;
     readonly errors?: { readonly [name: string]: string };
-    /** What the sender typed, to fill the form again. */
     readonly values?: { readonly [name: string]: PostedValue };
 }
 
-/** The values a returning post shows: as typed, with ticked boxes as yes and a repeater's rows typed the same way. */
 export function typedValues(inputs: readonly FormField[], raw: { readonly [name: string]: unknown }): FormValues {
     const values: { [name: string]: FormValue } = {};
     for (const input of inputs) {
         const entry = raw[input.name];
-        // A page cannot fill in a file control: files are chosen again.
+        // A page cannot set the value of a file input.
         if (entry === undefined || entry === null || input.kind === 'file') continue;
         if (input.kind === 'rows') {
             if (!Array.isArray(entry)) continue;
@@ -49,7 +36,6 @@ export function typedValues(inputs: readonly FormField[], raw: { readonly [name:
     return values;
 }
 
-/** A row's starting values: the row's inputs' defaults. */
 function rowDefaults(input: FormField): FormValues {
     const values: { [name: string]: FormValue } = {};
     for (const child of input.inputs) {
@@ -59,10 +45,6 @@ function rowDefaults(input: FormField): FormValues {
     return values;
 }
 
-/**
- * The view of a form for a page. `render` turns stored blocks into rendered ones, with their
- * Markdown and media, as the page renders its other blocks.
- */
 export async function formView(cms: CmsHost, form: LoadedForm, request: FormRequest, render: (block: Block) => RenderedBlock): Promise<FormView> {
     const { slug } = form.ref;
     const types = cms.blockTypes;
@@ -79,11 +61,9 @@ export async function formView(cms: CmsHost, form: LoadedForm, request: FormRequ
     }
     const values = result?.values ? typedValues(form.ref.inputs, result.values) : await cms.forms.prefill(form, request.query, request.principal);
     const errors = result?.errors ?? {};
-    // Conditions see the values a submission would keep; a repeater's rows have theirs under `<row id>:<block id>`.
     const check = validateSubmission(form.blocks, types, values);
     const hidden = new Set([...formVisibility(form.blocks, types, check.values).hidden, ...check.hidden]);
     const inputs = new Map(form.ref.inputs.map(input => [input._id, input]));
-    /** A block with its input's state. In a repeater's row, ids and names are the row's. */
     const withState = (block: RenderedBlock, row: { readonly id: string; readonly repeater: FormField; readonly values: FormValues } | null): RenderedBlock => {
         const input = row ? row.repeater.inputs.find(child => child._id === block._id) : inputs.get(block._id);
         const id = row ? `${row.id}:${block._id}` : block._id;
@@ -91,7 +71,6 @@ export async function formView(cms: CmsHost, form: LoadedForm, request: FormRequ
         const name = row && input ? `${row.repeater.name}[${row.id}][${input.name}]` : input?.name ?? '';
         const value = row ? row.values[input?.name ?? ''] : values[input?.name ?? ''];
         const items = (): ItemsView => {
-            // A multiple input: its posted items in their positions, blanks included so the errors line up, or the fewest controls it needs (one, so the visitor sees what it asks).
             const posted = Array.isArray(value) ? (value as readonly (string | number)[]).map(String) : value !== undefined && value !== null && value !== '' ? [String(value)] : [];
             const min = typeof input!.data.minItems === 'number' ? input!.data.minItems : 0;
             const list = posted.length ? posted : Array.from({ length: Math.max(min, 1) }, () => '');
@@ -108,13 +87,11 @@ export async function formView(cms: CmsHost, form: LoadedForm, request: FormRequ
             ...(block.children ? { children: block.children.map(child => withState(child, row)) } : {}),
         };
         if (!input || input.kind !== 'rows' || row) return state;
-        // A repeater: its rows from the values, or the fewest rows it needs (one, so the visitor sees what a row asks), and the template of a new row.
         const posted = isRows(values[input.name]) ? values[input.name] as readonly FormRow[] : [];
         const fewest = Math.max(typeof input.data.min === 'number' ? input.data.min : 0, 1);
         const rows = posted.length ? posted.map(entry => ({ id: entry._id, values: rowValues(entry) })) : Array.from({ length: fewest }, (_, index) => ({ id: `r${index + 1}`, values: rowDefaults(input) }));
         const children = block.children ?? [];
         const rowBlocks = (entry: { id: string; values: FormValues }) => {
-            // A row the visitor has not posted yet: its conditions settle on its defaults over the form's values.
             if (!posted.length || entry.id === TEMPLATE_ROW) for (const off of formVisibility(children, types, { ...check.values, ...entry.values }).hidden) hidden.add(`${entry.id}:${off}`);
             return children.map(child => withState(child, { id: entry.id, repeater: input, values: entry.values }));
         };
@@ -137,7 +114,6 @@ export async function formView(cms: CmsHost, form: LoadedForm, request: FormRequ
     };
 }
 
-/** A visitor-facing message as one escaped paragraph. */
 export function messageHtml(text: string): string {
     return `<p>${escapeHtml(text)}</p>`;
 }

@@ -1,13 +1,3 @@
-/**
- * Ejected overrides (specs/upgrade-merges.md). `cossack eject` copies a file that a mounted
- * package serves into the project at its application path, where it overrides the package's.
- * The copy is recorded in `.cossack/scaffold.json` (`ejected`) with the package text it descends
- * from, so `cossack upgrade` can merge the package's later changes into it.
- *
- * Only what the application may override can be ejected: pages, layouts and loading states,
- * configuration files, and plugins as a whole. A shared module (`cms/site.ts`) cannot: the
- * package's own code imports it by relative path and would never use a copy.
- */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -24,7 +14,6 @@ const exists = file => fs.access(file).then(() => true, () => false);
 async function readManifest(root) {
   try { return JSON.parse(await fs.readFile(path.join(root, MANIFEST), 'utf8')); }
   catch (error) {
-    // A project that records no scaffold files has a manifest only for its ejected copies.
     if (error.code === 'ENOENT' && (await scaffoldManifest(root))?.recordsFiles === false) {
       return { schemaVersion: MANIFEST_SCHEMA_VERSION, tool: '@cossackframework/scaffold', ejected: {} };
     }
@@ -57,11 +46,6 @@ async function walk(directory, prefix = '') {
   return files.sort();
 }
 
-/**
- * What `path` names in the package: an application path (`src/pages/(site)/search/index.ts`),
- * a route (`/search`), or a served plugin (`plugins/default-theme`).
- * Returns the served paths to copy and the unit copied as a whole.
- */
 export async function resolveEjectTarget(root, packageName, target) {
   const mounted = findPackage(root, packageName);
   if (typeof target !== 'string' || !target) throw fail('COSSACK_EJECT_PATH_MISSING', 'Name the file, route or plugin to eject.');
@@ -88,13 +72,11 @@ export async function resolveEjectTarget(root, packageName, target) {
   return { mounted, kind, unit: served, files: [served] };
 }
 
-/** The package's text for a served file as a copy holds it: TypeScript with its imports rewritten, anything else as it is. */
 async function upstream(mounted, served, unit) {
   const content = await fs.readFile(path.join(mounted.root, served));
   return /\.[cm]?tsx?$/.test(served) ? Buffer.from(rewriteServedImports(content.toString('utf8'), mounted, served, unit)) : content;
 }
 
-/** Copy a served file or plugin into the project and record it. */
 export async function ejectFiles(root, target, { force = false, dryRun = false } = {}) {
   const manifest = await readManifest(root);
   const written = [];
@@ -119,7 +101,6 @@ export async function ejectFiles(root, target, { force = false, dryRun = false }
   return { files: written, dryRun: false };
 }
 
-/** Records for a project path: the file itself, or every file of an ejected plugin directory. */
 function recordsFor(manifest, target) {
   const wanted = posix(target).replace(/^\.\//, '').replace(/\/+$/, '');
   const project = wanted.startsWith('src/') ? wanted : `src/${wanted}`;
@@ -128,7 +109,6 @@ function recordsFor(manifest, target) {
   return records;
 }
 
-/** Delete an ejected copy and its record, so the package's file is served again. */
 export async function restoreEjected(root, target, { force = false, dryRun = false } = {}) {
   const manifest = await readManifest(root);
   const records = recordsFor(manifest, target);
@@ -142,7 +122,6 @@ export async function restoreEjected(root, target, { force = false, dryRun = fal
   for (const [file] of records) {
     await fs.rm(path.join(root, file), { force: true });
     delete manifest.ejected[file];
-    // Directories the copy made are removed when nothing else is in them.
     for (let directory = path.dirname(path.join(root, file)); directory.startsWith(path.join(root, 'src') + path.sep); directory = path.dirname(directory)) {
       if (!await fs.rmdir(directory).then(() => true, () => false)) break;
     }
@@ -152,7 +131,6 @@ export async function restoreEjected(root, target, { force = false, dryRun = fal
   return { files: records.map(([file]) => file), dryRun: false };
 }
 
-/** What the package changed since the copy was made, and what the project changed in the copy. */
 export async function diffEjected(root, target) {
   const manifest = await readManifest(root);
   const mounted = mountedPackages(root);
@@ -173,12 +151,6 @@ export async function diffEjected(root, target) {
   return results;
 }
 
-/**
- * Merge the installed package's version of every ejected file into its copy, as `cossack upgrade`
- * does for owned files: an untouched copy takes the package's text, a copy the package did not
- * change stays, and one both changed is merged. A merge that conflicts leaves the copy as it is,
- * or carries markers when `markers` is set. Run after the package manager installed the target.
- */
 export async function mergeEjected(root, { markers = false, dryRun = false } = {}) {
   const manifest = await fs.readFile(path.join(root, MANIFEST), 'utf8').then(JSON.parse, () => null);
   const results = [];

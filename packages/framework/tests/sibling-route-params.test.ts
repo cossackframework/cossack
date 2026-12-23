@@ -4,10 +4,6 @@ import { Cossack, Page, Server, type Middleware } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
 
-// Route params from a transport request are client input. Params that a more
-// specific sibling route would match (`team: 'new'` next to a literal
-// `/teams/new` page) describe a URL the router dispatches to that sibling, so
-// they must never run the dynamic page's guards or action.
 const { registry, guardLog } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} as Record<string, any> },
   guardLog: [] as string[],
@@ -78,8 +74,6 @@ describe('route params that a more specific sibling route matches', () => {
     expect(checkPageRouteParams(ctx, teamPath, { team: 'alpha' })).toEqual({ team: 'alpha' });
     expect(checkPageRouteParams(ctx, teamPath, { team: 'new' })).toBeUndefined();
     expect(checkPageRouteParams(ctx, newTeamPath, {})).toEqual({});
-    // Encoding cannot sneak a literal sibling past the check, and a value that
-    // only looks like the sibling stays with the dynamic page.
     expect(checkPageRouteParams(ctx, teamPath, { team: 'NEW' })).toEqual({ team: 'NEW' });
     expect(checkPageRouteParams(ctx, teamPath, { team: 'new/more' })).toEqual({ team: 'new/more' });
   });

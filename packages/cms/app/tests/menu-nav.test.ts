@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MediaView, MenuItemView } from '@cossackframework/cms';
 
-// The site view reads the app's plugins for theme overrides; none here.
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
 vi.stubGlobal('__', (value: string) => value);
 const { menuNav, searchForm } = await import('../src/cms/site-view');
@@ -31,7 +30,6 @@ describe('helpers.menu', () => {
     it('opens a hamburger drawer on small screens: the mobile menu when given, else this one, groups folding', async () => {
         const products = item('products', 'Products', '/products', { children: [item('teams', 'By team', null, { children: [item('sales', 'Sales', '/sales')] }), item('docs', 'Docs', '/docs')] });
         const own = await render([products, item('about', 'About', '/about')]);
-        // The button is an icon with a hidden name; a link with children folds and stays a link; a heading labels its group.
         expect(own).toContain('<summary class="cms-nav-toggle"><span class="cms-nav-burger" aria-hidden="true"></span><span class="cms-nav-toggle-label">Menu</span></summary>');
         expect(own).toContain('<div class="cms-nav-drawer"><ul class="cms-nav-tree">');
         expect(own).toMatch(/<details class="cms-nav-fold"><summary class="cms-nav-fold-row"><a href="\/products" class="cms-nav-treelink">Products<\/a><span class="cms-nav-caret" aria-hidden="true"><\/span><\/summary><ul>/);
@@ -43,7 +41,6 @@ describe('helpers.menu', () => {
         expect(drawer).toContain('href="/contact"');
         expect(drawer).not.toContain('Products');
         expect(separate).toContain('data-collapse="lg"');
-        // No mobile items, or a location name helpers.menu did not resolve: the menu's own tree.
         expect((await render([products], { mobile: [] })).slice(0, 2000)).toContain('cms-nav-fold');
         expect(await render([products], { mobile: 'mobile' })).toContain('cms-nav-fold');
     });
@@ -60,7 +57,6 @@ describe('helpers.menu', () => {
         const markup = await render([products]);
         expect(markup).toContain('data-mega');
         expect(markup).toContain('<div class="cms-mega" data-panel=""><div class="cms-mega-box">');
-        // The loose link's column first, then the heading's.
         expect(markup.indexOf('/overview')).toBeLessThan(markup.indexOf('cms-mega-heading'));
         expect(markup).toContain('<p class="cms-mega-heading">By team</p>');
         expect(markup).toMatch(/<a href="\/sales" class="cms-mega-link" aria-current="page">/);
@@ -68,7 +64,6 @@ describe('helpers.menu', () => {
         expect(markup).toContain('<span class="cms-nav-badge">New</span>');
         expect(markup).toContain('<span class="cms-nav-description">Close deals faster</span>');
         expect(markup).toContain('<div class="cms-mega-panel cms-content"><div class="panel-card">Try it free</div></div>');
-        // The disclosure shows the heading as text, not a link.
         expect(markup).toContain('<span class="cms-nav-group-label">By team</span>');
     });
 
@@ -77,7 +72,6 @@ describe('helpers.menu', () => {
         expect(await render(items)).toContain('<nav class="cms-nav cms-nav-dropdowns" aria-label="Menu" data-motion="rise" data-collapse="md">');
         expect(await render(items, { motion: 'scale' })).toContain('data-motion="scale"');
         expect(await render(items, { motion: '' })).toContain('data-motion="rise"');
-        // A theme's own preset passes through; the row and list styles have nothing to open.
         expect(await render(items, { motion: 'swing' })).toContain('data-motion="swing"');
         expect(await render(items, { style: 'inline', motion: 'scale' })).not.toContain('data-motion');
         expect(await render(items, { style: 'list' })).not.toContain('data-motion');

@@ -13,10 +13,8 @@ test.describe('Error Pages', () => {
     test('should have link to return home', async ({ page }) => {
       await page.goto('/non-existent-route-xyz');
 
-      // Wait for 404 page to load
       await waitForHydration(page);
 
-      // Use .first() in case there are multiple home links
       const homeLink = page.locator('a[href="/"]').first();
       await expect(homeLink).toBeVisible();
     });
@@ -41,7 +39,6 @@ test.describe('Error Pages', () => {
         link.href = '/another-missing-page-xyz';
         link.textContent = 'missing';
         link.id = 'missing-link';
-        // Above the layout, so nothing takes the click.
         link.style.cssText = 'position:fixed;top:0;left:0;z-index:2147483647';
         document.body.append(link);
       });
@@ -53,14 +50,9 @@ test.describe('Error Pages', () => {
   });
 
   test.describe('Error Page', () => {
-    // Note: The /error route only renders when there's an actual server error.
-    // Direct navigation to /error shows 404 because it's not a valid route.
-    // These tests verify that error handling works correctly.
-
     test('should show 404 for /error route (not a valid page)', async ({ page }) => {
       await page.goto('/error');
 
-      // /error is not a valid route, so it should show 404
       await expect(page.locator('body')).toContainText(/404|not found/i);
     });
   });

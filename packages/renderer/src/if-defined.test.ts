@@ -70,7 +70,6 @@ describe('ifDefined directive', () => {
       render(tpl(undefined), container);
       expect(a.hasAttribute('href')).toBe(false);
 
-      // And re-applies when defined again on the same element/node.
       render(tpl('/back'), container);
       expect(a.getAttribute('href')).toBe('/back');
     });
@@ -122,7 +121,6 @@ it('merges optional spread classes without replacing template classes', () => {
   expect(element.getAttribute('class')).toBe('base');
 });
 
-// docs/template.md documents these plain-binding rules next to ifDefined.
 describe('plain attribute bindings (documented defaults)', () => {
   const cases: [unknown, string | null][] = [[false, 'false'], [null, null], [undefined, null], [0, '0']];
   for (const [value, expected] of cases) {

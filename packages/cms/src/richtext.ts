@@ -1,13 +1,6 @@
 import { highlightCode } from './highlight';
 import { blockLayoutProblem, blockStyleProblem, blocksShapeProblem } from './block-shape';
 
-/**
- * Rich text: a ProseMirror (TipTap) JSON document, `{ type: 'doc', content }`. The dashboard
- * edits it in the browser, the site renders it to HTML on the server, and the content API
- * returns the JSON for other renderers such as mobile apps. Only the nodes, marks and
- * attributes declared here are accepted; the HTML renderer escapes every text and attribute.
- */
-
 export interface RichTextMark {
     readonly type: string;
     readonly attrs?: { readonly [name: string]: unknown };
@@ -26,20 +19,17 @@ export interface RichTextDoc {
     readonly content: readonly RichTextNode[];
 }
 
-/** A block embedded in a document: a top-level `cmsBlock` node's attributes. */
 export interface EmbeddedBlock {
     readonly _id: string;
     readonly type: string;
     readonly data: { readonly [field: string]: unknown };
     readonly layout?: { readonly hide?: readonly ('sm' | 'md' | 'lg')[]; readonly anchor?: string; readonly className?: string };
     readonly style?: { readonly background?: string; readonly text?: string; readonly padding?: string; readonly margin?: string; readonly fontSize?: string; readonly align?: 'left' | 'center' | 'right' };
-    /** The blocks a container holds. */
     readonly children?: readonly EmbeddedBlock[];
 }
 
 export const RICH_TEXT_LIMITS = Object.freeze({ bytes: 512 * 1024, nodes: 20_000, depth: 24, text: 100_000 });
 
-/** Node types by where they may appear. `cmsBlock` is allowed only at the top level. */
 export const RICH_TEXT_NODES = Object.freeze({
     block: ['paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'codeBlock', 'horizontalRule', 'image', 'table'] as const,
     inline: ['text', 'hardBreak'] as const,
@@ -52,13 +42,11 @@ const BLOCK_TYPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\/[a-z][a-z0-9]*(?:-[a-z0-9]+)
 const LANGUAGE = /^[a-z0-9+#-]{1,40}$/;
 const ALIGNMENTS = new Set(['left', 'center', 'right', 'justify']);
 
-/** A link target: `http(s)`, `mailto:`, `tel:`, a site path or a fragment. */
 export function safeLinkUrl(url: unknown): url is string {
     return typeof url === 'string' && url.length <= 2048 && !/[\s\u0000-\u001f\u007f]/.test(url)
         && !url.includes('\\') && /^(?:https?:\/\/[^/]|mailto:|tel:|\/(?!\/)|#)/i.test(url);
 }
 
-/** An image source: a media file of this site or an `https` URL. */
 export function safeImageUrl(url: unknown): url is string {
     return typeof url === 'string' && url.length <= 2048 && !/[\s\u0000-\u001f\u007f]/.test(url) && /^(?:https:\/\/[^/]|\/media\/)/i.test(url);
 }
@@ -66,7 +54,6 @@ export function safeImageUrl(url: unknown): url is string {
 const INVALID = Symbol('invalid');
 type AttributeCheck = (value: unknown) => unknown;
 const span: AttributeCheck = value => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 100 ? value : INVALID;
-/** A table cell: how many columns and rows it spans, and the column widths the editor dragged. */
 const TABLE_CELL_ATTRIBUTES: { readonly [name: string]: AttributeCheck } = {
     colspan: span, rowspan: span,
     colwidth: value => Array.isArray(value) && value.length <= 100 && value.every(width => Number.isInteger(width) && (width as number) > 0 && (width as number) <= 10_000) ? value : INVALID,
@@ -74,7 +61,6 @@ const TABLE_CELL_ATTRIBUTES: { readonly [name: string]: AttributeCheck } = {
 const text = (max: number): AttributeCheck => value => typeof value === 'string' && [...value].length <= max ? value : INVALID;
 const align: AttributeCheck = value => typeof value === 'string' && ALIGNMENTS.has(value) ? value : INVALID;
 
-/** Attributes each node keeps; others, and null values, are dropped. */
 const NODE_ATTRIBUTES: { readonly [type: string]: { readonly [name: string]: AttributeCheck } } = {
     paragraph: { textAlign: align },
     heading: { level: value => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 6 ? value : INVALID, textAlign: align },
@@ -96,7 +82,6 @@ const MARK_ATTRIBUTES: { readonly [type: string]: { readonly [name: string]: Att
     link: { href: value => safeLinkUrl(value) ? value : INVALID, target: value => value === '_blank' ? value : INVALID },
 };
 
-/** What each node holds. */
 const CONTENT: { readonly [type: string]: 'block' | 'inline' | 'text' | 'items' | 'rows' | 'cells' | 'none' } = {
     paragraph: 'inline', heading: 'inline', blockquote: 'block', bulletList: 'items', orderedList: 'items', listItem: 'block',
     codeBlock: 'text', horizontalRule: 'none', image: 'none', hardBreak: 'none', cmsBlock: 'none',
@@ -105,10 +90,6 @@ const CONTENT: { readonly [type: string]: 'block' | 'inline' | 'text' | 'items' 
 
 type Checked = { doc: RichTextDoc } | { error: string };
 
-/**
- * Validate a document and return a clean copy: known nodes, marks and attributes only, without
- * null attributes. Errors name the path, such as `content[2].marks[0].attrs.href`.
- */
 export function checkRichText(value: unknown): Checked {
     if (!isPlainObject(value) || value.type !== 'doc') return { error: 'must be a rich text document.' };
     const size = JSON.stringify(value).length;
@@ -128,7 +109,6 @@ export function richTextProblem(value: unknown): string | undefined {
     return 'error' in checked ? checked.error : undefined;
 }
 
-/** The validated, cleaned document. Throws on an invalid one. */
 export function normalizeRichText(value: unknown): RichTextDoc {
     const checked = checkRichText(value);
     if ('error' in checked) throw new RichTextError(checked.error);
@@ -204,12 +184,10 @@ function isPlainObject(value: unknown): value is { [key: string]: unknown } {
     return value !== null && typeof value === 'object' && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
 }
 
-/** An empty document. */
 export function emptyRichText(): RichTextDoc {
     return { type: 'doc', content: [] };
 }
 
-/** Plain text as a document: blank lines separate paragraphs, single line breaks stay. */
 export function richTextFromPlain(text: string): RichTextDoc {
     const paragraphs = String(text ?? '').replace(/\r\n?/g, '\n').split(/\n{2,}/).map(part => part.trim()).filter(Boolean);
     return {
@@ -221,14 +199,12 @@ export function richTextFromPlain(text: string): RichTextDoc {
     };
 }
 
-/** True when the document has no text, images or blocks. */
 export function richTextEmpty(doc: RichTextDoc | null | undefined): boolean {
     return !doc || !richTextPlain(doc).trim() && !doc.content.some(function visual(node): boolean {
         return node.type === 'image' || node.type === 'cmsBlock' || node.type === 'horizontalRule' || (node.content ?? []).some(visual);
     });
 }
 
-/** The document's text, with blank lines between blocks, for search and excerpts. */
 export function richTextPlain(doc: RichTextDoc | null | undefined, max: number = RICH_TEXT_LIMITS.text): string {
     if (!doc || !Array.isArray(doc.content)) return '';
     const parts: string[] = [];
@@ -251,13 +227,11 @@ export function richTextPlain(doc: RichTextDoc | null | undefined, max: number =
     return value.length > max ? value.slice(0, max) : value;
 }
 
-/** The document's first `words` words, with an ellipsis when cut. */
 export function richTextExcerpt(doc: RichTextDoc | null | undefined, words = 55): string {
     const all = richTextPlain(doc, words * 40).replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
     return all.length > words ? `${all.slice(0, words).join(' ')}…` : all.join(' ');
 }
 
-/** The blocks a document embeds, in order. */
 export function richTextBlocks(doc: RichTextDoc | null | undefined): EmbeddedBlock[] {
     return (doc?.content ?? []).filter(node => node.type === 'cmsBlock' && node.attrs).map(node => ({
         _id: node.attrs!._id as string, type: node.attrs!.type as string, data: (node.attrs!.data ?? {}) as EmbeddedBlock['data'],
@@ -267,7 +241,6 @@ export function richTextBlocks(doc: RichTextDoc | null | undefined): EmbeddedBlo
     }));
 }
 
-/** Media file IDs of the document's images. Embedded blocks report their own. */
 export function richTextMedia(doc: RichTextDoc | null | undefined): string[] {
     const ids = new Set<string>();
     const visit = (nodes: readonly RichTextNode[]) => {
@@ -280,7 +253,6 @@ export function richTextMedia(doc: RichTextDoc | null | undefined): string[] {
     return [...ids];
 }
 
-/** Replace the embedded blocks, in order, with checked ones: their data with defaults applied. */
 export function withRichTextBlocks(doc: RichTextDoc, blocks: readonly EmbeddedBlock[]): RichTextDoc {
     const byId = new Map(blocks.map(block => [block._id, block]));
     return Object.freeze({
@@ -296,23 +268,19 @@ export interface RichTextMediaInfo {
     readonly url: string;
     readonly width?: number | null;
     readonly height?: number | null;
-    /** Resized variants, for `srcset`. */
     readonly srcset?: string;
 }
 
 export interface RichTextRenderOptions {
-    /** Current file details by media ID; null hides an image whose file is gone. Without it, stored sources are used. */
+    /** Return null for a deleted file to hide the image. */
     readonly media?: (id: string) => RichTextMediaInfo | null | undefined;
-    /** HTML for an embedded block in `richTextHtml`; omitted when absent. */
     readonly block?: (block: EmbeddedBlock) => string;
-    /** Rewrites each text run before it is escaped, such as resolving `{{ $.price }}` bindings. Inline code and code blocks keep their text. */
+    /** Runs before escaping. Inline code and code blocks keep their text. */
     readonly text?: (text: string) => string;
 }
 
-/** A run of HTML, or an embedded block for the theme to render. */
 export type ContentPart = { readonly kind: 'html'; readonly html: string } | { readonly kind: 'block'; readonly block: EmbeddedBlock };
 
-/** The document split at its embedded blocks: HTML runs and blocks, in order. */
 export function richTextParts(doc: RichTextDoc | null | undefined, options: RichTextRenderOptions = {}): ContentPart[] {
     const parts: ContentPart[] = [];
     let run = '';
@@ -328,7 +296,6 @@ export function richTextParts(doc: RichTextDoc | null | undefined, options: Rich
     return parts;
 }
 
-/** The document as HTML. Text and attributes are escaped; blocks render through `options.block`. */
 export function richTextHtml(doc: RichTextDoc | null | undefined, options: RichTextRenderOptions = {}): string {
     return (doc?.content ?? []).map(node => node.type === 'cmsBlock' ? options.block?.(richTextBlocks({ type: 'doc', content: [node] })[0]!) ?? '' : nodeHtml(node, options)).join('');
 }

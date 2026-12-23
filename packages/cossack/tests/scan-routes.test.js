@@ -133,10 +133,8 @@ describe('effective route metadata (RT-07)', () => {
 
   it('extracts dynamic and catch-all parameters', () => {
     expect(extractRouteParams('/users/:id/posts')).toEqual([{ name: 'id', catchAll: false }]);
-    // Framework catch-all form: :name{.+} (Hono multi-segment parameter).
     expect(extractRouteParams('/files/:path{.+}')).toEqual([{ name: 'path', catchAll: true }]);
     expect(extractRouteParams('/plain/route')).toEqual([]);
-    // Route derivation mirrors the framework, including catch-alls.
     expect(filePathToHttpRoute('/src/pages/docs/[...path]/index.ts')).toBe('/docs/:path{.+}');
   });
 
@@ -168,7 +166,6 @@ describe('effective route metadata (RT-07)', () => {
     });
     const doc = model.pages.find((page) => page.route === '/docs/:path{.+}');
     expect(doc).toMatchObject({ params: [{ name: 'path', catchAll: true }], ssg: true });
-    // Route ids are unique and stable across the sorted index space.
     const ids = model.pages.map((page) => page.routeId);
     expect(new Set(ids).size).toBe(ids.length);
     const runtimeIds = computeRouteIds(model.pages.map(page => page.filePath), model.layouts.map(layout => layout.filePath));
@@ -188,7 +185,6 @@ describe('effective route metadata (RT-07)', () => {
       name: '/posts/[[id]]', filePath: '/src/pages/posts/[[id]]/index.ts', kind: 'page', addressable: true,
       params: [{ name: 'id', catchAll: false, optional: true }], layouts: ['/src/pages/posts/layout.ts'],
     });
-    // A sibling index page is its own route; it answers the URL without the segment.
     expect(model.pages.map(page => page.route)).toEqual(expect.arrayContaining(['/notes', '/notes/:id?']));
 
     write('src/pages/posts/[id].ts', "@Page({ transport: 'http' })\nexport default class Post {}");

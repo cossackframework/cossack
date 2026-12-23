@@ -14,11 +14,6 @@ export interface CossackServerRuntime {
     persistState(): Promise<void>;
 }
 
-/**
- * Shared WebSocket RPC dispatch. Actions carry a request id when the caller
- * expects correlated yield/done/error frames; `cancel` messages terminate a
- * request-scoped generator through the per-socket cancellation hook.
- */
 export async function dispatchSocketRpcMessage(
     root: any,
     data: unknown,
@@ -85,7 +80,6 @@ export async function dispatchSocketRpcMessage(
     closeUnauthorizedSocket(client as any);
 }
 
-/** Minimal socket surface shared by process runtimes such as Node. */
 export interface InMemoryWebSocketClient {
     readonly readyState: number;
     send(data: string): void;
@@ -100,13 +94,6 @@ export interface InMemoryWebSocketRuntimeOptions<Client extends InMemoryWebSocke
     authorize?: SocketOperationAuthorizer<Client>;
 }
 
-/**
- * Runtime-neutral, process-local WebSocket engine.
- *
- * Platform adapters own upgrades and socket event wiring; this class owns the
- * Cossack protocol, nested-component dispatch, per-client authentication and
- * fan-out semantics. It deliberately does not persist state.
- */
 export class InMemoryWebSocketRuntime<
     Client extends InMemoryWebSocketClient = InMemoryWebSocketClient,
 > implements CossackServerRuntime {
@@ -153,7 +140,6 @@ export class InMemoryWebSocketRuntime<
         return this.component.getInitialState();
     }
 
-    /** WebSocket snapshots use the same flat public record as later broadcasts. */
     getPublicState(): Record<string, unknown> {
         const initial = this.component.getInitialState();
         if (!initial?.public || typeof initial.public !== 'object' || Array.isArray(initial.public)) {
@@ -211,8 +197,6 @@ export class InMemoryWebSocketRuntime<
     }
 
     async persistState(): Promise<void> {
-        // Process runtimes are intentionally ephemeral. Applications persist
-        // durable data through the database package.
     }
 
     protected isOpen(client: Client): boolean {

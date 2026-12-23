@@ -24,7 +24,6 @@ describe('fields', () => {
         expect(validateValue('value', field.number({ max: -0.25 }), 0)).toMatch(/at most -0.25/);
         expect(validateValue('value', field.integer({ max: 0 }), 1)).toMatch(/at most 0/);
         expect(fieldProblems('value', field.number({ max: Infinity }))).toEqual(['field value: max must be a finite number.']);
-        // A unique field can be unique within others' values, such as a slug per language.
         expect(fieldProblems('slug', field.slug('title', { uniqueBy: ['locale'] }))).toEqual([]);
         expect(fieldProblems('slug', field.string({ uniqueBy: ['locale'] }))).toEqual([expect.stringContaining('uniqueBy')]);
         expect(resourceProblems({ name: 'things', owner: 'app', fields: { slug: field.slug('title', { uniqueBy: ['lang'] }), title: field.string() }, access: {} } as never)).toEqual(expect.arrayContaining([expect.stringContaining('uniqueBy lang')]));
@@ -201,13 +200,10 @@ describe('plugin manifests', () => {
         expect(manifestProblems({ ...manifest, hooks: [{ point: 'cms.resource.after-commit', version: 2 }], extra: true, permissions: { define: ['other:x'], network: ['not a host'] } }))
             .toEqual(['extra is not a manifest field.', 'hooks: cms.resource.after-commit is version 1, not 2.', 'permissions.network: not a host is not a host name.', 'permissions.define: other:x must be named desk:<name>.']);
         expect(manifestProblems({ ...manifest, ui: { slots: { 'dashboard.footer': [] } } })).toEqual([expect.stringContaining('not a host slot')]);
-        // The host's own names: a plugin named cms would own every cms:… permission.
         for (const name of ['cms', 'app', 'core', 'system', 'form', 'editor', 'cms-comments', 'cms-cache', 'cms-automations']) expect(manifestProblems({ ...manifest, name })).toContain(`name ${name} is reserved.`);
-        // A language pack lists the interface languages it translates.
         expect(manifestProblems({ ...manifest, translations: ['vi', 'pt-br'] })).toEqual([]);
         expect(manifestProblems({ ...manifest, translations: ['vi', 'vi'] })).toEqual([expect.stringContaining('translations lists')]);
         expect(manifestProblems({ ...manifest, translations: 'vi' })).toEqual([expect.stringContaining('translations lists')]);
-        // Both taskbars take links, with an optional permission, like the navigation.
         expect(manifestProblems({ ...manifest, ui: { slots: { 'site.taskbar': [{ label: 'Desk', href: '/dashboard/desk' }], 'dashboard.taskbar': [{ label: 'Queue', href: '/dashboard/desk/queue', permission: 'desk:read' }] } } })).toEqual([]);
     });
 
@@ -219,10 +215,8 @@ describe('plugin manifests', () => {
         expect(priority).toMatchObject({ name: 'desk.priority', kind: 'filter', version: 1, timeoutMs: 5_000 });
         expect(manifestProblems({ ...manifest, provides: [{ point: 'other.x', kind: 'action', version: 1 }, { point: 'desk.y', kind: 'event', version: 0, timeoutMs: 0 }, { point: 'desk.y', kind: 'filter', version: 1 }] })).toEqual([
             'provides: other.x must be named desk.<name>.', 'provides: desk.y must be an action or a filter.', 'provides: desk.y needs a version of 1 or more.', 'provides: desk.y timeoutMs must be 1 to 600000.', 'provides: desk.y is declared twice.']);
-        // A consumer names another plugin's point; the host checks it against the provider.
         const consumer = { schemaVersion: 1, name: 'loyalty', version: '1.0.0', hooks: [{ point: 'desk.ticket-closed', version: 2 }, { point: 'cms.nope', version: 1 }, { point: 'desk.priority', version: 0 }] };
         expect(manifestProblems(consumer)).toEqual(['hooks: cms.nope is not a CMS extension point.', 'hooks: desk.priority needs a version of 1 or more.']);
-        // Every point the CMS exports can be hooked, the site and user points included.
         const every = ['cms.site.entry-view', 'cms.site.markdown', 'cms.user.before-register', 'cms.user.registered', 'cms.user.signed-in', 'cms.mail.before-send', 'cms.dashboard.notices'];
         expect(manifestProblems({ schemaVersion: 1, name: 'loyalty', version: '1.0.0', hooks: every.map(point => ({ point, version: 1 })) })).toEqual([]);
         expect(requestedGrants({ ...consumer, hooks: consumer.hooks.slice(0, 1) } as never)).toEqual(['hook:desk.ticket-closed']);
@@ -328,7 +322,6 @@ describe('content helpers', () => {
         const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0, 0, 0, 0, 200]);
         expect(matchesSignature('image/png', png)).toBe(true);
         expect(imageSize('image/png', png)).toEqual({ width: 256, height: 200 });
-        // Transparency: an alpha color type (6), a tRNS chunk before the image data, or a WebP header flag; an opaque PNG and a JPEG have none.
         const ihdr = (colorType: number, ...chunks: number[]) => new Uint8Array([...png, 8, colorType, 0, 0, 0, 0, 0, 0, 0, ...chunks]);
         expect(imageHasAlpha('image/png', ihdr(6))).toBe(true);
         expect(imageHasAlpha('image/png', ihdr(2, 0, 0, 0, 0, 0x49, 0x44, 0x41, 0x54))).toBe(false);
@@ -340,14 +333,12 @@ describe('content helpers', () => {
         expect(matchesSignature('image/png', new TextEncoder().encode('<svg onload=alert(1)>'))).toBe(false);
         const gif = new Uint8Array([...new TextEncoder().encode('GIF89a'), 3, 0, 2, 0]);
         expect(imageSize('image/gif', gif)).toEqual({ width: 3, height: 2 });
-        // SOI, an APP0 segment, then SOF0 with height 0x10 and width 0x20.
         const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0, 0x10, 0, 0x20, 3, 0, 0, 0]);
         expect(matchesSignature('image/jpeg', jpeg)).toBe(true);
         expect(imageSize('image/jpeg', jpeg)).toEqual({ width: 32, height: 16 });
         expect(matchesSignature('text/plain', new Uint8Array([104, 0, 105]))).toBe(false);
         const { declaredType, mediaKind, sanitizeSvg } = await import('../src/index');
         const text = (value: string) => new TextEncoder().encode(value);
-        // SVG by its root element; any other type by its declaration alone.
         expect(matchesSignature('image/svg+xml', text('<?xml version="1.0"?>\n<!-- made by hand -->\n<svg xmlns="http://www.w3.org/2000/svg"></svg>'))).toBe(true);
         expect(matchesSignature('image/svg+xml', text('<html><svg></svg></html>'))).toBe(false);
         expect(matchesSignature('application/zip', new Uint8Array([1, 2, 3]))).toBe(true);

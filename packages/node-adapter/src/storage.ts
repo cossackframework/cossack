@@ -48,8 +48,7 @@ async function readChunk(reader: ReadableStreamDefaultReader<Uint8Array>, signal
     finally { signal.removeEventListener('abort', rejectAbort); }
 }
 
-/** Persistent filesystem storage for a root exclusively owned by one Node process.
- * Objects use immutable generations; atomic manifest rename publishes complete bytes. */
+/** Stores objects on disk. Only one Node process can use a root. */
 export class LocalStorageProvider implements StorageProvider {
     readonly name = 'local-filesystem';
     readonly root: string;
@@ -57,7 +56,6 @@ export class LocalStorageProvider implements StorageProvider {
         if (!options?.root || typeof options.root !== 'string') throw new LocalStorageError();
         this.root = path.resolve(options.root);
     }
-    /** Shared by concurrent callers; cleared on failure and when the root disappears. */
     private initialized: Promise<void> | undefined;
     private ready(): Promise<void> {
         const pending = this.initialized ??= this.initialize().catch(error => {
@@ -67,7 +65,7 @@ export class LocalStorageProvider implements StorageProvider {
         return pending;
     }
     private async initialize(): Promise<void> {
-        // Verify existing ancestors before mkdir, so a symlink ancestor cannot cause writes.
+        // Check the parents first, so that `mkdir` does not write through a symlink.
         let ancestor = this.root;
         for (;;) {
             try { if (await realpath(ancestor) !== ancestor) throw new LocalStorageError(); break; }
@@ -88,8 +86,7 @@ export class LocalStorageProvider implements StorageProvider {
             try { return await work(prefix); }
             catch (error) {
                 if (!missing(error)) throw error;
-                // The root (or part of it) vanished after setup: set it up again and retry once.
-                // A body that was already read cannot be replayed, so such a put still fails.
+                // The root is gone, so create it and try once more.
                 if (this.initialized === initialized) this.initialized = undefined;
                 aborted(signal); await this.ready(); return await work(prefix);
             }

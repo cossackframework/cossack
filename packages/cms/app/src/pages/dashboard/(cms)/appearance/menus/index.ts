@@ -8,7 +8,6 @@ import { notice, pageHeader, shortDate } from '#app/cms/ui';
 interface MenuRow { id: string; name: string; items: number; locations: string[]; updatedAt: number }
 interface LocationRow { name: string; label: string; theme: string; active: boolean; menu: string }
 
-/** Menus and where the theme shows them. A new menu opens in the menu editor. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageAppearance)] })
 export default class MenusPage extends Cossack {
     @State() menus: MenuRow[] = [];
@@ -16,7 +15,6 @@ export default class MenusPage extends Cossack {
     @State() name = '';
     @State() errors: Record<string, string> = {};
     @State() error = '';
-    /** What the last save of the locations did. */
     @State() message = '';
     @State() pendingDelete: MenuRow | null = null;
 

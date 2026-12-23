@@ -1,8 +1,3 @@
-/**
- * The live limits suite (specs/cms-invariants.md, Testing): long rich text, many translations,
- * many collections, concurrent saves and bulk reads against a local RomeDB service, with every
- * request the CMS sends recorded and held to the binding's budgets.
- */
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MAX_STATEMENTS, statementBytes, type BatchResult, type RomeDB, type Statement } from '@cossackframework/romedb';
 import { contentModule, createCMS, field, readCatalog, saveBytes, type CmsHost, type Principal } from '../src/server/index';
@@ -12,7 +7,6 @@ interface Recorded { readonly kind: 'read' | 'write'; readonly statements: numbe
 
 const json = (value: unknown) => JSON.stringify(value, (_key, item) => typeof item === 'bigint' ? item.toString() : item) ?? '';
 
-/** The binding, with every completed request's size noted. */
 function recording(db: RomeDB): { db: RomeDB; log: Recorded[] } {
     const log: Recorded[] = [];
     const note = (kind: Recorded['kind'], statements: Statement[], result: BatchResult) => {
@@ -32,7 +26,6 @@ function recording(db: RomeDB): { db: RomeDB; log: Recorded[] } {
 
 const admin: Principal = { kind: 'user', id: 'admin-1', roles: ['admin'], permissions: ['*'] };
 
-/** Rich text with headings, marks, links and lists: `n` sections of each. */
 function richContent(n: number, salt = '') {
     const section = (i: number) => [
         { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: `Section ${i}${salt}` }] },
@@ -59,7 +52,6 @@ describe.skipIf(!live)('RomeDB limits', () => {
     let resultLimit = 0;
 
     beforeAll(async () => {
-        // Small requests, as on an engine that reports no limits: the caps and the batching are reached with little data.
         const recorded = recording(smallRequests(service.database()));
         log = recorded.log;
         cms = createCMS({ db: recorded.db, modules: [contentModule], now: () => clock });
@@ -69,7 +61,6 @@ describe.skipIf(!live)('RomeDB limits', () => {
         resultLimit = await cms.db.maxResultBytes();
     }, 60_000);
 
-    // Every request the CMS sent fit the binding's budgets.
     afterEach(() => {
         const over = log.filter(entry => entry.statements > MAX_STATEMENTS || entry.requestBytes > requestLimit || entry.resultBytes > resultLimit);
         log.length = 0;
@@ -85,15 +76,12 @@ describe.skipIf(!live)('RomeDB limits', () => {
         let n = 1;
         while (await fits(n + 1)) n++;
         expect(n).toBeGreaterThan(5);
-        // The largest draft the cap takes: created, edited and published as an entry.
         const post = await posts.create({ title: 'Long', content: richContent(n) }, { principal: admin });
         const edited = await posts.update(post.id, { title: 'Long, edited', content: richContent(n, '!') }, { principal: admin, expectedRevision: post.rev });
         const published = await posts.update(post.id, { status: 'published' }, { principal: admin, expectedRevision: edited.rev });
         expect(published).toMatchObject({ status: 'published', title: 'Long, edited' });
-        // Far past the cap, the save is refused with a message, never a raw RomeDB error.
         await expect(posts.update(post.id, { content: richContent(n * 2) }, { principal: admin, expectedRevision: published.rev }))
             .rejects.toMatchObject({ code: 'CMS_LIMIT', message: expect.stringContaining('too large to save') });
-        // One section more is refused by the cap; the save of it either fits or is refused as plainly.
         expect(await fits(n + 1)).toBe(false);
         await posts.update(post.id, { content: richContent(n + 1) }, { principal: admin, expectedRevision: published.rev }).then(
             saved => expect(saved.rev).toBe(published.rev + 1),
@@ -153,11 +141,9 @@ describe.skipIf(!live)('RomeDB limits', () => {
         const limit = await cms.db.maxRequestBytes();
         let n = 1;
         while (saveBytes({ parts: parts(n + 1) }, ['parts']) <= limit && n < 10_000) n++;
-        // Counting the shared copy refuses what the plain count still takes.
         expect(saveBytes({ parts: parts(n + 1) })).toBeLessThanOrEqual(limit);
         await expect(cms.drafts.save('cms/kits', original.id, { baseRev: 1, values: { parts: parts(n + 1) }, versions: {}, editors: [] })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
         await expect(cms.autosaves.save('cms/kits', original.id, 'admin-1', { parts: parts(n + 1) })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
-        // The largest draft the cap takes saves, to the entry and its translation.
         await cms.drafts.save('cms/kits', original.id, { baseRev: 1, values: { parts: parts(n) }, versions: {}, editors: [] });
         const current = (await kits.get(original.id, { principal: admin }))!;
         const saved = await kits.update(original.id, { parts: parts(n) }, { principal: admin, expectedRevision: current.rev });
@@ -168,7 +154,6 @@ describe.skipIf(!live)('RomeDB limits', () => {
     it('reads an entry\'s revisions, notes and comments past the result budget in pages', async () => {
         clock += 1000;
         const post = await cms.resource('cms/posts').create({ title: 'Discussed' }, { principal: admin });
-        // Rows of about a twentieth of the result budget, half again as many as one read can carry.
         const size = Math.floor(resultLimit / 20);
         const count = 30;
         const text = (i: number) => `${i} `.padEnd(size, 'x');
@@ -190,7 +175,6 @@ describe.skipIf(!live)('RomeDB limits', () => {
     it('reads lists of large rows past the result budget in pages: search, records, users, comments, menus, areas, terms', async () => {
         clock += 1000;
         const posts = cms.resource('cms/posts');
-        // Rows of about a twentieth of the result budget, half again as many as one read can carry.
         const size = Math.floor(resultLimit / 20);
         const count = 30;
         const text = (i: number) => `${i} `.padEnd(size, 'x');
@@ -198,14 +182,12 @@ describe.skipIf(!live)('RomeDB limits', () => {
         const insert = async (statement: (i: number) => { rql: string; params: Record<string, string | number> }) => {
             for (let i = 0; i < count; i += perWrite) await cms.db.write(Array.from({ length: Math.min(perWrite, count - i) }, (_, j) => statement(i + j)) as never);
         };
-        // Posts must each fit one save request, so they are half as large and twice as many.
         let sections = 1;
         while (JSON.stringify(richContent(sections + 1)).length < size / 2) sections++;
         const ids: string[] = [];
         for (let i = 0; i < 2 * count; i++) ids.push((await posts.create({ title: `Budgetword ${i}`, content: richContent(sections), status: 'published' }, { principal: admin })).id);
         expect(await posts.search('Budgetword', { limit: 2 * count }, { principal: admin })).toHaveLength(2 * count);
         expect((await posts.getMany(ids, { principal: admin })).size).toBe(2 * count);
-        // Users are the application's; their field values are documents the CMS reads with them.
         const wide: string[] = [];
         for (let i = 0; i < count; i++) wide.push((await cms.users.create({ email: `wide${i}@example.com`, name: 'Wide' })).id);
         for (const [i, id] of wide.entries()) await cms.db.write(cms.userFields.save(id, { bio: text(i) }, null, crypto.randomUUID()) as never);
@@ -230,8 +212,6 @@ describe.skipIf(!live)('RomeDB limits', () => {
         await cms.db.write([{ rql: 'CREATE TABLE limits_noise (id INTEGER PRIMARY KEY, at INTEGER NOT NULL)' }]);
         let done = false;
         let next = 0;
-        // Two writers, as sessions, drafts and the outbox write on a busy site, back to back. Since
-        // RomeDB 0.2.27 a waiting schema change goes before writes that arrive after it.
         const noise = Promise.all([0, 1].map(async () => {
             while (!done) await cms.db.write([{ rql: 'INSERT INTO limits_noise (id, at) VALUES ($id, $at)', params: { $id: ++next, $at: Date.now() } }]);
         }));
@@ -243,7 +223,6 @@ describe.skipIf(!live)('RomeDB limits', () => {
             }
             const catalog = await readCatalog(cms.db, Array.from({ length: 40 }, (_, i) => cms.resourceById(`cms/catalog${i}`).storage));
             expect(catalog.tables.size).toBeGreaterThanOrEqual(40);
-            // Another server starting under the same writes finds the schema as planned.
             const other = createCMS({ db: service.database(), modules: [contentModule], now: () => clock });
             const report = await other.migrate();
             expect(report.failed).toBeUndefined();
@@ -292,7 +271,6 @@ describe.skipIf(!live)('RomeDB limits', () => {
         expect([...seen].length).toBeGreaterThanOrEqual(100);
         const mapped = await cms.sitemapEntries('posts', { limit: 1000 });
         expect(mapped.filter(entry => entry.title.startsWith('Bulk ')).length).toBe(100);
-        // The pages were read in parts: no read came close to returning them all at once.
         expect(log.filter(entry => entry.kind === 'read').every(entry => entry.resultBytes <= resultLimit)).toBe(true);
     }, 300_000);
 });

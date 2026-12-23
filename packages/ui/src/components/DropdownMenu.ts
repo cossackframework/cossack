@@ -4,17 +4,15 @@ import type { ButtonAttributes, ControlEvent } from '../native-attributes';
 import { MenuController, menuEvent, menuIdentity, renderMenuItems, type MenuItem, type MenuPanelProps } from '../internal/menu';
 
 export type DropdownMenuProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'popovertarget' | 'popovertargetaction' | 'aria-haspopup' | 'aria-expanded' | 'aria-controls'> & {
-    /** Stable page-unique button ID; menu ID is `${id}-menu`. */
     id: string;
     trigger?: unknown;
     side?: 'top' | 'bottom' | 'left' | 'right';
     align?: 'start' | 'center' | 'end';
     items?: readonly MenuItem[];
     block?: boolean;
-    /** Native panel attributes/events. By default its name comes from the trigger. */
     menuProps?: MenuPanelProps;
 };
-/** Single-level action menu. Custom children must author role=menuitem and tabindex=-1. */
+/** Your own children need role=menuitem and tabindex=-1. */
 @Component()
 export class DropdownMenu extends Cossack {
     declare props: DropdownMenuProps;

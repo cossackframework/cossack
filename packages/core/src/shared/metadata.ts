@@ -1,11 +1,4 @@
-/**
- * The subset of the legacy metadata reflection proposal Cossack needs.
- *
- * `reflect-metadata` implements the full proposal (including metadata-key
- * enumeration, deletion and decorator application). Cossack only reads,
- * writes and inherits metadata, so shipping the full polyfill added a
- * disproportionate fixed cost to every browser bundle.
- */
+/** The part of `reflect-metadata` that Cossack uses, to keep the browser bundle small. */
 
 export {};
 
@@ -142,7 +135,6 @@ function metadata(metadataKey: MetadataKey, metadataValue: unknown) {
   };
 }
 
-// Respect a user-provided/full implementation when one is already installed.
 Reflect.defineMetadata ??= defineMetadata;
 Reflect.hasOwnMetadata ??= hasOwnMetadata;
 Reflect.getOwnMetadata ??= getOwnMetadata;

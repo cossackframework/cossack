@@ -21,7 +21,6 @@ describe('a tenant\'s files', () => {
         expect(inStorage(acme, 'main/logo.png')).toBe(false);
         expect(inStorage(null, 'main/logo.png')).toBe(true);
         expect(inStorage(null, 'tenants/acme/invoices/1.pdf')).toBe(false);
-        // A key from before, without a prefix, is nobody's.
         expect(inStorage(acme, 'invoices/1.pdf')).toBe(false);
         for (const key of ['tenants/acme/', 'tenants/acme', 'tenants/acme/../acme2/1.pdf', 'tenants/acme//1.pdf', 'tenants/acme/./1.pdf', 'tenants/acme/a\\..\\b', '/tenants/acme/1.pdf', 'Tenants/acme/1.pdf'])
             expect(inStorage(acme, key), key).toBe(false);

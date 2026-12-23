@@ -1,7 +1,3 @@
-// The Vite configuration of a Cossack application, as one call: a project's vite.config.ts is
-// `export default cossackApp()`. What the configuration holds comes from the project itself
-// (its runtime, its features, the packages it mounts and what it has installed), so a release
-// changes this file and never the project's.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -10,7 +6,6 @@ import { mergeConfig } from 'vite';
 
 const packageOf = specifier => specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
 
-/** The target of a package's `exports` entry for an ES import, or undefined. */
 function exportTarget(exports, subpath) {
   const conditional = value => {
     if (typeof value === 'string') return value;
@@ -29,7 +24,6 @@ function exportTarget(exports, subpath) {
   return subpath === '.' ? conditional(exports) : undefined;
 }
 
-/** The directory of a package the project has, or null. */
 function packageDirectory(root, name) {
   for (let current = root; ; current = path.dirname(current)) {
     const candidate = path.join(current, 'node_modules', name);
@@ -38,7 +32,6 @@ function packageDirectory(root, name) {
   }
 }
 
-/** Every import a package exports (`name`, `name/subpath`), without patterns; none when the project lacks it. */
 export function packageEntries(root, name) {
   const directory = packageDirectory(root, name);
   if (!directory) return [];
@@ -48,12 +41,7 @@ export function packageEntries(root, name) {
     .map(key => name + key.slice(1));
 }
 
-/**
- * The file an import of `specifier` from the project resolves to, or null when the project
- * does not have the package. This module is in the CLI's package, which cannot resolve the
- * project's dependencies under a strict install, and Node resolves an ES import only from
- * the importing file.
- */
+/** The CLI cannot resolve the project's dependencies itself under a strict install. */
 export function projectModule(root, specifier) {
   const name = packageOf(specifier);
   const directory = packageDirectory(root, name);
@@ -75,31 +63,17 @@ async function projectImport(root, specifier, required = true) {
   return import(pathToFileURL(file).href);
 }
 
-/** Where the Vite dev server serves modules from: its own endpoints, linked files, dependencies and the project's sources. */
 export const VITE_MODULE_PATHS = ['/@vite/*', '/@fs/*', '/@id/*', '/node_modules/*', '/src/*'];
 
-/**
- * Development only: an addition to the Worker's configuration that keeps Vite's own requests
- * away from the Worker. With `run_worker_first` rules (the generated `["/*", "!/assets/*"]`,
- * or `true`), the Cloudflare plugin sends every request to the Worker before Vite, the
- * modules a page's scripts import included: hundreds of requests a page, each through the
- * application's middleware and back to Vite. The rules added here send them straight to Vite.
- * A page of the application under one of these paths is not reachable in development.
- */
+/** In development, send Vite's own requests past the Worker.
+With `run_worker_first`, every module request goes through the Worker first. */
 export function viteRequestsSkipTheWorker(workerConfig) {
   const rules = workerConfig?.assets?.run_worker_first;
   const skipped = VITE_MODULE_PATHS.map(pattern => `!${pattern}`);
-  // The Cloudflare plugin adds the lists of an addition to the configuration's own.
   if (Array.isArray(rules)) return { assets: { run_worker_first: skipped.filter(rule => !rules.includes(rule)) } };
   return rules === true ? { assets: { run_worker_first: ['/*', ...skipped] } } : {};
 }
 
-/**
- * The Worker configuration that the parts' and the project's `cloudflare.config` add, merged
- * in order (objects deeply, lists appended), as the Cloudflare plugin merges each into the
- * configuration. Each is an object, or a function of the configuration that returns one (or
- * changes it and returns nothing). While serving, Vite's own requests skip the Worker.
- */
 export function mergeWorkerConfigs(customizers, workerConfig, context, serving = false) {
   let merged = {};
   for (const customizer of customizers) {
@@ -109,11 +83,6 @@ export function mergeWorkerConfigs(customizers, workerConfig, context, serving =
   return serving ? mergeConfig(merged, viteRequestsSkipTheWorker(workerConfig)) : merged;
 }
 
-/**
- * RomeDB in development: \`romedb serve\` for a loopback ROMEDB_URL, with its token handed to
- * the Worker. On Node, RomeDB's native addon loads with Node, not through Vite, and shares
- * @romedb/client's value classes with the URL client.
- */
 async function romedbPart(root, { runtime }) {
   const { romedbDev, romedbDevVars } = await projectImport(root, '@cossackframework/romedb/dev');
   return {
@@ -125,7 +94,6 @@ async function romedbPart(root, { runtime }) {
   };
 }
 
-/** The project's recipe (runtime and features), or null for a project the scaffold did not make. */
 async function projectRecipe(root) {
   const { readManifest, resolveManifestRecipe, recipeCapabilityRequirements, ormOnRomeDB } = await import('@cossackframework/scaffold');
   try {
@@ -137,21 +105,6 @@ async function projectRecipe(root) {
   } catch { return null; }
 }
 
-/**
- * The Vite configuration of this project.
- *
- * - `markdownProcessor`: the project's own processor of Markdown pages. A project with the
- *   `markdown` feature gets the framework's (`@cossackframework/framework/markdown-processor`)
- *   without it.
- * - `configPath`: the Wrangler configuration file, when it is not the project's wrangler.jsonc.
- *   Every plugin that reads it gets the path.
- * - `pages`, `security`, `ssg`, `cloudflare`, `budgets`, `node`: options added to those
- *   plugins' own; `ssg: false` leaves static generation out.
- * - `plugins`: more Vite plugins, after the preset's.
- * - `parts`: `cossackVite` functions, each adding a part as a mounted package's does.
- * - `config`: more Vite configuration, or a function of Vite's `{ mode, command }` that
- *   returns it. It is merged last, so it wins.
- */
 export function cossackApp(options = {}) {
   return async (env) => {
     const { mode, command } = env;
@@ -168,8 +121,6 @@ export function cossackApp(options = {}) {
     const { cossackSsg } = await projectImport(root, '@cossackframework/framework/vite-ssg-plugin');
     const { mountedPackages } = await projectImport(root, '@cossackframework/framework/package-mounts');
 
-    // A mounted package gives its own part: the CMS starts its database in development,
-    // delivers its icons and names where isolated plugins run.
     const parts = [];
     for (const mounted of mountedPackages(root)) {
       if (!mounted.vite) continue;
@@ -177,10 +128,7 @@ export function cossackApp(options = {}) {
       if (typeof module.cossackVite !== 'function') throw new Error(`[cossack] ${mounted.name}: ${mounted.vite} does not export cossackVite.`);
       parts.push(await module.cossackVite({ root, mode, command, runtime }) ?? {});
     }
-    // `parts` adds more of them: the package's own application holds the served files as
-    // source and mounts nothing, so it names the package's part itself.
     for (const part of options.parts ?? []) parts.push(await part({ root, mode, command, runtime }) ?? {});
-    // A project whose ORM is on RomeDB, without the CMS (which brings the same in its part).
     if (recipe?.ormOnRomeDB && !features.has('cms')) parts.push(await romedbPart(root, { runtime }));
     const partOptions = key => Object.assign({}, ...parts.map(part => part[key] ?? {}));
 
@@ -196,10 +144,7 @@ export function cossackApp(options = {}) {
     if (runtime === 'cloudflare') {
       const { cloudflare } = await projectImport(root, '@cloudflare/vite-plugin');
       const given = { ...partOptions('cloudflare'), ...options.cloudflare };
-      // Every part's Worker configuration and the project's own add up, in that order: one does
-      // not replace another (the CMS's development variables and exports stay).
       const customizers = [...parts.map(part => part.cloudflare?.config), options.cloudflare?.config].filter(Boolean);
-      // A build's configuration is the deployed one, with only what the parts and the project add.
       const serving = command === 'serve';
       const { config: _config, ...rest } = given;
       plugins.push(cloudflare({ viteEnvironment: { name: 'ssr' }, ...rest, ...wrangler,
@@ -207,13 +152,10 @@ export function cossackApp(options = {}) {
         framework.cossackBuildBudgets({ ...wrangler, ...options.budgets }));
     }
     plugins.push(cossackSecurityPlugin({ devWarning: true, ...options.security }));
-    // Markdown pages: the framework's processor (GFM, a table of contents, highlighted code,
-    // front matter), unless the project gives its own.
     let markdownProcessor = options.markdownProcessor;
     if (!markdownProcessor && features.has('markdown')) {
       ({ processMarkdown: markdownProcessor } = await projectImport(root, '@cossackframework/framework/markdown-processor'));
     }
-    // What the project's features need from the runtime; the build fails when it lacks one.
     const capabilities = recipe || options.pages?.capabilities ? {
       ...(recipe ? { runtime, requirements: recipe.requirements } : {}),
       ...options.pages?.capabilities,
@@ -229,39 +171,24 @@ export function cossackApp(options = {}) {
     if (features.has('workflows')) plugins.push(framework.cossackWorkflows());
     if (features.has('schedules')) plugins.push(framework.cossackSchedules());
     if (parts.some(part => part.pluginPolicy)) {
-      // Rendered plugins must stay within their manifest; violations fail the build.
       const { cossackPluginPolicy } = await import('./plugin-policy.js');
       plugins.push(cossackPluginPolicy());
     }
     for (const part of parts) plugins.push(...(part.plugins ?? []));
-    // SSG: renders pages marked `@Page({ ssg: true })` to static HTML during `vite build`.
     if (options.ssg !== false) plugins.push(cossackSsg({ ...wrangler, ...options.ssg }));
     plugins.push(...(options.plugins ?? []));
 
     const optional = ['@cossackframework/ui', '@cossackframework/solar-icons', '@cossackframework/auth', '@cossackframework/database'].filter(has);
-    // The development server bundles core and the renderer with the packages that import them:
-    // unbundled they are over a hundred modules, each a round trip between the Worker and Vite
-    // on every start. Every entry is listed, so all of their users (the bundled packages, the
-    // application's files and the served ones) share the one copy in the bundle: an entry left
-    // out would load from its files beside it, and a second renderer prints repeat() as text.
-    // A build keeps them out of the bundle, as before.
+    // List every entry. A second copy of the renderer prints repeat() as text.
     const sharedEntries = command === 'serve'
       ? ['@cossackframework/core', '@cossackframework/renderer'].flatMap(name => packageEntries(root, name)) : [];
     const base = {
-      // Runtime files are not source code and must never reach Vite's watcher: local D1
-      // updates its WAL/SHM files under .wrangler, RomeDB and media land in storage/, and
-      // queued RomeDB writes pass through .cossack/*-pending. Tailwind treats a changed file of
-      // unknown extension as a possible class source and answers it with a full page reload,
-      // which would drop unsaved form input on every database write.
+      // Tailwind reloads the page when a file of unknown type changes, such as a database file.
       server: { watch: { ignored: ['**/.wrangler/**', '**/storage/**', '**/.cossack/*-pending/**'] } },
       plugins,
-      // Vite leaves SSR output unminified by default. This shared default also covers the
-      // separate `vite build --ssr` used by the Node adapter.
       build: { minify: true },
       resolve: {
-        // Linked Cossack packages otherwise resolve shared dependencies from both the app and
-        // framework workspaces. A single project-root copy prevents Vite's dependency
-        // optimizer from repeatedly invalidating the browser.
+        // With two copies, Vite's optimizer starts again and again and reloads the browser.
         dedupe: ['@cossackframework/core', '@cossackframework/renderer', '@cossackframework/framework',
           ...optional.filter(name => name !== '@cossackframework/database'), 'hono', 'reflect-metadata'],
         alias: { '@': path.join(root, 'src'), '~': path.join(root, 'dist/client') },
@@ -285,44 +212,26 @@ export function cossackApp(options = {}) {
         },
         ssr: {
           build: {
-            // Keep authored server locations in private build artifacts for diagnosis.
-            // Client maps remain opt-in.
             sourcemap: true,
-            // Asset URLs the server renders, such as a theme's stylesheet, name the files the
-            // client build emits, so both builds name assets alike, and make stylesheets for
-            // the same browsers: otherwise each build hashes its own copy and the page loads both.
+            // Both builds need the same CSS target, or each one emits its own stylesheet hash.
             cssTarget: 'esnext',
             rolldownOptions: { output: { assetFileNames: 'assets/[name].[hash][extname]' } },
           },
-          // Solar Icons publishes TypeScript runtime entry points. Transform UI and its icon
-          // dependency in Vite's SSR graph rather than passing raw TypeScript to Node's
-          // native module loader.
+          // Solar Icons publishes TypeScript, which Node cannot load directly.
           resolve: { noExternal: ['hono', 'css-tree', ...optional.filter(name => /\/(ui|solar-icons)$/.test(name))] },
-          // Cloudflare starts the SSR worker eagerly in development. Pre-bundling the large
-          // shared packages avoids transforming their full dependency graphs one module at a
-          // time on every cold start. Route API handlers and page inspectors load these entries
-          // after the initial scan; include them here so late discovery does not replace the
-          // SSR cache under the worker. The framework's plugin adds the dependencies that the
-          // application's and the mounted packages' files import.
-          // Vite transforms a module's imports while the server evaluates the module, not one
-          // request at a time as the server reaches each.
+          // A dependency that Vite finds late replaces the SSR cache under the running Worker.
           dev: { preTransformRequests: true },
           optimizeDeps: {
             include: [
               '@cossackframework/renderer > parse5',
               ...sharedEntries,
               ...optional.filter(name => name !== '@cossackframework/solar-icons'),
-              // The blocks entry with the root one: left out, its components load unbundled
-              // beside the bundled ones and their icons are found late, one reload per wave.
               ...(has('@cossackframework/ui') ? ['@cossackframework/ui/blocks'] : []),
               '@cossackframework/framework/cache',
               '@cossackframework/framework/api',
               '@cossackframework/framework/client/devtools',
               'hono/cookie',
             ],
-            // Without their bundle (a build), pre-bundled packages import core and the
-            // renderer rather than embedding copies: one of each keeps directive classes and
-            // request state shared with application code.
             ...(sharedEntries.length ? {} : { exclude: ['@cossackframework/core', '@cossackframework/renderer'] }),
           },
         },

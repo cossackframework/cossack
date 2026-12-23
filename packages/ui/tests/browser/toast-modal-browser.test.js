@@ -8,8 +8,6 @@ import { createServer } from 'node:http';
 
 const { build } = await import(toolRequire.resolve('vite'));
 
-// A modal <dialog> sits in the top layer and makes the rest of the document
-// inert. The Toaster must stay above it, visible and dismissible.
 it('keeps toasts visible and dismissible above an open modal dialog', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-toast-modal-'));
   let server, browser;
@@ -48,14 +46,12 @@ window.toast=toast;window.setOpen=value=>{open=value;draw();};window.setToaster=
       return item.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
     }, id);
 
-    // A toast shown before the modal opens stays on top of it.
     const before = await page.evaluate(() => window.toast.show('Before modal', { duration: 0 }));
     await page.evaluate(() => window.setOpen(true));
     await browserExpect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
     await browserExpect(region.locator('[data-toast-id]', { hasText: 'Before modal' })).toBeVisible();
     await browserExpect.poll(() => topmost(before)).toBe(true);
 
-    // A toast shown while the modal is open is visible and clickable.
     const during = await page.evaluate(() => window.toast.error('Save failed', { duration: 0 }));
     await browserExpect(region.locator('[data-toast-id]', { hasText: 'Save failed' })).toBeVisible();
     await browserExpect.poll(() => topmost(during)).toBe(true);
@@ -63,13 +59,10 @@ window.toast=toast;window.setOpen=value=>{open=value;draw();};window.setToaster=
     await browserExpect(region.locator('[data-toast-id]', { hasText: 'Save failed' })).toHaveCount(0);
     await browserExpect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 
-    // Closing the modal leaves the toaster usable.
     await page.evaluate(() => window.setOpen(false));
     await region.getByRole('button', { name: 'Dismiss: Before modal' }).click();
     await browserExpect(region.locator('[data-toast-id]')).toHaveCount(0);
 
-    // A Toaster that mounts while a modal is already open also shows above it,
-    // and dismissing its toast leaves the modal open.
     await page.evaluate(() => window.setToaster(false));
     await browserExpect(region).toHaveCount(0);
     await page.evaluate(() => window.setOpen(true));

@@ -26,7 +26,6 @@ export class Tasks extends Cossack {
 
     @Server()
     async init() {
-        // This runs on the server to initialize the state, but only if it's not already populated.
         if (this.tasks.length === 0) {
             this.tasks = [
                 { id: 1, text: 'Learn Cossack Framework' },
@@ -38,18 +37,14 @@ export class Tasks extends Cossack {
 
     @Server({ channel: 'tasks' })
     private async deleteTask(taskId: number) {
-        // Simulate a delay for the database operation
         await new Promise(resolve => setTimeout(resolve, 1000));
 
-        // In a real app, you would delete from the database here.
         this.tasks = this.tasks.filter(task => task.id !== taskId);
 
         console.log(`[Server] Task ${taskId} deleted.`);
 
-        // Broadcast an event instead of pushing state
         this.broadcastEvent('tasks:changed');
 
-        // Call the client method directly!
         this.showAlert('Task was deleted successfully!');
     }
 
@@ -67,9 +62,7 @@ export class Tasks extends Cossack {
     @Client()
     private confirmDelete = (taskId: number) => {
         if (window.confirm('Are you sure you want to delete this task?')) {
-            // Manually set the loading state for the specific task
             this.loading = { ...this.loading, [`deleteTask_${taskId}`]: 1 };
-            // The user argument is injected by the server, no need to pass it from the client.
             this.deleteTask(taskId);
         }
     }

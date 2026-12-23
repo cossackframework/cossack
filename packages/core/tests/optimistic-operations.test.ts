@@ -65,7 +65,7 @@ it('folds committed and pending local operations in call order for every complet
                 finishOptimisticCall(calls[index], success[index]); remaining.delete(index);
                 const visible = ['a', 'b', 'c'].filter((_, i) => remaining.has(i) || success[i]);
                 expect(target.count).toBe(visible.length); expect(target.items).toEqual(['base', ...visible]);
-                finishOptimisticCall(calls[index], success[index]); // settlement is idempotent
+                finishOptimisticCall(calls[index], success[index]);
                 expect(target.count).toBe(visible.length);
             }
         }

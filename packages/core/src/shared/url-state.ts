@@ -1,4 +1,3 @@
-/** Portable page query contracts. Parsing has no application or browser dependency. */
 export type UrlScalar = string | number | boolean;
 export type UrlValue = UrlScalar | readonly UrlScalar[] | undefined;
 declare const codecValue: unique symbol;
@@ -15,7 +14,7 @@ export interface UrlStateRead<T> { readonly values: T; readonly issues: readonly
 export interface UrlStateDefinition<S extends Record<string, UrlCodec<UrlValue>>> {
     readonly keys: readonly (keyof S & string)[];
     read(url: string | URL): UrlStateRead<UrlStateValues<S>>;
-    /** Undefined resets a key to its default. Unknown query pairs and fragments survive. */
+    /** `undefined` resets a key. Other query values and the fragment stay. */
     url<P extends UrlStatePatch<S>>(
         current: string | URL,
         patch: ExactUrlStatePatch<S, P>,
@@ -136,7 +135,7 @@ export const url = Object.freeze({
     optional<T extends UrlValue>(codec: UrlCodec<T>): UrlCodec<T | undefined> {
         return register({ ...getCodec(codec), defaultValue: undefined });
     },
-    /** Synchronous, application-owned codecs. Undefined means invalid input. */
+    /** `parse` returns undefined for invalid input. */
     custom<T extends UrlScalar>(options: { default: T; parse(raw: string): T | undefined; serialize(value: NoInfer<T>): string }): UrlCodec<T> {
         const { default: defaultValue, parse, serialize } = options;
         if (!scalar(defaultValue) || typeof parse !== 'function' || typeof serialize !== 'function') return fail('CONFIG_INVALID');

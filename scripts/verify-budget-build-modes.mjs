@@ -7,7 +7,6 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 const exec = promisify(execFile);
 
-/** Installed-package acceptance for custom primary config selection and watch policy. */
 export async function verifyBudgetBuildModes(projectDir) {
   const files = ['package.json', 'wrangler.jsonc', 'vite.config.ts'];
   const saved = await Promise.all(files.map(file => fs.readFile(path.join(projectDir, file), 'utf8')));

@@ -1,13 +1,10 @@
-/** Declared server$ field names. Values remain ordinary application types. */
 export type ServerResourceName<Options, Host> = Options extends { Resources: infer Names extends string }
     ? Names & keyof Host
     : string;
 
-/** Infer lifecycle values from the named field, including null/undefined. */
 export type ServerResourceValue<Options, Host, Name extends string> =
     Options extends { Resources: string } ? Host[Name & keyof Host] : unknown;
 
-/** A snapshot, not a mutable handle. Ready resources always have a value. */
 export type ServerResourceStatus<Value> =
     | { state: 'ready'; hasValue: true; value: Value; stale: false; error?: undefined }
     | ({ state: 'pending'; stale: boolean; error?: undefined } & (
@@ -19,7 +16,7 @@ export type ServerResourceStatus<Value> =
         | { hasValue: false; value: undefined }
     ));
 
-/** Recovery reads data; it never confirms or repeats the original mutation. */
+/** Recovery only reads data. It does not repeat the failed call. */
 export type ServerResourceReconciliation<Name extends string = string> = {
     readonly resources: readonly Name[];
 } & (
@@ -27,20 +24,12 @@ export type ServerResourceReconciliation<Name extends string = string> = {
     | { readonly state: 'failed'; readonly error: unknown }
 );
 
-/** Options accepted by the compiler-only {@link server$} macro. */
 export interface ServerResourceOptions<T, Args extends readonly unknown[] = readonly unknown[]> {
     initial?: T;
-    /** Readonly tuples (`as const`) are accepted without widening dependency values. */
     deps?: () => Args | Readonly<Args>;
 }
 
-/**
- * Declare read-only data loaded by the server.
- *
- * This function is a compiler macro and must be used in a Cossack component
- * class field or directly inside render(). The security plugin replaces it
- * before the module is evaluated.
- */
+/** Data that the server loads. The build replaces the call in a class field or in `render()`. */
 export function server$<T, Args extends readonly unknown[]>(
     loader: (...args: Args) => T | Promise<T>,
     options: ServerResourceOptions<T, Args> & { initial: T },

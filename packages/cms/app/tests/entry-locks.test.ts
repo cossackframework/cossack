@@ -21,7 +21,6 @@ describe('locked entries', () => {
         expect(entryLock(record({ password: 'open sesame' }), { signedIn: false, unlocked: new Set(['p1']) })).toBeNull();
         expect(entryLock(record({ membersOnly: true }), { signedIn: false })).toBe('members');
         expect(entryLock(record({ membersOnly: true }), { signedIn: true })).toBeNull();
-        // Signing in does not unlock a password.
         expect(entryLock(record({ membersOnly: true, password: 'x' }), { signedIn: true })).toBe('password');
     });
 
@@ -32,7 +31,6 @@ describe('locked entries', () => {
         expect(entryLock(gold, { signedIn: true, roles: ['subscriber', 'silver'] })).toBeNull();
         expect(entryLock(gold, { signedIn: true, roles: ['author'], editor: true })).toBeNull();
         expect(entryLock(record({ password: 'x' }), { signedIn: true, editor: true })).toBeNull();
-        // Roles apply only with the switch on.
         expect(entryLock(record({ memberRoles: ['gold'] }), { signedIn: false })).toBeNull();
     });
 

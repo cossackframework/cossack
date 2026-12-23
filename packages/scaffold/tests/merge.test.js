@@ -33,7 +33,6 @@ describe('mergeText', () => {
     const crlf = text => text.replace(/\n/g, '\r\n');
     const result = mergeText(base, crlf('ONE\ntwo\nthree\nfour\nfive\n'), 'one\ntwo\nthree\nfour\nFIVE\n');
     expect(result).toEqual({ status: 'clean', text: crlf('ONE\ntwo\nthree\nfour\nFIVE\n') });
-    // An upstream file with CRLF does not turn an LF project file into CRLF.
     expect(mergeText(crlf(base), 'ONE\ntwo\nthree\nfour\nfive\n', crlf(base)).text).toBe('ONE\ntwo\nthree\nfour\nfive\n');
   });
 

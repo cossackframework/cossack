@@ -92,7 +92,6 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
     expect(await page.evaluate(()=>window.actions)).toEqual(['native:BUTTON','root:DIV']);await browserExpect(page.locator('form')).not.toHaveAttribute('novalidate');
     await page.evaluate(()=>{window.actions=[];window.update({directive:false,disabled:true});});await browserExpect(remove).toBeDisabled();
     await page.locator('#before').focus();await page.keyboard.press('Tab');await browserExpect(page.locator('#after')).toBeFocused();
-    // Synthetic dispatch additionally checks the disabled handler guard; keyboard above is native.
     await remove.dispatchEvent('click');expect(await page.evaluate(()=>window.actions.some(value=>value.startsWith('remove:')))).toBe(false);
     await page.evaluate(()=>window.update({disabled:false,fieldsetDisabled:true}));await browserExpect(remove).toBeDisabled();
     await page.locator('#before').focus();await page.keyboard.press('Tab');await browserExpect(page.locator('#after')).toBeFocused();

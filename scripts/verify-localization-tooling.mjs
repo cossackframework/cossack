@@ -7,7 +7,6 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 const exec = promisify(execFile);
 
-/** Exercise installed CLI generation and published imported/global translation types. */
 export async function verifyLocalizationTooling(projectDir) {
   projectDir = await fs.realpath(projectDir);
   const require = createRequire(path.join(projectDir, 'package.json'));
@@ -20,8 +19,6 @@ export async function verifyLocalizationTooling(projectDir) {
   await fs.access(require.resolve('@cossackframework/framework/vite-env'));
   const cli = path.join(cliDirectory, 'bin/cossack.js');
   const compiler = path.join(path.dirname(require.resolve('typescript/package.json')), 'bin/tsc');
-  // A private nested project avoids changing the installed application's catalogs.
-  // Its imports resolve the installed parent's node_modules without source aliases.
   const fixture = await fs.mkdtemp(path.join(projectDir, '.localization-acceptance-'));
   const options = { cwd: fixture, timeout: 30000, maxBuffer: 2 * 1024 * 1024 };
   const write = async (file, value) => {

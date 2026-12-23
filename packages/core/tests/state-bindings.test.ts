@@ -1,13 +1,6 @@
-// tests/state-bindings.test.ts
-//
-// Verifies the `flash` / `old` auto-bind options on @State and @Store: during
-// bootstrap the framework pulls flashed values / old input into state so the
-// page needs no `init()` boilerplate to repopulate after a redirect.
 import 'reflect-metadata';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
-// Mock the environment to be server-side BEFORE anything else is imported.
-// (Mirrors cossack.server.test.ts; flash readers no-op when isServer is false.)
 vi.mock('../src/shared/environment', () => ({
   isServer: true,
 }));
@@ -21,7 +14,6 @@ import {
 } from '../src/shared/flash';
 import type { Context } from 'hono';
 
-// Mock the renderer (same minimal surface as cossack.server.test.ts).
 vi.mock('@cossackframework/renderer', () => {
     const createContext = <T>(defaultValue: T) => ({ defaultValue, _id: Math.random().toString() });
     class CossackElement {
@@ -50,7 +42,6 @@ vi.mock('@cossackframework/renderer', () => {
     };
 });
 
-/** A minimal Hono-like context for bootstrap. */
 function mockContext(): Context {
   return { req: { param: vi.fn() } } as unknown as Context;
 }
@@ -62,17 +53,11 @@ interface AddressShape {
 }
 
 class BindingsComponent extends Cossack<{}> {
-  // flash: true → binds flashed('success') by property name.
   @State({ flash: true }) success: string | undefined;
-  // flash with explicit key → binds flashed('errMsg').
   @State({ flash: 'errMsg' }) errorAlias: string | undefined;
-  // old: true → binds old('name'), falls back to ''.
   @State({ old: true }) name = '';
-  // old with explicit dot-path key → binds old('address.street').
   @State({ old: 'address.street' }) street = '';
-  // old on a @Store → binds the whole old('address') object at once.
   @Store({ old: true }) address: AddressShape = { street: '', city: '', state: '' };
-  // A plain @State with no binding options — unchanged behavior.
   @State() untouched = 'default';
 }
 
@@ -89,8 +74,6 @@ describe('auto-bind flash/old into @State / @Store', () => {
   });
 
   async function bootstrapWith(seed: Record<string, unknown>): Promise<BindingsComponent> {
-    // Seed `incoming` flash messages + old input (as if set by the previous
-    // POST and carried over via the signed flash cookie).
     store.incoming = { success: 'Saved!', errMsg: 'Something broke', __input: seed };
     const comp = new BindingsComponent();
     await comp.bootstrap({ context: mockContext() });
@@ -124,12 +107,10 @@ describe('auto-bind flash/old into @State / @Store', () => {
 
   it('the flashed/old value wins over the class-field initializer', async () => {
     const comp = await bootstrapWith({ name: 'Alice' });
-    // Initializer was `name = ''`, but old('name') = 'Alice' wins.
     expect(comp.name).toBe('Alice');
   });
 
   it('falls back to the initializer when nothing was flashed for that key', async () => {
-    // No old input seeded at all.
     const comp = await bootstrapWith({});
     expect(comp.name).toBe('');
     expect(comp.street).toBe('');

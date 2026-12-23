@@ -12,9 +12,6 @@ const repository = fileURLToPath(new URL('../../../../', import.meta.url));
 const require = createRequire(new URL('../../package.json', import.meta.url));
 const { build } = await import(require.resolve('vite'));
 
-// A page re-renders its Tabs and ToggleGroups on every keystroke in a field next to them.
-// Placing the indicator reads offsets, which lays out the whole page: only a change of
-// the selected item, or of the tabs, may do that; a resize is the observer's to handle.
 it('reads no layout for the indicator when a re-render keeps the selection', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-indicator-'));
   let server, browser;
@@ -57,7 +54,6 @@ window.ready=true;
     const under = async (indicator, target) => Math.abs((await indicator.boundingBox()).x - (await target.boundingBox()).x) < 1 && Math.abs((await indicator.boundingBox()).width - (await target.boundingBox()).width) < 1;
     await browserExpect.poll(() => under(tabIndicator, tab('a'))).toBe(true);
     await browserExpect.poll(() => under(toggleIndicator, toggle('left'))).toBe(true);
-    // Let the first placement and the observer's first callbacks settle.
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
     const reads = await page.evaluate(async () => {
@@ -68,14 +64,11 @@ window.ready=true;
     expect(reads).toBe(0);
     await browserExpect(page.locator('#tabs [role=tabpanel] p')).toHaveText('abcde');
 
-    // A new selection moves the indicators.
     await page.evaluate(() => window.update({ tab: 'b', align: 'right' }));
     await browserExpect.poll(() => under(tabIndicator, tab('b'))).toBe(true);
     await browserExpect.poll(() => under(toggleIndicator, toggle('right'))).toBe(true);
-    // A wider label resizes its tab: the observer follows it without a selection change.
     await page.evaluate(() => window.update({ label: 'A much longer second label' }));
     await browserExpect.poll(() => under(tabIndicator, tab('b'))).toBe(true);
-    // Right to left moves the items without resizing them.
     await page.evaluate(() => window.update({ dir: 'rtl' }));
     await browserExpect.poll(() => under(tabIndicator, tab('b'))).toBe(true);
     await browserExpect.poll(() => under(toggleIndicator, toggle('right'))).toBe(true);

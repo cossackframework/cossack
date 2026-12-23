@@ -1,13 +1,8 @@
-/**
- * The conditional logic control: show or hide a form's block, or send a notification, only
- * when the form's values match rules, as Gravity Forms' conditional logic. Client-safe.
- */
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Button, Checkbox, Input, NativeSelect } from '@cossackframework/ui';
 import { CONDITION_LIMIT, inputName, type BlockCondition, type ConditionOperator, type ConditionRule } from '@cossackframework/cms';
 import type { BlockOption, EditorBlock } from './editor';
 
-/** An input a rule can test. */
 export interface ConditionField { name: string; label: string }
 
 const OPERATORS: readonly { value: ConditionOperator; label: string }[] = [
@@ -17,13 +12,8 @@ const OPERATORS: readonly { value: ConditionOperator; label: string }[] = [
 ];
 const NO_VALUE = new Set<ConditionOperator>(['empty', 'notEmpty']);
 
-/**
- * The inputs a condition on block `except` can test, in order, named as the server will name
- * them: in a form, the inputs of the form's top level, and for a block inside a repeater, the
- * repeater's rows' inputs first. In a field group, every field.
- */
 export function conditionFields(blocks: readonly EditorBlock[], options: readonly BlockOption[], except?: string): readonly ConditionField[] {
-    // Editors render this on every keystroke; blocks are replaced, never changed in place, so the same list gives the same fields.
+    // Runs on every keystroke. Blocks are never changed in place, so the list can be the cache key.
     const known = conditionCache.get(blocks);
     if (known?.options === options && known.fields.has(except)) return known.fields.get(except)!;
     const fields = collectConditionFields(blocks, options, except);
@@ -64,10 +54,6 @@ function collectConditionFields(blocks: readonly EditorBlock[], options: readonl
     return [...own, ...top.filter(field => !own.some(entry => entry.name === field.name))];
 }
 
-/**
- * Edit a condition. `subject` names what it applies to, such as "this block"; `change`
- * receives undefined when conditional logic is turned off.
- */
 export function conditionControl(when: BlockCondition | undefined, fields: readonly ConditionField[], idPrefix: string, change: (when: BlockCondition | undefined) => void,
     labels: { readonly toggle: string; readonly subject: string; readonly show?: string; readonly hide?: string } = { toggle: 'Conditional logic', subject: 'this block' }): TemplateResult {
     const id = `${idPrefix}-when`;
@@ -101,7 +87,6 @@ export function conditionControl(when: BlockCondition | undefined, fields: reado
     </div>`;
 }
 
-/** A condition as saved: rules without a field are dropped, values trimmed; undefined when none is left. */
 export function conditionInput(when: BlockCondition | undefined): BlockCondition | undefined {
     const rules = (when?.rules ?? []).filter(rule => rule.field).map(rule => ({ field: rule.field, op: rule.op, ...(NO_VALUE.has(rule.op) ? {} : { value: (rule.value ?? '').trim() }) }));
     if (!when || !rules.length) return undefined;

@@ -20,9 +20,7 @@ export class CounterHttp extends Cossack {
         this.count = 0;
     }
 
-    // Every request carries the page's state, and fast clicks overlap: a plain
-    // `this.count++` on the server would start each click from the same count.
-    // Each click sends the count it expects instead, and previews it at once.
+    // Fast clicks overlap, so each click sends the count it expects.
     @Optimistic('save')
     preview(value: { count: number }) {
         this.count = value.count;
@@ -41,7 +39,7 @@ export class CounterHttp extends Cossack {
     @Server()
     decrement() {
         this.count--;
-        this.redirect('/tasks'); // Example of redirecting after a server action
+        this.redirect('/tasks');
     }
 
     render(): TemplateResult | null {

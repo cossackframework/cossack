@@ -15,7 +15,6 @@ describe('repeat() with duplicate keys', () => {
       render(list(['a', 'a']), container);
       expect(container.querySelectorAll('li').length).toBe(2);
     }
-    // Comment anchors are not leaked either.
     const ul = container.querySelector('ul')!;
     const comments = [...ul.childNodes].filter((n) => n.nodeType === Node.COMMENT_NODE).length;
     render(list(['a', 'a']), container);

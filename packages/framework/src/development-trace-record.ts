@@ -29,7 +29,6 @@ function component(value: unknown) {
     object(d.state, ['fields', 'truncated']); bool(d.state.truncated); array(d.state.fields, 64);
     for (const field of d.state.fields) {
         object(field, ['name', 'visibility', 'value']); name(field.name); choice(field.visibility, ['public', 'client']);
-        // Persist default inventory only. Explicit selected values never cross this bridge.
         object(field.value, ['type']); choice(field.value.type, ['omitted']);
     }
     for (const key of ['resources', 'scopes', 'transports']) { object(d[key], ['entries', 'truncated']); bool(d[key].truncated); array(d[key].entries, key === 'scopes' ? 16 : 64); }
@@ -41,7 +40,6 @@ function component(value: unknown) {
     }
     for (const t of d.transports.entries) { object(t, ['transport', 'slot', 'state', 'attempts', 'resynced']); choice(t.transport, ['sse', 'websocket']); number(t.slot); choice(t.state, ['connecting', 'open', 'reconnecting', 'closed']); number(t.attempts); bool(t.resynced); }
 }
-/** Validate parsed JSON, never arbitrary application objects. Strict fields exclude payloads and selected values. */
 export function parseDevelopmentTrace(json: string): DevelopmentTraceSnapshot {
     if (typeof json !== 'string' || json.length > DEVELOPMENT_TRACE_MAX_BYTES || new TextEncoder().encode(json).length > DEVELOPMENT_TRACE_MAX_BYTES) throw invalid();
     let s: RecordValue;

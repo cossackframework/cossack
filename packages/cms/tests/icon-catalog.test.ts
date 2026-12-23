@@ -42,7 +42,6 @@ describe('the icon catalog', () => {
 describe('the icon sprites', () => {
     it('name a file per style and group, versioned by the package and the hot set', () => {
         expect(ICON_SPRITE_VERSION).toMatch(/^[a-z0-9]{8,}$/);
-        // The adapters cache /assets/<name>.<eight or more>.<ext> for a year.
         expect(iconSpriteUrl('line', 'hot')).toMatch(/^\/assets\/icons\/line\/hot\.[a-zA-Z0-9_-]{8,}\.svg$/);
         expect(ICON_SPRITE_GROUPS[0]).toBe('hot');
         expect(ICON_SPRITE_GROUPS.length).toBe(ICON_CATEGORIES.length + 1);

@@ -6,11 +6,9 @@ vi.mock('virtual:cossack-pages', () => ({ default: registry }));
 vi.mock('virtual:cossack-middlewares', () => ({ default: [] }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
 
-// Production manifest behaviour (the manifest and CSS come from ASSETS).
 beforeAll(() => { vi.stubEnv('DEV', false); });
 afterAll(() => { vi.unstubAllEnvs(); });
 
-/** A fresh router module: the inlining decision is cached per isolate (module instance). */
 async function freshApp() {
     vi.resetModules();
     const { Cossack, Page } = await import('@cossackframework/core');
@@ -53,7 +51,6 @@ async function render(app: Awaited<ReturnType<typeof freshApp>>, env: unknown, r
     return pages;
 }
 
-// Each case re-imports the router graph, which is slow under a loaded parallel run.
 describe('inline CSS cache', { timeout: 60_000 }, () => {
     it('caches the decision not to inline an oversized stylesheet', async () => {
         const { env, cssFetches } = assets(() => new Response(`.a{color:red}`.repeat(4000)));

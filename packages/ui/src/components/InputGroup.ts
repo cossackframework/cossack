@@ -3,22 +3,10 @@ import { html } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type InputGroupProps = InputAttributes & {
-    /** Content before the input (icon, unit, "@"). */
     prefix?: unknown;
-    /** Content after the input (icon, unit, button). */
     suffix?: unknown;
 }
 
-/**
- * Cossack UI InputGroup — input with prefix/suffix addons.
- *
- * Wraps a native `<input>` with optional leading and trailing adornments.
- * Useful for email fields (@), currency ($), URLs (https://), or trailing
- * buttons (copy, show/hide password).
- *
- *   <${InputGroup} prefix="@" placeholder="username" />
- *   <${InputGroup} prefix=${html\`<svg .../>\`} suffix="kg" type="number" />
- */
 @Component()
 export class InputGroup extends Cossack {
     declare props: InputGroupProps;

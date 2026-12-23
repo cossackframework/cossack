@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { MigrationRunner, createORM, sql, type Migration } from "../src/index.js";
 import { MemoryDriver } from "../src/adapter/memory.js";
 
-// Build callbacks from exact source text: the test transform must not reformat them.
 const fn = (source: string) => (0, eval)(`(${source})`) as NonNullable<Migration["up"]>;
 
 const local = fn(`function up({ schema }) {
@@ -46,7 +45,6 @@ describe("migration checksums", () => {
 
   it("hash only the operations of a migration that declares them, whatever its callbacks read as", async () => {
     const operations = { up: [sql.unsafe("CREATE TABLE items (id integer primary key)")], down: [sql.unsafe("DROP TABLE items")] };
-    // A command reads the file; a server runs a bundle that renamed what the callback refers to.
     const fromFile: Migration = { name: "001_create_items", operations, up: fn("function up({ schema }) { for (const statement of up) schema.raw(statement); }"), down };
     const fromBundle: Migration = { name: "001_create_items", operations, up: fn("function up({schema}){for(const e of up$3)schema.raw(e)}"), down };
     const first = await checksumOf(fromFile);
@@ -54,7 +52,6 @@ describe("migration checksums", () => {
     expect(await checksumOf({ name: "001_create_items", operations })).toBe(first);
     expect(await checksumOf({ ...fromFile, operations: { ...operations, up: [sql.unsafe("CREATE TABLE things (id integer primary key)")] } })).not.toBe(first);
 
-    // Earlier releases stored the callbacks' source with the operations: the same tool still reads that row as applied.
     const { digestEvidence } = await import("../src/migration/plan.js");
     const earlier = await digestEvidence({ name: fromFile.name, replaces: [], operations,
       up: Function.prototype.toString.call(fromFile.up), down: Function.prototype.toString.call(fromFile.down) });
@@ -67,7 +64,6 @@ describe("migration checksums", () => {
       try { return (await orm.run(() => new MigrationRunner(orm, [migration]).status({ readOnly: true })))[0]?.state; } finally { await orm.close(); }
     };
     expect(await stateOf(fromFile)).toBe("applied");
-    // The other tool cannot know that source: `migration rehash` records the current checksum.
     expect(await stateOf(fromBundle)).toBe("changed");
   });
 

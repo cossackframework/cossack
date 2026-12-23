@@ -1,16 +1,5 @@
 import { inspectLocalization, generateLocalizationTypes, validateLocalizationLocale } from '../localization-service.js';
 import { commandSpecs } from '../command-specs.js';
-/**
- * `cossack lang <subcommand>` — localization scaffolding.
- *
- *   cossack lang publish              Create src/lang/en.json with starter keys
- *   cossack lang add <locale>         Create src/lang/<locale>.json (empty values)
- *
- * Options:
- *   --locale=<code>   Use a different default locale for `publish` (default: en)
- *   --force, -f       Overwrite an existing file
- *   --dry-run         Print actions without writing
- */
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { writeFile, exists, findProjectRoot } from '../fs-utils.js';
@@ -42,16 +31,12 @@ export async function langCommand(args, ctx) {
   }, langHelp);
 }
 
-/** `cossack lang publish` — create the default locale catalog + wire root.ts. */
 async function publish(args, ctx) {
   const flags = ctx.flags;
   const locale = validateLocalizationLocale(flagString(flags.locale) || DEFAULT_LOCALE);
   const root = await findProjectRoot(ctx.cwd);
   const target = path.resolve(root, 'src', 'lang', `${locale}.json`);
 
-  // When publishing a non-default locale, seed it with empty values against
-  // the English starter keys (so the catalog shape is consistent). If en.json
-  // exists, mirror its keys; otherwise fall back to the built-in catalog.
   if (locale === DEFAULT_LOCALE) {
     const result = await writeFile(
       target,
@@ -60,8 +45,6 @@ async function publish(args, ctx) {
     );
     reportFile(root, `src/lang/${locale}.json`, result, ctx);
     if (result !== 'skipped') {
-      // Wire {{ cossackLang }} and APP_LOCALE so the feature is fully
-      // active immediately — no manual edits needed.
       await wireRootTemplate(root, ctx);
       await wireAppLocaleEnv(root, locale, ctx);
       ctx.out?.line(
@@ -89,7 +72,6 @@ async function publish(args, ctx) {
   return 0;
 }
 
-/** `cossack lang add <locale>` — create an empty locale catalog. */
 async function addLocale(args, ctx) {
   const cleaned = args.filter((a) => !a.startsWith('-'));
   const flags = ctx.flags;
@@ -119,14 +101,6 @@ async function addLocale(args, ctx) {
   return 0;
 }
 
-/**
- * Build empty-value entries for a new locale, mirroring the keys of an
- * existing catalog. Prefers the default (`en`) catalog if present. Without
- * one the source text is the default language, so the new catalog starts
- * from every literal `__()` key under `src` (plugin keys, `name::key`,
- * excluded: their plugins translate them). Falls back to the built-in
- * starter catalog so the file is never empty.
- */
 async function seedEntries(root, locale) {
   const defaultPath = path.resolve(root, 'src', 'lang', `${DEFAULT_LOCALE}.json`);
   if (await exists(defaultPath)) {
@@ -140,7 +114,6 @@ async function seedEntries(root, locale) {
       for (const key of Object.keys(parsed)) seed[key] = '';
       return seed;
     } catch {
-      // fall through to default catalog
     }
   } else {
     const report = await inspectLocalization(root).catch(() => null);
@@ -154,16 +127,6 @@ async function seedEntries(root, locale) {
 }
 
 
-/**
- * Ensures `src/root.ts` uses the `{{ cossackLang }}` placeholder in
- * `<html lang="...">` so the framework can set the locale dynamically.
- *
- * - Already wired → skip.
- * - Hardcoded `<html lang="xx">` → replace with `{{ cossackLang }}`.
- * - No root.ts / function template → print guidance.
- *
- * Honors `--dry-run`.
- */
 async function wireRootTemplate(root, ctx) {
   const target = path.resolve(root, 'src', 'root.ts');
   if (!(await exists(target))) {
@@ -180,9 +143,8 @@ async function wireRootTemplate(root, ctx) {
     return;
   }
   if (content.includes('{{ cossackLang }}')) {
-    return; // already wired
+    return;
   }
-  // Replace <html lang="en">, <html lang='en'>, <html lang="es">, etc.
   const replaced = content.replace(
     /<html\s+lang\s*=\s*["'][^"']*["']/i,
     (match) => match.replace(/["'][^"']*["']/i, '"{{ cossackLang }}"'),
@@ -202,18 +164,9 @@ async function wireRootTemplate(root, ctx) {
   ctx.out?.file('created', target);
 }
 
-/**
- * Ensures `APP_LOCALE` is present in `wrangler.jsonc` `vars` so the
- * deployment-wide default locale is exposed to the Worker at runtime.
- *
- * Idempotent: skips if already present. Creates a minimal `vars` block
- * if none exists. Honors `--dry-run`.
- */
 async function wireAppLocaleEnv(root, locale, ctx) {
   const target = path.resolve(root, 'wrangler.jsonc');
   if (!(await exists(target))) {
-    // Node-adapter projects don't have wrangler.jsonc; APP_LOCALE comes
-    // from process.env instead. Nothing to wire.
     return;
   }
   let content;
@@ -222,8 +175,7 @@ async function wireAppLocaleEnv(root, locale, ctx) {
   } catch {
     return;
   }
-  // Edit through the JSONC parser so comments, nested objects and unrelated
-  // formatting survive; a regex cannot tell a "vars" key from a comment.
+  // A regex cannot tell a "vars" key from a comment.
   const parsed = parseJsoncObject(content, target);
   if (!parsed || !parsed.root || !ts.isObjectLiteralExpression(parsed.root)) {
     ctx.out?.line('  skipped  wrangler.jsonc is not a valid JSONC object; add APP_LOCALE to "vars" manually.');
@@ -234,7 +186,7 @@ async function wireAppLocaleEnv(root, locale, ctx) {
     ctx.out?.line('  skipped  wrangler.jsonc "vars" is not an object; add APP_LOCALE manually.');
     return;
   }
-  if (parsed.value.vars && Object.hasOwn(parsed.value.vars, 'APP_LOCALE')) return; // already present
+  if (parsed.value.vars && Object.hasOwn(parsed.value.vars, 'APP_LOCALE')) return;
   const editor = createJsoncEditor(content, parsed.source);
   if (vars) editor.set(vars, 'APP_LOCALE', locale);
   else editor.set(parsed.root, 'vars', { APP_LOCALE: locale });
@@ -251,7 +203,6 @@ function reportFile(root, rel, result, ctx) {
   const out = ctx.out;
   const action = { wrote: 'created', overwrote: 'overwritten', 'dry-run': 'planned', skipped: 'skipped' }[result];
   if (!out) {
-    // Direct invocation without the shared formatter: keep human output.
     if (result === 'skipped') console.error(`  exists   ${rel} (use --force to overwrite)`);
     else if (ctx.flags.json !== true) console.log(`  ${action}  ${rel}`);
     return;
@@ -276,7 +227,6 @@ Subcommands:
   types                  Generate .cossack/translations.d.ts after checks.`);
 }
 
-/** Analysis is shared with local agent tools; only types performs an explicit write. */
 async function analyze(sub, ctx) {
   const root = await findProjectRoot(ctx.cwd);
   const report = await inspectLocalization(root, { locale: flagString(ctx.flags.locale) || DEFAULT_LOCALE });

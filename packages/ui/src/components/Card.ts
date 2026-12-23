@@ -3,13 +3,8 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type CardProps = GlobalAttributes<HTMLDivElement> & {
-    /** Adds a hover lift effect (shadow + slight translate). */
     hoverable?: boolean;
-    /**
-     * Padding on the Card root, for content passed without slots. Defaults to none: the
-     * `CardHeader`, `CardBody` and `CardFooter` slots pad themselves, and a body or footer
-     * following another slot drops its top padding, so a card's inset is the same on every side.
-     */
+    /** Use it for content without CardHeader, CardBody or CardFooter. Defaults to none. */
     padding?: "none" | "sm" | "default" | "lg";
 }
 
@@ -20,12 +15,6 @@ const PADDINGS: Record<NonNullable<CardProps["padding"]>, string> = {
     lg: "p-8",
 };
 
-/**
- * Cossack UI Card — surface container with optional header/footer slots.
- *
- * Compose with `CardHeader`, `CardBody`, `CardFooter`, or pass content with a `padding`:
- *   `<${Card} hoverable padding="default"><h3>Title</h3><p>Body</p></${Card}>`.
- */
 @Component()
 export class Card extends Cossack {
     declare props: CardProps;
@@ -53,7 +42,6 @@ export type CardHeaderProps = GlobalAttributes<HTMLDivElement>;
 export type CardBodyProps = GlobalAttributes<HTMLDivElement>;
 export type CardFooterProps = GlobalAttributes<HTMLDivElement>;
 
-/** Optional header slot. */
 @Component()
 export class CardHeader extends Cossack {
     declare props: CardHeaderProps;
@@ -67,7 +55,6 @@ export class CardHeader extends Cossack {
     }
 }
 
-/** Optional body slot with consistent padding. */
 @Component()
 export class CardBody extends Cossack {
     declare props: CardBodyProps;
@@ -81,7 +68,6 @@ export class CardBody extends Cossack {
     }
 }
 
-/** Optional footer slot. */
 @Component()
 export class CardFooter extends Cossack {
     declare props: CardFooterProps;

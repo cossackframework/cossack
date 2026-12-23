@@ -2,10 +2,6 @@ import { Cossack, Page, State, Server, HeadContext, HeadValue } from '@cossackfr
 import { html, type TemplateResult, component } from '@cossackframework/renderer';
 import { config, env } from '@/config';
 
-// Demonstrates the config() / env() helpers backed by src/config/app.ts.
-// Values are read server-side in init() and stored in @State so they survive
-// into the client render — config() / env() are server-only (they read
-// request-scoped bindings via AsyncLocalStorage).
 @Page({
     transport: 'http',
 })
@@ -34,7 +30,6 @@ export default class ConfigDemo extends Cossack {
     @State()
     private hasSecret: boolean = false;
 
-    // A raw binding read (not from a config file) to show env() directly.
     @State()
     private rawBinding: string = '';
 
@@ -47,8 +42,6 @@ export default class ConfigDemo extends Cossack {
 
     @Server()
     async init() {
-        // config('file.key') reads from the evaluated config tree.
-        // Types are inferred from the AppConfig interface in src/config/app.ts.
         this.appName = config('app.name');
         this.appEnv = config('app.env', 'production');
         this.appUrl = config('app.url');
@@ -57,7 +50,6 @@ export default class ConfigDemo extends Cossack {
         this.locale = config('app.locale', 'en');
         this.fallbackLocale = config('app.fallback_locale', 'en');
 
-        // env('KEY') reads a flat binding directly from c.env.
         const secret = env('APP_SECRET');
         this.hasSecret = secret.length >= 16;
         this.rawBinding = env('SOME_BINDING', '(not set)');

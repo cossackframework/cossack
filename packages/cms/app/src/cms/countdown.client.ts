@@ -1,10 +1,5 @@
-/**
- * The browser's part of a countdown block: the units tick every second until the moment, then
- * the block shows what it was told to show after. The server wrote the first values.
- */
 const enhanced = new WeakSet<HTMLElement>();
 
-/** Days, hours, minutes and seconds between two moments; null once `until` has passed. */
 export function remaining(until: number, now: number): { days: number; hours: number; minutes: number; seconds: number } | null {
     const left = Math.floor((until - now) / 1000);
     if (left <= 0) return null;

@@ -33,9 +33,7 @@ export interface StudioRunOptions {
   connection?: StudioConnection;
   applicationName?: string;
   provider?: StudioProvider;
-  /** Suppress launch URL/logs when a caller owns the output protocol. */
   quiet?: boolean;
-  /** Called only after the loopback server is listening; never includes its token. */
   onReady?: (info: { origin: string; remote: boolean }) => void;
 }
 
@@ -171,8 +169,6 @@ export async function runStudio(options: StudioRunOptions = {}): Promise<void> {
   let connection = options.connection;
   if (!connection && options.remote) {
     const { inspectStudioProject } = await import('./lib/inspection.js');
-    // Remote D1 setup imports database tooling and its TypeScript loader. Keep
-    // that process-level initialization out of ordinary local Studio imports.
     const { createRemoteD1Connection } = await import('./lib/remote-d1.js');
     connection = await createRemoteD1Connection({
       projectRoot,
@@ -213,8 +209,6 @@ export async function runStudio(options: StudioRunOptions = {}): Promise<void> {
         const webRequest = await toWebRequest(request, security.origin);
         await writeWebResponse(await fetchApp(webRequest, env), response);
       } catch (error) {
-        // Never echo internal error details (paths, SQL, driver messages) to
-        // the browser; they are logged for the developer running Studio.
         console.error('Cossack Studio request failed:', error);
         if (!response.headersSent) {
           response.statusCode = 500;

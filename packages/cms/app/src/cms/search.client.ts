@@ -1,9 +1,3 @@
-/**
- * The search box's browser part: suggestions while someone types. Up to five entries from the
- * site's search (`data-suggest`, `/api/cms/search`), whose last word is a prefix, in a listbox
- * under the box. The arrow keys move through them, Enter opens the one chosen, Escape closes the
- * list. Without this the form still submits to the search page.
- */
 interface Suggestion { readonly title: string; readonly url: string }
 
 const enhanced = new WeakSet<HTMLFormElement>();
@@ -54,7 +48,6 @@ export function enhanceSearch(form: HTMLFormElement): void {
             option.id = `${id}-${index}`;
             option.setAttribute('role', 'option');
             option.setAttribute('aria-selected', 'false');
-            // A real link, so a middle click or a modifier opens a tab; focus stays in the box.
             const link = document.createElement('a');
             link.href = item.url;
             link.tabIndex = -1;
@@ -76,11 +69,9 @@ export function enhanceSearch(form: HTMLFormElement): void {
             const response = await fetch(url, { headers: { accept: 'application/json' }, credentials: 'same-origin', signal: request.signal });
             if (!response.ok) return show([]);
             const body = await response.json() as { items?: { title?: unknown; url?: unknown }[] };
-            // Only what is still typed is shown: a slower answer for older text never replaces it.
             if (input.value.trim() !== text) return;
             show((body.items ?? []).flatMap(item => typeof item.title === 'string' && typeof item.url === 'string' && item.url.startsWith('/') ? [{ title: item.title, url: item.url }] : []).slice(0, 5));
         } catch {
-            /* aborted for newer text, or offline: the form still submits */
         }
     };
 
@@ -107,7 +98,7 @@ export function enhanceSearch(form: HTMLFormElement): void {
             window.location.assign(shown[active]!.url);
         }
     });
-    // Pressing an option must not blur the box first, or the list closes under the pointer.
+    // Without this, the press blurs the box and the list closes before the click.
     list.addEventListener('mousedown', event => event.preventDefault());
     form.addEventListener('focusout', event => {
         if (!form.contains(event.relatedTarget as Node | null)) close();

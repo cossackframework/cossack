@@ -46,7 +46,6 @@ test.describe('Docs Page', () => {
     );
     expect(highlightBackground).not.toBe('transparent');
     expect(highlightBackground).not.toBe('rgba(0, 0, 0, 0)');
-    // `// highlight-next-line` is a directive, not rendered content.
     await expect(page.locator('.docs-container > main.mdx-content')).not.toContainText('highlight-next-line');
   });
 

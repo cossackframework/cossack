@@ -15,8 +15,6 @@ const repository = fileURLToPath(new URL('../../../../', import.meta.url));
 const require = createRequire(new URL('../../package.json', import.meta.url));
 const { build } = await import(require.resolve('vite'));
 
-// A sprite icon keeps its <use href> through hydration and client renders: the dashboard draws every
-// icon this way, and a leaked template placeholder once sent the browser to /__CRP_0__.
 it('draws sprite icons as <use> on the client, with the href bound', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-icon-'));
   let server, browser;
@@ -63,9 +61,6 @@ hydrate(template(props),container);window.hydrated=true;
   }
 }, 120_000);
 
-// A nested svg template with an attribute binding, returned from a component's render(). Chromium's
-// <use> fetches its href as soon as the element joins the page's document, even in an unconnected
-// fragment, so the renderer must keep parsed svg templates in the inert template document.
 it('binds attributes of a nested svg template in a component without fetching the placeholder', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-icon-nested-'));
   let server, browser;

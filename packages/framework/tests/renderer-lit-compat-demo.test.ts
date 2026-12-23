@@ -19,7 +19,6 @@ describe('renderer Lit compatibility demo', () => {
     expect(output).toContain('data-demo-card="Second instance"');
     expect(output).toContain('data-projected-copy');
 
-    // Two StyledCard instances share one stylesheet; no style sits in the markup.
     const styleIds = styles.map((style) => style.scopeId);
     expect(styleIds.length).toBeGreaterThanOrEqual(4);
     expect(new Set(styleIds).size).toBe(styleIds.length);

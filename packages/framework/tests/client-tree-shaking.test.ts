@@ -16,8 +16,6 @@ afterEach(async () => {
 async function fixture(styled = false) {
   const root = await mkdtemp(join(tmpdir(), 'cossack-client-tree-'));
   roots.push(root);
-  // Exercise the published JS entries and their real export conditions, rather
-  // than source aliases that could hide a library build freezing SSR to false.
   await symlink(fileURLToPath(new URL('../node_modules', import.meta.url)), join(root, 'node_modules'), 'dir');
   await mkdir(join(root, 'src/pages'), { recursive: true });
   await writeFile(join(root, 'package.json'), '{"type":"module"}');
@@ -59,8 +57,6 @@ describe('published client dependency boundaries', () => {
     expect(code).toContain('Clicked');
     for (const name of ['reactive-store', 'origin-security', 'rate-limit', 'rate-limit-policy',
       'rate-limit-io', 'action-input', 'action-authorization', 'input-schema', 'css-scoping']) {
-      // Inspect emitted code: Rolldown's chunk.modules currently reports the
-      // pre-shaking length for some modules even when their code is removed.
       expect(code.includes(`/${name}.js`), name).toBe(false);
     }
     for (const dependency of ['css-tree', 'source-map-js', 'parse5']) {
@@ -69,7 +65,6 @@ describe('published client dependency boundaries', () => {
     for (const marker of ['Upstash', 'RedisRateLimitStore', 'Server input schema', 'COSSACK_RPC_REQUEST_DUPLICATE']) {
       expect(code).not.toContain(marker);
     }
-    // Default SPA navigation and translation globals still use these modules.
     expect(code.includes('/navigation-draft.js')).toBe(true);
     expect(code.includes('/i18n.js')).toBe(true);
   }, 30000);

@@ -1,28 +1,21 @@
-/**
- * The site as machines read it: `/llms.txt` (the site, its collections and latest entries
- * with summaries) and entries as Markdown for `Accept: text/markdown`. Server-only.
- */
 import { ANONYMOUS, ARTICLE_TYPES, blocksMarkdown, entryAuthors, entryMarkdown, mediaUrl, recordTitle, resolveBindings, richTextMarkdown, siteMarkdown, type CollectionDefinition, type RecordShape, type RichTextDoc, type Block } from '@cossackframework/cms';
 import { excerptOf, type CmsFile, type CmsHost } from '@cossackframework/cms/server';
 import { bindingScopes, isMembersOnly, isProtected } from './site';
 
 const PER_COLLECTION = 50;
 
-/** The summary of an entry for lists machines read: its meta description, its summary field, its excerpt, else nothing. */
 function summaryOf(record: RecordShape): string {
     const seo = record.seo as { description?: string } | null | undefined;
     const value = seo?.description || (typeof record.summary === 'string' ? record.summary : '') || (typeof record.excerpt === 'string' ? record.excerpt : '');
     return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 
-/** Collections `/llms.txt` lists: public, publishable, indexed and in the sitemap, posts first. */
 export function machineCollections(cms: CmsHost): CollectionDefinition[] {
     return cms.collections()
         .filter(collection => typeof collection.path === 'string' && collection.slug !== false && collection.sitemap !== false && !collection.robots?.noindex && (collection.publishable !== false || collection.visibility === 'public'))
         .sort((a, b) => (a.name === 'posts' ? -1 : b.name === 'posts' ? 1 : a.label.localeCompare(b.label)));
 }
 
-/** The body of `/llms.txt`, per the llmstxt.org shape: a title, a blockquote summary, then sections of links. */
 export async function llmsTxt(cms: CmsHost, origin: string): Promise<string> {
     const settings = await cms.settings.all();
     const languages = await cms.languages();
@@ -56,7 +49,6 @@ export async function llmsTxt(cms: CmsHost, origin: string): Promise<string> {
     return `${lines.join('\n').trimEnd()}\n`;
 }
 
-/** Whether a request asks for Markdown: `?format=md`, or `Accept` preferring text/markdown over HTML. */
 export function wantsMarkdown(request: Request): boolean {
     const url = new URL(request.url);
     if (url.searchParams.get('format') === 'md' || url.searchParams.get('format') === 'markdown') return true;
@@ -69,7 +61,6 @@ export function wantsMarkdown(request: Request): boolean {
     return weight('text/markdown') > weight('text/html');
 }
 
-/** An entry as a Markdown document with front matter: title, URL, author, dates, terms, then its content fields in order. */
 export async function entryAsMarkdown(cms: CmsHost, collection: CollectionDefinition, record: RecordShape, url: string, origin: string): Promise<string> {
     const settings = await cms.settings.all();
     const resource = cms.resourceById(`cms/${collection.name}`);
@@ -83,7 +74,6 @@ export async function entryAsMarkdown(cms: CmsHost, collection: CollectionDefini
     const files = cms.files && ids.size ? await cms.files.getMany([...ids].slice(0, 500)).catch(() => new Map<string, CmsFile>()) : new Map<string, CmsFile>();
     const media = (id: string) => { const file = files.get(id); return file ? `${origin}${mediaUrl(file)}` : null; };
     const mediaAlt = (id: string) => files.get(id)?.alt ?? '';
-    // Bindings read the entry, as on its page; never the user, as agents fetch anonymously.
     const scopes = bindingScopes(settings, { entry: record, user: null });
     const text = (value: string) => resolveBindings(value, scopes);
     const parts: string[] = [];
@@ -107,7 +97,6 @@ export async function entryAsMarkdown(cms: CmsHost, collection: CollectionDefini
         terms: taxonomyFields.map(([name, declaration]) => ({ label: cms.taxonomies.declaration(declaration.taxonomy!).label, terms: (Array.isArray(record[name]) ? record[name] as string[] : []).map(id => terms.get(id)?.name ?? '').filter(Boolean) })),
         body: [image ? `![${mediaAlt(record.featuredImage as string)}](${image})` : '', ...parts].filter(part => part.trim()).join('\n\n'),
     });
-    // Active plugins add to the document through `cms.site.markdown`, as they add to the page through blocks; a failing handler leaves it as it was.
     const { password: _password, ...visible } = record;
     const filtered = await cms.hooks.applyFilters(siteMarkdown, document, { collection: collection.name, id: record.id, url: `${origin}${url}`, record: visible as RecordShape }).catch(() => document);
     return typeof filtered === 'string' && filtered.length <= 1_000_000 ? filtered : document;

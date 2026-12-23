@@ -1,9 +1,3 @@
-/**
- * Builds the app model (`cossack specs`): routes from route discovery, and
- * classes, methods, props, state, resources, comments and render() UI trees
- * from the project's TypeScript program. No project module is executed.
- * The schema lives in `@cossackframework/core/app-model`.
- */
 import path from 'node:path';
 import ts from 'typescript-api';
 import { findTemplates } from '@cossackframework/renderer/diagnostics';
@@ -27,7 +21,6 @@ const unwrap = node => {
   return node;
 };
 
-/** A literal decorator argument as JSON; other code as `{ $expression }`. */
 function jsonOf(node) {
   node = unwrap(node);
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
@@ -44,10 +37,6 @@ function jsonOf(node) {
   return { $expression: node.getText() };
 }
 
-/**
- * Build the app model of the project at `root`.
- * @returns {Promise<import('@cossackframework/core/app-model').AppModel>}
- */
 export async function buildAppModel(root, { environment } = {}) {
   root = path.resolve(root);
   const effective = await buildEffectiveRouteModel(root, { environment });
@@ -196,7 +185,6 @@ class FileModel {
   props(member) {
     const type = this.checker.getTypeAtLocation(member.name);
     const typeText = member.type?.getText(this.sourceFile) ?? this.checker.typeToString(type);
-    // Members the application declares, not attribute maps from packages.
     const properties = this.checker.getPropertiesOfType(this.checker.getNonNullableType(type)).filter(property =>
       (property.declarations ?? []).some(declaration => isCheckedFile(this.root, declaration.getSourceFile().fileName)));
     return {
@@ -230,12 +218,10 @@ class FileModel {
   }
 }
 
-/** The UI tree a render() method returns. */
 class RenderTree {
   constructor(file, method) {
     this.file = file;
     this.method = method;
-    // `const` values in render() are expanded where the template uses them.
     this.constants = new Map();
     const visit = node => {
       if (ts.isVariableStatement(node) && node.declarationList.flags & ts.NodeFlags.Const) {
@@ -253,7 +239,6 @@ class RenderTree {
     return this.results(this.method.body, this.method);
   }
 
-  /** The nodes of every return of a function body. */
   results(body, owner) {
     if (!ts.isBlock(body)) return this.expression(body);
     const returns = [];

@@ -3,10 +3,8 @@ import path from 'path'
 
 const sourceRoot = path.resolve(__dirname, 'src');
 
-// https://vite.dev/config/
 export default defineConfig({
-  // The consuming application's Vite mode selects diagnostics. A library build
-  // must not erase development checks before the app can select its mode.
+  // The application's Vite mode decides, so do not replace it in the library build.
   define: { 'import.meta.env.DEV': 'import.meta.env?.DEV' },
   plugins: [{
     name: 'cossack-environment-boundary',
@@ -15,8 +13,7 @@ export default defineConfig({
       if (!importer || !id.startsWith('.')) return;
       const target = path.resolve(path.dirname(importer), id).replace(/\.(?:js|ts)$/, '');
       if (target === path.join(sourceRoot, 'shared/environment')) {
-        // Keep runtime selection deferred to the consuming app's conditions.
-        // Source imports stay relative so unit tests can mock the environment.
+        // The application's build picks the server or the browser file.
         return { id: '#cossack-environment', external: true };
       }
     },
@@ -44,9 +41,7 @@ export default defineConfig({
         'shared/transport-routes': path.resolve(__dirname, 'src/shared/transport-routes.ts'),
         'shared/environment': path.resolve(__dirname, 'src/shared/environment.ts'),
         'shared/browser-environment': path.resolve(__dirname, 'src/shared/browser-environment.ts'),
-        // These contracts are type-only. Keep an empty runtime module beside
-        // the declaration so strict ESM consumers can resolve the `.js`
-        // specifier used in emitted declarations.
+        // Types only, but strict ESM needs a `.js` file beside the declaration.
         'shared/user': path.resolve(__dirname, 'src/shared/user.ts'),
         'shared/runtime-adapter': path.resolve(__dirname, 'src/shared/runtime-adapter.ts'),
       },
@@ -61,8 +56,6 @@ export default defineConfig({
         'reflect-metadata',
       ],
       output: {
-        // Preserve public source-module boundaries so applications only retain
-        // the core capabilities they actually import.
         preserveModules: true,
         preserveModulesRoot: sourceRoot,
         banner: (chunk) => chunk.facadeModuleId?.startsWith(sourceRoot)

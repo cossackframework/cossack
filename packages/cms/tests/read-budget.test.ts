@@ -1,9 +1,3 @@
-/**
- * The result budget (specs/cms-invariants.md, rule 5): a read that can return many rows with large
- * columns (whole documents, text, JSON) goes through `readPaged` or `readByIds`, which read again
- * in smaller pieces when a result is too large. This scans every direct `.read(` in the CMS server
- * and app helpers: a statement selecting large columns must be single-row, or reviewed below.
- */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -11,15 +5,9 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(import.meta.dirname, '..');
 const SOURCES = ['src/server', 'app/src/cms'];
 
-/** Columns or selections that can be large: whole rows, interpolated column lists, text and JSON. */
 const LARGE = /SELECT\s+\*|SELECT\s+[^F]*\$\{|\b(data|content|meta|items|blocks|payload|body|document|value|values|text|logs|recovery|description|settings|config|record|snapshot|definition|declaration|plan|state|fields|schema|permissions)\b/i;
 
-/**
- * Multi-row reads of large-looking selections that were reviewed and stay direct, by file and the
- * start of the statement, with why their result stays small.
- */
 const REVIEWED: Record<string, string> = {
-    // Small columns: names, emails, dates, flags, hashes.
     'src/server/redirects.ts: SELECT ${COLUMNS} FROM cms_redirects WHERE prefix = 1': 'paths of at most 2000 characters',
     'src/server/redirects.ts: SELECT ${COLUMNS} FROM cms_redirects${where} ORDER BY': 'paths of at most 2000 characters, 100 a page',
     'src/server/webhooks.ts: SELECT ${COLUMNS} FROM cms_webhooks ORDER BY': 'URLs and event names',
@@ -27,7 +15,6 @@ const REVIEWED: Record<string, string> = {
     'src/server/files.ts: SELECT key, ${id} FROM ${table} WHERE key >': 'storage keys',
     'src/server/network-policy.ts: SELECT key, value FROM cms_network WHERE key IN': 'two state values',
     'src/server/repository.ts: SELECT ${quote(name)} FROM type::record(': 'one field of one record',
-    // Bounded by construction.
     'src/server/site-search.ts: SELECT s.collection, s.entry, search::snippet(': 'snippets of a fixed length, one page',
     'src/server/site-settings.ts: SELECT key, value FROM cms_settings WHERE key >': 'halves its own page on a result that is too large',
     'src/server/batch.ts: SELECT CASE WHEN ${condition.statement.rql}': 'one 0 or 1 per condition of a batch',
@@ -39,7 +26,6 @@ function files(dir: string): string[] {
         : entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts') ? [join(dir, entry.name)] : []);
 }
 
-/** Each statement text in each `.read(` call: file, line and the normalized SELECT. */
 function directReads(): { file: string; line: number; select: string }[] {
     const found: { file: string; line: number; select: string }[] = [];
     for (const file of SOURCES.flatMap(files)) {
@@ -59,7 +45,6 @@ function directReads(): { file: string; line: number; select: string }[] {
     return found;
 }
 
-/** A read that returns one row: equality conditions on parameters, no ORDER BY, no IN list, no LIMIT above 1. */
 function singleRow(select: string): boolean {
     return /\bWHERE\b/.test(select) && !/ORDER BY|\bIN\b/.test(select) && !/LIMIT\s+(?!1\b)\S/.test(select);
 }

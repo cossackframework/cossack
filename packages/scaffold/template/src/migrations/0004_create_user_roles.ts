@@ -13,7 +13,6 @@ const up = [
 
 export default {
   name: '0004_create_user_roles',
-  // Operations are authoritative for read-only plans and migration execution.
   operations: {
     up,
     down: [

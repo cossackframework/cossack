@@ -5,7 +5,7 @@ import {
 import { html, bind } from '@cossackframework/renderer';
 import { readCounter, incrementCounter } from '@/private/optimistic-stream.server';
 
-/** Copy this page and its private store into an authenticated database app. */
+/** Copy this page and its server store into a database app with sign-in. */
 @Page({ transport: 'sse' })
 export default class OptimisticStream extends Cossack<{}, { Resources: 'counter' }> {
     @State() count = 0;
@@ -33,7 +33,7 @@ export default class OptimisticStream extends Cossack<{}, { Resources: 'counter'
     async *increment(value: { failAfterWrite: boolean }) {
         this.count = (await incrementCounter()).count;
         yield { count: this.count };
-        // The write has committed. This bounded demo pause makes Cancel observable.
+        // The pause gives you time to press Cancel after the write.
         await new Promise(resolve => setTimeout(resolve, 2000));
         if (value.failAfterWrite) throw new ClientVisibleError('The write committed before this stream failed.');
         return this.count;
@@ -55,8 +55,7 @@ export default class OptimisticStream extends Cossack<{}, { Resources: 'counter'
             const result = await this.reconcile$(failure, 'counter');
             this.recovery = result.state;
             if (result.state === 'recovered') this.count = this.counter.count;
-            // This particular action deliberately fails after writing. That authored
-            // error is outside transport uncertainty, so choose the read explicitly.
+            // This error comes after the write, so ask for a fresh read here.
             if (result.state === 'not-needed' && this.errorCode === 'COSSACK_RPC_CLIENT_ERROR') {
                 await this.refresh$('counter');
                 this.count = this.counter.count;

@@ -11,12 +11,6 @@ import { runProjectTool } from '../project-tools.js';
 
 const WRANGLER_FILES = ['wrangler.jsonc', 'wrangler.json', 'wrangler.toml'];
 
-/**
- * The project's TypeScript check, with the types it needs written first: a clean checkout
- * has none of them, and a build is not required to make them. A project's `typecheck` script
- * is this command, so a release that adds a generated file changes the command and not the
- * project's script.
- */
 export async function typecheckCommand(args, ctx) {
   if (showCommandHelp(commandSpecs.typecheck, args, ctx, typecheckHelp)) return 0;
   if (!validateCommand(commandSpecs.typecheck, args, ctx)) return 1;
@@ -24,7 +18,6 @@ export async function typecheckCommand(args, ctx) {
   const exists = file => fs.access(path.join(root, file)).then(() => true, () => false);
   const say = message => { if (ctx.flags.json !== true) console.log(message); };
 
-  // A mounted package's contract first: its steps say what the type errors they cause cannot.
   let problems;
   try { problems = hostContractProblems(root); }
   catch (error) { problems = [error]; }
@@ -33,7 +26,6 @@ export async function typecheckCommand(args, ctx) {
     return 1;
   }
 
-  // Cloudflare: the bindings of wrangler.jsonc as the CloudflareBindings interface.
   for (const file of WRANGLER_FILES) {
     if (!await exists(file)) continue;
     const code = await runProjectTool(root, 'wrangler', ['types', '--env-interface', 'CloudflareBindings'],
@@ -41,7 +33,6 @@ export async function typecheckCommand(args, ctx) {
     if (code !== 0) return code;
     break;
   }
-  // Typed URLs (virtual:cossack-routes) and config() keys, the served packages' included.
   const effective = await buildEffectiveRouteModel(root, { environment: process.env.CLOUDFLARE_ENV });
   if (generateRoutes(root, { ...effective.discovery, write: true }).changed) say('Generated .cossack/routes.ts');
   if (generateConfigTypes(root, { write: true }).changed) say('Generated .cossack/config.d.ts');

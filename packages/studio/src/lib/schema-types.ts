@@ -39,21 +39,10 @@ export interface StudioConnection {
   readonly logicalSchema?: OrmSchema;
   inspect?(): Promise<DatabaseInspection>;
   execute(sql: string, parameters?: readonly unknown[]): Promise<StudioQueryResult>;
-  /**
-   * Run several statements exclusively on this connection. When `atomic` is
-   * true the statements run in one transaction that rolls back if the
-   * callback throws; otherwise they run in order without rollback.
-   */
+  /** Without `atomic`, the statements run in order and do not roll back. */
   transaction?<T>(
     callback: (execute: StudioExecutor, atomic: boolean) => Promise<T>,
   ): Promise<T>;
-  /**
-   * Run several statements in one round trip and return one result per
-   * statement, in order. Connections implement it when a round trip is
-   * expensive: remote D1 starts one Wrangler process per call and sends the
-   * statements as one D1 batch, which D1 runs as a transaction. Callers keep
-   * each batch small with `runStatements()`/`chunkStatements()`.
-   */
   batch?(statements: readonly StudioStatement[]): Promise<StudioQueryResult[]>;
   close(): Promise<void>;
 }
@@ -139,10 +128,7 @@ export interface StudioObject {
   name: string;
   kind: 'table' | 'view';
   sql: string | null;
-  /**
-   * True when introspection did not load `sql` because it costs one query per
-   * object (MySQL SHOW CREATE). `StudioDatabase.getDefinition()` loads it.
-   */
+  /** True when `sql` is not loaded yet. MySQL needs one query for each object. */
   sqlDeferred?: boolean;
   columns: StudioColumn[];
   indexes: StudioIndex[];
@@ -155,9 +141,7 @@ export interface StudioObject {
 }
 
 export interface StudioSchema {
-  /** Loaded lazily through `StudioDatabase.getInspection()`. */
   inspection?: DatabaseInspection;
-  /** Whether the connection can provide `inspection` on demand. */
   inspectionAvailable?: boolean;
   connection: StudioConnectionInfo;
   applicationName: string;

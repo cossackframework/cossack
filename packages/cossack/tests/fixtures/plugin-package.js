@@ -1,4 +1,3 @@
-// A plugin package written to disk and packed with `npm pack`, for plugin recipe tests.
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,9 +9,6 @@ export const SERVER_MARKER = 'support-desk-server-only-marker';
 
 function sources(version) {
   return {
-    // A plugin's pages are ordinary routes, with the same conventions as src/pages: a loading
-    // skeleton shown during client navigation, a Markdown page once the application has the
-    // markdown feature, and a page whose failure the application's error handling takes.
     'pages/support/loading.ts': `import { Cossack, html } from '@cossackframework/core';
 
 export default class DeskSkeleton extends Cossack {
@@ -117,14 +113,12 @@ export default [tag];
   };
 }
 
-/** Write the plugin package for `version` and pack it; returns `{ directory, tarball }`. */
 export async function packPlugin(version, overrides = {}) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), `support-desk-${version}-`));
   const files = {
     'package.json': JSON.stringify({
       name: '@acme/support-desk', version, type: 'module', cossack: { plugin: 'cossack-plugin.json' },
       files: ['plugin', 'cossack-plugin.json'],
-      // A package that ran on install would fail the test.
       scripts: { preinstall: 'node -e "process.exit(1)"', postinstall: 'node -e "require(\'fs\').writeFileSync(\'/tmp/support-desk-ran\', \'1\')"' },
     }, null, 2),
     'cossack-plugin.json': JSON.stringify({ schemaVersion: 1, name: 'support-desk', version, description: 'Ticket desk',

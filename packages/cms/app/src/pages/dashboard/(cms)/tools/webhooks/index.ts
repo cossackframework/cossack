@@ -15,10 +15,6 @@ const EVENT_LABELS: Record<WebhookEvent, string> = {
 interface Form { id: string; name: string; url: string; events: string[]; collections: string[]; active: boolean }
 const EMPTY: Form = { id: '', name: '', url: '', events: ['entry.published', 'entry.unpublished'], collections: [], active: true };
 
-/**
- * Webhooks post entry events to other services, such as a static site's build hook. Each
- * delivery is signed with the webhook's secret and retried with backoff when it fails.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageWebhooks)] })
 export default class WebhooksPage extends Cossack {
     @State() hooks: Webhook[] = [];
@@ -26,10 +22,8 @@ export default class WebhooksPage extends Cossack {
     @State() form: Form = { ...EMPTY, events: [...EMPTY.events] };
     @State() deliveries: WebhookDelivery[] = [];
     @State() selected = '';
-    /** The selected webhook's secret, once shown: lists carry only its first characters. */
     @State() revealed = '';
     @State() error = '';
-    /** What the last save or test did. */
     @State() message = '';
     @State() pendingDelete: Webhook | null = null;
 
@@ -53,10 +47,8 @@ export default class WebhooksPage extends Cossack {
         this.deliveries = hook ? await cms.webhooks.deliveries(hook.id, 20) : [];
     }
 
-    /** Read the selected webhook's secret, for whoever manages webhooks here. */
     @Server()
     async reveal() {
-        // The client names the webhook: only one of this site's, read again here.
         const cms = this.c.get('cms');
         const hook = (await cms.webhooks.list()).find(entry => entry.id === this.selected);
         this.revealed = hook ? await cms.webhooks.secret(hook.id) ?? '' : '';

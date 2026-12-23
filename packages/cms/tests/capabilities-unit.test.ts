@@ -44,7 +44,6 @@ describe('capability declarations', () => {
         expect(problems({ ...base, permissions: { jobs: true }, schedules: Array.from({ length: 21 }, (_, i) => ({ name: `s${i}`, cron: '* * * * *' })) })).toMatch(/at most 20/);
         expect(problems({ ...base, permissions: { jobs: true }, schedules: [{ name: 'a', cron: '* * * * *', description: 'x'.repeat(201) }] })).toMatch(/description/);
         expect(problems({ ...base, permissions: { jobs: true }, schedules: 'none' })).toMatch(/schedules\[0\] must be an object/);
-        // A list of another shape is reported, never thrown: one bad manifest must not stop the host.
         expect(problems({ ...base, hooks: { point: 'cms.resource.before-write' } })).toMatch(/hooks must be a list/);
         expect(problems({ ...base, commands: 'close-all' })).toMatch(/commands must be a list/);
         expect(problems({ ...base, permissions: { network: 'api.example.com' } })).toMatch(/permissions.network must be a list/);

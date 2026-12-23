@@ -23,8 +23,6 @@ describe('@Store assignment of its own proxy', () => {
         expect(types.isProxy(container.getInternal('draft'))).toBe(false);
         expect(container.getPublic('form')).toEqual({ name: 'b', address: { zip: '1' } });
 
-        // Reads stay single-wrapped: nested writes still reach the raw object
-        // and identity is stable.
         expect(page.form).toBe(page.form);
         (page.form.address as any).zip = '2';
         expect(container.getPublic('form').address.zip).toBe('2');

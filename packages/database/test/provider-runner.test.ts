@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { expect, it } from 'vitest';
-// The acceptance runner is Node tooling, outside the portable database package.
 // @ts-expect-error Standalone release script has no published declarations.
 import { stopOwnedProcess } from '../../../scripts/test-database-providers.mjs';
 
@@ -11,7 +10,7 @@ it('waits for an owned cooperative process to terminate', async () => {
   try {
     await stopOwnedProcess(child, 1000);
     expect(child.signalCode).toBe('SIGTERM');
-    await stopOwnedProcess(child, 1000); // Already-exited ownership is harmless.
+    await stopOwnedProcess(child, 1000);
   } finally {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
   }

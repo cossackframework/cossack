@@ -33,8 +33,6 @@ beforeEach(async () => {
   pkg.version = '1.2.3';
   await fs.writeFile(path.join(release, 'package.json'), JSON.stringify(pkg));
   await fs.mkdir(path.join(release, 'node_modules'));
-  // The isolated release needs its declared dependencies, including workspace
-  // packages that pnpm links at package level rather than hoisting to the root.
   for (const [name, directory] of Object.entries({
     '@cossackframework': path.join(scaffold, 'node_modules/@cossackframework'),
     prompts: fileURLToPath(new URL('../../../node_modules/prompts', import.meta.url)),
@@ -81,7 +79,6 @@ async function run(args = [], env = {}) {
   expect(result.stdout.trim().split('\n')).toHaveLength(1);
   const value = JSON.parse(result.stdout);
   expect(value).toMatchObject({ schemaVersion: 1, command: 'upgrade', ok: result.code === 0 });
-  // Every foreign-release installation is temporary, including failed loads.
   const downloads = await fs.readFile(path.join(root, 'downloads'), 'utf8').catch(() => '');
   for (const directory of downloads.trim().split('\n').filter(Boolean)) await expect(fs.access(directory)).rejects.toThrow();
   return value;
@@ -107,7 +104,6 @@ describe('release-aligned upgrade planning and application', () => {
     pkg.dependencies['user-only'] = 'file:private-value';
     delete pkg.devDependencies.typescript;
     await write('package.json', pkg);
-    // The project's own files: an edited one, and one the release's template changed.
     await write('src/models/User.ts', '// local user model\n');
     const appSource = await read('src/App.ts');
     const before = await snapshot();
@@ -117,7 +113,6 @@ describe('release-aligned upgrade planning and application', () => {
     expect(preview.data.plan.dependencies.additions).toContainEqual({ name: 'release-added', section: 'dependencies', to: '^2.0.0' });
     expect(preview.data.plan.dependencies.removals).toContainEqual(expect.objectContaining({ name: 'ws' }));
     expect(preview.data.plan.dependencies.conflicts.map(item => item.name)).toEqual(expect.arrayContaining(['hono', '@cossackframework/auth', 'typescript']));
-    // No project file is compared or planned.
     expect(preview.data.plan.files.writes).toEqual([]);
     expect(preview.data.plan.hasRecipe).toBe(true);
     expect(await snapshot()).toEqual(before);
@@ -130,7 +125,6 @@ describe('release-aligned upgrade planning and application', () => {
       hono: '^999.0.0', 'release-added': '^2.0.0', 'user-only': 'file:private-value' });
     expect(changed.dependencies).not.toHaveProperty('ws');
     expect(changed.devDependencies).not.toHaveProperty('typescript');
-    // Nothing is recorded: the recipe stays in package.json, and only the project raises its template.
     await expect(fs.access(path.join(app, '.cossack'))).rejects.toThrow();
     expect(changed.cossack.template).not.toBe('1.2.3');
     const completed = await snapshot();
@@ -259,9 +253,6 @@ describe('release-aligned upgrade planning and application', () => {
       const before = await snapshot();
       const { stdout, stderr } = await exec(process.execPath, [bin, 'upgrade', '--tag=1.2.3', '--dry-run', '--json'],
         { cwd: app, timeout: 45000, env: { ...process.env, pnpm_config_registry: origin,
-          // A warm developer cache can satisfy the same fixture version without
-          // contacting this registry. Isolate both metadata and content caches
-          // so the assertion proves an actual download on every run.
           pnpm_config_store_dir: path.join(root, 'pnpm-store'),
           pnpm_config_cache_dir: path.join(root, 'pnpm-cache'), CI: 'true' } });
       expect(stderr).toBe('');

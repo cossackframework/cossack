@@ -6,7 +6,6 @@ import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 const exec = promisify(execFile);
 
-/** Verify the installed CLI, generated augmentation and published config types together. */
 export async function verifyConfigTypes(projectDir) {
   const cliDirectory = await fs.realpath(path.join(projectDir, 'node_modules/cossack'));
   assert.ok(cliDirectory.startsWith(projectDir + path.sep), 'Use an installed tarball CLI');
@@ -80,8 +79,6 @@ config('requirements-acceptance.port', '81');
       assert.ok(!error.stdout.includes('REQUIREMENTS_FACTORY_EXECUTED'));
     }
     assert.equal(await fs.readFile(output, 'utf8'), beforeFailure);
-    // Run the published plugin through the installed Vite binary. Failure must
-    // precede output cleanup and generated-type writes, without importing factories.
     const vite = path.join(path.dirname(require.resolve('vite/package.json')), 'bin/vite.js');
     const preservedOut = path.join(scratch, 'preserved-build-output');
     await fs.mkdir(preservedOut);

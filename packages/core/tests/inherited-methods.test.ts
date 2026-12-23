@@ -5,7 +5,6 @@ import { Cossack } from '../src/shared/cossack';
 import { State } from '../src/shared/decorators';
 import { html } from '@cossackframework/renderer';
 
-/** An application base class that pages extend, such as a shared workspace. */
 abstract class Workspace extends Cossack {
     @State() rows: string[] = [];
     seenLoading: number | undefined;
@@ -25,14 +24,12 @@ it('binds methods inherited from an application base class, the nearest definiti
     expect(add('a')).toBe(page);
     expect(page.rows).toEqual(['a']);
     expect(label()).toBe('studio');
-    // Methods of Cossack itself stay on its prototype.
     expect(Object.hasOwn(page, 'requestUpdate')).toBe(false);
 });
 
 it('wraps an init() defined on the base class with the loading counter', async () => {
     const page = new Studio();
     await page.bootstrap({ skipInit: true });
-    // bootstrap() wraps the hooks; the server calls init() through the wrapper.
     await page.init();
     expect(page.seenLoading).toBe(1);
     expect(page.loading.init).toBeUndefined();

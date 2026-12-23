@@ -93,7 +93,6 @@ export async function checkDataTableBrowser(browser, origin, backend) {
     await browserExpect.poll(()=>new URL(page.url()).searchParams.get('direction')).toBe('asc');
     await sort.click();await browserExpect(page.getByRole('cell',{name:'Eve',exact:true})).toBeVisible();
     await page.getByRole('combobox',{name:'Rows per page'}).selectOption('4');await browserExpect(page.locator('tbody tr')).toHaveCount(4);
-    // Refresh failure exercises resource error/retry without a failed route transition.
     await filter.fill('Bob');
     await browserExpect.poll(()=>new URL(page.url()).searchParams.get('search')).toBe('Bob');
     await browserExpect(page.locator('tbody tr')).toHaveCount(1);

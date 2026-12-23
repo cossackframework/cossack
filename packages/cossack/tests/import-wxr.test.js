@@ -131,7 +131,6 @@ describe('WordPress import', () => {
   });
 
   it('imports parents before their children and gives nested pages their parent', async () => {
-    // The child comes first in the file; its parent is created first anyway.
     const xml = document(item({ id: 11, title: 'Team', slug: 'team', parent: 10 }), item({ id: 10, title: 'About', slug: 'about' }), item({ id: 12, title: 'Orphan', slug: 'orphan', parent: 99 }));
     const { calls, request } = api([{ name: 'posts', taxonomies: [], fields: [] }, { name: 'pages', hierarchical: true, fields: [field('title'), field('parent')] }]);
     const report = await importWxr(parseWxr(xml), request);

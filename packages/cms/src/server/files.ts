@@ -1,8 +1,3 @@
-/**
- * Files: bytes in Cossack object storage (R2 on Workers, S3 or a local directory on Node),
- * ownership and metadata in RomeDB. Upload and delete are recoverable two-phase operations:
- * the metadata row records intent first, and `sweep()` finishes or cleans up interrupted work.
- */
 import type { StoragePresignedUpload, StorageProvider } from '@cossackframework/core/storage';
 import type { RomeDB, Statement, Value } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
@@ -26,58 +21,46 @@ export interface CmsFile {
     readonly description: string;
     readonly width: number | null;
     readonly height: number | null;
-    /** Crop and focal point, for images. */
     readonly edits: ImageEdits | null;
-    /** A blurred stand-in of the image as a `data:` URL, a few hundred bytes, shown while it loads; null for other files. */
     readonly placeholder: string | null;
     readonly createdAt: number;
     readonly updatedAt: number;
 }
 
 export interface FileServiceOptions {
-    /** Makes resized variants of images; without it, images serve as uploaded. */
     images?: ImageTransformer;
     now?: () => number;
-    /** Largest accepted file. Default: no limit beyond what the caller passes. */
     maxBytes?: number;
-    /** Called after a file's details change or a file is deleted, for the host to purge the pages that show it. */
     changed?: () => void | Promise<void>;
-    /** Content types accepted. Default: every type. */
     contentTypes?: readonly string[];
-    /** How long an unfinished upload or delete may wait before `sweep()` resolves it. Default 15 minutes. */
+    /** Milliseconds until `sweep()` removes an unfinished upload. The default is 15 minutes. */
     staleMs?: number;
-    /** How long a presigned upload URL stays valid. Default one hour. */
+    /** Seconds. The default is one hour. */
     presignSeconds?: number;
-    /** The site's image settings (Settings → Files); `IMAGE_WIDTHS`, quality 78 and no downscaling without it. */
     imageSettings?: () => Promise<ImageSettings>;
 }
 
-/** How images are resized: the variants' widths, their quality, and the widest original kept (0 for any). */
 export interface ImageSettings {
     readonly widths: readonly number[];
     readonly quality: number;
     readonly maxWidth: number;
 }
 
-/** What the library holds: files and bytes in all and by kind, and the resized copies made of images. */
 export interface FileSummary {
     readonly files: number;
     readonly bytes: number;
     readonly kinds: readonly { readonly kind: MediaKind; readonly files: number; readonly bytes: number }[];
-    /** Copies made before their size was recorded count in `files` alone. */
     readonly variants: { readonly files: number; readonly bytes: number };
 }
 
 const DEFAULT_IMAGES: ImageSettings = { widths: IMAGE_WIDTHS, quality: 78, maxWidth: 0 };
 const OWN_FORMAT: { readonly [type: string]: ImageFormat } = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
 
-/** An upload the browser sends itself: where to PUT the bytes, then `complete()` makes the file. */
 export interface PendingUpload {
     readonly id: string;
     readonly name: string;
     readonly contentType: string;
     readonly size: number;
-    /** The provider's presigned PUT, or null when the bytes go through the application (`receive()`). */
     readonly direct: StoragePresignedUpload | null;
 }
 
@@ -89,27 +72,14 @@ export interface FileMetadata {
 }
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
-/**
- * Private files, such as a form's uploads, live in a key space of their own:
- * `cms/private/<scope>/<id>` against the library's `cms/files/<id>`. Every library read
- * (`get`, `getMany`, `list`, `summary`, and through them `open`, `variant`, the public
- * `/media/` route and media references in content) selects library keys alone, so a private
- * file's ID resolves nowhere public; only `openPrivate`, given the file's scope, reads it, and
- * its caller decides who may (forms: `cms:submissions`). The key marks them rather than a
- * status of their own because `cms_files.status` is fixed to pending, ready and deleting, and
- * keeping them in `cms_files` keeps the two-phase upload and `sweep()` for them.
- */
+/** The key prefix marks a private file. Library reads select only library keys. */
 export const LIBRARY_KEYS = "key LIKE 'cms/files/%'";
 const PRIVATE_PREFIX = 'cms/private/';
-/** A scope of private files: path segments of letters, digits, `_` and `-`, such as `forms/<form>/<submission>`. */
 const SCOPE = /^[A-Za-z0-9_-]{1,80}(?:\/[A-Za-z0-9_-]{1,80}){0,4}$/;
 const COLUMNS = 'id, name, content_type, size, owner_id, title, alt, caption, description, width, height, created_at, updated_at, edits, placeholder';
-/** The width of the placeholder the transformer makes; the browser blurs it up to the image's size. */
 const PLACEHOLDER_WIDTH = 16;
 const WRITE = { kind: 'cms.files', retryConflicts: 5 } as const;
-/** Enough bytes to check a signature and read image dimensions behind typical metadata. */
 const HEAD_BYTES = 1024 * 1024;
-/** SVG is sanitized as text, so it is held in memory; larger files are refused. */
 const SVG_MAX_BYTES = 8 * 1024 * 1024;
 
 export class FileService {
@@ -124,7 +94,6 @@ export class FileService {
     readonly #images: ImageTransformer | undefined;
     readonly #imageSettings: () => Promise<ImageSettings>;
     #warned = false;
-    /** Variants being made, by key: concurrent first requests for one share its transform. */
     readonly #making = new Map<string, Promise<Uint8Array | null>>();
 
     constructor(db: RomeDB, storage: StorageProvider, options: FileServiceOptions = {}) {
@@ -140,19 +109,12 @@ export class FileService {
         this.#imageSettings = options.imageSettings ?? (async () => DEFAULT_IMAGES);
     }
 
-    /** The accepted content types, or null for every type. */
     get contentTypes(): readonly string[] | null { return this.#types; }
 
-    /** Whether the provider presigns uploads, so browsers send bytes to the bucket directly. */
     get direct(): boolean { return typeof this.#storage.presign === 'function'; }
 
-    /** Whether resized variants, crops and focal points apply. */
     get resizes(): boolean { return this.#images !== undefined; }
 
-    /**
-     * Crop an image or set its focal point; null clears both. Variants made before are removed,
-     * and the file's version changes so pages link to new ones.
-     */
     async setEdits(id: string, edits: ImageEdits | null, context: { principal: Principal }): Promise<CmsFile> {
         const file = await this.get(id);
         if (!file) throw new CmsError('CMS_NOT_FOUND', 'File not found.');
@@ -164,14 +126,9 @@ export class FileService {
         await this.#db.write([{ rql: "UPDATE cms_files SET edits = $edits, updated_at = $now WHERE id = $id AND status = 'ready'",
             params: { $edits: clean ? JSON.stringify(clean) : null, $now: Math.max(this.#now(), file.updatedAt + 1), $id: id } }], WRITE);
         await this.#dropVariants(id);
-        // The placeholder shows the crop.
         return this.#placeholder((await this.get(id))!);
     }
 
-    /**
-     * Scale an image wider than the largest width of Settings → Files down to it, in its own
-     * format, replacing the original. Other files, and transformers that fail, keep the upload.
-     */
     async #shrink(file: CmsFile): Promise<CmsFile> {
         const { maxWidth, quality } = await this.#imageSettings();
         const format = OWN_FORMAT[file.contentType];
@@ -193,7 +150,6 @@ export class FileService {
         return { ...file, size: bytes.byteLength, width: maxWidth, height };
     }
 
-    /** Count the library by kind, and the resized copies; one read. */
     async summary(): Promise<FileSummary> {
         const result = await this.#db.read([
             { rql: `SELECT content_type, count(*), sum(size) FROM cms_files WHERE status = 'ready' AND ${LIBRARY_KEYS} GROUP BY content_type` },
@@ -213,11 +169,6 @@ export class FileService {
         };
     }
 
-    /**
-     * Make the image's placeholder: the cropped image at 16 pixels wide as WebP, kept on the
-     * row as a `data:` URL. Files that are not images, images with transparency (the blur would
-     * show through them once loaded) and transformers that fail leave none.
-     */
     async #placeholder(file: CmsFile): Promise<CmsFile> {
         if (!this.#images || !transformable(file.contentType) || !file.width || !file.height) return file;
         const rect = variantRect(file)!;
@@ -244,28 +195,17 @@ export class FileService {
         return { ...file, placeholder };
     }
 
-    /**
-     * A resized variant of an image, made on first request and kept in storage: `width` snaps to
-     * the site's widths and never exceeds the image; `height` crops to the requested shape, snapped
-     * to one of `VARIANT_ASPECTS`, around the focal point. The format follows `accept`. Null when
-     * the file is missing or cannot be resized.
-     *
-     * Every request maps to one of a finite set of variants (widths × shapes × formats), so a
-     * visitor cannot make a file transform more than `MAX_FILE_VARIANTS` times: each variant is
-     * made once and kept. Past the cap (only after the site's widths changed), the original is served.
-     */
     async variant(id: string, request: { width: number; height?: number; accept?: string; signal?: AbortSignal }): Promise<{ file: CmsFile; body: ReadableStream<Uint8Array>; contentType: string; size: number } | null> {
         const file = await this.get(id);
         if (!file || !this.#images || !transformable(file.contentType) || !file.width || !file.height) return null;
         if (!Number.isSafeInteger(request.width) || request.width < 1 || (request.height !== undefined && (!Number.isSafeInteger(request.height) || request.height < 1 || request.height > 10_000))) return null;
         const settings = await this.#imageSettings();
-        // The shape asked for (the icons ask for squares) snaps to a short list of common shapes.
         const aspect = request.height ? snapAspect(request.width / request.height) : undefined;
         const rect = variantRect(file, aspect)!;
         const width = Math.min(variantWidth(request.width, settings.widths), rect.width);
         const height = Math.max(1, Math.round(width * rect.height / rect.width));
         const format = negotiateFormat(request.accept, file.contentType);
-        // Keyed on the image's content and edits, not its version: a new title or alt text makes no new variants.
+        // A new title or alt text must not make new variants.
         const key = `cms/variants/${id}/${editsKey(file.edits)}/${width}x${height}${request.height ? 'c' : ''}.${format}`;
         const contentType = FORMAT_TYPES[format];
         const stored = await this.#storage.get(key, request.signal ? { signal: request.signal } : {});
@@ -280,11 +220,6 @@ export class FileService {
         return bytes ? { file, body: streamOf(bytes), contentType, size: bytes.byteLength } : null;
     }
 
-    /**
-     * Make and keep one variant. The variants a file can have are a finite set, so a file never
-     * holds more than `MAX_FILE_VARIANTS`; the count check below only matters once the site's
-     * widths changed and left the old widths' variants behind: then the original is served.
-     */
     async #makeVariant(file: CmsFile, key: string, shape: { rect: { x: number; y: number; width: number; height: number }; width: number; height: number; format: ImageFormat; contentType: string; quality: number }): Promise<Uint8Array | null> {
         const kept = await this.#db.read([{ rql: 'SELECT count(*) FROM cms_file_variants WHERE file_id = $id', params: { $id: file.id } }]);
         if (Number(kept.results[0]!.rows[0]![0] ?? 0) >= MAX_FILE_VARIANTS) return null;
@@ -294,7 +229,6 @@ export class FileService {
         try {
             bytes = await this.#images!.transform(original.body, { rect: shape.rect, source: { width: file.width!, height: file.height! }, width: shape.width, height: shape.height, format: shape.format, quality: shape.quality });
         } catch (error) {
-            // A transformer that cannot run, such as sharp missing on Node, leaves the original.
             if (!this.#warned) console.warn('[cms] could not resize images; serving originals.', error);
             this.#warned = true;
             return null;
@@ -304,7 +238,6 @@ export class FileService {
         return bytes;
     }
 
-    /** Remove the file's variants, a page at a time: each row goes only with its stored object. */
     async #dropVariants(id: string): Promise<void> {
         for (;;) {
             const result = await this.#db.read([{ rql: 'SELECT key FROM cms_file_variants WHERE file_id = $id ORDER BY key LIMIT 500', params: { $id: id } }]);
@@ -315,7 +248,6 @@ export class FileService {
         }
     }
 
-    /** Delete these variant rows of a file, with their stored objects: only keys under the file's own variant prefix are deleted from storage. */
     async #evictVariants(id: string, keys: readonly string[]): Promise<void> {
         if (!keys.length) return;
         for (const key of keys) if (isVariantKey(key, id)) await this.#storage.delete(key).catch(() => undefined);
@@ -324,17 +256,12 @@ export class FileService {
         await this.#db.write([{ rql: `DELETE FROM cms_file_variants WHERE file_id = $id AND key IN (${keys.map((_, index) => `$k${index}`).join(', ')})`, params }], WRITE);
     }
 
-    /**
-     * Record intent, store the bytes, then mark the file ready. The declared type must match
-     * the file's signature; image dimensions are read from its first bytes; SVG is sanitized.
-     */
     async upload(file: { name: string; contentType: string; size: number; body: ReadableStream<Uint8Array> } & FileMetadata,
         context: { principal: Principal; signal?: AbortSignal; maxBytes?: number; owner?: string }): Promise<CmsFile> {
         const { id, contentType, size, head } = await this.#store(file, context, 'cms/files/');
         return this.#placeholder(await this.#shrink(await this.#ready(id, size, imageSize(contentType, head))));
     }
 
-    /** Begin an upload under a key prefix, check its signature and store its bytes; the row stays pending. */
     async #store(file: { name: string; contentType: string; size: number; body: ReadableStream<Uint8Array> } & FileMetadata,
         context: { principal: Principal; signal?: AbortSignal; maxBytes?: number; owner?: string }, prefix: string): Promise<{ id: string; name: string; contentType: string; size: number; head: Uint8Array }> {
         const { id, key, name, contentType } = await this.#begin(file, context, prefix);
@@ -358,14 +285,7 @@ export class FileService {
         return { id, name, contentType, size, head };
     }
 
-    // --- Private files ----------------------------------------------------------------------
-
-    /**
-     * Store a private file under `cms/private/<scope>/`, checked as an upload is (size, type,
-     * signature, SVG sanitized). Its row stays pending: the caller's own write makes it ready
-     * with `privateReady`, in the same batch as what the file belongs to, and `sweep()` removes
-     * it when that write never happens. The principal is the host's; `owner` names the sender.
-     */
+    /** The row stays pending until the caller's batch runs `privateReady`. */
     async stashPrivate(file: { name: string; contentType: string; size: number; body: ReadableStream<Uint8Array> },
         context: { principal: Principal; scope: string; signal?: AbortSignal; maxBytes?: number; owner?: string }): Promise<{ id: string; name: string; contentType: string; size: number }> {
         if (!SCOPE.test(context.scope)) throw new Error(`Invalid private file scope ${context.scope}.`);
@@ -373,14 +293,12 @@ export class FileService {
         return stored;
     }
 
-    /** The statement that makes stashed private files ready, for the caller's batch: it applies only when `guard` (a condition with its params) holds. */
     privateReady(ids: readonly string[], guard: { readonly rql: string; readonly params: { readonly [key: string]: Value } }): Statement {
         const params: { [key: string]: Value } = { ...guard.params, $readyAt: this.#now() };
         const list = ids.map((id, index) => { params[`$ready${index}`] = id; return `$ready${index}`; }).join(', ');
         return { rql: `UPDATE cms_files SET status = 'ready', updated_at = $readyAt WHERE status = 'pending' AND key LIKE '${PRIVATE_PREFIX}%' AND id IN (${list}) AND ${guard.rql}`, params };
     }
 
-    /** A ready private file of a scope with its bytes, or null. The caller has checked who may read it. */
     async openPrivate(scope: string, id: string, options: { signal?: AbortSignal } = {}): Promise<{ file: CmsFile; body: ReadableStream<Uint8Array> } | null> {
         if (!SCOPE.test(scope) || !ID.test(id)) return null;
         const key = `${PRIVATE_PREFIX}${scope}/${id}`;
@@ -391,7 +309,6 @@ export class FileService {
         return object ? { file: fileOf(row), body: object.body } : null;
     }
 
-    /** Remove stashed private files no write made ready, such as those of a refused submission. */
     async discardPrivate(ids: readonly string[]): Promise<void> {
         for (const id of ids) {
             const marked = await this.#db.write([{ rql: `UPDATE cms_files SET status = 'deleting', updated_at = $now WHERE id = $id AND status = 'pending' AND key LIKE '${PRIVATE_PREFIX}%'`, params: { $id: id, $now: this.#now() } }], WRITE);
@@ -399,14 +316,9 @@ export class FileService {
         }
     }
 
-    /**
-     * Delete every private file under a scope, ready or pending, such as a submission's
-     * (`forms/<form>/<submission>`) or a whole form's (`forms/<form>`). Returns how many.
-     * Keys are matched as a range, so the key index finds them.
-     */
     async deletePrivate(scope: string): Promise<number> {
         if (!SCOPE.test(scope)) throw new Error(`Invalid private file scope ${scope}.`);
-        // Every key under `<prefix>/` sorts at or after it and before `<prefix>0`: '0' follows '/'.
+        // `0` follows `/` in ASCII, so this range holds every key under the prefix.
         const range = { $from: `${PRIVATE_PREFIX}${scope}/`, $to: `${PRIVATE_PREFIX}${scope}0` };
         let removed = 0;
         for (;;) {
@@ -423,34 +335,22 @@ export class FileService {
         return removed;
     }
 
-    /**
-     * Start an upload the browser sends itself. The row records intent; the bytes go to
-     * `direct` (the bucket's presigned URL) or through `receive()`; `complete()` checks them
-     * and makes the file. Stale uploads that never complete are swept.
-     */
     async begin(file: { name: string; contentType: string; size: number } & FileMetadata, context: { principal: Principal; maxBytes?: number; owner?: string }): Promise<PendingUpload> {
         const { id, name, contentType } = await this.#begin(file, context);
         let direct: StoragePresignedUpload | null = null;
         if (this.#storage.presign) {
-            // The browser writes a staging object; the served one is written by complete() alone, from the bytes it checked.
+            // The browser writes a staging object. Only `complete()` writes the served one.
             try { direct = await this.#storage.presign(stagingKey(id), { size: file.size, contentType, expiresIn: this.#presignSeconds }); }
             catch { direct = null; }
         }
         return { id, name, contentType, size: file.size, direct };
     }
 
-    /** Store the bytes of an upload the browser sends through the application, as begun. */
     async receive(id: string, body: ReadableStream<Uint8Array>, context: { principal: Principal; signal?: AbortSignal }): Promise<void> {
         const pending = await this.#pending(id, context.principal);
         await this.#storage.put(stagingKey(id), body, { size: pending.size, contentType: pending.contentType, ...(context.signal ? { signal: context.signal } : {}) });
     }
 
-    /**
-     * Finish an upload: the staging object must exist with the declared size and a matching
-     * signature. The served key gets only the bytes this read checked (SVG sanitized), so bytes
-     * sent to the staging key later, through a presigned URL still valid or a late request,
-     * never reach it; the staging object is removed. A failed check removes both.
-     */
     async complete(id: string, context: { principal: Principal; signal?: AbortSignal }): Promise<CmsFile> {
         const pending = await this.#pending(id, context.principal);
         const signal = context.signal ? { signal: context.signal } : {};
@@ -482,7 +382,6 @@ export class FileService {
         return this.#placeholder(await this.#shrink(await this.#ready(id, size, imageSize(pending.contentType, head))));
     }
 
-    /** Check the upload and record intent; the row is pending until the bytes are in. */
     async #begin(file: { name: string; contentType: string; size: number } & FileMetadata, context: { principal: Principal; maxBytes?: number; owner?: string }, prefix = 'cms/files/'): Promise<{ id: string; key: string; name: string; contentType: string }> {
         if (!hasPermission(context.principal, PERMISSIONS.upload) && !hasPermission(context.principal, PERMISSIONS.manageMedia)) {
             throw new CmsError(context.principal.kind === 'anonymous' ? 'CMS_UNAUTHENTICATED' : 'CMS_FORBIDDEN', 'Not allowed to upload files.');
@@ -496,7 +395,6 @@ export class FileService {
         const id = uuidv7();
         const key = `${prefix}${id}`;
         const now = this.#now();
-        // Host work, such as storing an avatar, names the user the file belongs to.
         const owner = context.principal.kind === 'user' ? context.principal.id : context.principal.kind === 'system' ? context.owner ?? null : null;
         const metadata = checkMetadata({ title: file.title ?? name.replace(/\.[^.]+$/, ''), alt: file.alt ?? '', caption: file.caption ?? '', description: file.description ?? '' });
         await this.#db.write([{
@@ -507,7 +405,6 @@ export class FileService {
         return { id, key, name, contentType };
     }
 
-    /** A pending upload the principal may finish: its owner, a media manager, or host work. */
     async #pending(id: string, principal: Principal): Promise<{ key: string; owner: string | null; contentType: string; size: number }> {
         if (!ID.test(id)) throw new CmsError('CMS_NOT_FOUND', 'Upload not found.');
         const result = await this.#db.read([{ rql: `SELECT key, owner_id, content_type, size FROM cms_files WHERE id = $id AND status = 'pending' AND ${LIBRARY_KEYS}`, params: { $id: id } }]);
@@ -519,7 +416,6 @@ export class FileService {
         return pending;
     }
 
-    /** Sanitized SVG bytes from the stream; refuses what is not an SVG document. */
     async #cleanSvg(id: string, body: ReadableStream<Uint8Array>, size: number): Promise<Uint8Array> {
         const bytes = new Uint8Array(await new Response(body).arrayBuffer());
         const clean = bytes.byteLength <= Math.max(size, SVG_MAX_BYTES) ? sanitizeSvg(new TextDecoder().decode(bytes)) : null;
@@ -534,7 +430,6 @@ export class FileService {
         return (await this.get(id))!;
     }
 
-    /** Drop a pending upload: its bytes, if any, and its row. */
     async #abandon(id: string): Promise<void> {
         const marked = await this.#db.write([{ rql: "UPDATE cms_files SET status = 'deleting', updated_at = $now WHERE id = $id AND status = 'pending'", params: { $id: id, $now: this.#now() } }], WRITE);
         if (marked.results[0]!.affected === 1n) await this.#finishDelete(id);
@@ -550,7 +445,6 @@ export class FileService {
     async getMany(ids: readonly string[]): Promise<Map<string, CmsFile>> {
         const wanted = [...new Set(ids.filter(id => typeof id === 'string' && ID.test(id)))].slice(0, 200);
         if (!wanted.length) return new Map();
-        // Files hold captions, descriptions, edits and a placeholder: many may come in smaller reads.
         const rows = await readByIds(this.#db, wanted, slice => ({
             rql: `SELECT ${COLUMNS} FROM cms_files WHERE status = 'ready' AND ${LIBRARY_KEYS} AND id IN (${slice.map((_, index) => `$f${index}`).join(', ')})`,
             params: Object.fromEntries(slice.map((id, index) => [`$f${index}`, id])),
@@ -558,7 +452,6 @@ export class FileService {
         return new Map(rows.map(row => { const file = fileOf(row); return [file.id, file]; }));
     }
 
-    /** Ready files, newest first, filtered by kind, owner and a search over name and title. */
     async list(options: { kind?: MediaKind; search?: string; owner?: string; limit?: number; offset?: number } = {}): Promise<{ items: CmsFile[]; total: number }> {
         const conditions = ["status = 'ready'", LIBRARY_KEYS];
         const params: { [key: string]: Value } = {};
@@ -581,7 +474,6 @@ export class FileService {
         return { items: rows.map(fileOf), total: Number(counted.results[0]!.rows[0]![0] as bigint) };
     }
 
-    /** Change title, alt text, caption or description. The owner or a media manager may edit. */
     async update(id: string, patch: FileMetadata, context: { principal: Principal }): Promise<CmsFile> {
         const file = await this.get(id);
         if (!file) throw new CmsError('CMS_NOT_FOUND', 'File not found.');
@@ -600,7 +492,6 @@ export class FileService {
         return object ? { file, body: object.body } : null;
     }
 
-    /** Mark for deletion, delete the bytes, then the row. The owner or a media manager may delete. */
     async delete(id: string, context: { principal: Principal }): Promise<void> {
         const file = await this.get(id);
         if (!file) throw new CmsError('CMS_NOT_FOUND', 'File not found.');
@@ -611,11 +502,9 @@ export class FileService {
         await this.#changed?.();
     }
 
-    /** Resolve interrupted work: stale pending uploads are removed; stale deletes are completed. */
-    /** Delete every stored file and resized copy, for a site that is being deleted. The rows stay. */
     async purgeStorage(): Promise<number> {
         let removed = 0;
-        // Only keys the service gives files and variants: a row from an imported export cannot name another object.
+        // An imported row can name another object, so check the key first.
         for (const [table, id] of [['cms_files', 'id'], ['cms_file_variants', 'file_id']] as const) {
             let after = '';
             for (;;) {
@@ -656,34 +545,28 @@ export class FileService {
     }
 
     async #finishDelete(id: string): Promise<void> {
-        // The row names its key: a library file's, or a private one's.
         const row = await this.#db.read([{ rql: 'SELECT key FROM cms_files WHERE id = $id', params: { $id: id } }]);
         const key = row.results[0]!.rows[0]?.[0];
         await this.#dropVariants(id);
-        // Only a key the service gives a file: a row from an imported export cannot name another object.
+        // An imported row can name another object, so check the key first.
         await this.#storage.delete(typeof key === 'string' && isFileKey(key, id) ? key : `cms/files/${id}`);
-        // A browser upload that never finished left its bytes in staging.
         await this.#storage.delete(stagingKey(id)).catch(() => undefined);
         await this.#db.write([{ rql: "DELETE FROM cms_files WHERE id = $id AND status = 'deleting'", params: { $id: id } }], WRITE);
     }
 }
 
-/** A key the service gives file `id`: its library key, or a private one ending in its ID. */
 function isFileKey(key: string, id: string): boolean {
     return key === `cms/files/${id}` || (key.startsWith(PRIVATE_PREFIX) && !key.includes('..') && key.endsWith(`/${id}`));
 }
 
-/** A key under file `id`'s own variant prefix. */
 function isVariantKey(key: string, id: string): boolean {
     return key.startsWith(`cms/variants/${id}/`) && !key.includes('..');
 }
 
-/** Where a browser upload's bytes wait for complete(): never a served key, and never written to after it. */
 function stagingKey(id: string): string {
     return `cms/uploads/${id}`;
 }
 
-/** Read up to `bytes` from the start of a stream, and a stream that replays them followed by the rest. */
 async function peek(source: ReadableStream<Uint8Array>, bytes: number): Promise<{ head: Uint8Array; body: ReadableStream<Uint8Array> }> {
     const reader = source.getReader();
     const chunks: Uint8Array[] = [];
@@ -753,16 +636,10 @@ function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
     return new ReadableStream({ start(controller) { controller.enqueue(bytes); controller.close(); } });
 }
 
-/** The shapes variants are cut to: square, and 4:3, 3:2, 16:9 and 21:9 either way up. */
 export const VARIANT_ASPECTS = Object.freeze([1, 4 / 3, 3 / 4, 3 / 2, 2 / 3, 16 / 9, 9 / 16, 21 / 9, 9 / 21] as const);
 
-/**
- * The most variants one file has: up to 12 widths (Settings → Files) × the whole image and each
- * shape × 3 formats. Every request maps to one of these, so this bound holds by construction.
- */
 export const MAX_FILE_VARIANTS = 12 * (1 + VARIANT_ASPECTS.length) * 3;
 
-/** A short, stable name for an image's edits (crop and focus), for its variants' keys. */
 function editsKey(edits: ImageEdits | null | undefined): string {
     if (!edits) return 'o';
     const text = JSON.stringify([edits.crop?.x, edits.crop?.y, edits.crop?.width, edits.crop?.height, edits.focus?.x, edits.focus?.y]);
@@ -771,7 +648,6 @@ function editsKey(edits: ImageEdits | null | undefined): string {
     return hash.toString(36);
 }
 
-/** A requested shape, snapped to the nearest of `VARIANT_ASPECTS` (by ratio, so wide and tall weigh alike). */
 export function snapAspect(aspect: number): number {
     if (!Number.isFinite(aspect) || aspect <= 0) return 1;
     let best: number = VARIANT_ASPECTS[0];

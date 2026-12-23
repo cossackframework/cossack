@@ -2,23 +2,7 @@ import { test, expect } from '@playwright/test';
 import { waitForHydration } from '../fixtures/helpers';
 import { readFile } from 'node:fs/promises';
 
-/**
- * End-to-end tests for Static Site Generation (SSG).
- *
- * These run against the production preview server. Development runs skip this
- * suite because they do not generate static output. COSSACK_TEST_SSG=1 selects
- * only this suite.
- *
- * Run explicitly with:
- *   pnpm run test:e2e:ssg
- *   # or: COSSACK_TEST_SSG=1 pnpm exec playwright test e2e/pages/ssg.spec.ts
- *
- * Note on testing strategy: SSG output is verified primarily via the raw HTTP
- * response (the `request` fixture), not the live DOM. After client-side
- * hydration the DOM is rebuilt from `window.__INITIAL_STATE__` and may differ
- * from the pre-rendered HTML — testing the response body is the reliable way
- * to assert what was actually generated at build time.
- */
+/** Runs only with COSSACK_TEST_SSG=1. Hydration rebuilds the DOM, so assert on the response body. */
 
 test.describe('SSG serving (preview server)', () => {
   test('pre-renders /ssg-demo with static content', async ({ request }) => {
@@ -26,26 +10,18 @@ test.describe('SSG serving (preview server)', () => {
     expect(resp.status()).toBe(200);
     const html = await resp.text();
     expect(html).toContain('Static Site Generation Demo');
-    // The pre-rendered build date should be present in the static HTML.
     expect(html).toMatch(/Build date:/);
   });
 
   test('freezes the build-time timestamp (SSG, not SSR)', async ({ request }) => {
-    // The SSG demo embeds new Date().toISOString() at render time. When the
-    // page is served as a static asset, that timestamp is frozen at build
-    // time. A dynamically SSR-rendered page would show the current time.
     const resp = await request.get('/ssg-demo/');
     const html = await resp.text();
-    // Strip Cossack hydration marker comments so the assertion sees the
-    // rendered value contiguously (SSR wraps dynamic values in markers).
     const visible = html.replace(/<!--\/?CRP[\s\S]*?-->/g, '');
 
     const timestamp = /Build date:\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)/;
     const match = visible.match(timestamp);
     expect(match, 'expected an ISO build-date timestamp in the HTML').not.toBeNull();
 
-    // A valid cached build can be older than 24 hours. Compare the served
-    // timestamp with the generated file instead of requiring a recent build.
     const built = await readFile(new URL('../../dist/client/ssg-demo/index.html', import.meta.url), 'utf8');
     const builtMatch = built.replace(/<!--\/?CRP[\s\S]*?-->/g, '').match(timestamp);
     expect(builtMatch).not.toBeNull();
@@ -56,8 +32,6 @@ test.describe('SSG serving (preview server)', () => {
     const resp = await request.get('/ssg-demo/users/alice/');
     expect(resp.status()).toBe(200);
     const html = await resp.text();
-    // Strip hydration markers so `@alice` (split as `@<!--CRP_1-->alice<!--/CRP-->`
-    // by SSR) is matched contiguously.
     const visible = html.replace(/<!--\/?CRP[\s\S]*?-->/g, '');
     expect(visible).toContain('User Profile');
     expect(visible).toContain('@alice');
@@ -74,9 +48,6 @@ test.describe('SSG serving (preview server)', () => {
   });
 
   test('serves SSG HTML as a static asset (no Worker SSR)', async ({ request }) => {
-    // `vite preview` (and Cloudflare ASSETS in production) serves files from
-    // dist/client directly. We assert the response is the pre-built file by
-    // checking the hydration markers written at build time.
     const resp = await request.get('/ssg-demo/');
     expect(resp.status()).toBe(200);
     const html = await resp.text();

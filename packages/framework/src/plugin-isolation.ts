@@ -1,12 +1,4 @@
-/**
- * Node-only: which rendered plugins run isolated, and the one module each isolated plugin's
- * server code becomes (specs/cms-plugin-isolation.md).
- *
- * Only server code can run in its own Worker. A plugin with any file that runs in the
- * application at render time or in the browser (`ui.ts`, pages, components, middleware,
- * configuration, templates) runs in the application as a whole, since splitting it would
- * protect nothing. The shape decides: a manifest cannot claim isolation, only give it up.
- */
+/** Decides which plugins run in their own Worker. Only plugins with nothing but server code can. */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire, isBuiltin } from 'node:module';
@@ -14,29 +6,19 @@ import { dirname, relative, resolve, sep } from 'node:path';
 import type { Plugin as RolldownPlugin } from 'rolldown';
 import { PLUGIN_MANIFEST_FILE, PLUGIN_SERVER_ENTRY, type RenderedPlugin } from './plugin-sources.js';
 
-/** Files and directories that run in the application, so their plugin does too. */
 export const PLUGIN_IN_APP_PARTS = ['ui.ts', 'pages', 'components', 'middlewares.ts', 'config', 'templates'] as const;
 
-/** The Worker Loader binding isolated plugins run through. */
 export const PLUGIN_LOADER_BINDING = 'LOADER';
 
-/** Modules the plugin runtime may import inside the isolate; plugin code may import neither. */
 export const ISOLATE_RUNTIME_IMPORTS = ['cloudflare:workers', 'node:async_hooks'] as const;
 
 export interface PluginIsolationOptions {
-  /**
-   * The module that turns a plugin's server exports and manifest into the isolate's entry:
-   * its default export is called as `isolate(exports, manifest)` and must return the
-   * `WorkerEntrypoint` class the host calls. `@cossackframework/cms/isolate` for the CMS.
-   */
   readonly runtime: string;
 }
 
-/** Where a plugin's server code runs. Server environments only. */
 export type PluginIsolation =
   | {
     readonly mode: 'isolated';
-    /** The bundled module, its SHA-256 and its size in bytes; absent for a plugin with no server entry. */
     readonly code?: string;
     readonly hash?: string;
     readonly bytes?: number;
@@ -53,7 +35,6 @@ export class PluginIsolationError extends Error {
   }
 }
 
-/** Why a plugin runs in the application whatever the runtime, or null when its shape allows isolation. */
 export function pluginInAppReason(projectRoot: string, plugin: RenderedPlugin): string | null {
   const directory = plugin.directory;
   const parts = PLUGIN_IN_APP_PARTS.filter(part => existsSync(resolve(directory, part)));
@@ -64,7 +45,6 @@ export function pluginInAppReason(projectRoot: string, plugin: RenderedPlugin): 
   return null;
 }
 
-/** Where a plugin's server code runs on `runtime`, and whether it has any, without bundling it. */
 export function pluginPlacement(projectRoot: string, plugin: RenderedPlugin, runtime: string):
   { readonly mode: 'isolated'; readonly server: boolean } | { readonly mode: 'app'; readonly reason: string; readonly server: boolean } {
   const server = existsSync(resolve(plugin.directory, PLUGIN_SERVER_ENTRY));
@@ -74,10 +54,6 @@ export function pluginPlacement(projectRoot: string, plugin: RenderedPlugin, run
   return { mode: 'isolated', server };
 }
 
-/**
- * Where each plugin's server code runs. On `cloudflare`, a plugin whose shape allows it runs
- * isolated and its server entry is bundled; every other runtime keeps it in the application.
- */
 export async function pluginIsolation(projectRoot: string, plugins: readonly RenderedPlugin[], options: PluginIsolationOptions, runtime: string):
   Promise<{ entries: Record<string, PluginIsolation>; watchFiles: string[] }> {
   const entries: Record<string, PluginIsolation> = {};
@@ -94,14 +70,12 @@ export async function pluginIsolation(projectRoot: string, plugins: readonly Ren
 
 const ENTRY = '\0cossack-isolate-entry';
 
-/** One ES module: the plugin's server entry and its imports, wrapped by the runtime. */
 export async function bundleIsolatedPlugin(projectRoot: string, plugin: RenderedPlugin, options: PluginIsolationOptions):
   Promise<{ code: string; hash: string; bytes: number; watchFiles: string[] }> {
   const server = resolve(plugin.directory, PLUGIN_SERVER_ENTRY);
   const manifest = resolve(plugin.directory, PLUGIN_MANIFEST_FILE);
   const runtimeFile = createRequire(resolve(projectRoot, 'package.json')).resolve(options.runtime);
   const runtimeRoot = packageRoot(runtimeFile);
-  // The directory that holds the plugin: src/plugins, or a mounted package's plugins directory.
   const pluginsRoot = dirname(plugin.directory);
   const source = (file: string) => relative(projectRoot, file).split(sep).join('/');
   const guard: RolldownPlugin = {
@@ -110,12 +84,11 @@ export async function bundleIsolatedPlugin(projectRoot: string, plugin: Rendered
       if (id === ENTRY) return ENTRY;
       if (!id.startsWith('cloudflare:') && !isBuiltin(id)) {
         if (importer === undefined || importer === ENTRY) return null;
-        // An import nothing resolves would otherwise stay external and stop the Worker from starting.
+        // An unresolved import stays external and stops the Worker from starting.
         const resolved = await this.resolve(id, importer, { ...resolveOptions, skipSelf: true });
         if (resolved) return resolved;
         throw new PluginIsolationError(source(server), `${source(server)} imports ${id}${source(importer) === source(server) ? '' : ` through ${source(importer)}`}, which cannot be found. Install it in the application, or fix the import.`);
       }
-      // The runtime's own files, never plugin source, even where an application sits inside the runtime's package.
       const fromRuntime = importer !== undefined && importer !== ENTRY && isInside(importer, runtimeRoot) && !isInside(importer, pluginsRoot);
       if (fromRuntime && (ISOLATE_RUNTIME_IMPORTS as readonly string[]).includes(id)) return { id, external: true };
       const through = importer && importer !== ENTRY ? source(importer) : source(server);
@@ -130,7 +103,6 @@ export default isolate(plugin, manifest);
 `;
     },
   };
-  // Loaded only when a plugin is bundled, so applications that isolate nothing never import it.
   const { rolldown } = await import('rolldown');
   const build = await rolldown({
     input: ENTRY,
@@ -141,7 +113,6 @@ export default isolate(plugin, manifest);
     logLevel: 'silent',
   }).catch((error: unknown) => { throw isolationCause(error) ?? error; });
   try {
-    // Rolldown resolves and loads while generating, so the import check fails here.
     const { output } = await build.generate({ format: 'esm', codeSplitting: false }).catch((error: unknown) => { throw isolationCause(error) ?? error; });
     const code = output[0].code;
     const watchFiles = (await build.watchFiles).filter(file => !file.startsWith('\0') && existsSync(file));
@@ -151,15 +122,13 @@ export default isolate(plugin, manifest);
   }
 }
 
-/** One line per isolated plugin for the build log: its size. */
 export function isolationReport(entries: Readonly<Record<string, PluginIsolation>>): string[] {
   return Object.entries(entries).flatMap(([name, entry]) => entry.mode === 'isolated' && entry.bytes !== undefined
     ? [`[cossack] Isolated plugin ${name}: ${(entry.bytes / 1024).toFixed(1)} KB`] : []);
 }
 
-/** Rolldown reports a hook's error inside its own; ours is the one to show. */
 function isolationCause(error: unknown): PluginIsolationError | undefined {
-  // Rolldown sets its own `code` (PLUGIN_ERROR) on a hook's error and keeps ours as `pluginCode`.
+  // Rolldown puts its own `code` on the error and moves ours to `pluginCode`.
   const errors = (error as { errors?: unknown[] } | null)?.errors;
   const cause = (Array.isArray(errors) ? errors : [error]).find(entry => entry instanceof PluginIsolationError
     || (entry as { pluginCode?: unknown } | null)?.pluginCode === 'COSSACK_PLUGIN_ISOLATED_IMPORT') as PluginIsolationError | undefined;

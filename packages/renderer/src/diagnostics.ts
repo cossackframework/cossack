@@ -1,19 +1,3 @@
-/**
- * Template diagnostics for `html` and `svg` templates.
- *
- * One analysis serves the Vite plugin, `cossack check templates` and the
- * TypeScript language service plugin. Structural rules come from the
- * renderer's own template parser and need no types: malformed markup,
- * bindings that render nothing, unknown binding prefixes, component tags
- * that do not close, and template literals with markup but no `html` tag.
- * Type rules read the project's TypeScript program: attribute names and
- * values against the native attribute map (`TemplateTypeMap`), `@event`
- * handlers, `?attr` booleans, `.prop` properties, and component tag
- * attributes against the component's `props`.
- *
- * The caller passes the TypeScript compiler API module that created the
- * program, so this module never loads a compiler of its own.
- */
 import type * as TS from 'typescript-api';
 import { decodeEntities } from './component-tags';
 import {
@@ -35,50 +19,38 @@ export interface TemplateDiagnostic {
   readonly code: string;
   readonly severity: TemplateDiagnosticSeverity;
   readonly message: string;
-  /** The file name as the program knows it. */
   readonly file: string;
-  /** Offset of the first character in the file. */
   readonly start: number;
   readonly length: number;
-  /** 1-based. */
+  /** Starts at 1. */
   readonly line: number;
-  /** 1-based. */
+  /** Starts at 1. */
   readonly column: number;
 }
 
-/** One `html` or `svg` tagged template in a source file. */
 export interface TemplateSource {
   readonly node: TS.TaggedTemplateExpression;
   readonly kind: 'html' | 'svg';
-  /** The cooked strings, as the tag function receives them. */
   readonly strings: readonly string[];
   readonly expressions: readonly TS.Expression[];
   readonly parsed: ParsedTemplate;
-  /** The file that declares the tag function, when a type checker resolved it. */
   readonly declarationFile?: TS.SourceFile;
-  /** The file offset of a location in the template's strings. */
   position(location: TemplateLocation): number;
-  /** The location of a file offset in the template's strings; undefined inside a binding or outside the template. */
+  /** Undefined inside a binding or outside the template. */
   locationAt(position: number): TemplateLocation | undefined;
 }
 
 export interface TemplateCheckOptions {
-  /** Set to false for structural rules only. */
   readonly types?: boolean;
-  /** Report hints, such as component() calls that could be component tags. Default true. */
+  /** Default: true. */
   readonly hints?: boolean;
-  /** Decides whether a declaration file belongs to the renderer. */
   readonly isRendererFile?: (fileName: string) => boolean;
 }
 
 const RENDERER_FILE = /[\\/](?:@cossackframework[\\/]renderer|packages[\\/]renderer)[\\/]/;
 
-/** A template literal with tag-like markup, such as `<b>` or `</p>`. */
 const MARKUP = /<[A-Za-z/!]/;
 
-// --- Finding templates ---
-
-/** Map offsets in a literal's cooked text to offsets in its source text, and back. */
 const cookedOffsets = (source: string): { toSource(offset: number): number; toCooked(offset: number): number } => {
   if (!source.includes('\\') && !source.includes('\r')) return { toSource: (offset) => offset, toCooked: (offset) => offset };
   const map: number[] = [];
@@ -131,7 +103,6 @@ const symbolOf = (ts: TypeScript, checker: TS.TypeChecker, node: TS.Node): TS.Sy
   return symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
 };
 
-/** The renderer function a callee or tag resolves to, by name, with its declaring file. */
 const rendererFunction = (ts: TypeScript, node: TS.Expression, checker: TS.TypeChecker | undefined, options: TemplateCheckOptions) => {
   const target = ts.isPropertyAccessExpression(node) ? node.name : ts.isIdentifier(node) ? node : undefined;
   if (!target) return undefined;
@@ -146,7 +117,6 @@ const rendererFunction = (ts: TypeScript, node: TS.Expression, checker: TS.TypeC
 const templateParts = (ts: TypeScript, literal: TS.TemplateLiteral): TS.TemplateLiteralLikeNode[] =>
   ts.isNoSubstitutionTemplateLiteral(literal) ? [literal] : [literal.head, ...literal.templateSpans.map((span) => span.literal)];
 
-/** Every `html` and `svg` tagged template in a file, outermost first. */
 export const findTemplates = (ts: TypeScript, sourceFile: TS.SourceFile, checker?: TS.TypeChecker, options: TemplateCheckOptions = {}): TemplateSource[] => {
   const found: TemplateSource[] = [];
   const visit = (node: TS.Node) => {
@@ -186,8 +156,6 @@ const templateSource = (ts: TypeScript, sourceFile: TS.SourceFile, node: TS.Tagg
   };
 };
 
-// --- Checking ---
-
 interface TemplateTypes {
   html: TS.Type; svg: TS.Type; global: TS.Type; svgGlobal: TS.Type; htmlElements: TS.Type; svgElements: TS.Type;
   omitted: TS.Type; ifDefined: TS.Type; live: TS.Type; bind: TS.Type; preventDefault: TS.Type;
@@ -199,7 +167,6 @@ const TYPE_MEMBERS = ['html', 'svg', 'global', 'svgGlobal', 'htmlElements', 'svg
 
 const typeCache = new WeakMap<TS.TypeChecker, Map<TS.SourceFile, TemplateTypes | null>>();
 
-/** Read `TemplateTypeMap` from the module that declares the template tag. */
 const templateTypes = (ts: TypeScript, checker: TS.TypeChecker, file: TS.SourceFile): TemplateTypes | null => {
   let byFile = typeCache.get(checker);
   if (!byFile) typeCache.set(checker, byFile = new Map());
@@ -220,7 +187,6 @@ const templateTypes = (ts: TypeScript, checker: TS.TypeChecker, file: TS.SourceF
   return result;
 };
 
-/** Check the templates of one source file. `ts` is the module that created `program`. */
 export const checkTemplates = (ts: TypeScript, program: TS.Program, sourceFile: TS.SourceFile, options: TemplateCheckOptions = {}): TemplateDiagnostic[] => {
   const checker = options.types === false ? undefined : program.getTypeChecker();
   const diagnostics: TemplateDiagnostic[] = [];
@@ -251,7 +217,6 @@ const unwrap = (ts: TypeScript, expression: TS.Expression): TS.Expression => {
   return expression;
 };
 
-/** Expressions a rendered value is built from: branches, list items and callback results. */
 const renderedExpressions = (ts: TypeScript, expression: TS.Expression, out: TS.Expression[] = []): TS.Expression[] => {
   const node = unwrap(ts, expression);
   out.push(node);
@@ -299,7 +264,6 @@ const callbackResults = (ts: TypeScript, callback: TS.Expression, out: TS.Expres
   visit(node.body);
 };
 
-/** Report template literals that render markup as text. */
 const untaggedMarkup = (ts: TypeScript, expression: TS.Expression, reportNode: ReportNode) => {
   for (const node of renderedExpressions(ts, expression)) {
     if (!ts.isNoSubstitutionTemplateLiteral(node) && !ts.isTemplateExpression(node)) continue;
@@ -312,7 +276,6 @@ const untaggedMarkup = (ts: TypeScript, expression: TS.Expression, reportNode: R
 
 const expressionKey = (expression: TS.Expression) => expression.getText().replace(/\s+/g, '');
 
-/** Rules on binding expressions that need no types. */
 const checkExpressions = (ts: TypeScript, template: TemplateSource, reportNode: ReportNode) => {
   template.parsed.bindings.forEach((role, index) => {
     const expression = template.expressions[index];
@@ -328,7 +291,6 @@ const checkExpressions = (ts: TypeScript, template: TemplateSource, reportNode: 
   });
 };
 
-/** component() calls: markup children without a tag, and literal classes that could be tags. */
 const checkComponentCalls = (ts: TypeScript, sourceFile: TS.SourceFile, checker: TS.TypeChecker | undefined, options: TemplateCheckOptions, reportNode: ReportNode) => {
   const visit = (node: TS.Node) => {
     if (ts.isCallExpression(node) && node.arguments.length > 0) {
@@ -372,8 +334,6 @@ class TypeRules {
     }
   }
 
-  // --- Type helpers ---
-
   private propertyType(type: TS.Type, name: string): TS.Type | undefined {
     const property = this.checker.getPropertyOfType(type, name);
     if (property) return this.checker.getTypeOfSymbol(property);
@@ -399,7 +359,6 @@ class TypeRules {
     return this.checker.isTypeAssignableTo(source, target);
   }
 
-  /** Every part of `source` is accepted by `target`, a wrapper, or number-to-text coercion. */
   private acceptsValue(target: TS.Type, source: TS.Type, wrappers: readonly TS.Type[], coerceNumbers = false) {
     if (this.isAny(source)) return true;
     const text = coerceNumbers && this.accepts(target, this.checker.getStringType());
@@ -409,11 +368,9 @@ class TypeRules {
   }
 
   private show(type: TS.Type) {
-    // Without an enclosing node, names print without import("...") qualifiers.
     return this.checker.typeToString(type, undefined, this.ts.TypeFormatFlags.NoTruncation);
   }
 
-  /** The values a target takes, without the ones every binding takes (null, nothing, ifDefined()...). */
   private showAccepted(target: TS.Type) {
     const { omitted, ifDefined, preventDefault, live, bind } = this.types;
     const parts = this.parts(target).filter((part) => ![omitted, ifDefined, preventDefault, live, bind].some((wrapper) => this.accepts(wrapper, part)));
@@ -435,8 +392,6 @@ class TypeRules {
     const range = part === 'name' ? attribute.nameRange : attribute.range;
     return [this.template.position(range.start), this.template.position(range.end)];
   }
-
-  // --- Elements ---
 
   private element(element: TemplateElement) {
     if (element.namespace === 'mathml') return;
@@ -460,7 +415,6 @@ class TypeRules {
     if (name === '...') return;
     const expression = this.wholeExpression(attribute);
     const prefix = name[0];
-    // Malformed binding forms are structural problems, reported already.
     if ((prefix === '.' || prefix === '?' || prefix === '@') && !expression) return;
     const tag = `<${element.tag}>`;
     const html = element.namespace === 'html';
@@ -516,7 +470,6 @@ class TypeRules {
       this.report('COSSACK_TEMPLATE_EVENT_ATTRIBUTE', 'error', `"${name}" is an inline event attribute. Bind a listener instead: @${name.slice(2).toLowerCase()}=\${handler}.`, ...this.range(attribute));
       return;
     }
-    // Names with an unknown binding prefix are structural problems.
     if (!/^[A-Za-z_]/.test(name)) return;
     const lookup = html ? name.toLowerCase() : name;
     const target = this.propertyType(attributes, lookup);
@@ -530,14 +483,12 @@ class TypeRules {
     }
   }
 
-  /** Report a bound value that `target` does not accept. */
   private value(expression: TS.Expression, target: TS.Type, wrappers: readonly TS.Type[], code: string, subject: string, advice = '', coerceNumbers = false) {
     const type = this.checker.getTypeAtLocation(expression);
     if (this.acceptsValue(target, type, wrappers, coerceNumbers)) return;
     this.reportNode(code, 'error', `${subject} takes ${this.showAccepted(target)}, not ${this.show(type)}.${advice}`, expression);
   }
 
-  /** A static attribute value is text: check it against the attribute's values. */
   private staticValue(attribute: TemplateAttribute, target: TS.Type, subject: string) {
     const { checker } = this;
     if (!attribute.hasValue) {
@@ -554,8 +505,6 @@ class TypeRules {
       ? ' A boolean attribute is on whenever it is present; leave it out, or bind ?name=${false}.' : '';
     this.report('COSSACK_TEMPLATE_ATTRIBUTE_TYPE', 'error', `${subject} takes ${this.showAccepted(target)}, not "${text}".${advice}`, ...this.range(attribute, 'all'));
   }
-
-  // --- Component tags ---
 
   private component(node: TemplateComponent) {
     const expression = this.template.expressions[node.binding];
@@ -621,29 +570,20 @@ class TypeRules {
   }
 }
 
-// --- Completions ---
-
 export type TemplateCompletionKind = 'element' | 'end-tag' | 'attribute' | 'event' | 'property' | 'boolean' | 'prop' | 'value';
 
 export interface TemplateCompletion {
   readonly name: string;
   readonly kind: TemplateCompletionKind;
-  /** The value type, for attributes, properties and props. */
   readonly type?: string;
 }
 
 export interface TemplateCompletions {
   readonly entries: readonly TemplateCompletion[];
-  /** The text the chosen entry replaces: what was typed of the name or value. */
   readonly replace: { readonly start: number; readonly length: number };
 }
 
-/**
- * Completions at a file position inside an `html` or `svg` template: tag
- * names, end tags, attributes, `@events`, `.properties`, `?booleans`,
- * component props and enumerated values. Undefined outside a template or
- * inside a binding, where TypeScript's own completions apply.
- */
+/** Undefined outside a template or inside a binding. */
 export const completeTemplate = (ts: TypeScript, program: TS.Program, sourceFile: TS.SourceFile, position: number,
   options: TemplateCheckOptions = {}): TemplateCompletions | undefined => {
   const checker = program.getTypeChecker();
@@ -672,7 +612,6 @@ export const completeTemplate = (ts: TypeScript, program: TS.Program, sourceFile
   }
   if (context.kind !== 'attribute-name' && context.kind !== 'attribute-value') return undefined;
 
-  // The type that lists what this tag accepts: a component's props or an element's attributes.
   let accepted: TS.Type | undefined;
   let elementType: TS.Type | undefined;
   let component = false;
@@ -692,7 +631,6 @@ export const completeTemplate = (ts: TypeScript, program: TS.Program, sourceFile
   if (!accepted) return undefined;
 
   if (context.kind === 'attribute-value') {
-    // HTML attribute names are case-insensitive; SVG names and props are not.
     const html = !tag.component && tag.namespace === 'html';
     const target = typeOf(accepted, html ? context.name.toLowerCase() : context.name);
     if (!target) return undefined;

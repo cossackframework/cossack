@@ -1,12 +1,8 @@
-// tests/context.test.ts
 import 'reflect-metadata';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 
-// jsdom defines `window`, so `environment.isServer` is false by default and the
-// flash module no-ops. getFormData is server-only, so force isServer true for
-// the whole file (mirrors flash.test.ts's mock approach).
 vi.mock('../src/shared/environment', () => ({
   get isServer() {
     return (globalThis as any).__MOCK_IS_SERVER ?? true;
@@ -20,11 +16,6 @@ import {
   type FlashStore,
 } from '../src/shared/flash';
 
-/**
- * Build a minimal Hono-like context whose `req.formData()` returns a real
- * FormData built from [key, value] pairs. This exercises the full
- * `getFormData` -> `parseFormData` -> (optional) `validateObject` pipeline.
- */
 function mockContext(pairs: [string, string][]): Context {
   const fd = new FormData();
   for (const [k, v] of pairs) fd.append(k, v);
@@ -57,7 +48,6 @@ describe('createCossackContext — getFormData', () => {
     const big = mockContext([['note', 'x'.repeat(2048)]]);
     const ctx = createCossackContext(big, true) as unknown as CossackContext;
     await expect(ctx.getFormData({ maxBytes: 1024 })).rejects.toMatchObject({ status: 413 });
-    // No Content-Length: the stream is cut off past the limit.
     let sent = 0;
     const stream = new ReadableStream<Uint8Array>({
       pull(controller) {
@@ -68,7 +58,6 @@ describe('createCossackContext — getFormData', () => {
     const raw = { body: stream, headers: new Headers({ 'content-type': 'application/x-www-form-urlencoded' }) };
     const streamed = createCossackContext({ req: { raw } } as unknown as Context, true) as unknown as CossackContext;
     await expect(streamed.getFormData({ maxBytes: 4096 })).rejects.toMatchObject({ status: 413 });
-    // Under the limit it parses as before.
     const small = createCossackContext(mockContext([['a[b]', '1']]), true) as unknown as CossackContext;
     expect(await small.getFormData({ maxBytes: 4096 })).toEqual({ a: { b: '1' } });
   });
@@ -101,7 +90,6 @@ describe('createCossackContext — getFormData', () => {
     const chunks = [body.subarray(0, 3), body.subarray(3)];
     let index = 0;
     const stream = new ReadableStream<Uint8Array>({ pull(controller) { if (index < chunks.length) controller.enqueue(chunks[index++]!); else controller.close(); } });
-    // Declares fewer bytes than it sends: the rest is still read, within the limit.
     const raw = { body: stream, headers: new Headers({ 'content-type': 'application/x-www-form-urlencoded', 'content-length': '3' }) };
     const ctx = createCossackContext({ req: { raw } } as unknown as Context, true) as unknown as CossackContext;
     expect(await ctx.getFormData({ maxBytes: 4096 })).toEqual({ a: '1', b: '2' });
@@ -110,7 +98,6 @@ describe('createCossackContext — getFormData', () => {
   it('grows its buffer as bytes arrive, never from the declared length alone', async () => {
     const allocations: number[] = [];
     const Real = Uint8Array;
-    // A declared 8 MiB body that sends one small chunk allocates only the first, small buffer.
     class Tracking extends Real {
       constructor(...args: unknown[]) {
         super(...(args as [number]));
@@ -127,7 +114,6 @@ describe('createCossackContext — getFormData', () => {
       expect(await ctx.getFormData()).toEqual({ a: '1' });
     } finally { globalThis.Uint8Array = Real; }
     expect(Math.max(0, ...allocations)).toBeLessThanOrEqual(64 * 1024);
-    // Many chunks past the first buffer still arrive whole.
     const pairs = Array.from({ length: 2000 }, (_, i) => `k${i}=${'v'.repeat(60)}`).join('&');
     const bytes = new TextEncoder().encode(pairs);
     let offset = 0;
@@ -195,7 +181,6 @@ describe('createCossackContext — getFormData', () => {
       true,
     );
     const data = await (ctx as unknown as CossackContext).getFormData<MyForm>();
-    // Runtime check; the <MyForm> is a type-level assertion.
     expect(data.name).toBe('Alice');
     expect(data.address.street).toBe('123 Main');
   });
@@ -223,19 +208,15 @@ describe('createCossackContext — getFormData', () => {
       name: 'Name is required',
       email: 'Bad email',
     });
-    // flatErrors mirrors the rule keys (dot-path keyed).
     expect(result.flatErrors).toEqual({
       name: 'Name is required',
       email: 'Bad email',
     });
-    // data is still returned (parsed shape), typed as MyForm.
     expect(result.data.name).toBe('');
     expect(result.data.email).toBe('not-an-email');
   });
 
   it('nests errors by dot-path so errors.address.city works', async () => {
-    // Regression for the ObjectValidationResult shape: getFormData({ rules })
-    // must return nested errors (option-chaining friendly) AND flatErrors.
     interface NestedForm {
       name: string;
       address: { city: string };
@@ -250,9 +231,7 @@ describe('createCossackContext — getFormData', () => {
       },
     });
     expect(result.valid).toBe(false);
-    // Nested shape: errors.address.city (NOT errors['address.city']).
     expect((result.errors as any).address.city).toBe('City is required');
-    // Flat shape: dot-path keyed.
     expect(result.flatErrors['address.city']).toBe('City is required');
   });
 
@@ -275,7 +254,7 @@ describe('createCossackContext — getFormData', () => {
   it('throws on the client (only available on the server)', () => {
     const ctx = createCossackContext(
       { req: { path: '/', param: () => null, query: () => null } } as unknown as Context,
-      false, // client side
+      false,
     );
     expect(() => (ctx as any).getFormData).toThrow(
       /only available on the server/,
@@ -292,7 +271,6 @@ describe('createCossackContext — getFormData', () => {
 });
 
 describe('createCossackContext — getFormData auto-flash', () => {
-  /** Active flash store for the current test. */
   let store: FlashStore;
 
   beforeEach(() => {
@@ -308,7 +286,6 @@ describe('createCossackContext — getFormData auto-flash', () => {
     interface MyForm { name: string }
     const ctx = createCossackContext(mockContext([['name', 'Alice']]), true);
     await (ctx as unknown as CossackContext).getFormData<MyForm>();
-    // flashInput writes under the reserved __input namespace.
     expect(store.outgoing.__input).toBeUndefined();
   });
 
@@ -329,7 +306,6 @@ describe('createCossackContext — getFormData auto-flash', () => {
       rules: { name: { required: true } },
     });
     expect(store.outgoing.__input).toBeUndefined();
-    // But no errors key — flashing {} would render truthy-empty error banners.
     expect(store.outgoing.errors).toBeUndefined();
   });
 
@@ -399,10 +375,9 @@ describe('createCossackContext — getFormData auto-flash', () => {
   });
 
   it('no-ops flashing when no flash store is wired (backward compatible)', async () => {
-    __resetFlashForTests(); // remove the store getter
+    __resetFlashForTests();
     interface MyForm { name: string }
     const ctx = createCossackContext(mockContext([['name', '']]), true);
-    // Should not throw, and should still return the validated result.
     const result = await (ctx as unknown as CossackContext).getFormData<MyForm>({
       rules: { name: { required: true, message: 'Name is required' } },
     });

@@ -1,14 +1,3 @@
-// src/server.ts
-//
-// Server-side test entry (RT-29): run test code inside the same request
-// facilities production uses — per-request AsyncLocalStorage scopes for the
-// Hono request context and DI services — plus deterministic async
-// control for testing slow responses, cancellation, and cleanup ordering.
-//
-// Core-only dependency: these helpers exercise the production scoping that
-// core owns (request-context getter and service scopes)
-// without requiring the framework's router.
-
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Context } from 'hono';
 import { TRANSPORT_ROUTES } from '@cossackframework/core/transport-routes';
@@ -24,19 +13,9 @@ let activeScopes = 0;
 let previousGetter: (() => Context | undefined) | null = null;
 
 export interface RequestScopeOptions extends ServiceScopeRequestContext {
-    // NOTE: config() / env() / binding() scoping is owned by the framework's
-    // config ALS (packages/framework/src/config.ts); these helpers stay
-    // core-only and scope what core owns — the Hono request context and DI
-    // service scopes.
 }
 
-/**
- * Run `fn` inside production-like request scoping for what core owns:
- * `getRequestContext()` resolves the supplied Hono `Context`, and the created
- * root service scope carries `user`/`env`/`context` for scoped services. The
- * scope is disposed (awaited) after `fn` settles, so `onDispose` hooks run
- * deterministically per test.
- */
+/** Runs `fn` with a request context and a service scope. config() and env() do not work here. */
 export async function withRequestScope<T>(
     options: RequestScopeOptions,
     fn: (scope: { serviceScope: ServiceScope }) => Promise<T> | T,
@@ -63,19 +42,6 @@ export async function withRequestScope<T>(
     }
 }
 
-/**
- * A deferred promise with an external controller: resolve/reject from the
- * test, observe settlement, and share an abort signal. Use it to simulate
- * slow server responses, cancellation mid-flight, and out-of-order results
- * without real timers.
- *
- * ```ts
- * const slow = controlledAsync<string>();
- * const call = component.load(slow.promise);
- * slow.resolve('ready');
- * expect(await call).toBe('ready');
- * ```
- */
 export interface ControlledAsync<T> {
     readonly promise: Promise<T>;
     readonly signal: AbortSignal;
@@ -111,11 +77,9 @@ export function controlledAsync<T>(options: { timeoutMs?: number } = {}): Contro
                 rejectFn(new Error(`controlledAsync timed out after ${options.timeoutMs}ms`));
             }
         }, options.timeoutMs);
-        // Node timers expose unref so the handle never keeps a test runner
-        // alive; browsers return a number with no such method.
         (timer as { unref?: () => void }).unref?.();
     }
-    void promise.catch(() => { /* observed by the caller; never unhandled */ });
+    void promise.catch(() => { });
     return {
         promise,
         signal: controller.signal,
@@ -133,7 +97,6 @@ export function controlledAsync<T>(options: { timeoutMs?: number } = {}): Contro
 }
 
 export interface ServerAppOptions<Env> {
-    /** Inject the real framework app.fetch or generated Worker.fetch. */
     fetch: (request: Request, env: Env) => Response | Promise<Response>;
     env: Env;
     baseUrl?: string;
@@ -146,25 +109,20 @@ export interface ComponentRpcRequest {
     state?: Record<string, unknown>;
     scopeKey?: string;
     target?: string;
-    /** Route params of the page the call runs under. Defaults to none. */
     pageParams?: Record<string, string>;
-    /** For a layout component: route id of the page the call runs under. */
     pageRouteId?: string;
 }
 
 export interface ServiceRpcRequest {
     ownerRouteId: string;
     slot: string;
-    /** Route id of the page the call runs under. The owning layout must enclose it. */
     componentRouteId: string;
-    /** Route params of that page. Defaults to none. */
     pageParams?: Record<string, string>;
     action: string;
     payload?: unknown[];
     state?: Record<string, unknown>;
 }
 
-/** Real request dispatch: no alternate router, policy, DI, or cleanup implementation. */
 export function createServerApp<Env>(options: ServerAppOptions<Env>) {
     const base = new URL(options.baseUrl ?? 'http://localhost');
     if (!['http:', 'https:'].includes(base.protocol)) throw new TypeError('Server app baseUrl must use HTTP or HTTPS.');
@@ -186,7 +144,6 @@ export function createServerApp<Env>(options: ServerAppOptions<Env>) {
     };
 }
 
-/** Credentials only: the production application's authentication and policies still decide access. */
 export function authFixture(options: { headers?: HeadersInit; cookies?: Record<string, string> } = {}): { headers: Headers } {
     const headers = new Headers(options.headers);
     const cookies = Object.entries(options.cookies ?? {}).map(([name, value]) => {
@@ -197,7 +154,6 @@ export function authFixture(options: { headers?: HeadersInit; cookies?: Record<s
     return { headers };
 }
 
-/** Parse the production JSON hydration assignment. Never evaluate application JavaScript. */
 export function readHydrationState<T = Record<string, unknown>>(html: string): T | undefined {
     const matches = [...html.matchAll(/<script\b[^>]*>\s*window\.__INITIAL_STATE__\s*=\s*([\s\S]*?)<\/script\s*>/gi)];
     if (!matches.length) return undefined;

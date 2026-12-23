@@ -23,7 +23,6 @@ async function verifyClientSecrets(root, secrets) {
   }
 }
 
-// Preparation only. There is intentionally no deployment/provisioning command.
 export async function prepareHostedRelease({ installedRoot, outputDir, build = false }) {
   if (!installedRoot || !path.isAbsolute(installedRoot)) throw new Error('An absolute installed artifact root is required');
   const directory = outputDir ?? path.join(os.tmpdir(), `cossack-hosted-review-${randomUUID()}`);

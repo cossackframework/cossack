@@ -6,7 +6,6 @@ import type { Context } from 'hono';
 import { closeUnauthorizedSocket, InMemoryWebSocketRuntime, setClientAddress, type Cossack } from '@cossackframework/core';
 import { isTransportPath } from '@cossackframework/core/transport-routes';
 
-/** Structural router contract: the Node library does not import the framework. */
 export interface NodeWebSocketUpgrade {
   target: string;
   componentId: string;
@@ -16,18 +15,14 @@ export interface NodeWebSocketUpgrade {
   rejectAuthorization?: boolean;
   createComponent(): Promise<Cossack>;
 }
-/** Host event contract for HTTP/1.1 WebSocket upgrade handling. */
 export interface NodeUpgradeServer {
   on(event: 'upgrade', listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown;
   once(event: 'close', listener: () => void): unknown;
   off(event: 'upgrade', listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown;
   off(event: 'close', listener: () => void): unknown;
-  /** Used to decide whether unmatched upgrades belong to another listener. */
   listenerCount?(event: 'upgrade'): number;
 }
-/** Default largest accepted WebSocket message (1 MiB). Larger frames close the socket with 1009. */
 export const DEFAULT_WEBSOCKET_MAX_PAYLOAD = 1024 * 1024;
-/** @internal Validates the ws `maxPayload`; the ws default (100 MiB) is never used. */
 export function websocketMaxPayload(value: number | undefined): number {
   const maxPayload = value ?? DEFAULT_WEBSOCKET_MAX_PAYLOAD;
   if (!Number.isSafeInteger(maxPayload) || maxPayload < 1) throw new TypeError('WebSocket maxPayload must be a positive integer byte count');
@@ -36,18 +31,9 @@ export function websocketMaxPayload(value: number | undefined): number {
 export interface NodeAdapterOptions {
   maxInstances?: number;
   idleTimeoutMs?: number;
-  /**
-   * Largest accepted WebSocket message in bytes. Defaults to 1 MiB. Larger
-   * messages close the connection with code 1009 before they are parsed.
-   */
+  /** Bytes. Default: 1 MiB. A larger message closes the connection with code 1009. */
   maxPayload?: number;
-  /**
-   * What to do with an upgrade request whose path is outside `/ws/`.
-   * `true` answers `404` and closes the socket. `false` leaves it to other
-   * listeners, which must then end it. By default the adapter rejects it only
-   * when no other `upgrade` listener is attached to the server at that time,
-   * so Vite HMR and host-owned WebSocket servers keep working.
-   */
+  /** Answer 404 outside `/ws/`. Default: only when no other `upgrade` listener exists. */
   destroyUnmatchedUpgrades?: boolean;
 }
 interface Entry {
@@ -58,7 +44,6 @@ interface Entry {
   dispose(): Promise<void>;
 }
 
-/** Run the entire application's middleware before accepting a Node upgrade. */
 export function createNodeAdapter(options: NodeAdapterOptions = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: websocketMaxPayload(options.maxPayload) });
   const handshakeHeaders = new WeakMap<IncomingMessage, Headers>();
@@ -129,7 +114,6 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
             for (const client of entry.clients) {
               entry.runtime.removeClient(client);
               client.close(1001, 'Runtime shutting down');
-              // Do not let an unresponsive peer hold process shutdown open.
               client.terminate();
             }
             entry.clients.clear();
@@ -150,8 +134,7 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
       closeUnauthorizedSocket(ws);
       return;
     }
-    // The browser sends as soon as the handshake ends. Hold its frames until the component
-    // exists and the listeners below are attached.
+    // The browser can send before the component exists, so hold its frames.
     ws.pause();
     try {
       const entry = await acquire(upgrade);
@@ -183,7 +166,7 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
       logRuntimeFailure({ runtime: 'node' }, 'initialization');
       ws.close(1013, 'Runtime unavailable');
     } finally {
-      // A refused socket still has to read the peer's close frame.
+      // A refused socket must still read the close frame of the peer.
       ws.resume();
     }
   };
@@ -218,7 +201,7 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
       if (stopped) throw new Error('Node runtime is disposed');
       const onUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
         if (!isTransportPath(request.url?.split('?', 1)[0] ?? '', 'websocket')) {
-          // Node only closes upgrades that have no listener; ours counts as one.
+          // Node closes an upgrade by itself only when there is no listener.
           const reject = options.destroyUnmatchedUpgrades
             ?? (typeof server.listenerCount === 'function' && server.listenerCount('upgrade') <= 1);
           if (reject && !socket.destroyed) {
@@ -243,7 +226,6 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
           finally { requests.delete(webRequest); }
           if (stopped || socket.destroyed) return;
           if (!state.upgrade || response.status !== 204 || response.headers.get('x-cossack-upgrade') !== state.token) {
-            // Only the framework's successful guarded route can approve this request.
             const status = response.status >= 400 && response.status <= 599 ? response.status : 403;
             await response.body?.cancel();
             socket.end(`HTTP/1.1 ${status} Rejected\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);

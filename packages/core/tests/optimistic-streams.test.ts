@@ -27,8 +27,6 @@ function fixture(kind: 'http' | 'sse' | 'service', timeout?: number) {
     let init!: RequestInit;
     const fetchMock = vi.fn((_url: string, options: RequestInit) => {
         init = options;
-        // This producer deliberately ignores abort. Cancellation must release
-        // framework ownership without waiting for application/network I/O.
         return new Promise<Response>(settle => { resolve = settle; });
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -122,7 +120,6 @@ describe.each(['http', 'sse', 'service'] as const)('%s optimistic stream ownersh
         await expect(call).rejects.toMatchObject({ code: 'COSSACK_RPC_CANCELLED', requestId: f.id });
         expect(f.target.count).toBe(0); expect(f.target.previewCount).toBe(0);
         expect(f.first.loading).toEqual({}); expect(f.late.loading).toEqual({});
-        // A late completion cannot hydrate or release a different invocation.
         f.line(f.frame('done', 999)); f.reply();
         await vi.waitFor(() => expect(f.canceled).toHaveBeenCalledOnce());
         expect(f.target.count).toBe(0); expect(f.first.loading).toEqual({});

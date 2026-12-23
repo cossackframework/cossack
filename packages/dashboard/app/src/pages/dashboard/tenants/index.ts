@@ -10,10 +10,6 @@ import {
 import { guard } from '#app/services/rbac';
 import type { MiddlewareHandler } from 'hono';
 
-/**
- * An administrator of the main host who is not a network administrator has the role and not
- * this screen: to the dashboard, like an account without the role.
- */
 const networkAdminOnly: MiddlewareHandler = async (c, next) => {
     const user = c.get('user' as never) as { networkAdmin?: boolean } | undefined;
     return tenantsAvailable && user?.networkAdmin !== true ? c.redirect('/dashboard') : next();
@@ -22,11 +18,6 @@ const networkAdminOnly: MiddlewareHandler = async (c, next) => {
 const text = (max: number) => input.string({ maxLength: max });
 const FIELD = 'h-9 rounded-md border border-input bg-background px-3 text-sm';
 
-/**
- * Tenants: organizations with their own database, members and roles (src/dashboard.config.ts:
- * `tenants`). Network administrators make and archive them here, give them domains
- * and choose their members. A tenant's own Users and Roles screens are on its host.
- */
 @Page({ transport: 'http', middlewares: [guard.requireRole('admin'), networkAdminOnly] })
 export default class TenantsPage extends Cossack {
     @State() tenants: (TenantSummary & { address: string | null })[] = [];
@@ -40,9 +31,7 @@ export default class TenantsPage extends Cossack {
     @State() email = '';
     @State() admins: NetworkAdminSummary[] = [];
     @State() adminEmail = '';
-    /** Whether tenants' hosts answer. */
     @State() running = true;
-    /** Whether signed-in accounts make tenants of their own (Your tenants). */
     @State() registration = false;
 
     head(): HeadValue {
@@ -50,7 +39,6 @@ export default class TenantsPage extends Cossack {
     }
 
     async init() {
-        // The guard answers 404 where tenants are off or the host is a tenant's.
         if (tenantsAvailable && onMainHost()) await this.load();
     }
 

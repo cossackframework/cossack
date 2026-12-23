@@ -1,7 +1,5 @@
-/** Settings declarations, authorized portable documents, and atomic storage. */
 import { ClientError, LOCAL_REQUEST_BYTES, UncertainWriteError, encodeValue, isClientFull, type RomeDB, type Statement } from '@cossackframework/romedb';
 
-/** Room a request needs besides its statement: its identity and work limits. */
 const REQUEST_ROOM = 4096;
 import { CmsError } from '../errors';
 import { sharedRead } from './shared-read';
@@ -20,10 +18,6 @@ const EXCLUDED = new Set(['appearance', 'languages', 'permalinks']);
 const encoder = new TextEncoder();
 type Context = { principal: Principal };
 
-/**
- * Rules beyond a setting's declaration, run on every write (the dashboard, the settings API,
- * the CLI and MCP alike): the screens that edit these values check them too, for their messages.
- */
 const VALUE_CHECKS: Readonly<Record<string, (value: unknown) => string | undefined>> = {
     'appearance.customCss': value => typeof value === 'string' ? customCssProblem(value) : undefined,
     'appearance.presets': value => {
@@ -42,12 +36,10 @@ type Stored = { values: SiteSettings; errors: Record<string, string> };
 
 export class CmsSettings {
     readonly #db: RomeDB;
-    /** The most a settings save may encode to: the database's request size, less room for the request around it. Learned on the first read or write. */
     #saveBytes = LOCAL_REQUEST_BYTES - REQUEST_ROOM;
     readonly #groups = new Map<string, SettingsGroup>();
     readonly #now: () => number;
     readonly #ttl: number;
-    /** Called after a committed change, for the host to purge the site's pages. */
     readonly #changed: (() => void | Promise<void>) | undefined;
     #cache: { at: number; values: Promise<Stored> } | undefined;
 
@@ -79,7 +71,7 @@ export class CmsSettings {
         return group;
     }
 
-    /** Internal server reads, with defaults. Never expose this method directly through browser RPC. */
+    /** Does not check permissions. */
     all(): Promise<SiteSettings> {
         return sharedRead(() => this.#all());
     }
@@ -98,13 +90,11 @@ export class CmsSettings {
         return (await this.all())[key];
     }
 
-    /** Only opted-in scalar groups the principal can edit. Declarations are detached before exposure. */
     catalog({ principal }: Context): readonly SettingsGroup[] {
         return this.groups.filter(group => this.#portable(group) && hasPermission(principal, group.permission ?? PERMISSIONS.manageSettings))
             .map(group => structuredClone(group));
     }
 
-    /** Fresh authorized values. Invalid stored overrides are reported rather than silently exported as defaults. */
     async snapshot(context: Context): Promise<SettingsDocument> {
         return this.#document(await this.#read(), this.catalog(context));
     }
@@ -113,7 +103,6 @@ export class CmsSettings {
         return stringifySettingsDocument(await this.snapshot(context));
     }
 
-    /** Validate the complete patch and its encoded write size before any mutation. */
     validateDocument(input: unknown, context: Context): SettingsDocument {
         const document = checkSettingsDocument(input);
         const errors: Record<string, string> = {};
@@ -143,18 +132,16 @@ export class CmsSettings {
         const entries: (readonly [string, unknown])[] = [];
         for (const [id, fields] of Object.entries(document)) for (const [name, value] of Object.entries(fields)) {
             const key = `${id}.${name}`;
-            // Equal values are still explicit overrides: an imported default must remain pinned.
+            // Keep a value that equals the default, because a later default can differ.
             entries.push([key, value]);
             values[key] = value;
             delete errors[key];
         }
-        // Do not commit and then report a validation failure from another invalid stored field.
         const result = this.#document({ values: values as SiteSettings, errors }, this.catalog(context));
         await this.#write(entries, context);
         return result;
     }
 
-    /** Validate and store part of one group. Dedicated groups retain their existing domain operations. */
     async update(groupId: string, input: { readonly [field: string]: unknown }, context: Context): Promise<SiteSettings> {
         const group = this.group(groupId);
         this.#authorize(group, context);
@@ -204,7 +191,6 @@ export class CmsSettings {
             document[group.id] = fields;
         }
         if (Object.keys(errors).length) throw new CmsError('CMS_VALIDATION', 'Some saved settings no longer match their declarations. Correct these values before exporting or applying the document.', { fields: errors });
-        // A snapshot can exceed the file limit: keep forms usable and let export fail explicitly.
         return document;
     }
 
@@ -217,13 +203,11 @@ export class CmsSettings {
                 ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
             params: { $rows: JSON.stringify(entries.map(([key, value]) => [key, JSON.stringify(value)])), $now: this.#now(), $by: principalId(context.principal) },
         };
-        // The service protocol also encodes bound strings. Leave room for its request identity and work limits.
         const bytes = encoder.encode(JSON.stringify({ sql: statement.rql, params: Object.fromEntries(Object.entries(statement.params!).map(([name, value]) => [name, encodeValue(value)])) })).byteLength;
         if (bytes > this.#saveBytes) throw new CmsError('CMS_LIMIT', `This settings save exceeds the ${Math.floor(this.#saveBytes / 1024)} KiB the database takes in one write. Apply fewer changes.`);
         return statement;
     }
 
-    /** The database's request size; a database stand-in without one counts as a local service. */
     async #requestBytes(): Promise<number> {
         return typeof this.#db.maxRequestBytes === 'function' ? this.#db.maxRequestBytes() : LOCAL_REQUEST_BYTES;
     }
@@ -246,7 +230,7 @@ export class CmsSettings {
 
     async #read(): Promise<Stored> {
         this.#saveBytes = await this.#requestBytes() - REQUEST_ROOM;
-        // Retry if another writer commits between pages, so one export cannot mix snapshots.
+        // Read again when another write commits between pages, so the result is one snapshot.
         for (let attempt = 0; attempt < 3; attempt++) {
             const values: Record<string, unknown> = {};
             const errors: Record<string, string> = {};
@@ -260,7 +244,6 @@ export class CmsSettings {
                 try { result = await this.#db.read([{ rql: 'SELECT key, value FROM cms_settings WHERE key > $after ORDER BY key LIMIT $limit', params: { $after: after, $limit: pageSize } }]); }
                 catch (error) {
                     if (error instanceof ClientError && /cms_settings/i.test(error.message) && /no such table|not found|does not exist/i.test(error.message)) return { values: Object.freeze(values) as SiteSettings, errors };
-                    // A page too large to return comes in smaller pages. A client whose places are full says nothing about the page.
                     if (error instanceof ClientError && (error.code === 'RDB_LIMIT' || error.code === 'RDB_RESULT_TOO_LARGE') && !isClientFull(error) && pageSize > 1) { pageSize = Math.max(1, Math.floor(pageSize / 2)); continue; }
                     throw error;
                 }

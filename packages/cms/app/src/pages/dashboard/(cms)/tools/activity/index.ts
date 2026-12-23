@@ -8,10 +8,6 @@ import { pageHeader, shortDate } from '#app/cms/ui';
 
 const PER_PAGE = 50;
 
-/**
- * Tools → Activity: the audit trail of every write, newest first, with who did it and a link to
- * the record. Filter by resource or action; a year of rows is kept.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSettings)] })
 export default class ActivityPage extends Cossack {
     @State() items: AuditEntry[] = [];
@@ -21,7 +17,6 @@ export default class ActivityPage extends Cossack {
     @State() action = '';
     @State() resources: string[] = [];
     @State() actions: string[] = [];
-    /** Actor IDs to names, for the users among them. */
     @State() names: Record<string, string> = {};
 
     head(): HeadValue {
@@ -45,7 +40,6 @@ export default class ActivityPage extends Cossack {
         this.names = Object.fromEntries([...users].map(([id, user]) => [id, user.name || user.email]));
     }
 
-    /** Where the record is edited: a collection entry, a plugin's resource entry, or nothing for the rest. */
     private href(entry: AuditEntry): string | null {
         const [owner, name] = entry.resource.split('/');
         if (!owner || !name) return null;

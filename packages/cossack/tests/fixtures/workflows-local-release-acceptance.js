@@ -2,9 +2,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from 'vitest';
 
-// Independent tracked fixture derived from the existing approval acceptance shape.
-// Local evidence uses persisted effects; hosted acceptance owns literal Waiting.
-
 export async function writeLocalWorkflowsAcceptance(root) {
  const write=async(name,source)=>{const file=path.join(root,name);await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,source);};
  const configFile=path.join(root,'wrangler.jsonc');const config=JSON.parse(await fs.readFile(configFile,'utf8'));config.d1_databases=[{binding:'DB',database_name:'workflow-fixture',database_id:'11111111-1111-4111-8111-111111111111'}];await fs.writeFile(configFile,JSON.stringify(config));
@@ -82,10 +79,8 @@ export async function checkLocalWorkflowsAcceptance(makeRuntime) {
   expect(invoked.status).toBe(200);
   const identity = invoked.value;
   expect(identity).toMatchObject({name:'approval', version:1, scope:{tenantId:'trusted-fixture', actorId:'fixture-user'}});
-  // The retry's durable effects prove readiness. No synthetic provider status.
   await expect.poll(() => effects(identity), {timeout:30000}).toEqual(before);
   nativeStatuses.push((await inspect(identity)).status);
-  // Reusing a key is rejected without starting or touching the existing run.
   const repeated = await call('invoke', {key:'approval-one'});
   expect(repeated).toEqual({status:400, value:{code:'WORKFLOW_DUPLICATE'}});
   expect(await effects(identity)).toEqual(before);

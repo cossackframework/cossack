@@ -16,7 +16,6 @@ const STATUS_LABELS: Record<string, string> = { '': 'All', active: 'Active', arc
 
 interface SiteRow { id: string; name: string; host: string; status: SiteStatus; members: number; createdAt: number | null; home: string; dashboard: string; icon: string; exportRequested: boolean }
 
-/** Network → Sites: every site as a list table, the main site first, with its address, members and state. */
 @Page({ transport: 'http', middlewares: [requireNetworkAdmin()] })
 export default class NetworkSites extends Cossack {
     @State() rows: SiteRow[] = [];
@@ -25,12 +24,10 @@ export default class NetworkSites extends Cossack {
     @State() page = 1;
     @State() search = '';
     @State() status = '';
-    /** The status links above the list, with how many sites each has. */
     @State() counts: { key: string; count: number }[] = [];
     @State() canAdd = false;
     @State() message = '';
     @State() error = '';
-    /** The site waiting for the delete confirmation. */
     @State() pendingDelete: SiteRow | null = null;
 
     head(): HeadValue {
@@ -48,16 +45,14 @@ export default class NetworkSites extends Cossack {
         await this.load();
     }
 
-    /** The page of sites and the counts by status. The main site, which has no registry row, leads All and Active. */
     private async load() {
         const net = network(this.c);
         const search = this.search ? { search: this.search } : {};
         const [totals, memberships, mainName, networkIcon, requests] = await Promise.all([
             Promise.all(STATUSES.map(status => net.sites.list({ ...search, status, limit: 1 }).then(found => found.total))),
-            // Network accounts by site, for sites whose database is not open: being created or deleted.
+            // Counts for sites whose database is not open, because they are being created or deleted.
             siteMemberCounts(),
             net.main.settings.get('general.siteTitle').then(title => title || __('Main site'), () => __('Main site')),
-            // The main site's icon is the network's, for sites without one.
             siteIconUrl(this.c, net.main, { host: null }),
             net.exportRequests(),
         ]);
@@ -72,10 +67,8 @@ export default class NetworkSites extends Cossack {
         const main: SiteRow[] = leadsWithMain ? [{ id: MAIN_SITE, name: mainName, host: new URL(siteLinks(this.c, { host: null }).home, this.c.req.url).host, status: 'active', members: await net.main.users.count().catch(() => memberships.get(MAIN_SITE) ?? 0), createdAt: null, icon: networkIcon, exportRequested: false, ...siteLinks(this.c, { host: null }) }] : [];
         this.rows = [...main, ...await Promise.all(found.items.map(async site => {
             const host = site.domains.find(domain => domain.primary)?.host ?? '';
-            // Sites being created or deleted have no settings to read; open ones count site accounts too.
             const open = site.status === 'active' || site.status === 'archived' ? net.hostOf(networkSite(site)) : null;
             const own = open ? await siteIconUrl(this.c, open, { host }) : '';
-            // A site's users are in its own database.
             const members = open ? await net.inSite(networkSite(site), () => open.users.count()).catch(() => memberships.get(site.id) ?? 0) : memberships.get(site.id) ?? 0;
             return { id: site.id, name: site.name, host, status: site.status, members, createdAt: site.createdAt, icon: own || networkIcon,
                 exportRequested: requests.get(site.id)?.approvedAt === null, ...siteLinks(this.c, { host }) };
@@ -84,7 +77,6 @@ export default class NetworkSites extends Cossack {
         this.pages = Math.max(1, Math.ceil(found.total / PAGE_SIZE));
     }
 
-    /** Archive, restore or delete a site. A deleted site can be restored for 30 days. */
     @Server()
     async change(id: string, action: 'archive' | 'restore' | 'delete') {
         this.message = '';
@@ -116,7 +108,6 @@ export default class NetworkSites extends Cossack {
         if (row) await this.change(row.id, 'delete');
     }
 
-    /** The list's address with the current search and status. */
     private href(options: { status?: string; page?: number } = {}): string {
         const params = new URLSearchParams();
         const status = options.status ?? this.status;

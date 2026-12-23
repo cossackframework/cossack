@@ -2,7 +2,6 @@ import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
-/** Check if a path exists. */
 export async function exists(p) {
   try {
     await fs.access(p);
@@ -12,15 +11,10 @@ export async function exists(p) {
   }
 }
 
-/** Ensure a directory exists (recursive). */
 export async function ensureDir(dir) {
   await fs.mkdir(dir, { recursive: true });
 }
 
-/**
- * Write a file unless it exists, honoring ctx.force / ctx.dryRun.
- * Returns one of: 'wrote' | 'skipped' | 'overwrote' | 'dry-run'.
- */
 export async function writeFile(target, content, ctx = {}) {
   if (ctx.dryRun) {
     return 'dry-run';
@@ -34,7 +28,6 @@ export async function writeFile(target, content, ctx = {}) {
   return alreadyExists ? 'overwrote' : 'wrote';
 }
 
-/** Recursively remove a directory if it is empty of source files. */
 export async function removeIfEmptyDir(dir) {
   if (!(await exists(dir))) return false;
   let entries;
@@ -50,7 +43,6 @@ export async function removeIfEmptyDir(dir) {
   return false;
 }
 
-/** Read JSON if it exists, else null. */
 export async function readJsonIfExists(p) {
   if (!(await exists(p))) return null;
   try {
@@ -61,7 +53,6 @@ export async function readJsonIfExists(p) {
   }
 }
 
-/** sha256 hex digest of a file's contents, or null if missing. */
 export async function hashFile(p) {
   try {
     const buf = await fs.readFile(p);
@@ -71,7 +62,6 @@ export async function hashFile(p) {
   }
 }
 
-/** Resolve the project root by walking up from cwd looking for package.json. */
 export async function findProjectRoot(start = process.cwd()) {
   let dir = path.resolve(start);
   for (;;) {
@@ -82,7 +72,6 @@ export async function findProjectRoot(start = process.cwd()) {
   }
 }
 
-/** List all files under a directory (relative paths, forward slashes). */
 export async function listFiles(root) {
   const out = [];
   if (!(await exists(root))) return out;
@@ -90,8 +79,7 @@ export async function listFiles(root) {
     const entries = await fs.readdir(dir, { withFileTypes: true });
     for (const e of entries) {
       const rel = prefix ? `${prefix}/${e.name}` : e.name;
-      // Dirent types come from lstat, so symlinked directories (for example
-      // node_modules links) are neither directories nor files here.
+      // Dirent types come from lstat, so a symlinked directory is not a directory here.
       if (e.isDirectory()) {
         await walk(path.join(dir, e.name), rel);
       } else if (e.isFile()) {

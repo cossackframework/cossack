@@ -11,8 +11,6 @@ vi.mock('virtual:cossack-middlewares', () => ({ default: [async (c: Context, nex
     await next();
 }] }));
 
-// A Page component carrying the default scope (no scope() in pageOptions).
-// resolveSseScopeKey will fall back to `user:${user?.id || 'anonymous'}`.
 class SsePage {}
  Reflect.defineMetadata('page:options', { transport: 'sse' }, SsePage);
 
@@ -50,7 +48,6 @@ describe('handleSseEndpoint scope validation (cross-user eavesdropping guard)', 
 
     it('rejects a scopeKey belonging to another user with 403', async () => {
         const handler = handleSseEndpoint(makeCtx());
-        // Authenticated as alice, but requesting bob's scope
         const res = await handler(makeContext({ id: 'alice' }, 'user:bob'));
         expect(res.status).toBe(403);
     });
@@ -63,7 +60,6 @@ describe('handleSseEndpoint scope validation (cross-user eavesdropping guard)', 
 
     it('rejects an anonymous scope when the user is authenticated', async () => {
         const handler = handleSseEndpoint(makeCtx());
-        // Authenticated as alice, requesting the anonymous scope
         const res = await handler(makeContext({ id: 'alice' }, 'user:anonymous'));
         expect(res.status).toBe(403);
     });
@@ -98,10 +94,6 @@ describe('SSE store bounding (connection counting)', () => {
     }
 
     it('decrements (but keeps) the store entry when a connection disconnects', async () => {
-        // The entry is NOT deleted on disconnect: in some runtimes the request
-        // abort signal fires before the client truly disconnects, which would
-        // drop the entry out from under the still-live driver. The store is
-        // bounded by the LRU hard cap instead.
         const ctx = makeCtx();
         const scopeKey = 'user:alice';
         registerSseStoreEntry(ctx, '/src/pages/sse/index.ts', scopeKey, { count: 0 });
@@ -112,7 +104,6 @@ describe('SSE store bounding (connection counting)', () => {
         await handler(makeSignalContext({ id: 'alice' }, scopeKey, controller));
         expect(__sseStoreSize()).toBe(1);
 
-        // Disconnect → entry kept (connection count decremented).
         controller.abort();
         expect(__sseStoreSize()).toBe(1);
     });
@@ -198,7 +189,6 @@ describe('SSE store bounding (connection counting)', () => {
         expect(__sweepSseStore(Date.now() + SSE_STORE_IDLE_TTL_MS * 10)).toBe(1);
         controller.abort();
         await response.body?.cancel().catch(() => {});
-        // Grace period after the last disconnect, then removal.
         expect(__sweepSseStore(Date.now() + 1000)).toBe(1);
         expect(__sweepSseStore(Date.now() + SSE_STORE_IDLE_TTL_MS + 1)).toBe(0);
     });
@@ -207,7 +197,6 @@ describe('SSE store bounding (connection counting)', () => {
         __resetSseStore();
         const ctx = makeCtx();
         const controller = new AbortController();
-        // The oldest entry has a live connection; later idle ones go first.
         registerSseStoreEntry(ctx, ssrPage, 'user:live', instance(1));
         const response = await handleSseEndpoint(ctx)(makeSignalContext({ id: 'live' }, 'user:live', controller));
         for (let i = 0; i < 510; i++) registerSseStoreEntry(ctx, ssrPage, `user:idle-${i}`, instance());

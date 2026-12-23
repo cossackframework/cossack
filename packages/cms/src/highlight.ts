@@ -1,13 +1,5 @@
-/**
- * Code highlighting on the server: a small tokenizer for the languages a site's code blocks
- * usually hold, writing `<span class="tok-…">` runs the stylesheet colors. Comments, strings,
- * numbers, keywords, types, calls, tags, attributes and operators are told apart; everything
- * else is left as written. No dependency and no script on the site; a theme that wants a full
- * grammar swaps in its own highlighter through `helpers`. Pure functions.
- */
 import { escapeHtml } from './richtext';
 
-/** Token classes: comment, string, number, keyword, type, function, attribute (or property), tag, operator, inserted, deleted. */
 export type TokenClass = 'c' | 's' | 'n' | 'k' | 't' | 'f' | 'a' | 'g' | 'o' | 'i' | 'd';
 
 interface Rule { readonly pattern: RegExp; readonly token: TokenClass | null; readonly keywords?: ReadonlySet<string>; readonly types?: ReadonlySet<string> }
@@ -53,16 +45,13 @@ const GRAMMARS: { readonly [language: string]: Grammar } = {
     diff: DIFF, patch: DIFF,
 };
 
-/** Languages the tokenizer knows; others are escaped as written. */
 export const HIGHLIGHT_LANGUAGES: readonly string[] = Object.freeze([...Object.keys(GRAMMARS), 'html', 'xml', 'svg', 'vue', 'svelte', 'astro', 'markup', 'jinja', 'twig', 'blade']);
 
-/** The language a code block names, normalized; empty when unknown. */
 export function highlightLanguage(language: unknown): string {
     const name = typeof language === 'string' ? language.trim().toLowerCase() : '';
     return HIGHLIGHT_LANGUAGES.includes(name) ? name : '';
 }
 
-/** Code as escaped HTML with token spans; plain escaped text for a language the tokenizer does not know. */
 export function highlightCode(code: string, language?: unknown): string {
     const name = highlightLanguage(language);
     if (!name) return escapeHtml(code);
@@ -101,7 +90,6 @@ function tokenize(code: string, grammar: Grammar): string {
     return out;
 }
 
-/** HTML and XML: comments, tags with their attributes and values, text as written; the content of style and script elements is highlighted by its language. */
 function markup(code: string): string {
     const pattern = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<!DOCTYPE[^>]*>|<\/?[A-Za-z][\w:.-]*(?:\s+[^<>]*?)?\/?>|\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g;
     let out = '';

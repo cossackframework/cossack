@@ -68,11 +68,6 @@ const scaffoldPackage = JSON.parse(
 );
 const templateVersion = scaffoldPackage.version;
 const dependencyVersions = scaffoldPackage.scaffold?.dependencyVersions ?? {};
-/**
- * The README for this recipe: the template marks the parts that are about one runtime, one
- * database or the CMS (`<!-- @cossack:name -->` to `<!-- /@cossack:name -->`), and only the
- * ones the project has are kept.
- */
 export function readmeFor(template, recipe) {
   const database = recipe.resolvedFeatures.includes('database') && recipe.adapter === 'cloudflare' ? recipe.config.database : '';
   const kept = {
@@ -84,7 +79,6 @@ export function readmeFor(template, recipe) {
     'cloudflare-database': database === 'd1' || database.startsWith('hyperdrive-'),
   };
   let result = template;
-  // Inner parts first, so a kept part can hold others.
   for (let pass = 0; pass < 3; pass++) {
     result = result.replace(/<!-- @cossack:([a-z0-9-]+) -->\n((?:(?!<!-- @cossack:)[\s\S])*?)<!-- \/@cossack:\1 -->\n/g, (_, name, body) => kept[name] ? body : '');
   }
@@ -101,10 +95,8 @@ function dependencyVersion(name) {
 const text = (value) => Buffer.from(value, 'utf8');
 const hash = (content) => createHash('sha256').update(content).digest('hex');
 const LOCAL_ENV_CAPABILITY = 'local-environment';
-/** Schema 4 records a merge base per file. Schema 3 is read as a manifest without bases. */
 export const MANIFEST_SCHEMA_VERSION = 4;
 const supportedManifest = manifest => manifest?.schemaVersion === 3 || manifest?.schemaVersion === MANIFEST_SCHEMA_VERSION;
-// These merge by key, never by line, so they keep no base text.
 const KEY_MERGED = new Set(['package.json', 'pnpm-workspace.yaml']);
 const LOCAL_ENV_PATHS = new Set(['.env', '.dev.vars']);
 const PNPM_MANAGED_BUILDS = new Set([
@@ -167,7 +159,6 @@ export class PromptAbortedError extends Error {
 let promptRunner = prompts;
 let promptInputOverride;
 
-/** @internal Test hook for deterministic prompt navigation/cancellation tests. */
 export function _setPromptTestOverrides(overrides = undefined) {
   promptRunner = overrides?.prompt ?? prompts;
   promptInputOverride = overrides?.input;
@@ -305,7 +296,6 @@ const AUTH_PATHS = new Set([
   'src/pages/auth/magic/index.ts',
   'src/passkeys.client.ts',
 ]);
-/** Auth storage on the ORM; the CMS store keeps users and sessions in RomeDB instead. */
 const AUTH_ORM_PATHS = new Set([
   'src/lib/uuid.ts',
   'src/services/security.ts',
@@ -404,7 +394,6 @@ const EXAMPLE_PATHS = new Set([
 
 function capabilityFor(rel, recipe) {
   if (rel === '.github/workflows/preview.yml') return recipe.adapter === 'cloudflare' ? 'base' : null;
-  // The Update button under Tools → Updates asks this workflow to run cossack upgrade.
   if (rel === '.github/workflows/cossack-update.yml') return recipe.resolvedFeatures.includes('cms') ? 'cms' : null;
   if (rel === 'src/pages/resource/index.ts') return recipe.resolvedFeatures.includes('resource') ? 'resource' : null;
   if (rel === 'src/pages/mutation/index.ts') return recipe.resolvedFeatures.includes('mutation') ? 'mutation' : null;
@@ -421,13 +410,9 @@ function capabilityFor(rel, recipe) {
   if (AUTH_ORM_PATHS.has(rel)) return ormAuth ? 'auth' : null;
   if (AUTH_PATHS.has(rel)) return recipe.resolvedFeatures.includes('auth') ? 'auth' : null;
   if (DASHBOARD_CORE_PATHS.has(rel)) return recipe.resolvedFeatures.includes('dashboard') ? 'dashboard' : null;
-  // The application seeder belongs to the ORM; it seeds RBAC roles only for ORM auth.
-  // The CMS makes its first account and roles on its setup page.
   if (rel === 'src/seeders/application.seeder.ts') return recipe.resolvedFeatures.includes('dashboard') && recipe.resolvedFeatures.includes('database') && !recipe.resolvedFeatures.includes('cms') ? 'dashboard' : null;
-  // Roles are part of ORM sign-in: the served auth.ts reads them for every user.
   if (RBAC_ORM_PATHS.has(rel)) return ormAuth ? 'auth' : null;
   if (RBAC_PATHS.has(rel)) return recipe.resolvedFeatures.includes('auth') ? 'auth' : null;
-  // Every module's pages are served; src/dashboard.config.ts says which ones answer.
   for (const paths of Object.values(MODULE_PATHS)) {
     if (paths.includes(rel)) return recipe.resolvedFeatures.includes('dashboard') ? 'dashboard' : null;
   }
@@ -496,14 +481,10 @@ function middlewareRegistry(recipe) {
     );
     entries.push('  ormRequestMiddleware,');
   }
-  // The CMS's middleware comes from its package, in one list: its host, the session, the
-  // principal and the sign-in guard. The project's own goes after it.
   if (recipe.resolvedFeatures.includes('cms')) {
     imports.push(`import { cmsMiddlewares } from '${CMS_PACKAGE}/app/cms/middlewares';`);
     entries.push('  ...cmsMiddlewares,');
   } else if (recipe.resolvedFeatures.includes('auth')) {
-    // The session and the sign-in guard, from the package that serves the sign-in pages.
-    // The request's tenant first (src/dashboard.config.ts: `tenants`; it does nothing while they are off).
     imports.push(`import { tenantMiddleware } from '${DASHBOARD_PACKAGE}/app/middlewares/tenant';`);
     imports.push(`import { authMiddlewares } from '${DASHBOARD_PACKAGE}/app/middlewares/auth';`);
     entries.push('  tenantMiddleware,');
@@ -514,8 +495,7 @@ function middlewareRegistry(recipe) {
 
 function wranglerConfig(recipe, projectName) {
   const json = JSON.stringify;
-  // Comments cannot hold line breaks; names are validated on creation, but
-  // existing projects keep their directory name.
+  // A line break in the name ends the comment.
   const commentName = projectName.replace(/[\r\n\u2028\u2029]/g, ' ');
   let database = '';
   if (recipe.resolvedFeatures.includes('database') && recipe.config.database === 'd1') {
@@ -528,11 +508,8 @@ function wranglerConfig(recipe, projectName) {
       sendsAuthMail(recipe))
     ? `,\n  "send_email": [{ "name": "EMAIL" }]`
     : '';
-  // Distributed SSE coordination for `@Page({ transport: 'sse' })` pages, and the live instances
-  // of realtime pages, layouts and components (`transport: 'durable-object'`), which the framework
-  // reaches through COSSACK_OBJECT. Both are SQLite-backed: new_sqlite_classes, not new_classes.
+  // Both classes use SQLite, so use new_sqlite_classes and not new_classes.
   const cms = recipe.resolvedFeatures.includes('cms');
-  // The ORM on RomeDB keeps unconfirmed writes in the same Durable Object as the CMS does.
   const pending = cms || ormOnRomeDB(recipe);
   const sse = `,
   "durable_objects": {
@@ -551,13 +528,11 @@ function wranglerConfig(recipe, projectName) {
   const hasJobs = recipe.resolvedFeatures.includes('jobs');
   const jobs = hasJobs ? `,
   "queues": { "producers": [{ "binding": "JOBS", "queue": ${json(`${projectName}-jobs`)} }], "consumers": [{ "queue": ${json(`${projectName}-jobs`)}, "max_batch_size": 10, "max_retries": 5 }] }` : '';
-  // A CMS project keeps the ledger in its RomeDB database (src/jobs/ledger.ts): no D1 for it.
   if (hasJobs && jobLedger(recipe) === 'd1') {
     if (recipe.resolvedFeatures.includes('database') && recipe.config.database === 'd1') database = database.replace(/]$/, `,${jobDatabase}]`);
     else database += `,\n  "d1_databases": [${jobDatabase}]`;
   }
   const workflows = recipe.resolvedFeatures.includes('workflows') ? `,\n  \"workflows\": [{ \"name\": ${json(`${projectName}-approval`)}, \"binding\": \"WORKFLOWS\", \"class_name\": \"ApprovalWorkflow\" }]` : '';
-  // The CMS publishes scheduled entries and delivers webhooks every minute.
   const crons = [...(recipe.resolvedFeatures.includes('schedules') ? ['0 * * * *'] : []), ...(cms ? ['* * * * *'] : [])];
   const schedules = crons.length ? `,\n  "triggers": { "crons": ${JSON.stringify(crons)} }` : '';
   const notifications = recipe.resolvedFeatures.includes('notifications') ? ',\n    "MAIL_FROM": "no-reply@example.com"' : '';
@@ -596,14 +571,10 @@ function packageJson(recipe, projectName) {
     dependencies['@cossackframework/cms'] = `^${templateVersion}`;
     dependencies['@cossackframework/romedb'] = `^${templateVersion}`;
     dependencies['@cossackframework/auth'] = `^${templateVersion}`;
-    // Node stores media in S3 when S3_BUCKET is set, otherwise in a local directory.
     if (recipe.adapter === 'node') dependencies['@aws-sdk/client-s3'] = dependencyVersion('@aws-sdk/client-s3');
-    // Node resizes images with sharp; Workers use the Images binding.
     if (recipe.adapter === 'node') dependencies.sharp = dependencyVersion('sharp');
-    // Node opens RomeDB files in process with @romedb/node. Both stay outside the server bundle and
-    // on one version: the embedded client and the URL client share @romedb/client's value classes.
+    // Both clients must use the same version of @romedb/client, or value classes differ.
     if (recipe.adapter === 'node') for (const name of ['@romedb/client', '@romedb/node']) dependencies[name] = dependencyVersion(name);
-    // The editor, passkey and QR code libraries are the CMS package's own dependencies.
   }
   if (recipe.resolvedFeatures.includes('database')) {
     dependencies['@cossackframework/database'] = `^${templateVersion}`;
@@ -622,7 +593,6 @@ function packageJson(recipe, projectName) {
       dependencies.mysql2 = dependencyVersion('mysql2');
     } else if (recipe.config.database === 'romedb') {
       dependencies['@cossackframework/romedb'] = `^${templateVersion}`;
-      // Node opens RomeDB files in process with @romedb/node, on one version with @romedb/client.
       if (recipe.adapter === 'node') for (const name of ['@romedb/client', '@romedb/node']) dependencies[name] = dependencyVersion(name);
     }
   }
@@ -674,8 +644,6 @@ function packageJson(recipe, projectName) {
         'cf-typegen': 'wrangler types --env-interface CloudflareBindings',
         deploy: 'cossack deploy',
       };
-  // The command writes the generated types first (Cloudflare's bindings, typed URLs, config()
-  // keys) and then runs tsc. It owns the steps, so a release never has to change this script.
   scripts.typecheck = 'cossack typecheck';
   scripts['check:templates'] = 'cossack check templates';
   scripts.format = 'prettier --write "src/**/*.ts"';
@@ -693,7 +661,6 @@ function packageJson(recipe, projectName) {
     version: '0.1.0',
     type: 'module',
     description: 'The Borderless TypeScript Framework',
-    // The packages whose pages the application mounts (specs/package-routes.md).
     cossack: { runtime: recipe.adapter, ...(recipe.resolvedFeatures.includes('cms') ? { packages: [CMS_PACKAGE] } : mountsDashboard(recipe) ? { packages: [DASHBOARD_PACKAGE] } : {}), ...recipeRecord(recipe) },
     scripts,
     dependencies,
@@ -702,20 +669,13 @@ function packageJson(recipe, projectName) {
 }
 
 function pnpmWorkspace() {
-  // pnpm requires each dependency's build script to be approved explicitly.
   return `allowBuilds:\n${['esbuild', 'sharp', 'workerd'].map(name => `  ${name}: true`).join('\n')}\n`;
 }
 
-/**
- * The ORM on RomeDB. The server applies pending migrations when it starts: one process owns
- * a RomeDB file, so a command cannot open it beside the running server. A CMS project uses
- * the CMS's own instance, so both share one connection.
- */
+/** One process owns a RomeDB file, so the server runs the migrations itself. */
 function romedbOrmFactory(recipe) {
   const cms = recipe.resolvedFeatures.includes('cms');
   if (recipe.adapter === 'node') {
-    // In a CMS project the server takes the CMS's instance: one process owns a database file.
-    // The import is dynamic, so a command, which runs outside Vite, never loads the CMS's pages.
     const serverDatabase = cms
       ? `async function serverDatabase(env: ORMEnvironment): Promise<RomeDB> {
   const { cmsFor } = await import('${CMS_PACKAGE}/app/cms/index');
@@ -933,7 +893,6 @@ export function tenantORM(env: unknown, tenant: TenantDatabase): Promise<TenantO
 `;
 }
 
-/** In a Node project's src/orm/factory.ts with sign-in: which tenants there are, for commands. */
 const TENANT_LIST = `
 /** The tenants' databases, for \`cossack migration up --tenants\` (orm.config.ts). It runs in the main database's scope. */
 export async function tenantDatabases(): Promise<TenantDatabase[]> {
@@ -961,7 +920,6 @@ function ormFactory(recipe) {
         : provider === 'postgres'
           ? "postgres(required(env.DATABASE_URL, 'DATABASE_URL'))"
           : "mysql(required(env.DATABASE_URL, 'DATABASE_URL'))";
-    // A tenant's database: a file beside the main one, or TENANT_DATABASE_URL with {tenant} in it.
     const tenantAdapter = provider === 'sqlite'
       ? `(tenant: TenantDatabase) => {
     const directory = join(dirname(process.env.DB_PATH ?? './database.sqlite'), 'tenants');
@@ -1034,7 +992,6 @@ ${listTenants ? TENANT_LIST : ''}`;
       : provider === 'hyperdrive-postgres'
         ? 'hyperdrivePostgres(env.HYPERDRIVE)'
         : 'hyperdriveMySQL(env.HYPERDRIVE)';
-  // A tenant's database: a binding per tenant (D1, Hyperdrive), or TENANT_DATABASE_URL with {tenant} in it (Turso).
   const tenantAdapterExpression = provider === 'd1'
     ? `d1(binding<D1Database>(env, 'DB', tenant))`
     : provider === 'turso'
@@ -1112,7 +1069,6 @@ export function tenantORM(env: unknown, tenant: TenantDatabase): Promise<TenantO
 
 function ormTooling(recipe) {
   if (recipe.config.database === 'romedb') {
-    // Commands run outside the Worker, where no Durable Object holds unconfirmed writes.
     return `import type { Adapter, ORMToolingContext } from '@cossackframework/database';
 import { createCloudflareToolingPlatform } from '@cossackframework/database/tooling';
 import { createRomeDB, MemoryPendingWriteStore } from '@cossackframework/romedb';
@@ -1172,8 +1128,6 @@ export async function createToolingAdapter(context: ORMToolingContext): Promise<
 }
 
 function ormConfiguration(recipe) {
-  // A Node project with sign-in names its tenants' databases, so one command migrates them all.
-  // A CMS project's sites are the CMS's to open, and a Workers project's are bindings.
   const tenants = recipe.adapter === 'node' && recipe.resolvedFeatures.includes('auth') && !recipe.resolvedFeatures.includes('cms');
   const toolingImport = recipe.adapter === 'node'
     ? `import { ${tenants ? 'createTenantAdapter, createToolingAdapter, tenantDatabases' : 'createToolingAdapter'} } from './src/orm/factory';`
@@ -1199,10 +1153,8 @@ export default defineConfig({
 function ormMiddlewareModule(recipe) {
   const runtime = recipe.adapter === 'node'
     ? recipe.config.database === 'romedb'
-      // The database opens with the first request, not when this module loads: a build that
-      // imports the module must not take the file from a running server.
+      // Open the database with the first request, or a build takes the file from a running server.
       ? (recipe.resolvedFeatures.includes('cms')
-        // The CMS's database is opened with the request's bindings, the ones its own middleware uses.
         ? `export const ormRequestMiddleware = async (context: Context, next: () => Promise<void>) =>
   ormMiddleware(await getORM(context.env as ORMEnvironment))(context, next);`
         : `export const ormRequestMiddleware = async (context: Context, next: () => Promise<void>) =>
@@ -1236,9 +1188,7 @@ extendCacheDriver('database', () => createDatabaseCacheStore());
 `;
 }
 
-/** The entities of sign-in on the ORM. Roles are part of it: the served auth.ts reads them for every user. */
 const ACCOUNT_MODELS = ['User', 'Session', 'OAuthAccount', 'UserSecurity', 'Passkey', 'AuthChallenge', 'AuthAttempt', 'ApiToken', 'Tenant', 'TenantDomain', 'TenantMember', 'TenantHandoff', 'TenantNetwork', 'TenantSession', 'Role', 'UserRole'];
-/** Their migrations, in the order they apply. */
 const ACCOUNT_MIGRATIONS = [
   '0001_create_users.ts', '0002_create_sessions.ts', '0003_create_roles.ts', '0004_create_user_roles.ts', '0005_create_oauth_accounts.ts',
   '0007_create_account_security.ts', '0008_create_api_tokens.ts', '0009_create_tenants.ts',
@@ -1328,12 +1278,7 @@ function ensureEnvironmentSecrets(recipe, existingSecrets) {
   };
 }
 
-// A project records no hash and no stored text of its scaffold files: the packages it mounts
-// serve what a release changes, its own files are its own, and `cossack upgrade` changes its
-// dependencies. Its recipe is in `package.json#cossack` (`features`, `template`, `options`).
-// `.cossack/scaffold.json` exists only for the copies `cossack eject` made.
 const RECIPE_OPTIONS = ['database', 'authMethods', 'oauth', 'theme'];
-/** The recipe as `package.json#cossack` records it: the features, and the options that are not the defaults. */
 export function recipeRecord(recipe) {
   const defaults = resolveRecipe({ adapter: recipe.adapter, preset: 'minimal', features: recipe.explicitFeatures });
   const options = {};
@@ -1371,7 +1316,7 @@ function mergeEnvironmentContent(existing, values) {
 function nodeEnvironmentValues(recipe, projectName, example = false) {
   const port = '3000';
   const values = [
-    // Quote names that dotenv would otherwise truncate or reinterpret.
+    // dotenv changes values with some characters, so quote them.
     ['APP_NAME', /^[\w./:@+-]*$/.test(projectName) ? projectName : JSON.stringify(projectName)],
     ['APP_ENV', 'development'],
     ['APP_DEBUG', 'true'],
@@ -1394,8 +1339,6 @@ function nodeEnvironmentValues(recipe, projectName, example = false) {
       values.push(['TURSO_DATABASE_URL', example ? 'https://your-database.turso.io' : '']);
       values.push(['TURSO_AUTH_TOKEN', example ? 'your-turso-token' : '']);
     } else if (recipe.config.database === 'romedb') {
-      // A file in this process by default; a URL (romedb serve, RomeDB Cloud) needs ROMEDB_TOKEN.
-      // A CMS project already names them below.
       if (!recipe.resolvedFeatures.includes('cms')) values.push(['ROMEDB_URL', 'storage/romedb/app.romedb'], ['ROMEDB_TOKEN', ''], ['ROMEDB_PENDING_DIR', '.cossack/romedb-pending']);
     } else {
       values.push(['DATABASE_URL', example
@@ -1430,7 +1373,6 @@ function nodeEnvironmentValues(recipe, projectName, example = false) {
   if (recipe.resolvedFeatures.includes('turnstile')) values.push(['TURNSTILE_SITE_KEY', 'your-site-key'], ['TURNSTILE_SECRET_KEY', 'your-secret-key'], ['TURNSTILE_HOSTNAME', 'localhost']);
   if (recipe.resolvedFeatures.includes('cms')) {
     values.push(...cmsEnvironmentValues(example, 'node'), ['ROMEDB_PENDING_DIR', '.cossack/romedb-pending'], ['MEDIA_DIR', 'storage/media']);
-    // Set S3_BUCKET to keep media in S3 or an S3-compatible service instead of MEDIA_DIR.
     for (const name of ['S3_BUCKET', 'S3_REGION', 'S3_ENDPOINT', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY']) values.push([name, '']);
   }
   return values;
@@ -1452,19 +1394,12 @@ function cloudflareEnvironmentValues(recipe, example = false) {
   }
   if (recipe.resolvedFeatures.includes('turnstile')) values.push(['TURNSTILE_SECRET_KEY', 'your-secret-key']);
   if (recipe.resolvedFeatures.includes('cms')) values.push(...cmsEnvironmentValues(example, 'cloudflare'));
-  // Workers reach RomeDB over HTTP. Locally, \`pnpm dev\` starts \`romedb serve\` for the loopback
-  // URL and passes its token, so .dev.vars holds none.
   else if (ormOnRomeDB(recipe)) values.push(...(example
     ? [['ROMEDB_URL', 'https://cloud.romedb.com/v1/organizations/<organization>/databases/<database>'], ['ROMEDB_TOKEN', 'your-romedb-database-grant']]
     : [['ROMEDB_URL', 'http://127.0.0.1:4321']]));
   return values;
 }
 
-/**
- * RomeDB connection and the first-run setup code. Node keeps the database in a file by default
- * (a URL needs ROMEDB_TOKEN). Workers reach RomeDB over HTTP: locally, \`pnpm dev\` starts
- * \`romedb serve\` for the loopback URL and passes its token, so .dev.vars holds none.
- */
 function cmsEnvironmentValues(example, adapter) {
   const setup = ['CMS_SETUP_CODE', example ? 'choose-a-one-time-setup-code' : cmsSetupCode()];
   if (adapter === 'node') return [['ROMEDB_URL', 'storage/romedb/app.romedb'], ['ROMEDB_TOKEN', ''], setup];
@@ -1512,15 +1447,13 @@ async function readEnvironment(projectDir, adapter) {
   }
 }
 
-/** The application stylesheet: the chosen theme after the base theme, and the CMS block styles when the cms feature is on. */
 function applyStyles(content, recipe) {
   const marker = '@import "@cossackframework/ui/theme/theme.css";';
   const imports = [marker];
   if (recipe.config.theme !== 'default') imports.push(`@import "@cossackframework/ui/theme/themes/${recipe.config.theme}.css";`);
-  // The CMS dashboard switches palettes at runtime (Settings → Interface).
   if (recipe.resolvedFeatures.includes('cms')) imports.push('@import "@cossackframework/ui/theme/palettes.css";', `@import "${CMS_PACKAGE}/app/cms/blocks.css";`);
   const styled = content.replace(marker, imports.join('\n'));
-  // Tailwind does not scan node_modules: name the served CMS files, as for the UI package.
+  // Tailwind does not scan node_modules.
   const source = '@source "../node_modules/@cossackframework/ui/dist";';
   const served = recipe.resolvedFeatures.includes('cms') ? CMS_PACKAGE : mountsDashboard(recipe) ? DASHBOARD_PACKAGE : null;
   return served ? styled.replace(source, `${source}\n@source "../node_modules/${served}/app/src";`) : styled;
@@ -1557,9 +1490,6 @@ export async function renderRecipe(recipe, options = {}) {
     files.set(rel, { content, capability });
   }
 
-  // The sign-in pages, the dashboard and their modules are the dashboard package's sources. A
-  // project mounts them. Only the packages' own applications hold them (`servedFiles`): the
-  // dashboard's development app, and the CMS, which ships a copy of the shell.
   if (options.servedFiles === true && recipe.resolvedFeatures.includes('auth')) {
     const source = dashboardSourceDir();
     for (const rel of await walk(path.join(source, 'src'), 'src')) {
@@ -1602,7 +1532,6 @@ export async function renderRecipe(recipe, options = {}) {
     capability: 'base',
   });
 
-  // Stored merge bases are committed, and they are not source to review.
   files.set('.gitattributes', { content: text('.cossack/base/** -diff linguist-generated\n'), capability: 'base' });
 
   if (!recipe.resolvedFeatures.includes('ui')) {
@@ -1610,7 +1539,6 @@ export async function renderRecipe(recipe, options = {}) {
     files.set('src/root.ts', { content: text(minimalRoot()), capability: 'base' });
     files.set('src/style.css', { content: text('/* Application styles */\n'), capability: 'base' });
   }
-  // The CMS site serves the home page from src/pages/(site)/index.ts.
   if (!recipe.resolvedFeatures.includes('examples') && !recipe.resolvedFeatures.includes('cms')) {
     files.set('src/pages/index.ts', { content: text(minimalPage()), capability: 'base' });
   }
@@ -1730,23 +1658,16 @@ export { RomeDBPendingWrites } from '@cossackframework/romedb/cloudflare';`)) })
     }
     if (exampleValues.length) {
     files.set('.dev.vars.example', {
-      // Wrangler drops every other name from .dev.vars when secrets.required is set.
+      // Wrangler ignores other names in .dev.vars when secrets.required is set.
       content: text('# Wrangler loads only the names in wrangler.jsonc "secrets.required" from .dev.vars.\n' +
         '# Development-only values go in vite.config.ts: see docs/environment.md.\n' + environmentExample(exampleValues)),
-      // APP_SECRET is required by every Cloudflare recipe, not only databases.
       capability: 'base',
     });
     }
   }
-  // A CMS project mounts the CMS application from its package, the sign-in pages and the
-  // dashboard included, and holds none of those files: a file at a served path would override
-  // the package's. `servedFiles` keeps them, for the package's own application
-  // (packages/cms/app), which is where the package serves them from.
   if (recipe.resolvedFeatures.includes('cms') && options.servedFiles !== true) {
     for (const rel of [...files.keys()]) if (isServedCmsPath(rel)) files.delete(rel);
   }
-  // Sign-in on the database ORM: the pages, the dashboard and their modules are served from
-  // @cossackframework/dashboard. The project holds its choices, and its models and migrations.
   if (mountsDashboard(recipe)) {
     files.set('src/dashboard.config.ts', { content: text(dashboardConfigFile(recipe)), capability: 'auth' });
     if (options.servedFiles !== true) for (const rel of [...files.keys()]) if (isServedDashboardPath(rel)) files.delete(rel);
@@ -1773,11 +1694,6 @@ async function readJson(file) {
   }
 }
 
-/**
- * The project's recorded recipe, from `package.json#cossack`, as a manifest. The result has
- * `recordsFiles: false`: no file is recorded. `.cossack/scaffold.json`, when the project has
- * one, holds only the copies `cossack eject` made, which the result carries as `ejected`.
- */
 export async function readManifest(projectDir) {
   const stored = await readJson(path.join(projectDir, '.cossack/scaffold.json'));
   const record = (await readJson(path.join(projectDir, 'package.json')))?.cossack;
@@ -1802,8 +1718,6 @@ export async function readManifest(projectDir) {
       ...(stored?.ejected && Object.keys(stored.ejected).length ? { ejected: stored.ejected } : {}),
     };
   }
-  // A recipe still in the manifest, from before it moved to package.json: its file records are
-  // not used, and the next change (add, remove, upgrade) moves the recipe and removes them.
   if (stored && supportedManifest(stored) && Array.isArray(stored.explicitFeatures ?? stored.resolvedFeatures)) {
     const { files: _files, dependencyBaseline: _baseline, ...recipe } = stored;
     return { ...recipe, recordsFiles: false };
@@ -1811,10 +1725,6 @@ export async function readManifest(projectDir) {
   return stored;
 }
 
-/**
- * The files as the project's recipe renders them now stand in for a record of them: a file
- * equal to the rendering is replaced, another one is merged over it.
- */
 function withRenderedFiles(manifest, rendered) {
   if (!manifest) return manifest;
   const files = {};
@@ -1828,10 +1738,6 @@ function withRenderedFiles(manifest, rendered) {
   return { ...manifest, files, bases };
 }
 
-/**
- * Leave a project without file records: the manifest keeps only the copies `cossack eject`
- * made, and goes when there are none. The recipe is in package.json, which the rendering wrote.
- */
 export async function dropFileRecords(projectDir, previousManifest = undefined) {
   const manifestPath = path.join(projectDir, '.cossack/scaffold.json');
   const ejected = previousManifest?.ejected;
@@ -1855,7 +1761,6 @@ export async function detectProjectRuntime(projectDir, manifest = undefined) {
   try {
     pkg = JSON.parse(await fs.readFile(path.join(projectDir, 'package.json'), 'utf8'));
   } catch {
-    // Runtime detection can still use adapter-specific files.
   }
   const packageRuntime = pkg?.cossack?.runtime;
   if (ADAPTERS.includes(packageRuntime)) return packageRuntime;
@@ -1912,7 +1817,6 @@ async function buildPlan(projectDir, rendered, manifest, force = false) {
       continue;
     }
     if ((userOwned || (modified && recipeChanged)) && !mergeSafe && !canForce(rel)) {
-      // Both the project and the recipe changed the file: merge them over the stored upstream text.
       const base = modified && existingHash !== null
         ? manifest?.bases?.get(owned[rel]?.base) ?? await readBase(projectDir, owned[rel]?.base) : null;
       const merged = base ? mergeText(base, await fs.readFile(absolute), entry.content) : null;
@@ -1949,12 +1853,9 @@ export async function planChanges(projectDir, recipe, manifest = undefined) {
   return buildPlan(projectDir, rendered, resolvedManifest);
 }
 
-/** `package.json#cossack`: the recipe's values win; mounted packages the project added itself are kept. */
 function mergeCossackField(current = {}, desired = {}, previous = {}) {
   const merged = { ...current, ...desired };
-  // The recorded recipe goes when the recipe is no longer recorded here.
   for (const key of ['features', 'options']) if (!Object.hasOwn(desired, key)) delete merged[key];
-  // The template is the version of the project's own files: only the project raises it.
   if (!Object.hasOwn(desired, 'template')) delete merged.template;
   else if (typeof current.template === 'string') merged.template = current.template;
   const own = (current.packages ?? []).filter(name => !(previous.packages ?? []).includes(name));
@@ -1997,7 +1898,6 @@ async function mergePackage(
   const recorded = await readManifest(projectDir);
   let ownedDependencies = recorded?.dependencyBaseline ?? previous;
   if (recorded && !recorded.dependencyBaseline) {
-    // The project states its dependencies through its recipe, as this release renders it.
     ownedDependencies = JSON.parse(packageJson(await inferRecipe(projectDir, recorded), path.basename(projectDir)));
   }
   const dependencies = planDependencyChanges(current, desired, ownedDependencies, { force: forceManaged });
@@ -2079,7 +1979,6 @@ async function mergePnpmWorkspace(
   }
 
   current.set('allowBuilds', mergedBuilds);
-  // Feature composition must install its dependency fixes as well as its build approvals.
   for (const key of ['overrides', 'patchedDependencies']) {
     const existing = current.get(key)?.toJSON?.() ?? {};
     const before = previous[key] ?? {};
@@ -2097,10 +1996,8 @@ async function mergePnpmWorkspace(
   if (desired.nodeLinker && (!current.has('nodeLinker') || current.get('nodeLinker') === previous.nodeLinker)) {
     current.set('nodeLinker', desired.nodeLinker);
   } else if (!desired.nodeLinker && previous.nodeLinker && current.get('nodeLinker') === previous.nodeLinker) {
-    // Removing the feature that required the linker restores pnpm's default.
     current.delete('nodeLinker');
   }
-  // Nothing changed: the file keeps its own text, its comments and quoting included.
   const canonical = value => JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
     ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);
   const unchanged = canonical(current.toJS()) === canonical(parseDocument(currentSource).toJS());
@@ -2108,11 +2005,6 @@ async function mergePnpmWorkspace(
   return entry;
 }
 
-/**
- * `pnpm-workspace.yaml` for an upgrade: the template's keys go over the project's file, and
- * keys the project added (its own overrides, build approvals) stay. The manifest records the
- * file with those keys, so a plain copy of the template's text would drop them.
- */
 export async function upgradedPnpmWorkspace(projectDir, content) {
   return (await mergePnpmWorkspace(projectDir, new Map([['pnpm-workspace.yaml', { content }]]))).content;
 }
@@ -2187,7 +2079,6 @@ async function applyPlan(projectDir, rendered, plan) {
   }
 }
 
-/** Record the outcome of a change: the recipe is in the package.json the change wrote, and no file is recorded. */
 export async function writeManifest(projectDir, _recipe, _rendered, previousManifest = undefined) {
   return dropFileRecords(projectDir, previousManifest);
 }
@@ -2201,7 +2092,6 @@ function databaseChoices(adapter, includeAll = false) {
     }));
 }
 
-/** Sign-in by password and sign-in by link both send email (reset, verification, the link). */
 function sendsAuthMail(recipe) {
   return recipe.config.authMethods.includes('credentials') || recipe.config.authMethods.includes('magic-link');
 }
@@ -2249,7 +2139,6 @@ async function promptCreationOptions(options, previous = {}, startAtLast = false
         { title: 'Node.js', value: 'node' },
       ],
     },
-    // A CMS project starts from the CMS alone: the other presets' examples conflict with it.
     !options.preset && !parseList(options.features).includes('cms') && {
       type: 'select', name: 'preset', message: 'Project preset', initial: 3,
       choices: Object.keys(PRESET_REGISTRY).map((value) => ({ title: value, value })),
@@ -2257,7 +2146,6 @@ async function promptCreationOptions(options, previous = {}, startAtLast = false
     options.database === undefined && {
       type: 'select', name: 'database', message: 'Database provider',
       choices: (answers) => databaseChoices(recipeFor(answers).adapter),
-      // A CMS project's database is RomeDB: there is nothing to choose.
       when: (answers) => recipeFor(answers).resolvedFeatures.includes('database') && !recipeFor(answers).resolvedFeatures.includes('cms'),
     },
     options.theme === undefined && {
@@ -2331,7 +2219,6 @@ async function confirmPlan(plan, options, summary = undefined) {
   return result.value === true;
 }
 
-/** A CMS project's database is RomeDB: refuse another one the person named (`--database`). */
 function assertCmsDatabase(recipe, chosen) {
   if (chosen === undefined || chosen === 'romedb' || !recipe.resolvedFeatures.includes('cms')) return;
   throw Object.assign(new Error(`The cms feature keeps content and accounts in RomeDB, so it takes no --database ${chosen}. Leave out --database.`),
@@ -2398,7 +2285,6 @@ export async function createApp(projectName, options = {}) {
   }
 }
 
-/** Resolve recorded features through the same registry used for composition. */
 export function resolveManifestRecipe(manifest) {
   if (!manifest || !supportedManifest(manifest) || !ADAPTERS.includes(manifest.runtime ?? manifest.adapter) ||
       !Array.isArray(manifest.explicitFeatures ?? manifest.resolvedFeatures)) {
@@ -2554,12 +2440,6 @@ async function packageFieldConflicts(projectDir, previousRendered, rendered) {
   return changedPackageFields(current, previous, desired);
 }
 
-/**
- * Apply a plan and write the manifest as one unit. On any failure, every
- * touched file is restored to its previous bytes (or removed when it did not
- * exist) and directories created for the plan are removed again, so a failed
- * command leaves neither half-written files nor a stale manifest.
- */
 async function applyPlanAndManifestAtomically(
   projectDir,
   rendered,
@@ -2581,7 +2461,6 @@ async function applyPlanAndManifestAtomically(
       snapshots.set(rel, null);
     }
   }
-  // Directories that do not exist yet, including the project directory itself.
   const createdDirectories = new Set();
   for (const rel of affected) {
     let directory = path.dirname(path.join(projectDir, rel));
@@ -2600,7 +2479,6 @@ async function applyPlanAndManifestAtomically(
     return await writeManifest(projectDir, recipe, rendered, manifest, plan);
   } catch (error) {
     const failures = [];
-    // Bases stored for this plan go with it. Blobs the old manifest names are never pruned before the new one is in place.
     for (const name of await fs.readdir(baseDirectory).catch(() => [])) {
       if (!basesBefore.has(name)) await fs.rm(path.join(baseDirectory, name), { force: true }).catch(() => {});
     }
@@ -2618,7 +2496,6 @@ async function applyPlanAndManifestAtomically(
         failures.push(rel);
       }
     }
-    // Deepest first; a directory that still holds other files is kept.
     for (const directory of [...createdDirectories].sort((a, b) => b.length - a.length)) {
       await fs.rmdir(directory).catch(() => {});
     }
@@ -2653,9 +2530,6 @@ function adapterSwitchResult(
   };
 }
 
-/**
- * Re-render a schema-v3 project for exactly one runtime adapter.
- */
 export async function switchAdapter(projectDir, target, options = {}) {
   if (!ADAPTERS.includes(target)) {
     throw new Error(
@@ -2862,7 +2736,6 @@ async function promptAddOptions(
   const nextFeatures = resolveFeatures([
     ...new Set([...current.explicitFeatures, feature]),
   ]);
-  // A CMS project's database is RomeDB: there is nothing to choose.
   const databaseNeeded = !current.resolvedFeatures.includes('database') &&
     nextFeatures.includes('database') && !nextFeatures.includes('cms');
   const knownRuntime = ADAPTERS.includes(options.runtime)

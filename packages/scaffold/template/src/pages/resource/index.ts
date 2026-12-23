@@ -3,13 +3,12 @@ import { html, repeat } from '@cossackframework/renderer';
 
 interface Product { id: string; name: string; category: string }
 
-/** Read-only data: replace the loader with your service or selected database. */
+/** Replace the loader with your own service or database query. */
 @Page({ transport: 'http' })
 export default class ResourcePage extends Cossack<any, { Resources: 'products' }> {
   @ClientState() category = 'all';
 
   products = server$(async (category: string): Promise<Product[]> => {
-    // Validate public inputs on the server even when the UI uses a select.
     if (!['all', 'books', 'tools', 'other'].includes(category)) throw new Error('Invalid category');
     const catalog: Product[] = [
       { id: 'guide', name: 'Framework guide', category: 'books' },
@@ -29,7 +28,7 @@ export default class ResourcePage extends Cossack<any, { Resources: 'products' }
   }
 
   render() {
-    // Reading the resource starts its loader before asking for lifecycle state.
+    // Read the resource first, because that starts its loader.
     const products = this.products;
     const status = this.resourceStatus$('products');
     return html`

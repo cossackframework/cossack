@@ -1,10 +1,3 @@
-/**
- * The management API's operations: what the REST routes under `/api/cms`, the MCP tools and
- * `cossack cms` do, written once. Each works on the request's site and principal and throws a
- * CmsError when it refuses, so every door answers alike (`apiError` turns them into JSON).
- * Content, people, settings and terms first; the appearance (menus, their locations and the
- * widget areas) at the end.
- */
 import type { Context } from 'hono';
 import {
     BLOCK_ID, checkNoteRange, CmsError, CONTENT_STATUSES, findBlock, hasPermission, indexedRowField, isNetworkAdmin, MAIN_SITE, MENU_LIMITS, menuItemId, noteThreads, PERMISSIONS, recordSchema, recordTitle, richTextBlocks,
@@ -23,17 +16,12 @@ import { mailOrigin } from './seo';
 import type { CachePurgeEvent } from '@cossackframework/cms';
 import type { PurgeRecord } from '@cossackframework/cms/server';
 
-/** Query parameters, as Hono hands them over. */
 export type Query = { readonly [key: string]: string | undefined };
-/** A JSON object a client sent. */
 export type Body = { readonly [key: string]: unknown };
 
 const KEY = /^[A-Za-z0-9_-]{1,80}$/;
 const SITE_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
-// --- Helpers ---------------------------------------------------------------
-
-/** The signed-in principal; visitors are refused. */
 export function signedIn(c: Context): Principal & { kind: 'user' } {
     const principal = c.get('principal');
     if (principal.kind !== 'user') throw new CmsError('CMS_UNAUTHENTICATED', 'Sign in, or send an application password.');
@@ -46,7 +34,6 @@ function allowed(c: Context, permission: string, refusal: string): Principal & {
     return principal;
 }
 
-/** The signed-in user as the RBAC helpers see them; a token request has no `user` on the context. */
 function actor(c: Context): PublicUser {
     const principal = signedIn(c);
     return (c.get('user') as PublicUser | undefined) ?? userOfPrincipal(principal);
@@ -64,7 +51,7 @@ function text(value: unknown, field: string, options: { max?: number; required?:
     return trimmed;
 }
 
-/** The revision a write expects: the one sent, or the current one when the client did not read first. Widget areas have revision 0 before their first save. */
+/** A widget area has revision 0 before its first save. */
 function expected(value: unknown, current: number, min = 1): number {
     if (value === undefined || value === null || value === '') return current;
     const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.replaceAll('"', '')) : Number.NaN;
@@ -72,7 +59,6 @@ function expected(value: unknown, current: number, min = 1): number {
     return parsed;
 }
 
-/** A moment: an ISO 8601 string, epoch milliseconds, or `now`; undefined when absent. */
 function moment(value: unknown, field: string, now: number): number | undefined {
     if (value === undefined || value === null || value === '') return undefined;
     if (value === 'now') return now;
@@ -87,8 +73,6 @@ async function entryOf(cms: CmsHost, resource: string, id: string, principal: Pr
     return record;
 }
 
-// --- Who am I ----------------------------------------------------------------
-
 export interface SiteSummary {
     id: string;
     name: string;
@@ -100,7 +84,6 @@ export interface SiteSummary {
 export interface Whoami {
     user: { id: string; email: string; name: string; roles: { id: string; name: string }[]; permissions: string[]; networkAdmin: boolean; account: 'site' | 'network' };
     site: SiteSummary;
-    /** The application password the request carries, or null for a session. */
     token: { scope: 'read' | 'write' } | null;
     network: { enabled: boolean; canAddSites: boolean; main: boolean };
 }
@@ -108,7 +91,7 @@ export interface Whoami {
 async function siteSummary(c: Context, site: NetworkSite, cms: CmsHost): Promise<SiteSummary> {
     const url = siteUrl(c.env as CmsBindings, site) ?? null;
     let host = site.host;
-    if (!host && url) { try { host = new URL(url).host; } catch { /* APP_URL is not a URL */ } }
+    if (!host && url) { try { host = new URL(url).host; } catch { } }
     return { id: site.id, name: site.id === MAIN_SITE ? String(await cms.settings.get('general.siteTitle').catch(() => '')) : site.name ?? '', host, url, status: site.status };
 }
 
@@ -130,20 +113,17 @@ export async function whoami(c: Context): Promise<Whoami> {
     };
 }
 
-// --- Application passwords -----------------------------------------------------
-
 export async function tokensList(c: Context): Promise<{ items: ApiToken[] }> {
     return { items: await listApiTokens(signedIn(c).id) };
 }
 
-/** A new application password for the signed-in session; `token` is shown once. Passwords do not make passwords. */
+/** The full token is returned only here. */
 export async function tokenCreate(c: Context, input: Body): Promise<{ token: string; id: string; name: string; scope: 'read' | 'write'; expiresAt: number | null }> {
     const principal = signedIn(c);
     if (c.get('cms.token')) throw new CmsError('CMS_FORBIDDEN', 'Create application passwords from a signed-in session.');
     const name = text(input.name, 'name', { max: 80 });
     const scope = input.scope === undefined ? 'write' : input.scope;
     if (scope !== 'read' && scope !== 'write') throw new CmsError('CMS_VALIDATION', 'scope is read or write.');
-    // Days until it expires; absent or null means never.
     const days = input.expiresInDays === undefined || input.expiresInDays === null ? null : integer(input.expiresInDays, 0, 1, 3650);
     if (days === 0) throw new CmsError('CMS_VALIDATION', 'expiresInDays is 1 to 3650.');
     const token = await createApiToken(principal.id, name, scope, days);
@@ -156,8 +136,6 @@ export async function tokenRevoke(c: Context, id: string): Promise<void> {
     if (!(await listApiTokens(principal.id)).some(token => token.id === id)) throw new CmsError('CMS_NOT_FOUND', 'No such application password.');
     await revokeApiToken(principal.id, id);
 }
-
-// --- Collections -------------------------------------------------------------
 
 export interface CollectionSummary {
     name: string; label: string; singular: string; description: string;
@@ -187,21 +165,13 @@ export function collectionSchema(c: Context, name: string): object {
     return recordSchema(routeResource(c.get('cms'), name).resource);
 }
 
-// --- Entries -----------------------------------------------------------------
-
 export interface EntryPage {
     items: ApiEntry[]; page: number; pages: number; total: number;
-    /** Set when the list was cut short: a filter on withheld fields reads at most 1,000 matches, and counts and pages only those. */
+    /** True when the scan stopped early. `total` then counts only the scanned entries. */
     truncated?: true;
 }
 
-/**
- * Entries of a collection. Visitors read published entries, newest first. Signed-in readers
- * choose `status` (one of the statuses, or `any`), and drafts come most recently changed
- * first. `term=categories:news` lists a term's entries, including those of terms below it;
- * `q` searches; `locale` lists one language's entries; `filter[field]=value` matches a field;
- * `format=html` adds rendered rich text and blocks beside the JSON documents.
- */
+/** Visitors get only published entries. `filter[field]=value` and `term=taxonomy:slug` narrow the list. */
 export async function entriesList(c: Context, name: string, query: Query): Promise<EntryPage> {
     const cms = c.get('cms');
     const principal = c.get('principal');
@@ -231,7 +201,6 @@ export async function entriesList(c: Context, name: string, query: Query): Promi
         if (!term) throw new CmsError('CMS_NOT_FOUND', 'Term not found.');
         where[taxonomy] = { containsAny: (await cms.taxonomies.subtree(term.id)).slice(0, 50) };
     }
-    // `filter[price]=10`, `filter[specs.name]=Weight`: equality on a scalar field, membership on a multiple field or an indexed row field.
     const fields = cms.resourceById(`cms/${collection.name}`).fields;
     for (const [key, raw] of Object.entries(query)) {
         const field = /^filter\[([a-zA-Z0-9_.]{1,200})\]$/.exec(key)?.[1];
@@ -246,19 +215,17 @@ export async function entriesList(c: Context, name: string, query: Query): Promi
     const q = (query.q ?? '').trim().slice(0, 200);
     const html = query.format === 'html';
     if (q) {
-        // A locked entry the reader may not open stays out: that it matched would tell what its content says.
+        // A match reveals something about a locked entry, so leave out entries that the reader cannot open.
         const signedIn = principal.kind === 'user';
         const found = await repository.search(q, { limit: perPage, where }, { principal });
         const editable = await repository.editable(found, { principal });
         const records = found.filter(record => !entryLock(record, { editor: editable.has(record.id), signedIn, roles: signedIn ? principal.roles : [] }));
         return { items: await apiEntries(cms, collection, records, html, principal), page: 1, pages: 1, total: records.length };
     }
-    // `sort=publishedAt:asc`, `sort=title`: a scalar field of the collection; the default follows what is listed.
     const sorted = sortOf(query.sort, fields);
     const order = sorted ?? (!publishable ? { field: 'title', direction: 'asc' as const }
         : where.status === 'published' ? { field: 'publishedAt', direction: 'desc' as const } : { field: 'updatedAt', direction: 'desc' as const });
-    // Filtering or sorting on a field locked entries withhold would tell its value by what is
-    // listed: such a request lists only entries the reader may open.
+    // A filter or sort on a withheld field reveals its value, so leave out locked entries.
     const withheld = withheldFields(cms, collection);
     const probed = [...Object.keys(where).filter(name => !BASE_FILTERS.has(name)), ...(sorted ? [sorted.field] : [])].some(name => withheld.has(name.split('.')[0]!));
     const lockedOut = probed && !hasPermission(principal, `cms/${collection.name}:update`);
@@ -267,11 +234,6 @@ export async function entriesList(c: Context, name: string, query: Query): Promi
         if (fields.membersOnly && principal.kind !== 'user') where.membersOnly = { ne: true };
     }
     if (lockedOut && principal.kind === 'user' && fields.membersOnly) {
-        // Members-only entries for other roles can't be left out by a condition, so the matches
-        // are read in pages and the ones the reader may open are counted and listed: page and
-        // total then agree with what is shown, and say nothing of the rest.
-        // The scan stops at LOCKED_SCAN_LIMIT matches; past it the list says it was cut short
-        // and its pages end where the scan did.
         const open: RecordShape[] = [];
         let truncated = false;
         for (let offset = 0; ; offset += LOCKED_SCAN_BATCH) {
@@ -294,21 +256,13 @@ export async function entriesList(c: Context, name: string, query: Query): Promi
     return { items: pickFields(items, query.fields), page, pages: Math.max(1, Math.ceil(total / perPage)), total };
 }
 
-/** How many matches a filter on withheld fields reads for a signed-in reader who can't open every entry, and in what pages. */
 const LOCKED_SCAN_LIMIT = 1000;
 const LOCKED_SCAN_BATCH = 100;
 
-/** Conditions the API sets itself rather than from `filter[...]`. */
 const BASE_FILTERS = new Set(['status', 'locale']);
 
-/** One result of the site's search. */
 export interface SearchItem { collection: string; id: string; title: string; url: string | null; snippet: readonly SnippetPart[] }
 
-/**
- * The site's search, as its visitors get it: published entries they may read, of every
- * collection (or `collection=`), best first, with snippets. `q` is what someone typed; every
- * word is required, and when nothing has them all, `loose` answers with any of them.
- */
 export async function siteSearch(c: Context, query: Query): Promise<{ items: SearchItem[]; page: number; next: boolean; loose: boolean }> {
     const cms = c.get('cms');
     const q = (query.q ?? '').trim().slice(0, 200);
@@ -324,7 +278,6 @@ export async function siteSearch(c: Context, query: Query): Promise<{ items: Sea
     for (const [name, ids] of byCollection) {
         const collection = cms.collections().find(entry => entry.name === name);
         if (!collection) continue;
-        // Read as a visitor: the index is what visitors find, whoever asks.
         const records = [...(await cms.resource(`cms/${name}`).getMany(ids, { principal: ANONYMOUS })).values()]
             .filter(record => !entryLock(record, { editor: false, signedIn: false, roles: [] }));
         const urls = await cms.entryUrls(collection, records);
@@ -337,11 +290,7 @@ export async function siteSearch(c: Context, query: Query): Promise<{ items: Sea
     return { items, page, next: found.next, loose: found.loose };
 }
 
-/** `sort=field` or `sort=field:desc` on a scalar field the collection declares; null for none, an error for a field it cannot sort on. */
-/**
- * Fields the API never answers with, so a request may not filter or sort on them either: a
- * filter that matches only when the guess is right would give a protected entry's password away.
- */
+/** A filter on the password lets a caller guess it. */
 const UNQUERYABLE_FIELDS = new Set(['password']);
 
 function sortOf(sort: string | undefined, fields: { readonly [name: string]: FieldDeclaration }): { field: string; direction: 'asc' | 'desc' } | null {
@@ -353,7 +302,6 @@ function sortOf(sort: string | undefined, fields: { readonly [name: string]: Fie
     return { field: field!, direction };
 }
 
-/** `fields=title,slug,excerpt`: only those fields of each item, always with id and url. */
 function pickFields<T extends { id: string; url: string | null }>(items: T[], fields: string | undefined): T[] {
     if (!fields) return items;
     const wanted = new Set(fields.split(',').map(name => name.trim()).filter(Boolean));
@@ -363,11 +311,6 @@ function pickFields<T extends { id: string; url: string | null }>(items: T[], fi
 
 export interface EntryView { item: ApiEntry; patterns: Record<string, { title: string; content: readonly unknown[] }>; translations: Record<string, { id: string; url: string | null }> }
 
-/**
- * One entry by slug (published only) or by ID (whatever the reader may see, such as their own
- * drafts); `preview` reads an unpublished entry through its preview link. The answer lists the
- * synced patterns its rich text uses and, on a site with several languages, its translations.
- */
 export async function entryRead(c: Context, name: string, key: string, options: { preview?: string; html?: boolean } = {}): Promise<EntryView | null> {
     const cms = c.get('cms');
     const principal = c.get('principal');
@@ -388,15 +331,9 @@ export async function entryRead(c: Context, name: string, key: string, options: 
     const translations = languages.multilingual ? Object.fromEntries(await Promise.all([...await cms.translations(collection, record, { principal })]
         .map(async ([code, entry]) => [code, { id: entry.id, url: (await cms.entryUrls(collection, [entry])).get(entry.id) ?? null }] as const))) : {};
     const item = (await apiEntries(cms, collection, [record], options.html === true, principal))[0]!;
-    // Patterns come from the answered item, so a locked entry's withheld content lists none.
     return { item, patterns: await apiPatterns(cms, collection, [item]), translations };
 }
 
-/**
- * One block of an entry by its `_id`, from any blocks field (nested blocks included) or embedded
- * in a rich text field, with the field's name: `GET /api/cms/content/posts/<id>/blocks/hero`.
- * Null when the entry or the block is not there.
- */
 export async function entryBlock(c: Context, name: string, key: string, blockId: string): Promise<{ entry: { id: string; rev: unknown }; field: string; block: Block } | null> {
     if (!BLOCK_ID.test(blockId)) return null;
     const view = await entryRead(c, name, key);
@@ -421,7 +358,6 @@ export async function entryCreate(c: Context, name: string, fields: Body): Promi
     return { item: (await apiEntries(cms, collection, [record], false, signedIn(c)))[0]! };
 }
 
-/** Change an entry's fields. `rev` is the revision the client read; left out, the current one. A stale revision answers 409. */
 export async function entryUpdate(c: Context, name: string, id: string, fields: Body, rev: unknown): Promise<{ item: ApiEntry }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
@@ -440,11 +376,6 @@ export async function entryDelete(c: Context, name: string, id: string, rev: unk
     await cms.resource(`cms/${collection.name}`).delete(id, { principal, expectedRevision: expected(rev, current.rev) });
 }
 
-/**
- * Publish an entry now, or schedule it: `at` in the future makes it `scheduled` until then.
- * An entry published before keeps its publication time unless `at` is given. With "Open notes
- * hold publishing" on, an entry that is not live yet needs its notes resolved first.
- */
 export async function entryPublish(c: Context, name: string, id: string, input: Body): Promise<{ item: ApiEntry }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
@@ -457,12 +388,10 @@ export async function entryPublish(c: Context, name: string, id: string, input: 
     return { item: (await apiEntries(cms, collection, [record], false, principal))[0]! };
 }
 
-/** Take an entry off the site: back to a draft, keeping its publication time for a later republish. */
 export async function entryUnpublish(c: Context, name: string, id: string, input: Body): Promise<{ item: ApiEntry }> {
     return entrySetStatus(c, name, id, 'draft', input.rev);
 }
 
-/** Move an entry between statuses: `draft`, `pending` (for review), `published`, `trash`. */
 export async function entrySetStatus(c: Context, name: string, id: string, status: string, rev: unknown): Promise<{ item: ApiEntry }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
@@ -490,7 +419,6 @@ export async function entryRevisions(c: Context, name: string, id: string, query
     })) };
 }
 
-/** The content of one revision, for comparing before a restore. */
 export async function entryRevision(c: Context, name: string, id: string, revision: number): Promise<{ revision: number; at: number; actor: string | null; data: RecordShape }> {
     const cms = c.get('cms');
     const principal = c.get('principal');
@@ -501,7 +429,6 @@ export async function entryRevision(c: Context, name: string, id: string, revisi
     return found;
 }
 
-/** Restore a revision's fields as a new revision; where and whether the entry is published stays as it is. */
 export async function entryRestore(c: Context, name: string, id: string, revision: number, rev: unknown): Promise<{ item: ApiEntry }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
@@ -513,25 +440,17 @@ export async function entryRestore(c: Context, name: string, id: string, revisio
     return { item: (await apiEntries(cms, collection, [record], false, principal))[0]! };
 }
 
-// --- Notes -------------------------------------------------------------------
-
 export async function notesForEntry(c: Context, name: string, id: string, status: string | undefined): Promise<{ threads: NoteThread[] }> {
     const cms = c.get('cms');
     const collection = cms.collection(name);
     const resource = `cms/${collection.name}`;
     const principal = c.get('principal');
     const record = await entryOf(cms, resource, id, principal);
-    // Notes are the editors' discussion: publishing an entry does not publish them.
     if (!await cms.resource(resource).canUpdate(record, { principal })) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to read notes on this entry.');
     if (status !== undefined && status !== '' && status !== 'open' && status !== 'resolved') throw new CmsError('CMS_VALIDATION', 'status is open or resolved.');
     return { threads: noteThreads(await cms.notes.forEntry(resource, id)).filter(thread => !status || thread.root.status === status) };
 }
 
-/**
- * A new thread, or a reply: `body` and, for a thread, `target` (`entry`, `field:title`,
- * `block:content:<blockId>`, `text:content:<blockId>.text`) with `range` and `quote` on a
- * passage; a reply names its thread as `parentId`. Whoever may edit the entry writes notes.
- */
 export async function noteAdd(c: Context, name: string, id: string, input: Body): Promise<{ note: Note }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
@@ -541,7 +460,6 @@ export async function noteAdd(c: Context, name: string, id: string, input: Body)
     const record = await entryOf(cms, resource, id, principal);
     if (!await repository.canUpdate(record, { principal })) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to leave notes on this entry.');
     const author = await cms.users.get(principal.id).catch(() => null);
-    // Its webhooks and emails follow from the outbox, queued with the note.
     const note = await cms.notes.create({
         resource, recordId: id, userId: principal.id, body: String(input.body ?? ''),
         ...(typeof input.parentId === 'string' ? { parentId: input.parentId } : { target: typeof input.target === 'string' ? input.target : 'entry', range: checkNoteRange(input.range), quote: typeof input.quote === 'string' ? input.quote : '' }),
@@ -550,7 +468,6 @@ export async function noteAdd(c: Context, name: string, id: string, input: Body)
     return { note };
 }
 
-/** The note and its entry, when the principal may edit that entry. */
 async function editableNote(c: Context, noteId: string): Promise<{ note: Note; record: RecordShape; principal: Principal & { kind: 'user' } }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
@@ -563,7 +480,6 @@ async function editableNote(c: Context, noteId: string): Promise<{ note: Note; r
     return { note, record, principal };
 }
 
-/** Change a note: `body` (its author alone) and, on a thread's root, `status` (`open` or `resolved`). */
 export async function noteChange(c: Context, noteId: string, input: Body): Promise<{ note: Note }> {
     const cms = c.get('cms');
     const found = await editableNote(c, noteId);
@@ -577,7 +493,6 @@ export async function noteChange(c: Context, noteId: string, input: Body): Promi
         if (input.status !== 'open' && input.status !== 'resolved') throw new CmsError('CMS_VALIDATION', 'status is open or resolved.');
         const [owner, resourceName] = note.resource.split('/');
         const author = await cms.users.get(found.principal.id).catch(() => null);
-        // Resolving queues its announcement with the write.
         note = (await cms.notes.setStatus(note.id, input.status, found.principal.id, { announce: { origin: mailOrigin(c), route: owner === 'cms' ? resourceName! : `${owner}.${resourceName}`, collection: owner === 'cms' ? resourceName! : null,
             title: recordTitle(found.record, cms.resourceById(note.resource).titleField), author: author?.name || author?.email || found.principal.id } })) ?? note;
         if (note.status === 'resolved') cms.outboxWritten();
@@ -585,7 +500,6 @@ export async function noteChange(c: Context, noteId: string, input: Body): Promi
     return { note };
 }
 
-/** Remove a note (its author, or a user administrator); a thread's root takes its replies. */
 export async function noteRemove(c: Context, noteId: string): Promise<void> {
     const found = await editableNote(c, noteId);
     if (found.note.userId !== found.principal.id && !hasPermission(found.principal, PERMISSIONS.manageUsers)) throw new CmsError('CMS_FORBIDDEN', 'Only its author or an administrator removes a note.');
@@ -594,7 +508,6 @@ export async function noteRemove(c: Context, noteId: string): Promise<void> {
 
 export interface NotedEntry { collection: string; entryId: string; title: string; status: string | null; threads: NoteThread[] }
 
-/** Entries with notes across the site (up to 100), with their threads, for whoever may edit each entry; `status` keeps open or resolved threads. */
 export async function notesAcross(c: Context, status: string | undefined, limit: unknown): Promise<{ items: NotedEntry[] }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
@@ -613,8 +526,6 @@ export async function notesAcross(c: Context, status: string | undefined, limit:
     return { items };
 }
 
-// --- Users and roles -----------------------------------------------------------
-
 const USERS = 'Not allowed to manage users.';
 
 export async function usersList(c: Context, query: Query): Promise<{ items: UserSummary[]; total: number; page: number; pages: number }> {
@@ -625,7 +536,6 @@ export async function usersList(c: Context, query: Query): Promise<{ items: User
     return { items: result.items, total: result.total, page, pages: Math.max(1, Math.ceil(result.total / pageSize)) };
 }
 
-/** A user by ID or email. */
 export async function userGet(c: Context, key: string): Promise<UserDetail> {
     allowed(c, PERMISSIONS.manageUsers, USERS);
     const id = key.includes('@') ? (await c.get('cms').users.findByEmail(key))?.id : KEY.test(key) ? key : undefined;
@@ -642,13 +552,11 @@ function roleIds(value: unknown): string[] | undefined {
     return [...new Set(roles)];
 }
 
-/** Refuse roles holding permissions the caller lacks: nobody gives a stronger role than their own. */
 async function grantable(c: Context, roles: readonly string[]): Promise<void> {
     const found = (await Promise.all(roles.map(role => c.get('cms').users.role(role)))).filter(role => role !== null);
     if (!canGrantRoles(actor(c), found)) throw new CmsError('CMS_FORBIDDEN', 'You cannot give a role with permissions you do not have.');
 }
 
-/** A new account with the chosen roles (role managers) or General settings' default role. */
 export async function userCreate(c: Context, input: Body): Promise<UserDetail> {
     allowed(c, PERMISSIONS.manageUsers, USERS);
     const email = text(input.email, 'email', { max: 254 });
@@ -661,7 +569,6 @@ export async function userCreate(c: Context, input: Body): Promise<UserDetail> {
     return (await getUser(created.id))!;
 }
 
-/** Change a user: `name`, `email`, `password`, `roles` (role managers) and `status` (`active` or `disabled`). */
 export async function userUpdate(c: Context, id: string, input: Body): Promise<UserDetail> {
     allowed(c, PERMISSIONS.manageUsers, USERS);
     const target = KEY.test(id) ? await getUser(id) : null;
@@ -672,13 +579,12 @@ export async function userUpdate(c: Context, id: string, input: Body): Promise<U
         ...(input.name !== undefined ? { name: text(input.name, 'name', { max: 120 }) } : {}),
         ...(input.email !== undefined ? { email: text(input.email, 'email', { max: 254 }) } : {}),
     };
-    // Your own email takes your password resets with it: like your password, it changes on your profile with your current password, never with an API key or open session alone.
+    // The email receives password resets, so an API key must not change the caller's own.
     if (profile.email !== undefined && id === me.id && profile.email.trim().toLowerCase() !== target.email.trim().toLowerCase()) {
         throw new CmsError('CMS_FORBIDDEN', 'Change your own email from your user screen in the dashboard, with your current password.');
     }
     if (Object.keys(profile).length) await updateUser(id, profile);
     if (input.password !== undefined) {
-        // Your own password changes on your profile, which asks for the current one: an API key or open session alone cannot take the account.
         if (id === me.id) throw new CmsError('CMS_FORBIDDEN', 'Change your own password from your profile, with your current password.');
         if (typeof input.password !== 'string' || input.password.length < 8) throw new CmsError('CMS_VALIDATION', 'password must be at least 8 characters.', { fields: { password: 'must be at least 8 characters.' } });
         await changeUserPassword(id, input.password);
@@ -697,7 +603,6 @@ export async function userUpdate(c: Context, id: string, input: Body): Promise<U
     return (await getUser(id))!;
 }
 
-/** Delete a user, or remove them from an added site. Never the caller's own account. */
 export async function userDelete(c: Context, id: string): Promise<void> {
     allowed(c, PERMISSIONS.manageUsers, USERS);
     const me = actor(c);
@@ -714,11 +619,8 @@ export async function rolesList(c: Context): Promise<{ items: { id: string; name
     return { items: (await c.get('cms').users.roles({ limit: 200 })).map(role => ({ id: role.id, name: role.name, permissions: [...role.permissions], users: role.userCount ?? null })) };
 }
 
-// --- Settings ------------------------------------------------------------------
-
 export interface SettingsGroupView { group: string; label: string; values: Record<string, unknown>; fields: { name: string; kind: string; label: string; description: string }[] }
 
-/** The settings document the principal may edit (every portable group), or one group with its declarations. */
 export async function settingsRead(c: Context, group?: string): Promise<{ document: Record<string, Record<string, unknown>> } | SettingsGroupView> {
     const cms = c.get('cms');
     const principal = signedIn(c);
@@ -729,7 +631,6 @@ export async function settingsRead(c: Context, group?: string): Promise<{ docume
     return { group, label: declaration.label, values: document[group]!, fields: Object.entries(declaration.fields).map(([name, field]) => ({ name, kind: field.kind, label: field.label ?? name, description: field.description ?? '' })) };
 }
 
-/** Change some fields of one group; others keep their values. */
 export async function settingsUpdate(c: Context, group: string, values: Body): Promise<SettingsGroupView> {
     const cms = c.get('cms');
     const principal = signedIn(c);
@@ -737,19 +638,10 @@ export async function settingsUpdate(c: Context, group: string, values: Body): P
     return await settingsRead(c, group) as SettingsGroupView;
 }
 
-/** Apply a settings document (`{ group: { field: value } }`), as Settings → Import does. */
 export async function settingsApply(c: Context, document: unknown): Promise<{ document: Record<string, Record<string, unknown>> }> {
     return { document: await c.get('cms').settings.applyDocument(document, { principal: signedIn(c) }) };
 }
 
-// --- Cache ----------------------------------------------------------------------
-
-/**
- * Purge the caches in front of the site: the tags and URLs given, or every page. The purge is
- * queued like any other and the outbox run at once, so the answer carries each purger's result;
- * a purger that failed retries from the outbox. With no purger and no plugin's handler nothing
- * is queued, and the answer has no results.
- */
 export async function cachePurge(c: Context, input: Body): Promise<{ event: CachePurgeEvent; purgers: string[]; results: PurgeRecord[] }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
@@ -764,19 +656,15 @@ export async function cachePurge(c: Context, input: Body): Promise<{ event: Cach
     return { event, purgers: cms.purge.purgers.map(purger => purger.name), results: cms.purge.recent.filter(record => record.eventId === event.eventId) };
 }
 
-// --- Taxonomies and terms --------------------------------------------------------
-
 export function taxonomiesList(c: Context): { items: { name: string; label: string; singular: string; hierarchical: boolean; path: string | null; builtin: boolean }[] } {
     return { items: c.get('cms').taxonomies.declarations.map(taxonomy => ({ name: taxonomy.name, label: taxonomy.label, singular: taxonomy.singular, hierarchical: taxonomy.hierarchical, path: taxonomy.path ?? null, builtin: taxonomy.builtin === true })) };
 }
 
-/** The site's webhooks: `GET /api/cms/webhooks`. Needs the webhooks permission. */
 export async function webhooksList(c: Context): Promise<{ items: Webhook[] }> {
     if (!hasPermission(signedIn(c), PERMISSIONS.manageWebhooks)) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to manage webhooks.');
     return { items: await c.get('cms').webhooks.list() };
 }
 
-/** A new webhook: `POST /api/cms/webhooks` with `{ name, url, events, collections?, active? }`; the answer carries the signing `secret` once. */
 export async function webhookCreate(c: Context, input: Body): Promise<{ item: Webhook & { readonly secret?: string } }> {
     const principal = signedIn(c);
     if (!hasPermission(principal, PERMISSIONS.manageWebhooks)) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to manage webhooks.');
@@ -794,7 +682,6 @@ export async function webhookDelete(c: Context, id: string): Promise<void> {
     await cms.webhooks.delete(id);
 }
 
-/** The moderation queue: `GET /api/cms/comments/queue?status=pending&page=1&perPage=50`. Needs the comments permission. */
 export async function commentsQueue(c: Context, query: Query): Promise<{ items: CommentShape[]; total: number; page: number; pages: number }> {
     if (!hasPermission(signedIn(c), PERMISSIONS.moderateComments)) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to moderate comments.');
     const status = query.status ?? 'pending';
@@ -805,7 +692,6 @@ export async function commentsQueue(c: Context, query: Query): Promise<{ items: 
     return { ...result, page, pages: Math.max(1, Math.ceil(result.total / perPage)) };
 }
 
-/** Approve, hold, mark as spam or trash a comment: `PATCH /api/cms/comments/<id>` with `{ status }`. */
 export async function commentModerate(c: Context, id: string, input: Body): Promise<{ item: CommentShape }> {
     if (!hasPermission(signedIn(c), PERMISSIONS.moderateComments)) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to moderate comments.');
     const cms = c.get('cms');
@@ -823,7 +709,6 @@ export async function commentDelete(c: Context, id: string): Promise<void> {
     await cms.comments.delete([id]);
 }
 
-/** Redirects, newest first: `GET /api/cms/redirects?q=old&page=1&perPage=50`. */
 export async function redirectsList(c: Context, query: Query): Promise<{ items: Redirect[]; total: number }> {
     const principal = signedIn(c);
     if (!hasPermission(principal, PERMISSIONS.manageRedirects)) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to manage redirects.');
@@ -832,7 +717,6 @@ export async function redirectsList(c: Context, query: Query): Promise<{ items: 
     return c.get('cms').redirects.list({ ...(typeof query.q === 'string' && query.q ? { search: query.q } : {}), limit: perPage, offset: (page - 1) * perPage });
 }
 
-/** A redirect: `POST /api/cms/redirects` with `{ source, target, status?, note? }`; `source` is a path, `target` a path or URL. */
 export async function redirectCreate(c: Context, input: Body): Promise<{ item: Redirect }> {
     const principal = signedIn(c);
     if (!hasPermission(principal, PERMISSIONS.manageRedirects)) throw new CmsError('CMS_FORBIDDEN', 'Not allowed to manage redirects.');
@@ -886,8 +770,6 @@ export async function termDelete(c: Context, taxonomy: string, id: string): Prom
     await c.get('cms').taxonomies.delete(id, { principal: signedIn(c) });
 }
 
-// --- Media ------------------------------------------------------------------------
-
 export interface MediaView { id: string; url: string; name: string; kind: string; title: string; alt: string; caption: string; description: string; contentType: string; size: number; width: number | null; height: number | null }
 
 const mediaView = (file: { id: string; name: string; title: string; alt: string; caption: string; description: string; contentType: string; size: number; width: number | null; height: number | null }): MediaView => ({
@@ -903,7 +785,6 @@ function mediaAllowed(c: Context): Principal {
     return principal;
 }
 
-/** Library files, newest first: `q` matches titles and names, `kind` (image, video, audio, document, archive) narrows them, `page` and `perPage` (40, at most 100) walk the library. */
 export async function mediaList(c: Context, query: Query): Promise<{ items: MediaView[]; page: number; pages: number; total: number }> {
     mediaAllowed(c);
     const files = c.get('cms').files;
@@ -915,7 +796,6 @@ export async function mediaList(c: Context, query: Query): Promise<{ items: Medi
     return { items: found.items.map(mediaView), page, pages: Math.max(1, Math.ceil(found.total / perPage)), total: found.total };
 }
 
-/** Change a file's title, alternative text, caption or description; the owner or a media manager may. */
 export async function mediaUpdate(c: Context, id: string, input: Body): Promise<{ item: MediaView }> {
     const principal = signedIn(c);
     const files = c.get('cms').files;
@@ -931,8 +811,6 @@ export async function mediaUpdate(c: Context, id: string, input: Body): Promise<
     return { item: mediaView(await files.update(id, patch, { principal })) };
 }
 
-// --- Plugins ----------------------------------------------------------------------
-
 export interface PluginView { name: string; version: string; description: string; active: boolean; themeOnly: boolean; unrestricted: boolean; reason: string; missing: string[]; requests: string[] }
 
 function pluginsAllowed(c: Context): Principal & { kind: 'user' } {
@@ -941,7 +819,6 @@ function pluginsAllowed(c: Context): Principal & { kind: 'user' } {
     return principal;
 }
 
-/** The installed plugins with what each asks for and whether it is active. */
 export async function pluginsList(c: Context): Promise<{ items: PluginView[] }> {
     pluginsAllowed(c);
     const status = await c.get('cms').status();
@@ -951,17 +828,12 @@ export async function pluginsList(c: Context): Promise<{ items: PluginView[] }> 
     })) };
 }
 
-/**
- * Grant a plugin everything its manifest asks for, as the Plugins screen does. Unrestricted
- * access is never granted from here: it takes its own confirmation in the dashboard.
- */
 export async function pluginGrant(c: Context, name: string): Promise<{ item: PluginView }> {
     const principal = pluginsAllowed(c);
     await c.get('cms').grantPlugin(name, principal);
     return { item: await pluginRead(c, name) };
 }
 
-/** Disable a plugin: its grants are removed and its code stops running. */
 export async function pluginRevoke(c: Context, name: string): Promise<{ item: PluginView }> {
     const principal = pluginsAllowed(c);
     await c.get('cms').revokePlugin(name, principal);
@@ -973,8 +845,6 @@ async function pluginRead(c: Context, name: string): Promise<PluginView> {
     if (!item) throw new CmsError('CMS_NOT_FOUND', `Unknown plugin ${name}.`);
     return item;
 }
-
-// --- Network sites ---------------------------------------------------------------
 
 export interface SiteView extends SiteSummary {
     domains: { host: string; primary: boolean; verified: boolean }[];
@@ -1006,7 +876,6 @@ async function mainView(c: Context): Promise<SiteView> {
     return { ...summary, domains: summary.host ? [{ host: summary.host, primary: true, verified: true }] : [], createdAt: null, updatedAt: null, deletedAt: null };
 }
 
-/** The network's sites, the main site first: `q` searches names and addresses, `status` keeps active, archived or deleted sites. */
 export async function sitesList(c: Context, query: Query): Promise<{ items: SiteView[]; total: number; page: number; pages: number }> {
     const network = await networkAdmin(c);
     const status = query.status;
@@ -1027,11 +896,6 @@ export async function siteGet(c: Context, id: string): Promise<SiteView> {
     return siteView(c, record);
 }
 
-/**
- * Add a site: a name, an address under the network's subdomain, its first administrator (the
- * email of a network account; the caller's when left out), a language and whether it starts
- * with starter content.
- */
 export async function siteCreate(c: Context, input: Body): Promise<SiteView> {
     const network = await networkAdmin(c);
     const principal = signedIn(c);
@@ -1039,7 +903,6 @@ export async function siteCreate(c: Context, input: Body): Promise<SiteView> {
     const name = text(input.name, 'name', { max: 120 });
     const host = text(input.host, 'host', { max: 253 }).toLowerCase();
     const email = text(input.admin, 'admin', { required: false, max: 254 });
-    // Accounts of the network are the main site's users.
     const admin = email ? await network.main.users.findByEmail(email) : await network.main.users.get(principal.id);
     if (!admin) throw new CmsError('CMS_VALIDATION', 'No network account has that email. Add the person under Network → Users first.', { fields: { admin: 'is not a network account.' } });
     const id = text(input.id, 'id', { required: false, max: 63 });
@@ -1048,7 +911,7 @@ export async function siteCreate(c: Context, input: Body): Promise<SiteView> {
     return siteView(c, record);
 }
 
-/** Archive, restore (`active`) or delete a site; a deleted site can be restored for 30 days. */
+/** A deleted site can be restored for 30 days. */
 export async function siteSetStatus(c: Context, id: string, status: unknown): Promise<SiteView> {
     const network = await networkAdmin(c);
     if (status !== 'active' && status !== 'archived' && status !== 'deleted') throw new CmsError('CMS_VALIDATION', 'status is active, archived or deleted.');
@@ -1057,20 +920,15 @@ export async function siteSetStatus(c: Context, id: string, status: unknown): Pr
     return siteView(c, await network.setSiteStatus(id, status, { principal: signedIn(c) }));
 }
 
-// --- Appearance: menus, their locations and the widget areas ----------------------------
-// What Appearance → Menus and Appearance → Widgets do, for the appearance permission. The
-// resolved menu visitors see at a location is `GET /api/cms/menus/<location>` (content-api).
-
 const APPEARANCE = 'Not allowed to manage the appearance.';
 
-export interface MenuLocationView { name: string; label: string; theme: string; active: boolean; /** The menu shown there, or null. */ menu: string | null }
-export interface MenuSummaryView { id: string; name: string; /** How many items, every level counted. */ items: number; locations: string[]; updatedAt: number }
+export interface MenuLocationView { name: string; label: string; theme: string; active: boolean; menu: string | null }
+export interface MenuSummaryView { id: string; name: string; items: number; locations: string[]; updatedAt: number }
 export interface MenuView { id: string; name: string; items: readonly MenuItem[]; rev: number; locations: string[]; createdAt: number; updatedAt: number }
 export interface AreaView {
     name: string; label: string; theme: string; active: boolean;
-    /** 0 while the theme's default blocks show; a save needs it. */
+    /** Is 0 while the theme's default blocks show. */
     rev: number;
-    /** The site saved its own blocks; otherwise `blocks` are the theme's defaults. */
     saved: boolean;
     blocks: readonly Block[];
     defaults: readonly Block[];
@@ -1092,7 +950,6 @@ async function menuOf(cms: CmsHost, id: string): Promise<MenuShape> {
     return menu;
 }
 
-/** Items as a client sends them: a tree whose items may leave out their IDs, labels and children; the host checks the rest. */
 function menuItems(value: unknown): MenuItem[] | undefined {
     if (value === undefined) return undefined;
     if (!Array.isArray(value)) throw new CmsError('CMS_VALIDATION', 'items is a list of menu items.', { fields: { items: 'must be a list.' } });
@@ -1109,7 +966,6 @@ function menuItems(value: unknown): MenuItem[] | undefined {
     return fill(value);
 }
 
-/** Location names a menu should show in, checked against the themes' before anything is written. */
 async function wantedLocations(cms: CmsHost, value: unknown): Promise<{ locations: string[]; known: string[] } | null> {
     if (value === undefined) return null;
     const list = Array.isArray(value) ? value : [value];
@@ -1119,9 +975,8 @@ async function wantedLocations(cms: CmsHost, value: unknown): Promise<{ location
     return { locations: list as string[], known };
 }
 
-export interface ThemeSummaryView { name: string; label: string; description: string; version: string; active: boolean; /** Why the theme cannot be used; empty when it can. */ problems: string[] }
+export interface ThemeSummaryView { name: string; label: string; description: string; version: string; active: boolean; problems: string[] }
 
-/** The themes the site may use, the active one marked. */
 export async function themesList(c: Context): Promise<{ items: ThemeSummaryView[] }> {
     allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     const cms = c.get('cms');
@@ -1129,7 +984,6 @@ export async function themesList(c: Context): Promise<{ items: ThemeSummaryView[
     return { items: themes.map(theme => ({ name: theme.name, label: theme.label, description: theme.description ?? '', version: theme.version, active: theme.name === active, problems: [...theme.problems] })) };
 }
 
-/** Make a theme the site's: its templates draw the site, and its patterns and field groups are stored. */
 export async function themeActivate(c: Context, name: string): Promise<{ item: ThemeSummaryView }> {
     const principal = allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     await c.get('cms').activateTheme(name, principal);
@@ -1138,7 +992,6 @@ export async function themeActivate(c: Context, name: string): Promise<{ item: T
     return { item };
 }
 
-/** The themes' menu locations (the active theme's first) with the menu at each. */
 export async function menuLocationsList(c: Context): Promise<{ items: MenuLocationView[] }> {
     allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     const cms = c.get('cms');
@@ -1146,7 +999,6 @@ export async function menuLocationsList(c: Context): Promise<{ items: MenuLocati
     return { items: locations.map(location => ({ ...location, menu: assigned.get(location.name) ?? null })) };
 }
 
-/** Show a menu at a location (`menu` an ID), or none (`menu` null or empty). */
 export async function menuLocationAssign(c: Context, location: string, input: Body): Promise<{ item: MenuLocationView }> {
     const principal = allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     const cms = c.get('cms');
@@ -1168,7 +1020,6 @@ export async function menuRead(c: Context, id: string): Promise<{ item: MenuView
     return { item: await menuView(cms, await menuOf(cms, id)) };
 }
 
-/** A new menu from `{ name, items?, locations? }`; items may leave out their IDs. */
 export async function menuCreate(c: Context, input: Body): Promise<{ item: MenuView }> {
     const principal = allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     const cms = c.get('cms');
@@ -1178,10 +1029,6 @@ export async function menuCreate(c: Context, input: Body): Promise<{ item: MenuV
     return { item: await menuView(cms, menu) };
 }
 
-/**
- * Rename a menu, replace its items (the whole tree) or move it to exactly the `locations`
- * given. `rev` is the revision read; a stale one answers 409. Fields left out stay.
- */
 export async function menuUpdate(c: Context, id: string, input: Body): Promise<{ item: MenuView }> {
     const principal = allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     const cms = c.get('cms');
@@ -1194,7 +1041,6 @@ export async function menuUpdate(c: Context, id: string, input: Body): Promise<{
     return { item: await menuView(cms, menu) };
 }
 
-/** Delete a menu; the locations it held show none. */
 export async function menuDelete(c: Context, id: string): Promise<void> {
     const principal = allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     await c.get('cms').menus.delete(id, { principal });
@@ -1208,7 +1054,6 @@ async function areaViews(cms: CmsHost): Promise<AreaView[]> {
     });
 }
 
-/** The themes' widget areas (the active theme's first) with the blocks each shows. */
 export async function areasList(c: Context): Promise<{ items: AreaView[] }> {
     allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     return { items: await areaViews(c.get('cms')) };
@@ -1222,7 +1067,6 @@ export async function areaRead(c: Context, name: string): Promise<{ item: AreaVi
     return { item };
 }
 
-/** Replace an area's blocks (`{ blocks, rev? }`); `rev` is the revision read, 0 while the theme's defaults show. */
 export async function areaUpdate(c: Context, name: string, input: Body): Promise<{ item: AreaView }> {
     const principal = allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     const cms = c.get('cms');
@@ -1232,7 +1076,6 @@ export async function areaUpdate(c: Context, name: string, input: Body): Promise
     return areaRead(c, name);
 }
 
-/** Forget an area's saved blocks: the theme's defaults show again, and its revision is 0. */
 export async function areaReset(c: Context, name: string): Promise<void> {
     const principal = allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     const cms = c.get('cms');

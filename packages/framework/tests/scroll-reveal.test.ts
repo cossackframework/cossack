@@ -1,12 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { setupScrollReveal } from '../src/client/scroll-reveal';
 
-/**
- * setupScrollReveal is DOM-based; the framework unit tests run in a node env,
- * so we stub the minimum DOM surface (document, window, the two observers, and
- * a fake Element) instead of pulling in jsdom/happy-dom.
- */
-
 class FakeElement {
   tag: string;
   nodeType = 1;
@@ -100,7 +94,6 @@ describe('setupScrollReveal', () => {
     stub.document.querySelectorAll.mockReturnValue([el] as any);
     setupScrollReveal();
 
-    // Simulate scrolling into view.
     stub.ioInstances[0].cb([{ isIntersecting: true, target: el }]);
 
     expect(el.classes.has('revealed')).toBe(true);
@@ -111,9 +104,8 @@ describe('setupScrollReveal', () => {
     setupScrollReveal();
 
     const added = new FakeElement('div');
-    added.matchesSelector = true; // matches the `.scroll-reveal` selector
+    added.matchesSelector = true;
 
-    // Simulate a DOM mutation adding a new matching node.
     stub.moInstances[0].cb([{ addedNodes: [added] }]);
 
     expect(stub.ioInstances[0].observe).toHaveBeenCalledWith(added);

@@ -2,12 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { html, hydrate, nothing, render, renderToString, svg, type TemplateResult } from './cossack-html';
 import { ifDefined, live } from './directives';
 
-// An attribute whose value is text with bindings in it, such as
-// `viewBox="0 0 ${size} ${size}"`. The client used to write it once per
-// binding, so the browser briefly saw "0 0 16 " and logged an invalid
-// viewBox. It is now written once per render, after all its bindings have
-// updated, and not at all when the value is unchanged.
-
 let setSpy: MockInstance<Element['setAttribute']>;
 let removeSpy: MockInstance<Element['removeAttribute']>;
 
@@ -20,7 +14,6 @@ afterEach(() => {
   removeSpy.mockRestore();
 });
 
-/** Writes of attribute `name` since the last call: `set <value>` or `remove`. */
 const takeWrites = (name: string): string[] => {
   const writes: { order: number; text: string }[] = [];
   setSpy.mock.calls.forEach(([attribute, value], i) => {
@@ -129,8 +122,6 @@ describe('text bindings in attribute values: SSR matches the client', () => {
   };
 
   const cases: [string, () => TemplateResult, string | null][] = [
-    // A binding in text adds its text: null, undefined, functions and
-    // ifDefined(undefined) add nothing, booleans and numbers add String().
     ['null before static text', () => html`<div title="${null} x ${'b'}"></div>`, ' x b'],
     ['undefined before static text', () => html`<div title="${undefined} b"></div>`, ' b'],
     ['false before static text', () => html`<div title="${false} x ${'b'}"></div>`, 'false x b'],
@@ -140,11 +131,9 @@ describe('text bindings in attribute values: SSR matches the client', () => {
     ['false after static text', () => html`<div title="a ${false}"></div>`, 'a false'],
     ['live() after static text', () => html`<div title="a ${live('x')}"></div>`, 'a x'],
     ['two bindings without static text', () => html`<div title="${'a'}${'b'}"></div>`, 'ab'],
-    // `nothing` anywhere removes the attribute.
     ['nothing before static text', () => html`<div title="${nothing} b"></div>`, null],
     ['nothing after static text', () => html`<div title="a ${nothing}"></div>`, null],
     ['nothing in the second of two bindings', () => html`<div title="${'a'} ${nothing}"></div>`, null],
-    // A binding that is the whole value keeps its own rules.
     ['a whole null value', () => html`<div title="${null}"></div>`, null],
     ['a whole false value', () => html`<div title=${false}></div>`, 'false'],
   ];

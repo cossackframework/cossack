@@ -5,7 +5,6 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-// Each acceptance case starts several real CLI workers.
 vi.setConfig({ testTimeout: 30_000 });
 const exec = promisify(execFile);
 const bin = fileURLToPath(new URL('../bin/cossack.js', import.meta.url));

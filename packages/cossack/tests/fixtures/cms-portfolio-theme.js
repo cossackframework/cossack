@@ -1,7 +1,3 @@
-// A portfolio theme for the CMS theme suites: a child of the default theme that ships its
-// projects collection, lists related projects through a loader, links its own stylesheet from
-// assets/ and offers a wide template for single entries, which lists the latest posts through a
-// loader under a requested grant.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -78,7 +74,6 @@ export default function head({ helpers }: HeadContext): HeadValue {
   'assets/portfolio.css': PORTFOLIO_CSS,
 };
 
-/** Render the theme into an application's src/plugins/portfolio. */
 export async function writePortfolioTheme(root) {
   const directory = path.join(root, 'src/plugins/portfolio');
   for (const [name, source] of Object.entries(files)) {

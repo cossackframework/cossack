@@ -2,7 +2,6 @@ import type { ScheduleDefinition, ScheduleEvent, ScheduleInspection, ScheduleOcc
 import { invalidSchedule, validateScheduleCron } from './cron';
 const NAME = /^[a-zA-Z][a-zA-Z0-9_.-]{0,127}$/;
 
-/** Pure JSON validation suitable for compiler/inspection preflight. Never reads accessors. */
 export function validateScheduleDefinitions(raw: unknown): ValidatedScheduleDefinitions {
     let nodes = 0; const ancestors = new Set<object>();
     const visit = (value: unknown, depth: number): void => {
@@ -59,7 +58,6 @@ export function createScheduleRuntime<
     if (!options.dispatcher || typeof options.dispatcher.dispatch !== 'function') throw new Error('[Cossack] Schedules require an explicit job dispatcher.');
     const schedules = validateScheduleDefinitions(options.schedules);
     async function dispatch(definition: ScheduleDefinition, scheduledTime: number): Promise<string> {
-        // Each invocation receives detached JSON; dispatcher/handlers cannot mutate registry state.
         return options.dispatcher.dispatch(definition.job, structuredClone(definition.payload), { scope: { ...definition.scope }, idempotencyKey: `schedule:${definition.name}:${scheduledTime}` });
     }
     function list(): readonly ScheduleInspection[] {
@@ -74,8 +72,6 @@ export function createScheduleRuntime<
         const time = occurrence(event); const cron = validateScheduleCron(event.cron);
         const selected = schedules.filter(schedule => schedule.cron === cron);
         if (!selected.length) throw new Error('[Cossack] Unknown schedule trigger. Check the selected environment cron registry.');
-        // A caller/provider retry, if one occurs, uses the same occurrence keys;
-        // jobs deduplicate earlier successful sends. This runtime does not reschedule.
         const ids: string[] = [];
         for (const definition of selected) ids.push(await dispatch(definition, time));
         return ids;

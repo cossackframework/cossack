@@ -1,15 +1,8 @@
-// tests/bind.test.ts
-//
-// Verifies the `bind()` directive works when routed through `component()`
-// (i.e. via the `...=${rest}` spread → SpreadPart), not just the direct
-// `.value="${bind(...)}"` path. Also covers dot-path nested state.
 import { describe, it, expect } from 'vitest';
 import { html, renderToString, render, bind, live } from '../src/index';
 
 describe('bind() via spread (component() props)', () => {
   it('SSR renders the field value, not "[object Object]"', () => {
-    // Simulates component(Input, { '.value': bind(this, 'name') }) — the
-    // BindResult reaches SpreadPart via the ...=${rest} spread.
     const component = { name: 'Alice' };
     const tpl = html`<input ...=${{ '.value': bind(component, 'name') }} />`;
     const out = renderToString(tpl);
@@ -18,7 +11,6 @@ describe('bind() via spread (component() props)', () => {
   });
 
   it('SSR renders an empty value when the field is null/undefined', () => {
-    // Consistent with the renderer's null/undefined handling elsewhere.
     const component = { name: undefined };
     const tpl = html`<input ...=${{ '.value': bind(component, 'name') }} />`;
     const out = renderToString(tpl);
@@ -42,8 +34,6 @@ describe('bind() via spread (component() props)', () => {
   });
 
   it('SSR renders other boolean-ish attrs (.hidden/.autofocus) as presence attrs via spread', () => {
-    // Regression for the boolean-attr list asymmetry between the spread and
-    // direct SSR paths — .hidden/.autofocus must serialize the same way.
     const tpl = html`<input ...=${{ '.hidden': true, '.autofocus': true }} />`;
     const out = renderToString(tpl);
     expect(out).toContain('hidden');
@@ -60,7 +50,6 @@ describe('bind() via spread (component() props)', () => {
   });
 
   it('a plain (non-bind) .value still does a plain property assignment', () => {
-    // Regression: non-BindResult values must keep working through the spread.
     const tpl = html`<input ...=${{ '.value': 'static-value' }} />`;
     const out = renderToString(tpl);
     expect(out).toContain('value="static-value"');
@@ -100,7 +89,6 @@ describe('bind() client writeback via spread', () => {
     const input = host.querySelector('input') as HTMLInputElement;
     expect(input.value).toBe('Initial');
 
-    // Simulate user typing.
     input.value = 'Updated';
     input.dispatchEvent(new Event('input'));
     expect(component.name).toBe('Updated');
@@ -119,9 +107,6 @@ describe('bind() client writeback via spread', () => {
   });
 
   it('writing back creates the root container when a dot-path root is missing (regression)', () => {
-    // bind(this, 'address.street') writeback must still succeed when the root
-    // object was never initialized — setField auto-creates the missing root
-    // segment instead of being a no-op.
     const host = document.createElement('div');
     const component: any = {};
     const tpl = html`<input ...=${{ '.value': bind(component, 'address.street') }} />`;
@@ -161,7 +146,6 @@ describe('bind() client writeback via spread', () => {
 
 describe('live() via spread (component() props)', () => {
   it('SSR renders the inner value, not "[object Object]"', () => {
-    // Simulates component(Input, { '.value': live('Hello') }).
     const tpl = html`<input ...=${{ '.value': live('Hello') }} />`;
     const out = renderToString(tpl);
     expect(out).toContain('value="Hello"');
@@ -195,7 +179,6 @@ describe('live() via spread (component() props)', () => {
     const input = host.querySelector('input') as HTMLInputElement;
     expect(input.value).toBe('A');
 
-    // Re-render with a new value — DOM differs, so it writes.
     render(tpl('B'), host);
     expect(input.value).toBe('B');
   });
@@ -206,24 +189,18 @@ describe('live() via spread (component() props)', () => {
     render(tpl('A'), host);
     const input = host.querySelector('input') as HTMLInputElement;
 
-    // User is mid-edit; the live DOM already shows what live() targets.
     input.value = 'A-edited';
-    // live('A-edited') — live DOM matches, so no write (no clobber).
     render(tpl('A-edited'), host);
     expect(input.value).toBe('A-edited');
   });
 
   it('respects a change to the target value even if the last-rendered value was the same', () => {
-    // live() compares against the DOM, not the last render — so if the DOM was
-    // changed independently, a re-render to the same target still corrects it.
     const host = document.createElement('div');
     const tpl = (v: string) => html`<input ...=${{ '.value': live(v) }} />`;
     render(tpl('A'), host);
     const input = host.querySelector('input') as HTMLInputElement;
 
-    // Externally mutate the DOM (simulating a non-bind user/script change).
     input.value = 'tampered';
-    // Re-render with the original target — DOM differs, so live() writes.
     render(tpl('A'), host);
     expect(input.value).toBe('A');
   });
@@ -241,9 +218,6 @@ describe('live() via spread (component() props)', () => {
 });
 
 describe('wrapper directives on non-value/checked properties via spread', () => {
-  // Regression: a BindResult/LiveResult on a non-form property (.disabled,
-  // .data-*) must unwrap rather than set a raw [object Object] on the DOM.
-
   it('bind() on a non-form property unwraps to the field value (client)', () => {
     const host = document.createElement('div');
     const component: any = { flag: true };
@@ -251,7 +225,6 @@ describe('wrapper directives on non-value/checked properties via spread', () => 
     render(tpl, host);
     const input = host.querySelector('input') as HTMLInputElement;
     expect(input.disabled).toBe(true);
-    // Not the raw wrapper object.
     expect(input.disabled).not.toBe(component);
   });
 
@@ -267,7 +240,6 @@ describe('wrapper directives on non-value/checked properties via spread', () => 
     const component = { hidden: true };
     const tpl = html`<input ...=${{ '.hidden': bind(component, 'hidden') }} />`;
     const out = renderToString(tpl);
-    // boolean-ish attr — presence when truthy.
     expect(out).toContain('hidden');
     expect(out).not.toContain('[object Object]');
   });

@@ -10,7 +10,6 @@ import { field, submitButton } from '#app/cms/network-view';
 
 interface NewAccountForm { name: string; email: string; admin: boolean }
 
-/** Add account: a person who signs in to the network. Sites are added on the account's page. */
 @Page({ transport: 'http', middlewares: [requireNetworkAdmin()] })
 export default class NewNetworkUser extends Cossack {
     @State() form: NewAccountForm = { name: '', email: '', admin: false };
@@ -21,7 +20,6 @@ export default class NewNetworkUser extends Cossack {
     }
 
     async init() {
-        // A failed attempt comes back with what was typed, except the password.
         this.form = flashed<NewAccountForm>('network.account') ?? this.form;
         this.error = flashed<string>('network.error') ?? '';
     }

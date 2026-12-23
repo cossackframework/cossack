@@ -1,7 +1,7 @@
 import { ClientVisibleError, getRequestContext } from '@cossackframework/core';
 import { sql } from '@cossackframework/database';
 
-// Install the auth and database recipes before using this request-owned store.
+// Needs the auth and database recipes.
 function ownerId(): string {
     const user = getRequestContext()?.get('user') as { id: string } | undefined;
     if (!user?.id) throw new ClientVisibleError('Sign in before reading or changing the counter.');
@@ -9,7 +9,7 @@ function ownerId(): string {
 }
 
 async function ensure(id: string): Promise<void> {
-    // A real application should create this table through a migration.
+    // Create this table in a migration in a real application.
     await sql`CREATE TABLE IF NOT EXISTS optimistic_example_counter (id TEXT PRIMARY KEY, count INTEGER NOT NULL)`;
     await sql`INSERT OR IGNORE INTO optimistic_example_counter VALUES (${id}, 0)`;
 }

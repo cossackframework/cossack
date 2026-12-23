@@ -8,22 +8,14 @@ import { readUploadCall, RequestUpload, setRequestUpload } from './upload-stream
 const BODY_KEY = 'cossack:rpc-request';
 const invalid = (path: string): never => { throw new RpcError('COSSACK_RPC_REQUEST_INVALID', `Invalid RPC request at ${path}.`); };
 
-/** Default `/crpc` JSON request limit (matches `defineApi`'s `maxBodyBytes`). */
 export const RPC_JSON_REQUEST_MAX_BYTES = 1024 * 1024;
-/** Default `/upload` multipart request limit, files included. */
 export const RPC_UPLOAD_REQUEST_MAX_BYTES = 32 * 1024 * 1024;
 
 export interface RpcBodyLimits {
-    /** Maximum `/crpc` JSON body bytes (`rpc.maxRequestBytes`). Default: 1 MiB. */
     jsonBytes?: number;
-    /** Maximum `/upload` (multipart or form) body bytes, files included. Default: 32 MiB. */
     uploadBytes?: number;
 }
 
-/**
- * A call over its request limit. The server stops reading at the limit, so `bytes` is known
- * only when the request declared its length; the browser adds what it sent and why.
- */
 export class RpcRequestTooLarge extends RpcError {
     constructor(readonly limitBytes: number, readonly option: string, readonly bytes?: number) {
         super('COSSACK_RPC_REQUEST_TOO_LARGE',
@@ -42,7 +34,6 @@ async function readBody(c: Context, limit: number, option: string): Promise<Uint
     return body ? readBoundedBody(body, limit, () => new RpcRequestTooLarge(limit, option)) : new Uint8Array();
 }
 
-/** Replace each file reference in a call's arguments with the file it names. */
 function restoreFiles(payload: unknown, fileFor: (id: string) => unknown): unknown {
     const restore = (value: any, path: string, depth: number): any => {
         if (depth > 256) invalid(path);
@@ -60,7 +51,6 @@ function restoreFiles(payload: unknown, fileFor: (id: string) => unknown): unkno
     return restore(payload, 'payload', 0);
 }
 
-/** Read the call of a streamed upload; its method reads the file from the request. */
 async function readStreamedUpload(c: Context, jsonLimit: number): Promise<any> {
     const stream = c.req.raw.body;
     if (!stream) return invalid('(root)');
@@ -82,7 +72,6 @@ async function readStreamedUpload(c: Context, jsonLimit: number): Promise<any> {
     }
 }
 
-/** Decode once for both transport guards and the shared action dispatcher. */
 export async function readRpcRequest(c: Context, limits: RpcBodyLimits = {}): Promise<Record<string, any>> {
     const cached = c.get(BODY_KEY);
     if (cached) return cached;
@@ -91,7 +80,6 @@ export async function readRpcRequest(c: Context, limits: RpcBodyLimits = {}): Pr
     if (c.req.path === TRANSPORT_ROUTES.upload && contentType === RPC_UPLOAD_STREAM_CONTENT_TYPE) {
         body = await readStreamedUpload(c, limits.jsonBytes ?? RPC_JSON_REQUEST_MAX_BYTES);
     } else if (c.req.path === TRANSPORT_ROUTES.upload || c.req.header('Content-Type')?.startsWith('multipart/form-data')) {
-        // Buffer at most the limit, then parse the bounded copy (never the raw stream).
         const bytes = await readBody(c, limits.uploadBytes ?? RPC_UPLOAD_REQUEST_MAX_BYTES, 'rpc.maxUploadBytes');
         const headers = new Headers(c.req.raw.headers);
         headers.delete('Content-Length');

@@ -8,7 +8,6 @@ const PRIVATE = 'native-dev-private-error-8f92';
 const REQUEST_PRIVATE = 'native-dev-private-request-91bd';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Authored runtime failures through the native Cloudflare Vite environment, not mocks. */
 export async function verifyCloudflareDevelopmentFaults(root, { allowedPaths = [] } = {}) {
   await fs.mkdir(path.join(root, 'src/pages/api/fault'), { recursive: true });
   await fs.writeFile(path.join(root, 'src/pages/api/fault/[id].ts'), `
@@ -27,7 +26,6 @@ export async function verifyCloudflareDevelopmentFaults(root, { allowedPaths = [
     }`;
   await fs.writeFile(ssrFile, page("if(this.isServer)this.fail();return html`<p>unreachable</p>`;"));
   await fs.writeFile(path.join(root, 'src/pages/layout.ts'), "import {Cossack,Page} from '@cossackframework/core';import {html} from '@cossackframework/renderer';@Page()export default class Layout extends Cossack{render(){return html`${this.children}`;}}\n");
-  // Avoid an application error boundary masking the framework's default diagnostic.
   await fs.rm(path.join(root, 'src/pages/error.ts'), { force: true });
   const child = spawn(process.execPath, ['--input-type=module', '-e', `
     import {createServer} from 'vite';
@@ -84,8 +82,6 @@ export async function verifyCloudflareDevelopmentFaults(root, { allowedPaths = [
     expect(events.find(event => event.kind === 'api')).toMatchObject({ requestId: apiId, route: '/api/fault/:id', action: 'POST', runtime: 'cloudflare', stage: 'handler', code: 'COSSACK_API_INTERNAL' });
     expect(events.find(event => event.kind === 'ssr')).toMatchObject({ requestId: ssrId, route: '/fault-ssr', action: 'render', runtime: 'cloudflare', stage: 'render', code: 'COSSACK_SSR_INTERNAL' });
     for (const event of events) { expect(Number.isFinite(event.durationMs)).toBe(true); expect(event.durationMs).toBeGreaterThanOrEqual(0); }
-    // Responses and the structured event lines stay private. In development each event is
-    // followed by a `[cossack] caused by:` line with the thrown error and its stack.
     const eventLines = starts.map((match, index) =>
       failureLog.slice(match.index, starts[index + 1]?.index ?? failureLog.length).split('[cossack] caused by:')[0]);
     for (const text of [apiBody, ssrBody, ...eventLines]) {

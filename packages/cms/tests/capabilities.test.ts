@@ -22,7 +22,6 @@ describe.skipIf(!live)('plugin capabilities', () => {
         name: 'desk', version: '1.0.0', manifest,
         module: {
             register(value: PluginContext) {
-                // The first host's context; a second host (the twin below) registers its own.
                 context ??= value;
                 value.jobs.handle('notify', (payload, { scheduledAt }) => { ran.push({ name: 'notify', payload, scheduledAt }); });
                 value.jobs.handle('heartbeat', (payload, { scheduledAt }) => { ran.push({ name: 'heartbeat', payload, scheduledAt }); });
@@ -32,7 +31,6 @@ describe.skipIf(!live)('plugin capabilities', () => {
     });
     const host = () => createCMS({ people: memoryPeople(), 
         db: service.database(), plugins: [plugin()], storage: memoryStorage(), now: () => clock,
-        // Each message carries the HTML layout beside its text.
         mail: { send: async ({ html, ...message }) => { expect(html).toContain('<!doctype html>'); sent.push(message); } }, mailFrom: 'site@example.com',
         secrets: name => ({ STRIPE_SECRET_KEY: 'sk_test_123' })[name],
         ai: { name: 'fake', complete: async request => `echo:${request.prompt}` },
@@ -88,7 +86,6 @@ describe.skipIf(!live)('plugin capabilities', () => {
         expect(opened?.file.id).toBe(file.id);
         await opened?.body.cancel();
         expect((await context.files.update(file.id, { alt: 'A receipt' })).alt).toBe('A receipt');
-        // Someone else's file is read, not changed.
         const other = await cms.files!.upload({ name: 'other.png', contentType: 'image/png', size: 29, body: new Response(pngBytes(2, 2).buffer).body! }, { principal: admin });
         expect((await context.files.get(other.id))?.id).toBe(other.id);
         await expect(context.files.delete(other.id)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
@@ -121,13 +118,11 @@ describe.skipIf(!live)('plugin capabilities', () => {
         expect(await context.jobs.enqueue('notify', { ticket: 1 }, { key: 'ticket-1' })).toBe(false);
         expect(await context.jobs.enqueue('notify', { ticket: 2 }, { delayMs: 90_000 })).toBe(true);
         expect(await context.jobs.enqueue('flaky', 'f')).toBe(true);
-        // Member and file writes queued after-commit events too; only the job rows matter here.
         const jobsOf = (ids: readonly string[]) => ids.filter(id => id.startsWith('job:'));
         const first = await cms.outbox.dispatch({ limit: 10 });
         expect(jobsOf(first.delivered)).toEqual(['job:desk:notify:ticket-1']);
         expect(first.retrying.map(entry => entry.plugins)).toEqual([['desk']]);
         expect(ran).toEqual([{ name: 'notify', payload: { ticket: 1 }, scheduledAt: null }]);
-        // The delayed job and the retry wait for the clock.
         clock += 2_000;
         const second = await cms.outbox.dispatch({ limit: 10 });
         expect(jobsOf(second.delivered).length + second.retrying.length).toBe(1);
@@ -139,7 +134,6 @@ describe.skipIf(!live)('plugin capabilities', () => {
     });
 
     it('queues each scheduled occurrence once, even from two hosts', async () => {
-        // 10:02:00 after the clock advanced: the next five-minute mark is 10:05.
         const planned = nextCronTime('*/5 * * * *', clock);
         expect(await cms.schedules.tick()).toEqual({ queued: [], skipped: [] });
         expect(await cms.schedules.list()).toMatchObject([{ id: 'desk:heartbeat', plugin: 'desk', name: 'heartbeat', cron: '*/5 * * * *', nextAt: planned, lastAt: null }]);
@@ -152,7 +146,6 @@ describe.skipIf(!live)('plugin capabilities', () => {
         const before = ran.length;
         await cms.outbox.dispatch({ limit: 10 });
         expect(ran.slice(before).filter(entry => entry.name === 'heartbeat')).toEqual([{ name: 'heartbeat', payload: { cron: '*/5 * * * *', scheduledAt: planned }, scheduledAt: planned }]);
-        // A write that fails leaves the occurrence due: the next tick queues it.
         const due = (await cms.schedules.list())[0]!.nextAt;
         clock = due + 1_000;
         const write = cms.db.write.bind(cms.db);
@@ -167,7 +160,6 @@ describe.skipIf(!live)('plugin capabilities', () => {
             expect(await cms.schedules.tick()).toEqual({ queued: ['desk:heartbeat'], skipped: [] });
         } finally { cms.db.write = write; }
         await cms.outbox.dispatch({ limit: 10 });
-        // Long after, the missed occurrence is skipped and the row planned ahead.
         clock += 3 * 60 * 60_000;
         const late = await cms.schedules.tick();
         expect(late).toEqual({ queued: [], skipped: ['desk:heartbeat'] });

@@ -1,5 +1,3 @@
-// What the network's screens ask about accounts across sites. Accounts are the main database's
-// users (the dashboard package's), and memberships its `tenant_members`.
 import { In, sql } from '@cossackframework/database';
 import { hashPassword } from '@cossackframework/auth';
 import { ClientVisibleError } from '@cossackframework/core';
@@ -13,7 +11,6 @@ import { TenantMember } from '@/models/TenantMember';
 
 const main = <T>(work: () => Promise<T>): Promise<T> => asMainAccount(() => accounts(work));
 
-/** How many network accounts are members of each added site. */
 export function siteMemberCounts(): Promise<Map<string, number>> {
     return main(async () => {
         const { rows } = await sql<{ tenantId: string; total: number }>`SELECT tenant_id AS tenantId, COUNT(*) AS total FROM tenant_members GROUP BY tenant_id`;
@@ -21,7 +18,6 @@ export function siteMemberCounts(): Promise<Map<string, number>> {
     });
 }
 
-/** The added sites each of these accounts is a member of. */
 export function siteMemberships(accountIds: readonly string[]): Promise<Map<string, string[]>> {
     return main(async () => {
         const found = new Map<string, string[]>();
@@ -31,12 +27,10 @@ export function siteMemberships(accountIds: readonly string[]): Promise<Map<stri
     });
 }
 
-/** The IDs of the network's administrators. */
 export function networkAdminIds(): Promise<Set<string>> {
     return main(async () => new Set((await User.find({ where: { networkAdmin: true }, take: 1000 })).map(user => user.id)));
 }
 
-/** An account of the network, as the network's screens show it. */
 export interface NetworkAccount {
     id: string; email: string; name: string; status: 'active' | 'disabled';
     networkRole: typeof NETWORK_ADMIN | null; createdAt: number; lastSignInAt: number | null;
@@ -52,15 +46,10 @@ async function shaped(users: readonly User[]): Promise<NetworkAccount[]> {
         networkRole: user.networkAdmin ? NETWORK_ADMIN : null, createdAt: user.createdAt.getTime(), lastSignInAt: last.get(user.id) ?? null }));
 }
 
-/**
- * The network's accounts: the main database's users. Each is a user of the main site, and a
- * member of the added sites `tenant_members` names. For the network's screens, on the network host.
- */
 export const networkAccounts = {
     get: (id: string) => main(async () => (await shaped(await User.find({ where: { id } })))[0] ?? null),
     findByEmail: (email: string) => main(async () => (await shaped(await User.find({ where: { email: email.trim().toLowerCase() } })))[0] ?? null),
     count: () => main(() => User.count()),
-    /** Newest first. `search` matches a name or an email. */
     list: (options: { search?: string; networkAdmins?: boolean; limit?: number; offset?: number } = {}) => main(async () => {
         const like = options.search?.trim() ? `%${options.search.trim().slice(0, 100).toLowerCase()}%` : null;
         const search = like ? sql.fragment`AND (LOWER(u.name) LIKE ${like} OR u.email LIKE ${like})` : sql.fragment``;
@@ -73,7 +62,6 @@ export const networkAccounts = {
         const found = new Map((await shaped(ids.length ? await User.find({ where: { id: In(ids) } }) : [])).map(account => [account.id, account]));
         return { items: ids.map(id => found.get(id)).filter((account): account is NetworkAccount => account !== undefined), total: Number(count.rows[0]?.total ?? 0) };
     }),
-    /** The sites each account is a member of: the main site, and the added sites that have it as a member. */
     memberships: async (ids: readonly string[]) => {
         const added = await siteMemberships(ids);
         return new Map(ids.map(id => [id, [MAIN_SITE, ...(added.get(id) ?? [])]]));
@@ -102,8 +90,6 @@ export const networkAccounts = {
         if (role === null) await releaseNetworkAdmin(id);
         else await User.update({ id }, { networkAdmin: true });
     }),
-    /** Suspending ends the account's sessions on the network host; a suspended account is a guest on every site. */
     setStatus: (id: string, status: 'active' | 'disabled') => main(() => setUserStatus(id, status)),
-    /** Delete the account. Its member rows on added sites stay as rows nobody can sign in to, and are removed with the member there. */
     delete: (id: string) => main(async () => { await deleteUser(id); return true; }),
 };

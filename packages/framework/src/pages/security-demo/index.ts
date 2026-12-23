@@ -1,21 +1,7 @@
 import { html, type TemplateResult, component } from '@cossackframework/renderer';
 import { Cossack, Page, ClientState, HeadContext, HeadValue } from '@cossackframework/core';
 
-/**
- * Regression page for the security-plugin transitive-preservation fix.
- *
- * `onMount()` is a client-safe builtin, and it calls `setupReveal()` via
- * `this.setupReveal()`. The security plugin must therefore preserve
- * `setupReveal()` (and `reveal()` which it calls transitively) in the client
- * bundle — even though neither helper carries a client-safe decorator.
- *
- * The runtime (`setupServerMethodProxies`) must also NOT replace these
- * undecorated helpers with RPC proxies — otherwise the method body is
- * silently swallowed even when the source is preserved.
- *
- * If either layer incorrectly strips/proxies the helper, the `revealReady`
- * flag never flips and the `[data-reveal-ready]` attribute never appears.
- */
+/** E2E page: the client build keeps helpers that onMount() calls. */
 @Page()
 export class SecurityDemo extends Cossack {
     @ClientState()
@@ -28,8 +14,6 @@ export class SecurityDemo extends Cossack {
     }
 
     onMount() {
-        // Reachable from a builtin -> preserved transitively.
-        // Defer one tick so the rendered DOM (.reveal elements) is available.
         setTimeout(() => this.setupReveal(), 0);
     }
 
@@ -38,13 +22,8 @@ export class SecurityDemo extends Cossack {
     }
 
     private async setupReveal() {
-        // Reachable from onMount -> preserved transitively.
         if (typeof document === 'undefined') return;
 
-        // Flip the deterministic flag so the e2e test can confirm the helper
-        // ran, then wait for the resulting page/App reconciliation. Querying
-        // before that commit would attach the observer to nodes that the
-        // reactive render immediately replaces.
         this.revealReady = true;
         await this.requestUpdate();
 
@@ -69,9 +48,6 @@ export class SecurityDemo extends Cossack {
 
         scan();
 
-        // A reactive App reconciliation can replace the page's DOM after
-        // onMount. Re-scan added subtrees so the observer always follows the
-        // live elements rather than detached pre-commit nodes.
         const mutationObserver = new MutationObserver(scan);
         mutationObserver.observe(document.body, { childList: true, subtree: true });
 
@@ -82,7 +58,6 @@ export class SecurityDemo extends Cossack {
     }
 
     private reveal(el: HTMLElement) {
-        // Reachable from setupReveal -> preserved transitively (depth 2).
         el.classList.add('revealed');
     }
 

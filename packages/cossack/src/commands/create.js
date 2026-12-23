@@ -23,7 +23,6 @@ export async function createCommand(args, ctx) {
   const selectedPackageManager = normalizePackageManager(requestedPackageManager);
 
   try {
-    // The directory name becomes the package name and the Cloudflare Worker name.
     const nameProblem = projectNameProblem(path.basename(path.resolve(ctx.cwd ?? process.cwd(), projectName)));
     if (nameProblem) {
       throw Object.assign(new Error(`${nameProblem} Example: cossack create my-app`), { code: 'COSSACK_PROJECT_NAME_INVALID' });

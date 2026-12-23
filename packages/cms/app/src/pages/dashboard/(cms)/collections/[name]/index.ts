@@ -19,64 +19,45 @@ import { activePresets } from '#app/cms/site';
 import { styleValues, withStyle, type BlockTab, type StyleValues } from '#app/cms/style-controls';
 import { iconButton, linkButton, notice, pageHeader, rememberTab, tabFromQuery } from '#app/cms/ui';
 
-/** The template block being edited in the panel. */
 interface BlockDialog { id: string; values: Record<string, unknown>; style: StyleValues; tab: BlockTab; errors: Record<string, string> }
 
-/** A field group as the manager lists it: attached in this order, with its fields for the template's bindings. */
-interface GroupRow { id: string; title: string; placement: 'main' | 'sidebar'; fields: { name: string; label: string; kind: string }[]; /** The plugin it comes from, which attaches it; empty for a group made here. */ plugin: string }
+interface GroupRow { id: string; title: string; placement: 'main' | 'sidebar'; fields: { name: string; label: string; kind: string }[]; plugin: string }
 
-/** The manager's tabs: the collection's settings, how search engines see its entries, and the arrangement of its entry editor. */
 const TABS = ['general', 'seo', 'editor'] as const;
 
 
-/** The bindable kind of a field block's type. */
 const BINDABLE: Record<string, EditorField['kind']> = { text: 'string', textarea: 'text', markdown: 'text', number: 'number', integer: 'integer', boolean: 'boolean', choice: 'enum', date: 'datetime' };
 
-/**
- * Define a collection in three parts: its features (the standard fields and behaviours, as
- * toggles), the field groups attached to it in order, and the content template new entries
- * start with. Saving changes no data; attaching and detaching groups adds and drops indexes.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageCollections)] })
 export default class CollectionBuilder extends Cossack {
     @State() draft: CollectionDraft | null = null;
-    /** Fields the module declares by hand, which the manager shows but does not edit. */
     @State() builtinFields: string[] = [];
-    /** The module's features, which stay on. */
     @State() builtinFeatures: string[] = [];
     @State() builtinTaxonomies: string[] = [];
-    /** The groups attached to the collection, in order. */
     @State() groups: GroupRow[] = [];
-    /** Groups that exist and are not attached. */
     @State() available: { id: string; title: string }[] = [];
-    /** The group picked to attach. */
     @State() attaching = '';
     @State() taxonomies: { name: string; label: string }[] = [];
     @State() blocks: { name: string; label: string }[] = [];
     @State() targets: { name: string; label: string }[] = [];
-    /** Fields structured data can map to: the collection's own and its groups', with labels. */
     @State() fieldNames: { name: string; label: string }[] = [];
     @State() message = '';
     @State() error = '';
     @State() confirmDelete = false;
-    /** The content template: the blocks a new entry starts with, held as control values while edited. */
     @State() template: EditorBlock[] = [];
     @State() options: BlockOption[] = [];
     @State() previews: Record<string, MediaPreview> = {};
     @State() presets: Required<ThemePresets> = { colors: [], gradients: [], fontSizes: [], spacing: [] };
-    /** What template blocks' form, collection and term fields choose from. */
     @State() sources: SourceChoices = { forms: [], collections: [], terms: [], locations: [], authors: [], roles: [] };
     @State() dialog: BlockDialog | null = null;
     @State() chooser: MediaChooserState = closedChooser();
     @State() tab: (typeof TABS)[number] = 'general';
-    /** The editor layout as control values: the stored one or the default, with what active plugins add, boxes that are gone kept and marked. */
     @State() layout: EditorLayoutDraft = { tabs: [], sidebar: [] };
     @State() boxes: EditorBox[] = [];
     @State() layoutOptions: BlockOption[] = [];
     @State() missing: string[] = [];
     @State() added: Record<string, string> = {};
     @State() additions: EditorLayoutAddition[] = [];
-    /** The layout is stored, or was changed here, so saving the collection keeps it. */
     @State() layoutStored = false;
 
     head(): HeadValue {
@@ -111,14 +92,12 @@ export default class CollectionBuilder extends Cossack {
         const resource = cms.resourceById(`cms/${name}`);
         this.fieldNames = Object.entries(resource.fields).filter(([field, declaration]) => !['slug', 'status', 'parent', 'menuOrder', 'seo', 'locale', 'translationGroup', 'commentsOpen', 'template', 'password', 'content'].includes(field) && !['blocks', 'richtext', 'json', 'vector', 'bigint'].includes(declaration.kind))
             .map(([field, declaration]) => ({ name: field, label: declaration.label ?? field }));
-        // The template is built from the same blocks as entries, patterns, form inputs and field blocks aside.
         const options = await blockOptions(cms);
         this.options = options.filter(option => option.name !== 'core/pattern' && !option.input && !option.field);
         this.template = editorBlocks((definition.template ?? []) as EditorBlock[], options);
         this.previews = await blockFilePreviews(cms, this.template);
         this.presets = await activePresets(cms);
         this.sources = await sourceChoices(cms);
-        // The editor's boxes and their arrangement; the layout's block types offer the boxes as the Box block's choices.
         this.boxes = editorBoxes({ collection: definition, fields: resource.fields, groups: attached, taxonomies: this.taxonomies.filter(taxonomy => (definition.taxonomies ?? []).includes(taxonomy.name)), special: CORE_FIELDS });
         this.additions = cms.editorLayoutAdditions(name);
         const resolved = resolveEditorLayout(definition.editor, this.boxes, this.additions, { keep: true });
@@ -152,7 +131,6 @@ export default class CollectionBuilder extends Cossack {
         this.setDraft('taxonomies', checked ? [...new Set([...this.draft.taxonomies, name])] : this.draft.taxonomies.filter(entry => entry !== name));
     }
 
-    /** A group's fields at any depth, with the kind a template binding may show. */
     private groupFields(blocks: readonly Block[]): GroupRow['fields'] {
         return flattenGroupFields(blocks).flatMap(block => {
             const name = String(block.data.name ?? '');
@@ -172,7 +150,6 @@ export default class CollectionBuilder extends Cossack {
         if (group) this.available = [...this.available, { id: group.id, title: group.title }];
     }
 
-    /** Attach a group: its fields are read on the server, so the template's bindings know them. */
     @Server()
     async attachGroup(id: string) {
         if (!hasPermission(this.c.get('principal'), PERMISSIONS.manageCollections) || this.groups.some(entry => entry.id === id)) return;
@@ -193,16 +170,13 @@ export default class CollectionBuilder extends Cossack {
     async save(input: CollectionDraft, groups: string[], template: EditorBlock[] = [], layout: EditorLayoutDraft | null = null) {
         this.error = '';
         this.message = '';
-        // The collection is the one this address edits, whatever the draft names; new ones start on their own page.
         const name = this.c.req.param('name') ?? '';
         if (!this.c.get('cms').collections().some(collection => collection.name === name)) { this.error = __('Collection not found.'); return; }
         const draft: CollectionDraft = { ...input, name };
-        // The block types are read again here: the template is checked against what the host has.
         const options = await blockOptions(this.c.get('cms'));
         const types = new Map(options.map(option => [option.name, option]));
         const converted = blocksInput(template, types);
         if ('error' in converted) { this.error = `${__('Content template')}: ${converted.error}`; return; }
-        // The layout's boxes are checked by name, so a box that is not available now (a detached group's) is kept.
         const layoutTypes = new Map(optionsOf(editorLayoutTypes()).map(option => [option.name, option]));
         const tabs = layout ? blocksInput(layout.tabs, layoutTypes) : { value: [] };
         const sidebar = layout ? blocksInput(layout.sidebar, layoutTypes) : { value: [] };
@@ -228,8 +202,6 @@ export default class CollectionBuilder extends Cossack {
         }
     }
 
-    // --- The content template ---------------------------------------------------------
-
     @Client()
     private changeTemplate(blocks: EditorBlock[]) {
         this.template = blocks;
@@ -253,7 +225,6 @@ export default class CollectionBuilder extends Cossack {
         if (this.dialog) this.applyDialog({ ...this.dialog, style });
     }
 
-    /** The panel's values and style go into the template block at once; a value its field cannot take stays in the panel with its message. */
     @Client()
     applyDialog(dialog: BlockDialog) {
         const block = findBlock(this.template, dialog.id);
@@ -265,13 +236,11 @@ export default class CollectionBuilder extends Cossack {
         this.template = updateBlock(this.template, dialog.id, entry => withStyle({ ...entry, data: { ...Object.fromEntries(Object.entries(entry.data).filter(([name]) => option.fields.find(field => field.name === name)?.kind === 'richtext')), ...input } }, dialog.style));
     }
 
-    /** The collection's fields a template block's text may show (`{{ $.price }}`): the title, the excerpt and the attached groups' text-like fields. */
     private bindings(): BindingChoice[] {
         const own = this.groups.flatMap(group => group.fields).flatMap(field => field.kind ? [{ name: field.name, label: field.label, kind: field.kind as EditorField['kind'], media: false }] : []);
         return bindingChoices([{ name: 'title', label: __('Title'), kind: 'string', media: false }, ...(this.draft?.excerpt ? [{ name: 'excerpt', label: __('Excerpt'), kind: 'text' as const, media: false }] : []), ...own]);
     }
 
-    /** Template bindings that name no field of the collection: a detached group's, or a renamed one. The site shows them empty. */
     private unresolvedBindings(): string[] {
         const known = new Set([...RESERVED_FIELDS, ...(this.draft?.taxonomies ?? []), ...this.builtinFields, ...this.groups.flatMap(group => group.fields.map(field => field.name))]);
         const paths = flattenBlocks(this.template as unknown as Block[]).flatMap(block => Object.values(block.data).flatMap(value => bindingPaths(value)));
@@ -316,7 +285,6 @@ export default class CollectionBuilder extends Cossack {
         await this.searchMedia('');
     }
 
-    /** A rich text block's text, written in the tree: the words every new entry starts with. */
     private templateControl(field: EditorField, value: unknown, change: (value: unknown) => void, id: string): TemplateResult | null {
         if (field.kind !== 'richtext') return null;
         return component(RichTextField, {
@@ -362,7 +330,6 @@ export default class CollectionBuilder extends Cossack {
             html`<span>${label}${options.hint ? html`<span class="block text-xs text-muted-foreground">${options.hint}</span>` : null}</span>`)}</div>`;
     }
 
-    /** The attached groups, in order, with Attach and New. */
     private groupsCard(draft: CollectionDraft): TemplateResult {
         const row = (group: GroupRow, index: number) => html`<li class="flex items-center gap-3 rounded-md border border-border bg-background px-3 py-2" data-group=${group.id}>
             <div class="min-w-0 flex-1">
@@ -397,7 +364,6 @@ export default class CollectionBuilder extends Cossack {
         this.setDraft('schemaMap', map);
     }
 
-    /** Structured data, robots and title templates of entries on the site. */
     private searchCard(draft: CollectionDraft): TemplateResult {
         const properties = SCHEMA_PROPERTIES[draft.schemaType];
         const variables = Object.entries(SEO_TEMPLATE_VARIABLES).map(([name]) => `%${name}%`).join(', ');
@@ -427,13 +393,11 @@ export default class CollectionBuilder extends Cossack {
                 </div>`)}`);
     }
 
-    /** The Search engines tab: the settings of entries on the site, or why there are none. */
     private seoTab(draft: CollectionDraft): TemplateResult {
         return html`<div class="max-w-4xl">${draft.public ? this.searchCard(draft)
             : notice(__('Entries of this collection are not on the site, so search engines do not see them. Turn on Show entries on the site in General to set their structured data, robots directives and title templates.'), 'info')}</div>`;
     }
 
-    /** The Editor tab: the entry editor's arrangement. */
     private editorTab(): TemplateResult {
         return html`<div class="space-y-4">
             <p class="text-sm text-muted-foreground">${__('How the entry editor is arranged: the tabs of its main column and the meta boxes of its sidebar. Save the collection to keep the layout.')}</p>

@@ -34,7 +34,6 @@ describe('server Turnstile verification', () => {
   ])('blocks protected mutations after provider rejection or wrong context', async payload => {
     let mutations = 0;
     const verifier = createTurnstileVerifier({ ...options, fetch: fetcher(() => Response.json(payload)) });
-    // A forged client success flag never replaces Siteverify.
     const submission = { token: 'PRIVATE_TOKEN', success: true };
     const result = await verifier.verify(submission);
     if (result.success) mutations++;

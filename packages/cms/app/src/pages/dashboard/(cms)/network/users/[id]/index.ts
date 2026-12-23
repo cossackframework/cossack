@@ -12,7 +12,6 @@ import { listTable } from '#app/dashboard/list-table';
 
 interface Membership { id: string; name: string; roles: string; dashboard: string }
 
-/** One account: its profile and password, network role, suspension, the sites it belongs to with their roles, and deletion. */
 @Page({ transport: 'http', middlewares: [requireNetworkAdmin()] })
 export default class NetworkUser extends Cossack {
     @State() id = '';
@@ -24,7 +23,6 @@ export default class NetworkUser extends Cossack {
     @State() createdAt = 0;
     @State() lastSignInAt: number | null = null;
     @State() memberships: Membership[] = [];
-    /** Sites the account can join: the main site and active or archived sites it is not a member of. */
     @State() joinable: { id: string; name: string }[] = [];
     @State() message = '';
     @State() error = '';
@@ -48,7 +46,6 @@ export default class NetworkUser extends Cossack {
         for (const site of ids) {
             const host = await this.hostOf(site);
             if (!host) continue;
-            // A site's users are in its own database.
             const member = await this.onSite(site, () => host.users.get(account.id));
             const record = site === MAIN_SITE ? null : await net.sites.get(site);
             memberships.push({ id: site, name: names.get(site) ?? site, roles: member?.assignments.map(role => role.name).join(', ') || __('No role'),
@@ -62,7 +59,6 @@ export default class NetworkUser extends Cossack {
         this.error = flashed<string>('network.error') ?? '';
     }
 
-    /** A site's host, for the main site or an added site that is not being created. */
     private async hostOf(site: string): Promise<CmsHost | null> {
         const net = network(this.c);
         if (site === MAIN_SITE) return net.main;
@@ -70,7 +66,6 @@ export default class NetworkUser extends Cossack {
         return record && record.status !== 'creating' ? net.hostOf(networkSite(record)) : null;
     }
 
-    /** Run work on a site's users in that site's database. */
     private async onSite<T>(site: string, work: () => Promise<T>): Promise<T> {
         const net = network(this.c);
         if (site === MAIN_SITE) return work();
@@ -95,7 +90,7 @@ export default class NetworkUser extends Cossack {
             if (self && action !== 'profile') throw new Error(__('Change your own account from your profile.'));
             if (action === 'profile') {
                 await accounts.update(id, { name: value('name'), email: value('email') });
-                // Sites keep a copy of the name and email in their member rows.
+                // Each site stores its own copy of the name and the email.
                 for (const site of (await accounts.memberships([id])).get(id) ?? []) {
                     const host = await this.hostOf(site);
                     if (host && site !== MAIN_SITE) await this.onSite(site, () => host.users.update(id, { name: value('name'), email: value('email') }));
@@ -114,7 +109,6 @@ export default class NetworkUser extends Cossack {
                 const role = value('role');
                 await this.onSite(value('site'), async () => {
                     if (role && !(await host.users.roles()).some(entry => entry.id === role)) throw new Error(__('That site has no such role.'));
-                    // On the main site every account is a user already: it gets the role there.
                     if (value('site') === MAIN_SITE) await host.users.setRoles(id, role ? [role] : []);
                     else await host.users.addMember(id, { roles: role ? [role] : [] });
                 });

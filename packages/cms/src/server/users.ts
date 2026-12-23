@@ -1,9 +1,3 @@
-/**
- * A site's users. Who they are, the roles they hold and how they sign in are the
- * application's, through the people port (`people.ts`): the dashboard package's accounts in a
- * CMS project. The CMS keeps what is its own about a user, under the user's ID: the author
- * slug (`cms_authors`) and the values of the field groups attached to users (`cms/user_fields`).
- */
 import { ClientError, type RomeDB, type Value } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import { SYSTEM_META } from '../field-groups';
@@ -13,7 +7,6 @@ import type { MetaCheck } from './taxonomies';
 import { uniqueFieldOf, type FieldValues } from './field-values';
 import { personPermissions, type PeoplePort, type Person, type PersonRole } from './people';
 
-/** An email as accounts keep it: trimmed and lowercase. */
 export function normalizeEmail(email: string): string {
     return String(email ?? '').trim().toLowerCase();
 }
@@ -24,20 +17,13 @@ export interface CmsUser {
     readonly name: string;
     readonly avatar: string | null;
     readonly status: 'active' | 'disabled';
-    /** Role IDs, such as `admin`. */
     readonly roles: readonly string[];
-    /** Each role with its name and permissions, in ID order. */
     readonly assignments: readonly { readonly id: string; readonly name: string; readonly permissions: readonly string[] }[];
-    /** Permissions of all roles together. */
     readonly permissions: readonly string[];
     readonly createdAt: number;
-    /** When the user last started a session on this site, or null when never. */
     readonly lastSignInAt: number | null;
-    /** Values of the field groups attached to users, and the author profile (`AUTHOR_FIELDS`). */
     readonly meta: { readonly [field: string]: unknown };
-    /** The author page's slug, such as `ada-lovelace`; null until the user is saved or `withSlugs` runs. */
     readonly slug: string | null;
-    /** `site`: an account of this site only, in its database. `network`: a network account. */
     readonly account: 'site' | 'network';
 }
 
@@ -46,7 +32,6 @@ export interface CmsRole {
     readonly name: string;
     readonly permissions: readonly string[];
     readonly createdAt: number;
-    /** Users holding the role, when listed. */
     readonly userCount?: number;
 }
 
@@ -56,19 +41,16 @@ export interface UserPage {
 }
 
 
-/** `($p0, $p1, …)` with its parameters, for a bounded `IN` list. */
 export function inList(prefix: string, values: readonly Value[]): { rql: string; params: { [key: string]: Value } } {
     const params: { [key: string]: Value } = {};
     values.forEach((value, index) => { params[`$${prefix}${index}`] = value; });
     return { rql: `(${values.map((_, index) => `$${prefix}${index}`).join(', ')})`, params };
 }
 
-/** A LIKE pattern matching `text` anywhere, with `%`, `_` and `\` escaped. Use with `ESCAPE '\\'`. */
 export function containsPattern(text: string): string {
     return `%${text.toLowerCase().replace(/[\\%_]/g, character => `\\${character}`)}%`;
 }
 
-/** The request user: a member whose account is active, with the principal it acts as. */
 export type CmsMember = CmsUser & { readonly principal: Principal };
 
 const NO_VALUES: { readonly [field: string]: unknown } = Object.freeze({});
@@ -103,7 +85,6 @@ export class CmsUsers {
         return new Map(result.results[0]!.rows.map(row => [row[0] as string, row[1] as string]));
     }
 
-    /** A slug from the text, made unique among authors other than `id` by a numeric suffix. */
     async #freeSlug(text: string, id: string): Promise<string> {
         const base = slugify(String(text ?? ''), 60) || 'author';
         const result = await this.#db.read([{ rql: "SELECT slug FROM cms_authors WHERE user_id <> $id AND (slug = $slug OR slug LIKE $prefix ESCAPE '\\') LIMIT 1000",
@@ -154,7 +135,6 @@ export class CmsUsers {
 
     async count(): Promise<number> { return this.#people.count(); }
 
-    /** The users whose profile fields name the media file, or whose profile picture it is (`/media/<id>/…`), 50 at most. */
     async usingFile(fileId: string): Promise<CmsUser[]> {
         const pictures = /^[A-Za-z0-9_-]{1,80}$/.test(fileId) ? await this.#people.withAvatar?.(`/media/${fileId}/`) ?? [] : [];
         const ids = [...new Set([...pictures, ...await this.#fields.usingFile(fileId)])].slice(0, 50);
@@ -171,7 +151,6 @@ export class CmsUsers {
                 ...this.#fields.save(person.id, meta, null, crypto.randomUUID()),
             ], WRITE);
         } catch (error) {
-            // Without their document the user would be half made: take the account back out.
             await this.#people.delete(person.id).catch(() => undefined);
             throw fieldError(error);
         }
@@ -189,7 +168,6 @@ export class CmsUsers {
             const { meta: _meta, slug: _slug, ...profile } = patch;
             if (!await this.#people.update(id, profile)) return false;
         }
-        // A slug is chosen once, from the name, and kept: author URLs stay stable through renames.
         const slug = patch.slug !== undefined ? await this.#freeSlug(patch.slug, id) : current.slug ?? await this.#freeSlug(patch.name ?? current.name, id);
         try {
             await this.#db.write([
@@ -226,7 +204,6 @@ export class CmsUsers {
         return result;
     }
 
-    /** Users who have an author page, oldest slug first; only the active ones. */
     async authors(options: { limit?: number; offset?: number } = {}): Promise<CmsUser[]> {
         const limit = Math.min(Math.max(options.limit ?? 200, 1), 1000);
         const result = await this.#db.read([{ rql: 'SELECT user_id FROM cms_authors ORDER BY rowid LIMIT $limit OFFSET $offset', params: { $limit: limit, $offset: Math.max(options.offset ?? 0, 0) } }]);
@@ -246,7 +223,6 @@ export class CmsUsers {
         await this.#people.setRoles(id, roles);
     }
 
-    /** The member as the request user, or null unless active. A network administrator also acts with `*` and holds `network_admin`. */
     async resolve(id: string): Promise<CmsMember | null> {
         const person = (await this.#people.getMany([id])).get(id);
         if (!person || person.status !== 'active') return null;
@@ -278,14 +254,12 @@ export class CmsUsers {
         return (await this.roles({ ...options, limit: 200 })).length;
     }
 
-    /** Make a network account a member of this site, with the roles named. Null when there is no such account. */
     async addMember(accountId: string, options: { roles?: readonly string[]; meta?: unknown } = {}): Promise<CmsUser | null> {
         if (!this.#people.join) throw new CmsError('CMS_UNAVAILABLE', 'This application has no accounts that sites share, so a member is made with create().', { lasting: true });
         const person = await this.#people.join(accountId, options.roles ?? []);
         return person ? this.get(person.id) : null;
     }
 
-    /** Every user, a page at a time. The cursor is the place in the port's list. */
     async after(after: string | null, limit = 100): Promise<{ users: CmsUser[]; next: string | null }> {
         const offset = after === null ? 0 : Math.max(Number(after) || 0, 0);
         const size = Math.min(Math.max(limit, 1), 200);
@@ -299,7 +273,6 @@ function cmsRole(role: PersonRole): CmsRole {
     return { id: role.id, name: role.name, permissions: [...role.permissions], createdAt: 0 };
 }
 
-/** A unique field of the user's document that another user's value holds. */
 function fieldError(error: unknown): unknown {
     const name = error instanceof ClientError && error.outcome === 'rolled-back' ? uniqueFieldOf(error.message) : undefined;
     if (name !== undefined) return new CmsError('CMS_CONFLICT', 'Another user has the same value in a unique field.', name ? { fields: { [name]: 'is taken.' } } : {});

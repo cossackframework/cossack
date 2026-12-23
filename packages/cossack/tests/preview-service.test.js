@@ -143,7 +143,6 @@ it('passes explicit staging secrets only in private prepared native deployment c
  const prior = provider.deploy.getMockImplementation(); let preparedPath; const signalListeners = process.listenerCount('SIGTERM');
  provider.deploy.mockImplementation(async (filename, ...args) => {
   preparedPath = filename; expect((await fs.stat(filename)).mode & 0o777).toBe(0o600);
-  // Secrets never land in the project or build output, even if the process is killed.
   expect(path.relative(root, filename).startsWith('..')).toBe(true);
   expect((await fs.stat(path.dirname(filename))).mode & 0o777).toBe(0o700);
   const prepared = JSON.parse(await fs.readFile(filename, 'utf8'));

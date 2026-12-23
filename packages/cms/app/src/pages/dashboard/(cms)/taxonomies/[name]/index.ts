@@ -5,12 +5,10 @@ import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
 import { requireAny } from '#app/cms/guards';
 import { notice, pageHeader } from '#app/cms/ui';
 
-/** Rename a taxonomy, change its URL, or delete it with its terms. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageCollections)] })
 export default class EditTaxonomy extends Cossack {
     @State() draft = { name: '', label: '', singular: '', description: '', path: '', hierarchical: false, noindex: false, builtin: false };
     @State() error = '';
-    /** What the last save did. */
     @State() message = '';
 
     head(): HeadValue {

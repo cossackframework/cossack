@@ -6,7 +6,6 @@ interface BlockCategory {
     description: string;
     href: string;
     count: number;
-    /** Tailwind gradient classes for the card thumbnail. */
     accent: string;
     icon: string;
 }

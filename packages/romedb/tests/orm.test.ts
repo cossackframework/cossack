@@ -8,7 +8,6 @@ import { createRomeDB, MemoryPendingWriteStore, objects, RecordId, type RomeDB }
 import { RecordLink, romedb, romedbClient } from '../src/orm';
 import { liveRomeDBTests, startRomeDBService, type RomeDBTestService } from '../src/testing';
 
-// Relational entities: the shape of the dashboard's users and sessions.
 @Entity('orm_users')
 class User extends BaseEntity {
     @PrimaryGeneratedColumn('uuid') declare id: string;
@@ -33,7 +32,6 @@ class Counter extends BaseEntity {
     @Column({ type: 'varchar' }) declare name: string;
 }
 
-// Document entities.
 @Entity({ tableName: 'orm_people', model: 'document' })
 @Index(['profile.city'])
 class Person extends BaseEntity {
@@ -52,7 +50,6 @@ class Article extends BaseEntity {
     @Column({ type: 'varchar' }) declare title: string;
     @ManyToOne(() => Person, person => person.articles) declare author: Relation<Person>;
     declare authorId: string;
-    /** A document that points at a relational row keeps the row's key. */
     @ManyToOne(() => User, undefined, { nullable: true }) declare owner: Relation<User> | null;
     declare ownerId: string | null;
     @ManyToMany(() => Person, undefined, { cascade: ['insert', 'update'] }) @JoinTable({ name: 'orm_article_reviewers' }) declare reviewers: Relation<Person[]>;
@@ -102,7 +99,6 @@ live('the ORM on RomeDB', () => {
             const user = User.create({ email: 'ada@example.com', meta: { theme: 'dark' }, createdAt: new Date('2026-01-02T03:04:05.000Z') });
             await user.save();
             expect(user.id).toMatch(/^[0-9a-f-]{36}$/);
-            // The default was filled in by the database and came back through RETURNING.
             expect(user.active).toBe(true);
 
             const found = await User.findOne({ where: { email: 'ada@example.com' } });
@@ -128,7 +124,6 @@ live('the ORM on RomeDB', () => {
             await User.upsert({ id: user.id, email: 'ada@example.com', active: true, createdAt: new Date() }, ['email']);
             expect((await User.findOne({ where: { id: user.id } }))!.active).toBe(true);
 
-            // The foreign key is enforced, and deleting the user removes the sessions.
             await expect(Session.insert({ id: 's3', userId: 'nobody', hits: 0 })).rejects.toThrow();
             await User.delete({ id: user.id });
             expect(await Session.count()).toBe(0);
@@ -169,7 +164,6 @@ live('the ORM on RomeDB', () => {
             expect(found!.profile).toEqual({ city: 'London', tags: ['math'] });
             expect(found!.joinedAt!.toISOString()).toBe('2026-02-03T00:00:00.000Z');
 
-            // The fields are typed in the database: a boolean is a boolean, and the profile is an object.
             const stored = objects(await db.read([{ rql: 'SELECT d.id, d.active, d.profile.city AS city FROM orm_people AS d WHERE d.handle = $h', params: { $h: 'ada' } }]).then(batch => batch.results[0]!));
             expect(stored[0]!.id).toBeInstanceOf(RecordId);
             expect(stored[0]).toMatchObject({ active: true, city: 'London' });
@@ -181,10 +175,8 @@ live('the ORM on RomeDB', () => {
             expect(await Person.count({ active: true })).toBe(1);
             expect((await Person.find({ where: { id: In([ada.id, 'grace']) }, order: { handle: 'desc' } })).map(person => person.handle)).toEqual(['grace', 'ada']);
             expect((await Person.find({ order: { handle: 'asc' }, take: 1, skip: 1 })).map(person => person.handle)).toEqual(['grace']);
-            // The unique column is a unique index.
             await expect(Person.insert({ handle: 'ada', active: true })).rejects.toThrow();
 
-            // A field inside the nested object, through the query builder.
             const parisians = await Person.query('p').where(sql.fragment`${sql.id('p', 'profile', 'city')} = ${'Paris'}`).getMany();
             expect(parisians.map(person => person.handle)).toEqual(['ada']);
         });
@@ -200,7 +192,6 @@ live('the ORM on RomeDB', () => {
             await article.save();
             await Article.insert({ id: 'notes', title: 'Notes', authorId: ada.id, ownerId: null });
 
-            // The link to a document is a record; the link to a relational row is its key.
             const stored = objects((await db.read([{ rql: 'SELECT d.author_id, d.owner_id, record::fetch(d.author_id) AS author FROM orm_articles AS d WHERE d.id = $id', params: { $id: new RecordId('orm_articles', 'engines') } }])).results[0]!);
             expect(stored[0]!.author_id).toBeInstanceOf(RecordId);
             expect((stored[0]!.author_id as RecordId).table).toBe('orm_people');
@@ -216,7 +207,6 @@ live('the ORM on RomeDB', () => {
             expect(person!.articles.map(item => item.id).sort()).toEqual(['engines', 'notes']);
             expect(await Article.count({ authorId: ada.id })).toBe(2);
 
-            // A many-to-many relation keeps the two keys in a relational join table.
             const grace = (await Person.findOne({ where: { id: 'grace' } }))!;
             loaded!.reviewers = [ada, grace];
             await loaded!.save();
@@ -234,7 +224,6 @@ live('the ORM on RomeDB', () => {
         await orm.run(async () => {
             expect(romedbClient()).toBe(db);
             const ada = (await Person.findOne({ where: { handle: 'ada' } }))!;
-            // A record link passed to the ORM's sql tag is sent as a record.
             const rows = await orm.sql<{ title: string; author_id: RecordLink }>`SELECT d.title, d.author_id FROM orm_articles AS d WHERE d.author_id = ${new RecordLink('orm_people', ada.id)}`;
             expect(rows.rows.map(row => row.title)).toEqual(['Notes']);
             expect(rows.rows[0]!.author_id).toBeInstanceOf(RecordLink);

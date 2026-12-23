@@ -129,7 +129,6 @@ describe('generate page', () => {
   it('--no-index generates a flat file instead of a directory', async () => {
     ctx.flags = { 'no-index': true };
     await generateCommand(['p', 'hello'], ctx);
-    // flat file exists, no folder/index
     expect(fs.existsSync(path.join(tmp, 'src/pages/hello.ts'))).toBe(true);
     expect(fs.existsSync(path.join(tmp, 'src/pages/hello/index.ts'))).toBe(false);
     const content = fs.readFileSync(path.join(tmp, 'src/pages/hello.ts'), 'utf8');
@@ -182,9 +181,6 @@ describe('generate component / service / middleware / layout', () => {
   });
 
   it('layout nested path -> src/pages/<segments>/<leaf>/layout.ts', async () => {
-    // Router-correct colocated convention: only src/pages/**/layout.ts is
-    // discovered by the framework (vite-plugin.ts). A separate src/layouts/
-    // dir would be silently ignored.
     await generateCommand(['l', 'admin/dashboard'], ctx);
     const file = path.join(tmp, 'src/pages/admin/dashboard/layout.ts');
     expect(fs.existsSync(file)).toBe(true);
@@ -214,7 +210,7 @@ describe('delete', () => {
     const file = path.join(tmp, 'src/pages/gone/index.ts');
     expect(fs.existsSync(file)).toBe(true);
 
-    ctx.force = true; // skip prompt
+    ctx.force = true;
     const code = await deleteCommand(['p', 'gone'], ctx);
     expect(code).toBe(0);
     expect(fs.existsSync(file)).toBe(false);
@@ -223,7 +219,6 @@ describe('delete', () => {
 
   it('keeps the dir if it still has other source files', async () => {
     await generateCommand(['p', 'mixed'], ctx);
-    // add a layout alongside
     fs.writeFileSync(
       path.join(tmp, 'src/pages/mixed/layout.ts'),
       '// layout',
@@ -246,7 +241,6 @@ describe('delete', () => {
     await generateCommand(['p', 'flat'], ctx);
     const file = path.join(tmp, 'src/pages/flat.ts');
     expect(fs.existsSync(file)).toBe(true);
-    // reset flags for delete
     ctx.flags = {};
     ctx.force = true;
     const code = await deleteCommand(['p', 'flat'], ctx);

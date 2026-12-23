@@ -86,7 +86,6 @@ describe('plugin recipes', () => {
   it('upgrades unchanged files, keeps local edits and reports conflicts', async () => {
     const app = await project();
     await addPlugin(app, await pluginPackage('1.0.0', { 'plugin/lib/a.ts': 'a1\n', 'plugin/lib/b.ts': 'b1\n', 'plugin/lib/gone.ts': 'old\n' }));
-    // Local edits: one to a file upstream changes, one to a file upstream keeps.
     await fs.writeFile(path.join(app, 'src/plugins/support-desk/lib/a.ts'), 'a1 local\n');
     await fs.writeFile(path.join(app, 'src/plugins/support-desk/lib/b.ts'), 'b1 local\n');
     const next = await pluginPackage('1.1.0', { 'plugin/lib/a.ts': 'a2\n', 'plugin/lib/b.ts': 'b1\n', 'plugin/lib/new.ts': 'new\n' });
@@ -106,7 +105,6 @@ describe('plugin recipes', () => {
     expect(await read(app, 'src/plugins/support-desk/lib/new.ts')).toBe('new\n');
     await expect(fs.access(path.join(app, 'src/plugins/support-desk/lib/gone.ts'))).rejects.toThrow();
 
-    // The preserved edit keeps its upstream baseline: a later upstream change to it conflicts.
     const third = await pluginPackage('1.2.0', { 'plugin/lib/a.ts': 'a2\n', 'plugin/lib/b.ts': 'b3\n', 'plugin/lib/new.ts': 'new\n' });
     await expect(upgradePlugin(app, 'support-desk', { source: third })).rejects.toMatchObject({ conflicts: ['src/plugins/support-desk/lib/b.ts'] });
     const forced = await upgradePlugin(app, 'support-desk', { source: third, force: true });
@@ -128,12 +126,10 @@ describe('plugin recipes', () => {
     const upgraded = await upgradePlugin(app, 'support-desk', { source: await pluginPackage('1.1.0', { 'plugin/lib/a.ts': upstream }) });
     expect(upgraded.changes.writes).toContainEqual(expect.objectContaining({ path: 'src/plugins/support-desk/lib/a.ts', merged: true }));
     expect(await fs.readFile(file, 'utf8')).toBe(upstream + 'local line\n');
-    // The merged file descends from the new upstream text; the old base is gone from the store.
     const second = (await readPluginState(app)).plugins['support-desk'].files['src/plugins/support-desk/lib/a.ts'];
     expect((await readBase(app, second.base)).toString()).toBe(upstream);
     expect(await readBase(app, first.base)).toBeNull();
 
-    // A change to the same line is still a conflict, and nothing is written.
     const clash = await upgradePlugin(app, 'support-desk', { source: await pluginPackage('1.2.0', { 'plugin/lib/a.ts': upstream + 'upstream line\n' }) }).catch(error => error);
     expect(clash.conflicts).toEqual(['src/plugins/support-desk/lib/a.ts']);
     expect(await fs.readFile(file, 'utf8')).toBe(upstream + 'local line\n');
@@ -168,7 +164,6 @@ describe('plugin recipes', () => {
     await writeFiles(app, {
       'node_modules/plain/package.json': JSON.stringify({ name: 'plain', version: '1.0.0' }),
       'node_modules/broken/package.json': JSON.stringify({ name: 'broken', version: '1.0.0', cossack: { plugin: 'missing.json' } }),
-      // A manifest path out of the package, or a link out of it, is never read.
       'node_modules/climber/package.json': JSON.stringify({ name: 'climber', version: '1.0.0', cossack: { plugin: '../../secret.json' } }),
       'node_modules/linker/package.json': JSON.stringify({ name: 'linker', version: '1.0.0', cossack: { plugin: 'plugin.json' } }),
       'secret.json': JSON.stringify({ name: 'secret-plugin' }),
@@ -208,12 +203,10 @@ describe('plugin recipes', () => {
     const source = await pluginPackage('1.0.0', {}, { permissions: { unrestricted: true } });
     await expect(addPlugin(app, source)).rejects.toMatchObject({ code: 'COSSACK_PLUGIN_UNRESTRICTED', message: expect.stringMatching(/^DANGER: plugin "support-desk" asks for unrestricted access/) });
     await expect(fs.stat(path.join(app, 'src/plugins/support-desk'))).rejects.toThrow();
-    // A dry run renders nothing, so it reports the danger instead of stopping.
     expect(await addPlugin(app, source, { dryRun: true })).toMatchObject({ status: 'dry-run', unrestricted: true });
     expect(await addPlugin(app, source, { allowUnrestricted: true })).toMatchObject({ status: 'added', unrestricted: true });
     expect((await readPluginState(app)).plugins['support-desk'].unrestricted).toBe(true);
     expect((await listPlugins(app)).rendered[0].unrestricted).toBe(true);
-    // Accepted once: a later version does not ask again.
     expect(await upgradePlugin(app, 'support-desk', { source: await pluginPackage('1.1.0', {}, { permissions: { unrestricted: true } }) })).toMatchObject({ status: 'upgraded', unrestricted: true });
   });
 
@@ -233,10 +226,8 @@ describe('plugin recipes', () => {
     expect(rendered.isolation).toBe(false);
     expect((await readPluginState(app)).plugins['support-desk'].inApp).toBe(true);
     expect((await listPlugins(app)).rendered[0].inApp).toBe(true);
-    // The choice stays with the plugin.
     expect(await upgradePlugin(app, 'support-desk', { source: await pluginPackage('1.1.0') })).toMatchObject({ status: 'upgraded', inApp: true });
     expect(JSON.parse(await fs.readFile(path.join(app, 'src/plugins/support-desk/plugin.json'), 'utf8')).isolation).toBe(false);
-    // Without it, nothing is written about isolation.
     const other = await project();
     await addPlugin(other, await pluginPackage());
     expect(JSON.parse(await fs.readFile(path.join(other, 'src/plugins/support-desk/plugin.json'), 'utf8'))).not.toHaveProperty('isolation');
@@ -252,7 +243,6 @@ describe('plugin recipes', () => {
     await expect(readPluginDirectory(linked)).rejects.toMatchObject({ code: 'COSSACK_PLUGIN_SOURCE_UNSAFE' });
     const shadow = await pluginPackage('1.0.0', { 'plugin/plugin.json': '{}' });
     await expect(addPlugin(await project(), shadow)).rejects.toMatchObject({ code: 'COSSACK_PLUGIN_SOURCE_UNSAFE' });
-    // A source folder, or a folder on the way to it, that links out of the package.
     const outside = await tempDir('cossack-plugin-outside-');
     await writeFiles(outside, { 'secret.txt': 'private\n', 'plugin/server.ts': 'export const hooks = [];\n' });
     const rootLink = await pluginPackage();

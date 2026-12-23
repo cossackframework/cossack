@@ -1,6 +1,3 @@
-// Plugin recipes in a generated application: a plugin packed by `npm pack` renders into
-// src/plugins/<name>/ and passes template checks, type checks, SSR, hydration, RPC and
-// client stripping; an upgrade with a locally edited file reports a conflict.
 import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -19,7 +16,6 @@ async function clientSources(directory) {
 }
 
 it('renders a packed plugin and serves its pages, translations, configuration and middleware', async () => {
-  // The markdown feature lets the plugin's help.md route like an application Markdown page.
   const root = await project('node', ['markdown']);
   const v1 = await packPlugin('1.0.0');
   const v2 = await packPlugin('1.1.0');
@@ -40,7 +36,6 @@ it('renders a packed plugin and serves its pages, translations, configuration an
   const templates = JSON.parse((await cossack(root, ['check', 'templates', '--json'])).stdout);
   expect(templates.data.files).toBeGreaterThan(0);
   expect(templates.data).toMatchObject({ errors: 0, warnings: 0 });
-  // Plugin configuration joins the typed config registry ('support-desk::desk').
   await cossack(root, ['config', '--generate']);
   await typecheck(root, 'plugin application');
 
@@ -49,7 +44,6 @@ it('renders a packed plugin and serves its pages, translations, configuration an
   const client = await clientSources(path.join(root, 'dist/client'));
   expect(client).not.toContain(SERVER_MARKER);
   expect(client).not.toContain('Hello from plugin configuration');
-  // The plugin's loading skeleton ships to the browser for client navigation.
   expect(client).toContain('Opening the desk...');
 
   const server = await productionServer(root);
@@ -63,15 +57,12 @@ it('renders a packed plugin and serves its pages, translations, configuration an
     expect(body).toContain('Hello from plugin configuration');
     expect(body).toContain('support-desk@1.0.0:Ticket desk');
     expect(body).toContain('Tickets: 0');
-    // The skeleton beside the page never replaces its server render: init() ran above.
     expect(body).not.toContain('Opening the desk...');
-    // A Markdown page in the plugin renders like one in src/pages.
     const help = await fetch(server.origin + '/support/help');
     const helpBody = await help.text();
     expect(help.status, helpBody).toBe(200);
     expect(helpBody).toContain('How the desk works');
     expect(helpBody).toContain('Open a ticket and a person answers.');
-    // A page that fails answers through the application's error handling.
     expect((await fetch(server.origin + '/support/broken')).status).toBe(500);
 
     browser = await chromium.launch({ headless: true });
@@ -88,7 +79,6 @@ it('renders a packed plugin and serves its pages, translations, configuration an
     await server.close();
   }
 
-  // Upgrade: an edit to a line that upstream left alone is merged with upstream's changes to the file.
   const pageFile = path.join(root, 'src/plugins/support-desk/pages/support/index.ts');
   const original = await fs.readFile(pageFile, 'utf8');
   await fs.writeFile(pageFile, original.replace('Open ticket', 'Open a ticket'));
@@ -107,7 +97,6 @@ it('renders a packed plugin and serves its pages, translations, configuration an
     expect(await response.text()).toContain('support-desk@1.1.0');
   } finally { await next.close(); }
 
-  // The page still holds the local edit, so removing the plugin asks for --force.
   await expect(cossack(root, ['plugins', 'remove', 'support-desk', '--json'])).rejects.toThrow();
   const removed = JSON.parse((await cossack(root, ['plugins', 'remove', 'support-desk', '--force', '--json'])).stdout);
   expect(removed.data.status).toBe('removed');

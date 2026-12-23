@@ -26,7 +26,6 @@ describe.skipIf(!live)('redirects under language prefixes', () => {
         const resolve = (path: string) => redirectFor(cms, path, '', work => { hits.push(work); });
         expect(await resolve(`/${before}/hello`)).toMatchObject({ kind: 'redirect', url: '/news/hello' });
         expect(await resolve(`/fr/${before}/bonjour`)).toMatchObject({ kind: 'redirect', url: '/fr/news/bonjour' });
-        // A prefix that is not a language finds nothing.
         expect(await resolve(`/xx/${before}/hello`)).toBeNull();
         await Promise.all(hits);
     });

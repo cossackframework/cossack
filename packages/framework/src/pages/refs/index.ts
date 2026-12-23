@@ -13,13 +13,11 @@ export default class RefPage extends Cossack {
     status: string = 'Waiting for input...';
 
     onMount() {
-        // Slight delay to ensure browser is ready for focus
         setTimeout(() => {
             this.inputRef.value?.focus();
             this.status = 'Input focused via Ref!';
         }, 50);
 
-        // Refs are set after render completes, so check in a timeout
         setTimeout(() => {
             if (this.boxRef.value) {
                 this.boxRef.value.style.border = '2px solid green';

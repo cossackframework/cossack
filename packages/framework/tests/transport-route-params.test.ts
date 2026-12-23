@@ -5,10 +5,6 @@ import { html } from '@cossackframework/renderer';
 import type { RuntimeWebSocketUpgrade } from '../src/runtime-adapter';
 import { computeRouteIds } from '../src/route-ids';
 
-// Component RPC and WebSocket upgrades run the page's layout and page guards
-// with the page's route params, checked as client input, exactly as SSR of
-// that URL runs them. A policy that decides on a route param must decide the
-// same way on every path, and forged params never reach a guard.
 const { registry, guardLog } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} as Record<string, any> },
   guardLog: [] as string[],
@@ -25,7 +21,6 @@ const guard = (name: string, param: string): Middleware => async (c, next) => {
   guardLog.push(`${name}:${c.req.param(param) ?? '-'}`);
   await next();
 };
-/** Members of team beta and room beta are not allowed in. */
 const denyBeta = (param: string): Middleware => async (c, next) => {
   if (c.req.param(param) === 'beta') return c.json({ error: 'Forbidden', code: 'COSSACK_AUTH_FORBIDDEN' }, 403);
   await next();

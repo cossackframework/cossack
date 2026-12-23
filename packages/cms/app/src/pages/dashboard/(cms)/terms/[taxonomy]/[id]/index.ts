@@ -13,10 +13,8 @@ import { box, notice, pageHeader } from '#app/cms/ui';
 import type { EditorField, EditorValues } from '#app/cms/editor';
 
 interface Draft { name: string; slug: string; parent: string; description: string; icon: string }
-/** Where a chosen file goes: a meta field, through the rows it sits in. */
 interface MetaTarget { field: string; rows: RowPath; key: string; multiple: boolean }
 
-/** Edit one term. Moving it moves the terms below it too. Field groups attached to the taxonomy show as boxes. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageTerms)] })
 export default class EditTerm extends Cossack {
     @State() taxonomy = { name: '', label: '', singular: '', hierarchical: false };
@@ -24,10 +22,8 @@ export default class EditTerm extends Cossack {
     @State() parents: { id: string; name: string; depth: number }[] = [];
     @State() errors: Record<string, string> = {};
     @State() error = '';
-    /** What the last save did. */
     @State() message = '';
     @State() found = false;
-    /** The field groups attached to the taxonomy, and the term's values for them as control values. */
     @State() fieldGroups: GroupsView = { groups: [], fields: [], options: [] };
     @State() meta: EditorValues = {};
     @State() previews: Record<string, MediaPreview> = {};
@@ -46,7 +42,6 @@ export default class EditTerm extends Cossack {
         this.taxonomy = { name: declaration.name, label: declaration.label, singular: declaration.singular, hierarchical: declaration.hierarchical };
         this.draft = { name: term.name, slug: term.slug, parent: term.parent ?? '', description: term.description, icon: term.icon };
         if (declaration.hierarchical) {
-            // A term cannot move below itself.
             this.parents = (await cms.taxonomies.tree(term.taxonomy)).filter(entry => !entry.path.startsWith(term.path)).map(entry => ({ id: entry.id, name: entry.name, depth: entry.depth }));
         }
         this.fieldGroups = await groupsView(cms, { kind: 'taxonomy', name: term.taxonomy });
@@ -55,7 +50,6 @@ export default class EditTerm extends Cossack {
         this.found = true;
     }
 
-    /** Previews of the files the meta names, at any depth. */
     private async metaPreviews(meta: { readonly [field: string]: unknown }): Promise<Record<string, MediaPreview>> {
         const cms = this.c.get('cms');
         const ids: string[] = [];
@@ -72,7 +66,6 @@ export default class EditTerm extends Cossack {
 
     @Client()
     setDraft(name: keyof Draft, value: string) {
-        // A slug that still matches the name keeps following it.
         const follows = name === 'name' && this.draft.slug === slugify(this.draft.name);
         this.draft = { ...this.draft, [name]: value, ...(follows ? { slug: slugify(value) } : {}) };
     }
@@ -83,7 +76,6 @@ export default class EditTerm extends Cossack {
         if (this.errors[name]) this.errors = Object.fromEntries(Object.entries(this.errors).filter(([key]) => key !== name));
     }
 
-    /** Set a row's field through the rows above it. */
     @Client()
     setRowValue(field: string, rows: RowPath, key: string, value: unknown) {
         const update = (list: unknown, depth: number): unknown => {
@@ -103,8 +95,6 @@ export default class EditTerm extends Cossack {
         }
         return current;
     }
-
-    // --- Media --------------------------------------------------------------------
 
     @Server({ input: input.args(input.string({ maxLength: 2000 })) })
     async searchMedia(search: string) {
@@ -144,8 +134,6 @@ export default class EditTerm extends Cossack {
         await this.searchMedia('');
     }
 
-    // --- Saving -------------------------------------------------------------------
-
     @Client()
     async submit(event: Event) {
         event.preventDefault();
@@ -158,7 +146,6 @@ export default class EditTerm extends Cossack {
     async save(draft: Draft, meta: EditorValues) {
         this.errors = {};
         this.error = '';
-        // The term, its taxonomy and its fields as the host has them, not as the client's state says.
         const cms = this.c.get('cms');
         const current = await cms.taxonomies.get(this.c.req.param('id') ?? '');
         if (!current || current.taxonomy !== this.c.req.param('taxonomy')) { this.error = __('This term does not exist.'); return; }
@@ -190,8 +177,6 @@ export default class EditTerm extends Cossack {
             this.error = isCmsError(error) ? error.message : __('The term could not be deleted.');
         }
     }
-
-    // --- Rendering ----------------------------------------------------------------
 
     private metaControl(field: EditorField, value: unknown, change: (value: unknown) => void, rows: RowPath, id: string): TemplateResult | null {
         const root = rows[0]?.field ?? field.name;

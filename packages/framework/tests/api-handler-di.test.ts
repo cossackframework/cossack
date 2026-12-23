@@ -38,13 +38,11 @@ class GreetApi extends Cossack {
 }
 Reflect.defineMetadata('design:paramtypes', [Clock], GreetApi);
 
-// A page whose only HTTP verbs come from an inherited framework-level default.
 @Page({ transport: 'http' })
 class PlainPage extends Cossack {
     render() { return html`<p>plain</p>`; }
 }
 
-// get() is the GET handler: it must run once for GET and never for other verbs.
 const verbCalls: string[] = [];
 @Page({ transport: 'http' })
 class RecordApi extends Cossack {
@@ -65,7 +63,6 @@ describe('class-based HTTP handlers', () => {
         const response = await createApp().request('/api/greet', {}, { TEST_USER: { id: 'u1' } } as any);
         expect(response.status, await response.clone().text()).toBe(200);
         expect(await response.json()).toEqual({ text: 'hello from layout', now: 42, user: 'u1' });
-        // The request-local scope and its services are released after the handler.
         expect(disposed).toBe(1);
     });
 

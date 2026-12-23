@@ -13,19 +13,11 @@ import { EyeIcon } from "@cossackframework/solar-icons/eye";
 import { EyeClosedIcon } from "@cossackframework/solar-icons/eye-closed";
 
 export type PasswordInputProps = PasswordAttributes & {
-    /**
-     * Optional parent value. Each parent render applies it, so a parent rejects an
-     * edit by rendering its old value. Omit for native ownership, including
-     * pre-hydration edits and autofill.
-     */
+    /** Omit it to let the browser keep the value, for example with autofill. */
     value?: string;
-    /** Disable the input and its reveal button. Fieldset disabling also applies. */
     disabled?: boolean;
-    /** Control size. Defaults to "default". */
     size?: "default" | "sm" | "lg";
-    /** Called before the native @input listener with the value and native event. */
     onValueChange?: (value: string, event: ControlEvent<HTMLInputElement, InputEvent>) => unknown;
-    /** Accessible names for the reveal button. Localize these with the field label. */
     showLabel?: string;
     hideLabel?: string;
 }
@@ -36,18 +28,6 @@ const SIZES: Record<NonNullable<PasswordInputProps["size"]>, string> = {
     lg: "h-10 rounded-md px-4 text-base",
 };
 
-/**
- * Cossack UI PasswordInput — password field with show/hide (eye) toggle.
- *
- * The eye button reflects the current reveal state: open eye when the password
- * is hidden, slashed eye when revealed. Clicking toggles between `password`
- * and `text` input types.
- *
- *   <${PasswordInput}
- *       value=${this.password}
- *       onValueChange=${(value: string) => { this.password = value; }}
- *   />
- */
 @Component()
 export class PasswordInput extends Cossack {
     declare props: PasswordInputProps;
@@ -68,8 +48,7 @@ export class PasswordInput extends Cossack {
         };
         const inputHandler = nativeInput instanceof PreventDefaultResult
             ? preventDefault(onInput, { novalidate: nativeInput.novalidate }) : onInput;
-        // A parent render assigns new props and applies value, even when it equals
-        // the last rendered value. The reveal toggle's own renders keep native edits.
+        // Only a parent's render applies `value`. Otherwise the eye button resets the typed text.
         const parentRender = this.renderedProps !== this.props;
         this.renderedProps = this.props;
         const shown = parentRender ? value : this.inputRef.value?.value ?? value;
@@ -124,8 +103,6 @@ export class PasswordInput extends Cossack {
         await this.requestUpdate();
         if (!input.isConnected || input !== this.inputRef.value || input.matches(':disabled')) return;
         if (input.value === value && start !== null && end !== null) input.setSelectionRange(start, end, direction ?? undefined);
-        // Keyboard users keep the toggle focused so they can operate it again.
-        // Pointer users return to the field unless focus deliberately moved elsewhere.
         if (pointer && (document.activeElement === button || document.activeElement === input)) {
             input.focus({ preventScroll: true });
         }

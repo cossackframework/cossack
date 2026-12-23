@@ -29,7 +29,6 @@ import {
 } from "../src/runtime/romedb.js";
 import { nodeSQLite } from "../src/runtime/node.js";
 
-// Stand-ins for RomeDB's value classes.
 class RecordId { constructor(readonly table: string, readonly key: unknown) {} }
 class Float64 { constructor(readonly value: number) {} }
 const values = { RecordId, Float64 } as never;
@@ -84,7 +83,6 @@ describe("RomeDB adapter", () => {
     const orm = createORM({ adapter: await romedb(binding, { values }), entities: [Note, Author] });
     await orm.run(async () => {
       const read = await orm.sql`SELECT id, n, big, f FROM notes WHERE id = ${"a"}`;
-      // Integers that fit are numbers, larger ones stay exact, and a float is a number.
       expect(read.rows).toEqual([{ id: "a", n: 2, big: 9007199254740993n, f: 1.5 }]);
       const written = await Note.update({ id: "a" }, { pinned: true });
       expect(written.meta.rowsAffected).toBe(3);
@@ -93,7 +91,6 @@ describe("RomeDB adapter", () => {
     });
     expect(calls.map((call) => call.kind)).toEqual(["read", "write", "read", "write"]);
     expect(calls[0]!.statements).toEqual([{ rql: "SELECT id, n, big, f FROM notes WHERE id = $p1", params: { $p1: "a" } }]);
-    // A relational boolean is an integer, as in every SQLite-dialect database.
     expect(calls[1]!.statements).toEqual([{ rql: `UPDATE "notes" SET "pinned" = $p1 WHERE ("id" = $p2)`, params: { $p1: 1, $p2: "a" } }]);
     expect(calls[1]!.options).toEqual({ kind: "orm", retryConflicts: 5 });
   });
@@ -123,14 +120,12 @@ describe("RomeDB adapter", () => {
       await Author.insert({ id: "a2", handle: "bob", active: false, profile: null });
       await Book.insert({ id: "b1", title: "T", authorId: "a1" });
       const [book] = await Book.find({ where: { authorId: "a1" } });
-      // The entity holds keys; the tables are in the metadata.
       expect(book).toMatchObject({ id: "b1", title: "T", authorId: "a1" });
       await Author.insert({});
     });
     const [first, second, third, select, empty] = calls.map((call) => call.statements[0]!);
     expect(first!.rql).toBe(`INSERT INTO "authors" ("id", "handle", "active", "profile") VALUES ($p1, $p2, $p3, $p4)`);
     expect(first!.params).toEqual({ $p1: new RecordId("authors", "a1"), $p2: "ada", $p3: true, $p4: { city: "London" } });
-    // A field that is not set is left out of the document.
     expect(second!.rql).toBe(`INSERT INTO "authors" ("id", "handle", "active") VALUES ($p1, $p2, $p3)`);
     expect(third!.params).toEqual({ $p1: new RecordId("books", "b1"), $p2: "T", $p3: new RecordId("authors", "a1") });
     expect(select!.params).toEqual({ $p1: new RecordId("authors", "a1") });
@@ -211,7 +206,6 @@ describe("document entities", () => {
       `CREATE UNIQUE INDEX "uq_authors_handle" ON "authors" ("handle")`,
     ]);
     expect(createTableDDL(book!, sqliteDialect)).toEqual([`CREATE TABLE "books"`]);
-    // A relational table keeps the key of a document, without a foreign key that could not name it.
     expect(createTableDDL(note!, sqliteDialect).join("\n")).not.toContain("FOREIGN KEY");
     expect(book!.columns.find((column) => column.columnName === "author_id")).toMatchObject({ document: true, recordTable: "authors" });
     expect(note!.columns.find((column) => column.columnName === "author_id")!.recordTable).toBeUndefined();
@@ -260,7 +254,6 @@ describe("applyPendingMigrations", () => {
     expect(await applyPendingMigrations(orm, migrations)).toEqual(["001_notes"]);
     queries.length = 0;
     expect(await applyPendingMigrations(orm, migrations)).toEqual([]);
-    // The second start looked at the history and wrote nothing.
     expect(queries.every((operation) => operation === "select")).toBe(true);
     expect((await orm.sql`SELECT name FROM _cossack_migrations`).rows).toEqual([{ name: "001_notes" }]);
     await orm.close();
@@ -280,7 +273,6 @@ describe("atomic()", () => {
       expect((await count())[1]!.meta.rowsAffected).toBe(1);
       expect((await count())[1]!.meta.rowsAffected).toBe(1);
       expect((await count())[1]!.meta.rowsAffected).toBe(0);
-      // A failing statement undoes the ones before it.
       await expect(atomic([sql.fragment`UPDATE counters SET n = 0`, sql.fragment`INSERT INTO missing (id) VALUES (1)`])).rejects.toThrow();
       expect((await orm.sql<{ n: number }>`SELECT n FROM counters`).rows).toEqual([{ n: 2 }]);
     });

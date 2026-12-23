@@ -1,9 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
-// tsserver loads plugins with require(), so the plugin is one CommonJS file.
-// The renderer's template analysis is bundled in; TypeScript is not: the plugin
-// uses the compiler that loads it.
+// tsserver loads plugins with require(), so the output is one CommonJS file.
 export default defineConfig({
   build: {
     target: 'node18',

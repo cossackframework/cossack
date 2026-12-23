@@ -23,20 +23,11 @@ import { runPublicSsgRequest } from './ssg-request.js';
 import { resolveSseScopeKey } from './transports/sse.js';
 import { createServiceScopeChain } from './service-scope-chain.js';
 
-/**
- * Locale catalogs and the build-time default, resolved by the caller from the
- * project's `src/lang/*.json` (via the `virtual:cossack-lang` module in the
- * Vite SSG plugin path). Passed into {@link renderSsgPage} so the renderer no
- * longer reads locale files from disk itself.
- */
 export interface SsgLocaleInput {
-    /** Map of locale code -> message catalog (mirrors `src/lang/*.json`). */
     catalogs: Record<string, Record<string, string>>;
-    /** The project's default locale (e.g. from `APP_LOCALE`). */
     defaultLocale?: string;
 }
 
-// Re-export the PageOptions and SsgOptions for convenience
 export type { PageOptions, SsgOptions } from '@cossackframework/core';
 
 export type HtmlTemplate = string | ((helpers: TemplateHelpers) => string);
@@ -47,12 +38,7 @@ interface LayoutModule {
 
 import type { SsgRoute } from './sitemap-generator.js';
 
-/**
- * Server-safe last-resort App for direct renderSsgPage() callers that do not
- * supply their project App. Keep this local: importing the framework demo App
- * eagerly evaluates browser-only decorator metadata such as KeyboardEvent in
- * the Node SSG process.
- */
+/** Do not import the demo App here: its decorators need browser globals. */
 @Page({ transport: 'http' })
 class SsgFallbackApp extends Cossack {
   render() {
@@ -60,17 +46,9 @@ class SsgFallbackApp extends Cossack {
   }
 }
 
-/**
- * Convert a file path to a simplified route path.
- * Example: /src/pages/hello/[name]/index.ts -> /hello/[name]
- */
-// Re-export the canonical route-path helper so callers that historically
-// imported it from ssg-renderer keep working, without maintaining a
-// divergent copy here.
 export { filePathToRoutePath, getModulePreloads } from './route-ids.js';
 import { filePathToRoutePath, getModulePreloads, resolvePageRouteFiles, resolveLayoutPaths, resolveStaticRoutePath } from './route-ids.js';
 
-/** Resolve one render's default without changing another request's catalogs. */
 function ssgLocaleStore(catalogs: Record<string, Record<string, string>>, requestedDefault?: string) {
     const locales = Object.keys(catalogs);
     const requested = requestedDefault || DEFAULT_LOCALE;
@@ -78,19 +56,12 @@ function ssgLocaleStore(catalogs: Record<string, Record<string, string>>, reques
     return { locale, messages: catalogs[locale] ?? {}, defaultLocale: locale, catalogs };
 }
 
-/** A layout whose `@Page({ ssg: false })` keeps the pages under it rendered per request. */
 function rendersPerRequest(layout: unknown): boolean {
   const component = layout ? getModuleDefault(layout as Record<string, unknown>) : undefined;
   const ssg = component ? (Reflect.getMetadata('page:options', component) as PageOptions | undefined)?.ssg : undefined;
   return ssg === false || (typeof ssg === 'object' && ssg.enabled === false);
 }
 
-/**
- * Collect all pages marked for SSG from the pages registry. Two kinds of page never are: a
- * rendered plugin's (`owners`), since the application decides per request whether the plugin
- * is active, and a page under a layout that says `ssg: false`, whose frame comes from the
- * request (a CMS site's menus, say). Markdown pages, static by default, follow the same rule.
- */
 export function collectSsgRoutes(pages: Record<string, unknown>, layouts: Record<string, LayoutModule>, owners: Readonly<Record<string, string>> = {}): SsgRoute[] {
   const routes: SsgRoute[] = [];
   const layoutKeys = Object.keys(layouts);
@@ -98,22 +69,18 @@ export function collectSsgRoutes(pages: Record<string, unknown>, layouts: Record
   for (const path of resolvePageRouteFiles(Object.keys(pages))) {
     const module = pages[path] as any;
 
-    // Skip API routes
     if (path.includes('/src/pages/api/')) continue;
     if (owners[path] !== undefined) continue;
     if (resolveLayoutPaths(path, layoutKeys, owners).some(layout => rendersPerRequest(layouts[layout]))) continue;
 
-    // Skip 404 and error pages
     if (path.endsWith('/404/index.ts') || path.endsWith('/error/index.ts')) continue;
 
     const mainExport = getModuleDefault(module);
 
-    // Check if it's a Cossack Component
     if (mainExport && typeof mainExport === 'function' && mainExport.prototype instanceof Cossack) {
       const PageComponent = mainExport as new () => Cossack;
       const pageOptions: PageOptions | undefined = Reflect.getMetadata('page:options', PageComponent);
 
-      // Check if SSG is enabled for this page
       if (pageOptions?.ssg && (typeof pageOptions.ssg !== 'object' || pageOptions.ssg.enabled !== false)) {
         const routePath = filePathToRoutePath(path);
         routes.push({
@@ -130,14 +97,6 @@ export function collectSsgRoutes(pages: Record<string, unknown>, layouts: Record
   return routes;
 }
 
-/**
- * Render a single SSG page to HTML.
- *
- * The output is a fully hydration-ready HTML document produced by the same
- * `renderRoot` function used by the SSR runtime, ensuring SSG and SSR output
- * stay structurally identical (client script tag, window.__INITIAL_STATE__,
- * module preloads, CSS, head tags, optional htmlTemplate).
- */
 export async function renderSsgPage(
   PageComponent: new (...args: any[]) => Cossack,
   routePath: string,
@@ -154,7 +113,6 @@ export async function renderSsgPage(
   requestMiddlewares: readonly MiddlewareHandler[] = [],
   configRequirements: ConfigRequirementCollection = {},
 ): Promise<string> {
-  // Get page options for transport type
   const pageOptions: PageOptions | undefined = Reflect.getMetadata('page:options', PageComponent);
 
   const sourcePath = pageFilePath ?? `/src/pages${routePath}/index.ts`;
@@ -165,11 +123,6 @@ export async function renderSsgPage(
     ...(pageOptions?.middlewares ?? []),
   ];
 
-  // Build the config store from the provided factories so `config()` / `env()`
-  // resolve the same way as in SSR. SSG has no live request bindings, so we
-  // inject the resolved `baseUrl` as `APP_URL` (the same binding SSR reads from
-  // `c.env`) so `config('app.url')` returns the correct value. Other bindings
-  // default to empty — config factories fall back to their defaults.
   const envBindings: Record<string, unknown> = { APP_URL: baseUrl };
   const configStore = prepareConfigStore(configFactories ?? {}, envBindings, { requirements: configRequirements, context: { runtime: 'ssg' } });
 
@@ -186,8 +139,6 @@ export async function renderSsgPage(
   }
   ensureLocaleAlsWired();
 
-  // Wrap the entire render in the config ALS scope so any `config()` / `env()`
-  // calls during bootstrap/render resolve correctly (mirrors the SSR middleware).
   return runWithConfig(configStore, () => runWithLocale(localeStore, () => runPublicSsgRequest({
     routePath: resolveStaticRoutePath(routePath, staticParams ?? {}), pageFilePath: sourcePath,
     baseUrl, env: envBindings, middlewares: requestMiddlewares, routeMiddlewares,
@@ -201,13 +152,7 @@ export async function renderSsgPage(
     try {
       const scopeKey = await resolveSseScopeKey(context, pageOptions);
 
-      // Bootstrap App
       if (!AppComponent) {
-        // No user App was supplied — use a neutral wrapper so direct API calls can
-        // still render without evaluating a browser-oriented component in Node.
-        // This is almost always a plumbing mistake (the SSG entry should import and
-        // pass the project's own `App`), and results in the wrong <title>/head and
-        // missing global tags. Warn loudly so it's not silent.
         console.warn(
           '[cossack/ssg] No AppComponent was passed to renderSsgPage(); falling back to a minimal server-safe App. ' +
             'Pass your App (e.g. via `cossack ssg` or renderSsgPage(..., App)) so your head()/title are applied.',
@@ -217,7 +162,6 @@ export async function renderSsgPage(
       renderInstances.push(appInstance);
       await appInstance.bootstrap({ context, env: envBindings, page: context.req.path });
 
-      // Bootstrap Layouts through the same scope chain as SSR and RPC.
       const layoutInstances: Cossack[] = [];
       const layoutStates: Record<string, any> = {};
       const { scope: activeServiceScope } = await createServiceScopeChain({
@@ -232,11 +176,9 @@ export async function renderSsgPage(
         },
       });
 
-      // Bootstrap Page
       const pageInstance = createInstance(PageComponent, { serviceScope: activeServiceScope });
       renderInstances.push(pageInstance);
 
-      // Wrap staticParams in SerializedComponentState format for initializeState
       const initialState =
         staticParams && Object.keys(staticParams).length > 0
           ? { public: staticParams, internal: {}, children: {} }
@@ -270,7 +212,6 @@ export async function renderSsgPage(
         layoutStates[layoutPath] = layoutInstances[index].getInitialState();
       });
 
-      // Head Merging (page → layouts → app, inside-out)
       let headTags = Cossack.composeHead(pageInstance, layoutInstances, appInstance);
       const contentMetadata = /\.mdx?$/.test(sourcePath) ? (PageComponent as any).markdownFrontmatter : undefined;
       if (contentMetadata) {
@@ -279,11 +220,7 @@ export async function renderSsgPage(
         headTags.push({ tag: 'link', attributes: { rel: 'canonical', href: canonical } });
       }
 
-      // Build the initial state payload, mirroring the SSR handler in router.ts
-      // so the client hydration code receives the same shape it expects.
-      // Key: routePath must be the ROUTE PATTERN (e.g. "/ssg-demo/users/[username]"),
-      // not the concrete URL — the client uses it to look up the page module loader
-      // via routeToFilePath, which maps patterns (with [param] brackets) to files.
+      // The client finds the page module by route pattern, so do not send the real URL.
       const pageInitialState = pageInstance.getInitialState();
 
       const finalInitialState = {
@@ -350,8 +287,6 @@ export async function renderSsgPage(
       throw error;
     } finally {
       const errors: unknown[] = [];
-      // Pages release first, followed by inner layouts and App. A failed hook
-      // must not leave the rest of the request tree alive during the build.
       for (const instance of renderInstances.reverse()) {
         try { await instance.destroyAsync(); } catch (error) { errors.push(error); logRuntimeFailure({ runtime: 'node', component: 'ssg-renderer' }, 'component-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED'); }
       }
@@ -367,10 +302,6 @@ export async function renderSsgPage(
   })));
 }
 
-/**
- * Read the Vite manifest to get asset file names.
- * Renamed from getManifest to avoid clashing with router.ts's runtime version.
- */
 function readManifestFile(): Record<string, any> {
   try {
     const configuredRoot = import.meta.env.COSSACK_SSG_ROOT;
@@ -379,20 +310,11 @@ function readManifestFile(): Record<string, any> {
     const manifestContent = fs.readFileSync(manifestPath, 'utf-8');
     return JSON.parse(manifestContent);
   } catch (e) {
-    // Non-fatal: SSG surfaces a clear error later if the manifest is missing,
-    // but warn here so a corrupt read isn't silent.
     logRuntimeFailure({ runtime: 'node', component: 'ssg-manifest' }, 'initialization');
     return {};
   }
 }
 
-/**
- * Collect modulepreload hrefs for the current page.
- * Mirrors the implementation in router.ts so SSG output matches SSR output.
- */
-/**
- * Get all static params for a dynamic SSG route.
- */
 export async function getStaticParams(pageOptions: PageOptions): Promise<Record<string, string>[]> {
   if (typeof pageOptions.ssg === 'object' && pageOptions.ssg.generateStaticParams) {
     return await pageOptions.ssg.generateStaticParams();

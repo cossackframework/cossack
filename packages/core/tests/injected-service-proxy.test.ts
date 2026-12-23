@@ -42,7 +42,7 @@ it('keeps the component state in step with the service, both ways', async () => 
     const invalidate = vi.fn();
     (globalThis as any).__cossack_invalidatePageCache = invalidate;
     const { service, container, fetch } = setup(() => json({ count: 5, note: 'mine', _cossack_return: 'ok' }));
-    service.count = 2; // a client method of the service
+    service.count = 2;
     expect(await service.add(3)).toBe('ok');
     expect(JSON.parse(fetch.mock.calls[0]![1].body)).toMatchObject({ action: 'add', payload: [3], state: { count: 2 } });
     expect(service.count).toBe(5);

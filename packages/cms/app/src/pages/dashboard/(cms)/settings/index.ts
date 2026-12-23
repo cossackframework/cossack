@@ -19,7 +19,6 @@ interface GroupView {
     id: string; label: string; description: string; plugin: string; active: boolean; theme: boolean; portable: boolean;
     sections: readonly SectionDeclaration[]; rows: SettingRow[]; values: SettingValues;
 }
-/** Everything the toolbar's Save sends: the portable document and the sections saved by their own operations. */
 interface SaveInput {
     document: SettingsDocument | null;
     languages: LanguageSettingsInput | null;
@@ -27,7 +26,6 @@ interface SaveInput {
     network: NetworkSettingsInput | null;
     groups: Record<string, SettingValues>;
 }
-/** What was saved, in order; the first part that fails stops the rest and names its section. */
 interface SaveResult {
     document: SettingsDocument | null; languages: LanguageSettingsData | null; permalinks: PermalinkSettingsData | null; network: NetworkSettingsData | null; groups: string[];
     error: string; fields: Record<string, string>;
@@ -36,11 +34,9 @@ interface SettingsView {
     links: SettingsLink[]; entries: SettingsSearchEntry[]; groups: GroupView[];
     canUpload: boolean; canBrowse: boolean;
     snapshot: SettingsDocument; invalid: Record<string, string>; languages: LanguageSettingsData | null; permalinks: PermalinkSettingsData | null;
-    /** The Network section: for network admins, on the main site. */
     network: NetworkSettingsData | null;
 }
 
-/** One document of settings. The menu and visible fields use the same search matches. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSettings)] })
 export default class SettingsPage extends Cossack {
     @Inject(SettingsDraft) private draft!: SettingsDraft;
@@ -49,8 +45,6 @@ export default class SettingsPage extends Cossack {
         const origin = new URL(this.c.req.url).origin;
         const portable = new Set(cms.settings.catalog({ principal }).map(group => group.id));
         const network = this.managesNetwork();
-        // The whole page in one round of reads: the groups share each choice source (roles, pages,
-        // categories are read once), and the plugin status, the snapshot and the other sections load alongside.
         const choices: ChoiceCache = new Map();
         const [status, snapshot, languages, networkData, rows] = await Promise.all([
             cms.status(), settingsEditorSnapshot(cms, principal), loadLanguageSettings(cms, origin), network ? loadNetworkSettings(this.c.get('network')) : Promise.resolve(null),
@@ -76,7 +70,6 @@ export default class SettingsPage extends Cossack {
     private discards = 0;
     private sectionElements = new Map<string, Element>();
     private scrollFrame?: number;
-    /** The section being scrolled to: kept under the toolbar until the page above it stops changing size, then let go. */
     private pendingTarget?: string;
     private settleDeadline = 0;
     private settleQuiet?: ReturnType<typeof setTimeout>;
@@ -85,7 +78,6 @@ export default class SettingsPage extends Cossack {
 
     head(): HeadValue { return { title: __('Settings') }; }
 
-    /** The network's settings belong to network admins, on its main site. Server only. */
     private managesNetwork(): boolean {
         return isNetworkAdmin(this.c.get('principal')) && this.c.get('site')?.id === MAIN_SITE;
     }
@@ -96,7 +88,6 @@ export default class SettingsPage extends Cossack {
         for (const group of this.view.groups.filter(group => !group.portable)) this.draft.initializeSection(group.id, group.values);
         this.discards = this.draft.discards;
         this.unsubscribe = this.draft.subscribe(() => {
-            // The toolbar's Discard also clears what the last save reported.
             if (this.draft.discards !== this.discards) { this.discards = this.draft.discards; this.error = ''; this.message = ''; this.errors = {}; }
             this.revision++; this.updateActiveSection();
         });
@@ -106,7 +97,6 @@ export default class SettingsPage extends Cossack {
 
     onCleanup() { this.pendingTarget = undefined; clearTimeout(this.settleQuiet); this.settle?.disconnect(); this.unsubscribe?.(); if (this.scrollFrame !== undefined) cancelAnimationFrame(this.scrollFrame); }
 
-    /** The user took over the scrolling: the section being scrolled to is let go. */
     @OnWindow('wheel')
     @OnWindow('touchstart')
     @OnWindow('pointerdown')
@@ -119,14 +109,8 @@ export default class SettingsPage extends Cossack {
         this.updateActiveSection();
     }
 
-    /**
-     * Scroll a section under the toolbar. Every section is on the page at once, but the controls
-     * inside them render after their section connects (nested components), so the page above the
-     * section grows for a moment: the section is kept in place while the sections' container
-     * changes size, until it has been quiet for a moment, at most two seconds. A section that has
-     * not connected yet (the hash's, as the page arrives after a client navigation) is scrolled to
-     * when it does.
-     */
+    /** Nested controls render after their section connects, so the page above it grows for a moment.
+Keep the section in place until the size is stable, for two seconds at most. */
     @Client()
     async scrollToSection(id: string) {
         this.pendingTarget = id;
@@ -135,7 +119,6 @@ export default class SettingsPage extends Cossack {
         this.realign();
     }
 
-    /** Put the pending section under the toolbar (again). */
     @Client()
     private realign() {
         const element = this.pendingTarget ? this.sectionElements.get(this.pendingTarget) : undefined;
@@ -146,7 +129,6 @@ export default class SettingsPage extends Cossack {
         this.updateActiveSection();
     }
 
-    /** The sections' container: its size changes while the page settles after a scroll. */
     @Client()
     trackContainer(element: Element | undefined) {
         if (element === this.sectionsContainer) return;
@@ -186,13 +168,7 @@ export default class SettingsPage extends Cossack {
         });
     }
 
-    /**
-     * Scroll to the section the address names (`#settings-<group>`): on mount, when the address
-     * changes, and when a client navigation completes (`cossack:ready`): at mount the router has
-     * not committed the address yet, and its own scroll to the fragment lands before the sections'
-     * controls have rendered. The section is scrolled to when it connects (`trackSection`) and
-     * kept in place while the page settles.
-     */
+    /** When the page mounts, the router has not set the address yet, so also listen for `cossack:ready`. */
     @OnWindow('hashchange')
     @OnDocument('cossack:ready')
     @Client()
@@ -252,9 +228,7 @@ export default class SettingsPage extends Cossack {
             if (result.languages) this.draft.acceptSection('languages', languageDraft(result.languages));
             if (result.permalinks) this.draft.acceptSection('permalinks', permalinkDraft(result.permalinks));
             if (result.network) this.draft.acceptSection('network', networkDraft(result.network));
-            // Network appears in, or leaves, the dashboard menu.
             if (result.network && result.network.enabled !== this.view.network?.enabled && !result.error) { window.location.reload(); return; }
-            // Interface settings restyle the dashboard itself (palettes, icon sprites): show them at once.
             if (changes.interface && result.document && !result.error) { window.location.reload(); return; }
             for (const id of result.groups) this.draft.acceptSection(id, groups[id]);
             this.error = result.error; this.errors = result.fields;
@@ -266,7 +240,6 @@ export default class SettingsPage extends Cossack {
     @Server()
     async findMedia(search: string, kind: string) { return findSettingsMedia(this.c.get('cms'), this.c.get('principal'), search, kind); }
 
-    /** One save for the whole page: the document first, then Languages, Permalinks, Network and the groups outside the document. */
     @Server({ input: input.args(input.record<SaveInput>()) })
     async saveAll(input: SaveInput): Promise<SaveResult> {
         const cms = this.c.get('cms'), principal = this.c.get('principal'), origin = new URL(this.c.req.url).origin;

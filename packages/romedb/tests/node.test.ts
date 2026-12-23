@@ -6,7 +6,6 @@ import { ClientError, createRomeDB, Float64, MemoryPendingWriteStore, objects, o
 import { connectNode, isServiceUrl } from '../src/node';
 import { servesDirectories, startRomeDBDirectory, type RomeDBTestDirectory } from '../src/testing';
 
-/** `@romedb/node` ships its native addon for Linux x64 only so far; elsewhere these suites skip. */
 const native = await import('@romedb/node/embedded-client').then(() => true, () => false);
 const files = native ? describe : describe.skip;
 
@@ -79,7 +78,6 @@ files('Files through @romedb/node', () => {
         const pending = new MemoryPendingWriteStore();
         const first = createRomeDB({ url: file, connect: () => connectNode({ url: file }), pending });
         await first.write([{ rql: 'CREATE TABLE ledger (id TEXT PRIMARY KEY, n INTEGER NOT NULL)' }]);
-        // Save a write as if its reply was lost, then let it commit through another client.
         const client = await connectNode({ url: file });
         await client.info();
         const request = client.prepareWrite([{ sql: "INSERT INTO ledger (id, n) VALUES ('a', 1)" }]);
@@ -126,7 +124,6 @@ files('Files through @romedb/node', () => {
             const writing = db.write([{ rql: "INSERT INTO t (id) VALUES ('a')" }], { signal: controller.signal });
             controller.abort();
             const error = await writing.catch(error => error);
-            // Aborted before or after dispatch: either nothing was sent, or the write stays saved.
             if (error instanceof UncertainWriteError) expect(await pending.list()).toHaveLength(1);
             else if (error) expect(error).toBeInstanceOf(ClientError);
         } finally { await db.close(); }

@@ -1,4 +1,3 @@
-/** A scalar URL setting backed by the dashboard's existing media library and upload pipeline. */
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import type { FieldMediaKind } from '@cossackframework/cms';
 import { Button, Input, type FieldControlAttributes } from '@cossackframework/ui';
@@ -10,7 +9,6 @@ import { notice } from './ui';
 export interface SettingsMedia {
     find(search: string, kind: string): Promise<MediaPreview[]>;
     canUpload: boolean;
-    /** Changes when the owner discards or replaces its draft, even if this value stays equal. */
     epoch?(): unknown;
 }
 

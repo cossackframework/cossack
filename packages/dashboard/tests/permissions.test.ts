@@ -14,7 +14,6 @@ describe('permission patterns', () => {
 
     it('gives a role only what its manager holds, each pattern as written', () => {
         expect(holdsAll(['user:*'], ['user:read', 'user:delete'])).toBe(true);
-        // A pattern is wider than the permissions it covers today: holding those is not holding it.
         expect(holdsAll(['user:read', 'user:create', 'user:update', 'user:delete'], ['user:*'])).toBe(false);
         expect(holdsAll(['user:*'], ['user:*'])).toBe(true);
         expect(holdsAll(['user:*'], ['*'])).toBe(false);

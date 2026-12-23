@@ -36,7 +36,6 @@ describe('email link pages', () => {
             expect(spent[kind]).toBe(0);
             expect(c.headers.size).toBe(0);
             expect(page.token).toBe(TOKEN);
-            // The page names the account the link is for before anyone presses the button.
             expect(page.email).toBe('ada@example.com');
             expect(page.failed).toBe(false);
             await (page[action] as (token: string) => Promise<void>).call(page, TOKEN);

@@ -330,7 +330,6 @@ component(ToggleGroup, { label: 'Format', type: 'multiple', value: 'bold' });
 // @ts-expect-error Rich labels require explicit names.
 component(ToggleGroup, { label: 'Format', items: [{ value: 'bold', label: {} }] });
 
-// The object overload retains default-mode contextual typing without losing optional props.
 component(ToggleGroup, { label: 'Format', onValueChange: value => {
     const selected: string = value;
     // @ts-expect-error Default single mode never emits an array.
@@ -783,7 +782,6 @@ settingValues.email=false;
 settingSections.push({id:'x',title:'X',rows:[]});
 void missingAction;
 
-// The README naming rule: state x pairs with onXChange, hover timing is openDelay.
 // @ts-expect-error value proposals use onValueChange, never onChange
 component(Tabs, { id: 'renamed-tabs', label: 'Sections', onChange: (value: string) => value });
 // @ts-expect-error value proposals use onValueChange, never onChange

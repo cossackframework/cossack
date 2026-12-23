@@ -11,7 +11,6 @@ describe('reserved first path segments', () => {
             '/src/pages/(site)/robots.txt/index.ts',
             '/src/pages/dashboard/(cms)/settings/index.ts',
             '/src/pages/api/cms/content/[collection]/index.ts',
-            // The project's own pages, and a plugin's.
             '/src/pages/pricing/index.ts',
             '/src/pages/about.ts',
             '/src/pages/guide.md',

@@ -1,7 +1,6 @@
 import { Cossack, Page, State, Store, ClientState, ClientStore, Computed, Client, Server, server$ } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
-/** Copy this page to src/pages/state-example/index.ts in a Cossack app. */
 @Page({ transport: 'http' })
 export default class StateMechanisms extends Cossack<{}, { Resources: 'record' }> {
     @State() count = 1;
@@ -20,7 +19,7 @@ export default class StateMechanisms extends Cossack<{}, { Resources: 'record' }
     });
 
     @Client() replaceProfile() { this.profile = { ...this.profile, name: 'Grace' }; }
-    // This deliberately demonstrates a shallow mutation. It does not request a render.
+    // A shallow mutation does not request a render.
     @Client() mutateShallow() { this.profile.name = 'Unobserved'; }
     @Client() addLine() { this.cart.lines[0].quantity++; this.cart.tags.push('edited'); }
     @Client() editDraft() { this.draft.tags.push('next'); this.panelOpen = true; }

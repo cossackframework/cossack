@@ -5,11 +5,6 @@ import { html } from '@cossackframework/renderer';
 import type { RuntimeWebSocketUpgrade } from '../src/runtime-adapter';
 import { realtimeInstanceName } from '../src/realtime-scope';
 
-/**
- * Process-local runtimes (Node) must name a `durable-object` page's shared
- * instance exactly as Cloudflare names its Durable Object: one instance per
- * page plus route params, shared by every user, independent of host and query.
- */
 const { registry, session } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} },
   session: { userId: 'alice' },
@@ -49,7 +44,6 @@ async function ssrTarget(path: string, userId: string): Promise<string> {
 async function connect(routePath: string, id: string, target: string, userId: string): Promise<RuntimeWebSocketUpgrade> {
   session.userId = userId;
   const query = new URLSearchParams({ routePath, pathname: routePath.replace('[id]', id), params: JSON.stringify({ id }) });
-  // Clients percent-encode the target as one path segment.
   const response = await app.request(`/ws/${encodeURIComponent(target)}?${query}`, { headers: { origin: 'http://localhost' } });
   expect(response.status).toBe(200);
   return upgrades.at(-1)!;
@@ -70,7 +64,6 @@ it('lets a second user join the shared instance and rejects a target it does not
   expect(joined.rejectAuthorization).toBe(false);
   expect(await joined.authorize?.(async () => {})).toBe(true);
 
-  // The previous per-user default and another room's instance are both refused.
   expect((await connect('/room/[id]', '1', 'user:bob', 'bob')).rejectAuthorization).toBe(true);
   expect((await connect('/room/[id]', '1', await ssrTarget('/room/2', 'bob'), 'bob')).rejectAuthorization).toBe(true);
 });
@@ -91,7 +84,6 @@ it('names a custom scope by the page plus its scope key', async () => {
   const alpha = `page:${JSON.stringify([teamPath, { scope: 'team:alpha' }])}`;
   expect(await ssrTarget('/team/alpha', 'alice')).toBe(alpha);
   expect((await connect('/team/[id]', 'alpha', alpha, 'bob')).rejectAuthorization).toBe(false);
-  // A bare scope key, or another key, never names the page's instance.
   expect((await connect('/team/[id]', 'alpha', 'team:alpha', 'bob')).rejectAuthorization).toBe(true);
   expect((await connect('/team/[id]', 'alpha', `page:${JSON.stringify([teamPath, { scope: 'team:beta' }])}`, 'bob')).rejectAuthorization).toBe(true);
 });

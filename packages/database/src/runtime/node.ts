@@ -31,12 +31,7 @@ interface SQLiteDatabase {
   close(): void;
 }
 
-/**
- * One synchronous SQLite connection shared by the whole process. Transactions on
- * it are exclusive: overlapping `transaction()` calls queue, and statements from
- * other async contexts wait until the open transaction commits or rolls back, so
- * they never run inside (or get rolled back with) someone else's transaction.
- */
+/** All queries share one connection, so other queries wait while a transaction is open. */
 class SQLiteDriver implements Driver {
   readonly dialect = "sqlite" as const;
   readonly capabilities: DriverCapabilities = capabilities({
@@ -54,7 +49,6 @@ class SQLiteDriver implements Driver {
     query: CompiledQuery,
     operation: QueryOperation = "raw",
   ): Promise<QueryResult<Row>> {
-    // Statements are synchronous, so with no transaction open or queued nothing can interleave.
     if (this.queued === 0 || this.ownsTransaction()) return this.run<Row>(query, operation);
     return this.exclusive(async () => this.run<Row>(query, operation));
   }
@@ -112,7 +106,6 @@ class SQLiteDriver implements Driver {
     const reads = operation === "select" || /^\s*(SELECT|WITH|PRAGMA|EXPLAIN)/i.test(query.text);
     if (reads || /\bRETURNING\b/i.test(query.text)) {
       const rows = statement.all(...query.parameters) as Row[];
-      // DML with RETURNING yields one row per affected row.
       return { rows, meta: meta("sqlite", operation, start, { rowsAffected: reads ? 0 : rows.length }) };
     }
     const result = statement.run(...query.parameters);
@@ -281,11 +274,6 @@ class MySQLDriver implements Driver {
   }
 }
 
-/**
- * mysql2 reads and writes DATETIME values in the process time zone by default.
- * The ORM stores datetimes in UTC, so default the connection time zone to UTC
- * unless the caller chose one.
- */
 function mysqlPoolOptions(options: string | Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
   if (typeof options === "string") {
     return /[?&]timezone=/i.test(options) ? { uri: options } : { uri: options, timezone: "Z" };
@@ -293,7 +281,6 @@ function mysqlPoolOptions(options: string | Readonly<Record<string, unknown>>): 
   return { timezone: "Z", ...options };
 }
 
-/** True when mysql2 converts DATETIME values as UTC for these pool options. */
 function mysqlPoolUsesUTC(options: Readonly<Record<string, unknown>>): boolean {
   let zone = options.timezone;
   if (zone === undefined && typeof options.uri === "string") {
@@ -354,9 +341,7 @@ export async function mysql(
   const poolOptions = mysqlPoolOptions(options);
   const pool = imported.createPool(poolOptions) as MySQLPool;
   if (mysqlPoolUsesUTC(poolOptions)) {
-    // DEFAULT CURRENT_TIMESTAMP and NOW() use the session time zone (the
-    // server's zone unless set). Make database-filled timestamps UTC, like the
-    // values the ORM writes. The statement is queued before the first query.
+    // NOW() and CURRENT_TIMESTAMP use the session time zone, so set it to UTC.
     pool.on?.("connection", (connection) => {
       (connection as { query(text: string, callback: () => void): unknown }).query("SET time_zone = '+00:00'", () => {});
     });

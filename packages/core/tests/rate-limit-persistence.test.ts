@@ -32,7 +32,6 @@ describe('durable fixed-window rate budgets', () => {
         now += 500;
         await object.fetch(request('1000'));
         expect(storage.alarmTime).toBe(now + 500);
-        // A delayed alarm for the old window runs after a fresh hit has reset it.
         now += 501;
         await object.fetch(request('2000'));
         await object.alarm();
@@ -42,7 +41,7 @@ describe('durable fixed-window rate budgets', () => {
         await object.alarm();
         expect(storage.records.size).toBe(0);
         expect(storage.alarmTime).toBeNull();
-        await object.alarm(); // Duplicate delivery is harmless.
+        await object.alarm();
         expect(storage.records.size).toBe(0);
     });
 

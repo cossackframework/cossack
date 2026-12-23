@@ -33,8 +33,6 @@ export async function checkSameUrlHistory(browser, origin, backend) {
       await page.locator('#toggle-guard').click();
 
       if (boundary === 'restoration') {
-        // Delay the framework's actual forward restoration, while native back
-        // still activates the first entry. Both entries have the same URL.
         await page.evaluate(() => {
           const go=history.go.bind(history);
           window.__restoreHistoryGo=()=>{history.go=go;};
@@ -65,8 +63,6 @@ export async function checkSameUrlHistory(browser, origin, backend) {
         await browserExpect.poll(entry).toEqual(second);
         expect(await page.evaluate(() => history.state.marker)).toBe('second');
         await settled(); expectReads();
-        // Hold the confirmed traversal's real SSR response after its backend
-        // reads. A new intent must supersede it without another restoration.
         await page.route(url=>url.pathname==='/list' && url.searchParams.get('search')==='same',async route=>{
           const response=await route.fetch();
           await new Promise(resolve=>{releaseResponse=resolve;});

@@ -1,30 +1,21 @@
 import './metadata';
 import type { StateOptions, StoreOptions, TaskRegistration } from './decorators';
 
-/**
- * Reactive field declarations of one class, merged across inheritance.
- * Shared by every instance of the class: callers must not mutate it.
- */
 export interface ReactiveMetadata {
     readonly state: Readonly<Record<string, StateOptions>>;
     readonly store: Readonly<Record<string, StoreOptions>>;
     readonly clientState: ReadonlySet<string>;
     readonly clientStore: ReadonlySet<string>;
-    /** Every reactive field name: @State, @ClientState, @Store, then @ClientStore. */
     readonly keys: readonly string[];
-    /** The @State and @Store fields declared `send: false`: server method calls do not send them. */
     readonly unsent: ReadonlySet<string>;
 }
 
-/** Task declarations of one class, merged across inheritance, per side. */
 interface TaskMetadata {
     readonly server: readonly TaskRegistration[];
     readonly client: readonly TaskRegistration[];
 }
 
-// Decorators write metadata when the class is defined, before any instance
-// exists, so the merged view is computed once per constructor. A WeakMap
-// (not a static field) keeps a subclass from reading its parent's entry.
+// A static field would let a subclass read the entry of its parent.
 const reactiveCache = new WeakMap<Function, ReactiveMetadata>();
 const taskCache = new WeakMap<Function, TaskMetadata>();
 
@@ -33,7 +24,6 @@ const emptyReactive: ReactiveMetadata = Object.freeze({
     clientState: new Set<string>(), clientStore: new Set<string>(), keys: Object.freeze([]), unsent: new Set<string>(),
 });
 
-/** One inherited field contract, with child declarations replacing the field kind. */
 export function collectReactiveMetadata(constructor: unknown): ReactiveMetadata {
     if (typeof constructor !== 'function') return emptyReactive;
     let metadata = reactiveCache.get(constructor);
@@ -74,11 +64,6 @@ function buildReactiveMetadata(constructor: Function): ReactiveMetadata {
         keys: Object.freeze([...Object.keys(state), ...clientState, ...Object.keys(store), ...clientStore]), unsent });
 }
 
-/**
- * The tasks that run on one side: `@Task` everywhere, `@ServerTask` on the
- * server, `@ClientTask` in the browser. A child declaration replaces the same
- * method's kind/track contract without dropping its siblings.
- */
 export function collectTaskRegistrations(constructor: Function, isServer: boolean): readonly TaskRegistration[] {
     let metadata = taskCache.get(constructor);
     if (!metadata) {

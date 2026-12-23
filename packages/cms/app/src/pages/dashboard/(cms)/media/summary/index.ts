@@ -7,16 +7,13 @@ import { requireAny } from '#app/cms/guards';
 import { notice, pageHeader } from '#app/cms/ui';
 import { timeAgo } from '#app/dashboard/time-ago';
 
-/** The summary is kept a day: counting a large library takes a while, and the totals move slowly. */
 const DAY = 24 * 60 * 60_000;
 const KEY = 'cms:files:summary';
 const KIND_LABELS: Readonly<Record<MediaKind, string>> = { image: 'Images', video: 'Video', audio: 'Audio', document: 'Documents', archive: 'Archives' };
 
-/** Files → Summary: how much the library holds, by kind, and the resized copies of images. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.upload, PERMISSIONS.manageMedia)] })
 export default class FilesSummary extends Cossack {
     @State() summary: FileSummary | null = null;
-    /** When the summary was counted, and when the page was rendered, for "3 hours ago". */
     @State() at = 0;
     @State() now = 0;
     @State() error = '';

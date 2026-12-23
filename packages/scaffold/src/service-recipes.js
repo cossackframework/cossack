@@ -50,17 +50,12 @@ export default class ContactPage extends Cossack {
 `,
   };
 }
-/**
- * The ledger of jobs (and notifications): D1 (`JOB_STATE`), or, in a CMS project, the project's
- * RomeDB database, which needs no other binding (`src/jobs/ledger.ts`).
- */
 function ledgerOf(options) {
   return options.ledger === 'romedb'
     ? { import: "import { jobLedger } from './ledger';\n", database: 'jobLedger(env)' }
     : { import: '', database: 'env.JOB_STATE' };
 }
 
-/** The tables of the ledger in RomeDB, created on its first use: the stores' own, the example job's receipts and, with notifications, the preferences. */
 function romedbLedgerFile(options) {
   return `import { rqlDatabase, createRomeDB, type RqlDatabase } from '@cossackframework/romedb';
 import type { CmsStorage } from '@cossackframework/cms/storage';
@@ -171,7 +166,6 @@ ${ledger.import.replace('./ledger', '../jobs/ledger')}export function createNoti
 export default () => ({ channels: ['email', 'in-app'] });
 `,
   };
-  // In RomeDB the ledger creates its tables itself (src/jobs/ledger.ts).
   if (options.ledger === 'romedb') delete files['src/jobs/migrations/0002_notifications.sql'];
   return files;
 }

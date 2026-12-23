@@ -7,7 +7,6 @@ import { handleWebSocketProxy } from '../src/transports/websocket';
 import type { RouterContext } from '../src/route-ids';
 
 const path = '/src/pages/private/index.ts';
-// A realtime page: WebSocket upgrades address realtime owners only.
 class PrivatePage extends Cossack {}
 Reflect.defineMetadata('page:options', { transport: 'durable-object' }, PrivatePage);
 const ctx: RouterContext = {
@@ -65,7 +64,6 @@ describe('transport security boundary', () => {
     });
 
     it('runs the action after a guard that returns next()', async () => {
-        // `return next()` resolves to Hono's Context; it must not replace the response.
         const guard = vi.fn((_c: any, next: () => Promise<void>) => next());
         const { app, action } = appFor({ ...ctx, getMiddlewares: () => [guard] });
         const response = await app.request('/crpc', { method: 'POST', headers: { origin: 'http://localhost' }, body: JSON.stringify(rpc) });
@@ -119,7 +117,6 @@ describe('transport security boundary', () => {
         expect(response.headers.get('x-guard')).toBe('ran');
         expect(seen).toEqual(['alpha']);
         expect(action).toHaveBeenCalledOnce();
-        // Params that the page route cannot produce never reach a guard or the service.
         const forged = await call({ team: 'alpha', role: 'admin' });
         expect(forged.status).toBe(400);
         expect(seen).toEqual(['alpha']);
@@ -217,7 +214,6 @@ describe('transport security boundary', () => {
             const response = await app.request(route, { headers: { origin } });
             expect(response.status).toBe(403);
         }
-        // Without an Origin header, an upgrade is refused before the guards too.
         expect((await app.request('/ws/target?routePath=/private')).status).toBe(403);
         expect(guard).not.toHaveBeenCalled();
         expect(action).not.toHaveBeenCalled();

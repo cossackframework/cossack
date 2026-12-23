@@ -1,10 +1,3 @@
-/**
- * Sending a site export from the browser. The chosen file goes as the request body, so the
- * server reads it as a stream however large it is; the form posts it as a multipart upload
- * when JavaScript is off.
- */
-
-/** Post the form's file to its page; resolves to where to go next, or the server's error. */
 export async function sendExport(form: HTMLFormElement, headers: Record<string, string> = {}): Promise<{ next?: string; error?: string }> {
     const file = (form.elements.namedItem('file') as HTMLInputElement | null)?.files?.[0];
     if (!file) return { error: 'Choose an export file.' };

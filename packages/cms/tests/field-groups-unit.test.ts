@@ -8,7 +8,6 @@ import {
 const types: ReadonlyMap<string, BlockDeclaration> = new Map([...CORE_BLOCKS, ...FIELD_BLOCKS].map(block => [block.name, block]));
 const fieldBlock = (id: string, kind: string, data: { [key: string]: unknown }, extra: Partial<Block> = {}): Block => ({ _id: id, type: `field/${kind}`, data: { label: id, ...data }, ...extra });
 
-/** A product's fields: two columns, a pricing tab, and a specifications repeater with nested notes. */
 const product: Block[] = [
     { _id: 'cols', type: 'core/columns', data: {}, children: [
         { _id: 'c1', type: 'core/column', data: {}, children: [fieldBlock('sku', 'text', { name: 'sku', label: 'SKU', unique: true, max: 40 })] },
@@ -47,7 +46,6 @@ describe('field blocks', () => {
 
     it('goes only in a field group, with layout blocks alone beside it', () => {
         expect(validateBlocks([fieldBlock('a', 'text', { name: 'a' })], types).errors).toEqual({ a: 'field/text goes only in a field group.' });
-        // Common blocks (an image, a heading) go anywhere; other content blocks stay out of field groups.
         expect(validateBlocks([{ _id: 'img', type: 'core/image', data: { image: 'x' } }], types, { fieldGroup: true }).errors).toEqual({});
         const { errors } = validateBlocks([{ _id: 'q', type: 'core/quote', data: { text: 'Said' } }], types, { fieldGroup: true });
         expect(errors).toEqual({ q: 'core/quote does not go in a field group.' });
@@ -68,7 +66,6 @@ describe('field blocks', () => {
         const { blocks: checked, errors } = validateBlocks(blocks, types, { fieldGroup: { scope: ['title'] } });
         expect(checked[0]!.data.name).toBe('releaseDate');
         expect(checked[1]!.data.name).toBe('releaseDate2');
-        // Names are distinct across the group, rows included, so row filter paths and conditions stay unambiguous.
         expect(checked[2]!.children![0]!.data.name).toBe('releaseDate3');
         expect(errors).toEqual({ bad: 'shows on missing, which is not a field in reach.', 'own.name': 'is used by the target itself.', self: 'cannot show on its own value.' });
     });
@@ -122,12 +119,10 @@ describe('field groups', () => {
         const declaration = fieldBlockDeclaration(tags, types)!;
         expect(declaration).toEqual({ kind: 'string', label: 'Tags', multiple: true, minItems: 1, maxItems: 5, addLabel: 'Add tag', max: 20, index: true, default: ['new', 'hot'] });
         expect(fieldBlockOf('tags', declaration).data).toEqual({ name: 'tags', label: 'Tags', max: 20, index: true, multiple: true, minItems: 1, maxItems: 5, addLabel: 'Add tag', defaultValue: 'new\nhot' });
-        // A multiple number is a list of numbers, never null; a multiple choice checks each value; a boolean never multiplies.
         expect(fieldBlockDeclaration(fieldBlock('n', 'integer', { name: 'n', label: 'N', multiple: true, defaultValue: '1\nx\n3' }), types)).toEqual({ kind: 'integer', label: 'N', multiple: true, default: [1, 3] });
         expect(fieldBlockDeclaration(fieldBlock('c', 'choice', { name: 'c', label: 'C', multiple: true, choices: ['s', 'm'], defaultValue: 'm' }), types)).toEqual({ kind: 'enum', values: ['s', 'm'], label: 'C', multiple: true, default: ['m'] });
         expect(fieldBlockDeclaration(fieldBlock('b', 'boolean', { name: 'b', label: 'B', multiple: true }), types)).toEqual({ kind: 'boolean', label: 'B', default: false });
         expect(fieldProblems('tags', declaration)).toEqual([]);
-        // Same in every language: a price or an SKU, never a unique text or a long text.
         const price = fieldBlockDeclaration(fieldBlock('price', 'number', { name: 'price', label: 'Price', shared: true }), types)!;
         expect(price).toMatchObject({ kind: 'number', translatable: false });
         expect(fieldBlockOf('price', price).data).toMatchObject({ shared: true });
@@ -231,7 +226,6 @@ describe('field visibility', () => {
         expect(checked.errors).toEqual({});
         const values = { flag: true, a: 'set', b: 'follows', outer: [{ _id: 'o1', kind: 'x', inner: [{ _id: 'i1', deep: 'shown' }] }, { _id: 'o2', kind: 'y', inner: [{ _id: 'i2', deep: 'hidden' }] }] };
         const draft = fieldVisibility(checked.blocks, types, values, { status: 'draft' });
-        // `a` hides on a draft, so `b`, which depends on it, follows in the next round.
         expect([...draft.hidden]).toEqual(['a', 'b', 'outer=o2/inner=i2/deep']);
         expect(draft.values).toEqual({ flag: true, outer: [{ _id: 'o1', kind: 'x', inner: [{ _id: 'i1', deep: 'shown' }] }, { _id: 'o2', kind: 'y', inner: [{ _id: 'i2' }] }] });
         const published = fieldVisibility(checked.blocks, types, values, { status: 'published' });

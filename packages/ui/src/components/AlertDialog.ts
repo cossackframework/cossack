@@ -4,20 +4,17 @@ import { DialogController, type DialogControlProps } from '../internal/dialog';
 import type { ControlEvent } from '../native-attributes';
 
 export type AlertDialogProps = Omit<DialogControlProps, 'id' | 'title' | 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'closeOnBackdrop'> & {
-    /** Stable page-unique ID; derived IDs label and describe the dialog. */
     id: string;
     title: string;
     description?: string;
     cancelLabel?: string;
     actionLabel?: string;
     actionVariant?: 'primary' | 'destructive';
-    /** Disable confirmation while an application-owned operation is pending. */
     actionDisabled?: boolean;
-    /** Confirmation does not dismiss. The caller owns asynchronous work and closing. */
+    /** The dialog stays open. Close it when your work is done. */
     onAction?: (event: ControlEvent<HTMLButtonElement, PointerEvent>) => unknown;
 };
 
-/** Native alert dialog. Backdrop clicks never dismiss; Cancel receives initial focus. */
 @Component()
 export class AlertDialog extends Cossack {
     declare props: AlertDialogProps;
@@ -59,7 +56,6 @@ export class AlertDialog extends Cossack {
             </div>
         </dialog>`;
     }
-    /** Explicit dismissal for uncontrolled consumers. Controlled consumers must accept onOpenChange(false). */
     @Client() close() { this.dialog.close(); }
     onCleanup() { this.dialog.disconnect(); this.dialogRef.value = undefined; }
 }

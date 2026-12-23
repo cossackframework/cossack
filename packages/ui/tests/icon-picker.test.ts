@@ -10,7 +10,7 @@ const ICONS: Record<string, IconEntry> = {
     'heart': { line: '<path d="M3 3" />' },
 };
 
-// jsdom has no ResizeObserver; the popover watches its trigger with one.
+// jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
 afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals(); });
@@ -56,7 +56,7 @@ it('loads a larger set the first time the picker opens', async () => {
 });
 
 it('browses a catalog by category, searches across all of them and keeps the icons picked last', async () => {
-    // Node 25+ defines its own `localStorage`, undefined without --localstorage-file, over the DOM's.
+    // Node 25 and later define `localStorage` as undefined without --localstorage-file.
     const stored = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); } });
     const picked: string[] = [];
@@ -75,14 +75,12 @@ it('browses a catalog by category, searches across all of them and keeps the ico
     await new Promise(resolve => setTimeout(resolve, 20));
     const options = () => [...host.querySelectorAll('[role=option]')].map(option => option.getAttribute('title'));
     const tabs = () => [...host.querySelectorAll('[role=tab]')].map(tab => `${tab.getAttribute('title')}${tab.getAttribute('aria-selected') === 'true' ? '*' : ''}`);
-    // No recent picks yet: the first category opens, with None first.
     expect(tabs()).toEqual(['Arrows*', 'Astronomy']);
     expect(options()).toEqual(['None', 'arrow-up', 'arrow-down']);
     (host.querySelectorAll('[role=tab]')[1] as HTMLButtonElement).click();
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(tabs()).toEqual(['Arrows', 'Astronomy*']);
     expect(options()).toEqual(['None', 'asteroid', 'star']);
-    // A search looks across every category and hides the tabs.
     const search = host.querySelector('input[type=search]') as HTMLInputElement;
     search.value = 'ar';
     search.dispatchEvent(new Event('input', { bubbles: true }));
@@ -93,7 +91,6 @@ it('browses a catalog by category, searches across all of them and keeps the ico
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(picked).toEqual(['star']);
     expect(JSON.parse(localStorage.getItem('cs-icon-picker-recent')!)).toEqual(['star']);
-    // The next open starts on Recent.
     host.querySelector('#pick-picker-content')!.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'open' }));
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(tabs()[0]).toBe('Recent*');

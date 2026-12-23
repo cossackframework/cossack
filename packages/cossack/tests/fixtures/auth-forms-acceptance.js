@@ -9,7 +9,6 @@ const password = 'PRIVATE_FORM_PASSWORD_🙂_123';
 
 export async function writeAuthFormsAcceptance(root) {
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
-  // Fixture setup/inspection only. All auth actions and HTML use original pages.
   await fs.writeFile(path.join(root, 'src/pages/api/auth-forms-contract.ts'), `
 import type { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
@@ -88,7 +87,6 @@ export async function checkAuthFormsAcceptance(request, manifest, browser, brows
   const rpc = async (page, action, payload = [], cookie = '', status = 200) => {
     const response = await request('/crpc', { method: 'POST', headers: {
       origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
-      // A layout action runs under the page the browser is on.
       body: JSON.stringify({ componentRouteId: ids[page], ...(page === 'layout' ? { pageRouteId: ids.sessions } : {}), action, payload,
         state: { public: { form: { email: 'forged@example.invalid', password }, error: 'forged' }, user: { id: 'forged' } } }) });
     expect(response.status, await response.clone().text()).toBe(status);
@@ -190,7 +188,6 @@ export async function checkAuthFormsAcceptance(request, manifest, browser, brows
   expect(races.filter(result => result.body._cossack_redirect === '/auth/login')).toHaveLength(1);
   expect(races.filter(result => result.body.error === 'Invalid or expired reset link')).toHaveLength(1);
 
-  // Use real browser drafts, validation, RPC hydration, redirects and cookies.
   const context = await browser.newContext();
   try {
     const page = await context.newPage(); const errors = []; const calls = [];
@@ -250,7 +247,6 @@ export async function checkAuthFormsAcceptance(request, manifest, browser, brows
     await page.waitForFunction(() => window.__cossackReady === true);
     const replacement = 'PRIVATE_FORM_REPLACEMENT_123';
     await page.getByLabel('New Password', { exact: true }).fill(replacement);
-    // A different confirmation stays on the page with its message; the matching one resets.
     await page.getByLabel('Confirm New Password', { exact: true }).fill(`${replacement}x`);
     await page.getByRole('button', { name: 'Reset Password', exact: true }).click();
     await browserExpect(page.getByText('The passwords do not match', { exact: true })).toBeVisible();

@@ -5,8 +5,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createTestHarness } from './fixtures/test-harness.js';
 
-// A `durable-object` page with a per-user scope, served through the real
-// Cloudflare WebSocket proxy and Durable Objects in workerd.
 let directory;
 let server;
 const sockets = [];
@@ -109,7 +107,6 @@ it('shares one Durable Object per user across the URLs of a user-scoped page, ke
       } };
   };
 
-  // A scoped page's object is named by the page plus its scope key.
   const inboxPath = '/src/pages/inbox/[folder]/index.ts';
   const notesPath = '/src/pages/notes/index.ts';
   const scoped = (page, key) => idFor('page:' + JSON.stringify([page, { scope: key }]));
@@ -117,35 +114,29 @@ it('shares one Durable Object per user across the URLs of a user-scoped page, ke
   const bob = await scoped(inboxPath, 'user:bob');
   expect(alice).not.toBe(bob);
 
-  // Two URLs of the page, one user: one Durable Object and one state.
   const work = await connect({ target: alice, user: 'alice', folder: 'work' });
   const home = await connect({ target: alice, user: 'alice', folder: 'home' });
   expect(await work.call('increment')).toMatchObject({ type: 'done', value: 1 });
   expect(await home.next(frame => frame.type === 'state-update')).toEqual({ type: 'state-update', state: { count: 1 } });
   expect((await home.call('whoami')).value).toEqual({ user: 'alice', folder: 'home', count: 1 });
 
-  // Another user gets another Durable Object.
   const other = await connect({ target: bob, user: 'bob' });
   expect(await other.call('increment')).toMatchObject({ type: 'done', value: 1 });
   expect((await work.call('whoami')).value.count).toBe(1);
 
-  // A target that differs from the server-computed scope key is rejected.
   for (const [target, user] of [[alice, 'bob'], [await scoped(inboxPath, 'user:mallory'), 'alice'], [await idFor('user:alice'), 'alice'],
     [await idFor('page:inbox'), 'alice']]) {
     const intruder = await connect({ target, user });
     expect(intruder.status).toBe(101);
-    // The object accepts only to send the terminal frame, then closes with 1008.
     expect(await intruder.next(() => true)).toMatchObject({ type: 'authorization-error', code: 'COSSACK_REALTIME_AUTH_CHANGED' });
   }
   expect((await work.call('whoami')).value.count).toBe(1);
 
-  // Another page with the same key gets its own object and cannot name the inbox's.
   const notes = await connect({ target: await scoped(notesPath, 'user:alice'), user: 'alice', routePath: '/notes' });
   expect(await notes.call('increment')).toMatchObject({ type: 'done', value: 1 });
   expect((await work.call('whoami')).value.count).toBe(1);
   const crossed = await connect({ target: alice, user: 'alice', routePath: '/notes' });
   expect(await crossed.next(() => true)).toMatchObject({ type: 'authorization-error', code: 'COSSACK_REALTIME_AUTH_CHANGED' });
 
-  // The scope fails closed for anonymous users before reaching an object.
   expect(await connect({ target: await scoped(inboxPath, 'user:anonymous') })).toEqual({ status: 401, body: { code: 'COSSACK_AUTH_UNAUTHENTICATED' } });
 }, 60_000);

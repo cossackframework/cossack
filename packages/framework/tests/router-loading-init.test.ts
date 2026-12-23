@@ -14,7 +14,6 @@ class Skeleton extends Cossack {
   render() { return html`<p>skeleton</p>`; }
 }
 
-/** A page with a `loading.ts` next to it and a real init(): SSR must still run init(). */
 @Page({ transport: 'http' })
 class HomePage extends Cossack {
   @State() status = 'initial';
@@ -22,7 +21,6 @@ class HomePage extends Cossack {
   render() { return html`<main>${this.status}</main>`; }
 }
 
-/** loadingTemplate() alone: nothing would run init() later, so SSR runs it. */
 @Page({ transport: 'http' })
 class TemplatePage extends Cossack {
   @State() status = 'initial';
@@ -31,7 +29,6 @@ class TemplatePage extends Cossack {
   render() { return this.loading.init ? this.loadingTemplate() : html`<main>${this.status}</main>`; }
 }
 
-/** loadingTemplate() + clientInit(): the page opts into deferring init() to the client. */
 @Page({ transport: 'http' })
 class DeferredPage extends Cossack {
   @State() status = 'initial';

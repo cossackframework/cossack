@@ -13,7 +13,6 @@ export default defineSeeder({
     const now = new Date();
     const permissions = [...ALL_PERMISSIONS];
 
-    // The admin role is the one with the ID `admin`.
     let adminRole = await Role.findOne({ where: { id: 'admin' } });
     if (!adminRole) {
       await Role.insert({ id: 'admin', name: 'admin', permissions, createdAt: now });
@@ -35,7 +34,7 @@ export default defineSeeder({
         passwordHash: await hashPassword(adminPassword),
         avatar: null,
         meta: null,
-        // With tenants, the first account also manages them and reaches each one.
+        // With tenants on, this account manages all of them.
         networkAdmin: true,
         createdAt: now,
       });

@@ -4,7 +4,6 @@ import { findProjectRoot } from '../fs-utils.js';
 import { runWithSpec } from '../command-spec.js';
 import { inspectConfigurationRequirements } from '../config-inspection.js';
 
-/** Report type origins only; configuration factories and their values stay server-only. */
 export async function configCommand(args, ctx) {
   return runWithSpec(commandSpecs.config, args, ctx, async () => {
     const root = await findProjectRoot(ctx.cwd);

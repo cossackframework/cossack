@@ -1,6 +1,3 @@
-// Application passwords on the ORM: named tokens a user creates for apps and scripts. A token
-// is `app_<id>.<secret>`; only the secret's SHA-256 is stored. A request with one acts as the
-// user with their current roles; `read` tokens may only read.
 import { authOptions } from '../auth-options';
 import { ClientVisibleError } from '@cossackframework/core';
 import { ApiToken as ApiTokenRow } from '@/models/ApiToken';
@@ -18,9 +15,7 @@ export interface ApiToken {
   expiresAt: number | null;
 }
 
-/** `<prefix>_<id>.<secret>`; the prefix is the project's (`app`), or the package's that serves these pages. */
 const format = () => new RegExp(`^${authOptions.tokenPrefix}_([A-Za-z0-9_-]{16})\\.([A-Za-z0-9_-]{43})$`);
-/** Tokens a user can hold. */
 export const API_TOKEN_LIMIT = 20;
 
 function tokenOf(row: ApiTokenRow): ApiToken {
@@ -28,7 +23,6 @@ function tokenOf(row: ApiTokenRow): ApiToken {
     lastUsedAt: row.lastUsedAt?.getTime() ?? null, expiresAt: row.expiresAt?.getTime() ?? null };
 }
 
-/** Compare two hashes without stopping at the first difference. */
 function sameHash(left: string, right: string): boolean {
   if (left.length !== right.length) return false;
   let difference = 0;
@@ -40,7 +34,6 @@ export async function list(userId: string): Promise<ApiToken[]> {
   return (await ApiTokenRow.find({ where: { userId }, order: { createdAt: 'desc' }, take: 100 })).map(tokenOf);
 }
 
-/** A new token for the user. The returned `token` is shown once and cannot be read again. */
 export async function create(userId: string, input: { name: string; scope?: ApiTokenScope; expiresAt?: number | null }): Promise<{ token: string; record: ApiToken }> {
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   if (!name || name.length > 80) throw new ClientVisibleError('Name the application password in 1-80 characters.');
@@ -59,9 +52,8 @@ export async function create(userId: string, input: { name: string; scope?: ApiT
   return { token: `${authOptions.tokenPrefix}_${id}.${secret}`, record: { id, userId, name, scope, createdAt: now, lastUsedAt: null, expiresAt } };
 }
 
-/** False when the user has no such token. */
 export async function revoke(userId: string, id: string): Promise<boolean> {
-  // A missing ID must not widen the delete to every token of the user.
+  // Without an ID, the delete matches every token of the user.
   if (typeof id !== 'string' || !id) return false;
   return (await ApiTokenRow.delete({ id, userId })).meta.rowsAffected === 1;
 }
@@ -70,7 +62,6 @@ export async function revokeAll(userId: string): Promise<void> {
   await ApiTokenRow.delete({ userId });
 }
 
-/** The token's owner and access, or null for an unknown, wrong or expired token. Use is recorded at most every five minutes. */
 export async function verify(token: string): Promise<{ id: string; userId: string; scope: ApiTokenScope } | null> {
   const match = typeof token === 'string' ? format().exec(token) : null;
   if (!match) return null;

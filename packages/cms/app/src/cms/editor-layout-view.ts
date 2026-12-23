@@ -1,13 +1,7 @@
-/**
- * An editor layout as the entry editor shows it. The tabs are the screen's own; this renders
- * what a tab or the sidebar holds: sections (a title, a note and what they hold), columns and
- * grids, notes, and the boxes themselves, which the screen renders by ID since it owns their
- * state. Client-safe.
- */
 import { html, type TemplateResult } from '@cossackframework/renderer';
 import type { EditorBlock } from './editor';
 
-/** The grid classes a count of columns renders with, so Tailwind sees them. */
+/** Tailwind finds only complete class names in the source. */
 const COLUMNS: Record<number, string> = { 1: '', 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4', 5: 'md:grid-cols-5', 6: 'md:grid-cols-6' };
 
 export function editorLayoutView(blocks: readonly EditorBlock[], box: (id: string) => TemplateResult | null, options: { readonly sidebar?: boolean } = {}): TemplateResult {

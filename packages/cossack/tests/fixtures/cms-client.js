@@ -1,11 +1,7 @@
-// A cookie-keeping HTTP client for generated CMS applications: pages, form posts and
-// server methods through /crpc, with assertions that report the page's main content.
 import http from 'node:http';
 import { Readable } from 'node:stream';
 
-/** Rendered markup without hydration markers. */
 export const visible = html => html.replace(/<!--[\s\S]*?-->/g, '');
-/** Assert that markup contains text, reporting the page's main content when it does not. */
 export function contains(html, text) {
   if (html.includes(text)) return;
   const start = Math.max(0, html.indexOf('<main'));
@@ -18,14 +14,8 @@ export function lacks(html, text) {
 }
 export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
-/**
- * A cookie-keeping client for form posts and server actions. `connect` sends the requests to
- * that address instead, keeping the origin's host name, for a site such as `blog.localhost`
- * that Node does not resolve.
- */
 export function browserless(origin, routeIds, diagnostics = () => '', options = {}) {
   const jar = new Map();
-  // Each cookie's Path, so a request carries only the cookies a browser would send it.
   const paths = new Map();
   const sends = (name, pathname) => { const path = paths.get(name) ?? '/'; return path === '/' || pathname === path || pathname.startsWith(`${path.replace(/\/$/, '')}/`); };
   const send = (url, init) => options.connect ? viaHost(url, init, options.connect) : fetch(url, init);
@@ -51,8 +41,6 @@ export function browserless(origin, routeIds, diagnostics = () => '', options = 
     if (response.status !== 200) throw new Error(`${pathname} answered ${response.status}: ${visible(html).slice(0, 2000)}\n${diagnostics().slice(-6000)}`);
     return visible(html);
   };
-  /** Call a page's server method through /crpc. */
-  /** A layout's method runs under the page the browser is on (`page`). */
   const action = async (file, name, payload, { state = {}, params = {}, page } = {}) => {
     const componentRouteId = routeIds[`/src/pages/${file}`];
     if (!componentRouteId) throw new Error(`No route ID for ${file}`);
@@ -65,7 +53,6 @@ export function browserless(origin, routeIds, diagnostics = () => '', options = 
   return { request, post, page, action, jar };
 }
 
-/** `fetch` without redirects to `address`, with the URL's host in the Host header. */
 function viaHost(url, init, address) {
   const target = new URL(url);
   const body = init.body === undefined ? null : typeof init.body === 'string' ? init.body : init.body.toString();

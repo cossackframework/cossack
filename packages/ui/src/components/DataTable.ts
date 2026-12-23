@@ -4,35 +4,30 @@ import { ControlledValue } from '../native-attributes';
 
 export interface DataTableSort { columnId: string; direction: 'asc' | 'desc' }
 export interface DataTableState {
-    /** One-based page. The parent fetches the matching rows. */
     page: number;
     pageSize: number;
     filter: string;
     sort?: DataTableSort;
 }
 export type DataTableColumn<Row> = {
-    /** Stable column identity, also used by sort requests. */
     id: string;
     header: string;
     sortable?: boolean;
-    /** Optional rich cell template. Without this, values render as escaped text. */
     cell?: (row: Row) => unknown;
 } & ({ key: keyof Row; accessor?: never } | { key?: never; accessor: (row: Row) => unknown });
 
 export type DataTableProps<Row> = {
-    /** Unique DOM ID prefix. Enables control focus restoration across same-page URL navigation. */
     id?: string;
-    /** Current server page only. The table never sorts, filters or slices it. */
+    /** The rows of this page. The table does not sort or filter them. */
     rows: readonly Row[];
     columns: readonly DataTableColumn<Row>[];
-    /** Stable, nonempty identity across pages and requests. Never use the row index. */
+    /** Must stay the same between pages, so do not use the row index. */
     getRowId: (row: Row) => string;
-    /** Visible accessible table name. */
     caption: string;
     state: DataTableState;
-    /** Total matching rows, not the size of this page. */
+    /** All matching rows, not only this page. */
     rowCount: number;
-    /** Replace parent query state and load its rows. Sort/filter/page-size changes reset page to 1. */
+    /** Load the rows for this state. A change of sort, filter or page size goes back to page 1. */
     onStateChange: (state: DataTableState) => void;
     loading?: boolean;
     error?: string | null;
@@ -40,21 +35,18 @@ export type DataTableProps<Row> = {
     emptyMessage?: string;
     filterLabel?: string;
     pageSizeOptions?: readonly number[];
-    /** Controlled IDs. Off-page IDs are preserved. Clear them explicitly when your policy requires it. */
+    /** Ids from other pages stay in the set. */
     selection?: ReadonlySet<string>;
     onSelectionChange?: (selection: Set<string>) => void;
     isRowSelectable?: (row: Row) => boolean;
-    /** Accessible row selection name. Defaults to the stable ID. */
     rowLabel?: (row: Row) => string;
 };
 
 const copyState = (state: DataTableState): DataTableState => ({ ...state, ...(state.sort && { sort: { ...state.sort } }) });
 
-/** Controlled server-data table. Data access and authorization belong to the parent. */
 @Component()
 export class DataTable<Row> extends Cossack {
     declare props: DataTableProps<Row>;
-    // Edits made before the parent re-renders build on the last emitted state and selection.
     private query = new ControlledValue<DataTableState>();
     private picked = new ControlledValue<ReadonlySet<string>>();
 
@@ -93,7 +85,6 @@ export class DataTable<Row> extends Cossack {
         this.props.onStateChange(copyState(state));
     }
 
-    /** Selection changes only the current visible, selectable IDs. It never mutates the supplied set. */
     selectVisible(checked: boolean) {
         if (this.props.loading || this.props.error || !this.props.selection || !this.props.onSelectionChange) return;
         const next = new Set(this.picked.base(this.props, this.props.selection));
@@ -146,7 +137,7 @@ export class DataTable<Row> extends Cossack {
                 </div>
                 ${p.error ? html`<div role="alert">${p.error}
                     ${p.onRetry ? html`<button type="button" class="rounded-md border border-input px-2 py-1 focus-visible:outline-2 aria-disabled:opacity-50" ?disabled=${p.loading} @click=${(event: Event) => {
-                        // Retry can remove its own button. Move focus to a stable query control first.
+                        // The Retry button can disappear, so move the focus first.
                         (event.currentTarget as HTMLElement).closest('.cs-data-table')?.querySelector<HTMLInputElement>('input[type=search]')?.focus();
                         this.props.onRetry?.();
                     }}>Retry</button>` : null}

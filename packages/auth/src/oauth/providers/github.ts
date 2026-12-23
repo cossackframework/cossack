@@ -1,14 +1,7 @@
 import type { OAuthProviderDefinition, OAuthUser, TokenSet } from '../types';
 import { createNormalizer } from '../provider';
 
-/**
- * Resolve a verified GitHub email.
- *
- * The `/user` payload does not say whether its `email` is verified, and users
- * can add unverified secondary addresses. Every address is therefore checked
- * against `/user/emails` (needs the `user:email` scope): the profile email if
- * it is listed as verified, else the verified primary, else `null`.
- */
+/** `/user` does not say whether its email is verified, so only `/user/emails` is trusted. */
 async function resolveEmail(
     raw: Record<string, unknown>,
     tokens: TokenSet,
@@ -36,12 +29,7 @@ const base = createNormalizer({
     avatar: 'avatar_url',
 });
 
-/**
- * GitHub OAuth App provider definition.
- *
- * Default scopes: `['user:email']` — required to confirm that an email is
- * verified. Without it, `email` is `null`.
- */
+/** Without the `user:email` scope, `email` is null. */
 export const githubProvider: OAuthProviderDefinition = {
     id: 'github',
     authorizeUrl: 'https://github.com/login/oauth/authorize',

@@ -1,28 +1,18 @@
-/**
- * The headings of an entry's content, for `core/toc`: each `core/heading` gets an anchor
- * (its own from Advanced settings, else one made from its text, kept distinct), and every
- * table of contents in the content receives the list. Client-safe; the server runs it once
- * per entry after the content is rendered.
- */
 import { slugify, type RenderedBlock } from '@cossackframework/cms';
 
 export interface HeadingView {
-    /** The anchor the heading's wrapper carries, without `#`. */
     readonly id: string;
     readonly text: string;
-    /** 2, 3 or 4. */
     readonly level: number;
 }
 
 const LEVELS: Readonly<Record<string, number>> = { h2: 2, h3: 3, h4: 4 };
 
-/** An anchor from a heading's text: a letter first, at most 60 characters, `section` when nothing is left. */
 export function headingAnchor(text: string): string {
     const slug = slugify(text).slice(0, 60).replace(/-+$/, '');
     return !slug ? 'section' : /^[A-Za-z]/.test(slug) ? slug : `h-${slug}`.slice(0, 60);
 }
 
-/** The content with its headings anchored and its tables of contents filled; unchanged when it has neither. */
 export function withHeadingAnchors(blocks: readonly RenderedBlock[]): RenderedBlock[] {
     const taken = new Set<string>();
     const headings: HeadingView[] = [];

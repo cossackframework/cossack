@@ -6,7 +6,6 @@ import { networkPeople, romedbService, live } from './helpers';
 const networkAdmin: Principal = { kind: 'user', id: 'root', roles: ['admin', NETWORK_ADMIN], permissions: ['*'] };
 const system = systemPrincipal('tests');
 
-/** A plugin with two roles, a branch resource, and a handler that prepares each new site. */
 const created: SiteCreatedEvent[] = [];
 const crewManifest = {
     schemaVersion: 1, name: 'crew', version: '1.0.0',
@@ -24,7 +23,6 @@ const crew: PluginRegistrationLike = {
         register(context: PluginContext) {
             context.hooks.addAction(siteCreated, async event => {
                 created.push(event);
-                // Its first branch, made idempotent by the event's ID.
                 const branches = context.cms.resource('crew/branches');
                 if (!(await branches.get('main', { principal: systemPrincipal('plugin:crew') }))) await branches.create({ name: event.site.name }, { principal: systemPrincipal('plugin:crew'), id: 'main' });
             });
@@ -106,12 +104,10 @@ describe.skipIf(!live)('site registration and new sites', () => {
         expect(record).toMatchObject({ id: 'pho', name: 'Pho', status: 'active' });
         const site: CmsHost = network.hostOf(networkSite(record));
         expect((await site.users.get(ada))?.roles).toEqual(['admin']);
-        // The roles the network-enabled plugin ships, before its handler ran.
         expect(await site.users.role('crew-manager')).toMatchObject({ name: 'Manager', permissions: ['cms:dashboard', 'crew/*', 'crew:approve'] });
         expect(await site.users.role('crew-staff')).toMatchObject({ name: 'Staff' });
         expect(created).toMatchObject([{ eventId: 'site.created:pho', topic: 'site.created', site: { id: 'pho', name: 'Pho', host: 'pho.example.com' }, admin: { id: ada, email: 'ada@example.com' } }]);
         expect(await site.resource('crew/branches').get('main', { principal: system })).toMatchObject({ name: 'Pho' });
-        // Starter content, as a network admin's new site with it.
         expect((await site.resource('cms/posts').list({}, { principal: system })).records.length).toBeGreaterThan(0);
     }, 60_000);
 

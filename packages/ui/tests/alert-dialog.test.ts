@@ -6,8 +6,8 @@ it('renders a closed, named alert dialog with a linked description and native at
     const output = renderToString(component(AlertDialog, { id: 'delete', title: 'Delete row?', description: 'Cannot undo.', open: true, 'data-test': 'confirmation', actionDisabled: true }));
     const dialog = output.match(/<dialog\b[^>]*>/)![0];
     expect(dialog).toContain('role="alertdialog"');
-    expect(dialog).not.toContain('aria-modal'); // showModal() supplies modal semantics.
-    expect(dialog).not.toContain('closedby'); // Backdrop clicks never dismiss; Esc is the modal default.
+    expect(dialog).not.toContain('aria-modal');
+    expect(dialog).not.toContain('closedby');
     expect(dialog).toContain('aria-labelledby="delete-title"');
     expect(dialog).toContain('aria-describedby="delete-description"');
     expect(dialog).toContain('data-test="confirmation"');

@@ -1,12 +1,3 @@
-/**
- * `cossack cms import wxr <file>`: a WordPress export (WXR) into the site through the management
- * API, as the signed-in user. Categories and tags become terms, posts and pages become entries
- * (their HTML as a Custom HTML block, or paragraphs when the content is plain text) with their
- * protection passwords and, for nested pages, their parents, and an old
- * permalink that differs from the new address becomes a redirect. Attachments, comments and
- * authors are reported, not imported: media stays where WordPress serves it until the files are
- * uploaded, and comments have no management endpoint yet.
- */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createClient, resolveTarget } from './client.js';
@@ -15,7 +6,6 @@ const coded = (code, message) => Object.assign(new Error(message), { code });
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" };
 
-/** The text of an XML element: CDATA unwrapped, entities decoded; the first match or ''. */
 function tagText(xml, name) {
   const match = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`).exec(xml);
   return match ? decode(match[1]) : '';
@@ -32,7 +22,6 @@ function all(xml, name) {
   return [...xml.matchAll(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'g'))].map(match => match[0]);
 }
 
-/** Parse a WXR document into terms and items; tolerant of the versions WordPress has written since 1.0. */
 export function parseWxr(xml) {
   if (typeof xml !== 'string' || !/<rss[\s>]/.test(xml) || !/xmlns:wp=/.test(xml)) throw coded('COSSACK_CMS_IMPORT_INVALID', 'The file is not a WordPress export (WXR).');
   const channel = xml.replace(/<item>[\s\S]*?<\/item>/g, '');
@@ -59,7 +48,6 @@ export function parseWxr(xml) {
 
 const STATUS = { publish: 'published', future: 'scheduled', draft: 'draft', 'auto-draft': 'draft', pending: 'pending', private: 'draft' };
 
-/** WordPress HTML as blocks: block comments dropped; plain text becomes Markdown paragraphs, markup a Custom HTML block. */
 export function contentBlocks(html) {
   const text = html.replace(/<!--\s*\/?wp:[^>]*-->/g, '').trim();
   if (!text) return [];
@@ -67,15 +55,10 @@ export function contentBlocks(html) {
   return [{ _id: 'html', type: 'core/html', data: { html: text } }];
 }
 
-/** The path of a permalink, or null when it is not a URL. */
 function pathOf(link) {
   try { return new URL(link).pathname.replace(/\/+$/, '') || '/'; } catch { return null; }
 }
 
-/**
- * Run the import. `request(method, path, body)` is the management API; the report counts what
- * was made and lists what was skipped. With `dryRun`, nothing is written.
- */
 export async function importWxr(data, request, options = {}) {
   const posts = options.posts ?? 'posts';
   const pages = options.pages ?? 'pages';
@@ -83,7 +66,6 @@ export async function importWxr(data, request, options = {}) {
   const collections = (await request('GET', '/api/cms/collections')).items;
   const collection = name => collections.find(entry => entry.name === name);
   if (!collection(posts)) throw coded('COSSACK_CMS_IMPORT_COLLECTION', `No collection named ${posts}; pass --posts <collection>.`);
-  // Terms: existing ones by slug, the rest created, parents first.
   const termIds = { categories: new Map(), tags: new Map() };
   for (const [taxonomy, declared] of [['categories', data.categories], ['tags', data.tags]]) {
     if (!declared.length) continue;
@@ -107,13 +89,11 @@ export async function importWxr(data, request, options = {}) {
     }
     for (const term of pending) report.skipped.push(`${taxonomy} ${term.slug}: its parent ${term.parent} was not found`);
   }
-  // Entries: parents before their children, so a nested page keeps its place and its URL.
   const entryIds = new Map();
   const hasField = (name, field) => (collection(name)?.fields ?? []).some(entry => entry.name === field);
   const isParent = value => value && value !== '0';
   const importable = [];
   for (const item of data.items) {
-    // Attachments are counted once at the end; media is not imported.
     if (item.type === 'attachment') continue;
     const target = item.type === 'post' ? posts : item.type === 'page' ? pages : null;
     if (!target || !collection(target)) { report.skipped.push(`${item.type || 'item'} "${item.title}": not a post or page`); continue; }
@@ -126,20 +106,17 @@ export async function importWxr(data, request, options = {}) {
     progress = false;
     for (const entry of [...pending]) {
       const parentEntry = entry.nested ? exported.get(entry.item.parent) : undefined;
-      // Wait for a parent that is still to come; one that is not in the export, failed, or is in another collection, is reported.
       if (parentEntry && parentEntry.target === entry.target && !entryIds.has(entry.item.parent) && pending.includes(parentEntry)) continue;
       pending.splice(pending.indexOf(entry), 1);
       progress = true;
       await importEntry(entry);
     }
   }
-  // A loop of parents in the export: the rest go in at the top.
   for (const entry of pending) await importEntry(entry);
 
   async function importEntry({ item, target, nested }) {
     let status = STATUS[item.status];
     const fields = { title: item.title || '(untitled)', slug: item.slug || undefined, status, content: contentBlocks(item.content), excerpt: item.excerpt.replace(/<[^>]+>/g, '').trim() };
-    // A WordPress password protects the entry: kept where the collection has one, otherwise the entry stays unpublished.
     if (item.password) {
       if (hasField(target, 'password')) fields.password = item.password;
       else if (status === 'published' || status === 'scheduled') {
@@ -180,7 +157,6 @@ export async function importWxr(data, request, options = {}) {
   return report;
 }
 
-/** The CLI command: read the file, sign in through the stored login, import, report. */
 export async function importWxrCommand({ positionals = [], flags, env = process.env, cwd = process.cwd(), out = () => {}, fetch = globalThis.fetch }) {
   const file = positionals[0];
   if (!file) throw coded('COSSACK_CMS_IMPORT_FILE', 'Pass the export file: cossack cms import wxr <file.xml>.');

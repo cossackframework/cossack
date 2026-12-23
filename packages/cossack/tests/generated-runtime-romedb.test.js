@@ -1,5 +1,3 @@
-// A generated project whose ORM is on RomeDB (`--database romedb`), without the CMS: the
-// sign-in pages of the dashboard package run on it, and the server applies the migrations.
 import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -18,7 +16,6 @@ it('runs ORM sign-in on a RomeDB file and applies migrations when the server sta
 
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-  // The build imported the server's modules and did not open the database.
   await expect(fs.stat(path.join(root, 'storage/romedb/app.romedb'))).rejects.toMatchObject({ code: 'ENOENT' });
 
   const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
@@ -31,7 +28,6 @@ it('runs ORM sign-in on a RomeDB file and applies migrations when the server sta
     body: JSON.stringify({ componentRouteId, action, payload, state: {} }),
   });
 
-  // No `cossack migration up` ran: the first request creates the tables.
   let server = await productionServer(root, environment);
   try {
     const { origin } = server;
@@ -43,17 +39,14 @@ it('runs ORM sign-in on a RomeDB file and applies migrations when the server sta
     expect(cookie).toBeTruthy();
     const authenticated = await call(origin, routeId, 'verifyIdentity', [], cookie);
     expect(await authenticated.json()).toMatchObject({ _cossack_return: 'Authenticated account: agent@example.test' });
-    // A second account with the same email is refused by the page, not by a database error.
     const again = await call(origin, registerId, 'register', [{ name: 'Agent', email: 'agent@example.test', password: 'test-password-123' }]);
     expect(JSON.stringify(await again.json())).toContain('already exists');
   } finally { await server.close(); }
   await fs.stat(path.join(root, 'storage/romedb/app.romedb'));
 
-  // With the server stopped, a command opens the file: every migration is recorded as applied.
   const status = JSON.parse((await cossack(root, ['migration', 'status', '--json']).catch(async error => { const plain = await cossack(root, ['migration', 'status']).catch(detail => detail); throw new Error(`migration status: ${error.stdout}\n${error.stderr}\n${plain.stdout}\n${plain.stderr}`); })).stdout);
   expect(JSON.stringify(status)).not.toContain('"pending"');
 
-  // The data is kept, and a second start has nothing to apply.
   server = await productionServer(root, environment);
   try {
     const { origin } = server;
@@ -63,7 +56,6 @@ it('runs ORM sign-in on a RomeDB file and applies migrations when the server sta
   } finally { await server.close(); }
 }, 300000);
 
-// Workers reach RomeDB over HTTP, so this case needs a RomeDB executable.
 (liveRomeDBTests() ? it : it.skip)('runs ORM sign-in on Workers against a RomeDB service', async () => {
   const root = await project('cloudflare', ['protected-route'], { database: 'romedb' });
   const wrangler = await fs.readFile(path.join(root, 'wrangler.jsonc'), 'utf8');
@@ -91,7 +83,6 @@ it('runs ORM sign-in on a RomeDB file and applies migrations when the server sta
         method: 'POST', headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
         body: JSON.stringify({ componentRouteId, action, payload, state: {} }),
       });
-      // No command ran: the isolate's first request creates the tables.
       const registered = await call(registerId, 'register', [{ name: 'Agent', email: 'agent@example.test', password: 'test-password-123' }]);
       expect(registered.status, await registered.clone().text()).toBe(200);
       const cookie = registered.headers.getSetCookie().find(value => value.startsWith('session_id='))?.split(';')[0];
@@ -110,7 +101,6 @@ it('shares the CMS\'s RomeDB instance with the ORM in a CMS project', async () =
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   const server = await productionServer(root, { APP_SECRET: 'generated-romedb-orm-test-secret-0123456789', CMS_SETUP_CODE: 'setup-code-for-tests' });
   try {
-    // One process owns the file: the CMS and the ORM open it once, and both create their tables.
     const response = await fetch(server.origin + '/auth/setup');
     expect(response.status, server.diagnostics()).toBe(200);
   } finally { await server.close(); }

@@ -9,7 +9,6 @@ import { BOT_CHECK_FAILED, botCheckToken } from '#app/auth-bot-token';
 import { authOptions } from '#app/auth-options';
 import { OAUTH_PROVIDER_ICONS, OAUTH_PROVIDER_LABELS } from '#app/auth-providers';
 
-/** Why a provider's sign-in did not happen, by the `oauth` query the callback sends. */
 const OAUTH_REFUSALS: Record<string, string> = {
     unverified: 'The provider did not confirm your email address, so it cannot sign you in here.',
     closed: 'There is no account for this email, and registration is closed on this site.',
@@ -18,7 +17,6 @@ const OAUTH_REFUSALS: Record<string, string> = {
     passkey: 'Two-step sign-in is required, and this account\'s second step is its passkey. Sign in with your passkey.',
 };
 
-/** Sign-in failures the visitor is told about, after the password matched or before it is checked; see auth.ts. */
 const TOLD = new Set(['SignInLockedError', 'SignInPendingError', 'SignInPasskeyError', 'SignInMemberError']);
 import { usePasskey } from '#app/passkeys.client';
 
@@ -41,19 +39,12 @@ export default class LoginPage extends Cossack {
 
     @State() error = '';
     @State() canRegister = true;
-    /** The auth store supports passkeys. */
     @State() passkeys = false;
-    /** A sign-in link was requested: the page says to check the email, whatever the address. */
     @State() linkSent = false;
-    /** The Turnstile site key while the bot check is on. */
     @State() botKey: string | null = null;
-    /** Where to go once signed in: the `redirect` query, such as a members-only entry. Checked again on use. */
     @State() returnTo = '';
-    /** The OAuth providers the project offers (src/dashboard.config.ts), each a button. */
     @State() oauth: string[] = [];
-    /** Email and password sign-in is on; off, the page has no password field. */
     @State() credentials = true;
-    /** Sign-in links by email are on (`magic-link`). */
     @State() magicLink = true;
 
     async init() {
@@ -67,7 +58,6 @@ export default class LoginPage extends Cossack {
         this.returnTo = returnPath(this.c.req.query('redirect')) ?? '';
     }
 
-    /** Where a completed sign-in goes: the page the visitor came from, or the configured default. */
     private signedInPath(): string {
         return returnPath(this.returnTo) ?? config('auth.redirectAfterLogin');
     }
@@ -85,7 +75,6 @@ export default class LoginPage extends Cossack {
         }
     }
 
-    /** A field marked wrong is checked again as it is edited, so its message goes once the value is fixed. A submit checks every field. */
     @Client()
     async recheck(field: keyof LoginForm, value: string) {
         this.form[field] = value;
@@ -94,14 +83,13 @@ export default class LoginPage extends Cossack {
 
     @Server({ input: loginInput })
     async login(submitted: LoginInput) {
-        // Native server calls bypass decorator gates, so validate here too.
+        // A direct server call skips the form validation.
         const { email, password, turnstile } = await loginInput.parse(submitted);
         this.error = '';
         if (!(await passesBotCheck(turnstile, 'login'))) { this.error = BOT_CHECK_FAILED; return; }
         try {
             const user = await loginUser(email, password);
             if (!user) { this.error = 'Invalid credentials'; return; }
-            // With an authenticator app, the password only starts the sign-in.
             const pending = await beginTwoFactor(user.id);
             if (pending) {
                 setCookie(this.c, TWO_FACTOR_COOKIE, pending, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure: new URL(this.c.req.url).protocol === 'https:' });
@@ -113,7 +101,6 @@ export default class LoginPage extends Cossack {
             headers.forEach((value, key) => this.c.header(key, value));
             this.redirect(this.signedInPath());
         } catch (error) {
-            // A lock (too many wrong passwords) and an account awaiting approval are the failures the visitor is told about.
             this.error = TOLD.has((error as Error)?.name) ? (error as Error).message : 'Could not sign in. Try again.';
         }
     }
@@ -125,20 +112,15 @@ export default class LoginPage extends Cossack {
         await this.sendLink(this.form.email, botCheckToken((event.target as HTMLElement | null)?.closest?.('form') ?? null));
     }
 
-    /**
-     * Email a one-time sign-in link; the answer is the same whether the account exists. The link
-     * returns to the page the visitor came from, as a password sign-in does.
-     */
     @Server()
     async sendLink(email: string, turnstile = '') {
         this.error = '';
         if (!authOptions.authMethods.includes('magic-link')) return;
         if (!(await passesBotCheck(turnstile, 'login'))) { this.error = BOT_CHECK_FAILED; return; }
-        try { await requestMagicLink(String(email).trim().toLowerCase().slice(0, 254), returnPath(this.returnTo) ?? ''); } catch { /* the page says the same either way */ }
+        try { await requestMagicLink(String(email).trim().toLowerCase().slice(0, 254), returnPath(this.returnTo) ?? ''); } catch { }
         this.linkSent = true;
     }
 
-    /** Sign in with a passkey: no password and no code. */
     @Client()
     async signInWithPasskey() {
         this.error = '';

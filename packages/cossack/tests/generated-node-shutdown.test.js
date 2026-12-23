@@ -54,7 +54,6 @@ createNodeAdapter({maxInstances:'wrong'});
   const compiler=path.join(path.dirname(require.resolve('typescript/package.json')),'bin/tsc');
   await execute(process.execPath,[compiler,'--ignoreConfig','--noEmit','--skipLibCheck','--strict','--types','node','--module','NodeNext','--moduleResolution','NodeNext','--target','ES2022','shutdown-types.ts'],{cwd:root,timeout:30000,maxBuffer:4*1024*1024});
 
-  // The client build too: production pages need its manifest (env.ASSETS reads dist/client).
   await execute(process.execPath,[vite,'build'],{cwd:root,timeout:120000,maxBuffer:4*1024*1024,env:{...process.env,NODE_ENV:'production',VITEST:''}});
   await execute(process.execPath,[vite,'build','--ssr','src/index.ts','--outDir','dist/server'],{cwd:root,timeout:120000,maxBuffer:4*1024*1024,env:{...process.env,NODE_ENV:'production',VITEST:''}});
   for(const mode of ['finite','stuck']){
@@ -70,7 +69,7 @@ createNodeAdapter({maxInstances:'wrong'});
    const start=performance.now();child.kill(mode==='finite'?'SIGTERM':'SIGINT');
    await expect.poll(()=>fs.access(path.join(marker,'signal')).then(()=>true,()=>false),{timeout:5000}).toBe(true);
    await expect(fetch(origin)).rejects.toThrow();
-   child.kill('SIGTERM'); // repeated signals must not replace the owned drain.
+   child.kill('SIGTERM');
    if(mode==='finite')await fs.writeFile(path.join(marker,'release'),'release');
    const [code,signal]=await ended;expect(signal).toBe(null);expect(code,diagnostics).toBe(mode==='finite'?0:1);
    if(mode==='finite')expect(await response).toEqual({body:'accepted-request-completed'});

@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { waitForHydration } from '../fixtures/helpers';
 
-// loadingTemplate()/clientInit() coverage lives in e2e/pages/lifecycle.spec.ts.
 test.describe('Loading States', () => {
   test('this.loading[method] tracks an in-flight server action', async ({ page }) => {
     await page.goto('/optimistic-counter');
@@ -10,7 +9,6 @@ test.describe('Loading States', () => {
     const loadingCount = page.getByText(/^Loading count: \d+$/);
     await expect(loadingCount).toHaveText('Loading count: 0');
 
-    // increment() sleeps 1s on the server, so the flag is observable.
     await page.getByRole('button', { name: 'Increment (+1)', exact: true }).click();
     await expect(loadingCount).toHaveText('Loading count: 1');
     await expect(loadingCount).toHaveText('Loading count: 0', { timeout: 10_000 });
@@ -36,8 +34,6 @@ test.describe('Loading States', () => {
     }
     await sidebar.getByRole('link', { name: 'Lifecycle and loading', exact: true }).click();
 
-    // While the page fetch is held, the loading.ts convention UI and the
-    // progress bar are displayed.
     await expect.poll(() => intercepted).toBe(true);
     await expect(page.getByRole('heading', { name: 'Loading Page... (Convention)' })).toBeVisible();
     const progress = page.locator('#cossack-progress');

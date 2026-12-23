@@ -17,7 +17,7 @@ function timer(ms: number, signal: AbortSignal): Promise<void> {
         if (signal.aborted) abort(); else signal.addEventListener('abort', abort, { once: true });
     });
 }
-/** Process-only deterministic test adapter. No restart recovery or provider durability. */
+/** For tests. Keeps workflows in memory. */
 export function createLocalWorkflowProvider<T, E extends WorkflowEvents, Env>(definition: WorkflowDefinition<T, E, Env>, options: { env: Env; sleep?: (milliseconds: number, signal: AbortSignal) => Promise<void> }): WorkflowProvider {
     interface Instance { status: WorkflowStatus; events: Map<string, unknown[]>; waiters: Map<string, (value: unknown) => void>; controller: AbortController; wake?: () => void; previous?: WorkflowStatus; }
     const instances = new Map<string, Instance>();

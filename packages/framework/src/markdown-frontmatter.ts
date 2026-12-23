@@ -1,10 +1,9 @@
-/** Supported content metadata. Extension fields need an explicit processor validator. */
 export interface StandardMarkdownFrontmatter {
   title?: string;
   description?: string;
   image?: string;
   author?: string;
-  /** ISO calendar date, YYYY-MM-DD. */
+  /** YYYY-MM-DD */
   date?: string;
   locale?: string;
   canonical?: string;
@@ -38,7 +37,6 @@ export class MarkdownFrontmatterError extends Error {
   }
 }
 const validated = new WeakSet<object>();
-/** Proof that this immutable metadata passed the shared standard and extension checks. */
 export function isValidatedMarkdownFrontmatter(value: unknown): value is MarkdownFrontmatter<Record<string, unknown>> {
   return !!value && typeof value === 'object' && validated.has(value);
 }
@@ -81,7 +79,6 @@ function isCanonical(value: string): boolean {
     return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.hash;
   } catch { return false; }
 }
-/** Validate parser output without reading accessors or including rejected values in diagnostics. */
 export function validateMarkdownFrontmatter<Extensions extends object = Record<never, never>>(
   value: unknown,
   options: MarkdownFrontmatterOptions<Extensions> = {},
@@ -134,7 +131,7 @@ export function validateMarkdownFrontmatter<Extensions extends object = Record<n
           if (!extension || !('value' in extension) || typeof extension.value !== 'function') reject(name, 'a declared extension field', true);
           else {
             let valid = false;
-            try { valid = extension.value(entry) === true; } catch { /* callback details are private */ }
+            try { valid = extension.value(entry) === true; } catch { }
             if (!valid) reject(name, 'a value accepted by its extension validator'); else result[name] = entry;
           }
         }

@@ -5,12 +5,6 @@ const MAX_PENDING = 32;
 const MAX_EVENTS = 128;
 const MAX_LOG_BYTES = RPC_STREAM_MAX_FRAME_BYTES;
 const MAX_EVENT_NAME = 64;
-/**
- * Long-poll bounds. A subscription holds one `updates()` call open until an
- * event is appended or the wait elapses. The wait stays far below Workers RPC
- * and request limits; waiters are bounded per scope so a crowd of viewers
- * cannot pin unbounded memory in this single-threaded object.
- */
 export const SSE_MAX_WAIT_MS = 25_000;
 export const SSE_MAX_WAITERS = 2048;
 const SSE_BUSY_RETRY_MS = 1000;
@@ -36,7 +30,6 @@ function isJsonObject(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** Cloudflare-only entry. One namespace instance per [componentRouteId, scopeKey]. */
 export class SseDurableObject extends DurableObject {
     #actions = new Map<string, PendingAction>();
     #queue: PendingAction[] = [];
@@ -59,22 +52,17 @@ export class SseDurableObject extends DurableObject {
         });
     }
 
-    /** Atomically allow one page request to consume a signed flash cookie. */
     async claimFlash(nonce: string, expiresAt: number): Promise<boolean> {
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(nonce) ||
             !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now() ||
             this.ctx.id.name !== `cossack.flash.v1:${nonce}`) return false;
 
-        // Flash names use a prefix outside the JSON tuple namespace used by SSE
-        // scopes. Each token gets its own DO, so this alarm only expires its
-        // one-use claim and never serializes unrelated flash requests.
         await this.ctx.storage.setAlarm(expiresAt);
         const inserted = this.ctx.storage.sql.exec<{ nonce: string }>(
             'INSERT OR IGNORE INTO flash_claims (nonce, expires_at) VALUES (?, ?) RETURNING nonce', nonce, expiresAt);
         return inserted.toArray().length === 1;
     }
 
-    /** Remove an expired flash claim and retain an alarm only if one remains. */
     async alarm(): Promise<void> {
         this.ctx.storage.sql.exec('DELETE FROM flash_claims WHERE expires_at <= ?', Date.now());
         const next = this.ctx.storage.sql.exec<{ expires_at: number }>(
@@ -83,7 +71,6 @@ export class SseDurableObject extends DurableObject {
         else await this.ctx.storage.deleteAlarm();
     }
 
-    /** First initialization wins. Rendering another tab never resets shared state. */
     initialize(state: string): SseInitResult {
         this.#validateState(state);
         const inserted = this.ctx.storage.sql.exec('INSERT OR IGNORE INTO snapshot VALUES (1, ?, 0)', state)
@@ -91,19 +78,11 @@ export class SseDurableObject extends DurableObject {
         return { ...this.#snapshot(), fresh: inserted > 0 };
     }
 
-    /** Current authoritative snapshot, or null before the first initialization. */
     currentState(): SseSnapshot | null {
         const row = this.ctx.storage.sql.exec<SseSnapshot>('SELECT state, cursor FROM snapshot WHERE id = 1').toArray()[0];
         return row ?? null;
     }
 
-    /**
-     * Events after `after`. With `waitMs > 0` and nothing new, the call is held
-     * open (long-poll) until an event is appended, `cancelWait(waiterId)` is
-     * called, or the wait (capped at SSE_MAX_WAIT_MS) elapses. Pending RPC
-     * promises are allowed in Durable Objects; the input gate stays open while
-     * waiting, so other calls (including the publish that wakes it) proceed.
-     */
     async updates(after: number, waitMs = 0, waiterId?: string): Promise<SseUpdates> {
         if (!Number.isSafeInteger(after) || after < 0) throw new Error('Invalid SSE cursor');
         if (typeof waitMs !== 'number' || !Number.isFinite(waitMs) || waitMs < 0) throw new Error('Invalid SSE wait');
@@ -129,13 +108,11 @@ export class SseDurableObject extends DurableObject {
         return this.#readUpdates(after);
     }
 
-    /** Release a held long-poll (the subscriber disconnected). Unknown IDs are ignored. */
     cancelWait(waiterId: string): void {
         if (typeof waiterId !== 'string') return;
         this.#waiters.get(waiterId)?.wake();
     }
 
-    /** Scope-local long-poll diagnostics. */
     waiterCount(): number {
         return this.#waiters.size;
     }
@@ -149,11 +126,6 @@ export class SseDurableObject extends DurableObject {
             'SELECT cursor, event, data FROM events WHERE cursor > ? ORDER BY cursor', after).toArray() };
     }
 
-    /**
-     * Publish an authoritative state snapshot for this scope. Called by the
-     * Worker for ordinary (non-streaming) action results; streaming results are
-     * published per frame by execute().
-     */
     publish(state: string, requestId?: string): SseSnapshot {
         this.#validateState(state);
         if (requestId !== undefined && (typeof requestId !== 'string' || !requestId.trim() || requestId.length > 128)) {
@@ -164,10 +136,6 @@ export class SseDurableObject extends DurableObject {
         return this.#appendEvent('state-update', data, state);
     }
 
-    /**
-     * Append a broadcast event (framework `event`, `client-action`, or an
-     * application event name) without changing the authoritative state.
-     */
     broadcast(event: string, data: string): SseSnapshot {
         if (typeof event !== 'string' || event.length === 0 || event.length > MAX_EVENT_NAME ||
             !/^[a-zA-Z0-9:_-]+$/.test(event)) throw new Error('Invalid SSE broadcast event name');
@@ -176,12 +144,10 @@ export class SseDurableObject extends DurableObject {
         return this.#appendEvent(event, data);
     }
 
-    /** Scope-local queue diagnostics contain no caller or operation IDs. */
     queueStatus(): { pending: number; queued: number; active: boolean } {
         return { pending: this.#actions.size, queued: this.#queue.length, active: this.#active !== undefined };
     }
 
-    /** Cancel this operation without replaying it or releasing another action's slot. */
     cancel(operationId: string): void {
         const entry = this.#actions.get(operationId);
         if (!entry || entry.closed || entry.cancelled) return;
@@ -190,20 +156,12 @@ export class SseDurableObject extends DurableObject {
             this.#finish(entry);
             entry.enter();
         } else {
-            // Abort the originating Worker's pending guard. Application work that
-            // already started may finish; it is not retried or rolled back.
             try { void entry.abort?.().catch(() => {}); }
-            catch { /* the originating callback may already have ended */ }
+            catch { }
             entry.close?.();
         }
     }
 
-    /**
-     * One operation owns the scope until its response ends. Cancelled queued
-     * operations never invoke their callbacks. A pending callback is aborted
-     * through its originating Worker; a counter guard releases it before action
-     * invocation. Already started application work may still finish.
-     */
     async execute(action: RpcStub<Action>, operationId: string = crypto.randomUUID(), abort?: RpcStub<CancelAction>): Promise<Response> {
         if (typeof operationId !== 'string' || !operationId.trim() || operationId.length > 128) {
             return Response.json({ code: 'COSSACK_RPC_REQUEST_INVALID', error: 'Invalid SSE operation ID.' }, { status: 400 });
@@ -239,7 +197,7 @@ export class SseDurableObject extends DurableObject {
                     void reader.cancel().catch(() => {});
                     reader.releaseLock();
                     finish();
-                    try { output.close(); } catch { /* cancelled by consumer */ }
+                    try { output.close(); } catch { }
                 };
                 const body = new ReadableStream<Uint8Array>({
                     start: controller => { output = controller; },
@@ -267,7 +225,7 @@ export class SseDurableObject extends DurableObject {
                 cancellation.abort();
                 void iterator!.return?.(undefined).catch(() => {});
                 finish();
-                try { output.close(); } catch { /* cancelled by consumer */ }
+                try { output.close(); } catch { }
             };
             const body = new ReadableStream<Uint8Array>({
                 start: controller => { output = controller; },
@@ -334,7 +292,6 @@ export class SseDurableObject extends DurableObject {
         if (!isJsonObject(parsed)) throw new Error('SSE state must be an object');
     }
 
-    /** Append one event transactionally. State events replace the snapshot; every event advances its cursor. */
     #appendEvent(event: string, data: string, snapshotState = data): SseSnapshot {
         this.ctx.storage.transactionSync(() => {
             const cursor = this.ctx.storage.sql.exec<{ cursor: number }>(
@@ -345,15 +302,12 @@ export class SseDurableObject extends DurableObject {
                     ? 'UPDATE snapshot SET state = ?, cursor = ? WHERE id = 1'
                     : 'UPDATE snapshot SET cursor = ? WHERE id = 1',
                 ...(event === 'state-update' ? [snapshotState, cursor] : [cursor]));
-            // Bound both row count and total bytes. A stale subscriber receives a snapshot.
             this.ctx.storage.sql.exec(`DELETE FROM events WHERE cursor NOT IN (
                 SELECT cursor FROM (
                     SELECT cursor, SUM(bytes) OVER (ORDER BY cursor DESC) AS total FROM events
                 ) WHERE total <= ? ORDER BY cursor DESC LIMIT ?
             )`, MAX_LOG_BYTES, MAX_EVENTS);
         });
-        // Wake every held long-poll; each re-reads committed events (the output
-        // gate holds their replies until this write is durable).
         for (const waiter of [...this.#waiters.values()]) waiter.wake();
         return this.#snapshot();
     }

@@ -2,12 +2,10 @@ import { test, expect } from '@playwright/test';
 import { waitForHydration } from '../fixtures/helpers';
 
 test.describe('Stateless Counter Page', () => {
-  // Increase timeout: the shared DO can be slow under heavy parallel test runs.
   test.describe.configure({ timeout: 60000 });
 
   test.beforeEach(async ({ page }) => {
     await page.goto('/stateless-counter');
-    // Clicks before hydration are lost; the DO/WS connection never goes idle.
     await waitForHydration(page);
     await page.waitForSelector('text=/Count:\\s*\\d+/');
   });
@@ -18,7 +16,6 @@ test.describe('Stateless Counter Page', () => {
   });
 
   test('should increment counter via WebSocket', async ({ page }) => {
-    // Read the current counter value via the rendered text
     const countEl = page.locator('text=/Count:\\s*\\d+/').first();
     const initialText = await countEl.textContent();
     const match = initialText?.match(/Count:\s*(\d+)/i);
@@ -26,8 +23,6 @@ test.describe('Stateless Counter Page', () => {
 
     await page.click('button:has-text("Increment")');
 
-    // Wait for the count to increase by at least 1.
-    // Generous timeout: the shared DO may be slow under heavy parallelism.
     await expect.poll(async () => {
       const text = await page.locator('body').textContent({ timeout: 5000 });
       const m = text?.match(/Count:\s*(\d+)/i);
@@ -36,7 +31,6 @@ test.describe('Stateless Counter Page', () => {
   });
 
   test('should handle rapid clicks', async ({ page }) => {
-    // Read the current counter value via the rendered text
     const countEl = page.locator('text=/Count:\\s*\\d+/').first();
     const initialText = await countEl.textContent();
     const match = initialText?.match(/Count:\s*(\d+)/i);
@@ -48,7 +42,6 @@ test.describe('Stateless Counter Page', () => {
       await incrementButton.click();
     }
 
-    // Wait for all server responses to complete: count should be >= initialValue + 3
     await expect.poll(async () => {
       const text = await page.locator('body').textContent({ timeout: 5000 });
       const m = text?.match(/Count:\s*(\d+)/i);

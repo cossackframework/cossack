@@ -1,10 +1,4 @@
-/**
- * Node-only checks for the reserved `/assets/` namespace. Cloudflare serves
- * `/assets/*` without running the Worker and the generated Node server serves
- * it before the framework, so nothing there passes page or global policies.
- * Builds and deploy preflight share these checks. They read the filesystem and
- * the client manifest only; they never import application modules.
- */
+/** Cloudflare and the Node server serve `/assets/*` before the framework, so no middleware runs there. */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { ASSETS_RUN_WORKER_FIRST, STATIC_ASSET_DIRECTORY, isStaticAssetFile } from '@cossackframework/core/static-assets';
@@ -14,32 +8,25 @@ import { classifyRoute, filePathToHttpRoute } from './route-ids.js';
 export interface StaticAssetNamespaceDiagnostic {
   code: 'COSSACK_ASSETS_NAMESPACE_RESERVED';
   message: string;
-  /** Absolute path of the reserved directory or route source. */
   file: string;
 }
 
 export interface StaticAssetRouteFact {
   pattern: string;
-  /** Root-relative source key, for example `/src/pages/assets/index.ts`. */
   filePath: string;
   addressable?: boolean;
 }
 
 export interface StaticAssetNamespaceOptions {
-  /** Vite's resolved `publicDir`; `false` or `''` when disabled. Defaults to `<root>/public`. */
   publicDir?: string | false;
-  /** Routes already discovered by the caller. Otherwise `src/pages` is scanned. */
   routes?: readonly StaticAssetRouteFact[];
-  /** Treat Markdown pages as routes when scanning. Defaults to true. */
   includeMarkdown?: boolean;
 }
 
 const namespace = `/${STATIC_ASSET_DIRECTORY}`;
 
-/** Addressable facts for the routes under `src/pages` and plugin pages, for checks that run without a manifest. */
 export function discoverRouteFacts(root: string, includeMarkdown: boolean): StaticAssetRouteFact[] {
   return scanPageSources(root, includeMarkdown).pageKeys.flatMap(filePath => {
-    // Unsupported patterns fail route generation with their own diagnostic.
     try {
       const pattern = filePathToHttpRoute(filePath);
       const kind = classifyRoute(pattern);
@@ -48,7 +35,6 @@ export function discoverRouteFacts(root: string, includeMarkdown: boolean): Stat
   });
 }
 
-/** Report `public/assets/` and routes that resolve under `/assets`. */
 export function checkStaticAssetNamespace(root: string, options: StaticAssetNamespaceOptions = {}): StaticAssetNamespaceDiagnostic[] {
   const diagnostics: StaticAssetNamespaceDiagnostic[] = [];
   const publicDir = options.publicDir === undefined ? path.join(root, 'public') : options.publicDir;
@@ -74,7 +60,6 @@ export function checkStaticAssetNamespace(root: string, options: StaticAssetName
 
 interface ManifestChunk { file?: unknown; css?: unknown; assets?: unknown }
 
-/** Files listed in a Vite client manifest that are outside `assets/`. */
 export function uncoveredClientOutput(manifest: unknown): string[] {
   const files = new Set<string>();
   if (!manifest || typeof manifest !== 'object') return [];
@@ -86,7 +71,6 @@ export function uncoveredClientOutput(manifest: unknown): string[] {
   return [...files].sort();
 }
 
-/** Explain why client output outside `assets/` loses the direct-serving path. */
 export function describeUncoveredClientOutput(files: readonly string[]): string {
   const shown = files.slice(0, 5).join(', ') + (files.length > 5 ? `, and ${files.length - 5} more` : '');
   return `The client build wrote ${shown} outside ${STATIC_ASSET_DIRECTORY}/. ` +

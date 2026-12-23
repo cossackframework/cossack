@@ -81,12 +81,10 @@ async function projectWrangler(root) {
   }
 }
 
-/** Use Wrangler's own parser, normalization, and environment inheritance rules. */
 export async function readDeploymentConfig(root, configPath, environment) {
   return readCloudflareDeclarationConfig(root, configPath, environment);
 }
 
-/** Local inspection only: never reads secret values from Cloudflare or provisions resources. */
 export async function inspectDeployment(root, environment) {
   const configPath = await findCloudflareConfig(root);
   if (!configPath) throw new DeploymentError('COSSACK_WRANGLER_CONFIG_MISSING',
@@ -102,9 +100,7 @@ export async function inspectDeployment(root, environment) {
       `Add enable_request_signal to compatibility_flags${environment ? ` for env.${environment}` : ''} and remove disable_request_signal so disconnected RPC callers cancel pending work.`);
   }
   if (environment) {
-    // Wrangler does not inherit bindings into named environments. Compare the
-    // raw top-level Durable Object bindings with the selected environment so a
-    // silently dropped binding fails before the build.
+    // Wrangler does not inherit bindings into named environments.
     const wrangler = await projectWrangler(root);
     let rawConfig;
     try { ({ rawConfig } = wrangler.experimental_readRawConfig({ config: configPath })); }
@@ -121,8 +117,6 @@ export async function inspectDeployment(root, environment) {
     error('COSSACK_ASSETS_WORKER_FIRST_REQUIRED',
       `Set assets.run_worker_first to true or to ${JSON.stringify(ASSETS_RUN_WORKER_FIRST)}. Any other value lets Cloudflare serve public files before authentication and route policies run.`);
   }
-  // `public/assets/` and routes under `/assets` would skip the Worker; routes at
-  // transport paths never run. The build reports the same diagnostics.
   for (const diagnostic of checkReservedPaths(root)) error(diagnostic.code, diagnostic.message);
   if (config.assets && config.assets.binding !== 'ASSETS') {
     error('COSSACK_ASSETS_BINDING_REQUIRED', 'Set assets.binding to ASSETS for framework asset serving.');

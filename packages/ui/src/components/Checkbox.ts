@@ -3,21 +3,12 @@ import { html, classMap, live } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type CheckboxProps = CheckControlAttributes & {
-    /** Controlled checked state; re-applied on every render. Omit for a native uncontrolled checkbox. */
+    /** Omit it to let the browser keep the state. */
     checked?: boolean;
-    /** Indeterminate visual (sets the native indeterminate property on mount). */
     indeterminate?: boolean;
-    /** Visible label. Takes precedence over children; otherwise provide children or aria-label. */
     label?: string;
 }
 
-/**
- * Cossack UI Checkbox — native `<input type="checkbox">` with a token-styled
- * label wrapper. The native control handles focus, form participation, and
- * keyboard; we only theme the surrounding affordance.
- *
- *   <${Checkbox} checked @change=${handler}>Accept terms</${Checkbox}>
- */
 @Component()
 export class Checkbox extends Cossack {
     declare props: CheckboxProps;

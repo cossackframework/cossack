@@ -106,8 +106,6 @@ describe('local renderer draft checkpoints', () => {
         first.restore(() => generation === 1, [[f.parent, secondOwner]]);
         render(view(hidden()), f.container);
         expect(f.instances.every(instance => instance.destroyed)).toBe(true);
-        // A later snapshot must fork remaining capabilities, never read the
-        // disposed owners or share a token between destination and rollback.
         const rollback = captureRenderDrafts(f.container);
         const forward = captureRenderDrafts(f.container);
         const thirdOwner = new CossackElement();

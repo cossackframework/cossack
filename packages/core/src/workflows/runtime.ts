@@ -1,7 +1,6 @@
 import { WorkflowError, type WorkflowDefinition, type WorkflowEvents, type WorkflowIdentity, type WorkflowEnvelope, type WorkflowProvider, type WorkflowScope, type WorkflowDriver, type WorkflowInspection, type WorkflowValue } from './contracts';
 const identifier = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 function label(value: unknown): asserts value is string { if (typeof value !== 'string' || !identifier.test(value)) throw new WorkflowError('WORKFLOW_IDENTITY_INVALID'); }
-/** Strict data-only JSON; never invokes authored getters, toJSON or array methods. */
 export function workflowData(value: unknown): unknown {
     const seen = new Set<object>(); let nodes = 0;
     function visit(item: unknown, depth: number): unknown {
@@ -33,7 +32,6 @@ async function workflowId(namespace: string, name: string, version: number, scop
     const bytes = new TextEncoder().encode(JSON.stringify([namespace, name, version, scope.tenantId ?? null, scope.actorId ?? null, key]));
     const digest = await crypto.subtle.digest('SHA-256', bytes); return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
 }
-/** Identities are self-verifying: `id` must equal the digest of (namespace, name, version, scope, key), so a caller cannot rewrite `scope` (or any other field) without changing the instance it addresses. */
 export async function validateWorkflowIdentity(identity: WorkflowIdentity, definition: { name: string; version: number }, namespace?: string): Promise<WorkflowIdentity> {
     const safe = workflowData(identity) as WorkflowIdentity; label(safe.namespace); label(safe.name); label(safe.key);
     if (!/^[a-f0-9]{64}$/.test(safe.id) || safe.name !== definition.name || safe.version !== definition.version || namespace !== undefined && safe.namespace !== namespace) throw new WorkflowError('WORKFLOW_IDENTITY_INVALID');

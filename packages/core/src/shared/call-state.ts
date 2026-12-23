@@ -1,30 +1,19 @@
 import { collectReactiveMetadata } from './reactive-metadata';
 import { RpcError } from './rpc-stream';
 
-/**
- * The state a server method call sends and gets back.
- *
- * A field declared `@State({ send: false })` (or `@Store`) stays out of the call: the browser
- * does not send it, the server leaves it at its initial value, and the reply carries it only
- * when the method assigns it.
- */
-
 const recorders = new WeakMap<object, Set<Set<string>>>();
 const injectedUnsent = new WeakMap<object, Set<string>>();
 
-/** Note an assignment (or an in-place store change) of `key` on a component or service. */
 export function noteStateWrite(target: object, key: string): void {
     const active = recorders.get(target);
     if (active) for (const keys of active) keys.add(key);
 }
 
 export interface StateWriteRecord {
-    /** The fields assigned since recording began; grows until `stop()`. */
     readonly keys: Set<string>;
     stop(): void;
 }
 
-/** Record the fields assigned on `target` until `stop()`. Records may nest. */
 export function recordStateWrites(target: object): StateWriteRecord {
     const keys = new Set<string>();
     let active = recorders.get(target);
@@ -40,14 +29,12 @@ export function recordStateWrites(target: object): StateWriteRecord {
     };
 }
 
-/** @internal A service field declared `send: false` that a component exposes as its own state. */
 export function noteInjectedUnsentKey(component: object, key: string): void {
     let keys = injectedUnsent.get(component);
     if (!keys) injectedUnsent.set(component, keys = new Set());
     keys.add(key);
 }
 
-/** The public fields of a component or service that calls do not send (`send: false`). */
 export function unsentStateKeys(target: object): ReadonlySet<string> {
     const declared = collectReactiveMetadata((target as { constructor?: unknown }).constructor).unsent;
     const injected = injectedUnsent.get(target);
@@ -55,7 +42,6 @@ export function unsentStateKeys(target: object): ReadonlySet<string> {
     return new Set([...declared, ...injected]);
 }
 
-/** The state a call sends: the public state without the `send: false` fields. */
 export function callState(target: object, state: Record<string, unknown>): Record<string, unknown> {
     const unsent = unsentStateKeys(target);
     if (!unsent.size) return state;
@@ -64,11 +50,7 @@ export function callState(target: object, state: Record<string, unknown>): Recor
     return sent;
 }
 
-/**
- * The state a reply (or an SSE publication) carries: the public state without the
- * `send: false` fields the method did not assign. The server holds them at their initial
- * values, which must not replace what the browser has.
- */
+/** Unassigned `send: false` fields hold initial values here, which must not replace the browser's. */
 export function replyState(target: object, state: Record<string, unknown>, written: ReadonlySet<string>): Record<string, unknown> {
     const unsent = unsentStateKeys(target);
     if (!unsent.size) return state;
@@ -77,10 +59,6 @@ export function replyState(target: object, state: Record<string, unknown>, writt
     return reply;
 }
 
-/**
- * The size of the state a component's calls send (its public state without the `send: false`
- * fields), with its largest fields for a message. Undefined when the state has no JSON.
- */
 export function measureCallState(target: object, state: Record<string, unknown>): { bytes: number; size: string; largest: string } | undefined {
     const sent = callState(target, state);
     const bytes = jsonBytes(sent);
@@ -92,7 +70,6 @@ export function measureCallState(target: object, state: Record<string, unknown>)
     };
 }
 
-/** The byte size of a value's JSON, or undefined when it has none. */
 function jsonBytes(value: unknown): number | undefined {
     try {
         const text = JSON.stringify(value);
@@ -100,7 +77,6 @@ function jsonBytes(value: unknown): number | undefined {
     } catch { return undefined; }
 }
 
-/** The largest fields of a state object by JSON size, largest first. */
 export function largestStateFields(state: Record<string, unknown>, count = 3): { field: string; bytes: number }[] {
     const sizes: { field: string; bytes: number }[] = [];
     for (const field of Object.keys(state)) {
@@ -110,23 +86,16 @@ export function largestStateFields(state: Record<string, unknown>, count = 3): {
     return sizes.sort((a, b) => b.bytes - a.bytes).slice(0, count);
 }
 
-/** `storm (1.7 MB), rows (12 KB)` */
 export function describeStateFields(fields: { field: string; bytes: number }[]): string {
     return fields.map(({ field, bytes }) => `${field} (${formatBytes(bytes)})`).join(', ');
 }
 
-/** A byte count for people: `812 B`, `12 KB`, `1.7 MB`. */
 export function formatBytes(bytes: number): string {
     if (bytes < 1000) return `${bytes} B`;
     if (bytes < 1_000_000) return `${Math.round(bytes / 1000)} KB`;
     return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }
 
-/**
- * Explain a call the server refused as too large (`COSSACK_RPC_REQUEST_TOO_LARGE`): what the
- * browser sent and the state fields that made it large. The server cannot say, because it
- * stops reading at its limit. Other errors pass through.
- */
 export function explainRequestTooLarge(
     error: unknown,
     details: { action: string; state: Record<string, unknown>; bytes?: number; upload?: boolean },

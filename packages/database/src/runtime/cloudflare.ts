@@ -117,11 +117,7 @@ interface PGClient {
   on?(event: "error" | "end", listener: () => void): unknown;
 }
 
-/**
- * One lazily opened connection shared by a driver instance. A failed connect,
- * an `error` or an `end` event drops it so the next query opens a new one.
- * Create the adapter per request in Workers: sockets cannot cross requests.
- */
+/** Create the adapter for each request in Workers: a socket cannot be used by another request. */
 class SharedConnection<Connection extends { end(): Promise<void>; on?(event: "error" | "end", listener: () => void): unknown }> {
   private current: Promise<Connection> | undefined;
 
@@ -301,7 +297,6 @@ export async function hyperdriveMySQL(binding: HyperdriveBinding): Promise<Adapt
       user: binding.user,
       password: binding.password,
       database: binding.database,
-      // The ORM stores DATETIME values in UTC; keep mysql2 from applying the local zone.
       timezone: "Z",
       disableEval: true,
     }) as Promise<MySQLConnection>),

@@ -1,8 +1,3 @@
-/**
- * What crawlers fetch and what visitors miss: one row per day, crawler and page kind, and one
- * row per path that answered 404. Only known crawlers are counted, so browsers never write;
- * the Health page reads both to show whether engines fetch the site and what to redirect.
- */
 import { ClientError, type RomeDB } from '@cossackframework/romedb';
 import { crawlerOf } from '../seo';
 
@@ -13,7 +8,6 @@ export interface CrawlerVisits {
     readonly group: string;
     readonly total: number;
     readonly byKind: { readonly [kind: string]: number };
-    /** The last day with a visit, as `YYYY-MM-DD`. */
     readonly lastDay: string;
 }
 
@@ -27,7 +21,6 @@ export interface NotFoundRow {
 
 const WRITE = { kind: 'cms.traffic', retryConflicts: 3 } as const;
 const PATH = /^\/[^\s]{0,499}$/;
-/** Probes for other software, not pages a reader missed. */
 const NOISE = /\.(?:php|asp|aspx|env|git|sql|bak|xml|json|js|css|map|ico|png|jpe?g|gif|svg|woff2?|ttf)$|^\/(?:wp-|xmlrpc|\.well-known|cgi-bin|vendor\/|admin\/|phpmyadmin)/i;
 
 export class CmsTraffic {
@@ -39,12 +32,10 @@ export class CmsTraffic {
         this.#now = options.now ?? Date.now;
     }
 
-    /** The crawler a user agent belongs to, or null for browsers and unknown agents. */
     static crawler(userAgent: string | null | undefined): { agent: string; group: string } | null {
         return crawlerOf(userAgent ?? '');
     }
 
-    /** Count a request by a known crawler; anything else is ignored. Returns whether a row was written. */
     async recordVisit(userAgent: string | null | undefined, kind: VisitKind): Promise<boolean> {
         const crawler = crawlerOf(userAgent ?? '');
         if (!crawler) return false;
@@ -56,7 +47,6 @@ export class CmsTraffic {
         return true;
     }
 
-    /** Visits per crawler over the last `days`, most active first. */
     async visits(days = 14): Promise<CrawlerVisits[]> {
         const since = new Date(this.#now() - days * 86_400_000).toISOString().slice(0, 10);
         const result = await this.#db.read([{ rql: 'SELECT agent, grp, kind, sum(count), max(day) FROM cms_crawler_visits WHERE day >= $since GROUP BY agent, grp, kind LIMIT 2000', params: { $since: since } }]).catch(swallowMissing);
@@ -72,7 +62,6 @@ export class CmsTraffic {
         return [...byAgent.values()].sort((a, b) => b.total - a.total);
     }
 
-    /** Record a page path that answered 404, with the referrer that led there. Probes for other software are skipped. */
     async recordNotFound(path: string, referrer?: string | null): Promise<boolean> {
         const clean = path.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/';
         if (!PATH.test(clean) || NOISE.test(clean)) return false;
@@ -85,19 +74,16 @@ export class CmsTraffic {
         return true;
     }
 
-    /** Missing paths, most hit first. */
     async notFound(options: { limit?: number } = {}): Promise<NotFoundRow[]> {
         const limit = Math.min(Math.max(options.limit ?? 50, 1), 500);
         const result = await this.#db.read([{ rql: 'SELECT path, hits, first_at, last_hit_at, referrer FROM cms_not_found ORDER BY hits DESC, last_hit_at DESC LIMIT $limit', params: { $limit: limit } }]).catch(swallowMissing);
         return (result?.results[0]?.rows ?? []).map(([path, hits, firstAt, lastHitAt, referrer]) => ({ path: path as string, hits: Number(hits as bigint), firstAt: Number(firstAt as bigint), lastHitAt: Number(lastHitAt as bigint), referrer: (referrer as string) ?? '' }));
     }
 
-    /** Forget a missing path, after a redirect was made for it. */
     async forgetNotFound(path: string): Promise<void> {
         await this.#db.write([{ rql: 'DELETE FROM cms_not_found WHERE path = $path', params: { $path: path } }], WRITE).catch(swallowMissing);
     }
 
-    /** Drop visit rows older than 90 days and rarely hit missing paths older than 30 days. */
     async prune(): Promise<void> {
         const now = this.#now();
         const day = new Date(now - 90 * 86_400_000).toISOString().slice(0, 10);
@@ -111,7 +97,6 @@ export class CmsTraffic {
     }
 }
 
-/** Before the tables exist (an upgrade not applied yet), counting is skipped. */
 function swallowMissing(error: unknown): undefined {
     if (error instanceof ClientError && /cms_crawler_visits|cms_not_found|no such table|not found/i.test(error.message)) return undefined;
     throw error;

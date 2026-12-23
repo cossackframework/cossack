@@ -27,7 +27,6 @@ test.describe('Authentication Pages', () => {
       const signIn = page.getByRole('button', { name: 'Sign In' });
       await expect(signIn).toHaveAttribute('type', 'button');
       await signIn.click();
-      // The demo form has no handler: clicking must not submit/navigate.
       await expect(page).toHaveURL(/\/login$/);
       await expect(page.getByLabel('Email')).toHaveValue('test@example.com');
     });

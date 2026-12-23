@@ -1,57 +1,33 @@
-/**
- * The shape of stored blocks, shared by field validation and rich text documents, which embed
- * blocks. No imports, so both can use it.
- */
-/** A block's `_id`: 1 to 40 letters, digits, `_` or `-`; generated, or chosen under the block's Advanced settings. */
 export const BLOCK_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const BLOCK_TYPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-/** A color of the block's own, beside the theme's presets: a hex color, which cannot carry anything but a color. */
 export const CUSTOM_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
-/** Why a block ID an editor typed is refused: its shape, or another block of the field that has it. Undefined when fine. */
 export function blockIdProblem(id: string, taken?: ReadonlySet<string>): string | undefined {
     if (!BLOCK_ID.test(id)) return 'A block ID is 1 to 40 letters, digits, _ or -.';
     if (taken?.has(id)) return 'Another block of this field has this ID.';
     return undefined;
 }
 
-/** How many blocks a field holds across its tree, and how deep they nest. */
 export const BLOCK_LIMITS = Object.freeze({ count: 200, depth: 8 });
-/** Container widths blocks respond to: `sm` below 640px, `md` below 1024px, `lg` from there. */
+/** Container widths: `sm` is below 640px, `md` is below 1024px, `lg` is 1024px and up. */
 export const BREAKPOINTS = Object.freeze(['sm', 'md', 'lg'] as const);
 export type Breakpoint = (typeof BREAKPOINTS)[number];
-/**
- * Style properties every block may carry, outside its type's data, and the support kind each
- * belongs to. The `background` kind is the advanced background of containers: a gradient
- * preset, an image or a video from the library, and an overlay over them.
- */
 export const STYLE_PROPERTIES = Object.freeze({
     background: 'color', text: 'color', padding: 'spacing', margin: 'spacing', fontSize: 'typography', align: 'typography',
     gradient: 'background', image: 'background', imageSize: 'background', imageRepeat: 'background', imageFixed: 'background', overlay: 'background', overlayOpacity: 'background', video: 'background',
 } as const);
 export type StyleProperty = keyof typeof STYLE_PROPERTIES;
 export const TEXT_ALIGNMENTS = Object.freeze(['left', 'center', 'right'] as const);
-/** How a background image fills its block. */
 export const BACKGROUND_SIZES = Object.freeze(['cover', 'contain', 'auto'] as const);
-/** A media file's ID, as `style.image` and `style.video` hold it. */
 export const MEDIA_ID = /^[A-Za-z0-9_-]{1,80}$/;
-/** A preset's slug: lowercase letters, digits and hyphens. */
 export const PRESET_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ANCHOR = /^[A-Za-z][\w-]{0,59}$/;
-/** A form input's name: a lowercase letter, then letters and digits, as field names are. */
 export const INPUT_NAME = /^[a-z][a-zA-Z0-9]{0,39}$/;
-/** How a condition compares an input's value. */
 export const CONDITION_OPERATORS = Object.freeze(['is', 'isNot', 'contains', 'empty', 'notEmpty', 'gt', 'lt', 'in'] as const);
 export type ConditionOperator = (typeof CONDITION_OPERATORS)[number];
-/** Rules a block's condition holds. */
 export const CONDITION_LIMIT = 10;
 const CLASS_NAME = /^-?[_A-Za-z][\w-]*$/;
 
-/**
- * The shape of a `blocks` value: `{ id, type, data }` items, with `layout` and `children`
- * under a container, at most 200 across the tree and 4 deep. Each block's data is checked
- * against its type separately.
- */
 export function blocksShapeProblem(value: unknown): string | undefined {
     if (!Array.isArray(value)) return 'must be a list of at most 200 blocks.';
     const ids = new Set<string>();
@@ -91,7 +67,6 @@ export function blocksShapeProblem(value: unknown): string | undefined {
     return undefined;
 }
 
-/** The shape of a block's `layout`: `hide` lists breakpoints; `anchor` is an HTML id; `className` lists class names; `nosnippet` keeps it out of snippets. */
 export function blockLayoutProblem(value: unknown): string | undefined {
     if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) return 'block layout must be an object.';
     const { hide, anchor, className, nosnippet } = value as { hide?: unknown; anchor?: unknown; className?: unknown; nosnippet?: unknown };
@@ -102,11 +77,6 @@ export function blockLayoutProblem(value: unknown): string | undefined {
     return undefined;
 }
 
-/**
- * Why a value does not fit a style property; undefined when it does. Colors and the overlay
- * are preset slugs or hex colors, the image and the video media file IDs, sizes and
- * alignments one of their words, the image flags on or off, the overlay's opacity 0 to 100.
- */
 export function styleValueProblem(property: StyleProperty, value: unknown): string | undefined {
     const slug = typeof value === 'string' && value.length <= 40 && PRESET_SLUG.test(value);
     switch (property) {
@@ -120,7 +90,6 @@ export function styleValueProblem(property: StyleProperty, value: unknown): stri
     }
 }
 
-/** The shape of a block's `style`: preset slugs per property (colors may be hex colors of the block's own), an alignment, and the advanced background. */
 export function blockStyleProblem(value: unknown): string | undefined {
     if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) return 'block style must be an object.';
     for (const [property, entry] of Object.entries(value)) {
@@ -132,10 +101,6 @@ export function blockStyleProblem(value: unknown): string | undefined {
     return undefined;
 }
 
-/**
- * The shape of a block's `when`: show (or hide) the block when all or any of its rules match
- * the values of the form's inputs. `value` is text; `in` takes a comma-separated list.
- */
 export function blockConditionProblem(value: unknown): string | undefined {
     if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) return 'block when must be an object.';
     const { action, match, rules, ...rest } = value as { action?: unknown; match?: unknown; rules?: unknown };

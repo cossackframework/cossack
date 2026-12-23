@@ -4,9 +4,7 @@ import { DialogController, type DialogControlProps } from "../internal/dialog";
 
 export type DrawerProps = Omit<DialogControlProps, 'title'> & {
     side?: "top" | "bottom" | "left" | "right";
-    /** Panel width/height as a CSS length. */
     size?: string;
-    /** Visible heading and default accessible dialog name. */
     title?: string;
     closeLabel?: string;
     showCloseButton?: boolean;
@@ -26,7 +24,6 @@ const SIDE_POS: Record<string, string> = {
     bottom: "bottom:0;left:0;width:100%",
 };
 
-/** Edge-attached native modal dialog with a heading and localizable close control. */
 @Component()
 export class Drawer extends Cossack {
     declare props: DrawerProps;

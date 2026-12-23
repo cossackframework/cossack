@@ -33,8 +33,6 @@ describe('component() function', () => {
         expect(normalized).toContain('<span>Hello Universe !</span>');
     });
 
-    // --- Deep Nesting Test ---
-
     class GrandChild extends CossackElement {
         static properties = { id: { state: true } };
         declare id: string;

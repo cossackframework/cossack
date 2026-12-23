@@ -1,4 +1,3 @@
-/** Pure storage contracts: configuration traits, never proof of remote readiness. */
 export type StorageKind = 'cache' | 'rate-limit';
 export type StorageOperation = 'get' | 'set' | 'has' | 'delete' | 'flush' | 'getMany' | 'setMany' | 'deleteMany' | 'hit';
 export interface StorageCapabilities {
@@ -48,7 +47,6 @@ export class StorageCapabilityError extends Error {
     }
 }
 
-/** Validate and snapshot a custom declaration; no backend values enter output. */
 export function readStorageCapabilities(declaration: unknown, kind: StorageKind): StorageCapabilities {
     if (declaration === undefined) return storageCapabilities(kind, 'custom');
     try {
@@ -68,7 +66,6 @@ export function readStorageCapabilities(declaration: unknown, kind: StorageKind)
     } catch { throw new Error('[Cossack] Invalid storage capability declaration.'); }
 }
 
-/** Snapshot requests too: later mutation cannot weaken an awaited guard. */
 export function storageRequirements(input: unknown): Readonly<StorageRequirements> {
     if (input === undefined) return Object.freeze({});
     try {

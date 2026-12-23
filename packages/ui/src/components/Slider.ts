@@ -3,30 +3,14 @@ import { html, classMap, live } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type SliderProps = RangeAttributes & {
-    /** Controlled value. The browser clamps it to min/max and applies step. */
     value?: number;
-    /** Minimum value. Default 0. */
     min?: number;
-    /** Maximum value. Default 100. */
     max?: number;
-    /** Step increment. Default 1. */
     step?: number;
-    /** Disabled state. */
     disabled?: boolean;
-    /** Accessible label (required for a11y on a standalone slider). */
     label?: string;
 }
 
-/**
- * Cossack UI Slider — native `<input type="range">`.
- *
- * The native range input handles keyboard (Arrow keys), touch, form
- * participation, and accessibility. We theme the track/thumb via the
- * `accent-color` CSS property bound to the primary token (simplest cross-
- * browser approach).
- *
- *   <${Slider} value=${40} min=${0} max=${100} label="Volume" />
- */
 @Component()
 export class Slider extends Cossack {
     declare props: SliderProps;
@@ -55,7 +39,7 @@ export class Slider extends Cossack {
 
         const style = "accent-color: var(--color-primary);";
 
-        // Apply constraints before live value so a formerly clamped value can recover.
+        // Set min and max before the value, or the browser limits the value to the old range.
         return html`
             <input
                 type="range"

@@ -4,17 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Cossack } from '../src/shared/cossack';
 import { State, Task } from '../src/shared/decorators';
 
-/**
- * Client renders run every component's tasks. A task that does not run must
- * not allocate, and a task that does gets its AbortController and context only
- * when it actually starts. Cancellation, abort reasons and errors stay the same.
- */
 let constructed = 0;
 class CountingAbortController extends AbortController {
     constructor() { super(); constructed++; }
 }
 
-/** One client render pass over the component's tasks. */
 const render = (page: Cossack, paths?: string[]) =>
     (page as unknown as { runTasks(paths?: Set<string>, trigger?: string): Promise<boolean> })
         .runTasks(paths && new Set(paths), 'render');
@@ -53,7 +47,6 @@ describe('task allocation across renders', () => {
         expect(constructed).toBe(0);
         expect(contexts).not.toHaveBeenCalled();
         expect(runs).toHaveBeenCalledTimes(2);
-        // A matching segment path still restarts exactly the tracking task.
         await render(page, ['form.filters']);
         expect(runs).toHaveBeenLastCalledWith('filter');
         expect(constructed).toBe(1);
@@ -76,7 +69,6 @@ describe('task allocation across renders', () => {
         expect(contexts).toHaveBeenCalledTimes(2);
         for (const [previous, next] of [signals.first, signals.second]) {
             expect(previous.aborted).toBe(true);
-            // The platform's default reason, created by abort() itself.
             expect(previous.reason).toMatchObject({ name: 'AbortError', message: 'This operation was aborted' });
             expect(next.aborted).toBe(false);
         }

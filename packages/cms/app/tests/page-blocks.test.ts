@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MediaView, RenderedBlock, SiteTheme } from '@cossackframework/cms';
 
-// The site view reads the app's plugins for theme overrides; none here.
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
 vi.stubGlobal('__', (value: string) => value);
 const { themeHelpers, shareUrl, breadcrumbTrail } = await import('../src/cms/site-view');
@@ -95,7 +94,6 @@ describe('page blocks of the second wave', () => {
         expect(html).toBe('<nav class="cms-breadcrumbs" aria-label="Breadcrumb" data-separator="slash"><ol class="cms-breadcrumbs-list"><li class="cms-breadcrumb"><a href="/">Home</a></li><li class="cms-breadcrumb"><a href="/blog">Blog</a></li><li class="cms-breadcrumb"><span aria-current="page">Hello world</span></li></ol></nav>');
         expect(await render(block('core/breadcrumbs', { home: false }))).toContain('<ol class="cms-breadcrumbs-list"><li class="cms-breadcrumb"><a href="/blog">Blog</a></li>');
         expect((await renderToString(helpers.breadcrumbs({ class: 'mb-4', separator: 'arrow' })!)).replace(/\s*\n\s*/g, '')).toContain('<nav class="cms-breadcrumbs mb-4" aria-label="Breadcrumb" data-separator="arrow">');
-        // The home page has a trail of one, so nothing shows.
         expect(breadcrumbTrail([{ label: 'Home', url: null }])).toBeNull();
         expect(breadcrumbTrail(undefined)).toBeNull();
     });

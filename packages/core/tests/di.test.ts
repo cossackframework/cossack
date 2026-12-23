@@ -76,7 +76,6 @@ describe('Dependency Injection', () => {
         doWork() { this.logger.log('working'); }
       }
 
-      // Manually set design:paramtypes (normally emitted by TypeScript emitDecoratorMetadata)
       Reflect.defineMetadata('design:paramtypes', [LoggerService], UserService);
 
       const container = new DIContainer();
@@ -109,7 +108,6 @@ describe('Dependency Injection', () => {
         }
       }
 
-      // Manually set design:paramtypes
       Reflect.defineMetadata('design:paramtypes', [SharedService], ServiceA);
       Reflect.defineMetadata('design:paramtypes', [SharedService], ServiceB);
 
@@ -133,7 +131,6 @@ describe('Dependency Injection', () => {
         constructor(public a: ServiceA) {}
       }
 
-      // Manually set design:paramtypes to create circular reference
       Reflect.defineMetadata('design:paramtypes', [ServiceB], ServiceA);
       Reflect.defineMetadata('design:paramtypes', [ServiceA], ServiceB);
 
@@ -212,7 +209,6 @@ describe('Dependency Injection', () => {
         }
       }
 
-      // Manually set design:paramtypes
       Reflect.defineMetadata('design:paramtypes', [DependencyService], ConsumerService);
 
       const instance = createInstance(ConsumerService);
@@ -252,7 +248,6 @@ describe('Dependency Injection', () => {
         }
       }
 
-      // Manually set design:paramtypes
       Reflect.defineMetadata('design:paramtypes', [SingletonSvc], SvcA);
       Reflect.defineMetadata('design:paramtypes', [SingletonSvc], SvcB);
 

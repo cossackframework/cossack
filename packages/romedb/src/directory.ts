@@ -1,25 +1,13 @@
-/**
- * Databases created and deleted by name, for applications with one database per tenant: a
- * RomeDB Cloud organization, or `romedb serve --directory`, which has the same routes. Web APIs
- * only. `fileDatabases` in `@cossackframework/romedb/node` keeps them as files instead.
- */
-
 export interface DatabaseDirectory {
-    /**
-     * Create an empty database and return its ID. A name already used returns that database, so
-     * an interrupted creation can run again. Names are 1 to 48 of `a-z`, `0-9` and `-`, from a letter.
-     */
+    /** Returns the existing database when the name is in use. Names have 1 to 48 of `a-z`, `0-9` and `-`. */
     create(name: string): Promise<string>;
-    /** Delete the database and all of its data. An unknown ID is already deleted. */
     delete(id: string): Promise<void>;
-    /** The database's URL, for `createRomeDB`. */
     url(id: string): string;
 }
 
 const NAME = /^[a-z][a-z0-9-]{0,47}$/;
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 
-/** A RomeDB Cloud organization URL, or the organization URL `romedb serve --directory` prints, with a key that may manage and query. */
 export function organizationDatabases(options: { url: string; token: string; fetch?: typeof globalThis.fetch }): DatabaseDirectory {
     const base = options.url.replace(/\/+$/, '');
     if (!/^https?:\/\/[^/]+\/v1\/organizations\/[^/]+$/.test(base)) throw new TypeError('Use an organization URL: https://…/v1/organizations/<id>.');

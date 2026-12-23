@@ -1,20 +1,9 @@
-/**
- * Cloudflare-only pieces of isolated plugins (specs/cms-plugin-isolation.md). Import this
- * module from the Worker entry only: it imports `cloudflare:workers`.
- *
- * ```ts
- * import { cloudflarePluginRunner, createPluginBridge, PluginTail } from '@cossackframework/cms/cloudflare';
- * setPluginRunner(cloudflarePluginRunner());
- * export const PluginBridge = createPluginBridge((env, site) => networkFor(env).hostById(site));
- * export { PluginTail };
- * ```
- */
+/** Import this module only from the Worker entry, because it imports `cloudflare:workers`. */
 import { env, exports, WorkerEntrypoint } from 'cloudflare:workers';
 import { CmsError } from './errors';
 import type { CmsHost } from './server/host';
 import { workerLoaderRunner, type BridgeProps, type IsolateLimits, type IsolatedWork, type LoopbackExports, type PluginRunner, type WorkerLoaderLike } from './server/isolation';
 
-/** The runner over the application's Worker Loader binding, or null when it has none. */
 export function cloudflarePluginRunner(options: { binding?: string; compatibilityDate?: string; limits?: Partial<Record<IsolatedWork, IsolateLimits>> } = {}): PluginRunner | null {
     const loader = (env as unknown as Record<string, unknown>)[options.binding ?? 'LOADER'] as WorkerLoaderLike | undefined;
     if (!loader || typeof loader.get !== 'function') return null;
@@ -26,15 +15,11 @@ export function cloudflarePluginRunner(options: { binding?: string; compatibilit
     });
 }
 
-/**
- * The application's `PluginBridge`: what an isolated plugin's Worker calls back. Its props
- * come from the host and the plugin cannot see them; `open` finds the host of the site named there.
- */
+/** Export the result as `PluginBridge`. Isolated plugins call back through it. */
 export function createPluginBridge<Env = unknown>(open: (env: Env, site: string) => CmsHost | null | Promise<CmsHost | null>) {
     return class PluginBridge extends WorkerEntrypoint<Env, BridgeProps> {
         async call(member: string, args: readonly unknown[]): Promise<unknown> {
             const props = this.ctx.props;
-            // A call the host stopped waiting for gets nothing more.
             if (Date.now() > props.deadline) throw new CmsError('CMS_UNAVAILABLE', `This call to plugin ${props.plugin} has ended.`);
             const host = await open(this.env, props.site);
             if (!host) throw new CmsError('CMS_NOT_FOUND', `Site ${props.site} is not available.`);
@@ -49,7 +34,6 @@ interface TailEvent {
     readonly exceptions?: readonly { readonly name: string; readonly message: string }[];
 }
 
-/** Writes an isolated plugin's console output and uncaught errors to the application's log, named. */
 export class PluginTail extends WorkerEntrypoint<unknown, { plugin: string }> {
     tail(events: readonly unknown[]): void {
         const prefix = `[plugin ${this.ctx.props.plugin}]`;

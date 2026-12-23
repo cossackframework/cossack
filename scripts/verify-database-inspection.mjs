@@ -6,7 +6,6 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
-// Run only after the coordinator installs the final release tarballs into this gate.
 const root = path.resolve(process.argv[2] ?? '');
 assert(process.argv[2], 'Usage: node scripts/verify-database-inspection.mjs <installedRoot>');
 const require = createRequire(path.join(root, 'package.json'));

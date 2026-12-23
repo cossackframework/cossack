@@ -159,17 +159,6 @@ function scanDialect(provider?: StudioProvider): ScanDialect {
 const dollarTagPattern = /^\$(?:[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/;
 const identifierCharPattern = /[A-Za-z0-9_$\u0080-￿]/;
 
-/**
- * Walk SQL text and call `visit` for every character of executable code, i.e.
- * every character outside string literals, quoted identifiers and comments.
- *
- * Dialect-specific syntax is recognised only when the dialect is known:
- * PostgreSQL dollar quotes (`$$ … $$`, `$tag$ … $tag$`), nested block
- * comments and `E'…'` escapes; MySQL `#` comments and backslash escapes;
- * SQLite `[bracketed]` identifiers. With an unknown dialect the scanner stays
- * conservative: it does not hide text behind syntax that the target database
- * might not recognise, so ambiguous input is rejected rather than executed.
- */
 function scanSql(
   sql: string,
   provider: StudioProvider | undefined,
@@ -270,14 +259,12 @@ function scanSql(
   };
 }
 
-/** Replace comments, strings and quoted identifiers with spaces. */
 function executableText(sql: string, provider?: StudioProvider): string {
   const code = new Array<string>(sql.length).fill(' ');
   scanSql(sql, provider, (index, char) => { code[index] = char; });
   return code.join('');
 }
 
-/** Upper-cased bare words of executable SQL code, in order. */
 export function sqlKeywords(sql: string, provider?: StudioProvider): string[] {
   return (executableText(sql, provider).match(/[A-Za-z_][A-Za-z0-9_$]*/g) ?? [])
     .map((word) => word.toUpperCase());
@@ -290,12 +277,6 @@ const SCHEMA_RISK_KEYWORDS = new Set([
   'INTO', 'INSERT', 'UPDATE', 'DELETE', 'MERGE', 'CREATE', 'ALTER', 'DROP', 'ANALYZE',
 ]);
 
-/**
- * Whether a console statement may have changed the database schema. Only
- * plain queries and PRAGMA reads are considered safe; everything else,
- * including DDL, writes, `SELECT … INTO`, data-modifying CTEs and PRAGMA
- * writes, invalidates Studio's cached schema.
- */
 export function statementMayChangeSchema(statement: string, provider?: StudioProvider): boolean {
   const keywords = sqlKeywords(statement, provider);
   const first = keywords[0];
@@ -310,7 +291,6 @@ const ROW_LIMIT_UNSAFE_KEYWORDS = new Set([
 ]);
 const ROW_LIMIT_CLAUSE_KEYWORDS = new Set(['LIMIT', 'OFFSET', 'FETCH']);
 
-/** Upper-cased bare words of executable SQL outside parentheses. */
 function topLevelKeywords(sql: string, provider?: StudioProvider): string[] {
   const words: string[] = [];
   let depth = 0;
@@ -322,16 +302,7 @@ function topLevelKeywords(sql: string, provider?: StudioProvider): string[] {
   return words;
 }
 
-/**
- * Bound a SELECT/WITH statement so the database returns at most `limit` rows,
- * instead of materialising the full result in Studio before truncating it.
- * A statement without its own top-level LIMIT, OFFSET or FETCH gets a
- * `LIMIT` appended, which keeps its result columns exactly as written (a
- * derived table renames duplicate columns in SQLite and is rejected by
- * MySQL). Other statements are wrapped as a derived table. Returns
- * `undefined` for statements that cannot be bounded (non-queries,
- * `SELECT … INTO`, data-modifying CTEs, locking reads).
- */
+/** Appends LIMIT where possible: a derived table renames duplicate columns or fails in MySQL. */
 export function limitStatementRows(
   statement: string,
   provider: StudioProvider | undefined,
@@ -347,7 +318,7 @@ export function limitStatementRows(
   const body = (lastCode >= 0 && statement[lastCode] === ';'
     ? statement.slice(0, lastCode) + statement.slice(lastCode + 1)
     : statement).trim();
-  // Newlines keep a trailing line comment from swallowing the added clause.
+  // The line break ends a `--` comment, or the comment hides the added LIMIT.
   if (!topLevelKeywords(body, provider).some((keyword) => ROW_LIMIT_CLAUSE_KEYWORDS.has(keyword))) {
     return `${body}\nLIMIT ${limit}`;
   }
@@ -415,11 +386,6 @@ export function coerceCellValue(
   return value;
 }
 
-/**
- * Return the single executable SQL statement. Semicolons in quoted strings,
- * quoted identifiers, comments and (for PostgreSQL) dollar-quoted bodies are
- * ignored. Pass the provider so dialect-specific syntax is recognised.
- */
 export function parseSingleStatement(input: string, provider?: StudioProvider): string {
   let statementEnd = -1;
   let hasCode = false;

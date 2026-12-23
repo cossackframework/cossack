@@ -1,6 +1,3 @@
-// What the CMS does around sign-in, for the shared sign-in code (auth.ts): plugins have a say
-// in a registration (`cms.user.before-register`), and the site hears of registrations and
-// sign-ins (`cms.user.registered`, `cms.user.signed-in`, through the outbox).
 import { ClientVisibleError, getRequestContext } from '@cossackframework/core';
 import { isCmsError } from '@cossackframework/cms';
 import { currentCms } from './cms/index';

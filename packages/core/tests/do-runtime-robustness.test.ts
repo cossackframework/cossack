@@ -7,12 +7,6 @@ const request = snapshotSocketRequest(new Request('https://example.test/ws?filte
     headers: { 'cf-connecting-ip': '192.0.2.1' },
 }), { tenant: 'example' });
 
-/**
- * Verifies that malformed WebSocket frames do not throw out of the runtime
- * message handler (which would close the shared Durable Object connection for
- * all clients), and that non-conforming payloads are silently dropped.
- */
-
 function makeRuntime() {
     const component: any = {
         _id: 'root',
@@ -20,7 +14,6 @@ function makeRuntime() {
         executeAction: vi.fn(),
     };
     const state: any = {
-        // DurableObjectState stub — not exercised by onClientMessage.
     };
     const runtime = new DurableObjectRuntime(component, state, false);
     return { runtime, component };
@@ -38,7 +31,7 @@ describe('DurableObjectRuntime.onClientMessage robustness', () => {
     it('drops payloads that are not action messages', async () => {
         const { runtime, component } = makeRuntime();
         await runtime.onClientMessage({} as any, JSON.stringify({ type: 'state-update', state: {} }));
-        await runtime.onClientMessage({} as any, JSON.stringify({ type: 'action' })); // missing action/payload
+        await runtime.onClientMessage({} as any, JSON.stringify({ type: 'action' }));
         await runtime.onClientMessage({} as any, JSON.stringify({ type: 'action', action: 'x', payload: 'not-array' }));
         expect(component.executeAction).not.toHaveBeenCalled();
     });

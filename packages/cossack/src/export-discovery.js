@@ -33,7 +33,6 @@ export function targetKind(target) {
     if (decoded.split(/[\\/]/).some(segment => ['', '.', '..', 'node_modules'].includes(segment.toLowerCase()))) return 'invalid';
     if (/%2f|%5c/i.test(target) || target.includes('\\')) return 'invalid';
   } catch { return 'invalid'; }
-  // URL-encoded literal stars and URL suffixes need URL-aware matching, not filesystem globbing.
   if (/[?#%]/.test(target)) return 'unsupported-url-target';
   return 'valid';
 }
@@ -65,7 +64,6 @@ function substitute(value, captured) {
   return value;
 }
 
-/** Enumerate concrete subpaths while honoring exact overrides and pattern specificity. */
 export async function discoverExports(folder, name, map) {
   const entries = await Promise.all(Object.entries(map).map(async ([subpath, value]) => ({
     import: subpath === '.' ? name : name + subpath.slice(1), ...await describeExport(folder, subpath, value),
@@ -90,7 +88,6 @@ export async function discoverExports(folder, name, map) {
         else if (child.isFile()) files.push('./' + next.replace(/^\.\//,''));
       }
     }
-    // Do not traverse a symlink in the static prefix either.
     let current = '';
     for (const segment of prefix.split('/').filter(segment => segment && segment !== '.')) {
       current = path.join(current, segment);
@@ -118,11 +115,10 @@ export async function discoverExports(folder, name, map) {
     }
   }
   for (const subpath of [...candidates].sort()) {
-    if (Object.hasOwn(map,subpath)) continue; // The exact row already describes the effective mapping, including null.
+    if (Object.hasOwn(map,subpath)) continue;
     const key = patterns.find(key => replacement(key,subpath) !== null);
     if (!key) continue;
     const described = await describeExport(folder,subpath,substitute(map[key],replacement(key,subpath)));
-    // Do not advertise paths that a more-specific private exclusion blocks.
     if (described.targets.length && described.targets.every(target => target.status === 'blocked')) continue;
     entries.push({ import: name + subpath.slice(1), pattern: key, ...described });
   }

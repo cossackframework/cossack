@@ -13,16 +13,11 @@ const settle = async (turns = 20) => {
     for (let i = 0; i < turns; i++) await Promise.resolve();
 };
 
-/**
- * Counts how often each metadata key is read from `target` itself. Install it
- * after the class is defined: decorators read their own key while declaring.
- */
 function watchOwnMetadataReads() {
     const read = vi.spyOn(Reflect, 'getOwnMetadata');
     return (key: string, target: Function) => read.mock.calls.filter(([k, t]) => k === key && t === target).length;
 }
 
-/** Field names declared below Cossack itself. */
 const ownKeys = (constructor: Function) => {
     const inherited = new Set(collectReactiveMetadata(Cossack).keys);
     return collectReactiveMetadata(constructor).keys.filter(key => !inherited.has(key));
@@ -65,10 +60,8 @@ describe('per-class reactive and task metadata', () => {
         for (const key of ['cossack:tasks', 'cossack:server-tasks', 'cossack:client-tasks']) {
             expect(reads(key, Widget), key).toBe(1);
         }
-        // Tasks still run on every render; the browser never runs @ServerTask.
         expect(runs).not.toContain('server');
         expect(runs.filter(run => run === 'client').length).toBeGreaterThanOrEqual(3 * 6);
-        // Shared class metadata, separate instance state.
         pages[0]!.count = 42;
         expect(pages.map(page => page.count)).toEqual([42, 5, 5]);
         for (const page of pages) await page.destroyAsync();
@@ -123,7 +116,6 @@ describe('per-class reactive and task metadata', () => {
         expect(taskKeys(Child, false)).toEqual(['parentTask', 'replaced']);
         expect(taskKeys(Parent, false)).toEqual(['parentTask']);
 
-        // Collecting a subclass first must not seed its parent's entry.
         class Base extends Cossack { @State() base = 0; @Task() baseTask() {} }
         class Leaf extends Base { @Store() extra = {}; @ClientTask() leaf() {} }
         expect(ownKeys(Leaf)).toEqual(['base', 'extra']);

@@ -88,8 +88,6 @@ window.fresh=(next={},other={})=>{window.unmount();props=next;second=other;windo
     await page.evaluate(()=>window.updateSecond({shortcut:true,shortcutInEditable:true}));
     await page.locator('#editor').focus();await page.keyboard.press('Control+k');await browserExpect(second).toBeVisible();await browserExpect(dialog).not.toBeVisible();
     await page.keyboard.press('Escape');await browserExpect(second).not.toBeVisible();
-    // Uncontrolled state also changes in the queued native close callback.
-    // Drawing new props before it runs can reopen the still-open owner.
     await page.waitForFunction(()=>window.instances.find(instance=>instance.props.id==='second').isOpen===false);
     await page.evaluate(()=>window.updateSecond({shortcut:false}));
     await outside.focus();await page.keyboard.press('Control+Shift+k');await browserExpect(dialog).not.toBeVisible();
@@ -111,7 +109,6 @@ window.fresh=(next={},other={})=>{window.unmount();props=next;second=other;windo
     await page.evaluate(()=>window.update({open:false}));await page.keyboard.press('Control+k');await browserExpect(dialog).not.toBeVisible();expect(await page.evaluate(()=>window.events.at(-1))).toBe(true);
     await page.evaluate(()=>{window.accept=true;});await page.keyboard.press('Control+k');await browserExpect(dialog).toBeVisible();await page.mouse.click(2,2);await browserExpect(dialog).not.toBeVisible();
     await page.evaluate(()=>window.update({open:true}));await browserExpect(dialog).toBeVisible();const beforeRejectedClose=await page.evaluate(()=>{window.accept=false;return window.events.length;});await page.keyboard.press('Escape');await page.waitForFunction(count=>window.events.length>count,beforeRejectedClose);expect(await page.evaluate(()=>window.events.at(-1))).toBe(false);await browserExpect(dialog).toBeVisible();await page.evaluate(()=>{window.accept=true;});await page.keyboard.press('Escape');
-    // The native dialog can hide before its close callback accepts controlled state.
     await page.waitForFunction(()=>window.instances.find(instance=>instance.props.id==='command').props.open===false);
     await browserExpect(dialog).not.toBeVisible();
     await page.evaluate(()=>window.updateSecond({shortcut:true}));await outside.focus();await browserExpect(outside).toBeFocused();await page.keyboard.press('Control+k');await browserExpect(dialog).toBeVisible();await browserExpect(second).not.toBeVisible();await page.keyboard.press('Control+k');await browserExpect(dialog).not.toBeVisible();await browserExpect(second).not.toBeVisible();

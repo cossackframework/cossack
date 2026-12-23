@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { numberPlaceholders, rqlDatabase, rqlStatement, type RomeDB, type Statement } from '../src/index';
 
-/** A binding stand-in that records each statement and answers with one empty result. */
 function recording(fail?: (rql: string) => boolean) {
     const sent: string[] = [];
     const answer = async (statements: Statement[]) => {

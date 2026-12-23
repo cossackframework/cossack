@@ -9,7 +9,6 @@ const { rateLimit } = vi.hoisted(() => ({ rateLimit: vi.fn(async () => null) }))
 vi.mock('@cossackframework/core', async importOriginal => ({
     ...await importOriginal<typeof import('@cossackframework/core')>(), enforceMethodRateLimit: rateLimit,
 }));
-// Production logs: development adds the cause on a line of its own.
 beforeEach(() => { vi.stubEnv('DEV', false); });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); rateLimit.mockReset(); rateLimit.mockResolvedValue(null); });
 

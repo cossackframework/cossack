@@ -6,7 +6,6 @@ import { connectWebSocket, disconnectWebSocket, routeSocketFrame } from '../src/
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-/** A component with one realtime server method bound to `socket`. */
 function realtimeHost(socket: { readyState: number; send: (data: string) => void }) {
     const host: any = { loading: {}, requestUpdate: vi.fn(), constructor: class Page {}, __cossack_proxies: new Map(),
         getInitialStateFromWindow: () => ({ componentRouteId: 'page', transport: 'http' }),
@@ -48,7 +47,6 @@ describe('incoming WebSocket frame size', () => {
             }
             const frames = parse.mock.results.map(result => result.value);
             expect(frames).toHaveLength(3);
-            // The consumer has not pulled yet: every frame was queued, sized from its text.
             expect(frameStringifies(stringify, frames)).toBe(0);
             stringify.mockRestore();
             expect(await iterator.next()).toEqual({ done: false, value: 0 });
@@ -79,7 +77,6 @@ describe('incoming WebSocket frame size', () => {
         const host = realtimeHost(socket);
         const { call, requestId } = startCall(host, socket);
         const frame = { v: 1, type: 'done', requestId, value: 'é'.repeat(600_000), state: {} };
-        // 600 000 characters but 1.2 MB of UTF-8: the byte size decides.
         expect(routeSocketFrame(socket, frame, JSON.stringify(frame))).toBe(true);
         await expect(call).rejects.toMatchObject({ code: 'COSSACK_RPC_STREAM_TOO_LARGE', requestId });
     });
@@ -93,7 +90,6 @@ describe('incoming WebSocket frame size', () => {
             const frame = { v: 1, type: 'yield', requestId, value: chunk, state: { count: index } };
             routeSocketFrame(socket, frame, JSON.stringify(frame));
         }
-        // Four ~900 kB frames fit the 4 MiB buffer; the fifth exceeds it.
         void call.catch(() => {});
         await expect(iterator.next()).rejects.toMatchObject({ code: 'COSSACK_RPC_BUFFER_EXCEEDED', requestId });
     });

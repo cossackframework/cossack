@@ -17,7 +17,6 @@ async function linkDependencies(root, installedRoot) {
  const sourceModules = path.join(installedRoot ?? repository, 'node_modules');
  await fs.mkdir(modules);
  for (const name of await fs.readdir(sourceModules)) {
-  // The application's vite.config.ts imports the preset from the CLI package.
   if (name.startsWith('.') || name === '@cossackframework' || name === 'cossack') continue;
   await fs.symlink(path.join(sourceModules, name), path.join(modules, name), 'junction');
  }
@@ -63,7 +62,6 @@ it('proves native local workflow retry, pause/restart/resume, validated events, 
   await execute(process.execPath, [tool(root, 'typescript', 'bin/tsc'), '--ignoreConfig', '--noEmit', '--skipLibCheck', '--strict', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ESNext', 'worker-configuration.d.ts', 'src/workflows/public-types-proof.ts'], {cwd:root, env, timeout:30000, maxBuffer:4*1024*1024});
   await execute('pnpm', ['tsc', '--noEmit'], {cwd:root, env, timeout:30000, maxBuffer:4*1024*1024});
   await execute(process.execPath, [tool(root, 'vite', 'bin/vite.js'), 'build'], {cwd:root, env, timeout:120000, maxBuffer:4*1024*1024});
-  // Use this consumer's actual provider API, including in installed acceptance.
   const providerRequire = createRequire(path.join(root, 'package.json'));
   const { unstable_dev } = providerRequire('wrangler');
   const configPath = path.join(root, 'dist/ssr/wrangler.json');

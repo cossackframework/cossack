@@ -20,7 +20,6 @@ describe('Cossack component output finalization', () => {
     layout.children = page._getWrappedTemplate();
     const { result: output, styles } = collectComponentStyles(() => renderToString(layout._getWrappedTemplate()!));
 
-    // Styles are collected for the page <head>, not inlined into the markup.
     expect(output).not.toContain('<style');
     const styleIds = styles.map((style) => style.scopeId);
     expect(styleIds).toHaveLength(2);

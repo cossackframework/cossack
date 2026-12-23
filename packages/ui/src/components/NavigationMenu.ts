@@ -28,9 +28,7 @@ export type NavigationMenuProps = Omit<GlobalAttributes<HTMLElement>, 'id' | 'ro
     sections?: readonly NavigationMenuSection[];
     disabled?: boolean;
     trigger?: 'hover' | 'click';
-    /** Milliseconds from pointer hover to opening a section. Default 100. */
     openDelay?: number;
-    /** Milliseconds from pointer leave to closing a section. Default 150. */
     closeDelay?: number;
 };
 type NavigationEntry = {
@@ -48,7 +46,6 @@ function navigationEvent<E extends Event>(supplied: NavigationListener<E>, own: 
     return supplied instanceof PreventDefaultResult ? preventDefault(listener, { novalidate: supplied.novalidate }) : listener;
 }
 
-/** Named navigation with disclosure buttons and native links. Hover never takes keyboard focus. */
 @Component()
 export class NavigationMenu extends Cossack {
     declare props: NavigationMenuProps;
@@ -109,7 +106,7 @@ export class NavigationMenu extends Cossack {
         try {
             if (!this.expanded(entry)) entry.panel.showPopover({ source: entry.button });
             entry.button.setAttribute('aria-expanded', String(this.expanded(entry)));
-            // Authored autofocus must not turn opening into a focus move or blur dismissal.
+            // An `autofocus` in the panel moves the focus and closes the menu.
             if (previous instanceof HTMLElement && entry.panel.contains(document.activeElement) && !entry.panel.contains(previous)) {
                 if (previous === document.body) (document.activeElement as HTMLElement).blur();
                 else previous.focus({ preventScroll: true });
@@ -237,7 +234,6 @@ export class NavigationMenu extends Cossack {
             '@keydown': navigationEvent<ControlEvent<HTMLElement,KeyboardEvent>>(suppliedKey, event => this.keydown(event)),
             '@focusin': navigationEvent<ControlEvent<HTMLElement,FocusEvent>>(suppliedFocus, event => { if (this.changingFocus) return; const owned = this.owner(event.target as Node); if (owned) { this.cancelOpening(); this.cancelClosing(owned[0]); for (const value of this.entries.keys()) if (value !== owned[0]) this.close(value, false); } }),
             '@focusout': navigationEvent<ControlEvent<HTMLElement,FocusEvent>>(suppliedBlur, event => {
-                // Native Tab can checkpoint microtasks before focusin. Do not hide its destination.
                 if (this.changingFocus || (event.relatedTarget instanceof Node && this.root?.contains(event.relatedTarget))) return;
                 const generation = this.generation;
                 queueMicrotask(() => { if (generation === this.generation && this.root && !this.root.contains(this.root.ownerDocument.activeElement)) this.closeAll(); });

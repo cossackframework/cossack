@@ -8,7 +8,6 @@ import { notice, pageHeader } from '#app/cms/ui';
 
 interface Row { name: string; label: string; hierarchical: boolean; builtin: boolean; path: string | null; collections: string[]; terms: number }
 
-/** Taxonomies: vocabularies such as categories and tags that collections use to group entries. */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageCollections)] })
 export default class TaxonomiesPage extends Cossack {
     @State() rows: Row[] = [];

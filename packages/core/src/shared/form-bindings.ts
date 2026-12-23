@@ -56,7 +56,7 @@ const nativeName = (path: string) => {
   return first + rest.map(part => `[${part}]`).join('');
 };
 
-/** Accessible native bindings. Create once per UI owner and dispose with that owner. */
+/** Binds a form to its controller. Dispose it with the component. */
 export class FormBindings<S extends InputSchema<object, object>> {
   private readonly controls = new Map<string, { element?: FormControl; kind: NonNullable<FormFieldBindingOptions['kind']>; name: string }>();
   private readonly refs = new Map<string, { value?: FormControl }>();
@@ -132,7 +132,7 @@ export class FormBindings<S extends InputSchema<object, object>> {
       if (!control) continue;
       const value = this.controller.getFieldValue(path as FormFieldPath<RawInputOf<S>>);
       if ((entry.kind === 'file' && value === undefined || entry.kind === 'files' && Array.isArray(value) && value.length === 0) && (control as HTMLInputElement).value) {
-        // Browsers allow clearing a file input, never assigning a selected file.
+        // A browser lets code clear a file input, but not select a file.
         (control as HTMLInputElement).value = '';
       } else if (entry.kind === 'select-multiple') {
         const selected = new Set(Array.isArray(value) ? value : []);

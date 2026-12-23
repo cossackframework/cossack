@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { html, hydrate, nothing, render, renderToString, unsafeHTML } from './cossack-html';
 import { ifDefined } from './directives';
 
-/** The mutation records a render of the container queues. */
 async function mutations(container: Element, run: () => void): Promise<MutationRecord[]> {
     const records: MutationRecord[] = [];
     const observer = new MutationObserver(list => records.push(...list));
@@ -14,8 +13,6 @@ async function mutations(container: Element, run: () => void): Promise<MutationR
     return records;
 }
 
-// A parent re-renders every child on each change: values that did not change
-// must not reach the DOM, where each write queues a mutation and restyles.
 describe('re-rendering unchanged values', () => {
     it('keeps the nodes of the same unsafeHTML string, such as an icon re-rendered with its parent', async () => {
         const container = document.createElement('div');
@@ -72,12 +69,10 @@ describe('re-rendering unchanged values', () => {
         const template = (open: boolean, style: string) => html`<details ?open=${open} style=${style}><summary>More</summary></details>`;
         render(template(false, 'color: red'), container);
         const details = container.querySelector('details')!;
-        // The user opens the box, and a drag sets an inline style; the page re-renders the same values.
         details.open = true;
         details.style.transform = 'translateX(4px)';
         expect(await mutations(container, () => render(template(false, 'color: red'), container))).toEqual([]);
         expect([details.open, details.style.transform]).toEqual([true, 'translateX(4px)']);
-        // A changed binding is the template's again.
         render(template(true, 'color: blue'), container);
         render(template(false, 'color: blue'), container);
         expect([details.open, details.getAttribute('style')]).toEqual([false, 'color: blue']);
@@ -102,7 +97,6 @@ describe('re-rendering unchanged values', () => {
         expect([div.className, div.title, div.getAttribute('aria-hidden'), div.hasAttribute('inert')]).toEqual(['own extra', 'spread', 'true', true]);
         render(template({ class: 'other', 'aria-hidden': 'false', '?inert': false }), container);
         expect([div.className, div.title, div.getAttribute('aria-hidden'), div.hasAttribute('inert')]).toEqual(['own other', 'static', 'false', false]);
-        // The template's value came back: a spread setting the same text again must write it.
         render(template({ class: 'other', title: 'static' }), container);
         expect(div.title).toBe('static');
         render(template({ class: 'other', title: 'spread' }), container);

@@ -17,7 +17,6 @@ import { capabilities, meta } from "./helpers.js";
 
 export { RecordLink, isRecordLink, type RecordKey } from "../record-link.js";
 
-/** One RomeDB statement: RomeQL text and its named parameters. */
 export interface RomeDBStatement {
   rql: string;
   params?: { [name: string]: unknown };
@@ -35,41 +34,26 @@ export interface RomeDBCallOptions {
   retryConflicts?: number;
 }
 
-/**
- * The part of `RomeDB` (`@cossackframework/romedb`) this adapter calls. Each call is one
- * request: `read` runs on one snapshot, `write` is one atomic batch.
- */
 export interface RomeDBBinding {
   read(statements: RomeDBStatement[], options?: RomeDBCallOptions): Promise<{ readonly results: readonly RomeDBStatementResult[] }>;
   write(statements: RomeDBStatement[], options?: RomeDBCallOptions): Promise<{ readonly results: readonly RomeDBStatementResult[] }>;
 }
 
-/** RomeDB's value classes (`RecordId` and `Float64` of `@cossackframework/romedb`). */
 export interface RomeDBValues {
   readonly RecordId: new (table: string, key: never) => { readonly table: string; readonly key: unknown };
   readonly Float64: new (value: number) => { readonly value: number };
 }
 
 export interface RomeDBAdapterOptions {
-  /**
-   * RomeDB's own value classes. With them a `RecordLink` is sent as a record and a record
-   * read back becomes a `RecordLink`; document entities need them.
-   */
   readonly values?: RomeDBValues;
-  /** Label of the adapter's writes in the pending-write store. Default `orm`. */
   readonly kind?: string;
-  /**
-   * How often a write that lost to a concurrent write of the same rows runs again. Each ORM
-   * statement and batch is complete in itself, so running it again on newer data is correct. Default 5.
-   */
+  /** How often a write runs again after it lost to another write. Default 5. */
   readonly retryConflicts?: number;
   readonly tooling?: Adapter["tooling"];
 }
 
-/** Statements one RomeDB request carries. */
 const MAX_STATEMENTS = 32;
 
-/** Rewrite positional `?` placeholders to `$p1..$pn`, leaving quoted text and identifiers alone. */
 export function numberPlaceholders(text: string): string {
   let out = "";
   let index = 0;
@@ -90,7 +74,6 @@ export function numberPlaceholders(text: string): string {
   return out;
 }
 
-/** A statement that changes nothing runs as a read: it needs no pending-write record. */
 function reads(text: string): boolean {
   if (!/^\s*(?:SELECT|WITH|INFO)\b/i.test(text)) return false;
   return !/\b(?:RETURNING|INSERT|UPDATE|DELETE|UPSERT|RELATE)\b/i.test(text.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"/g, ""));
@@ -108,12 +91,11 @@ class RomeDBDriver implements Driver {
 
   constructor(readonly binding: RomeDBBinding, private readonly options: RomeDBAdapterOptions) {
     this.capabilities = capabilities({
-      // One request is one atomic batch; there is no transaction to hold open across requests.
       transactions: false,
       savepoints: false,
       reserveConnection: false,
       cancellation: true,
-      // A request is at most 64 KiB on a local engine, which a long IN list reaches first.
+      // A RomeDB request is at most 64 KiB, and a long IN list reaches that first.
       parameterLimit: 500,
       batchLimit: MAX_STATEMENTS,
       documents: options.values !== undefined,
@@ -144,21 +126,14 @@ class RomeDBDriver implements Driver {
     return introspectRomeDB(async (rql) => this.objects((await this.binding.read([{ rql }])).results[0]!));
   }
 
-  /** The RomeDB instance is the caller's, and may serve other code: closing the ORM leaves it open. */
   async close(): Promise<void> {}
 
-  /**
-   * `PRAGMA table_info`, which the service refuses, answered from `INFO FOR TABLE`: the
-   * columns of a relational table, and no rows for a table that does not exist. The ORM's
-   * tools use it to look for a table without creating it.
-   */
   private async tableInfo(table: string, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
     const tables = this.objects((await this.call([{ rql: "INFO FOR DB" }], true, signal)).results[0]!)[0]?.["info"] as
       { tables?: readonly { name: string }[] } | undefined;
     if (!tables?.tables?.some((entry) => entry.name === table)) return [];
     const info = this.objects((await this.call([{ rql: `INFO FOR TABLE "${table.replaceAll('"', '""')}"` }], true, signal)).results[0]!)[0]?.["info"] as
       { columns?: Record<string, unknown>[] } | undefined;
-    // A document table has no declared columns; it still exists, so it reports its id.
     return info?.columns ?? [{ cid: 0, name: "id", type: "", notnull: 1, dflt_value: null, pk: 1 }];
   }
 
@@ -186,7 +161,6 @@ class RomeDBDriver implements Driver {
     };
   }
 
-  /** RomeDB rows are positional; a repeated column name keeps its last value, as SQLite drivers do. */
   private objects(result: RomeDBStatementResult): Record<string, unknown>[] {
     return result.rows.map((row) => {
       const object: Record<string, unknown> = {};
@@ -195,7 +169,6 @@ class RomeDBDriver implements Driver {
     });
   }
 
-  /** A parameter as RomeDB takes it: links become records, inside nested documents too. */
   private send(value: unknown): unknown {
     if (isRecordLink(value)) {
       if (!this.options.values) {
@@ -212,7 +185,6 @@ class RomeDBDriver implements Driver {
     return value;
   }
 
-  /** A result value as the ORM reads it: records become links, and numbers are JavaScript numbers where they fit. */
   private receive(value: unknown): unknown {
     if (typeof value === "bigint") {
       return value >= BigInt(Number.MIN_SAFE_INTEGER) && value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : value;
@@ -245,14 +217,12 @@ function unquote(identifier: string): string {
   return quoted ? quoted[2]!.replaceAll(quoted[1]! + quoted[1]!, quoted[1]!) : trimmed;
 }
 
-/** The columns of `CREATE INDEX ... ON t (a, "b")`; the engine reports an index's name but not its columns. */
 function indexColumns(sql: string): string[] {
   const list = /\bON\s+(?:"(?:[^"]|"")+"|`[^`]+`|[\w$]+)\s*\(([\s\S]*)\)\s*(?:WHERE\b[\s\S]*)?$/i.exec(sql)?.[1];
   if (!list) return [];
   return list.split(",").map((part) => unquote(part.trim().replace(/\s+(?:ASC|DESC)$/i, "")));
 }
 
-/** The parts of a CREATE TABLE body, split at the commas outside parentheses and quotes. */
 function definitions(sql: string): string[] {
   const start = sql.indexOf("(");
   const end = sql.lastIndexOf(")");
@@ -273,10 +243,6 @@ function definitions(sql: string): string[] {
   return parts;
 }
 
-/**
- * Column lists of the UNIQUE constraints in a CREATE TABLE text. The engine lists each
- * constraint's automatic index by name only, and that index has no DDL text of its own.
- */
 function uniqueConstraints(sql: string): string[][] {
   const found: string[][] = [];
   for (const part of definitions(sql)) {
@@ -289,7 +255,6 @@ function uniqueConstraints(sql: string): string[][] {
   return found;
 }
 
-/** Foreign keys of a CREATE TABLE text, in the table-constraint and the column-constraint form. */
 function foreignKeys(sql: string): SQLiteTableCatalog["foreignKeys"][number][] {
   const name = String.raw`("(?:[^"]|"")+"|\`[^\`]+\`|[\w$]+)`;
   const action = String.raw`(?:\s+ON\s+DELETE\s+(CASCADE|SET\s+NULL|RESTRICT|NO\s+ACTION))?`;
@@ -311,10 +276,7 @@ function foreignKeys(sql: string): SQLiteTableCatalog["foreignKeys"][number][] {
   return found;
 }
 
-/**
- * The database's schema from RomeDB's catalog. The service refuses PRAGMA, so tables and
- * columns come from `INFO FOR`, and index columns and foreign keys from the stored DDL text.
- */
+/** RomeDB refuses PRAGMA, so the schema comes from `INFO FOR` and the stored DDL text. */
 export async function introspectRomeDB(read: ReadObjects): Promise<OrmSchema> {
   const database = (await read("INFO FOR DB"))[0]?.["info"] as { tables?: readonly { name: string; model: string }[] } | undefined;
   const master = await read("SELECT type, name, tbl_name, sql FROM sqlite_master") as { type: string; name: string; tbl_name: string; sql: string | null }[];
@@ -346,7 +308,6 @@ export async function introspectRomeDB(read: ReadObjects): Promise<OrmSchema> {
       sql,
       columns: info?.columns ?? [],
       indexes: [
-        // Indexes made with CREATE INDEX: their columns are in their own DDL text.
         ...(info?.indexes ?? []).filter((index) => index.origin === "c" || index.origin === undefined).map((index) => ({
           name: index.name,
           columns: indexColumns(master.find((row) => row.type === "index" && row.name === index.name)?.sql ?? ""),
@@ -363,11 +324,6 @@ export async function introspectRomeDB(read: ReadObjects): Promise<OrmSchema> {
   return { version: 1, dialect: "sqlite", entities };
 }
 
-/**
- * RomeDB as an ORM database. Relational entities are SQLite-dialect tables; with `values`,
- * `@Entity({ model: "document" })` entities are document tables. Applications use `romedb()`
- * from `@cossackframework/romedb/database`, which passes RomeDB's value classes.
- */
 export async function romedb(binding: RomeDBBinding, options: RomeDBAdapterOptions = {}): Promise<Adapter> {
   return {
     driver: new RomeDBDriver(binding, options),
@@ -375,11 +331,7 @@ export async function romedb(binding: RomeDBBinding, options: RomeDBAdapterOptio
   };
 }
 
-/**
- * The RomeDB instance behind an ORM, for RomeQL the ORM does not write: documents, record
- * links, graph traversal, vectors and search. The calls share the ORM's connection,
- * pending-write store and limits. Without an argument it is the ORM of the current scope.
- */
+/** The RomeDB client behind an ORM, for queries the ORM cannot write. Defaults to the current ORM. */
 export function romedbClient<Binding extends RomeDBBinding = RomeDBBinding>(orm: ORM | undefined = currentORM()): Binding {
   if (!orm) throw new ConfigurationError("romedbClient() needs an ORM: pass one, or call it inside orm.run().");
   const driver = orm.driver;

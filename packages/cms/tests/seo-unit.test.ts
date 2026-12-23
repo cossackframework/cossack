@@ -14,7 +14,6 @@ describe('SEO templates and robots', () => {
         expect(renderSeoTemplate('%title% %sep% %site%', { ...variables, site: '' })).toBe('Hello');
         expect(renderSeoTemplate('%excerpt%', variables)).toBe('');
         expect(renderSeoTemplate('%site% %sep% %tagline%', variables)).toBe('Example – Just a site');
-        // Page numbers are appended from the second page on, unless the template places them.
         expect(renderSeoTemplate('%title% %sep% %site%', { ...variables, page: 3 })).toBe('Hello – Example – Page 3');
         expect(renderSeoTemplate('%title% (%page%) %sep% %site%', { ...variables, page: 2 })).toBe('Hello (2) – Example');
         expect(renderSeoTemplate('%title% (%page%) %sep% %site%', { ...variables, page: 1 })).toBe('Hello () – Example');
@@ -42,7 +41,6 @@ describe('SEO templates and robots', () => {
         expect(collectionSeoProblems({ robots: { noindex: 'yes' } })).toEqual([expect.stringContaining('Robots')]);
         expect(collectionSeoProblems({ seoTemplates: { title: 'x'.repeat(301) } })).toEqual([expect.stringContaining('SEO templates')]);
         expect(collectionProblems({ ...posts, schema: { type: 'nope' as never } })).toEqual([expect.stringContaining('structured data type')]);
-        // Built-in collections take the administrator's schema and robots.
         expect(extendCollection(posts, { schema: { type: 'NewsArticle' }, robots: { archiveNoindex: true } })).toMatchObject({ schema: { type: 'NewsArticle' }, robots: { archiveNoindex: true } });
         expect(posts.schema).toEqual({ type: 'BlogPosting' });
         expect(taxonomyProblems({ name: 'tags', label: 'Tags', singular: 'Tag', hierarchical: false, noindex: 'x' as never })).toEqual(['Noindex is on or off.']);
@@ -81,10 +79,8 @@ describe('structured data graph', () => {
         });
         expect(byType('Person')).toMatchObject({ '@id': 'https://example.com/author/ada#person', name: 'Ada', url: 'https://example.com/author/ada', jobTitle: 'Editor', sameAs: ['https://ada.example', 'https://x.com/ada'] });
         expect(nodes.filter(node => node['@type'] === 'ImageObject')).toHaveLength(2);
-        // No author page: the author node hangs off the entry.
         const anonymous = schemaGraph({ ...site, representation: 'person', logo: null }, { kind: 'entry', url: 'https://example.com/p', title: 'P', description: '', locale: 'en', type: 'Article', authors: [{ name: 'Bob', url: null }] });
         expect(anonymous['@graph'].find(node => node['@type'] === 'Article')).toMatchObject({ author: { '@id': 'https://example.com/p#author' }, publisher: { '@id': 'https://example.com/#person' } });
-        // Co-authors: a list of Persons, the main author first.
         const shared = schemaGraph(site, { kind: 'entry', url: 'https://example.com/p', title: 'P', description: '', locale: 'en', type: 'Article', authors: [{ name: 'Ada', url: 'https://example.com/author/ada' }, { name: 'Bob', url: null }] });
         expect(shared['@graph'].find(node => node['@type'] === 'Article')?.author).toEqual([{ '@id': 'https://example.com/author/ada#person' }, { '@id': 'https://example.com/p#author-2' }]);
         expect(shared['@graph'].filter(node => node['@type'] === 'Person').map(node => node.name)).toEqual(['Ada', 'Bob']);
@@ -119,7 +115,6 @@ describe('structured data graph', () => {
             .toEqual({ prepTime: 'PT15M', recipeInstructions: [{ '@type': 'HowToStep', text: 'Mix' }, { '@type': 'HowToStep', text: 'Bake' }], recipeIngredient: ['a', 'b'] });
         expect(schemaProperties({ type: 'LocalBusiness', map: { latitude: 'lat', longitude: 'lng' } }, record, fields, resolve)).toEqual({ geo: { '@type': 'GeoCoordinates', latitude: 1.5, longitude: 2.5 } });
         expect(schemaProperties({ type: 'VideoObject', map: { thumbnailUrl: 'photo', duration: 'prep' } }, record, fields, resolve)).toEqual({ thumbnailUrl: 'https://example.com/media/f1/a.jpg', duration: 'PT15S' });
-        // Properties the type does not have are ignored.
         expect(schemaProperties({ type: 'Article', map: { price: 'price' } }, record, fields, resolve)).toEqual({});
     });
 });
@@ -139,7 +134,6 @@ describe('crawlers, robots.txt and Markdown output', () => {
         expect(blocked).toMatch(/# AI training\nUser-agent: GPTBot\n(?:User-agent: [^\n]+\n)+Disallow: \//);
         expect(blocked).not.toContain('User-agent: OAI-SearchBot');
         expect(blockedCrawlerGroups({ ...open, allowSearch: false, allowAiSearch: false }).map(group => group.id)).toEqual(['search', 'aiSearch']);
-        // Fetchers acting for a person cannot be blocked.
         expect(CRAWLER_GROUPS.find(group => group.id === 'fetchers')!.blockable).toBe(false);
         expect(blockLayoutProblem({ nosnippet: true })).toBeUndefined();
         expect(blockLayoutProblem({ nosnippet: 'yes' })).toContain('nosnippet');
@@ -176,7 +170,6 @@ describe('crawlers, robots.txt and Markdown output', () => {
         expect(blocksMarkdown(blocks, types, { media: id => id === 'f1' ? 'https://e.com/f1.jpg' : null, mediaAlt: () => 'Alt' })).toBe([
             '### Steps', 'First *one*.', '1. x\n2. y', '> Said\n>\n> — Ada', '![Alt](https://e.com/f1.jpg)\n\n*Cap*', 'Inside', 'Rich',
         ].join('\n\n'));
-        // Bindings resolve in text and rich text before escaping; code keeps them.
         const bound: Block[] = [
             { _id: 'a', type: 'core/heading', data: { text: 'Only {{ $.price }}', level: 'h2' } },
             { _id: 'b', type: 'core/code', data: { code: '{{ $.price }}', language: '' } },
@@ -211,10 +204,8 @@ describe('editorial checks and answer blocks', () => {
         expect(byId.questions).toMatchObject({ status: 'ok' });
         expect(byId.sources).toMatchObject({ status: 'ok' });
         expect(byId.internal).toMatchObject({ status: 'ok', message: '1 internal link.' });
-        // A page (not an article) is not asked for a summary, questions or sources.
         const page = entryChecks({ title: 'Contact', blocks: [paragraph('Write to us.')], types, article: false });
         expect(page.map(check => check.id)).toEqual(['title', 'description', 'first', 'internal', 'length']);
-        // Rich text counts too.
         const rich: Block = { _id: 'r', type: 'core/richtext', data: { text: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Direct answer here.' }, { type: 'text', text: 'link', marks: [{ type: 'link', attrs: { href: 'https://example.com/other' } }] }] }, { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Big' }] }] } } };
         const richChecks = Object.fromEntries(entryChecks({ title: 'T', summary: 'S. S.', blocks: [rich], types, host: 'example.com' }).map(check => [check.id, check]));
         expect(richChecks.first).toMatchObject({ status: 'ok' });

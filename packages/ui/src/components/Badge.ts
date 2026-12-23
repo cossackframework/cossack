@@ -3,7 +3,6 @@ import { html, classMap } from "@cossackframework/renderer";
 import { Cossack, Component } from "@cossackframework/core";
 
 export type BadgeProps = GlobalAttributes<HTMLSpanElement> & {
-    /** Semantic color. Defaults to "default" (primary). */
     variant?:
         | "default"
         | "secondary"
@@ -22,11 +21,6 @@ const VARIANTS: Record<NonNullable<BadgeProps["variant"]>, string> = {
     outline: "border-input text-foreground",
 };
 
-/**
- * Cossack UI Badge — small status / label pill.
- *
- * Use as a component tag: `<${Badge} variant="success">Active</${Badge}>`.
- */
 @Component()
 export class Badge extends Cossack {
     declare props: BadgeProps;

@@ -9,8 +9,7 @@ export default class ProtectedAccountPage extends Cossack {
   @ClientState() verified = '';
 
   async init() {
-    // The layout guard runs before SSR and every RPC. Use the authenticated
-    // request identity, never an email/user supplied in component state.
+    // Use the signed-in user here, not an email that the browser sends.
     this.email = this.user!.email;
   }
 

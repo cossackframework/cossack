@@ -5,10 +5,6 @@ import { component, css, CossackElement, html } from '@cossackframework/renderer
 import { getCookie } from 'hono/cookie';
 import { filePathToRoutePath, renderSsgPage } from '../src/ssg-renderer';
 
-// Minimal Cossack App used to exercise renderSsgPage end-to-end.
-// The real App uses @Page({ transport: 'http' }); we mirror that here so
-// getInitialState() takes the http/sse early-return path and does not try to
-// resolve a Durable Object namespace.
 @Page({ transport: 'http' })
 class TestApp extends Cossack {
   render() {
@@ -90,11 +86,6 @@ describe('ssg-renderer', () => {
   describe('renderSsgPage', () => {
     it('produces HTML containing the client hydration script tag', async () => {
       const html = await renderSsgPage(SsgTestPage, '/ssg-test', undefined, {}, 'https://example.com', TestApp);
-      // No manifest on disk in test env -> dev fallback path is used, which
-      // still emits the module script tag pointing at the dev entry-client.
-      // When a build manifest IS present (e.g. after `vite build`), the
-      // production asset path is used instead. Accept either form.
-      // Minified production output may drop the quotes around simple values.
       expect(html).toMatch(/<script type=["']?module["']?[ >]/);
       expect(html).toMatch(/src=["']?(\/src\/client\/entry-client\.ts|\/assets\/entry-client\.[\w.-]+\.js)["']?/);
     });
@@ -139,7 +130,6 @@ describe('ssg-renderer', () => {
 
     it('produces HTML containing the page <title>', async () => {
       const html = await renderSsgPage(SsgTestPage, '/ssg-test', undefined, {}, 'https://example.com', TestApp);
-      // renderTag adds a data-cossack attribute marker to head tags.
       expect(html).toMatch(/<title[^>]*>SSG Test Title<\/title>/);
     });
 
@@ -160,48 +150,33 @@ describe('ssg-renderer', () => {
 
       expect(html).toMatch(/<html lang=["']?zz["']?>/);
       expect(html).toMatch(/<body class=["']?custom["']?>/);
-      // Template helpers are still invoked inside the custom template:
-      // Minified production output may drop the quotes around simple values.
       expect(html).toMatch(/<script type=["']?module["']?[ >]/);
       expect(html).toContain('window.__INITIAL_STATE__');
     });
 
     it('includes a CSS <link> tag when manifest has CSS', async () => {
-      // Without a real manifest on disk (no dist/client/.vite/manifest.json
-      // during unit tests), renderRoot falls back to the dev CSS link. Verify
-      // that fallback is present — the production path is covered by the
-      // build integration test (ssg-build.test.ts).
       const html = await renderSsgPage(SsgTestPage, '/ssg-test', undefined, {}, 'https://example.com', TestApp);
       expect(html).toMatch(/rel=["']?stylesheet["']?/);
     });
 
     it('uses the route PATTERN (not concrete path) in initial state for dynamic routes', async () => {
-      // The client's routeToFilePath map uses patterns like "/users/[name]"
-      // to look up module loaders. If routePath in the initial state contains
-      // the concrete value (e.g. "/users/alice"), hydration breaks with
-      // "Component module loader not found for path".
       const html = await renderSsgPage(
         SsgTestPage,
-        '/users/alice', // concrete route path (params filled in)
-        { name: 'alice' }, // static params
+        '/users/alice',
+        { name: 'alice' },
         {},
         'https://example.com',
         TestApp,
-        undefined, // htmlTemplate
-        '/src/pages/users/[name]/index.ts', // pageFilePath with bracket pattern
+        undefined,
+        '/src/pages/users/[name]/index.ts',
         'cmp_test',
       );
 
-      // routePath in initial state must preserve the [name] bracket pattern
       expect(html).toContain('"routePath":"/users/[name]"');
-      // pathname must be the concrete URL
       expect(html).toContain('"pathname":"/users/alice"');
     });
 
     it('applies the supplied AppComponent head() (wraps title + contributes global links)', async () => {
-      // Regression: SSG must use the project's own App (not fall back to the
-      // framework default). If it falls back, the custom title and the global
-      // font <link> below would be missing from the output.
       @Page({ transport: 'http' })
       class AppWithGlobals extends Cossack {
         head(context: any) {
@@ -224,9 +199,7 @@ describe('ssg-renderer', () => {
         AppWithGlobals,
       );
 
-      // App title wraps the page title.
       expect(output).toMatch(/<title[^>]*>My App - SSG Test Title<\/title>/);
-      // App global link is present (head arrays accumulate, not replace).
       expect(output).toContain('/fonts.css');
     });
   });

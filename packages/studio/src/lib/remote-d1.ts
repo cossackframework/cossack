@@ -29,18 +29,10 @@ export type BindingPrompt = (bindings: readonly D1Binding[]) => Promise<string |
 
 export interface WranglerInvocation {
   command: string;
-  /** Arguments placed before the Wrangler subcommand (e.g. the CLI entry). */
   args: string[];
 }
 
-/**
- * Resolve how to run the project's Wrangler without a shell. Studio runs the
- * package's JavaScript entry (`bin.wrangler` in wrangler/package.json) with
- * the current Node executable on every platform. On Windows, spawning the
- * `node_modules/.bin/wrangler.cmd` shim with `shell: false` is refused by
- * Node (CVE-2024-27980), and enabling a shell would expose SQL arguments to
- * cmd.exe parsing.
- */
+/** On Windows, Node refuses to run `wrangler.cmd` without a shell (CVE-2024-27980). */
 export function resolveWranglerInvocation(
   projectRoot: string,
   options: { platform?: NodeJS.Platform; execPath?: string } = {},
@@ -48,7 +40,7 @@ export function resolveWranglerInvocation(
   const requireFromProject = createRequire(path.join(projectRoot, 'package.json'));
   let entry: string | undefined;
   try {
-    // wrangler's "exports" map hides bin/wrangler.js; package.json is exported.
+    // Wrangler exports package.json but not bin/wrangler.js.
     const packageJsonPath = requireFromProject.resolve('wrangler/package.json');
     const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as {
       bin?: string | Record<string, string>;
@@ -77,7 +69,6 @@ export interface RemoteD1Options {
   projectRoot: string;
   binding?: string;
   environment?: string;
-  /** Override the Wrangler executable (no extra leading arguments). */
   wranglerCommand?: string;
   execute?: WranglerExecutor;
   prompt?: BindingPrompt;
@@ -161,7 +152,6 @@ interface WranglerStatementResult {
   insertId?: string;
 }
 
-/** Parse `wrangler d1 execute --json` output: one entry per statement. */
 function parseWranglerResults(output: string): WranglerStatementResult[] {
   let parsed: any;
   try {
@@ -185,10 +175,7 @@ function parseWranglerResults(output: string): WranglerStatementResult[] {
   });
 }
 
-/**
- * Remove trailing semicolons so statements can be joined. Joining with a
- * newline before the separator keeps a trailing line comment from hiding it.
- */
+/** The line break ends a `--` comment, or the comment hides the next semicolon. */
 function batchStatementText(sql: string): string {
   return sql.replace(/[\s;]+$/, '');
 }
@@ -222,11 +209,6 @@ export class RemoteD1Connection implements StudioConnection {
     });
   }
 
-  /**
-   * Run several statements with one Wrangler process. D1 executes the
-   * statements of one `--command` as a batch, in one transaction, and
-   * returns one result per statement.
-   */
   batch(statements: readonly StudioStatement[]): Promise<StudioQueryResult[]> {
     if (statements.some((statement) => statement.parameters?.length)) {
       return Promise.reject(new Error(

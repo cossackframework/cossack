@@ -8,9 +8,6 @@ import { promisify } from 'node:util';
 
 const execute = promisify(execFile);
 
-/** A longer event timeout preserves the native hibernation opportunity.
- * This changes fixture data only: no provider patch or inferred Waiting state.
- */
 export function extendWaitingTimeout(bundle) {
   const old = 'waitForEvent(`approval`,`approved`,{timeout:3e5})';
   assert.equal(bundle.split(old).length - 1, 1, 'Expected exactly one retained approval event barrier');
@@ -38,9 +35,6 @@ export async function pollWorkflowState({ read, expected, timeoutMs = 30000, int
   throw new Error(`Missing native ${expected}`);
 }
 
-/** Opt-in real deployment using a retained installed production fixture.
- * Every cloud mutation belongs to fresh random names with immutable receipts.
- */
 export async function verifyHostedWaiting({ retainedRoot, idleMs = 330000 }) {
   assert.ok(idleMs >= 330000 && idleMs <= 360000, 'Idle probe must exceed the five-minute local grace hypothesis');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-workflow-waiting-20261009-'));
@@ -131,7 +125,6 @@ export async function verifyHostedWaiting({ retainedRoot, idleMs = 330000 }) {
       idleMs,
       hypothesis: 'Native hibernation may require more than five minutes; local source is not proof of hosted timing',
     });
-    // No requests to the instance during this interval.
     await new Promise((resolve) => setTimeout(resolve, idleMs));
     await save(`${label}-finished.json`, { timestamp: Date.now() });
   };
@@ -192,7 +185,6 @@ export async function verifyHostedWaiting({ retainedRoot, idleMs = 330000 }) {
     assert.equal(ownedNamespaces.length, 1);
     await save('owned-namespaces.json', ownedNamespaces);
     await save('provider-ownership.json', { worker, workflow, database });
-    // Invalid identity exercises edge readiness without invoking or modifying any instance.
     assert.equal((await call('inspect', {}, 400)).code, 'ACCEPTANCE_IDENTITY_INVALID');
     const identity = await call('invoke', { key: `approval-${randomUUID()}` });
     await save('identity.json', identity);
@@ -246,7 +238,6 @@ export async function verifyHostedWaiting({ retainedRoot, idleMs = 330000 }) {
     });
     return { root, verified: true };
   } finally {
-    // Receipts are rediscovered after a deployment failure before guarded deletion.
     const workflows = await cf('workflow-cleanup-list', ['workflows', 'list', '--search', owned.workflow]);
     const matching = workflows.filter((item) => item.name === owned.workflow && item.script_name === owned.worker);
     if (matching.length) {

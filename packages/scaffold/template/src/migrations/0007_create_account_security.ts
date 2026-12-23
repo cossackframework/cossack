@@ -1,7 +1,5 @@
 import { sql, type Migration } from '@cossackframework/database';
 
-// Two-step sign-in, passkeys and sign-in limits: authenticators, passkeys, pending sign-in steps
-// and counters.
 const up = [
   sql.fragment`
     CREATE TABLE user_security (
@@ -49,7 +47,6 @@ const up = [
 
 export default {
   name: '0007_create_account_security',
-  // Operations are authoritative for read-only plans and migration execution.
   operations: {
     up,
     down: [

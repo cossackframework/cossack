@@ -3,7 +3,6 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { normalizePath, type Plugin } from 'vite';
 
-/** Keep optimized linked packages fresh after a workspace library rebuild. */
 export function workspaceDependencies(directories: readonly string[]): Plugin {
   const files = directories.flatMap(directory => {
     const visit = (directory: string): string[] => readdirSync(directory, { withFileTypes: true })
@@ -19,13 +18,10 @@ export function workspaceDependencies(directories: readonly string[]): Plugin {
     hash.update('\0');
   }
   return {
-    // Vite includes plugin names in its dependency cache key. Content hashing
-    // reuses identical builds, but invalidates changed output on the next start.
+    // Vite puts plugin names in its cache key, so a rebuilt library clears the cache.
     name: `cossack-workspace-dependencies:${hash.digest('hex')}`,
     apply: 'serve',
     configResolved(config) {
-      // Vite already restarts when a config dependency changes. Also watch the
-      // built libraries so a running demo picks up rebuilds without --force.
       config.configFileDependencies.push(...files.map(normalizePath));
     },
   };

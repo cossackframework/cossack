@@ -20,7 +20,6 @@ describe('deployment guide wrangler excerpt', () => {
       }
       const entry = await fs.readFile(path.join(projectDir, 'src/index.ts'), 'utf8');
       for (const binding of excerpt.durable_objects.bindings) expect(entry).toContain(binding.class_name);
-      // "Static assets and authentication" documents the generated asset routing.
       const section = guide.slice(guide.indexOf('### Static assets and authentication'));
       const assets = JSON.parse(`{${/```jsonc\n([\s\S]*?)```/.exec(section)[1]}}`).assets;
       expect(assets, 'Documented assets routing must match the generated preset').toEqual(generated.assets);

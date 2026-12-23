@@ -10,10 +10,6 @@ import { cossackSsg, getOutputFilePath, type CossackSsgOptions } from '../src/vi
 const PROJECT_ROOT = process.cwd();
 const OUT = path.resolve(PROJECT_ROOT, 'dist', 'client');
 
-// ---------------------------------------------------------------------------
-// cossackSsg() plugin shape
-// ---------------------------------------------------------------------------
-
 describe('cossackSsg() plugin', () => {
   it('is absent from development server hooks, including shutdown and restart', async () => {
     const config = await resolveConfig({ configFile: false, plugins: [cossackSsg()] }, 'serve');
@@ -108,8 +104,6 @@ describe('cossackSsg() plugin', () => {
     };
 
     try {
-      // Model the published dependency chain, not workspace symlinks: Node
-      // refuses the .ts export only when it lives under node_modules.
       write('node_modules/@cossackframework/ui/package.json', JSON.stringify({
         name: '@cossackframework/ui', type: 'module', exports: './index.js',
       }));
@@ -143,8 +137,6 @@ describe('cossackSsg() plugin', () => {
           },
         }],
       });
-      // Exercise the real closeBundle -> loadEntry -> runnerImport path,
-      // replacing only the entry to keep this regression fixture minimal.
       vi.stubEnv('VITEST', '');
       await (plugin.closeBundle as Function).call({ environment: { name: 'client' } });
 
@@ -174,40 +166,22 @@ describe('cossackSsg() plugin', () => {
   });
 
   it('defaults to enabled', () => {
-    // An enabled plugin will attempt work in closeBundle; a disabled one
-    // short-circuits. We verify the default by checking that closeBundle on a
-    // non-client environment returns early (the environment gate runs before
-    // the enabled gate, so both paths return undefined here).
     const plugin = cossackSsg();
-    // Non-client environment -> early return regardless of enabled state.
     expect(plugin.closeBundle).toBeDefined();
   });
 
   it('respects enabled: false', () => {
     const plugin = cossackSsg({ enabled: false });
     expect(plugin.name).toBe('cossack-ssg');
-    // closeBundle exists but will short-circuit on the enabled gate; we can't
-    // observe the early return without a full Vite context, but the plugin
-    // still has a well-formed shape.
     expect(typeof plugin.closeBundle).toBe('function');
   });
 
   it('captures the build mode via configResolved', async () => {
     const plugin = cossackSsg();
-    // Simulate Vite calling configResolved with a staging mode. The hook
-    // should not throw and should accept the resolved config shape.
     const configResolved = plugin.configResolved as (config: { mode: string }) => void;
     expect(() => configResolved({ mode: 'staging' })).not.toThrow();
-    // The captured mode is internal state; we verify the hook ran without
-    // error. The actual propagation is exercised by the integration build.
   });
 });
-
-// ---------------------------------------------------------------------------
-// getOutputFilePath (path-traversal guard + route resolution)
-// `ssg-build.test.ts` also imports and tests this function from the same
-// source; the cases here extend that coverage with additional edge cases.
-// ---------------------------------------------------------------------------
 
 describe('getOutputFilePath (vite-ssg-plugin)', () => {
   it('resolves a simple nested route under the output dir', () => {
@@ -238,7 +212,6 @@ describe('getOutputFilePath (vite-ssg-plugin)', () => {
   });
 
   it('throws when a substituted param value escapes the output dir', () => {
-    // Simulates a malicious generateStaticParams value spliced into the route.
     expect(() => getOutputFilePath('/users/../../../etc/passwd', OUT)).toThrow();
   });
 
@@ -246,10 +219,6 @@ describe('getOutputFilePath (vite-ssg-plugin)', () => {
     expect(() => getOutputFilePath('/a/b/../../../../etc/passwd', OUT)).toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// CossackSsgOptions typing (compile-time + runtime sanity)
-// ---------------------------------------------------------------------------
 
 describe('CossackSsgOptions', () => {
   it('accepts enabled, baseUrl, outDir, and application plugins', () => {

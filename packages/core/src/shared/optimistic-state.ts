@@ -1,4 +1,3 @@
-/** Per-invocation field ownership. Handlers run once; server mutations are never replayed. */
 import './metadata';
 import { collectReactiveMetadata } from './reactive-metadata';
 
@@ -7,33 +6,25 @@ type Change = { sequence: number; value: unknown; operations?: OptimisticOperati
 type Field = { base: unknown; sequence: number; changes: Map<object, Change>; displayed: unknown; local?: Change };
 export type OptimisticCall = {
     owner: object; sequence: number; name: string; fields: Set<string>; requestId?: string;
-    /**
-     * Values this call's own correlated publications wrote directly (JSON
-     * transport form). A field still holding one is server-owned, not a local
-     * edit made while the request was in flight.
-     */
+    /** A field that still holds one of these values was set by the server, not by the user. */
     published?: Map<string, string>;
 };
 type Capture = { call: OptimisticCall; before: Map<string, unknown>; operations: Map<string, OptimisticOperation[]> };
 type Ledger = { clock: number; calls: Set<OptimisticCall>; fields: Map<string, Field>; writing: boolean; capturing: boolean; capture?: Capture };
 const ledgers = new WeakMap<object, Ledger>();
 const pendingLoading = new WeakMap<object, Map<string, number>>();
-// Keep only fields whose later user edit survived settlement. A duplicate
-// broadcast of that call's confirmed value must not immediately undo the edit.
+// A repeated broadcast of an old value must not undo a later edit.
 const settledEdits = new WeakMap<object, Map<string, unknown>>();
 
-/** A reconnect/resync explicitly restores public server authority. */
 export function resetOptimisticSnapshotHistory(target: object): void {
     settledEdits.delete(target);
 }
 
-/** Match only this component's active call, never another subscriber's ID. */
 export function optimisticCallForRequest(target: object, requestId: unknown): OptimisticCall | undefined {
     if (typeof requestId !== 'string') return undefined;
     return [...(ledgers.get(target)?.calls ?? [])].find(call => call.requestId === requestId);
 }
 
-/** An older confirmed snapshot removes its contribution without replacing newer state. */
 export function confirmOptimisticFields(call: OptimisticCall, keys: string[]): void {
     const ledger = ledgers.get(call.owner);
     if (!ledger?.calls.has(call)) return;
@@ -46,7 +37,6 @@ export function confirmOptimisticFields(call: OptimisticCall, keys: string[]): v
     }
 }
 
-/** Changed broadcasts and explicit reads retain authority; known echoes do not. */
 export function acceptSettledOptimisticSnapshot(target: object, key: string, value: unknown, authoritative: boolean): boolean {
     const fields = settledEdits.get(target);
     if (!fields?.has(key)) return true;
@@ -56,7 +46,6 @@ export function acceptSettledOptimisticSnapshot(target: object, key: string, val
     return true;
 }
 
-/** Subscriber loading belongs to the service invocation, not ambient broadcasts. */
 export function ownRpcLoading(target: object, name: string): () => void {
     let pending = pendingLoading.get(target);
     if (!pending) pendingLoading.set(target, pending = new Map());
@@ -76,7 +65,6 @@ export function optimisticKeys(constructor: unknown): string[] {
     return [...new Set([...Object.keys(state), ...Object.keys(store), ...clientState, ...clientStore])];
 }
 
-/** Child action handlers replace matching registrations without hiding siblings. */
 export function optimisticHandlers(constructor: Function): Record<string, string | symbol> {
     const chain: Function[] = [];
     for (let current = constructor; current && current !== Function.prototype; current = Object.getPrototypeOf(current)) chain.unshift(current);
@@ -100,7 +88,6 @@ export function optimisticHandler(target: any, key: string | symbol | undefined,
     };
 }
 
-/** Detach plain field trees, including nested Store values, without invoking hooks. */
 function copy(value: any, seen = new WeakMap<object, unknown>(), depth = 0): any {
     if (value === null || typeof value !== 'object') return value;
     const prototype = Object.getPrototypeOf(value);
@@ -108,7 +95,6 @@ function copy(value: any, seen = new WeakMap<object, unknown>(), depth = 0): any
     if (seen.has(value)) return seen.get(value);
     if (depth > 256) throw new Error('Optimistic field snapshot exceeds maximum depth.');
     const descriptors = Object.getOwnPropertyDescriptors(value) as Record<PropertyKey, PropertyDescriptor>;
-    // Accessor representations cannot be copied without executing application code.
     if (Reflect.ownKeys(descriptors).some(key => descriptors[key].enumerable && !('value' in descriptors[key]))) return value;
     const result: any = Array.isArray(value) ? new Array(value.length) : Object.create(prototype);
     seen.set(value, result);
@@ -141,7 +127,6 @@ export class OptimisticEditError extends Error {
     }
 }
 
-/** Data operations accept plain trees, never application callbacks or hooks. */
 function operationValue(value: unknown, ancestors = new Set<object>(), depth = 0): unknown {
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
     if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -183,7 +168,6 @@ function applyOperations(value: unknown, operations: readonly OptimisticOperatio
     return value;
 }
 
-/** A helper belongs to this exact synchronous handler execution. */
 export function optimisticCapture(target: object): OptimisticCall {
     const ledger = ledgers.get(target);
     if (!ledger?.capturing || !ledger.capture) throw new OptimisticEditError('use optimistic() inside a synchronous @Optimistic handler.');
@@ -208,7 +192,6 @@ export function recordOptimisticOperation(target: any, call: OptimisticCall, key
     capture.operations.set(key, operations);
 }
 
-/** A snapshot limit must not change ordinary client setters or mask settlement. */
 function copyLocal(target: any, key: string, value: unknown): unknown {
     try { return copy(value); }
     catch (error) {
@@ -237,7 +220,6 @@ function write(target: any, ledger: Ledger, key: string, field: Field): void {
     } finally { ledger.writing = false; }
 }
 
-/** Called by component/store setters; local edits supersede older call contributions. */
 export function noteOptimisticWrite(target: object, key: string): void {
     const ledger = ledgers.get(target);
     const field = ledger?.fields.get(key);
@@ -293,35 +275,29 @@ export function beginOptimisticCall(target: any, name: string, handler: (() => u
     return call;
 }
 
-/** Send confirmed/user-authored public state, excluding pending optimistic overlays. */
 export function optimisticRequestState(target: any, state: Record<string, unknown>): Record<string, unknown> {
     const ledger = ledgers.get(target);
     if (!ledger) return state;
     const result = { ...state };
     for (const [key, field] of ledger.fields) {
         observeExternal(target, ledger, key, field);
-        // The transport snapshots this record immediately. Avoid another plain
-        // clone here, so its canonical validator owns unsupported public values.
         if (Object.hasOwn(result, key)) result[key] = field.local ? field.local.value : field.base;
     }
     return result;
 }
 
-/** True when {@link applyOptimisticState} would own this field (and read its `echo` flag). */
 export function ownsOptimisticField(target: object, key: string, call?: OptimisticCall): boolean {
     const ledger = ledgers.get(target);
     return !!ledger && (!call || ledger.calls.has(call)) && ledger.fields.has(key);
 }
 
-/** Returns true for an owned field, including responses superseded by newer work. */
 export function applyOptimisticState(target: any, key: string, value: unknown, call?: OptimisticCall, echo = false): boolean {
     const ledger = ledgers.get(target);
     if (!ledger || (call && !ledger.calls.has(call))) return false;
     const field = ledger.fields.get(key);
     if (!field) return false;
     observeExternal(target, ledger, key, field);
-    // A full response can merely echo another call's confirmed input. That
-    // does not confirm or supersede the other call's still-pending preview.
+    // A response can only repeat what another call sent, and that does not confirm the other call.
     if (!echo && (!call || call.sequence >= field.sequence)) {
         field.base = copy(value);
         if (call) field.sequence = call.sequence;
@@ -339,15 +315,12 @@ export function finishOptimisticCall(call: OptimisticCall, success: boolean): vo
         try {
             observeExternal(target, ledger, key, field);
             const change = field.changes.get(call);
-            // A successful action with no state frame commits its local contribution.
-            // An authoritative response at this sequence has already replaced the base.
             if (success && change && !change.operations && call.sequence > field.sequence) {
                 field.base = copy(change.value);
                 field.sequence = call.sequence;
             }
             if (success && !change?.operations && field.local && call.sequence >= field.local.sequence) field.local = undefined;
-            // Committed local operations remain in order until the last call
-            // settles. Older rejection can then remove just its own operation.
+            // Keep the order until the last call ends, so a failed call removes only its own change.
             if (!success || !change?.operations) field.changes.delete(call);
             write(target, ledger, key, field);
         } catch (error) {
@@ -369,7 +342,6 @@ export function finishOptimisticCall(call: OptimisticCall, success: boolean): vo
     }
 }
 
-/** Legacy uncorrelated completion messages cannot settle modern request-scoped calls. */
 export function hasOptimisticCalls(target: object, name: string): boolean {
     return (pendingLoading.get(target)?.get(name) ?? 0) > 0 || [...(ledgers.get(target)?.calls ?? [])].some(call => call.name === name);
 }

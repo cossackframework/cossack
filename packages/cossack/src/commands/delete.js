@@ -54,7 +54,6 @@ async function deleteCommandInner(args, ctx) {
 
   const root = await findProjectRoot(ctx.cwd);
 
-  // Resolve candidate target(s)
   const candidates = resolveCandidates(type, nameArg, root);
   const existing = [];
   for (const c of candidates) {
@@ -64,7 +63,6 @@ async function deleteCommandInner(args, ctx) {
     throw Object.assign(new Error(`No ${type} files found for "${nameArg}".`), { code: 'COSSACK_FILE_NOT_FOUND' });
   }
 
-  // Confirm unless --force / --dry-run / non-interactive
   if (!ctx.force && !ctx.dryRun && ctx.flags.json !== true && process.stdin.isTTY) {
     const { ok } = await prompts({
       type: 'confirm',
@@ -86,7 +84,6 @@ async function deleteCommandInner(args, ctx) {
   for (const f of existing) {
     await fs.rm(f, { force: true });
     ctx.out.file('deleted', f);
-    // try to clean up a now-empty page directory
     const dir = path.dirname(f);
     if (type === 'page' || type === 'layout') {
       await removeIfEmptyDir(dir);
@@ -98,8 +95,6 @@ async function deleteCommandInner(args, ctx) {
 function resolveCandidates(type, raw, root) {
   switch (type) {
     case 'page': {
-      // Consider both directory-based (index.<ext>) and flat (<name>.<ext>)
-      // page files so `delete` can remove whatever `generate` produced.
       const index = resolvePageTarget(raw);
       const flat = resolvePageTarget(raw, { noIndex: true });
       const out = [];

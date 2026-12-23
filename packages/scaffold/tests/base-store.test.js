@@ -18,14 +18,11 @@ async function minimalProject() {
   return (await createApp('app', { cwd: root, adapter: 'node', preset: 'minimal', interactive: false })).projectDir;
 }
 
-// The store holds the package text of `cossack eject` copies and of rendered plugins. A
-// project's scaffold files have no stored text: their recipe renders them again.
 describe('merge bases', () => {
   it('creates a project without a store, and keeps a later store out of diffs', async () => {
     const projectDir = await minimalProject();
     await expect(fs.access(path.join(projectDir, '.cossack'))).rejects.toMatchObject({ code: 'ENOENT' });
     expect((await readManifest(projectDir)).files).toBeUndefined();
-    // When a store appears, it is committed with the project, and its diffs stay out of reviews.
     expect(await fs.readFile(path.join(projectDir, '.gitignore'), 'utf8')).not.toContain('.cossack/base');
     expect(await fs.readFile(path.join(projectDir, '.gitattributes'), 'utf8')).toBe('.cossack/base/** -diff linguist-generated\n');
   });
@@ -39,10 +36,8 @@ describe('merge bases', () => {
     expect(await pruneBases(projectDir)).toEqual([stray]);
     expect(await readBase(projectDir, stray)).toBeNull();
     expect(await readBase(projectDir, kept)).not.toBeNull();
-    // A damaged blob is not a base.
     await fs.writeFile(path.join(projectDir, BASE_DIRECTORY, kept), 'tampered');
     expect(await readBase(projectDir, kept)).toBeNull();
-    // Adding a feature keeps the ejected copy's record and its text, and stores nothing new.
     await fs.writeFile(path.join(projectDir, BASE_DIRECTORY, kept), 'the package text of an ejected page\n');
     await addFeature(projectDir, 'markdown', { interactive: false });
     expect(await fs.readdir(path.join(projectDir, BASE_DIRECTORY))).toEqual([kept]);
@@ -54,7 +49,6 @@ describe('merge bases', () => {
       temporaryDirectories.push(root);
       return (await createApp('app', { cwd: root, adapter: 'cloudflare', preset: 'minimal', interactive: false })).projectDir;
     };
-    // The jobs feature adds a queue handler to the Worker entry.
     const reference = await create();
     await addFeature(reference, 'jobs', { interactive: false });
     const rel = 'src/index.ts';
@@ -66,7 +60,6 @@ describe('merge bases', () => {
     const upstream = await fs.readFile(path.join(reference, rel), 'utf8');
     expect(upstream).toContain('createJobs(env).queue(batch)');
     expect(await fs.readFile(file, 'utf8')).toBe('// A note the project added.\n' + upstream);
-    // An edit the recipe did not touch stays as it is.
     await fs.appendFile(path.join(projectDir, '.gitignore'), 'notes/\n');
     await addFeature(projectDir, 'ui', { interactive: false });
     expect(await fs.readFile(path.join(projectDir, '.gitignore'), 'utf8')).toContain('notes/');

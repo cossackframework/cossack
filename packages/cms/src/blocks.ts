@@ -1,11 +1,3 @@
-/**
- * Blocks: ordered, typed content sections stored in a `blocks` field as `{ id, type, data }`,
- * with `children` under a container and `layout` for how a block shows. A block type declares
- * its fields like a collection does, and which blocks it holds. The host validates every
- * block's data on write; the site renders each type with its own component. Layouts are
- * blocks: a group, columns and a grid hold other blocks, so one tree is stored, edited,
- * diffed and shared as a pattern.
- */
 import { field, fieldProblems, slugify, validateValue, type FieldDeclaration } from './fields';
 import { normalizeRichText, richTextBlocks, richTextMedia, withRichTextBlocks, type RichTextDoc } from './richtext';
 
@@ -16,129 +8,76 @@ import { hasBlockReference, parseBlockText, textBlocks } from './block-reference
 import { ICON_NAME } from './icons';
 import { BLOCK_LIMITS, BREAKPOINTS, INPUT_NAME, STYLE_PROPERTIES, TEXT_ALIGNMENTS, styleValueProblem, type Breakpoint, type ConditionOperator, type StyleProperty } from './block-shape';
 
-/**
- * What a form input collects, which decides how its value is checked and stored: text of a
- * kind, a number, a yes or no, a `YYYY-MM-DD` date, one of the block's options or several.
- */
-/** Providers an Embed block takes a page address from; `embedUrl` in the application turns each into the provider's player or card. */
 export const EMBED_URL = /^https:\/\/(?:(?:www\.|m\.|mobile\.)?(?:youtube\.com|youtu\.be|vimeo\.com|x\.com|twitter\.com|instagram\.com|tiktok\.com|codepen\.io|loom\.com|figma\.com|soundcloud\.com)|open\.spotify\.com|player\.vimeo\.com)\/\S+$/;
 
 export const INPUT_KINDS = Object.freeze(['string', 'text', 'email', 'url', 'phone', 'number', 'boolean', 'date', 'choice', 'choices', 'rows', 'file'] as const);
 export type InputKind = (typeof INPUT_KINDS)[number];
 
-/** A form holds at most this many inputs. */
 export const FORM_INPUT_LIMIT = 48;
-/** Input names a submission keeps for itself. */
 export const RESERVED_INPUT_NAMES: ReadonlySet<string> = new Set(['id', 'rev', 'owner', 'createdAt', 'updatedAt', 'status', 'note', 'meta', 'form']);
 
-/**
- * Which style properties a block type offers, as Gutenberg's block supports: `true` for all
- * of a kind, a list for some, `false` for none. Absent kinds follow the category's defaults.
- */
 export interface BlockSupports {
     readonly color?: boolean | readonly ('background' | 'text')[];
     readonly spacing?: boolean | readonly ('padding' | 'margin')[];
     readonly typography?: boolean | readonly ('fontSize' | 'align')[];
-    /** The advanced background (gradient, image, overlay, video); off unless a type says so, as the core containers do. */
     readonly background?: boolean | readonly ('gradient' | 'image' | 'imageSize' | 'imageRepeat' | 'imageFixed' | 'overlay' | 'overlayOpacity' | 'video')[];
 }
 
 export interface BlockDeclaration {
-    /** `<owner>/<name>`, such as `core/paragraph` or `support-desk/ticket-form`. */
     readonly name: string;
     readonly label: string;
     readonly description?: string;
-    /** Solar icon name for the block picker, such as `text-field`. Unknown names show a generic icon. */
     readonly icon?: string;
-    /** The block picker's group. Default `widgets`. */
     readonly category?: BlockCategory;
-    /** Other words the picker's search finds the block by, such as `wysiwyg` for Rich text. */
     readonly keywords?: readonly string[];
-    /**
-     * Offered everywhere blocks go, forms and field groups included, whatever its category: a
-     * heading or a paragraph is as useful beside a form's inputs as in a page. Input and field
-     * blocks keep to their own places regardless.
-     */
+    /** Pickers offer the block in forms and field groups too, whatever its category. */
     readonly common?: boolean;
     readonly fields: { readonly [name: string]: FieldDeclaration };
-    /** The block holds other blocks: those named, or any, up to `max`. Absent for a leaf block. */
     readonly children?: { readonly allowed?: readonly string[]; readonly max?: number };
-    /** The block goes only inside these types, as a column goes inside columns. Pickers offer it there alone. */
     readonly parent?: readonly string[];
-    /** The Style tab's controls; the category decides when absent. See `blockSupports`. */
     readonly supports?: BlockSupports;
-    /**
-     * Shapes of the block the inserter offers as entries of their own, each starting with its
-     * `data` over the defaults: a Hero is a Group set full width, tall and centered. At most 12.
-     */
     readonly variations?: readonly BlockVariation[];
-    /** The block can be referenced inside text: `{{ block <name> … }}` (see `parseBlockText`). */
+    /** The block can be written inside text. See `parseBlockText`. */
     readonly inline?: boolean;
-    /** The text field a reference's body fills, such as `label` for a button: `{{ block core/button }}Buy{{ /block }}`. Containers take their body as children instead. */
+    /** The text field that the body of a text reference fills. */
     readonly body?: string;
-    /**
-     * The block is a form input: it collects one value under its `name` data field, labelled by
-     * its `label`. Input blocks go only in a form's blocks field.
-     */
     readonly input?: { readonly kind: InputKind };
-    /**
-     * The block is a field of a field group: it declares one field of the group's target under
-     * its `name` data field, labelled by its `label`. Field blocks go only in a field group.
-     */
     readonly field?: { readonly kind: FieldBlockKind };
 }
 
-/** A preset shape of a block type, offered in the inserter under its own name and icon. */
 export interface BlockVariation {
-    /** Lowercase letters, digits and hyphens; distinct within the type. */
     readonly name: string;
     readonly label: string;
     readonly description?: string;
-    /** A Solar icon name for the picker; the type's when absent. */
     readonly icon?: string;
     readonly keywords?: readonly string[];
-    /** Field values the new block starts with, over the type's defaults. */
     readonly data: { readonly [field: string]: unknown };
 }
 const VARIATION_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** The builder's field types, one field block each. */
 export const FIELD_BLOCK_KINDS = Object.freeze(['text', 'textarea', 'markdown', 'number', 'integer', 'boolean', 'date', 'choice', 'media', 'reference', 'blocks', 'json', 'repeater'] as const);
 export type FieldBlockKind = (typeof FIELD_BLOCK_KINDS)[number];
 
-/** One test of a condition: an input's value against `value`. */
 export interface ConditionRule {
-    /** The input's name. */
     readonly field: string;
     readonly op: ConditionOperator;
     readonly value?: string;
 }
 
-/** When a block in a form shows: if `all` (the default) or `any` rule matches; `hide` turns it around. */
 export interface BlockCondition {
     readonly action?: 'show' | 'hide';
     readonly match?: 'all' | 'any';
     readonly rules: readonly ConditionRule[];
 }
 
-/** How a block shows, apart from its type's data. Checked by core for every block. */
 export interface BlockLayout {
-    /** Container widths the block is hidden at: `sm` below 640px, `md` below 1024px, `lg` from there. */
     readonly hide?: readonly Breakpoint[];
-    /** The block's HTML id, for in-page links. */
     readonly anchor?: string;
-    /** Extra class names on the block's wrapper, for the theme's stylesheet. */
     readonly className?: string;
-    /** Search and answer engines may not quote the block (`data-nosnippet` on its wrapper). */
+    /** Adds `data-nosnippet`, so search engines do not quote the block. */
     readonly nosnippet?: boolean;
 }
 
-/**
- * A block's style: slugs of the theme's presets (colors may be hex colors of the block's own),
- * a text alignment, and for containers an advanced background: a gradient preset, an image
- * from the library with how it fills, repeats and scrolls, an overlay color at an opacity, and
- * a video from the library. Rendered as classes and custom properties by `blockStyleAttributes`.
- */
 export interface BlockStyle {
     readonly background?: string;
     readonly text?: string;
@@ -147,54 +86,42 @@ export interface BlockStyle {
     readonly fontSize?: string;
     readonly align?: (typeof TEXT_ALIGNMENTS)[number];
     readonly gradient?: string;
-    /** A media file ID. */
     readonly image?: string;
     readonly imageSize?: 'cover' | 'contain' | 'auto';
     readonly imageRepeat?: boolean;
-    /** The image stays put while the page scrolls (`background-attachment: fixed`), a parallax-like effect. */
     readonly imageFixed?: boolean;
     readonly overlay?: string;
-    /** 0 to 100; 50 when an overlay names none. */
+    /** 0 to 100. The default is 50. */
     readonly overlayOpacity?: number;
-    /** A media file ID of a video, played muted in a loop behind the block. */
     readonly video?: string;
 }
 
 export interface Block {
-    /** Stable within its field: 1-40 letters, digits, `_` or `-`; distinct across the whole tree. A system field, so `_id`. */
     readonly _id: string;
     readonly type: string;
     readonly data: { readonly [field: string]: unknown };
     readonly layout?: BlockLayout;
     readonly style?: BlockStyle;
-    /** In a form: when the block shows, from the values of the form's inputs. */
     readonly when?: BlockCondition;
-    /** The blocks inside a container. */
     readonly children?: readonly Block[];
 }
 
-/** Groups of the block picker, in its order, as in WordPress. A `description` says where a family's blocks go and where their values live. */
 export const BLOCK_CATEGORIES: readonly { readonly id: 'text' | 'media' | 'design' | 'widgets' | 'embeds' | 'form' | 'field' | 'data'; readonly label: string; readonly description?: string }[] = Object.freeze([
     { id: 'text', label: 'Text' },
     { id: 'media', label: 'Media' },
     { id: 'design', label: 'Design' },
     { id: 'widgets', label: 'Widgets' },
     { id: 'embeds', label: 'Embeds' },
-    // Two families that look alike: input blocks collect a form's values from visitors; field blocks declare the
-    // fields of a field group, stored on entries and edited in the dashboard. Each is offered in its own builder alone.
     { id: 'form', label: 'Form inputs', description: 'Controls a visitor fills in on a form. Each value is stored with the form\'s submissions.' },
     { id: 'field', label: 'Entry fields', description: 'Fields a field group adds to entries, terms, users or menu items. Editors fill them in the dashboard; values are stored on the entry.' },
-    // Data blocks store values with the entry and draw nothing: metadata, custom fields, settings a theme reads.
     { id: 'data', label: 'Data', description: 'Values stored with the entry for themes and the API. Nothing shows on the page.' },
 ]);
 export type BlockCategory = (typeof BLOCK_CATEGORIES)[number]['id'];
 
-/** A block's category, `widgets` when it names none. */
 export function blockCategory(declaration: Pick<BlockDeclaration, 'category'>): BlockCategory {
     return declaration.category ?? 'widgets';
 }
 
-/** A data-only block: it stores values and the site renders nothing for it. */
 export function blockIsData(declaration: Pick<BlockDeclaration, 'category'>): boolean {
     return blockCategory(declaration) === 'data';
 }
@@ -202,11 +129,6 @@ export function blockIsData(declaration: Pick<BlockDeclaration, 'category'>): bo
 const SUPPORT_KINDS = Object.freeze({ color: ['background', 'text'], spacing: ['padding', 'margin'], typography: ['fontSize', 'align'], background: ['gradient', 'image', 'imageSize', 'imageRepeat', 'imageFixed', 'overlay', 'overlayOpacity', 'video'] } as const);
 type SupportKind = keyof typeof SUPPORT_KINDS;
 
-/**
- * The style properties a block type offers: its `supports` over the category's defaults.
- * Text blocks get color, spacing and typography; media blocks spacing alone; the rest
- * color and spacing. The advanced background is off unless the type asks for it.
- */
 export function blockSupports(declaration: Pick<BlockDeclaration, 'category' | 'supports'>): readonly StyleProperty[] {
     const category = blockCategory(declaration);
     if (category === 'data' || category === 'field') return [];
@@ -221,26 +143,19 @@ export function blockSupports(declaration: Pick<BlockDeclaration, 'category' | '
 }
 
 export const BLOCK_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-/** Where `core/share` can send a page, in the order the block offers them. */
 export const SHARE_NETWORKS = Object.freeze(['facebook', 'x', 'linkedin', 'whatsapp', 'telegram', 'reddit', 'pinterest', 'bluesky', 'threads', 'email', 'copy'] as const);
 export type ShareNetwork = (typeof SHARE_NETWORKS)[number];
-/** A URL of each network's own, which the server resolves into its brand icon for the share block. */
 export const SHARE_BRAND_URLS: Readonly<Partial<Record<ShareNetwork, string>>> = Object.freeze({
     facebook: 'https://facebook.com', x: 'https://x.com', linkedin: 'https://linkedin.com', whatsapp: 'https://whatsapp.com', telegram: 'https://t.me', reddit: 'https://reddit.com', pinterest: 'https://pinterest.com', bluesky: 'https://bsky.app', threads: 'https://threads.net',
 });
-/** An embed URL a map block may show: Google Maps or OpenStreetMap, as their Share → Embed dialogs give it. */
 export const MAP_EMBED_URL = /^https:\/\/(?:(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?\/maps\/embed\?|maps\.google\.[a-z]{2,3}(?:\.[a-z]{2})?\/maps\?|(?:www\.)?openstreetmap\.org\/export\/embed\.html\?)\S*$/;
-/** Field kinds a block can hold. Nesting is through `children`, not fields. */
 const BLOCK_FIELD_KINDS = new Set(['string', 'text', 'enum', 'integer', 'number', 'boolean', 'datetime', 'json', 'richtext']);
 const LINK = '(?:https?://|/|mailto:|tel:|#)\\S*';
 
 const GAP = field.enum(['none', 'small', 'medium', 'large'], { default: 'medium', label: 'Gap' });
-/** How wide a block is where the theme constrains blocks (the content, a full-width group): see `cms-item` in `cms/blocks.css`. */
 const WIDTH = field.enum(['content', 'wide', 'full'], { default: 'content', label: 'Width', choices: { content: 'Content width', wide: 'Wide', full: 'Full width' } });
 
-/** Built-in block types. */
 const core: BlockDeclaration[] = [
-    // The word processor block: formatted text with headings, lists, links and images, as the body of a WordPress post.
     { name: 'core/richtext', keywords: ['wysiwyg', 'editor', 'word processor', 'text'], common: true, label: 'Rich text', icon: 'text-selection', category: 'text', description: 'Formatted text with headings, lists, links and images.', fields: { text: field.richText({ label: 'Text' }) } },
     { name: 'core/paragraph', inline: true, body: 'text',  keywords: ['text', 'markdown'], common: true, label: 'Paragraph', icon: 'paragraph-spacing', category: 'text', fields: { text: field.text({ required: true, max: 20_000, format: 'markdown', label: 'Text' }) } },
     { name: 'core/heading', inline: true, body: 'text',  keywords: ['title', 'h2', 'h3', 'subtitle'], common: true, label: 'Heading', icon: 'text-bold', category: 'text', fields: {
@@ -331,7 +246,6 @@ const core: BlockDeclaration[] = [
         color: field.string({ max: 60, pattern: '(?:#[0-9a-fA-F]{3,8}|[a-z][a-z0-9-]*(?:\\([^)]*\\))?)?', label: 'Color', description: 'A palette slug or a CSS color; empty uses the border color.' }),
         text: field.string({ max: 80, label: 'Text', description: 'Shown in the middle of the line.' }),
     } },
-    // Answer-shaped content: what search and answer engines quote. Plain HTML; no retired rich-result schema.
     { name: 'core/answer', inline: true, body: 'text',  keywords: ['tldr', 'key takeaway', 'summary', 'answer', 'aeo'], label: 'Quick answer', icon: 'lightbulb-bolt', category: 'text', description: 'The direct answer, set apart at the top: two or three sentences engines can quote.', fields: {
         text: field.text({ required: true, max: 2000, format: 'markdown', label: 'Answer' }),
         label: field.string({ max: 60, label: 'Label', description: 'Such as Quick answer or Key takeaways. Empty for none.' }),
@@ -375,7 +289,6 @@ const core: BlockDeclaration[] = [
         { name: 'image-tile', label: 'Image tile', description: 'A picture filling the card, its title and text over it; the whole tile is the link.', icon: 'gallery', keywords: ['service', 'category', 'cover'], data: { layout: 'overlay' } },
         { name: 'icon-box', label: 'Icon box', description: 'An icon, a title and text, without a box.', icon: 'star', keywords: ['feature', 'service', 'benefit'], data: { style: 'plain', icon: 'star' } },
     ] },
-    // A carousel shows its images, or slides of blocks when it holds any: the hero slider of page builders.
     { name: 'core/carousel', keywords: ['slider', 'slideshow', 'slides', 'hero slider'], label: 'Carousel', icon: 'posts-carousel-horizontal', category: 'media', description: 'Images, or slides of blocks, one at a time, with arrows and dots; swipe on touch screens.', fields: {
         images: field.gallery({ label: 'Images' }),
         aspect: field.enum(['video', 'wide', 'photo', 'square', 'auto'], { default: 'video', label: 'Shape', choices: { video: '16:9', wide: '21:9', photo: '4:3', square: 'Square', auto: 'As uploaded' } }),
@@ -389,7 +302,6 @@ const core: BlockDeclaration[] = [
     { name: 'core/slide', label: 'Slide', icon: 'gallery-wide', category: 'media', parent: ['core/carousel'], description: 'One slide of a carousel: any blocks over a background from its Style tab.', fields: {
         valign: field.enum(['top', 'center', 'bottom'], { default: 'center', label: 'Vertical alignment' }),
     }, children: {}, supports: { background: true, typography: ['align'] } },
-    // Before and after: two images of one scene under a handle. Several pairs get thumbnails to pick from.
     { name: 'core/compare', keywords: ['before', 'after', 'slider', 'comparison', 'retouch', 'staging', 'renovation'], label: 'Before and after', icon: 'slider-vertical', category: 'media', description: 'Two images of one scene; a handle slides between them. Several pairs get thumbnails.', fields: {
         aspect: field.enum(['video', 'wide', 'photo', 'square'], { default: 'video', label: 'Shape', choices: { video: '16:9', wide: '16:10', photo: '4:3', square: 'Square' } }),
         beforeLabel: field.string({ max: 40, default: 'Before', label: 'Label of the first image', description: 'Empty shows none.' }),
@@ -418,7 +330,6 @@ const core: BlockDeclaration[] = [
     }, variations: [
         { name: 'cards', label: 'Entry cards', description: 'The newest entries as a grid of cards with their images.', icon: 'card', keywords: ['posts', 'grid'], data: { layout: 'grid', columns: 3, count: 6 } },
     ] },
-    // Site blocks, the twins of helpers: a header or footer is built from them in a widget area.
     { name: 'core/site-logo', inline: true, keywords: ['logo', 'brand', 'site title', 'home', 'header'], label: 'Site logo', icon: 'home-2', category: 'widgets', description: 'The site\'s logo, or its title, linked to the home page.', fields: {
         image: field.media({ label: 'Image', description: 'Empty uses the logo from Settings → General.' }),
         showTitle: field.boolean({ default: false, label: 'Show the site title', description: 'Beside the logo; the title shows on its own when there is no logo.' }),
@@ -430,7 +341,6 @@ const core: BlockDeclaration[] = [
         style: field.enum(['box', 'icon'], { default: 'box', label: 'Style', choices: { box: 'A box', icon: 'A button that opens the box' } }),
         suggest: field.boolean({ default: true, label: 'Suggestions', description: 'Entries show under the box while someone types.' }),
     }, supports: { color: false, typography: ['align'] } },
-    // A menu of the theme's locations, as `helpers.menu()` renders it: dropdowns and mega panels for a header, a row for a footer, a tree for a sidebar.
     { name: 'core/navigation', inline: true, keywords: ['menu', 'nav', 'links', 'header', 'mega menu'], label: 'Navigation', icon: 'hamburger-menu', category: 'widgets', description: 'The menu assigned to one of the theme\'s locations.', fields: {
         location: field.string({ required: true, max: 32, pattern: '[a-z][a-z0-9-]{0,31}', default: 'primary', choicesFrom: 'locations', label: 'Menu location', description: 'Appearance → Menus assigns a menu to each location.' }),
         style: field.enum(['dropdowns', 'inline', 'list'], { default: 'dropdowns', label: 'Style', choices: { dropdowns: 'Header: dropdowns and mega panels', inline: 'One row of links', list: 'A list, for sidebars' } }),
@@ -442,11 +352,9 @@ const core: BlockDeclaration[] = [
         style: field.enum(['names', 'flags', 'flags-names', 'codes'], { default: 'names', label: 'Show languages as', choices: { names: 'Names', flags: 'Flags', 'flags-names': 'Flags and names', codes: 'Codes' } }),
         layout: field.enum(['inline', 'list'], { default: 'inline', label: 'Layout', choices: { inline: 'In a row', list: 'In a column' } }),
     }, supports: { color: false, typography: ['align'] } },
-    // Data: stored with the entry, shown nowhere. Themes read `entry.content` and the API returns them.
     { name: 'core/meta', keywords: ['metadata', 'data', 'key value'], label: 'Custom fields', icon: 'database', category: 'data', description: 'Named values stored with the entry for themes and integrations; nothing shows on the page.', fields: {
         fields: field.list('string', { label: 'Fields', description: 'Each as name: value.' }),
     } },
-    // Section blocks: what page builders ship as widgets, as leaf blocks placed in columns and grids.
     { name: 'core/spacer', keywords: ['space', 'gap', 'whitespace', 'margin', 'empty'], label: 'Spacer', icon: 'sort-vertical', category: 'design', description: 'Empty space between blocks.', fields: {
         size: field.enum(['small', 'medium', 'large', 'huge'], { default: 'medium', label: 'Height', choices: { small: 'Small', medium: 'Medium', large: 'Large', huge: 'Huge' } }),
     }, supports: { color: false, spacing: false, typography: false } },
@@ -532,10 +440,6 @@ const core: BlockDeclaration[] = [
         home: field.boolean({ default: true, label: 'Show Home' }),
         separator: field.enum(['chevron', 'slash', 'arrow'], { default: 'chevron', label: 'Separator', choices: { chevron: '›', slash: '/', arrow: '→' } }),
     }, supports: { color: false, typography: ['align'] } },
-    // Layout: containers that hold other blocks, and may align the text of what they hold. They render as CSS grid and respond to the
-    // width of the content they are in, so columns inside a column stack on their own.
-    // A group is also the section and the hero: a full-width band with a background from its Style
-    // tab keeps its children at the content width, and a height with a vertical alignment centers them.
     { name: 'core/group', inline: true,  keywords: ['container', 'section', 'stack', 'row', 'hero', 'banner'], label: 'Group', icon: 'layers', category: 'design', description: 'A stack of blocks with one width, or a row of them. Full width makes a band across the page.', fields: {
         align: field.enum(['content', 'wide', 'full', 'center', 'left', 'right'], { default: 'content', label: 'Width', description: 'Full width spans the page; the blocks inside keep the content width.', choices: { content: 'Content width', wide: 'Wide', full: 'Full width', center: 'Narrow, centered', left: 'Narrow, left', right: 'Narrow, right' } }),
         direction: field.enum(['column', 'row'], { default: 'column', label: 'Direction', choices: { column: 'Stacked', row: 'In a row' } }),
@@ -562,20 +466,17 @@ const core: BlockDeclaration[] = [
         gap: GAP,
         align: WIDTH,
     }, children: { max: 24 }, supports: { background: true, typography: ['align'] } },
-    // Tabs: one panel shown at a time. In a field group they are the dashboard's tabs.
     { name: 'core/tabs', keywords: ['panels'], label: 'Tabs', icon: 'window-frame', category: 'design', description: 'Panels shown one at a time.', fields: {}, children: { allowed: ['core/tab'], max: 12 } },
     { name: 'core/tab', label: 'Tab', icon: 'tuning-square', category: 'design', parent: ['core/tabs'], fields: {
         label: field.string({ required: true, max: 80, label: 'Label' }),
         icon: field.icon({ label: 'Icon' }),
     }, children: {} },
-    // A synced pattern: the site renders the pattern's current content in its place.
     { name: 'core/pattern', label: 'Pattern', icon: 'widget-add', category: 'design', description: 'A synced pattern.', fields: {
         pattern: field.string({ required: true, max: 80, pattern: '[A-Za-z0-9_-]{1,80}', label: 'Pattern' }),
     } },
 ];
 export const CORE_BLOCKS: readonly BlockDeclaration[] = Object.freeze(core);
 
-/** Problems in a block type declaration; empty when valid. */
 export function blockProblems(declaration: BlockDeclaration, owner?: string): string[] {
     const problems: string[] = [];
     const at = `block ${String(declaration?.name)}`;
@@ -595,7 +496,6 @@ export function blockProblems(declaration: BlockDeclaration, owner?: string): st
         if (!entry || typeof entry !== 'object') { problems.push(`${at}: field ${name} must be a field declaration.`); continue; }
         if (!BLOCK_FIELD_KINDS.has(entry.kind)) problems.push(`${at}: field ${name} cannot be ${entry.kind}.`);
         if (entry.unique || entry.index || entry.search || entry.slugFrom || entry.taxonomy) problems.push(`${at}: field ${name} cannot be indexed, searched or derived.`);
-        // As a resource's fields are checked: a bad pattern or an enum without values would otherwise fail every write of the block.
         else problems.push(...fieldProblems(name, entry).map(problem => `${at}: ${problem}`));
     }
     if (declaration?.inline !== undefined && typeof declaration.inline !== 'boolean') problems.push(`${at}: inline is true or false.`);
@@ -653,7 +553,6 @@ export function blockProblems(declaration: BlockDeclaration, owner?: string): st
     return problems;
 }
 
-/** Whether `type` may go directly inside a block of `parent` (null for the top level), by their declarations. */
 export function blockAllowedIn(types: ReadonlyMap<string, BlockDeclaration>, type: string, parent: string | null): boolean {
     const declaration = types.get(type);
     if (!declaration) return false;
@@ -664,32 +563,18 @@ export function blockAllowedIn(types: ReadonlyMap<string, BlockDeclaration>, typ
 }
 
 export interface ValidateBlocksOptions {
-    /** Block types allowed at the top level; all when empty. */
     readonly allowed?: readonly string[];
-    /** The field holds a form: input blocks and conditions are allowed, and checked as a whole. */
     readonly form?: boolean;
-    /**
-     * The blocks are a field group: field blocks and layout blocks alone, conditions allowed,
-     * names from labels and distinct across the group, rows included. `scope` names fields of
-     * the target a condition may test besides the group's own.
-     */
     readonly fieldGroup?: boolean | { readonly scope?: readonly string[] };
-    /** The blocks were written inside text as references: references inside them are not parsed again. */
     readonly inText?: boolean;
 }
 
-/**
- * Validate blocks against their types. Returns the blocks with defaults applied and unknown
- * data removed, or errors keyed by `<block id>.<field>`, or `<block id>` for a block that is
- * not available or does not fit where it is. In a form, an input without a name takes one
- * from its label; names must be distinct and conditions must name the form's inputs.
- */
+/** Errors are keyed by `<block id>.<field>` or `<block id>`. */
 export function validateBlocks(value: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>, options: ValidateBlocksOptions = {}): { blocks: Block[]; errors: { [path: string]: string } } {
     const errors: { [path: string]: string } = {};
     const { allowed, form = false } = options;
     const fieldGroup = options.fieldGroup !== undefined && options.fieldGroup !== false;
     const conditional = form || fieldGroup;
-    // Names given in the tree, so a name taken from a label does not take one of them.
     const named = (block: Block) => form ? !!types.get(block.type)?.input : fieldGroup ? !!types.get(block.type)?.field : false;
     const taken = new Set(conditional ? flattenBlocks(value).filter(named).map(block => block.data.name).filter((name): name is string => typeof name === 'string' && name.trim() !== '') : []);
     const visit = (list: readonly Block[], parent: string | null): Block[] => {
@@ -719,7 +604,6 @@ export function validateBlocks(value: readonly Block[], types: ReadonlyMap<strin
                 const error = validateValue(name, declaration, entry) ?? textProblem(declaration, entry, types, `${block._id}-`, options.inText === true);
                 if (error) { errors[`${block._id}.${name}`] = error; continue; }
                 if (declaration.kind === 'richtext') {
-                    // Blocks a rich-text value embeds are checked like any others.
                     const doc = normalizeRichText(entry);
                     const checked = validateBlocks(richTextBlocks(doc), types, { inText: options.inText === true });
                     const [path, message] = Object.entries(checked.errors)[0] ?? [];
@@ -751,19 +635,11 @@ export function validateBlocks(value: readonly Block[], types: ReadonlyMap<strin
     return { blocks, errors };
 }
 
-/**
- * Why a record's Markdown field is refused: a block reference that is not a valid block, as
- * in a block's own Markdown. The site renders references in both alike.
- */
 export function textFieldProblem(declaration: FieldDeclaration, value: unknown, types: ReadonlyMap<string, BlockDeclaration>): string | undefined {
     if (typeof value !== 'string' || declaration.kind !== 'text' || declaration.format !== 'markdown' || declaration.media || !hasBlockReference(value)) return undefined;
     return markdownBlocksProblem(value, types, '');
 }
 
-/**
- * Why a text value is refused although its declaration takes it: a binding to an unknown scope,
- * or, in Markdown, a block reference that is not a valid block (see `parseBlockText`).
- */
 function textProblem(declaration: FieldDeclaration, value: unknown, types: ReadonlyMap<string, BlockDeclaration>, prefix: string, inText: boolean): string | undefined {
     if (typeof value !== 'string' || (declaration.kind !== 'string' && declaration.kind !== 'text') || declaration.media) return undefined;
     const binding = bindingProblem(value);
@@ -780,21 +656,13 @@ function markdownBlocksProblem(value: string, types: ReadonlyMap<string, BlockDe
     return path ? `a block reference is invalid: ${path.split('.').slice(1).join('.') || 'block'} ${message}` : undefined;
 }
 
-/** Core blocks a field group lays its fields out with. They render as dashboard UI there. */
 export const FIELD_GROUP_LAYOUT: ReadonlySet<string> = new Set(['core/group', 'core/columns', 'core/column', 'core/grid', 'core/tabs', 'core/tab', 'core/heading', 'core/paragraph', 'core/divider']);
-/** Fields a group holds at most, rows included. */
 export const FIELD_GROUP_LIMIT = 96;
 
-/**
- * A field group's own rules: at most 96 fields, names distinct across the group (rows
- * included) and not a target's own, conditions naming fields in reach: the group's at the
- * same or an outer row level, and `scope`'s.
- */
 function fieldGroupTreeErrors(blocks: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>, scope: readonly string[]): { [path: string]: string } {
     const errors: { [path: string]: string } = {};
     const fields = flattenBlocks(blocks).filter(block => types.get(block.type)?.field);
     if (fields.length > FIELD_GROUP_LIMIT) errors[fields[FIELD_GROUP_LIMIT]!._id] = `A field group holds at most ${FIELD_GROUP_LIMIT} fields.`;
-    // A row's field sits inside its row, so only a top-level field can take a name the target has.
     const inRows = new Set(fields.filter(block => types.get(block.type)?.field?.kind === 'repeater').flatMap(block => flattenBlocks(block.children ?? []).map(child => child._id)));
     const named = new Map<string, Block>();
     for (const block of fields) {
@@ -803,7 +671,6 @@ function fieldGroupTreeErrors(blocks: readonly Block[], types: ReadonlyMap<strin
         else if (named.has(name)) errors[`${block._id}.name`] = 'is used by another field.';
         else named.set(name, block);
     }
-    // The names in reach of a row level: the outer levels' and its own, whatever the order.
     const visit = (list: readonly Block[], visible: ReadonlySet<string>) => {
         const here = new Set(visible);
         const collect = (items: readonly Block[]) => {
@@ -832,14 +699,8 @@ function fieldGroupTreeErrors(blocks: readonly Block[], types: ReadonlyMap<strin
     return errors;
 }
 
-/** Field names every record keeps for itself; a target's own fields come through `scope`. */
 export const RESERVED_FIELD_NAMES: ReadonlySet<string> = new Set(['id', 'rev', 'owner', 'createdAt', 'updatedAt', 'meta', '_id']);
 
-/**
- * A form's own rules: at most 48 inputs, names distinct within their scope (the form, or one
- * repeater's rows) and not reserved, repeaters one level deep, conditions on inputs in reach:
- * the form's for a block of the form, a row's own and then the form's for a block in a repeater.
- */
 function formTreeErrors(blocks: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>): { [path: string]: string } {
     const errors: { [path: string]: string } = {};
     const all = flattenBlocks(blocks);
@@ -854,7 +715,7 @@ function formTreeErrors(blocks: readonly Block[], types: ReadonlyMap<string, Blo
                 if (RESERVED_INPUT_NAMES.has(name)) errors[`${block._id}.name`] = 'is reserved for the submission.';
                 else if (into.has(name)) errors[`${block._id}.name`] = 'is used by another field.';
                 else into.set(name, block);
-                // Uploads are kept per submission, at its top level.
+                // Uploads are stored per submission, so a repeater row cannot hold one.
                 if (inside && types.get(block.type)?.input?.kind === 'file') errors[block._id] = 'A file upload cannot go in a repeater.';
             }
             if (repeater(block)) {
@@ -882,7 +743,6 @@ function formTreeErrors(blocks: readonly Block[], types: ReadonlyMap<string, Blo
     return errors;
 }
 
-/** An input name from a label: camel case, starting with a letter, at most 40 characters. */
 export function inputName(label: string): string {
     const words = slugify(label, 80).split('-').filter(Boolean);
     let name = words.map((word, index) => index ? word.charAt(0).toUpperCase() + word.slice(1) : word).join('');
@@ -891,7 +751,6 @@ export function inputName(label: string): string {
     return RESERVED_INPUT_NAMES.has(name) ? `${name}Field` : name;
 }
 
-/** `name`, or `name2`, `name3`, … when it is taken. */
 function uniqueInputName(name: string, taken: ReadonlySet<string>): string {
     if (!taken.has(name)) return name;
     for (let suffix = 2; ; suffix++) {
@@ -900,7 +759,6 @@ function uniqueInputName(name: string, taken: ReadonlySet<string>): string {
     }
 }
 
-/** A condition with its defaults left out and values dropped where the operator takes none. */
 function blockConditionOf(when: BlockCondition): BlockCondition {
     return Object.freeze({
         ...(when.action === 'hide' ? { action: 'hide' as const } : {}),
@@ -912,7 +770,6 @@ function blockConditionOf(when: BlockCondition): BlockCondition {
     });
 }
 
-/** A block's `layout` with `hide` in breakpoint order and empty extras dropped; undefined when it has none. */
 function blockLayoutOf(block: Block): BlockLayout | undefined {
     const hide = block.layout?.hide?.filter((entry, index, all) => all.indexOf(entry) === index);
     const anchor = block.layout?.anchor?.trim();
@@ -924,7 +781,6 @@ function blockLayoutOf(block: Block): BlockLayout | undefined {
     return Object.keys(layout).length ? Object.freeze(layout) : undefined;
 }
 
-/** A block's `style` with the properties its type supports and values that fit them; an off flag or an empty value is left out. Undefined when none is set. */
 function blockStyleOf(block: Block, supports: readonly StyleProperty[]): BlockStyle | undefined {
     const style: Record<string, unknown> = {};
     for (const property of supports) {
@@ -935,7 +791,6 @@ function blockStyleOf(block: Block, supports: readonly StyleProperty[]): BlockSt
     return Object.keys(style).length ? Object.freeze(style) as BlockStyle : undefined;
 }
 
-/** Media file IDs referenced by blocks, nested ones and rich text inside them included, and the files their style shows, for existence checks. */
 export function blockMedia(blocks: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>): string[] {
     const ids: string[] = [];
     for (const block of flattenBlocks(blocks)) {
@@ -955,7 +810,6 @@ export function blockMedia(blocks: readonly Block[], types: ReadonlyMap<string, 
     return [...new Set(ids)];
 }
 
-/** The rich text documents inside blocks, nested ones included, for patterns and media. */
 export function blockDocuments(blocks: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>): RichTextDoc[] {
     const docs: RichTextDoc[] = [];
     for (const block of flattenBlocks(blocks)) {
@@ -967,10 +821,6 @@ export function blockDocuments(blocks: readonly Block[], types: ReadonlyMap<stri
     return docs;
 }
 
-/**
- * The plain text of blocks, for search and excerpts: their string and text fields and the
- * text of their rich text, in document order. Data blocks are left out.
- */
 export function blocksPlain(blocks: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>, plain: (doc: RichTextDoc) => string, max = 100_000): string {
     const parts: string[] = [];
     let length = 0;
@@ -991,54 +841,42 @@ export function blocksPlain(blocks: readonly Block[], types: ReadonlyMap<string,
     return parts.join('\n\n');
 }
 
-/** Blocks with fresh IDs, for copies of a template or a pattern: inserting a pattern twice must not repeat an ID. */
+/** Inserting a pattern twice must not repeat an ID. */
 export function cloneBlocks<T extends Block>(blocks: readonly T[], id: () => string = blockId): T[] {
     return blocks.map(block => ({ ...block, _id: id(), ...(block.children ? { children: cloneBlocks(block.children as readonly T[], id) } : {}) }));
 }
 
-/** A new block ID. */
 export function blockId(): string {
     return crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 }
 
-// --- The tree, for editors ---------------------------------------------------------
-
-/** Every block of a tree in document order, with where it sits. */
 export interface BlockPlace<T extends Block = Block> {
     readonly block: T;
     readonly depth: number;
-    /** The container's ID, or null at the top level. */
     readonly parent: string | null;
-    /** Its position among its siblings. */
     readonly index: number;
 }
 
-/** The blocks of a tree in document order. */
 export function flattenBlocks<T extends Block>(blocks: readonly T[]): T[] {
     return placeBlocks(blocks).map(place => place.block);
 }
 
-/** The blocks of a tree in document order, with their depth, parent and index. */
 export function placeBlocks<T extends Block>(blocks: readonly T[], parent: string | null = null, depth = 0): BlockPlace<T>[] {
     return blocks.flatMap((block, index) => [{ block, depth, parent, index }, ...placeBlocks((block.children ?? []) as readonly T[], block._id, depth + 1)]);
 }
 
-/** The block with an ID anywhere in the tree. */
 export function findBlock<T extends Block>(blocks: readonly T[], id: string): T | undefined {
     return flattenBlocks(blocks).find(block => block._id === id);
 }
 
-/** The tree with one block replaced by what `change` returns for it. */
 export function updateBlock<T extends Block>(blocks: readonly T[], id: string, change: (block: T) => T): T[] {
     return blocks.map(block => block._id === id ? change(block) : block.children ? { ...block, children: updateBlock(block.children as readonly T[], id, change) } : block);
 }
 
-/** The tree without one block and what it held. */
 export function removeBlock<T extends Block>(blocks: readonly T[], id: string): T[] {
     return blocks.filter(block => block._id !== id).map(block => block.children ? { ...block, children: removeBlock(block.children as readonly T[], id) } : block);
 }
 
-/** The tree with a block inserted under `parent` (null for the top level) at `index`, or last. */
 export function insertBlock<T extends Block>(blocks: readonly T[], parent: string | null, block: T, index?: number): T[] {
     const at = (list: readonly T[]): T[] => {
         const position = index === undefined ? list.length : Math.min(Math.max(index, 0), list.length);
@@ -1049,10 +887,6 @@ export function insertBlock<T extends Block>(blocks: readonly T[], parent: strin
         : entry.children ? { ...entry, children: insertBlock(entry.children as readonly T[], parent, block, index) } : entry);
 }
 
-/**
- * The tree with a block moved under `parent` at `index`, counted among the siblings without
- * it. Unchanged when the target is the block itself or inside it.
- */
 export function moveBlock<T extends Block>(blocks: readonly T[], id: string, parent: string | null, index: number): T[] {
     const block = findBlock(blocks, id);
     if (!block || parent === id || (parent && findBlock(block.children ?? [], parent))) return [...blocks];
@@ -1061,11 +895,6 @@ export function moveBlock<T extends Block>(blocks: readonly T[], id: string, par
 
 export type BlockMove = 'up' | 'down' | 'in' | 'out';
 
-/**
- * WordPress's moves: up or down past a sibling, in as the last child of the sibling above,
- * or out to follow its container. Returns the same array when the move is not possible or
- * the types do not allow it there.
- */
 export function shiftBlock<T extends Block>(blocks: readonly T[], id: string, move: BlockMove, types: ReadonlyMap<string, BlockDeclaration>): readonly T[] {
     const places = placeBlocks(blocks);
     const place = places.find(entry => entry.block._id === id);
@@ -1090,7 +919,6 @@ export function shiftBlock<T extends Block>(blocks: readonly T[], id: string, mo
     return next && !blockTreeProblem(next, types) ? next : blocks;
 }
 
-/** Why a tree breaks the types' nesting rules or the limits; undefined when it is fine. */
 export function blockTreeProblem(blocks: readonly Block[], types: ReadonlyMap<string, BlockDeclaration>): string | undefined {
     const places = placeBlocks(blocks);
     if (places.length > BLOCK_LIMITS.count) return `At most ${BLOCK_LIMITS.count} blocks.`;
@@ -1108,19 +936,13 @@ export function blockTreeProblem(blocks: readonly Block[], types: ReadonlyMap<st
     return undefined;
 }
 
-/** The block whose HTML renders as it is; adding or changing one needs `PERMISSIONS.unfilteredHtml`. */
+/** To add or change this block, a user needs `PERMISSIONS.unfilteredHtml`. */
 export const HTML_BLOCK = 'core/html';
 
-/**
- * The HTML of each Custom HTML block in a value, by block ID: blocks and their children, rich
- * text's embedded blocks, and rich text inside blocks. The walk is shape-blind, so every place
- * a block can sit is covered.
- */
 export function htmlBlocks(value: unknown): Map<string, string> {
     return new Map(htmlBlockList(value));
 }
 
-/** Every Custom HTML block in a value as `[id, html]`, repeated IDs included. */
 function htmlBlockList(value: unknown): [string, string][] {
     const found: [string, string][] = [];
     const walk = (node: unknown, depth: number): void => {
@@ -1138,11 +960,7 @@ function htmlBlockList(value: unknown): [string, string][] {
     return found;
 }
 
-/**
- * Whether a new value adds a Custom HTML block or changes one's HTML; removing one is no change.
- * Every occurrence is compared, so a block that repeats a stored block's ID with other HTML
- * (in a nested rich-text embed, say) counts as a change; so does a deeper walk than the limit.
- */
+/** Compares every occurrence, because a repeated ID can carry other HTML. */
 export function htmlBlocksChanged(next: unknown, previous: unknown): boolean {
     const before = new Map<string, Set<string>>();
     for (const [id, html] of htmlBlockList(previous)) before.set(id, (before.get(id) ?? new Set()).add(html));

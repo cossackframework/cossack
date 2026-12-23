@@ -1,10 +1,3 @@
-/**
- * Resource repositories. Reads compile to bounded parameterized RomeQL with access
- * conditions. Each mutation is one atomic batch: the record statement, then revision,
- * audit and outbox rows guarded by the operation ID the record statement wrote, so a
- * zero-row edit writes nothing else. IDs are allocated before dispatch and the exact
- * request is saved for recovery.
- */
 import { ClientError, Float64, MAX_STATEMENTS, RecordId, RequestTooLargeError, statementBytes, UncertainWriteError, Vector, type Statement, type Value } from '@cossackframework/romedb';
 import { LIBRARY_KEYS } from './files';
 import type { HookRegistry } from '@cossackframework/core/hooks';
@@ -34,66 +27,42 @@ export interface OperationContext {
     readonly signal?: AbortSignal;
 }
 
-/**
- * The translation group a create may join: set only by `translateEntry`, which owns joining a
- * group (rule 3 of specs/cms-invariants.md). A client-set group is refused.
- */
 export const JOIN_GROUP: unique symbol = Symbol('cms.joinGroup');
 
 const KEY = /^[A-Za-z0-9_-]{1,80}$/;
-/** Guards read filters over every field: they are written by code, and answer only whether they hold. */
 const SYSTEM = systemPrincipal('guard');
 
-/** One write of a batch (`CmsHost.batch`), on a resource by its ID. */
 export type BatchWrite =
     | { readonly create: string; readonly input: { readonly [field: string]: unknown }; readonly id?: string }
     | { readonly update: string; readonly id: string; readonly patch: { readonly [field: string]: unknown }; readonly expectedRevision: number }
     | { readonly delete: string; readonly id: string; readonly expectedRevision: number };
 
-/**
- * A condition a batch commits under: how many records of `resource` match `where` (and `id`),
- * counted in the same request as the writes, before any of them. `{ max: 4 }` holds while at
- * most four match; `{ min: 1 }`, the default, while one exists.
- */
+/** Counted before the writes of the batch. The default is `{ min: 1 }`. */
 export interface BatchGuard {
-    /** Names the guard in the refusal, such as `capacity`. */
     readonly name: string;
     readonly resource: string;
     readonly where?: ListFilter['where'];
-    /** One record by ID. */
     readonly id?: string;
     readonly count?: { readonly min?: number; readonly max?: number };
 }
 
-/** A write ready to send, from `ResourceRepository.prepare`. */
 export interface PreparedWrite {
     readonly resource: string;
-    /** The record's ID. */
     readonly id: string;
-    /** The write's operation ID: its audit row and outbox event. */
     readonly op: string;
     readonly action: 'create' | 'update' | 'delete';
-    /** Conditions the write needs when it runs, whether alone or in a batch: a membership. */
     readonly assertions: readonly Statement[];
-    /** In a batch only: the record is still as it was read (its revision and the access rules). Alone, the write's own statement checks it. */
     readonly precondition?: Statement;
     readonly statements: readonly Statement[];
-    /** The statement whose affected count says whether the record was written. */
     readonly statement: number;
-    /** The record as the principal reads it after the write; null for a delete. */
     readonly record: RecordShape | null;
 }
 
-/** Whether a rolled-back write failed one of its `cms_assertions` conditions. */
 export function isAssertionFailure(error: ClientError): boolean {
     return error.code === 'RDB_CONSTRAINT' && /CHECK constraint failed: held = 1/.test(error.message);
 }
 
-/**
- * The statements that check conditions in a write request: one `cms_assertions` row per
- * condition before the writes (held = 1, or the CHECK fails and the request rolls back), and
- * their removal after, so none outlives the request.
- */
+/** A false condition fails a CHECK and rolls back the whole request. */
 export function assertionStatements(conditions: readonly Statement[], op: string): { insert: Statement[]; remove: Statement[] } {
     if (!conditions.length) return { insert: [], remove: [] };
     const ids = conditions.map((_, index) => `${op}:${index}`);
@@ -105,10 +74,9 @@ export function assertionStatements(conditions: readonly Statement[], op: string
         remove: [{ rql: `DELETE FROM cms_assertions WHERE id IN (${ids.map((_, index) => `$a${index}`).join(', ')})`, params: Object.fromEntries(ids.map((id, index) => [`$a${index}`, id])) }],
     };
 }
-/** Fields a restored revision does not change: where and whether the entry is published, and its translations. */
 const KEPT_ON_RESTORE = new Set(['status', 'publishedAt', 'parent', 'menuOrder', 'locale', 'translationGroup', 'commentsOpen']);
 
-/** RomeDB rejects unused bindings: keep only the parameters a statement references. */
+/** RomeDB rejects unused bindings. */
 export function bound(rql: string, params: { readonly [key: string]: Value }): Statement {
     const used = Object.entries(params).filter(([name]) => new RegExp(`\\${name}(?![A-Za-z0-9_])`).test(rql));
     return used.length ? { rql, params: Object.fromEntries(used) } : { rql };
@@ -128,7 +96,6 @@ export class ResourceRepository {
         this.#id = id;
     }
 
-    /** The current declaration. Collections change when an administrator edits them. */
     get resource(): Resource { return this.#host.resourceById(this.#id); }
 
     async get(id: string, context: OperationContext): Promise<RecordShape | null> {
@@ -139,10 +106,6 @@ export class ResourceRepository {
         return document ? this.#public(document, context.principal) : null;
     }
 
-    /**
-     * Records by ID, for those the principal may read. Invalid IDs are skipped; at most 200. Whole
-     * documents: a set of long entries can pass the result budget, so it may come in smaller reads.
-     */
     async getMany(ids: readonly string[], context: OperationContext): Promise<Map<string, RecordShape>> {
         const access = await this.#authorize('read', context.principal);
         const wanted = [...new Set(ids.filter(id => typeof id === 'string' && KEY.test(id)))].slice(0, 200);
@@ -165,7 +128,6 @@ export class ResourceRepository {
         const params: { [key: string]: Value } = { $limit: limit + 1 };
         const conditions = this.#filters(options, context.principal, params);
         const order = this.#order(options.order);
-        // Cursors page through the default order and through the creation or update time.
         const timed = !options.order ? '_updatedAt' : options.order.field === 'createdAt' ? '_createdAt' : options.order.field === 'updatedAt' ? '_updatedAt' : undefined;
         const ascending = options.order?.direction === 'asc';
         if (options.after !== undefined) {
@@ -177,7 +139,6 @@ export class ResourceRepository {
             conditions.push(`("${timed}" ${past} $afterAt OR ("${timed}" = $afterAt AND record::id(id) ${past} $afterKey))`);
         }
         const where = this.#conditions(access, context.principal, conditions, params);
-        // Whole documents: a page of long entries can pass the result budget, so it may come in smaller reads.
         const rows = await readPaged(this.#host.db, (size, at) => bound(
             `SELECT * FROM ${this.resource.storage}${where.rql ? ` WHERE ${where.rql}` : ''} ORDER BY ${order} LIMIT $limit OFFSET $offset`,
             { ...where.params, $limit: size, $offset: at },
@@ -190,12 +151,10 @@ export class ResourceRepository {
         return options.order ? { records: page, next, more: true } : { records: page, next };
     }
 
-    /** Records matching a filter that the principal may read. */
     async count(filter: ListFilter, context: OperationContext): Promise<number> {
         return (await this.countMany([filter], context))[0]!;
     }
 
-    /** Counts for several filters in one read, such as the status tabs of a list. */
     async countMany(filters: readonly ListFilter[], context: OperationContext): Promise<number[]> {
         const access = await this.#authorize('read', context.principal);
         if (filters.length < 1 || filters.length > 30) throw new CmsError('CMS_VALIDATION', 'Count 1-30 filters at a time.');
@@ -208,12 +167,6 @@ export class ResourceRepository {
         return result.results.map(entry => Number(entry.rows[0]![0] as bigint));
     }
 
-    /**
-     * Full-text search over `search: true` fields, for what a person typed (`searchQuery`): every
-     * word by default, any word with `match: 'any'`. Empty when nothing searchable was typed.
-     * Owner-scoped readers search only their records: allowed IDs are computed first and every
-     * hit is checked again in the same query. `offset + limit` stays within RomeDB's 10000 hits.
-     */
     async search(query: string, options: ListFilter & { limit?: number; offset?: number; match?: 'all' | 'any' }, context: OperationContext): Promise<RecordShape[]> {
         const access = await this.#authorize('read', context.principal);
         if (!Object.values(this.resource.fields).some(field => field.search)) throw new CmsError('CMS_VALIDATION', `${this.resource.id} has no searchable fields.`);
@@ -226,7 +179,6 @@ export class ResourceRepository {
         if (!parsed) return [];
         const text = options.match === 'any' ? parsed.any ?? parsed.all : parsed.all;
         const filtered = access !== 'allow' || options.where !== undefined || options.owner !== undefined;
-        // Hits are checked again in the outer query; fetch more when some may be filtered out.
         const params: { [key: string]: Value } = { $query: text, $hits: Math.min(filtered ? (offset + limit) * 4 : offset + limit, 10_000) };
         let source = `search::text('${this.resource.storage}__text', $query, $hits)`;
         if (access !== 'allow' && access.owner && !access.where.length && !access.members.length) {
@@ -236,7 +188,6 @@ export class ResourceRepository {
             source = `search::text('${this.resource.storage}__text', $query, $hits, $allowed)`;
         }
         const where = this.#conditions(access, context.principal, this.#filters(options, context.principal, params, 'd.'), params, 'd.');
-        // Whole documents: a page of long entries can pass the result budget, so it may come in smaller reads.
         const rows = await readPaged(this.#host.db, (size, at) => bound(
             `SELECT d FROM ${source} h JOIN ${this.resource.storage} d ON d.id = h.id${where.rql ? ` WHERE ${where.rql}` : ''} ORDER BY h.score DESC, h.id LIMIT $limit OFFSET $offset`,
             { ...where.params, $limit: size, $offset: at },
@@ -249,7 +200,6 @@ export class ResourceRepository {
 
     async revisions(id: string, context: OperationContext, options: { limit?: number } = {}): Promise<RevisionShape[]> {
         const { editor, since } = await this.#historyOf(id, context);
-        // Each row is a whole snapshot: read in pages that fit the result budget.
         const rows = await readPaged(this.#host.db, (size, at) => ({
             rql: 'SELECT revision, at, actor, data FROM cms_revisions WHERE resource = $resource AND record_id = $key AND at >= $since ORDER BY revision DESC LIMIT $limit OFFSET $offset',
             params: { $resource: this.resource.id, $key: id, $since: since, $limit: size, $offset: at },
@@ -258,15 +208,6 @@ export class ResourceRepository {
             .filter((row): row is RevisionShape => row !== null);
     }
 
-    /**
-     * A record's history is editorial: earlier revisions hold drafts and passwords the
-     * published record does not show. Those who may change the record read all of it. Holders
-     * of the resource's read permission, who read its drafts anyway, read the history of an
-     * open record, without passwords or snapshots that were protected or members-only, as
-     * export and the API treat them. Answers whether the principal may change the record, and
-     * when the record was created: an ID created again after a delete starts a new history, so
-     * rows of the deleted record its cleanup job has not removed yet are not its own.
-     */
     async #historyOf(id: string, context: OperationContext): Promise<{ editor: boolean; since: number }> {
         const record = await this.get(id, context);
         if (!record) throw new CmsError('CMS_NOT_FOUND', 'Record not found.');
@@ -285,7 +226,6 @@ export class ResourceRepository {
         return { revision: Number(revision), at: Number(at), actor: actor as string | null, data: editor || !('password' in shaped) ? shaped : Object.freeze({ ...shaped, password: null }) as RecordShape };
     }
 
-    /** One revision's snapshot of a record the principal may change, or null. */
     async revision(id: string, revision: number, context: OperationContext): Promise<RevisionShape | null> {
         const { editor, since } = await this.#historyOf(id, context);
         if (!Number.isSafeInteger(revision) || revision < 1) return null;
@@ -297,11 +237,6 @@ export class ResourceRepository {
         return row ? this.#historyRow(row[0], row[1], row[2], row[3], editor, context.principal) : null;
     }
 
-    /**
-     * Copy a revision's content into a new revision. Status, publication time, slug, nesting,
-     * language, comment setting and terms stay as they are; values that no longer fit a changed
-     * field are left out.
-     */
     async restore(id: string, revision: number, context: OperationContext & { readonly expectedRevision: number }): Promise<RecordShape> {
         const snapshot = await this.revision(id, revision, context);
         if (!snapshot) throw new CmsError('CMS_NOT_FOUND', 'Revision not found.');
@@ -316,33 +251,23 @@ export class ResourceRepository {
         return this.update(id, patch, context);
     }
 
-    /** The records as this principal may read them outside the site's gate: whole for those who may update them, else the reader's view (`lockedView`). */
     async readerViews(records: readonly RecordShape[], context: OperationContext): Promise<RecordShape[]> {
         const editable = await this.editable(records, context);
         return records.map(record => editable.has(record.id) ? record : lockedView(record, this.resource.fields));
     }
 
-    /** Whether the principal may update the stored record (`editable`). */
     async canUpdate(record: RecordShape, context: OperationContext): Promise<boolean> {
         return (await this.editable([record], context)).has(record.id);
     }
 
-    /** Whether the principal may read the stored record (`readable`). */
     async canRead(record: RecordShape, context: OperationContext): Promise<boolean> {
         return (await this.readable([record], context)).has(record.id);
     }
 
-    /**
-     * The IDs of the records the principal may update: the update rule allows, or the record is
-     * in its scope. Owner and `where` rules are judged on the records; membership rules on the
-     * stored records and memberships, in one read for all records the others leave out. For IDs
-     * alone, `updatable` reads every one.
-     */
     editable(records: readonly RecordShape[], context: OperationContext): Promise<Set<string>> {
         return this.#allowed(this.resource.access.update, records, context);
     }
 
-    /** The IDs of the records the principal may read, by the read rule (as `editable`). */
     readable(records: readonly RecordShape[], context: OperationContext): Promise<Set<string>> {
         return this.#allowed(this.resource.access.read, records, context);
     }
@@ -356,7 +281,6 @@ export class ResourceRepository {
         if (!scope.members.length || principal.kind !== 'user') return allowed;
         const rest = [...new Set(records.map(record => record.id).filter(id => !allowed.has(id) && typeof id === 'string' && KEY.test(id)))];
         if (!rest.length) return allowed;
-        // The same condition lists and writes use, on the stored records: what the memberships reach now.
         const members: Access = { owner: false, where: [], members: scope.members };
         const rows = await readByIds(this.#host.db, rest, slice => {
             const keys: { [key: string]: Value } = {};
@@ -368,11 +292,6 @@ export class ResourceRepository {
         return allowed;
     }
 
-    /**
-     * Co-owners (an entry's authors): a new record starts with its creator. Only people the update
-     * rule allows on every record (who edit others' entries) choose others; an empty list reads as
-     * the creator alone.
-     */
     #checkCoOwners(action: 'create' | 'update', draft: { [field: string]: unknown }, previous: RecordShape | null, principal: Principal, errors: { [field: string]: string }): void {
         const co = this.resource.coOwners;
         if (!co || principal.kind !== 'user' || errors[co]) return;
@@ -384,31 +303,22 @@ export class ResourceRepository {
         if (list(given) !== list(previous?.[co])) errors[co] = 'can be changed by people who edit others\' entries.';
     }
 
-    /** Whether the user owns the record: its creator, or one of its co-owners (an entry's authors). */
     #owns(record: RecordShape, user: string): boolean {
         if (record.owner === user) return true;
         const co = this.resource.coOwners;
         return co !== undefined && Array.isArray(record[co]) && (record[co] as unknown[]).includes(user);
     }
 
-    /** Whether a visitor who is not signed in reads the record: no memberships, so the record alone decides. */
     #readByAnyone(record: RecordShape): boolean {
         const scope = ruleScope(this.resource.access.read, ANONYMOUS);
         return scope === 'allow' || (scope !== 'deny' && this.#onRecord(scope, record, ANONYMOUS));
     }
 
-    /** Owner and `where` rules, judged on the record. Membership rules need the database (`#allowed`). */
     #onRecord(scope: RecordScope, record: RecordShape, principal: Principal): boolean {
         if (scope.owner && principal.kind === 'user' && this.#owns(record, principal.id)) return true;
         return scope.where.some(rule => Object.entries(rule).every(([name, value]) => record[name] === value));
     }
 
-    /**
-     * The records a record-link field leads to, level by level, in one request: RomeQL's
-     * record projections (`parent.*`, `parent.*.parent.*`, …) fetch each record's chain up to
-     * `depth` links deep. Each chain is nearest first and stops at the first link that is
-     * missing or that the principal may not read.
-     */
     async ancestors(ids: readonly string[], field: string, context: OperationContext, depth = 8): Promise<Map<string, RecordShape[]>> {
         await this.#authorize('read', context.principal);
         const declaration = this.resource.fields[field];
@@ -446,12 +356,6 @@ export class ResourceRepository {
         return prepared.record!;
     }
 
-    /**
-     * A write ready to send, alone or in a batch (`CmsHost.batch`): its statements, the
-     * conditions it needs at the moment it runs, and its record as the principal reads it.
-     * Everything a write checks before sending (access, validation, write filters, references)
-     * runs here.
-     */
     async prepare(write: BatchWrite, context: OperationContext): Promise<PreparedWrite> {
         if ('create' in write) return this.#prepareCreate(write.input, { ...context, ...(write.id !== undefined ? { id: write.id } : {}) });
         if ('update' in write) return this.#prepareUpdate(write.id, write.patch, { ...context, expectedRevision: write.expectedRevision });
@@ -459,11 +363,6 @@ export class ResourceRepository {
         throw new CmsError('CMS_VALIDATION', 'A write creates, updates or deletes a record.');
     }
 
-    /**
-     * A condition of the batch: how many records match a filter, read in the same request as the
-     * writes. Counted over every record, whoever writes: guards are written by code, and they
-     * answer only whether they hold.
-     */
     guardCondition(guard: Omit<BatchGuard, 'resource'>): Statement {
         const params: { [key: string]: Value } = {};
         const conditions = this.#filters({ ...(guard.where ? { where: guard.where } : {}) }, SYSTEM, params);
@@ -484,8 +383,6 @@ export class ResourceRepository {
     async #prepareCreate(input: { readonly [field: string]: unknown }, context: OperationContext & { readonly id?: string }): Promise<PreparedWrite> {
         const access = await this.#authorize('create', context.principal);
         const user = context.principal.kind === 'user';
-        // A record condition cannot be checked before the record exists: an owner rule lets a user
-        // create, and so does a membership rule on a field the new record sets (checked as it is written).
         const members = access === 'allow' || !user ? [] : access.members.filter(rule => rule.match !== undefined);
         if (access !== 'allow' && !(access.owner && user) && !members.length) {
             throw new CmsError(user ? 'CMS_FORBIDDEN' : 'CMS_UNAUTHENTICATED', `Not allowed to create ${this.resource.id}.`);
@@ -507,12 +404,6 @@ export class ResourceRepository {
         return { resource: this.resource.id, id: key, op, action: 'create', assertions, statements, statement: 0, record: this.#redact(record, context.principal) };
     }
 
-    /**
-     * Insert a record the host writes for itself, such as a form submission. The declared
-     * fields are checked, but no write hooks, revisions, audit rows or resource events run.
-     * `attach` adds statements to the batch; its guard holds once the record is written.
-     * The caller chooses the ID, the operation ID (the request ID) and the reconciler kind.
-     */
     async insert(input: { readonly [field: string]: unknown }, context: OperationContext & {
         readonly id: string; readonly op: string; readonly owner: string | null; readonly kind: string;
         readonly attach?: (guard: { readonly rql: string; readonly params: { readonly [key: string]: Value } }) => readonly Statement[];
@@ -535,7 +426,6 @@ export class ResourceRepository {
         return record;
     }
 
-    /** Edit with an expected revision. A stale revision or lost access is a conflict, and nothing is written. */
     async update(id: string, patch: { readonly [field: string]: unknown }, context: OperationContext & { readonly expectedRevision: number }): Promise<RecordShape> {
         const prepared = await this.#prepareUpdate(id, patch, context);
         const result = await this.#send(prepared, context);
@@ -574,7 +464,6 @@ export class ResourceRepository {
         const shared = await this.#sharedStatement(id, previous, draft, guard, { $key: id, $op: op, $now: now }, context);
         if (shared) {
             statements.push(shared);
-            // The other translations' own rows follow from the outbox, queued only when this commits.
             const event: SharedFieldsEvent = { eventId: `shared:${op}`, topic: 'resource.shared', at: now, resource: this.resource.id, id, group: translationGroupOf(previous), op, actor: actor(context.principal) };
             statements.push(bound(
                 `INSERT INTO cms_outbox (id, topic, payload, created_at, available_at, attempts, lease_until) SELECT $sharedId, $sharedTopic, $sharedPayload, $now, $now, 0, 0 WHERE ${guard}`,
@@ -582,24 +471,12 @@ export class ResourceRepository {
             ));
         }
         statements.push(...this.#sideEffects(guard, op, id, revision, 'update', record, actor(context.principal), now, {}, previous));
-        // A published entry whose URL changes keeps answering at the old one. The audit row,
-        // written only when the change commits, guards these relational statements.
         statements.push(...await this.#host.redirectStatements(this.resource, previous, record, { rql: 'EXISTS (SELECT 1 FROM cms_audit WHERE id = $rOp)', params: { $rOp: op } }, principalId(context.principal)));
-        // In a batch the record must still be as read when the batch runs; a membership field set to
-        // another value must name one the user is a member of.
         const moved = access === 'allow' ? null : this.#memberAssertion(access.members, draft, context.principal, false);
         const current = bound(`EXISTS (SELECT 1 FROM ${this.resource.storage} WHERE ${condition.rql})`, condition.params);
         return { resource: this.resource.id, id, op, action: 'update', assertions: moved ? [moved] : [], precondition: current, statements, statement: 0, record: this.#redact(record, context.principal) };
     }
 
-    /**
-     * Fields that are the same in every language (`translatable: false`) and changed: one
-     * statement gives them to every other translation of the entry, once the entry's own update
-     * committed, with each translation's revision moved on (so an editor holding an older one
-     * reloads) and the entry's operation ID. The principal must be able to update every
-     * translation. The translations' revision, audit, search and outbox rows follow from an outbox
-     * job (`sharedSideEffects`), so a site with many languages still fits one request.
-     */
     async #sharedStatement(id: string, previous: RecordShape, draft: Draft, guard: string, params: { [key: string]: Value }, context: OperationContext): Promise<Statement | null> {
         if (!this.resource.fields.translationGroup) return null;
         const changed = Object.entries(this.resource.fields).filter(([name, declaration]) => declaration.translatable === false && draft[name] !== undefined
@@ -612,7 +489,6 @@ export class ResourceRepository {
         }], this.#readOptions(context));
         const others = members.results[0]!.rows.map(row => row[0] as string);
         if (!others.length) return null;
-        // The check, the update and its side effects all cover the same members: every one of them.
         if (others.length > SHARED_MEMBERS) throw new CmsError('CMS_LIMIT', `An entry with more than ${SHARED_MEMBERS} translations cannot change a field that is the same in every language.`);
         if ((await this.updatable(others, context)).size < others.length) {
             const labels = changed.map(name => this.resource.fields[name]!.label ?? name).join(', ');
@@ -628,7 +504,7 @@ export class ResourceRepository {
             values[`$st${index}`] = text;
             assignments.push(`${quote(path)} = $st${index}`);
         }
-        // Only the members checked above: a translation started since then keeps the value it copied.
+        // A translation started after the check keeps the value it copied.
         const checked = others.map((other, index) => { values[`$m${index}`] = other; return `type::record('${this.resource.storage}', $m${index})`; }).join(', ');
         return {
             rql: `UPDATE ${this.resource.storage} SET ${[...assignments, '"_rev" = "_rev" + 1', '"_op" = $op', '"_updatedAt" = $now'].join(', ')} WHERE id IN (${checked}) AND ${this.#membersOf()} AND ${guard}`,
@@ -636,20 +512,10 @@ export class ResourceRepository {
         };
     }
 
-    /** The entry's other translations, by `$group` and the entry's own `$key`. */
     #membersOf(): string {
         return `("translationGroup" = $group OR id = type::record('${this.resource.storage}', $group)) AND record::id(id) != $key`;
     }
 
-    /**
-     * The revision, audit, search and outbox rows of the translations a shared-field update
-     * changed (the `resource.shared` outbox job). Each translation still holding that update is
-     * read on its own, so a read stays inside RomeDB's result budget, and its rows are written
-     * under an operation ID derived from the update's, guarded on the translation still holding
-     * the update (its `_op` and revision): a translation saved again since wrote its own rows,
-     * and rows a retry finds written are skipped. Writes are batched to fit a request; a failure
-     * throws, and the outbox retries.
-     */
     async sharedSideEffects(event: SharedFieldsEvent, options: { signal?: AbortSignal } = {}): Promise<void> {
         const call = { ...(options.signal ? { signal: options.signal } : {}), workLimits: this.#host.readLimits };
         const listed = await this.#host.db.read([{
@@ -691,7 +557,6 @@ export class ResourceRepository {
         await flush();
     }
 
-    /** The IDs among these the principal may update, read for every ID (`editable` judges records it holds). */
     async updatable(ids: readonly string[], context: OperationContext): Promise<Set<string>> {
         let access: Access;
         try { access = await this.#authorize('update', context.principal); } catch (error) { if (error instanceof CmsError) return new Set(); throw error; }
@@ -717,7 +582,6 @@ export class ResourceRepository {
         const now = this.#host.now();
         const op = uuidv7();
         const condition = this.#conditions(access, context.principal, [`id = type::record('${this.resource.storage}', $key)`, '"_rev" = $expected'], { $key: id, $expected: context.expectedRevision });
-        // Guards run before the delete, against the same snapshot.
         const guard = `EXISTS (SELECT 1 FROM ${this.resource.storage} WHERE ${condition.rql})`;
         const previous = this.resource.fields.status ? await this.#current(id, access, context) : null;
         const statements = this.#sideEffects(guard, op, id, context.expectedRevision, 'delete', null, actor(context.principal), now, condition.params, previous);
@@ -725,11 +589,6 @@ export class ResourceRepository {
         return { resource: this.resource.id, id, op, action: 'delete', assertions: [], precondition: bound(guard, condition.params), statements, statement: statements.length - 1, record: null };
     }
 
-    /**
-     * The condition that the record sets a membership field (`MemberRule.match`) to a value the
-     * user is a member of, by any of the rules: always on create, on update when it changes.
-     * Null when an update leaves those fields alone.
-     */
     #memberAssertion(members: readonly MemberRule[], draft: Draft, principal: Principal, creating: boolean): Statement | null {
         const rules = members.filter(rule => rule.match !== undefined && (creating || draft[rule.match] !== undefined));
         if (!rules.length) return null;
@@ -743,10 +602,6 @@ export class ResourceRepository {
         return bound(parts.length ? parts.join(' OR ') : '1 = 0', params);
     }
 
-    /**
-     * Send one prepared write: its conditions as rows of `cms_assertions`, which roll the whole
-     * request back when one does not hold, then its statements.
-     */
     async #send(prepared: PreparedWrite, context: OperationContext): Promise<{ affected: number; sequence: number }> {
         const assertions = assertionStatements(prepared.assertions, prepared.op);
         return this.#write([...assertions.insert, ...prepared.statements, ...assertions.remove], prepared.op, context, error => {
@@ -762,8 +617,6 @@ export class ResourceRepository {
         return outcome;
     }
 
-    /** Join conditions with the access scope: the principal's own records or those matching a rule's fields. */
-    /** One record by key, as a RomeQL record source (`FROM type::record(...)`: an ID lookup), under the principal's read conditions. */
     #one(id: string, access: Access, principal: Principal): Statement {
         const { rql, params } = this.#conditions(access, principal, [], { $key: id });
         return { rql: `SELECT * FROM type::record('${this.resource.storage}', $key)${rql ? ` WHERE ${rql}` : ''} LIMIT 1`, params };
@@ -785,7 +638,6 @@ export class ResourceRepository {
                 });
                 scope.push(parts.length > 1 ? `(${parts.join(' AND ')})` : parts[0]!);
             });
-            // Records a row of the membership resource links the user to: the record itself, or its `match` field's value.
             if (access.members.length && principal.kind === 'user') {
                 params.$member = principalId(principal);
                 for (const rule of access.members) {
@@ -798,13 +650,11 @@ export class ResourceRepository {
         return { rql: conditions.map(condition => conditions.length > 1 ? `(${condition})` : condition).join(' AND '), params };
     }
 
-    /** RomeQL conditions for a filter. Parameters are added to `params`. */
     #filters(filter: ListFilter, principal: Principal, params: { [key: string]: Value }, prefix = ''): string[] {
         const conditions: string[] = [];
         let index = Object.keys(params).filter(name => name.startsWith('$w')).length;
         const parameter = (value: Value) => { const name = `$w${index++}`; params[name] = value; return name; };
         for (const [given, condition] of Object.entries(filter.where ?? {})) {
-            // A row field, as `specs.name`, filters through the array index on its path into the rows.
             if (given.includes('.')) {
                 const path = given.split('.');
                 const row = indexedRowField(this.resource.fields, path);
@@ -867,7 +717,6 @@ export class ResourceRepository {
         }
         if (filter.owner !== undefined) {
             if (!this.resource.ownership || typeof filter.owner !== 'string' || !KEY.test(filter.owner)) throw new CmsError('CMS_VALIDATION', 'Cannot filter on the owner.');
-            // An entry's authors own it too, so an author's archive lists what they co-wrote.
             const owner = parameter(filter.owner);
             const co = this.resource.coOwners;
             conditions.push(co ? `(${prefix}"_owner" = ${owner} OR array::contains(${prefix}${quote(co)}, ${owner}))` : `${prefix}"_owner" = ${owner}`);
@@ -897,11 +746,9 @@ export class ResourceRepository {
             filtered = await this.#host.hooks.applyFilters(beforeWrite, draft, { resource: this.resource.id, action, id, previous, actor: actor(context.principal) }, context.signal ? { signal: context.signal } : {});
         } catch (error) {
             const cause = (error as { cause?: unknown }).cause;
-            // A filter's own field errors (a CmsError it threw) stay with the fields they name.
             const fields = isCmsError(cause) ? cause.fields : undefined;
             throw new CmsError('CMS_VALIDATION', cause instanceof Error ? cause.message : 'A plugin rejected the change.', { cause: error, ...(fields ? { fields } : {}) });
         }
-        // Filters can change values; validate the result again.
         const final = filtered === draft ? draft : this.#validate(action, filtered, previous, context.principal);
         this.#checkGroup(final, previous, context);
         await this.#checkReferences(final, id);
@@ -910,11 +757,6 @@ export class ResourceRepository {
         return this.#uniqueSlugs(await this.#withLocale(action, final), id, previous, context);
     }
 
-    /**
-     * Joining a translation group goes through `translateEntry` alone: a save may keep the
-     * entry's group or leave it (null), never name another one, which would make the entry a
-     * translation of somebody else's.
-     */
     #checkGroup(draft: Draft, previous: RecordShape | null, context: OperationContext): void {
         const group = draft.translationGroup;
         if (group === undefined || group === null) return;
@@ -924,13 +766,11 @@ export class ResourceRepository {
         throw new CmsError('CMS_VALIDATION', 'Start a translation from the entry it translates.', { fields: { translationGroup: 'is set when a translation starts.' } });
     }
 
-    /** A new content entry belongs to a language: the site's default unless it names one. */
     async #withLocale(action: 'create' | 'update', draft: Draft): Promise<Draft> {
         if (action !== 'create' || !this.resource.id.startsWith('cms/') || !this.resource.fields.locale || !this.resource.fields.translationGroup || typeof draft.locale === 'string') return draft;
         return Object.freeze({ ...draft, locale: (await this.#host.languages()).default });
     }
 
-    /** Terms, media and parent records named by the draft must exist; a record cannot be its own ancestor. */
     async #checkReferences(draft: Draft, id: string | null): Promise<void> {
         for (const [name, value] of Object.entries(draft)) {
             const declaration = this.resource.fields[name]!;
@@ -948,7 +788,7 @@ export class ResourceRepository {
                 if (Number(found.results[0]!.rows[0]![0] as bigint) !== unique.length) throw new CmsError('CMS_VALIDATION', `${declaration.label ?? name} names a missing file.`, { fields: { [name]: 'names a missing file.' } });
             }
             if (declaration.kind === 'reference' && declaration.target === this.resource.id) {
-                // Walk up from the new parent; reaching this record would make a cycle.
+                // Walk up from the new parent to find a cycle.
                 let current: string | null = value as string;
                 for (let depth = 0; current; depth++) {
                     if (current === id) throw new CmsError('CMS_VALIDATION', `${declaration.label ?? name} cannot be this record or one below it.`, { fields: { [name]: 'would make a cycle.' } });
@@ -961,12 +801,6 @@ export class ResourceRepository {
         }
     }
 
-    /**
-     * With "Open notes hold publishing" on (Settings → Writing), an entry that is not live yet is
-     * not published or scheduled while it has open notes, whoever writes it: the editor, the API,
-     * a plugin or an automation. An entry already live keeps being updated, and a scheduled one
-     * is published when due.
-     */
     async #checkNotes(draft: Draft, previous: RecordShape | null): Promise<void> {
         const status = draft.status;
         if (this.resource.owner !== 'cms' || !previous || (status !== 'published' && status !== 'scheduled')) return;
@@ -976,10 +810,6 @@ export class ResourceRepository {
         if (open) throw new CmsError('CMS_VALIDATION', open === 1 ? 'Resolve the open note before publishing.' : `Resolve the ${open} open notes before publishing.`, { fields: { status: 'Open notes hold publishing.' } });
     }
 
-    /**
-     * An entry's chosen template must be one of the active theme's when it changes. A value
-     * the theme no longer has, as after a theme switch, stays: the site falls back silently.
-     */
     async #checkTemplate(draft: Draft, previous: RecordShape | null): Promise<void> {
         const value = draft.template;
         if (this.resource.owner !== 'cms' || !this.resource.fields.template || typeof value !== 'string' || !value || value === previous?.template) return;
@@ -988,10 +818,6 @@ export class ResourceRepository {
         }
     }
 
-    /**
-     * Unique slug fields get the first free `-2`, `-3`, … suffix, so a duplicate title does not fail the write.
-     * A slug unique by other fields (its language) is free when those differ; changing them checks the slug again.
-     */
     async #uniqueSlugs(draft: Draft, id: string | null, previous: RecordShape | null, context: OperationContext): Promise<Draft> {
         let adjusted: { [field: string]: unknown } | undefined;
         for (const [name, declaration] of Object.entries(this.resource.fields)) {
@@ -1009,7 +835,6 @@ export class ResourceRepository {
                 rql: `SELECT ${quote(name)} FROM ${this.resource.storage} WHERE (${quote(name)} = $slug OR ${quote(name)} LIKE $prefix)${within}${id ? ' AND record::id(id) != $key' : ''} LIMIT 1000`, params,
             }], this.#readOptions(context));
             const taken = new Set(result.results[0]!.rows.map(row => row[0] as string));
-            // Entries at the site root share one namespace, per language, with routes and other root collections.
             const locale = draft.locale !== undefined ? draft.locale : previous?.locale;
             for (const slug of await this.#host.rootSlugConflicts(this.resource.id, value, typeof locale === 'string' ? locale : null)) taken.add(slug);
             if (!taken.has(value)) continue;
@@ -1027,14 +852,12 @@ export class ResourceRepository {
         const errors: { [field: string]: string } = {};
         const draft: { [field: string]: unknown } = {};
         const generate = new Set<string>();
-        // A field the layout's conditions hide may come back null, as a write filter sees it.
         const hiddenBefore = this.#hiddenFields(previous, { ...input });
         for (const [name, value] of Object.entries(input)) {
             const declaration = this.resource.fields[name];
             if (!declaration) { errors[name] = 'is not a field of this resource.'; continue; }
             if (value === undefined) continue;
             if (value === null && hiddenBefore.has(name)) { draft[name] = null; continue; }
-            // An empty slug is derived from its source field below.
             if (declaration.slugFrom && (value === '' || value === null)) { generate.add(name); continue; }
             if (declaration.access?.write && !hasPermission(principal, declaration.access.write)) { errors[name] = 'cannot be changed by you.'; continue; }
             const error = validateValue(name, declaration, value) ?? textFieldProblem(declaration, value, this.#host.blockTypes);
@@ -1044,7 +867,6 @@ export class ResourceRepository {
                 continue;
             }
             if (declaration.kind === 'blocks') {
-                // Each block's data is checked against its type's fields; defaults fill gaps.
                 const checked = validateBlocks(value as Block[], this.#host.blockTypes, { ...(declaration.blocks ? { allowed: declaration.blocks } : {}), form: declaration.form === true });
                 const [path, message] = Object.entries(checked.errors)[0] ?? [];
                 if (path) { errors[name] = `block ${path} ${message}`; continue; }
@@ -1052,7 +874,6 @@ export class ResourceRepository {
                 continue;
             }
             if (declaration.kind === 'rows') {
-                // Rows get IDs the editor did not give; unique row fields are unique within the record.
                 const rows = withRowIds(declaration, value, () => blockId());
                 const unique = rowUniqueProblem(name, declaration, rows);
                 if (unique) { errors[name] = unique.slice(name.length + 2); continue; }
@@ -1060,7 +881,6 @@ export class ResourceRepository {
                 continue;
             }
             if (declaration.kind === 'richtext') {
-                // A clean copy of the document; embedded blocks are checked like a blocks field.
                 const doc = normalizeRichText(value);
                 const checked = validateBlocks(richTextBlocks(doc), this.#host.blockTypes, declaration.blocks ? { allowed: declaration.blocks } : {});
                 const [path, message] = Object.entries(checked.errors)[0] ?? [];
@@ -1075,7 +895,6 @@ export class ResourceRepository {
             const source = draft[declaration.slugFrom] ?? previous?.[declaration.slugFrom];
             draft[name] = slugify(typeof source === 'string' ? source : '', declaration.max ?? 200) || 'untitled';
         }
-        // Fields the layout's conditions hide are not required and are cleared, rows included.
         const hidden = this.#hiddenFields(previous, draft);
         if (action === 'create') {
             for (const [name, declaration] of Object.entries(this.resource.fields)) {
@@ -1093,10 +912,6 @@ export class ResourceRepository {
         return Object.freeze(draft);
     }
 
-    /**
-     * Top-level fields the layout's conditions hide for the record as it would be after the
-     * draft; rows in the draft lose the values hidden inside them in place.
-     */
     #hiddenFields(previous: RecordShape | null, draft: { [field: string]: unknown }): Set<string> {
         const layout = this.resource.layout;
         if (!layout?.length) return new Set();
@@ -1118,7 +933,7 @@ export class ResourceRepository {
         const statements: Statement[] = [];
         if (this.resource.revisions && record) {
             statements.push(bound(
-                // A row left by a deleted entry of the same ID (its cleanup job not run yet) gives way.
+                // A deleted entry with the same ID can leave this row until its cleanup job runs.
                 `INSERT INTO cms_revisions (id, resource, record_id, revision, data, actor, at) SELECT $revisionId, $resource, $key, $revision, $data, $actor, $at WHERE ${guard}
                     ON CONFLICT (id) DO UPDATE SET data = excluded.data, actor = excluded.actor, at = excluded.at`,
                 { ...params, $revisionId: `${this.resource.id}:${key}:${revision}`, $data: JSON.stringify(record) },
@@ -1128,13 +943,10 @@ export class ResourceRepository {
             `INSERT INTO cms_audit (id, actor, action, resource, record_id, revision, at) SELECT $op, $actor, $action, $resource, $key, $revision, $at WHERE ${guard}`,
             { ...params, $action: action },
         ));
-        // A deleted record's revisions, drafts, notes and preview links go in an outbox job
-        // (`entryDeleted` in the host), a page at a time: an entry saved a thousand times still deletes.
-        // The site's search index, guarded by the audit row above.
         statements.push(...this.#host.siteSearch.statements(this.resource, key, op, record && this.#readByAnyone(record) ? record : null));
         const event: ResourceEvent = {
             eventId: op, topic: action === 'create' ? 'resource.created' : action === 'update' ? 'resource.updated' : 'resource.deleted',
-            // Webhooks, plugins and automations get the reader's view: a locked entry's password and content stay here.
+            // Webhooks, plugins and automations must not see the password or the locked content.
             resource: this.resource.id, id: key, revision, actor: who, at: now, record: record ? lockedView(record, this.resource.fields) : null,
             ...(this.resource.fields.status ? { previousStatus: typeof previous?.status === 'string' ? previous.status : null } : {}),
         };
@@ -1155,7 +967,6 @@ export class ResourceRepository {
             if (error instanceof UncertainWriteError) throw new CmsError('CMS_UNCERTAIN', 'The change was sent but not confirmed. It will be completed or reported shortly.', { requestId: error.requestId, cause: error });
             if (error instanceof ClientError && error.outcome === 'rolled-back') {
                 if (error.code === 'RDB_WRITE_CONFLICT') throw new CmsError('CMS_CONFLICT', 'The record changed since it was read. Reload and try again.', { cause: error });
-                // Over the write's work limits (rows changed, rows read, steps): a plain limit, not a 500.
                 if (error.code === 'RDB_LIMIT') throw new CmsError('CMS_LIMIT', 'This change is too large for one write. Make it in smaller steps.', { cause: error });
                 onRolledBack?.(error);
                 if (error.code === 'RDB_VALIDATION' || error.code === 'RDB_CONSTRAINT') throw new CmsError('CMS_VALIDATION', 'The database rejected the values.', { cause: error });
@@ -1172,7 +983,6 @@ export class ResourceRepository {
         return storedValue(declaration, value, id => this.#host.resourceById(id).storage);
     }
 
-    /** Plain text of the draft's searchable rich text, blocks, rows and multiple fields, at their search paths. */
     #searchText(draft: Draft): [string, string | null][] {
         const plain = (declaration: FieldDeclaration, value: unknown): string => declaration.multiple && Array.isArray(value) ? value.map(item => plain({ ...declaration, multiple: false }, item)).filter(Boolean).join('\n')
             : declaration.kind === 'blocks' ? blocksPlain(value as Block[], this.#host.blockTypes, doc => richTextPlain(doc))
@@ -1190,7 +1000,7 @@ export class ResourceRepository {
             const value = document[name];
             if (value === undefined) { fields[name] = declaration.default ?? null; continue; }
             if (!schemaless) { fields[name] = publicValue(declaration, value); continue; }
-            // A schemaless record can hold a value from before its field changed; it reads as the default.
+            // A schemaless record can hold a value from before its field changed.
             let shaped: unknown;
             try { shaped = publicValue(declaration, value); } catch { shaped = undefined; }
             fields[name] = shaped === undefined || (shaped !== null && validateValue(name, declaration, shaped) !== undefined) ? declaration.default ?? null : shaped;
@@ -1218,7 +1028,6 @@ export class ResourceRepository {
         return !permission || hasPermission(principal, permission);
     }
 
-    /** Remove fields the principal may not read. */
     #redact(record: RecordShape, principal: Principal): RecordShape {
         const hidden = Object.keys(this.resource.fields).filter(name => !this.#canRead(name, principal));
         if (!hidden.length) return record;
@@ -1230,7 +1039,6 @@ export class ResourceRepository {
 
 type Document = { [field: string]: Value };
 
-/** Media IDs in a group field's media subfields. */
 export function groupMedia(declaration: FieldDeclaration, value: { readonly [key: string]: unknown }): string[] {
     return Object.entries(declaration.fields ?? {}).filter(([, nested]) => nested.media).flatMap(([key]) => {
         const entry = value[key];
@@ -1254,13 +1062,11 @@ function decodeCursor(cursor: string): { at: number; key: string } {
     try {
         const [at, key] = JSON.parse(atob(cursor)) as [unknown, unknown];
         if (Number.isSafeInteger(at) && typeof key === 'string' && KEY.test(key)) return { at: at as number, key };
-    } catch { /* invalid below */ }
+    } catch { }
     throw new CmsError('CMS_VALIDATION', 'Invalid page cursor.');
 }
 
 export { afterCommit };
 
-/** Translations one shared-field update reaches. */
 const SHARED_MEMBERS = 100;
-/** Room left in a request for its envelope (request ID, sequences, work limits). */
 const REQUEST_MARGIN = 2048;

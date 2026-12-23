@@ -37,7 +37,6 @@ it.each(['component', 'service'] as const)('settles a %s deadline while its iter
     expect(await iterator.next()).toEqual({ done: false, value: 'first' }); expect(host.count).toBe(7); expect(consumer.loading.run).toBe(1);
     let failure: any; void call.catch((error: unknown) => { failure = error; });
     await vi.advanceTimersByTimeAsync(51);
-    // No further next()/return() is needed to release the call and reader.
     expect(failure).toMatchObject({ code: 'COSSACK_RPC_TIMEOUT', requestId });
     expect(consumer.loading).toEqual({}); expect(host.count).toBe(7);
     expect(cancel).toHaveBeenCalledTimes(1); expect(body.locked).toBe(false);

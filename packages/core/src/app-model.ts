@@ -1,21 +1,13 @@
-/**
- * The app model: a versioned JSON description of a Cossack application that
- * `cossack specs` emits. It lists routes, classes (decorators, props, state,
- * methods, resources, injected services, comments) and one UI tree per
- * `render()`. Generators, documentation and other tools read it instead of
- * parsing TypeScript. Files are project-relative with forward slashes.
- */
+/** The JSON that `cossack specs` writes. Paths are relative to the project. */
 
 export const APP_MODEL_SCHEMA_VERSION = 1;
 
-/** A JSON value, as in decorator arguments. Non-literal code is `{ $expression }`. */
+/** Code that is not a literal is `{ $expression }`. */
 export type AppModelJson = string | number | boolean | null | AppModelJson[] | { [key: string]: AppModelJson };
 
 export interface AppModelLocation {
   file: string;
-  /** 1-based. */
   line: number;
-  /** 1-based. */
   column: number;
 }
 
@@ -28,15 +20,11 @@ export interface AppModel {
 }
 
 export interface AppModelRoute {
-  /** URL pattern, such as `/users/:id`. */
   path: string;
-  /** `page`, `api`, `error` or `not-found`, as route discovery reports it. */
   kind: string;
   file: string;
-  /** The default-exported class, when it resolves to a local class. */
   className: string | null;
   params: string[];
-  /** Layout files from the outermost. */
   layouts: string[];
   transport: string | null;
   stateful: boolean | null;
@@ -45,10 +33,8 @@ export interface AppModelRoute {
 
 export interface AppModelLayout {
   file: string;
-  /** The pages directory the layout wraps, such as `/src/pages/(auth)`. */
   scope: string;
   className: string | null;
-  /** Scoped services the layout declares. */
   services: string[];
 }
 
@@ -64,19 +50,14 @@ export interface AppModelClass {
   kind: AppModelClassKind;
   location: AppModelLocation;
   exported: boolean;
-  /** The `extends` clause as written, or null. */
   extends: string | null;
   decorators: AppModelDecorator[];
   comment: string | null;
-  /** The declared `props` type; members are those the project declares. */
   props: { type: string; members: AppModelMember[] } | null;
   state: AppModelState[];
   methods: AppModelMethod[];
-  /** Fields that load server data with `server$()`. */
   resources: AppModelResource[];
-  /** Fields with `@Inject(Service)`. */
   services: { name: string; service: string }[];
-  /** The UI tree `render()` returns; null for classes without one. */
   render: AppModelNode[] | null;
 }
 
@@ -89,16 +70,13 @@ export interface AppModelMember {
 
 export interface AppModelState {
   name: string;
-  /** `State`, `ClientState`, `Store` or `ClientStore`. */
   decorator: string;
   type: string;
-  /** The initializer as written, or null. */
   initial: string | null;
   comment: string | null;
   location: AppModelLocation;
 }
 
-/** `task` is a `@Task` method; `@ServerTask` is server and `@ClientTask`/`@VisibleTask` client. */
 export type AppModelMethodKind = 'server' | 'client' | 'shared' | 'computed' | 'task' | 'lifecycle' | 'method';
 
 export interface AppModelMethod {
@@ -115,9 +93,7 @@ export interface AppModelMethod {
 
 export interface AppModelResource {
   name: string;
-  /** The value type the resource resolves to. */
   type: string;
-  /** The loader as written. */
   source: string;
   comment: string | null;
   location: AppModelLocation;
@@ -125,21 +101,16 @@ export interface AppModelResource {
 
 export type AppModelAttributeKind = 'attribute' | 'property' | 'boolean' | 'event' | 'spread';
 
-/** An expression in a template or render(), with its inferred type. */
 export interface AppModelExpression {
   source: string;
   type: string;
 }
 
 export interface AppModelAttribute {
-  /** As written, including a `.`, `?` or `@` prefix, or `...`. */
   name: string;
   kind: AppModelAttributeKind;
-  /** Static text (character references kept), or null for a bare attribute. Absent when bound. */
   value?: string | null;
-  /** The bound expression of a whole-value binding. */
   binding?: AppModelExpression;
-  /** Static text and expressions of an interpolated value, in order. */
   parts?: (string | AppModelExpression)[];
 }
 
@@ -154,10 +125,8 @@ export interface AppModelElementNode {
   location: AppModelLocation;
 }
 
-/** A component tag, or a component() call with a literal class. */
 export interface AppModelComponentNode {
   kind: 'component';
-  /** The class expression as written. */
   class: string;
   props: AppModelAttribute[];
   children: AppModelNode[];
@@ -166,15 +135,11 @@ export interface AppModelComponentNode {
 
 export type AppModelControl = 'conditional' | 'and' | 'or' | 'when' | 'choose' | 'repeat' | 'map' | 'returns';
 
-/** Rendering that depends on data, detected syntactically. */
 export interface AppModelControlNode {
   kind: 'control';
   control: AppModelControl;
-  /** The condition, the chosen value or the list, as written; null for `returns`. */
   source: string | null;
-  /** List item and index parameter names of `map` and `repeat`. */
   parameters?: string[];
-  /** The key function of `repeat`, as written. */
   key?: string;
   branches: { label: string; nodes: AppModelNode[] }[];
   location: AppModelLocation;
@@ -182,7 +147,6 @@ export interface AppModelControlNode {
 
 export interface AppModelTextNode {
   kind: 'text';
-  /** As written, without surrounding whitespace. */
   text: string;
 }
 
@@ -190,8 +154,6 @@ export interface AppModelExpressionNode extends AppModelExpression {
   kind: 'expression';
   location: AppModelLocation;
 }
-
-// --- JSON Schema ---
 
 type Schema = Record<string, unknown>;
 const string = { type: 'string' } as const;
@@ -203,7 +165,6 @@ const object = (properties: Record<string, Schema>, optional: string[] = []) => 
   required: Object.keys(properties).filter((key) => !optional.includes(key)),
 });
 
-/** JSON Schema (2020-12) of the app model document. */
 export const appModelSchema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'https://cossackframework.com/schemas/app-model-1.json',
@@ -260,15 +221,9 @@ export const appModelSchema = {
   },
 } as const;
 
-// --- Validation ---
-
 const typeOf = (value: unknown): string =>
   value === null ? 'null' : Array.isArray(value) ? 'array' : Number.isInteger(value) ? 'integer' : typeof value;
 
-/**
- * Validate a document against `appModelSchema`. Supports the keywords that
- * schema uses; returns the JSON pointer and reason of each failure.
- */
 export function validateAppModel(value: unknown): { valid: boolean; errors: string[] } {
   const errors: string[] = [];
   const defs = appModelSchema.$defs as Record<string, Schema>;
@@ -310,8 +265,6 @@ export function validateAppModel(value: unknown): { valid: boolean; errors: stri
     errors.push(`${path || '/'} ${reason}`);
     return false;
   };
-  // When no shape matches, report inside the one meant for this value: the
-  // node with the same `kind`, or the only shape of the same JSON type.
   const resolve = (schema: Schema): Schema => typeof schema.$ref === 'string' ? resolve(defs[schema.$ref.slice('#/$defs/'.length)]) : schema;
   const closest = (options: Schema[], data: unknown, path: string): false => {
     const resolved = options.map(resolve);
@@ -325,7 +278,6 @@ export function validateAppModel(value: unknown): { valid: boolean; errors: stri
     }
     return fail(path, 'matches no allowed shape');
   };
-  // Tries a branch without reporting its failures.
   const quiet = (schema: Schema, data: unknown, path: string): boolean => {
     const count = errors.length;
     const ok = check(schema, data, path);

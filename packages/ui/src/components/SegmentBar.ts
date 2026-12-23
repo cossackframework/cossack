@@ -3,30 +3,20 @@ import { Cossack, Component } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 
 export type SegmentBarItem = {
-    /** Stable and unique within the bar. */
     id: string;
     label: string;
-    /** A finite amount of zero or more; the segment's width is its share of the total. */
     value: number;
-    /** What the legend shows for the value, such as "1.2 MB"; the number by default. */
     valueText?: string;
 };
 
 export type SegmentBarProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby'> & {
-    /** Required accessible name of the whole, such as "Files by kind". */
     label: string;
     items: readonly SegmentBarItem[];
-    /** Hide the legend below the bar; the bar keeps a text alternative. */
     legend?: boolean;
 };
 
-/** The chart colors, in order; a sixth segment and later reuse them. */
 const COLORS = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3', 'bg-chart-4', 'bg-chart-5'];
 
-/**
- * Parts of a whole as one bar of colored segments with a legend of each part's value and
- * share, such as storage by file kind. Noninteractive; zero parts show in the legend only.
- */
 @Component()
 export class SegmentBar extends Cossack {
     declare props: SegmentBarProps;

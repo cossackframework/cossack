@@ -101,8 +101,6 @@ describe('Attribute interpolation', () => {
 
         it('preserves static prefix when updating dynamic value', () => {
             const container = document.createElement('div');
-            // Use a helper to ensure the same strings array reference is used
-            // (tagged template literals cache the strings array)
             function renderTemplate(val: string) {
                 return html`<div class="h-[100px] w-[100px] ${val}"></div>`;
             }
@@ -110,7 +108,6 @@ describe('Attribute interpolation', () => {
             const div = container.querySelector('div');
             expect(div!.getAttribute('class')).toBe('h-[100px] w-[100px] bg-red-500');
 
-            // Update with same template (tagged template literals reuse the same strings object)
             render(renderTemplate('bg-blue-500'), container);
             expect(div!.getAttribute('class')).toBe('h-[100px] w-[100px] bg-blue-500');
         });
@@ -169,17 +166,12 @@ describe('Attribute interpolation', () => {
             const b: string | undefined = undefined;
             render(html`<div style="p:${a}; q:${b};"></div>`, container);
             const div = container.querySelector('div');
-            // undefined renders as empty text, matching SSR; no crash.
             expect(div!.getAttribute('style')).toBe('p:A; q:;');
         });
     });
 
     describe('unsafeHTML (client-side render)', () => {
         it('renders raw HTML without recursion', () => {
-            // Regression: UnsafeHTMLResult is an object, so the generic
-            // object branch in updateNode used to catch it before the
-            // isUnsafeHTML branch — causing infinite recursion via
-            // render(html`${value}`) -> NodePart.update -> updateNode -> ...
             const container = document.createElement('div');
             render(html`<div>${unsafeHTML('<span>raw</span>')}</div>`, container);
             const span = container.querySelector('span');
@@ -195,7 +187,6 @@ describe('Attribute interpolation', () => {
             render(tpl('<b>one</b>'), container);
             expect(container.querySelector('b')!.textContent).toBe('one');
 
-            // Re-render with same strings array (cached path).
             render(tpl('<i>two</i>'), container);
             expect(container.querySelector('i')!.textContent).toBe('two');
         });

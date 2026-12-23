@@ -3,7 +3,6 @@ import { constants } from 'node:fs';
 import path from 'node:path';
 const fail = suffix => Object.assign(new Error('Preview staging secrets are missing or invalid. Supply a private JSON file containing exactly the declared secret names.'), { code: `COSSACK_PREVIEW_SECRETS_${suffix}` });
 const namePattern = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
-/** Internal-only: never include the returned bindings in a journal or CLI result. */
 export async function readPreviewSecrets(root, filename, requiredNames) {
   if (!Array.isArray(requiredNames) || requiredNames.length > 64 || requiredNames.some(name => typeof name !== 'string' || (!namePattern.test(name) || ['__proto__', 'prototype', 'constructor'].includes(name))) || new Set(requiredNames).size !== requiredNames.length) throw fail('DECLARATION_INVALID');
   if (!filename) { if (requiredNames.length) throw fail('REQUIRED'); return []; }
@@ -11,7 +10,6 @@ export async function readPreviewSecrets(root, filename, requiredNames) {
   const selected = path.resolve(root, filename);
   let handle;
   try {
-    // Explicit files may live outside the app (CI secret mounts). Reject every symlink segment.
     let current = path.parse(selected).root;
     for (const segment of selected.slice(current.length).split(path.sep)) {
       current = path.join(current, segment);
@@ -30,7 +28,7 @@ export async function readPreviewSecrets(root, filename, requiredNames) {
     try { value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, bytesRead))); }
     catch { throw fail('FILE_INVALID'); }
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw fail('FILE_INVALID');
-    // JSON allows duplicate keys; a secret file must have one unambiguous value per name.
+    // JSON allows duplicate keys, and JSON.parse keeps only the last one.
     const source = new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, bytesRead));
     let offset = 0;
     const whitespace = () => { while (/\s/.test(source[offset] ?? '') && offset < source.length) offset++; };

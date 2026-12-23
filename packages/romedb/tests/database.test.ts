@@ -55,7 +55,6 @@ describe('RomeDB binding', () => {
         const CLOUD = `https://cloud.romedb.com/v1/organizations/00000000-0000-4000-8000-000000000001/databases/${ID}`;
         const files: string[] = [];
         const JOB = '00000000-0000-4000-8000-000000000003';
-        // Cloud builds the file in a job: start it, read its state, then download what it built.
         const reach = (engine: string) => (async (input: RequestInfo | URL, init?: RequestInit) => {
             const url = String(input);
             if (!url.includes('/file-exports')) return json({ ...details(engine), id: ID });
@@ -64,7 +63,6 @@ describe('RomeDB binding', () => {
             if (url.endsWith(`/file-exports/${JOB}`)) return json({ id: JOB, state: 'ready' });
             return new Response('file', { headers: { 'content-type': 'application/vnd.romedb.database', 'content-length': '4', 'x-romedb-sequence': '10', 'x-romedb-database-id': ID } });
         }) as typeof globalThis.fetch;
-        // Cloud connections defer their details, so nothing else has checked the engine yet.
         const old = createRomeDB({ url: CLOUD, token: 't', pending: new MemoryPendingWriteStore(), fetch: reach('0.2.13') });
         await expect(old.exportFile({ emptyTables: ['cms_cache'] })).rejects.toBeInstanceOf(EngineVersionError);
         expect(files).toEqual([]);
@@ -148,14 +146,12 @@ describe('RomeDB binding', () => {
     });
 
     describe('a batch rolled back for a concurrent write to the same rows', () => {
-        /** A service on a clock of its own: a write takes `attemptMs`, and the rows are another write's until `heldUntil`. */
         function contended(options: { attemptMs: number; heldUntil: number; maxDelayMs?: number }) {
             let clock = 0;
             const delays: number[] = [];
             const fake = service({ onQuery: (body) => {
                 const arrived = clock;
                 clock += options.attemptMs;
-                // A rolled-back request has a receipt too, so it takes a sequence like a commit.
                 const sequence = (body.afterSequence as number) + 1;
                 return arrived < options.heldUntil
                     ? json({ requestId: body.requestId, sequence, error: { code: 'RDB_WRITE_CONFLICT', message: 'engine: Write-write conflict' } }, 409)
@@ -177,13 +173,10 @@ describe('RomeDB binding', () => {
             expect(delays).toEqual([]);
         });
 
-        // Five saves of one setting sent together failed with the conflict: five waits of at
-        // most 10 ms times the attempt ended before the commits ahead of the last save did.
         it('outlasts writes that hold the rows for many times one attempt', async () => {
             const { db, fake, pending } = contended({ attemptMs: 40, heldUntil: 600 });
             const result = await db.write([{ rql: 'UPDATE x SET y = 1' }], { requestId: 'op-held', retryConflicts: 5 });
             expect(result.results[0]!.affected).toBe(1n);
-            // Each attempt is a request of its own: a rolled-back request ID is spent.
             expect(new Set(fake.bodies.map(body => (JSON.parse(body) as { requestId: string }).requestId)).size).toBe(fake.queries);
             expect((JSON.parse(fake.bodies[0]!) as { requestId: string }).requestId).toBe('op-held');
             expect(await pending.list()).toHaveLength(0);
@@ -244,7 +237,6 @@ describe('RomeDB binding', () => {
         pending.delete = async () => { throw new Error('disk full'); };
         const db = createRomeDB({ url: LOCAL, token: 't', pending, fetch: service().fetch });
         expect((await db.write([{ rql: 'UPDATE x SET y = 1' }], { requestId: 'op-9' })).requestId).toBe('op-9');
-        // Still saved: a later recovery confirms it again by its receipt.
         expect(await pending.get('op-9')).toBeDefined();
         const rolledBack = createRomeDB({ url: LOCAL, token: 't', pending, sleep: noSleep, fetch: service({ onQuery: body => json({ requestId: body.requestId, sequence: 11, error: { code: 'RDB_CONSTRAINT', message: 'unique' } }, 409) }).fetch });
         await expect(rolledBack.write([{ rql: 'INSERT INTO x VALUES (1)' }])).rejects.toBeInstanceOf(ClientError);
@@ -273,14 +265,12 @@ describe('RomeDB binding', () => {
 
     it('reports writes set aside on every page of a recovery', async () => {
         const memory = new MemoryPendingWriteStore();
-        // Writes for another database are passed over, so recovery reads every page.
         const OTHER = 'http://127.0.0.1:4322/v1/database';
         const remote = await connect({ url: OTHER, token: 't', fetch: (async () => json(details(REQUIRED_ENGINE_VERSION))) as typeof globalThis.fetch });
         await remote.info();
         for (let i = 0; i < 3; i++) await memory.put(`w-${i}`, { request: remote.prepareWrite([{ sql: 'SELECT 1' }], { requestId: `w-${i}` }), savedAt: i });
         let pages = 0;
         let latest: string[] = [];
-        // Like the file store: each list reports only what it set aside itself.
         const pending: PendingWriteStore = {
             durability: memory.durability,
             put: (id, write) => memory.put(id, write),
@@ -352,7 +342,6 @@ describe('pending write stores', () => {
         const store = new FilePendingWriteStore(folder);
         const remote = await connect({ url: LOCAL, token: 't', fetch: service().fetch });
         await store.put('good', { request: remote.prepareWrite([{ sql: 'SELECT 1' }], { requestId: 'good' }), savedAt: 1 });
-        // A crash mid-write in an older release left half a body behind, and one left a temporary body.
         await writeFile(path.join(folder, 'torn.json'), '{"version":1,"sav', { mode: 0o600 });
         await utimes(path.join(folder, 'torn.json'), new Date(0), new Date(0));
         const temporary = path.join(folder, '.x.abc.tmp');
@@ -383,7 +372,6 @@ describe('pending write stores', () => {
         const folder = path.join(directory, 'pending');
         const store = new FilePendingWriteStore(folder);
         await store.list();
-        // Without hard links a body is written in place: a list in the middle sees half of it.
         await writeFile(path.join(folder, 'writing.json'), '{"ver', { mode: 0o600 });
         expect(await store.list()).toEqual([]);
         expect(store.unreadable()).toEqual([]);
@@ -420,13 +408,11 @@ describe('pending write stores', () => {
         const remote = await connect({ url: LOCAL, token: 't', fetch: service().fetch });
         const write = { request: remote.prepareWrite([{ sql: 'SELECT 1' }], { requestId: 'a' }), savedAt: 1 };
         await store.put('a', write);
-        // A crash between the link and the unlink leaves the temporary body as a second link.
         await link(path.join(folder, 'a.json'), path.join(folder, '.a.crashed.tmp'));
         expect((await store.get('a'))!.savedAt).toBe(1);
         await store.put('a', write);
         const other = remote.prepareWrite([{ sql: 'SELECT 2' }], { requestId: 'a' });
         await expect(store.put('a', { request: other, savedAt: 2 })).rejects.toBeInstanceOf(PendingWriteConflictError);
-        // A second link under any other name is not one of ours.
         await link(path.join(folder, 'a.json'), path.join(folder, 'elsewhere'));
         await expect(store.get('a')).rejects.toThrow(/private bounded regular file/);
     });
@@ -467,11 +453,9 @@ describe('pending write stores', () => {
             },
         };
         await contract(new DurableObjectPendingWriteStore(namespace));
-        // One entry that no longer decodes is set aside and reported; the rest still list.
         const store = new DurableObjectPendingWriteStore(namespace, { name: 'other' });
         const remote = await connect({ url: LOCAL, token: 't', fetch: service().fetch });
         await store.put('ok', { request: remote.prepareWrite([{ sql: 'SELECT 1' }], { requestId: 'ok' }), savedAt: 1 });
-        // Any shard's object will do: list reads them all.
         namespace.get('other:0' as never);
         datas.get('other:0')!.set('pending:bad', '{"version":1');
         expect((await store.list()).map(write => write.savedAt)).toEqual([1]);

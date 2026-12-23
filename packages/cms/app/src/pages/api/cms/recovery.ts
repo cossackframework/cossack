@@ -2,15 +2,8 @@ import type { Context } from 'hono';
 import { recoverAccount, RecoveryError } from '#app/cms/recovery';
 import { cappedRequest } from '#app/cms/content-api';
 
-/** `{ email, secondFactors }` is a few hundred bytes. */
 const RECOVERY_MAX_BYTES = 4 * 1024;
 
-/**
- * Recovery mode, for `cossack cms password reset`: `POST /api/cms/recovery` with
- * `Authorization: Bearer <CMS_RECOVERY_CODE>` and `{ email, secondFactors? }` answers
- * `{ email, resetUrl, expiresAt, secondFactorsCleared }`. Off (403) while the environment has no
- * CMS_RECOVERY_CODE. `X-Cossack-Site` names a site of the network.
- */
 export const POST = async (c: Context) => {
     const authorization = c.req.header('authorization') ?? '';
     const code = /^Bearer\s+(.+)$/i.exec(authorization)?.[1]?.trim();

@@ -7,8 +7,6 @@ import {
     Cossack, CossackService, ClientVisibleError, ActionValidationError, createInstance, InMemoryWebSocketRuntime,
     Page, rpc$, Server, Service, ServiceScope, State, RateLimit, input, type InputOf, setRateLimitStore, __resetRateLimitForTests, RPC_NATIVE_RESPONSE_MAX_BYTES, getRequestContext,
 } from '@cossackframework/core';
-// Wire browser-side transport boundaries from the same built core modules the
-// public entry uses. These internals are deliberately not new application APIs.
 import { proxyHttpMethods, proxyServerMethods } from '../../core/dist/shared/method-proxy.js';
 import { failPendingSocketCalls, routeSocketFrame, wsPendingCalls } from '../../core/dist/shared/transport-connections.js';
 import { computeRouteIds } from '../src/route-ids';
@@ -23,8 +21,6 @@ vi.mock('virtual:cossack-middlewares', () => ({ default: [async (c:any,next:()=>
 }] }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
 
-// Finite application I/O lets teardown prove eventual remote cleanup even when
-// a caller has already timed out/disconnected. Cancellation is not rollback.
 const normalizedInput = input.object({profile:input.object({age:input.number({coerce:true,integer:true,min:1})}), enabled:input.boolean({coerce:true}), tags:input.array(input.enum(['draft','published']),{maxItems:2}), note:input.string().optional()});
 const privateCallbackFailures=[new ClientVisibleError('PRIVATE_CALLBACK_VISIBLE'),new ActionValidationError({secret:'PRIVATE_CALLBACK_FIELDS'}),new HTTPException(418,{message:'PRIVATE_CALLBACK_HTTP'})];
 interface PolicyPost {id:number;owner:string;tenant:string;}
@@ -42,8 +38,6 @@ const lossyValues = [NaN, new Date('invalid'), new Uint8Array([1]), { toJSON() {
 function actions<T extends abstract new (...args: any[]) => object>(Base: T) {
     abstract class Actions extends Base {
         constructor(...args: any[]) { super(...args); }
-        // A cancelled response may finish cleanup after its caller settles.
-        // Keep that request attached to its original fixture counters.
         protected readonly effectOwner = effects.current;
         @State() count = 0;
         @Server() @RateLimit({ max: 1, window: 60_000, message: 'Try later' })
@@ -135,7 +129,6 @@ function actions<T extends abstract new (...args: any[]) => object>(Base: T) {
         normalized(value:InputOf<typeof normalizedInput>) { this.effectOwner.runs++; return value; }
         @Server({input:normalizedInput})
         normalizedField=(value:InputOf<typeof normalizedInput>)=>{this.effectOwner.runs++;return value;};
-        // Exercise stale JavaScript metadata even though TypeScript now rejects maps.
         @Server({input:{profile:{required:true}}} as any)
         oldInput(value:unknown){this.effectOwner.runs++;return value;}
         @Server({input:input.string().refine(() => {throw new Error('PRIVATE_SCHEMA_FAILURE');})})
@@ -233,12 +226,9 @@ async function harness(transport: Transport, uploadMode = false) {
     let damageAt = 0;
     let jsonDamage: ((data: any) => any) | undefined;
     const rewrite = (frame: any) => {
-        // WebSocket initialization/broadcasts share the socket. Only alter the
-        // correlated action protocol, never an unrelated state snapshot.
         if (!damage || typeof frame.requestId !== 'string' || damageAt-- > 0) return frame;
         const change = damage; damage = undefined; return change(frame);
     };
-    // Layout-service calls name the page the browser is on.
     const browserWindow = { location: { search: '', href: '' },
         __INITIAL_STATE__: { componentRouteId: ids.routePathToIdMap.get(httpPath), metadata: { params: {} } } };
     const client = clientSurface(HttpPage, transport);
@@ -276,8 +266,6 @@ async function harness(transport: Transport, uploadMode = false) {
                 const fields = Object.fromEntries(init.body.entries());
                 requests.push({ ...fields, payload: JSON.parse(fields.payload as string), ...(fields.service ? { service: JSON.parse(fields.service as string) } : {}) });
             } else requests.push(JSON.parse(init.body as string));
-            // ServiceScope installs browser proxies based on window presence.
-            // Server scope construction must execute in its native environment.
             vi.stubGlobal('window', undefined);
             const job = Promise.resolve(app.fetch(new Request('http://localhost' + _url, {
                 ...init, headers: { ...init.headers, Origin: 'http://localhost' },
@@ -302,8 +290,6 @@ async function harness(transport: Transport, uploadMode = false) {
                         if (!disconnected) {
                             if (next.done) controller.close();
                             else {
-                                // The real handler emits one encoded frame per
-                                // chunk. Corrupt only the network boundary.
                                 const value = damage ? new TextEncoder().encode(JSON.stringify(rewrite(JSON.parse(new TextDecoder().decode(next.value)))) + '\n') : next.value;
                                 controller.enqueue(value);
                             }
@@ -373,8 +359,6 @@ async function harness(transport: Transport, uploadMode = false) {
         async dispose() {
             owner.fileContinue?.();
             await Promise.allSettled(serverJobs);
-            // Draining/cancelling owns cleanup. A cancelled client's pre-header
-            // request may finish remotely; cancel that unobserved response too.
             for (const response of responses) if (!response.body?.locked) await response.body?.cancel().catch(() => {});
             if (server) await server.destroyAsync();
             off?.(); await scope?.disposeAsync();
@@ -443,10 +427,7 @@ describe.each(['http', 'sse', 'websocket', 'service'] as const)('%s shared RPC c
         if (mode === 'cancel') await call.cancel();
         await rejection;
         await vi.waitFor(() => expect(backendSignal.aborted).toBe(true));
-        // Client and server have separate globals in production. Wait for the
-        // aborted HTTP response to restore this loopback's browser global.
         if (transport !== 'websocket') await vi.waitFor(() => expect(wire.responses).toHaveLength(1));
-        // Prove queue progress BEFORE the uncooperative provider is released.
         expect(await rpc$(wire.target.echo('next'))).toBe('next'); settled();
         expect(effects.current.runs).toBe(1); expect(wire.target.count).toBe(0);
         release({ count: 1, resetAt: Date.now() + 60000 });
@@ -525,8 +506,6 @@ describe.each(['http', 'sse', 'websocket', 'service'] as const)('%s shared RPC c
         wire.corruptFrame(frame => ({ ...frame, requestId: 'foreign-request', state: { count: 999 } }));
         const call = rpc$(wire.target.stream());
         if (transport === 'websocket') {
-            // Socket calls share a persistent connection; unknown IDs must not
-            // poison a different pending call. Its own subsequent frames work.
             expect(await call).toEqual({ total: 2 }); expect(wire.target.count).toBe(2);
         } else {
             await expect(call).rejects.toMatchObject({ code: 'COSSACK_RPC_STREAM_INVALID', requestId: expect.any(String) });
@@ -551,7 +530,6 @@ describe.each(['http', 'sse', 'websocket', 'service'] as const)('%s shared RPC c
             if (index === 2) expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([0, 255, 128]);
             if (index === 3) { expect(response.status).toBe(204); expect(response.body).toBeNull(); }
             if (index === 4) expect(await response.text()).toBe('opaque, not RPC frames');
-            // Native bodies never hydrate state or trigger metadata navigation.
             expect(wire.client.count).toBe(0);
             expect(effects.current.disposed).toBeGreaterThan(0);
         }

@@ -1,9 +1,3 @@
-/**
- * SEO data of site pages: templated titles and descriptions, canonical URLs, social images,
- * robots directives, language alternates and one JSON-LD graph (publisher, site, page,
- * breadcrumbs, article or typed entity, author). Server-only; the page keeps the result in
- * state and `seoHead()` turns it into tags.
- */
 import type { Context } from 'hono';
 import {
     ARTICLE_TYPES, authorUrl, entryAuthors, mediaUrl, renderSeoTemplate, robotsDirectives, schemaGraph, schemaProperties, SCHEMA_PROPERTIES, TITLE_SEPARATORS, urlList,
@@ -14,11 +8,6 @@ import { siteUrl, type CmsBindings } from './index';
 import type { SeoView } from './seo-head';
 import { entryAncestors as ancestors, isMembersOnly, isProtected, localePrefix } from './site';
 
-/**
- * The site's own configured address: APP_URL for the main site, an added site's domain (see
- * `siteUrl`). Without APP_URL, a request on the added site's own host gives its scheme and port,
- * which `siteUrl` can only guess.
- */
 function configuredOrigin(c: Context): string | undefined {
     const bindings = c.env as CmsBindings | undefined;
     const site = c.get?.('site' as never) as Pick<NetworkSite, 'id' | 'host'> | undefined;
@@ -33,25 +22,16 @@ function configuredOrigin(c: Context): string | undefined {
     return app || undefined;
 }
 
-/** Whether the request names this machine, where its Host header is the developer's own. */
 function localRequest(c: Context): boolean {
     const { hostname } = new URL(c.req.url);
     return ['localhost', '127.0.0.1', '[::1]'].includes(hostname) || hostname.endsWith('.localhost');
 }
 
-/**
- * The request's site address for pages it renders (canonical URLs, sitemaps, previews): the
- * configured address, otherwise the request's origin.
- */
 export function siteOrigin(c: Context): string {
     return (configuredOrigin(c) || new URL(c.req.url).origin).replace(/\/+$/, '');
 }
 
-/**
- * The site address for links that leave the request, in email: the configured address, or the
- * request's origin only on this machine. Elsewhere the Host header is the client's to choose, so
- * a link built from it could send a reader to someone else's site; null then, and no link.
- */
+/** Clients control the Host header, so links in email use it only on this machine. */
 export function mailOrigin(c: Context): string | null {
     const configured = configuredOrigin(c);
     if (configured) return configured.replace(/\/+$/, '');
@@ -72,18 +52,15 @@ function alternates(origin: string, links: readonly LanguageLink[]): SeoView['al
     return [...links.map(link => ({ hreflang: link.code, href: absolute(origin, link.url) })), { hreflang: 'x-default', href: absolute(origin, fallback.url) }];
 }
 
-/** An image for sharing and structured data: a media file, or a URL from the settings. */
 function imageOf(origin: string, file: CmsFile | null | undefined, fallback: string): SchemaImage | null {
     if (file && file.contentType.startsWith('image/')) return { url: absolute(origin, mediaUrl(file)), width: file.width, height: file.height, alt: file.alt };
     return fallback ? { url: absolute(origin, fallback) } : null;
 }
 
-/** The media file an entry's SEO box or featured image names, if any. */
 async function fileOf(cms: CmsHost, id: unknown): Promise<CmsFile | null> {
     return typeof id === 'string' && id && cms.files ? cms.files.get(id) : null;
 }
 
-/** What the graph says about the site: who publishes it, with logo and profiles. */
 async function schemaSite(cms: CmsHost, origin: string, settings: SiteSettings, locale: string): Promise<SchemaSite> {
     const logo = settings['seo.logo'];
     let image: SchemaImage | null = logo ? { url: absolute(origin, logo) } : null;
@@ -95,7 +72,6 @@ async function schemaSite(cms: CmsHost, origin: string, settings: SiteSettings, 
     };
 }
 
-/** An author as structured data: the owner's profile, linked to their page when author pages are on. */
 function schemaAuthor(origin: string, user: CmsUser | undefined, settings: SiteSettings, prefix: string): SchemaAuthor | null {
     if (!user) return null;
     const meta = user.meta;
@@ -107,7 +83,6 @@ function schemaAuthor(origin: string, user: CmsUser | undefined, settings: SiteS
     };
 }
 
-/** Questions and answers blocks of an entry that asked for FAQPage markup. */
 function faqOf(record: RecordShape): { question: string; answer: string }[] {
     const found: { question: string; answer: string }[] = [];
     const visit = (blocks: readonly Block[]) => {
@@ -122,7 +97,6 @@ function faqOf(record: RecordShape): { question: string; answer: string }[] {
     return found;
 }
 
-/** Shared head data for any page kind. */
 function base(origin: string, settings: SiteSettings, input: { title: string; ogTitle: string; ogDescription?: string; description: string; url: string; image: SchemaImage | null; robots: string; type: 'website' | 'article' | 'profile'; locale: string; links: readonly LanguageLink[]; graph: object | null; published?: string; modified?: string; markdownUrl?: string }): SeoView {
     return {
         title: input.title, ogTitle: input.ogTitle, ogDescription: input.ogDescription ?? input.description, description: input.description, canonical: input.url, image: input.image?.url ?? '', imageWidth: input.image?.width ?? null, imageHeight: input.image?.height ?? null, imageAlt: input.image?.alt ?? '',
@@ -131,12 +105,10 @@ function base(origin: string, settings: SiteSettings, input: { title: string; og
     };
 }
 
-/** Directives shared by every page: the site hidden, and the image preview size. */
 function siteRobots(settings: SiteSettings) {
     return { hidden: settings['reading.discourageSearchEngines'], maxImagePreview: settings['seo.maxImagePreview'] };
 }
 
-/** Breadcrumbs of an entry: home, the collection's archive, then its ancestors; the entry itself is added by the graph. */
 async function breadcrumbs(cms: CmsHost, origin: string, collection: CollectionDefinition, record: RecordShape, locale: string, prefix: string): Promise<SchemaBreadcrumb[]> {
     const crumbs: SchemaBreadcrumb[] = [{ name: __('Home'), url: absolute(origin, prefix || '/') }];
     const archive = collection.hierarchical ? null : await cms.archiveUrl(collection, locale).catch(() => null);
@@ -145,7 +117,6 @@ async function breadcrumbs(cms: CmsHost, origin: string, collection: CollectionD
     return crumbs;
 }
 
-/** The collection's mapped schema properties of a record, media resolved to absolute URLs. */
 async function mappedProperties(cms: CmsHost, origin: string, collection: CollectionDefinition, record: RecordShape): Promise<{ [property: string]: unknown }> {
     const schema = collection.schema;
     if (!schema || !schema.map || !SCHEMA_PROPERTIES[schema.type].length) return {};
@@ -155,7 +126,6 @@ async function mappedProperties(cms: CmsHost, origin: string, collection: Collec
     return schemaProperties(schema, record, fields, { mediaUrl: id => { const file = files.get(id); return file ? absolute(origin, mediaUrl(file)) : null; } });
 }
 
-/** The terms of an entry as `about` things: each with its `sameAs` URL when the term's meta has one. */
 async function aboutTerms(cms: CmsHost, collection: CollectionDefinition, record: RecordShape): Promise<{ name: string; sameAs?: string }[]> {
     const ids = (collection.taxonomies ?? []).flatMap(name => Array.isArray(record[name]) ? record[name] as string[] : []);
     if (!ids.length) return [];
@@ -163,7 +133,6 @@ async function aboutTerms(cms: CmsHost, collection: CollectionDefinition, record
     return [...terms.values()].map((term: TermShape) => ({ name: term.name, ...(typeof term.meta.sameAs === 'string' && /^https?:\/\//.test(term.meta.sameAs) ? { sameAs: term.meta.sameAs } : {}) }));
 }
 
-/** An entry page: its SEO box first, then the collection's and the site's templates and the entry's own values. */
 export async function entrySeo(cms: CmsHost, c: Context, collection: CollectionDefinition, record: RecordShape, view: EntryView, links: readonly LanguageLink[]): Promise<SeoView> {
     const settings = await cms.settings.all();
     const origin = siteOrigin(c);
@@ -171,7 +140,6 @@ export async function entrySeo(cms: CmsHost, c: Context, collection: CollectionD
     const prefix = localePrefix(languages, view.locale);
     const sep = separator(settings);
     const seo = (record.seo ?? {}) as { title?: string; description?: string; image?: string | null; canonical?: string; noindex?: boolean; nosnippet?: boolean; maxSnippet?: number | null; noarchive?: boolean; socialTitle?: string; socialDescription?: string };
-    // A locked entry's content stays out of the page: its summary, FAQ answers and mapped fields too.
     const locked = view.locked !== null;
     const summary = !locked && typeof record.summary === 'string' ? record.summary.trim() : '';
     const url = absolute(origin, seo.canonical || view.url || '');
@@ -196,7 +164,6 @@ export async function entrySeo(cms: CmsHost, c: Context, collection: CollectionD
     return base(origin, settings, { title, ogTitle: seo.socialTitle || seo.title || view.title, ogDescription: seo.socialDescription || description, description, url, image, robots, type: article ? 'article' : type === 'Person' ? 'profile' : 'website', locale: view.locale, links, graph: schemaGraph(await schemaSite(cms, origin, settings, view.locale), page), published: article ? published : '', modified: article ? modified : '', markdownUrl: settings['seo.markdown'] && view.url && !isProtected(record) && !isMembersOnly(record) ? `${absolute(origin, view.url)}?format=md` : '' });
 }
 
-/** A list page: an archive, a term archive or search results. */
 export async function listSeo(cms: CmsHost, c: Context, input: { kind: 'archive' | 'term' | 'search'; title: string; description: string; url: string; locale: string; links: readonly LanguageLink[]; page?: number; noindex?: boolean; nofollow?: boolean; collection?: CollectionDefinition | null; term?: TermShape; taxonomy?: string; template?: string }): Promise<SeoView> {
     const settings = await cms.settings.all();
     const origin = siteOrigin(c);
@@ -213,7 +180,6 @@ export async function listSeo(cms: CmsHost, c: Context, input: { kind: 'archive'
     return base(origin, settings, { title, ogTitle: renderSeoTemplate('%title%', variables), description, url, image, robots, type: 'website', locale: input.locale, links: input.links, graph });
 }
 
-/** An author's page: their profile as a `ProfilePage`. */
 export async function authorSeo(cms: CmsHost, c: Context, input: { user: CmsUser; url: string; locale: string; links: readonly LanguageLink[]; page?: number }): Promise<SeoView> {
     const settings = await cms.settings.all();
     const origin = siteOrigin(c);
@@ -228,7 +194,6 @@ export async function authorSeo(cms: CmsHost, c: Context, input: { user: CmsUser
     return base(origin, settings, { title, ogTitle: input.user.name, description, url, image, robots: robotsDirectives(siteRobots(settings)), type: 'profile', locale: input.locale, links: input.links, graph });
 }
 
-/** The home page. */
 export async function homeSeo(cms: CmsHost, c: Context, input: { url: string; locale: string; links: readonly LanguageLink[]; page?: number }): Promise<SeoView> {
     const settings = await cms.settings.all();
     const origin = siteOrigin(c);

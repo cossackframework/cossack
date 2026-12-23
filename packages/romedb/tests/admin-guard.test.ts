@@ -1,5 +1,3 @@
-// The dashboard's last-administrator writes (packages/dashboard/app/src/services/admin-guard.ts)
-// on RomeDB, sent at once. The other databases: packages/scaffold/tests/admin-guard-live.test.js.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createORM, isWriteConflict, type ORM } from '@cossackframework/database';
 import * as guard from '../../dashboard/app/src/services/admin-guard';
@@ -20,7 +18,6 @@ live('the last administrator on RomeDB', () => {
         db = createRomeDB({ url: service.url, token: service.token, pending: new MemoryPendingWriteStore() });
         await db.preflight();
         orm = createORM({ adapter: await romedb(db), entities: [] });
-        // The columns of the account tables that the writes read (packages/scaffold/template/src/migrations).
         await orm.run(async () => {
             await orm.sql`CREATE TABLE users (id VARCHAR(191) PRIMARY KEY, email VARCHAR(191) NOT NULL UNIQUE, status VARCHAR(16) NOT NULL DEFAULT 'active', network_admin BOOLEAN NOT NULL DEFAULT FALSE)`;
             await orm.sql`CREATE TABLE roles (id VARCHAR(191) PRIMARY KEY, name VARCHAR(191) NOT NULL UNIQUE)`;
@@ -35,7 +32,6 @@ live('the last administrator on RomeDB', () => {
         : table === 'network' ? await orm.sql<{ total: number }>`SELECT COUNT(*) AS total FROM users WHERE network_admin = TRUE AND status = 'active'`
         : await orm.sql<{ total: number }>`SELECT COUNT(*) AS total FROM users`).rows[0]!.total);
 
-    /** Six active accounts, each an administrator and a network administrator, and one member. */
     async function seed(): Promise<void> {
         await orm.sql`DELETE FROM user_roles`;
         await orm.sql`DELETE FROM users`;
@@ -48,7 +44,6 @@ live('the last administrator on RomeDB', () => {
         await orm.sql`INSERT INTO users (id, email) VALUES ('member', 'member@example.com')`;
     }
 
-    /** Every write at once: how many changed a row. A write the database turned away as a conflict changed none. */
     async function atOnce(write: (id: string) => Promise<boolean>): Promise<number> {
         const results = await Promise.all(PEOPLE.map(id => write(id).catch((error) => { if (isWriteConflict(error)) return false; throw error; })));
         return results.filter(Boolean).length;
@@ -60,7 +55,6 @@ live('the last administrator on RomeDB', () => {
             const removed = await atOnce(id => guard.removeAdminRole(id));
             expect(removed).toBeLessThan(PEOPLE.length);
             expect(await count('admins')).toBe(PEOPLE.length - removed);
-            // One after another, the rest go and the last one stays.
             for (const id of PEOPLE) await guard.removeAdminRole(id);
             expect(await count('admins')).toBe(1);
             expect(await guard.removeAdminRole('member')).toBe(false);

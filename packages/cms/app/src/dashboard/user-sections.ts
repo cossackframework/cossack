@@ -1,8 +1,3 @@
-/**
- * The field groups attached to users, as meta boxes on the user screen's Profile tab, with their
- * own Save and media chooser. The screen loads them with `userFields`; the boxes save through
- * `POST /api/cms/users/<id>/meta`. Replaces the scaffold's empty module.
- */
 import type { Context } from 'hono';
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
@@ -21,7 +16,6 @@ export interface UserFieldsData {
     readonly previews: Record<string, MediaPreview>;
 }
 
-/** The user's field groups and values, for people who manage users; null when no group is attached. */
 export async function userFields(c: Context, userId: string): Promise<UserFieldsData | null> {
     if (!hasPermission(c.get('principal'), PERMISSIONS.manageUsers)) return null;
     const cms = c.get('cms');
@@ -31,13 +25,11 @@ export async function userFields(c: Context, userId: string): Promise<UserFields
     return { view, values: metaValues(view.fields, meta), previews: await metaFilePreviews(cms, meta) };
 }
 
-/** Where a chosen file goes: a meta field, through the rows it sits in. */
 interface MetaTarget { field: string; rows: RowPath; key: string; multiple: boolean }
 
 @Component()
 export class UserFields extends Cossack {
     declare props: { userId: string; data: UserFieldsData };
-    /** The values being edited; the loaded ones until the first change. */
     @ClientState() private values: EditorValues | null = null;
     @ClientState() private previews: Record<string, MediaPreview> = {};
     @ClientState() private errors: Record<string, string> = {};
@@ -57,7 +49,6 @@ export class UserFields extends Cossack {
         if (this.errors[name]) this.errors = Object.fromEntries(Object.entries(this.errors).filter(([key]) => key !== name));
     }
 
-    /** Set a row's field through the rows above it. */
     @Client()
     private setRowValue(field: string, rows: RowPath, key: string, value: unknown) {
         const update = (list: unknown, depth: number): unknown => (Array.isArray(list) ? list as Record<string, unknown>[] : []).map(entry => {
@@ -78,8 +69,6 @@ export class UserFields extends Cossack {
         }
         return value;
     }
-
-    // --- Media --------------------------------------------------------------------
 
     @Client()
     private async searchMedia(search: string) {
@@ -121,8 +110,6 @@ export class UserFields extends Cossack {
         await this.searchMedia('');
     }
 
-    // --- Saving -------------------------------------------------------------------
-
     @Client()
     private async save(event: Event) {
         event.preventDefault();
@@ -141,8 +128,6 @@ export class UserFields extends Cossack {
         } catch { this.error = __('The fields could not be saved.'); }
         finally { this.saving = false; }
     }
-
-    // --- Rendering ----------------------------------------------------------------
 
     private control(field: EditorField, value: unknown, change: (value: unknown) => void, rows: RowPath, id: string): TemplateResult | null {
         const root = rows[0]?.field ?? field.name;

@@ -153,9 +153,7 @@ export class CodeEditor extends Cossack {
   @Client()
   private captureContainer(element: HTMLDivElement) {
     this.containerRef.value = element;
-    // Child connectedCallback() runs before its first render, so a dynamically
-    // introduced editor cannot rely on onMount() seeing the ref. A function
-    // ref initializes Monaco at the point the container is committed.
+    // onMount() can run before the ref is set, so start the editor in a function ref.
     void this.initializeEditor();
   }
 

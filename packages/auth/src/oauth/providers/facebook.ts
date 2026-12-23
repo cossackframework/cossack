@@ -1,15 +1,6 @@
 import type { OAuthProviderDefinition, OAuthUser, TokenSet } from '../types';
 import { createNormalizer } from '../provider';
 
-/**
- * Facebook Graph API provider.
- *
- * Facebook's user-info endpoint only returns fields explicitly listed in a
- * `fields` query param. We request `id,name,email,picture`.
- *
- * Default scopes: `['email', 'public_profile']`. Graph API version is pinned
- * to v19.0 — adjust by overriding userInfoUrl via a custom provider if needed.
- */
 const baseNormalize = createNormalizer({
     id: 'id',
     name: 'name',

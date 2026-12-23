@@ -19,7 +19,6 @@ vi.mock('virtual:cossack-middlewares', () => ({ default: [async (c: any, next: a
 }] }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
 
-/** What the page was told, written so a test can read it back from the markup. */
 class Told extends Cossack {
   told() {
     const info = this.boundary;
@@ -53,7 +52,6 @@ const assets = { ASSETS: { fetch: async (request: Request) => new URL(request.ur
   ? Response.json({ 'src/client/entry-client.ts': { file: 'assets/entry.abc12345.js' } }) : new Response(null, { status: 404 }) } };
 const browser = { headers: { accept: 'text/html,application/xhtml+xml' } };
 const told = (markup: string) => /data-told[^>]*>(?:<!--[^>]*-->)*([^<]*)</.exec(markup)?.[1];
-/** The boundary record in the page's hydration state. */
 const hydrated = (markup: string) => /"boundary":(\{[^}]*\})/.exec(markup)?.[1];
 
 beforeEach(() => { vi.stubEnv('DEV', false); vi.spyOn(console, 'error').mockImplementation(() => {}); });
@@ -76,7 +74,6 @@ describe('what a boundary page is told', () => {
     const markup = await response.text();
     expect(markup).toContain('Error page');
     expect(told(markup)).toBe(`error|500|${id}`);
-    // The browser reads the same record after hydration.
     expect(JSON.parse(hydrated(markup)!)).toEqual({ type: 'error', status: 500, requestId: id });
     expect(markup).not.toContain('PRIVATE_');
   });

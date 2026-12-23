@@ -9,9 +9,9 @@ export interface TurnstileVerifierOptions {
   expectedHostname: string;
   expectedAction: string;
   fetch?: typeof globalThis.fetch;
-  /** Overall deadline, including body reads and retries; 1–15000 ms. */
+  /** 1 to 15000 ms, retries included. Default: 5000. */
   timeoutMs?: number;
-  /** Additional attempts after transient failures; 0–2. */
+  /** 0 to 2 after a temporary failure. Default: 0. */
   retries?: number;
 }
 export interface TurnstileVerificationInput { token: unknown; remoteIP?: string }
@@ -23,7 +23,6 @@ export class TurnstileConfigurationError extends Error {
 function failure(code: TurnstileFailureCode, retryable = false): TurnstileVerification {
   return Object.freeze({ success: false, code, retryable });
 }
-/** Server-only verification. Never authorize from a widget event or a client-supplied success flag. */
 export function createTurnstileVerifier(options: TurnstileVerifierOptions): TurnstileVerifier {
   const { secret, expectedHostname, expectedAction } = options;
   const timeoutMs = options.timeoutMs ?? 5000;
@@ -48,7 +47,6 @@ export function createTurnstileVerifier(options: TurnstileVerifierOptions): Turn
       timer = setTimeout(() => { controller.abort(); void reader?.cancel().catch(() => {}); resolve(failure('COSSACK_TURNSTILE_TIMEOUT', true)); }, timeoutMs);
     });
     const operation = async (): Promise<TurnstileVerification> => {
-      // This key concerns Siteverify retries, not application mutation idempotency.
       const key = globalThis.crypto.randomUUID();
       for (let attempt = 0; attempt <= retries; attempt++) {
         let result: TurnstileVerification;

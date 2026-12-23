@@ -3,7 +3,6 @@ import { PermanentJobError, type JobAdapter, type JobContext, type JobDelivery, 
 function configuration(): never { throw new Error('[Cossack] Invalid job configuration. Check the registry, adapter, atomic store, and namespace.'); }
 function integer(value: number, min: number, max: number): number { if (!Number.isInteger(value) || value < min || value > max) configuration(); return value; }
 const NAME = /^[a-zA-Z][a-zA-Z0-9_.-]{0,127}$/;
-/** Reject request objects, accessors, cycles, non-finite values, and non-JSON types. */
 function serializable<T>(value: T): T {
     const ancestors = new Set<object>(); let nodes = 0;
     const visit = (current: unknown, depth: number): void => {
@@ -38,15 +37,12 @@ async function digest(parts: readonly unknown[]): Promise<string> {
 }
 export interface JobRuntimeOptions<J extends JobRegistry> {
     jobs: J; adapter: JobAdapter; store: JobStore; namespace: string;
-    /** Where `prepare()` saves jobs, in the database that holds the application's data. */
     outbox?: JobOutbox;
     leaseMs?: number; now?: () => number;
     logger?: (event: JobInspection) => void;
 }
 export interface JobDispatchOptions { scope: JobScope; idempotencyKey?: string; delaySeconds?: number; }
-/** A delivery holds its rows this long. A delivery that stops leaves them to the next one. */
 const OUTBOX_LEASE_MS = 60_000;
-/** A job this old that is still in the outbox was left behind by the request that saved it. */
 const OUTBOX_LEFT_MS = 60_000;
 export interface JobQueueMessage { readonly body: unknown; readonly attempts: number; ack(): void; retry(options: { delaySeconds: number }): void; }
 export function createJobRuntime<J extends JobRegistry>(options: JobRuntimeOptions<J>) {
@@ -60,7 +56,7 @@ export function createJobRuntime<J extends JobRegistry>(options: JobRuntimeOptio
     }
     const now = options.now ?? Date.now;
     const leaseMs = integer(options.leaseMs ?? 900_000, 1000, 86_400_000);
-    const emit = (event: JobInspection): void => { try { options.logger?.({ ...event }); } catch { /* Diagnostics never change delivery ownership. */ } };
+    const emit = (event: JobInspection): void => { try { options.logger?.({ ...event }); } catch { } };
     async function envelopeOf<K extends keyof J & string>(name: K, payload: JobPayload<J[K]>, config: JobDispatchOptions): Promise<{ envelope: JobEnvelope; delaySeconds: number }> {
         const job = jobs[name]; if (!job) configuration();
         const scope = scopeValue(config.scope);
@@ -79,49 +75,40 @@ export function createJobRuntime<J extends JobRegistry>(options: JobRuntimeOptio
         return envelope.id;
     }
     const outbox = (): JobOutbox => options.outbox ?? configuration();
-    /** Makes a job and the statements that save it. Run the statements in the batch or the
-     * transaction that writes the data, then call `deliver()`. The job exists only when that
-     * write commits. A key that is already saved stays as it is. */
+    /** Commit the returned statements with your data, then call `deliver()`. */
     async function prepare<K extends keyof J & string>(name: K, payload: JobPayload<J[K]>, config: JobDispatchOptions): Promise<PreparedJob> {
         const store = outbox();
         const { envelope, delaySeconds } = await envelopeOf(name, payload, config);
         const statements = store.statements({ key: envelope.key, envelope, runAt: envelope.createdAt + delaySeconds * 1000, createdAt: envelope.createdAt });
         return { id: envelope.id, key: envelope.key, statements };
     }
-    // An outbox event: the row stays and a later delivery sends the job again.
     const outboxFailure = (entry: JobOutboxEntry, code: 'JOB_SEND_FAILED' | 'JOB_OUTBOX_FAILED'): void =>
         emit({ key: entry.key, job: entry.envelope.job, status: 'retrying', attempt: 0, updatedAt: now(), code, action: 'inspect-handler-and-provider' });
     async function send(claim: Awaited<ReturnType<JobOutbox['claim']>>, report: JobDelivery): Promise<void> {
         const published: JobOutboxEntry[] = [];
         for (const entry of claim.entries) {
-            // The adapter holds a delayed job for the time that is left.
             const delaySeconds = Math.max(0, Math.min(86400, Math.ceil((entry.runAt - now()) / 1000)));
             try { await options.adapter.publish(entry.envelope, { delaySeconds }); published.push(entry); }
             catch { report.failed++; outboxFailure(entry, 'JOB_SEND_FAILED'); }
         }
         if (!published.length) return;
         try {
-            // One removal for the claim. A row that another delivery leased since stays to it.
             await outbox().sent(published.map(entry => entry.key), claim.token);
             report.sent += published.length;
         } catch {
-            // The jobs are in the queue, but their rows stay: a later delivery sends them again
-            // and the ledger acknowledges the second copy as a duplicate.
+            // The rows stay, so these jobs are sent again and dropped as duplicates.
             report.failed += published.length;
             for (const entry of published) outboxFailure(entry, 'JOB_OUTBOX_FAILED');
         }
     }
-    /** Sends up to `limit` saved jobs, oldest first. Call it from a schedule: it sends the
-     * jobs of a request that stopped between its commit and its `deliver()`. */
+    /** Call it from a schedule. It sends jobs whose request stopped before `deliver()`. */
     async function deliverPending(config: { limit?: number; olderThanMs?: number } = {}): Promise<JobDelivery> {
         const limit = integer(config.limit ?? 20, 1, 100); const report: JobDelivery = { sent: 0, failed: 0 };
         const at = now();
         await send(await outbox().claim({ now: at, leaseMs: OUTBOX_LEASE_MS, limit, before: at - integer(config.olderThanMs ?? 0, 0, 86_400_000) }), report);
         return report;
     }
-    /** Sends the jobs of a committed write. A job whose write did not commit is not in the
-     * outbox, so nothing is sent for it. Also sends up to ten jobs that an earlier request
-     * left behind. A send that fails here is tried again by a later delivery. */
+    /** Also sends up to ten jobs that an earlier request left behind. */
     async function deliver(prepared: readonly Pick<PreparedJob, 'key'>[] | Pick<PreparedJob, 'key'>): Promise<JobDelivery> {
         const keys = [...new Set((Array.isArray(prepared) ? prepared : [prepared]).map(job => (job as Pick<PreparedJob, 'key'>).key))];
         if (keys.some(key => typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key))) configuration();
@@ -185,7 +172,6 @@ export function createJobRuntime<J extends JobRegistry>(options: JobRuntimeOptio
         return terminal ? { status: 'failed', code: failure } : { status: 'retry', delaySeconds: job.retryDelaySeconds ?? 5, code: failure };
     }
     async function queue(batch: { readonly messages: readonly JobQueueMessage[] }): Promise<void> {
-        // Each message owns its outcome; a failed store cannot acknowledge unrecorded work.
         for (const message of batch.messages) {
             try { const result = await consume(message.body, message.attempts); if (result.status === 'retry') message.retry({ delaySeconds: result.delaySeconds }); else message.ack(); }
             catch { emit({ key: 'unavailable', job: 'unknown', status: 'retrying', attempt: Number.isInteger(message.attempts) ? message.attempts : 1, updatedAt: now(), code: 'JOB_STORE_FAILED', action: 'inspect-handler-and-provider' }); message.retry({ delaySeconds: 5 }); }

@@ -1,8 +1,4 @@
 import type { EditorLayout } from '@cossackframework/cms';
-/**
- * The collection builder's model: field types as the picker offers them, names from labels,
- * and the definition a draft describes. Client-safe.
- */
 import type { Block, CollectionDefinition, FieldDeclaration, SchemaType } from '@cossackframework/cms';
 
 export const FIELD_TYPES = [
@@ -22,14 +18,12 @@ export const FIELD_TYPES = [
 
 export type FieldType = (typeof FIELD_TYPES)[number]['type'];
 
-/** `Release date` → `releaseDate`. */
 export function fieldName(label: string): string {
     const words = label.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
     const name = words.map((word, index) => index ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : word.toLowerCase()).join('');
     return /^[a-z]/.test(name) ? name.slice(0, 40) : `field${name}`.slice(0, 40);
 }
 
-/** `Product Reviews` → `product_reviews`, a collection name. */
 export function collectionName(label: string): string {
     return label.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'c$1').slice(0, 40);
 }
@@ -49,7 +43,6 @@ export function typeOf(declaration: FieldDeclaration): FieldType {
     }
 }
 
-/** The settings of a collection the builder edits, without its fields. */
 export interface CollectionDraft {
     name: string;
     label: string;
@@ -57,38 +50,27 @@ export interface CollectionDraft {
     description: string;
     icon: string;
     path: string;
-    /** Entries are on the site. */
     public: boolean;
     slug: boolean;
     publishable: boolean;
     hierarchical: boolean;
     visibility: 'public' | 'private';
-    /** Visitors can comment on entries. */
     comments: boolean;
-    /** Entries are listed in the XML sitemap. */
     sitemap: boolean;
     taxonomies: string[];
     builtin: boolean;
-    /** The standard fields: blocks content, an excerpt and a featured image. */
     content: boolean;
     excerpt: boolean;
     featuredImage: boolean;
-    /** A password visitors type to read an entry. */
     password: boolean;
-    /** Entries only signed-in users read. */
     members: boolean;
-    /** A revision of every write. */
     revisions: boolean;
-    /** How far entries may change the content template: free, keep its blocks, or keep their order too. */
     templateLock: '' | 'insert' | 'all';
-    /** Structured data: the schema.org type of entries and which fields fill its properties. */
     schemaType: SchemaType;
     schemaMap: Record<string, string>;
-    /** Robots: entries and the archive kept out of search engines, links on entries not followed. */
     noindex: boolean;
     nofollow: boolean;
     archiveNoindex: boolean;
-    /** Title and description templates; empty uses Settings → SEO. */
     seoTitle: string;
     seoDescription: string;
     archiveTitle: string;
@@ -107,7 +89,6 @@ export function collectionDraft(definition: CollectionDefinition): CollectionDra
     };
 }
 
-/** The definition a draft and its content template describe. Fields live in the groups attached to the collection. */
 export function definitionOf(draft: CollectionDraft, template: readonly Block[] = [], editor?: EditorLayout): CollectionDefinition {
     const map = Object.fromEntries(Object.entries(draft.schemaMap).filter(([, name]) => name));
     return {

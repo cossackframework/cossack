@@ -75,7 +75,7 @@ function enabled(args: Arguments, flag: string): boolean { return args.flags.get
 
 export async function loadORMConfig(configPath: string): Promise<ORMConfig> {
   const absolute = resolve(configPath);
-  // Read-only tooling imports must not start the TypeScript loader's IPC.
+  // A static import of tsx starts its IPC server.
   const { register } = await import("tsx/esm/api");
   const unregister = register();
   let module: { default?: ORMConfig; config?: ORMConfig };
@@ -112,7 +112,6 @@ function requestsJSON(argv: readonly string[]): boolean {
   return requested;
 }
 
-/** @internal Entry point for the isolated JSON command process. */
 export async function runORMCommandInProcess(
   argv: readonly string[], options: ORMCommandOptions = {},
 ): Promise<number> {
@@ -198,8 +197,6 @@ export async function runORMCommandInProcess(
       await orm.close();
       phase = previousPhase;
     }
-    // Application factories may return extra connection fields at runtime.
-    // Only documented public identity fields enter the machine result.
     const { dialect: _dialect, connectionId: _connectionId, ...safeIdentity } = planTarget(orm);
     const resolvedTarget = orm.tooling ? safeIdentity : null;
     if (json) report(true, { dialect: orm.driver.dialect, resolvedTarget, ...data });
@@ -251,7 +248,6 @@ async function seedCommand(
   return { results };
 }
 
-/** What `up`, `status` or `check` did on one database, and what it printed. */
 async function migrateOne(
   orm: ORM, config: ORMConfig, action: string, out: (message: string) => void,
 ): Promise<Record<string, unknown>> {
@@ -278,10 +274,6 @@ async function migrateOne(
   return { migrations: statuses.map(({ migration, ...status }) => ({ name: migration.name, ...status })) };
 }
 
-/**
- * The same action on every tenant's database, one after another. A tenant that fails does not
- * stop the others: the command fails at the end and names each one.
- */
 async function migrateTenants(
   config: ORMConfig, action: string, context: ORMToolingContext, out: (message: string) => void,
   work: (orm: ORM, out: (message: string) => void) => Promise<Record<string, unknown>> = (orm, say) => migrateOne(orm, config, action, say),
@@ -348,7 +340,7 @@ async function migrationCommand(
     return { dryRun: true, direction, complete: migrations.every(migration => migration.complete), migrations };
   }
   if (args.action === "up" || args.action === "status" || args.action === "check") {
-    // The main database first: the tenants are read from it, and a tenant never runs ahead of it.
+    // The tenant list is in the main database, so migrate that one first.
     const main = await migrateOne(orm, config, args.action, out);
     return enabled(args, "tenants") ? { ...main, tenants: await migrateTenants(config, args.action, context, out) } : main;
   } else if (args.action === "down") {

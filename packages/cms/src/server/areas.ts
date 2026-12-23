@@ -1,9 +1,3 @@
-/**
- * Widget areas: one `cms_areas` row per area, its blocks as JSON with a revision. Themes name
- * the areas they render (`theme.areas`); an area keeps its blocks across theme switches, as a
- * menu location keeps its menu. Saving is one conditional write on the revision, so a stale
- * editor writes nothing. Blocks are checked like a blocks field before they are stored.
- */
 import { ClientError, type RomeDB, type Statement } from '@cossackframework/romedb';
 import { htmlBlocksChanged, type Block } from '../blocks';
 import { CmsError } from '../errors';
@@ -14,17 +8,14 @@ import { readPaged } from './budget';
 export interface AreaShape {
     readonly name: string;
     readonly blocks: readonly Block[];
-    /** 0 before the area is first saved. */
     readonly revision: number;
     readonly updatedAt: number;
 }
 
 export interface CmsAreasOptions {
-    /** Validate blocks as a blocks field would, returning them normalized. */
     readonly check: (blocks: unknown) => Promise<Block[]>;
     readonly now?: () => number;
     readonly ttlMs?: number;
-    /** Called after a committed change, for the host to purge the site's pages. */
     readonly changed?: () => void | Promise<void>;
 }
 
@@ -46,7 +37,6 @@ export class CmsAreas {
         this.#ttl = options.ttlMs ?? 30_000;
     }
 
-    /** Every saved area by name. Cached per isolate; writes made here drop the cache. */
     all(): Promise<Map<string, AreaShape>> {
         const now = this.#now();
         if (this.#cache && now - this.#cache.at <= this.#ttl) return this.#cache.value;
@@ -56,12 +46,11 @@ export class CmsAreas {
         return value;
     }
 
-    /** One area; empty with revision 0 before its first save. */
     async get(name: string): Promise<AreaShape> {
         return (await this.all()).get(name) ?? Object.freeze({ name, blocks: Object.freeze([]), revision: 0, updatedAt: 0 });
     }
 
-    /** Replace an area's blocks. Revision 0 creates it; another revision than the stored one is a conflict. */
+    /** Revision 0 creates the area. A different stored revision is a conflict. */
     async save(name: string, blocks: unknown, context: { principal: Principal; expectedRevision: number; known: readonly string[] }): Promise<AreaShape> {
         if (!hasPermission(context.principal, PERMISSIONS.manageAppearance)) throw new CmsError(context.principal.kind === 'anonymous' ? 'CMS_UNAUTHENTICATED' : 'CMS_FORBIDDEN', 'Not allowed to manage widgets.');
         if (typeof name !== 'string' || !MENU_LOCATION.test(name) || !context.known.includes(name)) throw new CmsError('CMS_VALIDATION', `${String(name)} is not a widget area of a theme.`);
@@ -83,7 +72,6 @@ export class CmsAreas {
         return this.get(name);
     }
 
-    /** Forget an area's saved blocks: the theme's defaults show again, and the revision is 0. */
     async reset(name: string, context: { principal: Principal; known: readonly string[] }): Promise<void> {
         if (!hasPermission(context.principal, PERMISSIONS.manageAppearance)) throw new CmsError(context.principal.kind === 'anonymous' ? 'CMS_UNAUTHENTICATED' : 'CMS_FORBIDDEN', 'Not allowed to manage widgets.');
         if (typeof name !== 'string' || !MENU_LOCATION.test(name) || !context.known.includes(name)) throw new CmsError('CMS_VALIDATION', `${String(name)} is not a widget area of a theme.`);
@@ -95,10 +83,8 @@ export class CmsAreas {
     async #read(): Promise<Map<string, AreaShape>> {
         let rows: readonly (readonly unknown[])[] = [];
         try {
-            // Each area holds its blocks: a few large ones may come in smaller reads.
             rows = await readPaged(this.#db, (size, at) => ({ rql: 'SELECT name, blocks, revision, updated_at FROM cms_areas ORDER BY name LIMIT $limit OFFSET $offset', params: { $limit: size, $offset: at } }), 200, 0);
         } catch (error) {
-            // Before setup, or before the host step that adds the table.
             if (error instanceof ClientError && /cms_areas|no such table|not found/i.test(error.message)) return new Map();
             throw error;
         }

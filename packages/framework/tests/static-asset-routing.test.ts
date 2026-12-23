@@ -64,7 +64,6 @@ describe('reserved /assets namespace', () => {
     expect(routes()).toEqual(['src/pages/(group)/assets/[id]/index.ts', 'src/pages/assets.md', 'src/pages/assets/index.ts']);
     expect(routes({ includeMarkdown: false })).toEqual(['src/pages/(group)/assets/[id]/index.ts', 'src/pages/assets/index.ts']);
     expect(checkStaticAssetNamespace(root)[0]!.message).toContain('resolves to /assets/:id, inside the /assets/ namespace');
-    // Callers that already discovered routes are not rescanned.
     expect(checkStaticAssetNamespace(root, { routes: [] })).toEqual([]);
   });
   it('lists manifest files that the pattern does not cover', () => {
@@ -122,7 +121,6 @@ describe('built artifact coverage', () => {
     const config = { name: 'artifact', main: './entry.ts', compatibility_date: '2026-01-01',
       assets: { binding: 'ASSETS', run_worker_first: runWorkerFirst } };
     await writeFile(join(root, 'wrangler.jsonc'), JSON.stringify(config));
-    // The Cloudflare Vite plugin writes the artifact beside the Worker bundle.
     await mkdir(join(root, 'dist/worker'), { recursive: true });
     await writeFile(join(root, 'dist/worker/wrangler.json'), JSON.stringify({ ...config, main: '../../entry.ts', assets: { ...config.assets, directory: '../client' } }));
     await writeFile(join(root, '.wrangler/deploy/config.json'), '{"configPath":"../../dist/worker/wrangler.json"}');

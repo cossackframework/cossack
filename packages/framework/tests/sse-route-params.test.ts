@@ -5,11 +5,6 @@ import { html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
 import { __resetSseStore, __sseStoreState, sseScopeName, syncSseState } from '../src/transports/sse';
 
-// An SSE subscription runs every layout and page guard once, before the stream
-// opens, with the route params it carries, checked as client input, exactly as
-// SSR of that URL runs them. Forged params never reach a guard. An open stream
-// runs the guards again, with the same params, each time it revalidates. Both
-// backends (the Node store and the Cloudflare coordinator) follow this rule.
 const { registry, guardLog, denied } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} as Record<string, any> },
   guardLog: [] as string[],
@@ -23,12 +18,10 @@ vi.mock('virtual:cossack-middlewares', () => ({ default: [async (c: any, next: (
 }] }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
 
-/** A layout or page guard: records that it ran and the route param it saw. */
 const guard = (name: string): Middleware => async (c, next) => {
   guardLog.push(`${name}:${c.req.param('team') ?? '-'}`);
   await next();
 };
-/** A page policy that decides on the route param: teams in `denied` are not allowed in. */
 const denyTeams: Middleware = async (c, next) => {
   if (denied.has(c.req.param('team') ?? '')) return c.json({ error: 'Forbidden', code: 'COSSACK_AUTH_FORBIDDEN' }, 403);
   await next();
@@ -60,7 +53,6 @@ const guardsFor = (team: string) => [`root:${team}`, `layout:${team}`, `page:${t
 
 type Snapshot = { state: string; cursor: number };
 
-/** Coordinator scope stand-in: first initialization wins, an event log, and held long-polls. */
 class FakeSseScope {
   snapshot: Snapshot | null = null;
   events: Array<{ cursor: number; event: string; data: string }> = [];
@@ -100,9 +92,7 @@ class FakeSseScope {
 
 interface Backend {
   bindings: Record<string, unknown>;
-  /** The scope's state, or undefined when nothing created the scope. */
   state(team: string): unknown;
-  /** Publish a new scope state without an RPC call (and its guards). */
   publish(team: string, state: Record<string, unknown>): Promise<void>;
 }
 
@@ -141,7 +131,6 @@ afterEach(async () => {
   denied.clear();
 });
 
-/** Read the stream until `text` arrives, with a deadline. */
 async function readUntil(reader: ReadableStreamDefaultReader<Uint8Array>, text: string, timeout = 3000): Promise<string> {
   const decoder = new TextDecoder();
   const deadline = Date.now() + timeout;
@@ -172,7 +161,6 @@ describe.each(backends)('SSE subscription route params (%s)', (_backend, makeBac
     return { status: response.status, guards: guardLog.splice(0) };
   };
 
-  /** Open `/sse/:id` as the browser on `/teams/:team` does. Guards logged before the stream opens are returned. */
   const subscribe = async (team: string, params: unknown = { team }) => {
     guardLog.length = 0;
     const query = new URLSearchParams({ scopeKey: `team:${team}` });
@@ -199,7 +187,6 @@ describe.each(backends)('SSE subscription route params (%s)', (_backend, makeBac
     const { response, guards } = await subscribe('alpha');
     expect(response.status, response.status === 200 ? '' : await response.clone().text()).toBe(200);
     expect(guards).toEqual(page.guards);
-    // The first delivery revalidates the stream once, with the same params.
     const initial = await readUntil(response.body!.getReader(), 'event: connected');
     expect(initial).toContain('data: {"count":0}');
     expect(guardLog.splice(0)).toEqual(page.guards);
@@ -213,7 +200,6 @@ describe.each(backends)('SSE subscription route params (%s)', (_backend, makeBac
     expect(forbidden.response.status).toBe(403);
     expect(await forbidden.response.json()).toMatchObject({ code: 'COSSACK_AUTH_FORBIDDEN' });
     expect(forbidden.guards).toEqual(guardsFor('beta'));
-    // The stream never opened: no cold start, no scope.
     expect(backend.state('beta')).toBeUndefined();
 
     const allowed = await subscribe('alpha');
@@ -265,7 +251,6 @@ describe.each(backends)('SSE subscription route params (%s)', (_backend, makeBac
     const reader = response.body!.getReader();
     await readUntil(reader, 'event: connected');
     expect(await rpc('alpha')).toMatchObject({ status: 200, body: { _cossack_return: 1 }, guards: guardsFor('alpha') });
-    // The subscriber receives the action's state after a revalidation with its own params.
     expect(await readUntil(reader, '"count":1')).toContain('event: state-update');
     expect(guardLog.splice(0)).toEqual(guardsFor('alpha'));
     expect(await rpc('beta')).toMatchObject({ status: 403, guards: guardsFor('beta') });

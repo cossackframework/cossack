@@ -6,7 +6,6 @@ import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-// The scaffold owns the YAML dependency used to preserve its generated settings.
 const { parseDocument, isMap } = createRequire(import.meta.resolve('@cossackframework/scaffold/package.json'))('yaml');
 
 const execute = promisify(execFile);
@@ -33,7 +32,6 @@ const sameOwner = (a, b) =>
   a?.worker === b?.worker &&
   a?.accountId === b?.accountId;
 
-/** Acceptance is evidence from actual GitHub runs and independently read provider state. */
 export function verifyHostedPreviewCI(evidence) {
   const missing = [];
   const require = (ok, criterion) => {
@@ -93,7 +91,6 @@ export function verifyHostedPreviewCI(evidence) {
   return { passed: missing.length === 0, missing };
 }
 
-/** Copies retained tarballs into a generated app so GitHub has no local absolute paths. */
 export async function makePortableTarballApp(app, installedRoot) {
   const workspacePath = path.join(app, 'pnpm-workspace.yaml');
   const workspace = parseDocument(await fs.readFile(workspacePath, 'utf8'), { uniqueKeys: true });
@@ -130,7 +127,6 @@ function redactor(env) {
     const map = JSON.parse(env.COSSACK_PREVIEW_SECRETS_JSON ?? '{}');
     values.push(...Object.values(map).filter((value) => typeof value === 'string' && value.length > 0));
   } catch {
-    /* The exact blob is still redacted when malformed. */
   }
   const secrets = [...new Set(values.flatMap((value) => [value, JSON.stringify(value).slice(1, -1)]))].sort(
     (a, b) => b.length - a.length,
@@ -154,7 +150,6 @@ function redactor(env) {
   };
 }
 
-/** Fixture-only command boundary: native execution by default, deterministic injection for regressions. */
 export async function createHostedPreviewCommandRecorder(
   evidenceDirectory,
   { runner = execute, env = process.env } = {},
@@ -175,7 +170,6 @@ export async function createHostedPreviewCommandRecorder(
     let content = safe.text;
     if (safe.truncated) content = JSON.stringify({ truncated: true, excerpt: safe.text }, null, 2);
     else {
-      // A very short secret can match JSON syntax/field names; preserve a valid private receipt regardless.
       try {
         JSON.parse(content);
       } catch {
@@ -208,7 +202,6 @@ export async function createHostedPreviewCommandRecorder(
           : 'unknown'
       : 0;
     const signal = ['SIGTERM', 'SIGKILL', 'SIGINT'].includes(source.signal) ? source.signal : undefined;
-    // Each output stream is independently bounded before JSON escaping. No argv/env/message is retained.
     await writePrivate(
       filename,
       JSON.stringify(
@@ -239,7 +232,6 @@ export async function createHostedPreviewCommandRecorder(
   return { raw, json, privateJSON };
 }
 
-/** Capture completed provider-run diagnosis before artifacts are downloaded or the repository is removed. */
 export async function captureHostedPreviewRunDiagnostics(commands, repo, run) {
   assert.match(repo, /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/);
   assert.ok(Number.isSafeInteger(run.id) && run.id > 0 && run.status === 'completed');
@@ -281,7 +273,6 @@ export async function captureHostedPreviewRunDiagnostics(commands, repo, run) {
   });
 }
 
-/** Downloads keep command failures private; complete-run diagnostic capture always precedes them. */
 export async function downloadHostedPreviewJournals(commands, repo, run, evidenceDirectory) {
   await captureHostedPreviewRunDiagnostics(commands, repo, run);
   const journals = {};
@@ -299,7 +290,6 @@ export async function downloadHostedPreviewJournals(commands, repo, run, evidenc
   return journals;
 }
 
-/** Caller supplies owned temporary repository/resource receipts; no token enters argv or evidence. */
 export async function runHostedPreviewCI(options) {
   const { repo, repoId, accountId, worker, productionD1, stagingD1, successRef, failureRef, evidenceDirectory } =
     options;

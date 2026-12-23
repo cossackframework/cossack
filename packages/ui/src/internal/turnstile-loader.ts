@@ -22,7 +22,6 @@ const sdk = (document: Document): TurnstileClient | undefined => {
     const candidate = (document.defaultView as (Window & { turnstile?: TurnstileClient }) | null)?.turnstile;
     return candidate && typeof candidate.render === 'function' && typeof candidate.remove === 'function' ? candidate : undefined;
 };
-/** One official explicit-render script per document; failed attempts can be retried. */
 export const loadTurnstileClient: TurnstileLoader = (document, signal) => {
     if (signal.aborted) return Promise.reject(new DOMException('Turnstile load cancelled', 'AbortError'));
     let shared = pending.get(document);

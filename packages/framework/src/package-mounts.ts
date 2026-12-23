@@ -1,14 +1,5 @@
-/**
- * Node-only: packages an application mounts (specs/package-routes.md).
- *
- * The application names them in its `package.json`:
- *   "cossack": { "packages": ["@cossackframework/cms"] }
- * Each package states what it serves in its own `package.json`:
- *   "cossack": { "root": "app/src", "pages": ["pages/(site)/"], "plugins": ["plugins/default-theme/"],
- *                "config": ["config/cms.ts"], "middlewares": "cms/middleware.ts", "host": ["cms/database.ts"] }
- * A served file at `<root>/<path>` takes the application path `/src/<path>`. A file the
- * application has at that path overrides the package's.
- */
+/** Packages an application mounts, from `cossack.packages` in package.json.
+An application file at the same path replaces the package's file. */
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { prebundleDependencies } from '@cossackframework/core/prebundle-dependencies';
 import { createRequire } from 'node:module';
@@ -26,68 +17,31 @@ export class PackageMountError extends Error {
 export interface MountedPackage {
   name: string;
   version: string;
-  /** Short name for `cossack eject <alias> <path>`. */
   alias?: string;
-  /** Real path of the package directory. */
   directory: string;
-  /** Real path of the served root. Served paths are relative to it. */
   root: string;
-  /** The package directory is a workspace link, so its files can change while a dev server runs. */
   linked: boolean;
-  /** Page directories (trailing slash) and page files, each beginning with `pages/`. */
   pages: string[];
-  /** Plugin directories as `plugins/<name>/`. */
   plugins: string[];
-  /** Config factory files, each `config/<file>.ts`. */
   config: string[];
-  /** Global middleware module. */
   middlewares?: string;
-  /** `@/` modules the application must provide. */
   host: string[];
-  /** Oldest scaffold template whose host modules the served code works with. */
   hostTemplate?: string;
-  /**
-   * Changes a project makes by hand in its own files, by the template version that needs them
-   * (`cossack.hostSteps`): `{ "0.10.0": ["src/index.ts: export NewObject from ..."] }`. A project
-   * that records no file hashes is not edited by an upgrade; it is told these steps instead.
-   */
+  /** Manual changes for a project, by the template version that needs them. */
   hostSteps?: Record<string, string[]>;
-  /**
-   * Files a template version adds to the project, by that version (`cossack.hostFiles`), as
-   * paths from the project root: `{ "0.9.3": ["orm.config.ts", "src/models/"] }`. `cossack upgrade`
-   * writes them from the release's rendering of the recipe when the project lacks them, and a
-   * folder (a trailing slash) only when the project has no such folder; it never replaces a file.
-   */
+  /** Files that `cossack upgrade` adds when the project lacks them, by template version. */
   hostFiles?: Record<string, string[]>;
-  /**
-   * Real path of the module that gives the package's part of the Vite configuration
-   * (`cossack.vite`, a path from the package directory). The `cossack/vite` preset calls its
-   * `cossackVite` export.
-   */
   vite?: string;
-  /**
-   * How the package exports its served root, from an `exports` entry such as
-   * `"./app/*": "./app/src/*.ts"`: the subpath before the star, and the suffix the target adds.
-   */
   exported?: { subpath: string; suffix: string };
 }
 
-/**
- * The import specifier of a served file (`@cossackframework/cms/app/pages/x`), or null when the
- * package does not export its served root. Generated types use it: unlike an install path, it
- * does not change with the package's version or the package manager's layout.
- */
 export function servedSpecifier(mounted: MountedPackage, path: string): string | null {
   if (!mounted.exported) return null;
   if (mounted.exported.suffix && !path.endsWith(mounted.exported.suffix)) return null;
   return `${mounted.name}/${mounted.exported.subpath}${path.slice(0, path.length - mounted.exported.suffix.length)}`;
 }
 
-/**
- * The served file an import specifier names (`@cossackframework/cms/app/auth`), or null.
- * The dev server would otherwise pre-bundle such an import as a dependency: a second copy of
- * the module beside the one the page registry loads, and one the security transform never saw.
- */
+/** Vite pre-bundles such an import, which makes a second copy of the module. */
 export function servedSpecifierFile(projectRoot: string, specifier: string): string | null {
   for (const mounted of mountedPackages(projectRoot)) {
     if (!mounted.exported) continue;
@@ -119,13 +73,13 @@ const posix = (path: string) => path.split(sep).join('/');
 const safe = (path: unknown): path is string => typeof path === 'string' && path.length > 0 && !isAbsolute(path) &&
   !path.includes('\\') && !path.split('/').some(part => part === '..' || part === '.');
 
-interface Cached { stamp: string; packages: MountedPackage[]; /** Each mounted package's manifest file and its stamp. */ manifests: [string, string][] }
+interface Cached { stamp: string; packages: MountedPackage[]; manifests: [string, string][] }
 const stampOf = (file: string): string => { try { const stat = statSync(file); return `${stat.mtimeMs}:${stat.size}`; } catch { return ''; } };
 const cache = new Map<string, Cached>();
 
 function locate(projectRoot: string, name: string): string | null {
   try { return dirname(createRequire(join(projectRoot, 'package.json')).resolve(`${name}/package.json`)); }
-  catch { /* No `./package.json` export, or not installed: look in node_modules. */ }
+  catch { }
   for (let directory = projectRoot; ; directory = dirname(directory)) {
     const candidate = join(directory, 'node_modules', name);
     if (existsSync(join(candidate, 'package.json'))) return candidate;
@@ -133,13 +87,11 @@ function locate(projectRoot: string, name: string): string | null {
   }
 }
 
-/** The packages named in the application's `package.json#cossack.packages`, in that order. */
 export function mountedPackages(projectRoot: string): MountedPackage[] {
   const manifestPath = join(projectRoot, 'package.json');
   const stamp = stampOf(manifestPath);
   if (!stamp) return [];
   const cached = cache.get(projectRoot);
-  // A package update changes the package's own manifest, not the application's.
   if (cached?.stamp === stamp && cached.manifests.every(([file, known]) => stampOf(file) === known)) return cached.packages;
   const invalid = (message: string) => new PackageMountError('COSSACK_PACKAGE_MOUNT_INVALID', message);
   let names: unknown;
@@ -183,7 +135,6 @@ export function mountedPackages(projectRoot: string): MountedPackage[] {
   return packages;
 }
 
-/** The mounted package that holds `file` under its served root, with the file's path under that root. */
 export function servedFile(projectRoot: string, file: string): { package: MountedPackage; path: string } | null {
   const normalized = posix(file);
   for (const mounted of mountedPackages(projectRoot)) {
@@ -193,36 +144,23 @@ export function servedFile(projectRoot: string, file: string): { package: Mounte
   return null;
 }
 
-/**
- * A file's path as the project sees it, with a leading slash: `/src/pages/a.ts` inside the
- * project, `/../shared/pkg/app/src/pages/a.ts` or `/node_modules/...` for a mounted package.
- * `resolve(projectRoot, path.slice(1))` gives the file back, and without the slash it is the
- * file's key in Vite's build manifest.
- */
 export function projectPath(projectRoot: string, file: string): string {
   return '/' + posix(relative(projectRoot, file));
 }
 
-/** An import specifier Vite resolves from a virtual module: root-relative inside the project, absolute outside. */
 export function importSpecifier(projectRoot: string, file: string): string {
   const path = posix(relative(projectRoot, file));
   return path.startsWith('../') || isAbsolute(path) ? posix(file) : '/' + path;
 }
 
 export interface MapEntry {
-  /** The key the module is stored under, in application shape (`/src/...`). */
   key: string;
-  /** Absolute path of the module. */
   file: string;
 }
 
 let mapCounter = 0;
 
-/**
- * JavaScript that declares `const <name> = { <key>: <module>, ... }` from explicit imports.
- * It replaces `import.meta.glob`, which cannot reach a mounted package's files.
- * `eager` stores module namespaces (or `default` with `importDefault`); otherwise loaders.
- */
+/** import.meta.glob cannot reach the files of a mounted package. */
 export function moduleMap(name: string, projectRoot: string, entries: readonly MapEntry[],
   options: { eager?: boolean; query?: string; importDefault?: boolean } = {}): string {
   const sorted = [...entries].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
@@ -238,7 +176,6 @@ export function moduleMap(name: string, projectRoot: string, entries: readonly M
   return `${imports}\nconst ${name} = {${sorted.map((entry, index) => `\n  ${JSON.stringify(entry.key)}: ${prefix}${index},`).join('')}\n};\n`;
 }
 
-/** Compare two dotted versions; a missing or unreadable one compares as equal. */
 export function versionBelow(version: string | undefined, minimum: string | undefined): boolean {
   const parse = (value: string | undefined) => /^(\d+)\.(\d+)\.(\d+)/.exec(value ?? '')?.slice(1).map(Number);
   const a = parse(version), b = parse(minimum);
@@ -247,10 +184,6 @@ export function versionBelow(version: string | undefined, minimum: string | unde
   return false;
 }
 
-/**
- * The `@/` modules a mounted package needs must exist, and the project's template must not be
- * older than the package asks for. Returns the problems; an empty list is a pass.
- */
 function hostStepsOf(value: unknown, valid: (entry: unknown) => boolean = entry => typeof entry === 'string'): Record<string, string[]> | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const steps: Record<string, string[]> = {};
@@ -260,11 +193,6 @@ function hostStepsOf(value: unknown, valid: (entry: unknown) => boolean = entry 
   return Object.keys(steps).length ? steps : undefined;
 }
 
-/**
- * The template version of the project's own files, and where it is recorded: `cossack.template`
- * in package.json for a project that keeps no file hashes (its files are its own, and it raises
- * the version by hand), else the scaffold manifest, which `cossack upgrade` keeps.
- */
 export function projectTemplate(projectRoot: string): { version: string | undefined; recorded: 'package' | 'manifest' } {
   const read = (file: string): any => { try { return JSON.parse(readFileSync(join(projectRoot, file), 'utf8')); } catch { return undefined; } };
   const own = read('package.json')?.cossack?.template;
@@ -273,7 +201,6 @@ export function projectTemplate(projectRoot: string): { version: string | undefi
   return { version: typeof manifest === 'string' ? manifest : undefined, recorded: 'manifest' };
 }
 
-/** The entries of `byVersion` for templates newer than `template`, oldest first. */
 function entriesSince(byVersion: Record<string, string[]> | undefined, template: string | undefined): string[] {
   return Object.keys(byVersion ?? {})
     .filter(version => versionBelow(template, version))
@@ -281,12 +208,10 @@ function entriesSince(byVersion: Record<string, string[]> | undefined, template:
     .flatMap(version => byVersion![version]);
 }
 
-/** The steps a package names for templates newer than `template`, oldest first. */
 export function hostStepsSince(mounted: MountedPackage, template: string | undefined): string[] {
   return entriesSince(mounted.hostSteps, template);
 }
 
-/** The files a package adds for templates newer than `template`, oldest first. */
 export function hostFilesSince(mounted: MountedPackage, template: string | undefined): string[] {
   return [...new Set(entriesSince(mounted.hostFiles, template))];
 }
@@ -301,7 +226,6 @@ export function hostContractProblems(projectRoot: string): PackageMountError[] {
     if (!versionBelow(templateVersion, mounted.hostTemplate)) continue;
     const needs = `${mounted.name} ${mounted.version} needs project files from template ${mounted.hostTemplate}, and this project is at ${templateVersion}.`;
     if (recorded === 'manifest') { problems.push(new PackageMountError('COSSACK_PACKAGE_HOST_OUTDATED', `${needs} Run cossack upgrade.`)); continue; }
-    // The project's files are its own: it makes the changes, then records the template itself.
     const steps = hostStepsSince(mounted, templateVersion);
     problems.push(new PackageMountError('COSSACK_PACKAGE_HOST_OUTDATED', `${needs} ` +
       (steps.length ? `Make these changes:\n${steps.map(step => `  - ${step}`).join('\n')}\n` : `See the release notes of ${mounted.name} ${mounted.hostTemplate} for the changes. `) +
@@ -324,13 +248,7 @@ const sourceTexts = (root: string): string[] => {
   return sources;
 };
 
-/**
- * Bare imports of the application's own files and of the served files that Vite must
- * pre-bundle up front, for the browser and for the server: Vite cannot see a page's imports
- * before the page loads, and each late find bundles again and reloads. A dependency a mounted
- * package declares itself is named through the package (`<package> > <import>`): under a
- * strict install the application cannot resolve it.
- */
+/** Vite finds these imports only when a page loads, and each late find reloads the browser. */
 export function servedPrebundle(projectRoot: string): { client: string[]; server: string[] } {
   const client = new Set<string>(), server = new Set<string>();
   const own = prebundleDependencies(sourceTexts(join(projectRoot, 'src')));
@@ -340,15 +258,13 @@ export function servedPrebundle(projectRoot: string): { client: string[]; server
   try {
     const manifest = JSON.parse(readFileSync(join(projectRoot, 'package.json'), 'utf8'));
     application = { ...manifest.dependencies, ...manifest.devDependencies };
-  } catch { /* No application dependencies to name. */ }
+  } catch { }
   for (const mounted of mountedPackages(projectRoot)) {
     const sources = sourceTexts(mounted.root);
     let declared: Record<string, unknown> = {};
-    try { declared = JSON.parse(readFileSync(join(mounted.directory, 'package.json'), 'utf8')).dependencies ?? {}; } catch { /* Listed plainly. */ }
+    try { declared = JSON.parse(readFileSync(join(mounted.directory, 'package.json'), 'utf8')).dependencies ?? {}; } catch { }
     const viaPackage = (specifier: string) => packageOf(specifier) !== mounted.name && Object.hasOwn(declared, packageOf(specifier));
-    // A dependency the application declares too is also listed plainly: the application's
-    // `resolve.dedupe` sends the served file's import to the application's copy, which is
-    // another file than the package's when the package is linked from a workspace.
+    // `resolve.dedupe` can send the import to the application's copy, so list both names.
     const names = (specifier: string) => !viaPackage(specifier) ? [specifier]
       : Object.hasOwn(application, packageOf(specifier)) ? [`${mounted.name} > ${specifier}`, specifier] : [`${mounted.name} > ${specifier}`];
     const found = prebundleDependencies(sources);
@@ -358,23 +274,12 @@ export function servedPrebundle(projectRoot: string): { client: string[]; server
   return { client: [...client].sort(), server: [...server].sort() };
 }
 
-/** A served file's name for the served root of its own package: `#app/cms/site` is `<root>/cms/site.ts`. */
 export const SERVED_ALIAS = '#app/';
 
-/**
- * The text of a served file as a copy in the application holds it: an import that leaves the
- * copied unit and stays inside the package becomes the package specifier
- * (`'#app/cms/site'` or `'../site'` → `'@cossackframework/cms/app/cms/site'`), so the copy and
- * the package share one instance of every module. `#app/` means nothing in the application. `unit` is the served path of what is copied as a whole:
- * the file itself, or a plugin's directory (`plugins/default-theme/`), whose own files keep
- * their relative imports. A pure function of the text and the paths: an upgrade applies it to
- * the package's new text before it merges.
- */
 export function rewriteServedImports(text: string, mounted: MountedPackage, path: string, unit: string = path): string {
   const directory = path.slice(0, path.lastIndexOf('/') + 1);
   const inUnit = (target: string) => unit.endsWith('/') ? target.startsWith(unit) : target === unit;
   return text.replace(/((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)')(\.{1,2}\/[^']*|#app\/[^']*)(')/g, (all, before: string, specifier: string, after: string) => {
-    // `#app/` is the package's own name for its served root (`imports` in its package.json).
     const aliased = specifier.startsWith(SERVED_ALIAS);
     const [bare, query = ''] = (aliased ? specifier.slice(SERVED_ALIAS.length) : specifier).split(/(?=[?#])/, 2) as [string, string?];
     const parts: string[] = [];
@@ -387,7 +292,6 @@ export function rewriteServedImports(text: string, mounted: MountedPackage, path
     if (!target) return all;
     if (inUnit(target)) {
       if (!aliased) return all;
-      // The copy has no `#app/`: a file of the copied unit is named by its path again.
       const beside = relative(`/${directory}`, `/${target.replace(/\.ts$/, '')}`).split(sep).join('/');
       return `${before}${beside.startsWith('.') ? beside : `./${beside}`}${query}${after}`;
     }
@@ -396,7 +300,6 @@ export function rewriteServedImports(text: string, mounted: MountedPackage, path
   });
 }
 
-/** What a served path is, for overriding: only these can be replaced by an application file. */
 export function servedKind(mounted: MountedPackage, path: string): 'page' | 'config' | 'plugin' | null {
   const plugin = mounted.plugins.find(entry => path === entry.slice(0, -1) || path.startsWith(entry));
   if (plugin) return 'plugin';

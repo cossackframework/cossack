@@ -7,7 +7,6 @@ describe('RomeDB values', () => {
         expect(RecordId).toBe(romedb.Record);
         expect(Float64).toBe(romedb.Float64);
         expect(Vector).toBe(romedb.Vector);
-        // The embedded client refuses values made by another copy of these classes.
         expect((await import('@romedb/node/values')).Record).toBe(romedb.Record);
         expect(decodeValue(encodeValue(new RecordId('posts', 1n)))).toEqual(new RecordId('posts', 1n));
         expect(() => new RecordId('sqlite_master', 'x')).toThrow(/nonreserved/);

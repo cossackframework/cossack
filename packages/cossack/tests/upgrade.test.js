@@ -20,7 +20,6 @@ import {
 } from '../src/commands/upgrade.js';
 import { parseFlags } from '../src/flags.js';
 
-// An older release, when a test sets one: loading its version gives this instead of the registry's.
 const releases = vi.hoisted(() => ({ older: null }));
 vi.mock('../src/upgrade-scaffold.js', async (importOriginal) => {
   const actual = await importOriginal();
@@ -49,7 +48,6 @@ async function seedProject(options = {}) {
     interactive: false,
     ...options,
   });
-  // Keep upgrade dependency resolution offline and deterministic: the recipe stays, the dependencies go.
   const pkg = JSON.parse(await fs.readFile(path.join(result.projectDir, 'package.json'), 'utf8'));
   await fs.writeFile(
     path.join(result.projectDir, 'package.json'),
@@ -167,8 +165,6 @@ describe('recipe upgrades', () => {
     await fs.mkdir(path.dirname(manifestPath), { recursive: true });
     await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 
-    // CLI-03: command failures resolve to exit code 1 with the coded
-    // message instead of throwing out of the command.
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await expect(runUpgrade(project.projectDir, ['--dry-run'])).resolves.toBe(1);
@@ -179,7 +175,6 @@ describe('recipe upgrades', () => {
   });
 });
 
-/** Make `relative` look as an older release wrote it: `old` on disk, in the manifest and as the merge base. */
 async function seedOlderFile(projectDir, relative, old, edited = old) {
   const manifest = await readManifest(projectDir);
   manifest.files[relative].hash = sha(old);
@@ -188,7 +183,6 @@ async function seedOlderFile(projectDir, relative, old, edited = old) {
   await write(projectDir, relative, edited);
 }
 
-/** Run upgrade with --json and return [exit code, parsed output]. */
 async function upgradeJson(root, flags) {
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   const code = await runUpgrade(root, [...flags, '--json']);
@@ -200,7 +194,6 @@ describe('projects from before the served CMS', () => {
   it('refuses a project that holds a copied CMS, and writes nothing', async () => {
     const project = await seedProject();
     const manifestPath = path.join(project.projectDir, '.cossack/scaffold.json');
-    // Such a project still has its manifest, with a record of every copied file.
     const manifest = { ...await readManifest(project.projectDir), files: { 'src/cms/index.ts': { capability: 'cms', hash: sha('// copied\n') } } };
     await fs.mkdir(path.dirname(manifestPath), { recursive: true });
     const source = JSON.stringify(manifest, null, 2) + '\n';
@@ -214,13 +207,10 @@ describe('projects from before the served CMS', () => {
 });
 
 
-// A project records no file hashes: the packages it mounts serve what a release changes, and
-// its files are its own. An upgrade changes its dependencies and never its files.
 describe('a project\'s own files', () => {
   async function cmsProject() {
     return (await createApp('app', { cwd: temporaryParent, adapter: 'cloudflare', preset: 'minimal', features: ['cms'], interactive: false })).projectDir;
   }
-  /** A stand-in for the installed CMS package: what it mounts and what it asks of the project. */
   async function installCms(root, field) {
     const directory = path.join(root, 'node_modules/@cossackframework/cms');
     await fs.mkdir(path.join(directory, 'app/src'), { recursive: true });
@@ -234,7 +224,6 @@ describe('a project\'s own files', () => {
     const entry = path.join(root, 'src/index.ts');
     const edited = (await fs.readFile(entry, 'utf8')) + '\n// The project\'s own line.\n';
     await fs.writeFile(entry, edited);
-    // A file the project deleted stays deleted: the upgrade cannot tell it from a file a release added.
     await fs.rm(path.join(root, 'vitest.config.ts'));
     await fs.appendFile(path.join(root, 'pnpm-workspace.yaml'), "# The project's own.\noverrides:\n  left-pad: 1.3.0\n");
     await installCms(root, {});
@@ -242,7 +231,6 @@ describe('a project\'s own files', () => {
     const [code, output] = await upgradeJson(root, []);
     expect(code).toBe(0);
     expect(output.data.status).toBe('completed');
-    // Nothing but pnpm-workspace.yaml is ever planned, and it only when the release adds a key.
     expect(output.data.plan.files.writes.map(file => file.path).filter(file => file !== 'pnpm-workspace.yaml')).toEqual([]);
     expect(output.data.plan.recipe.moves).toBe(false);
     expect(await fs.readFile(entry, 'utf8')).toBe(edited);
@@ -252,7 +240,6 @@ describe('a project\'s own files', () => {
     expect(workspace).toContain('workerd: true');
     expect(await exists(path.join(root, '.cossack'))).toBe(false);
     expect(output.data.applied.hostSteps).toEqual([]);
-    // With nothing to add, the file keeps its own text: no key is quoted again, no comment is lost.
     const [, again] = await upgradeJson(root, []);
     expect(again.data.plan.files.writes).toEqual([]);
     expect(await fs.readFile(path.join(root, 'pnpm-workspace.yaml'), 'utf8')).toBe(workspace);
@@ -270,14 +257,12 @@ describe('a project\'s own files', () => {
     expect(await exists(path.join(root, 'src/stores.client.ts'))).toBe(true);
     expect(output.data.applied.hostSteps).toEqual([{ package: '@cossackframework/cms', version: '0.9.0', template: '99.0.0',
       steps: ['wrangler.jsonc: add the SEARCH binding.'], files: ['src/stores.client.ts'] }]);
-    // The project raises its template itself, when the changes are made.
     expect(JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).cossack.template).toBe(before);
   });
 
   it('writes the files a newer template adds when the project lacks them, and nothing into a folder of the project\'s own', async () => {
     const root = await cmsProject();
     for (const relative of ['orm.config.ts', 'src/orm', 'src/models', 'src/seeders']) await fs.rm(path.join(root, relative), { recursive: true });
-    // A folder the project has is its own: nothing goes into it.
     await fs.rm(path.join(root, 'src/migrations'), { recursive: true });
     await write(root, 'src/migrations/0001_own.ts', '// The project\'s own migration.\n');
     await installCms(root, { host: ['cms.config.ts', 'stores.client.ts', 'orm/factory.ts', 'models/User.ts'], hostTemplate: '99.0.0',
@@ -297,7 +282,6 @@ describe('a project\'s own files', () => {
     expect(await fs.readdir(path.join(root, 'src/migrations'))).toEqual(['0001_own.ts']);
     expect(await exists(path.join(root, 'src/models/CacheItem.ts'))).toBe(true);
 
-    // A second run writes nothing again, and replaces nothing.
     await fs.writeFile(path.join(root, 'src/models/User.ts'), '// The project\'s own model.\n');
     const [, again] = await upgradeJson(root, []);
     expect(again.data.applied.hostSteps[0].files).toEqual([]);
@@ -308,7 +292,6 @@ describe('a project\'s own files', () => {
     const root = await cmsProject();
     const cms = { host: ['cms.config.ts', 'stores.client.ts', 'orm/factory.ts', 'models/User.ts', 'models/Role.ts'], hostTemplate: '99.0.0',
       hostFiles: { '99.0.0': ['src/orm/', 'src/models/'] } };
-    // 0.9.2 knew no hostFiles: its run wrote the host modules into new folders and nothing else.
     const hostModules = ['src/orm/factory.ts', 'src/models/User.ts', 'src/models/Role.ts'];
     const afterFirstRun = async () => {
       const kept = await Promise.all(hostModules.map(file => fs.readFile(path.join(root, file))));
@@ -326,7 +309,6 @@ describe('a project\'s own files', () => {
     expect(steps.files.filter(file => hostModules.includes(file))).toEqual([]);
     expect(await exists(path.join(root, 'src/models/index.ts'))).toBe(true);
 
-    // A file the project changed, or one of its own, makes the folder the project's: nothing goes into it.
     for (const own of [{ file: 'src/models/Role.ts', text: '// The project\'s own model.\n' }, { file: 'src/models/Own.ts', text: 'export {};\n' }]) {
       await afterFirstRun();
       await write(root, own.file, own.text);
@@ -339,12 +321,10 @@ describe('a project\'s own files', () => {
   });
 
   const older = text => String(text).replaceAll(`^${installedVersion}`, '^0.9.2');
-  /** A project whose dependencies 0.9.2 set. */
   async function declareOlder(root) {
     const file = path.join(root, 'package.json');
     await fs.writeFile(file, older(await fs.readFile(file, 'utf8')));
   }
-  /** 0.9.2 knew no romedb database: this release's reading of a CMS recipe names one. */
   const olderRelease = (overrides = {}) => ({ version: '0.9.2', close: async () => {}, api: {
     ...scaffold,
     resolveRecipe(input) {
@@ -405,7 +385,6 @@ describe('a project\'s own files', () => {
     expect(output.data.status).toBe('completed');
     expect(JSON.parse(await fs.readFile(packageFile, 'utf8')).cossack).toMatchObject({ runtime: 'cloudflare', packages: ['@cossackframework/cms'], features: ['cms'], template: '0.8.5' });
     expect(await exists(path.join(root, '.cossack'))).toBe(false);
-    // A second run has nothing to move.
     const [, again] = await upgradeJson(root, []);
     expect(again.data.applied.recipe).toBe(false);
   });

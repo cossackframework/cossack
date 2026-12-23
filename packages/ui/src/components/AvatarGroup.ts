@@ -4,27 +4,22 @@ import { Avatar } from './Avatar';
 import type { GlobalAttributes } from '../native-attributes';
 
 export interface AvatarGroupItem {
-    /** Stable identity independent of position or display name. */
     value: string;
     src?: string;
-    /** Meaningful image name, or empty for a decorative item. */
     alt: string;
 }
 export type AvatarGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby'> & {
     label: string;
     items: readonly AvatarGroupItem[];
-    /** Maximum visible avatars, including zero; overflow remains described. */
     max?: number;
     size?: number;
     shape?: 'circle' | 'square';
     direction?: 'row' | 'row-reverse';
-    /** Nonnegative overlap in pixels, smaller than size. Defaults to size / 4. */
     overlap?: number;
     ring?: boolean;
     overflowLabel?: (count: number) => string;
 };
 
-/** Named collection with stable avatar identity and logical overlap. No selection behavior. */
 @Component()
 export class AvatarGroup extends Cossack {
     declare props: AvatarGroupProps;

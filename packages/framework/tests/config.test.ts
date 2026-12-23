@@ -1,10 +1,5 @@
-// tests/config.test.ts
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { config, env, runWithConfig, buildConfig, requireBinding, requireEnv, ConfigBindingError, type ConfigStore, type EnvFunction } from '../src/config';
-
-// Note: config() now reads directly from AsyncLocalStorage (no isServer flag,
-// no setConfigStoreGetter injection). Tests use runWithConfig() to scope a
-// store, and call config()/env() outside any scope to test the no-store path.
 
 const sampleStore: ConfigStore = {
     env: { DB_HOST: 'db.example.com', DB_PORT: 5432, EMPTY: '' },
@@ -19,9 +14,6 @@ const sampleStore: ConfigStore = {
     },
 };
 
-// ---------------------------------------------------------------------------
-// config()
-// ---------------------------------------------------------------------------
 describe('config()', () => {
     it('returns default when no store is active (outside a request scope)', () => {
         expect(config('app.name')).toBeUndefined();
@@ -62,7 +54,6 @@ describe('config()', () => {
 
     it('returns the default when an intermediate segment is not an object', () => {
         runWithConfig(sampleStore, () => {
-            // 'database.driver' is a string, so descending further should fail.
             // @ts-expect-error Exercise runtime fallback below a scalar value.
             expect(config('database.driver.nested', 'fallback')).toBe('fallback');
         });
@@ -91,9 +82,6 @@ describe('config()', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// env()
-// ---------------------------------------------------------------------------
 describe('env()', () => {
     it('returns empty string (no default) when no store is active', () => {
         expect(env('DB_HOST')).toBe('');
@@ -106,7 +94,7 @@ describe('env()', () => {
     it('reads a binding value and coerces to string', () => {
         runWithConfig(sampleStore, () => {
             expect(env('DB_HOST')).toBe('db.example.com');
-            expect(env('DB_PORT')).toBe('5432'); // number coerced to string
+            expect(env('DB_PORT')).toBe('5432');
         });
     });
 
@@ -124,7 +112,6 @@ describe('env()', () => {
 
     it('returns empty string default when binding is explicitly empty string', () => {
         runWithConfig(sampleStore, () => {
-            // EMPTY is '' — present but falsy; should return '' (not a default).
             expect(env('EMPTY', 'fallback')).toBe('');
         });
     });
@@ -140,15 +127,8 @@ describe('env()', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// Type-level tests (compile-time only — validated by the compiler, not runtime)
-// ---------------------------------------------------------------------------
 describe('config() type inference', () => {
     it('infers types from the CossackConfigRegistry augmentation', () => {
-        // These assignments are validated by the compiler. If the augmentation
-        // from src/config/app.ts is working, config('app.name') infers string,
-        // config('app.debug') infers boolean, etc. Without augmentation, these
-        // would fail because the return type would be `unknown`.
         runWithConfig(sampleStore, () => {
             const _name: string = config('app.name');
             const _debug: boolean = config('app.debug');
@@ -170,9 +150,6 @@ describe('config() type inference', () => {
     });
 });
 
-// ---------------------------------------------------------------------------
-// buildConfig()
-// ---------------------------------------------------------------------------
 describe('buildConfig()', () => {
     afterEach(() => {
         vi.restoreAllMocks();
@@ -191,13 +168,11 @@ describe('buildConfig()', () => {
     });
 
     it('skips non-function defaults (e.g. a constants file) instead of throwing', () => {
-        // Regression: a file in src/config/ that exports only constants (no
-        // default factory) must not crash the request. buildConfig skips it.
         const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const envFn = (key: string, def: string = '') => def;
         const built = buildConfig(
             {
-                permissions: undefined, // simulates a constants-only module (no default export)
+                permissions: undefined,
                 app: ({ env }: { env: EnvFunction }) => ({ name: env('APP_NAME', 'My App') }),
             },
             envFn as any,
@@ -233,7 +208,6 @@ describe('required bindings and variables (RT-24)', () => {
             } catch (caught) {
                 const error = caught as ConfigBindingError;
                 expect(error).toMatchObject({ code: 'COSSACK_BINDING_MISSING', bindingName: 'CACHE_KV' });
-                // The message lists binding NAMES, never values.
                 expect(error.message).toContain('CACHE_KV');
                 expect(error.message).toContain('APP_URL');
                 expect(error.message).not.toContain('super-secret-value');

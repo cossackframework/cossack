@@ -18,7 +18,6 @@ const notes = defineResource({
     access: { read: 'public', create: 'authenticated', update: { permission: 'app/diary:update' }, delete: { permission: 'app/diary:delete' } },
 });
 
-/** The same entries without a taxonomy, for a host with no taxonomy module. */
 const diary = defineResource({ ...notes, fields: Object.fromEntries(Object.entries(notes.fields).filter(([name]) => name !== 'topics')) });
 
 const record = (fields: Record<string, unknown>): RecordShape => ({ id: 'e1', rev: 1, createdAt: 1, updatedAt: 1, owner: null, title: 'Title', slug: 'title', ...fields }) as RecordShape;

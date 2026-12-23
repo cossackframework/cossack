@@ -1,14 +1,3 @@
-/**
- * What `cossack cms` can do: nouns, verbs, their arguments and options, and the management API
- * request each makes. Help, validation and the runner read this one table. `--url` and `--site`
- * go with every command.
- */
-
-/**
- * A positional value as one path segment: encoded, and refused when it could name another path
- * (a `/`, `?` or `#`, or `.`/`..`, which URL resolution walks), so a command reaches only the
- * resource its noun names.
- */
 export function seg(value) {
   const text = String(value ?? '');
   if (!text || text === '.' || text === '..' || /[/?#\\]/.test(text)) {
@@ -22,7 +11,6 @@ const PAGED = ['q', 'page', 'per-page'];
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
 const bool = (description, extra = {}) => ({ type: 'boolean', description, repeated: 'last', ...extra });
 
-/** Every option a `cms` command may take; each command names the ones it accepts. */
 export const CMS_FLAGS = {
   url: str('The CMS address, such as https://example.com (default: COSSACK_CMS_URL, the project\'s APP_URL, or the current login).'),
   site: str('A site of the network, by ID; main for the main site (default: COSSACK_CMS_SITE, or the login\'s site).'),
@@ -79,13 +67,6 @@ export const CMS_FLAGS = {
 
 const WRITE = Object.freeze({ write: true });
 
-/**
- * Each command: `noun`, `verb` (null for `login`, `logout`, `whoami`, `mcp`), `positionals`
- * (names; a trailing `...` takes the rest), `flags` it accepts beyond --url and --site, and for
- * API commands `request(args, flags, body)` returning `{ method, path, query, body, rev }`
- * (`rev: true` reads the entry's current revision first when --rev is absent), `destructive`
- * (needs --yes), `body: true` (takes --data and --set), and `table` for human output.
- */
 export const CMS_COMMANDS = [
   { noun: 'login', verb: null, summary: 'Sign in and store an application password for this address (and site).', positionals: [], flags: ['email', 'code', 'token', 'name', 'scope', 'expires'] },
   { noun: 'import', verb: 'wxr', summary: 'Import a WordPress export (WXR): categories, tags, posts and pages, with redirects from old permalinks.', positionals: ['file'], flags: ['dry-run', 'posts', 'pages'] },
@@ -257,12 +238,10 @@ export function verbsOf(noun) {
   return CMS_COMMANDS.filter(command => command.noun === noun && command.verb).map(command => command.verb);
 }
 
-/** The flags `cossack cms` accepts: every command's, plus --url and --site. */
 export function cmsFlagDefinitions() {
   return Object.fromEntries([...COMMON, ...new Set(CMS_COMMANDS.flatMap(command => command.flags))].map(name => [name, CMS_FLAGS[name]]));
 }
 
-/** Shape diagnostics for the spec's `check`: the noun and verb exist, the arguments fit, and the options belong to the command. */
 export function cmsDiagnostics(args, flags) {
   const [noun, verb, ...rest] = args;
   const error = (code, message) => [{ code, severity: 'error', message }];
@@ -288,7 +267,6 @@ function describe(positionals) {
   return positionals.map(name => `<${name}>`).join(' ');
 }
 
-/** `name=value` pairs into a query, `filter[name]=value`. */
 function filters(value) {
   return Object.fromEntries(list(value).map(pair => { const index = pair.indexOf('='); return index < 0 ? [`filter[${pair}]`, 'true'] : [`filter[${pair.slice(0, index)}]`, pair.slice(index + 1)]; }));
 }
@@ -306,12 +284,10 @@ export function list(value) {
   return (Array.isArray(value) ? value : [value]).flatMap(item => String(item).split(',')).map(item => item.trim()).filter(Boolean);
 }
 
-/** `{ rev }` for a write: the given revision, or a read of the item first (`query` puts it in the URL; `min` 0 for widget areas, which start at revision 0). */
 function revision(flags, read, where = 'body', min = 1) {
   return { given: flags.rev !== undefined ? Number(flags.rev) : undefined, read, where, min };
 }
 
-/** A time for a table. */
 export function when(value) {
   if (value === null || value === undefined || value === '') return '';
   const date = new Date(typeof value === 'number' ? value : String(value));

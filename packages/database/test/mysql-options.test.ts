@@ -14,7 +14,6 @@ function connectionConfig(adapter: Awaited<ReturnType<typeof mysql>>): { timezon
   return corePool(adapter).config.connectionConfig;
 }
 
-/** Statements the pool runs on a new connection before handing it out. */
 function connectionSetup(adapter: Awaited<ReturnType<typeof mysql>>): string[] {
   const statements: string[] = [];
   const connection = { query: (text: string, callback?: () => void) => { statements.push(text); callback?.(); } };
@@ -37,9 +36,6 @@ describe("mysql2 pool options", () => {
     await explicit.driver.close();
   });
 
-  // DEFAULT CURRENT_TIMESTAMP and NOW() use the session time zone, which is the
-  // server's zone unless set. The ORM stores UTC, so database-filled timestamps
-  // must be UTC too.
   it("sets the session time zone to UTC on each new connection when the pool uses UTC", async () => {
     for (const options of ["mysql://user:secret@localhost/app", "mysql://user:secret@localhost/app?timezone=Z",
       { host: "localhost", database: "app" }, { host: "localhost", database: "app", timezone: "+00:00" }] as const) {

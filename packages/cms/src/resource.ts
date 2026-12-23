@@ -1,41 +1,19 @@
 import type { Block } from './blocks';
 import { field, fieldProblems, validateValue, type FieldDeclaration } from './fields';
 
-/**
- * Who may perform an action.
- * - `public`: anyone, including anonymous visitors.
- * - `authenticated`: any signed-in user.
- * - `owner`: the user who created the record (requires `ownership`).
- * - `{ permission }`: users whose roles grant the permission.
- * - `{ where }`: anyone, on records whose fields equal these values, such as published posts.
- * - `{ memberOf }`: signed-in users, on records that a row of a membership resource links
- *   them to, such as the branches a member is assigned to (`MemberRule`).
- * - `{ any: [...] }`: the first rule that allows wins; owner, where and memberOf rules combine.
- * - `none`: nobody, except the system principal.
- */
 export type AccessRule = 'public' | 'authenticated' | 'owner' | 'none' | { readonly permission: string }
     | { readonly where: { readonly [field: string]: string | number | boolean } } | { readonly memberOf: MemberRule } | { readonly any: readonly AccessRule[] };
 
-/**
- * Records a user reaches through a membership resource of the same owner: a resource with a
- * row per member and thing, such as `acme/user_branches` with `user` and `branch`. The record
- * is in scope when a row of `resource` has the user's ID in `user` and, in `field`, the record
- * itself (`field` is a reference to this resource) or the value of the record's `match` field.
- */
+/** A record is in scope when a membership row links it to the user. */
 export interface MemberRule {
-    /** The membership resource, `<owner>/<name>`, owned by the same plugin or the application. */
     readonly resource: string;
-    /** Its string field that holds the member's user ID. */
     readonly user: string;
-    /** Its field that names what the member belongs to. */
     readonly field: string;
-    /** This record's field that must equal `field`; omitted, the record itself. */
     readonly match?: string;
 }
 
 const MEMBER_RULE_KEYS = new Set(['resource', 'user', 'field', 'match']);
 const RESOURCE_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\/[a-z][a-z0-9_]{0,40}$/;
-/** Field kinds a membership can compare: one value of a kind stored as itself. */
 const MEMBER_KINDS = new Set(['string', 'enum', 'integer', 'reference']);
 
 export type ResourceAction = 'read' | 'create' | 'update' | 'delete';
@@ -48,62 +26,36 @@ export interface IndexDeclaration {
     readonly unique?: boolean;
 }
 
-/** Explicit, versioned schema change. Generated upgrades are additive; these run once each, in version order. */
 export type MigrationStep =
-    /** Set a value where the field is missing or null. */
     | { readonly version: number; readonly kind: 'backfill'; readonly field: string; readonly value: string | number | boolean }
-    /** Copy one field into another where the target is missing. Keep the old field declared until a later `drop`. */
+    /** Copies only where the target is missing. Keep the old field until a later `drop`. */
     | { readonly version: number; readonly kind: 'rename'; readonly from: string; readonly to: string }
-    /** Apply the declaration's stricter definition of a field (required, check). Fails while records violate it. */
+    /** Fails while records violate the new definition. */
     | { readonly version: number; readonly kind: 'tighten'; readonly field: string }
-    /** Remove a field that the declaration no longer lists, from every record and the schema. */
     | { readonly version: number; readonly kind: 'drop'; readonly field: string };
 
 export interface ResourceDeclaration {
-    /** Lowercase name, unique within its owner, such as `posts`. */
     readonly name: string;
-    /** Owner namespace: `cms`, `app` or a plugin name. Assigned by the host when omitted. */
     readonly owner?: string;
     readonly label?: string;
-    /** Field shown as the record title in the dashboard. */
     readonly titleField?: string;
     readonly fields: { readonly [name: string]: FieldDeclaration };
     readonly indexes?: readonly IndexDeclaration[];
     readonly access?: ResourceAccess;
-    /** Record the creating user and enable `owner` rules. */
     readonly ownership?: boolean;
-    /**
-     * A multiple string field of user IDs who own the record beside its creator, such as an entry's
-     * `authors`: `owner` rules match them too. A record without any reads as its creator's alone.
-     */
+    /** User IDs that also match `owner` rules, beside the creator. */
     readonly coOwners?: string;
-    /** Keep a revision snapshot of every write. Default true. */
     readonly revisions?: boolean;
-    /**
-     * Store records in a document table without `STRICT`: only system fields are typed in the
-     * database and the host validates the declared fields. Adding or changing a field needs no
-     * DDL, only index changes. Collections use this.
-     */
+    /** The database types only the system fields, so new fields need no DDL. */
     readonly schemaless?: boolean;
     readonly migrations?: readonly MigrationStep[];
-    /**
-     * The host's own storage, such as the field values of users: the schema planner keeps its
-     * indexes like any resource's, but it has no repository, no permissions of its own and is
-     * not listed with the resources people browse.
-     */
     readonly internal?: boolean;
-    /**
-     * The field groups' blocks that lay the fields out, for the conditions on them: a field a
-     * condition hides is not required and is cleared on write. Set by the host for collections.
-     */
     readonly layout?: readonly Block[];
 }
 
 export interface Resource extends ResourceDeclaration {
     readonly owner: string;
-    /** `owner/name`. */
     readonly id: string;
-    /** RomeDB collection that stores the records. */
     readonly storage: string;
     readonly access: { readonly [A in ResourceAction]: AccessRule };
     readonly ownership: boolean;
@@ -115,7 +67,6 @@ export interface Resource extends ResourceDeclaration {
 
 export const RESOURCE_NAME = /^[a-z][a-z0-9_]{0,40}$/;
 export const OWNER_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-/** Host fields on every resource record, stored next to the declared fields. */
 export const SYSTEM_FIELDS = ['_rev', '_op', '_createdAt', '_updatedAt', '_owner'] as const;
 
 export class ResourceDeclarationError extends Error {
@@ -127,7 +78,6 @@ export class ResourceDeclarationError extends Error {
     }
 }
 
-/** Declare a resource. The declaration is plain data, so it can travel in a plugin manifest. */
 export function defineResource<const D extends ResourceDeclaration>(declaration: D): D {
     const problems = resourceProblems(declaration);
     if (problems.length) throw new ResourceDeclarationError(declaration.name ?? '(unnamed)', problems);
@@ -143,7 +93,6 @@ export function resourceProblems(declaration: ResourceDeclaration): string[] {
     if (!declaration.fields || typeof declaration.fields !== 'object') return [...problems, 'fields are required.'];
     const names = Object.keys(declaration.fields);
     if (!names.length) problems.push('declare at least one field.');
-    // Field groups add up on a collection.
     const limit = declaration.schemaless ? 160 : 24;
     if (names.length > limit) problems.push(`declare at most ${limit} fields per resource.`);
     const lower = new Set<string>();
@@ -183,7 +132,6 @@ export function resourceProblems(declaration: ResourceDeclaration): string[] {
         else problems.push(...ruleProblems(`access.${action}`, declaration.access![action as ResourceAction]!, declaration.ownership === true, declaration.fields));
     }
     const versions = new Set<number>();
-    // Steps written before a later drop may name the dropped field.
     const droppedAfter = (name: string, version: number) => (declaration.migrations ?? []).some(step => step.kind === 'drop' && step.field === name && step.version > version);
     const known = (name: string, version: number) => Boolean(declaration.fields[name]) || droppedAfter(name, version);
     for (const step of declaration.migrations ?? []) {
@@ -233,7 +181,6 @@ function ruleProblems(at: string, rule: AccessRule, ownership: boolean, fields: 
     return [`${at}: unknown rule.`];
 }
 
-/** The `memberOf` rules of a rule, through `any`. */
 export function memberRules(rule: AccessRule, depth = 0): MemberRule[] {
     if (typeof rule !== 'object' || !rule || depth > 4) return [];
     if ('memberOf' in rule) return [rule.memberOf];
@@ -241,17 +188,11 @@ export function memberRules(rule: AccessRule, depth = 0): MemberRule[] {
     return [];
 }
 
-/**
- * Problems of the `memberOf` rules of `resource` (owned by `owner`) against the declarations
- * they name: the membership resource must belong to the same owner, hold the user's ID in a
- * single string field, and compare a value of the same kind as the record or its `match` field.
- */
 export function memberRuleProblems(resource: ResourceDeclaration, owner: string, declared: (id: string) => ResourceDeclaration | undefined): string[] {
     const problems: string[] = [];
     const id = `${owner}/${resource.name}`;
     for (const [action, rule] of Object.entries(resource.access ?? {})) {
         for (const member of memberRules(rule as AccessRule)) {
-            // A rule of another shape is reported by `resourceProblems`.
             if (!member || typeof member !== 'object' || typeof member.resource !== 'string' || typeof member.user !== 'string' || typeof member.field !== 'string') continue;
             const at = `access.${action}: memberOf ${member.resource}`;
             if (!member.resource.startsWith(`${owner}/`)) { problems.push(`${at} must be a resource of ${owner}.`); continue; }
@@ -274,17 +215,14 @@ export function memberRuleProblems(resource: ResourceDeclaration, owner: string,
     return problems;
 }
 
-/** Collection name for a resource: `r__<owner>__<name>`, with hyphens as underscores. Injective for valid names. */
 export function storageName(owner: string, name: string): string {
     return `r__${owner.replaceAll('-', '_')}__${name}`;
 }
 
-/** Permission for an action on a resource: `cms/posts:update`. */
 export function permissionFor(resourceId: string, action: ResourceAction): string {
     return `${resourceId}:${action}`;
 }
 
-/** Normalize a declaration for the host: owner, ID, storage name and default rules. */
 export function resolveResource(declaration: ResourceDeclaration, owner = declaration.owner ?? 'app'): Resource {
     const problems = resourceProblems({ ...declaration, owner });
     if (problems.length) throw new ResourceDeclarationError(`${owner}/${declaration.name}`, problems);
@@ -305,7 +243,6 @@ export function resolveResource(declaration: ResourceDeclaration, owner = declar
     });
 }
 
-/** Canonical JSON with sorted keys, for hashing declarations. */
 export function canonicalJson(value: unknown): string {
     if (value === null || typeof value !== 'object') return JSON.stringify(value);
     if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
@@ -315,7 +252,6 @@ export function canonicalJson(value: unknown): string {
 
 const HASHES = new WeakMap<Resource, Promise<string>>();
 
-/** SHA-256 of the canonical declaration, recorded in the migration ledger. Hashed once per declaration object: the host asks for it on every status check. */
 export function declarationHash(resource: Resource): Promise<string> {
     let hash = HASHES.get(resource);
     if (!hash) {

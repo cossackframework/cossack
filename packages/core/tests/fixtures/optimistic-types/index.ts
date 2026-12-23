@@ -1,6 +1,5 @@
 import { Cossack, ClientState, ClientStore, Optimistic, Server, input, optimistic, type OptimisticEdits } from '@cossackframework/core';
 
-// Complete public-export example; the server only acknowledges a validated edit.
 export class Editor extends Cossack {
     @ClientState() accepted = 0;
     @ClientStore() items: { id: number; label: string }[] = [];

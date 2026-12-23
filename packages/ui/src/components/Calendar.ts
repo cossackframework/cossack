@@ -5,39 +5,29 @@ import { ControlledValue } from "../native-attributes";
 import { parseDate, isoDate, dateFromParts, dateRange, clampDate, monthDays, shiftDays, shiftMonths } from "../internal/date";
 
 export type CalendarProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role'> & {
-    /** Stable page-unique ID for the calendar and month heading. */
     id: string;
-    /** Controlled selected date, yyyy-mm-dd or empty. */
+    /** yyyy-mm-dd, or empty. */
     value?: string;
     defaultValue?: string;
     min?: string;
     max?: string;
     disabled?: boolean;
-    /** Allow navigation but prevent selection. */
     readonly?: boolean;
     onValueChange?: (iso: string) => unknown;
-    /** Every accepted user pick, including the already selected date. */
     onSelect?: (iso: string) => unknown;
-    /** Explicit Gregorian locale. Default en-US. */
     locale?: string;
-    /** Sunday=0 through Saturday=6. Default Sunday. */
+    /** 0 is Sunday. Defaults to 0. */
     weekStartsOn?: number;
-    /**
-     * Reference day for initial focus and the today marker. When omitted, the
-     * viewer's current UTC day is resolved once after mount, so server and
-     * hydration renders agree; until then the current month is shown unmarked.
-     */
+    /** Defaults to the current day in UTC, set after the page loads. */
     today?: string;
     previousLabel?: string;
     nextLabel?: string;
 };
 
-/** A Gregorian date grid with one day in the tab order and bounded keyboard navigation. */
 const utcToday = () => new Date().toISOString().slice(0, 10);
 
 type CalendarFormats = { day: Intl.NumberFormat; full: Intl.DateTimeFormat; longWeekday: Intl.DateTimeFormat; shortWeekday: Intl.DateTimeFormat; month: Intl.DateTimeFormat };
 const formatCache = new Map<string, CalendarFormats>();
-/** Intl formatters are costly to build; keep a few per locale instead of five per render. */
 function calendarFormats(locale: string): CalendarFormats {
     let formats = formatCache.get(locale);
     if (!formats) {
@@ -62,7 +52,6 @@ export class Calendar extends Cossack {
     private controlled = new ControlledValue<string>();
     private get selected() { this.initialValue ??= this.props.defaultValue ?? ''; return this.props.value ?? this.draft ?? this.initialValue; }
     private get referenceDay(): string | undefined { return this.props.today || this.clientToday; }
-    /** Day that anchors the shown month: the reference day, or the first of the current UTC month before mount. */
     private get anchorDay() { return this.referenceDay ?? `${utcToday().slice(0, 7)}-01`; }
     private get contextKey() { return JSON.stringify([this.selected, this.props.min, this.props.max, this.referenceDay]); }
     private get focusedDate() {
@@ -117,7 +106,6 @@ export class Calendar extends Cossack {
     @Client()
     private connect(root: HTMLDivElement) {
         this.root = root;
-        // Resolve "today" on the client only, after the hydrating render matched the server.
         if (!this.props.today && this.clientToday === undefined) queueMicrotask(() => {
             if (this.root === root && this.clientToday === undefined) this.clientToday = utcToday();
         });
@@ -149,7 +137,6 @@ export class Calendar extends Cossack {
     @Client()
     private keydown(event: ControlEvent<HTMLButtonElement, KeyboardEvent>) {
         if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.currentTarget.matches(':disabled')) return;
-        // Repeated keys can arrive before the previous render commits its DOM focus.
         const current = this.focusedDate;
         if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();

@@ -1,7 +1,3 @@
-// Playwright's URL availability check has no request deadline, including its
-// check before starting the server. Closed localhost ports can drop connection
-// attempts on WSL. Bound both connection and response time before announcing
-// readiness through Playwright's stdout wait instead.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import http from 'node:http';
@@ -17,8 +13,6 @@ export function probeServer(address, timeout = 1000) {
       request?.destroy();
       resolve(available);
     };
-    // An absolute deadline also covers TCP connection attempts. A socket's
-    // inactivity timeout alone does not reliably bound the connection phase.
     const timer = setTimeout(() => finish(false), timeout);
     request = http.get(address, { headers: { Accept: '*/*' } }, response => {
       response.resume();
@@ -45,7 +39,6 @@ export async function startServer({ root, mode, host, port, reuse = false }) {
 
   const vite = path.join(path.dirname(fileURLToPath(import.meta.resolve('vite/package.json'))), 'bin', 'vite.js');
   console.log(`[e2e] Starting the ${mode} server...`);
-  // Report startup here without piping every Worker access log into the tests.
   const child = spawn(process.execPath, [vite, mode === 'dev' ? 'dev' : 'preview',
     '--host', host, '--port', String(port), '--strictPort'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
   let launchError;
@@ -86,8 +79,7 @@ async function main() {
       ? [child.exitCode] : await once(child, 'exit');
     process.exitCode = code ?? 1;
   } else {
-    // Keep the launcher alive for Playwright. Its process group owns no part of
-    // the reused listener, so teardown cannot terminate the user's server.
+    // Playwright stops the run if this process exits.
     setInterval(() => {}, 60_000);
   }
 }

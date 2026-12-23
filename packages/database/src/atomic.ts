@@ -9,15 +9,11 @@ function scopedORM(what: string) {
   return orm;
 }
 
-/**
- * Run statements as one unit in the current ORM scope, and give each one's result: one
- * transaction, or one provider batch where there is none (D1, RomeDB). See `ORM.atomic()`.
- */
+/** Runs statements as one transaction, or as one batch on D1 and RomeDB. */
 export function atomic(statements: readonly SQLFragment[]): Promise<readonly QueryResult[]> {
   return scopedORM("atomic()").atomic(statements);
 }
 
-/** The SQL dialect of the current ORM scope, for the few statements that differ between databases. */
 export function currentDialect(): DialectName {
   return scopedORM("currentDialect()").driver.dialect;
 }

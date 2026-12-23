@@ -2,7 +2,6 @@ import type { Context } from 'hono';
 
 export const RESPONSE_LIFETIME_KEY = 'cossack:response-lifetime';
 
-/** Structural middleware contract: libraries need no dependency on framework. */
 export class ResponseLifetime {
     private retained = false;
     private closed = false;

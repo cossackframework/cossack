@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Wheel, pointer, key and focus events arrive in bursts. Recording the reading
-// position must not measure every row on every event.
 import { afterEach, expect, it, vi } from 'vitest';
 import { MessageScroller } from '../src/components/MessageScroller';
 
@@ -57,7 +55,6 @@ it('keeps the reading position when content changes before a pending measurement
     const { internals, setScroll, flush } = transcript(100);
     internals.following = false;
     setScroll(400); internals.remember(); flush();
-    // The reader scrolls; geometry changes before the next frame measures.
     setScroll(500); internals.remember();
     internals.reconcile();
     expect(internals.viewport!.scrollTop).toBe(500);
@@ -69,11 +66,9 @@ it('reuses row measurements while only the scroll position changes', () => {
     const { internals, setScroll, measured, perRow, flush } = transcript(1000);
     setScroll(8000); internals.remember(); flush();
     const first = measured();
-    // Scrolling by two rows reads only the two rows that became visible.
     setScroll(8040); for (let event = 0; event < 5; event++) internals.remember(); flush();
     expect(measured() - first).toBe(2);
     expect(visible(internals)).toEqual(Array.from({ length: 10 }, (_, index) => [String(402 + index), index * 20]));
-    // A partial-row scroll and a return over measured rows read nothing.
     const second = measured();
     setScroll(8050); internals.remember(); flush();
     expect(visible(internals)[0]).toEqual(['402', -10]);
@@ -88,18 +83,14 @@ it('measures rows again after an observed geometry change or a reconcile', () =>
     internals.following = false;
     setScroll(8000); internals.remember(); flush();
     expect(perRow.get('400')).toBe(1);
-    // Rows double in height and an observer reports it. The reconcile reads
-    // fresh geometry and keeps the reader's first row at the top.
     geometry.rowHeight = 40;
     internals.geometryChanged(); flush();
     expect(internals.viewport!.scrollTop).toBe(16000);
     expect(visible(internals).slice(0, 2)).toEqual([['400', 0], ['401', 40]]);
     expect(perRow.get('400')).toBeGreaterThan(1);
-    // A reconcile discards cached rows even before an observer reports a change.
     const settled = measured();
     internals.reconcile();
     expect(measured()).toBeGreaterThan(settled);
-    // Without a change, scrolling back over those rows reads nothing new.
     const cached = measured();
     setScroll(16040); internals.remember(); flush();
     setScroll(16000); internals.remember(); flush();

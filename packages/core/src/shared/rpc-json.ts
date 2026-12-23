@@ -3,12 +3,9 @@ import { isLeavingPage } from './page-exit';
 import { leavingPageCancellation } from './rpc-response';
 import { RPC_JSON_RESPONSE_LIMIT_MAX_BYTES } from './server-method-metadata';
 
-/** Bound the entire ordinary RPC envelope, including state and diagnostics: the default limit. */
 export const RPC_JSON_RESPONSE_MAX_BYTES = 1024 * 1024;
-/** The response limit of the call, which the server sends when it is not the default. */
 export const RPC_RESPONSE_LIMIT_HEADER = 'X-Cossack-Rpc-Limit';
 
-/** The byte limit the server set for this response, at most 16 MiB; 1 MiB without one. */
 function responseLimit(response: Response): number {
     const value = Number(response.headers.get(RPC_RESPONSE_LIMIT_HEADER));
     return Number.isSafeInteger(value) && value >= 1 && value <= RPC_JSON_RESPONSE_LIMIT_MAX_BYTES ? value : RPC_JSON_RESPONSE_MAX_BYTES;
@@ -23,7 +20,6 @@ function invalid(response: Response, cause?: unknown): RpcError {
     });
 }
 
-/** Consume before hydration; byte bounds, abort and ownership apply to errors too. */
 async function readBody(response: Response, signal?: AbortSignal): Promise<Uint8Array> {
     const requestId = response.headers.get('X-Cossack-Request-Id') || undefined;
     const cancelled = () => new RpcError('COSSACK_RPC_CANCELLED', 'RPC call was cancelled.', { requestId });
@@ -73,18 +69,15 @@ function parseObject(response: Response, bytes: Uint8Array): JsonObject {
     } catch (cause) { throw invalid(response, cause); }
 }
 
-/** @internal Validate before state, result or navigation effects. */
 export async function readRpcJsonResponse(
     response: Response, kind: 'component' | 'service', signal?: AbortSignal,
 ): Promise<JsonObject> {
     const data = parseObject(response, await readBody(response, signal));
     if (Object.hasOwn(data, '_cossack_redirect')) {
         const location = data._cossack_redirect;
-        // The redirect, and the value of the method that redirected when it returned one.
         if (typeof location !== 'string' || !location.trim() || Object.keys(data).some(key => key !== '_cossack_redirect' && key !== '_cossack_return')) throw invalid(response);
         try {
-            // Resolve only to validate the scheme. Navigation keeps the original
-            // relative URL and the browser's actual document base.
+            // The base only makes the URL parse. Navigation uses the original value.
             if (!['http:', 'https:'].includes(new URL(location, 'https://cossack.invalid').protocol)) throw invalid(response);
         } catch (cause) { throw invalid(response, cause); }
     } else if (kind === 'service') {
@@ -93,21 +86,19 @@ export async function readRpcJsonResponse(
     return data;
 }
 
-/** @internal Decode a failure without trusting untyped diagnostic properties. */
 export async function readRpcHttpError(response: Response, signal?: AbortSignal): Promise<RpcError> {
     const bytes = await readBody(response, signal);
     let requestId = response.headers.get('X-Cossack-Request-Id') || undefined;
     const fallback = () => new RpcError('COSSACK_RPC_FAILED', `HTTP error! status: ${response.status}`, {
         status: response.status, requestId,
     });
-    // Native bodies stay opaque, even if JSON fields resemble RPC metadata.
     if (response.headers.get(RPC_NATIVE_RESPONSE_HEADER) === 'native') return fallback();
     let data: JsonObject;
     try { data = parseObject(response, bytes); }
     catch (cause) {
         const mime = response.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase();
         if (mime === 'application/json' || mime?.endsWith('+json')) throw cause;
-        return fallback(); // Plain-text/empty middleware and upstream errors.
+        return fallback();
     }
     if ((Object.hasOwn(data, 'code') && (typeof data.code !== 'string' || !data.code.trim())) ||
         (Object.hasOwn(data, 'error') && typeof data.error !== 'string') ||

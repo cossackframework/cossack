@@ -1,6 +1,3 @@
-// The README "State props and callback names" rule: state x proposes changes
-// through onXChange, other callbacks are named after their event, no component
-// prop is called onChange, and hover timing is openDelay/closeDelay.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { expect, it } from 'vitest';
@@ -13,10 +10,8 @@ function sources(directory: string): string[] {
     });
 }
 const files = ['components', 'blocks', 'internal'].flatMap(folder => sources(join(root, folder)));
-// Callbacks for events that do not report state.
 const events = new Set(['onSelect', 'onAction', 'onSubmit', 'onSocial', 'onComplete', 'onNavigate', 'onRetry', 'onRemove',
     'onImageLoad', 'onImageError', 'onSuccess', 'onExpired', 'onError', 'onClick', 'onCopy', 'onDone']);
-// State that a component reports but never accepts as a prop.
 const reportedOnly: Record<string, string[]> = { 'components/Turnstile.ts': ['token'], 'components/Command.ts': ['search'], 'blocks/DashboardShell/index.ts': ['search'] };
 
 it('scans every component, block and internal helper', () => {

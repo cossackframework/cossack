@@ -22,7 +22,6 @@ describe('block tree toolbar', () => {
         expect(markup).toContain('aria-label="Add a note on Heading"');
         expect(markup).toContain('aria-label="Remove Heading"');
         expect(markup).toContain('aria-label="More actions for Heading"');
-        // The device toggles and the four moves became menu items.
         expect(markup).not.toMatch(/<button[^>]*aria-label="Hide on phones Heading"[^>]*aria-describedby/);
         expect(markup).toMatch(/<button[^>]*role="menuitem"[^>]*aria-label="Hide on tablets Heading"/);
         expect(markup).toMatch(/<button[^>]*role="menuitem"[^>]*aria-label="Move up Heading"/);

@@ -23,7 +23,6 @@ describe('renderRoot', () => {
         expect(JSON.parse(/ld\+json" data-cossack="">(.*?)<\/script>/.exec(out)![1])).toEqual({ name: 'A & B </script> <!--' });
         expect(out).toContain(String.raw`a > b { content: "&"; } <\/STYLE><script>`);
         expect(out).toContain('<title data-cossack="">A &amp; B</title>');
-        // Each raw-text element closes exactly where the framework closes it.
         expect(out.match(/<\/script>/gi)?.length).toBe(4);
         expect(out.match(/<\/style>/gi)?.length).toBe(1);
     });
@@ -120,13 +119,10 @@ describe('serializeInitialState (XSS hardening)', () => {
     it('escapes `</script>` sequences so they cannot break out of the script element', () => {
         const malicious = { comment: '</script><script>alert(1)</script>' };
         const serialized = serializeInitialState(malicious);
-        // The literal `</script>` / `<script>` must never appear in the output
         expect(serialized).not.toContain('</script>');
         expect(serialized).not.toContain('<script>');
-        // The escaped unicode form should be present instead
         expect(serialized).toContain('\\u003c');
         expect(serialized).toContain('\\u003e');
-        // And it must still round-trip to the original value
         expect(JSON.parse(serialized)).toEqual(malicious);
     });
 

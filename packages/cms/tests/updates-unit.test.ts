@@ -32,7 +32,6 @@ describe('the update check', () => {
         expect(parseUpdateAnswer({ latest: 'newest' }, '0.9.0')).toBeNull();
         expect(parseUpdateAnswer(['0.10.0'], '0.9.0')).toBeNull();
         expect(parseUpdateAnswer(null, '0.9.0')).toBeNull();
-        // Fields that are not what they should be are left out, never shown.
         expect(parseUpdateAnswer({ latest: '0.10.0', notes: 'javascript:alert(1)', published: 'soon', security: 'yes', hostTemplate: 'x', minimumFrom: 3 }, '0.9.0')).toEqual({ latest: '0.10.0', security: false });
     });
 
@@ -54,7 +53,6 @@ describe('the update check', () => {
         const garbled = await checkForUpdate({ installed: '0.9.0', url: 'https://updates.test/update', channel: 'latest', now: 2000, previous, fetch: respond('<html>') });
         expect(garbled.available).toEqual(previous.available);
         expect(garbled.error).toBeTruthy();
-        // After the site was updated, the earlier answer names nothing newer.
         const updated = await checkForUpdate({ installed: '0.10.0', url: 'https://updates.test/update', channel: 'latest', now: 3000, previous, fetch: async () => { throw new Error('down'); } });
         expect(updated.available).toBeNull();
     });

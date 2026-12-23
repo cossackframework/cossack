@@ -1,10 +1,8 @@
 const CSS_RESULT_TOKEN = Symbol('cossack-css-result');
 
-/** A safely constructed block of component CSS. */
 export class CSSResult {
   readonly cssText: string;
 
-  /** @internal Use css`` or unsafeCSS() instead. */
   constructor(cssText: string, token: symbol) {
     if (token !== CSS_RESULT_TOKEN) {
       throw new Error('[cossack/renderer] CSSResult cannot be constructed directly. Use css`` or unsafeCSS().');

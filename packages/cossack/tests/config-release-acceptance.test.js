@@ -17,8 +17,6 @@ async function generatedProject(adapter) {
   roots.push(parent);
   const root = await scaffoldLinkedApp(parent, { adapter, packages: ['framework', 'core', 'renderer', 'scaffold', 'node-adapter'] });
   await writeConfigReleaseAcceptance(root);
-  // This deliberately invalid development file must never be read by config inspection
-  // or production request preparation. The harness supplies values explicitly.
   await fs.writeFile(path.join(root, '.env'), `RT24_PRIVATE_TOKEN=${CONFIG_RELEASE_MARKERS[3]}\nRT24_LIMIT=not-a-number\n`);
   return root;
 }

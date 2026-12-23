@@ -69,8 +69,6 @@ describe('@On on component() children', () => {
         render(page(false), container);
         await flush();
         expect(container.querySelector('section')).toBe(section);
-        // Put the old node back under the same parent: no listener may still
-        // be delegating for the destroyed child.
         section.appendChild(button);
         click(button);
         expect(clicks).toEqual(['a:btn-a']);

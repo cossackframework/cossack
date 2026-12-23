@@ -133,11 +133,9 @@ it.each([
         passwordHash: record => record.hash, user, hasher });
     const wrong = createCredentialVerifier({ find: async () => account, passwordHash: record => record.hash, user, hasher });
 
-    // The first miss pays for the dummy hash: one derivation, like a wrong password.
     const missResult = await verifier.verify('missing', password);
     expect(hasher.hash).toHaveBeenCalledOnce();
     expect(hasher.verify).not.toHaveBeenCalled();
-    // The dummy hash comes from the same hasher, so the work factor matches.
     const dummy = await hasher.hash.mock.results[0]!.value;
     expect(dummy).toMatch(/^pbkdf2-sha256\$1000\$/);
 
@@ -147,7 +145,6 @@ it.each([
     expect(missResult).toBeNull();
     expect(user).not.toHaveBeenCalled();
 
-    // Later misses verify against the same dummy hash.
     hasher.verify.mockClear();
     expect(await verifier.verify('missing', password)).toBeNull();
     expect(hasher.verify).toHaveBeenCalledOnce();
@@ -169,7 +166,6 @@ it('returns the same failure when dummy hash work fails', async () => {
     const hasher = { hash: vi.fn(async () => { throw new Error(privateValue); }), verify: vi.fn(async () => false) };
     const verifier = createCredentialVerifier({ find: async () => null, passwordHash: () => 'stored', user: () => ({}), hasher });
     expect(await verifier.verify('missing', password)).toBeNull();
-    // A failed dummy hash is not cached; the next miss retries it.
     expect(await verifier.verify('missing', password)).toBeNull();
     expect(hasher.hash).toHaveBeenCalledTimes(2);
 });

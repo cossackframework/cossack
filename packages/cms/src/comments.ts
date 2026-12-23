@@ -1,4 +1,3 @@
-/** Comments: statuses, shape and the checks of a posted comment. Client-safe; the host stores them. */
 import { CmsError } from './errors';
 
 export const COMMENT_STATUSES = Object.freeze(['pending', 'approved', 'spam', 'trash'] as const);
@@ -6,11 +5,9 @@ export type CommentStatus = (typeof COMMENT_STATUSES)[number];
 
 export interface CommentShape {
     readonly id: string;
-    /** The entry's resource, such as `cms/posts`, and ID. */
     readonly resource: string;
     readonly recordId: string;
     readonly parentId: string | null;
-    /** The signed-in author, if any. */
     readonly userId: string | null;
     readonly authorName: string;
     readonly authorEmail: string;
@@ -26,7 +23,6 @@ export interface CommentRow extends CommentShape {
     readonly userAgent: string | null;
 }
 
-/** Trimmed comment fields, or a validation error naming the fields. */
 export function checkComment(input: { content?: unknown; authorName?: unknown; authorEmail?: unknown; authorUrl?: unknown }, requireNameEmail: boolean): { content: string; authorName: string; authorEmail: string; authorUrl: string } {
     const errors: { [field: string]: string } = {};
     const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';

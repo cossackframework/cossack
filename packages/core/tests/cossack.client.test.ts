@@ -1,8 +1,6 @@
-// tests/cossack.client.test.ts
 import 'reflect-metadata';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
-// Mock the environment to be client-side BEFORE anything else is imported
 vi.mock('../src/shared/environment', () => ({
   isServer: false,
 }));
@@ -12,7 +10,6 @@ import { State, Server, Client, Shared } from '../src/shared/decorators';
 import * as renderer from '@cossackframework/renderer';
 import type { TemplateResult } from '@cossackframework/renderer';
 
-// Mock the renderer sub-imports
 vi.mock('@cossackframework/renderer', () => {
     const render = vi.fn();
     const renderToString = vi.fn();
@@ -25,7 +22,7 @@ vi.mock('@cossackframework/renderer', () => {
         connectedCallback() {}
         disconnectedCallback() {}
         static properties = {};
-        autoBindMethods() {} // Add if used
+        autoBindMethods() {}
         consume() { return undefined; }
         provide() {}
         resetRenderState() {}
@@ -43,20 +40,17 @@ vi.mock('@cossackframework/renderer', () => {
     };
 });
 
-// A concrete implementation for testing. This is now a top-level declaration.
 class TestComponent extends Cossack<{}> {
   @State() count = 0;
   @State({ channel: 'private' }) message = 'initial';
 
   @Server()
   async increment(user?: any) {
-    // This is the server-side implementation, which will be proxied on the client
     this.count++;
   }
 
   @Client()
   showAlert(msg: string) {
-    // This would be implemented on the client
   }
 
   @Shared()
@@ -99,7 +93,6 @@ describe('Cossack Core: Client-Side', () => {
   beforeEach(() => {
       vi.clearAllMocks();
       
-      // Mock global window and WebSocket
       global.window = {
           __INITIAL_STATE__: mockInitialState,
           location: { host: 'localhost', href: 'http://localhost/test', pathname: '/test' },
@@ -115,7 +108,6 @@ describe('Cossack Core: Client-Side', () => {
   });
 
   afterEach(() => {
-      // Clean up global mocks
       // @ts-ignore
       delete global.window;
       // @ts-ignore
@@ -142,8 +134,6 @@ describe('Cossack Core: Client-Side', () => {
   it('opens one WebSocket to the server-computed target', async () => {
       await component.bootstrap();
       expect(global.WebSocket).toHaveBeenCalledTimes(1);
-      // /ws/{target}?routePath=...&pathname=...&params...
-      // pathname and routePath come from mockInitialState
       expect(global.WebSocket).toHaveBeenCalledWith('ws://localhost/ws/durable-object-id-123?routePath=%2Ftest&pathname=%2Ftest&params=%7B%22name%22%3A%22cossack%22%7D');
   });
 
@@ -151,8 +141,6 @@ describe('Cossack Core: Client-Side', () => {
       await component.bootstrap();
       const wsInstance = (global.WebSocket as any).mock.results[0].value;
 
-      // The proxy dispatches one action frame and settles on the correlated
-      // done frame; loading is tracked while the call is in flight.
       const call = component.increment();
       const sent = JSON.parse(wsInstance.send.mock.calls.at(-1)[0]);
       expect(sent).toMatchObject({
@@ -185,7 +173,7 @@ describe('Cossack Core: Client-Side', () => {
   });
 
   it('should render the template into the container if provided', async () => {
-      const container = { innerHTML: '' }; // A mock DOM element
+      const container = { innerHTML: '' };
       await component.bootstrap({ container: container as any });
       expect(renderer.render).toHaveBeenCalled();
       expect(renderer.render).toHaveBeenCalledWith(expect.anything(), container);
@@ -195,11 +183,8 @@ describe('Cossack Core: Client-Side', () => {
     await component.bootstrap();
     const wsInstance = (global.WebSocket as any).mock.results[0].value;
 
-    // The initial count from the server is 10
     expect(component.count).toBe(10);
 
-    // Call the proxied server method; only the correlated server frame can
-    // change state, never the local implementation.
     const call = component.increment();
     const sent = JSON.parse(wsInstance.send.mock.calls.at(-1)[0]);
     wsInstance.onmessage({
@@ -257,7 +242,6 @@ describe('Cossack Core: Client-Side', () => {
               message: expect.stringContaining('result is not transport-safe'),
           }),
       );
-      // A failed invocation stays rejected until deps change, refresh, or invalidate.
       component.__serverResource('profile', loader, { initial: { status: 'loading' } });
       expect(loader).toHaveBeenCalledTimes(1);
       errorSpy.mockRestore();
@@ -265,9 +249,6 @@ describe('Cossack Core: Client-Side', () => {
 });
 
 describe('redirect() does not double-push history state', () => {
-  // The SPA entry (_onNavigate) owns history.pushState on success. redirect()
-  // must NOT also push, otherwise each redirect creates two history entries
-  // (Back button needs two presses).
   class RedirectComponent extends Cossack<{}> {
     render(): TemplateResult {
       return { strings: [], values: [] } as unknown as TemplateResult;
@@ -277,8 +258,6 @@ describe('redirect() does not double-push history state', () => {
   it('delegates pushState to _onNavigate (no push from redirect itself)', () => {
     const component = new RedirectComponent();
     const pushSpy = vi.fn();
-    // A real window may not exist in this env; redirect's _onNavigate branch
-    // never touches window, so we only need to ensure it isn't called.
     (globalThis as any).history = { pushState: pushSpy };
     const navSpy = vi.fn();
     const prev = Cossack._onNavigate;
@@ -290,7 +269,6 @@ describe('redirect() does not double-push history state', () => {
     }
     expect(navSpy).toHaveBeenCalledTimes(1);
     expect(navSpy).toHaveBeenCalledWith('/new-path', undefined);
-    // redirect() itself must not push state.
     expect(pushSpy).not.toHaveBeenCalled();
   });
 

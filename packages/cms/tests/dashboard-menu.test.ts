@@ -26,9 +26,7 @@ describe('dashboard menu', () => {
     it('hides, orders and adds links; unlisted modules keep their order after the listed ones', () => {
         const menu = dashboardMenuOf({ order: ['link-docs', 'appearance', 'collection-posts'], hidden: ['comments', 'unknown'], links: [{ id: 'docs', label: 'Docs', href: 'https://docs.example' }] });
         expect(applyDashboardMenu(modules, menu, link).map(module => module.id)).toEqual(['link-docs', 'appearance', 'collection-posts', 'media', 'site-settings']);
-        // The empty menu changes nothing.
         expect(applyDashboardMenu(modules, EMPTY_DASHBOARD_MENU, link)).toEqual(modules);
-        // A module the user does not have is not conjured by the order.
         expect(applyDashboardMenu([{ id: 'media' }], menu, link).map(module => module.id)).toEqual(['link-docs', 'media']);
     });
 });

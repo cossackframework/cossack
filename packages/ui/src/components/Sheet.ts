@@ -4,7 +4,6 @@ import { DialogController, type DialogControlProps } from "../internal/dialog";
 
 export type SheetProps = DialogControlProps & {
     side?: "left" | "right" | "top" | "bottom";
-    /** Panel width/height as a CSS length. */
     size?: string;
     fullScreen?: boolean;
 };
@@ -23,7 +22,6 @@ const SIDE_DIMENSIONS: Record<string, { dim: string; val: string }> = {
     bottom: { dim: "height", val: "300px" },
 };
 
-/** Edge-attached native modal dialog. Attributes and events target the dialog. */
 @Component()
 export class Sheet extends Cossack {
     declare props: SheetProps;

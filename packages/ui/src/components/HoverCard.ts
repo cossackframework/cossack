@@ -4,14 +4,12 @@ import type { GlobalAttributes } from '../native-attributes';
 import { HoverController, validateHover, type HoverSettings } from '../internal/hover';
 
 export type HoverCardProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & HoverSettings & {
-    /** Stable panel ID. Trigger children must be keyboard-focusable. */
+    /** The trigger must accept keyboard focus. */
     id: string;
-    /** Accessible name for the nonmodal card. */
     label: string;
     content: unknown;
     contentProps?: Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'aria-modal' | 'aria-label'>;
 };
-/** Nonmodal hover/focus content without an extra wrapper tab stop. */
 @Component()
 export class HoverCard extends Cossack {
     declare props: HoverCardProps;

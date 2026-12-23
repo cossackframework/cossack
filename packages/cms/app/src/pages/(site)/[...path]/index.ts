@@ -24,7 +24,6 @@ import type { EditorBlock, EditorValues } from '#app/cms/editor';
 import type { MediaPreview } from '#app/cms/field-controls';
 import type { MediaChooserState } from '#app/cms/media-chooser';
 
-/** What the layout needs of the draft's documents at render time, to mark the areas and the patterns in them. */
 function editingContext(documents: readonly SiteDocument[]): SiteEditingContext {
     return {
         areas: documents.filter(document => document.kind === 'area').map(document => ({ name: document.name, blocks: document.blocks })),
@@ -33,47 +32,35 @@ function editingContext(documents: readonly SiteDocument[]): SiteEditingContext 
     };
 }
 
-/** The site editor, loaded the first time an editor enters edit mode; visitors never load it. */
 let SiteEditor: typeof import('#app/cms/site-editor.client').SiteEditor | undefined;
 
 const segmentsOf = (path: string | undefined) => (path ?? '').split('/').filter(Boolean);
 
-/**
- * Resolve the path before rendering, so entries can redirect to their canonical URL and
- * missing paths can follow redirects. A root catch-all's middleware also sees requests for
- * routes registered after it, such as /crpc, so it acts only on page reads. The home page
- * (`src/pages/(site)/index.ts`) runs it too.
- */
+/** A root catch-all also receives requests for later routes, such as `/crpc`, so act only on page reads. */
 export const resolveSitePath = defineServerMiddleware(async (c, next) => {
-    // Pages read with GET; a POST is a visitor's password for a protected entry, resolved the same way, never redirected.
     const post = c.req.method === 'POST';
     if ((c.req.method !== 'GET' && c.req.method !== 'HEAD' && !post) || isTransportPath(c.req.path)) { await next(); return; }
-    // Unknown API paths keep their JSON 404.
     if (c.req.path === '/api' || c.req.path.startsWith('/api/')) return c.json({ error: 'Not Found', code: 'COSSACK_NOT_FOUND' }, 404);
     const cms = c.get('cms');
     let resolved: Resolved | { kind: 'unavailable' } = { kind: 'none', locale: 'en' };
-    // Before setup, or while a migration is pending, content is unavailable.
     try {
         resolved = await resolvePath(cms, segmentsOf(c.req.param('path')));
         const query = new URL(c.req.url).search.slice(1);
-        // A canonical or language redirect keeps the query, such as ?page=2 or ?edit.
         if (resolved.kind === 'redirect' && query && !resolved.url.includes('?')) resolved = { ...resolved, url: `${resolved.url}?${query}` };
         if (resolved.kind === 'none' && !post) {
             resolved = await redirectFor(cms, c.req.path, query, work => { try { c.executionCtx.waitUntil(work.catch(() => undefined)); } catch { void work.catch(() => undefined); } }) ?? resolved;
         }
     } catch (error) { if (!isCmsError(error, 'CMS_UNAVAILABLE')) throw error; resolved = { kind: 'unavailable' }; }
     if (resolved.kind === 'redirect') return post ? c.text('Not found', 404) : c.redirect(resolved.url, resolved.status ?? 301);
-    // Agents asking for Markdown get the entry as a document; the HTML varies on Accept.
     if (resolved.kind === 'entry' && !post) {
         c.header('vary', 'Accept');
         if (wantsMarkdown(c.req.raw) && await cms.settings.get('seo.markdown')) {
-            // As the HTML page decides: its editors and a visitor who unlocked it read a protected entry, members a members-only one.
             const lock = await requestLock(cms, resolved.record, `cms/${resolved.collection.name}`, c.get('principal'), getCookie(c, unlockCookie(resolved.record)));
             if (lock === 'password') return c.text('This entry is password protected.', 403);
             if (lock === 'members') return c.text('This entry is for members.', 403);
             trackCrawler(c, 'markdown');
             const url = (await cms.entryUrls(resolved.collection, [resolved.record])).get(resolved.record.id) ?? c.req.path;
-            // Caches key HTML by URL and ignore Vary: Markdown chosen by Accept is never stored; `?format=md` is the address to cache.
+            // Caches ignore `Vary`, so do not store Markdown that `Accept` selected.
             const addressed = /^(?:md|markdown)$/.test(c.req.query('format') ?? '');
             const headers = addressed && !isMembersOnly(resolved.record) && !isProtected(resolved.record) ? await cacheHeaders(cms, [cms.purge.tag.entry(resolved.collection.name, resolved.record.id), cms.purge.tag.collection(resolved.collection.name)]) : { 'cache-control': 'private, no-store' };
             return c.body(await entryAsMarkdown(cms, resolved.collection, resolved.record, url, siteOrigin(c)), 200, { 'content-type': 'text/markdown; charset=utf-8', ...headers, 'x-robots-tag': 'noindex' });
@@ -84,46 +71,27 @@ export const resolveSitePath = defineServerMiddleware(async (c, next) => {
         if (resolved.kind !== 'unavailable') trackCrawler(c, resolved.kind === 'none' || resolved.kind === 'gone' ? 'not-found' : resolved.kind === 'entry' || resolved.kind === 'archive' || resolved.kind === 'home' || resolved.kind === 'term' || resolved.kind === 'author' || resolved.kind === 'search' ? resolved.kind : 'other');
     }
     c.set('cms.site', resolved);
-    // The page renders in its content's language: <html lang>, and the theme's text when a catalog has it.
     if ('locale' in resolved) setRequestLocale(resolved.locale);
     await next();
 });
 
-/**
- * Every site URL without its own route: the home page (/, which `src/pages/(site)/index.ts`
- * routes here too), collection archives (/posts), entries (/posts/hello-world,
- * /shop/rocket-skates), term archives (/category/news), nested pages (/about/team) and other
- * languages' pages (/fr, /fr/a-propos), drawn by the active theme. Missing paths follow
- * Tools → Redirects; anything else is a 404. An entry its editor may update, a static front
- * page included, is edited in place at `?edit`.
- */
 @Page({ transport: 'http', middlewares: [resolveSitePath] })
 export default class SitePath extends Cossack {
     @State() kind: 'entry' | 'list' | 'home' | 'none' | 'gone' | 'unavailable' = 'none';
     @State() entry: EntryView | null = null;
-    /** The entry is the page Settings → Reading shows for missing addresses: status 404, no indexing. */
     @State() notFound = false;
-    /** Why this visitor cannot read the entry: the password form or a sign-in prompt shows instead of its content. */
     @State() locked: 'password' | 'members' | null = null;
-    /** The site takes registrations: a members-only entry's prompt links to the registration page. */
     @State() registration = false;
     @State() wrongPassword = false;
     @State() view: ArchiveView = { kind: 'archive', collection: null, taxonomy: null, title: '', description: '', entries: [], paging: { page: 1, pages: 1, base: '/' }, query: '' };
     @State() theme: ThemeState = { name: null, options: {} };
-    /** The page in each of the site's languages, for `helpers.languages()` in the page's templates and blocks. */
     @State() languages: LanguageLink[] = [];
-    /** The theme's menus, for Navigation blocks in the entry's own content; empty when it has none. */
     @State() menus: Record<string, readonly MenuItemView[]> = {};
-    /** The site's title, logo and URLs in the page's language, for site blocks in the content. */
     @State() site: SiteInfo | null = null;
-    /** What the theme's loader for the page returned. */
     @State() data: ThemeData = {};
     @State() seo: SeoView = emptySeo();
-    /** For a signed-in user who may update the entry: what `?edit` opens, and the taskbar's editor links. Null for others. */
     @State() editable: SiteEditable | null = null;
-    /** A list page whose frame (the theme's areas) the user may change: `?edit` opens the frame alone. */
     @State() frameEditable = false;
-    /** Edit mode: the entry's draft. `?edit` opens it. */
     @State() draft: SiteDraft | null = null;
     @ClientState() editorReady = false;
     @ClientState() saving = false;
@@ -131,7 +99,6 @@ export default class SitePath extends Cossack {
     head(): HeadValue {
         if (this.notFound) return { title: this.entry?.title ?? __('Page not found'), meta: [{ tag: 'meta', attributes: { name: 'robots', content: 'noindex' } }] };
         if (this.seo.title) return seoHead(this.seo);
-        // Before setup the site is unavailable: the layout's site title, kept out of search results.
         if (this.kind === 'unavailable') return { meta: [{ tag: 'meta', attributes: { name: 'robots', content: 'noindex' } }] };
         return { title: this.kind === 'gone' ? __('Page removed') : __('Page not found'), meta: [{ tag: 'meta', attributes: { name: 'robots', content: 'noindex' } }] };
     }
@@ -148,7 +115,6 @@ export default class SitePath extends Cossack {
             if (resolved.kind === 'none' || resolved.kind === 'redirect') {
                 this.c.status(404);
                 const locale = resolved.kind === 'none' ? resolved.locale : undefined;
-                // Settings → Reading may choose a page for missing addresses: it renders as an entry, with status 404 and no indexing.
                 const chosen = await notFoundPage(cms, locale ?? (await cms.languages()).default);
                 if (chosen) {
                     this.kind = 'entry';
@@ -157,7 +123,6 @@ export default class SitePath extends Cossack {
                     this.site = await siteInfo(cms, locale ?? (await cms.languages()).default, { url: this.c.req.url });
                     this.data = await themeData(cms, this.theme, { kind: 'entry', collection: chosen.collection, template: chosen.template }, chosen, this.c.get('principal'), locale);
                 } else this.data = await themeData(cms, this.theme, { kind: 'not-found' }, this.view, this.c.get('principal'), locale);
-                // A page may appear here later: held a minute, and purged with the site.
                 await applyCacheHeaders(this.c, cms, [], { max: 60 });
                 return;
             }
@@ -170,10 +135,7 @@ export default class SitePath extends Cossack {
                 comment: commentResult(this.c.req.query('comment')), ...this.readerOptions(),
                 forms: { query: this.c.req.query(), principal: this.c.get('principal'), url: base }, usage,
             };
-            /** The entry the page shows, which its editor may edit in place: an entry, or the static front page. */
             let shown: { collection: string; record: RecordShape } | null = null;
-            // Templates read the theme's options with their bindings resolved, as the layout does.
-            // A locked entry binds as its readers see it unless this reader may read it; the password never binds.
             const bound = resolved.kind === 'entry' ? await bindableEntry(cms, resolved.collection.name, resolved.record, this.c.get('principal'), getCookie(this.c, unlockCookie(resolved.record))) : null;
             this.theme = { ...this.theme, options: resolvedOptions(this.theme.options, bindingScopes(settings, { entry: bound, user: viewOptions.user })) };
             if (resolved.kind === 'home') {
@@ -195,7 +157,6 @@ export default class SitePath extends Cossack {
                 this.view = { ...this.view, kind: 'search', collection: null, query, title: query ? `${__('Results for')} “${query}”` : __('Search'), ...found };
                 this.seo = await listSeo(cms, this.c, { kind: 'search', title: this.view.title, description: '', url: base, locale: resolved.locale, links, noindex: true });
             } else if (resolved.kind === 'entry' && resolved.collection.name === 'pages' && resolved.record.id === settings['reading.pageForPosts']) {
-                // Settings → Reading's posts page lists the latest posts under its own title.
                 this.kind = 'list';
                 this.view = { ...this.view, title: String(resolved.record.title ?? ''), collection: 'posts', ...await archive(cms, cms.collection('posts'), page, { base, locale: resolved.locale }) };
                 const posts = cms.collection('posts');
@@ -203,7 +164,6 @@ export default class SitePath extends Cossack {
             } else if (resolved.kind === 'entry') {
                 this.kind = 'entry';
                 shown = { collection: resolved.collection.name, record: resolved.record };
-                // Editors read their protected and members-only entries; visitors unlock protected ones with the password, which a cookie remembers.
                 const reader = this.c.get('principal');
                 const editor = reader.kind === 'user' && await cms.resource(`cms/${resolved.collection.name}`).canUpdate(resolved.record, { principal: reader });
                 const unlocked = isProtected(resolved.record) && getCookie(this.c, unlockCookie(resolved.record)) === await unlockToken(resolved.record);
@@ -211,7 +171,7 @@ export default class SitePath extends Cossack {
                 this.locked = entryLock(resolved.record, { unlocked: unlocked ? only : undefined, signedIn: reader.kind === 'user', roles: viewOptions.roles, editor });
                 this.wrongPassword = this.c.req.query('password') === 'wrong';
                 if (this.locked === 'members') this.registration = await cms.settings.get('general.usersCanRegister');
-                // The page depends on the password cookie or the session, which shared caches ignore: never stored, locked or unlocked.
+                // The page depends on a cookie or session that shared caches ignore, so do not store it.
                 if (isProtected(resolved.record) || isMembersOnly(resolved.record)) this.c.header('cache-control', 'private, no-store');
                 this.entry = (await entryViews(cms, resolved.collection, [resolved.record], { ...viewOptions, full: true, ...(unlocked ? { unlocked: only } : {}), ...(editor ? { editable: only } : {}) }))[0]!;
                 this.seo = await entrySeo(cms, this.c, resolved.collection, resolved.record, this.entry, links);
@@ -234,20 +194,16 @@ export default class SitePath extends Cossack {
             const principal = this.c.get('principal');
             if (shown && principal.kind === 'user') {
                 this.editable = await siteEditable(cms, shown.collection, shown.record.id, principal);
-                // An editor's page may hold their draft: never cache it.
                 if (this.editable) this.c.header('cache-control', 'private, no-store');
                 if (this.editable && this.c.req.query('edit') !== undefined) await this.startEditing();
             }
-            // A list page has no entry to edit, but its header and footer are the theme's areas: editable in place by whoever may change them.
             this.frameEditable = !shown && (this.kind === 'home' || this.kind === 'list') && principal.kind === 'user' && hasPermission(principal, PERMISSIONS.manageAppearance);
             if (this.frameEditable) {
                 this.c.header('cache-control', 'private, no-store');
                 if (this.c.req.query('edit') !== undefined) await this.startEditing();
             }
-            // The site taskbar shows the page's SEO and, for an entry the user may edit, its status and editor.
             this.c.set('cms.taskbar', { seo: this.seo, frame: this.frameEditable, entry: this.editable && shown
                 ? { collection: this.editable.collection, id: this.editable.id, status: String(shown.record.status ?? ''), dashboard: this.editable.dashboard, inPlace: true } : null });
-            // A binding to the signed-in user makes the page theirs alone.
             if (usage.user && viewOptions.user) this.c.header('cache-control', 'private, no-store');
             if (this.kind === 'entry' && this.entry) this.data = await themeData(cms, this.theme, { kind: 'entry', collection: this.entry.collection, template: this.entry.template }, this.entry, principal, resolved.locale);
             else if (this.kind === 'home' || this.kind === 'list') this.data = await themeData(cms, this.theme, this.view, this.view, principal, resolved.locale);
@@ -259,11 +215,6 @@ export default class SitePath extends Cossack {
         }
     }
 
-    /**
-     * What the page shows, for its `Cache-Tag` header: the entry, the collections it lists (lists
-     * and feeds of a collection, the Latest entries blocks of the entry and of the theme's areas,
-     * which the layout noted) and the term, so a change purges the pages that showed it.
-     */
     private cacheTags(cms: CmsHost, resolved: Resolved, shown: { collection: string; record: RecordShape } | null): string[] {
         const { tag } = cms.purge;
         const tags = [...(this.c.get('cms.cacheTags') ?? [])];
@@ -280,7 +231,6 @@ export default class SitePath extends Cossack {
         return tags;
     }
 
-    /** A visitor's password for a protected entry: right, and a cookie remembers it; wrong, and the form says so. */
     async post() {
         if (!isSameOriginPost(this.c.req.raw)) return this.c.text('Forbidden', 403);
         const resolved = this.c.get('cms.site');
@@ -290,12 +240,11 @@ export default class SitePath extends Cossack {
         const url = this.c.req.path;
         if (typed !== String(resolved.record.password)) return this.redirect(`${url}?password=wrong#password`);
         const secure = new URL(this.c.req.url).protocol === 'https:' ? '; Secure' : '';
-        // Path=/: the comments form posts to /api/cms/comments, which checks the same unlock.
+        // `Path=/` because `/api/cms/comments` reads this cookie too.
         this.c.header('set-cookie', `${unlockCookie(resolved.record)}=${await unlockToken(resolved.record)}; Path=/; Max-Age=${10 * 24 * 3600}; HttpOnly; SameSite=Lax${secure}`, { append: true });
         return this.redirect(url);
     }
 
-    /** What a members-only entry shows a visitor who is not signed in: the theme's prompt, or a plain one. */
     private membersPrompt(theme: ReturnType<typeof siteTheme>, context: ReturnType<typeof themeContext>) {
         const entry = this.entry!;
         const back = encodeURIComponent(this.c.req.path);
@@ -314,7 +263,6 @@ export default class SitePath extends Cossack {
         </article>`;
     }
 
-    /** The password form of a protected entry: the theme's, or a plain one. */
     private passwordForm(theme: ReturnType<typeof siteTheme>, context: ReturnType<typeof themeContext>) {
         const entry = this.entry!;
         const view = { entry, action: this.c.req.path, error: this.wrongPassword };
@@ -330,19 +278,12 @@ export default class SitePath extends Cossack {
         </article>`;
     }
 
-    // --- Editing on the site ------------------------------------------------------------------
-
-    /** Enter edit mode: a draft of the saved entry, rendered like a preview. */
     @Server()
     async startEditing() {
-        // The entry this address shows, never the one the client's state names.
+        // Read the entry from the address. The client can change the state.
         await this.openDraft(await this.routeEntry());
     }
 
-    /**
-     * Start again from the saved entry being edited, after a conflict: the draft's own entry, since
-     * a save elsewhere may have moved it to another address. Its editor's rights are checked again.
-     */
     @Server()
     async restartEditing() {
         const draft = this.draft;
@@ -353,7 +294,6 @@ export default class SitePath extends Cossack {
         const cms = this.c.get('cms');
         const found = shown ? await editableRecord(cms, shown.collection, shown.id, this.c.get('principal')) : null;
         if (!found) {
-            // A list page: the frame alone, for a user who may change the theme's areas.
             const frame = this.frameEditable ? await frameDraft(cms, this.c.get('principal')) : null;
             this.editable = null;
             this.draft = frame;
@@ -362,17 +302,11 @@ export default class SitePath extends Cossack {
         }
         this.editable = { collection: found.collection.name, id: found.record.id, dashboard: `/dashboard/content/${found.collection.name}/${found.record.id}` };
         this.draft = await siteDraft(cms, found.collection, found.record, this.c.get('principal'));
-        // The layout renders the areas with their markers from the first paint (`server$` in the layout reads this at render time).
         this.c.set('cms.editing', editingContext(this.draft.documents));
         this.entry = await draftEntry(cms, found.collection, found.record, this.draft.values, this.formRequest());
         await this.refreshMenus();
     }
 
-    /**
-     * The entry the page's address shows, as `init` finds it: an entry (not the posts page) or the
-     * static front page. The other editing methods act on the draft this one started, and check
-     * again that the user may edit its entry.
-     */
     private async routeEntry(): Promise<{ collection: string; id: string } | null> {
         const cms = this.c.get('cms');
         const resolved = await resolvePath(cms, segmentsOf(this.c.req.param('path'))).catch(() => null);
@@ -387,7 +321,6 @@ export default class SitePath extends Cossack {
         return null;
     }
 
-    /** Render the page from the draft's values. Invalid values keep the last rendering and show why. */
     @Server({ input: input.args(input.record()) })
     async previewDraft(values: EditorValues) {
         const cms = this.c.get('cms');
@@ -404,20 +337,17 @@ export default class SitePath extends Cossack {
         }
     }
 
-    /** Save the draft over the revision it started from; a newer save is a conflict to reload. */
     @Server()
     async saveDraft(values: EditorValues) {
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');
         const draft = this.draft;
         if (draft && !draft.collection) {
-            // The frame alone: the documents are everything there is to save.
             this.draft = { ...draft, documents: await saveDocuments(cms, draft.documents, await draftBlockOptions(cms, draft, principal), principal) };
             return;
         }
         const found = draft ? await editableRecord(cms, draft.collection, draft.id, principal) : null;
         if (!draft || !found) { this.draft = null; return; }
-        // The areas save on their own, each over its revision; a conflict stays on its document and the others still save.
         const documents = await saveDocuments(cms, draft.documents, await draftBlockOptions(cms, draft, principal), principal);
         if (!draft.changed) { this.draft = { ...draft, documents }; return; }
         try {
@@ -431,34 +361,28 @@ export default class SitePath extends Cossack {
         }
     }
 
-    /** Leave edit mode: the page shows the saved entry again. */
     @Server()
     async stopEditing() {
         const cms = this.c.get('cms');
         const draft = this.draft;
         this.draft = null;
         const found = draft ? await editableRecord(cms, draft.collection, draft.id, this.c.get('principal')) : null;
-        // As init shows it to this reader: an editor reads the protected or members-only entry, and user bindings resolve.
         if (found) this.entry = (await entryViews(cms, found.collection, [found.record], { ...this.readerOptions(), full: true, forms: this.formRequest(), editable: new Set([found.record.id]) }))[0]!;
     }
 
-    /** Who reads the page, for entry views: signed in means the principal is a user (a session still owing its second factor is a visitor here). */
     private readerOptions(): { user: { name: string } | null; roles: readonly string[] } {
         const reader = this.c.get('principal');
         return { user: reader.kind === 'user' && this.user ? { name: this.user.name } : null, roles: reader.kind === 'user' ? reader.roles : [] };
     }
 
-    /** What the entry's forms need in edit mode, whose server methods run under /crpc: the editor and the entry's page. */
     private formRequest() {
         return { query: {}, principal: this.c.get('principal'), url: this.entry?.url ?? '/' };
     }
 
-    /** The menus the entry's own Navigation blocks show; nothing when it has none. */
     private async refreshMenus() {
         this.menus = this.entry ? await contentMenus(this.c.get('cms'), this.theme, this.entry.content, { locale: this.entry.locale, user: this.c.get('principal').kind === 'user' && this.user ? { name: this.user.name } : null, forms: this.formRequest() }) : {};
     }
 
-    /** The media library, for the editor of this entry only. */
     @Server({ input: input.args(input.string({ maxLength: 2000 })) })
     async searchDraftMedia(search: string) {
         const cms = this.c.get('cms');
@@ -468,17 +392,15 @@ export default class SitePath extends Cossack {
         if (items) this.draft = { ...draft, chooser: { ...draft.chooser, search, items } };
     }
 
-    /** A document's blocks changed: keep them, let the layout preview the areas, and render the entry again for a pattern it shows. */
     @Client()
     changeDocument(key: string, blocks: EditorBlock[]) {
         if (!this.draft) return;
         this.draft = { ...this.draft, documents: this.draft.documents.map(document => document.key === key ? { ...document, blocks, changed: true, error: '' } : document) };
         this.shareDocuments();
-        // A pattern the entry shows: render the entry again from its draft. The frame alone has no entry to render.
+        // A draft without an entry has nothing to render.
         if (key.startsWith('pattern:') && this.draft.collection) void this.changeDraft(this.draft.values, true);
     }
 
-    /** The areas' and patterns' drafts, for the layout to preview them; null ends the session and shows the saved frame again. */
     @Client()
     private shareDocuments() {
         const documents = this.draft?.documents ?? [];
@@ -488,14 +410,12 @@ export default class SitePath extends Cossack {
         } : null);
     }
 
-    /** Start again from the saved entry and areas, after a conflict. */
     @Client()
     async reloadDraft() {
         await this.restartEditing();
         this.shareDocuments();
     }
 
-    /** Leave edit mode, and drop `?edit` from the address so a reload shows the page, not the editor. */
     @Client()
     async exitEditing() {
         siteSession.set(null);
@@ -504,7 +424,6 @@ export default class SitePath extends Cossack {
         await this.stopEditing();
     }
 
-    /** Load the editor's code once edit mode shows. */
     @Client()
     async loadEditor(element: Element | undefined) {
         if (!element || SiteEditor) { this.editorReady = Boolean(SiteEditor); return; }
@@ -512,15 +431,10 @@ export default class SitePath extends Cossack {
         this.editorReady = true;
     }
 
-    /** Values waiting to be previewed while a preview runs; only the latest is rendered. */
     private previewPending: EditorValues | null = null;
     private previewing = false;
 
-    /**
-     * Keep new values and, for a preview, render the page from them. Previews run one at a
-     * time so a slow earlier one cannot land after a later one and show a stale page; values
-     * changed meanwhile are previewed next and win over the ones the server echoes back.
-     */
+    /** Runs one preview at a time, so an old result cannot replace a newer one. */
     @Client()
     async changeDraft(values: EditorValues, preview: boolean) {
         if (!this.draft) return;
@@ -563,7 +477,6 @@ export default class SitePath extends Cossack {
         if (this.draft) this.draft = { ...this.draft, notes };
     }
 
-    /** Edit mode: the editor, once its code is loaded. `data-site-editing` hides the site taskbar meanwhile. */
     private editor() {
         const draft = this.draft;
         if (!draft) return null;
@@ -585,10 +498,9 @@ export default class SitePath extends Cossack {
         const context = themeContext(theme, { ...this.theme, data: { page: this.data }, editing: Boolean(this.draft), languages: this.languages, menus: this.menus, site: this.site ?? undefined }, (path, exact) => this.isActive(path, exact));
         if (this.kind === 'entry' && this.entry && this.locked) return siteContent(this.locked === 'members' ? this.membersPrompt(theme, context) : this.passwordForm(theme, context), this.theme);
         if (this.kind === 'entry' && this.entry) {
-            // In edit mode the content's blocks carry their document: the entry's own, or a pattern's, locked when the user may not change it.
             const entry = this.draft ? { ...this.entry, content: tagDocument(this.entry.content, 'entry', false, new Map(this.draft.documents.filter(document => document.kind === 'pattern').map(document => [document.name, !document.editable]))) } : this.entry;
             const page = siteContent(entryTemplate(theme, entry.collection, entry.template)({ ...context, entry: withContentFields(entry) }), this.theme);
-            // The editor sits outside the content root, which contains fixed elements; the taskbar is the layout's.
+            // The content root contains fixed elements, so render the editor outside it.
             return this.draft ? html`${page}${this.editor()}` : page;
         }
         if (this.kind === 'home' || this.kind === 'list') {

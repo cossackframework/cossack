@@ -10,7 +10,6 @@ type TileProps = GlobalAttributes<HTMLElement> & {
     pinned?: boolean;
 };
 
-/** Renders its props, so each attribute form shows the prop it produced. */
 @Component()
 class Tile extends Cossack {
     declare props: TileProps;
@@ -36,7 +35,6 @@ class Tile extends Cossack {
 const childrenKind = (children: unknown) =>
     children === undefined ? 'none' : isTemplateResult(children) ? 'template' : typeof children;
 
-/** Shows the children it received and a named slot passed as a prop. */
 @Component()
 class Frame extends Cossack {
     declare props: GlobalAttributes<HTMLElement> & { label: string; footer?: TemplateResult };
@@ -53,7 +51,6 @@ class Frame extends Cossack {
     }
 }
 
-/** Keeps its own client state and reports each change through a callback prop. */
 @Component()
 class StepCounter extends Cossack {
     declare props: { label: string; step?: number; onCount?: (count: number) => void };
@@ -95,10 +92,6 @@ class WarningNote extends Cossack {
 
 const NOTES = { info: InfoNote, warning: WarningNote };
 
-/**
- * Component tags demo: child components written as `<${Class}>` tags.
- * Served at /renderer/component-tags.
- */
 @Page({ transport: 'http' })
 export default class ComponentTagsDemo extends Cossack {
     @ClientState()

@@ -10,8 +10,6 @@ import {
 import { renderRouteSource } from '../src/route-codegen';
 import { findReservedTransportPath } from '../src/transport-routes';
 
-// One optional segment `[[name]]`, as the last segment: the page answers the URL
-// with and without it. A sibling index page answers the URL without it.
 const { registry, guardLog } = vi.hoisted(() => ({
   registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} as Record<string, any> },
   guardLog: [] as string[],
@@ -92,7 +90,6 @@ describe('optional segment precedence and conflicts', () => {
     const files = [notesPath, notesIndexPath, newNotePath, '/src/pages/notes/[...rest].ts'];
     const order = [...files].sort((a, b) => compareHttpRoutes(filePathToHttpRoute(a), filePathToHttpRoute(b)));
     expect(order).toEqual([notesIndexPath, newNotePath, notesPath, '/src/pages/notes/[...rest].ts']);
-    // The index page and the optional page are different routes: both stay.
     expect(resolvePageRouteFiles([notesPath, notesIndexPath])).toEqual([notesPath, notesIndexPath].sort());
   });
 
@@ -213,7 +210,6 @@ describe('optional segment requests', () => {
     expect(checkRouteParams(postsPath, { id: '42', other: 'x' })).toBeUndefined();
     expect(checkPageRouteParams(ctx, postsPath, {})).toEqual({});
     expect(checkPageRouteParams(ctx, postsPath, { id: '42' })).toEqual({ id: '42' });
-    // The router gives `/notes` and `/notes/new` to the sibling pages.
     expect(checkPageRouteParams(ctx, notesPath, {})).toBeUndefined();
     expect(checkPageRouteParams(ctx, notesPath, { id: 'new' })).toBeUndefined();
     expect(checkPageRouteParams(ctx, notesPath, { id: '7' })).toEqual({ id: '7' });

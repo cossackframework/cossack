@@ -1,19 +1,10 @@
-/**
- * TypeScript language service plugin for Cossack templates. It adds the
- * template diagnostics of `cossack check templates` to the editor (errors and
- * warnings as semantic diagnostics, hints as suggestions) and completes tag
- * names, attributes, `@events`, `.properties`, `?booleans`, component props
- * and enumerated values inside `html` and `svg` templates.
- *
- * Enable it in tsconfig.json:
- *   "compilerOptions": { "plugins": [{ "name": "@cossackframework/typescript-plugin" }] }
- */
+/** Turn it on in tsconfig.json:
+"plugins": [{ "name": "@cossackframework/typescript-plugin" }] */
 import type * as TS from 'typescript-api';
 import { checkTemplates, completeTemplate, type TemplateCompletionKind, type TemplateDiagnosticSeverity } from '@cossackframework/renderer/diagnostics';
 
 type TypeScript = typeof TS;
 
-/** A stable number for a diagnostic code; TypeScript diagnostics need numeric codes. */
 const codeNumber = (code: string): number => {
   let hash = 0x811c9dc5;
   for (let i = 0; i < code.length; i++) hash = Math.imul(hash ^ code.charCodeAt(i), 0x01000193) >>> 0;

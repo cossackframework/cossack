@@ -2,7 +2,6 @@ import { html, IfDefinedResult } from '@cossackframework/renderer';
 import { Cossack, Component } from '@cossackframework/core';
 import type { GlobalAttributes } from '../native-attributes';
 
-/** Numbers are CSS pixels; strings are nonempty CSS lengths/expressions. */
 export type SkeletonDimension = number | string;
 export type SkeletonProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'tabindex' | 'aria-hidden' | 'autofocus' | '?autofocus' | 'contenteditable'> & (
     { circle?: false; width?: SkeletonDimension; height?: SkeletonDimension; size?: never } |
@@ -14,7 +13,6 @@ function skeletonDimension(value: SkeletonDimension, name: string) {
     throw new Error(`Skeleton ${name} must be a nonnegative finite number or nonempty CSS length.`);
 }
 
-/** Decorative placeholder. Announce loading on the containing region, not each shape. */
 @Component()
 export class Skeleton extends Cossack {
     declare props: SkeletonProps;

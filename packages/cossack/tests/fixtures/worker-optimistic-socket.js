@@ -3,7 +3,6 @@ import path from 'node:path';
 import { expect } from 'vitest';
 import { chromium, expect as browserExpect } from '@playwright/test';
 
-// The release/audit endpoints exist only in this disposable acceptance app.
 export async function writeWorkerOptimisticSocket(root) {
   const write = async (name, source) => {
     const file = path.join(root, name); await fs.mkdir(path.dirname(file), { recursive: true }); await fs.writeFile(file, source);
@@ -97,8 +96,6 @@ export async function writeWorkerOptimisticSocket(root) {
       return c.json({released:true});
     };
   `);
-  // Only disconnect control is test-owned. The published default registry,
-  // dispatch, restoration, persistence and snapshots serve this generated app.
   await write('src/SocketRecoveryObject.ts', `
     import { AppDurableObject } from '@cossackframework/framework/DurableObject';
     export class SocketRecoveryObject extends AppDurableObject {
@@ -159,7 +156,6 @@ export async function checkWorkerOptimisticSocket(server, serverUrl, sessionCook
       const objectId=await page.evaluate(()=>window.__socketRecovery.getInitialStateFromWindow().realtimeTarget);
       const dropped=await server.fetch('/api/rpc-check/socket?disconnect='+encodeURIComponent(objectId),{method:'POST',headers:{cookie:sessionCookie}});
       expect(await dropped.json()).toEqual({closed:1});
-      // Release held I/O after the server starts the real close handshake.
       expect((await server.fetch('/api/rpc-check/socket?id='+ids[0],{method:'POST',headers:{cookie:sessionCookie}})).status).toBe(200);
       await page.waitForFunction(expected=>window.__socketRecovery.failures.length===expected,old+ids.length);
       await browserExpect(page.locator('#socket-loading')).toHaveText('0');

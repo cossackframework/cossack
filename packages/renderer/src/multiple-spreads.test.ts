@@ -3,17 +3,9 @@ import { component, html, hydrate, nothing, render, renderToString, type Templat
 import { CossackElement } from './cossack-element';
 import { ifDefined, preventDefault } from './directives';
 
-// Several spreads on one element. The client used to compile templates with
-// the HTML parser, which keeps only the first of several `...` attributes, so
-// only the first spread applied while SSR applied all of them. Both sides now
-// merge the spreads the same way: a later spread wins an attribute or a
-// property, class tokens from every spread are merged, and every spread's
-// event handlers run.
-
 type Spread = Record<string, unknown> | typeof nothing | null | undefined;
 type Make = (...spreads: Spread[]) => TemplateResult;
 
-/** Tag and sorted attributes of every element, so attribute order does not matter. */
 const snapshot = (container: Element) => [...container.querySelectorAll('*')].map((element) => ({
   tag: element.localName,
   attributes: Object.fromEntries(element.getAttributeNames().sort().map((name) => [name, element.getAttribute(name)])),
@@ -39,10 +31,6 @@ afterEach(() => {
   warn.mockRestore();
 });
 
-/**
- * SSR output, the client's first render and hydrated SSR output agree, and a
- * re-render with `next` matches a fresh render of `next` on both sides.
- */
 const expectSameEverywhere = (make: Make, first: Spread[], next: Spread[]) => {
   const expected = snapshot(ssr(make(...first)));
   expect(snapshot(client(make(...first)))).toEqual(expected);
@@ -204,7 +192,6 @@ describe('event keys in several spreads', () => {
     click(button);
     expect(calls).toEqual(['first', 'second']);
 
-    // Fresh closures replace the handler; a dropped key removes the listener.
     calls.length = 0;
     render(make({ '@click': () => calls.push('third'), id: 'b' }, {}), container);
     click(button);

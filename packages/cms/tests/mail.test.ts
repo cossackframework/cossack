@@ -14,7 +14,6 @@ describe.skipIf(!live)('site mail', () => {
 
     beforeAll(async () => {
         const hooks = createHookRegistry();
-        // A plugin that marks every subject, sends form mail to the desk, tries to take resets, and stops note mail.
         hooks.addFilter(mailBeforeSend, (message, { input }) => {
             inputs.push(input);
             if (!message || input.kind === 'note') return null;

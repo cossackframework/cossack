@@ -1,10 +1,3 @@
-/**
- * Purging the caches in front of the site. A change queues a `CachePurgeEvent` in the outbox
- * (topic `cache.purge`); the dispatcher runs the `cms.cache.purge` action, whose handlers are
- * the purgers: the Cloudflare one the application adds (`createCMS({ purgers })`) and any a
- * plugin registers for another CDN. A failed purge retries like a webhook; the last ones run
- * from this isolate show on Tools → Cache.
- */
 import type { HookRegistry } from '@cossackframework/core/hooks';
 import { cachePurge, type CachePurgeEvent } from '../hooks';
 import { cacheTags } from '../cache';
@@ -12,19 +5,16 @@ import type { CmsCache } from './cache';
 import type { Outbox } from './outbox';
 
 export interface PurgeContext {
-    /** The site's shared cache, for what a purger remembers between runs, such as a zone lookup. */
     readonly cache: CmsCache;
     readonly signal: AbortSignal;
 }
 
-/** Sends purges to one cache: Cloudflare, another CDN, a proxy. */
 export interface CachePurger {
     readonly name: string;
-    /** Throw to retry later (the outbox backs off); throw a `PurgeError` with `retry: false` to record the failure and stop. */
+    /** Throw to retry later. A `PurgeError` with `retry: false` stops. */
     purge(event: CachePurgeEvent, context: PurgeContext): Promise<void>;
 }
 
-/** A purge the cache refused; `retry` says whether trying again can help (a 429 or 5xx) or not (a bad token). */
 export class PurgeError extends Error {
     readonly retry: boolean;
     readonly status: number | undefined;
@@ -45,7 +35,6 @@ export interface PurgeRecord {
     readonly tags: readonly string[];
     readonly urls: readonly string[];
     readonly ok: boolean;
-    /** What went wrong, and whether it retries. */
     readonly message: string;
 }
 
@@ -53,11 +42,9 @@ export interface CmsPurgeOptions {
     readonly outbox: Outbox;
     readonly hooks: HookRegistry;
     readonly cache: CmsCache;
-    /** The site's ID: `main`, or the registry ID. */
     readonly site: string;
     readonly purgers?: readonly CachePurger[];
     readonly now?: () => number;
-    /** Called after an event is queued, so the request dispatches the outbox when it ends. */
     readonly queued?: () => void;
 }
 
@@ -68,11 +55,8 @@ export class CmsPurge {
     readonly #site: string;
     readonly #now: () => number;
     readonly #queued: (() => void) | undefined;
-    /** The purgers the application configured; plugins' handlers are not listed. */
     readonly purgers: readonly CachePurger[];
-    /** The last purges run from this isolate, newest first. */
     readonly recent: PurgeRecord[] = [];
-    /** The tags of this site's pages. */
     readonly tag: {
         readonly site: () => string;
         readonly collection: (collection: string) => string;
@@ -109,22 +93,15 @@ export class CmsPurge {
         }
     }
 
-    /** Whether purges reach a cache: a purger is configured, so pages may be held for long. */
     get configured(): boolean {
         return this.purgers.length > 0;
     }
 
-    /** Whether a purge would be told to anything: a configured purger, or a plugin's handler of `cms.cache.purge`. */
     get heard(): boolean {
         return this.#hooks.handlers(cachePurge).length > 0;
     }
 
-    /**
-     * Queue a purge: the tags and URLs given, or the whole site when neither is. Delivered after
-     * this request by the outbox, with retries. With nothing to tell (`heard` is false) nothing
-     * is queued: every published entry's write comes here, and the row would cost a write now
-     * and a delivery to no handler when the request ends.
-     */
+    /** Without tags and URLs, it purges the whole site. */
     async queue(reason: string, input: { tags?: readonly string[]; urls?: readonly string[] } = {}): Promise<CachePurgeEvent> {
         const tags = [...new Set(input.tags ?? [])];
         const urls = [...new Set(input.urls ?? [])].filter(url => /^https?:\/\//.test(url)).slice(0, 500);
@@ -138,7 +115,6 @@ export class CmsPurge {
         return event;
     }
 
-    /** Queue a purge of every page of the site. */
     everything(reason: string): Promise<CachePurgeEvent> {
         return this.queue(reason);
     }

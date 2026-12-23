@@ -1,4 +1,4 @@
-/** A collection or term archive. Copy to archive-<collection>.ts, term.ts or term-<taxonomy>.ts for a narrower one. */
+/** Copy to `archive-<collection>.ts`, `term.ts` or `term-<taxonomy>.ts` for a narrower template. */
 import { html, type TemplateResult } from '@cossackframework/renderer';
 import type { ArchiveContext } from '@cossackframework/cms';
 import { list } from '../parts/list';

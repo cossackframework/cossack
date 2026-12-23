@@ -29,8 +29,6 @@ vi.mock('@cossackframework/core', async importOriginal => {
 });
 const { Cossack } = await import('@cossackframework/core');
 
-// Keep real navigation/fetch/cache/history code, with a small component lifecycle
-// fixture so module and bootstrap delays can be controlled deterministically.
 class Component {
     scope: any;
     children: any;

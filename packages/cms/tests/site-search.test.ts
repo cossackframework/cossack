@@ -9,13 +9,11 @@ describe.skipIf(!live)('site search index', () => {
     let editor: Principal;
     let db: RomeDB;
 
-    /** Run the outbox until nothing is due, rebuild rounds included, within a deadline. */
     async function settle() {
         const deadline = Date.now() + 60_000;
         while ((await cms.outbox.dispatch({ limit: 100 })).delivered.length && Date.now() < deadline) { /* next */ }
         expect((await cms.siteSearch.status()).rebuilding).toBe(false);
     }
-    /** Entry content: one heading block with this text. */
     const content = (text: string) => [{ _id: 'h', type: 'core/heading', data: { text } }];
     const found = async (text: string, options: Parameters<CmsHost['siteSearch']['search']>[1] = {}) => (await cms.siteSearch.search(text, options)).hits.map(hit => `${hit.collection}:${hit.id}`);
 
@@ -25,7 +23,6 @@ describe.skipIf(!live)('site search index', () => {
         expect((await cms.migrate()).failed).toBeUndefined();
         for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
         editor = (await cms.users.principal((await cms.users.create({ email: 'editor@example.com', name: 'Editor', roles: ['editor'] })).id))!;
-        // Host step 7 queued the first build; on a new site it finds nothing.
         await settle();
         expect((await cms.siteSearch.status()).entries).toBe(0);
     }, 60_000);
@@ -48,7 +45,6 @@ describe.skipIf(!live)('site search index', () => {
         expect(await found('zebra')).toEqual([]);
         post = await posts.update(post.id, { status: 'published' }, { ...context, expectedRevision: post.rev });
         expect(await found('zebra')).toEqual([`posts:${post.id}`]);
-        // A stale revision writes nothing, the index included.
         await expect(posts.update(post.id, { title: 'Quokka' }, { ...context, expectedRevision: post.rev - 1 })).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
         expect(await found('quokka')).toEqual([]);
         await posts.delete(post.id, { ...context, expectedRevision: post.rev });
@@ -70,14 +66,12 @@ describe.skipIf(!live)('site search index', () => {
         expect(new Set(all).size).toBe(24);
         expect(all).toContain(`pages:${page.id}`);
         expect(await found('walrus', { collections: ['pages'] })).toEqual([`pages:${page.id}`]);
-        // A title match outranks a mention in the text (the index weighs titles 3), and the last word typed is a prefix.
         const mention = await cms.resource('cms/posts').create({ title: 'Ice field', content: content('Snow and wind for miles, then a walrus, then more snow and wind for miles'), status: 'published' }, context);
         const ranked = (await cms.siteSearch.search('walrus', { perPage: 50 })).hits;
         expect(ranked).toHaveLength(25);
         expect(ranked.at(-1)!.id).toBe(mention.id);
         expect((await cms.siteSearch.search('walr', { perPage: 50 })).hits.map(hit => hit.id)).toEqual(ranked.map(hit => hit.id));
         expect((await cms.siteSearch.search('w', { perPage: 50 })).hits).toEqual([]);
-        // RomeDB cuts the snippet from the text and marks what matched, a prefix's word included.
         for (const typed of ['ice number', 'ice numb']) {
             const snippet = (await cms.siteSearch.search(typed, { perPage: 1 })).hits[0]!.snippet;
             expect(snippet.filter(part => part.match).map(part => part.text), typed).toEqual(['number', 'ice']);
@@ -88,7 +82,6 @@ describe.skipIf(!live)('site search index', () => {
         expect(loose.loose).toBe(true);
         expect(loose.hits.length).toBeGreaterThan(0);
         expect((await cms.siteSearch.search('pelican')).hits).toEqual([]);
-        // What a visitor types never reaches RomeDB as syntax.
         for (const typed of ['NOT walrus', 'title:walrus', 'walrus^2', '"walrus', 'walrus*', 'AND']) await expect(cms.siteSearch.search(typed)).resolves.toBeDefined();
         expect(await found('-walrus')).toEqual([]);
     });

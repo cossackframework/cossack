@@ -14,14 +14,12 @@ async function generatedAuth() {
   const Session = { find: vi.fn(), findOne: vi.fn(), delete: vi.fn(async () => ({ meta: { rowsAffected: 1 } })), insert: vi.fn() };
   Session.findOne.mockResolvedValue(sessionRow({ id: ownerContext().cookie }));
   const sql = vi.fn(async () => ({ rows: [], meta: { rowsAffected: 1 } }));
-  // The stub records a JSON value as the text every database receives.
   sql.json = value => JSON.stringify(value);
   const User = { findOne: vi.fn(), insert: vi.fn(), update: vi.fn() };
   const OAuthAccount = { findOne: vi.fn(), insert: vi.fn(), delete: vi.fn() };
   let provider;
   const createSession = vi.fn();
   const setCookie = vi.fn();
-  // Tests that send mail set `mail.sender`; `request.context` stands for the request being answered.
   const mail = { sender: null };
   const request = { context: undefined };
   const security = {
@@ -46,12 +44,10 @@ async function generatedAuth() {
     './lib/permissions': { ALL_PERMISSIONS: [] },
     '@/models/Role': { Role: { findOne: vi.fn(), insert: vi.fn() } },
     '@/models/UserRole': { UserRole: { insert: vi.fn() } },
-    // Second factors and sign-in limits have their own tests; here every attempt is allowed.
     './services/security': security,
     './services/api-tokens': { revokeAll: vi.fn() },
     './services/admin-guard': { deleteAccountRow: vi.fn(async () => true) },
     './lib/uuid': { uuidv7: () => 'generated-id' },
-    // The project's choices, as src/dashboard.config.ts states them for this recipe.
     './auth-options': { authOptions: { authMethods: ['credentials', 'magic-link', 'oauth'], oauth: ['github'], modules: ['sessions'], dashboard: true, redirectAfterLogin: '/dashboard',
       registration: { open: true, verifyEmail: false, approve: false, defaultRole: '' },
       security: { requireTwoFactor: false, twoFactorRoles: [] }, tenants: { enabled: false, signIn: 'host' }, tokenPrefix: 'app', setupCodeVariable: 'SETUP_CODE', recoveryCodeVariable: 'RECOVERY_CODE', accountLabels: { shared: 'Shared account', sharedNotice: 'Shared.' } } },
@@ -59,7 +55,6 @@ async function generatedAuth() {
     '@/models/Session': { Session },
     '@/models/OAuthAccount': { OAuthAccount },
     '@/models/TenantMember': { TenantMember: { delete: vi.fn() } },
-    // Tenants are off: account code runs where it is, and every request is the main tenant's.
     './tenants': { accounts: work => work(), inTenant: work => work(), currentTenant: () => null, tenantOrigin: () => null,
       sharedSignIn: false, hostName: () => '', mainHost: () => '', tenantOfHost: async () => null, withTenant: (_tenant, work) => work(),
       asMainAccount: work => work(), asTenantAccount: work => work(), markTenantAccountRequest: () => {}, tenantAccountHome: () => false },
@@ -69,7 +64,6 @@ async function generatedAuth() {
     './services/tenants': {},
   };
   const module = { exports: {} };
-  // Execute the generated module, with only its database/provider boundary mocked.
   new Function('require', 'module', 'exports', code)((name) => {
     if (!(name in modules)) throw new Error(`Unexpected dependency: ${name}`);
     return modules[name];
@@ -84,8 +78,6 @@ const sessionRow = (overrides = {}) => ({ id: 'PRIVATE_AUTH_BEARER', publicId: c
   location: null, userAgent: null, ipAddress: null, data: { credential: 'PRIVATE_SESSION_DATA' }, ...overrides });
 
 function generatedSessionsPage(files, api) {
-  // Decorators and rendering are irrelevant to exercising the generated methods.
-  // Native acceptance separately verifies the real SSR/RPC authorization boundary.
   const source = files.get('src/pages/dashboard/sessions/index.ts')?.content.toString();
   const { code } = transformSync(source, { loader: 'ts', format: 'cjs', target: 'es2022',
     tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } });
@@ -115,7 +107,6 @@ function generatedFormPage(files, name, api, bot = { passes: true }, authMethods
     if (name === '@cossackframework/core') return { Cossack: class {}, isClientVisibleError, ClientVisibleError, storeRules: v => v,
       Page: decorator, State: decorator, ClientState: decorator, ClientStore: decorator,
       Validate: decorator, Client: decorator, Server: decorator };
-    // Accounts without a second factor sign in after the password.
     if (name === '#app/auth') return { beginTwoFactor: async () => null, twoFactorAvailable: false, TWO_FACTOR_COOKIE: 'two_factor', ...api };
     if (name === '#app/auth-input') return schemaModule.exports;
     if (name === '#app/auth-bot-check') return { botCheckKey: () => null, passesBotCheck: async () => bot.passes };
@@ -195,11 +186,11 @@ describe('generated auth security', () => {
     const legacy = sessionRow({ publicId: null });
     const winner = { ...legacy, publicId: crypto.randomUUID() };
     Session.find.mockResolvedValue([legacy]);
-    sql.mockResolvedValue({ meta: { rowsAffected: 0 } }); // Another listing won.
+    sql.mockResolvedValue({ meta: { rowsAffected: 0 } });
     Session.findOne.mockResolvedValue(winner);
     expect((await api.listUserSessions(ownerContext()))[0].reference).toBe(winner.publicId);
     expect(sql.mock.calls[0][0].join('?')).toContain('public_id IS NULL');
-    Session.findOne.mockResolvedValue(null); // Rotation/revocation won before re-read.
+    Session.findOne.mockResolvedValue(null);
     expect(await api.listUserSessions(ownerContext())).toEqual([]);
   });
 
@@ -393,7 +384,6 @@ describe('generated auth security', () => {
       User.findOne.mockRejectedValue(new Error('PRIVATE_DATABASE_PASSWORD_TOKEN'));
       expect(await provider.validateSessionId('fixture')).toBeNull();
       expect(await provider.resolveUserById('fixture')).toBeNull();
-      // One warning per kind of error: the session read wraps the database error.
       expect(await provider.validateSessionId('fixture')).toBeNull();
       expect(warn).toHaveBeenCalledTimes(2);
       expect(JSON.stringify(warn.mock.calls)).not.toContain('PRIVATE_DATABASE_PASSWORD_TOKEN');
@@ -433,7 +423,6 @@ describe('generated auth security', () => {
     expect(Session.delete).toHaveBeenCalledWith({ userId: 'member' });
   });
 
-  /** The sessions table as a map, so that what is stored is what a lookup reads back. */
   function sessionTable(Session) {
     const rows = new Map();
     Session.insert.mockImplementation(async row => { rows.set(row.id, row); });
@@ -455,7 +444,6 @@ describe('generated auth security', () => {
     const { api, Session, User, security, mail } = await generatedAuth();
     vi.stubGlobal('env', (name, fallback) => (name === 'APP_URL' ? 'https://site.example' : fallback));
     mail.sender = { send: vi.fn() };
-    // Real SHA-256: the mock's 'hash:<token>' would contain the token itself.
     security.sha256Hex = async text => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))),
       byte => byte.toString(16).padStart(2, '0')).join('');
     const rows = sessionTable(Session);
@@ -466,12 +454,10 @@ describe('generated auth security', () => {
     const [row] = rows.values();
     expect(row).toMatchObject({ id: `password_reset:${await security.sha256Hex(token)}`, userId: 'member', kind: 'password_reset' });
     expect(JSON.stringify(row)).not.toContain(token);
-    // The stored ID, and the hash without its prefix, are not tokens.
     expect(await api.resetPassword(row.id, 'new-password-1')).toBe(false);
     expect(await api.resetPassword(row.id.slice('password_reset:'.length), 'new-password-1')).toBe(false);
     expect(User.update).not.toHaveBeenCalled();
     expect(rows.size).toBe(1);
-    // The token from the email works once.
     expect(await api.resetPassword(token, 'new-password-1')).toBe(true);
     expect(rows.size).toBe(0);
     expect(await api.resetPassword(token, 'new-password-2')).toBe(false);
@@ -498,7 +484,6 @@ describe('generated auth security', () => {
     expect(security.release).not.toHaveBeenCalled();
     expect(await api.passwordMatches('member', 'the right password')).toBe(true);
     expect(security.release).toHaveBeenCalledWith('password-check', 'member');
-    // Out of tries: refused before the password is looked at.
     security.attempt.mockResolvedValue(false);
     User.findOne.mockClear();
     await expect(api.passwordMatches('member', 'the right password')).rejects.toThrow('Too many wrong passwords');
@@ -509,18 +494,15 @@ describe('generated auth security', () => {
     const { api, User, security, authOptions } = await generatedAuth();
     User.findOne.mockResolvedValue({ id: 'member', email: 'member@example.com', status: 'active' });
     security.hasSecondFactor.mockResolvedValue(true);
-    // Not required: the password signs in.
     expect(await api.beginTwoFactor('member')).toBeNull();
     authOptions.security.requireTwoFactor = true;
     await expect(api.beginTwoFactor('member')).rejects.toMatchObject({ name: 'SignInPasskeyError' });
-    // An account with no second factor yet signs in, and is asked to set one up afterwards.
     security.hasSecondFactor.mockResolvedValue(false);
     expect(await api.beginTwoFactor('member')).toBeNull();
   });
 
   it('builds email links from APP_URL, and makes none without it outside this machine', async () => {
     const { api } = await generatedAuth();
-    // The framework's global env() reads the deployment's variables; the request's Host is never read.
     const variables = { APP_URL: 'https://site.example/' };
     vi.stubGlobal('env', (name, fallback) => variables[name] ?? fallback);
     expect(api.linkOrigin()).toBe('https://site.example');
@@ -533,16 +515,13 @@ describe('generated auth security', () => {
     const sent = [];
     mail.sender = { send: vi.fn(async message => { sent.push(message); }) };
     User.findOne.mockResolvedValue({ id: 'member', email: 'member@example.test', status: 'active' });
-    // A request that names another server as its host.
     request.context = { req: { url: 'https://attacker.example/crpc', header: () => undefined } };
     const variables = { APP_URL: 'https://site.example/' };
     vi.stubGlobal('env', (name, fallback) => variables[name] ?? fallback);
-    // The page once passed the request's own origin: whatever a caller passes, the link ignores it.
     await api.requestPasswordReset('member@example.test', 'https://attacker.example');
     expect(sent).toHaveLength(1);
     expect(sent[0].text).toContain('https://site.example/auth/reset-password?token=');
     expect(sent[0].text).not.toContain('attacker.example');
-    // Without APP_URL, only a request to this machine has an address for links: no token is made.
     delete variables.APP_URL;
     Session.insert.mockClear();
     await api.requestPasswordReset('member@example.test');
@@ -626,10 +605,7 @@ describe('generated auth security', () => {
     User.findOne.mockResolvedValue({ id: 'new' });
     createSession.mockResolvedValue({ headers: new Headers() });
     const context = { header: vi.fn(), redirect: vi.fn() };
-    // The harness has no framework config() for the final redirect; the
-    // account is provisioned before that point.
     await api.handleOAuthUser('microsoft', { id: 'attacker', email: 'victim@example.com' }, {}, context).catch(() => {});
-    // The unverified address was never looked up or stored.
     expect(User.findOne).not.toHaveBeenCalledWith({ where: { email: 'victim@example.com' } });
     expect(User.insert).toHaveBeenCalledWith(expect.objectContaining({ email: 'microsoft-attacker@oauth.invalid' }));
   });
@@ -640,12 +616,10 @@ describe('expired rows', () => {
     const { api, Session, security } = await generatedAuth();
     const start = Date.now();
     expect(await api.purgeExpiredInTurn(start)).toBe(true);
-    // Sessions and the links kept beside them, pending second steps, ended attempt counts.
     expect(Session.delete).toHaveBeenCalledTimes(1);
     expect(Session.delete.mock.calls[0][0].expiresAt).toBeInstanceOf(Date);
     expect(security.purgeExpired).toHaveBeenCalledTimes(1);
     expect(security.purgeAttempts).toHaveBeenCalledTimes(1);
-    // The requests of the next hour purge nothing.
     expect(await api.purgeExpiredInTurn(start + 59 * 60_000)).toBe(false);
     expect(Session.delete).toHaveBeenCalledTimes(1);
     expect(await api.purgeExpiredInTurn(start + 61 * 60_000)).toBe(true);
@@ -668,7 +642,6 @@ describe('expired rows', () => {
     const files = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'auth', features: ['dashboard'] }), { servedFiles: true });
     purgeExpiredInTurn.mockClear();
     const guard = generatedGuard(files, ['credentials']);
-    // A request the guard turns away purges nothing.
     expect(await guard('/auth/magic')).toBe(404);
     expect(purgeExpiredInTurn).not.toHaveBeenCalled();
     expect(await guard('/about')).toBe('next');
@@ -678,7 +651,6 @@ describe('expired rows', () => {
 
 const purgeExpiredInTurn = vi.fn(async () => false);
 
-/** The generated guard (src/middlewares/auth.ts), with the sign-in code around it stubbed. */
 function generatedGuard(files, authMethods) {
   const code = transformSync(files.get('src/middlewares/auth.ts').content.toString(), { loader: 'ts', format: 'cjs' }).code;
   const module = { exports: {} };
@@ -707,7 +679,6 @@ describe('sign-in links (magic-link)', () => {
     const passwordOnly = generatedGuard(files, ['credentials']);
     expect(await passwordOnly('/auth/magic')).toBe(404);
     expect(await passwordOnly('/auth/two-factor')).toBe('next');
-    // A link alone: no password pages, but an account with a second factor still gets its step.
     const linkOnly = generatedGuard(files, ['magic-link']);
     expect(await linkOnly('/auth/magic')).toBe('next');
     expect(await linkOnly('/auth/two-factor')).toBe('next');
@@ -755,7 +726,6 @@ describe('sign-in links (magic-link)', () => {
     await page.sendLink('Member@Example.test');
     expect(requestMagicLink).toHaveBeenLastCalledWith('member@example.test', '/members/report');
     expect(page.linkSent).toBe(true);
-    // The state comes back from the browser: a path to another site is dropped, not sent.
     page.returnTo = '//attacker.example/';
     await page.sendLink('member@example.test');
     expect(requestMagicLink).toHaveBeenLastCalledWith('member@example.test', '');

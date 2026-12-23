@@ -1,11 +1,6 @@
 import { Cossack, Page } from '@cossackframework/core';
 import { cacheHeaders } from '#app/cms/cache';
 
-/**
- * The web app manifest: the site's name and its app icon from Settings → General, resized
- * to the home screen sizes when it is a library image. Without an app icon, the
- * application's own icons from `public/` serve.
- */
 @Page({ transport: 'http' })
 export default class Manifest extends Cossack {
     async get() {
@@ -16,7 +11,7 @@ export default class Manifest extends Cossack {
             const settings = await cms.settings.all();
             name = settings['general.siteTitle'];
             icon = settings['general.appIcon'];
-        } catch { /* before setup: the defaults */ }
+        } catch { }
         const resizable = icon.startsWith('/media/') && (cms.files?.resizes ?? false);
         const icons = !icon ? [
             { src: '/web-app-manifest-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },

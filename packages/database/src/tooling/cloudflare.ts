@@ -24,7 +24,6 @@ interface WranglerConfig {
 type RawWranglerSection = Record<string, unknown>;
 type RawWranglerConfig = RawWranglerSection & { env?: Record<string, RawWranglerSection> };
 
-/** Structural API keeps Wrangler owned by the application, outside the library dependency graph. */
 export interface ToolingWrangler {
   experimental_readRawConfig(args: { config: string }): { rawConfig: RawWranglerConfig };
   unstable_readConfig(args: { config: string; env?: string }, options: { hideWarnings: boolean }): WranglerConfig;
@@ -37,7 +36,6 @@ export interface ToolingWrangler {
 export interface D1ToolingOptions {
   readonly binding?: string;
   readonly configPath?: string;
-  /** Test/integration injection; production resolves Wrangler from context.cwd. */
   readonly wrangler?: ToolingWrangler;
 }
 
@@ -72,7 +70,6 @@ async function readCloudflareConfig(
       ...(context.environment ? { env: context.environment } : {}) }, { hideWarnings: true });
   } catch (cause) {
     if (cause instanceof ConfigurationError) throw cause;
-    // Wrangler errors can embed config excerpts containing credential values.
     throw new ConfigurationError("Wrangler could not validate the configuration. Check its syntax and binding declarations.");
   }
   return { config, configPath, raw, wrangler };
@@ -80,11 +77,7 @@ async function readCloudflareConfig(
 
 type ResolvedCloudflareConfig = Awaited<ReturnType<typeof readCloudflareConfig>>;
 
-/**
- * Tooling never runs the Worker entry, so Durable Objects and Workflows that
- * the Worker itself implements cannot exist in the proxy. Wrangler warns about
- * each of them; drop them because tooling never uses them.
- */
+/** The proxy never runs the Worker, so drop the classes it implements. Wrangler warns about each. */
 function withoutWorkerOwnedClasses(section: RawWranglerSection): { section: RawWranglerSection; changed: boolean } {
   const next = { ...section };
   let changed = false;
@@ -123,7 +116,7 @@ async function startToolingPlatform(
       return [name, result.section];
     }));
     if (changed) {
-      // Stay next to the original so relative paths and .dev.vars resolve the same way.
+      // Relative paths and .dev.vars resolve from the folder of this file.
       proxyConfigPath = join(dirname(configPath), `.wrangler.cossack-tooling-${crypto.randomUUID()}.json`);
       await writeFile(proxyConfigPath, JSON.stringify({ ...stripped.section,
         ...(environments ? { env: environments } : {}) }), { mode: 0o600 });
@@ -131,13 +124,11 @@ async function startToolingPlatform(
   }
   try {
     return await resolved.wrangler.getPlatformProxy({ configPath: proxyConfigPath,
-      // An isolated config (remote D1) has no environments to select.
       ...(configPath === resolved.configPath && context.environment ? { environment: context.environment } : {}),
       remoteBindings: context.target === "remote",
       persist: context.target === "remote" ? false : { path: join(context.cwd, ".wrangler/state/v3") },
     });
   } finally {
-    // The proxy has read its config; remove the temporary file immediately.
     if (proxyConfigPath !== configPath) await rm(proxyConfigPath, { force: true });
   }
 }
@@ -149,14 +140,9 @@ export interface CloudflareToolingPlatform<Env = Record<string, unknown>> {
 
 export interface CloudflareToolingPlatformOptions {
   readonly configPath?: string;
-  /** Test/integration injection; production resolves Wrangler from context.cwd. */
   readonly wrangler?: ToolingWrangler;
 }
 
-/**
- * Start Wrangler's platform proxy for ORM tooling. Use the returned env to read
- * bindings and dev vars, and call dispose() when the tooling adapter closes.
- */
 export async function createCloudflareToolingPlatform<Env = Record<string, unknown>>(
   context: ORMToolingContext, options: CloudflareToolingPlatformOptions = {},
 ): Promise<CloudflareToolingPlatform<Env>> {
@@ -172,7 +158,6 @@ export interface D1ToolingBinding {
   readonly databaseId?: string;
 }
 
-/** Shared CLI/Studio discovery, with Wrangler's environment and config semantics. */
 export async function readD1ToolingBindings(
   context: Pick<ORMToolingContext, "cwd" | "environment">,
   options: Pick<D1ToolingOptions, "configPath" | "wrangler"> = {},
@@ -185,7 +170,6 @@ export async function readD1ToolingBindings(
   }));
 }
 
-/** Select an actual local D1 simulator or a remote D1 binding using project Wrangler. */
 export async function createD1ToolingAdapter(
   context: ORMToolingContext, options: D1ToolingOptions = {},
 ): Promise<Adapter> {
@@ -205,8 +189,7 @@ export async function createD1ToolingAdapter(
     if (!database.database_id || /^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(database.database_id)) {
       throw new ConfigurationError(`Remote D1 tooling requires a real database_id for ${bindingName}. Deploy/provision the database first.`);
     }
-    // remoteBindings enables remote support but does not force a binding to
-    // remote. Use an isolated config with remote:true for exactly this binding.
+    // `remoteBindings` does not make a binding remote, so write a config with remote: true.
     temporaryDirectory = join(context.cwd, ".wrangler", "cossack-tooling", crypto.randomUUID());
     configPath = join(temporaryDirectory, "wrangler.json");
     await mkdir(temporaryDirectory, { recursive: true });
@@ -222,7 +205,6 @@ export async function createD1ToolingAdapter(
   try {
     platform = await startToolingPlatform(context, resolved, configPath);
   } finally {
-    // The proxy has read its config; remove the temporary file immediately.
     if (temporaryDirectory) await rm(temporaryDirectory, { recursive: true, force: true });
   }
   try {

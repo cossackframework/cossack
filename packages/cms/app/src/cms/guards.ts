@@ -5,7 +5,7 @@ import type { Context } from 'hono';
 
 const principal = (c: Context): Principal => c.get('principal') ?? ANONYMOUS;
 
-/** Screens for holders of any of these permissions. Visitors sign in; others get the dashboard. */
+/** Allows holders of any one of these permissions. */
 export function requireAny(...permissions: string[]) {
     return defineServerMiddleware(async (c, next) => {
         const current = principal(c);
@@ -17,7 +17,6 @@ export function requireAny(...permissions: string[]) {
     });
 }
 
-/** The network dashboard: network admins, on the network host, while the network is on. Others go to their dashboard. */
 export function requireNetworkAdmin() {
     return defineServerMiddleware(async (c, next) => {
         if (isNetworkAdmin(principal(c)) && c.get('site')?.id === MAIN_SITE && await c.get('network')?.enabled()) { await next(); return; }

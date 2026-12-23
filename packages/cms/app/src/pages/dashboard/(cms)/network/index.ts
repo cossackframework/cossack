@@ -6,7 +6,6 @@ import { linkButton, notice, pageHeader } from '#app/cms/ui';
 import { requireNetworkAdmin } from '#app/cms/guards';
 import { network } from '#app/cms/network-ui';
 
-/** The network at a glance: its sites, accounts and pending upgrades. */
 @Page({ transport: 'http', middlewares: [requireNetworkAdmin()] })
 export default class NetworkHome extends Cossack {
     @State() name = '';
@@ -23,9 +22,7 @@ export default class NetworkHome extends Cossack {
         const net = network(this.c);
         this.name = (await net.settings()).name;
         const [active, archived, deleted] = await Promise.all((['active', 'archived', 'deleted'] as const).map(async status => (await net.sites.list({ status, limit: 1 })).total));
-        // The main site counts as an active site.
         this.sites = { active: active + 1, archived, deleted };
-        // Accounts of the network are the main site's users.
         this.accounts = await net.main.users.count();
         this.admins = (await networkAdminIds()).size;
         this.canAdd = net.canAddSites;

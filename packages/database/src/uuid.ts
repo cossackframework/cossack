@@ -1,8 +1,4 @@
-/**
- * UUIDv7 (RFC 9562) for generated `uuid` primary keys: a millisecond time, then random bits, so
- * new rows sort by creation and indexes stay compact. The same generator as
- * `@cossackframework/core`'s `uuidv7`, kept here so the ORM depends on no framework package.
- */
+/** UUIDv7: new rows sort by creation time. A copy of the one in core, which this package cannot import. */
 const HEX = '0123456789abcdef';
 
 export function uuidv7(now: number = Date.now()): string {

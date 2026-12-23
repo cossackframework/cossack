@@ -9,11 +9,6 @@ interface SeoRow { id: string; title: string; url: string | null; status: string
 
 const PAGE_SIZE = 25;
 
-/**
- * SEO titles, meta descriptions and summaries of a collection's entries in one table, to fill
- * in or fix many at once. Each row saves on its own, with a revision check so a concurrent
- * edit in the entry editor is not overwritten.
- */
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageSettings)] })
 export default class SeoEditorPage extends Cossack {
     @State() collections: { name: string; label: string; summary: boolean }[] = [];
@@ -24,7 +19,6 @@ export default class SeoEditorPage extends Cossack {
     @State() filter: 'all' | 'missing' = 'all';
     @State() template = { title: '%title% %sep% %site%', sep: '–', site: '' };
     @State() error = '';
-    /** What the last row save did. */
     @State() message = '';
 
     head(): HeadValue {
@@ -51,7 +45,6 @@ export default class SeoEditorPage extends Cossack {
         const where: { [field: string]: FieldFilter } = collection.publishable === false ? {} : { status: 'published' };
         const repository = cms.resource(`cms/${collection.name}`);
         const principal = this.c.get('principal');
-        // The missing filter reads up to 500 entries and keeps those without a description or summary.
         const limit = this.filter === 'missing' ? 100 : PAGE_SIZE;
         const records = [];
         let total = 0;
@@ -70,7 +63,6 @@ export default class SeoEditorPage extends Cossack {
         const slice = this.filter === 'missing' ? records.slice((this.page - 1) * PAGE_SIZE, this.page * PAGE_SIZE) : records;
         const urls = await cms.entryUrls(collection, slice);
         this.total = total;
-        // A locked entry's summary is written from its content: only its editors see it.
         this.rows = (await repository.readerViews(slice, { principal })).map(record => {
             const seo = (record.seo ?? {}) as { title?: string; description?: string };
             return { id: record.id, title: recordTitle(record, 'title'), url: urls.get(record.id) ?? null, status: String(record.status ?? ''), seoTitle: seo.title ?? '', description: seo.description ?? '', summary: typeof record.summary === 'string' ? record.summary : '', rev: record.rev, saved: false };
@@ -96,7 +88,6 @@ export default class SeoEditorPage extends Cossack {
         this.error = '';
         const cms = this.c.get('cms');
         try {
-            // The collection and its fields as the host has them: the client's list only names one.
             const collection = cms.collections().find(entry => entry.name === this.collection && typeof entry.path === 'string' && !entry.managed);
             if (!collection) { this.error = __('The entry no longer exists.'); return; }
             const repository = cms.resource(`cms/${collection.name}`);

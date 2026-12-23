@@ -4,10 +4,6 @@ import { createLocalWorkflowProvider, createWorkflowClient, defineWorkflow, work
 const number = { async parse(value: unknown) { if (typeof value !== 'number') throw new Error('PRIVATE_SCHEMA_VALUE'); return value; } };
 const boolean = { async parse(value: unknown) { if (typeof value !== 'boolean') throw new Error('PRIVATE_EVENT_VALUE'); return value; } };
 function fixture(run: () => Promise<null> = vi.fn(async () => null)) { const definition = defineWorkflow({ name: 'approval', version: 1, schema: number, events: { approved: boolean }, run }); const provider = createLocalWorkflowProvider(definition, { env: {} }); return { definition, provider, client: createWorkflowClient(definition, provider, { namespace: 'app' }) }; }
-/** Identity verification hashes with WebCrypto (off the microtask queue), so let the real event loop turn until the workflow parks on its first timer. */
-// Identity validation hashes with crypto.subtle, which settles on Node's thread
-// pool rather than as a microtask. Yield to the real event loop (captured before
-// fake timers install) until the workflow arms its first timer, bounded by real time.
 const realSetImmediate=globalThis.setImmediate;
 async function started(){const deadline=process.hrtime.bigint()+5_000_000_000n;while(vi.getTimerCount()===0&&process.hrtime.bigint()<deadline){await new Promise<void>(resolve=>realSetImmediate(resolve));await vi.advanceTimersByTimeAsync(0);}}
 it('keeps deterministic identity isolated by version/namespace/tenant/actor/key, and never dispatches duplicates', async () => {
@@ -69,7 +65,6 @@ it('does not imply restart durability and rejects invalid step configurations be
  const effects=vi.fn();const definition=defineWorkflow({name:'bad-step',version:1,schema:number,events:{approved:boolean},async run(_input,{step}){await step.do('invalid',()=>{effects();return null;},{retries:{limit:-1,delay:0}});return null;}});const first=createWorkflowClient(definition,createLocalWorkflowProvider(definition,{env:{}}),{namespace:'app'}),id=await first.invoke(1,{key:'one'});await vi.waitFor(async()=>expect((await first.inspect(id)).status).toBe('failed'));expect(effects).not.toHaveBeenCalled();
  const restarted=createWorkflowClient(definition,createLocalWorkflowProvider(definition,{env:{}}),{namespace:'app'});await expect(restarted.inspect(id)).rejects.toMatchObject({code:'WORKFLOW_PROVIDER_UNAVAILABLE'});
 });
-// Compile-only public inference proof; these branches never dispatch workflows.
 if(false){const f=fixture();const id={} as Awaited<ReturnType<typeof f.client.invoke>>;
  // @ts-expect-error input schema requires a number
  void f.client.invoke('bad',{key:'one'});

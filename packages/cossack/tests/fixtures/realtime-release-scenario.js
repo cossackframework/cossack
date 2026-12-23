@@ -147,7 +147,6 @@ export async function verifyRealtimeReleaseScenario({ installedRoot }) {
       [cli, 'create', 'app', '--adapter', 'cloudflare', '--preset', 'minimal', '--yes', '--json'],
       evidence,
     );
-    // Cache directories stay private; dependency targets remain immutable tarballs.
     const modules = path.join(app, 'node_modules');
     await fs.mkdir(modules);
     for (const item of await fs.readdir(path.join(consumer, 'node_modules'), { withFileTypes: true })) {
@@ -165,7 +164,6 @@ export async function verifyRealtimeReleaseScenario({ installedRoot }) {
       await fs.mkdir(path.dirname(file), { recursive: true });
       await fs.writeFile(file, source);
     };
-    // Application-owned identities model permitted sessions; this is not a real login test.
     await write(
       'src/bootstrap/middlewares.ts',
       `
@@ -319,7 +317,6 @@ export default class Live extends Cossack<any> {
       body: JSON.stringify(envelope('carol', 'edit', 'DENIED_CROSS_SCOPE', 'team:shared')),
     });
     assert.equal(wrongScope.status, 403);
-    // Disconnect an actual TCP caller after receiving a native production RPC yield.
     const controller = new AbortController();
     const response = await fetch(new URL('/crpc', url), {
       method: 'POST',
@@ -342,7 +339,6 @@ export default class Live extends Cossack<any> {
     }
     assert.equal(outcome, 'COSSACK_RPC_CANCELLED');
     const recovered = await rpc('second', 'bob', `${sentinel}-final`);
-    // Cancellation does not promise rollback of the already published first yield.
     assert.equal(recovered._cossack_return.count, 4);
     for (const stream of [alice, bob]) {
       await stream.until(`${sentinel}-final`);

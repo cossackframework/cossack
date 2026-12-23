@@ -3,12 +3,6 @@ import { ActionValidationError } from './errors';
 import { isArgsSchema, isInputSchema, type InputParseOptions } from './input-schema';
 import { RpcError } from './rpc-stream';
 
-/**
- * Enforce a `@Server({ input })` contract on an inbound RPC payload (RT-02).
- * Schemas parse one argument. Rule maps are not action contracts in 0.9.
- * Expected failures carry nested errors;
- * callback exceptions remain internal. Transport cancellation skips mutation.
- */
 export async function enforceActionInput(
     constructor: unknown,
     action: string,
@@ -21,7 +15,6 @@ export async function enforceActionInput(
     }
     const registration = findServerMethodRegistration(constructor, action);
     if (!registration || !Object.hasOwn(registration, 'input')) return payload;
-    // `input.args(...)` parses the whole argument list; any other schema parses the one argument.
     if (isArgsSchema(registration.input)) {
         try { return await registration.input.parse(payload, options); }
         catch (error) {
@@ -40,7 +33,6 @@ export async function enforceActionInput(
     throw new Error('[Cossack] Invalid server action input contract. Use an input schema; rule maps must migrate to input.object().');
 }
 
-/** @internal Shared by the input and authorization gates. */
 export function findServerMethodRegistration(constructor: unknown, action: string): Record<string, unknown> | undefined {
     let proto: object | null = typeof constructor === 'function' ? constructor : null;
     while (proto !== null && proto !== Function.prototype) {

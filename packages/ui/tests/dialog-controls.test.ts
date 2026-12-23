@@ -22,7 +22,6 @@ it.each([Modal, Sheet, Drawer])('keeps server dialogs closed and forwards native
 });
 it.each([
     [Modal, {}, 'any'], [Modal, { closeOnBackdrop: false }, undefined], [Modal, { closeOnEscape: false }, 'none'],
-    // Sheet and Drawer dialogs fill the viewport, so the script tests clicks outside the panel.
     [Sheet, {}, undefined], [Drawer, {}, undefined], [Sheet, { closeOnEscape: false }, 'none'],
 ] as const)('maps dismissal props to closedby', (Control, props, expected) => {
     const output = renderToString(component<Cossack & { props: import('../src/internal/dialog').DialogControlProps }>(Control, { 'aria-label': 'Example', ...props }));

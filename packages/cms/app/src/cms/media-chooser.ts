@@ -1,8 +1,3 @@
-/**
- * A media chooser for screens that edit blocks outside the entry editor: Appearance → Widgets
- * and the editor on the public site. Client-safe. The screen keeps the state and finds files
- * on the server; uploads go through `uploadFile`.
- */
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Button, Modal, Input, NativeSelect } from '@cossackframework/ui';
 import { mediaKind } from '@cossackframework/cms';
@@ -11,45 +6,35 @@ import { notice } from './ui';
 
 export interface MediaChooserState {
     open: boolean;
-    /** The field the chosen file goes to. */
     field: string;
     multiple: boolean;
     search: string;
-    /** The kind of file listed (`image`, `video`, …), empty for every kind; a field's first kind when it opens. */
     kind: string;
     items: MediaPreview[];
-    /** The file input's accept list; media files by default. */
     accept?: string;
-    /** Why an upload failed, shown in the chooser; cleared when it opens. */
     error?: string;
     canUpload?: boolean;
-    /** The chooser normally accepts several uploads; scalar file settings use one. */
     uploadMultiple?: boolean;
     busy?: boolean;
 }
 
-/** The kinds of file the chooser can list, in its menu's order. */
 export const MEDIA_KIND_CHOICES: readonly { value: string; label: string }[] = [
     { value: '', label: 'All files' }, { value: 'image', label: 'Images' }, { value: 'video', label: 'Video' }, { value: 'audio', label: 'Audio' },
     { value: 'document', label: 'Documents' }, { value: 'archive', label: 'Archives' },
 ];
 
-/** The kind a chooser opens on for a field: the first it declares, images when it declares none. */
 export function chooserKind(field: { readonly kinds: readonly string[] } | null | undefined): string {
     return field?.kinds[0] ?? 'image';
 }
 
-/** Images, video and audio: what a media field takes. The library's own uploader takes any file. */
 export const MEDIA_ACCEPT = 'image/*,video/*,audio/*';
 
 export const closedChooser = (): MediaChooserState => ({ open: false, field: '', multiple: false, search: '', kind: 'image', items: [] });
 
 export interface MediaChooserHandlers {
     search(text: string): void;
-    /** List another kind of file; the screen sets `kind` and searches again. */
     filter(kind: string): void;
     choose(file: MediaPreview): void;
-    /** Upload files from the file input; the chooser lists them afterwards. */
     upload(event: Event): void;
     close(): void;
 }
@@ -84,11 +69,6 @@ export function mediaChooser(state: MediaChooserState, handlers: MediaChooserHan
         </div>`);
 }
 
-/**
- * Upload one file from the browser, of any size: begin the upload, PUT the bytes where the
- * server says (the bucket itself, or this application), then complete it. Throws with a
- * message people can read.
- */
 export async function uploadFile(file: File, signal?: AbortSignal): Promise<MediaPreview> {
     const failed = async (response: Response, fallback: string) => {
         const result = await response.json().catch(() => ({})) as { error?: string };
@@ -104,7 +84,6 @@ export async function uploadFile(file: File, signal?: AbortSignal): Promise<Medi
     return (await completed.json() as { file: MediaPreview }).file;
 }
 
-/** Upload the files of a file input to the library; returns the new files' previews and an error, if any. */
 export async function uploadMedia(input: HTMLInputElement): Promise<{ files: MediaPreview[]; error: string }> {
     const files: MediaPreview[] = [];
     let error = '';
@@ -116,7 +95,6 @@ export async function uploadMedia(input: HTMLInputElement): Promise<{ files: Med
     return { files, error };
 }
 
-/** A chosen file added to a media value: replaced for one file, appended once for a list. */
 export function withFile(value: unknown, id: string, multiple: boolean): unknown {
     if (!multiple) return id;
     return [...new Set([...(Array.isArray(value) ? value as string[] : []), id])];

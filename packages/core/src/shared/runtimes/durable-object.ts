@@ -35,18 +35,13 @@ export class DurableObjectRuntime implements CossackServerRuntime {
         try {
             data = JSON.parse(message);
         } catch (e) {
-            // A single malformed frame must not crash the runtime / close the
-            // shared Durable Object connection for all clients.
             logRuntimeFailure({ runtime: 'cloudflare' }, 'parse', 'COSSACK_WEBSOCKET_MESSAGE_INVALID');
             return;
         }
-        // The attachment deserializes lazily so non-action frames (broadcasts,
-        // pings, malformed payloads) never touch DO storage APIs.
+        // Read the attachment only for a message that needs it.
         let attachment: SocketPeerAttachment | undefined;
         const peer = () => attachment ??= client.deserializeAttachment?.() ?? {};
         if (data?.type === 'action' && typeof data.action === 'string' && Array.isArray(data.payload) && !peer().request) {
-            // Connections opened before request snapshots were introduced must
-            // reauthenticate. Do not execute with guessed identity/headers.
             if (typeof data.requestId === 'string' && data.requestId.trim()) sendRpcFrame(client, {
                 v: 1, type: 'error', requestId: data.requestId, code: 'COSSACK_RPC_TRANSPORT_CLOSED',
                 message: 'WebSocket request context is unavailable. Reconnect before calling server methods.',
@@ -96,7 +91,6 @@ export class DurableObjectRuntime implements CossackServerRuntime {
 
     async persistState(): Promise<void> {
         if (!this.isStateful) return;
-        // Persisted snapshots outlive the request. Component state never holds the user.
         const stateToPersist = this.component.getInitialState();
         await this.state.storage.put('componentState', stateToPersist);
     }

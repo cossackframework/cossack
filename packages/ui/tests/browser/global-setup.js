@@ -1,6 +1,4 @@
-// Runs once per `test:browser` run: one Tailwind build shared by every browser
-// test file (consumed through helpers.js). Each file launches its own Chromium:
-// a shared, remotely connected browser made keyboard/focus tests flaky.
+// A browser shared between files makes the focus tests flaky, so only the Tailwind build is shared.
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

@@ -13,7 +13,6 @@ class Socket {
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
-/** A slow authorizer (the framework reruns full middleware per authorization). */
 function slowAuthorizer() {
     const calls = { count: 0 };
     const authorize = vi.fn(async (_socket: Socket, operation: (context: any) => Promise<void>) => {
@@ -44,7 +43,6 @@ describe('socket state delivery coalescing', () => {
         expect(calls.count).toBeLessThanOrEqual(4);
         const frames = client.sent.map(frame => JSON.parse(frame));
         expect(frames.every(frame => frame.type === 'state-update')).toBe(true);
-        // Partial snapshots merge, so no key is lost and the final value wins.
         const merged = Object.assign({}, ...frames.map(frame => frame.state));
         expect(merged).toEqual({ count: 200, label: 'at-200' });
         expect(frames.at(-1).state.count).toBe(200);
@@ -64,7 +62,6 @@ describe('socket state delivery coalescing', () => {
         expect(client.sent.map(frame => JSON.parse(frame).type)).toEqual([
             'state-update', 'client-action', 'client-action', 'event', 'state-update',
         ]);
-        // One batch for the leading state, one per client-action, one for the trailing batch.
         expect(calls.count).toBe(4);
     });
 

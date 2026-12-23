@@ -18,13 +18,6 @@ const SIZES: Record<string, string> = {
     icon: "size-9",
 };
 
-/**
- * Cossack UI Toggle — a two-state button (pressed/unpressed).
- *
- *   <${Toggle} pressed=${this.bold} onPressedChange=${(pressed: boolean) => { this.bold = pressed; }}>
- *       <strong>B</strong>
- *   </${Toggle}>
- */
 @Component()
 export class Toggle extends Cossack {
     declare props: ToggleProps;

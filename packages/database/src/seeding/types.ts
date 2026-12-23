@@ -14,15 +14,10 @@ export interface SeederContext {
 export interface Seeder {
   readonly name: string;
   readonly transaction?: SeederTransaction;
-  /** When supplied, these statements drive both planning and execution. */
   readonly operations?: readonly SQLFragment[];
   run?(context: SeederContext): void | Promise<void>;
 }
 
-/**
- * Function seeders are supported for compatibility. New applications should use
- * defineSeeder() so names and transaction requirements are explicit.
- */
 export type SeederFunction = (orm: ORM) => void | Promise<void>;
 export type SeederInput = Seeder | SeederFunction;
 

@@ -30,7 +30,6 @@ describe('route discovery', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.mocked(buildRouteModel).mockClear();
     await routesCommand([], { cwd: root, flags: {} });
-    // buildEffectiveRouteModel discovers routes internally; the command must not repeat it.
     expect(buildRouteModel).not.toHaveBeenCalled();
   });
 
