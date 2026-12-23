@@ -3,12 +3,12 @@
   "guides": [
     {
       "id": "runtime-capability-planning",
-      "title": "Check runtime capabilities before choosing a recipe",
-      "summary": "Use the runtime capability model to distinguish supported transports, required Cloudflare bindings, and process-local behavior before generating or deploying an application.",
+      "title": "Check runtime capabilities",
+      "summary": "Find out which transports and features a runtime supports, and which Cloudflare bindings are missing.",
       "imports": [
         "@cossackframework/framework/runtime-capabilities"
       ],
-      "markdown": "# Plan against the target runtime\n\nCall `describeRuntimeCapabilities(runtime, env)` to inspect the runtime's supported features and the binding names that are missing. It reads binding presence only; never pass binding values to discovery or print them in diagnostics. A supported transport does not imply durable state: Node can host process-local WebSockets, while durable page state requires Cloudflare Durable Objects. Cloudflare SSE coordination requires `COSSACK_SSE`; Durable Object transport requires `COSSACK_OBJECT`.\n\nFor a selected feature set, use `checkCapabilityRequirements` and preserve its structured diagnostics. Do not infer deployed readiness from this static model; deployment credentials, remote bindings, and runtime health are separate checks.",
+      "markdown": "`describeRuntimeCapabilities(runtime, env)` returns the status of each feature and the names of the missing bindings. It checks only that a binding exists. `checkCapabilityRequirements` checks a set of requirements and returns diagnostics.\n\n- Node.js has WebSockets with state in one process.\n- Durable page state needs Cloudflare Durable Objects and the `COSSACK_OBJECT` binding.\n- SSE across Workers needs the `COSSACK_SSE` binding.\n\nThese checks do not contact Cloudflare. Never print binding values.",
       "examples": [
         {
           "id": "inspect-runtime-bindings",
@@ -24,13 +24,13 @@
     },
     {
       "id": "cache-storage-guarantees",
-      "title": "Choose cache storage by its consistency and locality",
-      "summary": "Use the built-in cache facade and inspect provider guarantees so process memory or eventually consistent KV is not used for a cross-instance invariant.",
+      "title": "Choose a cache store",
+      "summary": "Know which cache store is shared and consistent before you depend on it.",
       "imports": [
         "@cossackframework/framework/cache",
         "@cossackframework/framework/storage-capabilities"
       ],
-      "markdown": "# Choose the cache backend by the guarantee you need\n\nThe `cache` facade uses milliseconds for TTLs and provides `remember` for cached computations. An in-memory store is local to one process or Worker isolate and is cleared on restart. Cloudflare KV is shared but eventually consistent; it does not provide atomic read-modify-write or bulk prefix deletion. Use a Durable Object or database when correctness needs strong shared consistency, and check declared capabilities before accepting a backend for a required guarantee.\n\nCapability checks describe a configured store. They do not prove that a remote binding is reachable or deployed correctly.",
+      "markdown": "The `cache` functions use milliseconds for TTLs. `remember` stores the result of a function.\n\n| Store | Behavior |\n| --- | --- |\n| Memory | One process or Worker isolate. Empty after a restart. |\n| Cloudflare KV | Shared, but changes take time to appear. No atomic updates and no delete by prefix. |\n| Durable Object | Shared and consistent |\n\nUse a Durable Object or a database for counters, locks and limits.",
       "examples": [
         {
           "id": "cache-remember-facade",
@@ -46,12 +46,12 @@
     },
     {
       "id": "request-scoped-configuration",
-      "title": "Read typed configuration and Worker bindings per request",
-      "summary": "Use request-scoped config factories for string variables and raw Cloudflare bindings without reading Worker environment state at module load.",
+      "title": "Read configuration and Worker bindings",
+      "summary": "Read variables and Cloudflare bindings from the current request, never when a module loads.",
       "imports": [
         "@cossackframework/framework/config"
       ],
-      "markdown": "# Read the active request configuration\n\nExport one default factory from each `src/config/*.ts` file, such as `export default ({ env }) => ({ name: env('APP_NAME', 'Cossack') })`. The framework evaluates these factories for the current request, where Worker bindings are available. Do not read `process.env` or call `env()` at module load.\n\nUse `config('app.name')` for the evaluated config tree. The `cossackConfig()` Vite plugin generates `.cossack/config.d.ts` with inferred factory return types. Include that file in `tsconfig.json` (new scaffold projects do this). Before standalone typechecking, run `cossack config --generate`; use `cossack config --json` to list factory names and type origins without evaluating factories or showing values. Explicit `CossackConfigRegistry` entries override generated shapes for the same key. `env('APP_NAME')` reads a string variable; `binding<D1Database>('DB')` reads a raw binding object. `env()` stringifies objects, so never use it for D1, KV, R2, Email, or Durable Object bindings.\n\nUse `requireEnv()` and `requireBinding()` when a missing value must fail. They throw `ConfigBindingError` with code `COSSACK_BINDING_MISSING`; the diagnostic may list present binding names but never prints their values. In a Worker, declare variables and bindings in each named Wrangler environment because they do not inherit automatically.\n\nFramework middleware establishes the request scope for application code. `prepareConfigStore()` evaluates factories inside a fresh binding scope, so imported required helpers work in factories. `runWithConfig()` enters the completed store for integrations and isolated tests; application pages should read the already-active scope. Outside a scope, `config()` and `env()` return their defaults and `binding()` returns `undefined`.\n\nExport a literal named `requirements` object beside each factory, using `satisfies ConfigRequirements`. Declare variables with `type` (`string`, `number`, `boolean`), optional `coerce`, `required` (defaults to true), `secret`, and `runtimes`. Declare bindings with `kind` (`object`, `d1`, `kv`, `r2`, `durable-object`, `service`), `required`, and `runtimes`. Omitted runtimes apply everywhere, including SSG. SSG supplies APP_URL; live Cloudflare requirements should explicitly use `runtimes: [\"cloudflare\"]` when static rendering does not need them.\n\nAll active requirements validate before the first factory. Read normalized scalars with `requireConfigVariable(\"PORT\", \"number\")` or optional `configVariable()`; `env()` retains its string behavior. Numeric coercion accepts finite decimal/exponent strings; boolean coercion accepts true/false, 1/0, and their string forms. It rejects yes/no and arbitrary object conversion. Parsed values remain in the server request store. `secret: true` classifies a value; it does not prevent application code from deliberately returning it. Never put secrets into public props or responses.\n\n`cossack config --check --env staging --json` checks static literals against selected Wrangler declarations. It does not execute factories, read .env/process values, or contact remote resources. Secret existence remains unverified. Node declaration checks are explicitly unavailable; request validation still supports that runtime. Dynamic, mutated, imported or otherwise ambiguous metadata is unknown, not evaluated. `cossack deploy` and `cossack check cloudflare` perform the same check before tools run. Direct Vite builds with cossackConfig() perform the same Cloudflare declaration check before type generation and build output. Select runtime/environment explicitly with cossackConfig({ runtime, environment }); otherwise project metadata and CLOUDFLARE_ENV select them. Each build rechecks source and Wrangler declarations. Node builds check static metadata and runtime compatibility only; supplied values remain unverified. Development startup permits incomplete values so you can configure the app.",
+      "markdown": "Each `src/config/*.ts` file exports a factory by default: `export default ({ env }) => ({ name: env('APP_NAME', 'Cossack') })`. Read the result with `config('app.name')`. The framework runs the factories for each request, so do not read `process.env` or call `env()` at the top of a module.\n\n- `env('APP_NAME')` reads a string. Never use it for a binding.\n- `binding<D1Database>('DB')` reads a binding object.\n- `requireEnv()` and `requireBinding()` throw `ConfigBindingError` (`COSSACK_BINDING_MISSING`) when the value is missing.\n- Outside a request, `config()` and `env()` return their defaults and `binding()` returns `undefined`.\n\nTo validate values, export `requirements` as an object literal next to the factory, with `satisfies ConfigRequirements`:\n\n- `variables`: `type` (`string`, `number`, `boolean`), `coerce`, `required` (default true), `secret`, `runtimes`.\n- `bindings`: `kind` (`object`, `d1`, `kv`, `r2`, `durable-object`, `service`), `required`, `runtimes`.\n\nWithout `runtimes`, a requirement also applies to static generation (SSG). For a value that only live requests need, set `runtimes: [\"cloudflare\"]`. Read a coerced value with `requireConfigVariable(\"PORT\", \"number\")` or the optional `configVariable()`. `secret: true` is only a label: never put secrets in props or responses.\n\n`cossack config --check --env staging --json` compares the requirements with the Wrangler configuration. `cossack deploy`, `cossack check cloudflare` and a Vite build run the same check. It cannot see whether a secret exists. Declare variables and bindings in every Wrangler environment, because environments do not inherit them.\n\nThe Vite plugin writes the types to `.cossack/config.d.ts`. Before a separate type check, run `cossack config --generate`.",
       "examples": [
         {
           "id": "request-config-and-bindings",
@@ -62,12 +62,12 @@
     },
     {
       "id": "durable-job-ledger",
-      "title": "Persist fenced job claims in a D1 ledger",
-      "summary": "Persist fenced job claims in a D1 ledger.",
+      "title": "Store job claims in D1",
+      "summary": "Keep job attempts, retries and results in a D1 ledger, so that a job runs once at a time.",
       "imports": [
         "@cossackframework/framework/jobs"
       ],
-      "markdown": "createD1JobStore accepts a narrow structural JobStateDatabase binding. Apply jobStateSchema explicitly through setup/migrations, then use the durable store with the core Cloudflare job runtime. The jobs scaffold feature provisions JOBS producer/consumer configuration and independent JOB_STATE D1 binding/migration without requiring the ORM. Node scaffold targets reject Cloudflare jobs before writing. Bind resources separately for each deployment environment and await Worker queue consumption.\n\nAtomic claim increments the persisted logical attempt, not the provider delivery counter. Token-fenced complete/fail reject old owners. Retry deadlines survive fresh connections/store instances, and terminal keys remain deduplicated until your retention policy deletes them. inspect reads bounded structural state without setup writes or payloads/secrets. D1 SQL/transport errors must not be exposed as public diagnostics.\n\nThis executable example uses the public adapter over an actual file-backed Node SQLite structural binding. It proves restart/backoff/fencing semantics locally; it does not establish remote D1 permissions or throughput. Deploy the same schema through Wrangler D1 migrations and run local workerd/selected-environment acceptance separately. A durable claim ledger cannot alone guarantee exactly-once external effects; use transactional receipts/provider idempotency and design lease duration for handler execution. See repository docs/jobs.md.",
+      "markdown": "`createD1JobStore(db)` stores the state of the jobs that the Cloudflare job runtime handles. Create its tables with a migration from `jobStateSchema`. `cossack add jobs` sets up the `JOBS` queue, the `JOB_STATE` D1 binding and the migration. It needs Cloudflare and no ORM.\n\nA job with a known key does not run again until your retention policy deletes the key. A worker that lost its claim cannot complete the job. Retry times survive a restart. `inspect` returns the state without the payload.\n\nThe ledger cannot guarantee that an effect outside the database happens once. Pass an idempotency key to the provider, and make the lease longer than the handler runs. Do not show D1 errors to users.",
       "examples": [
         {
           "id": "jobs-sqlite-ledger-restart",
@@ -78,12 +78,12 @@
     },
     {
       "id": "notification-providers-durable-store",
-      "title": "Use explicit email providers and a durable notification ledger",
-      "summary": "Use explicit email providers and a durable notification ledger.",
+      "title": "Send notifications with a D1 ledger",
+      "summary": "Send email through the Cloudflare email binding, and store each attempt in D1 so that nothing is sent twice.",
       "imports": [
         "@cossackframework/framework/notifications"
       ],
-      "markdown": "createCloudflareNotificationEmailProvider accepts the current structured send_email binding subset (to/from/subject/html/text). Supply Wrangler-generated application binding types, private configuration, selected-environment resources and an onboarded sender domain. It declares idempotency:none and maps documented explicit rejection to fixed errors; unknown/internal failure remains uncertain. A resolved send returns provider-accepted only. The adapter never automatically retries or echoes bodies/raw exceptions.\n\ncreateD1NotificationStore uses a narrow structural D1 interface and notificationStateSchema applied through explicit migration. No ORM dependency is needed. Generated notifications can share JOB_STATE with jobs while applying their additional schema. State contains private rendered content/data/recipient addresses; database permissions and retention belong to the application. Runtime inspection is structural; internal store.get is not an authorized browser endpoint.\n\nAtomic claims, unexpired token fences and a persisted pre-send marker prevent blind resend after uncertain non-idempotent delivery. Terminal acceptance/unknown survives restart. Provider-enforced idempotency permits recovery with the same key; a capability downgrade is blocked. Store-owned attempts and exact tenant/user inbox/read filters remain authoritative. Reads never create schema. Local SQLite structural tests and local workerd fixtures do not prove authenticated remote acceptance. See docs/notification-providers.md. The example performs actual SQLite restart with an injected binding and sends no email.",
+      "markdown": "`createCloudflareNotificationEmailProvider` sends through a `send_email` binding. The sender domain must be set up in Cloudflare. A successful send means only that the provider accepted the message.\n\n`createD1NotificationStore` stores the attempts. Create its tables with a migration from `notificationStateSchema`. They can share the `JOB_STATE` database with jobs. The tables contain addresses and message bodies, so limit access and delete old rows.\n\nIf the result of a send is unknown, the notification is not sent again, because Cloudflare email has no idempotency key. Check these cases by hand. `store.get` does not check permissions, so do not expose it to the browser.",
       "examples": [
         {
           "id": "notification-durable-no-resend",
@@ -94,13 +94,13 @@
     },
     {
       "id": "authorized-cloud-object-storage",
-      "title": "Compose server R2 and S3 providers",
-      "summary": "Use Storage around either cloud provider. Derive tenant context from authentication and object keys from server rules. Raw providers do not apply authorization. Both providers implement streamed CRUD with metadata and fixed redacted failures; remote deployment credentials and service reachability require actual provider acceptance.",
+      "title": "Store files in R2 or S3",
+      "summary": "Wrap the R2 or S3 provider in Storage, which checks permissions, size and type.",
       "imports": [
         "@cossackframework/framework/storage/r2",
         "@cossackframework/framework/storage/s3"
       ],
-      "markdown": "Use Storage around either cloud provider. Derive tenant context from authentication and object keys from server rules. Raw providers do not apply authorization. Both providers implement streamed CRUD with metadata and fixed redacted failures; remote deployment credentials and service reachability require actual provider acceptance.\n\nInject an R2 binding per request. Create the S3Client in server-only configuration with private credentials or a runtime credential provider. Never publish access keys in Worker vars or client state. Signed Storage URLs target an application endpoint served by handleSignedRequest; redemption checks expiry, upload constraints, signature, and authorization again. They are not provider URLs or direct bucket credentials. Set a secret of at least 32 bytes and use HTTPS outside local loopback.\n\nThese factories accept typed real provider dependencies and do not create fake cloud bindings. Call them from server handlers. The guide does not run a remote upload during discovery.",
+      "markdown": "Use the providers only inside `Storage`. A provider alone has no authorization. Take the tenant from the signed-in user, and build object keys on the server.\n\nPass the R2 binding for each request. Create the `S3Client` in server code with private credentials, and never put access keys in Worker `vars` or in client state.\n\nA signed `Storage` URL points to your own endpoint, which calls `handleSignedRequest`. That call checks the signature, expiry, upload limits and permission again. The signing secret needs at least 32 bytes. Use HTTPS outside localhost.",
       "examples": [
         {
           "id": "authorized-cloud-object-storage-example",
@@ -111,13 +111,13 @@
     },
     {
       "id": "workflow-binding-client",
-      "title": "Use workflow bindings through the pure provider entry",
-      "summary": "Import workflows/provider for server APIs and Node SSG module loading. This entry has no cloudflare:workers import. The native workflows entry must stay in the Worker export graph. Define schemas for input and events, stable versioned names, explicit tenant/actor scope, and authorization for invoke/inspect/event/control.",
+      "title": "Start and inspect Cloudflare Workflows",
+      "summary": "Import @cossackframework/framework/workflows/provider in server code, and export the workflow class from the Worker entry.",
       "imports": [
         "@cossackframework/framework/workflows/provider",
         "@cossackframework/framework/workflows"
       ],
-      "markdown": "Import workflows/provider for server APIs and Node SSG module loading. This entry has no cloudflare:workers import. The native workflows entry must stay in the Worker export graph. Define schemas for input and events, stable versioned names, explicit tenant/actor scope, and authorization for invoke/inspect/event/control.\n\nProvider status maps to fixed public states. Inspection returns identity, durability, status and fixed failure code, never step results, payloads or provider errors. A running state does not prove the callback is executing. Native local workerd can report running around a waitForEvent boundary; do not fabricate waiting state from private outputs. Durable restart and waiting-status acceptance remain native provider checks. Step retries require application receipts or side-effect idempotency.\n\nThe structural binding example proves status mapping/redaction only. It cannot prove durable execution or remote readiness. See docs/workflows.md and workflows-release-acceptance.test.js for the actual Worker graph.\n\nWorker-only entry example, compile and run through the generated Cloudflare app:\n```typescript\nimport { createCloudflareWorkflow } from '@cossackframework/framework/workflows';\nimport { receiptDefinition } from './definition';\nexport const ReceiptWorkflow = createCloudflareWorkflow(receiptDefinition);\n```\nExport this class from src/index.ts and bind WORKFLOWS to class_name ReceiptWorkflow in Wrangler. Keep the pure definition in a separate module. Native execution is required for this example; importing the class entry in Node is invalid.",
+      "markdown": "Import the client from `workflows/provider`. It also loads in Node.js, for example during static generation. Give a workflow a stable, versioned name, schemas for its input and events, a tenant or user scope, and authorization for `invoke`, `inspect`, `event` and `control`.\n\n`inspect` returns identity, status and a fixed failure code, never results or payloads. While a workflow waits for an event, the local runtime can report `running`, so test the waiting-status on Cloudflare. A step can run again after a failure, so make its effects idempotent.\n\nThe class belongs in a separate file:\n```typescript\nimport { createCloudflareWorkflow } from '@cossackframework/framework/workflows';\nimport { receiptDefinition } from './definition';\nexport const ReceiptWorkflow = createCloudflareWorkflow(receiptDefinition);\n```\nExport this class from `src/index.ts` and bind `WORKFLOWS` to `ReceiptWorkflow` in Wrangler. Native execution is required: Node.js cannot import this entry.",
       "examples": [
         {
           "id": "workflow-binding-client-example",
@@ -128,12 +128,12 @@
     },
     {
       "id": "request-session-store",
-      "title": "Compose request-scoped persistent sessions",
-      "summary": "Register createSessionMiddleware after your per-request store factory and before application handlers. Supply the ORM-agnostic SessionStore contract; the framework does not create a database. session() reads the active framework request context, so call it inside request code only.",
+      "title": "Use sessions",
+      "summary": "Register createSessionMiddleware with your own store, then read session() inside a request.",
       "imports": [
         "@cossackframework/framework/session"
       ],
-      "markdown": "Register createSessionMiddleware after your per-request store factory and before application handlers. Supply the ORM-agnostic SessionStore contract; the framework does not create a database. session() reads the active framework request context, so call it inside request code only.\n\nUnknown cookie IDs receive a server-created session. bindUser rotates anonymous identity and destroys the old session; auth-managed rotation belongs to the auth provider. TTLs are milliseconds. A store must preserve unrelated concurrent key writes and define persistence and expiry. Set or destroy cookies before headers become immutable, including streamed response headers. Never use client-supplied session contents as authorization.\n\nThe factory example constructs middleware without performing I/O. Existing session concurrency and installed database acceptance prove real store behavior.",
+      "markdown": "Register `createSessionMiddleware` after the middleware that makes your store and before the application handlers. The store implements `SessionStore`. The framework does not create a database.\n\nCall `session()` only inside a request. An unknown cookie ID gets a new session. `bindUser` creates a new session ID and deletes the old session. TTLs are in milliseconds.\n\nThe store must keep other keys when two requests write at the same time. Change the session before the response starts to stream, because the cookie is a header. Never use session data from the client as authorization.",
       "examples": [
         {
           "id": "request-session-store-example",
@@ -144,14 +144,14 @@
     },
     {
       "id": "routing-api-render-tooling",
-      "title": "Plan typed routes and read-only rendering tooling",
-      "summary": "Use filesystem route IDs for component/service ownership. Generated route contracts and defineApi schemas establish typed input/output; runtime parsing and authorization still run at the boundary. Numeric IDs are build artifacts, not durable application identities. Nested layouts retain their browser scope until navigation leaves that owner.",
+      "title": "Routes, API contracts and Markdown metadata",
+      "summary": "Resolve routes and layouts, validate Markdown metadata and check requirements from code or tools.",
       "imports": [
         "@cossackframework/framework/route-ids",
         "@cossackframework/framework/markdown-processor",
         "@cossackframework/framework/runtime-capabilities"
       ],
-      "markdown": "Use filesystem route IDs for component/service ownership. Generated route contracts and defineApi schemas establish typed input/output; runtime parsing and authorization still run at the boundary. Numeric IDs are build artifacts, not durable application identities. Nested layouts retain their browser scope until navigation leaves that owner.\n\nUse locale middleware to resolve locale per request. Markdown standard metadata validates before publication, and extension fields require explicit validators. SSG canonical URLs deduplicate sitemap entries while aliases publish the same canonical page. Resolve output collisions before writing static assets. Browser code comes from the security compiler, not a runtime permission check.\n\nVite plugins own route/config/SSG generation. Use cossack inspect/check and the build/deployment artifact tooling to inspect declared requirements and provenance without importing application modules or printing environment values. Build receipts and static capability checks do not prove deployment readiness. Keep Node inspection modules outside browser and Worker bundles. Use client/app only in browser startup and development traces only for development diagnostics. Do not expose state values through traces.\n\nThe example combines route resolution, metadata validation, and selected host requirements. It does not build assets or contact Cloudflare.",
+      "markdown": "The path of a file under `src/pages` is its route ID. Do not store the numeric IDs, because each build can change them. A layout stays alive in the browser until the user leaves its routes.\n\n`defineApi` schemas type the input and output, and they are checked at run time. Markdown metadata is validated. A custom metadata field needs its own validator. When two URLs show the same page, the sitemap lists only the canonical URL.\n\nUse `cossack inspect` and `cossack check` to read routes and requirements without running the application. Import the Node.js inspection modules only in tools, and `client/app` only in the browser entry.",
       "examples": [
         {
           "id": "routing-api-render-tooling-example",
@@ -162,13 +162,13 @@
     },
     {
       "id": "typed-http-boundaries",
-      "title": "Exercise declared HTTP and class API boundaries",
-      "summary": "Use defineApi for native Hono handlers with input schemas, output schemas, authorization, finite deadlines and byte limits. Invalid output is a server bug; fixed diagnostics hide provider errors. Native Response handlers preserve response status/headers. Repeated scalar query keys reject unless declared array inputs.",
+      "title": "Write API routes",
+      "summary": "Use defineApi for typed handlers with schemas, authorization and limits, or a class with get and post methods.",
       "imports": [
         "@cossackframework/framework/api",
         "@cossackframework/framework/api-handler"
       ],
-      "markdown": "Use defineApi for native Hono handlers with input schemas, output schemas, authorization, finite deadlines and byte limits. Invalid output is a server bug; fixed diagnostics hide provider errors. Native Response handlers preserve response status/headers. Repeated scalar query keys reject unless declared array inputs.\n\nA class API route supplies authored get/post methods; createApiHandler provides its request facilities, guarded invocation and cleanup. A class with render also supplies a page, so filesystem routing decides GET HTML versus method dispatch. Use generated contract types for the application API client. A plain fetch client must check response.ok and parse public output; it does not bypass schemas or policies.\n\nThis example sends actual Request objects through Hono with the production API handler. It proves typed query input/output and authorization, then verifies a class API handler. Generated app acceptance must additionally verify filesystem discovery and native host signals.",
+      "markdown": "`defineApi` makes a Hono handler with an input schema, an output schema, `authorize`, `timeoutMs` (default 10 seconds, at most 5 minutes) and `maxBodyBytes` (default 1 MiB, at most 16 MiB). Output that does not match the schema is a server error, and the client sees no details. A repeated query key is an error, unless `queryArrays` lists it.\n\nA class API route has `get` and `post` methods. If the class also has `render`, a GET request shows the page.\n\nUse the generated contract types for a typed client. With plain `fetch`, check `response.ok` and parse the output.",
       "examples": [
         {
           "id": "typed-http-boundaries-example",
@@ -179,8 +179,8 @@
     },
     {
       "id": "localized-static-rendering",
-      "title": "Plan and render isolated localized static pages",
-      "summary": "Collect declared SSG pages, resolve static parameters and render through the same root/hydration pipeline as SSR. Pass explicit public catalogs and render-local configuration. Static rendering has no authenticated user or live provider binding; private route middleware must reject or exclude its output.",
+      "title": "Static pages in several languages",
+      "summary": "Generate static pages per locale, with the same rendering as the server.",
       "imports": [
         "@cossackframework/framework/ssg-renderer",
         "@cossackframework/framework/sitemap-generator",
@@ -189,7 +189,7 @@
         "@cossackframework/framework/client/app",
         "@cossackframework/framework/ssg-config"
       ],
-      "markdown": "Collect declared SSG pages, resolve static parameters and render through the same root/hydration pipeline as SSR. Pass explicit public catalogs and render-local configuration. Static rendering has no authenticated user or live provider binding; private route middleware must reject or exclude its output.\n\ncreateLocaleMiddleware resolves authored content locale ahead of cookie/browser preferences. It loads virtual:cossack-lang from the Vite graph, so direct Node import cannot create its project catalogs. createApp from router similarly consumes generated pages/config/middleware virtual modules; createClientApp requires a browser and the generated pages graph. Keep these entry imports in their respective generated server/client startup, not a standalone Node inspection tool.\n\nIn generated startup, import createApp from framework/router for the server and createClientApp from framework/client/app for the browser. Add createLocaleMiddleware from framework/locale to authored URL locale middleware. Those public imports are listed here so discovery detects removed entries. Actual generated Node/workerd/browser acceptance owns this wiring.\n\nThe executable example resolves a public site URL from temporary configuration, selects an authored locale with the portable browser-language helper, and plans sitemap URLs. It does not claim to execute SSR. Actual renderSsgPage requires the generated Vite middleware graph; the release SSG acceptance verifies localized render isolation, canonical/alias output and hydration. No private credentials or live provider bindings enter the planning example.",
+      "markdown": "Static generation renders the pages marked `ssg` for each set of parameters. There is no signed-in user and no live binding during the build, so keep private routes out of it.\n\n`createLocaleMiddleware` from `framework/locale` takes the locale of the URL first, then the cookie and the browser language.\n\nImport `createApp` from `framework/router` only in the server entry, and `createClientApp` from `framework/client/app` only in the browser entry. Both need the modules that Vite generates, so a plain Node.js script cannot import them.",
       "examples": [
         {
           "id": "localized-static-rendering-example",
@@ -200,15 +200,15 @@
     },
     {
       "id": "read-only-project-inspection",
-      "title": "Inspect project declarations without evaluating private configuration",
-      "summary": "Use Node inspection entries to read source declarations before generation or deployment. They parse authored syntax without importing configuration factories or calling application handlers. Dynamic declarations remain unknown rather than guessed. Do not print private variable values, schema literals, factory return values or provider exception details.",
+      "title": "Read project declarations without running the project",
+      "summary": "Tools can read configuration requirements and page facts from the source, without importing it.",
       "imports": [
         "@cossackframework/framework/config-inspection",
         "@cossackframework/framework/config-preflight",
         "@cossackframework/framework/page-inspection",
         "@cossackframework/framework/route-ids"
       ],
-      "markdown": "Use Node inspection entries to read source declarations before generation or deployment. They parse authored syntax without importing configuration factories or calling application handlers. Dynamic declarations remain unknown rather than guessed. Do not print private variable values, schema literals, factory return values or provider exception details.\n\ninspectConfigRequirements reports names, source origins and declared constraints. inspectConfigurationRequirements checks the selected runtime/environment and available Wrangler declaration names, not remote service health. checkConfigBuildRequirements rejects invalid static requirements before output. Page inspection reports authored API/method facts; route IDs and layouts share production routing rules. Keep these filesystem/parser modules outside browser and Worker export graphs.\n\nThe example writes a temporary configuration whose factory contains a private sentinel. Inspection must report its requirement without exposing that value or evaluating the factory. It also resolves nested layout ownership from the same route helper used by production. No credentials or remote calls are required.",
+      "markdown": "`inspectConfigRequirements` returns the names, sources and constraints of the declared requirements. `inspectConfigurationRequirements` compares them with one runtime and Wrangler environment. `checkConfigBuildRequirements` rejects invalid requirements before a build. Page inspection returns the routes, layouts and methods.\n\nThese functions parse the source and never call a factory. A dynamic declaration is reported as unknown. They need Node.js, so do not import them in browser or Worker code. Never print variable values.",
       "examples": [
         {
           "id": "read-only-project-inspection-example",

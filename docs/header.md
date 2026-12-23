@@ -1,90 +1,54 @@
 ---
 title: 'Metadata Management (Head)'
-description: 'Set document head tags in components and inherit them from layouts with the head method.'
+description: 'Set the title, meta tags, links and scripts of a page with the head method.'
 ---
 
 # Metadata Management (Head)
 
-Use the `head()` method in a component to set tags in the document's `<head>` section. Cossack merges these tags with values from parent layouts.
-
-## Basic Usage
-
-To set head tags, add the optional `head()` method to your component. It receives a `HeadContext` and returns a `HeadValue` object.
-
-The framework merges metadata from the inside out:
-`Page` -> `Layouts` -> `Global App`.
-
-### The `head()` Signature
+A page, a layout or the App sets tags in the document `<head>` with the `head()` method:
 
 ```typescript
 public head(context: HeadContext): HeadValue {
     return {
         title: 'My Page Title',
-        meta: [
-            { tag: 'meta', attributes: { name: 'description', content: 'Page description' } }
-        ]
+        description: 'Page description',
+        links: [{ tag: 'link', attributes: { rel: 'canonical', href: 'https://example.com/page' } }],
     };
 }
 ```
 
-### Automatic Merging Logic
+`head()` runs during server rendering, in static generation, and in the browser after navigation or a state change. It is synchronous, so do not call server methods in it.
 
-Cossack merges metadata from the page, then its layouts, then the global app.
+## `HeadValue`
 
-- `title`, `description`, `image`: the child value wins unless a parent
- provides a value (`parentValue ?? childValue`).
-- `meta`, `links`, `scripts`, `tags`: Cossack keeps the child's tags and adds
- the parent's tags. A root `App` can add global tags, such as font links,
- without removing page tags such as a canonical link.
+All fields are optional.
 
-#### Example: Root Branding + global fonts in `App.ts`
+| Field | Result |
+| :--- | :--- |
+| `title` | The document title |
+| `description` | `<meta name="description">` and `og:description` |
+| `image` | `og:image` and `twitter:image` |
+| `meta`, `links`, `scripts` | Tags of that kind |
+| `tags` | Other tags, such as `<style>` and `<base>` |
+
+A tag is `{ tag, attributes?, children? }`.
+
+## Merging
+
+Cossack merges from the inside out: the page, then its layouts, then the App. `context` holds the values so far, with the same fields as `HeadValue`.
+
+- `title`: the outer value wins. Read `context.title` to build on the title of the page.
+- `description` and `image`: set them at one level only. A second level adds more tags and does not remove the first ones.
+- `meta`, `links`, `scripts`, `tags`: all levels are kept.
 
 ```typescript
 // src/App.ts
 public head(context: HeadContext): HeadValue {
     return {
-        // title is overridden (parent wins)
         title: `My App - ${context.title || 'Welcome'}`,
-        // links ACCUMULATE — these appear alongside each page's own <link>s
         links: [
             { tag: 'link', attributes: { rel: 'preconnect', href: 'https://fonts.googleapis.com' } },
-            { tag: 'link', attributes: { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap' } },
         ],
     };
 }
 ```
-
-The framework applies `head()` during SSR and SSG. The `cossack ssg` CLI uses
-your `App` automatically. See [Static Site Generation](./static-site-generation.md).
-
-## API Reference
-
-### `HeadContext`
-
-`HeadContext` contains the metadata that nested components added:
-
-- `title`: The current accumulated title string.
-- `description`: The accumulated `<meta name="description">` content.
-- `image`: The accumulated `og:image` content.
-- `meta`: Array of accumulated meta tags.
-- `links`: Array of accumulated link tags.
-- `scripts`: Array of accumulated script tags.
-- `tags`: Array of other accumulated tags, for example styles and base.
-
-### `HeadValue`
-
-Return a `HeadValue` object from `head()`:
-
-- `title`: Optional. Sets a new title.
-- `description`: Optional. Adds `<meta name="description">` and `og:description` tags.
-- `image`: Optional. Adds `og:image` and `twitter:image` tags.
-- `meta`: Optional. Adds meta tags after the nested components' tags.
-- `links`: Optional. Adds link tags after the nested components' tags.
-- `scripts`: Optional. Adds script tags after the nested components' tags.
-- `tags`: Optional. Adds other tags, such as `<style>` and `<base>`.
-
-Each tag is a `HeadTag`: `{ tag, attributes?, children? }`. In development, a tag in the wrong array (for example a `link` in `meta`) logs a warning.
-
-## Client-Side Synchronization
-
-Cossack updates metadata during soft navigation. When you move to another page or change a component's `@State`, the framework merges the metadata again and updates the DOM, including `document.title`.

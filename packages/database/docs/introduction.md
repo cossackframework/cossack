@@ -1,25 +1,12 @@
 ---
 title: Introduction
-description: Learn the design, core concepts, and first steps of Cossack ORM.
+description: Core concepts and first steps of Cossack ORM.
 ---
 
 # Introduction
 
-Cossack ORM is an ESM-only, serverless-first SQL ORM for Node.js, Bun,
-and Cloudflare Workers. It combines decorated models, Active Record
-methods, a typed query builder, safe SQL fragments, migrations, introspection,
-and explicit runtime adapters.
-
-The package is deliberately small:
-
-- Models are ordinary classes that extend `BaseEntity`.
-- Every application registers its complete entity list with `createORM()`.
-- Static Active Record methods resolve through the current request or job scope.
-- Dialects compile SQL while adapters execute it.
-- Relations are loaded explicitly and batched.
-- Migrations are generated and reviewed. Startup never mutates the schema.
-
-## A first model and query
+Cossack ORM is an SQL ORM for Node.js, Bun and Cloudflare Workers. Models are classes
+that extend `BaseEntity`, and `createORM()` registers them.
 
 ```ts
 import "reflect-metadata";
@@ -51,27 +38,21 @@ const orm = createORM({
 
 try {
   await orm.run(async () => {
-    await User.create({
-      email: "ada@example.com",
-      name: "Ada Lovelace",
-    }).save();
-
-    const users = await User.find({
-      order: { name: "asc" },
-    });
+    await User.create({ email: "ada@example.com", name: "Ada Lovelace" }).save();
+    const users = await User.find({ order: { name: "asc" } });
   });
 } finally {
   await orm.close();
 }
 ```
 
-`orm.run()` establishes the current ORM for static methods such as
-`User.find()`, `entity.save()`, and the global `sql` tag. Put one scope around a
-request, queue job, scheduled task, or command. Do not put a scope around each
-query.
+## What `orm.run()` does
 
-Framework middleware normally installs this scope automatically. For example,
-the Cossack/Hono middleware wraps the request once:
+`orm.run()` sets the current ORM for `User.find()`, `entity.save()` and the global
+`sql` tag. Without a scope they throw `ScopeError`. Use one scope for each request, job
+or command, not one for each query. A scope does not reserve a connection.
+
+In a Cossack or Hono application, middleware opens the scope:
 
 ```ts
 import { ormMiddleware } from "@cossackframework/database/cossack";
@@ -79,50 +60,15 @@ import { ormMiddleware } from "@cossackframework/database/cossack";
 app.use("*", ormMiddleware(orm));
 ```
 
-Handlers below that middleware can call `User.find()` directly.
-
-## Explicit model access
-
-Code that already owns an ORM instance can query through a model manager without
-an Active Record scope:
+If you have the ORM instance, you can query without a scope:
 
 ```ts
-const users = await orm.model(User).find({
-  order: { name: "asc" },
-});
+const users = await orm.model(User).find({ order: { name: "asc" } });
 ```
 
-This form is useful for framework integrations and read-only scripts.
-Use `orm.run()` when you want static Active Record methods, instance persistence,
-the global `sql` tag, or automatic transaction rebinding.
+## Not included
 
-## What `orm.run()` does
+There is no repository layer, no automatic schema change at startup, no lazy relations
+and no query-result cache.
 
-An ORM scope identifies the correct ORM and transaction client across
-asynchronous calls. It does not reserve a database connection by itself.
-Pooling adapters generally acquire connections as needed.
-`orm.transaction()` and `orm.reserve()` explicitly pin the appropriate client
-when the adapter supports those capabilities.
-
-This distinction applies when an application has multiple databases, concurrent
-requests, request-specific Workers bindings, or nested transactions. Cossack ORM
-throws an actionable `ScopeError` instead of guessing a global
-connection.
-
-## Design boundaries
-
-Cossack ORM does not provide a repository/Data Mapper layer, automatic schema
-synchronization, a legacy query-builder compatibility API, NoSQL or GraphQL integration, or
-query-result caching. Database-specific work remains possible through safe SQL
-fragments and public adapter contracts.
-
-## Continue reading
-
-- [Installation](./installation.md)
-- [Models](./models.md)
-- [Queries](./queries.md)
-- [Relationships](./relationships.md)
-- [RomeDB](./romedb.md)
-- [Raw queries](./raw-queries.md)
-- [Comparison](./comparison.md)
-- [Complete SQLite starter](../examples/sqlite-starter/README.md)
+Next: [Installation](./installation.md) and [Models](./models.md).

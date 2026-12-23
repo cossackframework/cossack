@@ -1,12 +1,11 @@
 ---
 title: 'ORM seeders'
-description: 'Deterministic, named seeders for Cossack applications.'
+description: 'Fill the database with named seeders.'
 ---
 
 # ORM seeders
 
-Define seeders with `defineSeeder()`. Register them explicitly in
-`src/seeders/index.ts`.
+A seeder writes known data to the database. Define it with `defineSeeder()`:
 
 ```ts
 import { defineSeeder } from '@cossackframework/database';
@@ -29,13 +28,15 @@ export default defineSeeder({
 });
 ```
 
+Register it in `src/seeders/index.ts`:
+
 ```ts
 import roles from './roles.seeder';
 
 export const seeds = [roles] as const;
 ```
 
-Run seeders through either public CLI alias:
+Run seeders with `cossack seeder` or its alias `cossack seed`:
 
 ```sh
 cossack seeder list
@@ -43,12 +44,14 @@ cossack seeder run
 cossack seed run --only roles
 ```
 
-`transaction` is `'auto'` (the default: an interactive transaction when the
-provider supports it), `'required'` (the seeder fails on D1, RomeDB and other
-providers without interactive transactions) or `'none'`. Use idempotent
-statements or explicit native batches instead of requiring an interactive
-transaction.
+`--only` takes comma-separated names.
 
-`run({ orm, sql, signal })` receives the ORM and its `sql` tag. A seeder can
-declare `operations` (SQL fragments) instead of `run`; they then drive both
-`--dry-run` plans and execution. `--only` takes comma-separated names.
+| `transaction` | Behavior |
+| --- | --- |
+| `'auto'` (default) | Uses an interactive transaction when the provider supports it. |
+| `'required'` | Fails on providers without interactive transactions, such as D1 and RomeDB. |
+| `'none'` | Uses no transaction. |
+
+Write idempotent statements, such as `upsert`, so that a seeder can run again.
+
+`run({ orm, sql, signal })` receives the ORM and its `sql` tag. Instead of `run`, a seeder can declare `operations`, a list of SQL fragments. `--dry-run` can then show them in its plan.

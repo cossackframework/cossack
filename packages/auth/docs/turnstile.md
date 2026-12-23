@@ -1,34 +1,13 @@
 # Turnstile server verification
 
-Create a verifier in server-only code with `createTurnstileVerifier` from
-`@cossackframework/auth/turnstile`. Supply the secret through private server
-configuration. The public sitekey belongs in the browser. The secret does not.
-The helper uses Web APIs and works with Workers and Node.js fetch.
-
-`expectedHostname` and `expectedAction` are required server-owned values. Configure
-the browser widget with the same action. Do not derive either expected value from
-submission fields or an untrusted Host header. Each verification calls Siteverify.
-A widget success event or client-supplied `success` field grants no access.
-
-The input is `{ token: unknown, remoteIP?: string }`. Supply the remote IP only
-from a trusted adapter or proxy source, not from an arbitrary forwarded header.
-The result
-is `{ success: true }` or `{ success: false, code, retryable }`. Failures contain
-fixed framework codes, with no token, secret, provider payload, or exception details.
-Invalid server configuration throws a fixed `TurnstileConfigurationError`.
-
-## Protect a validated mutation
-
-Validate the application fields on the server. Verify the token. Only then
-perform the protected mutation. Keep authentication, authorization, CSRF protection,
-and rate limits where the application needs them. A bot challenge does not replace
-those checks. A component's server method can use this same sequence.
+`createTurnstileVerifier` checks a Cloudflare Turnstile token on the server. It
+runs on Workers and Node.js. For the browser part, see the
+[widget guide](../../ui/docs/turnstile.md).
 
 ```ts
 import { validateObject } from '@cossackframework/core';
 import { createTurnstileVerifier } from '@cossackframework/auth/turnstile';
 
-// Construct inside your server configuration factory using private configuration.
 const verifier = createTurnstileVerifier({
   secret: privateConfig.turnstileSecret,
   expectedHostname: 'forms.example.com',
@@ -36,7 +15,7 @@ const verifier = createTurnstileVerifier({
 });
 
 async function submitContact(request: Request) {
-  const form = await request.formData(); // Enforce request body limits at the route.
+  const form = await request.formData();
   const checked = await validateObject({ message: form.get('message') }, {
     message: { required: true, maxLength: 2000 },
   });
@@ -50,39 +29,48 @@ async function submitContact(request: Request) {
 }
 ```
 
-## Expiry, resubmission, and retries
+Verify before you write. Turnstile does not replace authentication, authorization
+or rate limits. Never trust a success value that the browser sends, and never
+send the secret to the browser.
 
-Cloudflare tokens expire after five minutes and are single-use. Expiry and reuse
-both map to `COSSACK_TURNSTILE_EXPIRED_OR_REUSED`. Reset the widget and obtain a
-fresh token before resubmitting. The helper does not guess token age or cache a
-successful token. See [Cloudflare server validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/).
+## Options
 
-The default overall deadline is 5000 ms, configurable from 1 to 15000 ms. It covers
-fetch, response reads, and retries. Responses are limited to 16 KiB and 1024 chunks.
-Network errors, invalid JSON, oversized responses, absent success/context fields,
-and wrong hostname/action all fail closed. Do not run a mutation after these results.
+| Option | Default | Description |
+| --- | --- | --- |
+| `secret` | required | The secret key |
+| `expectedHostname` | required | The hostname of the form. Do not take it from the request. |
+| `expectedAction` | required | The `action` of the widget |
+| `timeoutMs` | 5000 | Time limit for all attempts, 1 to 15000 |
+| `retries` | 0 | More attempts after a network error, HTTP 429 or 5xx, or `internal-error`: 0 to 2 |
+| `fetch` | global `fetch` | Replace it in tests |
 
-Retries default to zero. `retries: 1` or `2` enables bounded immediate attempts for
-network failures, HTTP 429/5xx, and provider `internal-error`. All attempts in one
-verification use one server-generated Siteverify idempotency key. Rejections,
-malformed responses, and expired/reused tokens are not retried. A retryable result
-indicates a transient verification failure, not permission to reuse a token.
+Invalid options throw `TurnstileConfigurationError`.
 
-Siteverify idempotency does not make application mutations exactly once. Use your
-own persisted mutation idempotency policy when clients retry after an uncertain
-response. Acquire a fresh widget token for a new submission. Do not authorize
-from a prior client success event.
+## Result
 
-## Local tests
+`verify({ token, remoteIP })` returns `{ success: true }` or
+`{ success: false, code, retryable }`. Set `remoteIP` only from a source that you
+trust, not from a forwarded header.
 
-Use an injected `fetch` for deterministic server tests. Return a Siteverify response
-with both the configured hostname and action. Never replace verification with a
-client flag. The package tests simulate pass, rejection, expiry/reuse, context
-mismatch, network failure, malformed responses, deadlines, and bounded retries.
+| Code | Meaning |
+| --- | --- |
+| `COSSACK_TURNSTILE_TOKEN_MISSING`, `COSSACK_TURNSTILE_TOKEN_INVALID` | The token is empty or malformed |
+| `COSSACK_TURNSTILE_REJECTED` | Cloudflare rejected the token |
+| `COSSACK_TURNSTILE_EXPIRED_OR_REUSED` | A token works once, for five minutes. Reset the widget. |
+| `COSSACK_TURNSTILE_CONTEXT_MISMATCH` | Wrong hostname or action |
+| `COSSACK_TURNSTILE_UNAVAILABLE`, `COSSACK_TURNSTILE_TIMEOUT`, `COSSACK_TURNSTILE_RESPONSE_INVALID` | Cloudflare did not give a usable answer |
 
-Cloudflare provides a public passing sitekey `1x00000000000000000000AA` and matching
-test secret `1x0000000000000000000000000000000AA`. A spent-token test secret is
-`3x0000000000000000000000000000000AA`. Dummy tokens require test secrets. Production
-secrets reject them. Keep test keys separate from production configuration. Set
-the expected test hostname/action to match the returned context. See
-[Cloudflare testing guidance](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
+After each failure, get a new token from the widget before the next submission.
+
+## Tests
+
+Pass a `fetch` that returns a Siteverify response with the expected hostname and
+action. Or use the [Cloudflare test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/):
+
+| Key | Value |
+| --- | --- |
+| Sitekey that always passes | `1x00000000000000000000AA` |
+| Secret that always passes | `1x0000000000000000000000000000000AA` |
+| Secret that reports a used token | `3x0000000000000000000000000000000AA` |
+
+Production secrets reject the tokens of test sitekeys.

@@ -1,79 +1,70 @@
 # Cossack Framework
-You are TypeScript developer working on Cloudflare Workers and Node.js runtime.
+You are a TypeScript developer. You work on the Cloudflare Workers and Node.js runtimes.
+
+Cossack is a full-stack TypeScript framework. One component runs on the server and on the client, and its client and server methods call each other through a proxy, without `fetch()`.
 
 ## Rules
-- Run type checks after code changes: `pnpm typecheck`. It checks each package's `tsconfig.json`; a bare `pnpm tsc --noEmit` at the root checks no file.
-- Create/run tests for new features and bug fixes.
-- This project is a pnpm monorepo, all packages located at `packages` directory.
-- Check `/specs/architecture.md` and other specs for architectural guidelines before making significant changes.
-- Project is in alpha stage, prefer to break things than to maintain backward compatibility.
+- After code changes, run `pnpm typecheck`. A bare `pnpm tsc --noEmit` at the root checks no file.
+- Add tests for new features and bug fixes.
+- Before a significant change, read `specs/architecture.md` and the spec of the area.
+- The project is in alpha. Break things instead of keeping backward compatibility.
+- Use Web Standard APIs in shared code. Use Node.js APIs only in the Node adapter, the CLI and tools.
+- Prefer Cloudflare products (Durable Objects, D1, R2) and keep the framework independent of the runtime through adapters.
+- Library packages must never depend on the application in `framework`.
 
-## Overview
+## Comments and docs
+- Write no comment by default. Write one short line only for a fact that the code cannot show, such as a platform limit or the reason for an odd order.
+- Do not write that code is safe, correct or already checked. Do not trust such comments. Compare input and output.
+- Write docs in simple English. Say what it is, show the smallest example, then list options, limits and errors. Say each fact once.
+- Leave out history, ticket IDs, test evidence and internal details.
 
-Cossack is a modern, full-stack TypeScript framework. The core goal is to enable developers to write applications with a unified syntax on only one component that runs on both the server (Cloudflare Workers, Node.js) and the client. Client and server methods can call each other directly without complex `fetch()`, instead, the framework setups proxy between them.
+## Packages
+The repository is a pnpm workspace. All packages are in `packages`.
 
-## 2. Core Principles
+| Package | Content |
+| --- | --- |
+| `core` | Components, state, RPC, services |
+| `renderer` | `html` templates and DOM updates |
+| `framework` | Router, transports, Vite plugins, and the demo application |
+| `node-adapter` | Node.js server |
+| `auth` | Sessions, passwords, OAuth, passkeys, authorization |
+| `database` | ORM, migrations and seeders for D1, Turso, PostgreSQL, MySQL and RomeDB |
+| `romedb` | RomeDB bindings for Workers and Node.js |
+| `cossack` | The CLI, and the Vite preset `cossack/vite` |
+| `scaffold` | Recipes that create projects and add features |
+| `ui` | UI components |
+| `studio` | Local database inspector |
+| `dashboard` | Sign-in pages and dashboard, served from the package |
+| `cms` | CMS on RomeDB, served from the package |
+| `test-utils` | Test helpers |
+| `typescript-plugin` | Diagnostics and completions for `html` templates |
 
--   **Web Standard APIs Preferred**: Code intended for the core library or shared components should avoid Node.js-specific APIs (`fs`, `path`, etc.) to maintain edge compatibility. However, the framework now supports a Node.js runtime adapter, so Node.js APIs can be used within that specific context or in user applications targeting Node.js.
--   **Cloudflare-First Ecosystem**: Prioritize Cloudflare products for infrastructure needs (Durable Objects for state/WebSockets, D1 for database, R2 for storage, etc.), but the framework is architected to be runtime-agnostic via adapters.
--   **Strict Separation of Concerns**: The project is a monorepo with a clear distinction between the reusable **library** packages (`core`, `renderer`, `node-adapter`, `database`, `auth`, `romedb`, `ui`, `studio`, `typescript-plugin`, and the served packages `dashboard` and `cms`) and the **application** package (`framework`). The libraries must *never* depend on the application.
+### Dashboard and CMS
+A project mounts the pages of these packages and does not copy them (`specs/package-routes.md`).
 
-## 3. Monorepo Package Architecture
+- Edit the sign-in pages and the dashboard in `packages/dashboard/app/src`. In `packages/dashboard`, `pnpm sync` writes the rest of `packages/dashboard/app`. In `packages/cms`, it copies the dashboard shell. Do not edit the written files.
+- Edit the CMS pages in `packages/cms/app/src`.
+- In both folders, import a file two or more directories away as `#app/<path>`, not `../../`.
+- Served code reaches a project only through the `@/` imports listed in `cossack.host` of `package.json`.
+- Read `specs/dashboard-package.md`, `specs/dashboard-tenants.md`, `specs/cms-package-app.md` and `specs/cms-served-app.md`.
 
-The project is a `pnpm` workspace. All packages are located in the `packages` directory.
+## Commands
 
--   **`core`**: The core library.
--   **`renderer`**: The rendering engine. Inspired by Lit.
--   **`node-adapter`**: The Node.js runtime adapter.
--   **`framework`**: The meta framework package
--   **`auth`**: Auth package
--   **`database`**: Active Record entities, migrations, seeders, and D1/Turso/PostgreSQL/MySQL adapters, and RomeDB through `@cossackframework/romedb/orm` (relational entities, and document entities with record links: `packages/database/docs/romedb.md`). The framework remains ORM-agnostic; use `cossack add database`.
--   **`test-utils`**: Test helpers
--   **`scaffold`**: Node-only recipe engine for creation and feature composition. Use this repository as example/template for new projects.
--   **`cossack`**: The Cossack CLI. It consumes `scaffold` directly. `cossack/vite` is the Vite preset: a project's `vite.config.ts` is `cossackApp()`, and a mounted package adds its part through `cossack.vite` (`docs/vite-plugins.md`).
--   **`ui`**: UI components package. shadcn-ui inspired components.
--   **`studio`**: Local, browser-based database inspector for Cossack applications.
--   **`typescript-plugin`**: TypeScript language service plugin for `html` templates (diagnostics, completions).
--   **`romedb`**: RomeDB request bindings with exact write recovery, on RomeDB's own `@romedb/client` (Workers and Node), with `@romedb/node` to open files on Node.
--   **`dashboard`**: The sign-in pages and the dashboard on the database ORM, served from the package like the CMS (`specs/dashboard-package.md`). A project with `auth` or `dashboard` mounts it and keeps `src/dashboard.config.ts` (sign-in methods, OAuth providers, modules) and its schema (`src/models`, `src/migrations`, `src/seeders`). The served sources are tracked in `packages/dashboard/app/src` (pages, dashboard kit, `auth.ts`, services): edit them there. The rest of `packages/dashboard/app` is a development application that `pnpm sync` writes; `pnpm dev:dashboard` runs it. The CMS ships a copy of the shell, which its own `pnpm sync` takes from the dashboard package. Tenants (`tenants` in `src/dashboard.config.ts`, off by default) give each organization its own database with shared accounts: `specs/dashboard-tenants.md`, `docs/tenants.md`.
--   **`cms`**: The open-source CMS on RomeDB: collections (schemaless, defined in the dashboard), blocks, rich text (ProseMirror JSON), taxonomies, media with resized variants, settings, themes (plugins), menus, scheduling, previews, revisions, redirects, SEO, comments, patterns, translations, API tokens, webhooks, two-step sign-in and passkeys, multisite (one database per site, shared accounts, a network dashboard), a management API with `cossack cms` and an MCP server per site (`docs/cms/api.md`), resources and schema planner, repositories, auth storage, stores, outbox, plugin hosting. `cossack add cms` adds it to the shared `auth` and `dashboard` pages. A project does not hold a copy of the CMS: it mounts the CMS's pages, the sign-in pages, the dashboard, their modules and the default theme from the package (`package.json#cossack.packages`, `specs/package-routes.md`, `specs/cms-served-app.md`) and keeps `src/cms.config.ts` (which names the runtime's storage, `@cossackframework/cms/storage/cloudflare` or `/node`), the entry files and its plugins. The package is also an application: `packages/cms/app` holds the CMS pages, components and API routes that every project runs (listed in its `cossack-recipe.json` and in the `cossack` field of `packages/cms/package.json`), and `pnpm dev:cms` runs it against workspace sources; its sign-in and dashboard shell is synced from `packages/dashboard/app/src` and shipped with the package (`cossack-recipe.json`: `shell`; `specs/cms-package-app.md`). Served code reaches a project only through `@/` imports listed in `cossack.host` (`packages/cms/tests/host-contract.test.ts`). Inside `packages/cms/app/src` and `packages/dashboard/app/src`, import a file two or more directories away as `#app/<path>` (`#app/cms/content-api`), not `../../…`. Projects update with `cossack upgrade`. No project records its scaffold files (the recipe is in `package.json#cossack`): the upgrade changes dependencies and merges only ejected copies and plugins (`docs/upgrading.md`). The app builder (Platform) is a separate private repository that uses it.
+| Command | Use |
+| --- | --- |
+| `pnpm build` | Build the packages. Do this first |
+| `pnpm dev` | Run the demo application |
+| `pnpm dev:dashboard`, `pnpm dev:cms` | Run the dashboard or the CMS from the workspace |
+| `pnpm test:unit` | Unit tests |
+| `pnpm test:e2e` | End-to-end tests |
+| `pnpm test:cms:packed` | Build a CMS app from packed tarballs. Run it after you change dependencies or entry points of a package |
+| `pnpm test:databases` | Live PostgreSQL, MySQL and RomeDB suites |
 
-## 4. Development Workflow
+- Run CLI integration tests through pnpm: `pnpm --filter cossack run test:integration tests/<file>`. Do not run them with vitest directly. Generated test apps can then corrupt the `node_modules` of the repository.
+- CI skips `pnpm test:databases`. Run it before each release and report the result in the release PR. Also run it after a change to `database`, `studio`, `romedb` or `cms`. It needs Docker, or `COSSACK_TEST_POSTGRES_URL` and `COSSACK_TEST_MYSQL_URL`. The RomeDB suites need RomeDB 0.2.14 or later in `COSSACK_TEST_ROMEDB_BIN` or on `PATH`.
 
-1.  **Build Dependencies**: Build packages first `pnpm build`.
-2.  **Run Application**: Use `pnpm run dev`.
+## Security
+`packages/framework/src/vite-security-plugin.ts` removes server-only code from client bundles.
 
-## Security: Code Stripping
-
-The framework includes a `vite-security-plugin` that automatically strips server-only code from client bundles. This ensures that server logic, such as database queries or secret handling, is never exposed to the client. 
-
-## Running Tests
-
-### Unit Tests
-pnpm run test:unit
-
-### E2E Tests
-pnpm run test:e2e
-
-### Packed CMS Apps
-`pnpm test:cms:packed` builds a CMS app from packed tarballs on both adapters, which the linked test apps cannot show: strict dependency resolution, a second copy of a package, and dependency pre-bundling. Run it after changing a package's dependencies or entry points. It also runs inside `pnpm test:scaffold:local`.
-
-### CLI Integration Tests
-Run them through pnpm, for example `pnpm --filter cossack run test:integration tests/deploy-integration.test.js`.
-Never run them with vitest directly: outside `pnpm run`, generated test apps can install packages through their linked folders and corrupt the repository's `node_modules`.
-
-### Slow Suite: Run Locally Before a Release
-CI skips this suite because it is slow and needs Docker. Run it locally before every release, and report the results in the release PR:
-
-- `pnpm test:databases`: live PostgreSQL and MySQL suites, plus Studio introspection against both, and the RomeDB client and CMS suites. Needs Docker, or set `COSSACK_TEST_POSTGRES_URL` and `COSSACK_TEST_MYSQL_URL`; the RomeDB suites need a RomeDB 0.2.14+ executable through `COSSACK_TEST_ROMEDB_BIN` or `PATH`.
-
-Also run it after changing `packages/database`, `packages/studio`, `packages/romedb` or `packages/cms`.
-
-## Docs References
-Use Cloudflare skills and MCP server, however, if you still need to find docs for solutions, you can use the following links:
-
-- https://developers.cloudflare.com/llms.txt — directory of every Cloudflare product.
-- https://developers.cloudflare.com/workers/llms.txt - Workers related docs
-- https://developers.cloudflare.com/agents/llms.txt - Agents related docs
-- https://developers.cloudflare.com/r2/llms.txt - R2 related docs
-- https://developers.cloudflare.com/d1/llms.txt - D1 related docs
+## Cloudflare docs
+Use the Cloudflare skills and MCP server first. Then use https://developers.cloudflare.com/llms.txt, or `https://developers.cloudflare.com/<product>/llms.txt` for `workers`, `agents`, `r2` and `d1`.

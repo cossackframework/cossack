@@ -17,15 +17,13 @@
 
 <h1 align="center">The Borderless TypeScript Framework</h1>
 
-A full-stack TypeScript framework for real-time web applications on edge and Node.js runtimes.
+A full-stack TypeScript framework for real-time web applications on Cloudflare Workers and Node.js. You write client and server logic in the same class.
 
-Write client and server logic in the same class. Deploy to Cloudflare Workers or a compatible Node.js runtime.
-
-Think of it like Laravel + Next.js + Phoenix LiveView, but TypeScript native and edge deployment ready.
+Think of it like Laravel + Next.js + Phoenix LiveView, in native TypeScript.
 
 ## Status
 
-Cossack is in **alpha stage**. Breaking changes are expected. Do not use in production yet.
+Cossack is in alpha. Breaking changes are expected. Do not use it in production yet.
 
 ## Quick Start
 
@@ -36,15 +34,11 @@ pnpm install
 pnpm dev
 ```
 
-The CLI asks you to choose a runtime adapter:
-- **Cloudflare Workers** (default): Deploy to Cloudflare and use Durable Objects for stateful WebSocket connections.
-- **Node.js**: Run a server with `@hono/node-server`.
+The CLI asks you to choose a runtime: Cloudflare Workers (the default) or Node.js.
 
-## Why Cossack?
+## Example
 
-Cossack lets client code call server methods through the same component model.
-
-You do not need to write `fetch()` calls for these method calls. Client code can call server methods, and server code can call client methods.
+Client code calls server methods directly, without `fetch()`:
 
 ```typescript
 import { Cossack, Page, State } from '@cossackframework/core';
@@ -54,9 +48,8 @@ import { html } from '@cossackframework/renderer';
 export default class Counter extends Cossack {
     @State() count = 0;
 
+    // Runs on the server. Its code is removed from the browser bundle.
     increment() {
-        // This runs secured on the server. 
-        // The code is never exposed to the client
         this.count++;
     }
 
@@ -69,88 +62,43 @@ export default class Counter extends Cossack {
 }
 ```
 
-## Key Features
+## Features
 
-Cossack includes these framework features:
+- File-based routing with nested layouts, middleware and soft navigation
+- Server-side rendering, static generation (SSG) and Markdown pages
+- HTTP, SSE, WebSockets or Cloudflare Durable Objects, chosen per component
+- Optimistic updates, loading UI, error handling and validation
+- Services with dependency injection
+- Authentication and sessions
+- R2 or S3 file storage, and image optimization
+- Tailwind, hot reload, and Ctrl+Click to open a component's source
 
-- File-based routing and nested layouts.
-- Server-side rendering (SSR).
-- Soft navigation with link prefetching and View Transitions API support.
-- Real-time updates with SSE, WebSockets, or Cloudflare Durable Objects.
-- Optimistic UI updates.
-- Loading UI and error handling.
-- Validation with decorators.
-- Removal of server-only code from client bundles.
-- Updates to only the changed parts of a page.
-- Markdown pages with layouts and frontmatter.
-- Static site generation (SSG).
-- Runtime adapters for Cloudflare Workers and Node.js.
-- Authentication with session management.
-- R2 or S3 file storage integration.
-- Middleware, Service classes, and Dependency Injection (DI) for complex applications.
-- Dev tools: Ctrl+Click jumps to a component definition, with hot reload.
-- Custom headers, scripts, and meta tags for SEO and social sharing.
-- Image optimization with automatic resizing and format conversion.
-- Tailwind support.
-- Vite 8 and current Hono versions.
-- First class Cloudflare Workers support.
-- LLM friendly: fewer tokens, native TypeScript syntax, easy for LLMs to understand, type check, and generate code.
-
-Find more features in the [documentation](https://cossack.dev/docs).
-
-### Real-time support
-
-Traditional frameworks rely on one transport mode, usually HTTP. To build a real-time application, you usually write WebSocket client and server code yourself. Cossack supports multiple transport modes. You choose a transport mode for each component. You can mix transport modes in the same application. For example, use SSE for a live feed, WebSockets for a chat, and HTTP for a form submission.
-
-## Learning Cossack
-
-Full documentation is available in the [Cossack Documentation](https://cossack.dev/docs).
+See the [documentation](https://cossack.dev/docs) for all features.
 
 ## Contributing
 
-Thank you for considering a contribution to Cossack. The contribution guide is in the [Cossack documentation](https://cossack.dev/docs/contributions).
-
-This is a pnpm monorepo. To get started:
+Read the [contribution guide](https://cossack.dev/docs/contributions) and the [Code of Conduct](https://cossack.dev/docs/contributions#code-of-conduct). This is a pnpm monorepo:
 
 ```sh
 pnpm install
-# Build all packages, use --filter to build a single package
-pnpm run build
-
-# Run the `framework` package, which includes demo pages and a dev server
-pnpm run dev
-```
-
-### Running Tests
-
-```sh
-## Unit tests for all packages with suites (single run)
-pnpm run test:unit
-
-## Type checks for every TypeScript package
+pnpm run build      # Build all packages
+pnpm run dev        # Run the framework package with its demo pages
 pnpm run typecheck
-
-## E2E tests
+pnpm run test:unit
 pnpm run test:e2e
 ```
 
-## Code of Conduct
-
-To keep the Cossack community welcoming to all, please review and abide by the [Code of Conduct](https://cossack.dev/docs/contributions#code-of-conduct).
-
 ## Security Vulnerabilities
 
-If you discover a security vulnerability within Cossack, please report it through [a private security advisory](https://github.com/cossackframework/cossack/security/advisories/new). Do not open a public issue.
+Report a vulnerability through [a private security advisory](https://github.com/cossackframework/cossack/security/advisories/new). Do not open a public issue.
 
 ## Credits
 
-Cossack builds on these open source projects:
-
-- [Vite](https://vite.dev/) (For bundling, HMR, and dev server)
-- [Hono](https://hono.dev/) (For routing, middleware)
-- [Lit](https://lit.dev/) (Cossack renderer is heavily inspired by Lit)
-- [TypeScript](https://www.typescriptlang.org/) (For type safety and DX)
-- [Cloudflare Workers](https://workers.cloudflare.com/) (For edge deployment and Durable Objects)
+- [Vite](https://vite.dev/)
+- [Hono](https://hono.dev/)
+- [Lit](https://lit.dev/)
+- [TypeScript](https://www.typescriptlang.org/)
+- [Cloudflare Workers](https://workers.cloudflare.com/)
 
 ## License
 

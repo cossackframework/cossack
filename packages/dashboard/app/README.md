@@ -1,14 +1,7 @@
 # The dashboard application
 
-The sign-in pages and the dashboard of `@cossackframework/dashboard`, as an application.
+This folder holds the sign-in pages and the dashboard that `@cossackframework/dashboard` serves. Run it with `pnpm dev:dashboard`.
 
-- **The served sources are here, tracked:** `src/pages/auth/`, `src/pages/dashboard/`,
-  `src/dashboard/`, `src/auth.ts` and the modules beside it (the scaffold lists them as
-  `SERVED_DASHBOARD_PATHS`). Edit them here. A project with `auth` or `dashboard` on the
-  database ORM mounts them from the package (`package.json#cossack.packages`).
-- **The CMS ships a copy of the shell** (the pages, the dashboard kit, the guard), with its
-  own `auth.ts`, services and access rules. `pnpm --filter @cossackframework/cms sync`
-  writes that copy from this folder; `pnpm pack` of the CMS does it first.
-- **The rest of this folder is a development application** (`pnpm dev:dashboard`): entry
-  files, models, migrations and seeders, written by `pnpm sync` from the scaffold and not
-  tracked. A project has its own.
+- Edit `src/pages/auth/`, `src/pages/dashboard/`, `src/dashboard/`, `src/auth.ts` and the modules next to it here. Projects mount them from the package.
+- `pnpm sync` writes all other files, such as models and migrations. Git ignores them.
+- The CMS ships a copy of the pages and the dashboard kit, with its own `auth.ts` and services. After a change here, run `pnpm --filter @cossackframework/cms sync`.

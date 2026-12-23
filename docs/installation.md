@@ -5,41 +5,20 @@ description: "Create a Cossack project with the Cossack CLI."
 
 # Installation & Setup
 
-Cossack is a framework for building applications that run on the edge or on Node.js.
-
-## Prerequisites
-
-To use Cossack locally, install:
-
-- Node.js v22.12+ (use Node.js 24 for the tested deployment combination)
-- An editor (VS Code preferred)
-
-## Creating a New Project
-
-Use the `cossack` CLI tool to create a project.
-
-### Usage
-
-Run this command in a terminal:
+You need Node.js 22.12 or later. Node.js 24 is recommended.
 
 ```sh
 pnpm dlx cossack create my-app --adapter=cloudflare --preset=minimal --package-manager=pnpm --yes
 cd my-app
 pnpm install
+pnpm dev
 ```
 
-Replace `my-app` with your project name.
+Choose the adapter for the place where the app runs:
 
-### Adapter Selection
+- `cloudflare` (default): Cloudflare Workers. You need a Cloudflare account to deploy.
+- `node`: a Node.js server.
 
-During setup, choose a server adapter:
+See the [CLI reference](./cossack-cli.md) for the presets and features.
 
-1. Cloudflare Workers (default): use this adapter to deploy to Cloudflare's edge network. It requires a Cloudflare account.
-2. Node.js: use this adapter to run the app on a Node.js server or locally without Cloudflare. Component state stays in memory.
-
-The CLI configures `package.json`, `tsconfig.json`, and the entry points for the adapter you choose.
-
-The minimal preset avoids unresolved database bindings. Before deployment, set
-`vars.APP_URL` in `wrangler.jsonc` to your application URL. The generated
-`https://example.com` value is a placeholder and fails deployment preflight.
-Follow the [deployment guide](./deployment.md) for local validation and upload.
+Before you deploy to Cloudflare, set `vars.APP_URL` in `wrangler.jsonc` to the URL of your app. The deployment stops if it is still `https://example.com`. See [Deployment](./deployment.md).

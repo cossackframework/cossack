@@ -1,36 +1,26 @@
 ---
 title: "Layouts"
-description: "Layouts are components decorated with @Page and named layout.ts. They render the nested page content through this.children."
+description: "Wrap the pages of a directory in a shared component with layout.ts."
 ---
 
 # Layouts
 
-In Cossack, a layout is a component marked with `@Page` and named `layout.ts`. The framework sets `this.children` to the rendered nested page or layout before the layout renders.
+A layout is a component in a file named `layout.ts`. It wraps every page in its directory and below. `this.children` holds the rendered page or the next layout.
 
 ```typescript
 @Page({ transport: 'http' })
 export default class MyLayout extends Cossack {
     render() {
         return html`
-            <div class="wrapper">
-                <header>My Header</header>
-                <main>${this.children}</main>
-            </div>
+            <header>My Header</header>
+            <main>${this.children}</main>
         `;
     }
 }
 ```
 
-Layouts can have state, transport, and middleware, like regular pages. A layout can also own services with `@Page({ services: [...] })`; see [Services](./services.md).
+A layout can have state, middleware and [services](./services.md), like a page. Its `init()` runs on the server before the `init()` of the page.
 
-The server runs the layout's `init()` before the page's `init()`. During client navigation between pages under the same layout, the browser keeps the layout instance: its `@State` keeps the values from the first page, and only its `server$` resources, route params and user are refreshed. To show data about the current page in a layout, have the page publish it with `this.c.set()` and read it in a layout `server$` field, which runs at render time.
+When the user moves between pages of the same layout, the browser keeps the layout and its `@State` values. Only its `server$` resources, route params and user are refreshed. To show data of the current page in a layout, set it in the page with `this.c.set()` and read it in a `server$` field of the layout.
 
-## Realtime layouts
-
-A layout with `@Page({ transport: 'durable-object', scope })` is one live
-instance per layout and scope key. Every page below it shares that instance,
-and client navigation between those pages keeps the layout connected. A root
-layout with a per-user scope gives app-wide per-user live state. The layout's
-own guard stack authorizes its connection, with the route params of the page
-the browser is on. See
-[Share live state across page files](./websockets.md#share-live-state-across-page-files).
+A layout with `@Page({ transport: 'durable-object', scope })` shares live state between all its pages. See [Share live state across page files](./websockets.md#share-live-state-across-page-files).
