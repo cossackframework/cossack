@@ -293,3 +293,29 @@ describe('server$ placement', () => {
     expect(out).toContain('__cossack_server_resource_');
   });
 });
+
+describe('helpers of accessors', () => {
+  const page = (body: string) => client(`${imports}import { Computed } from '@cossackframework/core';\nexport class P extends Cossack { ${body} }`);
+
+  it('keeps a helper that a computed or rendered accessor calls', () => {
+    const out = page(`@Computed() get total() { return this.sum(); }
+      get label() { return this.format(); }
+      sum() { return 'KEPT_SUM'; }
+      format() { return this.deep(); }
+      deep() { return 'KEPT_DEEP'; }
+      render() { return this.label; }`);
+    expect(out).toContain('KEPT_SUM');
+    expect(out).toContain('KEPT_DEEP');
+  });
+
+  it('strips the helper of an accessor that no kept code reads, and what an accessor only binds to an event', () => {
+    const out = page(`get connection() { return this.connect(); }
+      connect() { return 'SECRET_CONNECT'; }
+      @Computed() get button() { return html\`<button @click=\${() => this.remove()}></button>\`; }
+      remove() { return 'SECRET_REMOVE'; }
+      @Computed() get safe() { return this.load(); }
+      @Server() load() { return 'SECRET_LOAD'; }
+      render() { return ''; }`);
+    expect(out).not.toMatch(/SECRET_/);
+  });
+});

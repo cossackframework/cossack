@@ -1576,8 +1576,9 @@ function thisMemberName(node: any): string | null {
 }
 
 /** A call in an event handler goes to the server, so it does not keep the method body. */
-function collectThisCallsByPosition(node: any, handlerProperties: boolean): { calls: string[]; handlerCalls: string[] } {
+function collectThisCallsByPosition(node: any, handlerProperties: boolean): { calls: string[]; handlerCalls: string[]; reads: string[] } {
   const calls: string[] = [];
+  const reads: string[] = [];
   const handlerCalls: string[] = [];
   const visit = (n: any, handlerPosition: boolean, inHandler: boolean) => {
     if (!n || typeof n.type !== 'string') return;
@@ -1585,6 +1586,8 @@ function collectThisCallsByPosition(node: any, handlerProperties: boolean): { ca
       visit(n.body, false, true);
       return;
     }
+    const read = thisMemberName(n);
+    if (read) reads.push(read);
     if (n.type === 'CallExpression') {
       const name = thisMemberName(n.callee);
       if (name) (inHandler ? handlerCalls : calls).push(name);
@@ -1610,7 +1613,7 @@ function collectThisCallsByPosition(node: any, handlerProperties: boolean): { ca
     }
   };
   visit(node, false, false);
-  return { calls, handlerCalls };
+  return { calls, handlerCalls, reads };
 }
 
 function propertyName(node: any): string | null {
@@ -1726,10 +1729,19 @@ function computePreservedSet(
   }
 
   const bodyByName = new Map<string, any>();
+  const accessors = new Map<string, any[]>();
+  const keptAccessors = new Set<string>();
   for (const member of cls?.body?.body ?? []) {
     if (member.type === 'MethodDefinition') {
       const name = memberKeyName(member.key);
-      if (name !== null && member.value?.body) bodyByName.set(name, member.value.body);
+      if (name === null || !member.value?.body) continue;
+      if (member.kind === 'get' || member.kind === 'set') {
+        accessors.set(name, [...accessors.get(name) ?? [], member.value.body]);
+        if ((member.decorators ?? []).some((decorator: any) => {
+          const callee = decoratorCallee(decorator);
+          return (callee?.name ?? memberPropertyName(callee)) === 'Computed';
+        })) keptAccessors.add(name);
+      } else bodyByName.set(name, member.value.body);
       continue;
     }
     if (member.type === 'PropertyDefinition') {
@@ -1747,19 +1759,34 @@ function computePreservedSet(
 
   const handlerCalls = new Set<string>();
   const pending = [...preserved];
-  for (let index = 0; index < pending.length; index++) {
-    const body = bodyByName.get(pending[index]);
-    if (!body) continue;
-    // Outside render(), an `onX` property is usually a library callback that runs in the browser.
-    const reached = collectThisCallsByPosition(body, pending[index] === 'render');
-    reached.handlerCalls.forEach(name => handlerCalls.add(name));
-    for (const callee of reached.calls) {
+  const pendingAccessors = [...keptAccessors];
+  const reach = ({ calls, reads }: { calls: string[]; reads: string[] }) => {
+    for (const callee of calls) {
       const target = byName.get(callee);
       if (target && !target.hasServerDecorator && !preserved.has(callee)) {
         preserved.add(callee);
         pending.push(callee);
       }
     }
+    for (const name of reads) {
+      if (!accessors.has(name) || keptAccessors.has(name)) continue;
+      keptAccessors.add(name);
+      pendingAccessors.push(name);
+    }
+  };
+  while (pending.length || pendingAccessors.length) {
+    const name = pending.shift();
+    if (name === undefined) {
+      // An accessor reaches the browser, but its event handlers register no RPC.
+      for (const body of accessors.get(pendingAccessors.shift()!)!) reach(collectThisCallsByPosition(body, true));
+      continue;
+    }
+    const body = bodyByName.get(name);
+    if (!body) continue;
+    // Outside render(), an `onX` property is usually a library callback that runs in the browser.
+    const reached = collectThisCallsByPosition(body, name === 'render');
+    reached.handlerCalls.forEach(call => handlerCalls.add(call));
+    reach(reached);
   }
 
   return { preserved, handlerCalls };
