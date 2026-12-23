@@ -136,7 +136,7 @@ export class ExportSheet extends Cossack {
           <select
             class="h-10 rounded-md border border-input bg-background px-3 font-normal"
             .value="${state?.format ?? 'json'}"
-            @change="${(event: InputEvent) => this.props.onFormatChange(
+            @change="${(event: Event) => this.props.onFormatChange(
               (event.target as HTMLSelectElement).value as ExportFormat,
             )}"
           >
@@ -210,7 +210,7 @@ export class BatchUpdateSheet extends Cossack {
           <select
             class="h-10 rounded-md border border-input bg-background px-3 font-normal"
             .value="${state?.column ?? ''}"
-            @change="${(event: InputEvent) => this.props.onColumnChange(
+            @change="${(event: Event) => this.props.onColumnChange(
               (event.target as HTMLSelectElement).value,
             )}"
           >
