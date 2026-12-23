@@ -1717,6 +1717,9 @@ class SpreadGroup {
           if (this.element instanceof HTMLSelectElement && (isLive || changed || selectPending)) {
             this.selectCommit.schedule(this.element, strValue);
           }
+        } else if (propName === 'checked' && this.element instanceof HTMLInputElement && !(val instanceof LiveResult) && !(val instanceof BindResult)) {
+          const previous = this.previousEntries.get(key);
+          if (!this.previousEntries.has(key) || typeof previous === 'object' || Boolean(previous) !== Boolean(val)) this.element.checked = Boolean(val);
         } else if (val instanceof LiveResult && (propName === 'value' || propName === 'checked')) {
           const el = this.element as any;
           if (propName === 'checked') {

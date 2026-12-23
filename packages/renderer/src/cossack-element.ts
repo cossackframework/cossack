@@ -55,6 +55,8 @@ const OUTPUT_STRINGS = Object.assign(['', ''], { raw: ['', ''] }) as unknown as 
 const isEmptyOutput = (value: unknown): boolean =>
   value === null || value === undefined || value === false || value === '' || value === nothing;
 
+const MAX_RERUNS = 25;
+
 export class CossackElement implements ReactiveControllerHost {
   public get hydrationMetadata(): HydrationDiagnosticMetadata | undefined { return undefined; }
   static properties: PropertyDeclarations = {};
@@ -71,6 +73,8 @@ export class CossackElement implements ReactiveControllerHost {
   /** Children keep their ids between renders, so a new child skips the ids in use. */
   public _liveChildIds: Map<string, CossackElement> = new Map();
 
+  private __committing = false;
+  private __rerun = false;
   private __providedContexts: Map<Context<unknown>, unknown> = new Map();
   private __properties: Map<string, unknown> = new Map();
   private __updatePromise: Promise<boolean> | null = null;
@@ -161,6 +165,7 @@ export class CossackElement implements ReactiveControllerHost {
              this.__changedProperties.set(name, oldValue);
         }
     }
+    if (this.__committing) this.__rerun = true;
     if (!this.__updatePromise) {
       this.__updatePromise = this.performUpdate();
     }
@@ -169,13 +174,30 @@ export class CossackElement implements ReactiveControllerHost {
 
   protected async performUpdate() {
     await Promise.resolve();
+    let rendered = false;
+    for (let reruns = 0; ; reruns++) {
+        this.__rerun = false;
+        if (this.__updateOnce()) rendered = true;
+        if (!this.__rerun) break;
+        if (reruns >= MAX_RERUNS) {
+            console.warn(`${this.constructor.name} changes a property in updated() on every render. Stopped after ${MAX_RERUNS} renders.`);
+            break;
+        }
+    }
+    this.__changedProperties = new Map();
+    this.__updatePromise = null;
+    return rendered;
+  }
+
+  private __updateOnce(): boolean {
+    const changed = this.__changedProperties;
     let shouldUpdate = false;
     try {
-        shouldUpdate = this.shouldUpdate(this.__changedProperties);
+        shouldUpdate = this.shouldUpdate(changed);
         if (shouldUpdate) {
             this.__controllers.forEach(c => c.hostUpdate && c.hostUpdate());
 
-            this.willUpdate(this.__changedProperties);
+            this.willUpdate(changed);
 
             this.resetRenderState();
             pushCurrentInstance(this);
@@ -186,7 +208,9 @@ export class CossackElement implements ReactiveControllerHost {
 
             popCurrentInstance();
 
-            this.updated(this.__changedProperties);
+            this.__changedProperties = new Map();
+            this.__committing = true;
+            this.updated(changed);
 
             this.__controllers.forEach(c => c.hostUpdated && c.hostUpdated());
         }
@@ -195,10 +219,9 @@ export class CossackElement implements ReactiveControllerHost {
         if (instanceStack[instanceStack.length - 1] === this) {
             popCurrentInstance();
         }
+    } finally {
+        this.__committing = false;
     }
-
-    this.__changedProperties = new Map();
-    this.__updatePromise = null;
     return shouldUpdate;
   }
 
