@@ -1,9 +1,9 @@
 import { In, sql } from '@cossackframework/database';
 import { ClientVisibleError } from '@cossackframework/core';
 import { uuidv7 } from '../lib/uuid';
-import { canInvite, hashPassword, sendInvitation, type PublicUser } from '../auth';
+import { canInvite, hashPassword, removeAccount, sendInvitation, type PublicUser } from '../auth';
 import { accounts, currentTenant } from '../tenants';
-import { forgetMemberships, joinCurrentTenant, leaveCurrentTenant, requireAnotherNetworkAdmin, tenantOwnAccount } from './tenants';
+import { joinCurrentTenant, leaveCurrentTenant, requireAnotherNetworkAdmin, tenantOwnAccount } from './tenants';
 import * as security from './security';
 import * as apiTokens from './api-tokens';
 import * as adminGuard from './admin-guard';
@@ -314,8 +314,7 @@ export async function deleteUser(id: string): Promise<void> {
     return leaveCurrentTenant(id);
   }
   await leaveActive(id, 'removed', network => adminGuard.deleteAccountRow(id, network));
-  await UserRole.delete({ userId: id });
-  await forgetMemberships(id);
+  await removeAccount(id);
 }
 
 export async function assignRole(userId: string, roleId: string): Promise<void> {

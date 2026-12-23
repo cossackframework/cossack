@@ -17,7 +17,7 @@ async function generatedAuth() {
   // The stub records a JSON value as the text every database receives.
   sql.json = value => JSON.stringify(value);
   const User = { findOne: vi.fn(), insert: vi.fn(), update: vi.fn() };
-  const OAuthAccount = { findOne: vi.fn(), insert: vi.fn() };
+  const OAuthAccount = { findOne: vi.fn(), insert: vi.fn(), delete: vi.fn() };
   let provider;
   const createSession = vi.fn();
   const setCookie = vi.fn();
@@ -563,6 +563,24 @@ describe('generated auth security', () => {
     expect(OAuthAccount.insert).not.toHaveBeenCalled();
     expect(createSession).not.toHaveBeenCalled();
     expect(User.insert).not.toHaveBeenCalled();
+  });
+
+  it('replaces the OAuth link of a deleted account, so the next sign-in finds the new one', async () => {
+    const { api, OAuthAccount, User } = await generatedAuth();
+    OAuthAccount.findOne.mockResolvedValue({ id: 'stale', userId: 'deleted' });
+    User.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValue({ id: 'generated-id', email: 'back@example.com', status: 'active' });
+    await api.handleOAuthUser('github', { id: 'back', email: 'back@example.com', emailVerified: true }, {}, { header: vi.fn(), redirect: vi.fn() }).catch(() => {});
+    expect(OAuthAccount.delete).toHaveBeenCalledWith({ id: 'stale' });
+    expect(OAuthAccount.insert).toHaveBeenCalledWith(expect.objectContaining({ userId: 'generated-id', provider: 'github', providerUserId: 'back' }));
+  });
+
+  it('removes an account together with its OAuth links and second factors', async () => {
+    const { api, OAuthAccount, User, security } = await generatedAuth();
+    User.delete = vi.fn();
+    await api.removeAccount('gone');
+    expect(OAuthAccount.delete).toHaveBeenCalledWith({ userId: 'gone' });
+    expect(security.reset).toHaveBeenCalledWith('gone');
+    expect(User.delete).toHaveBeenCalledWith({ id: 'gone' });
   });
 
   it('makes no account through OAuth while registration is closed', async () => {

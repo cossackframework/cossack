@@ -1,7 +1,7 @@
 // Tenants: the list, their domains and their members. Rows are in the main database; a
 // tenant's roles and member rows are in its own. See src/tenants.ts for the two scopes.
 import { ClientVisibleError, getRequestContext } from '@cossackframework/core';
-import { sql, TENANT_DATABASE } from '@cossackframework/database';
+import { In, sql, TENANT_DATABASE } from '@cossackframework/database';
 import { uuidv7 } from '../lib/uuid';
 import { accounts, asMainAccount, currentTenant, forgetTenantHosts, inTenant, mainHost, RESERVED_SLUGS, setTenantRegistrationOn, setTenantsRunning, TENANT_SLUG, tenantRegistrationOn, tenantsEnabled, tenantsRunning, withTenant, type TenantInfo } from '../tenants';
 import * as security from './security';
@@ -22,7 +22,7 @@ export interface TenantSummary extends TenantInfo {
   readonly createdAt: string;
   readonly members: number;
   readonly domains: TenantDomainSummary[];
-  /** When a deleted tenant is purged. */
+  /** When `purgeDeletedTenants` may purge a deleted tenant. */
   readonly purgedAt?: string;
 }
 
@@ -92,15 +92,16 @@ export async function listTenants(): Promise<TenantSummary[]> {
   required();
   const [rows, members, domains] = await Promise.all([
     Tenant.find({ order: { createdAt: 'desc' }, take: 500 }),
-    TenantMember.find({ take: 20_000 }),
+    sql<{ tenantId: string; total: number }>`SELECT tenant_id AS tenantId, COUNT(*) AS total FROM tenant_members GROUP BY tenant_id`,
     TenantDomain.find({ take: 5000 }),
   ]);
+  const memberCounts = new Map(members.rows.map(row => [row.tenantId, Number(row.total)]));
   const primaryOf = (id: string) => domains.find(domain => domain.tenantId === id && domain.isPrimary && domain.verifiedAt)?.host;
   return rows.map(row => ({
     ...info(row),
     ...(primaryOf(row.id) ? { primaryHost: primaryOf(row.id)! } : {}),
     createdAt: row.createdAt.toISOString(),
-    members: members.filter(member => member.tenantId === row.id).length,
+    members: memberCounts.get(row.id) ?? 0,
     domains: domains.filter(domain => domain.tenantId === row.id).map(domain => ({ host: domain.host, primary: domain.isPrimary, verified: domain.verifiedAt !== null }))
       .sort((a, b) => a.host < b.host ? -1 : 1),
     ...(row.status === 'deleted' && row.deletedAt ? { purgedAt: new Date(row.deletedAt.getTime() + TENANT_PURGE_MS).toISOString() } : {}),
@@ -339,8 +340,13 @@ export async function listTenantMembers(id: string): Promise<TenantMemberSummary
   return withTenant(info(row), async () => {
     const [users, assignments, roles] = await Promise.all([User.find({ order: { email: 'asc' }, take: 1000 }), UserRole.find({ take: 20_000 }), Role.find({ take: 500 })]);
     const names = new Map(roles.map(role => [role.id, role.name]));
+    const rolesOf = new Map<string, string[]>();
+    for (const { userId, roleId } of assignments) {
+      const name = names.get(roleId);
+      if (name) rolesOf.set(userId, [...(rolesOf.get(userId) ?? []), name]);
+    }
     return users.map(user => ({ id: user.id, email: user.email, name: user.name ?? '',
-      roles: assignments.filter(assignment => assignment.userId === user.id).map(assignment => names.get(assignment.roleId) ?? '').filter(Boolean).sort() }));
+      roles: (rolesOf.get(user.id) ?? []).sort() }));
   });
 }
 
@@ -381,19 +387,17 @@ export async function leaveCurrentTenant(userId: string): Promise<void> {
   await asMainAccount(() => accounts(() => TenantMember.delete({ tenantId: tenant.id, userId })));
 }
 
-/** In the main database: forget an account's memberships, when the account is deleted. */
-export async function forgetMemberships(userId: string): Promise<void> {
-  await TenantMember.delete({ userId });
-}
-
 /** The tenants an account is a member of, for a switcher. */
 export async function tenantsOf(userId: string): Promise<TenantInfo[]> {
   if (!tenantsEnabled) return [];
   return accounts(async () => {
     const memberships = await TenantMember.find({ where: { userId }, take: 500 });
     if (!memberships.length) return [];
-    const ids = new Set(memberships.map(membership => membership.tenantId));
-    return (await Tenant.find({ take: 500 })).filter(row => ids.has(row.id) && row.status === 'active').map(info);
+    const ids = memberships.map(membership => membership.tenantId);
+    const rows: Tenant[] = [];
+    // D1 binds at most 100 values to a statement.
+    for (let at = 0; at < ids.length; at += 90) rows.push(...await Tenant.find({ where: { id: In(ids.slice(at, at + 90)) }, take: 90 }));
+    return rows.filter(row => row.status === 'active').map(info);
   });
 }
 

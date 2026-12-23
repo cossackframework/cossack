@@ -657,13 +657,17 @@ export async function registerUser(email: string, password: string, name?: strin
   }));
 }
 
-/** Remove an account with what belongs to it: sessions and links, roles, second factors. */
-async function removeAccount(userId: string): Promise<void> {
+/**
+ * Remove an account with what belongs to it: sessions and links, OAuth links, roles, second factors.
+ * Every way to delete a main account ends here. Called in the main database's scope.
+ */
+export async function removeAccount(userId: string): Promise<void> {
   await endSessionsEverywhere(userId);
   await Session.delete({ userId });
   await apiTokens.revokeAll(userId);
   await sql`DELETE FROM user_roles WHERE user_id = ${userId}`;
   await security.reset(userId);
+  await OAuthAccount.delete({ userId });
   await TenantMember.delete({ userId });
   await User.delete({ id: userId });
 }
@@ -1520,12 +1524,17 @@ export async function handleOAuthUser(
 ) {
   return accounts(async () => {
   const refused = (reason: 'closed' | 'pending' | 'inactive' | 'passkey') => c.redirect(`/auth/login?oauth=${reason}`);
-  const account = await OAuthAccount.findOne({
+  let account = await OAuthAccount.findOne({
     where: { provider, providerUserId: oauthUser.id },
   });
   let user = account
     ? await User.findOne({ where: { id: account.userId } })
     : null;
+  // The link of a deleted account: this sign-in starts over, and links the account it makes.
+  if (account && !user) {
+    await OAuthAccount.delete({ id: account.id });
+    account = null;
+  }
   // Only an address the provider verified may identify or claim an account.
   const verifiedEmail = oauthUser.emailVerified === true ? oauthUser.email : null;
   if (!user && verifiedEmail) {

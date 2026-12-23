@@ -37,7 +37,8 @@ describe('@cossackframework/dashboard', () => {
     });
 
     it('ships every served file, and no project file of its development application', () => {
-        const packed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: root, encoding: 'utf8' }))[0].files.map((file: { path: string }) => file.path);
+        // npm 12 answers with an object by package name, earlier versions with an array.
+        const packed = (Object.values(JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: root, encoding: 'utf8' })))[0] as { files: { path: string }[] }).files.map(file => file.path);
         for (const rel of served) expect(packed, rel).toContain(`app/${rel}`);
         for (const rel of ['app/src/models/User.ts', 'app/src/migrations/0001_create_users.ts', 'app/src/dashboard.config.ts', 'app/src/index.ts', 'app/package.json', 'app/.env', 'app/src/App.ts'])
             expect(packed, rel).not.toContain(rel);

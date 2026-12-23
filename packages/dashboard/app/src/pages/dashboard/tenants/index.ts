@@ -188,7 +188,7 @@ export default class TenantsPage extends Cossack {
                         ${tenant.address ? html`<a class="ml-2 text-muted-foreground underline" href=${tenant.address}>${tenant.address.replace(/^https?:\/\//, '')}</a>` : html`<span class="ml-2 text-muted-foreground">${tenant.slug}</span>`}
                         <span class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">${tenant.members} ${__('members')}
                             ${tenant.status === 'active' ? null : component(Badge, { variant: 'outline' }, tenant.status === 'archived' ? __('Archived') : tenant.status === 'deleted' ? __('Deleted') : __('Not ready'))}
-                            ${tenant.purgedAt ? html`<span>${__('Purged on')} ${tenant.purgedAt.slice(0, 10)}</span>` : null}</span></span>
+                            ${tenant.purgedAt ? html`<span>${__('Can be restored until')} ${tenant.purgedAt.slice(0, 10)}</span>` : null}</span></span>
                     <span class="flex gap-2">
                         ${component(Button, { size: 'sm', variant: 'outline', '@click': () => this.open(tenant.id) }, this.selected === tenant.id ? __('Close') : __('Manage'))}
                         ${tenant.status === 'creating' || tenant.status === 'deleted' ? null : component(Button, { size: 'sm', variant: 'outline', '@click': () => this.archive(tenant.id, tenant.status === 'active') }, tenant.status === 'active' ? __('Archive') : __('Restore'))}
