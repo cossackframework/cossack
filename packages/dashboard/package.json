@@ -1,6 +1,6 @@
 {
   "name": "@cossackframework/dashboard",
-  "version": "0.9.10",
+  "version": "0.9.11",
   "type": "module",
   "description": "Cossack sign-in pages and dashboard on the database ORM, served from the package",
   "license": "MIT",
