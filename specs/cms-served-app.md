@@ -13,6 +13,7 @@ A CMS project holds no CMS files. `@cossackframework/cms` mounts them as describ
 - `src/cms.config.ts` names the storage (`cloudflareStorage` or `nodeStorage` from `@cossackframework/cms/storage/*`), the resources and modules, and options such as `reservedPaths`, `blocks`, `settings` and providers. `cms/index.ts` merges them over its defaults.
 - `cms/middlewares.ts` exports `cmsMiddlewares` in the order they must run: host, session, principal, sign-in guard. The project lists them and adds its own after.
 - `cms/entry.ts` exports `cmsAppOptions`, `cmsScheduled` and `startCmsMaintenance` for the entry files. `cms/worker.ts` exports the Durable Object and Worker classes.
+- Maintenance has no request. `cms/maintenance.ts` opens the main ORM from `orm/factory.ts` (`getORM` on Node, `createRequestORM` on Workers) and runs each site's steps in that site's scope.
 - `vite.config.ts` is `cossackApp()`. The CMS's part (RomeDB in development, icon sprites, plugin policy and isolation) is `packages/cms/src/vite.js`.
 - `cossack typecheck` writes the generated types before it runs `tsc`, because served config is typed by `.cossack/config.d.ts`.
 

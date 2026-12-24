@@ -41,6 +41,7 @@ interface TenantScope {
   readonly tenant: TenantInfo | null;
   readonly main: ORM | undefined;
   readonly orm: ORM;
+  readonly env: unknown;
   readonly home: 'tenant' | 'main' | undefined;
 }
 const tenantScope = new AsyncLocalStorage<TenantScope>();
@@ -99,14 +100,21 @@ export function inTenant<T>(work: () => Promise<T>): Promise<T> {
   return orm ? orm.run(work) : work();
 }
 
+/** For work without a request, such as a schedule. `env` opens the tenants' databases. */
+export function withMainORM<T>(orm: ORM, env: unknown, work: () => Promise<T>): Promise<T> {
+  return tenantScope.run({ main: orm, orm, env, tenant: null, home: undefined }, () => orm.run(work));
+}
+
 export async function withTenant<T>(tenant: Pick<TenantInfo, 'database' | 'slug'> & Partial<TenantInfo>, work: () => Promise<T>): Promise<T> {
   const c = getRequestContext();
-  const opened = await tenantORM(c?.env, tenant);
+  const env = c?.env ?? tenantScope.getStore()?.env;
+  const opened = await tenantORM(env, tenant);
   const outer = marks();
   try {
     return await tenantScope.run({
       main: outer.main ?? (c?.get('orm' as never) as ORM | undefined),
       orm: opened.orm,
+      env,
       tenant: tenant.id ? tenant as TenantInfo : currentTenant(),
       home: tenant.id ? undefined : outer.home,
     }, () => opened.orm.run(work));
