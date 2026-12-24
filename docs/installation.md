@@ -18,8 +18,11 @@ The command asks where the app will run and what it should include, such as a da
 ```sh
 cd my-app
 pnpm install
+pnpm migrate   # only with a database
 pnpm dev
 ```
+
+The docs use pnpm. With npm, write `npm run migrate` and `npx cossack`. The [Tutorial](./tutorial.md) builds a first app step by step.
 
 To use the command everywhere without `npx`, install it with `npm install -g cossack`. Then run `cossack create my-app`.
 

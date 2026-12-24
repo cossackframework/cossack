@@ -12,6 +12,7 @@ description: 'Documentation for getting started with Cossack and learning its fe
 ## Getting Started
 
 - [Installation](/docs/installation.md)
+- [Tutorial](/docs/tutorial.md)
 - [Cossack CLI](/docs/cossack-cli.md)
 - [Project Structure](/docs/project-structure.md)
 - [Routing](/docs/routing.md)
