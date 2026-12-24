@@ -51,7 +51,7 @@ describe('cms recipe', () => {
     const own = rel => !/^src\/(?:models|migrations|seeders)\//.test(rel) && rel !== 'src/orm/factory.ts' && rel !== 'src/middlewares/orm.ts';
     expect([...files.keys()].filter(rel => rel.startsWith('src/') && own(rel)).sort()).toEqual([
       'src/App.ts', 'src/bootstrap/middlewares.ts', 'src/client/entry-client.ts', 'src/cms.config.ts', 'src/components/ui/index.ts', 'src/config/app.ts', 'src/config/cache.ts', 'src/config/cors.ts',
-      'src/index.ts', 'src/root.ts', 'src/stores.client.ts', 'src/style.css', 'src/vite-env.d.ts',
+      'src/index.ts', 'src/root.ts', 'src/stores.client.ts', 'src/style.css', 'src/tests/config.test.ts', 'src/vite-env.d.ts',
     ]);
     expect([...files.keys()].filter(rel => rel.startsWith('src/models/')).sort()).toEqual(['ApiToken', 'AuthAttempt', 'AuthChallenge', 'CacheItem', 'OAuthAccount', 'Passkey', 'Role', 'Session', 'Tenant', 'TenantDomain',
       'TenantHandoff', 'TenantMember', 'TenantNetwork', 'TenantSession', 'User', 'UserRole', 'UserSecurity', 'index'].map(name => `src/models/${name}.ts`));

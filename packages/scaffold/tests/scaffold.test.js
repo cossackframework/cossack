@@ -459,10 +459,8 @@ describe('composition', () => {
     await expect(fs.access(path.join(project.projectDir, '.cossack'))).rejects.toThrow();
   });
 
-  it('uses one Node Vite development lifecycle while preserving the local overlay', async () => {
+  it('uses one Node Vite development lifecycle', async () => {
     const rawDevEntry = await fs.readFile(new URL('../template/scripts/dev.js', import.meta.url), 'utf8');
-    expect(rawDevEntry).toContain('mergeConfig(overlay');
-    expect(rawDevEntry).toContain('COSSACK_LOCAL');
     expect(rawDevEntry).toContain('server.close()');
     expect(rawDevEntry).not.toContain('ssrLoadModule');
     expect(rawDevEntry).not.toContain('createNodeEmailSender');
@@ -551,6 +549,12 @@ describe('composition', () => {
     expect(cms).not.toContain('D1');
     const node = (await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'minimal', features: [] }))).get('README.md').content.toString();
     expect(node).not.toMatch(/Cloudflare|D1|CMS/);
+    expect(node).not.toMatch(/migrate|sign-in|deploy to/i);
+    expect(node).toContain('| `test` |');
+    const sqlite = (await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'minimal', features: ['database'] }), { projectName: 'shop' })).get('README.md').content.toString();
+    expect(sqlite).toMatch(/^# shop\n/);
+    expect(sqlite).toContain('pnpm install\npnpm migrate\npnpm dev');
+    expect(readme).toContain('pnpm install\npnpm dev');
 
   });
 
@@ -602,7 +606,7 @@ describe('composition', () => {
     });
 
     await expect(fs.readFile(path.join(project.projectDir, 'README.md'), 'utf8'))
-      .resolves.toContain('# Cossack Framework');
+      .resolves.toContain('# app');
     await expect(fs.readFile(path.join(project.projectDir, 'AGENTS.md'), 'utf8'))
       .resolves.toContain('Cossack Framework');
     await expect(fs.readFile(path.join(project.projectDir, 'AGENTS.md'), 'utf8'))

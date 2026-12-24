@@ -1,7 +1,7 @@
 import { showCommandHelp, validateCommand } from '../command-spec.js';
 import { commandSpecs } from '../command-specs.js';
 import path from 'node:path';
-import { createApp } from '@cossackframework/scaffold';
+import { createApp, needsMigrateStep } from '@cossackframework/scaffold';
 import { projectNameProblem } from '@cossackframework/scaffold/registry';
 import { renderBanner } from '../banner.js';
 import { flagString } from '../flags.js';
@@ -51,7 +51,7 @@ export async function createCommand(args, ctx) {
     });
     if (json) {
       writeResult('create', { data: { ...result,
-        nextActions: result.status === 'created' ? [commands.install, commands.dev] : [],
+        nextActions: result.status === 'created' ? [commands.install, ...(needsMigrateStep(result.recipe) ? [commands.migrate] : []), commands.dev] : [],
         nextActionCwd: result.projectDir,
       } });
       return 0;
@@ -72,6 +72,10 @@ export async function createCommand(args, ctx) {
     console.log('Next steps:');
     console.log(`  cd ${dirName}`);
     console.log(`  ${commands.install}`);
+    if (needsMigrateStep(recipe)) {
+      const server = !['sqlite', 'd1'].includes(recipe.config.database);
+      console.log(`  ${commands.migrate}${server ? '   (first set the database connection, see README.md)' : ''}`);
+    }
     console.log(`  ${commands.dev}`);
     const latestVersion = await update;
     if (latestVersion) {

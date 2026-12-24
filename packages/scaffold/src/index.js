@@ -68,7 +68,12 @@ const scaffoldPackage = JSON.parse(
 );
 const templateVersion = scaffoldPackage.version;
 const dependencyVersions = scaffoldPackage.scaffold?.dependencyVersions ?? {};
-export function readmeFor(template, recipe) {
+/** `vite dev` with D1 and the server with RomeDB apply the migrations themselves. */
+export function needsMigrateStep(recipe) {
+  return recipe.resolvedFeatures.includes('database') && !(recipe.adapter === 'cloudflare' && recipe.config.database === 'd1') && !ormOnRomeDB(recipe);
+}
+
+export function readmeFor(template, recipe, projectName = 'my-cossack-app') {
   const database = recipe.resolvedFeatures.includes('database') && recipe.adapter === 'cloudflare' ? recipe.config.database : '';
   const kept = {
     cloudflare: recipe.adapter === 'cloudflare',
@@ -78,7 +83,8 @@ export function readmeFor(template, recipe) {
     hyperdrive: database.startsWith('hyperdrive-'),
     'cloudflare-database': database === 'd1' || database.startsWith('hyperdrive-'),
   };
-  let result = template;
+  Object.assign(kept, { database: recipe.resolvedFeatures.includes('database'), migrate: needsMigrateStep(recipe), auth: recipe.resolvedFeatures.includes('auth') });
+  let result = template.replaceAll('{{ projectName }}', projectName);
   for (let pass = 0; pass < 3; pass++) {
     result = result.replace(/<!-- @cossack:([a-z0-9-]+) -->\n((?:(?!<!-- @cossack:)[\s\S])*?)<!-- \/@cossack:\1 -->\n/g, (_, name, body) => kept[name] ? body : '');
   }
@@ -253,7 +259,7 @@ const BASE_PATHS = new Set([
   'src/index.ts',
   'src/root.ts',
   'src/vite-env.d.ts',
-  'vite.config.dev.ts',
+  'src/tests/config.test.ts',
   'vite.config.ts',
   'vitest.config.ts',
 ]);
@@ -644,6 +650,7 @@ function packageJson(recipe, projectName) {
         'cf-typegen': 'wrangler types --env-interface CloudflareBindings',
         deploy: 'cossack deploy',
       };
+  scripts.test = 'vitest run';
   scripts.typecheck = 'cossack typecheck';
   scripts['check:templates'] = 'cossack check templates';
   scripts.format = 'prettier --write "src/**/*.ts"';
@@ -660,7 +667,6 @@ function packageJson(recipe, projectName) {
     name: projectName,
     version: '0.1.0',
     type: 'module',
-    description: 'The Borderless TypeScript Framework',
     cossack: { runtime: recipe.adapter, ...(recipe.resolvedFeatures.includes('cms') ? { packages: [CMS_PACKAGE] } : mountsDashboard(recipe) ? { packages: [DASHBOARD_PACKAGE] } : {}), ...recipeRecord(recipe) },
     scripts,
     dependencies,
@@ -1673,7 +1679,7 @@ export { RomeDBPendingWrites } from '@cossackframework/romedb/cloudflare';`)) })
     if (options.servedFiles !== true) for (const rel of [...files.keys()]) if (isServedDashboardPath(rel)) files.delete(rel);
   }
   const readme = files.get('README.md');
-  if (readme) files.set('README.md', { ...readme, content: text(readmeFor(readme.content.toString('utf8'), recipe)) });
+  if (readme) files.set('README.md', { ...readme, content: text(readmeFor(readme.content.toString('utf8'), recipe, options.projectName)) });
   return files;
 }
 

@@ -47,6 +47,10 @@ Posts, media, and settings are in the database and the media storage, not in the
 - The page state is now in `<script type="application/json" id="cossack-state">`. Code that read `window.__INITIAL_STATE__ = ` from the HTML must read this element. In the browser, `window.__INITIAL_STATE__` exists after the client starts.
 - A method with `@Server()` never reaches the browser, also if it is named `render` or `head`, or has a client decorator. If it must run in the browser, remove `@Server()`.
 - The build now fails, instead of sending server code to the browser, for `export *` in `src/auth.ts`, for mixins with undecorated methods, and for undecorated components that extend a class of another Cossack package. See [Build failures](./client-bundle.md#build-failures-and-class-discovery).
+- In development, a failed page shows the error and its line instead of your `error` page. To see your own page, add `?cossack-error-page` to the address. See [Errors in development](./errors-handling.md#errors-in-development).
+- `cossack generate model` also adds the model to `src/models/index.ts`.
+- Optional: add `"test": "vitest run"` to the scripts in `package.json`. New projects have it, with an example in `src/tests`.
+- Optional: delete `vite.config.dev.ts`. It was only for work on the framework itself. In `scripts/dev.js`, then also remove the lines that use `COSSACK_LOCAL`.
 - Optional: add `nonce="{{ cossackNonce }}"` to your own inline scripts in `src/root.ts`. See [Content Security Policy](./content-security-policy.md).
 - These entry points had no use and are removed: `@cossackframework/framework/client`, `/runtime-adapter`, `/config-requirements`, `/markdown-frontmatter`, and `cossack/plugin-policy`. See [Versions and Public API](./versioning.md).
 
