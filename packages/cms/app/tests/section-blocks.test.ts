@@ -123,6 +123,9 @@ describe('section blocks', () => {
 
     it('renders a button as a box, a light box or a text link, with an icon after its label', async () => {
         expect(await render(block('core/button', { label: 'Go', url: '/go' }))).toBe('<div class="cms-button my-6" data-style="primary" data-size="medium"><a href="/go" class="inline-flex items-center rounded-md font-medium no-underline px-5 py-2.5 text-sm bg-primary text-primary-foreground hover:opacity-90">Go</a></div>');
+        const outline = await render(block('core/button', { label: 'More', url: '/more', style: 'outline' }));
+        expect(outline).toContain('border border-current/25 text-current hover:bg-current/10');
+        expect(outline).not.toMatch(/text-foreground|bg-muted/);
         const call = await render(block('core/button', { label: 'Call us', url: 'tel:+84963210594', style: 'light', size: 'large' }));
         expect(call).toContain('<a href="tel:+84963210594" class="inline-flex items-center rounded-md font-medium no-underline px-7 py-3.5 text-base bg-white text-neutral-900 hover:bg-neutral-100">Call us</a>');
         const link = await render(block('core/button', { label: 'More', url: '#photo-editing', style: 'link', icon: 'arrow-right' }));
