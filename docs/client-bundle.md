@@ -25,6 +25,8 @@ export default class Todos extends Cossack {
 
 Constructors, field initializers, accessors and kept methods do reach the browser. Never put secrets in them.
 
+Statements at the top level of a page file reach the browser too, and so does everything that the file exports. If only server methods use a helper, do not export it, or move it to `src/server/`. The build warns about such an export.
+
 ## The Rule
 
 A method is kept in the browser if one of these is true:
@@ -33,7 +35,7 @@ A method is kept in the browser if one of these is true:
 - It has a client decorator: `@Client()`, `@Optimistic()`, `@Computed()`, `@Shared()`, `@On()`, `@OnDocument()`, `@OnWindow()`, `@OnEvent()`, `@Task()`, `@ClientTask()`, `@VisibleTask()`, `@PreventNavigation()` or `@Validate()`.
 - A kept method of the same class calls it with `this.method()`. An accessor counts as kept if it has `@Computed()` or a kept method reads it.
 
-`init()` and `get()` are always removed, because they load data on the server.
+`init()` and `get()` are always removed, because they load data on the server. A method with `@Server()` is always removed too, also if it has a built-in name or a client decorator.
 
 ### Transitive preservation (helpers called from client-safe methods)
 
@@ -62,6 +64,8 @@ render() {
 }
 ```
 
+The same applies to a function field, such as `remove = async () => {}`.
+
 To run the handler in the browser, mark the method with `@Client()`.
 
 `vite dev` lists the methods that became callable this way. To turn the list off, set `cossackApp({ security: { logRpcEndpoints: false } })` in `vite.config.ts`.
@@ -74,7 +78,7 @@ A call to a `@Server` method goes to the server. A call to another removed metho
 
 The browser build replaces these modules with stubs:
 
-- `src/server/**`, and `*.server.ts` or `*.server.mts` files in `src/`
+- `src/server/**`, and `*.server.ts` or `*.server.js` files in `src/`
 - `src/jobs/**`, `src/schedules/**` and `src/notifications/**`
 - Modules that import a server package, such as `@cossackframework/database`, `@cossackframework/auth` or `node:*`
 
@@ -111,6 +115,10 @@ The build fails, instead of sending server code to the browser, in these cases:
 | The build cannot find out what a class extends, such as `extends makeBase()` or a TypeScript `paths` alias that Vite does not know | Add `@Page()` or `@Component()`. If the class is not a component, mark its browser methods with `@Client()`. |
 | A component class is inside a method of another class | Move it to the top level of the module. |
 | `@Server` is on an accessor or a computed name | Use a method with a fixed name. |
+| A component extends a class of an installed package that uses Cossack, and has no decorator | Add `@Page()` or `@Component()`. |
+| A mixin returns a class with methods that have no decorator | Mark them with `@Server()` or `@Client()`. |
+| Browser code imports a file from `src/server/` that is not a script, such as JSON | Import it only in server code. |
+| `src/auth.ts` has `export *` | Name the exports. |
 | A component is in a `.js` file | Rename it to `.ts`. |
 
 ## Development

@@ -827,7 +827,7 @@ export class TestPage extends Cossack {
       expect(result).toContain("this.value = 'init'");
     });
 
-    it('should handle multiple decorators on same method', () => {
+    it('removes a @Server body with a client decorator', () => {
       const code = `
 @Page()
 export class TestPage extends Cossack {
@@ -840,7 +840,7 @@ export class TestPage extends Cossack {
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
       expect(result).toContain('conflictingMethod() {');
-      expect(result).toContain("return 'conflict'");
+      expect(result).not.toContain("return 'conflict'");
     });
 
     it('should handle methods with complex signatures', () => {
@@ -854,7 +854,7 @@ export class TestPage extends Cossack {
 }`;
 
       const result = transformCossackClass(code, 'test.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-      expect(result).toContain('complexMethod<T extends Record<string, any>>(obj: T, key: keyof T)');
+      expect(result).toContain('complexMethod<T extends Record<string, any>>(_?: any)');
       expect(result).toContain("__cossack_proxies?.get('complexMethod')");
     });
 
