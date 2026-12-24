@@ -47,9 +47,10 @@ export function createAssetsMiddleware(ctx: RouterContext): MiddlewareHandler {
     }
 
     const alias = canonical !== pathname && exactMatch[0].length > 0;
-    const fetched = alias ? undefined : await assets.fetch(new Request(c.req.raw));
+    const fetched = alias ? undefined : await assets.fetch(c.req.raw);
     if (fetched?.status === 404) {
-      await fetched.body?.cancel();
+      // On Node, reading `body` turns the light response into a slow one.
+      if (fetched.headers.get('Content-Length') !== '0') await fetched.body?.cancel();
       return next();
     }
     // Fetch responses can have immutable headers.
