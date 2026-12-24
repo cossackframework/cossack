@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL, fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseDocument } from 'yaml';
 
@@ -32,7 +32,7 @@ try {
     const before = new Set(readdirSync(tarballs));
     run(`pnpm --config.ignore-scripts=true pack --pack-destination "${tarballs}"`, packageRoot);
     const file = readdirSync(tarballs).find(entry => !before.has(entry));
-    overrides[manifest.name] = pathToFileURL(join(tarballs, file)).href.replace(/^file:\/\/(\/(?=[A-Za-z]:))?/, 'file:');
+    overrides[manifest.name] = `file:${join(tarballs, file).replaceAll('\\', '/')}`;
   }
 
   run(`node "${join(root, 'packages/cossack/bin/cossack.js')}" create app --adapter=node --preset=minimal --yes`, temporary);
