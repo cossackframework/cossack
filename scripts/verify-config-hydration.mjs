@@ -129,7 +129,7 @@ export default class ConfigHydrationAcceptance extends Cossack {
       throw new Error('Configuration SSR failed before successful hydration: ' + sanitized);
     }
     privateAbsent(html, 'SSR HTML');
-    const match = html.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s);
+    const match = html.match(/<script\b[^>]*\bid="cossack-state"[^>]*>(.*?)<\/script>/s);
     assert.ok(match, 'SSR must emit actual hydration state');
     const initialState = JSON.parse(match[1]);
     privateAbsent(JSON.stringify(initialState), 'SSR initial state');

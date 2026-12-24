@@ -14,7 +14,7 @@ try {
  const out=path.join(root,'dist/client');
  const html=await fs.readFile(path.join(out,'release-ssg/index.html'),'utf8');
  assert.ok(html.includes('Installed SSG release acceptance'));
- assert.ok(html.includes('window.__INITIAL_STATE__'));
+ assert.ok(html.includes('id="cossack-state"'));
  const scripts=[...html.matchAll(/src=["']([^"']+\.js)["']/g)].map(match=>match[1]);
  assert.ok(scripts.length>0,'Static page must reference real client assets.');
  for(const asset of scripts)await fs.access(path.join(out,asset));
