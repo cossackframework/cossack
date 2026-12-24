@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite';
+import { lineSourceMap } from './server-source-map.js';
 import { parseSync, transformWithOxc } from 'vite';
 import { readFileSync, statSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
@@ -235,14 +236,16 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
       let module = new ParsedModule(code, loaded?.source === code ? loaded.program : undefined)
         .discover(discoveryOptions(id));
 
+      const resources: ResourceSource[] = [];
       if (code.includes('server$')) {
-        module = module.with(expandServerResources(module.code, module.program, id, undefined, projectRoot, module.imported, moduleKey(id)));
+        module = module.with(expandServerResources(module.code, module.program, id, resources, projectRoot, module.imported, moduleKey(id)));
       }
 
       if (!isClientEnvironment) {
         const injected = injectServerMethodMetadata(module, isClientSafeMethod, BUILTIN_METHODS);
         reportEndpoints(id, injected.endpoints);
-        return { code: injected.code, map: null };
+        if (injected.code === original) return { code: original, map: null };
+        return { code: injected.code, map: lineSourceMap(id, original, injected.code, resources) };
       }
 
       // A page is loaded with import(), so the bundler keeps all its exports.
@@ -388,6 +391,8 @@ interface ResourceSource {
   method: string;
   resource: string;
   offset: number;
+  end: number;
+  marker: string;
 }
 
 function resourceModuleKey(id: string, root?: string): string {
@@ -453,8 +458,10 @@ function expandServerResources(
       const body = loader.body.type === 'BlockStatement'
         ? sourceSlice(code, loader.body)
         : `{ return ${sourceSlice(code, loader.body)}; }`;
-      generated.push(`\n    @__CossackServerResource({ serverResource: true })\n    async ${method}(${args}) { return this.__serverResourceResult(${JSON.stringify(name)}, await (async () => ${body})()); }\n`);
-      sources?.push({ className, method, resource: name, offset: loader.body.start });
+      const head = `async ${method}(${args}) { return this.__serverResourceResult(${JSON.stringify(name)}, await (async () => `;
+      generated.push(`\n    @__CossackServerResource({ serverResource: true })\n    ${head}${body})()); }\n`);
+      sources?.push({ className, method, resource: name, offset: loader.body.start, end: loader.body.end,
+        marker: loader.body.type === 'BlockStatement' ? head : `${head}{ return ` });
       hasGeneratedResources = true;
       return `this.__serverResource(${JSON.stringify(name)}, this.${method}.bind(this), ${options})`;
     };

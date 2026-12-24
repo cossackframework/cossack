@@ -1,6 +1,7 @@
 export { cossackWorkflows } from './vite-workflows.js';
 export { cossackSchedules } from './vite-schedules.js';
 export { cossackBuildBudgets } from './vite-build-budgets.js';
+export { cossackDevelopmentErrors } from './vite-development-errors.js';
 import { checkConfigBuildRequirements } from './config-preflight.js';
 import type { ConfigRuntime } from './config-requirements.js';
 import { generateConfigTypes, discoverConfigSources } from './config-codegen.js';
@@ -615,7 +616,8 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
               const beforeClass = code.slice(0, classStart);
               const sourceInfo = JSON.stringify({ file: relative(projectRoot, id).replaceAll('\\', '/'),
                 line: beforeClass.split('\n').length, column: beforeClass.length - beforeClass.lastIndexOf('\n') });
-              edits.push({ offset, text: `\n  static __source = ${sourceInfo};\n` });
+              // On the same line, so the line numbers in stack traces stay correct.
+              edits.push({ offset, text: ` static __source = ${sourceInfo};` });
             }
             for (const [key, value] of Object.entries(node)) {
               if (key === 'parent') continue;

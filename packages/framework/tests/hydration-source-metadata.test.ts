@@ -10,6 +10,7 @@ it('injects relative component source positions only for development transforms'
     const dev = await transform.call({ environment: { mode: 'dev' } }, code, file);
     expect(dev.code).toContain('static __source = {"file":"src/pages/diagnostic.ts","line":2,"column":16}');
     expect(dev.code).not.toContain(process.cwd());
+    expect(dev.code.split('\n')).toHaveLength(code.split('\n').length);
     const prod = await transform.call({ environment: { mode: 'build' } }, code, file);
     expect(prod.code).toBe(code);
 });

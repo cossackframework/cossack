@@ -25,7 +25,7 @@ async function project(options, mounted = []) {
     'package.json': { name: '@cossackframework/framework', type: 'module', exports: {
       './vite-plugin': { types: './types.d.ts', import: './plugin.js' }, './vite-security-plugin': { import: './security.js' },
       './vite-ssg-plugin': { import: './ssg.js' }, './package-mounts': { import: './mounts.js' }, './markdown-processor': { import: './markdown.js' } } },
-    'plugin.js': ['cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackBuildBudgets', 'cossackWorkflows', 'cossackSchedules']
+    'plugin.js': ['cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackDevelopmentErrors', 'cossackBuildBudgets', 'cossackWorkflows', 'cossackSchedules']
       .map(name => `export const ${name} = ${recorded(name)};`).join('\n'),
     'security.js': `export const cossackSecurityPlugin = ${recorded('cossackSecurityPlugin')};`,
     'ssg.js': `export const cossackSsg = ${recorded('cossackSsg')};`,
@@ -52,7 +52,7 @@ describe('cossack/vite preset', () => {
   it('composes the Cloudflare runtime, and sends one Wrangler configuration path to every plugin that reads it', async () => {
     const root = await project({ adapter: 'cloudflare' });
     const config = await configOf(root, { configPath: 'deployment/worker.jsonc', cloudflare: { auxiliaryWorkers: [] } });
-    expect(names(config)).toEqual(['tailwind', 'cloudflare', 'cossackBuildBudgets', 'cossackSecurityPlugin', 'cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackSsg']);
+    expect(names(config)).toEqual(['tailwind', 'cloudflare', 'cossackBuildBudgets', 'cossackSecurityPlugin', 'cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackDevelopmentErrors', 'cossackSsg']);
     expect(plugin(config, 'cloudflare').options).toEqual({ viteEnvironment: { name: 'ssr' }, configPath: 'deployment/worker.jsonc', auxiliaryWorkers: [] });
     for (const name of ['cossackBuildBudgets', 'cossackConfig', 'cossackPages']) expect(plugin(config, name).options.configPath).toBe('deployment/worker.jsonc');
     expect(plugin(config, 'cossackPages').options.capabilities).toEqual({ runtime: 'cloudflare', requirements: [] });

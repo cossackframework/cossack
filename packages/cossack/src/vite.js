@@ -179,7 +179,7 @@ export function cossackApp(options = {}) {
       ...options.pages,
       ...(capabilities ? { capabilities } : {}),
     }));
-    plugins.push(framework.cossackLang(), framework.cossackMiddlewares(), framework.cossackConfig({ ...wrangler }));
+    plugins.push(framework.cossackLang(), framework.cossackMiddlewares(), framework.cossackConfig({ ...wrangler }), framework.cossackDevelopmentErrors());
     if (features.has('workflows')) plugins.push(framework.cossackWorkflows());
     if (features.has('schedules')) plugins.push(framework.cossackSchedules());
     if (parts.some(part => part.pluginPolicy)) {

@@ -30,7 +30,7 @@ export async function verifyNodeDevelopmentApplication(root, mode = 'vite') {
     process.once('SIGTERM', async () => { await server.close(); process.exit(0); });
   `];
   const child = spawn(process.execPath, args, {
-    cwd: root, env: { ...process.env, PORT: '0', VITEST: '', COSSACK_LOCAL: '', APP_URL: '', NODE_DEV_OVERRIDE: 'process-value' }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32',
+    cwd: root, env: { ...process.env, PORT: '0', VITEST: '', APP_URL: '', NODE_DEV_OVERRIDE: 'process-value' }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32',
   });
   const killGroup = ownProcessGroup(child);
   let output = '';
@@ -82,6 +82,22 @@ export async function verifyNodeDevelopmentApplication(root, mode = 'vite') {
     }, { timeout: 15000 }).toBe(11);
     expect(hmr.readyState).toBe(WebSocket.OPEN);
     expect((await fetch(origin + '/')).status).toBe(200);
+    const htmlOf = async () => {
+      const response = await fetch(origin + '/live', { headers: { accept: 'text/html' } });
+      return { status: response.status, html: await response.text() };
+    };
+    const lines = source(11).split('\n');
+    const failing = lines.length + 1;
+    await fs.writeFile(page, source(11) + '\nthrow new Error("broken <page>");\n');
+    await expect.poll(async () => (await htmlOf()).html, { timeout: 15000 }).toContain('broken &lt;page&gt;');
+    const failure = await htmlOf();
+    expect(failure.status).toBe(500);
+    expect(failure.html).toContain(path.relative(root, page).replaceAll('\\', '/') + ':' + failing);
+    expect(failure.html).toContain('__cossack/error.js');
+    await fs.writeFile(page, source(11) + '\nconst = ;\n');
+    await expect.poll(async () => (await htmlOf()).html, { timeout: 15000 }).toContain('Transform failed');
+    await fs.writeFile(page, source(11));
+    await expect.poll(async () => (await htmlOf()).status, { timeout: 15000 }).toBe(200);
   } finally {
     for (const socket of sockets) socket.terminate();
     child.kill('SIGTERM');
