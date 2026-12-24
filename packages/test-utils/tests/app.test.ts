@@ -37,7 +37,7 @@ describe('production fetch contract helpers', () => {
         expect(readHydrationState(html)).toEqual({ public: { name: '</script>' } });
         expect(readHydrationState('<script>throw new Error("do not execute")</script>')).toBeUndefined();
         expect(() => readHydrationState('<script type="application/json" id="cossack-state">globalThis.process.exit()</script>')).toThrow();
-        expect(() => readHydrationState(html + html)).toThrow('multiple assignments');
+        expect(() => readHydrationState(html + html)).toThrow('several state elements');
     });
 
     it('rejects invalid fixture cookie names and non-HTTP application origins', () => {

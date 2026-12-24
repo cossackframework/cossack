@@ -23,7 +23,7 @@ Think of it like Laravel + Next.js + Phoenix LiveView, in native TypeScript.
 
 ## Status
 
-Cossack is in alpha. Breaking changes are expected. Do not use it in production yet.
+Version 1.0.0 is a release candidate. Test it with your application before you use it in production. See [Versions and Public API](docs/versioning.md).
 
 ## Quick Start
 
