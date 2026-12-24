@@ -28,7 +28,7 @@ The checks of the SSG output need `pnpm --filter @cossackframework/framework bui
 
 ## Live database tests
 
-CI does not run these tests. Run them before every release:
+Run these tests after a change to `database`, `studio`, `romedb` or `cms`:
 
 ```bash
 pnpm test:databases

@@ -7,7 +7,7 @@ Cossack is a full-stack TypeScript framework. One component runs on the server a
 - After code changes, run `pnpm typecheck`. A bare `pnpm tsc --noEmit` at the root checks no file.
 - Add tests for new features and bug fixes.
 - Before a significant change, read `specs/architecture.md` and the spec of the area.
-- The project is in alpha. Break things instead of keeping backward compatibility.
+- Follow `docs/versioning.md`. After 1.0.0, a breaking change waits for the next major version. During the release candidates, a breaking change is allowed, and `docs/upgrading.md` lists it.
 - Use Web Standard APIs in shared code. Use Node.js APIs only in the Node adapter, the CLI and tools.
 - Prefer Cloudflare products (Durable Objects, D1, R2) and keep the framework independent of the runtime through adapters.
 - Library packages must never depend on the application in `framework`.
@@ -62,7 +62,7 @@ A project mounts the pages of these packages and does not copy them (`specs/pack
 | `pnpm test:databases` | Live PostgreSQL, MySQL and RomeDB suites |
 
 - Run CLI integration tests through pnpm: `pnpm --filter cossack run test:integration tests/<file>`. Do not run them with vitest directly. Generated test apps can then corrupt the `node_modules` of the repository.
-- CI skips `pnpm test:databases`. Run it before each release and report the result in the release PR. Also run it after a change to `database`, `studio`, `romedb` or `cms`. It needs Docker, or `COSSACK_TEST_POSTGRES_URL` and `COSSACK_TEST_MYSQL_URL`. The RomeDB suites need RomeDB 0.2.14 or later in `COSSACK_TEST_ROMEDB_BIN` or on `PATH`.
+- Run `pnpm test:databases` after a change to `database`, `studio`, `romedb` or `cms`. The CI job `romedb-live` also runs it. It needs Docker, or `COSSACK_TEST_POSTGRES_URL` and `COSSACK_TEST_MYSQL_URL`. The RomeDB suites need RomeDB 0.2.14 or later in `COSSACK_TEST_ROMEDB_BIN` or on `PATH`.
 
 ## Security
 `packages/framework/src/vite-security-plugin.ts` removes server-only code from client bundles.
