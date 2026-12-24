@@ -27,7 +27,7 @@ Propose features in [GitHub Discussions](https://github.com/cossackframework/cos
 
 ## Which Branch?
 
-Send every pull request to `master`. Cossack is in alpha, so a release can contain breaking changes. The [upgrade guide](/docs/upgrading) lists them.
+Send every pull request to `master`. Cossack is in beta, so a release can still contain a few breaking changes. The [upgrade guide](/docs/upgrading) lists them.
 
 ## Supported Versions
 
