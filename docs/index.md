@@ -145,3 +145,4 @@ description: 'Documentation for getting started with Cossack and learning its fe
 ## LLM
 
 - [Skills](/docs/skills.md)
+- [Agent Docs](https://cossack.dev/llms.txt)
