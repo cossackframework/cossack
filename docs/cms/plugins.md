@@ -264,7 +264,7 @@ If you disable a plugin, its hooks, pages, blocks and collections stop, and its 
 
 A plugin is isolated if it has only `server.ts`, `plugin.json`, `lang/`, `translations/` and `assets/`. All other plugins, and every plugin on Node.js, run in the application.
 
-Isolated plugins need the Workers Paid plan and a Worker Loader binding, which `cossack add plugin` adds to `wrangler.jsonc`. Without the binding, the build fails with `COSSACK_PLUGIN_ISOLATION_BINDING`. To run a plugin in the application instead, add it with `--in-app`.
+Isolated plugins need the Workers Paid plan and a Worker Loader binding, which `cossack add plugin` adds to `cloudflare.config.ts`. Without the binding, the build fails with `COSSACK_PLUGIN_ISOLATION_BINDING`. To run a plugin in the application instead, add it with `--in-app`.
 
 Rules for isolated plugins:
 

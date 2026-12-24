@@ -7,13 +7,11 @@ export interface CossackAppOptions {
   runtime?: 'cloudflare' | 'node';
   /** Replaces the framework's Markdown processor. */
   markdownProcessor?: CossackPagesOptions['markdownProcessor'];
-  /** Defaults to `wrangler.jsonc`. */
-  configPath?: string;
-  budgets?: Record<string, unknown>;
   /** `capabilities` is merged with the project's own. */
   pages?: CossackPagesOptions;
   security?: Record<string, unknown>;
   ssg?: Record<string, unknown> | false;
+  /** Options of `@cloudflare/vite-plugin`. `config` gets the configuration and returns the one to use. */
   cloudflare?: Record<string, unknown>;
   node?: Record<string, unknown>;
   parts?: Array<(context: { root: string; runtime: string; mode: string; command: 'build' | 'serve' }) => unknown>;

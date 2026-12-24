@@ -39,7 +39,7 @@ Do not open a public issue for a security problem. Report it through [the reposi
 
 ## Development Setup
 
-You need Node.js 22 or later and pnpm.
+You need Node.js 22.19 or later and pnpm.
 
 ```sh
 pnpm install

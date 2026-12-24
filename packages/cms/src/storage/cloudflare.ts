@@ -40,7 +40,7 @@ export const cloudflareStorage: CmsStorage<CloudflareStorageBindings> = {
         return env.ROMEDB_SITES_URL && env.ROMEDB_SITES_TOKEN ? organizationDatabases({ url: env.ROMEDB_SITES_URL, token: env.ROMEDB_SITES_TOKEN }) : null;
     },
     pendingWrites(env, database = 'main') {
-        if (!env.ROMEDB_PENDING) throw new Error('Bind the ROMEDB_PENDING Durable Object (class RomeDBPendingWrites) in wrangler.jsonc.');
+        if (!env.ROMEDB_PENDING) throw new Error('Bind the ROMEDB_PENDING Durable Object (class RomeDBPendingWrites) in cloudflare.config.ts.');
         return new DurableObjectPendingWriteStore(env.ROMEDB_PENDING, database === 'main' ? {} : { name: `romedb:${database}` });
     },
     mediaStorage(env) {

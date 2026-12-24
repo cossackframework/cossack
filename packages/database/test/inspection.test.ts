@@ -37,9 +37,9 @@ it.each([false, true])('owns disposal and requests readOnly on configured inspec
   if (fail) vi.spyOn(adapter.driver, 'introspect').mockRejectedValueOnce(Error('private failure'));
   const contexts: unknown[] = [];
   const config: ORMConfig = { entities: [], adapter(context) { contexts.push(context); return adapter; } };
-  const run = inspectConfiguredDatabase(config, { cwd: '.', configPath: 'orm.config.ts', target: 'remote', environment: 'staging', readOnly: false });
+  const run = inspectConfiguredDatabase(config, { cwd: '.', configPath: 'orm.config.ts', target: 'remote', mode: 'staging', readOnly: false });
   if (fail) await expect(run).rejects.toThrow('private failure'); else expect((await run).history).toEqual([]);
-  expect(contexts).toMatchObject([{ target: 'remote', environment: 'staging', readOnly: true }]);
+  expect(contexts).toMatchObject([{ target: 'remote', mode: 'staging', readOnly: true }]);
   expect(close).toHaveBeenCalledTimes(1);
 });
 
@@ -50,7 +50,7 @@ it('closes an adapter when invalid model metadata prevents ORM construction', as
   expect(close).toHaveBeenCalledTimes(1);
 });
 
-it('CLI schema inspect uses the shared read-only result with isolated JSON and exact selected environment', async () => {
+it('CLI schema inspect uses the shared read-only result with isolated JSON and exact selected mode', async () => {
   const root = await fixture();
   const configPath = join(root, 'orm.config.ts');
   await writeFile(join(root, 'package.json'), JSON.stringify({ type: 'module' }));
@@ -58,21 +58,21 @@ it('CLI schema inspect uses the shared read-only result with isolated JSON and e
   await writeFile(configPath, `import {nodeSQLite} from ${JSON.stringify(adapterURL)};
 export default { entities: [], adapter: async(context) => {
 const adapter=await nodeSQLite({filename:':memory:'});
-return {...adapter,tooling:{provider:'sqlite',target:context.target,environment:context.environment,password:'PRIVATE_INSPECTION_SECRET'}};
+return {...adapter,tooling:{provider:'sqlite',target:context.target,mode:context.mode,password:'PRIVATE_INSPECTION_SECRET'}};
 }, migrations:[{name:'001_pending',operations:{up:[],down:[]}}] };`);
   const messages: string[] = [];
-  const code = await runORMCommand(['schema', 'inspect', '--json', '--env=staging'], { cwd: root, configPath, stdout: message => messages.push(message) });
+  const code = await runORMCommand(['schema', 'inspect', '--json', '--mode=staging'], { cwd: root, configPath, stdout: message => messages.push(message) });
   expect(code, messages.join('\n')).toBe(0);
   expect(messages).toHaveLength(1);
   const result = JSON.parse(messages[0]!);
-  expect(result.data.inspection).toMatchObject({ schemaVersion: 1, target: { provider: 'sqlite', target: 'local', environment: 'staging' }, history: [], migrations: [{ state: 'pending' }] });
+  expect(result.data.inspection).toMatchObject({ schemaVersion: 1, target: { provider: 'sqlite', target: 'local', mode: 'staging' }, history: [], migrations: [{ state: 'pending' }] });
   expect(messages[0]).not.toContain('PRIVATE_INSPECTION_SECRET');
 });
 
-it('rejects known mismatched environment/target before inspection and closes the adapter', async () => {
+it('rejects known mismatched mode/target before inspection and closes the adapter', async () => {
   const adapter = await nodeSQLite({ filename: ':memory:' });
   const close = vi.spyOn(adapter.driver, 'close'), introspect = vi.spyOn(adapter.driver, 'introspect');
-  await expect(inspectConfiguredDatabase({ entities: [], adapter: () => ({ ...adapter, tooling: { provider: 'sqlite', target: 'local', environment: 'production' } }) },
-    { cwd: '.', configPath: 'orm.config.ts', target: 'local', environment: 'staging', readOnly: true })).rejects.toThrow('different database selection');
+  await expect(inspectConfiguredDatabase({ entities: [], adapter: () => ({ ...adapter, tooling: { provider: 'sqlite', target: 'local', mode: 'production' } }) },
+    { cwd: '.', configPath: 'orm.config.ts', target: 'local', mode: 'staging', readOnly: true })).rejects.toThrow('different database selection');
   expect(introspect).not.toHaveBeenCalled(); expect(close).toHaveBeenCalledTimes(1);
 });

@@ -8,6 +8,7 @@ import path from 'node:path';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const packages = path.join(root, 'packages');
 const compiler = path.join(path.dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin/tsc');
+let failed = false;
 for (const entry of readdirSync(packages, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (!entry.isDirectory()) continue;
     const config = path.join(packages, entry.name, 'tsconfig.json');
@@ -18,5 +19,6 @@ for (const entry of readdirSync(packages, { withFileTypes: true }).sort((a, b) =
         stdio: 'inherit',
     });
     if (result.error) throw result.error;
-    if (result.status !== 0) process.exit(result.status ?? 1);
+    if (result.status !== 0) failed = true;
 }
+if (failed) process.exit(1);

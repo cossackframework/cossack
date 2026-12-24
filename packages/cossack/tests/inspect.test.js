@@ -3,57 +3,53 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
+import { writeCloudflareConfig } from './fixtures/cloudflare-project.js';
 import { inspectCommand, checkCommand } from '../src/commands/inspect.js';
 
 const roots = [];
-const require = createRequire(import.meta.url);
 afterEach(async () => {
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
   await Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true })));
 });
 async function fixture(config = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-inspection-'));
   roots.push(root);
-  await fs.mkdir(path.join(root, 'node_modules'));
-  await fs.symlink(path.dirname(require.resolve('wrangler/package.json')), path.join(root, 'node_modules/wrangler'), 'junction');
   await fs.writeFile(path.join(root, 'package.json'), '{}');
   await fs.writeFile(path.join(root, 'index.js'), 'export default {fetch(){return new Response("ok")}}');
-  await fs.writeFile(path.join(root, 'wrangler.jsonc'), JSON.stringify({ name: 'fixture', main: './index.js',
-    compatibility_date: '2026-06-06', ...config }));
+  await writeCloudflareConfig(root, { main: './index.js', ...config });
   return { cwd: root, flags: { json: true } };
 }
 
 describe('Cloudflare configuration inspection', () => {
-  it('reports the selected environment without creating artifacts or disclosing values', async () => {
-    vi.stubEnv('CLOUDFLARE_ENV', 'staging');
+  it('reports the selected mode without creating artifacts or disclosing values', async () => {
     const ctx = await fixture({ env: { staging: {
       vars: { APP_URL: 'https://staging.test', PUBLIC_VALUE: 'do-not-include-var-values' },
       secrets: { required: ['APP_SECRET'] },
       d1_databases: [{ binding: 'DB', database_name: 'staging-db' }],
+      hyperdrive: [{ binding: 'HYPERDRIVE', id: '0'.repeat(32) }],
     } } });
+    ctx.flags.mode = 'staging';
     const files = await fs.readdir(ctx.cwd);
-    const source = await fs.readFile(path.join(ctx.cwd, 'wrangler.jsonc'), 'utf8');
+    const source = await fs.readFile(path.join(ctx.cwd, 'cloudflare.config.ts'), 'utf8');
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await inspectCommand(['cloudflare'], ctx)).toBe(0);
     expect(output).toHaveBeenCalledTimes(1);
     expect(errors).not.toHaveBeenCalled();
     expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ schemaVersion: 1, command: 'inspect', ok: true,
-      data: { scope: 'cloudflare', environment: 'staging', worker: 'fixture-staging', requiredSecrets: ['APP_SECRET'],
+      data: { scope: 'cloudflare', mode: 'staging', worker: 'fixture-staging', requiredSecrets: ['APP_SECRET'],
         bindings: [expect.objectContaining({ type: 'd1_databases', name: 'DB', resource: 'staging-db',
-          referenceKind: 'name', configuration: 'unresolved', remote: 'not-checked',
-          nextAction: expect.stringContaining('Set database_id for this D1 database') })],
+          referenceKind: 'name', configuration: 'provisioned', remote: 'not-checked' }),
+        expect.objectContaining({ name: 'HYPERDRIVE', configuration: 'unresolved' })],
         readiness: { configuration: 'invalid', build: 'not-checked', remote: 'not-checked' } },
-      diagnostics: [expect.objectContaining({ code: 'COSSACK_D1_DATABASE_ID_REQUIRED' })] });
+      diagnostics: [expect.objectContaining({ code: 'COSSACK_BINDING_PLACEHOLDER' })] });
     expect(output.mock.calls[0][0]).not.toContain('do-not-include-var-values');
     expect(await fs.readdir(ctx.cwd)).toEqual(files);
-    expect(await fs.readFile(path.join(ctx.cwd, 'wrangler.jsonc'), 'utf8')).toBe(source);
+    expect(await fs.readFile(path.join(ctx.cwd, 'cloudflare.config.ts'), 'utf8')).toBe(source);
 
     expect(await checkCommand(['cloudflare'], ctx)).toBe(1);
     expect(JSON.parse(output.mock.calls[1][0])).toMatchObject({ command: 'check', ok: false,
-      diagnostics: [expect.objectContaining({ code: 'COSSACK_D1_DATABASE_ID_REQUIRED' })] });
+      diagnostics: [expect.objectContaining({ code: 'COSSACK_BINDING_PLACEHOLDER' })] });
   });
 
   it('lets inspection describe invalid configuration while checks fail with the same diagnostics', async () => {
@@ -68,31 +64,18 @@ describe('Cloudflare configuration inspection', () => {
     expect(JSON.stringify(output.mock.calls)).not.toContain('private-fixture-value');
   });
 
-  it('refuses the Cloudflare Vite plugin 2, which does not read wrangler.jsonc', async () => {
-    const ctx = await fixture();
-    const directory = path.join(ctx.cwd, 'node_modules/@cloudflare/vite-plugin');
-    await fs.mkdir(directory, { recursive: true });
-    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
-    for (const [version, status] of [['1.48.0', 0], ['2.2.3', 1]]) {
-      await fs.writeFile(path.join(directory, 'package.json'), JSON.stringify({ name: '@cloudflare/vite-plugin', version }));
-      expect(await checkCommand(['cloudflare'], ctx)).toBe(status);
-    }
-    expect(JSON.parse(output.mock.calls[1][0])).toMatchObject({ ok: false, diagnostics: [
-      { code: 'COSSACK_CLOUDFLARE_VITE_PLUGIN_UNSUPPORTED', message: expect.stringContaining('@cloudflare/vite-plugin@^1.48.0') }] });
-  });
-
   it('prints the unresolved setup action and does not claim remote readiness', async () => {
     const ctx = await fixture({ hyperdrive: [{ binding: 'HYPERDRIVE', id: '00000000000000000000000000000000' }] });
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     expect(await inspectCommand(['cloudflare'], { ...ctx, flags: {} })).toBe(0);
     const text = output.mock.calls.map(([line]) => line).join('\n');
-    expect(text).toContain('HYPERDRIVE: hyperdrive (needs setup: Create or select a Hyperdrive configuration');
+    expect(text).toContain('HYPERDRIVE: hyperdrive (needs setup: Replace the placeholder for this Hyperdrive configuration');
     expect(text).toContain('remote existence/access not checked');
     expect(text).not.toContain('automatic');
     expect(text).not.toContain('existing');
   });
 
-  it.each([{ env: ['staging', 'production'] }, { env: true }, { typo: true }])('rejects ambiguous/unknown flags: %j', async flags => {
+  it.each([{ mode: ['staging', 'production'] }, { mode: true }, { typo: true }])('rejects ambiguous/unknown flags: %j', async flags => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     expect(await inspectCommand(['cloudflare'], { cwd: '/missing-project', flags: { ...flags, json: true } })).toBe(1);
     expect(JSON.parse(output.mock.calls[0][0]).ok).toBe(false);
@@ -124,7 +107,7 @@ describe('Cloudflare configuration inspection', () => {
       .map(d => d.message)).toEqual(checkReservedPaths(root).map(d => d.message));
   });
 
-  it('checks route bindings against the selected Wrangler environment', async () => {
+  it('checks route bindings against the configuration of the selected mode', async () => {
     const durable_objects = { bindings: [{ name: 'COSSACK_SSE', class_name: 'SseDurableObject' }] };
     const ctx = await fixture({ durable_objects, env: {
       staging: { durable_objects: { bindings: [] } },
@@ -133,16 +116,16 @@ describe('Cloudflare configuration inspection', () => {
     await fs.mkdir(path.join(ctx.cwd, 'src/pages'), { recursive: true });
     await fs.writeFile(path.join(ctx.cwd, 'src/pages/index.ts'), "@Page({ transport: 'sse' }) export default class P { render() { return 1; } }");
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
-    expect(await checkCommand(['routes'], { ...ctx, flags: { json: true, env: 'staging' } })).toBe(1);
+    expect(await checkCommand(['routes'], { ...ctx, flags: { json: true, mode: 'staging' } })).toBe(1);
     const missing = JSON.parse(output.mock.calls[0][0]);
-    expect(missing.data.runtime.environment).toBe('staging');
+    expect(missing.data.runtime.mode).toBe('staging');
     expect(missing.diagnostics.map(d => d.code)).toContain('COSSACK_TRANSPORT_BINDING_MISSING');
     output.mockClear();
-    expect(await checkCommand(['routes'], { ...ctx, flags: { json: true, env: 'production' } })).toBe(0);
+    expect(await checkCommand(['routes'], { ...ctx, flags: { json: true, mode: 'production' } })).toBe(0);
     const ready = JSON.parse(output.mock.calls[0][0]);
     expect(ready.data.runtime.transports[0]).toMatchObject({ status: 'available', missingBindings: [] });
     output.mockClear();
-    expect(await inspectCommand(['routes', '/'], { ...ctx, flags: { json: true, env: 'production' } })).toBe(0);
+    expect(await inspectCommand(['routes', '/'], { ...ctx, flags: { json: true, mode: 'production' } })).toBe(0);
     expect(JSON.parse(output.mock.calls[0][0]).data.reasons.join(' ')).toContain('Runtime cloudflare: sse transport is available');
   });
 
@@ -157,14 +140,6 @@ describe('Cloudflare configuration inspection', () => {
     expect(result.data.configurationRequirements.validation).toBe('declarations-only');
     expect(result.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'COSSACK_CONFIG_VARIABLE_INVALID', name: 'PORT' })]));
     expect(JSON.stringify(result)).not.toMatch(/PRIVATE_NUMERIC_SENTINEL|FACTORY_EXECUTED/);
-  });
-
-  it('rejects unknown environments with a structured diagnostic', async () => {
-    const ctx = await fixture();
-    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
-    expect(await checkCommand(['cloudflare'], { ...ctx, flags: { json: true, env: 'typo' } })).toBe(1);
-    expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ ok: false,
-      diagnostics: [{ code: 'COSSACK_ENVIRONMENT_UNKNOWN' }] });
   });
 });
 

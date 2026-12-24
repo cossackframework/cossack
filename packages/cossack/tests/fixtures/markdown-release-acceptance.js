@@ -1,3 +1,4 @@
+import { clientRoot } from './cloudflare-project.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from 'vitest';
@@ -52,7 +53,7 @@ export async function writeMarkdownReleaseAcceptance(root,{failure}={}) {
 }
 
 export async function checkMarkdownReleaseOutputs(root) {
-  const directory=path.join(root,'dist/client');
+  const directory=clientRoot(root);
   for(const [locale,other] of [['en','fr'],['fr','en']]) {
     for(const kind of ['article','typed']) {
       const html=await fs.readFile(path.join(directory,locale,kind,'index.html'),'utf8');

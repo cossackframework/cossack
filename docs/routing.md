@@ -174,7 +174,7 @@ The package describes what it serves in its own `package.json`:
     "middlewares": "cms/middleware.ts",
     "host": ["cms.config.ts"],
     "hostTemplate": "0.10.0",
-    "hostSteps": { "0.10.0": ["wrangler.jsonc: add the SEARCH binding."] },
+    "hostSteps": { "0.10.0": ["cloudflare.config.ts: add the SEARCH binding."] },
     "hostFiles": { "0.10.0": ["src/search/"] },
     "vite": "src/vite.js"
   }

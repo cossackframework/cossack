@@ -27,7 +27,7 @@ export interface ORMTenantsConfig {
 export interface ORMToolingContext {
   readonly cwd: string;
   readonly configPath: string;
-  readonly environment?: string;
+  readonly mode?: string;
   readonly target: "local" | "remote";
   readonly readOnly: boolean;
 }

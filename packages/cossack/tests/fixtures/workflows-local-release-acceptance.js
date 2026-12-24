@@ -1,10 +1,11 @@
+import { changeCloudflareConfig } from './cloudflare-project.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from 'vitest';
 
 export async function writeLocalWorkflowsAcceptance(root) {
  const write=async(name,source)=>{const file=path.join(root,name);await fs.mkdir(path.dirname(file),{recursive:true});await fs.writeFile(file,source);};
- const configFile=path.join(root,'wrangler.jsonc');const config=JSON.parse(await fs.readFile(configFile,'utf8'));config.d1_databases=[{binding:'DB',database_name:'workflow-fixture',database_id:'11111111-1111-4111-8111-111111111111'}];await fs.writeFile(configFile,JSON.stringify(config));
+ await changeCloudflareConfig(root,config=>{config.d1_databases=[{binding:'DB',database_name:'workflow-fixture',database_id:'11111111-1111-4111-8111-111111111111'}];});
  await write('src/workflows/approval.ts',`
  import {defineWorkflow,type WorkflowContext} from '@cossackframework/core/workflows';
  import {input as schema} from '@cossackframework/core/input';

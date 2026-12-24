@@ -18,7 +18,7 @@ export function validateWorkflowDeclarations(value: unknown): WorkflowDeclaratio
         names.add(item.name); bindings.add(item.binding); return { name: item.name, version: item.version, binding: item.binding, className: item.className };
     });
 }
-export async function inspectWorkflows(root: string, environment?: string) {
+export async function inspectWorkflows(root: string, mode?: string) {
     const diagnostics: { code: string; severity: 'error'; message: string; source: string }[] = [];
     const add = (code: string) => diagnostics.push({ code, severity: 'error', message: 'Check workflow declarations and the selected native provider bindings.', source: 'src/workflows.json' });
     let declarations: WorkflowDeclaration[] = [];
@@ -29,12 +29,12 @@ export async function inspectWorkflows(root: string, environment?: string) {
         if (runtime !== 'cloudflare') add('COSSACK_WORKFLOW_PROVIDER_REQUIRED');
         else try {
             const file = await findCloudflareConfig(root); if (!file) throw new Error();
-            const config = await readCloudflareDeclarationConfig(root, file, environment);
+            const config = await readCloudflareDeclarationConfig(root, file, mode);
             const bindings = config.workflows;
             if (!Array.isArray(bindings) || declarations.some(item => bindings.filter(binding => binding?.binding === item.binding && binding?.class_name === item.className && typeof binding.name === 'string' && binding.name.length > 0).length !== 1)) add('COSSACK_WORKFLOW_BINDINGS_MISMATCH');
         } catch { add('COSSACK_WORKFLOW_CONFIGURATION_UNKNOWN'); }
     }
-    return { scope: 'workflows' as const, runtime, environment: environment ?? null, workflows: declarations,
+    return { scope: 'workflows' as const, runtime, mode: mode ?? null, workflows: declarations,
         policy: { execution: 'native-cloudflare', persistence: 'provider-owned', retries: 'step-owned', sideEffects: 'application-idempotency-required' },
         readiness: { declarations: diagnostics.length ? 'invalid' : 'valid', entry: 'not-checked', remote: 'not-checked' }, diagnostics };
 }

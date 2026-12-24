@@ -68,12 +68,15 @@ browser, then run `cossack traces --json` or `read_development_traces`.
 
 ## Cloudflare
 
-`cossack resources plan --account <ID> --json` shows the bindings to select. Options:
-`--env <NAME>`, `--select <JSON file>` for existing resources, and `--verify` to check
-them in the account. `resources apply` writes only the local configuration. Neither
-command creates, deletes or deploys anything in the cloud.
+The Worker and its bindings are in `cloudflare.config.ts`. Use the project's `cf` CLI, not
+Wrangler. `--mode <NAME>` selects the values that the file returns for a mode.
+
+`cossack resources plan --json` lists the bindings and what each one needs. `--verify`
+looks them up in the account. It changes nothing. `cossack deploy` creates missing D1
+databases, KV namespaces, R2 buckets and queues, and `cossack deploy --dry-run` does not
+upload or create anything.
 
 Set build limits in `package.json` under `cossack.buildBudgets`. Each metric takes a
 `warning` and an `error` limit: `uploadKiB`, `gzipUploadKiB`, `localStartupProfileMs`,
-`localStartupActiveMs` and `providerStartupMs` (not measured locally). For auxiliary
-Workers, use `cossack.auxiliaryBuildBudgets: [{ configPath, budgets }]`.
+and `localStartupActiveMs`. For auxiliary Workers, use
+`cossack.auxiliaryBuildBudgets: [{ worker, budgets }]` with the name of the Worker.

@@ -12,7 +12,7 @@ async function inspectRoutes(args, ctx, command) {
   const [target] = args;
   if (!target) {
     const root = await findProjectRoot(ctx.cwd);
-    const effective = await buildEffectiveRouteModel(root, { environment: ctx.flags.env ?? process.env.CLOUDFLARE_ENV });
+    const effective = await buildEffectiveRouteModel(root, { mode: ctx.flags.mode });
     if (ctx.flags.json === true) {
       return { scope: 'routes', routes: effective.pages, layouts: effective.layouts, scaffold: effective.scaffold, runtime: effective.runtime };
     }
@@ -27,7 +27,7 @@ async function inspectRoutes(args, ctx, command) {
     return 0;
   }
   const root = await findProjectRoot(ctx.cwd);
-  const effective = await buildEffectiveRouteModel(root, { environment: ctx.flags.env ?? process.env.CLOUDFLARE_ENV });
+  const effective = await buildEffectiveRouteModel(root, { mode: ctx.flags.mode });
   const explanation = explainRoute(effective, target);
   if (!explanation) {
     throw Object.assign(new Error(`No route matches '${target}'. Run cossack inspect routes to list routes.`),
@@ -44,7 +44,7 @@ async function inspectRoutes(args, ctx, command) {
 async function checkRoutes(ctx) {
   try {
     const root = await findProjectRoot(ctx.cwd);
-    const effective = await buildEffectiveRouteModel(root, { environment: ctx.flags.env ?? process.env.CLOUDFLARE_ENV });
+    const effective = await buildEffectiveRouteModel(root, { mode: ctx.flags.mode });
     const { ok, data, diagnostics } = checkRouteModel(effective, await reservedPathDiagnostics(root));
     if (ctx.flags.json === true) writeResult('check', { ok, data, diagnostics });
     else {
@@ -62,13 +62,13 @@ async function checkRoutes(ctx) {
 async function inspectCloudflare(args, ctx, command) {
   try {
     const root = await findProjectRoot(ctx.cwd);
-    const environment = ctx.flags.env ?? process.env.CLOUDFLARE_ENV;
-    const { ok, data, diagnostics } = await inspectProject(root, { scope: 'cloudflare', environment, check: command === 'check' });
+    const mode = ctx.flags.mode;
+    const { ok, data, diagnostics } = await inspectProject(root, { scope: 'cloudflare', mode, check: command === 'check' });
     const summary = data;
     const valid = data.readiness.configuration === 'valid';
     if (ctx.flags.json === true) writeResult(command, { ok, data, diagnostics });
     else {
-      console.log(`Worker: ${summary.worker ?? '(unnamed)'}\nEnvironment: ${summary.environment ?? '(default)'}\nConfig: ${summary.configPath}`);
+      console.log(`Worker: ${summary.worker ?? '(unnamed)'}\nMode: ${summary.mode}\nConfig: ${summary.configPath}`);
       for (const binding of summary.bindings) {
         const reference = binding.resource ?? binding.className;
         const target = reference ? `${binding.referenceKind ?? 'class'} ${reference}` : 'no resource reference';
@@ -92,12 +92,12 @@ async function inspectCloudflare(args, ctx, command) {
 async function inspectProviderDeclarations(ctx, command) {
   try {
     const root = await findProjectRoot(ctx.cwd);
-    const { diagnostics, ...data } = await inspectProviders(root, ctx.flags.env ?? process.env.CLOUDFLARE_ENV);
+    const { diagnostics, ...data } = await inspectProviders(root, ctx.flags.mode);
     const valid = !diagnostics.some(item => item.severity === 'error');
     const ok = command === 'inspect' || valid;
     if (ctx.flags.json === true) writeResult(command, { ok, data, diagnostics });
     else {
-      console.log(`Providers (${data.runtime}, ${data.environment ?? 'default'}): ${data.inspectionScope}`);
+      console.log(`Providers (${data.runtime}, ${data.mode ?? 'production'}): ${data.inspectionScope}`);
       console.log(`Cache default: ${data.cache.default.name ?? 'unknown'}`);
       const show = (label, capabilities) => console.log(`${label}: ${capabilities.provider}; durations=${capabilities.durationUnit}; locality=${capabilities.locality}; persistence=${capabilities.persistence}; consistency=${capabilities.consistency}; atomicIncrement=${capabilities.atomicIncrement}; expiry=${capabilities.expiryPrecision}`);
       for (const store of data.cache.stores) show(`Cache ${store.name}`, store.capabilities);
@@ -162,7 +162,7 @@ async function checkTemplates(ctx) {
 export function inspectHelp() {
   return commandSpecs.inspect.help(`cossack inspect <cloudflare|routes|providers|schedules|workflows> [route]
 
-Read the project's resolved Worker, environment, bindings, required secret
+Read the project's resolved Worker, mode, bindings, required secret
 names, and configuration diagnostics. Inspection succeeds when configuration
 can be read, even if diagnostics identify deployment errors.
 No builds, generated files, resource provisioning, or cloud requests.
@@ -179,8 +179,8 @@ Dynamic configuration/overrides remain unknown; modules are never executed.`);
 export function checkHelp() {
   return commandSpecs.check.help(`cossack check <cloudflare|routes|providers|schedules|workflows|templates> [--json]
 
-Validate local Cloudflare deployment configuration (--env <name>) or static
-route metadata without writing files. --env selects Cloudflare configuration
+Validate local Cloudflare deployment configuration (--mode <name>) or static
+route metadata without writing files. --mode selects Cloudflare configuration
 for either scope. Route checks fail on missing/unresolved default class exports,
 unknown options, ignored page service declarations, routes at reserved paths
 (COSSACK_TRANSPORT_ROUTE_RESERVED for /crpc, /upload, /sse/ and /ws/;
@@ -207,7 +207,7 @@ check; warnings and hints do not. --verbose also lists hints.`);
 async function inspectScheduleDeclarations(ctx, command) {
   try {
     const root = await findProjectRoot(ctx.cwd);
-    const result = await inspectProject(root, { scope: 'schedules', environment: ctx.flags.env ?? process.env.CLOUDFLARE_ENV, check: command === 'check' });
+    const result = await inspectProject(root, { scope: 'schedules', mode: ctx.flags.mode, check: command === 'check' });
     if (ctx.flags.json === true) writeResult(command, result);
     else {
       for (const item of result.data.schedules) console.log(`${item.name}: ${item.cron} (UTC) -> ${item.job}`);
@@ -221,7 +221,7 @@ async function inspectScheduleDeclarations(ctx, command) {
 async function inspectWorkflowDeclarations(ctx, command) {
   try {
     const root = await findProjectRoot(ctx.cwd);
-    const result = await inspectProject(root, { scope: 'workflows', environment: ctx.flags.env ?? process.env.CLOUDFLARE_ENV, check: command === 'check' });
+    const result = await inspectProject(root, { scope: 'workflows', mode: ctx.flags.mode, check: command === 'check' });
     if (ctx.flags.json === true) writeResult(command, result);
     else {
       for (const item of result.data.workflows) console.log(`${item.name} v${item.version}: ${item.binding} -> ${item.className}`);

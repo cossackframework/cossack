@@ -1,3 +1,4 @@
+import { clientRoot } from './cloudflare-project.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from 'vitest';
@@ -217,7 +218,7 @@ export async function checkNavigationOwnershipBrowser(browser, origin, root) {
     expect(probes[0].result.snapshot.before.request).not.toBe(probes[1].result.snapshot.before.request);
     expect(probes[0].owners.some(marker=>probes[1].owners.includes(marker))).toBe(false);
     expect((await page.request.get(origin+'/cossack-routes.json')).status()).toBe(404);
-    const manifest=JSON.parse(await fs.readFile(path.join(root,'dist/client/cossack-routes.json'),'utf8'));
+    const manifest=JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'),'utf8'));
     const ownerRouteId=manifest.filePathToId['/src/pages/probe/nested/layout.ts'];
     const pageRouteId=manifest.filePathToId['/src/pages/probe/nested/index.ts'];
     expect(ownerRouteId).toBeTruthy();expect(pageRouteId).toBeTruthy();

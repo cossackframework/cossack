@@ -37,7 +37,8 @@ The newest minor release gets fixes. When a new major version comes out, the las
 | Node.js | 22, 24 and 26 |
 | Hono | 4.13.26 or later, and 5 |
 | Vite | 8 |
-| `@cloudflare/vite-plugin` | 1.48 or later. Version 2 is not supported yet. |
+| `@cloudflare/vite-plugin` | 2.2.3 or later |
+| `cf` | 1.3 or later |
 
 A minor release can drop a Node.js version after its end of life.
 

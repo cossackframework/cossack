@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { Miniflare } from 'miniflare';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ISOLATE_PROTOCOL } from '../src/isolation';
 import { bundleFixturePlugin, bundleModule } from './isolate-bundle';
@@ -47,7 +47,7 @@ describe('isolated plugins on Cloudflare', () => {
 
     beforeAll(async () => {
         const script = await bundleModule(entry(await bundleFixturePlugin()));
-        mf = new Miniflare({ modules: true, script, compatibilityDate: '2026-06-06', compatibilityFlags: ['nodejs_als'], workerLoaders: { LOADER: {} } });
+        mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script, compatibilityDate: '2026-06-06', compatibilityFlags: ['nodejs_als'], workerLoaders: { LOADER: {} } }));
         await mf.ready;
     }, 60_000);
 

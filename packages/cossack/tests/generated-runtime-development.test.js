@@ -1,3 +1,4 @@
+import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { writeTestUtilitiesAcceptance, checkTestUtilitiesAcceptance } from './fixtures/test-utils-acceptance.js';
 import { writeAuthPrimitivesAcceptance, checkAuthPrimitives } from './fixtures/auth-primitives-acceptance.js';
 import { writeSessionDashboardAcceptance, checkSessionDashboard } from './fixtures/session-dashboard-acceptance.js';
@@ -91,7 +92,7 @@ it.each(['node', 'cloudflare'])('integrates the DataTable with URL state and ser
         const runtime=await productionServer(root);
         try{await checkDataTableBrowser(browser,runtime.origin,backend);}finally{await runtime.close();}
       }else{
-        const harness=createTestHarness({root,workers:[{configPath:path.join(root,'dist/ssr/wrangler.json')}]});
+        const harness=createTestHarness({root,workers:[{configPath:builtWranglerConfig(root)}]});
         try{const {url}=await harness.listen();await checkDataTableBrowser(browser,new URL(url).origin,backend);}finally{await harness.close();}
       }
     }finally{await browser.close();}

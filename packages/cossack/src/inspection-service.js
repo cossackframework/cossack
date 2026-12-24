@@ -123,9 +123,9 @@ export function checkRouteModel(effective, reserved = []) {
   return { ok, data, diagnostics };
 }
 
-export async function inspectProject(root, { scope, environment = process.env.CLOUDFLARE_ENV, route, locale, check = false }) {
+export async function inspectProject(root, { scope, mode, route, locale, check = false }) {
   if (scope === 'routes') {
-    const effective = await (await import('./scan-routes.js')).buildEffectiveRouteModel(root, { environment });
+    const effective = await (await import('./scan-routes.js')).buildEffectiveRouteModel(root, { mode });
     if (check) return checkRouteModel(effective, await reservedPathDiagnostics(root));
     if (route !== undefined) {
       const explanation = explainRoute(effective, route);
@@ -135,11 +135,9 @@ export async function inspectProject(root, { scope, environment = process.env.CL
     return { ok: true, data: { scope, routes: effective.pages, layouts: effective.layouts, scaffold: effective.scaffold, runtime: effective.runtime }, diagnostics: [] };
   }
   if (scope === 'cloudflare') {
-    const { summary, diagnostics } = await (await import('./deployment.js')).inspectDeployment(root, environment);
-    const configurationRequirements = await (await import('./config-inspection.js')).inspectConfigurationRequirements(root, { environment, check: true });
+    const { summary, diagnostics } = await (await import('./deployment.js')).inspectDeployment(root, mode);
+    const configurationRequirements = await (await import('./config-inspection.js')).inspectConfigurationRequirements(root, { mode, check: true });
     diagnostics.push(...configurationRequirements.diagnostics);
-    const pluginProblem = (await import('./vite.js')).cloudflarePluginProblem(root);
-    if (pluginProblem) diagnostics.push(pluginProblem);
     const valid = !diagnostics.some(item => item.severity === 'error');
     return { ok: !check || valid, diagnostics, data: { scope, ...summary, configurationRequirements,
       readiness: { configuration: valid ? 'valid' : 'invalid', build: 'not-checked', remote: 'not-checked' } } };
@@ -149,15 +147,15 @@ export async function inspectProject(root, { scope, environment = process.env.CL
     return { ok: !check || report.valid, data: { scope, ...report }, diagnostics: report.diagnostics };
   }
   if (scope === 'workflows') {
-    const { diagnostics, ...data } = await (await import('@cossackframework/framework/workflows-inspection')).inspectWorkflows(root, environment);
+    const { diagnostics, ...data } = await (await import('@cossackframework/framework/workflows-inspection')).inspectWorkflows(root, mode);
     return { ok: diagnostics.length === 0, data, diagnostics };
   }
   if (scope === 'schedules') {
-    const { diagnostics, ...data } = await (await import('@cossackframework/framework/schedules-inspection')).inspectSchedules(root, environment);
+    const { diagnostics, ...data } = await (await import('@cossackframework/framework/schedules-inspection')).inspectSchedules(root, mode);
     return { ok: diagnostics.length === 0, data, diagnostics };
   }
   if (scope === 'providers') {
-    const { diagnostics, ...data } = await (await import('./providers-inspection.js')).inspectProviders(root, environment);
+    const { diagnostics, ...data } = await (await import('./providers-inspection.js')).inspectProviders(root, mode);
     return { ok: !check || !diagnostics.some(item => item.severity === 'error'), data, diagnostics };
   }
   throw Object.assign(new Error('Unknown inspection scope.'), { code: 'COSSACK_INSPECTION_SCOPE_UNKNOWN' });

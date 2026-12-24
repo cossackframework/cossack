@@ -1,3 +1,4 @@
+import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -58,18 +59,18 @@ it('proves native local workflow retry, pause/restart/resume, validated events, 
   await linkDependencies(root, installedRoot);
   await writeLocalWorkflowsAcceptance(root);
   const env = {...process.env, NODE_ENV:'production', VITEST:'', WRANGLER_SEND_METRICS:'false'};
-  await execute(process.execPath, [tool(root, 'wrangler', 'bin/wrangler.js'), 'types', 'worker-configuration.d.ts'], {cwd:root, env, timeout:30000, maxBuffer:4*1024*1024});
-  await execute(process.execPath, [tool(root, 'typescript', 'bin/tsc'), '--ignoreConfig', '--noEmit', '--skipLibCheck', '--strict', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ESNext', 'worker-configuration.d.ts', 'src/workflows/public-types-proof.ts'], {cwd:root, env, timeout:30000, maxBuffer:4*1024*1024});
+  await execute(process.execPath, [tool(root, 'cf', 'bin/cf'), 'workers', 'types', '--quiet'], {cwd:root, env, timeout:30000, maxBuffer:4*1024*1024});
+  await execute(process.execPath, [tool(root, 'typescript', 'bin/tsc'), '--ignoreConfig', '--noEmit', '--allowImportingTsExtensions', '--skipLibCheck', '--strict', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ESNext', '.cloudflare/types/index.d.ts', 'src/workflows/public-types-proof.ts'], {cwd:root, env, timeout:30000, maxBuffer:4*1024*1024});
   await execute('pnpm', ['tsc', '--noEmit'], {cwd:root, env, timeout:30000, maxBuffer:4*1024*1024});
   await execute(process.execPath, [tool(root, 'vite', 'bin/vite.js'), 'build'], {cwd:root, env, timeout:120000, maxBuffer:4*1024*1024});
   const providerRequire = createRequire(path.join(root, 'package.json'));
   const { unstable_dev } = providerRequire('wrangler');
-  const configPath = path.join(root, 'dist/ssr/wrangler.json');
+  const configPath = builtWranglerConfig(root);
   const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
   const proof = await checkLocalWorkflowsAcceptance(async () => {
    const worker = await unstable_dev(path.resolve(path.dirname(configPath), config.main), {
     config:configPath, local:true, ip:'127.0.0.1', port:0, persist:true,
-    persistTo:path.join(root, '.wrangler/local-release-state'), inspect:false,
+    persistTo:path.join(root, 'local-release-state'), inspect:false,
     logLevel:'none', experimental:{disableExperimentalWarning:true, disableDevRegistry:true, watch:false},
    });
    return {listen:async () => ({url:`http://${worker.address}:${worker.port}`}), close:() => worker.stop()};

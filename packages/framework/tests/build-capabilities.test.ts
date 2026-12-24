@@ -3,7 +3,7 @@ import { build, createServer } from 'vite';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
+import { linkCloudflarePackages, writeCloudflareConfig } from './fixtures/cloudflare-project';
 import { cossackPages } from '@cossackframework/framework/vite-plugin';
 import { checkCapabilityRequirements, type RuntimeName, type CapabilityRequirement } from '@cossackframework/framework/runtime-capabilities';
 
@@ -24,18 +24,13 @@ it('returns all selected feature failures with their source and no binding value
   expect(checkCapabilityRequirements('cloudflare', [{ feature: 'chat', source, requires: { transports: ['sse'] } }], ['COSSACK_SSE'])).toEqual([]);
 });
 
-async function buildFixture(runtime: Exclude<RuntimeName, 'unknown'>, transport: 'http' | 'sse', bindings: string[] | null = [], requires: CapabilityRequirement = { transports: [transport] }, pageSource?: string, environment?: string, pagePath = 'src/pages/chat/index.ts') {
+async function buildFixture(runtime: Exclude<RuntimeName, 'unknown'>, transport: 'http' | 'sse', bindings: string[] | null = [], requires: CapabilityRequirement = { transports: [transport] }, pageSource?: string, mode = 'production', pagePath = 'src/pages/chat/index.ts') {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-capability-build-'));
   roots.push(root);
   if (bindings === null) {
-    const require = createRequire(import.meta.url);
     await fs.writeFile(path.join(root, 'package.json'), '{}');
-    await fs.mkdir(path.join(root, 'node_modules'));
-    await fs.symlink(path.dirname(require.resolve('wrangler/package.json')), path.join(root, 'node_modules/wrangler'), 'junction');
-    await fs.writeFile(path.join(root, 'wrangler.jsonc'), JSON.stringify({ name: 'capability-test', compatibility_date: '2026-01-01',
-      durable_objects: { bindings: [{ name: 'COSSACK_SSE', class_name: 'SseDurableObject' }] },
-      env: { staging: { durable_objects: { bindings: [] } } },
-    }));
+    await linkCloudflarePackages(root);
+    await writeCloudflareConfig(root, { env: { COSSACK_SSE: { type: 'durable-object', worker: 'fixture', exportName: 'SseDurableObject' } } }, { staging: { env: {} } });
   }
   await fs.writeFile(path.join(root, 'entry.js'), 'export const portable = true;');
   if (pageSource) {
@@ -43,8 +38,8 @@ async function buildFixture(runtime: Exclude<RuntimeName, 'unknown'>, transport:
     await fs.writeFile(path.join(root, pagePath), pageSource);
   }
   await fs.writeFile(path.join(root, 'unused-cloudflare.js'), "import { DurableObject } from 'cloudflare:workers'; export class Optional extends DurableObject {}");
-  return build({ root, configFile: false, logLevel: 'silent', plugins: [cossackPages({ capabilities: {
-    runtime, bindings: bindings ?? undefined, environment, requirements: [{ feature: 'page transport', source: { file: path.join(root, 'src/pages/chat/index.ts'), line: 3 }, requires }],
+  return build({ root, mode, configFile: false, logLevel: 'silent', plugins: [cossackPages({ capabilities: {
+    runtime, bindings: bindings ?? undefined, requirements: [{ feature: 'page transport', source: { file: path.join(root, 'src/pages/chat/index.ts'), line: 3 }, requires }],
   } })], build: { write: false, minify: false, lib: { entry: path.join(root, 'entry.js'), formats: ['es'] } } });
 }
 
@@ -86,13 +81,11 @@ it('does not instantiate a discovered page to determine its requirements', async
     '@Page() export default class Chat { constructor() { throw new Error("must not execute"); } }')).resolves.toBeDefined();
 });
 
-it('discovers bindings through the project Wrangler parser and honors environment isolation', async () => {
+it('reads the bindings of the build mode from cloudflare.config.ts', async () => {
   const page = "@Page({ transport: 'sse' }) export default class Chat {}";
   await expect(buildFixture('cloudflare', 'http', null, {}, page)).resolves.toBeDefined();
   await expect(buildFixture('cloudflare', 'http', null, {}, page, 'staging'))
     .rejects.toMatchObject({ message: expect.stringContaining('COSSACK_SSE') });
-  await expect(buildFixture('cloudflare', 'http', null, {}, page, 'missing'))
-    .rejects.toMatchObject({ message: expect.stringContaining('COSSACK_BUILD_ENVIRONMENT_UNKNOWN') });
 });
 
 it('accepts discovered named HTTP handler modules without component decorators', async () => {

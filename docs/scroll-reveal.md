@@ -17,7 +17,7 @@ import { html } from '@cossackframework/renderer';
 import { setupScrollReveal } from '@cossackframework/framework/scroll-reveal';
 
 @Page({ transport: 'http' })
-export class App extends Cossack {
+export default class App extends Cossack {
   private cleanupReveal?: () => void;
 
   onMount() {

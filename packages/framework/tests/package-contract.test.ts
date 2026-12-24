@@ -102,10 +102,10 @@ describe('framework publication contract', () => {
   });
 
   it('does not compile the demo entry through generated Worker binding types', () => {
-    const types = fs.readFileSync(path.resolve(process.cwd(), '.cossack/library-worker-configuration.d.ts'), 'utf8');
+    const types = fs.readFileSync(path.resolve(process.cwd(), '.cossack/library-types.d.ts'), 'utf8');
     expect(types).toContain('ASSETS: Fetcher');
     expect(types).toContain('COSSACK_OBJECT: DurableObjectNamespace');
-    expect(types).not.toMatch(/import\(["'][^"']*src\/index["']\)/);
+    expect(types).not.toMatch(/cloudflare\.config|src\/index/);
   });
 
   it('declares portable provider, published Markdown and isolated plugin bundler dependencies while excluding demo libraries', () => {

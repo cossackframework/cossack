@@ -1,3 +1,4 @@
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -17,7 +18,7 @@ async function nodeApp() {
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   const database = await startRomeDBService();
-  const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+  const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
   const server = await productionServer(root, { APP_SECRET: 'generated-cms-collab-secret-0123456789abcdef', ROMEDB_URL: database.url, ROMEDB_TOKEN: database.token,
     CMS_SETUP_CODE: 'setup-code-for-tests', ROMEDB_PENDING_DIR: path.join(root, '.cossack/romedb-pending'), MEDIA_DIR: path.join(root, 'storage/media') });
   return { root, server, routeIds, close: async () => { await server.close(); await database.stop(); } };

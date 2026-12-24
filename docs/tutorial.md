@@ -5,7 +5,7 @@ description: "Build a small task list with a database, a form and a test."
 
 # Tutorial
 
-You build a task list: a page that reads tasks from a database, a form that adds a task, and a button that marks it as done. You need Node.js 22.12 or later and pnpm.
+You build a task list: a page that reads tasks from a database, a form that adds a task, and a button that marks it as done. You need Node.js 22.19 or later and pnpm.
 
 ## 1. Create the project
 
@@ -204,9 +204,9 @@ pnpm typecheck
 
 ## 6. Put it online
 
-`pnpm build` writes the production version to `dist`.
+`pnpm build` makes the production version.
 
-- **Cloudflare**: create the production database, apply the migrations to it, set `APP_URL`, and run `pnpm run deploy`.
+- **Cloudflare**: create the production database, apply the migrations to it, and set `APP_URL`. Then [deploy with the secrets](./deployment.md#variables-and-secrets).
 - **Node.js**: on the server, set `APP_ENV=production`, `APP_URL` and a private `APP_SECRET`. Run `pnpm migrate`, then `pnpm start`.
 
 [Deployment](./deployment.md) has the details.

@@ -1,3 +1,4 @@
+import { clientRoot, builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -18,7 +19,7 @@ it('runs ORM sign-in on a RomeDB file and applies migrations when the server sta
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   await expect(fs.stat(path.join(root, 'storage/romedb/app.romedb'))).rejects.toMatchObject({ code: 'ENOENT' });
 
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   const routeId = manifest.filePathToId['/src/pages/protected-route/index.ts'];
   const registerId = servedRouteId(manifest, '/src/pages/auth/register/index.ts');
   const loginId = servedRouteId(manifest, '/src/pages/auth/login/index.ts');
@@ -58,9 +59,9 @@ it('runs ORM sign-in on a RomeDB file and applies migrations when the server sta
 
 (liveRomeDBTests() ? it : it.skip)('runs ORM sign-in on Workers against a RomeDB service', async () => {
   const root = await project('cloudflare', ['protected-route'], { database: 'romedb' });
-  const wrangler = await fs.readFile(path.join(root, 'wrangler.jsonc'), 'utf8');
-  expect(wrangler).toContain('{ "name": "ROMEDB_PENDING", "class_name": "RomeDBPendingWrites" }');
-  expect(wrangler).toContain('{ "tag": "romedb-v1", "new_sqlite_classes": ["RomeDBPendingWrites"] }');
+  const configuration = await fs.readFile(path.join(root, 'cloudflare.config.ts'), 'utf8');
+  expect(configuration).toMatch(/ROMEDB_PENDING: bindings\.durableObject\(\{ worker: '[^']+', exportName: 'RomeDBPendingWrites' \}\)/);
+  expect(configuration).toContain("RomeDBPendingWrites: exports.durableObject({ storage: 'sqlite' })");
   expect(await fs.readFile(path.join(root, 'src/index.ts'), 'utf8')).toContain("export { RomeDBPendingWrites } from '@cossackframework/romedb/cloudflare';");
   expect(await fs.readFile(path.join(root, '.dev.vars'), 'utf8')).toContain('ROMEDB_URL=http://127.0.0.1:4321');
   await typecheck(root, 'Generated RomeDB ORM Worker');
@@ -68,11 +69,11 @@ it('runs ORM sign-in on a RomeDB file and applies migrations when the server sta
   const database = await startRomeDBService();
   try {
     await vite(root, []);
-    const configPath = path.join(root, 'dist/ssr/wrangler.json');
+    const configPath = builtWranglerConfig(root);
     await fs.writeFile(path.join(path.dirname(configPath), '.dev.vars'), [
       'APP_SECRET=generated-romedb-orm-test-secret', `ROMEDB_URL=${database.url}`, `ROMEDB_TOKEN=${database.token}`,
     ].join('\n') + '\n');
-    const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+    const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
     const routeId = manifest.filePathToId['/src/pages/protected-route/index.ts'];
     const registerId = servedRouteId(manifest, '/src/pages/auth/register/index.ts');
     const { createTestHarness } = await import('./fixtures/test-harness.js');

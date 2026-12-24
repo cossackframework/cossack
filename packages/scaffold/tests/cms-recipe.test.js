@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addFeature, createApp, renderRecipe, resolveRecipe } from '../src/index.js';
 import { authStore } from '../src/registry.js';
+import { readWorker } from './cloudflare-config.js';
 
 const directories = [];
 afterEach(async () => { await Promise.all(directories.splice(0).map(directory => fs.rm(directory, { recursive: true, force: true }))); });
@@ -130,9 +131,9 @@ describe('cms recipe', () => {
 
   it('binds the Images binding and runs maintenance every minute on Workers', async () => {
     const files = await renderRecipe(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: ['cms'] }));
-    const config = JSON.parse(text(files, 'wrangler.jsonc').replace(/^\s*\/\/.*$/gm, ''));
-    expect(config.images).toEqual({ binding: 'IMAGES' });
-    expect(config.triggers.crons).toEqual(['* * * * *']);
+    const config = readWorker(text(files, 'cloudflare.config.ts'));
+    expect(config.env.IMAGES.type).toBe('images');
+    expect(config.triggers.map(trigger => trigger.schedule)).toEqual(['* * * * *']);
     const dependencies = JSON.parse(text(files, 'package.json')).dependencies;
     expect(dependencies).not.toHaveProperty('sharp');
     expect(dependencies).not.toHaveProperty('@romedb/node');
@@ -140,8 +141,8 @@ describe('cms recipe', () => {
 
   it('binds R2 media on Workers', async () => {
     const files = await renderRecipe(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: ['cms'] }));
-    const config = JSON.parse(text(files, 'wrangler.jsonc').replace(/^\s*\/\/.*$/gm, ''));
-    expect(config.r2_buckets).toEqual([expect.objectContaining({ binding: 'MEDIA' })]);
+    const config = readWorker(text(files, 'cloudflare.config.ts'));
+    expect(config.env.MEDIA.type).toBe('r2');
     expect(JSON.parse(text(files, 'package.json')).dependencies).not.toHaveProperty('@aws-sdk/client-s3');
   });
 
@@ -161,7 +162,7 @@ describe('cms recipe', () => {
     const files = await renderRecipe(recipe, { authSecret: 'abcdefghijklmnopqrstuvwxyz123456' });
     expect(text(files, 'src/cms.config.ts')).toContain("    oauth: ['github', 'google'],");
     expect(text(files, '.dev.vars.example')).toContain('GOOGLE_CLIENT_ID=');
-    expect(JSON.parse(text(files, 'wrangler.jsonc').replace(/^\s*\/\/.*$/gm, '')).secrets.required).toEqual(expect.arrayContaining(['OAUTH_SECRET', 'GITHUB_CLIENT_SECRET']));
+    expect(readWorker(text(files, 'cloudflare.config.ts')).env).toMatchObject({ OAUTH_SECRET: { type: 'secret' }, GITHUB_CLIENT_SECRET: { type: 'secret' } });
     expect(files.has('src/pages/auth/[provider]/callback.ts')).toBe(false);
     expect((await import('../src/cms-recipe.js')).isServedCmsPath('src/pages/auth/[provider]/callback.ts')).toBe(true);
     expect(text(files, 'src/index.ts')).not.toContain('oauth');

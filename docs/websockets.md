@@ -12,7 +12,7 @@ import { Cossack, Page, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'durable-object' })
-export class Counter extends Cossack {
+export default class Counter extends Cossack {
     @State()
     private count: number = 0;
 
@@ -34,15 +34,13 @@ On Cloudflare the instance is a Durable Object. On Node it lives in the memory o
 
 ## Cloudflare setup
 
-Generated applications already have this. In another application, add the binding and export the class:
+Generated applications already have this. In another application, declare the class and export it:
 
-```jsonc
-{
-  "durable_objects": {
-    "bindings": [{ "name": "COSSACK_OBJECT", "class_name": "AppDurableObject" }]
-  },
-  "migrations": [{ "tag": "realtime-v1", "new_sqlite_classes": ["AppDurableObject"] }]
-}
+```ts
+// cloudflare.config.ts
+exports: {
+  AppDurableObject: exports.durableObject({ storage: 'sqlite' }),
+},
 ```
 
 ```typescript
@@ -50,8 +48,6 @@ Generated applications already have this. In another application, add the bindin
 import { AppDurableObject } from '@cossackframework/framework/DurableObject';
 export { AppDurableObject };
 ```
-
-Bindings are not inherited, so repeat the binding in each named environment. See [Deployment](./deployment.md).
 
 ## Stateless vs Stateful Durable Objects
 
@@ -226,7 +222,7 @@ If users may see different data, do not put it in shared state. Broadcast an eve
 import { Cossack, Page, Server, ClientState, OnEvent } from '@cossackframework/core';
 
 @Page({ transport: 'durable-object' })
-export class Tasks extends Cossack {
+export default class Tasks extends Cossack {
     @ClientState() tasks: Task[] = [];
 
     @Server()

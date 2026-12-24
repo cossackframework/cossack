@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { transform } from 'esbuild';
 import { createApp, addFeature, readManifest, resolveRecipe, recipeCapabilityRequirements } from '../src/index.js';
 import { recipeCapabilities, recipeFiles } from './recipe-files.js';
+import { readWorker } from './cloudflare-config.js';
 
 const temporary = [];
 async function directory() { const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-service-recipes-')); temporary.push(root); return root; }
@@ -42,11 +43,11 @@ it.each(['jobs', 'turnstile'])('%s converges for create versus add and repeated 
 it('renders Cloudflare queue bindings, independent D1 job state, migration and parseable consumer', async () => {
   const result = await createApp('service', { cwd: await directory(), adapter: 'cloudflare', preset: 'minimal', features: 'jobs', interactive: false });
   const root = result.projectDir;
-  const config = JSON.parse((await read(root, 'wrangler.jsonc')).replace(/^\s*\/\/.*$/gm, ''));
-  expect(config.queues.producers).toEqual([{ binding: 'JOBS', queue: 'service-jobs' }]);
-  expect(config.queues.consumers).toContainEqual(expect.objectContaining({ queue: 'service-jobs', max_batch_size: 10 }));
-  expect(config.d1_databases).toEqual([expect.objectContaining({ binding: 'JOB_STATE', migrations_dir: 'src/jobs/migrations' })]);
-  expect(config.d1_databases[0]).not.toHaveProperty('database_id');
+  const config = readWorker(await read(root, 'cloudflare.config.ts'));
+  expect(config.env.JOBS).toMatchObject({ type: 'queue', name: 'service-jobs' });
+  expect(config.triggers).toContainEqual(expect.objectContaining({ type: 'queue', name: 'service-jobs', maxBatchSize: 10 }));
+  expect(Object.values(config.env).filter(binding => binding.type === 'd1')).toEqual([config.env.JOB_STATE]);
+  expect(config.env.JOB_STATE).not.toHaveProperty('id');
   const recipe = resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: 'jobs' });
   expect(recipe.resolvedFeatures).not.toContain('database');
   expect(JSON.stringify(recipeCapabilityRequirements(recipe))).toContain('JOB_STATE');
@@ -78,9 +79,9 @@ it('renders Cloudflare queue bindings, independent D1 job state, migration and p
 it('keeps the ledger of a CMS project in its RomeDB database, with no D1 binding', async () => {
   const result = await createApp('service', { cwd: await directory(), adapter: 'cloudflare', features: 'cms,jobs,schedules,notifications', interactive: false });
   const root = result.projectDir;
-  const config = JSON.parse((await read(root, 'wrangler.jsonc')).replace(/^\s*\/\/.*$/gm, ''));
-  expect(config.d1_databases ?? []).toEqual([]);
-  expect(config.queues.producers).toEqual([{ binding: 'JOBS', queue: 'service-jobs' }]);
+  const config = readWorker(await read(root, 'cloudflare.config.ts'));
+  expect(Object.values(config.env).filter(binding => binding.type === 'd1')).toEqual([]);
+  expect(config.env.JOBS).toMatchObject({ type: 'queue', name: 'service-jobs' });
   const recipe = resolveRecipe({ adapter: 'cloudflare', features: 'cms,jobs,schedules,notifications' });
   expect(JSON.stringify(recipeCapabilityRequirements(recipe))).not.toContain('JOB_STATE');
   await expect(fs.access(path.join(root, 'src/jobs/migrations'))).rejects.toThrow();
@@ -128,11 +129,8 @@ it('renders private Turnstile config, public hydration, and protected mutation w
   expect(packageJson.dependencies).not.toHaveProperty('@cossackframework/database');
   const manifest = await readManifest(root);
   expect(manifest.resolvedFeatures).not.toContain('auth');
-  const config = JSON.parse((await read(root, 'wrangler.jsonc')).replace(/^\s*\/\/.*$/gm, ''));
-  expect(config.vars).toHaveProperty('TURNSTILE_SITE_KEY');
-  expect(config.vars).toHaveProperty('TURNSTILE_HOSTNAME');
-  expect(config.vars).not.toHaveProperty('TURNSTILE_SECRET_KEY');
-  expect(config.secrets.required).toContain('TURNSTILE_SECRET_KEY');
+  const config = readWorker(await read(root, 'cloudflare.config.ts'));
+  expect(config.env).toMatchObject({ TURNSTILE_SITE_KEY: { type: 'text' }, TURNSTILE_HOSTNAME: { type: 'text' }, TURNSTILE_SECRET_KEY: { type: 'secret' } });
   expect(await read(root, '.dev.vars.example')).toContain('TURNSTILE_SECRET_KEY=');
   const configModule = await moduleFrom(await read(root, 'src/config/turnstile.ts'), {});
   expect(configModule.requirements.variables).toMatchObject({ TURNSTILE_SITE_KEY: { required: true }, TURNSTILE_HOSTNAME: { required: true }, TURNSTILE_SECRET_KEY: { required: true, secret: true } });

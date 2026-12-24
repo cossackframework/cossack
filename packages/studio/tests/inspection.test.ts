@@ -36,26 +36,26 @@ ManyToOne(()=>InspectionDepartment,(department:any)=>department.people)(Inspecti
 OneToMany(()=>InspectionPerson,(person:any)=>person.department)(InspectionDepartment.prototype,'people');
 export default {entities:[InspectionDepartment,InspectionPerson],migrations:[{name:'001_applied',operations:{up:[],down:[]}},{name:'002_changed',operations:{up:[{kind:'drop-table',tableName:'not_executed'}],down:[]}},{name:'003_pending',operations:{up:[],down:[]}}],
 adapter:async(context:any)=>{await appendFile(${JSON.stringify(join(root,'trace.jsonl'))},JSON.stringify({event:'open',...context})+'\\n');
-if(context.environment!=='staging')throw new Error('Explicit staging environment required');
+if(context.mode!=='staging')throw new Error('Explicit staging mode required');
 const adapter=await nodeSQLite({filename:${JSON.stringify(filename)}});const close=adapter.driver.close.bind(adapter.driver);adapter.driver.close=async()=>{await close();await appendFile(${JSON.stringify(join(root,'trace.jsonl'))},JSON.stringify({event:'close'})+'\\n');};
-return {...adapter,tooling:{provider:'sqlite',target:context.target,environment:context.environment,binding:'STAGING_DB',password:'PRIVATE_STUDIO_INSPECTION_SECRET'}};}};
+return {...adapter,tooling:{provider:'sqlite',target:context.target,mode:context.mode,binding:'STAGING_DB',password:'PRIVATE_STUDIO_INSPECTION_SECRET'}};}};
 `);
   return {root,filename,configPath:join(root,'orm.config.ts')};
 }
 
 it('returns equivalent actual CLI, shared and Studio browser-schema facts without changing SQLite bytes',async()=>{
   const {root,filename,configPath}=await fixture();const before=await readFile(filename);
-  const context:ORMToolingContext={cwd:root,configPath,environment:'staging',target:'local',readOnly:true};
+  const context:ORMToolingContext={cwd:root,configPath,mode:'staging',target:'local',readOnly:true};
   const config=await loadORMConfig(configPath);
   const shared=await inspectConfiguredDatabase(config,context);
   const configured=await inspectStudioDatabase(config,context);
-  const project=await inspectStudioProject({projectRoot:root,environment:'staging',binding:'STAGING_DB'});
+  const project=await inspectStudioProject({projectRoot:root,mode:'staging',binding:'STAGING_DB'});
   const output:string[]=[];
-  expect(await runORMCommand(['schema','inspect','--json','--env=staging'],{cwd:root,configPath,stdout:text=>output.push(text)})).toBe(0);
+  expect(await runORMCommand(['schema','inspect','--json','--mode=staging'],{cwd:root,configPath,stdout:text=>output.push(text)})).toBe(0);
   expect(output).toHaveLength(1);const cli=JSON.parse(output[0]!).data.inspection;
   expect(configured).toEqual(shared);expect(project).toEqual(shared);expect(cli).toEqual(shared);
   const adapter=await (config.adapter as (context:ORMToolingContext)=>ReturnType<typeof nodeSQLite>)(context);
-  const connection=createLocalConnection({orm:createORM({adapter,entities:config.entities}),migrations:config.migrations,info:{provider:'sqlite',environment:'staging',binding:'STAGING_DB'}});
+  const connection=createLocalConnection({orm:createORM({adapter,entities:config.entities}),migrations:config.migrations,info:{provider:'sqlite',mode:'staging',binding:'STAGING_DB'}});
   try {
     const studio=new StudioDatabase(connection);
     expect((await studio.getSchema(true)).inspection).toBeUndefined();
@@ -71,7 +71,7 @@ it('returns equivalent actual CLI, shared and Studio browser-schema facts withou
   expect(await readFile(filename)).toEqual(before);
   const trace=(await readFile(join(root,'trace.jsonl'),'utf8')).trim().split('\n').map(line=>JSON.parse(line));
   expect(trace.filter(event=>event.event==='open')).toHaveLength(5);expect(trace.filter(event=>event.event==='close')).toHaveLength(5);
-  expect(trace.filter(event=>event.event==='open').every(event=>event.environment==='staging'&&event.readOnly===true)).toBe(true);
+  expect(trace.filter(event=>event.event==='open').every(event=>event.mode==='staging'&&event.readOnly===true)).toBe(true);
 });
 
 it('inspects an empty migration history without creating bookkeeping or changing database bytes',async()=>{
@@ -86,9 +86,9 @@ it('inspects an empty migration history without creating bookkeeping or changing
 it.each([false,true])('closes temporary Studio connections on success/failure and passes exact read-only selection, failure=%s',async fail=>{
   const adapter=await nodeSQLite({filename:':memory:'});const close=vi.spyOn(adapter.driver,'close');if(fail)vi.spyOn(adapter.driver,'introspect').mockRejectedValueOnce(new Error('inspection failed'));
   const contexts:ORMToolingContext[]=[];const config:ORMConfig={entities:[],adapter(context){contexts.push(context);return adapter;}};
-  const run=inspectStudioDatabase(config,{cwd:'.',configPath:'orm.config.ts',environment:'staging',target:'remote',readOnly:false});
+  const run=inspectStudioDatabase(config,{cwd:'.',configPath:'orm.config.ts',mode:'staging',target:'remote',readOnly:false});
   if(fail)await expect(run).rejects.toThrow('inspection failed');else expect((await run).history).toEqual([]);
-  expect(contexts).toMatchObject([{environment:'staging',target:'remote',readOnly:true}]);expect(close).toHaveBeenCalledTimes(1);
+  expect(contexts).toMatchObject([{mode:'staging',target:'remote',readOnly:true}]);expect(close).toHaveBeenCalledTimes(1);
 });
 
 it('closes a temporary adapter when invalid model construction fails',async()=>{
@@ -99,8 +99,8 @@ it('closes a temporary adapter when invalid model construction fails',async()=>{
 
 it('rejects missing named selection or a different binding after releasing the inspected connection',async()=>{
   const {root}=await fixture();
-  await expect(inspectStudioProject({projectRoot:root})).rejects.toThrow('Explicit staging environment required');
-  await expect(inspectStudioProject({projectRoot:root,environment:'staging',binding:'TOP_LEVEL_DB'})).rejects.toThrow('does not match');
+  await expect(inspectStudioProject({projectRoot:root})).rejects.toThrow('Explicit staging mode required');
+  await expect(inspectStudioProject({projectRoot:root,mode:'staging',binding:'TOP_LEVEL_DB'})).rejects.toThrow('does not match');
   const trace=(await readFile(join(root,'trace.jsonl'),'utf8')).trim().split('\n').map(line=>JSON.parse(line));
   expect(trace.filter(event=>event.event==='close')).toHaveLength(1);
 });

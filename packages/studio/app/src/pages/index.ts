@@ -1642,7 +1642,7 @@ export default class StudioPage extends Cossack {
             >
               <summary>Database capabilities and migrations</summary>
               ${schema.inspection ? html`
-                <p>Target: ${schema.inspection.target.provider ?? schema.inspection.dialect} · ${schema.inspection.target.target ?? 'unspecified'} ${schema.inspection.target.environment ?? ''}</p>
+                <p>Target: ${schema.inspection.target.provider ?? schema.inspection.dialect} · ${schema.inspection.target.target ?? 'unspecified'} ${schema.inspection.target.mode ?? ''}</p>
                 <p>Transactions: ${schema.inspection.capabilities.driver.transactions ? 'supported' : 'unavailable'}; nested savepoints: ${schema.inspection.capabilities.driver.savepoints ? 'supported' : 'unavailable'}</p>
                 <ul>${schema.inspection.migrations.map(item => html`<li>${item.name}: ${item.state}</li>`)}</ul>
               ` : html`<p>${this.inspectionLoading ? 'Loading…' : 'Open to load migration status.'}</p>`}

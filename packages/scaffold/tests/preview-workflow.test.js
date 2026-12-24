@@ -29,7 +29,7 @@ it('uses trusted manual invocation, bounded tooling and no install-time deployme
   const install = steps.find(step => step.run === 'pnpm install --frozen-lockfile');
   expect(install.env).toBeUndefined();
   const privileged = steps.filter(step => step.env?.CLOUDFLARE_API_TOKEN);
-  expect(privileged.map(step => step.name)).toEqual(['Create and smoke preview', 'Verify server ownership and clean preview resources']);
+  expect(privileged.map(step => step.name)).toEqual(['Create and smoke preview', 'Delete the preview']);
   expect(steps.indexOf(install)).toBeLessThan(steps.indexOf(privileged[0]));
   expect(privileged[0].run).toContain('--account "$CLOUDFLARE_ACCOUNT_ID" --name "$PREVIEW_NAME"');
   expect(privileged[0].run).toContain('--state .cossack/preview.json --secrets-file .cossack/preview-secrets.json --smoke / --json');
@@ -53,14 +53,10 @@ it('persists only journals around always-run cleanup and restores an explicit sa
     expect(step.with['include-hidden-files']).toBe(true);
     expect(step.with['retention-days']).toBe(7);
   }
-  const cleanup = steps.find(step => step.name === 'Verify server ownership and clean preview resources');
+  const cleanup = steps.find(step => step.name === 'Delete the preview');
   expect(cleanup.if).toContain('always()');
   expect(cleanup.if).toContain("steps.inputs.outcome == 'success'");
-  expect(cleanup.run.indexOf('preview inspect')).toBeLessThan(cleanup.run.indexOf('preview cleanup'));
-  expect(cleanup.run).toContain('preview inspect --account "$CLOUDFLARE_ACCOUNT_ID"');
   expect(cleanup.run).toContain('preview cleanup --account "$CLOUDFLARE_ACCOUNT_ID"');
-  expect(text).toContain('intent alone never authorizes');
-  expect(text).toContain('requires manual provider recovery');
   expect(steps.indexOf(uploads[0])).toBeLessThan(steps.indexOf(cleanup));
   expect(steps.indexOf(cleanup)).toBeLessThan(steps.indexOf(uploads[1]));
   expect(text).toContain('CLI rejects unsupported/shared production bindings');
@@ -79,22 +75,21 @@ it('validates input values as data before provisioning or restoring journals', a
   expect(execFileSync('bash', ['-c', script], { env: { ...env, OPERATION: 'cleanup', SOURCE_RUN_ID: '12345' }, encoding: 'utf8' })).toBe('');
 });
 
-it('executes verified cleanup in order and never deletes if inspection fails or the journal is missing', async () => {
+it('runs the cleanup, reports its failure, and never deletes when the journal is missing', async () => {
   const { value } = await workflow();
-  const script = value.jobs.preview.steps.find(step => step.name === 'Verify server ownership and clean preview resources').run;
+  const script = value.jobs.preview.steps.find(step => step.name === 'Delete the preview').run;
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-preview-ci-'));
   try {
     await fs.mkdir(path.join(root, 'bin'));
     await fs.mkdir(path.join(root, '.cossack'));
     await fs.writeFile(path.join(root, '.cossack/preview.json'), '{}');
-    await fs.writeFile(path.join(root, 'bin/pnpm'), '#!/bin/bash\nprintf "%s\\n" "$*" >> "$COMMAND_LOG"\nif [[ "$*" == *"preview inspect"* && "${FAIL_INSPECT:-}" == 1 ]]; then exit 1; fi\n', { mode: 0o755 });
+    await fs.writeFile(path.join(root, 'bin/pnpm'), '#!/bin/bash\nprintf "%s\\n" "$*" >> "$COMMAND_LOG"\n[[ "${FAIL_CLEANUP:-}" != 1 ]]\n', { mode: 0o755 });
     const log = path.join(root, 'commands');
-    const env = { ...process.env, PATH: `${root}/bin:${process.env.PATH}`, COMMAND_LOG: log, FAIL_INSPECT: '', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) };
+    const env = { ...process.env, PATH: `${root}/bin:${process.env.PATH}`, COMMAND_LOG: log, FAIL_CLEANUP: '', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) };
     execFileSync('bash', ['-c', script], { cwd: root, env, stdio: 'pipe' });
-    expect((await fs.readFile(log, 'utf8')).trim().split('\n')).toEqual([`exec cossack preview inspect --account ${'a'.repeat(32)} --state .cossack/preview.json --json`, `exec cossack preview cleanup --account ${'a'.repeat(32)} --state .cossack/preview.json --json`]);
+    expect((await fs.readFile(log, 'utf8')).trim().split('\n')).toEqual([`exec cossack preview cleanup --account ${'a'.repeat(32)} --state .cossack/preview.json --json`]);
     await fs.writeFile(log, '');
-    expect(() => execFileSync('bash', ['-c', script], { cwd: root, env: { ...env, FAIL_INSPECT: '1' }, stdio: 'pipe' })).toThrow();
-    expect(await fs.readFile(log, 'utf8')).not.toContain('preview cleanup');
+    expect(() => execFileSync('bash', ['-c', script], { cwd: root, env: { ...env, FAIL_CLEANUP: '1' }, stdio: 'pipe' })).toThrow();
     await fs.rm(path.join(root, '.cossack/preview.json'));
     await fs.writeFile(log, '');
     expect(() => execFileSync('bash', ['-c', script], { cwd: root, env, stdio: 'pipe' })).toThrow();

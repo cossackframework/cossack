@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { Miniflare } from 'miniflare';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { liveRomeDBTests, startRomeDBService, type RomeDBTestService } from '../src/testing';
@@ -16,13 +16,13 @@ live('RomeDB on workerd', () => {
             entryPoints: [fileURLToPath(new URL('./fixtures/worker.ts', import.meta.url))],
             bundle: true, format: 'esm', platform: 'neutral', target: 'es2022', write: false,
         });
-        mf = new Miniflare({
+        mf = new Miniflare(convertV4MiniflareOptions({
             modules: true,
             script: bundle.outputFiles[0]!.text,
             compatibilityDate: '2026-07-01',
             bindings: { ROMEDB_URL: service.url, ROMEDB_TOKEN: service.token },
             durableObjects: { ROMEDB_PENDING: 'RomeDBPendingWrites' },
-        });
+        }));
     }, 30_000);
 
     afterAll(async () => {

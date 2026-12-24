@@ -7,10 +7,22 @@ description: "Run work after the response with Cloudflare Queues, retries and a 
 
 A job is a named function with a validated JSON payload. It runs outside the request, on a queue. A table called the ledger records each job, so that a job that already ran does not run again.
 
-On Cloudflare, run `cossack add jobs`. It adds a queue, a D1 database for the ledger and `src/jobs/index.ts`. Then apply the ledger migration for local development:
+On Cloudflare, run `cossack add jobs`. It adds a queue, a D1 database for the ledger and `src/jobs/index.ts`. Create the database:
 
 ```sh
-pnpm exec wrangler d1 migrations apply JOB_STATE --local
+pnpm exec cf d1 create --name my-app-job-state
+```
+
+Put its ID in `cloudflare.config.ts`, because the next command needs it:
+
+```ts
+JOB_STATE: bindings.d1({ name: 'my-app-job-state', id: '<DATABASE_ID>' }),
+```
+
+Then apply the ledger migrations to the local database:
+
+```sh
+pnpm exec cf d1 migrations apply <DATABASE_ID> --local --dir src/jobs/migrations
 ```
 
 Send a job from server code:
@@ -25,7 +37,7 @@ await createJobs(env).dispatch('record', { value: 'report-ready' }, {
 
 `createJobs` comes from your `src/jobs`. Take the IDs in `scope` from the signed-in user, not from the request body. The handler must check again that this user may do the work, because an ID in a job gives no permission.
 
-Before you deploy, create the queue and the D1 database, set the real `database_id`, and apply the migration with `--remote`. `JOB_NAMESPACE` must be different for each environment that shares a ledger.
+Before you deploy, run the same command without `--local`. The deployment creates the queue. `JOB_NAMESPACE` must be different for each application or mode that shares a ledger.
 
 ## Define a job
 
@@ -33,7 +45,7 @@ Before you deploy, create the queue and the D1 database, set the real `database_
 import { input } from '@cossackframework/core/input';
 import { createJobRuntime, createCloudflareJobAdapter, createSqlJobStore, defineJob } from '@cossackframework/core/jobs';
 
-export const createJobs = (env: CloudflareBindings) => createJobRuntime({
+export const createJobs = (env: Env) => createJobRuntime({
   namespace: env.JOB_NAMESPACE,
   adapter: createCloudflareJobAdapter(env.JOBS),
   store: createSqlJobStore(env.JOB_STATE),

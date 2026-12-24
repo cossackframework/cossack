@@ -129,3 +129,10 @@ export declare function diffLines(before: string | Uint8Array, after: string | U
 export declare const DASHBOARD_PACKAGE: string;
 export declare const SERVED_DASHBOARD_PATHS: readonly string[];
 export declare function isServedDashboardPath(rel: string): boolean;
+
+/** Writes a Wrangler configuration as `cloudflare.config.ts`. `unsupported` names the fields it leaves out. */
+export declare function renderCloudflareConfig(config: Record<string, unknown>): { text: string; unsupported: string[] };
+/** Gives `APP_URL` a local address in development, in a file that does not depend on the mode yet. */
+export declare function addDevelopmentAddress(text: string): string;
+/** Adds a binding to the `env` of a `cloudflare.config.ts`. Returns `null` when it finds no single `env`. */
+export declare function addCloudflareBinding(text: string, name: string, expression: string): string | null;

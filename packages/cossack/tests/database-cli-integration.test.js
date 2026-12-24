@@ -59,7 +59,7 @@ function execute(root, argv) {
 
 describe('database CLI JSON contract', () => {
   it.each([
-    ['migration:plan', '--env=staging', '--target=remote'],
+    ['migration:plan', '--mode=staging', '--target=remote'],
     ['schema', 'diff'],
     ['seeder', 'run', '--dry-run'],
     ['seed', 'list'],

@@ -31,14 +31,14 @@ A functional route works at any path. A [class route](#class-based-api-routes) m
 
 These files run only on the server. From the browser, call the URL instead of importing the handler. Put code that the browser also needs in a separate module outside `src/pages`.
 
-For typed bindings, use the generated `CloudflareBindings` type: `const env = c.env as CloudflareBindings`.
+For typed bindings, use the generated `Env` type: `const env = c.env as Env`.
 
 ## Cross-origin requests (CORS)
 
 CORS applies to `/api` and everything below it. The default list of origins is empty, so browsers on other sites cannot read your API until you allow them:
 
 ```dotenv
-# .env (Node) or .dev.vars (Wrangler local development)
+# .env on Node.js. On Cloudflare, use bindings.text() in cloudflare.config.ts
 CORS_ORIGINS=https://app.example.com,https://*.example.org
 CORS_CREDENTIALS=true
 # Endpoints outside /api that browsers on those origins may call

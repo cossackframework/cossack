@@ -317,9 +317,9 @@ describe('mounted packages', () => {
     expect(hostContractProblems(root)[0]!.message).toBe('[Cossack] COSSACK_PACKAGE_HOST_OUTDATED: @acme/kit 1.4.0 needs project files from template 0.10.0, and this project is at 0.9.3. ' +
       'See the release notes of @acme/kit 0.10.0 for the changes. Then set cossack.template to "0.10.0" in package.json.');
     write(kit, { 'package.json': JSON.stringify({ name: '@acme/kit', version: '1.4.0', cossack: { ...field,
-      hostSteps: { '0.10.0': ['src/index.ts: export { Bridge } from "@acme/kit/app/worker".'], '0.9.5': ['wrangler.jsonc: add the BRIDGE binding.'], '0.9.0': ['An older step.'] } } }) });
-    expect(hostStepsSince(mountedPackages(root)[0]!, '0.9.3')).toEqual(['wrangler.jsonc: add the BRIDGE binding.', 'src/index.ts: export { Bridge } from "@acme/kit/app/worker".']);
-    expect(hostContractProblems(root)[0]!.message).toContain('Make these changes:\n  - wrangler.jsonc: add the BRIDGE binding.\n  - src/index.ts: export { Bridge } from "@acme/kit/app/worker".\nThen set cossack.template to "0.10.0" in package.json.');
+      hostSteps: { '0.10.0': ['src/index.ts: export { Bridge } from "@acme/kit/app/worker".'], '0.9.5': ['cloudflare.config.ts: add the BRIDGE binding.'], '0.9.0': ['An older step.'] } } }) });
+    expect(hostStepsSince(mountedPackages(root)[0]!, '0.9.3')).toEqual(['cloudflare.config.ts: add the BRIDGE binding.', 'src/index.ts: export { Bridge } from "@acme/kit/app/worker".']);
+    expect(hostContractProblems(root)[0]!.message).toContain('Make these changes:\n  - cloudflare.config.ts: add the BRIDGE binding.\n  - src/index.ts: export { Bridge } from "@acme/kit/app/worker".\nThen set cossack.template to "0.10.0" in package.json.');
     expect(projectTemplate(root)).toEqual({ version: '0.9.3', recorded: 'package' });
     write(root, { 'package.json': JSON.stringify({ name: 'app', cossack: { packages: ['@acme/kit'], template: '0.10.0' } }) });
     expect(hostContractProblems(root)).toEqual([]);

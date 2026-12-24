@@ -1,39 +1,94 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { checkBuildBudgets } from '../src/build-budgets';
+import { checkBuildBudgets, evaluateBuildBudgets, hasBudgets, readBudgetPolicies, summarizeBudgets, type WorkerCheck } from '../src/build-budgets';
 const roots: string[] = [];
 afterEach(async () => { vi.unstubAllEnvs(); await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
-async function fixture(script: string) {
-  const root = await mkdtemp(join(tmpdir(), 'cossack-private-budget-tool-')); roots.push(root);
-  const tool = join(root, 'node_modules/wrangler'); await mkdir(tool, { recursive: true });
-  await writeFile(join(root, 'package.json'), '{}');
-  await writeFile(join(tool, 'package.json'), '{"name":"wrangler","bin":{"wrangler":"bin.cjs"}}');
-  await writeFile(join(tool, 'bin.cjs'), script); return root;
+const measured: WorkerCheck = { bundle: { sizeBytes: 2048, gzipSizeBytes: 512 }, startup: { profileWindowMs: 200, activeTimeMs: 150 } };
+async function fixture(cossack?: unknown, script?: string) {
+  const root = await mkdtemp(join(tmpdir(), 'cossack-budgets-')); roots.push(root);
+  await writeFile(join(root, 'package.json'), JSON.stringify({ cossack }));
+  if (script) {
+    const tool = join(root, 'node_modules/cf'); await mkdir(tool, { recursive: true });
+    await writeFile(join(tool, 'package.json'), '{"name":"cf","bin":{"cf":"bin.cjs"}}');
+    await writeFile(join(tool, 'bin.cjs'), script);
+  }
+  return root;
 }
-it('captures measurement privately and clears ambient target selection for an already-built artifact', async () => {
-  const root = await fixture(`console.error('PRIVATE_BINDING_SENTINEL');
-    if (process.env.CLOUDFLARE_ENV) process.exit(2);
-    console.log('Total Upload: 1.00 KiB / gzip: 0.50 KiB');`);
-  vi.stubEnv('CLOUDFLARE_ENV', 'staging');
-  const result = await checkBuildBudgets(root, join(root, 'verified.json'), { uploadKiB: { error: 2 } }, { env: { CLOUDFLARE_ENV: 'staging' } });
-  expect(result.valid).toBe(true); expect(JSON.stringify(result)).not.toContain('PRIVATE_BINDING_SENTINEL');
-  expect(result.measurements[0]).toMatchObject({ value: 1, source: 'wrangler-dry-run' });
+const budgets = { uploadKiB: { warning: 1, error: 3 } };
+
+it('reads the budgets of the Worker and of other Workers', async () => {
+  const none = await readBudgetPolicies(await fixture());
+  expect(none).toEqual({ primary: {}, auxiliary: [] });
+  expect(hasBudgets(none)).toBe(false);
+  const auxiliary = [{ worker: 'jobs', budgets }, { worker: 'mail', budgets: { localStartupActiveMs: { error: 30 } } }];
+  const policies = await readBudgetPolicies(await fixture({ buildBudgets: budgets, auxiliaryBuildBudgets: auxiliary }));
+  expect(policies).toEqual({ primary: budgets, auxiliary });
+  expect(hasBudgets(policies)).toBe(true);
+  expect(hasBudgets({ primary: {}, auxiliary })).toBe(true);
 });
-it('fails closed on bounded combined stdout/stderr overflow', async () => {
-  const root = await fixture(`process.stdout.write('PRIVATE_SENTINEL' + 'x'.repeat(600000));
-    process.stderr.write('x'.repeat(600000));
-    console.log('Total Upload: 1.00 KiB / gzip: 0.50 KiB');`);
-  const result = await checkBuildBudgets(root, join(root, 'verified.json'), { uploadKiB: { error: 2 } });
-  expect(result.valid).toBe(false); expect(result.diagnostics[0].code).toBe('COSSACK_BUILD_BUDGET_MEASUREMENT_FAILED');
-  expect(JSON.stringify(result)).not.toContain('PRIVATE_SENTINEL');
+it.each([null, [], { other: { error: 1 } }, { uploadKiB: {} }, { uploadKiB: { error: 0 } }, { uploadKiB: { warning: -1 } },
+  { uploadKiB: { error: '1' } }, { uploadKiB: { other: 1 } }, { uploadKiB: { warning: 2, error: 1 } }, { uploadKiB: [] }])('rejects the limits %j', async limits => {
+  await expect(readBudgetPolicies(await fixture({ auxiliaryBuildBudgets: [{ worker: 'jobs', budgets: limits }] }))).rejects.toMatchObject({ code: 'COSSACK_BUILD_BUDGET_INVALID' });
+  if (limits) await expect(readBudgetPolicies(await fixture({ buildBudgets: limits }))).rejects.toMatchObject({ code: 'COSSACK_BUILD_BUDGET_INVALID' });
 });
-it('bounds a hung native tool including inherited pipe-holding descendants', async () => {
-  const root = await fixture("require('node:child_process').spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'inherit'});console.error('PRIVATE_TIMEOUT');setInterval(()=>{},1000)");
-  const start = Date.now();
-  const result = await checkBuildBudgets(root, join(root, 'verified.json'), { uploadKiB: { error: 2 } }, { timeoutMs: 300 });
-  expect(result.valid).toBe(false); expect(result.diagnostics[0].code).toBe('COSSACK_BUILD_BUDGET_MEASUREMENT_FAILED');
-  expect(JSON.stringify(result)).not.toContain('PRIVATE_TIMEOUT'); expect(Date.now() - start).toBeLessThan(3000);
+it.each([{}, 'jobs', [null], [{}], [{ budgets }], [{ worker: '', budgets }], [{ worker: 'jobs', budgets }, { worker: 'jobs', budgets }]])('rejects the Worker list %j', async auxiliaryBuildBudgets => {
+  await expect(readBudgetPolicies(await fixture({ auxiliaryBuildBudgets }))).rejects.toMatchObject({ code: 'COSSACK_AUXILIARY_BUILD_BUDGET_INVALID' });
+});
+it('rejects limits that are not finite, and a manifest it cannot read', async () => {
+  const root = await fixture();
+  await writeFile(join(root, 'package.json'), '{"cossack":{"buildBudgets":{"uploadKiB":{"error":1e999}}}}');
+  await expect(readBudgetPolicies(root)).rejects.toMatchObject({ code: 'COSSACK_BUILD_BUDGET_INVALID' });
+  await writeFile(join(root, 'package.json'), 'PRIVATE_SENTINEL');
+  const error = await readBudgetPolicies(root).catch(error => error);
+  expect(error.code).toBe('COSSACK_BUILD_BUDGET_READ_FAILED');
+  expect(error.message).not.toContain('PRIVATE_SENTINEL');
+});
+
+it('measures each metric and compares it with its limits', () => {
+  const result = evaluateBuildBudgets({ uploadKiB: { error: 2 }, gzipUploadKiB: { warning: 0.4 }, localStartupProfileMs: { warning: 100, error: 300 }, localStartupActiveMs: { warning: 10, error: 100 } }, measured);
+  expect(result.valid).toBe(false);
+  expect(result.measurements.map(({ metric, value, unit }) => [metric, value, unit])).toEqual([
+    ['uploadKiB', 2, 'KiB'], ['gzipUploadKiB', 0.5, 'KiB'], ['localStartupProfileMs', 200, 'ms'], ['localStartupActiveMs', 150, 'ms']]);
+  expect(result.diagnostics).toEqual([
+    { code: 'COSSACK_BUILD_BUDGET_EXCEEDED', severity: 'warning', message: 'gzipUploadKiB is 0.5 KiB; the limit is 0.4 KiB.' },
+    { code: 'COSSACK_BUILD_BUDGET_EXCEEDED', severity: 'warning', message: 'localStartupProfileMs is 200 ms; the limit is 100 ms.' },
+    { code: 'COSSACK_BUILD_BUDGET_EXCEEDED', severity: 'error', message: 'localStartupActiveMs is 150 ms; the limit is 100 ms.' },
+  ]);
+  expect(evaluateBuildBudgets(budgets, measured).valid).toBe(true);
+});
+it('measures only the Workers that have budgets, and names the Worker in a report', async () => {
+  const run = vi.fn(async (_root: string, { worker }: { worker?: string }) => {
+    if (worker === 'broken') throw new Error('no such Worker');
+    return measured;
+  });
+  const report = await checkBuildBudgets('/app', { primary: {}, auxiliary: [{ worker: 'jobs', budgets }, { worker: 'broken', budgets }] }, 'staging', run);
+  expect(run.mock.calls).toEqual([['/app', { mode: 'staging', worker: 'jobs' }], ['/app', { mode: 'staging', worker: 'broken' }]]);
+  expect(report.primary).toEqual({ measurements: [], diagnostics: [], valid: true });
+  expect(summarizeBudgets(report)).toEqual({ valid: false, diagnostics: [
+    { code: 'COSSACK_BUILD_BUDGET_EXCEEDED', severity: 'warning', message: 'jobs: uploadKiB is 2 KiB; the limit is 1 KiB.' },
+    { code: 'COSSACK_BUILD_BUDGET_MEASUREMENT_FAILED', severity: 'error', message: 'broken: cf workers check could not measure Worker broken: no such Worker' },
+  ] });
+});
+
+const policies = { primary: budgets, auxiliary: [{ worker: 'jobs', budgets }] };
+it('runs cf workers check on the build of the mode and removes its profile', async () => {
+  const root = await fixture(undefined, `const fs = require('node:fs'); const args = process.argv.slice(2);
+    const file = args[args.indexOf('--outfile') + 1]; fs.writeFileSync(file, '{}');
+    fs.appendFileSync('calls.jsonl', JSON.stringify(args.map(arg => arg === file ? 'FILE' : arg)) + '\\n');
+    console.error('a note'); console.log(${JSON.stringify(JSON.stringify(measured))});`);
+  const temporary = join(root, 'temporary'); await mkdir(temporary); vi.stubEnv('TMPDIR', temporary); vi.stubEnv('TEMP', temporary); vi.stubEnv('TMP', temporary);
+  const report = await checkBuildBudgets(root, policies, 'staging');
+  expect(report.primary.measurements[0]).toMatchObject({ value: 2 });
+  expect(report.auxiliary[0]).toMatchObject({ worker: 'jobs', valid: true });
+  const { readFile } = await import('node:fs/promises');
+  const common = ['workers', 'check', '--prebuilt', '--mode', 'staging', '--outfile', 'FILE'];
+  expect((await readFile(join(root, 'calls.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line))).toEqual([common, [...common, '--worker', 'jobs']]);
+  expect(await readdir(temporary)).toEqual([]);
+});
+it.each(["process.exit(1)", "console.log('not JSON')", "console.log('x'.repeat(2_000_000))", "console.log('{}')"])('fails when cf does not report a measurement: %s', async script => {
+  const report = await checkBuildBudgets(await fixture(undefined, script), { primary: budgets, auxiliary: [] }, 'production');
+  expect(report.primary).toMatchObject({ valid: false, measurements: [], diagnostics: [{ code: 'COSSACK_BUILD_BUDGET_MEASUREMENT_FAILED', severity: 'error' }] });
 });

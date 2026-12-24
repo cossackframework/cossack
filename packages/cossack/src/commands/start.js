@@ -15,14 +15,14 @@ export async function startCommand(args, ctx) {
 
     if (adapter === 'cloudflare') {
       if (ctx.flags.json) {
-        const wrangler = await resolveProjectTool(root, 'wrangler');
-        return runLifecycle('start', wrangler.command, [...wrangler.args, 'dev', ...args], {
+        const vite = await resolveProjectTool(root, 'vite');
+        return runLifecycle('start', vite.command, [...vite.args, 'preview', ...args], {
           cwd: root,
-          metadata: { adapter, tool: 'wrangler' },
+          metadata: { adapter, tool: 'vite' },
         });
       }
-      console.log('  start   wrangler dev');
-      return runProjectTool(root, 'wrangler', ['dev', ...args], { cwd: root });
+      console.log('  start   vite preview');
+      return runProjectTool(root, 'vite', ['preview', ...args], { cwd: root });
     }
 
     const entry = path.resolve(root, 'dist/server/index.js');
@@ -50,7 +50,7 @@ export function startHelp() {
   return commandSpecs.start.help(`cossack start
 
 Start the production server.
-  - Cloudflare adapter: \`wrangler dev\`
+  - Cloudflare adapter: \`vite preview\`
   - Node adapter: \`node dist/server/index.js\`
 Extra arguments follow the server entry and are application arguments.
 Adapter is read from the scaffold manifest or package metadata, with

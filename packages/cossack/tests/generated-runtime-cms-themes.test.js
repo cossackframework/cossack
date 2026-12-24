@@ -1,3 +1,4 @@
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -34,11 +35,11 @@ describe.skipIf(!liveRomeDBTests())('CMS themes', () => {
     await typecheck(root, 'cms theme application');
     await vite(root, []);
     await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-    const client = await readTree(path.join(root, 'dist/client'));
+    const client = await readTree(clientRoot(root));
     const editorChunks = [...client].filter(([, text]) => text.includes('Someone saved this entry since you started.')).map(([file]) => file);
     expect(editorChunks).toHaveLength(1);
     const editorChunk = path.basename(editorChunks[0]);
-    const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+    const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
 
     const database = await startRomeDBService();
     const server = await productionServer(root, { APP_SECRET: 'generated-cms-themes-secret-0123456789abcdef', ROMEDB_URL: database.url, ROMEDB_TOKEN: database.token,

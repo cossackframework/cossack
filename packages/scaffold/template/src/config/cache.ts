@@ -9,7 +9,7 @@ declare module '@cossackframework/framework/config' {
 
 export default ({ env }: { env: EnvFunction }): CacheConfig => ({
     // Set CACHE_DRIVER to `kv` or `database` to share the cache between instances.
-    // `kv` needs a CACHE binding in wrangler.jsonc.
+    // `kv` needs a CACHE binding in cloudflare.config.ts.
     default: env('CACHE_DRIVER', 'memory'),
 
     // Use one by name with cache.store('kv').

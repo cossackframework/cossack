@@ -1,3 +1,4 @@
+import { clientRoot, builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { writeTestUtilitiesAcceptance, checkTestUtilitiesAcceptance } from './fixtures/test-utils-acceptance.js';
 import { writeAuthPrimitivesAcceptance, checkAuthPrimitives } from './fixtures/auth-primitives-acceptance.js';
 import { writeSessionDashboardAcceptance, checkSessionDashboard } from './fixtures/session-dashboard-acceptance.js';
@@ -28,7 +29,7 @@ import { checkSameUrlHistory } from './fixtures/same-url-history-acceptance.js';
 import { writeUrlStateAcceptance, checkUrlStateBrowser, createUrlStateBackend } from './fixtures/url-state-acceptance.js';
 import { createRuntimeProxy, checkRuntimeOwnership } from './fixtures/runtime-owner-acceptance.js';
 import { writeNavigationOwnershipAcceptance, checkNavigationOwnershipBrowser } from './fixtures/navigation-ownership-acceptance.js';
-import { cleanupRoots, project, sharedApps, run, cossack, typecheck, vite, assertPortableChunks, productionServer, repository, routeId as servedRouteId } from './fixtures/generated-app.js';
+import { cleanupRoots, project, sharedApps, run, cossack, typecheck, vite, workerTypes, assertPortableChunks, productionServer, repository, routeId as servedRouteId } from './fixtures/generated-app.js';
 
 afterEach(cleanupRoots);
 
@@ -61,10 +62,10 @@ it('runs the scoped-service recipe across sibling navigation, nested injection, 
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   await assertPortableChunks(path.join(root, 'dist/server'));
-  for (const file of (await fs.readdir(path.join(root, 'dist/client/assets'))).filter(file => file.endsWith('.js'))) {
-    expect(await fs.readFile(path.join(root, 'dist/client/assets', file), 'utf8')).not.toContain('Counter updated on the server.');
+  for (const file of (await fs.readdir(path.join(clientRoot(root), 'assets'))).filter(file => file.endsWith('.js'))) {
+    expect(await fs.readFile(path.join(clientRoot(root), 'assets', file), 'utf8')).not.toContain('Counter updated on the server.');
   }
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   const ownerRouteId = manifest.filePathToId['/src/pages/scoped-service/layout.ts'];
   const pageRouteId = manifest.filePathToId['/src/pages/scoped-service/other/index.ts'];
   expect(ownerRouteId).toBeTruthy();
@@ -200,13 +201,13 @@ it('runs the protected-route recipe with real sessions, nested guards, forged st
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   await assertPortableChunks(path.join(root, 'dist/server'));
-  for (const file of (await fs.readdir(path.join(root, 'dist/client/assets'))).filter(file => file.endsWith('.js'))) {
-    const code = await fs.readFile(path.join(root, 'dist/client/assets', file), 'utf8');
+  for (const file of (await fs.readdir(path.join(clientRoot(root), 'assets'))).filter(file => file.endsWith('.js'))) {
+    const code = await fs.readFile(path.join(clientRoot(root), 'assets', file), 'utf8');
     expect(code).not.toContain('Authenticated account:');
     expect(code).not.toContain('pbkdf2$');
     expect(code).not.toContain('pbkdf2-sha256$');
   }
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   const routeId = manifest.filePathToId['/src/pages/protected-route/index.ts'];
   const server = await productionServer(root, { APP_SECRET: 'generated-protected-route-test-secret' });
   let browser;
@@ -310,21 +311,20 @@ describe.each(['node', 'cloudflare'])('generated %s dashboard session app', adap
       await fs.writeFile(entryFile, mailbox + patched);
     }
     generatedConfig = await cossack(root, ['config', '--generate', '--json']);
-    if (adapter === 'cloudflare') await run('pnpm', ['exec', 'wrangler', 'types', '--env-interface', 'CloudflareBindings'],
-      { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 });
+    await workerTypes(root);
     await typecheck(root, 'Generated auth SSE/form types');
     if (adapter === 'cloudflare') migrationPlan = JSON.parse((await cossack(root, ['migration', 'plan', '--local', '--json'])).stdout).data.migrations;
     await cossack(root, ['migration', 'up', '--local', '--json']);
     if (adapter === 'node') database = await fs.readFile(path.join(root, 'database.sqlite'));
     await vite(root, ['--sourcemap']);
     if (adapter === 'node') await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-    manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+    manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   }, 300000);
   async function clientFiles(privateMarkers) {
-    const files = (await fs.readdir(path.join(root, 'dist/client/assets'))).filter(file => /\.(js|map)$/.test(file));
+    const files = (await fs.readdir(path.join(clientRoot(root), 'assets'))).filter(file => /\.(js|map)$/.test(file));
     expect(files.some(file => file.endsWith('.map'))).toBe(true);
     for (const file of files) {
-      const text = await fs.readFile(path.join(root, 'dist/client/assets', file), 'utf8');
+      const text = await fs.readFile(path.join(clientRoot(root), 'assets', file), 'utf8');
       for (const marker of privateMarkers) expect(text, file).not.toContain(marker);
     }
   }
@@ -336,7 +336,7 @@ describe.each(['node', 'cloudflare'])('generated %s dashboard session app', adap
       return { close: server.close, origin: server.origin, diagnostics: server.diagnostics,
         request: (url, options = {}) => fetch(server.origin + url, { redirect: 'manual', ...options }) };
     }
-    const harness = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json'), secrets: environment }] });
+    const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root), secrets: environment }] });
     const close = () => harness.close();
     try {
       const origin = new URL((await harness.listen()).url).origin;
@@ -375,8 +375,7 @@ it.each(['node', 'cloudflare'])('serves generated authentication primitives and 
   await writeAuthPrimitivesAcceptance(root);
   await writeSessionDashboardAcceptance(root);
   await writeOAuthReplayAcceptance(root, fixtureProvider.origin);
-  if (adapter === 'cloudflare') await promisify(execFile)('pnpm', ['exec', 'wrangler', 'types', '--env-interface', 'CloudflareBindings'],
-    { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 });
+  await workerTypes(root);
   await cossack(root, ['config', '--generate']);
   try { await promisify(execFile)('pnpm', ['exec', 'tsc', '--noEmit'], { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 }); }
   catch (error) { throw new Error(`Generated OAuth types: ${error.stdout}\n${error.stderr}`); }
@@ -401,7 +400,7 @@ it.each(['node', 'cloudflare'])('serves generated authentication primitives and 
   } catch (error) { throw new Error(`Generated auth schema: ${error.stdout}\n${error.stderr}`); }
   await vite(root, []);
   if (adapter === 'node') await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   const sessionsRouteId = servedRouteId(manifest, '/src/pages/dashboard/sessions/index.ts');
   expect(sessionsRouteId).toBeTruthy();
   const privateValue = 'PRIVATE_OAUTH_CREDENTIAL_CODE_DESCRIPTION';
@@ -415,7 +414,7 @@ it.each(['node', 'cloudflare'])('serves generated authentication primitives and 
       diagnostics = server.diagnostics;
       request = (url, options = {}) => fetch(server.origin + url, { redirect: 'manual', ...options });
     } else {
-      const configPath = path.join(root, 'dist/ssr/wrangler.json');
+      const configPath = builtWranglerConfig(root);
       const harness = createTestHarness({ root, workers: [{ configPath, secrets: environment }] });
       close = () => harness.close();
       try {

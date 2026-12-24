@@ -1,3 +1,4 @@
+import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -47,7 +48,7 @@ it('runs generated notification Queue delivery with opt-in, escaping and durable
   try {
     await execute(process.execPath, [tool(root, 'typescript', 'bin/tsc'), '--ignoreConfig', '--noEmit', '--strict', '--skipLibCheck', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ESNext', 'notifications-types.ts'], { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 });
     await execute(process.execPath, [tool(root, 'vite', 'bin/vite.js'), 'build'], { cwd: root, env: { ...process.env, NODE_ENV: 'production', VITEST: '', WRANGLER_SEND_METRICS: 'false' }, timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
-    server = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json') }] }); await server.listen();
+    server = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] }); await server.listen();
     let worker = server.getWorker(), env = await worker.getEnv(); await worker.applyD1Migrations('JOB_STATE');
     const request = async (query = '', method = 'GET', data) => {
       const response = await worker.fetch('http://localhost/api/notifications-test' + query, { method, ...(data ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) } : {}) });

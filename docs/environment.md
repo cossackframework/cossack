@@ -11,7 +11,7 @@ description: "Read Cloudflare bindings and secrets through this.env."
 import { Cossack, Page, State, html } from '@cossackframework/core';
 
 @Page()
-export default class DataPage extends Cossack<CloudflareBindings> {
+export default class DataPage extends Cossack<Env> {
     @State()
     data: string | null = null;
 
@@ -27,29 +27,40 @@ export default class DataPage extends Cossack<CloudflareBindings> {
 
 ## Types
 
-`CloudflareBindings` is a global type in `worker-configuration.d.ts`, so you do not import it. Generate the file again after you change `wrangler.jsonc`:
-
-```bash
-pnpm run cf-typegen
-```
-
-`pnpm run typecheck` generates it first. Without a type parameter, `this.env` is `any`.
-
-## Local values on Workers: `.dev.vars` and `secrets.required`
-
-A generated Workers app lists its secrets in `wrangler.jsonc` under `secrets.required`. Wrangler and the Vite dev server then load only those names from `.dev.vars` or `.env`. Any other name in the file is `undefined` in `this.env`, without a warning.
-
-- If production also needs the secret, add its name to `secrets.required` and set it with `wrangler secret put` before you deploy.
-- If the value is not secret and is the same everywhere, put it under `vars` in `wrangler.jsonc`.
-- If only development needs the value, set it through the Vite preset. `vite build` leaves it out.
+`Env` is a global type, so you do not import it. It comes from the bindings in `cloudflare.config.ts`:
 
 ```ts
-// vite.config.ts
-import { cossackApp } from 'cossack/vite';
-
-export default (env: { mode: string; command: 'serve' | 'build' }) => cossackApp({
-  cloudflare: {
-    config: env.command === 'serve' ? { vars: { APP_URL: 'http://localhost:5173' } } : {},
-  },
-})(env);
+env: {
+  MY_KV_NAMESPACE: bindings.kv(),
+}
 ```
+
+`pnpm dev` and `pnpm run typecheck` write it to `.cloudflare/types/index.d.ts`. Without a type parameter, `this.env` is `any`.
+
+## Local values
+
+On Cloudflare, put the values of secrets in `.dev.vars`, which Git ignores:
+
+```sh
+APP_SECRET=a-long-random-text
+```
+
+Only names that you declare with `bindings.secret()` reach the Worker. Any other name in the file is `undefined` in `this.env`.
+
+- `.dev.vars.<mode>`, if it exists, replaces `.dev.vars` for that mode.
+- `.env`, `.env.local`, `.env.<mode>` and `.env.<mode>.local` also work. A value in `.dev.vars` wins.
+- Set a secret that production needs [before you deploy](./deployment.md#variables-and-secrets).
+- Put a value that is not secret in `cloudflare.config.ts`. It can depend on the mode, which is `development` in `pnpm dev`:
+
+```ts
+export default defineConfig(({ mode }) => ({
+  worker: {
+    // ...
+    env: {
+      APP_URL: bindings.text(mode === 'development' ? 'http://localhost:5173' : 'https://www.example.net'),
+    },
+  },
+}));
+```
+
+On Node.js, the values are in `.env`.

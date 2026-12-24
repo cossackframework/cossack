@@ -21,9 +21,8 @@ import { ConfigurationError, MigrationError, ORMError } from "../errors.js";
 import { dialectFor } from "../dialect/dialects.js";
 import { renderOperation } from "../schema/ddl.js";
 import { runJSONORMCommand } from "./process-json.js";
-export { createCloudflareToolingPlatform, createD1ToolingAdapter, readD1ToolingBindings,
-  type CloudflareToolingPlatform, type CloudflareToolingPlatformOptions, type D1ToolingBinding,
-  type D1ToolingOptions, type ToolingWrangler } from "./cloudflare.js";
+export { cloudflareCommand, createCloudflareToolingPlatform, createD1ToolingAdapter, readD1ToolingBindings, remoteD1, remoteDatabaseId,
+  type CloudflareCommand, type CloudflareToolingPlatform, type D1ToolingBinding, type D1ToolingOptions } from "./cloudflare.js";
 
 interface Arguments {
   readonly command?: string;
@@ -36,7 +35,7 @@ export interface ORMCommandOptions {
   readonly cwd?: string;
   readonly configPath?: string;
   readonly target?: "local" | "remote";
-  readonly environment?: string;
+  readonly mode?: string;
   readonly stdout?: (message: string) => void;
   readonly stderr?: (message: string) => void;
 }
@@ -137,7 +136,7 @@ export async function runORMCommandInProcess(
     if (!["migration", "schema", "seed"].includes(args.command)) {
       throw new ConfigurationError(`Unknown command "${args.command} ${args.action ?? ""}". Run cossack-orm --help.`);
     }
-    const common = ["config", "env", "target", "remote", "local", "json", "dry-run", "help"];
+    const common = ["config", "mode", "target", "remote", "local", "json", "dry-run", "help"];
     const actions: Record<string, Record<string, readonly string[]>> = {
       migration: { generate: ["output", "allow-destructive"], snapshot: ["force"],
         squash: ["output", "prune"], up: ["tenants"], down: [], status: ["tenants"], rehash: ["tenants"], check: ["tenants"], baseline: [], plan: ["direction"] },
@@ -168,9 +167,9 @@ export async function runORMCommandInProcess(
     if (alias && targetFlag && alias !== targetFlag) throw new ConfigurationError("Database target options conflict.");
     const cwd = resolve(options.cwd ?? process.cwd());
     const configPath = resolve(cwd, options.configPath ?? String(args.flags.get("config") ?? "orm.config.ts"));
-    const environment = options.environment ?? args.flags.get("env") ?? process.env.CLOUDFLARE_ENV;
+    const mode = options.mode ?? args.flags.get("mode");
     context = { cwd, configPath, target: options.target ?? alias ?? targetFlag ?? "local",
-      ...(typeof environment === "string" && environment ? { environment } : {}),
+      ...(typeof mode === "string" && mode ? { mode } : {}),
       readOnly: enabled(args, "dry-run") || ["plan", "status", "check", "diff", "list", "inspect"].includes(args.action ?? "") };
     phase = "configuration";
     const config = await loadORMConfig(configPath);
@@ -631,7 +630,7 @@ function help(): string {
 
 Options:
   --config orm.config.ts   Configuration file (default: orm.config.ts)
-  --env <name>             Selected application/Cloudflare environment
+  --mode <name>            Vite mode, which cloudflare.config.ts receives
   --target local|remote    Explicit database target (default: local)
   --local | --remote       Target aliases
   --dry-run                Preview without applying database/file changes

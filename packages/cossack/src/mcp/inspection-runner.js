@@ -23,11 +23,11 @@ export async function dependencyFingerprint(root) {
     if (stamps.slice(0, LOCKFILES.length).some(value => value !== '-')) { parts.push(`${directory}=${stamps.join(',')}`); break; }
     if (path.dirname(directory) === directory) break;
   }
-  for (const directory of createRequire(path.join(root, 'package.json')).resolve.paths('wrangler') ?? []) {
-    const manifest = path.join(directory, 'wrangler', 'package.json');
+  for (const directory of createRequire(path.join(root, 'package.json')).resolve.paths('@cloudflare/vite-plugin') ?? []) {
+    const manifest = path.join(directory, '@cloudflare/vite-plugin', 'package.json');
     const value = await stamp(manifest);
     if (value === '-') continue;
-    parts.push(`wrangler=${await fs.realpath(manifest).catch(() => manifest)}:${value}`);
+    parts.push(`cloudflare=${await fs.realpath(manifest).catch(() => manifest)}:${value}`);
     break;
   }
   return parts.join('|');

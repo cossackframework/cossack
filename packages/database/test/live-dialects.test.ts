@@ -170,9 +170,8 @@ const targets: Target[] = [
     parallelTransactions: false,
     open: async () => {
       const instance = new miniflare!.Miniflare({
-        modules: true,
-        script: "export default { fetch() { return new Response(null, { status: 204 }); } };",
-        d1Databases: { DB: `live-${crypto.randomUUID()}` },
+        workers: [{ config: { name: "live", compatibilityDate: "2026-06-06", env: { DB: { type: "d1", id: `live-${crypto.randomUUID()}` } },
+          manifest: { mainModule: "index.js", modules: { "index.js": { type: "esm", contents: "export default {}" } } } } }],
       });
       const binding = await instance.getD1Database("DB");
       return { adapter: withScope(await d1(binding as never)), dispose: () => instance.dispose() };

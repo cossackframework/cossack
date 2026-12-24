@@ -16,9 +16,9 @@ const choices = (description, values, extra = {}) => str(description, { choices:
 const list = (description, values) => choices(description, values, { list: true, repeated: true });
 const database = choices('Database provider.', Object.keys(DATABASE_PROVIDERS), { aliases: ['dialect'] });
 const yes = bool('Accept defaults without prompting.', { aliases: ['y'] });
-const env = str('Application/Cloudflare environment.');
+const mode = str('Vite mode, which cloudflare.config.ts receives (default: production).');
 const commonDatabase = {
-  config: str('ORM config path (default: orm.config.ts).'), env,
+  config: str('ORM config path (default: orm.config.ts).'), mode,
   target: choices('Database target (default: local).', ['local', 'remote']),
   local: bool('Select the local database.'), remote: bool('Select the remote database.'),
 };
@@ -71,21 +71,20 @@ function localeDiagnostics(args, flags) {
 export const commandSpecs = {
   preview: new CommandSpec({ name: 'preview', globals: ['json', 'help'],
     positionals: ['subcommand'], minPositionals: 1,
-    flags: { account: str('Explicit Cloudflare account ID; checked against restored state.'), state: str('Ownership journal under .cossack (default: .cossack/preview.json).') },
-    subcommands: { create: { flags: { name: str('Preview label.'), 'secrets-file': str('Private JSON map of required staging secrets.'), smoke: str('Same-origin smoke path (default: /).'), 'dry-run': bool('Plan only; no writes or authentication.') } }, inspect: {}, cleanup: {} },
-    check: (args, flags) => args[0] === 'create' && (!/^[a-f0-9]{32}$/i.test(flags.account ?? '') || /^0+$/.test(flags.account))
-      ? [{ code: 'COSSACK_PREVIEW_ACCOUNT_REQUIRED', severity: 'error', message: 'Supply the intended account with --account.' }] : [] }),
+    flags: { account: str('Cloudflare account ID.'), state: str('State file under .cossack (default: .cossack/preview.json).') },
+    subcommands: { create: { flags: { mode, name: str('Preview label.'), 'secrets-file': str('JSON file with the secrets of the preview.'),
+      smoke: str('Path to request after the deployment (default: /).'), 'dry-run': bool('Check only. Write and deploy nothing.') } }, cleanup: {} },
+    check: (args, flags) => args[0] === 'create' && !/^[a-f0-9]{32}$/i.test(flags.account ?? '')
+      ? [{ code: 'COSSACK_PREVIEW_ACCOUNT_REQUIRED', severity: 'error', message: 'Pass the Cloudflare account ID with --account.' }] : [] }),
   resources: new CommandSpec({ name: 'resources', globals: readonly,
     positionals: ['subcommand'], minPositionals: 1,
-    flags: { account: str('Explicit Cloudflare account ID; never inferred.'), env,
-      select: str('Bounded resource selection JSON file.'), verify: bool('Explicit authenticated, read-only Wrangler verification.') },
-    subcommands: { plan: {}, apply: {} },
-    check: (_args, flags) => /^[a-f0-9]{32}$/i.test(flags.account ?? '') && !/^0+$/.test(flags.account)
-      ? [] : [{ code: 'COSSACK_RESOURCE_ACCOUNT_REQUIRED', severity: 'error', message: 'Supply the intended 32-character Cloudflare account ID using --account.' }] }),
+    flags: { account: str('Cloudflare account ID.'), mode, verify: bool('Ask Cloudflare if the resources exist.') },
+    subcommands: { plan: {} } }),
   create: new CommandSpec({ name: 'create', positionals: ['project-name'], minPositionals: 1,
     globals: mutations, flags: createFlags, check: providerDiagnostics }),
   deploy: new CommandSpec({ name: 'deploy', globals: ['json', 'help'], flags: {
-    env, mode: str('Vite build mode.'),
+    mode,
+    'secrets-file': str('File with secrets to upload with the Worker, as JSON or KEY=value lines.'),
     'dry-run': bool('Build and validate locally; writes build artifacts without uploading.'),
   } }),
   generate: new CommandSpec({ name: 'generate', aliases: ['g'], globals: mutations,
@@ -158,27 +157,27 @@ export const commandSpecs = {
   studio: new CommandSpec({ name: 'studio', globals: ['dry-run', 'json', 'help'], flags: {
     port: str('Loopback port (1–65535).'), remote: bool('Use remote D1.'), database: str('Database binding/name.'),
     driver: choices('Database driver.', ['d1', 'sqlite', 'turso', 'postgres', 'mysql', 'hyperdrive-postgres', 'hyperdrive-mysql']),
-    env, 'no-open': bool('Do not open the browser.'), timeout: str('JSON startup deadline in milliseconds.'),
+    mode, 'no-open': bool('Do not open the browser.'), timeout: str('JSON startup deadline in milliseconds.'),
   }, check: (_args, flags) => flags.remote === true && flags.driver && flags.driver !== 'd1'
     ? [{ code: 'COSSACK_TARGET_INCOMPATIBLE', severity: 'error', message: '--remote requires the D1 driver.' }] : [] }),
   inspect: new CommandSpec({ name: 'inspect', globals: readonly, positionals: ['scope', 'route'],
     minPositionals: 1, subcommands: {
-      cloudflare: { flags: { env } },
-      providers: { flags: { env } },
-      workflows: { flags: { env } },
-      schedules: { flags: { env } },
-      routes: { positionals: ['route'], flags: { env, verbose: bool('Include route details.') } },
+      cloudflare: { flags: { mode } },
+      providers: { flags: { mode } },
+      workflows: { flags: { mode } },
+      schedules: { flags: { mode } },
+      routes: { positionals: ['route'], flags: { mode, verbose: bool('Include route details.') } },
     } }),
   check: new CommandSpec({ name: 'check', globals: readonly, positionals: ['scope'],
-    minPositionals: 1, subcommands: { cloudflare: { flags: { env } }, routes: { flags: { env } }, providers: { flags: { env } }, workflows: { flags: { env } }, schedules: { flags: { env } },
+    minPositionals: 1, subcommands: { cloudflare: { flags: { mode } }, routes: { flags: { mode } }, providers: { flags: { mode } }, workflows: { flags: { mode } }, schedules: { flags: { mode } },
       templates: { flags: { verbose: bool('Also list hints, such as component() calls that can be component tags.') } } } }),
   routes: new CommandSpec({ name: 'routes', globals: ['json', 'help', 'dry-run'], flags: {
-    env, verbose: bool('Include route details.'), generate: bool('Generate .cossack/routes.ts for typed URL imports.'),
+    mode, verbose: bool('Include route details.'), generate: bool('Generate .cossack/routes.ts for typed URL imports.'),
     markdown: bool('Include Markdown routes. The Vite plugin must configure markdownProcessor.'),
   }, check: (_args, flags) => flags['dry-run'] === true && flags.generate !== true
     ? [{ code: 'COSSACK_OPTION_CONFLICT', severity: 'error', message: '--dry-run requires --generate for routes.' }] : [] }),
   config: new CommandSpec({ name: 'config', globals: ['json', 'help', 'dry-run'], flags: {
-    env, check: bool('Check declared requirements against the selected runtime/environment without executing factories.'),
+    mode, check: bool('Check declared requirements against the selected runtime and mode without executing factories.'),
     generate: bool('Generate .cossack/config.d.ts without evaluating configuration factories.'),
   }, check: (_args, flags) => flags['dry-run'] === true && flags.generate !== true
     ? [{ code: 'COSSACK_OPTION_CONFLICT', severity: 'error', message: '--dry-run requires --generate for config.' }] : [] }),
@@ -198,7 +197,7 @@ export const commandSpecs = {
   }, check: (_args, flags) => flags.run !== undefined && !TEST_RUN_ID.test(flags.run)
     ? [{ code: 'COSSACK_TEST_RUN_INVALID', severity: 'error', message: 'Use a test run UUID, not a file path.' }] : [] }),
   specs: new CommandSpec({ name: 'specs', globals: readonly, flags: {
-    env, output: str('Write the app model JSON to this file instead of stdout.'),
+    mode, output: str('Write the app model JSON to this file instead of stdout.'),
     schema: bool('Print the JSON Schema of the app model.'),
   } }),
   typecheck: new CommandSpec({ name: 'typecheck', globals: ['json', 'help'] }),
@@ -221,12 +220,10 @@ export const commandSpecs = {
     } }),
 };
 for (const name of ['dev', 'build', 'start', 'ssg']) {
-  const environment = ['dev', 'build', 'ssg'].includes(name)
-    ? { env: str('Select the Cloudflare environment before Vite config, SSG, and bindings load.') }
-    : {};
-  commandSpecs[name] = new CommandSpec({ name, globals: readonly, flags: environment, forwardsArgs: true });
+  const flags = name === 'start' ? {} : { mode: str('Vite mode, which cloudflare.config.ts receives.') };
+  commandSpecs[name] = new CommandSpec({ name, globals: readonly, flags, forwardsArgs: true });
 }
 export const inspectRoutesSpec = new CommandSpec({
   name: 'inspect', globals: readonly, positionals: ['route'],
-  flags: { env, verbose: bool('Include route details.') },
+  flags: { mode, verbose: bool('Include route details.') },
 });

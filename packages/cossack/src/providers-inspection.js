@@ -8,17 +8,17 @@ import { inspectDeployment } from './deployment.js';
 const DRIVERS = ['memory', 'kv', 'durable-object', 'database'];
 const validName = value => typeof value === 'string' && /^[a-zA-Z0-9_.-]{1,128}$/.test(value);
 
-export async function inspectProviders(root, environment) {
+export async function inspectProviders(root, mode) {
   const diagnostics = [];
   const add = (code, message, source, severity = 'error') => diagnostics.push({ code, severity, message, source });
   const runtime = await detectProjectRuntime(root) ?? 'unknown';
   let variables, bindings = [];
   if (runtime === 'cloudflare') {
     try {
-      const deployment = await inspectDeployment(root, environment);
+      const deployment = await inspectDeployment(root, mode);
       variables = deployment.config.vars ?? {};
       bindings = deployment.summary.bindings;
-    } catch { add('COSSACK_PROVIDER_ENV_UNKNOWN', 'Selected Cloudflare variables/binding declarations could not be read.', 'wrangler.jsonc'); }
+    } catch { add('COSSACK_PROVIDER_ENV_UNKNOWN', 'Selected Cloudflare variables/binding declarations could not be read.', 'cloudflare.config.ts'); }
   }
   const cacheOverrides = new Set(); const candidates = [];
   let rateLimitOverride = false, cacheDefaultOverride = false, visited = 0;
@@ -97,20 +97,20 @@ export async function inspectProviders(root, environment) {
   } else add('COSSACK_CACHE_DEFAULT_UNKNOWN', 'Cache default cannot be resolved within this declaration scope.', source);
   if (parsed.status !== 'resolved') add('COSSACK_CACHE_CONFIG_UNKNOWN', parsed.reason, source);
 
-  const mode = variables?.rateLimit === undefined ? variables?.RATE_LIMIT : variables.rateLimit;
+  const limiter = variables?.rateLimit === undefined ? variables?.RATE_LIMIT : variables.rateLimit;
   const aliases = { do: 'durable-object', 'durable-object': 'durable-object', redis: 'redis', upstash: 'redis', kv: 'kv' };
-  const driver = variables === undefined || rateLimitOverride ? 'custom' : mode === undefined ? 'memory'
-    : typeof mode === 'string' && Object.hasOwn(aliases, mode.trim().toLowerCase()) ? aliases[mode.trim().toLowerCase()] : undefined;
+  const driver = variables === undefined || rateLimitOverride ? 'custom' : limiter === undefined ? 'memory'
+    : typeof limiter === 'string' && Object.hasOwn(aliases, limiter.trim().toLowerCase()) ? aliases[limiter.trim().toLowerCase()] : undefined;
   const rateLimit = { status: driver === 'custom' ? 'unknown' : driver ? 'declared' : 'invalid',
     capabilities: storageCapabilities('rate-limit', driver ?? 'custom'),
-    source: runtime === 'cloudflare' ? 'selected Wrangler vars' : 'request environment (not statically resolved)' };
-  if (!driver) add('COSSACK_RATE_LIMIT_PROVIDER_INVALID', 'Explicit limiter mode is invalid; it does not fall back to memory.', 'wrangler.jsonc');
+    source: runtime === 'cloudflare' ? 'cloudflare.config.ts' : 'request environment (not statically resolved)' };
+  if (!driver) add('COSSACK_RATE_LIMIT_PROVIDER_INVALID', 'Explicit limiter mode is invalid; it does not fall back to memory.', 'cloudflare.config.ts');
   else if (driver === 'durable-object' || driver === 'kv') {
     rateLimit.binding = driver === 'kv' ? 'RATE_LIMITS' : 'RATE_LIMIT_DO';
-    if (!bindings.some(item => item.name === rateLimit.binding && item.type === (driver === 'kv' ? 'kv_namespaces' : 'durable_objects'))) add('COSSACK_RATE_LIMIT_BINDING_MISSING', 'Configured limiter binding is missing or has the wrong kind.', 'wrangler.jsonc');
+    if (!bindings.some(item => item.name === rateLimit.binding && item.type === (driver === 'kv' ? 'kv_namespaces' : 'durable_objects'))) add('COSSACK_RATE_LIMIT_BINDING_MISSING', 'Configured limiter binding is missing or has the wrong kind.', 'cloudflare.config.ts');
   } else if (driver === 'redis') rateLimit.credentials = 'runtime-secret validation required; values omitted';
-  return { scope: 'providers', runtime, environment: environment ?? null,
-    inspectionScope: 'Compiler declarations and selected Wrangler vars/bindings only. Process/dev/secret overrides, factory execution, provider readiness and remote guarantees are not verified.',
+  return { scope: 'providers', runtime, mode: mode ?? null,
+    inspectionScope: 'Compiler declarations and cloudflare.config.ts only. Process/dev/secret overrides, factory execution, provider readiness and remote guarantees are not verified.',
     cache: { default: selection, stores }, rateLimit, overrideCandidates: candidates.sort(),
     catalog: { cache: DRIVERS.map(driver => storageCapabilities('cache', driver)),
       rateLimit: ['memory', 'kv', 'durable-object', 'redis'].map(driver => storageCapabilities('rate-limit', driver)) }, diagnostics };

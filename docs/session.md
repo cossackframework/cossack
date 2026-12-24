@@ -110,7 +110,7 @@ return this.c.redirect('/form');
 | `old(path)` | Reads a stored field, such as `old('address.city')`. |
 | `reflash()`, `flash().keep(...keys)` | [Keeps flash data for one more request](./http.md#keep-flash-data-for-one-more-request). |
 
-On Cloudflare, flash needs the `COSSACK_SSE` Durable Object binding, which generated projects have. Without it, flash reads and writes fail.
+On Cloudflare, flash needs the [`SseDurableObject`](./sse.md#cloudflare-setup) Durable Object, which generated projects have. Without it, flash reads and writes fail.
 
 `getFormData()` flashes validation errors by default, but not the input. Use `flash: { input: ['name', 'address.city'] }` to keep those fields, or `flash: false` to turn both off.
 

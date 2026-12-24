@@ -1,4 +1,4 @@
-import { Miniflare } from 'miniflare';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -118,13 +118,13 @@ describe('Worker Loader, as isolated plugins use it', () => {
     const get = async <T = Record<string, unknown>>(path: string): Promise<T> => (await (await mf.dispatchFetch(`http://loader${path}`)).json()) as T;
 
     beforeAll(async () => {
-        mf = new Miniflare({
+        mf = new Miniflare(convertV4MiniflareOptions({
             modules: true,
             script: LOADER,
             compatibilityDate: '2026-06-06',
             compatibilityFlags: ['nodejs_als'],
             workerLoaders: { LOADER: {} },
-        });
+        }));
         await mf.ready;
     }, 30_000);
 

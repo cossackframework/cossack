@@ -48,7 +48,7 @@ The CLI sends credentials only over HTTPS or to this machine (`localhost`, `127.
 
 Use recovery mode when an administrator forgot the password and the site cannot send email.
 
-1. Set `CMS_RECOVERY_CODE` in the site's environment to a random value of at least 16 characters, for example from `openssl rand -hex 24`. On Workers, use `wrangler secret put CMS_RECOVERY_CODE`. On Node, use `.env`.
+1. Set `CMS_RECOVERY_CODE` in the site's environment to a random value of at least 16 characters, for example from `openssl rand -hex 24`. On Workers, add `CMS_RECOVERY_CODE: bindings.secret()` to `cloudflare.config.ts`, [set the value](/docs/deployment.md#variables-and-secrets), and deploy. On Node, use `.env`.
 2. Run the command:
 
    ```bash

@@ -110,21 +110,21 @@ export async function dispatch(argv) {
     const toolArgs = [];
     let json = false;
     let forwarding = false;
-    let environment;
+    let mode;
     for (let index = 0; index < rest.length; index++) {
       const argument = rest[index];
       if (argument === '--') forwarding = true;
-      if (!forwarding && def.spec.flags?.env && (argument === '--env' || argument.startsWith('--env='))) {
-        const value = argument === '--env' ? rest[++index] : argument.slice('--env='.length);
-        if (value === undefined || !value.trim() || value.startsWith('-')) {
+      if (!forwarding && def.spec.flags?.mode && /^(?:--mode|-m)(?:=|$)/.test(argument)) {
+        const value = argument.includes('=') ? argument.slice(argument.indexOf('=') + 1) : rest[++index];
+        if (!value?.trim() || value.startsWith('-')) {
           return commandFailure({ flags: { json: requestsJSON(rest) } }, command,
-            'COSSACK_OPTION_VALUE_REQUIRED', '--env requires a nonempty Cloudflare environment name.');
+            'COSSACK_OPTION_VALUE_REQUIRED', '--mode requires a name.');
         }
-        if (environment !== undefined) {
+        if (mode !== undefined) {
           return commandFailure({ flags: { json: requestsJSON(rest) } }, command,
-            'COSSACK_OPTION_REPEATED', '--env accepts one Cloudflare environment name.');
+            'COSSACK_OPTION_REPEATED', '--mode accepts one name.');
         }
-        environment = value;
+        mode = value;
         continue;
       }
       if (!forwarding && (argument === '--json' || argument === '--json=true')) json = true;
@@ -135,7 +135,7 @@ export async function dispatch(argv) {
       } else toolArgs.push(argument);
     }
     const loaded = await def.load();
-    return loaded.run(toolArgs, await buildCtx({ json, ...(environment === undefined ? {} : { env: environment }) }));
+    return loaded.run(toolArgs, await buildCtx({ json, ...(mode === undefined ? {} : { mode }) }));
   }
   let parsed;
   try { parsed = parseFlags(rest, def.spec); }
@@ -213,8 +213,8 @@ Database:
 Cloudflare:
   check cloudflare             Check the configuration without changes.
   inspect cloudflare           Show the resolved configuration.
-  resources <plan|apply>       Select the bindings of the account.
-  preview <create|inspect|cleanup>  Isolated previews.
+  resources plan               List the resources of the Worker.
+  preview <create|cleanup>     Deploy an isolated preview, or delete it.
 
 Content:
   cms <command>                Manage a CMS site through its API.

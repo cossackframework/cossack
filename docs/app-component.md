@@ -14,7 +14,7 @@ import { Cossack, Page, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page()
-export class App extends Cossack {
+export default class App extends Cossack {
     @State() theme: 'light' | 'dark' = 'light';
 
     toggleTheme() {

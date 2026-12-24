@@ -1,256 +1,121 @@
 import fs from 'node:fs/promises';
-import fsSync from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import { randomBytes } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import { readPreviewSecrets } from './preview-secrets.js';
 import { inspectDeployment } from './deployment.js';
-import { runCaptured } from './spawn.js';
-import { createWranglerPreviewProvider } from './cloudflare-preview-provider.js';
+import { runProjectToolCaptured } from './project-tools.js';
 
-const accountPattern = /^[a-f0-9]{32}$/i;
-const namePattern = /^[a-z0-9][a-z0-9-]{0,62}$/;
-const error = code => Object.assign(new Error('Preview operation stopped. Inspect the saved journal and explicit staging configuration; no unverified resource is deleted.'), { code: `COSSACK_PREVIEW_${code}` });
-const references = { d1_databases: 'database_id', kv_namespaces: 'id', r2_buckets: 'bucket_name' };
-const unsupported = ['services', 'workflows', 'queues', 'hyperdrive', 'vectorize', 'analytics_engine_datasets', 'dispatch_namespaces', 'send_email', 'mtls_certificates', 'pipelines', 'secrets_store_secrets', 'artifacts', 'flagship', 'ratelimits', 'worker_loaders', 'vpc_services', 'browser', 'ai', 'images', 'stream', 'media', 'unsafe', 'tail_consumers'];
-const hasItems = value => Array.isArray(value) ? value.length > 0 : value && typeof value === 'object' ? Object.values(value).some(hasItems) : !!value;
+// The first field identifies the resource for a preview. cf does not create one, so the name of a database is not enough.
+const RESOURCES = { d1_databases: ['database_id', 'database_name'], kv_namespaces: ['id'], r2_buckets: ['bucket_name'],
+  hyperdrive: ['id'], vectorize: ['index_name'], services: ['service'], workflows: ['name'], queues: ['queue'] };
 
-export function validatePreviewConfig(config, accountId) {
-  if (!accountPattern.test(accountId ?? '') || /^0+$/.test(accountId)) throw error('ACCOUNT_REQUIRED');
-  if (config.account_id && config.account_id.toLowerCase() !== accountId.toLowerCase()) throw error('ACCOUNT_MISMATCH');
-  if (!namePattern.test(config.name ?? '') || !config.previews || typeof config.previews !== 'object') throw error('CONFIG_REQUIRED');
-  const preview = structuredClone(config.previews);
-  const allowed = new Set(['vars', 'durable_objects', ...Object.keys(references), 'observability', 'logpush']);
-  if (Object.keys(preview).some(key => !allowed.has(key) && hasItems(preview[key])) || unsupported.some(key => hasItems(config[key])) || hasItems(config.triggers?.crons)) throw error('BINDING_UNSUPPORTED');
-  for (const key of Object.keys(preview)) if (!allowed.has(key)) delete preview[key];
-  const retained = [];
-  for (const [group, reference] of Object.entries(references)) {
-    const production = config[group] ?? [];
-    const staging = preview[group] ?? [];
-    if (!Array.isArray(staging)) throw error('CONFIG_INVALID');
-    for (const binding of production) if (!staging.some(item => item.binding === binding.binding)) throw error('BINDING_MISSING');
-    const seen = new Set();
-    for (const binding of staging) {
-      if (!binding.binding || seen.has(binding.binding) || typeof binding[reference] !== 'string' || !binding[reference].trim() || /^(?:0+|<.*>|YOUR.*)$/i.test(binding[reference]) || production.some(item => item[reference] === binding[reference])) throw error('RESOURCE_SHARED');
-      seen.add(binding.binding);
-      retained.push({ kind: group, binding: binding.binding, ownership: 'existing-staging', cleanup: 'retain' });
-    }
+const fail = (code, message) => { throw Object.assign(new Error(message), { code: `COSSACK_PREVIEW_${code}` }); };
+
+function resources(config) {
+  return Object.entries(RESOURCES).flatMap(([type, fields]) =>
+    ((type === 'queues' ? config.queues?.producers : config[type]) ?? []).map(binding => ({
+      type, name: binding.binding, found: Boolean(binding[fields[0]]), references: fields.map(field => binding[field]).filter(Boolean) })));
+}
+
+/** The bindings that would let a preview read or change production data. */
+export function sharedResources(preview, production) {
+  const live = resources(production);
+  const shared = resources(preview).filter(({ type, found, references }) => !found ||
+    live.some(item => item.type === type && item.references.some(reference => references.includes(reference))));
+  // An env binding reaches the objects of the deployed Worker, also when it names the Worker itself.
+  const objects = (preview.durable_objects?.bindings ?? []).filter(({ class_name, script_name = production.name }) =>
+    (production.durable_objects?.bindings ?? []).some(item => item.class_name === class_name && (item.script_name ?? production.name) === script_name));
+  return [...shared, ...objects.map(({ name }) => ({ type: 'durable_objects', name }))];
+}
+
+function stateFile(root, selected = '.cossack/preview.json') {
+  const file = path.resolve(root, selected);
+  if (!file.startsWith(path.join(root, '.cossack') + path.sep) || !file.endsWith('.json')) {
+    fail('STATE_PATH_INVALID', 'Keep the preview state in a .json file under .cossack.');
   }
-  const objects = config.durable_objects?.bindings ?? [];
-  preview.durable_objects ??= { bindings: structuredClone(objects) };
-  if (!Array.isArray(preview.durable_objects.bindings)) throw error('CONFIG_INVALID');
-  for (const binding of [...objects, ...preview.durable_objects.bindings]) if (binding.script_name || binding.environment || !binding.name || !binding.class_name) throw error('EXTERNAL_DURABLE_OBJECT');
-  for (const binding of objects) if (!preview.durable_objects.bindings.some(item => item.name === binding.name && item.class_name === binding.class_name)) throw error('BINDING_MISSING');
-  for (const binding of preview.durable_objects.bindings) retained.push({ kind: 'durable-object', binding: binding.name, ownership: 'native-preview', cleanup: 'provider' });
-  for (const name of Object.keys(config.vars ?? {})) if (!Object.hasOwn(preview.vars ?? {}, name)) throw error('VARIABLE_MISSING');
-  for (const name of Object.keys(preview.vars ?? {})) if (/(?:SECRET|TOKEN|PASSWORD|PRIVATE_KEY|ACCESS_KEY)/i.test(name)) throw error('SECRET_IN_VARS');
-  return { preview, retained };
+  return file;
 }
 
-async function statePath(root, selected = '.cossack/preview.json') {
-  const filename = path.resolve(root, selected);
-  const relative = path.relative(root, filename);
-  if (!relative.startsWith(`.cossack${path.sep}`) || relative.split(path.sep).includes('..') || !filename.endsWith('.json')) throw error('STATE_PATH_INVALID');
-  let current = root;
-  for (const segment of relative.split(path.sep)) {
-    current = path.join(current, segment);
-    try { if ((await fs.lstat(current)).isSymbolicLink()) throw error('STATE_PATH_INVALID'); }
-    catch (caught) { if (caught.code !== 'ENOENT') throw caught; }
+async function readState(file) {
+  let state;
+  try { state = JSON.parse(await fs.readFile(file, 'utf8')); }
+  catch (error) {
+    if (error.code === 'ENOENT') return null;
+    fail('STATE_INVALID', `${file} is not valid JSON.`);
   }
-  return filename;
-}
-async function acquireLock(filename) {
-  const lockPath = `${filename}.lock`;
-  const claim = async () => {
-    const handle = await fs.open(lockPath, 'wx', 0o600);
-    await handle.writeFile(JSON.stringify({ pid: process.pid, host: os.hostname() }));
-    return handle;
-  };
-  try { return await claim(); } catch (caught) {
-    if (caught.code !== 'EEXIST') throw caught;
-    let previous, text;
-    try { const stat = await fs.lstat(lockPath); if (!stat.isFile() || stat.size > 1024) throw error('STATE_BUSY'); text = await fs.readFile(lockPath, 'utf8'); previous = JSON.parse(text); }
-    catch { throw error('STATE_BUSY'); }
-    if (previous.host !== os.hostname() || !Number.isInteger(previous.pid) || previous.pid < 1) throw error('STATE_BUSY');
-    try { process.kill(previous.pid, 0); throw error('STATE_BUSY'); }
-    catch (probe) { if (probe.code !== 'ESRCH') throw error('STATE_BUSY'); }
-    // Another process can replace the lock at the same time, so move it away and check it.
-    const moved = `${lockPath}.${randomBytes(8).toString('hex')}`;
-    try { await fs.rename(lockPath, moved); } catch { throw error('STATE_BUSY'); }
-    const same = await fs.readFile(moved, 'utf8') === text;
-    if (!same) await fs.link(moved, lockPath).catch(() => {});
-    await fs.rm(moved);
-    if (!same) throw error('STATE_BUSY');
-    try { return await claim(); } catch { throw error('STATE_BUSY'); }
+  if (state?.schemaVersion !== 2 || ![state.accountId, state.worker, state.name].every(value => typeof value === 'string' && value)) {
+    fail('STATE_INVALID', `${file} does not describe a preview.`);
   }
-}
-async function save(filename, value) {
-  await fs.mkdir(path.dirname(filename), { recursive: true });
-  const temporary = `${filename}.${randomBytes(8).toString('hex')}.tmp`;
-  try { await fs.writeFile(temporary, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); await fs.rename(temporary, filename); }
-  finally { await fs.rm(temporary, { force: true }); }
-}
-async function load(filename, accountId) {
-  const stat = await fs.stat(filename);
-  if (!stat.isFile() || stat.size > 64 * 1024) throw error('STATE_INVALID');
-  const value = JSON.parse(await fs.readFile(filename, 'utf8'));
-  if (value.schemaVersion !== 1 || !accountPattern.test(value.accountId ?? '') || !namePattern.test(value.worker ?? '') || !namePattern.test(value.name ?? '') || !/^cossack:[a-f0-9]{32}$/.test(value.tag ?? '') || !['intent', 'created', 'deployed', 'smoke-failed', 'unknown', 'cleaned'].includes(value.status)) throw error('STATE_INVALID');
-  if (!Array.isArray(value.resources) || value.resources.length > 128 || value.resources.some(item => !item || !/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(item.binding ?? '') ||
-    !(Object.hasOwn(references, item.kind) && item.ownership === 'existing-staging' && item.cleanup === 'retain' || item.kind === 'durable-object' && item.ownership === 'native-preview' && item.cleanup === 'provider') ||
-    Object.keys(item).some(key => !['kind', 'binding', 'ownership', 'cleanup'].includes(key)))) throw error('STATE_INVALID');
-  if (accountId && value.accountId.toLowerCase() !== accountId.toLowerCase()) throw error('ACCOUNT_MISMATCH');
-  return value;
-}
-async function build(root) {
-  const result = await runCaptured(process.execPath, [fileURLToPath(new URL('../bin/cossack.js', import.meta.url)), 'deploy', '--dry-run', '--json'], { cwd: root, shell: false, timeoutMs: 240_000, maxOutputBytes: 128 * 1024, env: { CLOUDFLARE_ENV: '', COSSACK_COMMAND_TIMEOUT_MS: '235000' } });
-  let parsed;
-  try { parsed = JSON.parse(result.stdout); } catch { throw error('BUILD_FAILED'); }
-  if (result.code !== 0 || parsed.command !== 'deploy' || parsed.ok !== true || typeof parsed.data?.artifact !== 'string') throw error('BUILD_FAILED');
-  return parsed.data.artifact;
-}
-async function smoke(url, route, request) {
-  if (typeof route !== 'string' || !route.startsWith('/') || route.startsWith('//') || route.includes('\\')) throw error('SMOKE_PATH_INVALID');
-  const target = new URL(route, url);
-  if (target.origin !== new URL(url).origin || target.username || target.password || target.protocol !== 'https:') throw error('SMOKE_PATH_INVALID');
-  let response;
-  try { response = await request(target, { redirect: 'manual', signal: AbortSignal.timeout(15_000) }); }
-  catch { throw error('SMOKE_FAILED'); }
-  const status = response.status;
-  await response.body?.cancel().catch(() => {});
-  if (status < 200 || status >= 300) throw error('SMOKE_FAILED');
-  return { status, path: target.pathname };
+  return state;
 }
 
-const pathFields = [['main'], ['base_dir'], ['tsconfig'], ['assets', 'directory'], ['site', 'bucket']];
-/** Wrangler resolves these paths from the folder of the config file. */
-function absolutizeConfigPaths(config, directory) {
-  for (const keys of pathFields) {
-    const parent = keys.slice(0, -1).reduce((value, key) => value && typeof value === 'object' ? value[key] : undefined, config);
-    const key = keys.at(-1);
-    if (parent && typeof parent === 'object' && typeof parent[key] === 'string' && parent[key] && !path.isAbsolute(parent[key])) parent[key] = path.resolve(directory, parent[key]);
-  }
-}
-function trackPrivateDirectory(directory) {
-  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
-  const removeSync = () => { try { fsSync.rmSync(directory, { recursive: true, force: true }); } catch {} };
-  const onSignal = signal => {
-    removeSync(); detach();
-    // A signal listener turns off Node's default exit, so send the signal again.
-    if (process.listenerCount(signal) === 0) process.kill(process.pid, signal);
-  };
-  const detach = () => { process.off('exit', removeSync); for (const signal of signals) process.off(signal, onSignal); };
-  process.once('exit', removeSync);
-  for (const signal of signals) process.once(signal, onSignal);
-  return async () => { detach(); await fs.rm(directory, { recursive: true, force: true }); };
+async function writeState(file, state) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, JSON.stringify(state, null, 2) + '\n', { mode: 0o600 });
 }
 
-export async function createPreview(root, options, dependencies = {}) {
-  const { name, state, dryRun = false, smokePath = '/' } = options;
-  const accountId = options.accountId?.toLowerCase();
-  if (!namePattern.test(name ?? '')) throw error('NAME_INVALID');
-  const filename = await statePath(root, state);
-  const inspection = await (dependencies.inspect ?? inspectDeployment)(root);
-  const { preview, retained } = validatePreviewConfig(inspection.config, accountId);
-  const secretBindings = await readPreviewSecrets(root, options.secretsFile, inspection.config.secrets?.required ?? []);
-  if (!smokePath.startsWith('/') || smokePath.startsWith('//') || smokePath.includes('\\')) throw error('SMOKE_PATH_INVALID');
-  if (dryRun) return { status: 'planned', accountId, worker: inspection.config.name, resources: retained, requiredSecrets: secretBindings.map(binding => binding.name), effects: { localWrites: 0, cloudWrites: 0 }, limitations: ['Existing staging bindings are retained; shared unsupported bindings require separate deployment.', 'Remote CI acceptance is not established by a local plan.'] };
-  const provider = dependencies.provider ?? createWranglerPreviewProvider(root, { accountId });
-  if ((await provider.verify()).status !== 'verified') throw error('PROVIDER_UNVERIFIED');
-  await fs.mkdir(path.dirname(filename), { recursive: true });
-  const lock = await acquireLock(filename);
-  try {
-    try { await fs.access(filename); throw error('STATE_EXISTS'); } catch (caught) { if (caught.code !== 'ENOENT') throw caught; }
-    const artifact = await (dependencies.build ?? build)(root);
-    const artifactConfig = JSON.parse(await fs.readFile(artifact, 'utf8'));
-    const nonce = randomBytes(16).toString('hex');
-    const journal = { schemaVersion: 1, accountId, worker: inspection.config.name, name: `cossack-${name.slice(0,20)}-${nonce.slice(0,16)}`, tag: `cossack:${nonce}`, status: 'intent', resources: retained };
-    if (artifactConfig.name !== journal.worker || artifactConfig.account_id && artifactConfig.account_id.toLowerCase() !== accountId.toLowerCase()) throw error('ARTIFACT_MISMATCH');
-    const prepared = { ...artifactConfig, account_id: accountId, previews: { ...preview, ...(secretBindings.length ? { unsafe: { bindings: secretBindings } } : {}) } };
-    delete prepared.env;
-    // Wrangler has no secrets-file flag for previews, so this config holds secret values.
-    absolutizeConfigPaths(prepared, path.dirname(path.resolve(root, artifact)));
-    const privateDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-preview-'));
-    const removePrivate = trackPrivateDirectory(privateDirectory);
-    const configPath = path.join(privateDirectory, 'wrangler.json');
-    try {
-      await fs.chmod(privateDirectory, 0o700);
-      await fs.writeFile(configPath, JSON.stringify(prepared), { flag: 'wx', mode: 0o600 });
-      if ((await provider.inspect(journal.worker, journal.name)).status !== 'absent') throw error('NAME_NOT_AVAILABLE');
-      await save(filename, journal);
-      if (provider.createEmptyPreview) {
-        const creation = await provider.createEmptyPreview(journal.worker, journal.name);
-        if (creation.status !== 'created' || creation.preview?.name !== journal.name) {
-          journal.status = 'unknown'; await save(filename, journal); throw error('CREATE_UNKNOWN');
-        }
-        Object.assign(journal, { status: 'created', preview: creation.preview });
-        await save(filename, journal);
-      }
-      const receipt = await provider.deploy(configPath, journal.worker, journal.name, journal.tag);
-      if (receipt.status !== 'deployed' || receipt.preview.name !== journal.name || receipt.deployment.tag !== journal.tag || journal.preview && (receipt.preview.id !== journal.preview.id || receipt.preview.createdOn !== journal.preview.createdOn)) {
-        journal.status = 'unknown'; await save(filename, journal); throw error('CREATE_UNKNOWN');
-      }
-      Object.assign(journal, { status: 'deployed', preview: receipt.preview, deployment: receipt.deployment, url: receipt.url });
-      await save(filename, journal);
-      try { journal.smoke = await smoke(receipt.url, smokePath, dependencies.fetch ?? fetch); }
-      catch (caught) { journal.status = 'smoke-failed'; await save(filename, journal); throw caught; }
-      await save(filename, journal);
-      return journal;
-    } finally { await removePrivate(); }
-  } finally { await lock.close(); await fs.rm(`${filename}.lock`, { force: true }); }
+async function cf(root, accountId, args, run) {
+  const result = await run(root, 'cf', args, { env: { CLOUDFLARE_ACCOUNT_ID: accountId } });
+  if (result.code) fail('CLOUDFLARE_FAILED', `cf ${args.slice(0, 2).join(' ')} failed: ${result.stderr.trim().slice(-2000)}`);
+  return result.stdout;
 }
 
-async function inspectOwned(provider, journal) {
-  if (provider.recoverDeployment) {
-    const recovered = await provider.recoverDeployment(journal.worker, journal.name, journal.tag);
-    if (recovered.status === 'absent' && recovered.code === 'COSSACK_CF_PREVIEW_ABSENT') return { status: 'absent' };
-    if (recovered.status === 'absent' && recovered.code === 'COSSACK_CF_PREVIEW_DEPLOYMENT_ABSENT') {
-      if (!journal.preview || journal.deployment || !recovered.preview ||
-        recovered.preview.name !== journal.name || recovered.preview.id !== journal.preview.id ||
-        recovered.preview.createdOn !== journal.preview.createdOn) throw error('OWNERSHIP_UNPROVEN');
-      return { status: 'owned', preview: recovered.preview };
-    }
-    if (recovered.status !== 'recovered' || recovered.preview.name !== journal.name || recovered.deployment.tag !== journal.tag) throw error('OWNERSHIP_UNPROVEN');
-    if (journal.preview && (recovered.preview.id !== journal.preview.id || recovered.preview.createdOn !== journal.preview.createdOn) || journal.deployment && recovered.deployment.id !== journal.deployment.id) throw error('OWNERSHIP_UNPROVEN');
-    return { status: 'owned', preview: recovered.preview, deployment: recovered.deployment };
+async function checkSecrets(root, file, required) {
+  if (!file && !required.length) return [];
+  if (!file) fail('SECRETS_REQUIRED', `Pass --secrets-file with a JSON object that has: ${required.join(', ')}.`);
+  const filename = path.resolve(root, file);
+  let values;
+  try { values = JSON.parse(await fs.readFile(filename, 'utf8')); } catch { fail('SECRETS_INVALID', 'The secrets file is not readable JSON.'); }
+  const names = Object.keys(values ?? {});
+  if (names.length !== required.length || !required.every(name => typeof values[name] === 'string' && values[name])) {
+    fail('SECRETS_INVALID', `The secrets file must have exactly these names, with text values: ${required.join(', ') || '(none)'}.`);
   }
-  const remote = await provider.inspect(journal.worker, journal.name);
-  if (remote.status === 'absent') return { status: 'absent' };
-  if (remote.status !== 'present') throw error('INSPECTION_UNKNOWN');
-  if (!journal.preview || !journal.deployment || remote.preview.id !== journal.preview.id || remote.preview.name !== journal.name || remote.preview.createdOn !== journal.preview.createdOn) throw error('OWNERSHIP_UNPROVEN');
-  const deployed = await provider.inspectDeployment(journal.worker, journal.preview.id, journal.deployment.id);
-  if (deployed.status !== 'present' || deployed.deployment.id !== journal.deployment.id || deployed.deployment.tag !== journal.tag) throw error('OWNERSHIP_UNPROVEN');
-  return { status: 'owned', preview: remote.preview, deployment: deployed.deployment };
+  return ['--secrets-file', filename];
 }
-export async function inspectPreview(root, options, dependencies = {}) {
-  const filename = await statePath(root, options.state);
-  const journal = await load(filename, options.accountId ?? process.env.CLOUDFLARE_ACCOUNT_ID);
-  const provider = dependencies.provider ?? createWranglerPreviewProvider(root, { accountId: journal.accountId });
-  if ((await provider.verify()).status !== 'verified') throw error('PROVIDER_UNVERIFIED');
-  return { ...await inspectOwned(provider, journal), accountId: journal.accountId, worker: journal.worker, name: journal.name, journalStatus: journal.status };
+
+export async function createPreview(root, { accountId, name, state: selected, smokePath = '/', dryRun = false, secretsFile, mode, run = runProjectToolCaptured, request = fetch }) {
+  if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(name ?? '')) fail('NAME_INVALID', 'Pass --name with at most 40 lowercase letters, digits and hyphens.');
+  if (!/^\/(?![/\\])/.test(smokePath)) fail('SMOKE_PATH_INVALID', '--smoke must be a path of the application, such as /.');
+  const file = stateFile(root, selected);
+  const { config, summary, diagnostics } = await inspectDeployment(root, mode, { isPreview: true });
+  const production = (await inspectDeployment(root, mode)).config;
+  const invalid = diagnostics.find(item => item.severity === 'error');
+  if (invalid) fail('CONFIG_INVALID', `${invalid.code}: ${invalid.message}`);
+  const shared = sharedResources(config, production);
+  if (shared.length) fail('SHARED_RESOURCE', `With isPreview, cloudflare.config.ts must not bind production resources. Give the ID or name of another resource, and leave out Durable Object bindings: ${shared.map(item => item.name).join(', ')}.`);
+  const secrets = await checkSecrets(root, secretsFile, summary.requiredSecrets);
+  if ((await readState(file))?.status) fail('STATE_EXISTS', 'The state file already describes a preview. Run cossack preview cleanup first, or pass another --state.');
+
+  // The random part makes sure that cleanup cannot delete a preview that someone else named the same.
+  const state = { schemaVersion: 2, status: 'creating', accountId, worker: config.name, name: `${name}-${randomBytes(4).toString('hex')}` };
+  if (dryRun) return { ...state, status: 'planned' };
+  await writeState(file, state);
+  const output = JSON.parse(await cf(root, accountId, ['previews', 'deploy', '--preview-name', state.name, ...(mode ? ['--mode', mode] : []), ...secrets], run));
+  Object.assign(state, { status: 'deployed', previewId: output.preview_id, url: output.preview_urls?.[0] });
+  await writeState(file, state);
+  if (!state.url) fail('URL_MISSING', 'Cloudflare returned no preview URL. Set previewUrls or workersDev in cloudflare.config.ts.');
+
+  let status;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    if (attempt) await new Promise(resolve => setTimeout(resolve, 3000));
+    try { status = (await request(new URL(smokePath, state.url), { redirect: 'manual', signal: AbortSignal.timeout(15_000) })).status; } catch { status = undefined; }
+    if (status >= 200 && status < 400) break;
+  }
+  if (!(status >= 200 && status < 400)) fail('SMOKE_FAILED', `${smokePath} answered ${status ?? 'nothing'}. The preview still exists: run cossack preview cleanup to delete it.`);
+  state.status = 'ready';
+  await writeState(file, state);
+  return state;
 }
-export async function cleanupPreview(root, options, dependencies = {}) {
-  const filename = await statePath(root, options.state);
-  const lock = await acquireLock(filename);
-  try {
-    const journal = await load(filename, options.accountId ?? process.env.CLOUDFLARE_ACCOUNT_ID);
-    const provider = dependencies.provider ?? createWranglerPreviewProvider(root, { accountId: journal.accountId });
-    if ((await provider.verify()).status !== 'verified') throw error('PROVIDER_UNVERIFIED');
-    const ownership = await inspectOwned(provider, journal);
-    if (ownership.status !== 'absent') {
-      if (!journal.preview || ownership.deployment && !journal.deployment) {
-        Object.assign(journal, { preview: ownership.preview, ...(ownership.deployment ? { deployment: ownership.deployment } : {}) });
-        await save(filename, journal);
-      }
-      const configPath = `${filename}.${randomBytes(8).toString('hex')}.cleanup.json`;
-      await fs.writeFile(configPath, JSON.stringify({ name: journal.worker, account_id: journal.accountId, previews: {} }), { flag: 'wx', mode: 0o600 });
-      try {
-        const result = await provider.remove(configPath, journal.worker, journal.preview.id);
-        const remaining = await provider.inspect(journal.worker, journal.name);
-        if (remaining.status !== 'absent') { journal.status = 'unknown'; await save(filename, journal); throw error(result.status === 'removed' ? 'DELETE_NOT_CONFIRMED' : 'DELETE_UNKNOWN'); }
-      } finally { await fs.rm(configPath, { force: true }); }
-    }
-    journal.status = 'cleaned'; await save(filename, journal);
-    return { status: 'cleaned', accountId: journal.accountId, worker: journal.worker, name: journal.name, resources: journal.resources };
-  } finally { await lock.close(); await fs.rm(`${filename}.lock`, { force: true }); }
+
+export async function cleanupPreview(root, { accountId, state: selected, run = runProjectToolCaptured }) {
+  const file = stateFile(root, selected);
+  const state = await readState(file);
+  if (!state) fail('STATE_MISSING', 'No preview state file was found.');
+  if (accountId && accountId.toLowerCase() !== state.accountId.toLowerCase()) fail('ACCOUNT_MISMATCH', 'The state file belongs to another account.');
+  try { await cf(root, state.accountId, ['previews', 'delete', state.name, '--worker', state.worker, '--force'], run); }
+  catch (error) {
+    // The deployment can stop before Cloudflare creates the preview.
+    if (state.status !== 'creating' || !/\b404\b|not found|does not exist/i.test(error.message)) throw error;
+  }
+  await fs.rm(file);
+  return { ...state, status: 'deleted' };
 }

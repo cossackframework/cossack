@@ -5,14 +5,14 @@ Do not open WebSockets or event streams by hand. Set a transport on `@Page`:
 | Transport | Use | On Cloudflare | On Node |
 |---|---|---|---|
 | `http` (default) | No live updates | | |
-| `sse` | The server pushes state. Actions use POST | `COSSACK_SSE` Durable Object | Memory of one process |
-| `durable-object` | Two-way WebSocket, or state shared by many users | `COSSACK_OBJECT` Durable Object | Memory of one process |
+| `sse` | The server pushes state. Actions use POST | `SseDurableObject` | Memory of one process |
+| `durable-object` | Two-way WebSocket, or state shared by many users | `AppDurableObject` | Memory of one process |
 
 Start with `sse`. The page code is the same for both:
 
 ```typescript
 @Page({ transport: 'sse' })
-export class LiveCounter extends Cossack {
+export default class LiveCounter extends Cossack {
     @State() count = 0;
 
     @Server()
@@ -83,7 +83,7 @@ Broadcast an event, and let each browser load its own data:
 
 ```typescript
 @Page({ transport: 'durable-object' })
-export class Tasks extends Cossack {
+export default class Tasks extends Cossack {
     @ClientState() tasks: Task[] = [];
 
     @Server()
@@ -116,23 +116,16 @@ async *answer(prompt: string) {
 }
 ```
 
-## Cloudflare bindings
+## Cloudflare Durable Objects
 
-Generated apps have them. Repeat them in each named Wrangler environment.
+Generated apps have them.
 
-```jsonc
-{
-  "durable_objects": {
-    "bindings": [
-      { "name": "COSSACK_SSE", "class_name": "SseDurableObject" },
-      { "name": "COSSACK_OBJECT", "class_name": "AppDurableObject" }
-    ]
-  },
-  "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["SseDurableObject"] },
-    { "tag": "realtime-v1", "new_sqlite_classes": ["AppDurableObject"] }
-  ]
-}
+```ts
+// cloudflare.config.ts
+exports: {
+  SseDurableObject: exports.durableObject({ storage: 'sqlite' }),
+  AppDurableObject: exports.durableObject({ storage: 'sqlite' }),
+},
 ```
 
 ```typescript

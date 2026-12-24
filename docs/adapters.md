@@ -10,7 +10,7 @@ A Cossack application runs on Cloudflare Workers by default. To run it on anothe
 | | Cloudflare Workers | Node.js |
 | --- | --- | --- |
 | WebSocket pages | One Durable Object per page instance or [scope key](./websockets.md#scope--controlling-which-durable-object-instance-a-page-connects-to) | One in-memory instance per page instance or scope key |
-| SSE | `SseDurableObject` (`COSSACK_SSE` binding) | In the server process |
+| SSE | `SseDurableObject` (Durable Object) | In the server process |
 | `stateful: true` pages | Durable Object storage | Not supported: requests fail with an error |
 | Other pages | State is in memory until Cloudflare removes the idle object. Then `init()` runs again | State is in memory until the process restarts |
 | Several processes | Shared through Durable Objects | Not shared, see below |
@@ -21,7 +21,7 @@ On Node, realtime pages (`websocket`, `sse`) are made for one process. With seve
 
 ## Cloudflare Workers
 
-`src/index.ts` exports the Worker and the Durable Object classes that `wrangler.jsonc` binds:
+`src/index.ts` exports the Worker and the Durable Object classes that `cloudflare.config.ts` binds:
 
 ```typescript
 import { createApp } from '@cossackframework/framework/router';

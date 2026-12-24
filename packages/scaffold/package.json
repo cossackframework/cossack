@@ -48,7 +48,7 @@
   "scaffold": {
     "dependencyVersions": {
       "@aws-sdk/client-s3": "^3.1156.0",
-      "@cloudflare/vite-plugin": "^1.48.0",
+      "@cloudflare/vite-plugin": "^2.2.3",
       "@cossackframework/solar-icons": "0.8.0",
       "@cossackframework/studio": "^1.0.0-rc.1",
       "@hono/node-server": "^2.1.6",
@@ -71,6 +71,7 @@
       "@types/node": "^22.0.0",
       "@types/pg": "^8.15.5",
       "@types/ws": "^8.18.0",
+      "cf": "^1.3.0",
       "hono": "^4.13.26",
       "mysql2": "^3.25.0",
       "pg": "^8.16.3",
@@ -93,7 +94,6 @@
       "vfile-matter": "^5.0.1",
       "vite": "~8.1.7",
       "vitest": "^4.1.12",
-      "wrangler": "^4.115.0",
       "ws": "^8.23.0"
     }
   },
@@ -120,6 +120,6 @@
     "access": "public"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19"
   }
 }

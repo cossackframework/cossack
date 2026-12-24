@@ -8,7 +8,7 @@ export async function configCommand(args, ctx) {
   return runWithSpec(commandSpecs.config, args, ctx, async () => {
     const root = await findProjectRoot(ctx.cwd);
     const inspection = await inspectConfigurationRequirements(root, {
-      environment: ctx.flags.env ?? process.env.CLOUDFLARE_ENV, check: ctx.flags.check === true,
+      mode: ctx.flags.mode, check: ctx.flags.check === true,
     });
     const factories = inspection.factories.map(factory => ({ ...factory,
       typeOrigin: { module: factory.source, export: 'default', inference: 'ReturnType' },
@@ -37,7 +37,7 @@ export function configHelp() {
 
 List configuration factory filenames and default-export type origins.
 Filename discovery does not verify factory exports.
-Factories and values are never evaluated or listed.\nUse --check --env <name> to validate declared requirements against selected Wrangler\nvariables and binding kinds. Remote resources and secret availability are not checked.\nProcess and development environment overrides are not inspected.
+Factories and values are never evaluated or listed.\nUse --check --mode <name> to validate declared requirements against the variables\nof cloudflare.config.ts and binding kinds. Remote resources and secret availability are not checked.\nProcess and development overrides are not inspected.
 Use --generate to emit configuration types before a standalone TypeScript check.
 The application tsconfig must include .cossack/config.d.ts.`);
 }

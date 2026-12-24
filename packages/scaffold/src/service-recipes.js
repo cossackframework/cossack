@@ -69,7 +69,7 @@ let ledger: RqlDatabase | undefined;
  * created on first use. Unconfirmed writes wait in the CMS's pending store (ROMEDB_PENDING),
  * which its maintenance recovers. No D1 binding is needed.
  */
-export function jobLedger(env: CloudflareBindings): RqlDatabase {
+export function jobLedger(env: Env): RqlDatabase {
   if (!ledger) {
     const store = storage as CmsStorage<unknown>;
     ledger = rqlDatabase(createRomeDB({ ...store.databaseConnection(env), pending: store.pendingWrites(env) }), { kind: 'jobs', schema: [
@@ -90,7 +90,7 @@ export function jobsRecipeFiles(options = {}) {
     'src/jobs/index.ts': `${options.notifications ? "import { createNotifications } from '../notifications';\n" : ''}import { input } from '@cossackframework/core/input';
 import { defineJob, createJobRuntime, createCloudflareJobAdapter } from '@cossackframework/core/jobs';
 import { createD1JobStore } from '@cossackframework/framework/jobs';
-${ledger.import}export function createJobs(env: CloudflareBindings) {
+${ledger.import}export function createJobs(env: Env) {
   const ledger = ${ledger.database};
   return createJobRuntime({ namespace: env.JOB_NAMESPACE, adapter: createCloudflareJobAdapter(env.JOBS), store: createD1JobStore(ledger),
     jobs: { ${options.notifications ? `deliverNotification: defineJob({ schema: input.object({ id: input.string({ required: true, maxLength: 512 }) }), maxAttempts: 5,
@@ -126,7 +126,7 @@ export function schedulesRecipeFiles() {
     'src/schedules/index.ts': `import { createScheduleRuntime, validateScheduleDefinitions } from '@cossackframework/core/schedules';
 import definitions from '../schedules.json';
 import { createJobs } from '../jobs';
-export function createSchedules(env: CloudflareBindings) {
+export function createSchedules(env: Env) {
   return createScheduleRuntime({ schedules: validateScheduleDefinitions(definitions), dispatcher: createJobs(env) });
 }
 `,
@@ -141,7 +141,7 @@ export function notificationsRecipeFiles(options = {}) {
 import { createNotificationRuntime, defineNotificationTemplate, notificationHtml } from '@cossackframework/core/notifications';
 import { createD1NotificationStore, createCloudflareNotificationEmailProvider } from '@cossackframework/framework/notifications';
 import { createJobs } from '../jobs';
-${ledger.import.replace('./ledger', '../jobs/ledger')}export function createNotifications(env: CloudflareBindings) {
+${ledger.import.replace('./ledger', '../jobs/ledger')}export function createNotifications(env: Env) {
   const ledger = ${ledger.database};
   return createNotificationRuntime({ namespace: env.JOB_NAMESPACE,
     templates: { notice: defineNotificationTemplate({ schema: input.object({ title: input.string({ required: true, maxLength: 200 }), body: input.string({ required: true, maxLength: 2000 }) }),

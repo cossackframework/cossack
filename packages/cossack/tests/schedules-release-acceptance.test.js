@@ -1,3 +1,4 @@
+import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -60,7 +61,7 @@ function tool(root, name, file) { const require = createRequire(path.join(root, 
 function cli(root) { return process.env.COSSACK_SCHEDULES_INSTALLED_ROOT ? tool(root, 'cossack', 'bin/cossack.js') : path.join(repository, 'packages/cossack/bin/cossack.js'); }
 async function authoredSnapshot(root) {
   const result = {}; const visit = async relative => { for (const entry of await fs.readdir(path.join(root, relative), { withFileTypes: true })) {
-    if (entry.isDirectory() && ['node_modules', 'dist', '.wrangler', '.git'].includes(entry.name)) continue;
+    if (entry.isDirectory() && ['node_modules', 'dist', '.cloudflare', '.git'].includes(entry.name)) continue;
     const name = path.join(relative, entry.name); if (entry.isDirectory()) await visit(name); else if (entry.isFile()) result[name] = createHash('sha256').update(await fs.readFile(path.join(root, name))).digest('hex');
   } }; await visit(''); return result;
 }
@@ -76,7 +77,7 @@ it('runs actual generated Cron -> Queue -> D1 with duplicate/local occurrence id
   try {
     await execute(process.execPath, [tool(root, 'typescript', 'bin/tsc'), '--ignoreConfig', '--noEmit', '--strict', '--skipLibCheck', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ESNext', 'schedules-types.ts'], { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 });
     await build(root);
-    server = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json') }] }); await server.listen(); const worker = server.getWorker(); const env = await worker.getEnv(); await worker.applyD1Migrations('JOB_STATE');
+    server = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] }); await server.listen(); const worker = server.getWorker(); const env = await worker.getEnv(); await worker.applyD1Migrations('JOB_STATE');
     const count = async table => Number((await env.JOB_STATE.prepare(`SELECT COUNT(*) AS count FROM ${table}`).first()).count);
     const time = Date.UTC(2026, 9, 5, 9); const cron = '0 * * * *';
     expect((await worker.scheduled({ cron, scheduledTime: new Date(time) })).outcome).toBe('ok');

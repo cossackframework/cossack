@@ -14,10 +14,11 @@ pnpm studio
 ```sh
 cossack studio --no-open --port 4983
 cossack studio --driver postgres
-cossack studio --remote --database DB --env production
+cossack studio --remote --database DB
 ```
 
-`--remote` opens the deployed D1 database through the project's Wrangler login.
+`--remote` opens the deployed D1 database with your `cf auth login`, or with
+`CLOUDFLARE_API_TOKEN`.
 Edits change the deployed data immediately.
 
 Studio listens only on the local machine. The launch URL contains a token that
@@ -52,7 +53,7 @@ await runStudio({ projectRoot: process.cwd(), port: 4983, open: true });
 // Read the schema and the migrations without a server.
 const facts = await inspectStudioProject({
   projectRoot: process.cwd(),
-  environment: 'staging',
+  mode: 'staging',
   target: 'local',
   binding: 'STAGING_DB',
 });

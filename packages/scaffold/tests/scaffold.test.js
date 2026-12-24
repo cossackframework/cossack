@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
+import { readWorker } from './cloudflare-config.js';
 import {
   _setPromptTestOverrides,
   DASHBOARD_MODULES,
@@ -47,22 +48,24 @@ describe('recipe resolution', () => {
       authMethods: 'oauth', oauth: 'github',
     });
     const root = result.projectDir;
-    const configText = await fs.readFile(path.join(root, 'wrangler.jsonc'), 'utf8');
-    const config = JSON.parse(configText.replace(/^\s*\/\/.*$/gm, ''));
+    const configText = await fs.readFile(path.join(root, 'cloudflare.config.ts'), 'utf8');
+    const config = readWorker(configText);
     const local = await fs.readFile(path.join(root, '.dev.vars'), 'utf8');
     const example = await fs.readFile(path.join(root, '.dev.vars.example'), 'utf8');
     const ignored = await fs.readFile(path.join(root, '.gitignore'), 'utf8');
     const manifest = await fs.readFile(path.join(root, 'package.json'), 'utf8');
     const secret = local.match(/^APP_SECRET=(.+)$/m)?.[1];
     expect(secret).toMatch(/^[\w-]{43}$/);
-    expect(config.vars).not.toHaveProperty('APP_SECRET');
-    expect(config.secrets.required).toEqual(expect.arrayContaining(['APP_SECRET', 'OAUTH_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']));
-    expect(config.d1_databases[0]).not.toHaveProperty('database_id');
-    expect(config.assets).toEqual({ binding: 'ASSETS', run_worker_first: ['/*', '!/assets/*'], html_handling: 'drop-trailing-slash' });
+    for (const name of ['APP_SECRET', 'OAUTH_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']) expect(config.env[name]).toEqual({ type: 'secret' });
+    expect(config.env.DB).toMatchObject({ type: 'd1', name: 'secure-db' });
+    expect(config.env.DB).not.toHaveProperty('id');
+    expect(config.env.ASSETS.type).toBe('assets');
+    expect(config.assets).toEqual({ runWorkerFirst: ['/*', '!/assets/*'], htmlHandling: 'drop-trailing-slash' });
+    expect(ignored).toContain('.cloudflare/\n');
     expect(ignored).toContain('.dev.vars*\n');
     expect(ignored).toContain('.env*\n');
     expect(ignored).toContain('!.dev.vars.example');
-    for (const content of [JSON.stringify(config), example, manifest, JSON.stringify(result)]) {
+    for (const content of [configText, example, manifest, JSON.stringify(result)]) {
       expect(content).not.toContain(secret);
     }
     await addFeature(root, 'markdown', { interactive: false });
@@ -154,7 +157,8 @@ describe('recipe resolution', () => {
     expect(pnpmWorkspace).toContain('allowBuilds:');
     expect(pnpmWorkspace).toContain('sharp: true');
     expect(files.has('src/App.ts')).toBe(true);
-    expect(files.has('wrangler.jsonc')).toBe(adapter === 'cloudflare');
+    expect(files.has('cloudflare.config.ts')).toBe(adapter === 'cloudflare');
+    expect(files.has('wrangler.jsonc')).toBe(false);
     expect(files.has('worker-configuration.d.ts')).toBe(false);
     expect(files.has('vitest.config.ts')).toBe(true);
     expect(files.has('scripts/dev.js')).toBe(adapter === 'node');
@@ -169,13 +173,11 @@ describe('recipe resolution', () => {
     expect(files.get('.gitignore').content.toString()).toContain('.cossack/config.d.ts');
     if (adapter === 'cloudflare') {
       expect(pkg.scripts['build:ssg']).toBe('vite build');
-      expect(pkg.scripts['cf-typegen']).toBe(
-        'wrangler types --env-interface CloudflareBindings',
-      );
+      expect(pkg.devDependencies.cf).toBe(dependencyVersions.cf);
+      expect(pkg.devDependencies).not.toHaveProperty('wrangler');
       expect(pkg.scripts.deploy).toBe('cossack deploy');
       const tsconfig = JSON.parse(files.get('tsconfig.json').content.toString());
-      expect(tsconfig.compilerOptions.types).not.toContain('./worker-configuration.d.ts');
-      expect(tsconfig.include).toContain('worker-configuration.d.ts');
+      expect(tsconfig.include).toContain('.cloudflare/types/index.d.ts');
     }
     expect(files.has('src/orm/factory.ts')).toBe(recipe.resolvedFeatures.includes('database'));
     expect(files.has('orm.config.ts')).toBe(recipe.resolvedFeatures.includes('database'));
@@ -497,7 +499,7 @@ describe('composition', () => {
     expect(toolingConfig).not.toContain('getPlatformProxy');
   });
 
-  it('uses Wrangler local D1 for migrations without native SQLite dependencies', async () => {
+  it('uses the local D1 of the project for migrations without native SQLite dependencies', async () => {
     const files = await renderRecipe(resolveRecipe({
       adapter: 'cloudflare',
       preset: 'database',
@@ -521,28 +523,21 @@ describe('composition', () => {
     expect(toolingConfig).toContain('createD1ToolingAdapter(context');
     expect(cliConfig).toContain('createToolingAdapter');
     expect(cliConfig).toContain("migrationDirectory: './src/migrations'");
-    const wrangler = files.get('wrangler.jsonc').content.toString();
-    expect(wrangler).not.toContain('database_id": "00000000');
-    expect(wrangler).toContain('"preview_database_id": "d1-app-local"');
-    expect(wrangler).toContain('Remote D1 deployments require database_id.');
-    expect(wrangler).toContain('pnpm exec wrangler d1 create d1-app-db --update-config --binding DB');
-    expect(wrangler).not.toContain('provisions D1 on deployment');
+    expect(readWorker(files.get('cloudflare.config.ts').content.toString()).env.DB).toEqual({ type: 'd1', name: 'd1-app-db' });
+    expect(['development', 'production'].map(mode => readWorker(files.get('cloudflare.config.ts').content.toString(), mode).env.APP_URL.value))
+      .toEqual(['http://localhost:5173', 'https://example.com']);
 
     const readme = files.get('README.md').content.toString();
     const compactReadme = readme.replace(/\s+/g, ' ');
-    expect(compactReadme).toContain('`database_name`');
-    expect(compactReadme).toContain('pnpm exec wrangler d1 create my-cossack-app-db --update-config --binding DB');
-    expect(compactReadme).toContain('requires both `database_name` and `database_id` for a remote binding');
-    expect(compactReadme).toContain('pnpm exec wrangler d1 list');
-    expect(compactReadme).not.toContain('replace the placeholder `database_id`');
+    expect(readme).not.toMatch(/wrangler|database_id/i);
     expect(compactReadme).not.toContain('Hyperdrive');
     expect(compactReadme).not.toContain('## CMS');
     expect(compactReadme).not.toContain('@cossack:');
     const hyperdrive = (await renderRecipe(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: ['database'], database: 'hyperdrive-postgres' }))).get('README.md').content.toString().replace(/\s+/g, ' ');
-    expect(hyperdrive).toContain('replace the all-zero `id` in');
-    expect(hyperdrive).toContain('only needs the opaque configuration ID');
-    expect(hyperdrive).toContain('Do not put the connection string or credentials in source-controlled files.');
-    expect(hyperdrive).not.toContain('wrangler d1 create');
+    expect(hyperdrive).toContain('`cloudflare.config.ts`');
+    expect(hyperdrive).toContain('replace the all-zero `id`');
+    expect(hyperdrive).toContain('Do not commit the connection string.');
+    expect(hyperdrive).not.toMatch(/wrangler/i);
     const cms = (await renderRecipe(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: ['cms'] }))).get('README.md').content.toString();
     expect(cms).toContain('## CMS');
     expect(cms).toContain('`/auth/setup`');
@@ -583,15 +578,14 @@ describe('composition', () => {
         expect(Boolean(pkg.dependencies[candidate])).toBe(candidate === driver);
       }
       if (adapter === 'cloudflare') {
-        const wrangler = files.get('wrangler.jsonc').content.toString();
-        expect(wrangler)
-          .toContain(`"compatibility_flags": ["${compatibilityFlag}", "enable_request_signal"]`);
+        const config = files.get('cloudflare.config.ts').content.toString();
+        expect(readWorker(config).compatibilityFlags).toEqual([compatibilityFlag, 'enable_request_signal']);
         if (database.startsWith('hyperdrive-')) {
-          expect(wrangler).toContain('Replace this placeholder with a real Hyperdrive configuration ID before deploying.');
+          expect(config).toContain('Replace this ID with the ID of a real Hyperdrive configuration.');
         }
         expect(runtime).not.toContain('wrangler');
       } else {
-        expect(files.has('wrangler.jsonc')).toBe(false);
+        expect(files.has('cloudflare.config.ts')).toBe(false);
       }
     }
   });

@@ -1,3 +1,4 @@
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import http from 'node:http';
 import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
@@ -31,7 +32,7 @@ async function tenants(database) {
   if (database === 'sqlite') expired('database.sqlite');
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   const routeIds = Object.fromEntries(PAGES.map(page => [`/src/pages/${page}`, servedRouteId(manifest, `/src/pages/${page}`)]));
   const server = await productionServer(root, { APP_SECRET: 'generated-tenants-test-secret', SETUP_CODE: 'setup-code-for-tests', TEST_APP_HOST: 'app.test' });
   try {
@@ -210,7 +211,7 @@ it('signs in once for every host with shared sign-in', async () => {
   await cossack(root, ['migration', 'up', '--json']);
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   const routeIds = Object.fromEntries(PAGES.map(page => [`/src/pages/${page}`, servedRouteId(manifest, `/src/pages/${page}`)]));
   const server = await productionServer(root, { APP_SECRET: 'generated-tenants-test-secret', SETUP_CODE: 'setup-code-for-tests', TEST_APP_HOST: 'app.test' });
   try {

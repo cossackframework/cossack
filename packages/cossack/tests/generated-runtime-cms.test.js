@@ -1,3 +1,4 @@
+import { clientRoot, builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import { spawn } from 'node:child_process';
@@ -396,11 +397,11 @@ describe.skipIf(!liveRomeDBTests())('generated CMS application', () => {
       }
       return text;
     };
-    const client = await read(path.join(root, 'dist/client'));
+    const client = await read(clientRoot(root));
     for (const secret of ['INSERT INTO cms_', 'ROMEDB_TOKEN', 'password_hash', 'S3Client']) expect(client).not.toContain(secret);
     expect(client).toContain('ProseMirror-hideselection');
     expect(await read(path.join(root, 'dist/server'))).not.toContain('ProseMirror-hideselection');
-    const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+    const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
     expect(await fs.readFile(path.join(root, '.env'), 'utf8')).toMatch(/^ROMEDB_URL=storage\/romedb\/app\.romedb$/m);
     const environment = { APP_SECRET: 'generated-cms-test-secret-0123456789abcdef', ROMEDB_URL: path.join(root, 'storage/romedb/app.romedb'), ROMEDB_TOKEN: '', CMS_SETUP_CODE: 'setup-code-for-tests',
       ROMEDB_PENDING_DIR: path.join(root, '.cossack/romedb-pending'), MEDIA_DIR: path.join(root, 'storage/media') };
@@ -423,7 +424,7 @@ describe.skipIf(!liveRomeDBTests())('generated CMS application', () => {
       CMS_SETUP_CODE: 'setup-code-for-tests', ROMEDB_PENDING_DIR: path.join(root, '.cossack/romedb-pending'), MEDIA_DIR: path.join(root, 'storage/media') });
     let browser;
     try {
-      const web = browserless(server.origin, JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId);
+      const web = browserless(server.origin, JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId);
       await web.post('/auth/setup', { code: 'setup-code-for-tests', siteTitle: 'Browser Site', name: 'Ada', email: 'ada@example.com', password: 'long password' });
       browser = await chromium.launch({ headless: true });
       const context = await browser.newContext();
@@ -729,16 +730,15 @@ describe.skipIf(!liveRomeDBTests())('generated CMS application', () => {
     const database = await startRomeDBService();
     try {
       await vite(root, []);
-      await run(process.execPath, [path.join(repository, 'node_modules/wrangler/bin/wrangler.js'), 'types', '--env-interface', 'CloudflareBindings'], { cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
       await typecheck(root, 'Workers CMS');
-      const configPath = path.join(root, 'dist/ssr/wrangler.json');
+      const configPath = builtWranglerConfig(root);
       const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
       expect(config.durable_objects.bindings).toContainEqual({ name: 'ROMEDB_PENDING', class_name: 'RomeDBPendingWrites' });
       expect(config.r2_buckets).toContainEqual(expect.objectContaining({ binding: 'MEDIA' }));
       await fs.writeFile(path.join(path.dirname(configPath), '.dev.vars'), [
         'APP_SECRET=generated-cms-test-secret-0123456789abcdef', `ROMEDB_URL=${database.url}`, `ROMEDB_TOKEN=${database.token}`, 'CMS_SETUP_CODE=setup-code-for-tests',
       ].join('\n') + '\n');
-      const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+      const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
       const { createTestHarness } = await import('./fixtures/test-harness.js');
       const runtime = createTestHarness({ root, workers: [{ configPath }] });
       try {
@@ -755,8 +755,10 @@ describe.skipIf(!liveRomeDBTests())('generated CMS application', () => {
     expect(devVars).not.toMatch(/^ROMEDB_TOKEN=/m);
     const port = await freePort();
     const devPort = await freePort();
-    const vars = devVars.replace(/^ROMEDB_URL=.*$/m, `ROMEDB_URL=http://127.0.0.1:${port}`).replace(/^APP_URL=.*\n?/m, '');
-    await fs.writeFile(path.join(root, '.dev.vars'), `${vars.trimEnd()}\nAPP_URL=http://127.0.0.1:${devPort}\n`);
+    const vars = devVars.replace(/^ROMEDB_URL=.*$/m, `ROMEDB_URL=http://127.0.0.1:${port}`);
+    await fs.writeFile(path.join(root, '.dev.vars'), vars);
+    const config = path.join(root, 'cloudflare.config.ts');
+    await fs.writeFile(config, (await fs.readFile(config, 'utf8')).replace('http://localhost:5173', `http://127.0.0.1:${devPort}`));
     const code = /^CMS_SETUP_CODE=(.*)$/m.exec(devVars)[1];
     const child = spawn(process.execPath, ['--input-type=module', '-e', `
       import { createServer } from 'vite';

@@ -148,9 +148,10 @@ export function romedbDev(options = {}) {
 /** @type {Map<string, ReturnType<typeof startLocalRomeDB> | ReturnType<typeof startLocalSites>>} */
 const running = new Map();
 
-export function romedbDevVars() {
-    const vars = Object.fromEntries(['ROMEDB_TOKEN', 'ROMEDB_SITES_URL', 'ROMEDB_SITES_TOKEN'].flatMap(name => process.env[name] ? [[name, process.env[name]]] : []));
-    return Object.keys(vars).length ? { vars } : {};
+/** Adds the tokens of the local service to a Cloudflare configuration. */
+export function romedbDevVars(config) {
+    const vars = ['ROMEDB_TOKEN', 'ROMEDB_SITES_URL', 'ROMEDB_SITES_TOKEN'].flatMap(name => process.env[name] ? [[name, { type: 'text', value: process.env[name] }]] : []);
+    return vars.length ? { ...config, worker: { ...config.worker, env: { ...config.worker?.env, ...Object.fromEntries(vars) } } } : config;
 }
 
 /** @param {string} origin */

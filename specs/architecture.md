@@ -195,7 +195,7 @@ Layouts own services. See [service](service.md). There is no service-provider la
 - The CLI and the MCP server share static inspection services (`cossack/src/*-service.js`). They read source and manifests and do not run application modules. MCP requests run in isolated workers. This is not a sandbox for an untrusted repository. See [local agent tools](../docs/local-agent-tools.md).
 - `core/devtools` records RPC and navigation events without payloads, URLs or state. Production builds remove it. `cossackPages({ developmentTraces: true })` stores sessions for the CLI and MCP. See [development traces](../docs/development-traces.md).
 - The router's failure logs hold a fixed code, a request ID and the route template, not the request's data. See [server logging](../docs/server-logging.md).
-- Build budgets and Wrangler source snapshots are Node-only. Snapshots must never enter client bundles or CLI output. See [build budgets](../docs/build-budgets.md).
+- Build budgets are Node-only. They run `cf workers check` on the build output. See [build budgets](../docs/build-budgets.md).
 
 ## Tests
 

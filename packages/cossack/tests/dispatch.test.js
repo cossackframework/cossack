@@ -49,66 +49,38 @@ describe('command dispatch', () => {
     expect(await dispatch([command, ...args])).toBe(0);
     if (command === 'dev') {
       expect(runLifecycle).toHaveBeenCalledWith('dev', process.execPath, [viteExecutable, viteCommand, ...args], expect.objectContaining({
-        cwd: projectRoot, metadata: { tool: 'vite' }, json: false,
+        cwd: projectRoot, metadata: { tool: 'vite', mode: 'development' }, json: false,
       }));
-    } else expect(run).toHaveBeenCalledWith(process.execPath, [viteExecutable, viteCommand, ...args], viteOptions);
+    } else expect(run).toHaveBeenCalledWith(process.execPath, [viteExecutable, viteCommand, ...args], command === 'build' ? { ...viteOptions, env: {} } : viteOptions);
   });
 
   it.each([
-    ['build', ['--env', 'staging', '--mode', 'development'], 'build'],
-    ['dev', ['--mode', 'development', '--env=staging', '--host', '127.0.0.1'], 'dev'],
-    ['ssg', ['--mode', 'staging', '--env', 'staging'], 'build'],
-  ])('selects the Cloudflare environment before %s loads Vite config', async (command, args, viteCommand) => {
-    vi.stubEnv('CLOUDFLARE_ENV', 'production');
+    ['build', ['--mode', 'staging', '--minify', 'false'], ['build', '--mode', 'staging', '--minify', 'false']],
+    ['ssg', ['-m', 'staging'], ['build', '--mode', 'staging']],
+    ['build', [], ['build', '--mode', 'production']],
+  ])('%s %j selects the Vite mode', async (command, args, expected) => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     expect(await dispatch([command, ...args])).toBe(0);
-    const expectedArgs = command === 'dev'
-      ? ['dev', '--mode', 'development', '--host', '127.0.0.1']
-      : command === 'build'
-        ? ['build', '--mode', 'development']
-        : ['build', '--mode', 'staging'];
-    const options = { env: { CLOUDFLARE_ENV: 'staging' } };
-    if (command === 'dev') {
-      expect(runLifecycle).toHaveBeenCalledWith('dev', process.execPath, [viteExecutable, ...expectedArgs], expect.objectContaining({
-        env: options.env,
-        metadata: { tool: 'vite', environment: 'staging' },
-      }));
-    } else {
-      expect(run).toHaveBeenCalledWith(process.execPath, [viteExecutable, ...expectedArgs], { ...options, ...viteOptions });
-    }
-    expect(viteCommand).toBe(command === 'dev' ? 'dev' : 'build');
+    expect(run).toHaveBeenCalledWith(process.execPath, [viteExecutable, ...expected], command === 'build' ? { ...viteOptions, env: {} } : viteOptions);
   });
 
-  it.each(['build', 'ssg'])('%s forwards --env to Vite through JSON child environment', async command => {
-    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
-    expect(await dispatch([command, '--env=staging', '--json', '--mode', 'preview'])).toBe(0);
-    expect(runCaptured).toHaveBeenCalledWith(process.execPath, [viteExecutable, 'build', '--mode', 'preview'], {
-      ...viteOptions, env: { CLOUDFLARE_ENV: 'staging' }, discardOutput: true,
-    });
-    expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ command, ok: true,
-      data: { environment: 'staging' } });
+  it.each([[['--mode=staging', '--host', '127.0.0.1'], ['--mode', 'staging', '--host', '127.0.0.1'], 'staging'], [[], [], 'development']])('dev %j reports its mode', async (args, expected, mode) => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    expect(await dispatch(['dev', ...args])).toBe(0);
+    expect(runLifecycle).toHaveBeenCalledWith('dev', process.execPath, [viteExecutable, 'dev', ...expected], expect.objectContaining({ metadata: { tool: 'vite', mode } }));
   });
 
-  it.each(['build', 'dev', 'ssg'])('%s reports an inherited Cloudflare environment in JSON', async command => {
-    vi.stubEnv('CLOUDFLARE_ENV', 'staging');
+  it.each(['build', 'ssg'])('%s reports the mode in JSON', async command => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
-    expect(await dispatch([command, '--json'])).toBe(0);
-    if (command === 'dev') {
-      expect(runLifecycle).toHaveBeenCalledWith('dev', process.execPath, [viteExecutable, 'dev'], expect.objectContaining({
-        metadata: { tool: 'vite', environment: 'staging' },
-      }));
-    } else {
-      expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ command, ok: true,
-        data: { environment: 'staging' } });
-      expect(runCaptured).toHaveBeenCalledWith(process.execPath, [viteExecutable, 'build'], { ...viteOptions, discardOutput: true });
-    }
+    expect(await dispatch([command, '--mode=staging', '--json'])).toBe(0);
+    expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({ command, ok: true, data: { mode: 'staging' } });
   });
 
   it.each([
-    [['--env'], 'COSSACK_OPTION_VALUE_REQUIRED'],
-    [['--env='], 'COSSACK_OPTION_VALUE_REQUIRED'],
-    [['--env=staging', '--env=production'], 'COSSACK_OPTION_REPEATED'],
-  ])('rejects invalid or repeated Vite environments before starting a process', async (args, code) => {
+    [['--mode'], 'COSSACK_OPTION_VALUE_REQUIRED'],
+    [['--mode='], 'COSSACK_OPTION_VALUE_REQUIRED'],
+    [['--mode=staging', '-m', 'production'], 'COSSACK_OPTION_REPEATED'],
+  ])('rejects the mode %j before starting a process', async (args, code) => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     expect(await dispatch(['build', ...args, '--json'])).toBe(1);
     expect(run).not.toHaveBeenCalled();
@@ -124,16 +96,16 @@ describe('command dispatch', () => {
     expect(runLifecycle).toHaveBeenCalledWith('dev', process.execPath, [viteExecutable, 'dev', '--', '--help'], expect.any(Object));
   });
 
-  it('leaves Cloudflare-looking arguments after -- to the underlying tool', async () => {
+  it('leaves a mode after -- to the underlying tool', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    await dispatch(['dev', '--', '--env', 'staging']);
-    expect(runLifecycle).toHaveBeenCalledWith('dev', process.execPath, [viteExecutable, 'dev', '--', '--env', 'staging'], expect.any(Object));
+    await dispatch(['dev', '--', '--mode', 'staging']);
+    expect(runLifecycle).toHaveBeenCalledWith('dev', process.execPath, [viteExecutable, 'dev', '--', '--mode', 'staging'], expect.any(Object));
   });
 
   it.each(['build', 'ssg'])('%s consumes --json and emits exactly one envelope', async command => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     expect(await dispatch([command, '--json', '--mode', 'staging'])).toBe(0);
-    expect(runCaptured).toHaveBeenCalledWith(process.execPath, [viteExecutable, 'build', '--mode', 'staging'], { ...viteOptions, discardOutput: true });
+    expect(runCaptured).toHaveBeenCalledWith(process.execPath, [viteExecutable, 'build', '--mode', 'staging'], { ...viteOptions, ...(command === 'build' ? { env: {} } : {}), discardOutput: true });
     expect(run).not.toHaveBeenCalled();
     expect(output).toHaveBeenCalledTimes(1);
     expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({
@@ -144,7 +116,7 @@ describe('command dispatch', () => {
   it('preserves --json after the forwarding boundary and handles explicit false', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     await dispatch(['build', '--json=false', '--', '--json']);
-    expect(run).toHaveBeenCalledWith(process.execPath, [viteExecutable, 'build', '--', '--json'], viteOptions);
+    expect(run).toHaveBeenCalledWith(process.execPath, [viteExecutable, 'build', '--mode', 'production', '--', '--json'], { ...viteOptions, env: {} });
   });
 
   it('reaches legacy SSG option diagnostics while preserving Vite flags', async () => {

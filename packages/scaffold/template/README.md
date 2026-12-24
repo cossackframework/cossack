@@ -71,7 +71,8 @@ The sign-in pages are served from a package, so they are not in `src/pages`.
 Run `pnpm build`, then `pnpm start` on the server. Set `APP_ENV=production`, `APP_URL` and a private `APP_SECRET` there.
 <!-- /@cossack:node -->
 <!-- @cossack:cloudflare -->
-Set `APP_URL` to the address of the application, then run `pnpm run deploy`.
+Set `APP_URL` in `cloudflare.config.ts` to the address of the application. The first
+deployment also needs the secrets, see the link below. Later, run `pnpm run deploy`.
 <!-- /@cossack:cloudflare -->
 <!-- @cossack:database -->
 Apply the migrations to the production database before you start the new version.
@@ -102,20 +103,20 @@ Read the [CMS guide](https://cossack.dev/docs/cms).
 
 <!-- /@cossack:cloudflare-database -->
 <!-- @cossack:d1 -->
-Local development needs no setup. Cloudflare requires both `database_name` and
-`database_id` for a remote binding. This command creates the remote database and
-writes its ID to `wrangler.jsonc`. Replace `my-cossack-app` with your project name:
+Local development needs no setup. `cossack deploy` creates a missing remote database. To
+apply the migrations before the first deployment, create it yourself, with the `name` of
+the `DB` binding in `cloudflare.config.ts`:
 
 ```sh
-pnpm exec wrangler d1 create my-cossack-app-db --update-config --binding DB
+pnpm exec cf d1 create --name my-cossack-app-db
+pnpm cossack migration up --remote
 ```
 
-For a named Wrangler environment, add `--env <ENV>`. To use an existing database,
-run `pnpm exec wrangler d1 list` and copy its name and ID into `wrangler.jsonc`.
 <!-- /@cossack:d1 -->
 <!-- @cossack:hyperdrive -->
 Create a Hyperdrive configuration for your PostgreSQL or MySQL database in the
-Cloudflare dashboard or with Wrangler. Then replace the all-zero `id` in
-`wrangler.jsonc` with its ID. The Worker only needs the opaque configuration ID.
-Do not put the connection string or credentials in source-controlled files.
+Cloudflare dashboard or with `pnpm exec cf hyperdrive create`. Then replace the all-zero
+`id` in `cloudflare.config.ts` with its ID. For local development, set
+`CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` in `.dev.vars`. Do not commit
+the connection string.
 <!-- /@cossack:hyperdrive -->

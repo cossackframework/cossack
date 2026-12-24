@@ -1,9 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { langCommand } from '../src/commands/lang.js';
-import { parseJsoncObject } from '../src/jsonc-edit.js';
 
 let tmp;
 let ctx;
@@ -220,77 +219,52 @@ describe('lang publish auto-wires root.ts', () => {
   });
 });
 
-describe('lang publish auto-wires wrangler.jsonc', () => {
-  it('adds APP_LOCALE to an existing vars block', async () => {
-    writeFile(
-      'wrangler.jsonc',
-      '{\n  "name": "test",\n  "vars": {\n    "BASE_URL": "https://example.com"\n  }\n}\n',
-    );
-    await langCommand(['publish'], ctx);
-    const wrangler = readFile('wrangler.jsonc');
-    expect(wrangler).toContain('APP_LOCALE');
-    expect(wrangler).toContain('"en"');
-  });
+describe('lang publish adds APP_LOCALE to cloudflare.config.ts', () => {
+  const config = (env) => `import { bindings, defineConfig } from 'cf/config';
 
-  it('skips when APP_LOCALE is already present', async () => {
-    writeFile(
-      'wrangler.jsonc',
-      '{\n  "vars": {\n    "APP_LOCALE": "es"\n  }\n}\n',
-    );
-    await langCommand(['publish'], ctx);
-    const wrangler = readFile('wrangler.jsonc');
-    expect(wrangler.match(/APP_LOCALE/g)).toHaveLength(1);
-    expect(wrangler).toContain('"es"');
-  });
+export default defineConfig({
+  worker: {
+    name: 'test',
+    // The public address.
+    ${env}
+  },
+});
+`;
 
-  it('skips silently when there is no wrangler.jsonc (Node adapter)', async () => {
-    expect(await langCommand(['publish'], ctx)).toBe(0);
-  });
-
-  it('uses the --locale value for APP_LOCALE', async () => {
-    writeFile(
-      'wrangler.jsonc',
-      '{\n  "vars": {\n    "BASE_URL": "https://example.com"\n  }\n}\n',
-    );
+  it('adds the binding and keeps the rest of the file', async () => {
+    writeFile('cloudflare.config.ts', config("env: { APP_URL: bindings.text('https://example.com') }, // public"));
     ctx.flags.locale = 'es';
-    await langCommand(['publish'], ctx);
-    expect(parseJsoncObject(readFile('wrangler.jsonc')).value.vars.APP_LOCALE).toBe('es');
+    expect(await langCommand(['publish'], ctx)).toBe(0);
+    const text = readFile('cloudflare.config.ts');
+    expect(text).toMatch(/env: \{[^}]*APP_LOCALE: bindings\.text\('es'\)/);
+    expect(text.replace(/,?\s*APP_LOCALE: bindings\.text\('es'\),?/, '').replace(/\s+/g, '')).toBe(
+      config("env: { APP_URL: bindings.text('https://example.com') }, // public").replace(/\s+/g, ''));
   });
 
-  it('keeps nested vars objects and comments intact', async () => {
-    const original = [
-      '{',
-      '  // "vars": { "fake": true } lives only in this comment',
-      '  "name": "test",',
-      '  "vars": {',
-      '    "FEATURES": { "beta": { "enabled": true } },',
-      '    "BASE_URL": "https://example.com" // trailing comment',
-      '  },',
-      '  "env": { "staging": { "vars": { "BASE_URL": "https://staging.example.com" } } }',
-      '}',
-      '',
-    ].join('\n');
-    writeFile('wrangler.jsonc', original);
+  it('keeps a value that is there', async () => {
+    const original = config("env: { APP_LOCALE: bindings.text('es') },");
+    writeFile('cloudflare.config.ts', original);
     expect(await langCommand(['publish'], ctx)).toBe(0);
-    const text = readFile('wrangler.jsonc');
-    const parsed = parseJsoncObject(text);
-    expect(parsed).not.toBeNull();
-    expect(parsed.value.vars).toEqual({
-      FEATURES: { beta: { enabled: true } },
-      BASE_URL: 'https://example.com',
-      APP_LOCALE: 'en',
-    });
-    expect(parsed.value.env.staging.vars).toEqual({ BASE_URL: 'https://staging.example.com' });
-    expect(text).toContain('// "vars": { "fake": true } lives only in this comment');
-    expect(text).toContain('// trailing comment');
+    expect(readFile('cloudflare.config.ts')).toBe(original);
   });
 
-  it('adds APP_LOCALE when it is only mentioned in a comment', async () => {
-    writeFile('wrangler.jsonc', '{\n  // TODO: set APP_LOCALE\n  "name": "test"\n}\n');
+  it('says what to add when it cannot edit the file', async () => {
+    const original = config('env: sharedBindings(),');
+    writeFile('cloudflare.config.ts', original);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     expect(await langCommand(['publish'], ctx)).toBe(0);
-    const text = readFile('wrangler.jsonc');
-    expect(parseJsoncObject(text).value.vars).toEqual({ APP_LOCALE: 'en' });
-    expect(text).toContain('// TODO: set APP_LOCALE');
+    expect(log.mock.calls.flat().join('\n')).toContain("add APP_LOCALE: bindings.text('en')");
+    log.mockRestore();
+    expect(readFile('cloudflare.config.ts')).toBe(original);
+  });
+
+  it('writes nothing with --dry-run or without the file', async () => {
+    expect(await langCommand(['publish'], { ...ctx, dryRun: true })).toBe(0);
+    expect(fs.existsSync(path.join(tmp, 'cloudflare.config.ts'))).toBe(false);
+    const original = config('env: {},');
+    writeFile('cloudflare.config.ts', original);
+    await langCommand(['publish'], { ...ctx, dryRun: true });
+    expect(readFile('cloudflare.config.ts')).toBe(original);
   });
 });
 

@@ -8,7 +8,7 @@ afterEach(() => vi.resetAllMocks());
 const pages = [{ route: '/', source: '/src/pages/index.ts', extraction: { method: 'ast' }, transport: 'sse' }];
 it('evaluates selected-environment bindings without exposing resource values', async () => {
   detectProjectRuntime.mockResolvedValue('cloudflare');
-  inspectDeployment.mockResolvedValue({ summary: { bindings: [{ name: 'COSSACK_SSE', resource: 'PRIVATE_VALUE' }] } });
+  inspectDeployment.mockResolvedValue({ config: { exports: { SseDurableObject: { type: 'durable-object', storage: 'sqlite' } }, vars: { NAME: 'PRIVATE_VALUE' } } });
   const result = await inspectRuntimeMetadata('/app', pages, 'staging');
   expect(inspectDeployment).toHaveBeenCalledWith('/app', 'staging');
   expect(result.transports[0].status).toBe('available');
@@ -17,7 +17,7 @@ it('evaluates selected-environment bindings without exposing resource values', a
 });
 it('reports missing transport bindings and unreadable configuration', async () => {
   detectProjectRuntime.mockResolvedValue('cloudflare');
-  inspectDeployment.mockResolvedValue({ summary: { bindings: [] } });
+  inspectDeployment.mockResolvedValue({ config: {} });
   expect((await inspectRuntimeMetadata('/app', pages)).diagnostics[0].code).toBe('COSSACK_TRANSPORT_BINDING_MISSING');
   inspectDeployment.mockRejectedValue(new Error('PRIVATE_PARSER_TEXT'));
   const failed = await inspectRuntimeMetadata('/app', pages);
@@ -55,7 +55,7 @@ it.each(['node'])('rejects stateful WebSocket pages on %s while permitting ephem
 
 it('checks selected recipe requirements through the shared capability model', async () => {
   detectProjectRuntime.mockResolvedValue('cloudflare');
-  inspectDeployment.mockResolvedValue({ summary: { bindings: [] } });
+  inspectDeployment.mockResolvedValue({ config: {} });
   const result = await inspectRuntimeMetadata('/app', [], undefined, [{
     feature: 'database/sqlite', source: { file: '.cossack/scaffold.json' }, requires: { filesystem: true },
   }]);
@@ -65,11 +65,11 @@ it('checks selected recipe requirements through the shared capability model', as
 });
 it('reports native database binding requirements from selected recipes', async () => {
   detectProjectRuntime.mockResolvedValue('cloudflare');
-  inspectDeployment.mockResolvedValue({ summary: { bindings: [] } });
+  inspectDeployment.mockResolvedValue({ config: {} });
   const requirements = [{ feature: 'database/d1', source: { file: '.cossack/scaffold.json' }, requires: { cloudflareBindings: ['DB'] } }];
   expect((await inspectRuntimeMetadata('/app', [], undefined, requirements)).diagnostics)
     .toContainEqual(expect.objectContaining({ code: 'COSSACK_CAPABILITY_BINDING_MISSING', missingBindings: ['DB'] }));
-  inspectDeployment.mockResolvedValue({ summary: { bindings: [{ name: 'DB', resource: 'PRIVATE_VALUE' }] } });
+  inspectDeployment.mockResolvedValue({ config: { d1_databases: [{ binding: 'DB', database_name: 'PRIVATE_VALUE' }] } });
   const result = await inspectRuntimeMetadata('/app', [], undefined, requirements);
   expect(result.diagnostics).toEqual([]);
   expect(JSON.stringify(result)).not.toContain('PRIVATE_VALUE');

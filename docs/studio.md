@@ -25,10 +25,10 @@ It supports Cloudflare D1, SQLite, Turso, PostgreSQL, and MySQL. You can:
 ```sh
 cossack studio --no-open --port 4983
 cossack studio --driver postgres
-cossack studio --remote --database DB --env production
+cossack studio --remote --database DB
 ```
 
-`--remote` opens the deployed D1 database through Wrangler. Changes there affect deployed data at once. See [`cossack studio`](/docs/cossack-cli.md#cossack-studio) for every option.
+`--remote` opens the deployed D1 database with your `cf auth login`, or with `CLOUDFLARE_API_TOKEN`. Changes there affect deployed data at once. See [`cossack studio`](/docs/cossack-cli.md#cossack-studio) for every option.
 
 Studio reads `.env` and `.dev.vars`, but variables from the shell win. If it cannot detect the driver, set `--driver`, `COSSACK_STUDIO_DRIVER`, or `DB_CONNECTION`.
 
@@ -39,7 +39,7 @@ Studio only listens on your machine. Its URL works once. To open Studio in anoth
 ```ts
 import { inspectStudioProject, runStudio } from '@cossackframework/studio';
 
-const facts = await inspectStudioProject({ projectRoot: process.cwd(), environment: 'staging', target: 'local' });
+const facts = await inspectStudioProject({ projectRoot: process.cwd(), mode: 'staging', target: 'local' });
 await runStudio({ projectRoot: process.cwd(), port: 4983, open: true });
 ```
 

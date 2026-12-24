@@ -1,3 +1,4 @@
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -41,7 +42,7 @@ it('renders a packed plugin and serves its pages, translations, configuration an
 
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-  const client = await clientSources(path.join(root, 'dist/client'));
+  const client = await clientSources(clientRoot(root));
   expect(client).not.toContain(SERVER_MARKER);
   expect(client).not.toContain('Hello from plugin configuration');
   expect(client).toContain('Opening the desk...');

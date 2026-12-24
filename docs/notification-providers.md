@@ -24,7 +24,7 @@ import { createCloudflareNotificationEmailProvider } from '@cossackframework/fra
 const provider = createCloudflareNotificationEmailProvider(env.EMAIL);
 ```
 
-Add `send_email: [{ name: 'EMAIL' }]` to `wrangler.jsonc`, and set up the sender domain in Cloudflare. See the [Workers email API](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/) and the [binding restrictions](https://developers.cloudflare.com/email-service/configuration/send-bindings/).
+Add `EMAIL: bindings.sendEmail()` to `env` in `cloudflare.config.ts`, and set up the sender domain in Cloudflare. See the [Workers email API](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/) and the [binding restrictions](https://developers.cloudflare.com/email-service/configuration/send-bindings/).
 
 ## Uncertain sends
 

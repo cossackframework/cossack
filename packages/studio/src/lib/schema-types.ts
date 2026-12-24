@@ -14,7 +14,7 @@ export interface StudioConnectionInfo {
   remote: boolean;
   databaseVersion?: string;
   binding?: string;
-  environment?: string;
+  mode?: string;
 }
 
 export interface StudioQueryResult {

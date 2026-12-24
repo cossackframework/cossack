@@ -89,15 +89,16 @@ opens one. If a tenant fails, the others continue and the command fails at the e
 ## Targets and plans
 
 ```sh
-pnpm exec cossack migration plan --env staging --target remote --json
-pnpm exec cossack migration up --env staging --target remote
+pnpm exec cossack migration plan --mode staging --target remote --json
+pnpm exec cossack migration up --mode staging --target remote
 ```
 
-- `--target` is `local` (default) or `remote`. `--local` and `--remote` are aliases. An
-  environment name alone stays local.
-- `--env` can also come from `CLOUDFLARE_ENV`.
+- `--target` is `local` (default) or `remote`. `--local` and `--remote` are aliases. A
+  mode alone stays local.
+- `--mode` is the mode that `cloudflare.config.ts` receives. Default: `development` for a
+  local target, `production` for a remote one.
 - A remote command needs an adapter factory, which gets an `ORMToolingContext` with the
-  target and environment. See [D1 tooling](./runtimes.md#d1-tooling).
+  target and the mode. See [D1 tooling](./runtimes.md#d1-tooling).
 - `plan` shows the SQL, the risk and the limits of each migration, and changes nothing.
   `--direction down` previews the revert. A migration with only `up()` and `down()` shows
   as incomplete.

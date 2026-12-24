@@ -10,7 +10,7 @@
     // Consumer applications keep emitDecoratorMetadata enabled for constructor
     // injection into their own pages and services.
     "emitDecoratorMetadata": false,
-    "types": ["reflect-metadata", "./.cossack/library-worker-configuration.d.ts"],
+    "types": ["reflect-metadata", "./.cossack/library-types.d.ts"],
     "outDir": "dist/esm",
     "rootDir": "src"
   },
@@ -36,7 +36,7 @@
     "src/config-inspection.ts",
     "src/config-preflight.ts",
     "src/build-budgets.ts",
-    "src/budget-receipts.ts",
+    "src/vite-build-budgets.ts",
     "src/deployment-artifact.ts",
     "src/config-requirements.ts",
     "src/DurableObject.ts",
@@ -60,7 +60,7 @@
     "src/vite-env.d.ts",
     "src/plugin-registry.ts",
     "src/plugin-sources.ts",
-    ".cossack/library-worker-configuration.d.ts"
+    ".cossack/library-types.d.ts"
   ],
   "exclude": [
     "src/App.ts",

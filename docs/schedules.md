@@ -47,7 +47,7 @@ An expression has five fields: minute (0–59), hour (0–23), day of month (1�
 
 - `src/schedules.json` with one example schedule, `hourly-record`
 - `src/schedules/index.ts` with `createSchedules(env)`
-- a `"triggers": { "crons": ["0 * * * *"] }` entry in `wrangler.jsonc`
+- `triggers.scheduled({ schedule: '0 * * * *' })` in `triggers` of `cloudflare.config.ts`
 - a `scheduled(controller, env)` handler in `src/index.ts`
 
-The build makes sure that `triggers.crons` of the selected Wrangler environment (`CLOUDFLARE_ENV`) lists exactly the cron expressions in `src/schedules.json`. Otherwise it fails with `COSSACK_SCHEDULE_TRIGGERS_MISMATCH`. On a runtime other than Cloudflare it fails with `COSSACK_SCHEDULER_ADAPTER_REQUIRED`. `cossack inspect schedules [--env <name>]` and `cossack check schedules` run the same test.
+The build makes sure that the scheduled triggers of the selected mode are exactly the cron expressions in `src/schedules.json`. Otherwise it fails with `COSSACK_SCHEDULE_TRIGGERS_MISMATCH`. On a runtime other than Cloudflare it fails with `COSSACK_SCHEDULER_ADAPTER_REQUIRED`. `cossack inspect schedules [--mode <name>]` and `cossack check schedules` run the same test.

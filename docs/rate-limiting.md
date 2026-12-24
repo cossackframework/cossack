@@ -80,15 +80,15 @@ KV can count too low, and it accepts only one write per second for each key. Do 
 
 ### Durable Object
 
-```jsonc
-// wrangler.jsonc
-{
-  "vars": { "rateLimit": "durable-object" },
-  "durable_objects": {
-    "bindings": [{ "name": "RATE_LIMIT_DO", "class_name": "RateLimitDurableObject" }]
-  },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimitDurableObject"] }]
-}
+```ts
+// cloudflare.config.ts
+env: {
+  rateLimit: bindings.text('durable-object'),
+  RATE_LIMIT_DO: bindings.durableObject({ worker: 'my-app', exportName: 'RateLimitDurableObject' }),
+},
+exports: {
+  RateLimitDurableObject: exports.durableObject({ storage: 'sqlite' }),
+},
 ```
 
 Export the class from the Worker entry, next to the one that is already there:

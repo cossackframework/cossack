@@ -1,16 +1,16 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
 import { build, createLogger } from 'vite';
-import { mkdtemp, mkdir, writeFile, symlink, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
-import { createRequire } from 'node:module';
 import { ASSETS_RUN_WORKER_FIRST, isPolicyPreservingRunWorkerFirst, isStaticAssetFile } from '@cossackframework/core/static-assets';
 import { checkStaticAssetNamespace, uncoveredClientOutput } from '../src/static-asset-routing';
 import { DeploymentError, inspectBuiltDeployment } from '../src/deployment-artifact';
 import { readCloudflareDeclarationConfig } from '../src/config-preflight';
 import { cossackPages } from '../src/vite-plugin';
+import { linkCloudflarePackages, writeCloudflareConfig, writeCloudflareOutput } from './fixtures/cloudflare-project';
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
@@ -114,22 +114,19 @@ describe('cossackPages build checks', () => {
 
 describe('built artifact coverage', () => {
   async function artifactProject(runWorkerFirst: unknown, files: string[]) {
-    const root = await fixture({ 'entry.ts': 'export default {};', 'package.json': '{"type":"module"}',
-      'dist/client/.vite/manifest.json': JSON.stringify({ 'src/client/entry-client.ts': { file: files[0], css: files.slice(1) } }) },
-    ['node_modules', '.wrangler/deploy']);
-    await symlink(dirname(createRequire(import.meta.url).resolve('wrangler/package.json')), join(root, 'node_modules/wrangler'), 'junction');
-    const config = { name: 'artifact', main: './entry.ts', compatibility_date: '2026-01-01',
-      assets: { binding: 'ASSETS', run_worker_first: runWorkerFirst } };
-    await writeFile(join(root, 'wrangler.jsonc'), JSON.stringify(config));
-    await mkdir(join(root, 'dist/worker'), { recursive: true });
-    await writeFile(join(root, 'dist/worker/wrangler.json'), JSON.stringify({ ...config, main: '../../entry.ts', assets: { ...config.assets, directory: '../client' } }));
-    await writeFile(join(root, '.wrangler/deploy/config.json'), '{"configPath":"../../dist/worker/wrangler.json"}');
-    return { root, expected: await readCloudflareDeclarationConfig(root, join(root, 'wrangler.jsonc')) };
+    const root = await fixture({ 'package.json': '{"type":"module"}' });
+    await linkCloudflarePackages(root);
+    const worker = { assets: { runWorkerFirst }, env: { ASSETS: { type: 'assets' } } };
+    await writeCloudflareConfig(root, worker);
+    const directory = await writeCloudflareOutput(root, worker);
+    await mkdir(join(directory, 'assets/.vite'), { recursive: true });
+    await writeFile(join(directory, 'assets/.vite/manifest.json'), JSON.stringify({ 'src/client/entry-client.ts': { file: files[0], css: files.slice(1) } }));
+    return { root, directory, expected: await readCloudflareDeclarationConfig(root, join(root, 'cloudflare.config.ts')) };
   }
   it('keeps the pattern array through the artifact comparison', async () => {
-    const { root, expected } = await artifactProject([...ASSETS_RUN_WORKER_FIRST], ['assets/entry.a1b2c3d4.js', 'assets/style.a1b2c3d4.css']);
+    const { root, directory, expected } = await artifactProject([...ASSETS_RUN_WORKER_FIRST], ['assets/entry.a1b2c3d4.js', 'assets/style.a1b2c3d4.css']);
     expect(expected.assets.run_worker_first).toEqual(['/*', '!/assets/*']);
-    await expect(inspectBuiltDeployment(root, expected)).resolves.toBe(join(root, 'dist/worker/wrangler.json'));
+    await expect(inspectBuiltDeployment(root, expected)).resolves.toBe(directory);
     await expect(inspectBuiltDeployment(root, { ...expected, assets: { ...expected.assets, run_worker_first: true } }))
       .rejects.toMatchObject({ code: 'COSSACK_DEPLOY_TARGET_MISMATCH' });
   });
@@ -138,10 +135,10 @@ describe('built artifact coverage', () => {
     const failure = await inspectBuiltDeployment(root, expected).catch(error => error);
     expect(failure).toBeInstanceOf(DeploymentError);
     expect(failure).toMatchObject({ code: 'COSSACK_ASSETS_PATTERN_UNCOVERED', message: expect.stringContaining('wrote entry.js outside assets/') });
-    expect(failure.message).toContain('or set assets.run_worker_first to true');
+    expect(failure.message).toContain('or set assets.runWorkerFirst to true');
   });
   it('accepts any output layout when every request runs the Worker first', async () => {
-    const { root, expected } = await artifactProject(true, ['entry.js']);
-    await expect(inspectBuiltDeployment(root, expected)).resolves.toBe(join(root, 'dist/worker/wrangler.json'));
+    const { root, directory, expected } = await artifactProject(true, ['entry.js']);
+    await expect(inspectBuiltDeployment(root, expected)).resolves.toBe(directory);
   });
 });

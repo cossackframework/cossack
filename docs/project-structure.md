@@ -23,11 +23,11 @@ description: "The folders and files of a Cossack project."
 ├── public/                        Static files
 ├── .dev.vars                      Local secrets (Node.js: .env)
 ├── AGENTS.md                      Guide for coding agents
+├── cloudflare.config.ts          Cloudflare only: the Worker and its bindings
 ├── package.json
 ├── tsconfig.json
 ├── vite.config.ts
-├── vitest.config.ts
-└── wrangler.jsonc                 Cloudflare only
+└── vitest.config.ts
 ```
 
 `components`, `middlewares` and `services` do not exist in a new project. `cossack generate` and the features create them.

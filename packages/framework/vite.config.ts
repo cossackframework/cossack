@@ -63,9 +63,7 @@ export default defineConfig({
     tailwindcss(),
     // The Cloudflare plugin does not work with Vitest 4.
     ...(process.env.VITEST ? [] : [
-      cloudflare({
-        viteEnvironment: { name: 'ssr' },
-      }),
+      cloudflare(),
     ]),
     cossackSecurityPlugin({
       devWarning: true,
@@ -82,14 +80,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
-      '~': path.resolve(import.meta.dirname, './dist/client'),
     },
   },
   environments: {
     client: {
       optimizeDeps: { include: sharedDevelopmentDependencies },
       build: {
-        outDir: 'dist/client',
         target: 'esnext',
         manifest: true,
         rolldownOptions: {

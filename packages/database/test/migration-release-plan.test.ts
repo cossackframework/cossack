@@ -180,7 +180,7 @@ it('publishes only bounded own target identifiers without reading adapter getter
   let reads = 0;
   const tooling = Object.create({ databaseName: 'inherited-not-a-target' });
   Object.assign(tooling, { provider: 'sqlite', target: 'local', password: 'PRIVATE_TARGET_PASSWORD', token: 'PRIVATE_TARGET_TOKEN',
-    databaseId: 'https://user:PRIVATE_TARGET_PASSWORD@host/database', binding: 'invalid binding', environment: 'x'.repeat(129) });
+    databaseId: 'https://user:PRIVATE_TARGET_PASSWORD@host/database', binding: 'invalid binding', mode: 'x'.repeat(129) });
   Object.defineProperty(tooling, 'accountId', { get() { reads++; return 'PRIVATE_TARGET_GETTER'; } });
   const orm = createORM({ adapter: { driver: new MemoryDriver(), tooling }, entities: [] });
   try {

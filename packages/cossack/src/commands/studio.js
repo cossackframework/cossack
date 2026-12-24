@@ -49,7 +49,7 @@ export async function studioCommand(args, ctx) {
     const options = {
       projectRoot: root, remote: ctx.flags.remote === true,
       database: flagString(ctx.flags.database), provider: flagString(ctx.flags.driver),
-      env: flagString(ctx.flags.env), port, open: ctx.flags['no-open'] !== true,
+      mode: flagString(ctx.flags.mode), port, open: ctx.flags['no-open'] !== true,
     };
     if (ctx.dryRun) return { event: 'planned', ...options, open: false };
     if (ctx.flags.json === true) {

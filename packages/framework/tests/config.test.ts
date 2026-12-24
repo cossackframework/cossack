@@ -211,7 +211,7 @@ describe('required bindings and variables (RT-24)', () => {
                 expect(error.message).toContain('CACHE_KV');
                 expect(error.message).toContain('APP_URL');
                 expect(error.message).not.toContain('super-secret-value');
-                expect(error.message).toContain('wrangler.jsonc');
+                expect(error.message).toContain('cloudflare.config.ts');
             }
             expect(() => requireEnv('MISSING_VAR')).toThrow(/MISSING_VAR/);
         });

@@ -24,9 +24,9 @@ Run `cossack <command> --help` for the options of a command. The
 | `dev` | Start the Vite dev server. |
 | `build` | Production build, including pages marked `ssg: true`. |
 | `start` | Start the production server. |
-| `deploy` | Build and deploy to Cloudflare (`--env`, `--dry-run`, `--json`). |
-| `preview <create\|inspect\|cleanup>` | Create, inspect and clean up isolated Cloudflare previews. |
-| `resources <plan\|apply>` | Select account-owned Cloudflare bindings. |
+| `deploy` | Build and deploy to Cloudflare (`--mode`, `--dry-run`, `--json`). |
+| `preview <create\|cleanup>` | Create and clean up isolated Cloudflare previews. |
+| `resources plan` | List the Cloudflare bindings and what each one needs. |
 | `inspect <scope>` | Show static facts: `routes`, `cloudflare`, `providers`, `workflows`, `schedules`. |
 | `check <scope>` | Check the same scopes, or `templates`. Exits nonzero on errors. |
 | `specs` | Print the app model as JSON (`--output`, `--schema`). |

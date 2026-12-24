@@ -645,6 +645,8 @@ describe('expired rows', () => {
     expect(await guard('/auth/magic')).toBe(404);
     expect(purgeExpiredInTurn).not.toHaveBeenCalled();
     expect(await guard('/about')).toBe('next');
+    expect(purgeExpiredInTurn, 'an anonymous page, which can be static').not.toHaveBeenCalled();
+    expect(await guard('/auth/login')).toBe('next');
     expect(purgeExpiredInTurn).toHaveBeenCalledTimes(1);
   });
 });

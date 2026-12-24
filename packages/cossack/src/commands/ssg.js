@@ -2,6 +2,7 @@ import { commandSpecs } from '../command-specs.js';
 import { findProjectRoot } from '../fs-utils.js';
 import { runProjectTool, runProjectToolCaptured } from '../project-tools.js';
 import { runWithSpec } from '../command-spec.js';
+import { DEFAULT_MODE } from '../deployment.js';
 
 const spec = commandSpecs.ssg;
 
@@ -25,7 +26,7 @@ export async function ssgCommand(args, ctx) {
         legacy.map((f) => `  ${f.flag}${f.value !== undefined ? ` ${f.value}` : ''}`).join('\n') +
         '\nSSG now runs inside `vite build` via the `cossackSsg()` plugin.' +
         (hasConfigurable
-          ? ' Configure `baseUrl` and `outDir` in vite.config.ts: cossackSsg({ baseUrl, outDir }).'
+          ? ' Configure `baseUrl` and `outDir` in vite.config.ts.'
           : '') +
         '\nNote: `--app`, `--template`, and `--project-root` have no equivalent — ' +
         'the App is loaded from `src/App.ts`, the template from `src/root.ts`, ' +
@@ -34,14 +35,12 @@ export async function ssgCommand(args, ctx) {
   }
   const root = await findProjectRoot(ctx.cwd);
   if (!ctx.flags.json) console.log('  ssg   vite build (SSG runs via the cossackSsg plugin)');
-  const selectedEnvironment = ctx.flags.env ?? (process.env.CLOUDFLARE_ENV || undefined);
-  const environment = ctx.flags.env === undefined ? undefined : { CLOUDFLARE_ENV: ctx.flags.env };
+  const mode = ctx.flags.mode ?? DEFAULT_MODE;
+  const buildArgs = ['build', '--mode', mode, ...viteArgs];
   if (ctx.flags.json === true) {
-    const { code } = await runProjectToolCaptured(root, 'vite', ['build', ...viteArgs], {
-      ...(environment ? { env: environment } : {}), cwd: root, discardOutput: true,
+    const { code } = await runProjectToolCaptured(root, 'vite', buildArgs, { discardOutput: true,
     });
-    return { exitCode: code, data: { exitCode: code,
-      ...(selectedEnvironment ? { environment: selectedEnvironment } : {}),
+    return { exitCode: code, data: { exitCode: code, mode,
       legacyFlags: legacy.map(item => item.flag),
       ...(code ? { nextActions: ['cossack ssg'] } : {}) },
       diagnostics: [...(legacy.length ? [{ code: 'COSSACK_SSG_LEGACY_OPTION_IGNORED', severity: 'warning',
@@ -49,7 +48,7 @@ export async function ssgCommand(args, ctx) {
       ...(code ? [{ code: 'COSSACK_SSG_BUILD_FAILED', severity: 'error',
         message: 'SSG build failed. Run cossack ssg without --json for tool diagnostics.' }] : [])] };
   }
-  return runProjectTool(root, 'vite', ['build', ...viteArgs], { cwd: root, ...(environment ? { env: environment } : {}) });
+  return runProjectTool(root, 'vite', buildArgs);
   });
 }
 
@@ -79,8 +78,7 @@ static HTML.
 
 SSG runs as part of \`vite build\` (via the \`cossackSsg\` plugin), so this
 command delegates to \`vite build\`. Extra args are forwarded to vite.
---env selects a Cloudflare environment before Vite loads project config. Vite
---mode remains an independent choice.
+--mode selects the Vite mode, which cloudflare.config.ts receives.
 
 SSG options are configured on the \`cossackSsg\` plugin in \`vite.config.ts\`:
 
@@ -89,7 +87,6 @@ SSG options are configured on the \`cossackSsg\` plugin in \`vite.config.ts\`:
     export default defineConfig({
       plugins: [/* ... */, cossackSsg({
         baseUrl: 'https://example.com',  // default: getSiteUrl() (APP_URL)
-        outDir: 'dist/client',           // default: <root>/dist/client
         enabled: true,                   // default: true; false skips SSG
       })],
     });`);

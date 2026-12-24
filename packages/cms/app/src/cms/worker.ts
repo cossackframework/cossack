@@ -1,4 +1,4 @@
-// A Workers project exports these classes from `src/index.ts` and names them in `wrangler.jsonc`.
+// A Workers project exports these classes from `src/index.ts` and names them in `cloudflare.config.ts`.
 import { cloudflarePluginRunner, createPluginBridge, PluginTail } from '@cossackframework/cms/cloudflare';
 import { networkFor, setPluginRunner } from './index';
 

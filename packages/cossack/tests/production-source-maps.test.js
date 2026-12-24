@@ -1,3 +1,5 @@
+import { createTestHarness } from './fixtures/test-harness.js';
+import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -6,11 +8,11 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { writeProductionSourceMapFixture, verifyProductionSourceMap, verifyWranglerSourceMapArtifacts } from './fixtures/production-source-maps.js';
+import { writeProductionSourceMapFixture, verifyProductionSourceMap } from './fixtures/production-source-maps.js';
 
 const execute = promisify(execFile);
 
-it.each([{ features: [] }, { features: ['workflows'] }])('resolves a real workerd production fault and prepared upload map with features $features', async ({ features }) => {
+it.each([{ features: [] }, { features: ['workflows'] }])('resolves a real workerd production fault with features $features', async ({ features }) => {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-production-source-maps-'));
   const gate = process.env.COSSACK_SOURCE_MAPS_INSTALLED_ROOT;
   let harness;
@@ -30,20 +32,11 @@ it.each([{ features: [] }, { features: ['workflows'] }])('resolves a real worker
     const vite = path.join(path.dirname(require.resolve('vite/package.json')), 'bin/vite.js');
     await execute(process.execPath, [vite, 'build'], { cwd: root, timeout: 120000, maxBuffer: 8 * 1024 * 1024,
       env: { ...process.env, NODE_ENV: 'production', VITEST: '', CLOUDFLARE_ENV: '', WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_CF_FETCH_ENABLED: 'false' } });
-    const { createTestHarness } = require('wrangler');
-    harness = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json') }] });
+    harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
     const { url } = await harness.listen();
     const resolved = await verifyProductionSourceMap(root, new URL(url).origin, fixture);
     expect(resolved.file).toContain(fixture.relative);
     expect(resolved.line).toBe(2);
-    const wrangler = path.join(path.dirname(require.resolve('wrangler/package.json')), 'bin/wrangler.js');
-    const outdir = path.join(parent, 'wrangler-dry-run');
-    const outfile = path.join(parent, 'worker-upload.bundle');
-    await execute(process.execPath, [wrangler, 'deploy', '--dry-run', '--config', 'dist/ssr/wrangler.json', '--outdir', outdir, '--outfile', outfile], {
-      cwd: root, timeout: 60000, maxBuffer: 8 * 1024 * 1024,
-      env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_CF_FETCH_ENABLED: 'false', COSSACK_DISABLE_UPDATE_CHECK: '1' },
-    });
-    await verifyWranglerSourceMapArtifacts(root, outfile, fixture);
   } finally {
     try { await harness?.close(); }
     finally { await fs.rm(parent, { recursive: true, force: true }); }

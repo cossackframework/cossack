@@ -1,3 +1,4 @@
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -78,7 +79,7 @@ describe.skipIf(!liveRomeDBTests())('CMS unified settings', () => {
     const errors = [];
     try {
       storage = createRomeDB({ url: database.url, token: database.token, pending: new MemoryPendingWriteStore() });
-      const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+      const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
       const web = browserless(server.origin, routeIds, () => server.diagnostics());
       const visitor = browserless(server.origin, routeIds);
       await web.post('/auth/setup', { code: 'setup', siteTitle: 'Settings test', name: 'Ada', email: 'ada@example.com', password: 'long password' });

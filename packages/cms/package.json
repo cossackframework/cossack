@@ -18,7 +18,7 @@
   },
   "author": "Tan Nguyen",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19"
   },
   "repository": {
     "type": "git",
@@ -79,7 +79,7 @@
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^22.19.0",
     "hono": "^4.13.26",
-    "miniflare": "4.20260722.0",
+    "miniflare": "5.20261217.1",
     "rolldown": "~1.1.8",
     "sharp": "^0.35.5",
     "simple-icons": "16.36.0",

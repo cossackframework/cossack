@@ -83,7 +83,7 @@ import { Cossack, Page, State, Validate, Client } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'http' })
-export class LoginForm extends Cossack {
+export default class LoginForm extends Cossack {
     @State()
     @Validate({
         rules: { required: true, email: true, message: 'Please enter a valid email' }
@@ -195,7 +195,7 @@ interface FormState {
 }
 
 @Page({ transport: 'http' })
-export class StoreFormDemo extends Cossack {
+export default class StoreFormDemo extends Cossack {
     @Store()
     @Validate({
         rules: storeRules<FormState>({

@@ -11,7 +11,7 @@ export function planTarget(orm: ORM): DatabasePlanTarget {
   if (!connectionId) { connectionId = crypto.randomUUID(); connections.set(orm.driver, connectionId); }
   const target: Record<string, string> = { dialect: orm.driver.dialect, connectionId };
   if (orm.tooling && typeof orm.tooling === 'object') {
-    for (const field of ['provider', 'target', 'accountId', 'environment', 'binding', 'databaseName', 'databaseId']) {
+    for (const field of ['provider', 'target', 'accountId', 'mode', 'binding', 'databaseName', 'databaseId']) {
       const descriptor = Object.getOwnPropertyDescriptor(orm.tooling, field);
       if (!descriptor || !('value' in descriptor)) continue;
       const value: unknown = descriptor.value;

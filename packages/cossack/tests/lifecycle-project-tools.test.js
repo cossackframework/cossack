@@ -29,7 +29,6 @@ beforeEach(() => {
   fs.mkdirSync(nested, { recursive: true });
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app', cossack: { runtime: 'cloudflare' } }));
   installTool('vite');
-  installTool('wrangler');
   originalPath = process.env.PATH;
   process.env.PATH = path.join(root, 'empty-path');
   vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -50,19 +49,19 @@ describe('lifecycle commands run project-installed tools', () => {
 
   it('ssg runs the project vite build from the project root', async () => {
     expect(await ssgCommand([], { cwd: nested, flags: { json: true } })).toBe(0);
-    expect(invocation('vite')).toEqual({ argv: ['build'], cwd: root });
+    expect(invocation('vite')).toEqual({ argv: ['build', '--mode', 'production'], cwd: root });
   });
 
   it('ssg without --json also uses the project vite', async () => {
     expect(await ssgCommand([], { cwd: nested, flags: {} })).toBe(0);
-    expect(invocation('vite')).toEqual({ argv: ['build'], cwd: root });
+    expect(invocation('vite')).toEqual({ argv: ['build', '--mode', 'production'], cwd: root });
   });
 
-  it('start runs the project wrangler for Cloudflare projects', async () => {
+  it('start runs vite preview for Cloudflare projects', async () => {
     expect(await startCommand([], { cwd: nested, flags: { json: true } })).toBe(0);
-    expect(invocation('wrangler')).toEqual({ argv: ['dev'], cwd: root });
+    expect(invocation('vite')).toEqual({ argv: ['preview'], cwd: root });
     expect(await startCommand(['--port', '9000'], { cwd: nested, flags: {} })).toBe(0);
-    expect(invocation('wrangler')).toEqual({ argv: ['dev', '--port', '9000'], cwd: root });
+    expect(invocation('vite')).toEqual({ argv: ['preview', '--port', '9000'], cwd: root });
   });
 
   it('reports a missing project tool clearly', async () => {

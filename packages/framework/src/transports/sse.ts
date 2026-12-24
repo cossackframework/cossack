@@ -122,7 +122,7 @@ export function isCloudflareRuntime(): boolean {
 
 export function getSseCoordinator(env: unknown): SseCoordinatorNamespace | undefined {
     const binding = (env as Record<string, unknown> | null | undefined)?.[SSE_COORDINATOR_BINDING];
-    return binding !== null && typeof binding === 'object' && typeof (binding as SseCoordinatorNamespace).getByName === 'function'
+    return typeof (binding as SseCoordinatorNamespace | null | undefined)?.getByName === 'function'
         ? (binding as SseCoordinatorNamespace)
         : undefined;
 }
@@ -140,10 +140,9 @@ export function getSseScopeStub(
 }
 
 export function sseBindingMissingMessage(): string {
-    return `[Cossack] This application uses SSE transport pages on Cloudflare, but the ${SSE_COORDINATOR_BINDING} ` +
-        'Durable Object binding is missing. Export SseDurableObject from your Worker entry ' +
-        "('@cossackframework/framework/SseDurableObject') and add a durable_objects binding plus a " +
-        'new_sqlite_classes migration for SseDurableObject to wrangler.jsonc, then rebuild.';
+    return '[Cossack] SSE pages on Cloudflare need the SseDurableObject Durable Object. Export it from your Worker entry ' +
+        "('@cossackframework/framework/SseDurableObject'), and add SseDurableObject: exports.durableObject({ storage: 'sqlite' }) " +
+        'to "exports" in cloudflare.config.ts.';
 }
 
 export function sseBindingMissingResponse(): Response {

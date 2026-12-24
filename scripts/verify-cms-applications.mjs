@@ -1,4 +1,5 @@
 // Tests a CMS project from packed tarballs, because linked packages hide missing dependencies.
+import { serverRoot } from '../packages/cossack/tests/fixtures/cloudflare-project.js';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import net from 'node:net';
@@ -80,7 +81,7 @@ async function verifyWorkerBundle(project) {
       else if (/\.(?:js|mjs)$/.test(entry.name)) scripts.push(file);
     }
   };
-  await walk(path.join(project, 'dist/ssr'));
+  await walk(serverRoot(project));
   for (const file of scripts) {
     const source = await fs.readFile(file, 'utf8');
     if (source.includes('romedb.node') || source.includes('embedded-client')) throw new Error(`${file} holds RomeDB's native client.`);

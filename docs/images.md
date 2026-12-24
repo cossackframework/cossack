@@ -40,7 +40,7 @@ An invalid value throws an error with a code such as `COSSACK_IMAGE_SOURCE_INVAL
 ## Cloudflare Image Resizing
 
 1. Enable Image Resizing for your zone in Cloudflare. For remote images, also allow their sources.
-2. Set this variable where `vite build` runs, for example in `.env`. A `vars` entry in `wrangler.jsonc` has no effect, because Vite reads the value at build time.
+2. Set this variable where `vite build` runs, for example in `.env`. A value in `cloudflare.config.ts` has no effect, because Vite reads the value at build time.
 
 ```bash
 VITE_COSSACK_IMAGE_PROVIDER=cloudflare

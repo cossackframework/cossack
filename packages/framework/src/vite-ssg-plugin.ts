@@ -7,9 +7,8 @@ import { mountedPackages } from './package-mounts.js';
 
 export interface CossackSsgOptions {
   enabled?: boolean;
-  /** Defaults to `APP_URL` from the environment, wrangler or .env. */
+  /** Defaults to `APP_URL` from the environment, cloudflare.config.ts or .env. */
   baseUrl?: string;
-  configPath?: string;
   outDir?: string;
   plugins?: PluginOption[];
 }
@@ -69,7 +68,7 @@ export function cossackSsg(options: CossackSsgOptions = {}): Plugin {
 
       const { routesWithoutSsg } = await import('./ssg-selection.js');
       const { getSiteUrl } = await import('./ssg-config.js');
-      const baseUrl = options.baseUrl || getSiteUrl({ projectRoot, configPath: options.configPath });
+      const baseUrl = options.baseUrl || await getSiteUrl({ projectRoot, mode: buildMode });
       console.log(`[cossack/ssg] Using base URL: ${baseUrl}`);
 
       const skipped = options.plugins?.length ? null : await routesWithoutSsg(projectRoot, manifest.pageKeys);
@@ -79,7 +78,7 @@ export function cossackSsg(options: CossackSsgOptions = {}): Plugin {
         return;
       }
 
-      const entry = await loadEntry(projectRoot, buildMode, options.plugins ?? []);
+      const entry = await loadEntry(projectRoot, buildMode, outDir, options.plugins ?? []);
       const result = await entry.runSsg({ manifest, outDir, baseUrl });
       if (result.outcomes) {
         fs.writeFileSync(path.join(outDir, 'cossack-ssg-report.json'),
@@ -156,6 +155,7 @@ interface SsgEntryModule {
 async function loadEntry(
   projectRoot: string,
   mode: string,
+  clientDirectory: string,
   applicationPlugins: PluginOption[],
 ): Promise<SsgEntryModule> {
   const { runnerImport } = await import('vite');
@@ -177,7 +177,10 @@ async function loadEntry(
   const inlineConfig: InlineConfig = {
     root: projectRoot,
     mode,
-    define: { 'import.meta.env.COSSACK_SSG_ROOT': JSON.stringify(projectRoot) },
+    define: {
+      'import.meta.env.COSSACK_SSG_ROOT': JSON.stringify(projectRoot),
+      'import.meta.env.COSSACK_SSG_CLIENT': JSON.stringify(clientDirectory),
+    },
     environments: {
       inline: {
         resolve: {
@@ -190,7 +193,6 @@ async function loadEntry(
     resolve: {
       alias: {
         '@': path.resolve(projectRoot, 'src'),
-        '~': path.resolve(projectRoot, 'dist/client'),
       },
     },
     plugins: [

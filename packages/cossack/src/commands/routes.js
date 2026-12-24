@@ -9,7 +9,7 @@ const spec = commandSpecs.routes;
 export async function routesCommand(args, ctx) {
   return runWithSpec(spec, args, ctx, async () => {
   const root = await findProjectRoot(ctx.cwd);
-  const effective = await buildEffectiveRouteModel(root, { environment: ctx.flags.env ?? process.env.CLOUDFLARE_ENV, includeMarkdown: ctx.flags.markdown });
+  const effective = await buildEffectiveRouteModel(root, { mode: ctx.flags.mode, includeMarkdown: ctx.flags.markdown });
   const model = effective.routeModel;
   let generation;
   if (ctx.flags.generate === true) {

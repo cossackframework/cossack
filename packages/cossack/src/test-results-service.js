@@ -84,7 +84,7 @@ async function directory(root, create = false) {
   return current;
 }
 
-const excludedDirectories = new Set(['node_modules', '.git', '.vitest', '.cossack', '.wrangler', '.cache', '.turbo', '.next', '.output', 'dist', 'build', 'coverage', 'test-results', 'playwright-report']);
+const excludedDirectories = new Set(['node_modules', '.git', '.vitest', '.cossack', '.cloudflare', '.cache', '.turbo', '.next', '.output', 'dist', 'build', 'coverage', 'test-results', 'playwright-report']);
 export const TEST_SNAPSHOT_SCOPE = 'Project files excluding dependencies, generated/build/test artifacts and .env/.dev.vars/key files; no environment or external-service verification.';
 export async function testSourceSnapshot(root) {
   const hash = createHash('sha256'); let files = 0, bytes = 0, entries = 0;

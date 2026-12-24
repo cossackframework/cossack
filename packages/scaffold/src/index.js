@@ -13,6 +13,8 @@ import { ASSETS_RUN_WORKER_FIRST } from '@cossackframework/core/static-assets';
 import { dependencyBaseline, planDependencyChanges } from './dependencies.js';
 export { dependencyBaseline, planDependencyChanges } from './dependencies.js';
 import { mergeText } from './merge.js';
+import { addDevelopmentAddress, renderCloudflareConfig } from './cloudflare-config.js';
+export { addCloudflareBinding, addDevelopmentAddress, renderCloudflareConfig } from './cloudflare-config.js';
 export { mergeText, diffLines, hasConflictMarkers, MERGE_SIZE_LIMIT } from './merge.js';
 import { putBase, readBase, pruneBases, BASE_DIRECTORY } from './base-store.js';
 export { putBase, readBase, pruneBases, BASE_DIRECTORY } from './base-store.js';
@@ -122,8 +124,7 @@ const ADAPTER_PATHS = new Set([
   'src/index.ts',
   'tsconfig.json',
   'vite.config.ts',
-  'worker-configuration.d.ts',
-  'wrangler.jsonc',
+  'cloudflare.config.ts',
 ]);
 const TRANSFERRED_ENV_NAMES = new Set([
   'APP_NAME',
@@ -499,65 +500,44 @@ function middlewareRegistry(recipe) {
   return `${imports.join('\n')}\n\nconst middlewares: MiddlewareHandler[] = [\n${entries.join('\n')}\n];\n\nexport default middlewares;\n`;
 }
 
-function wranglerConfig(recipe, projectName) {
-  const json = JSON.stringify;
-  // A line break in the name ends the comment.
-  const commentName = projectName.replace(/[\r\n\u2028\u2029]/g, ' ');
-  let database = '';
-  if (recipe.resolvedFeatures.includes('database') && recipe.config.database === 'd1') {
-    database = `,\n  // Remote D1 deployments require database_id. Use the returned ID for an existing database,\n  // or create a remote database and update this config with:\n  // pnpm exec wrangler d1 create ${commentName}-db --update-config --binding DB\n  // This command creates a Cloudflare resource. Local development keeps its separate local DB.\n  "d1_databases": [{\n    "binding": "DB",\n    "database_name": ${json(`${projectName}-db`)},\n    "preview_database_id": ${json(`${projectName}-local`)}\n  }]`;
-  } else if (recipe.resolvedFeatures.includes('database') &&
-      recipe.config.database.startsWith('hyperdrive-')) {
-    database = `,\n  // Replace this placeholder with a real Hyperdrive configuration ID before deploying.\n  "hyperdrive": [{\n    "binding": "HYPERDRIVE",\n    "id": "00000000000000000000000000000000"\n  }]`;
-  }
-  const email = recipe.resolvedFeatures.includes('notifications') || (recipe.resolvedFeatures.includes('auth') &&
-      sendsAuthMail(recipe))
-    ? `,\n  "send_email": [{ "name": "EMAIL" }]`
-    : '';
-  // Both classes use SQLite, so use new_sqlite_classes and not new_classes.
-  const cms = recipe.resolvedFeatures.includes('cms');
-  const pending = cms || ormOnRomeDB(recipe);
-  const sse = `,
-  "durable_objects": {
-    "bindings": [{ "name": "COSSACK_SSE", "class_name": "SseDurableObject" }, { "name": "COSSACK_OBJECT", "class_name": "AppDurableObject" }${pending ? ', { "name": "ROMEDB_PENDING", "class_name": "RomeDBPendingWrites" }' : ''}]
-  },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SseDurableObject"] }, { "tag": "realtime-v1", "new_sqlite_classes": ["AppDurableObject"] }${cms ? ', { "tag": "cms-v1", "new_sqlite_classes": ["RomeDBPendingWrites"] }' : pending ? ', { "tag": "romedb-v1", "new_sqlite_classes": ["RomeDBPendingWrites"] }' : ''}]${cms ? `,
-  // CMS media. Local development uses a local bucket; create the remote one with
-  // pnpm exec wrangler r2 bucket create ${commentName}-media
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": ${json(`${projectName}-media`)} }],
-  // Resized image variants, crops and AVIF/WebP. Remove it to serve images as uploaded.
-  "images": { "binding": "IMAGES" }` : ''}`;
-  const compatibilityFlag = recipe.config.database.startsWith('hyperdrive-')
-    ? 'nodejs_compat'
-    : 'nodejs_als';
-  const jobDatabase = `{ "binding": "JOB_STATE", "database_name": ${json(`${projectName}-job-state`)}, "preview_database_id": ${json(`${projectName}-job-state-local`)}, "migrations_dir": "src/jobs/migrations" }`;
-  const hasJobs = recipe.resolvedFeatures.includes('jobs');
-  const jobs = hasJobs ? `,
-  "queues": { "producers": [{ "binding": "JOBS", "queue": ${json(`${projectName}-jobs`)} }], "consumers": [{ "queue": ${json(`${projectName}-jobs`)}, "max_batch_size": 10, "max_retries": 5 }] }` : '';
-  if (hasJobs && jobLedger(recipe) === 'd1') {
-    if (recipe.resolvedFeatures.includes('database') && recipe.config.database === 'd1') database = database.replace(/]$/, `,${jobDatabase}]`);
-    else database += `,\n  "d1_databases": [${jobDatabase}]`;
-  }
-  const workflows = recipe.resolvedFeatures.includes('workflows') ? `,\n  \"workflows\": [{ \"name\": ${json(`${projectName}-approval`)}, \"binding\": \"WORKFLOWS\", \"class_name\": \"ApprovalWorkflow\" }]` : '';
-  const crons = [...(recipe.resolvedFeatures.includes('schedules') ? ['0 * * * *'] : []), ...(cms ? ['* * * * *'] : [])];
-  const schedules = crons.length ? `,\n  "triggers": { "crons": ${JSON.stringify(crons)} }` : '';
-  const notifications = recipe.resolvedFeatures.includes('notifications') ? ',\n    "MAIL_FROM": "no-reply@example.com"' : '';
-  const turnstile = recipe.resolvedFeatures.includes('turnstile') ? ',\n    "TURNSTILE_SITE_KEY": "your-site-key",\n    "TURNSTILE_HOSTNAME": "localhost"' : '';
-  return `{
-  "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": ${json(projectName)},
-  "compatibility_flags": ["${compatibilityFlag}", "enable_request_signal"],
-  "compatibility_date": "2026-06-06",
-  "main": "./src/index.ts",
-  "upload_source_maps": true,
-  "assets": { "binding": "ASSETS", "run_worker_first": [${ASSETS_RUN_WORKER_FIRST.map(rule => json(rule)).join(', ')}], "html_handling": "drop-trailing-slash" },
-  "secrets": { "required": ${JSON.stringify(cloudflareEnvironmentValues(recipe, true).map(([name]) => name))} },
-  "vars": {
-    "APP_URL": "https://example.com",
-    "APP_LOCALE": "en"${hasJobs ? `,\n    "JOB_NAMESPACE": ${json(`${projectName}-jobs-default`)}` : ''}${turnstile}${notifications}
-  }${database}${email}${sse}${jobs}${schedules}${workflows}
-}
-`;
+function cloudflareConfig(recipe, projectName) {
+  const has = feature => recipe.resolvedFeatures.includes(feature);
+  const cms = has('cms');
+  const database = has('database') ? recipe.config.database : '';
+  const hyperdrive = database.startsWith('hyperdrive-');
+  const classes = ['SseDurableObject', 'AppDurableObject', ...(cms || ormOnRomeDB(recipe) ? ['RomeDBPendingWrites'] : [])];
+  const text = addDevelopmentAddress(renderCloudflareConfig({
+    name: projectName,
+    main: './src/index.ts',
+    compatibility_date: '2026-06-06',
+    compatibility_flags: [hyperdrive ? 'nodejs_compat' : 'nodejs_als', 'enable_request_signal'],
+    assets: { binding: 'ASSETS', run_worker_first: ASSETS_RUN_WORKER_FIRST, html_handling: 'drop-trailing-slash' },
+    secrets: { required: cloudflareEnvironmentValues(recipe, true).map(([name]) => name) },
+    vars: {
+      APP_URL: 'https://example.com',
+      APP_LOCALE: 'en',
+      ...(has('jobs') ? { JOB_NAMESPACE: `${projectName}-jobs-default` } : {}),
+      ...(has('turnstile') ? { TURNSTILE_SITE_KEY: 'your-site-key', TURNSTILE_HOSTNAME: 'localhost' } : {}),
+      ...(has('notifications') ? { MAIL_FROM: 'no-reply@example.com' } : {}),
+    },
+    d1_databases: [
+      ...(database === 'd1' ? [{ binding: 'DB', database_name: `${projectName}-db` }] : []),
+      ...(has('jobs') && jobLedger(recipe) === 'd1' ? [{ binding: 'JOB_STATE', database_name: `${projectName}-job-state` }] : []),
+    ],
+    hyperdrive: hyperdrive ? [{ binding: 'HYPERDRIVE', id: '00000000000000000000000000000000' }] : [],
+    send_email: has('notifications') || (has('auth') && sendsAuthMail(recipe)) ? [{ name: 'EMAIL' }] : [],
+    r2_buckets: cms ? [{ binding: 'MEDIA', bucket_name: `${projectName}-media` }] : [],
+    images: cms ? { binding: 'IMAGES' } : undefined,
+    durable_objects: classes.includes('RomeDBPendingWrites') ? { bindings: [{ name: 'ROMEDB_PENDING', class_name: 'RomeDBPendingWrites' }] } : undefined,
+    migrations: [{ tag: 'v1', new_sqlite_classes: classes }],
+    workflows: has('workflows') ? [{ binding: 'WORKFLOWS', name: `${projectName}-approval`, class_name: 'ApprovalWorkflow' }] : [],
+    queues: has('jobs') ? {
+      producers: [{ binding: 'JOBS', queue: `${projectName}-jobs` }],
+      consumers: [{ queue: `${projectName}-jobs`, max_batch_size: 10, max_retries: 5 }],
+    } : undefined,
+    triggers: { crons: [...(has('schedules') ? ['0 * * * *'] : []), ...(cms ? ['* * * * *'] : [])] },
+  }).text);
+  return hyperdrive ? text.replace(/^( *)HYPERDRIVE:/m, '$1// Replace this ID with the ID of a real Hyperdrive configuration.\n$1HYPERDRIVE:') : text;
 }
 
 function packageJson(recipe, projectName) {
@@ -626,7 +606,7 @@ function packageJson(recipe, projectName) {
   if (recipe.adapter === 'cloudflare') {
     devDependencies['@cloudflare/vite-plugin'] =
       dependencyVersion('@cloudflare/vite-plugin');
-    devDependencies.wrangler = dependencyVersion('wrangler');
+    devDependencies.cf = dependencyVersion('cf');
   } else if (recipe.adapter === 'node') {
     devDependencies['@types/ws'] = dependencyVersion('@types/ws');
     if (
@@ -647,7 +627,6 @@ function packageJson(recipe, projectName) {
         dev: 'vite dev',
         build: 'vite build',
         'build:ssg': 'vite build',
-        'cf-typegen': 'wrangler types --env-interface CloudflareBindings',
         deploy: 'cossack deploy',
       };
   scripts.test = 'vitest run';
@@ -1487,7 +1466,7 @@ export async function renderRecipe(recipe, options = {}) {
       ));
     }
     if ((recipe.adapter === 'node') &&
-        ['wrangler.jsonc', 'worker-configuration.d.ts'].includes(rel)) continue;
+        rel === 'cloudflare.config.ts') continue;
     if (recipe.adapter !== 'node' && rel === 'scripts/dev.js') continue;
     if (recipe.adapter === 'node' && rel === 'src/index.ts') {
       content = text(nodeEntry({ sqlite: recipe.resolvedFeatures.includes('database') && recipe.config.database === 'sqlite' }));
@@ -1523,7 +1502,7 @@ export async function renderRecipe(recipe, options = {}) {
       include: [
         'src/**/*.ts',
         '.cossack/config.d.ts',
-        ...(recipe.adapter === 'cloudflare' ? ['worker-configuration.d.ts'] : []),
+        ...(recipe.adapter === 'cloudflare' ? ['.cloudflare/types/index.d.ts'] : []),
       ],
     }, null, 2) + '\n'),
     capability: 'base',
@@ -1533,7 +1512,7 @@ export async function renderRecipe(recipe, options = {}) {
     capability: 'base',
   });
   files.set('.gitignore', {
-    content: text('node_modules/\ndist/\nout/\n.wrangler/\n.env*\n.dev.vars*\n!.env.example\n!.dev.vars.example\n.cossack/routes.ts\n.cossack/config.d.ts\n.cossack/preview.json\n.cossack/preview-secrets.json\n.cossack/**/*.lock\n.cossack/romedb-pending/\n' +
+    content: text('node_modules/\ndist/\nout/\n.cloudflare/\n.env*\n.dev.vars*\n!.env.example\n!.dev.vars.example\n.cossack/routes.ts\n.cossack/config.d.ts\n.cossack/preview.json\n.cossack/preview-secrets.json\n.cossack/**/*.lock\n.cossack/romedb-pending/\n' +
       (recipe.resolvedFeatures.includes('cms') ? 'storage/media/\nstorage/romedb/\n' : ormOnRomeDB(recipe) ? 'storage/romedb/\n' : '')),
     capability: 'base',
   });
@@ -1596,8 +1575,8 @@ export async function renderRecipe(recipe, options = {}) {
     });
   }
   if (recipe.adapter === 'cloudflare') {
-    files.set('wrangler.jsonc', {
-      content: text(wranglerConfig(recipe, options.projectName ?? 'my-cossack-app')),
+    files.set('cloudflare.config.ts', {
+      content: text(cloudflareConfig(recipe, options.projectName ?? 'my-cossack-app')),
       capability: 'base',
     });
   }
@@ -1612,19 +1591,19 @@ export async function renderRecipe(recipe, options = {}) {
   if (recipe.resolvedFeatures.includes('jobs')) {
     const entry = files.get('src/index.ts');
     const source = entry.content.toString('utf8').replace("import { template } from './root';", "import { template } from './root';\nimport { createJobs } from './jobs';")
-      .replace('fetch: app.fetch,', "fetch: app.fetch,\n  async queue(batch: MessageBatch, env: CloudflareBindings) { await createJobs(env).queue(batch); },");
+      .replace('fetch: app.fetch,', "fetch: app.fetch,\n  async queue(batch: MessageBatch, env: Env) { await createJobs(env).queue(batch); },");
     files.set('src/index.ts', { ...entry, content: text(source) });
   }
   if (recipe.resolvedFeatures.includes('schedules')) {
     const entry = files.get('src/index.ts');
     const source = entry.content.toString('utf8').replace("import { createJobs } from './jobs';", "import { createJobs } from './jobs';\nimport { createSchedules } from './schedules/index';")
-      .replace('fetch: app.fetch,', "fetch: app.fetch,\n  async scheduled(controller: ScheduledController, env: CloudflareBindings) { await createSchedules(env).scheduled(controller); },");
+      .replace('fetch: app.fetch,', "fetch: app.fetch,\n  async scheduled(controller: ScheduledController, env: Env) { await createSchedules(env).scheduled(controller); },");
     files.set('src/index.ts', { ...entry, content: text(source) });
   }
   if (ormOnRomeDB(recipe) && recipe.adapter === 'cloudflare' && !recipe.resolvedFeatures.includes('cms')) {
     const entry = files.get('src/index.ts');
     files.set('src/index.ts', { ...entry, content: text(entry.content.toString('utf8').replace('export { SseDurableObject };', `export { SseDurableObject };
-// The Durable Object that keeps unconfirmed RomeDB writes, which wrangler.jsonc names (ROMEDB_PENDING).
+// The Durable Object that keeps unconfirmed RomeDB writes, which cloudflare.config.ts binds as ROMEDB_PENDING.
 export { RomeDBPendingWrites } from '@cossackframework/romedb/cloudflare';`)) });
   }
   if (recipe.resolvedFeatures.includes('cms')) {
@@ -1664,9 +1643,8 @@ export { RomeDBPendingWrites } from '@cossackframework/romedb/cloudflare';`)) })
     }
     if (exampleValues.length) {
     files.set('.dev.vars.example', {
-      // Wrangler ignores other names in .dev.vars when secrets.required is set.
-      content: text('# Wrangler loads only the names in wrangler.jsonc "secrets.required" from .dev.vars.\n' +
-        '# Development-only values go in vite.config.ts: see docs/environment.md.\n' + environmentExample(exampleValues)),
+      content: text('# Only the names declared with bindings.secret() in cloudflare.config.ts are read from here.\n' +
+        '# Development-only values go in cloudflare.config.ts: see docs/environment.md.\n' + environmentExample(exampleValues)),
       capability: 'base',
     });
     }
@@ -1772,8 +1750,8 @@ export async function detectProjectRuntime(projectDir, manifest = undefined) {
   if (ADAPTERS.includes(packageRuntime)) return packageRuntime;
   const dependencies = { ...(pkg?.dependencies ?? {}), ...(pkg?.devDependencies ?? {}) };
   if (dependencies['@cossackframework/node-adapter']) return 'node';
-  if (dependencies['@cloudflare/vite-plugin'] || dependencies.wrangler) return 'cloudflare';
-  if (await access(path.join(projectDir, 'wrangler.jsonc'))) return 'cloudflare';
+  if (dependencies['@cloudflare/vite-plugin'] || dependencies.cf) return 'cloudflare';
+  if (await access(path.join(projectDir, 'cloudflare.config.ts'))) return 'cloudflare';
   return undefined;
 }
 

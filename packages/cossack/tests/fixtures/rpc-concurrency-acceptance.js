@@ -66,7 +66,7 @@ export async function checkDurableLifecycle(runtime,origin) {
  await expect.poll(()=>page.evaluate(()=>window.__lifecyclePeers.map(peer=>peer.readyState))).toEqual([3,3]);
  await expect.poll(async()=> (await (await request('audit')).json()).peers).toBe(0);
  await browser.close();
- await worker.evictDurableObject('COSSACK_OBJECT',{id,webSockets:'close'});
+ await worker.evictDurableObject('AppDurableObject',{id,webSockets:'close'});
  const states=await Promise.all([request('state'),request('state')]);for(const response of states)expect(await response.json()).toMatchObject({public:{count:91}});
  expect(await (await request('audit')).json()).toMatchObject({inits:1,gets:2,published:true,count:91});
  }finally{await browser.close();}

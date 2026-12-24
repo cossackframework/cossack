@@ -25,7 +25,7 @@ async function mountsCms(root: string): Promise<boolean> {
         return Boolean(pkg?.dependencies?.['@cossackframework/cms'] ?? pkg?.devDependencies?.['@cossackframework/cms']);
     } catch { return false; }
 }
-export async function inspectSchedules(root: string, environment?: string) {
+export async function inspectSchedules(root: string, mode?: string) {
     const diagnostics: { code: string; severity: 'error'; message: string; source: string }[] = [];
     const add = (code: string) => diagnostics.push({ code, severity: 'error', message: 'Check schedule declarations and the selected scheduler configuration.', source: 'src/schedules.json' });
     const runtime = await resolveConfigRuntime(root);
@@ -37,7 +37,7 @@ export async function inspectSchedules(root: string, environment?: string) {
             try {
                 const configPath = await findCloudflareConfig(root);
                 if (!configPath) throw new SchedulePreflightError('COSSACK_SCHEDULER_ADAPTER_REQUIRED');
-                const config = await readCloudflareDeclarationConfig(root, configPath, environment);
+                const config = await readCloudflareDeclarationConfig(root, configPath, mode);
                 const crons = config.triggers?.crons;
                 if (!Array.isArray(crons)) throw new SchedulePreflightError('COSSACK_SCHEDULE_TRIGGERS_MISMATCH');
                 const declared = [...new Set(definitions.map(item => item.cron))].sort();
@@ -48,7 +48,7 @@ export async function inspectSchedules(root: string, environment?: string) {
             } catch (error) { add(error instanceof SchedulePreflightError ? error.code : 'COSSACK_SCHEDULE_CONFIGURATION_UNKNOWN'); }
         }
     }
-    return { scope: 'schedules' as const, runtime, environment: environment ?? null,
+    return { scope: 'schedules' as const, runtime, mode: mode ?? null,
         schedules: definitions.map(({ name, cron, job }) => ({ name, cron, job })),
         policy: { timeBasis: 'UTC', overlap: 'distinct-occurrences-may-overlap', duplicate: 'job-ledger-deduplication', retries: 'jobs-own-execution-retries', missedRuns: 'no-framework-catchup' },
         readiness: { declarations: diagnostics.length ? 'invalid' : 'valid', handler: 'not-checked', remote: 'not-checked' }, diagnostics };

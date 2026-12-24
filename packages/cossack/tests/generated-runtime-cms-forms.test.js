@@ -1,3 +1,4 @@
+import { clientRoot, builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -207,7 +208,7 @@ async function nodeApp() {
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   const database = await startRomeDBService();
-  const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+  const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
   const server = await productionServer(root, { APP_SECRET: 'generated-cms-test-secret-0123456789abcdef', ROMEDB_URL: database.url, ROMEDB_TOKEN: database.token,
     CMS_SETUP_CODE: 'setup-code-for-tests', RATE_LIMIT_TRUST_PROXY: 'x-forwarded-for', ROMEDB_PENDING_DIR: path.join(root, '.cossack/romedb-pending'), MEDIA_DIR: path.join(root, 'storage/media') });
   return { root, server, routeIds, close: async () => { await server.close(); await database.stop(); } };
@@ -226,11 +227,11 @@ describe.skipIf(!liveRomeDBTests())('generated CMS forms', () => {
     const database = await startRomeDBService();
     try {
       await vite(root, []);
-      const configPath = path.join(root, 'dist/ssr/wrangler.json');
+      const configPath = builtWranglerConfig(root);
       await fs.writeFile(path.join(path.dirname(configPath), '.dev.vars'), [
         'APP_SECRET=generated-cms-test-secret-0123456789abcdef', `ROMEDB_URL=${database.url}`, `ROMEDB_TOKEN=${database.token}`, 'CMS_SETUP_CODE=setup-code-for-tests',
       ].join('\n') + '\n');
-      const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+      const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
       const { createTestHarness } = await import('./fixtures/test-harness.js');
       const runtime = createTestHarness({ root, workers: [{ configPath }] });
       try {

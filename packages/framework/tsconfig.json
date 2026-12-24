@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "types": [
       "reflect-metadata",
-       "./worker-configuration.d.ts"
+       "./.cloudflare/types/index.d.ts"
     ],
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,

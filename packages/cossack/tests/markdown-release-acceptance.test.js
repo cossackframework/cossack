@@ -1,3 +1,4 @@
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -37,7 +38,7 @@ async function build(root) {
 
 async function staticHtml(root) {
   const files=[];const visit=async directory=>{for(const entry of await fs.readdir(directory,{withFileTypes:true}).catch(error=>{if(error.code==='ENOENT')return [];throw error;})){const file=path.join(directory,entry.name);if(entry.isDirectory())await visit(file);else if(entry.name.endsWith('.html'))files.push(file);}};
-  await visit(path.join(root,'dist/client'));return files;
+  await visit(clientRoot(root));return files;
 }
 
 it('writes parseable generated Markdown locale and contract fixture sources',async()=>{

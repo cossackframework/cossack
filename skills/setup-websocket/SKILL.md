@@ -61,7 +61,7 @@ If users may see different data, do not put it in shared `@State`. Broadcast an 
 import { Cossack, Page, Server, ClientState, OnEvent } from '@cossackframework/core';
 
 @Page({ transport: 'durable-object' })
-export class Tasks extends Cossack {
+export default class Tasks extends Cossack {
     @ClientState() tasks: Task[] = [];
 
     @Server()
@@ -80,14 +80,9 @@ export class Tasks extends Cossack {
 }
 ```
 
-## 5. Check the Cloudflare bindings
+## 5. Check the Durable Objects
 
-Generated apps have them. `wrangler.jsonc` needs:
-
-- `COSSACK_SSE` with the class `SseDurableObject`, or `COSSACK_OBJECT` with the class `AppDurableObject`
-- a migration that lists the class in `new_sqlite_classes`
-
-`src/index.ts` must export the class. See "Cloudflare bindings" in `realtime.md`. Node needs no binding, but its state is in the memory of one process.
+Generated apps have them. On Cloudflare, `exports` in `cloudflare.config.ts` declares `SseDurableObject` for `sse`, or `AppDurableObject` for `durable-object`, and `src/index.ts` exports the class. See "Cloudflare Durable Objects" in `realtime.md`. On Node, the state is in the memory of one process.
 
 ## 6. Verify
 

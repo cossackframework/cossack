@@ -9,14 +9,11 @@ export function buildSignature(root, environment = process.env) {
   const repository = path.resolve(root, '../..');
   const inputs = [
     'src', 'public', 'dev', 'scripts/e2e-build.mjs',
-    'vite.config.ts', 'wrangler.jsonc', 'tsconfig.json', 'package.json',
+    'vite.config.ts', 'cloudflare.config.ts', 'tsconfig.json', 'package.json',
     '../core/dist', '../core/package.json', '../renderer/dist', '../renderer/package.json',
     '../ui/dist', '../ui/package.json', '../cossack/src', '../../pnpm-lock.yaml',
     ...fs.readdirSync(root).filter(name => /^(?:\.env|\.dev\.vars)(?:\.|$)/.test(name)).sort(),
   ].map(input => path.resolve(root, input));
-  if (environment.CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH) {
-    inputs.push(path.resolve(root, environment.CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH));
-  }
   const hash = createHash('sha256');
   const visit = file => {
     let stat;
@@ -29,23 +26,24 @@ export function buildSignature(root, environment = process.env) {
     }
   };
   inputs.forEach(visit);
-  for (const name of ['APP_URL', 'APP_LOCALE', 'CLOUDFLARE_ENV', 'CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH']) {
+  for (const name of ['APP_URL', 'APP_LOCALE']) {
     hash.update(JSON.stringify([name, environment[name] ?? null]));
   }
   return hash.digest('hex');
 }
 
 export function canReuseBuild(root, expected) {
-  const outputs = ['dist/client/cossack-manifest.json', 'dist/client/cossack-routes.json',
-    'dist/ssr/index.js', 'dist/ssr/wrangler.json'];
+  const worker = '.cloudflare/output/v1/workers/default';
+  const outputs = [`${worker}/assets/cossack-manifest.json`, `${worker}/assets/cossack-routes.json`,
+    `${worker}/bundle/index.js`, `${worker}/worker.config.json`];
   if (!outputs.every(file => fs.existsSync(path.join(root, file)))) return false;
-  try { return fs.readFileSync(path.join(root, 'dist', '.e2e-build-stamp'), 'utf8') === expected; }
+  try { return fs.readFileSync(path.join(root, '.cloudflare', '.e2e-build-stamp'), 'utf8') === expected; }
   catch { return false; }
 }
 
 function build() {
   const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-  const stamp = path.join(root, 'dist', '.e2e-build-stamp');
+  const stamp = path.join(root, '.cloudflare', '.e2e-build-stamp');
   const expected = buildSignature(root);
   if (!process.env.COSSACK_E2E_REBUILD && canReuseBuild(root, expected)) {
     console.log('[e2e] Reusing the existing build (inputs unchanged; COSSACK_E2E_REBUILD=1 forces a rebuild).');

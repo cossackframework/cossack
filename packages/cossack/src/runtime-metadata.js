@@ -1,15 +1,16 @@
 import { detectProjectRuntime } from '@cossackframework/scaffold';
 import { describeRuntimeCapabilities, evaluateTransportCapability, checkCapabilityRequirements } from '@cossackframework/framework/runtime-capabilities';
+import { cloudflareBindingNames } from '@cossackframework/framework/config-preflight';
 import { inspectDeployment } from './deployment.js';
 
-export async function inspectRuntimeMetadata(root, pages, environment, requirements = []) {
+export async function inspectRuntimeMetadata(root, pages, mode, requirements = []) {
   const name = await detectProjectRuntime(root);
   if (!name) return { name: 'unknown', status: 'unknown', diagnostics: [], transports: [] };
   let bindings = [];
   if (name === 'cloudflare') {
     try {
-      const deployment = await inspectDeployment(root, environment);
-      bindings = deployment.summary.bindings.map(binding => binding.name);
+      const deployment = await inspectDeployment(root, mode);
+      bindings = cloudflareBindingNames(deployment.config);
     } catch {
       return { name, status: 'unknown', diagnostics: [{ code: 'COSSACK_RUNTIME_BINDINGS_UNKNOWN', severity: 'error', message: 'Runtime bindings could not be read from deployment configuration.' }], transports: [] };
     }
@@ -31,5 +32,5 @@ export async function inspectRuntimeMetadata(root, pages, environment, requireme
     .filter(page => page.extraction.method === 'ast' && page.transport === 'durable-object' && page.stateful === true)
     .map(page => ({ feature: 'stateful page', source: { file: page.source }, requires: { durableState: true } })), bindings)
     .map(result => ({ ...result, severity: 'error', source: result.source.file })));
-  return { name, status: 'inspected', environment: environment ?? null, scope: 'Configuration presence only; remote resources and runtime setup are not verified.', bindings, capabilities: describeRuntimeCapabilities(name, env), transports, diagnostics };
+  return { name, status: 'inspected', mode: mode ?? null, scope: 'Configuration presence only; remote resources and runtime setup are not verified.', bindings, capabilities: describeRuntimeCapabilities(name, env), transports, diagnostics };
 }

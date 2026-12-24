@@ -1,3 +1,4 @@
+import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { afterEach, beforeAll, describe, it } from 'vitest';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
@@ -26,7 +27,7 @@ describe('realtime layouts and components shared across pages in generated produ
       finally { await server.close(); }
       return;
     }
-    const harness = createTestHarness({ root: workerRoot, workers: [{ configPath: path.join(workerRoot, 'dist/ssr/wrangler.json') }] });
+    const harness = createTestHarness({ root: workerRoot, workers: [{ configPath: builtWranglerConfig(workerRoot) }] });
     try { const { url } = await harness.listen(); await check(new URL(url).origin); }
     finally { await harness.close(); }
   }

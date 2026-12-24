@@ -15,12 +15,12 @@ afterEach(async () => {
 });
 
 describe('template drift', () => {
-  it('has no static wrangler.jsonc template; the generated config is the only source', async () => {
-    await expect(fs.access(new URL('../template/wrangler.jsonc', import.meta.url))).rejects.toMatchObject({ code: 'ENOENT' });
+  it('has no static cloudflare.config.ts template; the generated config is the only source', async () => {
+    await expect(fs.access(new URL('../template/cloudflare.config.ts', import.meta.url))).rejects.toMatchObject({ code: 'ENOENT' });
     const cloudflare = await renderRecipe(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal' }));
-    expect(cloudflare.get('wrangler.jsonc')).toMatchObject({ capability: 'base' });
+    expect(cloudflare.get('cloudflare.config.ts')).toMatchObject({ capability: 'base' });
     const node = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'minimal' }));
-    expect(node.has('wrangler.jsonc')).toBe(false);
+    expect(node.has('cloudflare.config.ts')).toBe(false);
   });
 
   it('gives Node apps the CORS variables their starter config reads', async () => {

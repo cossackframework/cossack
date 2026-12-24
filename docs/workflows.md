@@ -55,9 +55,18 @@ import { approvalWorkflow } from './approval';
 export class ApprovalWorkflow extends createCloudflareWorkflow(approvalWorkflow) {}
 ```
 
-Export it from `src/index.ts` with `export { ApprovalWorkflow } from './workflows/entry';`. Do not import this file anywhere else, because it only loads on Cloudflare. Add a workflow binding `WORKFLOWS` with `class_name: "ApprovalWorkflow"` to `wrangler.jsonc`.
+Export it from `src/index.ts` with `export { ApprovalWorkflow } from './workflows/entry';`. Do not import this file anywhere else, because it only loads on Cloudflare. Then add the workflow to `cloudflare.config.ts`:
 
-`src/workflows.json` lists each workflow as `{ name, version, binding, className }`. The build compares it with the selected Wrangler environment and fails with `COSSACK_WORKFLOW_BINDINGS_MISMATCH` if they differ, or with `COSSACK_WORKFLOW_PROVIDER_REQUIRED` on another runtime. `cossack inspect workflows [--env <name>]` and `cossack check workflows` run the same test.
+```ts
+env: {
+  WORKFLOWS: bindings.workflow({ name: 'my-app-approval', worker: 'my-app', exportName: 'ApprovalWorkflow' }),
+},
+exports: {
+  ApprovalWorkflow: exports.workflow({ name: 'my-app-approval' }),
+},
+```
+
+`src/workflows.json` lists each workflow as `{ name, version, binding, className }`. The build compares it with `cloudflare.config.ts` and fails with `COSSACK_WORKFLOW_BINDINGS_MISMATCH` if they differ, or with `COSSACK_WORKFLOW_PROVIDER_REQUIRED` on another runtime. `cossack inspect workflows [--mode <name>]` and `cossack check workflows` run the same test.
 
 ## Start and control it
 

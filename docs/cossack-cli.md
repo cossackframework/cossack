@@ -76,44 +76,42 @@ The choices are recorded in `package.json#cossack`, where `add`, `remove`, `adap
 
 ### `cossack dev`
 
-Start the Vite development server. `--env <name>` selects the Cloudflare environment. Other arguments go to Vite.
+Start the Vite development server. `--mode <name>` selects the mode (default: `development`). Other arguments go to Vite.
 
 ### `cossack build`
 
-Run the production build (`vite build`). It builds the browser and the server code, and also pre-renders [static pages](./static-site-generation.md). `--env <name>` selects the Cloudflare environment. Other arguments, such as `--mode`, go to Vite. The command also enforces [build budgets](./build-budgets.md) if `package.json` declares them.
+Run the production build (`vite build`). It builds the browser and the server code, and also pre-renders [static pages](./static-site-generation.md). `--mode <name>` selects the mode (default: `production`). Other arguments go to Vite. The command also enforces [build budgets](./build-budgets.md) if `package.json` declares them.
 
 ### `cossack start`
 
-Start the built server: `wrangler dev` on Cloudflare, or `node dist/server/index.js` on Node.js. Extra arguments go to that command.
+Start the built server: `vite preview` on Cloudflare, or `node dist/server/index.js` on Node.js. Extra arguments go to that command.
 
 ### `cossack deploy`
 
-Build and deploy a Cloudflare application with the project's Wrangler. See [Deployment](./deployment.md).
+Build and deploy a Cloudflare application with the project's `cf` CLI. See [Deployment](./deployment.md).
 
 ```sh
-cossack deploy --env staging
-cossack deploy --env staging --dry-run --json
+cossack deploy --mode staging
+cossack deploy --mode staging --dry-run --json
 ```
 
-`--mode` selects the Vite mode. A dry run writes the build and the generated types, but uploads nothing. It does not make sure that the remote secrets exist.
+A dry run writes the build, but uploads nothing. It does not make sure that the remote secrets exist.
 
 ### `cossack preview`
 
-Deploy, inspect and remove an isolated [Cloudflare preview](./cloudflare-previews.md).
+Deploy and remove an isolated [Cloudflare preview](./cloudflare-previews.md).
 
 ```sh
-cossack preview create --account <ID> --name pr-42 [--secrets-file staging.json] [--dry-run]
-cossack preview inspect --account <ID>
-cossack preview cleanup --account <ID>
+cossack preview create --account <ID> --name pr-42 [--secrets-file preview-secrets.json] [--dry-run]
+cossack preview cleanup
 ```
 
-### `cossack resources <plan|apply>`
+### `cossack resources plan`
 
-List the Cloudflare bindings that the project still needs, and write existing resources into `wrangler.jsonc`. It never creates or deletes cloud resources. See [Cloudflare Resources](./cloudflare-resources.md).
+List the Cloudflare bindings and what each one needs before a deployment. `--verify` looks them up in your account. See [Cloudflare Resources](./cloudflare-resources.md).
 
 ```sh
-cossack resources plan --account <ID> --env staging
-cossack resources apply --account <ID> --select resources.json --verify
+cossack resources plan --mode staging --verify
 ```
 
 ### `cossack adapter <node|cloudflare>`
@@ -342,7 +340,7 @@ cossack lang types            # Generate .cossack/translations.d.ts
 
 ```bash
 cossack migration up
-cossack migration status --env staging --remote
+cossack migration status --mode staging --remote
 cossack migration up --tenants   # Then the same on every tenant's database
 ```
 
@@ -364,7 +362,7 @@ cossack migration up --tenants   # Then the same on every tenant's database
 | Option | Description |
 | --- | --- |
 | `--config <path>` | ORM configuration (default: `orm.config.ts`). |
-| `--env <name>` | Cloudflare environment. |
+| `--mode <name>` | Mode that `cloudflare.config.ts` receives. |
 | `--target <local\|remote>`, `--local`, `--remote` | Which database to use (default: local). |
 | `--dry-run` | Show the SQL or files without applying them. |
 
@@ -400,7 +398,7 @@ Open [Studio](./studio.md), a database inspector in the browser. It needs `cossa
 | `--driver <name>` | `d1`, `sqlite`, `turso`, `postgres`, `mysql`, `hyperdrive-postgres` or `hyperdrive-mysql`, if detection fails. |
 | `--remote` | Open the remote D1 database. |
 | `--database <binding>` | The D1 binding or database name. |
-| `--env <name>` | Cloudflare environment. |
+| `--mode <name>` | Mode that `cloudflare.config.ts` receives. |
 | `--no-open` | Do not open the browser. |
 | `--timeout <ms>` | Startup limit with `--json` (default: `30000`, at most `300000`). |
 | `--dry-run` | Print the resolved options without starting Studio. |
@@ -436,23 +434,23 @@ List the pages, layouts and API routes, including those of mounted packages. `co
 | Option | Description |
 | --- | --- |
 | `--verbose` | Add route details. |
-| `--env <name>` | Cloudflare environment. |
+| `--mode <name>` | Mode that `cloudflare.config.ts` receives. |
 | `--markdown` | Include Markdown routes if the project does not record the `markdown` feature. |
 
 ### `cossack inspect` and `cossack check`
 
-`inspect` prints facts about the project, and `check` fails if it finds a problem. Neither one runs your code, so dynamic values are reported as unknown. All scopes except `templates` accept `--env <name>`.
+`inspect` prints facts about the project, and `check` fails if it finds a problem. Neither one runs your application code, so dynamic values are reported as unknown. All scopes except `templates` accept `--mode <name>`.
 
 ```bash
 cossack inspect routes /team --verbose
 cossack check routes --json
-cossack check cloudflare --env staging
+cossack check cloudflare --mode staging
 ```
 
 | Scope | What it covers |
 | --- | --- |
 | `routes` | Page options, transports, methods, layouts and services. `check` also reports routes on reserved paths. |
-| `cloudflare` | The Wrangler configuration of an environment: bindings, required secret names and errors. Values are never printed. `check` also refuses `@cloudflare/vite-plugin` 2, which does not read `wrangler.jsonc`. |
+| `cloudflare` | `cloudflare.config.ts` for a mode: bindings, required secret names and errors. Values are never printed. |
 | `providers` | The [cache](./cache.md) and [rate limiter](./rate-limiting.md) backends. |
 | `workflows` | The [workflow](./workflows.md) manifests. |
 | `schedules` | The [schedule](./schedules.md) manifests. |
@@ -460,11 +458,11 @@ cossack check cloudflare --env staging
 
 ### `cossack config`
 
-List the project's [configuration](./config.md) files. `--check --env <name>` compares their requirements with the variables and bindings of the environment. `--generate` writes `.cossack/config.d.ts`.
+List the project's [configuration](./config.md) files. `--check --mode <name>` compares their requirements with the variables and bindings in `cloudflare.config.ts`. `--generate` writes `.cossack/config.d.ts`.
 
 ### `cossack typecheck`
 
-Write the generated types, and then run `tsc --noEmit`. The types are `worker-configuration.d.ts` (Cloudflare), `.cossack/routes.ts` and `.cossack/config.d.ts`. If a mounted package needs a change in your files, the command stops first with `COSSACK_PACKAGE_HOST_OUTDATED` and the steps.
+Write the generated types, and then run `tsc --noEmit`. The types are `.cloudflare/types/index.d.ts` (Cloudflare), `.cossack/routes.ts` and `.cossack/config.d.ts`. If a mounted package needs a change in your files, the command stops first with `COSSACK_PACKAGE_HOST_OUTDATED` and the steps.
 
 ### `cossack specs`
 
@@ -491,7 +489,7 @@ cossack specs --schema   # the JSON Schema of the model
 
 ### `cossack upgrade [dir]`
 
-Update the Cossack dependencies and install them. The command keeps your own files, version pins and added packages. See [Upgrading](./upgrading.md).
+Update the Cossack dependencies and install them. The command keeps your own files, version pins and added packages. Only a Wrangler configuration file is replaced, with `cloudflare.config.ts`. See [Upgrading](./upgrading.md).
 
 ```bash
 cossack upgrade --dry-run
