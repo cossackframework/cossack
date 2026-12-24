@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { createServerFailureContext, logServerFailure, type ServerFailureStage } from './server-logging.js';
 import { HTTPException } from 'hono/http-exception';
-import { routePath } from 'hono/route';
+import { routePath } from './hono-route.js';
 import { Cossack, createInstance, enforceActionAuthorization, enforceMethodRateLimit, getAuthorizationFailure, type CossackRuntimeInfo } from '@cossackframework/core';
 import { createServiceScopeChain } from './service-scope-chain.js';
 import { resolveRealtimeScopeKey } from './realtime-scope.js';

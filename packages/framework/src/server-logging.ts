@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { routePath } from 'hono/route';
+import { routePath } from './hono-route.js';
 
 export const REQUEST_STARTED_AT_KEY = 'cossack.requestStartedAt';
 

@@ -242,7 +242,10 @@ export function cossackApp(options = {}) {
               '@cossackframework/framework/cache',
               '@cossackframework/framework/api',
               '@cossackframework/framework/client/devtools',
+              // Node bundles only the entries listed here, and two copies of Hono do not share route data.
+              'hono',
               'hono/cookie',
+              'hono/http-exception',
               'hono/route',
             ],
             ...(sharedEntries.length ? {} : { exclude: ['@cossackframework/core', '@cossackframework/renderer'] }),

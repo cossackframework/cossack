@@ -1,5 +1,5 @@
 import { defineServerMiddleware } from '@cossackframework/core';
-import { matchedRoutes } from 'hono/route';
+import { matchedRoutes } from '../hono-route.js';
 
 const methods = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'CONNECT', 'TRACE']);
 export const loggingMiddleware = defineServerMiddleware(async (c, next) => {
