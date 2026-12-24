@@ -81,7 +81,7 @@ export const authGuard = defineServerMiddleware(async (c, next) => {
         }
     }
     await next();
-    await purgeExpiredInTurn();
+    if (user || path.startsWith('/auth/')) await purgeExpiredInTurn();
 });
 
 export const authMiddlewares = [auth.middleware, authGuard];
