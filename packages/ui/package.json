@@ -77,12 +77,12 @@
   "peerDependencies": {
     "@cossackframework/core": "^0.9.11",
     "@cossackframework/renderer": "^0.9.11",
-    "@cossackframework/solar-icons": "^0.7.1"
+    "@cossackframework/solar-icons": "0.7.1 || ^0.7.3"
   },
   "devDependencies": {
     "@cossackframework/core": "workspace:*",
     "@cossackframework/renderer": "workspace:*",
-    "@cossackframework/solar-icons": "^0.7.1",
+    "@cossackframework/solar-icons": "0.7.1 || ^0.7.3",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^22.19.0",

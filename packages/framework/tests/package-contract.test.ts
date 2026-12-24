@@ -10,14 +10,14 @@ const fs = require('node:fs') as typeof import('node:fs');
 const packages = ['core', 'framework', 'auth', 'node-adapter', 'database'] as const;
 
 describe('UI Solar Icons package contract', () => {
-  it('allows compatible Solar Icons patch releases for consumers and development', () => {
+  it('allows Solar Icons patch releases, except 0.7.2, which Node cannot load', () => {
     const uiPackage = JSON.parse(fs.readFileSync(
       path.resolve(process.cwd(), '../ui/package.json'),
       'utf8',
     ));
 
-    expect(uiPackage.peerDependencies['@cossackframework/solar-icons']).toBe('^0.7.1');
-    expect(uiPackage.devDependencies['@cossackframework/solar-icons']).toBe('^0.7.1');
+    expect(uiPackage.peerDependencies['@cossackframework/solar-icons']).toBe('0.7.1 || ^0.7.3');
+    expect(uiPackage.devDependencies['@cossackframework/solar-icons']).toBe('0.7.1 || ^0.7.3');
   });
 });
 
