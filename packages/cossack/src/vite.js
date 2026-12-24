@@ -231,6 +231,7 @@ export function cossackApp(options = {}) {
               '@cossackframework/framework/api',
               '@cossackframework/framework/client/devtools',
               'hono/cookie',
+              'hono/route',
             ],
             ...(sharedEntries.length ? {} : { exclude: ['@cossackframework/core', '@cossackframework/renderer'] }),
           },

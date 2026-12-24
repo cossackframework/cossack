@@ -68,7 +68,7 @@
     "@cossackframework/framework": "workspace:*",
     "@cossackframework/node-adapter": "workspace:*",
     "@cossackframework/ui": "workspace:*",
-    "hono": "^4.13.26",
+    "hono": "^4.13.26 || ^5.0.5",
     "sharp": "^0.35.5",
     "vite": "*"
   },

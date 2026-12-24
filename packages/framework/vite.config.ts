@@ -122,6 +122,7 @@ export default defineConfig({
           '@cossackframework/renderer/server',
           'hono',
           'hono/http-exception',
+          'hono/route',
           'hono/router/trie-router',
           'hono/cookie',
           'hono/cors',

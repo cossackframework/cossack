@@ -935,7 +935,7 @@ importers:
         specifier: workspace:*
         version: link:../core
       hono:
-        specifier: ^4.13.26
+        specifier: ^4.13.26 || ^5.0.5
         version: 4.13.28
     devDependencies:
       '@cossackframework/renderer':

@@ -9,6 +9,7 @@ import { getModuleDefault } from './module-default.js';
 import { getForwardedServerMethodClass } from '@cossackframework/core';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono, type Context, type Handler, type Next } from 'hono';
+import { matchedRoutes } from 'hono/route';
 import { renderRoot, TemplateHelpers } from './root.js';
 import { Page, PageOptions, Cossack, User, setPublicUserProjection, toPublicUser, BOUNDARY_CONTEXT_KEY, type CossackBoundaryInfo, type CossackRuntimeInfo, type Middleware, type PublicUserProjection } from '@cossackframework/core';
 import {
@@ -380,13 +381,13 @@ export function createApp(options: CreateAppOptions = {}) {
     const denial = getAuthorizationFailure(error);
     let ran = runningRoute(c);
     if (ran === undefined) {
-      for (const route of c.req.matchedRoutes) {
+      for (const route of matchedRoutes(c)) {
         if (route.path === '*' || !pagePathByRoute.has(route.path) || skipped(c, route.path) || (denial && await inactiveRoute(c, route.path))) continue;
         ran = route.path;
         break;
       }
     }
-    ran ??= c.req.matchedRoutes.findLast(route => route.path !== '*')?.path;
+    ran ??= matchedRoutes(c).findLast(route => route.path !== '*')?.path;
     const context = createServerFailureContext(c, {
       route: ran ?? 'unknown',
       action: 'request', runtime: options.runtimeAdapter?.name ?? 'cloudflare',
@@ -833,8 +834,8 @@ Route: ${escapeHtml(context.route)}</pre>`
   const matchedEndpoint = async (c: Context): Promise<boolean> => {
     const ran = runningRoute(c);
     if (ran !== undefined) return endpointRoutes.has(ran);
-    for (const route of c.req.matchedRoutes) await deferredRoutes.get(route.path)?.();
-    for (const route of c.req.matchedRoutes) if (endpointRoutes.has(route.path) && !(await inactiveRoute(c, route.path))) return true;
+    for (const route of matchedRoutes(c)) await deferredRoutes.get(route.path)?.();
+    for (const route of matchedRoutes(c)) if (endpointRoutes.has(route.path) && !(await inactiveRoute(c, route.path))) return true;
     return false;
   };
 

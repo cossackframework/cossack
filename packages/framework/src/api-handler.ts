@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import { createServerFailureContext, logServerFailure, type ServerFailureStage } from './server-logging.js';
 import { HTTPException } from 'hono/http-exception';
+import { routePath } from 'hono/route';
 import { Cossack, createInstance, enforceActionAuthorization, enforceMethodRateLimit, getAuthorizationFailure, type CossackRuntimeInfo } from '@cossackframework/core';
 import { createServiceScopeChain } from './service-scope-chain.js';
 import { resolveRealtimeScopeKey } from './realtime-scope.js';
@@ -86,7 +87,7 @@ export function createApiHandler(ComponentClass: new () => Cossack, methodNames:
                 c,
                 ComponentClass,
                 methodName,
-                `api:${c.req.method}:${(c.req as { routePath?: string }).routePath || c.req.path}`,
+                `api:${c.req.method}:${routePath(c) || c.req.path}`,
             );
             if (rateLimited) return rateLimited;
             await enforceActionAuthorization(ComponentClass, methodName, [], c, c.req.raw.signal);

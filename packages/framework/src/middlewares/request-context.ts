@@ -15,10 +15,12 @@ export function createRequestContextMiddleware(): MiddlewareHandler {
         c.set(RESPONSE_HEADER_STATE_KEY, headers);
         const writeHeader = c.header.bind(c);
         // Hono helpers also call c.header, which has no effect after the response starts.
-        c.header = (name, value, options) => {
+        const header: typeof c.header = (name, value, options) => {
             assertResponseHeadersMutable(c);
             writeHeader(name, value, options);
         };
+        // In Hono 5, `header` is a getter, so an assignment throws.
+        Object.defineProperty(c, 'header', { value: header, configurable: true, writable: true });
         return runWithContext(c, async () => {
             try { await next(); }
             finally { headers.committed = true; }

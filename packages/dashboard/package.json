@@ -50,7 +50,7 @@
     "@cossackframework/database": "workspace:*",
     "@cossackframework/framework": "workspace:*",
     "@cossackframework/ui": "workspace:*",
-    "hono": "^4.13.26"
+    "hono": "^4.13.26 || ^5.0.5"
   },
   "devDependencies": {
     "@cossackframework/database": "workspace:*",

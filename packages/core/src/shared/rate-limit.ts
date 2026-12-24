@@ -2,6 +2,7 @@ import './metadata';
 import { storageCapabilities, storageRequirements, readStorageCapabilities, assertStorageRequirements, type StorageCapabilities, type StorageRequirements } from './storage-capabilities';
 import { assertRateLimitKey as assertKey, rateLimitNamespace, rateLimitStorageKey, redisEndpoint, redisToken } from './rate-limit-policy';
 import type { Context } from 'hono';
+import { routePath } from 'hono/route';
 import { assertRateLimitNotAborted, readRateLimitResponse, runRateLimitOperation, rateLimitTimeout, RATE_LIMIT_RESPONSE_MAX_BYTES, type RateLimitHitOptions } from './rate-limit-io';
 export { RATE_LIMIT_RESPONSE_MAX_BYTES, type RateLimitHitOptions } from './rate-limit-io';
 
@@ -583,8 +584,9 @@ export function RateLimit(first: RateLimitOptions | HonoHandler, second?: HonoHa
 /** The route pattern, so that `/items/1` and `/items/2` share one limit. */
 function rateLimitRoute(c: Context): string {
     try {
-        const template = (c.req as { routePath?: unknown }).routePath;
-        if (typeof template === 'string' && template) return template;
+        // `routePath()` fails for a context from another copy of Hono. Hono 5 removed the property.
+        const template = (c.req as { routePath?: string }).routePath ?? routePath(c);
+        if (template) return template;
     } catch { }
     return c.req.path;
 }
