@@ -80,7 +80,7 @@ Start the Vite development server. `--env <name>` selects the Cloudflare environ
 
 ### `cossack build`
 
-Run the production build (`vite build`), which also pre-renders [static pages](./static-site-generation.md). `--env <name>` selects the Cloudflare environment. Other arguments, such as `--mode`, go to Vite. The command also enforces [build budgets](./build-budgets.md) if `package.json` declares them.
+Run the production build (`vite build`). It builds the browser and the server code, and also pre-renders [static pages](./static-site-generation.md). `--env <name>` selects the Cloudflare environment. Other arguments, such as `--mode`, go to Vite. The command also enforces [build budgets](./build-budgets.md) if `package.json` declares them.
 
 ### `cossack start`
 

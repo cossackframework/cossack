@@ -17,7 +17,7 @@
   "scripts": {
     "sync": "node scripts/sync.mjs",
     "dev": "node scripts/sync.mjs && node --env-file-if-exists=.env scripts/dev.js",
-    "build": "node scripts/sync.mjs && vite build && vite build --ssr src/index.ts --outDir dist/server",
+    "build": "node scripts/sync.mjs && vite build",
     "start": "node --env-file-if-exists=.env dist/server/index.js",
     "migrate": "cossack migrate up",
     "typecheck": "node scripts/sync.mjs && cossack typecheck"

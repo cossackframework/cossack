@@ -1,6 +1,5 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 
 export interface TemplateDiagnosticRecord {
@@ -11,10 +10,6 @@ export interface TemplateDiagnosticRecord {
   line: number;
   column: number;
   source: string;
-}
-
-interface TemplateCheckModule {
-  checkProjectTemplates(root: string, options?: { hints?: boolean }): { files: number; diagnostics: TemplateDiagnosticRecord[] };
 }
 
 const MISSING = '[cossack] Template diagnostics need the cossack CLI. Install it as a project dependency to check html templates.';
@@ -30,15 +25,51 @@ const resolveCli = (root: string, module: string): string | undefined => {
 export const formatTemplateDiagnostic = (diagnostic: TemplateDiagnosticRecord): string =>
   `${diagnostic.source} - ${diagnostic.severity} ${diagnostic.code}: ${diagnostic.message}`;
 
-export async function checkTemplatesForBuild(root: string): Promise<{ errors: TemplateDiagnosticRecord[]; warnings: TemplateDiagnosticRecord[] } | { unavailable: string }> {
-  const file = resolveCli(root, 'template-check.js');
-  if (!file) return { unavailable: MISSING };
-  const check = await import(pathToFileURL(file).href) as TemplateCheckModule;
-  const { diagnostics } = check.checkProjectTemplates(root, { hints: false });
+export type BuildTemplateResult = { errors: TemplateDiagnosticRecord[]; warnings: TemplateDiagnosticRecord[] } | { unavailable: string };
+
+export interface BuildTemplateCheck {
+  /** Rejects if the check itself fails. */
+  result(): Promise<BuildTemplateResult>;
+  /** The process can exit before the check ends. */
+  abandon(): void;
+}
+
+function startBuildTemplateCheck(root: string): BuildTemplateCheck {
+  const script = resolveCli(root, 'template-check-worker.js');
+  if (!script) return { result: async () => ({ unavailable: MISSING }), abandon() {} };
+  const worker = new Worker(script, { workerData: { root }, execArgv: workerExecArgv() });
+  const finished = new Promise<BuildTemplateResult>((done, fail) => {
+    worker.once('message', (message: { diagnostics?: TemplateDiagnosticRecord[]; error?: string }) => {
+      void worker.terminate();
+      if (message.error !== undefined || !message.diagnostics) return fail(new Error(`[cossack] Template diagnostics failed: ${message.error}`));
+      done({
+        errors: message.diagnostics.filter(diagnostic => diagnostic.severity === 'error'),
+        warnings: message.diagnostics.filter(diagnostic => diagnostic.severity === 'warning'),
+      });
+    });
+    worker.once('error', fail);
+    worker.once('exit', () => fail(new Error('[cossack] Template diagnostics stopped before they finished.')));
+  });
+  finished.catch(() => {});
+  worker.postMessage({ id: 0 });
   return {
-    errors: diagnostics.filter(diagnostic => diagnostic.severity === 'error'),
-    warnings: diagnostics.filter(diagnostic => diagnostic.severity === 'warning'),
+    result() { worker.ref(); return finished; },
+    abandon() { worker.unref(); },
   };
+}
+
+const buildChecks = new Map<string, { environments: Set<string>; check: BuildTemplateCheck }>();
+
+/** Vite makes new plugins for each environment. All environments of one build share one check. */
+export function buildTemplateCheck(root: string, environment: string): BuildTemplateCheck & { first: boolean } {
+  const running = buildChecks.get(root);
+  if (running && !running.environments.has(environment)) {
+    running.environments.add(environment);
+    return { ...running.check, first: false };
+  }
+  const check = startBuildTemplateCheck(root);
+  buildChecks.set(root, { environments: new Set([environment]), check });
+  return { ...check, first: true };
 }
 
 export interface DevelopmentTemplateChecks {

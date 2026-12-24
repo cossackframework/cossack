@@ -11,7 +11,7 @@ import { logRuntimeFailure } from '@cossackframework/core/server-diagnostics';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { installDevelopmentTraceBridge, TRACE_BRIDGE_MODULE } from './vite-development-traces.js';
 import { installPublicReloadPrivacy } from './vite-public-diagnostics.js';
-import { checkTemplatesForBuild, formatTemplateDiagnostic, startDevelopmentTemplateChecks } from './vite-template-diagnostics.js';
+import { buildTemplateCheck, formatTemplateDiagnostic, startDevelopmentTemplateChecks } from './vite-template-diagnostics.js';
 import { clientOptimizedDependencies, linkedDependenciesConfig, linkedDependencyFolders, restartOnLinkedRebuilds, ssrOptimizedDependencies, type LinkedDependency } from './vite-dependency-optimization.js';
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { resolve, dirname, relative } from 'path';
@@ -148,6 +148,7 @@ export function getConfiguredMarkdownProcessor(): MarkdownProcessor | undefined 
 export function cossackPages(options: CossackPagesOptions = {}): Plugin {
   let projectRoot = process.cwd();
   let templatesChecked = false;
+  let templateCheck: ReturnType<typeof buildTemplateCheck> | undefined;
   let overridesReported = false;
   let publicDirectory: string | false = 'public';
   let developmentBase = '/';
@@ -286,18 +287,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       }
       if (options.templateDiagnostics !== false && this.environment?.mode !== 'dev' && !templatesChecked) {
         templatesChecked = true;
-        const result = await checkTemplatesForBuild(projectRoot);
-        if ('unavailable' in result) this.warn(result.unavailable);
-        else {
-          if (result.warnings.length) this.warn(`[cossack] Template warnings:\n${result.warnings.map(formatTemplateDiagnostic).join('\n')}`);
-          const first = result.errors[0];
-          if (first) this.error({
-            code: first.code,
-            message: `[cossack] Template errors:\n${result.errors.map(formatTemplateDiagnostic).join('\n')}`,
-            id: resolve(projectRoot, first.file),
-            loc: { file: resolve(projectRoot, first.file), line: first.line, column: first.column - 1 },
-          });
-        }
+        templateCheck = buildTemplateCheck(projectRoot, this.environment?.name ?? 'client');
       }
       const reserved = reservedPaths(manifest.routes);
       if (this.environment?.mode === 'dev') {
@@ -357,6 +347,26 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
         } else this.error({ code: realtime.diagnostics[0]!.code, message, id: resolve(projectRoot, realtime.diagnostics[0]!.file.slice(1)) });
       }
       warnIfMarkdownIsUnconfigured((message) => this.warn(message));
+    },
+    // The check runs next to the bundling. Vite empties the output folder after this hook.
+    async buildEnd(error) {
+      const check = templateCheck;
+      templateCheck = undefined;
+      if (error) return check?.abandon();
+      if (!check) return;
+      const result = await check.result();
+      if ('unavailable' in result) {
+        if (check.first) this.warn(result.unavailable);
+        return;
+      }
+      if (result.warnings.length && check.first) this.warn(`[cossack] Template warnings:\n${result.warnings.map(formatTemplateDiagnostic).join('\n')}`);
+      const first = result.errors[0];
+      if (first) this.error({
+        code: first.code,
+        message: `[cossack] Template errors:\n${result.errors.map(formatTemplateDiagnostic).join('\n')}`,
+        id: resolve(projectRoot, first.file),
+        loc: { file: resolve(projectRoot, first.file), line: first.line, column: first.column - 1 },
+      });
     },
     resolveId(id) {
       if (id === TRACE_BRIDGE_MODULE) return '\0' + id;

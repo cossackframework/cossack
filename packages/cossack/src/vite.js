@@ -117,7 +117,7 @@ async function projectRecipe(root) {
 
 export function cossackApp(options = {}) {
   return async (env) => {
-    const { mode, command } = env;
+    const { mode, command, isSsrBuild } = env;
     const root = options.root ? path.resolve(options.root) : process.cwd();
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     const installed = { ...manifest.dependencies, ...manifest.devDependencies };
@@ -230,7 +230,9 @@ export function cossackApp(options = {}) {
             rolldownOptions: { output: { assetFileNames: 'assets/[name].[hash][extname]' } },
           },
           // Solar Icons publishes TypeScript, which Node cannot load directly.
-          resolve: { noExternal: ['hono', 'css-tree', ...optional.filter(name => /\/(ui|solar-icons)$/.test(name))] },
+          resolve: { noExternal: ['hono', 'css-tree', ...optional.filter(name => /\/(ui|solar-icons)$/.test(name)),
+            // Node starts faster with one file than with hundreds of modules.
+            ...(runtime === 'node' && command === 'build' ? [/^@cossackframework\//] : [])] },
           // A dependency that Vite finds late replaces the SSR cache under the running Worker.
           dev: { preTransformRequests: true },
           optimizeDeps: {
@@ -253,6 +255,12 @@ export function cossackApp(options = {}) {
         },
       },
     };
+    // `vite build --ssr` builds only the server.
+    if (runtime === 'node' && command === 'build' && !isSsrBuild) {
+      Object.assign(base.environments.ssr.build, { ssr: true, outDir: 'dist/server' });
+      base.environments.ssr.build.rolldownOptions.input = 'src/index.ts';
+      base.builder = { buildApp: async ({ build, environments }) => { await Promise.all([build(environments.client), build(environments.ssr)]); } };
+    }
     let config = base;
     for (const part of parts) if (part.config) config = mergeConfig(config, part.config);
     const own = typeof options.config === 'function' ? await options.config(env) : options.config;

@@ -68,6 +68,22 @@ describe('cossack/vite preset', () => {
     await expect(configOf(root, { runtime: 'node' })).resolves.toBeDefined();
   });
 
+  it('builds the browser and the server of a Node project with one command', async () => {
+    const root = await project({ adapter: 'node' });
+    const config = await configOf(root);
+    expect(config.environments.ssr.build).toMatchObject({ ssr: true, outDir: 'dist/server', rolldownOptions: { input: 'src/index.ts' } });
+    const built = [];
+    await config.builder.buildApp({ environments: { client: 'client', ssr: 'ssr' }, build: async environment => { built.push(environment); } });
+    expect(built).toEqual(['client', 'ssr']);
+    const serverOnly = await configOf(root, {}, { mode: 'production', command: 'build', isSsrBuild: true });
+    expect(serverOnly.builder).toBeUndefined();
+    expect((await configOf(root, {}, { mode: 'development', command: 'serve' })).builder).toBeUndefined();
+    const bundled = async (project, env) => (await configOf(project, {}, env)).environments.ssr.resolve.noExternal.some(entry => entry instanceof RegExp && entry.test('@cossackframework/core/routes'));
+    expect(await bundled(root, { mode: 'production', command: 'build' })).toBe(true);
+    expect(await bundled(root, { mode: 'development', command: 'serve' })).toBe(false);
+    expect((await configOf(await project({ adapter: 'cloudflare' }))).builder).toBeUndefined();
+  });
+
   it('gives the build what the recorded features need from the runtime', async () => {
     const root = await project({ adapter: 'node', preset: 'database' });
     const source = { file: 'package.json' };
