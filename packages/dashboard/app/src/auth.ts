@@ -7,7 +7,7 @@ import {
 } from '@cossackframework/auth/passkeys';
 export { hashPassword, verifyPassword } from '@cossackframework/auth';
 import { In, LessThan, MoreThan, sql } from '@cossackframework/database';
-import { ClientVisibleError, getClientIp, getRequestContext } from '@cossackframework/core';
+import { ClientVisibleError, getClientIp, getRequestContext, missingTableHint } from '@cossackframework/core';
 import { renderSVG } from 'uqr';
 import { uuidv7 } from './lib/uuid';
 import { authOptions } from './auth-options';
@@ -1085,7 +1085,7 @@ export async function purgeExpiredInTurn(now = Date.now()): Promise<boolean> {
     await purgeExpired();
     return true;
   } catch (error) {
-    console.error('[Cossack Auth] could not purge expired sessions and sign-in steps', error);
+    console.error('[Cossack Auth] could not purge expired sessions and sign-in steps', missingTableHint(error) ?? error);
     return false;
   }
 }
