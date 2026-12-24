@@ -45,7 +45,7 @@ Posts, media, and settings are in the database and the media storage, not in the
 
 - Security: update every project. This release closes access gaps in the dashboard and the CMS.
 - MySQL: `mysql2` before 3.25.0 has an SQL injection bug. `cossack upgrade` raises it. If you pinned it, change the version yourself.
-- Markdown pages: also run `pnpm update hast-util-raw --depth Infinity`. Your lockfile can keep an old `parse5` with a denial of service bug.
+- Markdown pages: also run `pnpm update hast-util-raw`. Your lockfile can keep an old `parse5` with a denial of service bug.
 - View transitions: `::view-transition-old(.nav-forward)` in `src/style.css` never matched a transition type. Use `:root:active-view-transition-type(nav-forward)::view-transition-old(root)`, and the same for `new` and for other types ([Per-Link Transition Types](./view-transitions.md#per-link-transition-types)).
 - `onNavigateComplete()` and `@On('navigate-complete')` now also run on mounted components, not only on the App, layouts and pages.
 - `requireRole()`, `requireAllRoles()` and `requireAllPermissions()` throw on an empty list.
