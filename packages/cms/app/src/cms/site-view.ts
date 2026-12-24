@@ -531,7 +531,7 @@ export function coreBlock(block: RenderedBlock, helpers: ThemeHelpers, state?: P
             const large = text('size') === 'large';
             const glyph = siteIcon(text('icon'), { class: large ? 'size-5' : 'size-4' });
             const look = style === 'link' ? `${large ? 'text-base' : 'text-sm'} text-primary hover:underline`
-                : `${large ? 'px-7 py-3.5 text-base' : 'px-5 py-2.5 text-sm'} ${style === 'outline' ? 'border border-border text-foreground hover:bg-muted'
+                : `${large ? 'px-7 py-3.5 text-base' : 'px-5 py-2.5 text-sm'} ${style === 'outline' ? 'border border-current/25 text-current hover:bg-current/10'
                     : style === 'light' ? 'bg-white text-neutral-900 hover:bg-neutral-100' : 'bg-primary text-primary-foreground hover:opacity-90'}`;
             return html`<div class="cms-button my-6" data-style=${style || 'primary'} data-size=${large ? 'large' : 'medium'}><a href=${safeLink(text('url'))} class=${`inline-flex items-center rounded-md font-medium no-underline ${look}${glyph ? ' gap-2' : ''}`}>${text('label')}${glyph}</a></div>`;
         }

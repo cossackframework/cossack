@@ -27,7 +27,7 @@ vi.mock('@cossackframework/core', async importOriginal => {
         applyNavigationScroll: vi.fn(() => 'top'),
     };
 });
-const { Cossack } = await import('@cossackframework/core');
+const { Cossack, applyNavigationScroll } = await import('@cossackframework/core');
 
 class Component {
     scope: any;
@@ -131,6 +131,43 @@ describe('navigation completion behavior', () => {
         };
         expect(await save(location.position + 1)).toBe(800);
         expect(await save(location.position)).toBe(0);
+    });
+
+    describe('a `#` link, which the browser follows itself', () => {
+        const place = () => window.history.state?.__cossackNavigation?.location;
+        const scrolls = () => vi.mocked(applyNavigationScroll).mock.calls.map(call => call[1]);
+        const pop = (url: string) => Cossack._onNavigate!(url, { navigationType: 'traverse' });
+        beforeEach(() => { vi.mocked(applyNavigationScroll).mockClear(); });
+
+        it('does not restore a position on its new history entry, and restores one on the way back', async () => {
+            const start = window.history.state;
+            const { position } = place();
+            window.history.pushState(null, '', '/start#row');
+            expect(await pop('/start#row')).toMatchObject({ outcome: 'completed' });
+            expect(scrolls()).toEqual(['preserve']);
+            expect(place().position).toBe(position + 1);
+            window.history.replaceState(start, '', '/start');
+            await pop('/start');
+            expect(scrolls()).toEqual(['preserve', 'auto']);
+        });
+
+        it('does not restore a position when the same link is followed again', async () => {
+            window.history.pushState(null, '', '/start#row');
+            await pop('/start#row');
+            const { position } = place();
+            await pop('/start#row');
+            expect(scrolls()).toEqual(['preserve', 'preserve']);
+            expect(place().position).toBe(position);
+        });
+
+        it('counts each entry when links are followed faster than the page updates', async () => {
+            const { position } = place();
+            window.history.pushState(null, '', '/start#one');
+            const first = pop('/start#one');
+            window.history.pushState(null, '', '/start#two');
+            await Promise.all([first, pop('/start#two')]);
+            expect(place().position).toBe(position + 2);
+        });
     });
 
     it('adds the reduced motion rule without the viewTransitions option', () => {

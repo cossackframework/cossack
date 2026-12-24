@@ -32,7 +32,7 @@ This works with and without view transitions. Set the default with `navigation: 
 
 | Policy | Behavior |
 |---|---|
-| `auto` (default) | New pages scroll to the URL fragment or the top. Back and forward restore the saved position. |
+| `auto` (default) | New pages scroll to the URL fragment or the top. Back and forward restore the saved position. The browser scrolls to a `#` link on the same page, also with `scroll-behavior: smooth`. |
 | `top` | Always scrolls to the top. |
 | `preserve` | Keeps the current position. |
 

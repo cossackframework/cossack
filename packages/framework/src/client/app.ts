@@ -711,6 +711,7 @@ export async function createClientApp({
     arrived: () => void;
   };
   let historyMove: HistoryMove | undefined;
+  let latestHistory = committedHistory;
   const sameHistory = (left: NavigationHistoryLocation | undefined, right: NavigationHistoryLocation) =>
     left?.group === right.group && left.position === right.position;
   const moveHistory = (target: NavigationHistoryLocation, targetUrl: string, confirm = false): Promise<NavigateResult> => {
@@ -860,6 +861,7 @@ export async function createClientApp({
         }
         committedUrl = new URL(destinationUrl, window.location.href).href;
         committedHistory = getNavigationHistoryLocation(window.history.state) ?? committedHistory;
+        latestHistory = committedHistory;
         navigationCommitted = true;
         prepared!.finish();
         owner.assertCurrent();
@@ -950,7 +952,25 @@ export async function createClientApp({
     }
   };
 
+  /** The browser also fires `popstate` when it follows a `#` link, and it scrolls to the target itself. */
+  const isFollowedFragment = (url: string): boolean => {
+    const active = getNavigationHistoryLocation(window.history.state);
+    const target = new URL(url, window.location.href);
+    const shown = new URL(committedUrl);
+    if (active) {
+      latestHistory = active;
+      return sameHistory(active, committedHistory) && target.href === shown.href && target.hash !== '';
+    }
+    if (!window.location.href.includes('#') || target.pathname !== shown.pathname || target.search !== shown.search) return false;
+    latestHistory = { group: committedHistory.group, position: latestHistory.position + 1 };
+    window.history.replaceState(navigationHistoryStateAt(window.history.state, latestHistory), '', window.location.href);
+    return true;
+  };
+
   const dispatchNavigate = async (url: string, options?: NavigateOptions): Promise<NavigateResult> => {
+    if (options?.navigationType === 'traverse' && isFollowedFragment(url) && (options.scroll ?? defaultScrollBehavior) === 'auto') {
+      options = { ...options, scroll: 'preserve' };
+    }
     const move = historyMove;
     if (move && options?.navigationType === 'traverse') {
       if (sameHistory(getNavigationHistoryLocation(window.history.state), move.target) &&

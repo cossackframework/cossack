@@ -699,7 +699,7 @@ importers:
         specifier: ^1.47.0
         version: 1.47.0(@types/node@22.20.1)(vite@8.1.7(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0)(yaml@2.9.0))(wrangler@4.114.0(@types/node@22.20.1))
       '@cossackframework/solar-icons':
-        specifier: ^0.7.1
+        specifier: 0.7.1 || ^0.7.3
         version: 0.7.1
       '@cossackframework/ui':
         specifier: workspace:*
@@ -880,7 +880,7 @@ importers:
         specifier: workspace:*
         version: link:../renderer
       '@cossackframework/solar-icons':
-        specifier: ^0.7.1
+        specifier: 0.7.1 || ^0.7.3
         version: 0.7.1
       '@cossackframework/ui':
         specifier: workspace:*
@@ -1015,7 +1015,7 @@ importers:
         specifier: workspace:*
         version: link:../renderer
       '@cossackframework/solar-icons':
-        specifier: ^0.7.1
+        specifier: 0.7.1 || ^0.7.3
         version: 0.7.1
       '@playwright/test':
         specifier: ^1.61.1

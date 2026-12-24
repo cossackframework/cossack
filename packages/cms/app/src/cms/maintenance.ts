@@ -1,24 +1,43 @@
 import { isCmsError, systemPrincipal } from '@cossackframework/cms';
 import { networkSite, type CmsHost, type CmsNetwork } from '@cossackframework/cms/server';
+import type { ORM } from '@cossackframework/database';
+import * as ormFactory from '@/orm/factory';
+import { withMainORM } from '#app/tenants';
 import { refreshUpdateCheck } from './updates';
-import { updateSettingsOf } from './index';
+import { networkFor, updateSettingsOf, type CmsBindings } from './index';
 
 const CURSOR = 'maintenance.cursor';
 const NOTED_ENTRIES = 50;
 const notedCursors = new WeakMap<CmsHost, number>();
 
-export async function runNetworkMaintenance(network: CmsNetwork, options: { warm?: boolean; budgetMs?: number } = {}): Promise<void> {
+/** A Node project exports `getORM`, one ORM for the process. A Workers project exports `createRequestORM`. */
+async function withMainDatabase(env: CmsBindings, work: () => Promise<void>): Promise<void> {
+    const open = (name: string) => (ormFactory as Record<string, unknown>)[name] as ((env: CmsBindings) => Promise<ORM>) | undefined;
+    const shared = open('getORM');
+    if (shared) return withMainORM(await shared(env), env, work);
+    const orm = await open('createRequestORM')!(env);
+    try { await withMainORM(orm, env, work); } finally { await orm.close(); }
+}
+
+export async function runNetworkMaintenance(env: CmsBindings, options: { warm?: boolean; budgetMs?: number } = {}): Promise<void> {
+    const network = networkFor(env);
+    if (options.warm) await network.main.db.warm().catch(() => undefined);
+    if (!(await network.main.installed())) return;
+    await withMainDatabase(env, () => maintainNetwork(network, options));
+}
+
+async function maintainNetwork(network: CmsNetwork, options: { warm?: boolean; budgetMs?: number }): Promise<void> {
     const started = Date.now();
-    await runMaintenance(network.main, options);
+    await runMaintenance(network.main);
     const updates = updateSettingsOf(network);
-    if (updates?.check && await network.main.installed().catch(() => false)) await refreshUpdateCheck(network, updates).catch(error => console.error('[cms] the update check failed', error));
-    if (!network.multisite || !(await network.main.installed())) return;
+    if (updates?.check) await refreshUpdateCheck(network, updates).catch(error => console.error('[cms] the update check failed', error));
+    if (!network.multisite) return;
     await network.purgeDeleted().catch(error => console.error('[cms] could not purge deleted sites', error));
     if (!(await network.enabled())) return;
     let cursor = (await network.state<string>(CURSOR)) ?? '';
     for (const site of await network.sites.inTurn(cursor)) {
         if (Date.now() - started > (options.budgetMs ?? 20_000)) break;
-        await runMaintenance(network.hostOf(networkSite(site)), options).catch(error => console.error(`[cms] maintenance of site ${site.id} failed`, error));
+        await network.inSite(networkSite(site), () => runMaintenance(network.hostOf(networkSite(site)), options)).catch(error => console.error(`[cms] maintenance of site ${site.id} failed`, error));
         cursor = site.id;
     }
     await network.setState(CURSOR, cursor);

@@ -277,7 +277,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.47.0",
-    "@cossackframework/solar-icons": "^0.7.1",
+    "@cossackframework/solar-icons": "0.7.1 || ^0.7.3",
     "@cossackframework/ui": "workspace:*",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/vite": "^4.3.3",
