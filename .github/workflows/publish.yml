@@ -123,5 +123,7 @@ jobs:
       # and could publish cossack before the framework version it requires.
       - name: Publish workspace packages
         run: |
-          pnpm -r --filter '!cossack' publish --access public --no-git-checks
-          pnpm -r --filter cossack publish --access public --no-git-checks
+          # `latest` must stay on the last stable version.
+          case "$(node -p "require('./package.json').version")" in *-*) tag=next ;; *) tag=latest ;; esac
+          pnpm -r --filter '!cossack' publish --access public --no-git-checks --tag "$tag"
+          pnpm -r --filter cossack publish --access public --no-git-checks --tag "$tag"

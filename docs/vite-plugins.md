@@ -30,6 +30,7 @@ export default cossackApp({
 | `cloudflare`, `node` | Options of the runtime's plugin, such as `auxiliaryWorkers`. `cloudflare.config` adds to the Worker configuration. |
 | `budgets` | Options of the [build budgets](./build-budgets.md). |
 | `security` | Options of the security plugin, which removes server code from the client bundle. |
+| `parallelBuild` | `false` builds the browser and the server code one after the other on Node. The build is slower and needs less memory. |
 | `parts` | More `cossackVite` functions, see [Mounted packages](#mounted-packages). |
 
 ```ts

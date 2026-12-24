@@ -232,7 +232,8 @@ export function cossackApp(options = {}) {
           // Solar Icons publishes TypeScript, which Node cannot load directly.
           resolve: { noExternal: ['hono', 'css-tree', ...optional.filter(name => /\/(ui|solar-icons)$/.test(name)),
             // Node starts faster with one file than with hundreds of modules.
-            ...(runtime === 'node' && command === 'build' ? [/^@cossackframework\//] : [])] },
+            // Hono middleware must use the same copy of Hono as the application, or it cannot read the route.
+            ...(runtime === 'node' && command === 'build' ? [/^@cossackframework\//, /^@hono\//] : [])] },
           // A dependency that Vite finds late replaces the SSR cache under the running Worker.
           dev: { preTransformRequests: true },
           optimizeDeps: {
@@ -259,7 +260,10 @@ export function cossackApp(options = {}) {
     if (runtime === 'node' && command === 'build' && !isSsrBuild) {
       Object.assign(base.environments.ssr.build, { ssr: true, outDir: 'dist/server' });
       base.environments.ssr.build.rolldownOptions.input = 'src/index.ts';
-      base.builder = { buildApp: async ({ build, environments }) => { await Promise.all([build(environments.client), build(environments.ssr)]); } };
+      base.builder = { buildApp: async ({ build, environments }) => { 
+        if (options.parallelBuild !== false) await Promise.all([build(environments.client), build(environments.ssr)]);
+        else for (const environment of [environments.client, environments.ssr]) await build(environment);
+      } };
     }
     let config = base;
     for (const part of parts) if (part.config) config = mergeConfig(config, part.config);

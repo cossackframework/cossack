@@ -13,7 +13,9 @@ A Cossack application runs on Cloudflare Workers by default. To run it on anothe
 | SSE | `SseDurableObject` (`COSSACK_SSE` binding) | In the server process |
 | `stateful: true` pages | Durable Object storage | Not supported: requests fail with an error |
 | Other pages | State is in memory until Cloudflare removes the idle object. Then `init()` runs again | State is in memory until the process restarts |
-| Several processes | Shared through Durable Objects | Not shared: a cluster needs sticky sessions |
+| Several processes | Shared through Durable Objects | Not shared, see below |
+
+On Node, realtime pages (`websocket`, `sse`) are made for one process. With several processes, users in different processes do not see each other's changes, also with sticky sessions. Use Cloudflare for realtime state that must be shared by many servers. Pages with the `http` transport work with any number of processes.
 
 `cossack create --adapter <cloudflare|node>` generates the entry file for the runtime.
 
@@ -38,7 +40,7 @@ export default {
 
 ## Node.js
 
-`vite build` writes the browser code to `dist/client` and the server to `dist/server`. The server output contains the Cossack packages. Other packages, such as database drivers, load from `node_modules`. `nodeApplication()` serves this output, creates the bindings from the environment variables, and starts the server when you run `node dist/server/index.js`:
+`vite build` writes the browser code to `dist/client` and the server to `dist/server`. The server output contains Hono, the `@hono/*` packages and the Cossack packages. Other packages, such as database drivers, load from `node_modules`. `nodeApplication()` serves this output, creates the bindings from the environment variables, and starts the server when you run `node dist/server/index.js`:
 
 ```typescript
 import { createApp } from '@cossackframework/framework/router';
