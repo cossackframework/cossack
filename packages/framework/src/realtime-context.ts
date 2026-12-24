@@ -51,12 +51,14 @@ export async function withRealtimeAuthorization<T>(
     catch { return null; }
     c.set(RESPONSE_HEADER_STATE_KEY, { committed: true });
     const writeHeader = c.header.bind(c);
-    c.header = (function(name: string, value?: string, options?: Parameters<Context['header']>[2]) {
+    const header = (function(name: string, value?: string, options?: Parameters<Context['header']>[2]) {
         if (arguments.length === 1) return writeHeader(name);
         // The response is already sent, so a new cookie cannot reach the browser.
         if (name.toLowerCase() === 'set-cookie') assertResponseHeadersMutable(c);
         return c;
     }) as typeof c.header;
+    // In Hono 5, `header` is a getter, so an assignment throws.
+    Object.defineProperty(c, 'header', { value: header, configurable: true, writable: true });
     ensureRequestContextAlsWired();
     let outcome: { context: Context; value: T } | null = null;
     let index = -1;

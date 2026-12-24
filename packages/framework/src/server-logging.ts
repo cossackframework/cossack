@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { routePath } from './hono-route.js';
 
 export const REQUEST_STARTED_AT_KEY = 'cossack.requestStartedAt';
 
@@ -50,7 +51,7 @@ export function createServerFailureContext(c: Context, options: { route?: string
   c.header('X-Cossack-Request-Id', requestId);
   const runtime = options.runtime ?? c.get('cossack.configContext')?.runtime ?? 'unknown';
   const startedAt = c.get(REQUEST_STARTED_AT_KEY);
-  return { requestId, route: label(options.route ?? c.req.routePath ?? 'unknown', 160),
+  return { requestId, route: label(options.route ?? routePath(c), 160),
     action: label(options.action ?? 'unknown', 80), runtime: label(runtime, 40),
     startedAt: typeof startedAt === 'number' && Number.isFinite(startedAt) ? startedAt : performance.now(), c };
 }

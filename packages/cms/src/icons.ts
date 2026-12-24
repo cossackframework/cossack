@@ -1,6 +1,6 @@
-import { ICON_CATEGORIES, ICON_SET_VERSION, type IconCategory } from './icon-catalog';
+import { ICON_ALIASES, ICON_CATEGORIES, ICON_SET_VERSION, type IconCategory } from './icon-catalog';
 
-export { ICON_CATEGORIES, ICON_SET_VERSION, type IconCategory };
+export { ICON_ALIASES, ICON_CATEGORIES, ICON_SET_VERSION, type IconCategory };
 
 export const ICON_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -33,9 +33,9 @@ export const SITE_ICON_NAMES: readonly string[] = Object.freeze([
 export const DASHBOARD_ICON_NAMES: readonly string[] = Object.freeze([
     'document-text', 'notebook', 'box', 'bag-4', 'cart-large-2', 'shop', 'gallery', 'calendar-mark', 'map-point', 'star', 'bookmark', 'case', 'cup', 'home-2',
     'notes', 'clipboard-list', 'graph', 'medal-ribbon', 'video-library', 'book', 'ticket', 'user-id', 'hashtag', 'folder', 'tag', 'widget-4', 'structure', 'tuning-2',
-    'server-2', 'plug-circle', 'settings', 'text-field', 'palette-2', 'widget-add', 'chat-round-dots', 'paragraph-spacing', 'text-bold', 'gallery-wide', 'chat-round-line',
+    'server-2', 'plug-circle', 'settings', 'text-field', 'palette-2', 'widget-plus', 'chat-round-dots', 'paragraph-spacing', 'text-bold', 'gallery-wide', 'chat-round-line',
     'list', 'code-square', 'cursor-square', 'play-circle', 'video-frame', 'music-note', 'minus-square', 'layers', 'widget', 'widget-2', 'widget-3', 'smartphone',
-    'tablet', 'monitor', 'trash-bin-trash', 'alt-arrow-down', 'alt-arrow-right', 'arrow-up', 'arrow-down', 'arrow-left', 'arrow-right', 'sidebar-minimalistic',
+    'tablet', 'monitor', 'trash-bin-trash', 'alt-arrow-down', 'alt-arrow-right', 'arrow-up', 'arrow-down', 'arrow-left', 'arrow-right', 'panel-right',
     'align-left', 'align-horizontal-center', 'align-right', 'palette', 'checklist-minimalistic', 'letter', 'link', 'phone', 'text-square', 'calculator', 'calendar',
     'list-down', 'record-circle', 'checklist', 'check-square', 'shield-check', 'eye-closed', 'inbox', 'download-minimalistic', 'upload-minimalistic', 'filter',
     'copy', 'pen', 'close-circle', 'sort-vertical', 'alt-arrow-up', 'login-2', 'posts-carousel-horizontal', 'card', 'text-selection', 'database', 'list-arrow-down',
@@ -50,12 +50,17 @@ const HOT_ICON_SET: ReadonlySet<string> = new Set(HOT_ICON_NAMES);
 export const ICON_NAME_SET: ReadonlySet<string> = new Set(ICON_CATEGORIES.flatMap(category => category.names));
 const CATEGORY_OF: ReadonlyMap<string, string> = new Map(ICON_CATEGORIES.flatMap(category => category.names.map((name): [string, string] => [name, category.id])));
 
+/** Saved content can have the old name of an icon that Solar renamed. */
+function currentName(name: string): string {
+    return Object.hasOwn(ICON_ALIASES, name) ? ICON_ALIASES[name]! : name;
+}
+
 export function isIconName(value: unknown): value is string {
-    return typeof value === 'string' && ICON_NAME_SET.has(value);
+    return typeof value === 'string' && ICON_NAME_SET.has(currentName(value));
 }
 
 export function iconCategoryOf(name: string): string | undefined {
-    return CATEGORY_OF.get(name);
+    return CATEGORY_OF.get(currentName(name));
 }
 
 export const ICON_SPRITE_GROUPS: readonly string[] = Object.freeze(['hot', ...ICON_CATEGORIES.map(category => category.id)]);
@@ -66,7 +71,8 @@ export function iconSpriteNames(group: string): readonly string[] | undefined {
 }
 
 export function iconSpriteGroup(name: string): string | undefined {
-    return HOT_ICON_SET.has(name) ? 'hot' : CATEGORY_OF.get(name);
+    const current = currentName(name);
+    return HOT_ICON_SET.has(current) ? 'hot' : CATEGORY_OF.get(current);
 }
 
 function fingerprint(text: string): string {
@@ -87,5 +93,5 @@ export function iconSpriteUrl(style: IconStyleName, group: string): string {
 
 export function iconHref(name: string, style: IconStyleName = DEFAULT_ICON_STYLE): string | undefined {
     const group = iconSpriteGroup(name);
-    return group ? `${iconSpriteUrl(style, group)}#${name}` : undefined;
+    return group ? `${iconSpriteUrl(style, group)}#${currentName(name)}` : undefined;
 }

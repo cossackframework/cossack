@@ -68,6 +68,19 @@ describe('Cloudflare configuration inspection', () => {
     expect(JSON.stringify(output.mock.calls)).not.toContain('private-fixture-value');
   });
 
+  it('refuses the Cloudflare Vite plugin 2, which does not read wrangler.jsonc', async () => {
+    const ctx = await fixture();
+    const directory = path.join(ctx.cwd, 'node_modules/@cloudflare/vite-plugin');
+    await fs.mkdir(directory, { recursive: true });
+    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+    for (const [version, status] of [['1.48.0', 0], ['2.2.3', 1]]) {
+      await fs.writeFile(path.join(directory, 'package.json'), JSON.stringify({ name: '@cloudflare/vite-plugin', version }));
+      expect(await checkCommand(['cloudflare'], ctx)).toBe(status);
+    }
+    expect(JSON.parse(output.mock.calls[1][0])).toMatchObject({ ok: false, diagnostics: [
+      { code: 'COSSACK_CLOUDFLARE_VITE_PLUGIN_UNSUPPORTED', message: expect.stringContaining('@cloudflare/vite-plugin@^1.48.0') }] });
+  });
+
   it('prints the unresolved setup action and does not claim remote readiness', async () => {
     const ctx = await fixture({ hyperdrive: [{ binding: 'HYPERDRIVE', id: '00000000000000000000000000000000' }] });
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});

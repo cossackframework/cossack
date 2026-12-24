@@ -10,14 +10,14 @@ const fs = require('node:fs') as typeof import('node:fs');
 const packages = ['core', 'framework', 'auth', 'node-adapter', 'database'] as const;
 
 describe('UI Solar Icons package contract', () => {
-  it('allows Solar Icons patch releases, except 0.7.2, which Node cannot load', () => {
+  it('allows Solar Icons patch releases', () => {
     const uiPackage = JSON.parse(fs.readFileSync(
       path.resolve(process.cwd(), '../ui/package.json'),
       'utf8',
     ));
 
-    expect(uiPackage.peerDependencies['@cossackframework/solar-icons']).toBe('0.7.1 || ^0.7.3');
-    expect(uiPackage.devDependencies['@cossackframework/solar-icons']).toBe('0.7.1 || ^0.7.3');
+    expect(uiPackage.peerDependencies['@cossackframework/solar-icons']).toBe('^0.8.0');
+    expect(uiPackage.devDependencies['@cossackframework/solar-icons']).toBe('^0.8.0');
   });
 });
 
@@ -28,7 +28,7 @@ describe('Hono package contract', () => {
       'utf8',
     ));
 
-    expect(packageJson.peerDependencies?.hono).toBe('^4.13.26');
+    expect(packageJson.peerDependencies?.hono).toBe('^4.13.26 || ^5.0.5');
     expect(packageJson.dependencies?.hono).toBeUndefined();
     expect(packageJson.devDependencies?.hono).toMatch(/^\^4\.13\./);
   });
@@ -137,7 +137,7 @@ describe('framework publication contract', () => {
       expect(frameworkPackage.devDependencies).toHaveProperty(name);
     }
     expect(frameworkPackage.peerDependencies).toMatchObject({
-      hono: '^4.13.26',
+      hono: '^4.13.26 || ^5.0.5',
       vite: '^8.1.7',
     });
   });

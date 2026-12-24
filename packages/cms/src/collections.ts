@@ -300,7 +300,7 @@ export const patterns: CollectionDefinition = {
     name: 'patterns',
     label: 'Patterns',
     singular: 'Pattern',
-    icon: 'widget-add',
+    icon: 'widget-plus',
     builtin: true,
     slug: false,
     publishable: false,

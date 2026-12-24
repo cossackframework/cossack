@@ -49,7 +49,7 @@
     "@cossackframework/database": "workspace:*",
     "@cossackframework/renderer": "workspace:*",
     "@cossackframework/romedb": "workspace:*",
-    "@cossackframework/solar-icons": "0.7.1",
+    "@cossackframework/solar-icons": "0.8.0",
     "@simplewebauthn/browser": "14.0.0",
     "@tiptap/core": "3.32.0",
     "@tiptap/extension-document": "3.32.0",
@@ -68,7 +68,7 @@
     "@cossackframework/framework": "workspace:*",
     "@cossackframework/node-adapter": "workspace:*",
     "@cossackframework/ui": "workspace:*",
-    "hono": "^4.13.26",
+    "hono": "^4.13.26 || ^5.0.5",
     "sharp": "^0.35.5",
     "vite": "*"
   },

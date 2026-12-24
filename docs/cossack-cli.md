@@ -452,7 +452,7 @@ cossack check cloudflare --env staging
 | Scope | What it covers |
 | --- | --- |
 | `routes` | Page options, transports, methods, layouts and services. `check` also reports routes on reserved paths. |
-| `cloudflare` | The Wrangler configuration of an environment: bindings, required secret names and errors. Values are never printed. |
+| `cloudflare` | The Wrangler configuration of an environment: bindings, required secret names and errors. Values are never printed. `check` also refuses `@cloudflare/vite-plugin` 2, which does not read `wrangler.jsonc`. |
 | `providers` | The [cache](./cache.md) and [rate limiter](./rate-limiting.md) backends. |
 | `workflows` | The [workflow](./workflows.md) manifests. |
 | `schedules` | The [schedule](./schedules.md) manifests. |

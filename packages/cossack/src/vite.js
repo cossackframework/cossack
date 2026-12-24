@@ -54,6 +54,16 @@ export function projectModule(root, specifier) {
   try { return createRequire(path.join(root, 'package.json')).resolve(specifier); } catch { return null; }
 }
 
+/** Version 2 reads only `cloudflare.config.ts`, and Cossack projects keep `wrangler.jsonc`. */
+export function cloudflarePluginProblem(root) {
+  const directory = packageDirectory(root, '@cloudflare/vite-plugin');
+  if (!directory) return null;
+  const { version } = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'));
+  if (!(Number.parseInt(version, 10) >= 2)) return null;
+  return { code: 'COSSACK_CLOUDFLARE_VITE_PLUGIN_UNSUPPORTED', severity: 'error',
+    message: `@cloudflare/vite-plugin ${version} does not read wrangler.jsonc, so Cossack does not support it. Install @cloudflare/vite-plugin@^1.48.0.` };
+}
+
 async function projectImport(root, specifier, required = true) {
   const file = projectModule(root, specifier);
   if (!file) {
@@ -142,6 +152,8 @@ export function cossackApp(options = {}) {
     const tailwind = await projectImport(root, '@tailwindcss/vite', false);
     if (tailwind) plugins.push(tailwind.default());
     if (runtime === 'cloudflare') {
+      const problem = cloudflarePluginProblem(root);
+      if (problem) throw Object.assign(new Error(`[cossack] ${problem.message}`), { code: problem.code });
       const { cloudflare } = await projectImport(root, '@cloudflare/vite-plugin');
       const given = { ...partOptions('cloudflare'), ...options.cloudflare };
       const customizers = [...parts.map(part => part.cloudflare?.config), options.cloudflare?.config].filter(Boolean);
@@ -230,7 +242,11 @@ export function cossackApp(options = {}) {
               '@cossackframework/framework/cache',
               '@cossackframework/framework/api',
               '@cossackframework/framework/client/devtools',
+              // Node bundles only the entries listed here, and two copies of Hono do not share route data.
+              'hono',
               'hono/cookie',
+              'hono/http-exception',
+              'hono/route',
             ],
             ...(sharedEntries.length ? {} : { exclude: ['@cossackframework/core', '@cossackframework/renderer'] }),
           },

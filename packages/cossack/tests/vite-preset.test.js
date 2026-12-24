@@ -61,6 +61,13 @@ describe('cossack/vite preset', () => {
     expect(config.server.watch.ignored).toEqual(['**/.wrangler/**', '**/storage/**', '**/.cossack/*-pending/**']);
   });
 
+  it('names the supported version when the Cloudflare Vite plugin 2 is installed', async () => {
+    const root = await project({ adapter: 'cloudflare' });
+    await install(root, '@cloudflare/vite-plugin', { 'package.json': { name: '@cloudflare/vite-plugin', version: '2.2.3', type: 'module', exports: { '.': { import: './index.js' } } } });
+    await expect(configOf(root)).rejects.toThrow('Install @cloudflare/vite-plugin@^1.48.0');
+    await expect(configOf(root, { runtime: 'node' })).resolves.toBeDefined();
+  });
+
   it('gives the build what the recorded features need from the runtime', async () => {
     const root = await project({ adapter: 'node', preset: 'database' });
     const source = { file: 'package.json' };

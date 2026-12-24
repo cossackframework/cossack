@@ -138,6 +138,8 @@ export async function inspectProject(root, { scope, environment = process.env.CL
     const { summary, diagnostics } = await (await import('./deployment.js')).inspectDeployment(root, environment);
     const configurationRequirements = await (await import('./config-inspection.js')).inspectConfigurationRequirements(root, { environment, check: true });
     diagnostics.push(...configurationRequirements.diagnostics);
+    const pluginProblem = (await import('./vite.js')).cloudflarePluginProblem(root);
+    if (pluginProblem) diagnostics.push(pluginProblem);
     const valid = !diagnostics.some(item => item.severity === 'error');
     return { ok: !check || valid, diagnostics, data: { scope, ...summary, configurationRequirements,
       readiness: { configuration: valid ? 'valid' : 'invalid', build: 'not-checked', remote: 'not-checked' } } };

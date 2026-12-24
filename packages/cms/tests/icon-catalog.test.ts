@@ -12,17 +12,27 @@ describe('the icon catalog', () => {
         expect(written, 'run pnpm --filter @cossackframework/cms icons').toBe(fresh);
     });
 
-    it('places every installed icon once, in a category Solar names or Other', () => {
+    it('places every installed icon once, in a category Solar names', () => {
         const names = ICON_CATEGORIES.flatMap(category => category.names);
         expect(names.length).toBe(iconNames.length);
         expect(new Set(names).size).toBe(names.length);
         expect([...names].sort()).toEqual([...iconNames].sort());
         expect(ICON_CATEGORIES.map(category => category.id)).toContain('arrows');
-        expect(ICON_CATEGORIES.at(-1)?.id).toBe('other');
+        expect(ICON_CATEGORIES.map(category => category.id)).not.toContain('other');
         expect(iconCategoryOf('eye')).toBe('security');
         expect(iconCategoryOf('nope')).toBeUndefined();
         expect(isIconName('asteroid')).toBe(true);
         expect(ICON_NAME_SET.has('check-circle')).toBe(true);
+    });
+
+    it('still knows the old name of a renamed icon', () => {
+        expect(ICON_NAME_SET.has('cart-cross')).toBe(false);
+        expect(isIconName('cart-cross')).toBe(true);
+        expect(isIconName('constructor')).toBe(false);
+        expect(iconCategoryOf('cart-cross')).toBe(iconCategoryOf('cart-x'));
+        expect(iconHref('cart-cross', 'bold')).toBe(iconHref('cart-x', 'bold'));
+        expect(iconHref('widget-add')).toBe(`${iconSpriteUrl('line', 'hot')}#widget-plus`);
+        expect(validateValue('icon', field.icon({ label: 'Icon' }), 'cart-cross')).toBeUndefined();
     });
 
     it('knows the six styles the package ships', () => {
@@ -93,7 +103,7 @@ describe('the icon sprites', () => {
         expect(emitted).toEqual([]);
         await generate.call({ environment: { name: 'client' }, emitFile: (file: { fileName: string; source: string }) => emitted.push(file) });
         expect(emitted.length).toBe(ICON_STYLES.length * ICON_SPRITE_GROUPS.length);
-        expect(emitted.map(file => file.fileName)).toContain(iconSpriteUrl('outline', 'other').slice(1));
+        expect(emitted.map(file => file.fileName)).toContain(iconSpriteUrl('outline', 'weather').slice(1));
         expect(emitted.every(file => file.source.startsWith('<svg xmlns'))).toBe(true);
     }, 60_000);
 });

@@ -65,7 +65,7 @@ pnpm add cossack @cossackframework/core @cossackframework/framework @cossackfram
 pnpm add -D typescript vite@~8.1.7 wrangler@^4.115.0 @cloudflare/vite-plugin@^1.48.0 tailwindcss @tailwindcss/vite @types/node @cossackframework/typescript-plugin
 ```
 
-Keep the version ranges: Cossack does not work yet with the next major version of these packages. In `package.json`, set the module type, the runtime and the scripts:
+Keep the version ranges: except for `hono`, Cossack does not work yet with the next major version of these packages. In `package.json`, set the module type, the runtime and the scripts:
 
 ```json
 {

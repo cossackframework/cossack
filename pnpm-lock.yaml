@@ -235,8 +235,8 @@ importers:
         specifier: workspace:*
         version: link:../romedb
       '@cossackframework/solar-icons':
-        specifier: 0.7.1
-        version: 0.7.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@cossackframework/ui':
         specifier: workspace:*
         version: link:../ui
@@ -344,8 +344,8 @@ importers:
         specifier: workspace:*
         version: link:../../romedb
       '@cossackframework/solar-icons':
-        specifier: 0.7.1
-        version: 0.7.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@cossackframework/ui':
         specifier: workspace:*
         version: link:../../ui
@@ -500,8 +500,8 @@ importers:
         specifier: workspace:*
         version: link:../renderer
       '@cossackframework/solar-icons':
-        specifier: 0.7.1
-        version: 0.7.1
+        specifier: 0.8.0
+        version: 0.8.0
       uqr:
         specifier: 0.1.3
         version: 0.1.3
@@ -546,8 +546,8 @@ importers:
         specifier: workspace:*
         version: link:../../renderer
       '@cossackframework/solar-icons':
-        specifier: 0.7.1
-        version: 0.7.1
+        specifier: 0.8.0
+        version: 0.8.0
       '@cossackframework/ui':
         specifier: workspace:*
         version: link:../../ui
@@ -699,8 +699,8 @@ importers:
         specifier: ^1.47.0
         version: 1.47.0(@types/node@22.20.1)(vite@8.1.7(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0)(yaml@2.9.0))(wrangler@4.114.0(@types/node@22.20.1))
       '@cossackframework/solar-icons':
-        specifier: 0.7.1 || ^0.7.3
-        version: 0.7.1
+        specifier: ^0.8.0
+        version: 0.8.0
       '@cossackframework/ui':
         specifier: workspace:*
         version: link:../ui
@@ -880,8 +880,8 @@ importers:
         specifier: workspace:*
         version: link:../renderer
       '@cossackframework/solar-icons':
-        specifier: 0.7.1 || ^0.7.3
-        version: 0.7.1
+        specifier: ^0.8.0
+        version: 0.8.0
       '@cossackframework/ui':
         specifier: workspace:*
         version: link:../ui
@@ -935,7 +935,7 @@ importers:
         specifier: workspace:*
         version: link:../core
       hono:
-        specifier: ^4.13.26
+        specifier: ^4.13.26 || ^5.0.5
         version: 4.13.28
     devDependencies:
       '@cossackframework/renderer':
@@ -1015,8 +1015,8 @@ importers:
         specifier: workspace:*
         version: link:../renderer
       '@cossackframework/solar-icons':
-        specifier: 0.7.1 || ^0.7.3
-        version: 0.7.1
+        specifier: ^0.8.0
+        version: 0.8.0
       '@playwright/test':
         specifier: ^1.61.1
         version: 1.61.1
@@ -1282,8 +1282,8 @@ packages:
   '@codemirror/view@6.43.15':
     resolution: {integrity: sha512-HHsfpqFeHyXLs983pSRe38Xajs0vFWZQ2BuX0m7Ki8w3jZ5iD8cuR3lBz2/5/X53Dhf32SBHKh6rtSTB6tKeGw==}
 
-  '@cossackframework/solar-icons@0.7.1':
-    resolution: {integrity: sha512-qEy561DMFFqYm41Nacj1HRm/sejKScWnu69Dpp22x76OlDy/qzDs24oECfO33avGdTxs7S4zoJr3QPiPjtoFxA==}
+  '@cossackframework/solar-icons@0.8.0':
+    resolution: {integrity: sha512-4BzQplXPA1ATNdLqqru5OBRahKJsfrt6wcU2Ji7OcNhj5wCizgp3xV9M/WcXnhD8IiYz9np4dzInIaKsWaAepw==}
 
   '@cspotcode/source-map-support@0.8.1':
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
@@ -4534,7 +4534,7 @@ snapshots:
       style-mod: 4.1.4
       w3c-keyname: 2.2.8
 
-  '@cossackframework/solar-icons@0.7.1': {}
+  '@cossackframework/solar-icons@0.8.0': {}
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:
