@@ -32,7 +32,7 @@ html`
 ```
 
 - `Button` variants: `default`, `secondary`, `destructive`, `outline`, `ghost`, `link`. Sizes: `default`, `sm`, `lg`, `icon`.
-- `Icon` uses [Solar icons](https://solar-icons.vercel.app/). Styles: `line`, `bold`, `duotone`, `broken`, `outline`, `line-duotone`.
+- `Icon` uses [Solar icons](https://github.com/saoudi-h/solar-icons). Styles: `line`, `bold`, `duotone`, `broken`, `outline`, `line-duotone`.
 - `Card` has no padding. Pass `padding: "default"`, or use `CardHeader`, `CardBody` and `CardFooter`.
 
 | Group | Components |

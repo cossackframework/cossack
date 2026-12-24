@@ -466,7 +466,7 @@ export class BlockTree extends Cossack {
             ${offered.length && !full && !this.props.lock ? html`<div class="flex flex-wrap items-center gap-2">
                 ${component(BlockInserter, { id: `${this.props.id}-add-${parent?._id ?? 'top'}`, blocks: offered, compact: depth > 0, onPick: (type: string, variation?: string) => this.add(parent?._id ?? null, type, variation) })}
                 ${!parent && this.props.onPatterns ? html`<button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground hover:bg-muted cursor-pointer [&_svg]:size-4"
-                    @click=${() => this.props.onPatterns!()}>${component(Icon, { entry: icon('widget-add'), size: 16 })}${__('Patterns')}</button>` : null}
+                    @click=${() => this.props.onPatterns!()}>${component(Icon, { entry: icon('widget-plus'), size: 16 })}${__('Patterns')}</button>` : null}
             </div>` : null}
         </div>`;
     }

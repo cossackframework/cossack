@@ -1,5 +1,5 @@
 import { richTextProblem } from './richtext';
-import { ICON_NAME_SET } from './icons';
+import { isIconName } from './icons';
 
 export type FieldKind =
     | 'string' | 'text' | 'enum' | 'integer' | 'bigint' | 'number' | 'boolean'
@@ -241,7 +241,7 @@ export function validateValue(name: string, declaration: FieldDeclaration, value
             if (declaration.max !== undefined && length > declaration.max) return `must be at most ${declaration.max} characters.`;
             if (declaration.min !== undefined && length < declaration.min) return `must be at least ${declaration.min} characters.`;
             if (declaration.pattern !== undefined && !new RegExp(`^(?:${declaration.pattern})$`, 'u').test(value)) return 'has an invalid format.';
-            if (declaration.icon && value && !ICON_NAME_SET.has(value)) return 'is not a known icon.';
+            if (declaration.icon && value && !isIconName(value)) return 'is not a known icon.';
             return undefined;
         }
         case 'enum': return typeof value === 'string' && declaration.values!.includes(value) ? undefined : `must be one of ${declaration.values!.join(', ')}.`;

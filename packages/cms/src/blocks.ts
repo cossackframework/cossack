@@ -471,7 +471,7 @@ const core: BlockDeclaration[] = [
         label: field.string({ required: true, max: 80, label: 'Label' }),
         icon: field.icon({ label: 'Icon' }),
     }, children: {} },
-    { name: 'core/pattern', label: 'Pattern', icon: 'widget-add', category: 'design', description: 'A synced pattern.', fields: {
+    { name: 'core/pattern', label: 'Pattern', icon: 'widget-plus', category: 'design', description: 'A synced pattern.', fields: {
         pattern: field.string({ required: true, max: 80, pattern: '[A-Za-z0-9_-]{1,80}', label: 'Pattern' }),
     } },
 ];

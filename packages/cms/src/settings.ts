@@ -115,7 +115,7 @@ export const interfaceGroup: SettingsGroup = {
 
 export const dashboard: SettingsGroup = {
     id: 'dashboard',
-    icon: 'sidebar-minimalistic',
+    icon: 'panel-right',
     label: 'Dashboard menu',
     permission: 'cms:appearance',
     fields: {

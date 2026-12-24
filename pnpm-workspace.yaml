@@ -32,3 +32,4 @@ minimumReleaseAgeExclude:
   - '@modelcontextprotocol/client@2.3.0'
   - '@romedb/client@0.2.27'
   - '@romedb/node@0.2.27'
+  - '@cossackframework/solar-icons@0.8.0'

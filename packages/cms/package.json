@@ -49,7 +49,7 @@
     "@cossackframework/database": "workspace:*",
     "@cossackframework/renderer": "workspace:*",
     "@cossackframework/romedb": "workspace:*",
-    "@cossackframework/solar-icons": "0.7.1",
+    "@cossackframework/solar-icons": "0.8.0",
     "@simplewebauthn/browser": "14.0.0",
     "@tiptap/core": "3.32.0",
     "@tiptap/extension-document": "3.32.0",

@@ -49,7 +49,7 @@
     "dependencyVersions": {
       "@aws-sdk/client-s3": "^3.1156.0",
       "@cloudflare/vite-plugin": "^1.48.0",
-      "@cossackframework/solar-icons": "0.7.1",
+      "@cossackframework/solar-icons": "0.8.0",
       "@cossackframework/studio": "^0.9.11",
       "@hono/node-server": "^2.1.6",
       "@romedb/client": "0.2.27",
