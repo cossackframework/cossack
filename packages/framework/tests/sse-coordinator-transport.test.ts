@@ -203,7 +203,7 @@ const call = (action: string, extra: Record<string, unknown> = {}) =>
 const page = () => createApp().request('/live', { headers: {} }, env() as any);
 
 function readHydration(html: string) {
-    return JSON.parse(html.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)![1]);
+    return JSON.parse(html.match(/id="cossack-state">(.*?)<\/script>/s)![1]);
 }
 
 async function collect(response: Response) {

@@ -135,7 +135,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const hydrationState = (html: string) => JSON.parse(html.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)![1]);
+const hydrationState = (html: string) => JSON.parse(html.match(/id="cossack-state">(.*?)<\/script>/s)![1]);
 const hydratedChain = (html: string): ScopeLink[] => hydrationState(html).public.chain;
 
 async function viaSsr(url = '/teams/alpha', bindings: Record<string, unknown> = env()): Promise<ScopeLink[]> {

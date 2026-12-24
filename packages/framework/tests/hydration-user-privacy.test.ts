@@ -32,7 +32,7 @@ async function render(options: Parameters<typeof createApp>[0] = {}) {
   const response = await createApp(options).request('/account');
   expect(response.status).toBe(200);
   const body = await response.text();
-  const json = body.match(/window\.__INITIAL_STATE__ = (.*?)<\/script>/s)![1]!;
+  const json = body.match(/id="cossack-state">(.*?)<\/script>/s)![1]!;
   return { response, body, state: JSON.parse(json) };
 }
 

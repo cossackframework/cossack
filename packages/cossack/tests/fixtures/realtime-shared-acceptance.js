@@ -123,7 +123,7 @@ async function initialState(origin, pathname, user) {
   const response = await fetch(origin + pathname, { headers: user ? { cookie: `test-viewer=${user}` } : {} });
   const body = await response.text();
   expect(response.status, body).toBe(200);
-  return JSON.parse(body.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)[1]);
+  return JSON.parse(body.match(/id="cossack-state">(.*?)<\/script>/s)[1]);
 }
 const layoutState = state => state._layout_stack.find(entry => entry.path === layoutPath).state;
 const onPage = state => ({ page: state.componentRouteId, pathname: state.pathname, params: JSON.stringify(state.metadata.params) });

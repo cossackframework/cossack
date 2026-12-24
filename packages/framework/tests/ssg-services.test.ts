@@ -9,7 +9,7 @@ class App extends Cossack { render() { return html`${this.children}`; } }
 
 afterEach(() => vi.restoreAllMocks());
 
-const hydration = (output: string) => JSON.parse(output.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)![1]);
+const hydration = (output: string) => JSON.parse(output.match(/id="cossack-state">(.*?)<\/script>/s)![1]);
 
 describe('SSG scoped services and lifecycle', () => {
   it('shares, shadows, and hydrates layout services with real anonymous request facilities', async () => {

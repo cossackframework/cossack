@@ -143,7 +143,7 @@ async function acceptanceCI() {
     assert.equal((await authorizedAsset.text()).trim(), 'HOSTED_PROTECTED_ASSET_SENTINEL');
     const page = await request('/acceptance', { headers }); assert.equal(page.status, 200);
     const html = await page.text();
-    const match = html.match(/window\.__INITIAL_STATE__\s*=\s*([\s\S]*?);?\s*<\/script>/);
+    const match = html.match(/id="cossack-state">([\s\S]*?);?\s*<\/script>/);
     assert.ok(match, 'Expected actual Cossack hydration');
     const state = JSON.parse(match[1]);
     assert.ok(state.componentRouteId && state.scopeKey);

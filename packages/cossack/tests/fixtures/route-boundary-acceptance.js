@@ -74,7 +74,7 @@ export async function checkRouteBoundaryAcceptance(send) {
     const response = await send(url); const body = await response.text();
     expect(response.status, url).toBe(404); expect(body, url).toContain(marker);
     expect(response.headers.get('X-Boundary-Trace'), url).toBe(trace);
-    const state = JSON.parse(body.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)[1]);
+    const state = JSON.parse(body.match(/id="cossack-state">(.*?)<\/script>/s)[1]);
     expect(state.public.parameter).toBe(parameter); expect(state.public.order).toBe(trace);
     expect(state.componentPath).toBe(state._cossackBoundary.source); expect(state._cossackBoundary.type).toBe('404');
     states.push(state);

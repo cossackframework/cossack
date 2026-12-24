@@ -156,7 +156,7 @@ it.each([true, false])('serves generated Node pages, native requests, cookies an
       try { return await (await post()).text(); } catch { return ''; }
     }, { timeout: 30000 }).toBe('first:body');
     expect((await post()).headers.getSetCookie()).toEqual(['first=1; Path=/', 'second=2; Path=/']);
-    expect(await (await fetch(origin)).text()).toContain('window.__INITIAL_STATE__');
+    expect(await (await fetch(origin)).text()).toContain('id="cossack-state">');
     expect((await fetch(origin + '/@vite/client')).status).toBe(200);
     await fs.writeFile(endpoint, source('second'));
     await expect.poll(async () => (await post()).text(), { timeout: 15000 }).toBe('second:body');

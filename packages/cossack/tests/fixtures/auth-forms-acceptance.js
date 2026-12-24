@@ -98,7 +98,7 @@ export async function checkAuthFormsAcceptance(request, manifest, browser, brows
     const response = await request(route, { headers: cookie ? { cookie } : {} });
     expect(response.status, await response.clone().text()).toBe(200);
     const text = await safeText(response);
-    const state = JSON.parse(text.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)[1]);
+    const state = JSON.parse(text.match(/id="cossack-state">(.*?)<\/script>/s)[1]);
     expect(state.public).not.toHaveProperty('form');
     expect(state.public).not.toHaveProperty('password');
     return state.public;

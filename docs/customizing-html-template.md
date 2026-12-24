@@ -29,12 +29,13 @@ const app = createApp({ AppComponent: App, htmlTemplate: template });
 | `{{ cossackScripts }}` | The tags from `head()`, the styles, the page state and the client script. Keep it in `<head>`. |
 | `{{ cossackBody }}` | The page inside `<div id="root">`. The browser needs this element. |
 | `{{ cossackLang }}` | The language of the request (default: `en`). |
+| `{{ cossackNonce }}` | The nonce of your [Content Security Policy](./content-security-policy.md), or nothing. |
 
-Use each placeholder once, because a second copy is not replaced. Include `<meta charset="utf-8">` yourself.
+Use each placeholder once, because a second copy is not replaced. Only `{{ cossackNonce }}` can repeat. Include `<meta charset="utf-8">` yourself.
 
 ## Function template
 
-`htmlTemplate` can also be a function. It receives only `cossackScripts` and `cossackBody`:
+`htmlTemplate` can also be a function. It receives `cossackScripts`, `cossackBody` and `cossackNonce`:
 
 ```typescript
 import type { TemplateHelpers } from '@cossackframework/framework/root';

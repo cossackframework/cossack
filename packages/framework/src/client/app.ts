@@ -115,30 +115,28 @@ function setProgress(percent: number) {
   }
 }
 
+function readStateElement(doc: Document) {
+  const text = doc.getElementById('cossack-state')?.textContent;
+  if (!text) return null;
+  try { return JSON.parse(text); }
+  catch (e) {
+    console.error('Failed to parse state JSON', e);
+    return null;
+  }
+}
+
 function parseStateFromHTML(html: string) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');
-  const scripts = doc.querySelectorAll('script');
-  for (const script of scripts) {
-    if (script.textContent?.includes('window.__INITIAL_STATE__ =')) {
-      const content = script.textContent;
-      const jsonStart = content.indexOf('{');
-      if (jsonStart > -1) {
-        try {
-          return {
-            state: JSON.parse(content.substring(jsonStart)),
-            title: doc.title,
-            lang: doc.documentElement.getAttribute('lang') ?? '',
-            modulePreloads: Array.from(
-              doc.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"][href]')
-            ).map((link) => link.href),
-          };
-        } catch (e) {
-          console.error('Failed to parse state JSON', e);
-        }
-      }
-    }
-  }
+  const state = readStateElement(doc);
+  if (state) return {
+    state,
+    title: doc.title,
+    lang: doc.documentElement.getAttribute('lang') ?? '',
+    modulePreloads: Array.from(
+      doc.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"][href]')
+    ).map((link) => link.href),
+  };
   return null;
 }
 
@@ -235,6 +233,8 @@ export async function createClientApp({
     console.error('Could not find root container');
     return;
   }
+
+  window.__INITIAL_STATE__ ??= readStateElement(document) ?? undefined;
 
   window.history.scrollRestoration = 'manual';
   let committedHistory: NavigationHistoryLocation = { group: crypto.getRandomValues(new Uint32Array(4)).join('-'), position: 0 };

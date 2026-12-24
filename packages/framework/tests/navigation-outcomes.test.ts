@@ -84,7 +84,7 @@ const { createClientApp } = await import('../src/client/app');
 let navigate: (url: string, options?: import('@cossackframework/core').NavigateOptions) => Promise<NavigateResult>;
 const handleError = (event: Event) => event.preventDefault();
 function documentResponse(route: string, url?: string) {
-    const response = new Response(`<title>${route}</title><script>window.__INITIAL_STATE__ = ${JSON.stringify({
+    const response = new Response(`<title>${route}</title><script type="application/json" id="cossack-state">${JSON.stringify({
         routePath: `/${route}`, pathname: `/${route}`,
     })}</script>`);
     if (url) Object.defineProperty(response, 'url', { value: url });
@@ -221,7 +221,7 @@ describe('navigation completion behavior', () => {
         window.__INITIAL_STATE__ = { routePath: '/start', pathname: '/start', form: { name: 'server' } } as any;
         (globalThis as any).__cossack_invalidatePageCache?.();
         navigate = (await createClientApp({ container: '#app', AppComponent: App }))!.navigate;
-        const fetchMock = vi.fn(async () => new Response(`<html lang="fr"><script>window.__INITIAL_STATE__ = ${JSON.stringify({
+        const fetchMock = vi.fn(async () => new Response(`<html lang="fr"><script type="application/json" id="cossack-state">${JSON.stringify({
             routePath: '/fast', pathname: '/fast', form: { name: 'server' } })}</script></html>`));
         vi.stubGlobal('fetch', fetchMock);
         const edit = () => { (window.__INITIAL_STATE__ as any).form.name = 'unsaved'; };
@@ -303,7 +303,7 @@ describe('navigation completion behavior', () => {
         if (delayed === 'page') fixture.registry.pages['/src/pages/slow/index.ts'] = () => gate;
         else fixture.registry.layouts['/src/pages/delayed/layout.ts'] = () => gate;
         const fetcher = vi.fn(async (target: string) => delayed === 'layout' && target === '/slow'
-            ? new Response(`<script>window.__INITIAL_STATE__ = ${JSON.stringify({ routePath: '/slow', pathname: '/slow',
+            ? new Response(`<script type="application/json" id="cossack-state">${JSON.stringify({ routePath: '/slow', pathname: '/slow',
                 _layout_stack: [{ path: '/src/pages/delayed/layout.ts', state: { public: {} } }],
             })}</script>`) : documentResponse(target.slice(1)));
         vi.stubGlobal('fetch', fetcher);
@@ -326,7 +326,7 @@ describe('navigation completion behavior', () => {
             _frameworkHydrateNavigationResources = hydrate;
         }
         fixture.registry.layouts['/src/pages/layout.ts'] = async () => ({ default: Layout });
-        vi.stubGlobal('fetch', vi.fn(async (target: string) => new Response(`<script>window.__INITIAL_STATE__ = ${JSON.stringify({
+        vi.stubGlobal('fetch', vi.fn(async (target: string) => new Response(`<script type="application/json" id="cossack-state">${JSON.stringify({
             routePath: target, pathname: target, transport: target === '/slow' ? 'sse' : 'http', scopeKey: 'same-user',
             _layout_stack: [{ path: '/src/pages/layout.ts', state: { public: {}, metadata: { componentId: 'layout' } } }],
         })}</script>`)));
@@ -417,7 +417,7 @@ describe('navigation completion behavior', () => {
         expect(window.location.search).toBe('?sort=name'); expect(window.location.hash).toBe('#row');
     });
     const boundaryDocument = (status: number, type: string, source: string, id = ids.routePathToIdMap.get(source)) => new Response(
-        `<script>window.__INITIAL_STATE__ = ${JSON.stringify({ routePath: source, componentPath: source,
+        `<script type="application/json" id="cossack-state">${JSON.stringify({ routePath: source, componentPath: source,
             componentRouteId: id, pathname: '/missing', _cossackBoundary: { type, source } })}</script>`, { status });
 
     it.each([[404, '404'], [500, 'error']] as const)('commits a server-selected %s boundary by source identity and never caches its failure', async (status, type) => {
@@ -688,7 +688,7 @@ describe('development navigation diagnostics', () => {
     it('distinguishes created, retained and retired layouts', async () => {
         class Layout extends Component {}
         fixture.registry.layouts['/src/pages/layout.ts']=async()=>({default:Layout});
-        vi.stubGlobal('fetch', vi.fn(async(target:string)=>new Response(`<script>window.__INITIAL_STATE__ = ${JSON.stringify({
+        vi.stubGlobal('fetch', vi.fn(async(target:string)=>new Response(`<script type="application/json" id="cossack-state">${JSON.stringify({
             routePath:target,pathname:target,_layout_stack:target==='/final'?[]:[{path:'/src/pages/layout.ts',state:{public:{}}}],
         })}</script>`)));
         await navigate('/slow'); await navigate('/fast'); await navigate('/final');

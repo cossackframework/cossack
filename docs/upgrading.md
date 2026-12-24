@@ -41,6 +41,13 @@ Posts, media, and settings are in the database and the media storage, not in the
 
 ## Changes per version
 
+### Changes in 1.0.0
+
+- Node: set the `build` script to `vite build`. It builds the browser and the server code together. The old two commands still work, but are slower.
+- The page state is now in `<script type="application/json" id="cossack-state">`. Code that read `window.__INITIAL_STATE__ = ` from the HTML must read this element. In the browser, `window.__INITIAL_STATE__` exists after the client starts.
+- Optional: add `nonce="{{ cossackNonce }}"` to your own inline scripts in `src/root.ts`. See [Content Security Policy](./content-security-policy.md).
+- These entry points had no use and are removed: `@cossackframework/framework/client`, `/runtime-adapter`, `/config-requirements`, `/markdown-frontmatter`, and `cossack/plugin-policy`. See [Versions and Public API](./versioning.md).
+
 ### Changes in 0.9.11
 
 - Security: update every project. This release closes access gaps in the dashboard and the CMS.

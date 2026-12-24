@@ -5,7 +5,11 @@ import { minifyHtml, renderComponentStyles, type ComponentStyle } from '@cossack
 export interface TemplateHelpers {
     cossackScripts: () => string;
     cossackBody: () => string;
+    /** The nonce of the request's Content Security Policy, or an empty string. */
+    cossackNonce: string;
 }
+
+export const STATE_ELEMENT_ID = 'cossack-state';
 
 /** JSON.stringify does not escape `</script>`, which ends the script element. */
 export const serializeInitialState = (state: unknown): string =>
@@ -27,10 +31,11 @@ type RenderRootProps = {
     htmlTemplate?: string | ((helpers: TemplateHelpers) => string);
     lang?: string;
     localePreloadHref?: string;
+    nonce?: string;
 }
 
-const renderTag = (tag: HeadTag) => {
-    const attributes = { ...tag.attributes, 'data-cossack': '' };
+const renderTag = (tag: HeadTag, nonce?: string) => {
+    const attributes = { ...(nonce && tag.tag === 'script' ? { nonce } : {}), ...tag.attributes, 'data-cossack': '' };
     const attrs = Object.entries(attributes)
         .map(([key, value]) => {
             if (value === undefined) return '';
@@ -79,17 +84,21 @@ export const renderRoot = (props: RenderRootProps) => {
         ? '/src/style.css'
         : entry.css?.[0] ? `/${entry.css[0]}` : undefined;
 
+    const nonce = props.nonce ? ` nonce="${escapeHtml(props.nonce)}"` : '';
+
+    // A Content Security Policy does not block a data block, so static pages need no nonce.
     const initialStateScript = props.initialState
-        ? `<script>window.__INITIAL_STATE__ = ${serializeInitialState(props.initialState)}</script>`
+        ? `<script type="application/json" id="${STATE_ELEMENT_ID}">${serializeInitialState(props.initialState)}</script>`
         : '';
 
-    const headTagsHtml = (props.headTags || []).map(renderTag).join('\n');
+    const headTagsHtml = (props.headTags || []).map(tag => renderTag(tag, props.nonce)).join('\n');
 
     let cssHtml = '';
     if (isDev) {
         cssHtml = `<link rel="stylesheet" href="${escapeHtml(css!)}">`;
     } else if (css) {
-        cssHtml = props.inlineCss
+        // A policy with a nonce blocks the `onload` attribute.
+        cssHtml = props.inlineCss && !nonce
             ? `<style>${escapeRawStyle(props.inlineCss)}</style><link rel="stylesheet" href="${escapeHtml(css)}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="${escapeHtml(css)}"></noscript>`
             : `<link rel="stylesheet" href="${escapeHtml(css)}">`;
     }
@@ -106,7 +115,7 @@ export const renderRoot = (props: RenderRootProps) => {
         : '';
 
     const cossackScripts = () =>
-        `${headTagsHtml}\n${cssHtml}\n${componentStylesHtml}\n${initialStateScript}\n${modulePreloadHtml}\n${localePreloadHtml}\n<script type="module" src="${escapeHtml(clientScript)}"></script>`;
+        `${headTagsHtml}\n${cssHtml}\n${componentStylesHtml}\n${initialStateScript}\n${modulePreloadHtml}\n${localePreloadHtml}\n<script type="module"${nonce} src="${escapeHtml(clientScript)}"></script>`;
 
     const cossackBody = () => `<div id="root">${props.body}</div>`;
 
@@ -115,15 +124,15 @@ export const renderRoot = (props: RenderRootProps) => {
     let raw: string;
 
     if (typeof props.htmlTemplate === 'function') {
-        raw = props.htmlTemplate({ cossackScripts, cossackBody });
+        raw = props.htmlTemplate({ cossackScripts, cossackBody, cossackNonce: props.nonce ?? '' });
     } else if (typeof props.htmlTemplate === 'string') {
         // Function replacers, because a string replacement expands `$&`.
         const values: Record<string, () => string> = {
-            cossackScripts, cossackBody, cossackLang: () => langAttr,
+            cossackScripts, cossackBody, cossackLang: () => langAttr, cossackNonce: () => escapeHtml(props.nonce ?? ''),
         };
         const used = new Set<string>();
-        raw = props.htmlTemplate.replace(/\{\{ (cossackScripts|cossackBody|cossackLang) \}\}/g, (match, name: string) => {
-            if (used.has(name)) return match;
+        raw = props.htmlTemplate.replace(/\{\{ (cossackScripts|cossackBody|cossackLang|cossackNonce) \}\}/g, (match, name: string) => {
+            if (name !== 'cossackNonce' && used.has(name)) return match;
             used.add(name);
             return values[name]!();
         });
