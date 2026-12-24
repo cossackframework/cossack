@@ -151,7 +151,7 @@ cossack generate <type> <name> [options]
 | `component` | `c` | `src/components/<Name>.ts` |
 | `middleware` | `m` | `src/middlewares/<name>.ts` |
 | `service` | `s` | `src/services/<Name>Service.ts` |
-| `model` | | `src/models/<Name>.ts` |
+| `model` | | `src/models/<Name>.ts`, and its entry in `src/models/index.ts` |
 | `migration` | | `src/migrations/<timestamp>_<name>.ts` |
 | `seeder` | | `src/seeders/<name>.ts` |
 
