@@ -16,8 +16,6 @@ export interface CossackAppOptions {
   ssg?: Record<string, unknown> | false;
   cloudflare?: Record<string, unknown>;
   node?: Record<string, unknown>;
-  /** `false` builds the browser and the server code one after the other on Node, which needs less memory. */
-  parallelBuild?: boolean;
   parts?: Array<(context: { root: string; runtime: string; mode: string; command: 'build' | 'serve' }) => unknown>;
   plugins?: PluginOption[];
   /** Merged last, so it wins. */

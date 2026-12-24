@@ -79,9 +79,6 @@ describe('cossack/vite preset', () => {
     const slow = { environments: { client: 'client', ssr: 'ssr' }, build: async () => { most = Math.max(most, ++running); await new Promise(done => setTimeout(done, 5)); running--; } };
     await config.builder.buildApp(slow);
     expect(most).toBe(2);
-    most = 0;
-    await (await configOf(root, { parallelBuild: false })).builder.buildApp(slow);
-    expect(most).toBe(1);
     const serverOnly = await configOf(root, {}, { mode: 'production', command: 'build', isSsrBuild: true });
     expect(serverOnly.builder).toBeUndefined();
     expect((await configOf(root, {}, { mode: 'development', command: 'serve' })).builder).toBeUndefined();

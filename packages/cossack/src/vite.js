@@ -260,9 +260,8 @@ export function cossackApp(options = {}) {
     if (runtime === 'node' && command === 'build' && !isSsrBuild) {
       Object.assign(base.environments.ssr.build, { ssr: true, outDir: 'dist/server' });
       base.environments.ssr.build.rolldownOptions.input = 'src/index.ts';
-      base.builder = { buildApp: async ({ build, environments }) => { 
-        if (options.parallelBuild !== false) await Promise.all([build(environments.client), build(environments.ssr)]);
-        else for (const environment of [environments.client, environments.ssr]) await build(environment);
+      base.builder = { buildApp: async ({ build, environments }) => {
+        await Promise.all([build(environments.client), build(environments.ssr)]);
       } };
     }
     let config = base;
