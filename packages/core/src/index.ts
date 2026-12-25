@@ -83,3 +83,4 @@ export { createRouteBuilder, routeParameters, RouteUrlError, type RouteBuilder, 
 export { uuidv7 } from './shared/uuid';
 
 export type { CossackRuntimeAdapter, RuntimeWebSocketUpgrade } from './shared/runtime-adapter';
+export { startHydration, finishHydration } from './shared/hydration-schedule';

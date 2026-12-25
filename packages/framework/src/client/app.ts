@@ -14,8 +14,10 @@ import {
   getNavigationHistoryLocation,
   navigationHistoryStateAt,
   enableClientNavigation,
+  finishHydration,
   LifecyclePhase,
   saveCurrentScrollPosition,
+  startHydration,
   supportsViewTransitions,
   supportsViewTransitionTypes,
   type NavigateOptions,
@@ -371,14 +373,15 @@ export async function createClientApp({
     return body;
   }
 
-  const triggerAppUpdate = async (isCurrent: () => boolean = () => true, page?: { instance: Cossack; template: unknown }) => {
+  const triggerAppUpdate = async (isCurrent: () => boolean = () => true, page?: { instance: Cossack; template: unknown }, hydrate = false) => {
       const expectedPublication = publication;
       const allowed = () => publication === expectedPublication && isCurrent();
       if (!allowed()) return false;
       let rendered: boolean;
       if (appInstance._frameworkRenderNavigation) {
         appInstance.children = composeContent(page);
-        rendered = await appInstance._frameworkRenderNavigation(allowed);
+        // An error in one component is logged on the first load, and the rest of the app still starts.
+        rendered = await (hydrate ? appInstance.requestUpdate() : appInstance._frameworkRenderNavigation(allowed));
       } else {
         await appInstance.updateComplete;
         if (!allowed()) return false;
@@ -569,7 +572,7 @@ export async function createClientApp({
           rollbackDrafts?.discard();
           retire?.();
         },
-        async commit(onMutation?: (state: any) => void) {
+        async commit(onMutation?: (state: any) => void, hydrate = false) {
           assertCurrent();
           const samePage = currentPage && currentPageFile === componentPath && currentPageUrl &&
             currentPage.constructor === nextPage.constructor &&
@@ -665,7 +668,12 @@ export async function createClientApp({
           if (oldApp !== nextApp) attachRoot(nextApp);
           destinationDrafts?.restore(() => publication === token,
             samePage && oldPage ? [[oldPage, nextPage]] : []);
-          const rendered = await triggerAppUpdate(isCurrent);
+          // The first render of the app takes over the HTML from the server.
+          if (hydrate) {
+            startHydration();
+            attachRoot(nextApp, true);
+          }
+          const rendered = await triggerAppUpdate(isCurrent, undefined, hydrate);
           assertCurrent();
           if (rendered === false) throw Object.assign(new Error('[Cossack] App declined the navigation render.'), {
             code: 'COSSACK_NAVIGATION_RENDER_SKIPPED',
@@ -686,19 +694,22 @@ export async function createClientApp({
   };
 
   const initial = await prepareComponent(window.__INITIAL_STATE__, window.location.href);
-  await initial.commit();
+  await initial.commit(undefined, true);
   initial.finish();
-  attachRoot(appInstance, true);
-  if (appInstance._frameworkAttachRenderRoot) void appInstance.requestUpdate();
   appInstance.isMounted = true;
   appInstance._frameworkMount();
   notifyNavigationComplete(window.location.pathname);
 
-  (window as any).__cossackReady = true;
-  document.dispatchEvent(new CustomEvent('cossack:ready', {
-    bubbles: true,
-    detail: { pathname: window.location.pathname, navigationType: 'initial' }
-  }));
+  const initialPublication = publication;
+  void finishHydration().then(() => {
+    // A navigation that is already done has sent its own event.
+    if (publication !== initialPublication) return;
+    (window as any).__cossackReady = true;
+    document.dispatchEvent(new CustomEvent('cossack:ready', {
+      bubbles: true,
+      detail: { pathname: window.location.pathname, navigationType: 'initial' }
+    }));
+  });
 
   let navigationSequence = 0;
   let activeOwner: NavigationOwner | undefined;

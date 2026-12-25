@@ -1,4 +1,5 @@
 import { diagnoseHydrationState, hydrationBoundaryMetadata } from './hydration-diagnostics';
+import { enterHydration, hydrationWait, leaveHydration } from './hydration-schedule';
 import type { HydrationDiagnosticMetadata } from '@cossackframework/renderer';
 import { logRuntimeFailure, type RuntimeFailureContext } from './server-diagnostics';
 import type { DevelopmentSocketDispatch } from './development-socket-dispatch';
@@ -1186,6 +1187,9 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     private _rendererRelease?: () => void;
     private _navigationScopeRemoval?: Promise<void>;
 
+    /** The renderer calls this before the first render of a component that takes over HTML from the server. */
+    public _frameworkHydrating(): void { enterHydration(this); }
+
     public _frameworkRendererAttached(): void {
         if (this.isServer || this._rendererRelease || this.isInPhase(LifecyclePhase.Destroyed)) return;
         if (!this._serviceScope) this._serviceScope = (this.getParentComponent() as any)?._getServiceScope?.();
@@ -2342,8 +2346,10 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         }
 
         await Promise.resolve();
+        for (let wait = hydrationWait(this); wait; wait = hydrationWait(this)) await wait;
 
         if ((this._phase as LifecyclePhase) === LifecyclePhase.Destroyed || !isCurrent()) {
+            leaveHydration(this);
             return false;
         }
 
@@ -2367,6 +2373,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                 if (!active()) break;
             }
         } finally {
+            leaveHydration(this);
             this._updateRerunRequested = false;
             if (elementInternal.__updatePromise === pendingUpdate) {
                 elementInternal.__changedProperties = new Map();
@@ -2670,6 +2677,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
 
     public destroy() {
+        leaveHydration(this);
         if (this._phase === LifecyclePhase.Destroyed) return;
         const failureContext = this._failureContext();
         this._transitionToPhase(LifecyclePhase.Destroyed, [

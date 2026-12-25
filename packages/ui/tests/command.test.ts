@@ -33,7 +33,7 @@ it('uses grouped visual order for filtering and keeps application data unchanged
     expect(command.getFiltered().map(item => item.id)).toEqual(['two']);
 });
 it('keeps rich option names and descriptions separate from decorative content', () => {
-    const out = renderToString(component(Command, { id: 'commands', label: 'Commands', grouped: true,
+    const out = renderToString(component(Command, { id: 'commands', label: 'Commands', grouped: true, open: true,
         items: [{id:'one',label:'One',group:'Actions',description:'Alt+1'}], renderItem:()=> 'Decorative' }));
     expect(out).toContain('role="group" aria-label="Actions"');
     expect(out).toContain('role="option" aria-label="One" aria-description="Alt+1"');
@@ -41,7 +41,7 @@ it('keeps rich option names and descriptions separate from decorative content', 
 });
 
 it('treats blank group labels as ungrouped content rather than unnamed ARIA groups', () => {
-    const out = renderToString(component(Command, { id: 'commands', label: 'Commands', grouped: true,
+    const out = renderToString(component(Command, { id: 'commands', label: 'Commands', grouped: true, open: true,
         items: [{id:'one',label:'One',group:'   '}] }));
     expect(out).not.toContain('role="group"');
     expect(out).toContain('role="option" aria-label="One"');
@@ -57,4 +57,21 @@ it('shows items the application matched while there is text, whatever their labe
     (command as unknown as { searchText: string }).searchText = 'sett';
     expect(command.getFiltered().map(item => item.id)).toEqual(['screen', 'entry']);
     expect(() => renderToString(component(Command, { id: 'commands', label: 'Commands', items: [{ id: 'a', label: 'A', matched: 'yes' as unknown as boolean }] }))).toThrow('matched');
+});
+
+it('leaves the options out until the palette opens, and keeps them after it closes', () => {
+    const items = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }];
+    const closed = renderToString(component(Command, { id: 'commands', label: 'Commands', items }));
+    expect(closed).toContain('role="listbox"');
+    expect(closed).not.toContain('role="option"');
+    expect(closed).not.toContain('aria-activedescendant=');
+    expect(closed).not.toContain('No results found.');
+    const command = new Command();
+    const options = () => { const output = renderToString(command.render()); return output.split('role="option"').length - 1; };
+    command.props = { id: 'commands', label: 'Commands', items, open: false };
+    expect(options()).toBe(0);
+    command.props = { ...command.props, open: true };
+    expect(options()).toBe(2);
+    command.props = { ...command.props, open: false };
+    expect(options()).toBe(2);
 });

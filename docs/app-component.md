@@ -59,7 +59,7 @@ onNavigateComplete(pathname: string) {
 Other browser code can listen for DOM events:
 
 ```typescript
-// After the first load and each navigation.
+// After the first load, when every component works, and after each navigation.
 document.addEventListener('cossack:ready', (e) => {
     // { pathname, navigationType: 'initial' | 'push' | 'replace' | 'traverse', types?, scroll? }
     console.log(e.detail);
