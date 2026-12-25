@@ -200,7 +200,7 @@ describe('adapter, image, upgrade, and Studio machine contracts', () => {
     expect(JSON.parse(await fs.readFile(path.join(cwd, 'package.json'), 'utf8')).dependencies['@cossackframework/core']).toBe(`^${installedVersion}`);
   });
 
-  it('upgrade rejects a stale plan if files change during registry resolution', async () => {
+  it('upgrade plans from the files as they are after registry resolution, and keeps the edit', async () => {
     const cwd = await project();
     const file = path.join(cwd, 'pnpm-workspace.yaml');
     const packageSource = JSON.stringify({ name: 'app', type: 'module',
@@ -213,10 +213,10 @@ describe('adapter, image, upgrade, and Studio machine contracts', () => {
       `console.log(JSON.stringify(${JSON.stringify(installedVersion)}));\n`, { mode: 0o755 });
     const result = await runCli(['upgrade', '--tag=latest', '--json'], { cwd,
       env: { ...process.env, FIXTURE_EDIT_PATH: file, PATH: `${toolDir}${path.delimiter}${process.env.PATH}` } });
-    expect(result.code).toBe(1);
-    expect(parseEnvelope(result.stdout).diagnostics[0].code).toBe('COSSACK_UPGRADE_PLAN_STALE');
+    expect(result.code, result.stdout).toBe(0);
+    expect(parseEnvelope(result.stdout).ok).toBe(true);
     expect(await fs.readFile(file, 'utf8')).toBe('// edit during planning\n');
-    expect(await fs.readFile(path.join(cwd, 'package.json'), 'utf8')).toBe(packageSource);
+    expect(JSON.parse(await fs.readFile(path.join(cwd, 'package.json'), 'utf8')).dependencies['@cossackframework/core']).toContain(installedVersion);
   });
 
   async function studioFixture(body) {

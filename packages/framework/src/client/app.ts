@@ -939,7 +939,9 @@ export async function createClientApp({
       prepared?.dispose();
       if (seq !== navigationSequence) return settle({ outcome: 'superseded', url });
       if (!intent && !navigationCommitted && __isClientOutdated()) {
-        const destination = error instanceof OutdatedClientError ? error.url : url;
+        const target = new URL(error instanceof OutdatedClientError ? error.url : url, window.location.href);
+        if (!target.hash) target.hash = new URL(url, window.location.href).hash;
+        const destination = target.href;
         // On back and forward, the address is the destination already.
         if (navigationType === 'traverse') window.location.reload();
         else if (navigationType === 'replace') window.location.replace(destination);

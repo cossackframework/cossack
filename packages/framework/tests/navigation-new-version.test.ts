@@ -33,11 +33,11 @@ afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 it('loads the next page in full after a deploy', async () => {
   const seen = vi.fn();
   document.addEventListener('cossack:new-version', seen);
-  const fetch = vi.fn(async () => new Response(page('/next', NEW)));
+  const fetch = vi.fn(async () => Object.defineProperty(new Response(page('/next', NEW)), 'url', { value: 'http://localhost:3000/next?tab=1' }));
   vi.stubGlobal('fetch', fetch);
-  await navigate('/next?tab=1');
+  await navigate('/next?tab=1#row');
   expect(seen).toHaveBeenCalledTimes(1);
-  expect(load.assign.mock.calls).toEqual([[expect.stringMatching(/\/next\?tab=1$/)]]);
+  expect(load.assign.mock.calls).toEqual([[expect.stringMatching(/\/next\?tab=1#row$/)]]);
   await navigate('/next', { history: 'replace' });
   expect(load.replace).toHaveBeenCalledTimes(1);
   await navigate('/next', { navigationType: 'traverse' });
