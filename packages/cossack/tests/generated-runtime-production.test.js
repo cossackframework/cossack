@@ -1,4 +1,4 @@
-import { builtWranglerConfig, changeCloudflareConfig, clientRoot } from './fixtures/cloudflare-project.js';
+import { changeCloudflareConfig, clientRoot } from './fixtures/cloudflare-project.js';
 import { writeTestUtilitiesAcceptance, checkTestUtilitiesAcceptance } from './fixtures/test-utils-acceptance.js';
 import { writeAuthPrimitivesAcceptance, checkAuthPrimitives } from './fixtures/auth-primitives-acceptance.js';
 import { writeSessionDashboardAcceptance, checkSessionDashboard } from './fixtures/session-dashboard-acceptance.js';
@@ -23,7 +23,7 @@ import { writeWorkerOptimisticRecovery, checkWorkerOptimisticRecovery } from './
 import { writeWorkerOptimisticSse, checkWorkerOptimisticSse } from './fixtures/worker-optimistic-sse.js';
 import { writeWorkerOptimisticStreams, checkWorkerOptimisticStreams } from './fixtures/worker-optimistic-streams.js';
 import { writeApiContractAcceptance, checkApiContractAcceptance, checkApiContractAssets } from './fixtures/api-contract-acceptance.js';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { createTestServer, textBindings } from './fixtures/test-server.js';
 import { writeRouteBoundaryAcceptance, checkRouteBoundaryAcceptance, checkRouteBoundaryBrowser } from './fixtures/route-boundary-acceptance.js';
 import { checkSameUrlHistory } from './fixtures/same-url-history-acceptance.js';
 import { writeUrlStateAcceptance, checkUrlStateBrowser, createUrlStateBackend } from './fixtures/url-state-acceptance.js';
@@ -45,7 +45,7 @@ describe('navigation ownership in generated production Node and workerd apps', (
   it('replaces navigation owners when a browser moves between production Node and workerd', async () => {
     const node=await productionServer(nodeRoot);
     try {
-      const harness=createTestHarness({root:workerRoot,workers:[{configPath:builtWranglerConfig(workerRoot)}]});
+      const harness=createTestServer({ workers: [{ projectDir: workerRoot }] });
       try {
         const {url}=await harness.listen();
         const proxy=await createRuntimeProxy(node.origin);
@@ -66,7 +66,7 @@ describe('navigation ownership in generated production Node and workerd apps', (
         try { await checkNavigationOwnershipBrowser(browser, runtime.origin, root); }
         finally { await runtime.close(); }
       } else {
-        const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
+        const harness = createTestServer({ workers: [{ projectDir: root }] });
         try { const { url } = await harness.listen(); await checkNavigationOwnershipBrowser(browser, new URL(url).origin, root); }
         finally { await harness.close(); }
       }
@@ -691,20 +691,20 @@ describe('shared generated production Cloudflare app', () => {
   it('parses and navigates typed URL state in a generated production cloudflare app', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
-      const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
+      const harness = createTestServer({ workers: [{ projectDir: root }] });
       try { const { url } = await harness.listen(); await checkUrlStateBrowser(browser, new URL(url).origin, urlBackend); await checkSameUrlHistory(browser, new URL(url).origin, urlBackend); }
       finally { await harness.close(); }
     } finally { await browser.close(); }
   }, 120000);
   it('executes declared API contracts in a generated production cloudflare app', async () => {
     await checkApiContractRoutes(root);
-    const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
+    const harness = createTestServer({ workers: [{ projectDir: root }] });
     try { const { url: origin } = await harness.listen(); await checkApiContractAcceptance((url, options) => fetch(new URL(url, origin), options)); }
     finally { await harness.close(); }
   }, 120000);
   it('excludes private old input through native form and RPC redirects on cloudflare', async () => {
     const routeId = await oldInputRouteId(root);
-    const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root), secrets: oldInputEnvironment }] });
+    const harness = createTestServer({ workers: [{ projectDir: root, envOverrides: textBindings(oldInputEnvironment) }] });
     const close = () => harness.close();
     try { await harness.listen(); } catch (error) { await close(); throw error; }
     const request = (url, options = {}) => harness.fetch(url, { redirect: 'manual', ...options });
@@ -742,7 +742,7 @@ it.each(['node', 'cloudflare'])('selects and hydrates source boundaries in a gen
       await checkRouteBoundaryBrowser(browser, runtime.origin);
     } finally { await browser.close(); await runtime.close(); }
   } else {
-    const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
+    const harness = createTestServer({ workers: [{ projectDir: root }] });
     try {
       const { url } = await harness.listen();
       const states = await checkRouteBoundaryAcceptance((path, options) => harness.fetch(path, options));
@@ -971,7 +971,7 @@ it.each(['node','cloudflare'])('matches production lifecycle through test utilit
   try {if(adapter==='node'){
     const runtime=await productionServer(root);try{await checkTestUtilitiesAcceptance(browser,runtime.origin,root);}finally{await runtime.close();}
   }else{
-    const harness=createTestHarness({root,workers:[{configPath:builtWranglerConfig(root)}]});
+    const harness=createTestServer({ workers: [{ projectDir: root }] });
     try{const {url}=await harness.listen();await checkTestUtilitiesAcceptance(browser,new URL(url).origin,root);}finally{await harness.close();}
   }}finally{await browser.close();}
 },120000);

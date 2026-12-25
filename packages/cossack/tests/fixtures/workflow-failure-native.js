@@ -1,5 +1,5 @@
-import { createTestHarness } from './test-harness.js';
-import { builtWranglerConfig, changeCloudflareConfig } from './cloudflare-project.js';
+import { createTestServer } from './test-server.js';
+import { changeCloudflareConfig } from './cloudflare-project.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -53,8 +53,7 @@ return c.json({ok:true});
     const require = createRequire(path.join(root, 'package.json'));
     const vite = path.join(path.dirname(require.resolve('vite/package.json')), 'bin/vite.js');
     await execute(process.execPath, [vite, 'build'], { cwd: root, timeout: 120000, maxBuffer: 8 * 1024 * 1024, env: { ...process.env, NODE_ENV: 'production', VITEST: '', CLOUDFLARE_ENV: '', WRANGLER_SEND_METRICS: 'false' } });
-    const configPath = builtWranglerConfig(root);
-    return { root, parent, configPath, makeRuntime: () => createTestHarness({ root, workers: [{ configPath }] }) };
+    return { root, parent, makeRuntime: () => createTestServer({ workers: [{ projectDir: root }] }) };
   } catch (error) {
     await fs.rm(parent, { recursive: true, force: true });
     throw error;

@@ -1,9 +1,9 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { bundleWorker, createTestServer, durableObject, sqliteObject } from './fixtures/test-server.js';
 
 let directory;
 let server;
@@ -13,11 +13,9 @@ afterEach(async ({ task }) => {
   for (const socket of sockets.splice(0)) socket.close();
   await server?.close();
   if (directory) await fs.rm(directory, { recursive: true, force: true });
-  vi.unstubAllEnvs();
 });
 
 it('shares one Durable Object per user across the URLs of a user-scoped page, keeps other pages apart and rejects other targets', async () => {
-  vi.stubEnv('WRANGLER_SEND_METRICS', 'false');
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-ws-scope-'));
   const core = fileURLToPath(new URL('../../core/dist/index.js', import.meta.url));
   const proxy = fileURLToPath(new URL('../../framework/src/transports/websocket.ts', import.meta.url));
@@ -69,10 +67,9 @@ it('shares one Durable Object per user across the URLs of a user-scoped page, ke
     }));
     export default { fetch: (request, env, context) => app.fetch(request, env, context) };
   `);
-  server = createTestHarness({ root: directory, workers: [{ config: {
-    name: 'scope', main, compatibility_date: '2026-06-06', compatibility_flags: ['nodejs_compat'],
-    durable_objects: { bindings: [{ name: 'COSSACK_OBJECT', class_name: 'ScopeObject' }] },
-    migrations: [{ tag: 'v1', new_sqlite_classes: ['ScopeObject'] }],
+  server = createTestServer({ workers: [{ miniflareConfig: {
+    name: 'scope', compatibilityDate: '2026-06-06', compatibilityFlags: ['nodejs_compat'], manifest: await bundleWorker(main),
+    env: { COSSACK_OBJECT: durableObject('scope', 'ScopeObject') }, exports: { ScopeObject: sqliteObject },
   } }] });
   const { url } = await server.listen();
   const worker = server.getWorker('scope');

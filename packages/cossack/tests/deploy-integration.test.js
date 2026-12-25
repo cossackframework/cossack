@@ -1,4 +1,4 @@
-import { builtWranglerConfig, changeCloudflareConfig, clientRoot } from './fixtures/cloudflare-project.js';
+import { builtWorker, changeCloudflareConfig, clientRoot } from './fixtures/cloudflare-project.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
 import { useAppDurableObject } from './fixtures/generated-app.js';
 import { deployCommand } from '../src/commands/deploy.js';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { createTestServer } from './fixtures/test-server.js';
 import { readRpcStream } from '../../core/dist/index.js';
 import { writeWorkerRpcAcceptance, checkWorkerRpcAcceptance } from './fixtures/worker-rpc-acceptance.js';
 import { writeWorkerOptimisticSocket, checkWorkerOptimisticSocket } from './fixtures/worker-optimistic-socket.js';
@@ -24,7 +24,6 @@ afterEach(async () => {
 it('builds a generated staging app and validates deployment without uploading', async () => {
   vi.stubEnv('VITEST', '');
   vi.stubEnv('NODE_ENV', 'production');
-  vi.stubEnv('WRANGLER_SEND_METRICS', 'false');
   parent = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-deploy-integration-'));
   const projectDir = await scaffoldLinkedApp(parent, { adapter: 'cloudflare', packages: ['framework', 'core', 'renderer', 'auth', 'database', 'ui', 'scaffold'] });
   await fs.mkdir(path.join(projectDir, 'src/services'), { recursive: true });
@@ -308,12 +307,11 @@ it('builds a generated staging app and validates deployment without uploading', 
     mode: 'staging', worker: 'app-staging', dryRun: true,
     steps: [{ name: 'build', exitCode: 0 }, { name: 'deploy', exitCode: 0 }],
   } });
-  const configPath = builtWranglerConfig(projectDir);
-  const artifact = JSON.parse(await fs.readFile(configPath, 'utf8'));
-  expect(artifact.vars.APP_URL).toBe('https://staging.example.test');
-  expect(artifact.vars).not.toHaveProperty('APP_SECRET');
-  expect(artifact.assets.run_worker_first).toEqual(['/*', '!/assets/*']);
-  expect(artifact.assets.html_handling).toBe('drop-trailing-slash');
+  const artifact = builtWorker(projectDir);
+  expect(artifact.env.APP_URL).toEqual({ type: 'text', value: 'https://staging.example.test' });
+  expect(artifact.env.APP_SECRET).toEqual({ type: 'secret' });
+  expect(artifact.assets.runWorkerFirst).toEqual(['/*', '!/assets/*']);
+  expect(artifact.assets.htmlHandling).toBe('drop-trailing-slash');
   const staticHome = await fs.readFile(path.join(clientRoot(projectDir), 'index.html'), 'utf8');
   const clientScripts=await fs.readdir(path.join(clientRoot(projectDir), 'assets'));
   for(const file of clientScripts.filter(file=>file.endsWith('.js'))){
@@ -332,7 +330,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   expect(readHydration(staticHome)._layout_stack[0].state.services).toEqual({
     '0': { count: 1, target: 'https://staging.example.test/' },
   });
-  const server = createTestHarness({ root: projectDir, workers: [{ configPath }] });
+  const server = createTestServer({ workers: [{ projectDir }] });
   try {
     const { url: serverUrl } = await server.listen();
     const home = await server.fetch('/');

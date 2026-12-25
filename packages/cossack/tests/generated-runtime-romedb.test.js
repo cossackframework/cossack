@@ -1,4 +1,4 @@
-import { clientRoot, builtWranglerConfig } from './fixtures/cloudflare-project.js';
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -69,15 +69,12 @@ it('runs ORM sign-in on a RomeDB file and applies migrations when the server sta
   const database = await startRomeDBService();
   try {
     await vite(root, []);
-    const configPath = builtWranglerConfig(root);
-    await fs.writeFile(path.join(path.dirname(configPath), '.dev.vars'), [
-      'APP_SECRET=generated-romedb-orm-test-secret', `ROMEDB_URL=${database.url}`, `ROMEDB_TOKEN=${database.token}`,
-    ].join('\n') + '\n');
+    const { createTestServer, textBindings } = await import('./fixtures/test-server.js');
+    const envOverrides = textBindings({ APP_SECRET: 'generated-romedb-orm-test-secret', ROMEDB_URL: database.url, ROMEDB_TOKEN: database.token });
     const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
     const routeId = manifest.filePathToId['/src/pages/protected-route/index.ts'];
     const registerId = servedRouteId(manifest, '/src/pages/auth/register/index.ts');
-    const { createTestHarness } = await import('./fixtures/test-harness.js');
-    const runtime = createTestHarness({ root, workers: [{ configPath }] });
+    const runtime = createTestServer({ workers: [{ projectDir: root, envOverrides }] });
     try {
       const origin = new URL((await runtime.listen()).url).origin;
       const call = (componentRouteId, action, payload = [], cookie = '') => fetch(origin + '/crpc', {

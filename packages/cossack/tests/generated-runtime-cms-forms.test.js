@@ -1,4 +1,4 @@
-import { clientRoot, builtWranglerConfig } from './fixtures/cloudflare-project.js';
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -227,13 +227,10 @@ describe.skipIf(!liveRomeDBTests())('generated CMS forms', () => {
     const database = await startRomeDBService();
     try {
       await vite(root, []);
-      const configPath = builtWranglerConfig(root);
-      await fs.writeFile(path.join(path.dirname(configPath), '.dev.vars'), [
-        'APP_SECRET=generated-cms-test-secret-0123456789abcdef', `ROMEDB_URL=${database.url}`, `ROMEDB_TOKEN=${database.token}`, 'CMS_SETUP_CODE=setup-code-for-tests',
-      ].join('\n') + '\n');
+      const { createTestServer, textBindings } = await import('./fixtures/test-server.js');
+      const envOverrides = textBindings({ APP_SECRET: 'generated-cms-test-secret-0123456789abcdef', ROMEDB_URL: database.url, ROMEDB_TOKEN: database.token, CMS_SETUP_CODE: 'setup-code-for-tests' });
       const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
-      const { createTestHarness } = await import('./fixtures/test-harness.js');
-      const runtime = createTestHarness({ root, workers: [{ configPath }] });
+      const runtime = createTestServer({ workers: [{ projectDir: root, envOverrides }] });
       try {
         const { url } = await runtime.listen();
         await forms(new URL(url).origin, routeIds, () => '');

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { bundleWorker, createTestServer, durableObject, sqliteObject, textBindings } from './fixtures/test-server.js';
 
 let directory;
 let server;
@@ -13,11 +13,9 @@ afterEach(async ({ task }) => {
   for (const socket of sockets.splice(0)) socket.close();
   await server?.close();
   if (directory) await fs.rm(directory, { recursive: true, force: true });
-  vi.unstubAllEnvs();
 });
 
 it('keeps Cloudflare socket peer context and shared limits across reconnects and Workers', async () => {
-  vi.stubEnv('WRANGLER_SEND_METRICS', 'false');
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-ws-peer-'));
   const core = fileURLToPath(new URL('../../core/dist/index.js', import.meta.url));
   const proxy = fileURLToPath(new URL('../../framework/src/transports/websocket.ts', import.meta.url));
@@ -139,19 +137,16 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
       return app.fetch(new Request(request, { headers }), env, context);
     } };
   `);
-  const common = { main, compatibility_date: '2026-06-06', compatibility_flags: ['nodejs_compat'],
-    vars: { MARK: 'peer-worker', rateLimit: 'durable-object' } };
-  const options = { root: directory, workers: [
-    { config: { ...common, name: 'first', durable_objects: { bindings: [
-      { name: 'COSSACK_OBJECT', class_name: 'PeerObject' },
-      { name: 'RATE_LIMIT_DO', class_name: 'RateLimitDurableObject' },
-    ] }, migrations: [{ tag: 'v1', new_sqlite_classes: ['PeerObject', 'RateLimitDurableObject'] }] } },
-    { config: { ...common, name: 'second', durable_objects: { bindings: [
-      { name: 'COSSACK_OBJECT', class_name: 'PeerObject', script_name: 'first' },
-      { name: 'RATE_LIMIT_DO', class_name: 'RateLimitDurableObject', script_name: 'first' },
-    ] } } },
-  ] };
-  server = createTestHarness(options);
+  const common = { compatibilityDate: '2026-06-06', compatibilityFlags: ['nodejs_compat'], manifest: await bundleWorker(main) };
+  const options = rateLimit => {
+    const env = { ...textBindings({ MARK: 'peer-worker', rateLimit }),
+      COSSACK_OBJECT: durableObject('first', 'PeerObject'), RATE_LIMIT_DO: durableObject('first', 'RateLimitDurableObject') };
+    return { workers: [
+      { miniflareConfig: { ...common, name: 'first', env, exports: { PeerObject: sqliteObject, RateLimitDurableObject: sqliteObject } } },
+      { miniflareConfig: { ...common, name: 'second', env } },
+    ] };
+  };
+  server = createTestServer(options('durable-object'));
   const { url } = await server.listen();
   const connect = async ({ worker = 'first', name = 'shared', ip = '192.0.2.1', user, bucket = 'one', extra = {} } = {}) => {
     const entry = server.getWorker(worker);
@@ -191,7 +186,7 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
   expect((await a.call('inspect')).value).toMatchObject({ user: null, contextUser: null, ip: '192.0.2.1', bucket: 'one',
     tenant: 'example', filter: 'active', marker: 'peer-worker', cookie: null, authorization: null });
   expect((await a.call('limited')).type).toBe('done');
-  await server.getWorker('first').evictDurableObject('RATE_LIMIT_DO', {
+  await server.getWorker('first').evictDurableObject('RateLimitDurableObject', {
     name: JSON.stringify([JSON.stringify(['crpc', '/src/pages/live/[tenant]/index.ts', 'Live']) + ':limited', 'ip:192.0.2.1']),
   });
   const again = await connect({ worker: 'second', name: 'new-object' });
@@ -273,8 +268,7 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
     name: JSON.stringify([JSON.stringify(['crpc', '/src/pages/live/[tenant]/index.ts', 'Live']) + ':limited', 'user:member']),
   });
   expect(await member.call('limited')).toMatchObject({ type: 'error', code: 'COSSACK_RPC_RATE_LIMITED' });
-  await server.update({ ...options, workers: options.workers.map(worker => ({ config: { ...worker.config,
-    vars: { ...worker.config.vars, rateLimit: 'unknown' } } })) });
+  await server.update(options('unknown'));
   const invalidConfig = await connect({ name: 'invalid-config' });
   expect(await invalidConfig.call('limited')).toMatchObject({ type: 'error', code: 'COSSACK_RPC_INTERNAL_ERROR',
     message: 'Internal Server Error', requestId: expect.any(String) });

@@ -6,7 +6,7 @@ name: Integration Tests
 #   dependency manifests (generated apps link every library package, so a
 #   core/renderer/framework/database/auth change affects them too),
 # - on every push to master,
-# - nightly (catches drift in Wrangler, workerd and browsers),
+# - nightly (catches drift in the Cloudflare test server, workerd and browsers),
 # - before every release (called from publish.yml).
 # Fast checks (typecheck, unit, e2e) run on every PR in e2e-tests.yml.
 

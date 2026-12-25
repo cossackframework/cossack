@@ -1,4 +1,4 @@
-import { createTestHarness } from '../packages/cossack/tests/fixtures/test-harness.js';
+import { bundleWorker, createTestServer } from '../packages/cossack/tests/fixtures/test-server.js';
 import { verifyNodeDevelopmentApplication } from '../packages/cossack/tests/fixtures/node-development-acceptance.js';
 import { verifyDevelopmentTraceApplication } from '../packages/cossack/tests/fixtures/development-trace-acceptance.js';
 import { verifyApplicationGuidance } from '../packages/cossack/tests/fixtures/application-guidance-acceptance.js';
@@ -264,15 +264,13 @@ export default {
   },
 };
 `);
-    const d1ConfigPath = path.join(d1WorkerRoot, 'wrangler.jsonc');
-    await fs.writeFile(d1ConfigPath, JSON.stringify({
+    const d1Worker = createTestServer({ workers: [{ miniflareConfig: {
       name: 'cossack-agent-docs-d1-runtime',
-      compatibility_flags: ['nodejs_compat'],
-      main: 'worker.mjs',
-      compatibility_date: compatibilityDate,
-      d1_databases: [{ binding: 'DB', database_name: 'agent-docs-d1-runtime' }],
-    }));
-    const d1Worker = createTestHarness({ root: scratch, workers: [{ configPath: d1ConfigPath }] });
+      compatibilityDate,
+      compatibilityFlags: ['nodejs_compat'],
+      manifest: await bundleWorker(path.join(d1WorkerRoot, 'worker.mjs')),
+      env: { DB: { type: 'd1', name: 'agent-docs-d1-runtime' } },
+    } }] });
     try {
       await d1Worker.listen();
       const response = await d1Worker.fetch('/', {

@@ -1,4 +1,3 @@
-import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -11,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { parseSync } from 'vite';
 import { createApp } from '@cossackframework/scaffold';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { createTestServer } from './fixtures/test-server.js';
 const execute = promisify(execFile);
 const repository = fileURLToPath(new URL('../../../', import.meta.url));
 async function writeAcceptance(root) {
@@ -77,7 +76,7 @@ it('runs actual generated Cron -> Queue -> D1 with duplicate/local occurrence id
   try {
     await execute(process.execPath, [tool(root, 'typescript', 'bin/tsc'), '--ignoreConfig', '--noEmit', '--strict', '--skipLibCheck', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ESNext', 'schedules-types.ts'], { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 });
     await build(root);
-    server = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] }); await server.listen(); const worker = server.getWorker(); const env = await worker.getEnv(); await worker.applyD1Migrations('JOB_STATE');
+    server = createTestServer({ workers: [{ projectDir: root }] }); await server.listen(); const worker = server.getWorker(); const env = await worker.getEnv(); await worker.applyD1Migrations('JOB_STATE', { dir: 'src/jobs/migrations' });
     const count = async table => Number((await env.JOB_STATE.prepare(`SELECT COUNT(*) AS count FROM ${table}`).first()).count);
     const time = Date.UTC(2026, 9, 5, 9); const cron = '0 * * * *';
     expect((await worker.scheduled({ cron, scheduledTime: new Date(time) })).outcome).toBe('ok');

@@ -1,4 +1,4 @@
-import { builtWranglerConfig, changeCloudflareConfig, clientRoot } from '../packages/cossack/tests/fixtures/cloudflare-project.js';
+import { builtWorker, changeCloudflareConfig, clientRoot } from '../packages/cossack/tests/fixtures/cloudflare-project.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -84,11 +84,12 @@ export default class GuideStatic extends Cossack { render() { return html\`<h1>G
     const stagedDryRun = await invoke(root, ['deploy', '--mode', 'staging', '--dry-run']);
     assert.equal(stagedDryRun.data.mode, 'staging');
     assert.ok(stagedDryRun.data.steps.every(step => step.exitCode === 0));
-    const artifact = JSON.parse(await fs.readFile(builtWranglerConfig(root), 'utf8'));
+    const artifact = builtWorker(root);
     assert.equal(artifact.name, 'guide-app-staging');
-    assert.deepEqual(artifact.routes.map(route => route.pattern), ['staging-guide.cossack.test', 'routes-guide.cossack.test/*']);
-    assert.equal(artifact.vars.APP_URL, 'https://staging-guide.cossack.test');
-    assert.deepEqual(artifact.secrets.required, ['APP_SECRET', 'GUIDE_DEPLOY_SECRET']);
+    assert.deepEqual(artifact.domains, ['staging-guide.cossack.test']);
+    assert.deepEqual(artifact.triggers.filter(trigger => trigger.type === 'fetch').map(trigger => trigger.pattern), ['routes-guide.cossack.test/*']);
+    assert.deepEqual(artifact.env.APP_URL, { type: 'text', value: 'https://staging-guide.cossack.test' });
+    assert.deepEqual(Object.keys(artifact.env).filter(name => artifact.env[name].type === 'secret'), ['APP_SECRET', 'GUIDE_DEPLOY_SECRET']);
     const server = net.createServer();
     server.listen(0, '127.0.0.1'); await once(server, 'listening');
     const port = server.address().port;

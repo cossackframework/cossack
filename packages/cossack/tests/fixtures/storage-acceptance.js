@@ -24,7 +24,6 @@ export default {async fetch(request:Request,env:{FILES:R2StorageBucket}) {
  }catch(error){return Response.json({code:error instanceof StorageError?error.code:'COSSACK_STORAGE_PROVIDER_FAILED'},{status:error instanceof StorageError&&error.code==='COSSACK_STORAGE_FORBIDDEN'?403:400});}
 }};
 `);
- await fs.writeFile(path.join(root,'wrangler.jsonc'),JSON.stringify({name:'storage-acceptance',main:'worker.ts',compatibility_date:'2026-07-29',r2_buckets:[{binding:'FILES',bucket_name:'storage-acceptance-local'}]}));
 }
 export async function checkStorageAcceptance(request) {
  const call=(path,options={})=>request(path,{...options,headers:{'x-user':'alice',...options.headers}});

@@ -1,4 +1,3 @@
-import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -8,6 +7,7 @@ import { createRequire } from 'node:module';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createApp } from '@cossackframework/scaffold';
+import { startPreview } from './fixtures/preview-server.js';
 import { writeLocalWorkflowsAcceptance, checkLocalWorkflowsAcceptance } from './fixtures/workflows-local-release-acceptance.js';
 
 const repository = fileURLToPath(new URL('../../../', import.meta.url));
@@ -63,17 +63,9 @@ it('proves native local workflow retry, pause/restart/resume, validated events, 
   await execute(process.execPath, [tool(root, 'typescript', 'bin/tsc'), '--ignoreConfig', '--noEmit', '--allowImportingTsExtensions', '--skipLibCheck', '--strict', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ESNext', '.cloudflare/types/index.d.ts', 'src/workflows/public-types-proof.ts'], {cwd:root, env, timeout:30000, maxBuffer:4*1024*1024});
   await execute('pnpm', ['tsc', '--noEmit'], {cwd:root, env, timeout:30000, maxBuffer:4*1024*1024});
   await execute(process.execPath, [tool(root, 'vite', 'bin/vite.js'), 'build'], {cwd:root, env, timeout:120000, maxBuffer:4*1024*1024});
-  const providerRequire = createRequire(path.join(root, 'package.json'));
-  const { unstable_dev } = providerRequire('wrangler');
-  const configPath = builtWranglerConfig(root);
-  const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
   const proof = await checkLocalWorkflowsAcceptance(async () => {
-   const worker = await unstable_dev(path.resolve(path.dirname(configPath), config.main), {
-    config:configPath, local:true, ip:'127.0.0.1', port:0, persist:true,
-    persistTo:path.join(root, 'local-release-state'), inspect:false,
-    logLevel:'none', experimental:{disableExperimentalWarning:true, disableDevRegistry:true, watch:false},
-   });
-   return {listen:async () => ({url:`http://${worker.address}:${worker.port}`}), close:() => worker.stop()};
+   const preview = await startPreview(root, async origin => (await fetch(origin + '/api/workflow', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{"op":"inspect","identity":{}}'})).status === 400);
+   return {listen:async () => ({url:preview.origin}), close:preview.stop};
   });
   expect(proof).toMatchObject({retryAttempts:2, firstEffects:1, lastEffects:1, restarted:true, failedInspectionRedacted:true});
   expect(proof.nativeStatuses).toHaveLength(2);

@@ -1,4 +1,4 @@
-import { clientRoot, builtWranglerConfig } from './fixtures/cloudflare-project.js';
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { writeTestUtilitiesAcceptance, checkTestUtilitiesAcceptance } from './fixtures/test-utils-acceptance.js';
 import { writeAuthPrimitivesAcceptance, checkAuthPrimitives } from './fixtures/auth-primitives-acceptance.js';
 import { writeSessionDashboardAcceptance, checkSessionDashboard } from './fixtures/session-dashboard-acceptance.js';
@@ -23,7 +23,7 @@ import { writeWorkerOptimisticRecovery, checkWorkerOptimisticRecovery } from './
 import { writeWorkerOptimisticSse, checkWorkerOptimisticSse } from './fixtures/worker-optimistic-sse.js';
 import { writeWorkerOptimisticStreams, checkWorkerOptimisticStreams } from './fixtures/worker-optimistic-streams.js';
 import { writeApiContractAcceptance, checkApiContractAcceptance, checkApiContractAssets } from './fixtures/api-contract-acceptance.js';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { createTestServer, textBindings } from './fixtures/test-server.js';
 import { writeRouteBoundaryAcceptance, checkRouteBoundaryAcceptance, checkRouteBoundaryBrowser } from './fixtures/route-boundary-acceptance.js';
 import { checkSameUrlHistory } from './fixtures/same-url-history-acceptance.js';
 import { writeUrlStateAcceptance, checkUrlStateBrowser, createUrlStateBackend } from './fixtures/url-state-acceptance.js';
@@ -336,7 +336,7 @@ describe.each(['node', 'cloudflare'])('generated %s dashboard session app', adap
       return { close: server.close, origin: server.origin, diagnostics: server.diagnostics,
         request: (url, options = {}) => fetch(server.origin + url, { redirect: 'manual', ...options }) };
     }
-    const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root), secrets: environment }] });
+    const harness = createTestServer({ workers: [{ projectDir: root, envOverrides: textBindings(environment) }] });
     const close = () => harness.close();
     try {
       const origin = new URL((await harness.listen()).url).origin;
@@ -414,8 +414,7 @@ it.each(['node', 'cloudflare'])('serves generated authentication primitives and 
       diagnostics = server.diagnostics;
       request = (url, options = {}) => fetch(server.origin + url, { redirect: 'manual', ...options });
     } else {
-      const configPath = builtWranglerConfig(root);
-      const harness = createTestHarness({ root, workers: [{ configPath, secrets: environment }] });
+      const harness = createTestServer({ workers: [{ projectDir: root, envOverrides: textBindings(environment) }] });
       close = () => harness.close();
       try {
         const { url } = await harness.listen();

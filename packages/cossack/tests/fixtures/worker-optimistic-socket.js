@@ -163,7 +163,7 @@ export async function checkWorkerOptimisticSocket(server, serverUrl, sessionCook
         Array(Math.min(old+ids.length,2)).fill('COSSACK_RPC_TRANSPORT_CLOSED'));
       await expect.poll(async()=> (await audit()).operations.filter(row=>ids.includes(row.id)&&row.settled===1).length).toBe(1);
       await page.evaluate(()=>{const host=window.__socketRecovery;host.beforeEvictionSocket=host.websocket;});
-      await server.getWorker().evictDurableObject('COSSACK_OBJECT',{id:objectId,webSockets:'close'});
+      await server.getWorker().evictDurableObject('SocketRecoveryObject',{id:objectId,webSockets:'close'});
       await page.waitForFunction(()=>{
         const host=window.__socketRecovery;
         return host.websocket!==host.beforeEvictionSocket&&host.realtime.websocket.state==='open';
