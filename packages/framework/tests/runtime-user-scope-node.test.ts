@@ -61,7 +61,7 @@ afterAll(async () => {
 async function ssrTarget(path: string, user: string): Promise<string> {
   const response = await app.request(path, { headers: { 'x-test-user': user } });
   expect(response.status).toBe(200);
-  const json = (await response.text()).match(/window\.__INITIAL_STATE__ = (.*?)<\/script>/s)![1]!;
+  const json = (await response.text()).match(/id="cossack-state">(.*?)<\/script>/s)![1]!;
   return JSON.parse(json).realtimeTarget;
 }
 

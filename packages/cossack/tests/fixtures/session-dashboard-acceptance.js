@@ -102,7 +102,7 @@ export async function checkSessionDashboard(request, routeId) {
     const response = await request('/dashboard/sessions', { headers: { cookie } });
     expect(response.status, await response.clone().text()).toBe(200);
     const text = await safeText(response);
-    const state = JSON.parse(text.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)[1]);
+    const state = JSON.parse(text.match(/id="cossack-state">(.*?)<\/script>/s)[1]);
     expect(state.public.error).toBe('');
     expect(text).toContain('href="/dashboard/reports/weekly"');
     expect(text).not.toContain('href="/dashboard/billing"');

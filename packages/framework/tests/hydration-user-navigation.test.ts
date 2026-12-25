@@ -70,7 +70,7 @@ function payload(route: 'account' | 'settings', user?: Record<string, unknown>) 
 function serve(state: ReturnType<typeof payload>) {
   (globalThis as any).__cossack_invalidatePageCache();
   vi.stubGlobal('fetch', vi.fn(async () => new Response(
-    `<title>page</title><script>window.__INITIAL_STATE__ = ${JSON.stringify(state)}</script>`)));
+    `<title>page</title><script type="application/json" id="cossack-state">${JSON.stringify(state)}</script>`)));
 }
 
 afterEach(() => {

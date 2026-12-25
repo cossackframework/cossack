@@ -41,8 +41,8 @@ describeOrSkip('SSG build output (requires `pnpm run build:ssg`)', () => {
     expect(readFile('dist/client/ssg-demo/index.html')).toContain('<script type="module"');
   });
 
-  it('produced SSG HTML contains window.__INITIAL_STATE__', () => {
-    expect(readFile('dist/client/ssg-demo/index.html')).toContain('window.__INITIAL_STATE__');
+  it('produced SSG HTML contains the page state', () => {
+    expect(readFile('dist/client/ssg-demo/index.html')).toContain('id="cossack-state">');
   });
 
   it('does not create a redundant dist/ssg-static/ directory', () => {

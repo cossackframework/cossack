@@ -759,6 +759,7 @@ export function createApp(options: CreateAppOptions = {}) {
             htmlTemplate: options.htmlTemplate,
             lang: getLocale(),
             localePreloadHref: getLocalePreloadHref(manifest),
+            nonce: c.get('secureHeadersNonce'),
           }),
         );
       } catch (err) {

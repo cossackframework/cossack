@@ -1,6 +1,6 @@
 {
   "name": "cossack",
-  "version": "0.9.11",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "description": "The Cossack Framework CLI — scaffolding, code generation, lifecycle, and upgrades for Cossack projects.",
   "license": "MIT",
@@ -61,7 +61,6 @@
       "types": "./src/vitest-reporter.d.ts",
       "import": "./src/vitest-reporter.js"
     },
-    "./plugin-policy": "./src/plugin-policy.js",
     "./vite": {
       "types": "./src/vite.d.ts",
       "import": "./src/vite.js"

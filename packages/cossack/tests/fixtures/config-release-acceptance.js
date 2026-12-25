@@ -115,7 +115,7 @@ export async function checkConfigReleaseAcceptance(root, server) {
   const request = (profile, route = '/config-release', init = {}) => fetch(server.origin + route,
     { ...init, headers: { ...init.headers, 'x-fixture-profile': profile } });
   const hydration = html => {
-    const match = html.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s);
+    const match = html.match(/id="cossack-state">(.*?)<\/script>/s);
     assert.ok(match, 'Native SSR must emit hydration state'); return JSON.parse(match[1]);
   };
   const replies = await Promise.all(['alpha', 'beta'].map(async profile => {

@@ -195,6 +195,7 @@ export function serveStatic(options: StaticServeOptions) {
 export function createStaticAssets(options: StaticServeOptions): { fetch(request: Request): Promise<Response> } {
     const app = new Hono();
     app.use('*', serveStatic(options));
+    app.notFound(() => new Response(null, { status: 404, headers: { 'Content-Length': '0' } }));
     return { fetch: async request => app.fetch(request) };
 }
 

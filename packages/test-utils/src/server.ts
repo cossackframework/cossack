@@ -155,9 +155,9 @@ export function authFixture(options: { headers?: HeadersInit; cookies?: Record<s
 }
 
 export function readHydrationState<T = Record<string, unknown>>(html: string): T | undefined {
-    const matches = [...html.matchAll(/<script\b[^>]*>\s*window\.__INITIAL_STATE__\s*=\s*([\s\S]*?)<\/script\s*>/gi)];
+    const matches = [...html.matchAll(/<script\b[^>]*\bid="cossack-state"[^>]*>([\s\S]*?)<\/script\s*>/gi)];
     if (!matches.length) return undefined;
-    if (matches.length !== 1) throw new Error('Ambiguous hydration state: multiple assignments.');
-    const serialized = matches[0][1].trim().replace(/;\s*$/, '');
+    if (matches.length !== 1) throw new Error('Ambiguous hydration state: several state elements.');
+    const serialized = matches[0][1];
     return JSON.parse(serialized) as T;
 }

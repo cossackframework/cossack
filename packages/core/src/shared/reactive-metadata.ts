@@ -17,6 +17,7 @@ interface TaskMetadata {
 
 // A static field would let a subclass read the entry of its parent.
 const reactiveCache = new WeakMap<Function, ReactiveMetadata>();
+const clientMethodCache = new WeakMap<Function, Readonly<Record<string, any>>>();
 const taskCache = new WeakMap<Function, TaskMetadata>();
 
 const emptyReactive: ReactiveMetadata = Object.freeze({
@@ -132,7 +133,17 @@ export function collectEventHandlers(constructor: unknown): Record<string, strin
 }
 
 /** A subclass that declares a `@Client` method of its base class as `@Server` makes it a server method. */
-export function collectClientMethodMetadata(constructor: unknown): Record<string, any> {
+export function collectClientMethodMetadata(constructor: unknown): Readonly<Record<string, any>> {
+    if (typeof constructor !== 'function') return {};
+    let metadata = clientMethodCache.get(constructor);
+    if (!metadata) {
+        metadata = Object.freeze(buildClientMethodMetadata(constructor));
+        clientMethodCache.set(constructor, metadata);
+    }
+    return metadata;
+}
+
+function buildClientMethodMetadata(constructor: Function): Record<string, any> {
     const result: Record<string, any> = Object.create(null);
     const decided = new Set<string>();
     for (const current of classChain(constructor)) {

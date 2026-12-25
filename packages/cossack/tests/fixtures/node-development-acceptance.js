@@ -54,7 +54,7 @@ export async function verifyNodeDevelopmentApplication(root, mode = 'vite') {
     expect(JSON.parse(String(hmrMessage)).type).toBe('connected');
     const connect = async () => {
       const html = await (await fetch(origin + '/live')).text();
-      const target = JSON.parse(/window\.__INITIAL_STATE__ = (.*?)<\/script>/s.exec(html)[1]).realtimeTarget;
+      const target = JSON.parse(/id="cossack-state">(.*?)<\/script>/s.exec(html)[1]).realtimeTarget;
       const query = new URLSearchParams({ routePath: '/live', pathname: '/live', params: '{}' });
       const socket = new WebSocket(origin.replace('http:', 'ws:') + '/ws/' + encodeURIComponent(target) + '?' + query, { headers: { origin } });
       sockets.push(socket);

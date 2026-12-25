@@ -83,7 +83,7 @@ async function ssr(path: string, user?: string) {
   const { env } = environment();
   const response = await createApp().request(path, { headers: user ? { 'x-test-user': user } : {} }, env);
   expect(response.status).toBe(200);
-  return JSON.parse((await response.text()).match(/window\.__INITIAL_STATE__ = (.*?)<\/script>/s)![1]!);
+  return JSON.parse((await response.text()).match(/id="cossack-state">(.*?)<\/script>/s)![1]!);
 }
 
 async function upgrade(target: string, owner: Record<string, string>, page: string, params: Record<string, string>, user?: string) {

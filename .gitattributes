@@ -1,3 +1,6 @@
+# Bin files with CRLF line endings do not run on Unix, and pnpm refuses to pack them.
+* text=auto eol=lf
+
 # Development-only sources that never ship: source archives (`git archive`, GitHub's tarballs)
 # leave them out. The npm package leaves them out through its `files`, and `cossack add cms`
 # renders only what packages/cms/app/cossack-recipe.json lists.

@@ -76,7 +76,7 @@ export async function verifyPublishedRelease(projectDir) {
   const generatedFrameworkEntries = new Set([
     '@cossackframework/framework', '@cossackframework/framework/router',
     '@cossackframework/framework/DurableObject', '@cossackframework/framework/SseDurableObject',
-    '@cossackframework/framework/workflows', '@cossackframework/framework/client',
+    '@cossackframework/framework/workflows',
     '@cossackframework/framework/client/app', '@cossackframework/framework/ssg-renderer',
     '@cossackframework/framework/locale',
     '@cossackframework/framework/plugins',

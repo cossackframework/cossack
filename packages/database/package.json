@@ -1,6 +1,6 @@
 {
   "name": "@cossackframework/database",
-  "version": "0.9.11",
+  "version": "1.0.0-rc.1",
   "description": "Serverless-first Active Record ORM for Cossack",
   "type": "module",
   "license": "MIT",

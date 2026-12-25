@@ -53,7 +53,7 @@ async function ssrState(url: string, user?: string): Promise<Record<string, any>
   const { env } = environment();
   const response = await createApp().request(url, user ? { headers: { 'x-test-user': user } } : undefined, env);
   expect(response.status).toBe(200);
-  const json = (await response.text()).match(/window\.__INITIAL_STATE__ = (.*?)<\/script>/s)![1]!;
+  const json = (await response.text()).match(/id="cossack-state">(.*?)<\/script>/s)![1]!;
   return JSON.parse(json);
 }
 const ssrTarget = async (url: string, user?: string) => (await ssrState(url, user)).realtimeTarget as string;

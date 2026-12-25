@@ -1,6 +1,6 @@
 {
   "name": "@cossackframework/framework",
-  "version": "0.9.11",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "description": "Meta framework package for the Cossack Framework",
   "license": "MIT",
@@ -49,10 +49,6 @@
       "types": "./dist/esm/session.d.ts",
       "import": "./dist/esm/session.js"
     },
-    "./client": {
-      "types": "./dist/esm/client/index.d.ts",
-      "import": "./dist/esm/client/index.js"
-    },
     "./client/app": {
       "types": "./dist/esm/client/app.d.ts",
       "import": "./dist/esm/client/app.js"
@@ -76,10 +72,6 @@
     "./router": {
       "types": "./dist/esm/router.d.ts",
       "import": "./dist/esm/router.js"
-    },
-    "./runtime-adapter": {
-      "types": "./dist/esm/runtime-adapter.d.ts",
-      "import": "./dist/esm/runtime-adapter.js"
     },
     "./root": {
       "types": "./dist/esm/root.d.ts",
@@ -158,10 +150,6 @@
       "types": "./dist/esm/config-codegen.d.ts",
       "import": "./dist/esm/config-codegen.js"
     },
-    "./config-requirements": {
-      "types": "./dist/esm/config-requirements.d.ts",
-      "import": "./dist/esm/config-requirements.js"
-    },
     "./config-inspection": {
       "types": "./dist/esm/config-inspection.d.ts",
       "import": "./dist/esm/config-inspection.js"
@@ -193,10 +181,6 @@
     "./markdown-processor": {
       "types": "./dist/esm/markdown-processor.d.ts",
       "import": "./dist/esm/markdown-processor.js"
-    },
-    "./markdown-frontmatter": {
-      "types": "./dist/esm/markdown-frontmatter.d.ts",
-      "import": "./dist/esm/markdown-frontmatter.js"
     },
     "./jobs": {
       "types": "./dist/esm/jobs/d1-store.d.ts",

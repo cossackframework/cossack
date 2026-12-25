@@ -75,10 +75,17 @@ describe('cossack/vite preset', () => {
     const built = [];
     await config.builder.buildApp({ environments: { client: 'client', ssr: 'ssr' }, build: async environment => { built.push(environment); } });
     expect(built).toEqual(['client', 'ssr']);
+    let running = 0, most = 0;
+    const slow = { environments: { client: 'client', ssr: 'ssr' }, build: async () => { most = Math.max(most, ++running); await new Promise(done => setTimeout(done, 5)); running--; } };
+    await config.builder.buildApp(slow);
+    expect(most).toBe(2);
     const serverOnly = await configOf(root, {}, { mode: 'production', command: 'build', isSsrBuild: true });
     expect(serverOnly.builder).toBeUndefined();
     expect((await configOf(root, {}, { mode: 'development', command: 'serve' })).builder).toBeUndefined();
-    const bundled = async (project, env) => (await configOf(project, {}, env)).environments.ssr.resolve.noExternal.some(entry => entry instanceof RegExp && entry.test('@cossackframework/core/routes'));
+    const bundled = async (project, env) => {
+      const { noExternal } = (await configOf(project, {}, env)).environments.ssr.resolve;
+      return ['@cossackframework/core/routes', '@hono/otel'].every(id => noExternal.some(entry => entry instanceof RegExp && entry.test(id)));
+    };
     expect(await bundled(root, { mode: 'production', command: 'build' })).toBe(true);
     expect(await bundled(root, { mode: 'development', command: 'serve' })).toBe(false);
     expect((await configOf(await project({ adapter: 'cloudflare' }))).builder).toBeUndefined();

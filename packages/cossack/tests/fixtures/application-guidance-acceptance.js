@@ -167,7 +167,7 @@ export async function verifyApplicationGuidance(root, guides, { additionalAllowe
     assert.equal(restored.status, 200);
     const restoredText = await restored.text();
     assert.ok(!restoredText.includes(formSecret));
-    const state = JSON.parse(restoredText.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)[1]).public;
+    const state = JSON.parse(restoredText.match(/id="cossack-state">(.*?)<\/script>/s)[1]).public;
     assert.deepEqual(state, { name: 'Guide reader', email: 'invalid', city: 'Tokyo', errors: { email: 'Enter a valid email.' }, notice: '' });
     assert.match(restored.headers.get('set-cookie'), /cossack_flash=;.*Max-Age=0/);
     await page.goto(origin + '/guidance-old-input');

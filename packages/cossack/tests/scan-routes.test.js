@@ -375,7 +375,7 @@ describe('AST-backed option extraction (CLI-04/RT-07/RT-12)', () => {
       @Page({ transport: 'http' }) class Helper { @Server() hidden() {} }
       @Page({ 'transport': 'sse', ssg: { enabled: true }, services: [Services.Users] })
       export default class P {
-        @Server() @Shared() local() {}
+        @Shared() local() {}
         @Server() remote() {}
       }`);
     const page = (await buildEffectiveRouteModel(tmp)).pages[0];

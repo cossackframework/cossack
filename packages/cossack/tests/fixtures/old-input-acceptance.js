@@ -75,12 +75,12 @@ export async function checkOldInputAcceptance(request, routeId) {
     expect(response.status).toBe(200);
     const text = await response.text(); assertPrivate(text);
     expect(response.headers.get('set-cookie')).toMatch(/cossack_flash=;.*Max-Age=0/);
-    const state = JSON.parse(text.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)[1]).public;
+    const state = JSON.parse(text.match(/id="cossack-state">(.*?)<\/script>/s)[1]).public;
     expect(state).toMatchObject({ name: data.name, email: data.email, city: data.profile.city,
       errors: { email: 'Enter a valid email.' } });
     const empty = await request('/guidance-old-input');
     const emptyText = await empty.text(); assertPrivate(emptyText);
-    const next = JSON.parse(emptyText.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)[1]).public;
+    const next = JSON.parse(emptyText.match(/id="cossack-state">(.*?)<\/script>/s)[1]).public;
     expect(next).toMatchObject({ name: '', email: '', city: '', errors: null });
   };
   const native = await postForm('/guidance-old-input');

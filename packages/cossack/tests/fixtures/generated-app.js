@@ -132,7 +132,7 @@ export async function checkStateExample(mode, server) {
     const response = await fetch(server.origin + '/state-example');
     const body = await response.text();
     expect(response.status, body).toBe(200);
-    const initial = JSON.parse(body.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)[1]);
+    const initial = JSON.parse(body.match(/id="cossack-state">(.*?)<\/script>/s)[1]);
     const state = initial;
     expect(state.public).toMatchObject({ count: 1, profile: { name: 'Ada' }, cart: { lines: [{ quantity: 1, price: 3 }], tags: [] } });
     for (const name of ['selected', 'panelOpen', 'draft', 'total', 'record']) expect(state.public).not.toHaveProperty(name);

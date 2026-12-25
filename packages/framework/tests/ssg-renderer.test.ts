@@ -123,9 +123,9 @@ describe('ssg-renderer', () => {
       expect(body.match(new RegExp(`data-cossack-scope=["']?${scope}`, 'g'))).toHaveLength(3);
     });
 
-    it('produces HTML containing window.__INITIAL_STATE__', async () => {
+    it('produces HTML containing the page state', async () => {
       const html = await renderSsgPage(SsgTestPage, '/ssg-test', undefined, {}, 'https://example.com', TestApp);
-      expect(html).toContain('window.__INITIAL_STATE__');
+      expect(html).toContain('id="cossack-state">');
     });
 
     it('produces HTML containing the page <title>', async () => {
@@ -151,7 +151,7 @@ describe('ssg-renderer', () => {
       expect(html).toMatch(/<html lang=["']?zz["']?>/);
       expect(html).toMatch(/<body class=["']?custom["']?>/);
       expect(html).toMatch(/<script type=["']?module["']?[ >]/);
-      expect(html).toContain('window.__INITIAL_STATE__');
+      expect(html).toContain('id="cossack-state">');
     });
 
     it('includes a CSS <link> tag when manifest has CSS', async () => {

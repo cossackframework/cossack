@@ -35,8 +35,20 @@ describe('renderRoot', () => {
         expect(out).toContain('<script type="module" src="/src/client/entry-client.ts"></script>');
         expect(out).toContain('<title data-cossack="">Test</title>');
         expect(out).toContain('<link rel="stylesheet" href="/src/style.css">');
-        expect(out).toContain('window.__INITIAL_STATE__ = {"message":"hello"}');
+        expect(out).toContain('id="cossack-state">{"message":"hello"}');
         expect(out).toContain('<link rel="modulepreload" href="/chunk.js">');
+    });
+
+    it('puts the nonce on scripts and keeps the state as data', () => {
+        const manifest = { 'src/client/entry-client.ts': { file: 'assets/entry.js', css: ['assets/style.css'] } };
+        const out = renderRoot({ body: 'x', initialState: { a: 1 }, manifest, inlineCss: 'a{}', nonce: 'abc"',
+            headTags: [{ tag: 'script', children: 'one()' }],
+            htmlTemplate: '<head><script nonce="{{ cossackNonce }}">two()</script><script nonce="{{ cossackNonce }}">three()</script>{{ cossackScripts }}</head><body>{{ cossackBody }}</body>' });
+        const scripts = out.match(/<script[^>]*>/g)!;
+        expect(scripts).toHaveLength(5);
+        for (const tag of scripts) expect(tag.includes('nonce="abc&quot;"')).toBe(!tag.includes('application/json'));
+        expect(out).not.toContain('onload');
+        expect(renderRoot({ body: 'x', manifest, htmlTemplate: '<script nonce="{{ cossackNonce }}"></script>{{ cossackScripts }}' })).not.toContain('{{');
     });
 
     it('emits one component style per scope after the application CSS, in first-use order', () => {
@@ -61,7 +73,7 @@ describe('renderRoot', () => {
         });
         expect(out).toContain('<html lang="ar" dir="rtl">');
         expect(out).toContain('<body class="custom"><div id="root"><p>Hello</p></div>');
-        expect(out).toContain('window.__INITIAL_STATE__');
+        expect(out).toContain('id="cossack-state">');
     });
 
     it('replaces string template placeholders including the locale', () => {
@@ -81,7 +93,7 @@ describe('renderRoot', () => {
             ...props, initialState: { message }, body: '<p>$& $$</p>',
             htmlTemplate: '<html lang="{{ cossackLang }}"><head>{{ cossackScripts }}</head><body>{{ cossackBody }}</body></html>',
         });
-        const json = out.match(/window\.__INITIAL_STATE__ = (.*?)<\/script>/s)?.[1];
+        const json = out.match(/id="cossack-state">(.*?)<\/script>/s)?.[1];
         expect(json && JSON.parse(json.trim().replace(/;$/, '')).message).toBe(message);
         expect(out).toContain('<div id="root"><p>$& $$</p></div>');
         expect(out.split('<div id="root">')).toHaveLength(2);

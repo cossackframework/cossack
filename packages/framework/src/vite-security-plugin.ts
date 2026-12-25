@@ -136,7 +136,12 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
 
       const cleanId = id.split('?')[0].split('#')[0];
       // Ignore the query, or `server.ts?raw` puts server source in the browser bundle.
-      if (!isScriptModulePath(cleanId)) return;
+      if (!isScriptModulePath(cleanId)) {
+        if (isClientEnvironment && /(^|\/)src\/(?:plugins\/[^/]+\/)?server\//.test(applicationPath(cleanId))) {
+          throw new Error(`[Cossack Security] ${cleanId}: browser code imports a file from src/server/. Import it only in server code, or move it.`);
+        }
+        return;
+      }
       if (/(^|\/)vite-security-plugin\.m?ts$/.test(cleanId)) return;
 
       if (isClientOnlyModuleId(cleanId)) {
@@ -158,7 +163,7 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
       };
 
       const shaped = applicationPath(cleanId);
-      if (/(?:^|[/\\])src[/\\](?:plugins[/\\][^/\\]+[/\\])?pages[/\\].+\.m?ts$/.test(shaped)) {
+      if (isPageModulePath(shaped)) {
         source = readFileSync(cleanId, 'utf8');
         const pageProgram = parsedModule();
         if (pageProgram && isHttpHandlerProgram(pageProgram)) {
@@ -185,13 +190,15 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
           (hasDefaultExport(program) ? `export default stub('default');\n` : '');
       }
 
-      if (/(^|\/)src\/(?:plugins\/[^/]+\/)?config\/[^/]+\.m?ts$/.test(shaped)) {
+      if (/(^|\/)src\/(?:plugins\/[^/]+\/)?config\/[^/]+\.(?:[cm]?[jt]s|[jt]sx)$/.test(shaped)) {
         return `export default {};\n`;
       }
 
-      if (/(^|\/)src\/auth\.m?ts$/.test(shaped)) {
+      if (/(^|\/)src\/auth\.(?:[cm]?[jt]s|[jt]sx)$/.test(shaped)) {
         const authProgram = parsedModule();
-        if (authProgram?.body.some((statement: any) => statement.type === 'ExportAllDeclaration')) return;
+        if (authProgram?.body.some((statement: any) => statement.type === 'ExportAllDeclaration' && statement.exportKind !== 'type')) {
+          throw new Error(`[Cossack Security] ${cleanId}: replace \`export *\` with named exports. The browser build replaces each export of this module.`);
+        }
         return authClientStub(authProgram ? namedExportsOf(authProgram) : []);
       }
 
@@ -238,7 +245,11 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
         return { code: injected.code, map: null };
       }
 
-      const stripped = stripClientClasses(module, id, isClientSafeMethod, BUILTIN_METHODS, devWarning);
+      // A page is loaded with import(), so the bundler keeps all its exports.
+      const onExport = isPageModulePath(applicationPath(id.split('?')[0])) ? (name: string) => this.warn(
+        `[Cossack Security] ${id}: only server code uses the export ${name}, but the browser gets it because it is exported. ` +
+        `Remove \`export\`, or move ${name} to src/server/.`) : undefined;
+      const stripped = stripClientClasses(module, id, isClientSafeMethod, BUILTIN_METHODS, devWarning, onExport);
       const transformed = module.program.body.some(isRuntimeServerOnlyImport)
         ? stripServerOnlyImports(stripped, id)
         : stripped.code;
@@ -552,14 +563,18 @@ export function isClientOnlyModuleId(id: string): boolean {
   return /(?:^|[/\\])[^/\\]+\.client\.m?ts$/.test(cleanId);
 }
 
+function isPageModulePath(path: string): boolean {
+  return /(?:^|[/\\])src[/\\](?:plugins[/\\][^/\\]+[/\\])?pages[/\\].+\.m?ts$/.test(path);
+}
+
 export function isMiddlewareModulePath(path: string): boolean {
-  return /(?:^|\/)src\/(?:plugins\/[^/]+\/)?middlewares(?:\/.+)?\.m?ts$/.test(path.replace(/\\/g, '/'));
+  return /(?:^|\/)src\/(?:plugins\/[^/]+\/)?middlewares(?:\/.+)?\.(?:[cm]?[jt]s|[jt]sx)$/.test(path.replace(/\\/g, '/'));
 }
 
 export function isServerModulePath(path: string): boolean {
   const normalized = path.replace(/\\/g, '/');
-  return /(?:^|\/)src\/(?:plugins\/[^/]+\/)?(?:server|jobs|schedules|notifications)\/.+\.m?ts$/.test(normalized) ||
-    /(?:^|\/)src\/(?:.+\/)?[^/]+\.server\.m?ts$/.test(normalized);
+  return /(?:^|\/)src\/(?:plugins\/[^/]+\/)?(?:server|jobs|schedules|notifications)\/.+\.(?:[cm]?[jt]s|[jt]sx)$/.test(normalized) ||
+    /(?:^|\/)src\/(?:.+\/)?[^/]+\.server\.(?:[cm]?[jt]s|[jt]sx)$/.test(normalized);
 }
 
 export function middlewareClientStub(namedExports: string[], moduleName: string, hasDefault = false): string {
@@ -823,7 +838,11 @@ function isClientSafeImport(statement: any): boolean {
     specifier.type === 'ImportSpecifier' && (specifier.imported?.name ?? specifier.imported?.value) === 'createAuthorizer');
 }
 
+// Without `node:`, names such as `events` and `buffer` can be npm packages that run in the browser.
+const NODE_ONLY_MODULES: ReadonlySet<string> = new Set(['fs', 'fs/promises', 'child_process', 'cluster', 'crypto', 'dgram', 'dns', 'net', 'tls', 'http2', 'worker_threads']);
+
 function isServerOnlyModuleSource(spec: string): boolean {
+  if (NODE_ONLY_MODULES.has(spec)) return true;
   if (spec.startsWith('node:')) return true;
   if (CLIENT_SAFE_IMPORT_SOURCES.has(spec)) return false;
   return [...SERVER_ONLY_IMPORT_SOURCES].some((source) =>
@@ -918,33 +937,54 @@ interface ClassIndex {
   outer: any[];
   nested: any[];
   bindingNames: WeakMap<any, string>;
+  localBases: Set<any>;
 }
 
 const classIndexes = new WeakMap<any, ClassIndex>();
 
+function isFunctionNode(node: any): boolean {
+  return ['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'].includes(node?.type);
+}
+
+function localBindingNames(fn: any, outer: ReadonlySet<string>): Set<string> {
+  const names = new Set(outer);
+  for (const parameter of fn.params ?? []) addBindingName(parameter, names);
+  for (const statement of fn.body?.type === 'BlockStatement' ? fn.body.body : []) {
+    if (statement.type === 'VariableDeclaration') {
+      for (const declarator of statement.declarations) {
+        if (!isClassNode(unwrapExpression(declarator.init))) addBindingName(declarator.id, names);
+      }
+    }
+  }
+  return names;
+}
+
 function classIndex(program: any): ClassIndex {
   const cached = classIndexes.get(program);
   if (cached) return cached;
-  const index: ClassIndex = { outer: [], nested: [], bindingNames: new WeakMap() };
-  const visit = (node: any, insideClass: boolean): void => {
+  const index: ClassIndex = { outer: [], nested: [], bindingNames: new WeakMap(), localBases: new Set() };
+  const visit = (node: any, insideClass: boolean, locals: ReadonlySet<string>): void => {
     if (!node || typeof node.type !== 'string') return;
     if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
       const init = unwrapExpression(node.init);
       if (isClassNode(init) && !init.id) index.bindingNames.set(init, node.id.name);
     }
+    if (isFunctionNode(node)) locals = localBindingNames(node, locals);
     const isClass = isClassNode(node);
+    const base = isClass ? unwrapExpression(node.superClass) : undefined;
+    if (base?.type === 'Identifier' && locals.has(base.name)) index.localBases.add(node);
     if (isClass) (insideClass ? index.nested : index.outer).push(node);
     for (const key of Object.keys(node)) {
       if (key === 'parent') continue;
       const value = node[key];
       if (Array.isArray(value)) {
-        for (const child of value) visit(child, insideClass || isClass);
+        for (const child of value) visit(child, insideClass || isClass, locals);
       } else if (value && typeof value.type === 'string') {
-        visit(value, insideClass || isClass);
+        visit(value, insideClass || isClass, locals);
       }
     }
   };
-  for (const statement of program?.body ?? []) visit(statement, false);
+  for (const statement of program?.body ?? []) visit(statement, false, new Set());
   classIndexes.set(program, index);
   return index;
 }
@@ -1169,6 +1209,9 @@ function frameworkClassSelection(program: any, imported: ImportedBases = NO_IMPO
       if (init && !isClassNode(init)) addBindingName(declarator.id, computedBindings);
     }
   }
+  const importsFramework = (program.body ?? []).some((node: any) => node.type === 'ImportDeclaration' &&
+    String(node.source?.value).startsWith('@cossackframework/'));
+  const { localBases } = classIndex(program);
   const unknown = new Map<any, string>();
   changed = true;
   while (changed) {
@@ -1183,6 +1226,7 @@ function frameworkClassSelection(program: any, imported: ImportedBases = NO_IMPO
         if (!reason && computedBindings.has(reference)) reason = `${reference} is a value computed at runtime`;
         if (reason) break;
       }
+      if (localBases.has(cls) && importsFramework) reason ??= `${superClass.name} is a parameter or a local variable of a function`;
       if (!reason && superClass.type !== 'Identifier' && superClass.type !== 'MemberExpression') {
         reason = 'the base class is computed by an expression';
       }
@@ -1239,17 +1283,25 @@ function isFile(path: string): boolean {
   try { return statSync(path).isFile(); } catch { return false; }
 }
 
-function isInstalledPackage(specifier: string, options: ClassDiscoveryOptions): boolean {
-  if (/^[a-z][a-z0-9+.-]*:/i.test(specifier) || isBuiltin(specifier)) return true;
+function installedPackage(specifier: string, options: ClassDiscoveryOptions): 'package' | 'framework-package' | null {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(specifier) || isBuiltin(specifier)) return 'package';
   const name = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
   let directory = options.file && isAbsolute(options.file) ? dirname(options.file) : options.root;
   while (directory) {
-    if (isFile(join(directory, 'node_modules', name, 'package.json'))) return true;
+    const manifest = join(directory, 'node_modules', name, 'package.json');
+    if (isFile(manifest)) {
+      let dependencies: Record<string, string> = {};
+      try {
+        const { dependencies: direct, peerDependencies: peer } = JSON.parse(readFileSync(manifest, 'utf8'));
+        dependencies = { ...direct, ...peer };
+      } catch { }
+      return '@cossackframework/core' in dependencies ? 'framework-package' : 'package';
+    }
     const parent = dirname(directory);
     if (parent === directory) break;
     directory = parent;
   }
-  return false;
+  return null;
 }
 
 function packageImport(specifier: string, options: ClassDiscoveryOptions): string | null {
@@ -1289,7 +1341,7 @@ function resolveBaseModule(specifier: string, options: ClassDiscoveryOptions): s
   }
   if (target.startsWith('#')) target = packageImport(target, options) ?? target;
   const relative = target.startsWith('./') || target.startsWith('../');
-  if (!relative && !isAbsolute(target)) return isInstalledPackage(target, options) ? 'package' : null;
+  if (!relative && !isAbsolute(target)) return installedPackage(target, options);
   if (relative && (!options.file || !isAbsolute(options.file))) return null;
   const roots = relative ? [resolvePath(dirname(options.file!), target)]
     : options.root && !target.startsWith(options.root) ? [target, join(options.root, target)] : [target];
@@ -1320,6 +1372,7 @@ function classifyImportedBase(
   if (source.startsWith('@cossackframework/')) return FRAMEWORK_BASE_NAMES.has(importedName) ? 'framework' : 'plain';
   const file = resolveBaseModule(source, options);
   if (file === 'package') return 'plain';
+  if (file === 'framework-package') return 'unknown';
   if (!file || importedName === '*') return 'unknown';
   return classifyModuleExport(file, importedName, options, depth + 1, seen) ?? 'unknown';
 }
@@ -1383,7 +1436,7 @@ function classifyModuleExport(
   }
   for (const star of stars) {
     const target = resolveBaseModule(star, moduleOptions);
-    if (target === 'package' || !target) continue;
+    if (target === 'package' || target === 'framework-package' || !target) continue;
     const kind = classifyModuleExport(target, name, options, depth + 1, seen);
     if (kind) return kind;
   }
@@ -1454,7 +1507,13 @@ function sourceSlice(code: string, node: any): string {
   return code.slice(node.start, node.end);
 }
 
+const NO_BUILTIN_METHODS: ReadonlySet<string> = new Set();
+const SERVER_MEMBER_DECORATOR = /^@(?:Server|__CossackServerResource)\b/;
+
 interface AstMethod {
+  member: any;
+  isStatic: boolean;
+  fieldValueEnd?: number;
   name: string;
   decorators: string[];
   hasServerDecorator: boolean;
@@ -1507,13 +1566,13 @@ function collectAstMethods(cls: any, code: string, program: any): AstMethod[] {
         ? callee.property.name
         : undefined;
     }
-    canonical ??= typedMemberDecorator(callee) ?? undefined;
+    canonical ??= typedMemberDecorator(callee) ?? (callee?.type === 'Identifier' ? callee.name : undefined);
     return canonical ? `@${canonical}${code.slice(callee.end, d.end)}` : sourceSlice(code, d);
   });
   for (const member of cls?.body?.body ?? []) {
     const decorators = decoratorSources(member);
-    const serverOnly = decorators.some((d) => /@(?:Server|__CossackServerResource)\b/.test(d));
-    if (serverOnly && ((member.computed && member.key?.type !== 'Literal') || member.kind === 'get' || member.kind === 'set')) {
+    const serverOnly = decorators.some((d) => SERVER_MEMBER_DECORATOR.test(d));
+    if (serverOnly && (member.type === 'AccessorProperty' || (member.computed && member.key?.type !== 'Literal') || member.kind === 'get' || member.kind === 'set')) {
       throw new Error('[Cossack Security] @Server requires a method or function field with a static name.');
     }
     if (member.type === 'MethodDefinition') {
@@ -1525,9 +1584,11 @@ function collectAstMethods(cls: any, code: string, program: any): AstMethod[] {
       const body = fn?.body;
       if (!body || body.type !== 'BlockStatement') continue;
       methods.push({
+        member,
+        isStatic: !!member.static,
         name,
         decorators,
-        hasServerDecorator: decorators.some((d: string) => /@(?:Server|__CossackServerResource)\b/.test(d)),
+        hasServerDecorator: decorators.some((d: string) => SERVER_MEMBER_DECORATOR.test(d)),
         bodyStart: body.start,
         bodyEnd: body.end,
         returnTypeText: fn.returnType ? typeAnnotationText(code, fn.returnType) : undefined,
@@ -1543,20 +1604,24 @@ function collectAstMethods(cls: any, code: string, program: any): AstMethod[] {
       if (name === null) continue;
       const value = member.value;
       if (!value) continue;
+      // `@Server() save = withLog(async () => {})` is stripped too, so any value counts as a function.
       const kind = value.type === 'ArrowFunctionExpression' ? 'arrow'
         : value.type === 'FunctionExpression' ? 'function'
-        : null;
+        : serverOnly ? 'arrow' : null;
       if (!kind) continue;
-      const body = value.body;
+      const body = value.body ?? value;
       methods.push({
+        member,
+        isStatic: !!member.static,
         name,
         decorators,
-        hasServerDecorator: decorators.some((d: string) => /@(?:Server|__CossackServerResource)\b/.test(d)),
+        hasServerDecorator: decorators.some((d: string) => SERVER_MEMBER_DECORATOR.test(d)),
         bodyStart: body.type === 'BlockStatement' ? body.start : value.start,
         bodyEnd: body.type === 'BlockStatement' ? body.end : value.end,
         fieldValueStart: value.start,
+        fieldValueEnd: value.end,
         fieldKind: kind,
-        fieldIsAsync: !!value.async,
+        fieldIsAsync: !!value.async || !value.body,
         returnTypeText: value.returnType ? typeAnnotationText(code, value.returnType) : undefined,
         returnTypeNode: value.returnType?.typeAnnotation,
         returnTypeStart: value.returnType?.start,
@@ -1943,7 +2008,7 @@ export function inspectCompilerMethods(code: string, id: string, root?: string):
           })),
         methods: methods.map((method) => {
           const kept = preserved.has(method.name);
-          const retainedField = Boolean(method.fieldKind && !method.hasServerDecorator);
+          const retainedField = Boolean(method.fieldKind && !method.hasServerDecorator && !automaticRpc.has(method.name));
           const resource = resources.find(item => item.className === className && item.method === method.name);
           const original = originals.find(item => item.name === method.name);
           const offset = resource?.offset ?? original?.bodyStart;
@@ -2248,7 +2313,7 @@ function inputRuntimeReferences(root: any): Set<string> {
   visit(root); return names;
 }
 
-function stripInputDependencies(module: ParsedModule, roots: Set<string>, privateRoots = roots): ParsedModule {
+function stripInputDependencies(module: ParsedModule, roots: Set<string>, privateRoots = roots, onExport?: (name: string) => void): ParsedModule {
   if (!roots.size) return module;
   let { code } = module;
   const { program } = module;
@@ -2290,7 +2355,6 @@ function stripInputDependencies(module: ParsedModule, roots: Set<string>, privat
     if (!candidates.has(name) || live.has(name)) return;
     live.add(name); definitions.get(name)!.dependencies.forEach(keep);
   };
-  for (const [name, definition] of definitions) if (definition.exported) keep(name);
   for (const statement of program.body) {
     const declaration = ['ExportNamedDeclaration', 'ExportDefaultDeclaration'].includes(statement.type) ? statement.declaration : statement;
     if (declaration?.type === 'ImportDeclaration') continue;
@@ -2300,6 +2364,12 @@ function stripInputDependencies(module: ParsedModule, roots: Set<string>, privat
       }
     } else if (['FunctionDeclaration', 'ClassDeclaration'].includes(declaration?.type) && candidates.has(declaration.id?.name)) continue;
     else inputRuntimeReferences(statement).forEach(keep);
+  }
+  const usedByClient = new Set(live);
+  for (const [name, definition] of definitions) {
+    if (!definition.exported) continue;
+    if (candidates.has(name) && !usedByClient.has(name)) onExport?.(name);
+    keep(name);
   }
   for (const name of privateRoots) {
     const definition = definitions.get(name);
@@ -2419,7 +2489,8 @@ function stripClientClasses(
   id: string,
   isClientSafeMethodFn: (decorators: string[], methodName: string, builtinMethods: ReadonlySet<string>) => boolean,
   builtinMethods: ReadonlySet<string>,
-  devWarning: boolean
+  devWarning: boolean,
+  onExport?: (name: string) => void,
 ): ParsedModule {
   const staticParams = stripSsgStaticParams(module, id);
   module = module.with(staticParams.code);
@@ -2467,7 +2538,13 @@ function stripClientClasses(
     const serverOnlyMethods = extractServerOnlyMethodNames(methods, preserved, automaticRpc);
 
     for (const m of methods) {
-      if (preserved.has(m.name)) continue;
+      // An instance method that stays does not keep a static method with the same name.
+      const otherMethodStays = m.isStatic && methods.some(other => !other.isStatic && other.name === m.name) &&
+        !isClientSafeMethodFn(m.decorators, m.name, NO_BUILTIN_METHODS);
+      if (preserved.has(m.name) && !otherMethodStays) continue;
+      // A template can use `this.handler` without a call, so a field that is not an RPC stays.
+      if (m.fieldValueStart !== undefined && !m.hasServerDecorator && !automaticRpc.has(m.name)) continue;
+      inputRuntimeReferences(m.member.value).forEach(name => bodyDependencies.add(name));
 
       const callType = m.hasServerDecorator && m.fieldValueStart === undefined
         ? clientCallType(m)?.replace(/^RpcCall/, rpcTypeName) : undefined;
@@ -2482,16 +2559,16 @@ function stripClientClasses(
       }
 
       if (m.fieldValueStart !== undefined) {
-        // Strip only @Server fields. A template can use `this.handler` without a call.
-        if (!m.hasServerDecorator) continue;
-        const member = cls.body.body.find((node:any) => memberKeyName(node.key) === m.name);
-        inputRuntimeReferences(member?.value).forEach(name=>bodyDependencies.add(name));
         const stub = createFieldStub(m.name, className, devWarning, !!m.fieldIsAsync, m.fieldKind === 'function');
-        replacements.push({ start: m.fieldValueStart, end: m.bodyEnd, replacement: stub });
+        replacements.push({ start: m.fieldValueStart, end: m.fieldValueEnd!, replacement: stub });
       } else {
         const stub = createStub(m.name, className, devWarning);
-        const member = cls.body.body.find((node:any) => memberKeyName(node.key) === m.name);
-        inputRuntimeReferences(member?.value).forEach(name=>bodyDependencies.add(name));
+        // Default values and parameter types can hold or import server code. The stub reads `arguments`.
+        const params = m.member.value.params ?? [];
+        if (params.length) {
+          const first = params[0].decorators?.[0]?.start ?? params[0].start;
+          replacements.push({ start: Math.min(first, params[0].start), end: params.at(-1).end, replacement: '_?: any' });
+        }
         replacements.push({
           start: m.bodyStart + 1,
           end: m.bodyEnd - 1,
@@ -2506,7 +2583,7 @@ function stripClientClasses(
     }
   }
 
-  if (replacements.length === 0) return stripInputDependencies(module, bodyDependencies, serverInput.bindings);
+  if (replacements.length === 0) return stripInputDependencies(module, bodyDependencies, serverInput.bindings, onExport);
 
   if (needsRpcType && !existingRpcImport) {
     const firstImport = program.body.find((s: any) => s.type === 'ImportDeclaration');
@@ -2519,7 +2596,7 @@ function stripClientClasses(
   for (const r of [...replacements].sort((a, b) => b.start - a.start)) {
     result = result.slice(0, r.start) + r.replacement + result.slice(r.end);
   }
-  return stripInputDependencies(module.with(result), bodyDependencies, serverInput.bindings);
+  return stripInputDependencies(module.with(result), bodyDependencies, serverInput.bindings, onExport);
 }
 
 function findConstructor(cls: any): any | null {
@@ -2659,18 +2736,11 @@ export function isClientSafeMethod(
   methodName: string,
   builtinMethods: ReadonlySet<string>
 ): boolean {
-  const hasClientDecorator = decorators.some((d) =>
-    /@(?:Client|ClientTask|Optimistic|Computed|Shared|On(?:Event|Document|Window)?|PreventNavigation|Validate|VisibleTask|Task)\b/.test(d)
-  );
-  if (hasClientDecorator) return true;
-
-  if (builtinMethods.has(methodName)) return true;
-
-  if (decorators.some((d) => /@(?:Server|ServerTask)\b/.test(d))) {
-    return false;
-  }
-
-  return false;
+  if (decorators.some((d) => /^@(?:Server|ServerTask|__CossackServerResource)\b/.test(d))) return false;
+  if (decorators.some((d) =>
+    /^@(?:Client|ClientTask|Optimistic|Computed|Shared|On(?:Event|Document|Window)?|PreventNavigation|Validate|VisibleTask|Task)\b/.test(d)
+  )) return true;
+  return builtinMethods.has(methodName);
 }
 
 export default cossackSecurityPlugin;

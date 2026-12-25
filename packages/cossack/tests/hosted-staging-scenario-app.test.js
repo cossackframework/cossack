@@ -39,7 +39,7 @@ it('network smoke rejects forged anonymous authority and records a single author
  if(!authorized){res.writeHead(401,{'content-type':'application/json'});res.end(JSON.stringify({code:'COSSACK_AUTH_UNAUTHENTICATED'}));return;}
  if(req.url==='/acceptance/evidence')res.end(JSON.stringify({effects,scope:'staging'}));
  else if(req.url==='/acceptance/private.txt')res.end('HOSTED_PROTECTED_ASSET_SENTINEL\n');
- else if(req.url==='/acceptance')res.end('<script>window.__INITIAL_STATE__ = '+JSON.stringify({componentRouteId:'fixture-route',scopeKey:'fixture-scope'})+';</script>');
+ else if(req.url==='/acceptance')res.end('<script type="application/json" id="cossack-state">'+JSON.stringify({componentRouteId:'fixture-route',scopeKey:'fixture-scope'})+';</script>');
  else if(req.url==='/crpc'){
  let body='';for await(const chunk of req)body+=chunk;
  const envelope=JSON.parse(body);expect(envelope.action).toBe('edit');expect(envelope.state.user.id).toBe('acceptance-owner');effects++;res.end(JSON.stringify({_cossack_return:'acceptance-saved'}));

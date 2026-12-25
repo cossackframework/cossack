@@ -55,7 +55,7 @@ If a component fails, the router renders the nearest `error/index.ts` up the tre
 
 ### In the browser
 
-The client creates the same components from `window.__INITIAL_STATE__` and replaces server methods with proxies. Links become soft navigation: the client fetches the next page's HTML, reads its state and swaps the page. It prefetches on hover and keeps visited pages in a memory cache.
+The page carries its state in `<script type="application/json" id="cossack-state">`, which a Content Security Policy does not block. The client reads it into `window.__INITIAL_STATE__`, creates the same components from it and replaces server methods with proxies. Links become soft navigation: the client fetches the next page's HTML, reads its state and swaps the page. It prefetches on hover and keeps visited pages in a memory cache.
 
 ### Calls and state
 

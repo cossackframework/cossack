@@ -153,9 +153,8 @@ jobs:
             packages/studio/test-results/
           retention-days: 30
 
-  # The RomeDB client and CMS suites against a real `romedb serve`. Without a
-  # RomeDB executable these suites skip their live cases, so the job above says
-  # nothing about the SQL that the CMS and the job outbox send to RomeDB.
+  # The database, Studio and CMS suites on real PostgreSQL, MySQL and RomeDB servers.
+  # The name is a required check of the master branch.
   romedb-live:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -195,14 +194,108 @@ jobs:
       - name: Build workspace libraries
         run: pnpm run build
 
-      # COSSACK_TEST_REQUIRE_LIVE=1 makes a live case fail instead of skip when
-      # it cannot start RomeDB.
-      - name: Run the RomeDB client tests on RomeDB
-        run: pnpm --filter @cossackframework/romedb run test --watch=false
-        env:
-          COSSACK_TEST_REQUIRE_LIVE: '1'
+      - name: Read Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - name: Run the CMS tests on RomeDB
-        run: pnpm --filter @cossackframework/cms run test --watch=false
-        env:
-          COSSACK_TEST_REQUIRE_LIVE: '1'
+      # Keyed on the Playwright version, which pins the browser builds. With a
+      # cache hit the install below skips the download and only adds system
+      # libraries (--with-deps), which the cache does not hold.
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+
+      - name: Install Chromium and recording dependencies
+        run: pnpm --filter @cossackframework/framework exec playwright install chromium --with-deps
+
+      - name: Run the live database suites
+        run: pnpm run test:databases --no-build
+
+  # Other supported versions. The jobs above use Node.js 22 and Hono 4.
+  compatibility:
+    name: Unit tests (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Node.js 24, node: '24' }
+          - { name: Node.js 26, node: '26' }
+          - { name: Hono 5, node: '22', hono: '^5.0.5' }
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        if: ${{ !matrix.hono }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Install dependencies with another Hono version
+        if: ${{ matrix.hono }}
+        run: |
+          sed -i "s/^overrides:$/overrides:\n  hono: ${{ matrix.hono }}/" pnpm-workspace.yaml
+          pnpm install --no-frozen-lockfile
+
+      - name: Build workspace libraries
+        run: pnpm run build
+
+      - name: Check package types
+        run: pnpm run typecheck
+
+      - name: Read Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      # Keyed on the Playwright version, which pins the browser builds. With a
+      # cache hit the install below skips the download and only adds system
+      # libraries (--with-deps), which the cache does not hold.
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+
+      - name: Install Chromium and recording dependencies
+        run: pnpm --filter @cossackframework/framework exec playwright install chromium --with-deps
+
+      - name: Run all unit tests
+        run: pnpm run test:unit
+
+  # Creates, builds and starts an application on Windows.
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace libraries
+        run: pnpm run build
+
+      - name: Create, build and start an application
+        run: node scripts/smoke-app.mjs

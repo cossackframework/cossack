@@ -1,6 +1,6 @@
 {
   "name": "@cossackframework/scaffold",
-  "version": "0.9.11",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "description": "Recipe-driven scaffolding engine for Cossack applications",
   "license": "MIT",
@@ -50,7 +50,7 @@
       "@aws-sdk/client-s3": "^3.1156.0",
       "@cloudflare/vite-plugin": "^1.48.0",
       "@cossackframework/solar-icons": "0.8.0",
-      "@cossackframework/studio": "^0.9.11",
+      "@cossackframework/studio": "^1.0.0-rc.1",
       "@hono/node-server": "^2.1.6",
       "@romedb/client": "0.2.27",
       "@romedb/node": "0.2.27",

@@ -52,7 +52,7 @@ test.describe('SSG serving (preview server)', () => {
     expect(resp.status()).toBe(200);
     const html = await resp.text();
     expect(html).toContain('<script type="module"');
-    expect(html).toContain('window.__INITIAL_STATE__');
+    expect(html).toContain('id="cossack-state">');
   });
 
   test('page loads in a browser without fatal errors', async ({ page }) => {

@@ -63,7 +63,7 @@ export async function checkMarkdownReleaseOutputs(root) {
       expect(html).toContain(`${title} catalog sentinel`);
       const body=html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1]??'';
       expect(body).not.toContain(`${opposite} catalog sentinel`);
-      const serialized=html.match(/window\.__INITIAL_STATE__\s*=\s*([\s\S]*?)<\/script>/)?.[1];
+      const serialized=html.match(/id="cossack-state">([\s\S]*?)<\/script>/)?.[1];
       expect(serialized,'SSG hydration must be present').toBeTruthy();
       const hydration=JSON.parse(serialized);
       expect(hydration.__cossackLang.locale).toBe(locale);

@@ -78,7 +78,7 @@ it('matches inspected layout declarations with executed service sharing, shadowi
   const output = await renderSsgPage(classes[page.filePath], '/users/[id]', { id: 'alice' }, layouts,
     'https://example.test', undefined, undefined, page.filePath, page.routeId, undefined, undefined, routeIds);
   expect(output.replace(/<!--[\s\S]*?-->/g, '')).toContain('<main>inner:1</main>');
-  const state = JSON.parse(output.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)![1]);
+  const state = JSON.parse(output.match(/id="cossack-state">(.*?)<\/script>/s)![1]);
   expect(state._layout_stack.map((entry: any) => entry.componentRouteId)).toEqual(page.layouts.map((file: string) => routeIds[file]));
   expect(state._layout_stack.map((entry: any) => entry.state.services['0'])).toEqual([
     { label: 'root', count: 0 }, { label: 'inner', count: 1 },

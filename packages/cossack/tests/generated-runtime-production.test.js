@@ -441,7 +441,7 @@ describe('shared generated production Node app', () => {
       env.APP_URL = origin;
       const rendered = await app.request('/live', {}, env);
       const html = rendered.status === 200 ? await rendered.text() : '';
-      const initial = html.match(/window\\.__INITIAL_STATE__ = (.*?)<\\/script>/s);
+      const initial = html.match(/id="cossack-state">(.*?)<\\/script>/s);
       if (!initial) throw new Error('WebSocket page SSR failed');
       // Connect to the target SSR emitted, encoded as one path segment, as the browser does.
       const target = JSON.parse(initial[1]).realtimeTarget;

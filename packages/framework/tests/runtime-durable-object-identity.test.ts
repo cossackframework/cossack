@@ -37,7 +37,7 @@ async function ssrTarget(path: string, userId: string): Promise<string> {
   session.userId = userId;
   const response = await app.request(path);
   expect(response.status).toBe(200);
-  const json = (await response.text()).match(/window\.__INITIAL_STATE__ = (.*?)<\/script>/s)![1]!;
+  const json = (await response.text()).match(/id="cossack-state">(.*?)<\/script>/s)![1]!;
   return JSON.parse(json).realtimeTarget;
 }
 

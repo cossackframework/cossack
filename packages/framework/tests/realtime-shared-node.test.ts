@@ -99,7 +99,7 @@ afterAll(async () => {
 async function ssr(path: string, user?: string): Promise<Record<string, any>> {
   const response = await app.request(path, { headers: user ? { 'x-test-user': user } : {} });
   expect(response.status).toBe(200);
-  return JSON.parse((await response.text()).match(/window\.__INITIAL_STATE__ = (.*?)<\/script>/s)![1]!);
+  return JSON.parse((await response.text()).match(/id="cossack-state">(.*?)<\/script>/s)![1]!);
 }
 const layoutTarget = async (path: string, user?: string) => (await ssr(path, user))._layout_stack[0].state.realtime?.target as string | undefined;
 const cartTarget = async (path: string, user?: string) => (await ssr(path, user)).realtimeComponents?.[cartId] as string | undefined;

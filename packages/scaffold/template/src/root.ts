@@ -5,7 +5,7 @@ export const template = `
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="color-scheme" content="light dark">
-        <script>
+        <script nonce="{{ cossackNonce }}">
           (function () {
             try {
               // Resolve theme BEFORE first paint to avoid a flash of the wrong

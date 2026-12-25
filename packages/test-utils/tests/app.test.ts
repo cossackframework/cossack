@@ -33,11 +33,11 @@ describe('production fetch contract helpers', () => {
     });
 
     it('parses escaped production hydration JSON without evaluating scripts', () => {
-        const html = '<script>window.__INITIAL_STATE__ = {"public":{"name":"\\u003c/script\\u003e"}}</script>';
+        const html = '<script type="application/json" id="cossack-state">{"public":{"name":"\\u003c/script\\u003e"}}</script>';
         expect(readHydrationState(html)).toEqual({ public: { name: '</script>' } });
         expect(readHydrationState('<script>throw new Error("do not execute")</script>')).toBeUndefined();
-        expect(() => readHydrationState('<script>window.__INITIAL_STATE__ = globalThis.process.exit()</script>')).toThrow();
-        expect(() => readHydrationState(html + html)).toThrow('multiple assignments');
+        expect(() => readHydrationState('<script type="application/json" id="cossack-state">globalThis.process.exit()</script>')).toThrow();
+        expect(() => readHydrationState(html + html)).toThrow('several state elements');
     });
 
     it('rejects invalid fixture cookie names and non-HTTP application origins', () => {

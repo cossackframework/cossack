@@ -333,7 +333,7 @@ it('builds a generated staging app and validates deployment without uploading', 
     expect(code).not.toContain('optimistic_example_counter');
   }
   expect(staticHome).not.toContain('ssg-user');
-  const readHydration = output => JSON.parse(output.match(/window\.__INITIAL_STATE__\s*=\s*(.*?)<\/script>/s)[1]);
+  const readHydration = output => JSON.parse(output.match(/id="cossack-state">(.*?)<\/script>/s)[1]);
   expect(readHydration(staticHome)._layout_stack[0].state.services).toEqual({
     '0': { count: 1, target: 'https://staging.example.test/' },
   });
