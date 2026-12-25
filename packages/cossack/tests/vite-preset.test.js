@@ -60,6 +60,16 @@ describe('cossack/vite preset', () => {
     expect(config.server.watch.ignored).toEqual(['**/.cloudflare/**', '**/storage/**', '**/.cossack/*-pending/**']);
   });
 
+  it('stops when the Cloudflare plugin does not read cloudflare.config.ts', async () => {
+    const root = await project({ adapter: 'cloudflare' });
+    const file = path.join(root, 'node_modules/@cloudflare/vite-plugin/package.json');
+    const manifest = JSON.parse(await fs.readFile(file, 'utf8'));
+    await fs.writeFile(file, JSON.stringify({ ...manifest, version: '1.69.1' }));
+    await expect(configOf(root)).rejects.toThrow('@cloudflare/vite-plugin 1.69.1 does not read cloudflare.config.ts');
+    await fs.writeFile(file, JSON.stringify({ ...manifest, version: '2.2.3' }));
+    expect(names(await configOf(root))).toContain('cloudflare');
+  });
+
   it('builds the browser and the server of a Node project with one command', async () => {
     const root = await project({ adapter: 'node' });
     const config = await configOf(root);

@@ -489,7 +489,7 @@ cossack specs --schema   # the JSON Schema of the model
 
 ### `cossack upgrade [dir]`
 
-Update the Cossack dependencies and install them. The command keeps your own files, version pins and added packages. Only a Wrangler configuration file is replaced, with `cloudflare.config.ts`. See [Upgrading](./upgrading.md).
+Update the Cossack dependencies and install them. The command keeps your own files. Only a Wrangler configuration file is replaced, with `cloudflare.config.ts`. See [Upgrading](./upgrading.md).
 
 ```bash
 cossack upgrade --dry-run
@@ -501,6 +501,13 @@ cossack upgrade
 | `--tag <latest\|canary\|<version>>` | Version to upgrade to (default: `latest`). |
 | `--dry-run` | Show the plan and write nothing. |
 | `--conflicts=markers` | Write git-style conflict markers into a file whose merge conflicts. Without it, the file stays as it is and is listed. |
+
+Dependencies change as follows:
+
+- Packages from the project template move to the new release. If you changed the version of one, it stays and is listed. Only `@cloudflare/vite-plugin` always moves to the major version that Cossack needs.
+- Cossack packages that you added, such as `@cossackframework/auth`, move to the same release.
+- Other packages that you added stay as they are.
+- A package that the template no longer needs is removed, unless a script in `package.json` uses its command.
 
 After the install, the command does these steps:
 

@@ -3,8 +3,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   MANIFEST_SCHEMA_VERSION,
-  dependencyBaseline,
-  planDependencyChanges,
   readManifest,
   recipeRecord,
   dropFileRecords,
@@ -14,6 +12,7 @@ import { hostFilesSince, hostStepsSince, mountedPackages, projectTemplate, versi
 import { readPluginState, upgradePlugin } from '@cossackframework/scaffold/plugins';
 import { loadUpgradeScaffold, resolveRegistryVersion } from '../upgrade-scaffold.js';
 import { mergeEjected } from '../eject.js';
+import { COSSACK_PACKAGE, planUpgradeDependencies } from '../upgrade-dependencies.js';
 import { applyWranglerMigration, planWranglerMigration } from '../wrangler-migration.js';
 
 import {
@@ -24,8 +23,6 @@ import {
 import { flagString } from '../flags.js';
 import { detectProjectPackageManager, execPackageManager } from '../package-manager.js';
 
-
-const COSSACK_PKG_PATTERN = /^(@cossackframework\/.+|cossack)$/;
 
 import { runWithSpec, createCommandOutput } from '../command-spec.js';
 
@@ -110,8 +107,10 @@ async function upgradeCommandInner(args, ctx) {
       rendered = await renderRelease(target, record, projectName);
       for (const rel of rendered.keys()) if (!safeRelative(rel)) throw Object.assign(new Error('Target scaffold contains an invalid relative path.'),
         { code: 'COSSACK_UPGRADE_TEMPLATE_INVALID' });
-      merged = planDependencyChanges(projectPkg, JSON.parse(rendered.get('package.json').content.toString()),
-        dependencyBaseline(JSON.parse(prior.get('package.json').content.toString())));
+      const migratedPkg = wrangler?.writes.get('package.json');
+      merged = await planUpgradeDependencies(root, projectPkg, JSON.parse(rendered.get('package.json').content.toString()),
+        JSON.parse(prior.get('package.json').content.toString()),
+        { version: target.version, scripts: (migratedPkg ? JSON.parse(migratedPkg) : projectPkg).scripts, resolveVersion: resolveRegistryVersion });
     }
     const resolved = merged ?? await resolveVersions(collectCossackDeps(projectPkg), tag);
     const unresolved = resolved.updates.filter(update => !update.to);
@@ -165,6 +164,12 @@ async function upgradeCommandInner(args, ctx) {
     for (const item of dependencies.additions) ctx.out.line(`  add ${item.name}: ${item.to} (${item.section})`);
     for (const item of dependencies.removals) ctx.out.line(`  remove ${item.name}: ${item.from} (${item.section})`);
     for (const item of dependencies.conflicts) ctx.out.line(`  preserve ${item.name}: ${item.reason}`);
+    for (const item of dependencies.preserved) {
+      if (item.reason === 'used-by-script') ctx.out.line(`  preserve ${item.name}: ${item.scripts.length > 1 ? 'the scripts' : 'the script'} ${item.scripts.join(', ')} in package.json ${item.scripts.length > 1 ? 'use' : 'uses'} it`);
+      else if (item.reason === 'user-owned' && COSSACK_PACKAGE.test(item.name) && !dependencies.conflicts.some(conflict => conflict.name === item.name)) {
+        ctx.out.line(`  preserve ${item.name}: it was not updated to ${target.version}. Check its version.`);
+      }
+    }
     if (!dependencyChanges) ctx.out.line('  No generated dependency changes.');
     if (wrangler) {
       ctx.out.line('Cloudflare configuration: wrangler.jsonc becomes cloudflare.config.ts.');
@@ -328,7 +333,7 @@ export function collectCossackDeps(pkg) {
   for (const section of ['dependencies', 'devDependencies']) {
     const deps = pkg[section] || {};
     for (const name of Object.keys(deps)) {
-      if (COSSACK_PKG_PATTERN.test(name)) {
+      if (COSSACK_PACKAGE.test(name)) {
         out[name] = { range: deps[name], section };
       }
     }
@@ -410,9 +415,11 @@ export function upgradeHelp() {
   return commandSpecs.upgrade.help(`cossack upgrade [directory]
 
 Upgrade the project to the release selected by --tag (default: latest).
-The dependencies the recipe owns follow the release; local pins, deleted
-dependencies and packages you added are preserved and reported. The project's
-own files are never compared or changed, with one exception: a project with
+The dependencies the recipe owns and the Cossack packages you added follow the
+release. Local pins and deleted dependencies are preserved and reported, except
+for @cloudflare/vite-plugin below the major version that the release needs.
+Other packages you added are preserved, and so is a package that a script in
+package.json uses. The project's own files are never compared or changed, with one exception: a project with
 wrangler.jsonc gets cloudflare.config.ts, and the Wrangler file is deleted. After the install, the upgrade writes a host module a package
 needs and the project lacks, lists the changes a package asks of the project's
 files (the build then requires them), and merges the copies cossack eject made

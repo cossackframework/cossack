@@ -74,6 +74,12 @@ export function viteRequestsSkipTheWorker(config) {
   return { ...config, worker: { ...config.worker, assets: { ...config.worker.assets, runWorkerFirst } } };
 }
 
+/** Version 1 of the plugin ignores `cloudflare.config.ts` and builds only the client. */
+function requireCloudflarePlugin(root) {
+  const { version } = JSON.parse(fs.readFileSync(path.join(packageDirectory(root, '@cloudflare/vite-plugin'), 'package.json'), 'utf8'));
+  if (Number.parseInt(version, 10) < 2) throw new Error(`[cossack] @cloudflare/vite-plugin ${version} does not read cloudflare.config.ts, so it builds no Worker. Install version 2 or later.`);
+}
+
 async function romedbPart(root, { runtime }) {
   const { romedbDev, romedbDevVars } = await projectImport(root, '@cossackframework/romedb/dev');
   return {
@@ -133,6 +139,7 @@ export function cossackApp(options = {}) {
     if (tailwind) plugins.push(tailwind.default());
     if (runtime === 'cloudflare') {
       const { cloudflare } = await projectImport(root, '@cloudflare/vite-plugin');
+      requireCloudflarePlugin(root);
       const customizers = [...parts.map(part => part.cloudflare?.config), options.cloudflare?.config,
         command === 'serve' && viteRequestsSkipTheWorker].filter(Boolean);
       plugins.push(cloudflare({ ...partOptions('cloudflare'), ...options.cloudflare,
