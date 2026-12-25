@@ -15,7 +15,7 @@ const hono = createRequire(path.join(root, 'packages/framework/package.json')).r
 it('RomeDB and CMS guide examples typecheck strictly against declared public entries', async () => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-cms-guides-'));
   try {
-    const paths = { hono: [path.join(hono, '../../types/index.d.ts')], 'hono/*': [path.join(hono, '../../types/*')] };
+    const paths = { hono: [path.join(hono, '../index.d.ts')], 'hono/*': [path.join(hono, '../*')] };
     const files = [];
     const core = JSON.parse(await fs.readFile(path.join(root, 'packages/core/package.json'), 'utf8'));
     for (const [subpath, target] of Object.entries(core.exports)) if (target?.types) paths['@cossackframework/core' + subpath.slice(1)] = [path.join(root, 'packages/core', target.types)];

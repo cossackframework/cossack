@@ -17,7 +17,7 @@ import { authSessions } from '@cossackframework/dashboard/app/auth';
 import { User } from '../../models/User';
 import { Session } from '../../models/Session';
 export const POST = async (c: Context) => {
-  const { operation, email = '', fault = '' } = await c.req.json();
+  const { operation, email = '', fault = '' } = await c.req.json<Record<string, string>>();
   if (operation === 'inspect') {
     const user = await User.findOne({ where: { email } });
     const accepted = await authSessions.validate(getCookie(c, authSessions.cookieName) ?? '', c);

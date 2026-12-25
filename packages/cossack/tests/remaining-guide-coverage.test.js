@@ -44,7 +44,7 @@ it('all remaining family examples typecheck strictly against declared public ent
     for (const {guide} of await guides()) {
       expect(guide.markdown.length).toBeGreaterThan(300);
       for (const specifier of new Set([...guide.imports, ...guide.examples.flatMap(example => importsOf(example.source))])) paths[specifier] = [await publicEntry(specifier, 'types')];
-      paths.hono = [path.join(externalRequire.resolve('hono'), '../../types/index.d.ts')];
+      paths.hono = [path.join(externalRequire.resolve('hono'), '../index.d.ts')];
       for (const example of guide.examples) { const file = path.join(directory, example.id + '.ts'); await fs.writeFile(file, example.source); files.push(file); }
     }
     const program = ts.createProgram(files, {strict: true, noEmit: true, skipLibCheck: true, target: ts.ScriptTarget.ES2022,
