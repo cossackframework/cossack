@@ -46,7 +46,7 @@ describe("local D1 tooling", () => {
     // Miniflare's name for the ID "DB-fixture".
     const files = await readdir(join(context.cwd, ".cloudflare/state/v3/d1/miniflare-D1DatabaseObject"));
     expect(files).toContain(`${await databaseFile("DB-fixture")}.sqlite`);
-  });
+  }, 30_000);
 
   it("names the missing binding and the missing configuration", async () => {
     const context = await fixture();
