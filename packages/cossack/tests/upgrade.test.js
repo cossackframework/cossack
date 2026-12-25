@@ -265,6 +265,32 @@ describe('a project\'s own files', () => {
     expect(await fs.readFile(path.join(root, 'cloudflare.config.ts'), 'utf8')).toContain("name: 'shop'");
   });
 
+  it('keeps wrangler for a script of the project, but not for the script that the conversion removes', async () => {
+    const root = await cmsProject();
+    await fs.rm(path.join(root, 'cloudflare.config.ts'));
+    await write(root, 'wrangler.jsonc', '{ "name": "shop", "main": "src/index.ts", "compatibility_date": "2026-06-06" }');
+    await installCms(root, {});
+    const file = path.join(root, 'package.json');
+    const project = JSON.parse(await fs.readFile(file, 'utf8'));
+    releases.older = { version: '0.9.8', close: async () => {}, api: { ...scaffold, renderRecipe: async (...args) => {
+      const rendered = await scaffold.renderRecipe(...args);
+      const pkg = JSON.parse(rendered.get('package.json').content.toString());
+      pkg.devDependencies.wrangler = '^4.115.0';
+      return rendered.set('package.json', { ...rendered.get('package.json'), content: Buffer.from(JSON.stringify(pkg)) });
+    } } };
+    const upgraded = async scripts => {
+      await fs.writeFile(file, JSON.stringify({ ...project, scripts: { ...project.scripts, 'cf-typegen': 'wrangler types', ...scripts },
+        dependencies: { ...project.dependencies, '@cossackframework/framework': '^0.9.8' },
+        devDependencies: { ...project.devDependencies, wrangler: '^4.115.0' } }));
+      const [, output] = await upgradeJson(root, ['--dry-run']);
+      return output.data.plan.dependencies;
+    };
+    expect((await upgraded({})).removals.map(item => item.name)).toContain('wrangler');
+    const kept = await upgraded({ 'deploy:static': 'wrangler deploy --config wrangler.static.jsonc' });
+    expect(kept.removals.map(item => item.name)).not.toContain('wrangler');
+    expect(kept.preserved).toContainEqual(expect.objectContaining({ name: 'wrangler', scripts: ['deploy:static'] }));
+  });
+
   it('writes a host module the package needs and the project lacks, and lists the changes it asks for', async () => {
     const root = await cmsProject();
     await fs.rm(path.join(root, 'src/stores.client.ts'));

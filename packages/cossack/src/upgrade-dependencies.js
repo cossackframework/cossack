@@ -1,0 +1,60 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { dependencyBaseline, planDependencyChanges } from '@cossackframework/scaffold';
+
+export const COSSACK_PACKAGE = /^(@cossackframework\/.+|cossack)$/;
+const CLOUDFLARE_PLUGIN = '@cloudflare/vite-plugin';
+const PLAIN_RANGE = /^([~^]?)\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/;
+const majorOf = range => Number(/^[\s~^>=v]*(\d+)/.exec(range ?? '')?.[1] ?? NaN);
+const sectionsWith = (pkg, name) => Object.keys(pkg).filter(section => Object.hasOwn(pkg[section], name));
+const rangeOf = (pkg, name) => pkg[sectionsWith(pkg, name)[0]]?.[name];
+
+async function commandsOf(root, name) {
+  const fallback = name.split('/').at(-1);
+  try {
+    const { bin } = JSON.parse(await fs.readFile(path.join(root, 'node_modules', name, 'package.json'), 'utf8'));
+    return bin && typeof bin === 'object' ? Object.keys(bin) : [fallback];
+  } catch { return [fallback]; }
+}
+
+function scriptsThatRun(scripts, commands) {
+  return Object.entries(scripts ?? {}).filter(([, script]) => typeof script === 'string' &&
+    script.split(/[\s;&|()"'`]+/).some(word => commands.includes(word) || commands.some(command => word.endsWith(`node_modules/.bin/${command}`))))
+    .map(([name]) => name);
+}
+
+/** Plans the dependencies of a project with a recipe. `scripts` are the scripts that the project has after the upgrade. */
+export async function planUpgradeDependencies(root, project, desired, prior, { version, scripts, resolveVersion }) {
+  const current = dependencyBaseline(project), target = dependencyBaseline(desired), previous = dependencyBaseline(prior);
+  const adopt = name => { for (const section of Object.keys(current)) {
+    if (Object.hasOwn(current[section], name)) previous[section][name] = current[section][name];
+    else delete previous[section][name];
+  } };
+
+  const names = new Set(Object.values(current).flatMap(Object.keys));
+  await Promise.all([...names].filter(name => COSSACK_PACKAGE.test(name) && !sectionsWith(previous, name).length).map(async name => {
+    const sections = sectionsWith(current, name).filter(section => section !== 'peerDependencies');
+    if (!sections.length || !sections.every(section => PLAIN_RANGE.test(current[section][name]))) return;
+    if (!sectionsWith(target, name).length) {
+      if (await resolveVersion(name, version) !== version) return;
+      for (const section of sections) target[section][name] = PLAIN_RANGE.exec(current[section][name])[1] + version;
+      if (Object.hasOwn(current.peerDependencies, name)) target.peerDependencies[name] = current.peerDependencies[name];
+    }
+    adopt(name);
+  }));
+  // Version 1 of the plugin does not read cloudflare.config.ts, and then builds no Worker.
+  if (majorOf(rangeOf(current, CLOUDFLARE_PLUGIN)) < majorOf(rangeOf(target, CLOUDFLARE_PLUGIN))) adopt(CLOUDFLARE_PLUGIN);
+
+  const plan = planDependencyChanges(project, target, previous);
+  const used = [];
+  for (const { name } of plan.removals) {
+    if (sectionsWith(target, name).length || used.some(entry => entry.name === name)) continue;
+    const users = scriptsThatRun(scripts, await commandsOf(root, name));
+    if (!users.length) continue;
+    used.push({ name, reason: 'used-by-script', sections: sectionsWith(current, name), scripts: users });
+  }
+  if (!used.length) return plan;
+  for (const { name, sections } of used) for (const section of sections) target[section][name] = current[section][name];
+  const kept = planDependencyChanges(project, target, previous);
+  return { ...kept, preserved: [...kept.preserved, ...used] };
+}
