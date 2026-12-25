@@ -57,6 +57,7 @@ else if (args[0] === 'add') {
   if (process.env.FIXTURE_EDIT) fs.appendFileSync(process.env.FIXTURE_EDIT, '\\n');
 } else if (args[0] === 'install') {
   fs.appendFileSync(process.env.FIXTURE_INSTALLS, 'install\\n');
+  if (process.env.CI && !args.includes('--no-frozen-lockfile')) { console.error('ERR_PNPM_OUTDATED_LOCKFILE'); process.exit(1); }
   if (process.env.FIXTURE_FAIL_INSTALL) { console.error('install-private-value'); process.exit(1); }
 } else process.exit(8);
 `, { mode: 0o755 });
@@ -133,6 +134,12 @@ describe('release-aligned upgrade planning and application', () => {
     expect(repeat.data.effects).toEqual([]);
     expect(repeat.data.plan.install.required).toBe(false);
     expect(await snapshot()).toEqual(completed);
+    expect(await fs.readFile(path.join(root, 'installs'), 'utf8')).toBe('install\n');
+  }, 20000);
+
+  it('updates the lockfile when CI is set', async () => {
+    const applied = await run(['--tag=1.2.3'], { CI: '1' });
+    expect(applied.ok, JSON.stringify(applied.diagnostics)).toBe(true);
     expect(await fs.readFile(path.join(root, 'installs'), 'utf8')).toBe('install\n');
   }, 20000);
 
