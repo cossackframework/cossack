@@ -352,7 +352,9 @@ export async function detectPackageManager(root) {
 
 async function runInstall(pm, cwd) {
   try {
-    await execPackageManager(pm, ['install'], { cwd, timeout: 120_000, maxBuffer: 1024 * 1024 });
+    // With CI set, pnpm and Yarn refuse to update the lockfile.
+    await execPackageManager(pm, pm === 'pnpm' ? ['install', '--no-frozen-lockfile'] : ['install'], { cwd, timeout: 120_000, maxBuffer: 1024 * 1024,
+      env: { ...process.env, YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' } });
   } catch (err) {
     throw Object.assign(new Error(`Dependency installation with ${pm} failed.`),
       { code: 'COSSACK_UPGRADE_INSTALL_FAILED' });

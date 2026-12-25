@@ -1,6 +1,6 @@
 {
   "name": "@cossackframework/romedb",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "type": "module",
   "description": "RomeDB request bindings for Cossack on Workers and Node.js, on RomeDB's own client",
   "license": "MIT",
