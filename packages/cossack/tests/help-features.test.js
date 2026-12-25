@@ -20,6 +20,13 @@ describe('help lists features from the scaffold registry', () => {
     for (const feature of FEATURES) expect(help).toMatch(new RegExp(`(?<![\\w-])${feature}(?![\\w-])`));
   });
 
+  it('names every command, and starts with the daily ones', () => {
+    const help = printHelp(true);
+    for (const command of Object.keys(COMMANDS)) expect(help).toMatch(new RegExp(`(^  |\\()${command}(?![\\w-])`, 'm'));
+    expect(help.indexOf('Every day:')).toBeLessThan(help.indexOf('Project:'));
+    expect(help.slice(help.indexOf('Every day:'), help.indexOf('Project:'))).toMatch(/^  dev .*[\s\S]*^  build /m);
+  });
+
   it('describes what add does, not only its usage line', () => {
     const help = addHelp();
     expect(help).toMatch(/prerequisite/i);

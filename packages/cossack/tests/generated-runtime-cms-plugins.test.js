@@ -1,3 +1,4 @@
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -50,7 +51,7 @@ describe.skipIf(!liveRomeDBTests())('CMS plugin trust', () => {
     await build(root);
 
     const environment = { APP_SECRET: 'cms-plugin-test-secret-0123456789abcdef', ROMEDB_URL: service.url, ROMEDB_TOKEN: service.token, CMS_SETUP_CODE: 'setup', ROMEDB_PENDING_DIR: path.join(root, '.cossack/romedb-pending') };
-    const routeIds = async () => JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+    const routeIds = async () => JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
     const editor = 'dashboard/(cms)/content/[collection]/[id]/index.ts';
     const ticket = subject => ({ subject, status: 'open', body: '' });
     let server = await productionServer(root, environment);

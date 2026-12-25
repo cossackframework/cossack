@@ -2,19 +2,17 @@ import { afterEach, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
+import { writeCloudflareConfig } from './fixtures/cloudflare-project.js';
 import { inspectCommand, checkCommand } from '../src/commands/inspect.js';
 import { inspectProviders } from '../src/providers-inspection.js';
 
-const roots = [], require = createRequire(import.meta.url);
-afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); await Promise.all(roots.splice(0).map(root => fs.rm(root, {recursive:true,force:true}))); });
+const roots = [];
+afterEach(async () => { vi.restoreAllMocks(); await Promise.all(roots.splice(0).map(root => fs.rm(root, {recursive:true,force:true}))); });
 async function fixture(source, config = {}, runtime) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-providers-')); roots.push(root);
-  await fs.mkdir(path.join(root,'node_modules'));
-  await fs.symlink(path.dirname(require.resolve('wrangler/package.json')),path.join(root,'node_modules/wrangler'),'junction');
   await fs.writeFile(path.join(root,'package.json'),JSON.stringify(runtime ? {cossack:{runtime}} : {}));
   await fs.writeFile(path.join(root,'index.js'),'export default {fetch(){return new Response("ok")}}');
-  await fs.writeFile(path.join(root,'wrangler.jsonc'),JSON.stringify({name:'fixture',main:'./index.js',compatibility_date:'2026-06-06',...config}));
+  await writeCloudflareConfig(root, {main:'./index.js',...config});
   await fs.mkdir(path.join(root,'src/config'),{recursive:true});
   if (source !== undefined) await fs.writeFile(path.join(root,'src/config/cache.ts'),source);
   return {cwd:root,flags:{json:true}};
@@ -30,15 +28,15 @@ it.each([null, 42, 'https://PRIVATE_TOKEN'])('rejects invalid literal cache driv
   expect(result.diagnostics.map(d=>d.code)).toContain('COSSACK_CACHE_DRIVER_INVALID');
   expect(JSON.stringify(result)).not.toContain('PRIVATE_TOKEN');
 });
-it('inspects selected environment declarations/units without revealing credentials or writing files', async () => {
-  vi.stubEnv('CLOUDFLARE_ENV','staging');
+it('inspects the declarations and units of the selected mode without revealing credentials or writing files', async () => {
   const ctx = await fixture(config('kv','{shared:true,millisecondExpiry:true}'),{env:{staging:{...kv,
     vars:{rateLimit:'redis',UPSTASH_REDIS_REST_URL:'https://PRIVATE.test',UPSTASH_REDIS_REST_TOKEN:'PRIVATE_TOKEN'}}}});
+  ctx.flags.mode='staging';
   const before = await fs.readdir(ctx.cwd); const source = await fs.readFile(path.join(ctx.cwd,'src/config/cache.ts'),'utf8');
   const log = vi.spyOn(console,'log').mockImplementation(()=>{});
   expect(await inspectCommand(['providers'],ctx)).toBe(0); expect(log).toHaveBeenCalledOnce();
   const result = JSON.parse(log.mock.calls[0][0]);
-  expect(result).toMatchObject({schemaVersion:1,ok:true,data:{scope:'providers',environment:'staging',
+  expect(result).toMatchObject({schemaVersion:1,ok:true,data:{scope:'providers',mode:'staging',
     cache:{default:{name:'main'},stores:[{driver:'kv',capabilities:{durationUnit:'milliseconds',locality:'shared',consistency:'eventual',atomicIncrement:false}}]},
     rateLimit:{status:'declared',capabilities:{provider:'redis',atomicIncrement:true,persistence:'unknown'}}}});
   expect(JSON.stringify(result)).not.toContain('PRIVATE');
@@ -61,10 +59,11 @@ it.each(['toString','constructor','__proto__','unknown',null])('rejects invalid 
   expect(result.rateLimit).toMatchObject({status:'invalid',capabilities:{provider:'custom'}});
   expect(result.diagnostics.map(d=>d.code)).toContain('COSSACK_RATE_LIMIT_PROVIDER_INVALID');
 });
-it('missing/null bindings and missing selected environments remain errors', async () => {
+it('null bindings and an unreadable configuration remain errors', async () => {
   const ctx = await fixture(`export default {default:'main', stores:{main:{driver:'kv',binding:null}}}`,kv);
   expect((await inspectProviders(ctx.cwd)).diagnostics.map(d=>d.code)).toContain('COSSACK_CACHE_BINDING_UNKNOWN');
-  expect((await inspectProviders(ctx.cwd,'missing')).diagnostics.map(d=>d.code)).toContain('COSSACK_PROVIDER_ENV_UNKNOWN');
+  await fs.writeFile(path.join(ctx.cwd,'cloudflare.config.ts'),'export default {');
+  expect((await inspectProviders(ctx.cwd)).diagnostics.map(d=>d.code)).toContain('COSSACK_PROVIDER_ENV_UNKNOWN');
 });
 it('reports unavailable optional stores without failing a valid memory default', async () => {
   const ctx = await fixture(`export default { default:'memory', stores:{ memory:{driver:'memory'}, edge:{driver:'kv'} } };`);
@@ -104,7 +103,7 @@ it('uses implicit memory only when configuration is absent; valid store labels a
   expect(await checkCommand(['providers'],ctx)).toBe(0);
   expect(JSON.parse(log.mock.calls.at(-1)[0]).data.cache.default).toEqual({status:'declared',name:'invalid'});
 });
-it.each([{env:true},{env:['a','b']},{typo:true}])('rejects invalid flags through the shared command contract (%#)', async flags => {
+it.each([{mode:true},{mode:['a','b']},{typo:true}])('rejects invalid flags through the shared command contract (%#)', async flags => {
   const log = vi.spyOn(console,'log').mockImplementation(()=>{});
   expect(await checkCommand(['providers'],{cwd:'/missing-project',flags:{...flags,json:true}})).toBe(1);
   expect(log).toHaveBeenCalledOnce(); expect(JSON.parse(log.mock.calls[0][0]).ok).toBe(false);

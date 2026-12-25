@@ -1,3 +1,4 @@
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -26,7 +27,7 @@ describe.skipIf(!liveRomeDBTests())('the example CMS plugin in a generated appli
     await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
 
     const environment = { APP_SECRET: 'cms-example-test-secret-0123456789abcdef', ROMEDB_URL: service.url, ROMEDB_TOKEN: service.token, CMS_SETUP_CODE: 'setup', ROMEDB_PENDING_DIR: path.join(root, '.cossack/romedb-pending') };
-    const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+    const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
     const server = await productionServer(root, environment);
     try {
       const web = browserless(server.origin, routeIds, () => server.diagnostics());
@@ -59,7 +60,7 @@ describe.skipIf(!liveRomeDBTests())('the example CMS plugin in a generated appli
       expect(guide).toMatch(/data-theme="?default-theme"?/);
       expect(guide).toMatch(/class="?mdx-content"?/);
       expect(guide.indexOf('mdx-content')).toBeGreaterThan(guide.indexOf('<header'));
-      await expect(fs.access(path.join(root, 'dist/client/example/guide/index.html'))).rejects.toThrow();
+      await expect(fs.access(path.join(clientRoot(root), 'example/guide/index.html'))).rejects.toThrow();
 
       const created = await web.request('/api/cms/content/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Hello', slug: 'hello', status: 'published', content: [] }) });
       expect(created.status, await created.clone().text()).toBe(201);

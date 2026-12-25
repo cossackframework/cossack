@@ -1,3 +1,4 @@
+import { clientRoot } from './cloudflare-project.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -184,7 +185,7 @@ export async function checkConfigReleaseAcceptance(root, server) {
       assert.ok(!text.includes('RT24_PRIVATE_TOKEN'), 'Private requirement metadata entered the client bundle');
     }
   } };
-  await scan(path.join(root, 'dist/client')); assert.ok(scripts > 0 && maps > 0, 'Scan actual scripts and source maps');
+  await scan(clientRoot(root)); assert.ok(scripts > 0 && maps > 0, 'Scan actual scripts and source maps');
   absent(server.diagnostics(), 'native process logs');
 }
 

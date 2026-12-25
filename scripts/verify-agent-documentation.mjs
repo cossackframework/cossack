@@ -1,3 +1,4 @@
+import { createTestHarness } from '../packages/cossack/tests/fixtures/test-harness.js';
 import { verifyNodeDevelopmentApplication } from '../packages/cossack/tests/fixtures/node-development-acceptance.js';
 import { verifyDevelopmentTraceApplication } from '../packages/cossack/tests/fixtures/development-trace-acceptance.js';
 import { verifyApplicationGuidance } from '../packages/cossack/tests/fixtures/application-guidance-acceptance.js';
@@ -201,9 +202,9 @@ for (const { entry, outfile } of ${JSON.stringify(bundleEntries)}) esbuild.build
     });
     assert.equal(nativeProfileResult.stderr, '');
     assert.equal(JSON.parse(nativeProfileResult.stdout).ok, true, 'Installed CLI must generate the native Cloudflare profile');
-    const nativeProfile = JSON.parse(await fs.readFile(path.join(scratch, nativeProfileName, 'wrangler.jsonc'), 'utf8'));
-    assert.match(nativeProfile.compatibility_date, /^\d{4}-\d{2}-\d{2}$/);
-    const { createTestHarness } = await import(installedRequire.resolve('wrangler'));
+    const nativeProfile = await fs.readFile(path.join(scratch, nativeProfileName, 'cloudflare.config.ts'), 'utf8');
+    const compatibilityDate = nativeProfile.match(/compatibilityDate: '(\d{4}-\d{2}-\d{2})'/)?.[1];
+    assert.ok(compatibilityDate);
     const d1WorkerRoot = path.join(scratch, 'd1-worker-runtime');
     await fs.mkdir(d1WorkerRoot);
     await fs.writeFile(path.join(d1WorkerRoot, 'worker.mjs'), `
@@ -268,7 +269,7 @@ export default {
       name: 'cossack-agent-docs-d1-runtime',
       compatibility_flags: ['nodejs_compat'],
       main: 'worker.mjs',
-      compatibility_date: nativeProfile.compatibility_date,
+      compatibility_date: compatibilityDate,
       d1_databases: [{ binding: 'DB', database_name: 'agent-docs-d1-runtime' }],
     }));
     const d1Worker = createTestHarness({ root: scratch, workers: [{ configPath: d1ConfigPath }] });

@@ -74,7 +74,7 @@ export function uncoveredClientOutput(manifest: unknown): string[] {
 export function describeUncoveredClientOutput(files: readonly string[]): string {
   const shown = files.slice(0, 5).join(', ') + (files.length > 5 ? `, and ${files.length - 5} more` : '');
   return `The client build wrote ${shown} outside ${STATIC_ASSET_DIRECTORY}/. ` +
-    `The run_worker_first pattern ${JSON.stringify(ASSETS_RUN_WORKER_FIRST)} and the generated Node server serve only ${namespace}/* ` +
+    `The runWorkerFirst pattern ${JSON.stringify(ASSETS_RUN_WORKER_FIRST)} and the generated Node server serve only ${namespace}/* ` +
     'without the request pipeline, so these files run global middleware on every request. ' +
-    `Keep entryFileNames, chunkFileNames and assetFileNames under ${STATIC_ASSET_DIRECTORY}/, or set assets.run_worker_first to true.`;
+    `Keep entryFileNames, chunkFileNames and assetFileNames under ${STATIC_ASSET_DIRECTORY}/, or set assets.runWorkerFirst to true.`;
 }

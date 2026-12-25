@@ -8,7 +8,7 @@
       "imports": [
         "@cossackframework/studio"
       ],
-      "markdown": "Run `cossack add studio`, `pnpm install` and `cossack studio`. Studio reads `orm.config.ts` and the environment files, listens only on the local machine and opens a private URL. Do not share the URL or put Studio behind a public proxy.\n\n`cossack studio --remote --database DB --env production` opens the deployed D1 database. Edits change the deployed data immediately. `--json` prints the address without the token.\n\nFrom code, call `runStudio()`. Pass a `connection` if you manage the database yourself, `open: false` and `quiet: true` to hide the output, and a `signal` to stop it. `onReady` runs when the server listens. Studio closes the connection when it stops.",
+      "markdown": "Run `cossack add studio`, `pnpm install` and `cossack studio`. Studio reads `orm.config.ts` and the environment files, listens only on the local machine and opens a private URL. Do not share the URL or put Studio behind a public proxy.\n\n`cossack studio --remote --database DB --mode production` opens the deployed D1 database. Edits change the deployed data immediately. `--json` prints the address without the token.\n\nFrom code, call `runStudio()`. Pass a `connection` if you manage the database yourself, `open: false` and `quiet: true` to hide the output, and a `signal` to stop it. `onReady` runs when the server listens. Studio closes the connection when it stops.",
       "examples": [
         {
           "id": "normalize-provider-input",

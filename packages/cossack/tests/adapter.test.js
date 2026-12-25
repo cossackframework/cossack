@@ -72,7 +72,7 @@ describe('adapter command', () => {
       previousAdapter: 'node',
       targetAdapter: 'cloudflare',
       changes: {
-        writes: [{ path: 'wrangler.jsonc', overwrite: false }],
+        writes: [{ path: 'cloudflare.config.ts', overwrite: false }],
         deletes: [{ path: '.env.example' }],
         preserved: [{ path: 'src/pages/index.ts', reason: 'locally-modified' }],
       },
@@ -85,7 +85,7 @@ describe('adapter command', () => {
       dryRun: true,
     })).toBe(0);
     const output = log.mock.calls.flat().join('\n');
-    expect(output).toContain('wrangler.jsonc');
+    expect(output).toContain('cloudflare.config.ts');
     expect(output).toContain('.env.example');
     expect(output).toContain('src/pages/index.ts');
     expect(output).not.toContain('install');

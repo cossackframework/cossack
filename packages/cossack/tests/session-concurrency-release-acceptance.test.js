@@ -1,3 +1,4 @@
+import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -51,7 +52,7 @@ it.each(['node','cloudflare'])('proves native concurrent session, rotation, flas
    await execute(process.execPath,[tool(root,'vite','bin/vite.js'),'build','--ssr','src/index.ts','--outDir','dist/server'],{cwd:root,env:{...process.env,NODE_ENV:'production',VITEST:''},timeout:120000,maxBuffer:4*1024*1024});
    runtime=await serveNode(root);await checkSessionConcurrency((url,options)=>fetch(runtime.origin+url,{redirect:'manual',...options}));
   }else{
-   runtime=createTestHarness({root,workers:[{configPath:path.join(root,'dist/ssr/wrangler.json'),secrets:{APP_SECRET:'fixture-application-secret-0123456789'}}]});await runtime.listen();
+   runtime=createTestHarness({root,workers:[{configPath:builtWranglerConfig(root),secrets:{APP_SECRET:'fixture-application-secret-0123456789'}}]});await runtime.listen();
    const env=await runtime.getWorker().getEnv();for(const migration of plan.data.migrations)for(const statement of migration.statements){expect(statement.parameterCount).toBe(0);await env.DB.prepare(statement.text).run();}
    await checkSessionConcurrency((url,options)=>runtime.fetch(url,{redirect:'manual',...options}));
   }

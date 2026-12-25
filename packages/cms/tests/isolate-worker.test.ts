@@ -1,4 +1,4 @@
-import { Miniflare } from 'miniflare';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ISOLATE_PROTOCOL } from '../src/isolation';
 import { bundleFixturePlugin } from './isolate-bundle';
@@ -40,7 +40,7 @@ describe('an isolated plugin in its own Worker', () => {
 
     beforeAll(async () => {
         const code = await bundleFixturePlugin();
-        mf = new Miniflare({ modules: true, script: LOADER(code), compatibilityDate: '2026-06-06', compatibilityFlags: ['nodejs_als'], workerLoaders: { LOADER: {} } });
+        mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script: LOADER(code), compatibilityDate: '2026-06-06', compatibilityFlags: ['nodejs_als'], workerLoaders: { LOADER: {} } }));
         await mf.ready;
     }, 60_000);
 

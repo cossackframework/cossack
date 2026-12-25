@@ -161,7 +161,7 @@ export function createFlashMiddleware(
             assertWritable: () => {
                 assertResponseHeadersMutable(c, 'write flash data');
                 if (isCloudflareRuntime() && !getSseCoordinator(c.env)) {
-                    throw new Error('[Cossack] Flash data on Cloudflare requires the COSSACK_SSE Durable Object binding.');
+                    throw new Error('[Cossack] Flash data on Cloudflare requires the SseDurableObject Durable Object.');
                 }
             } };
         await runWithFlash(store, () => next());
@@ -176,7 +176,7 @@ export function createFlashMiddleware(
             if (!secret) {
                 throw new Error(
                     '[Cossack] Flash data requires a signing secret. Set APP_SECRET ' +
-                        '(min 16 chars) in your wrangler env to use flash().',
+                        '(min 16 chars) in the Worker environment to use flash().',
                 );
             }
             const expiresAt = Date.now() + maxAge * 1000;

@@ -1,3 +1,5 @@
+import { writeCloudflareConfig } from './fixtures/cloudflare-project.js';
+import { repository } from './fixtures/linked-app.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -115,13 +117,8 @@ export default defineConfig({
 `);
 }
 async function cloudflare(config = {}) {
-  await fs.mkdir(path.join(root, 'node_modules'));
-  await fs.symlink(path.dirname(require.resolve('wrangler/package.json')), path.join(root, 'node_modules/wrangler'), 'junction');
   await fs.writeFile(path.join(root, 'worker.ts'), 'export default { fetch: () => new Response("ok") };');
-  await fs.writeFile(path.join(root, 'wrangler.jsonc'), JSON.stringify({
-    name: 'matrix', main: './worker.ts', compatibility_date: '2026-06-06',
-    vars: { APP_URL: 'https://matrix.test' }, ...config,
-  }));
+  await writeCloudflareConfig(root, { name: 'matrix', main: './worker.ts', vars: { APP_URL: 'https://matrix.test' }, ...config });
 }
 
 async function projectTooling(source) {
@@ -210,9 +207,9 @@ describe('finite command success / failure / dry-run matrix', () => {
     const inspected = envelope(await execute([command, 'cloudflare', '--json']), command, command === 'inspect');
     expect(inspected.diagnostics.some(d => d.code === 'COSSACK_SECRET_IN_VARS')).toBe(true);
     expect(await snapshot(root)).toEqual(before);
-    await fs.writeFile(path.join(root, 'wrangler.jsonc'), '{"APP_SECRET":"parser-private-value"');
+    await fs.writeFile(path.join(root, 'cloudflare.config.ts'), 'export default { APP_SECRET: "parser-private-value"');
     const bad = envelope(await execute([command, 'cloudflare', '--json']), command, false);
-    expect(bad.diagnostics[0].code).toBe('COSSACK_WRANGLER_CONFIG_INVALID');
+    expect(bad.diagnostics[0].code).toBe('COSSACK_CLOUDFLARE_CONFIG_INVALID');
   }, 45000);
 
   it.each(['inspect', 'check'])('%s cloudflare succeeds with valid local configuration', async command => {
@@ -224,29 +221,18 @@ describe('finite command success / failure / dry-run matrix', () => {
 
   it('deploy reports missing configuration and never uploads after failure', async () => {
     const result = envelope(await execute(['deploy', '--dry-run', '--json']), 'deploy', false);
-    expect(result.diagnostics[0].code).toBe('COSSACK_WRANGLER_CONFIG_MISSING');
+    expect(result.diagnostics[0].code).toBe('COSSACK_CLOUDFLARE_CONFIG_MISSING');
   });
 
-  it('deploy completes actual local Wrangler type generation and artifact dry-run with one envelope', async () => {
+  it('deploys a real build as a dry run with one envelope', async () => {
     await cloudflare();
-    const vite = path.join(root, 'node_modules/vite'); await fs.mkdir(vite);
-    await fs.writeFile(path.join(vite, 'package.json'), JSON.stringify({ name: 'vite', bin: './bin.cjs' }));
-    await fs.writeFile(path.join(vite, 'bin.cjs'), `
-      const fs = require('node:fs'); const path = require('node:path');
-      console.log('vite-private-value'); console.error('vite-private-value');
-      const config = JSON.parse(fs.readFileSync('wrangler.jsonc', 'utf8'));
-      fs.mkdirSync('dist', { recursive: true });
-      fs.writeFileSync('dist/worker.js', 'export default { fetch: () => new Response("ok") };');
-      fs.writeFileSync('dist/wrangler.jsonc', JSON.stringify({ ...config, main: path.resolve('dist/worker.js') }));
-      fs.mkdirSync('.wrangler/deploy', { recursive: true });
-      fs.writeFileSync('.wrangler/deploy/config.json', JSON.stringify({ configPath: '../../dist/wrangler.jsonc' }));
-    `);
-    const result = envelope(await execute(['deploy', '--dry-run', '--json'], { timeout: 60000,
-      env: { WRANGLER_SEND_METRICS: 'false' } }), 'deploy');
-    expect(result.data.dryRun).toBe(true);
-    expect(result.data.steps.map(step => step.name)).toEqual(['types', 'build', 'deploy']);
-    expect(result.data.artifact).toBe(path.join(root, 'dist/wrangler.jsonc'));
-    expect(await fs.readFile(path.join(root, 'worker-configuration.d.ts'), 'utf8')).toContain('CloudflareBindings');
+    for (const name of ['vite', 'cossack']) await fs.symlink(path.join(repository, 'node_modules', name), path.join(root, 'node_modules', name), 'junction').catch(() => {});
+    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ type: 'module', devDependencies: { vite: '*', cf: '*', '@cloudflare/vite-plugin': '*' } }));
+    await fs.writeFile(path.join(root, 'vite.config.js'), "import { cloudflare } from '@cloudflare/vite-plugin'; console.log('vite-private-value'); export default { plugins: [cloudflare()] };");
+    const result = envelope(await execute(['deploy', '--dry-run', '--json'], { timeout: 60000 }), 'deploy');
+    expect(result.data).toMatchObject({ dryRun: true, mode: 'production' });
+    expect(result.data.steps.map(step => step.name)).toEqual(['build', 'deploy']);
+    expect(result.data.artifact).toContain('.cloudflare');
   }, 60000);
 
   it('image conversion records created files and never includes converter logs', async () => {
@@ -409,30 +395,21 @@ describe('lifecycle process event contract', () => {
     expect(() => process.kill(events[0].data.pid, 0)).toThrow();
   });
 
-  it('dev --env overrides the inherited environment and reports the resolved target', async () => {
-    await installedVite('require("node:fs").writeFileSync("selected-env.txt", process.env.CLOUDFLARE_ENV || ""); setInterval(() => {}, 10000);');
-    const result = await execute(['dev', '--env', 'staging', '--json'], {
-      stopOnStarted: true, stopDelay: 500,
-      env: { CLOUDFLARE_ENV: 'production' },
-    });
+  it('dev --mode reaches Vite and is reported', async () => {
+    await installedVite('require("node:fs").writeFileSync("arguments.txt", process.argv.slice(2).join(" ")); setInterval(() => {}, 10000);');
+    const result = await execute(['dev', '--mode', 'staging', '--json'], { stopOnStarted: true, stopDelay: 500 });
     expect(result.code).toBe(0);
     const events = result.stdout.trim().split('\n').map(line => JSON.parse(line));
     expect(events.map(event => event.data.event)).toEqual(['started', 'stopped']);
-    expect(events.every(event => event.data.environment === 'staging')).toBe(true);
-    expect(await fs.readFile(path.join(root, 'selected-env.txt'), 'utf8')).toBe('staging');
+    expect(events.every(event => event.data.mode === 'staging')).toBe(true);
+    expect(await fs.readFile(path.join(root, 'arguments.txt'), 'utf8')).toBe('dev --mode staging');
   });
 
-  it.each(['build', 'ssg'])('%s --env reaches Vite and reports the resolved target', async command => {
-    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ dependencies: { '@cossackframework/node-adapter': '^0.9.0' } }));
-    const tools = path.join(root, 'tools'); await fs.mkdir(tools);
-    await fs.writeFile(path.join(tools, 'vite'), '#!/usr/bin/env node\nrequire("node:fs").writeFileSync("selected-env.txt", process.env.CLOUDFLARE_ENV || "");', { mode: 0o755 });
-    await installedVite('require("node:fs").writeFileSync("selected-env.txt", process.env.CLOUDFLARE_ENV || "");');
-    const result = await execute([command, '--env', 'staging', '--json'], {
-      env: { PATH: tools + path.delimiter + process.env.PATH, CLOUDFLARE_ENV: 'production' },
-    });
-    const data = envelope(result, command);
-    expect(data.data).toMatchObject({ exitCode: 0, environment: 'staging' });
-    expect(await fs.readFile(path.join(root, 'selected-env.txt'), 'utf8')).toBe('staging');
+  it.each(['build', 'ssg'])('%s --mode reaches Vite and is reported', async command => {
+    await installedVite('require("node:fs").writeFileSync("arguments.txt", process.argv.slice(2).join(" "));');
+    const data = envelope(await execute([command, '--mode', 'staging', '--json']), command);
+    expect(data.data).toMatchObject({ exitCode: 0, mode: 'staging' });
+    expect(await fs.readFile(path.join(root, 'arguments.txt'), 'utf8')).toBe('build --mode staging');
   });
 
   it.each([[true,143],[false,143],[true,130],[false,130]])('classifies a signal exit code only after requested shutdown (%s, %s)', async (requested, exitCode) => {

@@ -24,19 +24,16 @@ describe('the CMS part of a project\'s Vite configuration', () => {
     try {
       mkdirSync(join(root, 'src'));
       writeFileSync(join(root, 'src/index.ts'), "export { RomeDBPendingWrites, PluginBridge, PluginTail } from '@cossackframework/cms/app/cms/worker';\n");
-      const worker = { name: 'site', main: join(root, 'src/index.ts'), services: [] };
-      const serve: any = await cossackVite({ root, runtime: 'cloudflare', mode: 'development', command: 'serve' });
-      expect(serve.cloudflare.config(worker).services).toEqual([
-        { binding: 'COSSACK_DEV_PLUGIN_BRIDGE', service: 'site', entrypoint: 'PluginBridge' },
-        { binding: 'COSSACK_DEV_PLUGIN_TAIL', service: 'site', entrypoint: 'PluginTail' },
-      ]);
-      expect(serve.cloudflare.config({ ...worker, services: [{ binding: 'BRIDGE', service: 'site', entrypoint: 'PluginBridge' }] }).services)
-        .toEqual([{ binding: 'COSSACK_DEV_PLUGIN_TAIL', service: 'site', entrypoint: 'PluginTail' }]);
+      const exportsIn = (part: any, exports?: object) => part.cloudflare.config({ worker: { name: 'site', entrypoint: join(root, 'src/index.ts'), exports } }).worker.exports;
+      const serve = await cossackVite({ root, runtime: 'cloudflare', mode: 'development', command: 'serve' });
+      expect(exportsIn(serve)).toEqual({ PluginBridge: { type: 'worker' }, PluginTail: { type: 'worker' } });
+      const pending = { RomeDBPendingWrites: { type: 'durable-object', storage: 'sqlite' } };
+      expect(exportsIn(serve, { ...pending, PluginTail: { type: 'worker', cache: { enabled: false } } }))
+        .toEqual({ ...pending, PluginBridge: { type: 'worker' }, PluginTail: { type: 'worker', cache: { enabled: false } } });
+      const build = await cossackVite({ root, runtime: 'cloudflare', mode: 'production', command: 'build' });
+      expect(exportsIn(build)).toBeUndefined();
       writeFileSync(join(root, 'src/index.ts'), "export { RomeDBPendingWrites } from '@cossackframework/cms/app/cms/worker';\n");
-      expect(serve.cloudflare.config(worker).services).toBeUndefined();
-      const build: any = await cossackVite({ root, runtime: 'cloudflare', mode: 'production', command: 'build' });
-      writeFileSync(join(root, 'src/index.ts'), "export { PluginBridge, PluginTail } from '@cossackframework/cms/app/cms/worker';\n");
-      expect(build.cloudflare.config(worker).services).toBeUndefined();
+      expect(exportsIn(serve)).toEqual({});
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 

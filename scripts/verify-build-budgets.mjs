@@ -1,88 +1,52 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { changeCloudflareConfig } from '../packages/cossack/tests/fixtures/cloudflare-project.js';
 const exec = promisify(execFile);
 
 export async function verifyBuildBudgets(projectDir) {
-  const files = ['package.json', 'wrangler.jsonc', 'vite.config.ts'];
-  const saved = await Promise.all(files.map(file => fs.readFile(path.join(projectDir, file), 'utf8')));
-  try {
+  const files = ['package.json', 'cloudflare.config.ts', 'vite.config.ts'].map(file => path.join(projectDir, file));
+  const saved = await Promise.all(files.map(file => fs.readFile(file, 'utf8')));
+  const jobs = path.join(projectDir, '.cossack/budget-jobs.ts');
+  const setBudgets = limits => {
     const manifest = JSON.parse(saved[0]);
-    const config = JSON.parse(saved[1]);
-    const source = saved[2];
-    assert.ok(source.includes('cossackApp({'), 'Cloudflare scaffold must use the Cossack Vite preset, which holds the build budget gate.');
-    config.env ??= {};
-    config.env.budgetAcceptance = { name: `${config.name}-budget`, vars: { ...config.vars, APP_URL: 'https://budget-acceptance.example.test', BUDGET_MARKER: 'PRIVATE_INSTALLED_BUDGET_SENTINEL' },
-      secrets: config.secrets, durable_objects: config.durable_objects, d1_databases: config.d1_databases, kv_namespaces: config.kv_namespaces, r2_buckets: config.r2_buckets };
-    await fs.writeFile(path.join(projectDir, 'wrangler.jsonc'), JSON.stringify(config));
-    await fs.writeFile(path.join(projectDir, 'vite.config.ts'), source);
-    const require = createRequire(path.join(projectDir, 'package.json'));
-    const vite = path.join(path.dirname(require.resolve('vite/package.json')), 'bin/vite.js');
-    const build = () => exec(process.execPath, [vite, 'build'], { cwd: projectDir, timeout: 120000, maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, CLOUDFLARE_ENV: 'budgetAcceptance', WRANGLER_SEND_METRICS: 'false' } });
-    manifest.cossack = { ...manifest.cossack, buildBudgets: { uploadKiB: { warning: 0.001 } } };
-    await fs.writeFile(path.join(projectDir, 'package.json'), JSON.stringify(manifest));
-    const warning = await build();
-    const output = warning.stdout + warning.stderr;
-    assert.ok(output.includes('COSSACK_BUILD_BUDGET_EXCEEDED'));
-    assert.ok(!output.includes('PRIVATE_INSTALLED_BUDGET_SENTINEL'));
-    const redirect = JSON.parse(await fs.readFile(path.join(projectDir, '.wrangler/deploy/config.json'), 'utf8'));
-    const artifact = JSON.parse(await fs.readFile(path.resolve(projectDir, '.wrangler/deploy', redirect.configPath), 'utf8'));
-    assert.equal(artifact.name, config.env.budgetAcceptance.name);
-    assert.equal(artifact.vars.APP_URL, config.env.budgetAcceptance.vars.APP_URL);
-    manifest.cossack.buildBudgets = { uploadKiB: { error: 0.001 } };
-    await fs.writeFile(path.join(projectDir, 'package.json'), JSON.stringify(manifest));
-    try { await build(); assert.fail('Installed direct Vite must reject the hard size budget.'); }
-    catch (error) {
-      assert.equal(error.code, 1);
-      const diagnostic = String(error.stdout ?? '') + String(error.stderr ?? '');
-      assert.ok(diagnostic.includes('COSSACK_BUILD_BUDGET_EXCEEDED'));
-      assert.ok(!diagnostic.includes('PRIVATE_INSTALLED_BUDGET_SENTINEL'));
+    return fs.writeFile(files[0], JSON.stringify({ ...manifest, cossack: { ...manifest.cossack, buildBudgets: { uploadKiB: limits, localStartupProfileMs: { error: 100000 } },
+      auxiliaryBuildBudgets: [{ worker: 'budget-jobs', budgets: { uploadKiB: { warning: 0.001 } } }] } }));
+  };
+  const cli = path.join(await fs.realpath(path.join(projectDir, 'node_modules/cossack')), 'bin/cossack.js');
+  assert.ok(cli.startsWith(projectDir + path.sep), 'Use the installed CLI.');
+  const invoke = async args => {
+    const result = await exec(process.execPath, [cli, ...args, '--json'], { cwd: projectDir, timeout: 120000, maxBuffer: 16 * 1024 * 1024 })
+      .then(({ stdout }) => ({ code: 0, stdout }), error => error);
+    assert.ok(!result.stdout.includes('PRIVATE_BUDGET_SENTINEL'));
+    return { code: result.code, ...JSON.parse(result.stdout) };
+  };
+  try {
+    await changeCloudflareConfig(projectDir, config => { Object.assign(config.vars, { APP_URL: 'https://budget-acceptance.example.test', BUDGET_MARKER: 'PRIVATE_BUDGET_SENTINEL' }); });
+    await fs.mkdir(path.dirname(jobs), { recursive: true });
+    await fs.writeFile(jobs, 'export default { fetch() { return new Response("jobs") } };');
+    assert.ok(saved[2].includes('cossackApp({'));
+    await fs.writeFile(files[2], saved[2].replace('cossackApp({',
+      "cossackApp({ cloudflare: { auxiliaryWorkers: [{ config: { name: 'budget-jobs', entrypoint: './.cossack/budget-jobs.ts', compatibilityDate: '2026-06-06' } }] },"));
+
+    await setBudgets({ warning: 0.001 });
+    for (const args of [['build'], ['deploy', '--dry-run']]) {
+      const report = await invoke(args);
+      assert.equal(report.ok, true, JSON.stringify(report.diagnostics));
+      assert.ok(report.diagnostics.some(item => item.code === 'COSSACK_BUILD_BUDGET_EXCEEDED' && item.severity === 'warning'));
+      assert.ok(report.data.buildBudgets.measurements.every(item => item.value > 0));
+      assert.ok(report.data.auxiliaryBuildBudgets[0].measurements[0].value > 0);
     }
-    manifest.cossack.buildBudgets = {};
-    await fs.writeFile(path.join(projectDir, 'package.json'), JSON.stringify(manifest));
-    const cliDirectory = await fs.realpath(path.join(projectDir, 'node_modules/cossack'));
-    assert.ok(cliDirectory.startsWith(projectDir + path.sep), 'Use the installed tarball CLI.');
-    const deployed = await exec(process.execPath, [path.join(cliDirectory, 'bin/cossack.js'), 'deploy', '--dry-run', '--env', 'budgetAcceptance', '--json'], {
-      cwd: projectDir, timeout: 120000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-    });
-    const report = JSON.parse(deployed.stdout);
-    assert.equal(report.ok, true);
-    assert.equal(report.data.worker, config.env.budgetAcceptance.name);
-    assert.deepEqual(report.data.steps.map(step => step.name), ['types', 'build', 'deploy']);
-    assert.ok(!deployed.stdout.includes('PRIVATE_INSTALLED_BUDGET_SENTINEL'));
-    manifest.cossack.buildBudgets = { uploadKiB: { warning: 0.001 } };
-    await fs.writeFile(path.join(projectDir, 'package.json'), JSON.stringify(manifest));
-    const cliArgs = [path.join(cliDirectory, 'bin/cossack.js'), 'deploy', '--dry-run', '--env', 'budgetAcceptance', '--json'];
-    const cliOptions = { cwd: projectDir, timeout: 120000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } };
-    const accepted = await exec(process.execPath, cliArgs, cliOptions);
-    const budgetReport = JSON.parse(accepted.stdout);
-    assert.equal(budgetReport.ok, true);
-    assert.deepEqual(budgetReport.data.steps.map(step => step.name), ['types', 'build', 'budgets']);
-    assert.equal(budgetReport.data.buildBudgets.valid, true);
-    assert.ok(budgetReport.data.buildBudgets.measurements[0].value > 0);
-    assert.ok(!accepted.stdout.includes('PRIVATE_INSTALLED_BUDGET_SENTINEL'));
-    const receipt = await fs.readFile(path.join(projectDir, '.cossack/build-budget-receipt.json'), 'utf8');
-    assert.match(JSON.parse(receipt).signature, /^[a-f\d]{64}$/);
-    assert.ok(!receipt.includes('PRIVATE_INSTALLED_BUDGET_SENTINEL'));
-    manifest.cossack.buildBudgets = { uploadKiB: { error: 0.001 } };
-    await fs.writeFile(path.join(projectDir, 'package.json'), JSON.stringify(manifest));
-    try { await exec(process.execPath, cliArgs, cliOptions); assert.fail('Installed CLI must reject the hard size budget.'); }
-    catch (error) {
-      assert.equal(error.code, 1);
-      const rejected = JSON.parse(error.stdout);
-      assert.equal(rejected.ok, false);
-      assert.equal(rejected.data.buildBudgets.valid, false);
-      assert.deepEqual(rejected.diagnostics.map(item => item.code), ['COSSACK_BUILD_BUDGET_EXCEEDED']);
-      assert.ok(!error.stdout.includes('PRIVATE_INSTALLED_BUDGET_SENTINEL'));
-    }
-    console.log('Installed CLI signed budget receipt, warning and structured hard rejection verified.');
-    console.log('Installed CLI selected-target artifact dry run verified.');
-    console.log('Installed direct Vite budget warnings, rejection, selected target and private measurement verified.');
+    await setBudgets({ error: 0.001 });
+    const rejected = await invoke(['deploy', '--dry-run']);
+    assert.equal(rejected.code, 1);
+    assert.ok(rejected.diagnostics.some(item => item.code === 'COSSACK_BUILD_BUDGET_EXCEEDED' && item.severity === 'error'));
+    assert.deepEqual(rejected.data.steps.map(step => step.name), ['build']);
+    console.log('Installed build budgets passed.');
   } finally {
-    await Promise.all(files.map((file, index) => fs.writeFile(path.join(projectDir, file), saved[index])));
+    await fs.rm(jobs, { force: true });
+    await Promise.all(files.map((file, index) => fs.writeFile(file, saved[index])));
   }
 }

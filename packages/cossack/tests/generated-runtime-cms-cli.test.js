@@ -1,3 +1,4 @@
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -30,7 +31,7 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
     const clients = [];
     try {
       const origin = server.origin;
-      const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+      const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
       const web = browserless(origin, routeIds, () => server.diagnostics());
       expect((await web.post('/auth/setup', SETUP)).headers.get('location')).toBe('/dashboard');
 

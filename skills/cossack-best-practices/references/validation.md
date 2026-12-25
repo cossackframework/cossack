@@ -30,7 +30,7 @@ import { html, preventDefault } from '@cossackframework/renderer';
 interface FormState { email: string; address: { zip: string }; tags: string[] }
 
 @Page()
-export class ProfileForm extends Cossack {
+export default class ProfileForm extends Cossack {
     @Store()
     @Validate({
         rules: storeRules<FormState>({

@@ -1,3 +1,4 @@
+import { clientRoot } from './cloudflare-project.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -212,7 +213,7 @@ export async function verifyApplicationGuidance(root, guides, { additionalAllowe
         }
       }
     };
-    await scan(path.join(root, 'dist/client'));
+    await scan(clientRoot(root));
     assert.ok(maps > 0, 'Client source maps must be emitted before checking source stripping');
   } catch (error) {
     throw new Error(`Application guidance acceptance: ${error.message}\n${output}`, { cause: error });

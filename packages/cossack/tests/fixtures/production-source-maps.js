@@ -1,3 +1,4 @@
+import { clientRoot, serverRoot } from './cloudflare-project.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -33,9 +34,7 @@ async function walk(root) {
 }
 
 export async function verifyProductionSourceMap(root, origin, fixture) {
-  const workerConfig = JSON.parse(await fs.readFile(path.join(root, 'dist/ssr/wrangler.json'), 'utf8'));
-  assert.equal(workerConfig.upload_source_maps, true, 'Generated production config must retain source-map upload policy');
-  const maps = (await walk(path.join(root, 'dist/ssr'))).filter(file => file.endsWith('.js.map'));
+  const maps = (await walk(serverRoot(root))).filter(file => file.endsWith('.js.map'));
   assert.ok(maps.length > 0, 'Production worker must emit source maps without an extra CLI flag');
   const response = await fetch(origin + '/api/source-map-fault', { headers: { 'x-test-private-stack': fixture.token } });
   assert.equal(response.status, 200);
@@ -77,38 +76,10 @@ export async function verifyProductionSourceMap(root, origin, fixture) {
   const publicText = await publicFault.text();
   assert.ok(!publicText.includes(SOURCE_MAP_MARKER), 'Public error responses must not reveal private native errors');
   assert.ok(!publicText.includes(fixture.relative), 'Public error responses must not reveal authored file locations');
-  for (const file of await walk(path.join(root, 'dist/client'))) {
+  for (const file of await walk(clientRoot(root))) {
     if (!/\.(?:js|map|html)$/.test(file)) continue;
     const text = await fs.readFile(file, 'utf8');
     assert.ok(!text.includes(SOURCE_MAP_MARKER) && !text.includes(fixture.token), 'Private fixture data must not enter client artifacts');
   }
   return resolved;
-}
-
-export async function verifyWranglerSourceMapArtifacts(root, outfile, fixture) {
-  // Wrangler's --outdir omits the entry source map. --outfile includes it.
-  const bytes = await fs.readFile(outfile);
-  const boundary = bytes.toString('utf8', 0, bytes.indexOf('\r\n')).slice(2);
-  assert.ok(boundary.length > 0, 'Wrangler must write its actual multipart upload body');
-  const upload = await new Response(bytes, {
-    headers: { 'content-type': 'multipart/form-data; boundary=' + boundary },
-  }).formData();
-  const maps = [...upload.entries()].filter(([name, value]) => name.endsWith('.js.map') && typeof value !== 'string');
-  assert.ok(maps.length > 0, 'Wrangler prepared upload must contain actual source-map parts');
-  let matched = false;
-  for (const [name, value] of maps) {
-    assert.equal(value.type, 'application/source-map', 'Wrangler must mark source maps as private upload maps');
-    const map = JSON.parse(await value.text());
-    const index = map.sources.findIndex(source => source.replaceAll('\\', '/').endsWith(fixture.relative));
-    if (index < 0) continue;
-    assert.equal(map.sourcesContent?.[index], fixture.source,
-      'Wrangler deployment output must retain the authored TypeScript, not a map only to generated code');
-    const generated = upload.get(name.slice(0, -4));
-    assert.ok(generated && typeof generated !== 'string', 'The deployment map must accompany the actual generated Worker module');
-    const production = await fs.readFile(path.join(root, 'dist/ssr', path.basename(name.slice(0, -4))), 'utf8');
-    assert.equal(await generated.text(), production,
-      'Wrangler dry-run module must be the same production module whose native fault was verified');
-    matched = true;
-  }
-  assert.ok(matched, 'Wrangler dry-run prepared upload must contain the original fixture TypeScript map');
 }

@@ -35,24 +35,28 @@ export function packageManagerCommands(manager) {
       return {
         install: 'pnpm install',
         dev: 'pnpm dev',
+        migrate: 'pnpm migrate',
         upgrade: 'pnpm exec cossack upgrade',
       };
     case 'yarn':
       return {
         install: 'yarn install',
         dev: 'yarn dev',
+        migrate: 'yarn migrate',
         upgrade: 'yarn cossack upgrade',
       };
     case 'bun':
       return {
         install: 'bun install',
         dev: 'bun run dev',
+        migrate: 'bun run migrate',
         upgrade: 'bun run cossack upgrade',
       };
     default:
       return {
         install: 'npm install',
         dev: 'npm run dev',
+        migrate: 'npm run migrate',
         upgrade: 'npx cossack upgrade',
       };
   }

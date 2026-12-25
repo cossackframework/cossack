@@ -6,7 +6,7 @@ description: Read the schema, models, capabilities and migration status of a dat
 # Database inspection
 
 ```sh
-cossack schema inspect --json --env staging --target local
+cossack schema inspect --json --mode staging --target local
 ```
 
 The result has the database schema, the models and relations, the driver capabilities and
@@ -22,7 +22,7 @@ import config from './orm.config.js';
 const facts = await inspectConfiguredDatabase(config, {
   cwd: process.cwd(),
   configPath: 'orm.config.ts',
-  environment: 'staging',
+  mode: 'staging',
   target: 'local',
   readOnly: true,
 });

@@ -7,101 +7,130 @@ description: "Deploy Cossack applications to Cloudflare Workers or Node.js."
 
 ## Cloudflare Workers
 
-1. Set `vars.APP_URL` in `wrangler.jsonc` to the URL of your application. The deployment stops at the default `https://example.com`.
-2. If you use a database, a bucket or another resource, [add its binding](#bindings) and apply the [migrations](./migrations.md). `cossack deploy` does not apply them.
-3. Set the [secrets](#environment-variables-and-secrets).
-4. Deploy:
+1. Set `APP_URL` in `cloudflare.config.ts` to the URL of your application. The deployment stops at the default `https://example.com`.
+2. Sign in with `pnpm exec cf auth login`. In CI, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` instead.
+3. If you use a database, [create it and apply the migrations](#d1-database).
+4. Send the [secrets](#variables-and-secrets) with the first deployment.
+5. For each later version, run:
 
 ```sh
 pnpm exec cossack deploy --dry-run
 pnpm exec cossack deploy
 ```
 
-`cossack deploy` checks the configuration, builds the application, and uploads it with the project's Wrangler. `--dry-run` does everything except the upload. It cannot see whether the remote secrets and resources exist.
+`cossack deploy` checks the configuration, builds the application, and uploads it with the project's `cf` CLI. `--dry-run` does everything except the upload. It cannot see whether the remote secrets and resources exist. Neither command applies migrations.
 
 ### Configure
 
-The generated `wrangler.jsonc` contains the entry file and two Durable Objects. `COSSACK_SSE` serves server-sent events, and `COSSACK_OBJECT` serves realtime pages and components.
+The generated `cloudflare.config.ts` contains the entry file and two Durable Objects. `SseDurableObject` serves server-sent events, and `AppDurableObject` serves realtime pages and components. The framework finds them through `exports`, so they need no binding in `env`.
 
-```jsonc
-{
-  "name": "my-app",
-  "main": "./src/index.ts",
-  "compatibility_date": "2026-06-06",
-  "compatibility_flags": ["nodejs_als", "enable_request_signal"],
-  "durable_objects": {
-    "bindings": [{ "name": "COSSACK_SSE", "class_name": "SseDurableObject" }, { "name": "COSSACK_OBJECT", "class_name": "AppDurableObject" }]
+```ts
+import { bindings, defineConfig, exports } from 'cf/config';
+import * as entrypoint from './src/index.ts' with { type: 'cf-worker' };
+
+export default defineConfig(({ mode }) => ({
+  worker: {
+    name: 'my-app',
+    entrypoint,
+    compatibilityDate: '2026-06-06',
+    compatibilityFlags: ['nodejs_als', 'enable_request_signal'],
+    assets: { runWorkerFirst: ['/*', '!/assets/*'], htmlHandling: 'drop-trailing-slash' },
+    env: {
+      ASSETS: bindings.assets(),
+      APP_SECRET: bindings.secret(),
+      APP_URL: bindings.text(mode === 'development' ? 'http://localhost:5173' : 'https://www.example.net'),
+    },
+    exports: {
+      SseDurableObject: exports.durableObject({ storage: 'sqlite' }),
+      AppDurableObject: exports.durableObject({ storage: 'sqlite' }),
+    },
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SseDurableObject"] }, { "tag": "realtime-v1", "new_sqlite_classes": ["AppDurableObject"] }]
-}
+}));
 ```
 
 Keep `enable_request_signal`. It lets a closed connection cancel its work, and without it the deployment fails with `COSSACK_REQUEST_SIGNAL_REQUIRED`.
 
 To check the configuration without a build, run `cossack check cloudflare`. `cossack inspect cloudflare` lists the bindings and the required secrets.
 
-### Environment Variables and Secrets
+### Variables and secrets
 
-Put public values in `vars` in `wrangler.jsonc`. Set secrets with Wrangler, and never commit them:
+Put public values in `env` with `bindings.text()`. Declare each secret with `bindings.secret()`, and never write its value in the file.
+
+A new Worker needs its secrets in the first deployment. Write them to `.env.secrets`, which the generated `.gitignore` leaves out of Git:
 
 ```sh
-pnpm exec wrangler secret put APP_SECRET
-pnpm exec wrangler secret put APP_SECRET --env staging
+APP_SECRET=a-long-random-text
 ```
 
-List the names of required secrets in `secrets.required`. For local development, the values are in `.dev.vars`, which Git ignores. `.dev.vars.staging` replaces the whole file for the staging environment.
+Then deploy with this file:
+
+```sh
+pnpm exec cossack deploy --secrets-file .env.secrets
+```
+
+Later deployments keep the secrets. To add or change one, run this command, which asks for the value:
+
+```sh
+pnpm exec cf workers secrets update APP_SECRET --worker my-app --type secret_text
+```
+
+For local values, see [Environment Bindings](./environment.md#local-values).
 
 ### Bindings
 
-Declare bindings in `wrangler.jsonc`, and read them with [`this.env`](./environment.md):
+Declare bindings in `env`, and read them with [`this.env`](./environment.md):
 
-```jsonc
-{
-  "d1_databases": [
-    { "binding": "DB", "database_name": "my-db", "database_id": "<DATABASE_ID>" }
-  ],
-  "r2_buckets": [
-    { "binding": "MY_BUCKET", "bucket_name": "my-bucket" }
-  ]
+```ts
+env: {
+  DB: bindings.d1({ name: 'my-app-db' }),
+  CACHE: bindings.kv(),
+  UPLOADS: bindings.r2({ name: 'my-app-uploads' }),
 }
 ```
 
-A new project has no `database_id`, because local development does not need it. Find the ID with `wrangler d1 list`, or create a database:
+The deployment creates D1 databases, KV namespaces, R2 buckets and queues that do not exist yet. It does not write IDs into your file. To use an existing KV namespace, set its `id`.
+
+Create a Hyperdrive configuration yourself, in the dashboard or with `cf hyperdrive create`, and replace the generated placeholder ID. [`cossack resources plan`](./cloudflare-resources.md) lists what each binding needs.
+
+### D1 database
+
+Create the database before the first deployment, so that you can apply the [migrations](./migrations.md) to it. Use the `name` of the binding:
 
 ```sh
-pnpm exec wrangler d1 create <NAME> --update-config --binding <BINDING>
+pnpm exec cf d1 create --name my-app-db
+pnpm exec cossack migration up --remote
 ```
 
-For Hyperdrive, replace the generated placeholder ID. [`cossack resources`](./cloudflare-resources.md) finds the bindings that still need a resource.
+### Modes and CI
 
-### Environments and CI
+A mode selects a set of values, for example for staging. `defineConfig` also takes a function that receives it:
 
-Define the environment in `wrangler.jsonc`. Variables and bindings do not inherit from the top level, so repeat them:
-
-```jsonc
-"env": {
-  "staging": {
-    "name": "my-app-staging",
-    "vars": { "APP_URL": "https://staging.example.net", "APP_LOCALE": "en" },
-    "secrets": { "required": ["APP_SECRET"] },
-    "durable_objects": {
-      "bindings": [
-        { "name": "COSSACK_SSE", "class_name": "SseDurableObject" },
-        { "name": "COSSACK_OBJECT", "class_name": "AppDurableObject" }
-      ]
-    }
-  }
-}
+```ts
+export default defineConfig(({ mode }) => {
+  const staging = mode === 'staging';
+  const name = staging ? 'my-app-staging' : 'my-app';
+  return {
+    worker: {
+      name,
+      // ...
+      env: {
+        APP_URL: bindings.text(staging ? 'https://staging.example.net' : 'https://www.example.net'),
+        DB: bindings.d1({ name: `${name}-db` }),
+        // ...
+      },
+    },
+  };
+});
 ```
 
-If a binding is missing, the deployment fails with `COSSACK_ENV_BINDING_NOT_INHERITED`. Give each environment its own database and bucket.
-
-Select the environment with `--env`, which `dev`, `build`, `ssg` and `deploy` accept:
+Give each mode its own Worker name, database and bucket. Select it with `--mode`:
 
 ```sh
-pnpm exec cossack dev --env staging
-pnpm exec cossack deploy --env staging
+pnpm exec cossack deploy --mode staging
+pnpm exec cossack migration up --mode staging --remote
 ```
+
+Without `--mode`, `cossack dev` and the local database commands use `development`, and the other commands use `production`.
 
 In CI, add `--json` for a result that a script can read. To limit the size of the Worker, set [build budgets](./build-budgets.md). To deploy a pull request, see [Cloudflare Previews](./cloudflare-previews.md).
 
@@ -109,21 +138,17 @@ In CI, add `--json` for a result that a script can read. To limit the size of th
 
 Generated applications configure assets like this:
 
-```jsonc
-"assets": {
-  "binding": "ASSETS",
-  "run_worker_first": ["/*", "!/assets/*"],
-  "html_handling": "drop-trailing-slash"
-}
+```ts
+assets: { runWorkerFirst: ['/*', '!/assets/*'], htmlHandling: 'drop-trailing-slash' },
 ```
 
 - Files in `/assets/` are the built JavaScript, CSS and images. Cloudflare serves them directly, so middleware does not run and they do not count as Worker requests. Everyone can download them.
 - All other files, including those from `public/`, are served after your global and page middleware. A page guard therefore also protects the files below the URL of that page.
-- `html_handling` serves a static page at `/guide` instead of `/guide/`.
+- `htmlHandling` serves a static page at `/guide` instead of `/guide/`.
 
 `/assets/` is reserved. The build fails with `COSSACK_ASSETS_NAMESPACE_RESERVED` if you have `public/assets/` or a route below `/assets`. If you change the output file names in Vite, keep them in `assets/`.
 
-`run_worker_first` can also be `true`, and then all files pass through the Worker. Other values are refused, because Cloudflare could then serve protected files without your guards.
+`runWorkerFirst` can also be `true`, and then all files pass through the Worker. Other values are refused, because Cloudflare could then serve protected files without your guards.
 
 To set headers for `/assets/`, edit `public/_headers`. The generated file caches them for one year, and this also applies to a 404 answer. If you use gradual deployments, shorten `max-age`, or a browser can keep a 404 for a file that exists only in the other version.
 
@@ -131,17 +156,13 @@ To set headers for `/assets/`, edit `public/_headers`. The generated file caches
 
 ### Custom Domains
 
-Add a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) in the Cloudflare dashboard or in `wrangler.jsonc`:
+Add a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) to `worker` in `cloudflare.config.ts`:
 
-```jsonc
-{
-  "routes": [
-    { "pattern": "www.example.com", "custom_domain": true }
-  ]
-}
+```ts
+domains: ['www.example.net'],
 ```
 
-To use the Worker for only a part of a site, add a [route](https://developers.cloudflare.com/workers/configuration/routing/routes/), such as `{ "pattern": "www.example.net/api/*", "zone_name": "example.net" }`. Put staging domains inside `env.staging`.
+To use the Worker for only a part of a site, add a [route](https://developers.cloudflare.com/workers/configuration/routing/routes/), to `triggers`, such as `triggers.fetch({ pattern: 'www.example.net/api/*', zone: 'example.net' })`. Import `triggers` from `cf/config`.
 
 ### Rollback
 

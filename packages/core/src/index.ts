@@ -20,6 +20,7 @@ export * from './shared/forms';
 export * from './shared/form-controller';
 export * from './shared/form-bindings';
 export * from './shared/crypto';
+export * from './shared/missing-table';
 export * from './shared/flash';
 export * from './shared/server-resource';
 export * from './shared/task';

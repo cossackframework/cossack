@@ -1,3 +1,4 @@
+import { builtWranglerConfig, clientRoot, serverRoot } from './fixtures/cloudflare-project.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import { spawn } from 'node:child_process';
@@ -52,29 +53,28 @@ describe.skipIf(!liveRomeDBTests())('isolated CMS plugins', () => {
   it('runs a server-only plugin in a Worker of its own on Cloudflare, with the binding the first one adds', async () => {
     const root = await project('cloudflare', ['cms']);
     const added = (await json(root, ['add', 'plugin', plugin.tarball])).data;
-    expect(added).toMatchObject({ status: 'added', name: 'tickets-probe', runtime: 'isolated', workerLoader: 'wrangler.jsonc' });
-    const wrangler = await fs.readFile(path.join(root, 'wrangler.jsonc'), 'utf8');
-    expect(wrangler).toContain('"worker_loaders": [{"binding":"LOADER"}]');
+    expect(added).toMatchObject({ status: 'added', name: 'tickets-probe', runtime: 'isolated', workerLoader: 'cloudflare.config.ts' });
+    const configuration = await fs.readFile(path.join(root, 'cloudflare.config.ts'), 'utf8');
+    expect(configuration).toContain('LOADER: bindings.workerLoader()');
     expect((await json(root, ['plugins', 'list'])).data.rendered.find(entry => entry.name === 'tickets-probe')).toMatchObject({ runtime: 'isolated' });
     expect((await json(root, ['plugins', 'check'])).data.plugins.find(entry => entry.plugin === 'tickets-probe')).toMatchObject({ errors: 0 });
 
-    await fs.writeFile(path.join(root, 'wrangler.jsonc'), wrangler.replace('"binding":"LOADER"', '"binding":"ELSEWHERE"'));
+    await fs.writeFile(path.join(root, 'cloudflare.config.ts'), configuration.replace('LOADER:', 'ELSEWHERE:'));
     await expect(vite(root, [])).rejects.toThrow(/COSSACK_PLUGIN_ISOLATION_BINDING[^\n]*tickets-probe runs isolated/);
-    await fs.writeFile(path.join(root, 'wrangler.jsonc'), wrangler);
+    await fs.writeFile(path.join(root, 'cloudflare.config.ts'), configuration);
 
     await vite(root, []);
-    await run(process.execPath, [path.join(repository, 'node_modules/wrangler/bin/wrangler.js'), 'types', '--env-interface', 'CloudflareBindings'], { cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
     await typecheck(root, 'isolated plugin Workers application');
-    const configPath = path.join(root, 'dist/ssr/wrangler.json');
+    const configPath = builtWranglerConfig(root);
     expect(JSON.parse(await fs.readFile(configPath, 'utf8')).worker_loaders).toEqual([{ binding: 'LOADER' }]);
-    expect(await markerIn(path.join(root, 'dist/ssr'))).toEqual({ code: 0, data: 1 });
+    expect(await markerIn(serverRoot(root))).toEqual({ code: 0, data: 1 });
 
     const database = await startRomeDBService();
     try {
       await fs.writeFile(path.join(path.dirname(configPath), '.dev.vars'), [
         'APP_SECRET=isolation-test-secret-0123456789abcdef', `ROMEDB_URL=${database.url}`, `ROMEDB_TOKEN=${database.token}`, 'CMS_SETUP_CODE=setup',
       ].join('\n') + '\n');
-      const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+      const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
       const { createTestHarness } = await import('./fixtures/test-harness.js');
       const runtime = createTestHarness({ root, workers: [{ configPath }] });
       try {
@@ -132,7 +132,7 @@ describe.skipIf(!liveRomeDBTests())('isolated CMS plugins', () => {
   it('runs the same plugin in the application on Node, and says so', async () => {
     const root = await project('node', ['cms']);
     expect((await json(root, ['add', 'plugin', plugin.tarball])).data).toMatchObject({ runtime: 'app', runtimeReason: 'Node.js has no Worker Loader, so its server code runs in the application.' });
-    await fs.access(path.join(root, 'wrangler.jsonc')).then(() => { throw new Error('a Node application has no Wrangler configuration'); }, () => undefined);
+    await fs.access(path.join(root, 'cloudflare.config.ts')).then(() => { throw new Error('a Node application has no Cloudflare configuration'); }, () => undefined);
     await vite(root, []);
     await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
     expect((await markerIn(path.join(root, 'dist/server'))).code).toBeGreaterThan(0);
@@ -140,7 +140,7 @@ describe.skipIf(!liveRomeDBTests())('isolated CMS plugins', () => {
     try {
       const server = await productionServer(root, { APP_SECRET: 'isolation-test-secret-0123456789abcdef', ROMEDB_URL: database.url, ROMEDB_TOKEN: database.token, CMS_SETUP_CODE: 'setup', ROMEDB_PENDING_DIR: path.join(root, '.cossack/romedb-pending') });
       try {
-        const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+        const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
         const { page, probe } = await exercise(root, server.origin, routeIds, () => server.diagnostics());
         expect(page).toMatch(/data-testid="?plugin-in-app-tickets-probe/);
         expect(probe.fetch).not.toContain('not permitted');

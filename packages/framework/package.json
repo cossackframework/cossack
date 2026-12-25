@@ -158,6 +158,10 @@
       "types": "./dist/esm/config-preflight.d.ts",
       "import": "./dist/esm/config-preflight.js"
     },
+    "./vite-build-budgets": {
+      "types": "./dist/esm/vite-build-budgets.d.ts",
+      "import": "./dist/esm/vite-build-budgets.js"
+    },
     "./build-budgets": {
       "types": "./dist/esm/build-budgets.d.ts",
       "import": "./dist/esm/build-budgets.js"
@@ -165,14 +169,6 @@
     "./deployment-artifact": {
       "types": "./dist/esm/deployment-artifact.d.ts",
       "import": "./dist/esm/deployment-artifact.js"
-    },
-    "./budget-receipts": {
-      "types": "./dist/esm/budget-receipts.d.ts",
-      "import": "./dist/esm/budget-receipts.js"
-    },
-    "./auxiliary-build-budgets": {
-      "types": "./dist/esm/auxiliary-deployment.d.ts",
-      "import": "./dist/esm/auxiliary-deployment.js"
     },
     "./locale": {
       "types": "./dist/esm/middlewares/locale.d.ts",
@@ -226,12 +222,11 @@
   "scripts": {
     "dev": "vite dev",
     "build": "pnpm run build:types && vite build",
-    "build:types": "node -e \"require('node:fs').mkdirSync('.cossack',{recursive:true})\" && wrangler types .cossack/library-worker-configuration.d.ts --config wrangler.library.jsonc --env-interface CloudflareBindings && node scripts/build-declarations.mjs",
+    "build:types": "cf workers types --quiet && node scripts/library-types.mjs && node scripts/build-declarations.mjs",
     "build:ssg": "pnpm run build:types && vite build",
     "build:all": "pnpm run build:types && pnpm run build",
     "preview": "pnpm run build:ssg && vite preview",
-    "deploy": "pnpm run build:types && vite build && wrangler deploy",
-    "cf-typegen": "wrangler types --env-interface CloudflareBindings",
+    "deploy": "pnpm run build:types && cf deploy",
     "pretest": "pnpm run build:types",
     "test": "vitest",
     "test:e2e": "playwright test",
@@ -260,25 +255,26 @@
     "vfile-matter": "^5.0.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.47.0",
+    "@cloudflare/config": "^1.3.1",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@cossackframework/solar-icons": "^0.8.0",
     "@cossackframework/ui": "workspace:*",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/vite": "^4.3.3",
     "hono": "^4.13.26",
-    "miniflare": "4.20260722.0",
+    "miniflare": "5.20261217.1",
     "reflect-metadata": "^0.2.2",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.0",
     "vite": "^8.1.7",
     "vitest": "^4.1.12",
-    "wrangler": "^4.114.0"
+    "cf": "^1.3.0"
   },
   "peerDependencies": {
     "hono": "^4.13.26 || ^5.0.5",
     "vite": "^8.1.7"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19"
   }
 }

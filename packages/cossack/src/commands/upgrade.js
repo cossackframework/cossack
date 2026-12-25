@@ -14,6 +14,7 @@ import { hostFilesSince, hostStepsSince, mountedPackages, projectTemplate, versi
 import { readPluginState, upgradePlugin } from '@cossackframework/scaffold/plugins';
 import { loadUpgradeScaffold, resolveRegistryVersion } from '../upgrade-scaffold.js';
 import { mergeEjected } from '../eject.js';
+import { applyWranglerMigration, planWranglerMigration } from '../wrangler-migration.js';
 
 import {
   findProjectRoot,
@@ -90,6 +91,7 @@ async function upgradeCommandInner(args, ctx) {
   const record = found?.recordsFiles === false ? found : null;
   const expected = new Map();
   for (const relative of ['package.json', 'pnpm-workspace.yaml', '.cossack/scaffold.json']) expected.set(relative, await hashFile(path.join(root, relative)));
+  const wrangler = await planWranglerMigration(root);
   const target = await loadUpgradeScaffold(tag);
   let original;
   try {
@@ -140,13 +142,15 @@ async function upgradeCommandInner(args, ctx) {
       dependencies.additions.length > 0 || dependencies.removals.length > 0;
     const recordMoves = !!record && (!Array.isArray(projectPkg.cossack?.features) || (!!stored && (stored.files !== undefined || stored.explicitFeatures !== undefined)));
     const nextActions = [
+      ...(wrangler?.notes ?? []),
       ...(dependencies.conflicts.length ? ['Review preserved dependency edits in package.json before changing their versions.'] : []),
       ...ejectedPreview.filter(entry => entry.status === 'conflict').map(entry => `Resolve ${entry.path}: cossack eject --diff ${entry.path} shows both sides.`),
     ];
     const plan = {
       root, tag, templateVersion: target.version, adapter: record?.runtime ?? null,
       hasRecipe: !!record, dependencies, pnpmBuildSettings: migration,
-      files: { writes: workspace ? [{ path: 'pnpm-workspace.yaml', merged: true }] : [] },
+      files: { writes: [...(workspace ? [{ path: 'pnpm-workspace.yaml', merged: true }] : []), ...[...wrangler?.writes.keys() ?? []].map(file => ({ path: file }))],
+        deletes: wrangler?.deletes ?? [] },
       ejected: ejectedPreview.map(({ text: _text, ...entry }) => entry),
       recipe: { moves: recordMoves, path: 'package.json' },
       install: { packageManager, required: dependencyChanges }, nextActions,
@@ -162,6 +166,10 @@ async function upgradeCommandInner(args, ctx) {
     for (const item of dependencies.removals) ctx.out.line(`  remove ${item.name}: ${item.from} (${item.section})`);
     for (const item of dependencies.conflicts) ctx.out.line(`  preserve ${item.name}: ${item.reason}`);
     if (!dependencyChanges) ctx.out.line('  No generated dependency changes.');
+    if (wrangler) {
+      ctx.out.line('Cloudflare configuration: wrangler.jsonc becomes cloudflare.config.ts.');
+      for (const note of wrangler.notes) ctx.out.warn(note);
+    }
     if (unresolved.length) return {
       exitCode: 1, data: ctx.out.data({ status: 'planning-failed', plan }),
       diagnostics: unresolved.map(update => ({ code: 'COSSACK_UPGRADE_VERSION_UNRESOLVED', severity: 'error',
@@ -171,6 +179,8 @@ async function upgradeCommandInner(args, ctx) {
       if (dependencyChanges || migration.packageChanged || recordMoves) ctx.out.file('planned', path.join(root, 'package.json'));
       if (migration.workspaceChanged || workspace) ctx.out.file('planned', path.join(root, 'pnpm-workspace.yaml'));
       if (recordMoves && stored) ctx.out.file('planned-delete', path.join(root, '.cossack/scaffold.json'));
+      for (const file of wrangler?.writes.keys() ?? []) ctx.out.file('planned', path.join(root, file));
+      for (const file of wrangler?.deletes ?? []) ctx.out.file('planned-delete', path.join(root, file));
       return ctx.out.data({ status: 'dry-run', plan });
     }
 
@@ -185,8 +195,14 @@ async function upgradeCommandInner(args, ctx) {
 
     const applied = { dependencies: false, pnpmBuildSettings: false, files: [], recipe: false, installed: false, ejected: [], plugins: [], hostSteps: [] };
     try {
+      if (wrangler) {
+        await applyWranglerMigration(root, wrangler);
+        applied.files.push(...wrangler.writes.keys());
+        for (const file of wrangler.writes.keys()) ctx.out.file(file === 'cloudflare.config.ts' ? 'created' : 'overwritten', path.join(root, file));
+        for (const file of wrangler.deletes) ctx.out.file('deleted', path.join(root, file));
+      }
       if (dependencyChanges) {
-        const next = structuredClone(projectPkg);
+        const next = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
         if (merged) Object.assign(next, merged.next);
         else for (const update of dependencies.updates) {
           if (update.changed) next[update.section][update.name] = update.to;
@@ -394,8 +410,8 @@ export function upgradeHelp() {
 Upgrade the project to the release selected by --tag (default: latest).
 The dependencies the recipe owns follow the release; local pins, deleted
 dependencies and packages you added are preserved and reported. The project's
-own files are never compared or changed: the packages it mounts serve what a
-release changes. After the install, the upgrade writes a host module a package
+own files are never compared or changed, with one exception: a project with
+wrangler.jsonc gets cloudflare.config.ts, and the Wrangler file is deleted. After the install, the upgrade writes a host module a package
 needs and the project lacks, lists the changes a package asks of the project's
 files (the build then requires them), and merges the copies cossack eject made
 and the plugins that came from npm. A copy whose merge conflicts is left as it

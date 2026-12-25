@@ -12,6 +12,7 @@ import { Hono, type Context, type Handler, type Next } from 'hono';
 import { matchedRoutes } from './hono-route.js';
 import { renderRoot, TemplateHelpers } from './root.js';
 import { Page, PageOptions, Cossack, User, setPublicUserProjection, toPublicUser, BOUNDARY_CONTEXT_KEY, type CossackBoundaryInfo, type CossackRuntimeInfo, type Middleware, type PublicUserProjection } from '@cossackframework/core';
+import { bindOwnDurableObjects } from './own-durable-objects.js';
 import {
   createInstance,
   createRootServiceScope,
@@ -375,7 +376,7 @@ export function createApp(options: CreateAppOptions = {}) {
   setPublicUserProjection(options.publicUser);
   setServerFailureHandler(options.onServerFailure);
   // Matches `/dashboard/` as `/dashboard`.
-  const app = new Hono<{ Bindings: CloudflareBindings; Variables: { user?: User; db?: any; 'cossack.configContext'?: Pick<ConfigRequirementContext, 'runtime' | 'environment'> } }>({ strict: false });
+  const app = new Hono<{ Bindings: Env; Variables: { user?: User; db?: any; 'cossack.configContext'?: Pick<ConfigRequirementContext, 'runtime' | 'environment'> } }>({ strict: false });
   app.onError(async (error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     const denial = getAuthorizationFailure(error);
@@ -401,9 +402,10 @@ export function createApp(options: CreateAppOptions = {}) {
       return c.json({ error: denial.message, code: denial.code, requestId: context.requestId }, denial.status);
     }
     logServerFailure(context, 'request', 'middleware', 'COSSACK_REQUEST_INTERNAL', error);
-    if (wantsHtmlDocument(c) && !(await matchedEndpoint(c))) {
+    // The page that failed to load can fail again here.
+    if (wantsHtmlDocument(c) && !(await matchedEndpoint(c).catch(() => false))) {
       const anchor = (ran ? pagePathByRoute.get(ran) : undefined) ?? (await resolveActiveNotFound(c))?.path;
-      return renderFailureDocument(c, anchor, context);
+      return renderFailureDocument(c, anchor, context, error);
     }
     return c.json({ error: 'Internal Server Error', code: 'COSSACK_REQUEST_INTERNAL', requestId: context.requestId }, 500);
   });
@@ -474,6 +476,13 @@ export function createApp(options: CreateAppOptions = {}) {
     getMiddlewares,
     realtimeComponents,
   };
+
+  if (!options.runtimeAdapter) app.use('*', async (c, next) => {
+    let context: { exports?: Record<string, unknown> } | undefined;
+    try { context = c.executionCtx as typeof context; } catch { }
+    bindOwnDurableObjects(c.env as unknown as Record<string, unknown>, context?.exports);
+    await next();
+  });
 
   // On Workers, an unread request body breaks the next request on the connection.
   const unreadBodyLimit = options.rpc?.maxUploadBytes ?? RPC_UPLOAD_REQUEST_MAX_BYTES;
@@ -603,11 +612,7 @@ export function createApp(options: CreateAppOptions = {}) {
             const stateResponse = await stub.fetch(stateRequest);
             if (stateResponse.ok) {
               const responseData = await stateResponse.json();
-              if (responseData.public) {
-                doInitialState = responseData.public;
-              } else if (!responseData.error) {
-                doInitialState = responseData;
-              }
+              if (Object.keys(responseData.public ?? {}).length) doInitialState = { public: responseData.public };
             }
           } catch (e) {
             logRuntimeFailure({ runtime: 'cloudflare', route: path, action: 'read-state' }, 'initial-state');
@@ -650,7 +655,7 @@ export function createApp(options: CreateAppOptions = {}) {
           runtime: runtimeInfo,
           page: c.req.path,
           initialState: doInitialState,
-          skipInit: shouldSkipInit,
+          skipInit: shouldSkipInit || doInitialState !== undefined,
         });
 
         if (shouldSkipInit) {
@@ -773,6 +778,8 @@ export function createApp(options: CreateAppOptions = {}) {
         c.header('X-Cossack-Request-Id', failureContext.requestId);
         logServerFailure(failureContext, 'ssr', 'render', 'COSSACK_SSR_INTERNAL', err);
         const errorPage = findNearestSpecialPage(path, 'error');
+        const development = wantsHtmlDocument(c) && await developmentFailure(c, err, 'COSSACK_SSR_INTERNAL', failureContext, !!errorPage && path !== errorPage.path);
+        if (development) return development;
         if (errorPage && path !== errorPage.path) {
           c.status(500);
           return renderBoundary(errorPage.component, errorPage.path, c, { type: 'error', status: 500, requestId: failureContext.requestId });
@@ -787,6 +794,19 @@ export function createApp(options: CreateAppOptions = {}) {
         catch (error) { logServerFailure(failureContext, 'ssr', 'service-cleanup', 'COSSACK_SSR_CLEANUP_FAILED', error); }
       }
     };
+  };
+
+  const developmentFailure = async (c: Context, error: unknown, code: string, failure: { requestId: string; route: string }, hasErrorPage: boolean): Promise<Response | undefined> => {
+    if (!import.meta.env.DEV || !import.meta.env.COSSACK_ERROR_ROOT || error === undefined) return undefined;
+    if (hasErrorPage && c.req.query('cossack-error-page') !== undefined) return undefined;
+    const { renderDevelopmentError, APPLICATION_ERROR_QUERY } = await import('./development-error.js');
+    const own = new URL(c.req.url);
+    own.searchParams.set(APPLICATION_ERROR_QUERY, '');
+    c.header('Cache-Control', 'no-store');
+    return c.html(renderDevelopmentError(error, {
+      root: import.meta.env.COSSACK_ERROR_ROOT, base: import.meta.env.BASE_URL, code, ...failure,
+      nonce: c.get('secureHeadersNonce'), ...(hasErrorPage ? { errorPageUrl: own.pathname + own.search } : {}),
+    }), 500);
   };
 
   const plainFailure = (code: string, context: { requestId: string; route: string }) => import.meta.env.DEV
@@ -901,11 +921,13 @@ Route: ${escapeHtml(context.route)}</pre>`
   };
 
   const renderFailureDocument = async (
-    c: Context, anchorPath: string | undefined, failure: { requestId: string; route: string },
+    c: Context, anchorPath: string | undefined, failure: { requestId: string; route: string }, cause?: unknown,
   ): Promise<Response> => {
     c.header('X-Cossack-Request-Id', failure.requestId);
     c.header('Cache-Control', 'private, no-store');
     const errorPage = anchorPath ? findNearestSpecialPage(anchorPath, 'error') : null;
+    const development = await developmentFailure(c, cause, 'COSSACK_REQUEST_INTERNAL', failure, !!errorPage && anchorPath !== errorPage.path);
+    if (development) return development;
     if (errorPage && anchorPath !== errorPage.path) {
       try {
         c.status(500);
@@ -1505,6 +1527,9 @@ Route: ${escapeHtml(context.route)}</pre>`
       for (const method of HTTP_HANDLER_EXPORTS) {
         if (isHandlerFunction(module[method])) target.add(method, step(module[method]));
       }
+    } else if (import.meta.env.DEV) {
+      const named = Object.entries(module ?? {}).find(([, value]) => typeof value === 'function' && value.prototype instanceof Cossack);
+      if (named) console.warn(`[Cossack] ${httpRoute} has no page. ${path}: write \`export default class ${named[0]}\`.`);
     }
   };
   const direct = (httpRoute: string): RouteTarget => ({

@@ -645,7 +645,7 @@ function resolveBinding(name: string, env: Record<string, any>, driver: 'kv' | '
     const methods = driver === 'kv' ? ['get', 'put', 'delete'] : ['idFromName', 'get'];
     if (!binding || (typeof binding !== 'object' && typeof binding !== 'function') ||
         methods.some(method => typeof binding[method] !== 'function')) throw new Error(
-            `[Cossack] Cache driver ${driver} requires a valid ${name} binding in the request env; check wrangler.jsonc.`);
+            `[Cossack] Cache driver ${driver} requires a valid ${name} binding in the request env; check cloudflare.config.ts.`);
     return binding;
 }
 

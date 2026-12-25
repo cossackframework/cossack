@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { renderCloudflareConfig } from '@cossackframework/scaffold';
 import { ensureWorkerLoader, pluginRuntime, runtimeLine } from '../src/plugin-isolation.js';
 
 const roots = [];
@@ -33,30 +34,18 @@ describe('isolated plugins in the CLI', () => {
     expect(await pluginRuntime(inApp, 'desk')).toMatchObject({ mode: 'app', reason: 'It was added with --in-app.' });
   });
 
-  it('adds the Worker Loader binding once, to the configuration and each environment, keeping comments', async () => {
-    const root = await project({ 'wrangler.jsonc': `{
-  // The application's Worker.
-  "name": "app",
-  "main": "./src/index.ts",
-  "env": {
-    "staging": { "name": "app-staging" },
-    "production": { "name": "app", "worker_loaders": [{ "binding": "LOADER" }] }
-  }
-}
-` });
-    expect(await ensureWorkerLoader(root)).toBe(path.join(root, 'wrangler.jsonc'));
-    const text = await fs.readFile(path.join(root, 'wrangler.jsonc'), 'utf8');
-    expect(text).toContain("// The application's Worker.");
-    const config = JSON.parse(text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'));
-    expect(config.worker_loaders).toEqual([{ binding: 'LOADER' }]);
-    expect(config.env.staging.worker_loaders).toEqual([{ binding: 'LOADER' }]);
-    expect(config.env.production.worker_loaders).toEqual([{ binding: 'LOADER' }]);
+  it('adds the Worker Loader binding once, and keeps comments', async () => {
+    const { text } = renderCloudflareConfig({ name: 'app', main: 'src/index.ts', compatibility_date: '2026-06-06', vars: { APP_URL: 'https://app.test' } });
+    const root = await project({ 'cloudflare.config.ts': `// The application's Worker.\n${text}` });
+    const file = path.join(root, 'cloudflare.config.ts');
+    expect(await ensureWorkerLoader(root)).toBe(file);
+    expect(await fs.readFile(file, 'utf8')).toBe(`// The application's Worker.\n${text.replace('env: {\n', 'env: {\n      LOADER: bindings.workerLoader(),\n')}`);
     expect(await ensureWorkerLoader(root)).toBeNull();
   });
 
   it('leaves configurations it cannot edit to people', async () => {
-    const toml = await project({ 'wrangler.toml': 'name = "app"\n' });
-    await expect(ensureWorkerLoader(toml)).rejects.toMatchObject({ code: 'COSSACK_CONFIG_EDIT_UNSUPPORTED', message: expect.stringContaining('"worker_loaders": [{ "binding": "LOADER" }]') });
+    const root = await project({ 'cloudflare.config.ts': "export { default } from './deploy/config.ts';\n" });
+    await expect(ensureWorkerLoader(root)).rejects.toMatchObject({ code: 'COSSACK_CONFIG_EDIT_UNSUPPORTED', message: expect.stringContaining('LOADER: bindings.workerLoader()') });
     expect(await ensureWorkerLoader(await project({}))).toBeNull();
   });
 });

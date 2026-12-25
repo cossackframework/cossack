@@ -1,3 +1,4 @@
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -10,11 +11,11 @@ it('loads the generated Node client manifest and inline CSS from its own output 
   await fs.writeFile(path.join(root, 'src/style.css'), 'body { color: rgb(1, 2, 3); }');
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   await vite(root, []);
-  const clientRoot = path.join(root, 'dist/client');
-  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot, 'cossack-manifest.json'), 'utf8'));
+  const client = clientRoot(root);
+  const manifest = JSON.parse(await fs.readFile(path.join(client, 'cossack-manifest.json'), 'utf8'));
   const entry = manifest['src/client/entry-client.ts'];
   expect(entry.css).toHaveLength(1);
-  const css = await fs.readFile(path.join(clientRoot, entry.css[0]), 'utf8');
+  const css = await fs.readFile(path.join(client, entry.css[0]), 'utf8');
   const runtime = await productionServer(root);
   try {
     const response = await fetch(runtime.origin);

@@ -39,7 +39,6 @@ jobs:
       actions: read
     env:
       CI: 'true'
-      WRANGLER_SEND_METRICS: 'false'
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
@@ -65,7 +64,7 @@ jobs:
           set -euo pipefail
           [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]] || { echo 'Set CLOUDFLARE_ACCOUNT_ID repository variable'; exit 1; }
           if [[ "$OPERATION" == create ]]; then
-            [[ "$PREVIEW_NAME" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]] || { echo 'Invalid preview name'; exit 1; }
+            [[ "$PREVIEW_NAME" =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { echo 'Invalid preview name'; exit 1; }
           elif [[ "$OPERATION" == cleanup ]]; then
             [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]] || { echo 'Provide the prior numeric workflow run ID'; exit 1; }
           else
@@ -108,7 +107,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
-      - name: Verify server ownership and clean preview resources
+      - name: Delete the preview
         if: always() && steps.inputs.outcome == 'success' && (inputs.operation == 'cleanup' || steps.create.outcome != 'skipped')
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -116,7 +115,6 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -f .cossack/preview.json ]]; then
-            pnpm exec cossack preview inspect --account "$CLOUDFLARE_ACCOUNT_ID" --state .cossack/preview.json --json
             pnpm exec cossack preview cleanup --account "$CLOUDFLARE_ACCOUNT_ID" --state .cossack/preview.json --json
           else
             echo 'Ownership journal unavailable; no deletion attempted'
@@ -131,6 +129,3 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
-# Cancellation can terminate the runner before upload. A create that loses its response before
-# returning a tagged deployment requires manual provider recovery; intent alone never authorizes
-# deletion. The CLI fails closed when server ownership cannot be proven.

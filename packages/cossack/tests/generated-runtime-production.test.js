@@ -1,3 +1,4 @@
+import { builtWranglerConfig, changeCloudflareConfig, clientRoot } from './fixtures/cloudflare-project.js';
 import { writeTestUtilitiesAcceptance, checkTestUtilitiesAcceptance } from './fixtures/test-utils-acceptance.js';
 import { writeAuthPrimitivesAcceptance, checkAuthPrimitives } from './fixtures/auth-primitives-acceptance.js';
 import { writeSessionDashboardAcceptance, checkSessionDashboard } from './fixtures/session-dashboard-acceptance.js';
@@ -44,7 +45,7 @@ describe('navigation ownership in generated production Node and workerd apps', (
   it('replaces navigation owners when a browser moves between production Node and workerd', async () => {
     const node=await productionServer(nodeRoot);
     try {
-      const harness=createTestHarness({root:workerRoot,workers:[{configPath:path.join(workerRoot,'dist/ssr/wrangler.json')}]});
+      const harness=createTestHarness({root:workerRoot,workers:[{configPath:builtWranglerConfig(workerRoot)}]});
       try {
         const {url}=await harness.listen();
         const proxy=await createRuntimeProxy(node.origin);
@@ -65,7 +66,7 @@ describe('navigation ownership in generated production Node and workerd apps', (
         try { await checkNavigationOwnershipBrowser(browser, runtime.origin, root); }
         finally { await runtime.close(); }
       } else {
-        const harness = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json') }] });
+        const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
         try { const { url } = await harness.listen(); await checkNavigationOwnershipBrowser(browser, new URL(url).origin, root); }
         finally { await harness.close(); }
       }
@@ -369,11 +370,11 @@ async function checkApiContractRoutes(root) {
   await checkApiContractAssets(root);
 }
 async function oldInputRouteId(root) {
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   const routeId = manifest.filePathToId['/src/pages/old-input-rpc/index.ts'];
   expect(routeId).toBeTruthy();
-  for (const file of (await fs.readdir(path.join(root, 'dist/client/assets'))).filter(file => file.endsWith('.js'))) {
-    expect(await fs.readFile(path.join(root, 'dist/client/assets', file), 'utf8')).not.toContain('PRIVATE_OLD_INPUT_FAILED_ACTION');
+  for (const file of (await fs.readdir(path.join(clientRoot(root), 'assets'))).filter(file => file.endsWith('.js'))) {
+    expect(await fs.readFile(path.join(clientRoot(root), 'assets', file), 'utf8')).not.toContain('PRIVATE_OLD_INPUT_FAILED_ACTION');
   }
   return routeId;
 }
@@ -486,12 +487,12 @@ describe('shared generated production Node app', () => {
       }
     `], { cwd: root, timeout: 20000, maxBuffer: 1024 * 1024 });
     expect(websocket.stdout).toContain('NODE_WS_GUARDS_OK');
-    expect(await fs.readdir(path.join(root, 'dist/client/assets'))).not.toHaveLength(0);
+    expect(await fs.readdir(path.join(clientRoot(root), 'assets'))).not.toHaveLength(0);
   }, 120000);
   it('runs inferred client RPC views for HTTP/SSE methods, function fields, and scoped services', async () => {
     await assertPortableChunks(path.join(root, 'dist/server'));
-    for (const file of (await fs.readdir(path.join(root, 'dist/client/assets'))).filter(file => file.endsWith('.js'))) {
-      const code = await fs.readFile(path.join(root, 'dist/client/assets', file), 'utf8');
+    for (const file of (await fs.readdir(path.join(clientRoot(root), 'assets'))).filter(file => file.endsWith('.js'))) {
+      const code = await fs.readFile(path.join(clientRoot(root), 'assets', file), 'utf8');
       expect(code).not.toContain('private-service-generator-marker');
       expect(code).not.toContain('private-page-generator-marker');
     }
@@ -679,12 +680,8 @@ describe('shared generated production Cloudflare app', () => {
     urlBackend = await createUrlStateBackend();
     root = await shared('cloudflare');
     await writeApiContractAcceptance(root);
-    const configPath = path.join(root, 'wrangler.jsonc');
-    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
-    config.d1_databases = [{ binding: 'DB', database_name: 'native-api-test' }];
-    await fs.writeFile(configPath, JSON.stringify(config));
+    await changeCloudflareConfig(root, config => { config.d1_databases = [{ binding: 'DB', database_name: 'native-api-test' }]; });
     await writeOldInputAcceptance(root, repository);
-    await run(process.execPath, [path.join(repository, 'node_modules/wrangler/bin/wrangler.js'), 'types'], { cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' }, timeout: 30000 });
     await cossack(root, ['routes', '--generate', '--json']);
     await typecheck(root, 'Generated shared Cloudflare app types');
     await writeUrlStateAcceptance(root, urlBackend.origin);
@@ -694,20 +691,20 @@ describe('shared generated production Cloudflare app', () => {
   it('parses and navigates typed URL state in a generated production cloudflare app', async () => {
     const browser = await chromium.launch({ headless: true });
     try {
-      const harness = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json') }] });
+      const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
       try { const { url } = await harness.listen(); await checkUrlStateBrowser(browser, new URL(url).origin, urlBackend); await checkSameUrlHistory(browser, new URL(url).origin, urlBackend); }
       finally { await harness.close(); }
     } finally { await browser.close(); }
   }, 120000);
   it('executes declared API contracts in a generated production cloudflare app', async () => {
     await checkApiContractRoutes(root);
-    const harness = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json') }] });
+    const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
     try { const { url: origin } = await harness.listen(); await checkApiContractAcceptance((url, options) => fetch(new URL(url, origin), options)); }
     finally { await harness.close(); }
   }, 120000);
   it('excludes private old input through native form and RPC redirects on cloudflare', async () => {
     const routeId = await oldInputRouteId(root);
-    const harness = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json'), secrets: oldInputEnvironment }] });
+    const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root), secrets: oldInputEnvironment }] });
     const close = () => harness.close();
     try { await harness.listen(); } catch (error) { await close(); throw error; }
     const request = (url, options = {}) => harness.fetch(url, { redirect: 'manual', ...options });
@@ -721,7 +718,7 @@ it.each(['node', 'cloudflare'])('selects and hydrates source boundaries in a gen
   const root = await project(adapter); await writeRouteBoundaryAcceptance(root);
   await vite(root, []);
   if (adapter === 'node') await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   const cli = await promisify(execFile)(process.execPath, [path.join(repository, 'packages/cossack/bin/cossack.js'), 'routes', '--json'], { cwd: root, timeout: 30000 });
   const inspected = JSON.parse(cli.stdout).data;
   expect(inspected.manifest).toEqual(manifest);
@@ -745,7 +742,7 @@ it.each(['node', 'cloudflare'])('selects and hydrates source boundaries in a gen
       await checkRouteBoundaryBrowser(browser, runtime.origin);
     } finally { await browser.close(); await runtime.close(); }
   } else {
-    const harness = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json') }] });
+    const harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
     try {
       const { url } = await harness.listen();
       const states = await checkRouteBoundaryAcceptance((path, options) => harness.fetch(path, options));
@@ -781,7 +778,7 @@ it('serves hashed build output before the framework and public files behind poli
   }
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-manifest.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-manifest.json'), 'utf8'));
   const clientFile = manifest['src/client/entry-client.ts'].file;
   expect(clientFile).toMatch(/^assets\/entry-client\.[\w-]{8,}\.js$/);
   const runtime = await productionServer(root);
@@ -923,7 +920,7 @@ it('generates typed URLs that execute real grouped, dynamic, catch-all and API h
   `);
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   const user = manifest.routes.find(route => route.name === '/users/[id]');
   expect(user).toMatchObject({ pattern: '/users/:id', layoutPaths: ['/src/pages/layout.ts', '/src/pages/(account)/layout.ts'], errorBoundary: '/src/pages/(account)/error/index.ts' });
   expect(JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).scripts.typecheck).toBe('cossack typecheck');
@@ -959,7 +956,7 @@ it('generates typed URLs that execute real grouped, dynamic, catch-all and API h
     expect(failed.status).toBe(500); const body = await failed.text();
     expect(body).toContain('GROUP_ERROR'); expect(body).not.toContain('ROOT_ERROR'); expect(body).not.toContain('private-url-error');
     const missing = await fetch(runtime.origin + '/unknown'); expect(missing.status).toBe(404); expect(await missing.text()).toContain('ROOT_NOT_FOUND');
-    const assets = path.join(root, 'dist/client/assets');
+    const assets = path.join(clientRoot(root), 'assets');
     for (const file of await fs.readdir(assets)) if (file.endsWith('.js')) {
       const body = await fs.readFile(path.join(assets, file), 'utf8');
       expect(body).not.toContain('node:fs'); expect(body).not.toContain('private-url-error');
@@ -974,7 +971,7 @@ it.each(['node','cloudflare'])('matches production lifecycle through test utilit
   try {if(adapter==='node'){
     const runtime=await productionServer(root);try{await checkTestUtilitiesAcceptance(browser,runtime.origin,root);}finally{await runtime.close();}
   }else{
-    const harness=createTestHarness({root,workers:[{configPath:path.join(root,'dist/ssr/wrangler.json')}]});
+    const harness=createTestHarness({root,workers:[{configPath:builtWranglerConfig(root)}]});
     try{const {url}=await harness.listen();await checkTestUtilitiesAcceptance(browser,new URL(url).origin,root);}finally{await harness.close();}
   }}finally{await browser.close();}
 },120000);

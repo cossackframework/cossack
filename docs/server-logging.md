@@ -39,4 +39,4 @@ To log every request, copy `packages/framework/src/middlewares/logging.ts` to `s
 
 ## Production server source maps
 
-The Vite preset builds source maps for server code, in `dist/ssr` for Cloudflare and `dist/server` for Node. If `wrangler.jsonc` sets `upload_source_maps: true`, as generated projects do, Cloudflare shows TypeScript locations in [stack traces](https://developers.cloudflare.com/workers/observability/source-maps/). Do not put server maps in `dist/client`, because those files are public.
+The Vite preset builds source maps for server code, and the deployment uploads them to Cloudflare, which then shows TypeScript locations in [stack traces](https://developers.cloudflare.com/workers/observability/source-maps/). On Node, they are in `dist/server`. Do not put server maps in the client files, because those are public.

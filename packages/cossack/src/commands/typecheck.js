@@ -9,8 +9,6 @@ import { buildEffectiveRouteModel } from '../scan-routes.js';
 import { findProjectRoot } from '../fs-utils.js';
 import { runProjectTool } from '../project-tools.js';
 
-const WRANGLER_FILES = ['wrangler.jsonc', 'wrangler.json', 'wrangler.toml'];
-
 export async function typecheckCommand(args, ctx) {
   if (showCommandHelp(commandSpecs.typecheck, args, ctx, typecheckHelp)) return 0;
   if (!validateCommand(commandSpecs.typecheck, args, ctx)) return 1;
@@ -26,14 +24,12 @@ export async function typecheckCommand(args, ctx) {
     return 1;
   }
 
-  for (const file of WRANGLER_FILES) {
-    if (!await exists(file)) continue;
-    const code = await runProjectTool(root, 'wrangler', ['types', '--env-interface', 'CloudflareBindings'],
+  if (await exists('cloudflare.config.ts')) {
+    const code = await runProjectTool(root, 'cf', ['workers', 'types', '--quiet'],
       { stdio: ctx.flags.json === true ? 'ignore' : 'inherit' });
     if (code !== 0) return code;
-    break;
   }
-  const effective = await buildEffectiveRouteModel(root, { environment: process.env.CLOUDFLARE_ENV });
+  const effective = await buildEffectiveRouteModel(root);
   if (generateRoutes(root, { ...effective.discovery, write: true }).changed) say('Generated .cossack/routes.ts');
   if (generateConfigTypes(root, { write: true }).changed) say('Generated .cossack/config.d.ts');
 
@@ -48,7 +44,7 @@ project's TypeScript compiler with --noEmit:
 
   1. The mounted packages' host files and template: a project behind a package's
      template gets the package's steps (COSSACK_PACKAGE_HOST_OUTDATED), as the build does.
-  2. Cloudflare projects: wrangler types (worker-configuration.d.ts).
+  2. Cloudflare projects: cf workers types (.cloudflare/types/index.d.ts).
   3. .cossack/routes.ts: typed URLs of the project's and the mounted packages' pages.
   4. .cossack/config.d.ts: the keys and types of config().
   5. tsc --noEmit.

@@ -6,7 +6,7 @@ import { defineSeeder } from "../../src/seeding/types.js";
 export default defineConfig({
   adapter: context => ({ driver: new MemoryDriver(), tooling: {
     provider: "context-fixture", target: context.target, accountId: "selected-account",
-    ...(context.environment ? { environment: context.environment } : {}),
+    ...(context.mode ? { mode: context.mode } : {}),
   } }),
   entities: [],
   migrations: [{ name: "001_queued", operations: { up: [sql.unsafe("CREATE TABLE users (id integer primary key)")], down: [{ kind: "drop-table", tableName: "users" }] }, up({ orm, schema }) {

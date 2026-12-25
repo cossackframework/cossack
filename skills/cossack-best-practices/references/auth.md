@@ -18,7 +18,7 @@ Do not create `src/auth.ts` in such a project. In server code, import from `@cos
 
 ```typescript
 @Page()
-export class Account extends Cossack {
+export default class Account extends Cossack {
     @State() name = '';
 
     async init() {

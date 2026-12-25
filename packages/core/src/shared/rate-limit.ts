@@ -210,7 +210,7 @@ export interface RateLimitDurableObjectNamespace {
     get(id: unknown): { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> };
 }
 
-/** Holds one exact counter. Export it from the Worker and bind it in the Wrangler config. */
+/** Holds one exact counter. Export it from the Worker and bind it in `cloudflare.config.ts`. */
 export class RateLimitDurableObject {
     state: DurableObjectState;
     env: any;

@@ -6,4 +6,4 @@ the [Cossack CLI](https://cossack.dev/docs/cossack-cli).
 Cloudflare runtime types, such as `DurableObjectNamespace` and `WebSocketPair`,
 are global types in [`worker-configuration.d.ts`](./worker-configuration.d.ts).
 Do not import them. An application generates its own binding types with
-`wrangler types`.
+`cf workers types`.

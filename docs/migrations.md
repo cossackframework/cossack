@@ -50,11 +50,11 @@ export default {
 | `cossack migration rehash <name...>` | Accepts edited migrations |
 | `cossack schema inspect`, `pull`, `diff`, `check` | Compares the database with the models, or writes models from the database |
 
-Commands use the local database. For another one, add the environment and the target:
+Commands use the local database. For another one, add the target, and the mode if it is not `production`:
 
 ```sh
-pnpm exec cossack migration plan --env staging --target remote
-pnpm exec cossack migration up --env staging --target remote
+pnpm exec cossack migration plan --mode staging --target remote
+pnpm exec cossack migration up --mode staging --target remote
 ```
 
 `--dry-run` shows the changes only, and `--json` prints JSON.

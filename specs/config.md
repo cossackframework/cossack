@@ -32,7 +32,7 @@ A config file can export a literal `requirements` object. The syntax is in the [
 - Binding kinds check the shape of the object only. Every kind except `object` needs Cloudflare. No binding method is called.
 - `secret` is a label. It does not stop code from publishing the value.
 
-Three modules share the rules: `config-requirements.ts` (no Node APIs, used at runtime), `config-inspection.ts` (static reading of literal exports. Anything dynamic is reported as unknown), and `config-preflight.ts` (Node-only, reads the selected Wrangler environment for Vite, the CLI and deploy). The raw values that preflight reads must never be serialized. Its results hold names and diagnostics only.
+Three modules share the rules: `config-requirements.ts` (no Node APIs, used at runtime), `config-inspection.ts` (static reading of literal exports. Anything dynamic is reported as unknown), and `config-preflight.ts` (Node-only, reads `cloudflare.config.ts` for the selected mode, for Vite, the CLI and deploy). The raw values that preflight reads must never be serialized. Its results hold names and diagnostics only.
 
 A build and `cossack deploy` fail before they write output. Development startup allows incomplete values. Node has no binding catalog, so its values are checked only when a request is prepared.
 

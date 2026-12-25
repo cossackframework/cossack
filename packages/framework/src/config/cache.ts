@@ -13,7 +13,7 @@ export default ({ env }: { env: EnvFunction }): CacheConfig => ({
     stores: {
         memory: { driver: 'memory' },
 
-        // Needs a `CACHE` KV binding in wrangler.jsonc.
+        // Needs a `CACHE` KV binding in cloudflare.config.ts.
         kv: { driver: 'kv', binding: 'CACHE' },
 
         // Needs a `CACHE_DO` binding, and CacheDurableObject exported from the Worker entry.

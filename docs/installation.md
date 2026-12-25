@@ -5,7 +5,7 @@ description: "Create a Cossack project with the cossack command, or set one up b
 
 # Installation & Setup
 
-You need Node.js 22.12 or later. Node.js 24 is recommended.
+You need Node.js 22.19 or later. Node.js 24 is recommended.
 
 ## Create a project
 
@@ -18,8 +18,11 @@ The command asks where the app will run and what it should include, such as a da
 ```sh
 cd my-app
 pnpm install
+pnpm migrate   # only with a database
 pnpm dev
 ```
+
+The docs use pnpm. With npm, write `npm run migrate` and `npx cossack`. The [Tutorial](./tutorial.md) builds a first app step by step.
 
 To use the command everywhere without `npx`, install it with `npm install -g cossack`. Then run `cossack create my-app`.
 
@@ -40,7 +43,7 @@ See the [CLI reference](./cossack-cli.md) for the presets and features.
 
 ### Before you deploy
 
-On Cloudflare, set `vars.APP_URL` in `wrangler.jsonc` to the URL of your app. The deployment stops if it is still `https://example.com`. See [Deployment](./deployment.md).
+On Cloudflare, set `APP_URL` in `cloudflare.config.ts` to the URL of your app. The deployment stops if it is still `https://example.com`. See [Deployment](./deployment.md).
 
 ## Manual installation
 
@@ -62,7 +65,7 @@ Then:
 ```sh
 pnpm init
 pnpm add cossack @cossackframework/core @cossackframework/framework @cossackframework/renderer hono@^4.13.26
-pnpm add -D typescript vite@~8.1.7 wrangler@^4.115.0 @cloudflare/vite-plugin@^1.48.0 tailwindcss @tailwindcss/vite @types/node @cossackframework/typescript-plugin
+pnpm add -D typescript vite@~8.1.7 cf@^1.3.0 @cloudflare/vite-plugin@^2.2.3 tailwindcss @tailwindcss/vite @types/node @cossackframework/typescript-plugin
 ```
 
 Keep the version ranges: except for `hono`, Cossack does not work yet with the next major version of these packages. In `package.json`, set the module type, the runtime and the scripts:
@@ -98,6 +101,7 @@ export default cossackApp();
     "module": "ESNext",
     "moduleResolution": "bundler",
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "strict": true,
     "skipLibCheck": true,
     "types": ["vite/client", "node"],
@@ -109,32 +113,37 @@ export default cossackApp();
     },
     "plugins": [{ "name": "@cossackframework/typescript-plugin" }]
   },
-  "include": ["src/**/*.ts", ".cossack/config.d.ts"]
+  "include": ["src/**/*.ts", ".cossack/config.d.ts", ".cloudflare/types/index.d.ts"]
 }
 ```
 
-`wrangler.jsonc`:
+`cloudflare.config.ts`:
 
-```jsonc
-{
-  "name": "my-app",
-  "main": "./src/index.ts",
-  "compatibility_date": "2026-06-06",
-  "compatibility_flags": ["nodejs_als", "enable_request_signal"],
-  "assets": { "binding": "ASSETS", "run_worker_first": ["/*", "!/assets/*"], "html_handling": "drop-trailing-slash" },
-  "secrets": { "required": ["APP_SECRET"] },
-  "vars": { "APP_URL": "https://example.com" },
-  "durable_objects": {
-    "bindings": [
-      { "name": "COSSACK_SSE", "class_name": "SseDurableObject" },
-      { "name": "COSSACK_OBJECT", "class_name": "AppDurableObject" }
-    ]
+```ts
+import { bindings, defineConfig, exports } from 'cf/config';
+import * as entrypoint from './src/index.ts' with { type: 'cf-worker' };
+
+export default defineConfig(({ mode }) => ({
+  worker: {
+    name: 'my-app',
+    entrypoint,
+    compatibilityDate: '2026-06-06',
+    compatibilityFlags: ['nodejs_als', 'enable_request_signal'],
+    assets: { runWorkerFirst: ['/*', '!/assets/*'], htmlHandling: 'drop-trailing-slash' },
+    env: {
+      ASSETS: bindings.assets(),
+      APP_SECRET: bindings.secret(),
+      APP_URL: bindings.text(mode === 'development' ? 'http://localhost:5173' : 'https://example.com'),
+    },
+    exports: {
+      SseDurableObject: exports.durableObject({ storage: 'sqlite' }),
+      AppDurableObject: exports.durableObject({ storage: 'sqlite' }),
+    },
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SseDurableObject", "AppDurableObject"] }]
-}
+}));
 ```
 
-`.dev.vars` holds the secrets for local development. Put your own random text of 32 characters or more in `APP_SECRET`, and add the file to `.gitignore`:
+`.dev.vars` holds the secrets for local development. Put your own random text of 32 characters or more in `APP_SECRET`, and add `.dev.vars` and `.cloudflare/` to `.gitignore`:
 
 ```sh
 APP_SECRET=replace-this-with-a-long-random-text
@@ -165,7 +174,7 @@ import { Cossack, Page } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'http' })
-export class App extends Cossack {
+export default class App extends Cossack {
   render() {
     return html`${this.children}`;
   }

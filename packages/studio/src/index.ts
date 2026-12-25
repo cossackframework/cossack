@@ -26,7 +26,7 @@ export interface StudioRunOptions {
   projectRoot?: string;
   remote?: boolean;
   database?: string;
-  env?: string;
+  mode?: string;
   port?: number;
   open?: boolean;
   signal?: AbortSignal;
@@ -66,7 +66,7 @@ async function loadProjectORM(projectRoot: string, options: StudioRunOptions): P
   const config = await tooling.loadORMConfig(path.join(projectRoot, 'orm.config.ts'));
   const orm = await tooling.createORMFromConfig(config, { cwd: projectRoot,
     configPath: path.join(projectRoot, 'orm.config.ts'), target: 'local', readOnly: false,
-    ...(options.env ? { environment: options.env } : {}),
+    ...(options.mode ? { mode: options.mode } : {}),
   });
   return { orm, config };
 }
@@ -173,10 +173,10 @@ export async function runStudio(options: StudioRunOptions = {}): Promise<void> {
     connection = await createRemoteD1Connection({
       projectRoot,
       binding: options.database,
-      environment: options.env,
+      mode: options.mode,
     });
     connection.inspect = () => inspectStudioProject({ projectRoot, target: 'remote',
-      ...(options.env ? { environment: options.env } : {}),
+      ...(options.mode ? { mode: options.mode } : {}),
       ...(options.database ? { binding: options.database } : {}) });
   } else if (!connection) {
     connection = await createProjectConnection(projectRoot, options);

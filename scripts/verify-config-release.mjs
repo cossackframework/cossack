@@ -46,7 +46,7 @@ export async function verifyConfigRelease(installedProjectDir, { runtimes = ['no
       const vite = path.join(path.dirname(appRequire.resolve('vite/package.json')), 'bin/vite.js');
       for (const args of [[], ['--ssr', 'src/index.ts', '--outDir', 'dist/server']]) {
         const built = await run(process.execPath, [vite, 'build', '--sourcemap', ...args], { cwd: root, timeout: 120000, maxBuffer: 8 * 1024 * 1024,
-          env: { ...process.env, NODE_ENV: 'production', VITEST: '', CLOUDFLARE_ENV: '', WRANGLER_SEND_METRICS: 'false' } });
+          env: { ...process.env, NODE_ENV: 'production', VITEST: '', WRANGLER_SEND_METRICS: 'false' } });
         for (const marker of CONFIG_RELEASE_MARKERS) assert.ok(!(built.stdout + built.stderr).includes(marker), 'Private build diagnostics');
       }
       const server = await startConfigReleaseServer(root);

@@ -1,6 +1,6 @@
 # Cossack Framework application
 
-Use pnpm. Before you use an unfamiliar API, read the docs of the installed version:
+The examples use pnpm. Before you use an unfamiliar API, read the docs of the installed version:
 
 ```sh
 pnpm exec cossack docs --json

@@ -9,7 +9,7 @@ import { html } from '@cossackframework/renderer';
 const renameInput = input.object({ id: input.string(), title: input.string({ required: true, maxLength: 200 }) });
 
 @Page()
-export class TaskPage extends Cossack {
+export default class TaskPage extends Cossack {
     @State() title = '';
 
     @Server({ input: renameInput })

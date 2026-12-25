@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import { commandSpecs } from '../command-specs.js';
 import path from 'node:path';
 import {
@@ -157,9 +158,36 @@ async function generateService(raw, root, ctx) {
 async function generateModel(raw, root, ctx) {
   const t = resolveFileTarget(raw, 'models', { pascal: true });
   const target = path.resolve(root, `${t.full}${t.ext}`);
-  const content = userModelTemplate({ className: toPascal(t.pascal) });
+  const className = toPascal(t.pascal);
+  const content = userModelTemplate({ className });
   const result = await writeFile(target, content, ctx);
-  return report(target, result, ctx);
+  const code = report(target, result, ctx);
+  const index = path.resolve(root, 'src/models/index.ts');
+  const source = await fs.readFile(index, 'utf8').catch(() => undefined);
+  if (source === undefined || new RegExp(`\\b${className}\\b`).test(source)) return code;
+  const out = ctx.out ?? createCommandOutput(ctx);
+  const specifier = `./${path.relative(path.dirname(index), target).split(path.sep).join('/').replace(/\.ts$/, '')}`;
+  const registered = registerModel(source, className, specifier);
+  if (registered === undefined) out.line?.(`  Add ${className} to the models in src/models/index.ts.`);
+  else if (ctx.dryRun) out.file('planned', index);
+  else {
+    await fs.writeFile(index, registered);
+    out.file('updated', index);
+  }
+  return code;
+}
+
+/** Returns undefined when the list is not written the way a new project writes it. */
+export function registerModel(source, className, specifier) {
+  const list = /^export const models = \[([^\]]*)\]/m;
+  const match = list.exec(source);
+  if (!match) return undefined;
+  const names = match[1].trim().replace(/,$/, '');
+  const updated = source.replace(list, `export const models = [${names ? `${names}, ` : ''}${className}]`);
+  const lastImport = [...updated.matchAll(/^import .*;\n/gm)].at(-1);
+  const at = lastImport ? lastImport.index + lastImport[0].length : 0;
+  const withImport = `${updated.slice(0, at)}import { ${className} } from '${specifier}';\n${updated.slice(at)}`;
+  return withImport.replace(/^export const models/m, `export { ${className} } from '${specifier}';\n\n$&`).replace(/(export \{[^\n]*\n)\n(export \{)/g, '$1$2');
 }
 
 async function generateMigration(raw, root, ctx) {

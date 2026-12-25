@@ -1,77 +1,66 @@
 ---
 title: "Cloudflare Previews"
-description: "Deploy an isolated preview of a Worker, inspect it, and remove it."
+description: "Deploy an isolated preview of a Worker, and remove it."
 ---
 
 # Cloudflare Previews
 
-`cossack preview` deploys your application as a [Worker Preview](https://developers.cloudflare.com/workers/previews/) that uses staging data. It needs Wrangler 4.135.0 or later in the project, and a Worker that already exists in the account.
+`cossack preview` deploys your application as a [Worker Preview](https://developers.cloudflare.com/workers/previews/) that uses its own data. The Worker must already exist in the account.
 
 ```sh
 export CLOUDFLARE_API_TOKEN=...   # from a secret store
-cossack preview create --account "$CLOUDFLARE_ACCOUNT_ID" --name pr-42 --secrets-file staging-secrets.json
-cossack preview inspect --account "$CLOUDFLARE_ACCOUNT_ID"
-cossack preview cleanup --account "$CLOUDFLARE_ACCOUNT_ID"
+cossack preview create --account "$CLOUDFLARE_ACCOUNT_ID" --name pr-42 --secrets-file preview-secrets.json
+cossack preview cleanup
 ```
 
 | Option | Description |
 | --- | --- |
-| `--account <ID>` | The 32-character account ID. |
-| `--name <label>` | Label of the preview: lowercase letters, digits and dashes. A random suffix is added. |
-| `--secrets-file <file>` | JSON file with the staging secrets. |
+| `--account <ID>` | The 32-character account ID. `cleanup` takes it from the state file. |
+| `--name <label>` | Label of the preview: at most 40 lowercase letters, digits and dashes. A random suffix is added. |
+| `--mode <name>` | Mode of the build (default: `production`). |
+| `--secrets-file <file>` | JSON file with the secrets of the preview. |
 | `--smoke <path>` | Path to request after the deployment (default: `/`). |
 | `--state <file>` | Record of the preview, a `.json` file in `.cossack/` (default: `.cossack/preview.json`). |
-| `--dry-run` | Show the plan. It does not sign in, build or deploy. |
+| `--dry-run` | Check the configuration and the secrets file. It writes and deploys nothing. |
 
-## Configure the staging resources
+## Use other resources
 
-Add a `previews` object to `wrangler.jsonc`. `env.staging` is not used.
+`cloudflare.config.ts` receives `isPreview`. Name other resources for a preview:
 
-```jsonc
-"previews": {
-  "vars": {
-    "APP_URL": "https://preview.example.net",
-    "APP_LOCALE": "en"
+```ts
+export default defineConfig(({ isPreview }) => ({
+  worker: {
+    name: 'my-app',
+    // ...
+    env: {
+      APP_URL: bindings.text(isPreview ? 'https://preview.example.net' : 'https://www.example.net'),
+      DB: bindings.d1({ id: isPreview ? '<PREVIEW_DATABASE_ID>' : '<DATABASE_ID>' }),
+      CACHE: bindings.kv({ id: isPreview ? '<PREVIEW_NAMESPACE_ID>' : '<NAMESPACE_ID>' }),
+    },
   },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "app-preview-db",
-      "database_id": "<EXISTING_STAGING_DATABASE_ID>"
-    }
-  ],
-  "kv_namespaces": [
-    { "binding": "CACHE", "id": "<EXISTING_STAGING_NAMESPACE_ID>" }
-  ],
-  "r2_buckets": [
-    { "binding": "UPLOADS", "bucket_name": "app-preview-uploads" }
-  ]
-}
+}));
 ```
 
-- Repeat every top-level variable and every D1, KV and R2 binding. The command refuses a resource that production also uses.
-- The staging resources must exist. The command never creates, resets or deletes them, and previews that use the same resources share their data.
-- Durable Objects of this Worker are copied automatically, and each preview gets its own.
-- Service, Workflow, Queue and Hyperdrive bindings, cron triggers and other binding types are not supported.
-- Variables with names such as `APP_SECRET` or `API_TOKEN` are refused in `vars`. Put them in the secrets file.
+- Keep the same Worker `name`.
+- Every D1, KV, R2, Hyperdrive, Vectorize, service, Workflow and queue binding needs an ID or a name that production does not use. D1 needs the ID, because a preview does not get a database by its name. Otherwise the command stops with `COSSACK_PREVIEW_SHARED_RESOURCE`.
+- Create these resources first, and apply the migrations to the database. Previews that use the same resources share their data.
+- Each preview gets its own `SseDurableObject` and `AppDurableObject`. A `bindings.durableObject()` always opens the objects of the deployed Worker, so leave it out for a preview: `...(isPreview ? {} : { COUNTER: bindings.durableObject({ ... }) })`. Read your own class from `ctx.exports` instead.
 
 ## Secrets
 
-The secrets file is a JSON object whose names must match `secrets.required` in `wrangler.jsonc`:
+The secrets file is a JSON object. It must have exactly the names that you declare with `bindings.secret()`:
 
 ```json
-{ "APP_SECRET": "<STAGING_ONLY_SECRET>" }
+{ "APP_SECRET": "<PREVIEW_ONLY_SECRET>" }
 ```
 
-Do not commit this file. On Linux and macOS, only you may read it, so run `chmod 600` on it. The command never copies production secrets or `.dev.vars`.
+Do not commit this file. The command never copies production secrets or `.dev.vars`.
 
-## Create
+## Create and clean up
 
-`create` runs the same build and checks as `cossack deploy --dry-run`, deploys the preview, and requests the smoke path. Any answer other than 2xx fails, including a redirect to a sign-in page. If only this request fails, the preview stays, and you can still inspect it or clean it up.
+`create` checks the configuration, builds and deploys the preview, and requests the smoke path. The answer must be 2xx or a redirect. If it is not, the command fails with `COSSACK_PREVIEW_SMOKE_FAILED`, and the preview stays until you clean it up.
 
-## Clean up
-
-`cleanup` deletes the preview only if it is the one in the state file. If it fails, run it again with the same state file and account. Use a separate state file for each preview, and keep it until the cleanup is done. If the creation was interrupted before the ID was saved, remove the preview in the Cloudflare dashboard.
+`cleanup` deletes the preview in the state file, and then the file. It does not delete databases, buckets or namespaces. If it fails, run it again. Use a separate state file for each preview, and keep it until the cleanup is done.
 
 ## GitHub Actions
 
@@ -83,7 +72,7 @@ Set these in the repository:
 | --- | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID` | Variable | Account ID |
 | `CLOUDFLARE_API_TOKEN` | Secret | API token |
-| `COSSACK_PREVIEW_SECRETS_JSON` | Secret | The secrets file, or `{}` |
+| `COSSACK_PREVIEW_SECRETS_JSON` | Secret | The content of the secrets file, or `{}` |
 
 Run the workflow only on code that you trust, because it uses your deployment token. Do not change it to `pull_request_target`.
 

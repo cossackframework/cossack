@@ -7,12 +7,10 @@ description: "See how long each request takes with OpenTelemetry."
 
 ## Cloudflare Workers
 
-Cloudflare records requests, `fetch()` calls and database queries without code. Turn it on in `wrangler.jsonc`:
+Cloudflare records requests, `fetch()` calls and database queries without code. Turn it on in `worker` of `cloudflare.config.ts`:
 
-```jsonc
-"observability": {
-  "traces": { "enabled": true }
-}
+```ts
+observability: { traces: { enabled: true } },
 ```
 
 To send the traces to another service, see [OpenTelemetry export](https://developers.cloudflare.com/observability/export/opentelemetry/).

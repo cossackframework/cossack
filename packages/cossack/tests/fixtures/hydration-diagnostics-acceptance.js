@@ -1,3 +1,4 @@
+import { clientRoot } from './cloudflare-project.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from 'vitest';
@@ -94,5 +95,5 @@ export async function checkHydrationDiagnosticsAcceptance(browser,origin,{produc
 export async function checkHydrationProductionArtifacts(root) {
   const sourceRoot=root.replaceAll('\\','/');
   const visit=async directory=>{for(const entry of await fs.readdir(directory,{withFileTypes:true})){const file=path.join(directory,entry.name);if(entry.isDirectory())await visit(file);else if(/\.(?:js|html)$/.test(entry.name)){const source=await fs.readFile(file,'utf8');expect(source.includes(sourceRoot),file+' contains an absolute project path').toBe(false);expect(source.includes('cossack.hydration.mismatch'),file+' contains hydration diagnostic code').toBe(false);expect(source.includes('__source'),file+' contains development source metadata: '+source.slice(Math.max(0,source.indexOf('__source')-70),source.indexOf('__source')+80)).toBe(false);}}};
-  await visit(path.join(root,'dist/client'));
+  await visit(clientRoot(root));
 }

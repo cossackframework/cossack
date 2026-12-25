@@ -131,12 +131,12 @@
   "devDependencies": {
     "@types/node": "^22.19.0",
     "hono": "^4.13.26",
-    "miniflare": "4.20260722.0",
+    "miniflare": "5.20261217.1",
     "reflect-metadata": "^0.2.2",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19"
   }
 }

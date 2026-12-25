@@ -21,14 +21,12 @@ export default cossackApp({
 | --- | --- |
 | `runtime` | `'cloudflare'` or `'node'`. The default comes from the recipe or `package.json#cossack.runtime`, else `'cloudflare'`. |
 | `root` | The project directory. The default is the working directory. |
-| `configPath` | The Wrangler configuration file, if it is not the default one. |
 | `plugins` | More Vite plugins. They run after the preset's. |
 | `config` | More Vite configuration, or a function of `{ mode, command }`. It is merged last, so it wins. |
 | `pages` | Options of `cossackPages()`, see below. |
 | `ssg` | Options of [SSG](./static-site-generation.md), or `false` to turn it off. |
 | `markdownProcessor` | Your own processor for [Markdown pages](./markdown.md). |
-| `cloudflare`, `node` | Options of the runtime's plugin, such as `auxiliaryWorkers`. `cloudflare.config` adds to the Worker configuration. |
-| `budgets` | Options of the [build budgets](./build-budgets.md). |
+| `cloudflare`, `node` | Options of the runtime's plugin, such as `auxiliaryWorkers`. `cloudflare.config` is a function that gets the content of `cloudflare.config.ts` and returns the configuration to use. |
 | `security` | Options of the security plugin, which removes server code from the client bundle. |
 | `parts` | More `cossackVite` functions, see [Mounted packages](#mounted-packages). |
 
@@ -50,8 +48,6 @@ export default cossackApp({
 
 On Workers, the development server handles `/src/*`, `/node_modules/*`, `/@vite/*`, `/@fs/*`, and `/@id/*` itself, so an application route under one of these paths does not work in development.
 
-If your Worker exports its own `WorkerEntrypoint` class, add a service binding to it in `wrangler.jsonc`. Otherwise the development server starts the local runtime twice.
-
 ## Mounted packages
 
 A mounted package can add its own part. `cossack.vite` in its `package.json` names a module that exports `cossackVite({ root, runtime, mode, command })`. The function returns any of `setup` (plugins that run first), `plugins`, `pages`, `cloudflare`, `pluginPolicy`, and `config`. The project's own options win over these.
@@ -66,19 +62,19 @@ Files named `*.client.ts` or `*.client.mts` run only in the browser. Use them fo
 
 ## Runtime capability checks
 
-The build fails if a page needs something that the selected runtime does not have. For example, an SSE page on Cloudflare needs the `COSSACK_SSE` binding, a `durable-object` page needs `COSSACK_OBJECT`, and Node does not support `stateful: true`. The preset turns this check on in generated projects.
+The build fails if a page needs something that the selected runtime does not have. For example, an SSE page on Cloudflare needs `SseDurableObject`, a `durable-object` page needs `COSSACK_OBJECT`, and Node does not support `stateful: true`. The preset turns this check on in generated projects.
 
 | Code | Cause |
 | --- | --- |
-| `COSSACK_CAPABILITY_BINDING_MISSING` | The Wrangler environment lacks a binding. |
+| `COSSACK_CAPABILITY_BINDING_MISSING` | `cloudflare.config.ts` lacks a binding for the selected mode. |
 | `COSSACK_CAPABILITY_UNSUPPORTED` | The runtime does not support the feature. |
 | `COSSACK_CAPABILITY_ADAPTER_REQUIRED` | The feature needs a separate integration. |
 | `COSSACK_CAPABILITY_REQUIREMENTS_UNKNOWN` | The `@Page` options cannot be read. Write `transport` and `stateful` as literal values. |
 
-The environment comes from `CLOUDFLARE_ENV`. You can set these options in `pages.capabilities`:
+You can set these options in `pages.capabilities`:
 
 | Option | Description |
 | --- | --- |
-| `runtime`, `environment` | The runtime and the Cloudflare environment to check. |
-| `bindings` | Names of the bindings, instead of the ones in the Wrangler configuration. |
+| `runtime` | The runtime to check. |
+| `bindings` | Names of the bindings, instead of the ones in `cloudflare.config.ts`. |
 | `requirements` | Needs of your own features: `[{ feature: 'chat', source: { file: 'vite.config.ts' }, requires: { realtimeCoordination: true } }]` |

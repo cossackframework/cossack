@@ -142,7 +142,7 @@ export const guard = createAuthorizer<User>({
 
 ```ts
 @Page({ middlewares: [guard.requireRole('admin')] })
-export class Admin extends Cossack {}
+export default class Admin extends Cossack {}
 ```
 
 | Guard | Passes when the user |

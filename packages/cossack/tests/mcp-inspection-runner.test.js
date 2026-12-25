@@ -59,17 +59,17 @@ it('replaces the worker when the project dependencies change', async () => {
   const afterLockfile = await runner.run({});
   expect(afterLockfile).toMatchObject({ calls: 1 });
   expect(afterLockfile.threadId).not.toBe(first.threadId);
-  await fs.mkdir(path.join(root, 'node_modules/wrangler'), { recursive: true });
-  await fs.writeFile(path.join(root, 'node_modules/wrangler/package.json'), JSON.stringify({ name: 'wrangler', version: '4.0.0' }));
-  const afterWrangler = await runner.run({});
-  expect(afterWrangler.threadId).not.toBe(afterLockfile.threadId);
-  await fs.writeFile(path.join(root, 'node_modules/wrangler/package.json'), JSON.stringify({ name: 'wrangler', version: '4.10.0' }));
+  await fs.mkdir(path.join(root, 'node_modules/@cloudflare/vite-plugin'), { recursive: true });
+  await fs.writeFile(path.join(root, 'node_modules/@cloudflare/vite-plugin/package.json'), JSON.stringify({ name: '@cloudflare/vite-plugin', version: '2.0.0' }));
+  const afterPlugin = await runner.run({});
+  expect(afterPlugin.threadId).not.toBe(afterLockfile.threadId);
+  await fs.writeFile(path.join(root, 'node_modules/@cloudflare/vite-plugin/package.json'), JSON.stringify({ name: '@cloudflare/vite-plugin', version: '2.1.0' }));
   const afterUpgrade = await runner.run({});
-  expect(afterUpgrade.threadId).not.toBe(afterWrangler.threadId);
+  expect(afterUpgrade.threadId).not.toBe(afterPlugin.threadId);
   expect(runner.workerCount).toBe(1);
 });
 
-it('fingerprints the manifest, nearest lockfile and resolved Wrangler only', async () => {
+it('fingerprints the manifest, nearest lockfile and resolved Cloudflare plugin only', async () => {
   const { root } = await setup();
   const initial = await dependencyFingerprint(root);
   await fs.writeFile(path.join(root, 'source.txt'), 'edited');

@@ -13,7 +13,7 @@ const INTERNAL = {
   framework: ['storage-capabilities', 'runtime-capabilities', 'vite-plugin', 'vite-security-plugin', 'vite-ssg-plugin', 'api-handler',
     'ssg-renderer', 'ssg-config', 'route-ids', 'page-inspection', 'route-codegen', 'package-mounts', 'plugin-sources', 'plugin-isolation',
     'development-traces', 'config-codegen', 'config-inspection', 'config-preflight', 'build-budgets', 'deployment-artifact',
-    'budget-receipts', 'auxiliary-build-budgets', 'schedules-inspection', 'workflows-inspection'],
+    'vite-build-budgets', 'schedules-inspection', 'workflows-inspection'],
   renderer: ['attributes', 'template', 'diagnostics'],
   'node-adapter': ['vite'],
   database: ['romedb', 'cli'],

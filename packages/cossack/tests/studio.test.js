@@ -27,7 +27,7 @@ describe('studio command', () => {
     expect(studioHelp()).toContain('--remote');
     expect(studioHelp()).toContain('--database <value>');
     expect(studioHelp()).toContain('--driver <d1|sqlite|turso|postgres|mysql|hyperdrive-postgres|hyperdrive-mysql>');
-    expect(studioHelp()).toContain('--env <value>');
+    expect(studioHelp()).toContain('--mode <value>');
     expect(studioHelp()).toContain('--port <value>');
     expect(studioHelp()).toContain('--no-open');
   });
@@ -79,7 +79,7 @@ describe('studio command', () => {
       remote: true,
       database: 'DB',
       driver: 'd1',
-      env: 'production',
+      mode: 'production',
       port: '5001',
       'no-open': true,
     }))).toBe(0);
@@ -88,7 +88,7 @@ describe('studio command', () => {
       remote: true,
       database: 'DB',
       provider: 'd1',
-      env: 'production',
+      mode: 'production',
       port: 5001,
       open: false,
     });

@@ -2,7 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
+import { resolve } from 'node:path';
 import { runnerImport } from 'vite';
 
 /** A `<use>` target is parsed as XML, which needs a space between attributes. */
@@ -101,16 +101,13 @@ export function cossackCmsIcons() {
 const WORKER_ENTRYPOINTS = ['PluginBridge', 'PluginTail'];
 
 /** Without this, each development start loads the Worker twice to find its exports. */
-function developmentExports(root, command, workerConfig) {
-    if (command !== 'serve' || !workerConfig?.name) return {};
+function developmentExports(root, { worker, ...config }) {
+    if (!worker) return config;
     let entry = '';
-    try { entry = readFileSync(workerConfig.main && isAbsolute(workerConfig.main) ? workerConfig.main : join(root, workerConfig.main ?? 'src/index.ts'), 'utf8'); }
-    catch { return {}; }
-    const declared = new Set((workerConfig.services ?? []).map(service => service.entrypoint));
-    const services = WORKER_ENTRYPOINTS
-        .filter(name => new RegExp(`\\b${name}\\b`).test(entry) && !declared.has(name))
-        .map(name => ({ binding: `COSSACK_DEV_${name.replace(/(?<=[a-z])(?=[A-Z])/g, '_').toUpperCase()}`, service: workerConfig.name, entrypoint: name }));
-    return services.length ? { services } : {};
+    try { entry = readFileSync(resolve(root, typeof worker.entrypoint === 'string' ? worker.entrypoint : 'src/index.ts'), 'utf8'); }
+    catch { return { worker, ...config }; }
+    const exported = Object.fromEntries(WORKER_ENTRYPOINTS.filter(name => new RegExp(`\\b${name}\\b`).test(entry)).map(name => [name, { type: 'worker' }]));
+    return { ...config, worker: { ...worker, exports: { ...exported, ...worker.exports } } };
 }
 
 const SERVER_ENTRIES = [
@@ -126,7 +123,7 @@ export async function cossackVite({ root, runtime, mode, command }) {
         plugins: [cossackCmsIcons()],
         pluginPolicy: true,
         pages: { pluginIsolation: { runtime: '@cossackframework/cms/isolate' } },
-        cloudflare: { config: workerConfig => ({ ...romedbDevVars(), ...developmentExports(root, command, workerConfig) }) },
+        cloudflare: { config: config => command === 'serve' ? developmentExports(root, romedbDevVars(config)) : config },
         config: runtime === 'node'
             ? { environments: { ssr: { resolve: { external: ['@romedb/client', '@romedb/node'] } } } }
             // Pre-bundle all entries in one pass, because they share state.

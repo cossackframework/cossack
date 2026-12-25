@@ -32,7 +32,7 @@ This also adds `ui` and `database` if they are missing.
 ## 2. Configure it
 
 - Settings: `src/dashboard.config.ts` holds `authMethods`, `oauth`, `modules`, `redirectAfterLogin`, `registration` and more. Add your own fields and models in `src/models`.
-- Database: on D1, run `pnpm exec wrangler d1 create <name>` and put the `database_id` in `wrangler.jsonc`. Then run `pnpm run migrate`.
+- Database: on D1, the first deployment creates the database. Run `pnpm run migrate` for the local one.
 - OAuth: set `OAUTH_SECRET`, and `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` for each provider. The callback is `/auth/<provider>/callback`.
 - Email: password resets, sign-in links and email confirmation need the `EMAIL` binding, `MAIL_FROM` and `APP_URL`.
 - First account: set `SETUP_CODE` and open `/auth/setup`, or run the seeder with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Never deploy with the default password.

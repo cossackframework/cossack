@@ -1,8 +1,11 @@
+import { builtWranglerConfig } from '../packages/cossack/tests/fixtures/cloudflare-project.js';
+import { createTestHarness } from '../packages/cossack/tests/fixtures/test-harness.js';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -27,12 +30,11 @@ export async function verifyGeneratedMigrationPlans(installedProject, { cloudfla
   const cli = await fs.realpath(path.join(modules, 'cossack/bin/cossack.js'));
   assert.ok(cli.startsWith(gate + path.sep), 'CLI must come from the installed acceptance project');
   const toolingRequire = createRequire(path.join(cloudflareTools, 'package.json'));
-  const wranglerRoot = path.dirname(toolingRequire.resolve('wrangler/package.json'));
   const environment = { ...process.env, NODE_ENV: 'production', VITEST: '', CI: 'true',
-    WRANGLER_SEND_METRICS: 'false', WRANGLER_DISABLE_UPDATE_CHECK: 'true',
+    WRANGLER_SEND_METRICS: 'false', 
     WRANGLER_SEND_ERROR_REPORTS: 'false', COSSACK_DISABLE_UPDATE_CHECK: '1',
     CLOUDFLARE_CF_FETCH_ENABLED: 'false', CLOUDFLARE_API_KEY: '', CLOUDFLARE_EMAIL: '',
-    CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '', CLOUDFLARE_ENV: '',
+    CLOUDFLARE_ACCOUNT_ID: '', CLOUDFLARE_API_TOKEN: '',
     CLOUDFLARE_API_BASE_URL: 'http://127.0.0.1:1', };
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-generated-migrations-'));
   const root = path.join(temporary, 'application');
@@ -49,10 +51,10 @@ export async function verifyGeneratedMigrationPlans(installedProject, { cloudfla
         }
       } else await fs.symlink(path.join(modules, entry), path.join(root, 'node_modules', entry), 'junction');
     }
-    for (const name of ['wrangler', '@cloudflare/vite-plugin']) {
+    for (const name of ['cf', '@cloudflare/vite-plugin']) {
       const target = path.join(root, 'node_modules', name);
       if (await fs.stat(target).catch(() => null)) continue;
-      const source = name === 'wrangler' ? wranglerRoot : path.dirname(toolingRequire.resolve(name + '/package.json'));
+      const source = path.dirname(toolingRequire.resolve(name + '/package.json'));
       await fs.mkdir(path.dirname(target), { recursive: true });
       await fs.symlink(source, target, 'junction');
     }
@@ -87,13 +89,16 @@ export async function verifyGeneratedMigrationPlans(installedProject, { cloudfla
     const pending = await json(['migration', 'status', '--local']);
     assert.equal(pending.migrations.length, 9);
     assert.ok(pending.migrations.every(migration => migration.state === 'pending'));
-    const catalog = JSON.parse(await command(root, path.join(wranglerRoot, 'bin/wrangler.js'),
-      ['d1', 'execute', 'DB', '--local', '--command', "SELECT name FROM sqlite_master WHERE type='table'", '--json'], environment));
     const authoredTables = new Set([...statements, ...plan.migrations.flatMap(migration => migration.bookkeeping)]
       .flatMap(statement => [...statement.text.matchAll(/CREATE TABLE(?: IF NOT EXISTS)? [\"`]?([a-zA-Z_][\w]*)/gi)].map(match => match[1])));
     assert.ok(authoredTables.has('users') && authoredTables.has('_cossack_migrations'));
-    assert.ok(catalog.every(result => (result.results ?? []).every(row => !authoredTables.has(row.name))),
-      'Planning must not create application or bookkeeping tables (D1 platform tables are independent)');
+    const state = path.join(root, '.cloudflare/state/v3/d1');
+    for (const file of (await fs.readdir(state, { recursive: true }).catch(() => [])).filter(name => name.endsWith('.sqlite'))) {
+      const database = new DatabaseSync(path.join(state, file), { readOnly: true });
+      const tables = database.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row => row.name);
+      database.close();
+      assert.ok(tables.every(table => !authoredTables.has(table)), 'Planning must not create application or bookkeeping tables');
+    }
     console.log('Installed read-only migration plan passed: nine complete migrations, no authored schema/history tables.');
 
     await json(['migration', 'up', '--local']);
@@ -111,15 +116,11 @@ export const POST = async (c: Context) => {
 };
 `);
     await json(['config', '--generate']);
-    await command(root, path.join(wranglerRoot, 'bin/wrangler.js'), ['types'], environment);
+    await command(root, tool('cf', 'bin/cf'), ['workers', 'types', '--quiet'], environment);
     await command(root, tool('typescript', 'bin/tsc'), ['--noEmit'], environment);
     await command(root, tool('vite', 'bin/vite.js'), ['build'], environment);
-    const builtConfig = JSON.parse(await fs.readFile(path.join(root, 'dist/ssr/wrangler.json'), 'utf8'));
-    builtConfig.d1_databases = builtConfig.d1_databases.map(binding => binding.binding === 'DB'
-      ? { ...binding, database_name: 'fresh-native-migration-acceptance', database_id: '7e8f7a6b-2c3d-4e5f-9012-3456789abcde' } : binding);
-    const nativeConfig = path.join(root, 'dist/ssr/migration-acceptance.wrangler.json');
-    await fs.writeFile(nativeConfig, JSON.stringify(builtConfig));
-    const requireWrangler = createRequire(path.join(wranglerRoot, 'package.json'));
+    const nativeConfig = builtWranglerConfig(root, config => ({ ...config, d1_databases: config.d1_databases.map(binding => binding.binding === 'DB'
+      ? { ...binding, database_name: 'fresh-native-migration-acceptance', database_id: '7e8f7a6b-2c3d-4e5f-9012-3456789abcde' } : binding) }));
     const hostOverrides = {
       WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_CF_FETCH_ENABLED: 'false',
       WRANGLER_SEND_ERROR_REPORTS: 'false', COSSACK_DISABLE_UPDATE_CHECK: '1',
@@ -129,7 +130,6 @@ export const POST = async (c: Context) => {
     const priorHost = Object.fromEntries(Object.keys(hostOverrides).map(key => [key, process.env[key]]));
     Object.assign(process.env, hostOverrides);
     try {
-      const { createTestHarness } = await import(pathToFileURL(requireWrangler.resolve('wrangler')).href);
       harness = createTestHarness({ root, workers: [{ configPath: nativeConfig }] });
       const { url } = await harness.listen();
       const worker = harness.getWorker();

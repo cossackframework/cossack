@@ -1,5 +1,4 @@
-import { verifyAuxiliaryBuildBudgets } from './verify-auxiliary-build-budgets.mjs';
-import { verifyBudgetBuildModes } from './verify-budget-build-modes.mjs';
+import { clientRoot, serverRoot } from '../packages/cossack/tests/fixtures/cloudflare-project.js';
 import { verifyBuildBudgets } from './verify-build-budgets.mjs';
 import { verifyCmsApplications } from './verify-cms-applications.mjs';
 import { verifyConfigHydration } from './verify-config-hydration.mjs';
@@ -119,7 +118,7 @@ async function installGeneratedProject(projectDir) {
 }
 
 async function eagerClientJavaScriptBytes(projectDir) {
-  const clientDir = path.join(projectDir, 'dist', 'client');
+  const clientDir = clientRoot(projectDir);
   const manifest = JSON.parse(await fs.readFile(
     path.join(clientDir, '.vite', 'manifest.json'),
     'utf8',
@@ -152,13 +151,13 @@ async function listFilesRecursive(directory, predicate, files = []) {
 }
 
 async function productionBundleMetrics(projectDir) {
-  const clientDirectory = path.join(projectDir, 'dist', 'client');
+  const clientDirectory = clientRoot(projectDir);
   const clientFiles = await listFilesRecursive(
     clientDirectory,
     (file) => file.endsWith('.js'),
   );
   const workerFiles = await listFilesRecursive(
-    path.join(projectDir, 'dist', 'ssr'),
+    serverRoot(projectDir),
     (file) => file.endsWith('.js'),
   );
   return {
@@ -216,7 +215,7 @@ async function verifyMinimalProductionBundles(projectDir) {
 async function assertStarterBundleBudgets(projectDir) {
   const eagerClientBytes = await eagerClientJavaScriptBytes(projectDir);
   const serverBytes = (await fs.stat(
-    path.join(projectDir, 'dist', 'ssr', 'index.js'),
+    path.join(serverRoot(projectDir), 'index.js'),
   )).size;
   const clientBudget = 350 * 1024;
   const serverBudget = 850 * 1024;
@@ -302,7 +301,7 @@ async function reservePort() {
 }
 
 async function verifyNodeProductionAssets(projectDir) {
-  const clientDirectory = path.join(projectDir, 'dist', 'client');
+  const clientDirectory = clientRoot(projectDir);
   const manifest = JSON.parse(await fs.readFile(
     path.join(clientDirectory, '.vite', 'manifest.json'),
     'utf8',
@@ -392,14 +391,8 @@ export default class ReleaseStrippingPage extends Cossack {
 }
 
 async function verifyReleaseStripping(projectDir) {
-  const browser = await listFilesRecursive(path.join(projectDir, 'dist/client'), file => file.endsWith('.js'));
-  const server = [];
-  for (const target of ['server', 'ssr']) {
-    const directory = path.join(projectDir, 'dist', target);
-    if ((await fs.stat(directory).catch(() => null))?.isDirectory()) {
-      server.push(...await listFilesRecursive(directory, file => file.endsWith('.js')));
-    }
-  }
+  const browser = await listFilesRecursive(clientRoot(projectDir), file => file.endsWith('.js'));
+  const server = await listFilesRecursive(serverRoot(projectDir), file => file.endsWith('.js'));
   const marker = 'COSSACK_RELEASE_SERVER_ONLY_SENTINEL_090';
   await assertBundlesExclude(browser, [marker]);
   const sources = await Promise.all(server.map(file => fs.readFile(file, 'utf8')));
@@ -454,22 +447,16 @@ export default class PackagingSsgPage extends Cossack {
   );
   await run('pnpm', ['run', 'build'], { cwd: minimalProjectDir });
   await verifyReleaseStripping(minimalProjectDir);
-  await fs.access(path.join(
-    minimalProjectDir,
-    'dist',
-    'client',
-    'ssg-packaging-check',
-    'index.html',
-  ));
+  await fs.access(path.join(clientRoot(minimalProjectDir), 'ssg-packaging-check/index.html'));
   const routesManifest = await fs.readFile(
-    path.join(minimalProjectDir, 'dist', 'client', 'cossack-routes.json'),
+    path.join(clientRoot(minimalProjectDir), 'cossack-routes.json'),
     'utf8',
   );
   if (!routesManifest.includes('/src/pages/packaging-check/index.md')) {
     throw new Error('Markdown fixture was omitted from the generated routes manifest');
   }
   const sitemap = await fs.readFile(
-    path.join(minimalProjectDir, 'dist', 'client', 'sitemap.xml'),
+    path.join(clientRoot(minimalProjectDir), 'sitemap.xml'),
     'utf8',
   );
   if (!sitemap.includes('/ssg-packaging-check')) {
@@ -570,7 +557,7 @@ export default class PackagingSsgPage extends Cossack {
   if (cloudflareManifest.runtime !== 'cloudflare') {
     throw new Error('Node to Cloudflare smoke switch did not update the manifest');
   }
-  await fs.access(path.join(projectDir, 'wrangler.jsonc'));
+  await fs.access(path.join(projectDir, 'cloudflare.config.ts'));
 
   await run('pnpm', [
     'exec',
@@ -667,8 +654,6 @@ try {
     if (!nodeDevelopmentOnly) {
       await verifyConfigHydration(minimalProjectDir);
       await verifyBuildBudgets(minimalProjectDir);
-      await verifyBudgetBuildModes(minimalProjectDir);
-      await verifyAuxiliaryBuildBudgets(minimalProjectDir);
     }
   }
   if (!cmsOnly && !deploymentGuideOnly && !publishedReleaseOnly && !scaffoldOnly && !nodeDevelopmentOnly && !agentDocsOnly) {

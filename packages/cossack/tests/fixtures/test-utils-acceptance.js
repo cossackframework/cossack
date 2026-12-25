@@ -1,3 +1,4 @@
+import { clientRoot } from './cloudflare-project.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -45,7 +46,7 @@ export async function checkTestUtilitiesAcceptance(browser,origin,root) {
   const accepted=await app.componentRpc({componentRouteId:id,action:'increment',state:hydration.public},credentials('alice'));
   expect(accepted.status,await accepted.clone().text()).toBe(200);
   expect((await accepted.json())._cossack_return).toEqual({count:3,viewer:'alice'});
-  const manifest=JSON.parse(await fs.readFile(path.join(root,'dist/client/cossack-routes.json'),'utf8'));
+  const manifest=JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'),'utf8'));
   const ownerRouteId=manifest.filePathToId['/src/pages/helper/layout.ts'];
   const snapshots=await Promise.all(['alice','bob'].map(async viewer=>{
     const response=await app.serviceRpc({ownerRouteId,slot:'0',componentRouteId:id,pageParams:hydration.metadata.params,action:'snapshot'},credentials(viewer));
@@ -66,5 +67,5 @@ export async function checkTestUtilitiesAcceptance(browser,origin,root) {
   const inspect=async directory=>{for(const entry of await fs.readdir(directory,{withFileTypes:true})){
     const file=path.join(directory,entry.name);if(entry.isDirectory())await inspect(file);
     else if(/\.(?:js|map)$/.test(file))expect(await fs.readFile(file,'utf8')).not.toContain('PRIVATE_TEST_UTILS_SERVER_SENTINEL');
-  }};await inspect(path.join(root,'dist/client'));
+  }};await inspect(clientRoot(root));
 }

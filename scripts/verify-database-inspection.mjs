@@ -71,7 +71,7 @@ return {...adapter,tooling:{provider:'sqlite',target:context.target,environment:
   assert(!JSON.stringify(shared).includes('PRIVATE_PASSWORD'));
   assert(!JSON.stringify(shared).includes('PRIVATE_DEFAULT'));
   assert.equal(shared.defaultValues, 'omitted');
-  const { stdout } = await execute(process.execPath, [path.join(cossackRoot, 'bin/cossack.js'), 'schema', 'inspect', '--json', '--env=staging'], { cwd: directory, timeout: 30000, maxBuffer: 1024 * 1024 });
+  const { stdout } = await execute(process.execPath, [path.join(cossackRoot, 'bin/cossack.js'), 'schema', 'inspect', '--json', '--mode=staging'], { cwd: directory, timeout: 30000, maxBuffer: 1024 * 1024 });
   assert.deepEqual(JSON.parse(stdout).data.inspection, shared);
   assert.deepEqual(await fs.readFile(filename), before);
   const types = path.join(directory, 'public-types.ts');

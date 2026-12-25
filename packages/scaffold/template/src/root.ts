@@ -7,25 +7,11 @@ export const template = `
         <meta name="color-scheme" content="light dark">
         <script nonce="{{ cossackNonce }}">
           (function () {
-            try {
-              // Resolve theme BEFORE first paint to avoid a flash of the wrong
-              // theme (FOUC). Preference order: cs-theme cookie → system
-              // prefers-color-scheme → default dark. The .dark class lives on
-              // <html> so the dark CSS variables cascade to everything.
-              var cookie = document.cookie.split('; ').find(function (c) {
-                return c.indexOf('cs-theme=') === 0;
-              });
-              var stored = cookie ? cookie.split('=')[1] : null;
-              var theme = stored === 'light' || stored === 'dark'
-                ? stored
-                : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-              var root = document.documentElement;
-              root.classList.toggle('dark', theme === 'dark');
-              root.style.colorScheme = theme;
-            } catch (e) {
-              document.documentElement.classList.add('dark');
-              document.documentElement.style.colorScheme = 'dark';
-            }
+            var saved = (document.cookie.match(/(?:^|; )cs-theme=(light|dark)/) || [])[1];
+            var theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            var root = document.documentElement;
+            root.classList.toggle('dark', theme === 'dark');
+            root.style.colorScheme = theme;
           })();
         </script>
         {{ cossackScripts }}

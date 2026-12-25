@@ -1,6 +1,7 @@
 export { cossackWorkflows } from './vite-workflows.js';
 export { cossackSchedules } from './vite-schedules.js';
 export { cossackBuildBudgets } from './vite-build-budgets.js';
+export { cossackDevelopmentErrors } from './vite-development-errors.js';
 import { checkConfigBuildRequirements } from './config-preflight.js';
 import type { ConfigRuntime } from './config-requirements.js';
 import { generateConfigTypes, discoverConfigSources } from './config-codegen.js';
@@ -119,14 +120,12 @@ export function scanEntryFiles(root: string, markdown: boolean): string[] {
 }
 
 export interface CossackPagesOptions {
-  configPath?: string;
   /** Saves browser traces in the project for the CLI and MCP. Development only. */
   developmentTraces?: boolean;
   /** Binding names only, not values. */
   capabilities?: {
     runtime: Exclude<RuntimeName, 'unknown'>;
     bindings?: readonly string[];
-    environment?: string;
     requirements?: readonly CapabilityUse[];
   };
   /** Add one with `cossack add markdown`. */
@@ -150,6 +149,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
   let templatesChecked = false;
   let templateCheck: ReturnType<typeof buildTemplateCheck> | undefined;
   let overridesReported = false;
+  let buildMode = 'production';
   let publicDirectory: string | false = 'public';
   let developmentBase = '/';
   let traceBridge: ReturnType<typeof installDevelopmentTraceBridge> | undefined;
@@ -271,6 +271,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       };
     },
     configResolved(config) {
+      buildMode = config.mode;
       projectRoot = config.root;
       publicDirectory = config.publicDir || false;
       developmentBase = config.base;
@@ -300,7 +301,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       if (options.capabilities) {
         const { runtime } = options.capabilities;
         const bindings = options.capabilities.bindings ?? (runtime === 'cloudflare'
-          ? await readBuildBindingNames(projectRoot, options.capabilities.environment ?? process.env.CLOUDFLARE_ENV, options.configPath) : []);
+          ? await readBuildBindingNames(projectRoot, buildMode) : []);
         const requirements: CapabilityUse[] = [...(options.capabilities.requirements ?? [])];
         capabilityBindings = bindings;
         bindingsRead = true;
@@ -398,7 +399,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
           const needing = Object.entries(entries).filter(([, entry]) => entry.mode === 'isolated' && entry.code !== undefined).map(([name]) => name);
           const bindings = bindingsRead ? capabilityBindings : options.capabilities?.bindings;
           if (needing.length && options.capabilities?.runtime === 'cloudflare' && bindings && !bindings.includes(PLUGIN_LOADER_BINDING)) {
-            this.error({ code: 'COSSACK_PLUGIN_ISOLATION_BINDING', message: `[cossack] COSSACK_PLUGIN_ISOLATION_BINDING: ${needing.join(', ')} ${needing.length === 1 ? 'runs' : 'run'} isolated and ${needing.length === 1 ? 'needs' : 'need'} the Worker Loader binding. Add "worker_loaders": [{ "binding": "${PLUGIN_LOADER_BINDING}" }] to the Wrangler configuration (Dynamic Workers need the Workers Paid plan), or add the plugin with --in-app.` });
+            this.error({ code: 'COSSACK_PLUGIN_ISOLATION_BINDING', message: `[cossack] COSSACK_PLUGIN_ISOLATION_BINDING: ${needing.join(', ')} ${needing.length === 1 ? 'runs' : 'run'} isolated and ${needing.length === 1 ? 'needs' : 'need'} the Worker Loader binding. Add "${PLUGIN_LOADER_BINDING}: bindings.workerLoader()" to env in cloudflare.config.ts (Dynamic Workers need the Workers Paid plan), or add the plugin with --in-app.` });
           }
           if (this.environment?.mode !== 'dev') for (const line of isolationReport(entries)) this.environment?.logger?.info(line);
           return pluginRegistryModule(projectRoot, plugins, true, entries);
@@ -615,7 +616,8 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
               const beforeClass = code.slice(0, classStart);
               const sourceInfo = JSON.stringify({ file: relative(projectRoot, id).replaceAll('\\', '/'),
                 line: beforeClass.split('\n').length, column: beforeClass.length - beforeClass.lastIndexOf('\n') });
-              edits.push({ offset, text: `\n  static __source = ${sourceInfo};\n` });
+              // On the same line, so the line numbers in stack traces stay correct.
+              edits.push({ offset, text: ` static __source = ${sourceInfo};` });
             }
             for (const [key, value] of Object.entries(node)) {
               if (key === 'parent') continue;
@@ -897,12 +899,12 @@ export function cossackMiddlewares(): Plugin {
 const configVirtualModuleId = 'virtual:cossack-config';
 const resolvedConfigVirtualModuleId = '\0' + configVirtualModuleId;
 
-export function cossackConfig(options: { runtime?: ConfigRuntime; environment?: string; configPath?: string } = {}): Plugin {
+export function cossackConfig(options: { runtime?: ConfigRuntime } = {}): Plugin {
   let projectRoot = '';
-  let selectedEnvironment: string | undefined;
+  let mode: string | undefined;
   let isBuild = false;
   const preflight = async () => {
-    const result = await checkConfigBuildRequirements(projectRoot, { runtime: options.runtime, environment: selectedEnvironment, configPath: options.configPath });
+    const result = await checkConfigBuildRequirements(projectRoot, { runtime: options.runtime, mode });
     if (!result.valid) { const first = result.diagnostics.find(diagnostic => diagnostic.severity === 'error')!; throw Object.assign(new Error(result.diagnostics.map(diagnostic => `${diagnostic.code}: ${diagnostic.message}`).join('\n')), { code: first.code }); }
   };
   return {
@@ -911,15 +913,13 @@ export function cossackConfig(options: { runtime?: ConfigRuntime; environment?: 
     async configResolved(config) {
       projectRoot = config.root;
       isBuild = config.command === 'build';
-      selectedEnvironment = options.environment ?? process.env.CLOUDFLARE_ENV;
+      mode = config.mode;
       if (isBuild) await preflight();
       generateConfigTypes(projectRoot);
     },
     async buildStart() {
       if (!isBuild) return;
-      for (const file of ['src/config', 'package.json', '.cossack/scaffold.json', 'wrangler.jsonc', 'wrangler.json', 'wrangler.toml']) this.addWatchFile(resolve(projectRoot, file));
-      const selectedConfig = options.configPath ?? process.env.CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH;
-      if (selectedConfig) this.addWatchFile(resolve(projectRoot, selectedConfig));
+      for (const file of ['src/config', 'package.json', '.cossack/scaffold.json', 'cloudflare.config.ts']) this.addWatchFile(resolve(projectRoot, file));
       for (const { source } of discoverConfigSources(projectRoot)) this.addWatchFile(resolve(projectRoot, source));
       await preflight();
       generateConfigTypes(projectRoot);
@@ -966,7 +966,7 @@ export function cossackConfig(options: { runtime?: ConfigRuntime; environment?: 
           if (mod.requirements !== undefined) requirements[name] = mod.requirements;
         }
         export { requirements };
-        export const environment = ${JSON.stringify(selectedEnvironment ?? null)};
+        export const environment = ${JSON.stringify(mode ?? null)};
         export default configs;
       `;
     },

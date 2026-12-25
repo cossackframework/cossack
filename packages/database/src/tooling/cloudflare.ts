@@ -1,136 +1,57 @@
-import { mkdir, rm, writeFile, access } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { spawn } from "node:child_process";
+import { access, readFile, realpath } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parseEnv } from "node:util";
 import type { ORMToolingContext } from "../config.js";
 import type { Adapter } from "../adapter/types.js";
 import { ConfigurationError } from "../errors.js";
-import { d1, type D1DatabaseBinding } from "../runtime/cloudflare.js";
+import { d1, type D1DatabaseBinding, type D1PreparedStatement, type D1Result } from "../runtime/cloudflare.js";
 
-interface D1Config {
-  binding: string;
-  database_name?: string;
-  database_id?: string;
-  preview_database_id?: string;
+type Binding = { type: string; id?: string; name?: string; value?: unknown; dev?: { connectionString?: string } };
+interface CloudflareConfig {
+  accountId?: string;
+  worker?: { name: string; compatibilityDate: string; env?: Record<string, Binding> };
 }
-interface WranglerConfig {
-  account_id?: string;
-  name?: string;
-  main?: string;
-  compatibility_date?: string;
-  compatibility_flags?: string[];
-  d1_databases: D1Config[];
-}
-type RawWranglerSection = Record<string, unknown>;
-type RawWranglerConfig = RawWranglerSection & { env?: Record<string, RawWranglerSection> };
+type ConfigContext = Pick<ORMToolingContext, "cwd" | "mode"> & Partial<Pick<ORMToolingContext, "target">>;
 
-export interface ToolingWrangler {
-  experimental_readRawConfig(args: { config: string }): { rawConfig: RawWranglerConfig };
-  unstable_readConfig(args: { config: string; env?: string }, options: { hideWarnings: boolean }): WranglerConfig;
-  getPlatformProxy(options: {
-    configPath: string; environment?: string; remoteBindings: boolean;
-    persist: false | { path: string };
-  }): Promise<{ env: Record<string, unknown>; dispose(): Promise<void> }>;
+async function exists(file: string) { try { await access(file); return true; } catch { return false; } }
+
+async function installedPackage(from: string, name: string): Promise<string | undefined> {
+  for (let current = from; ; current = dirname(current)) {
+    const candidate = join(current, "node_modules", name);
+    if (await exists(join(candidate, "package.json"))) return realpath(candidate);
+    if (dirname(current) === current) return undefined;
+  }
 }
 
-export interface D1ToolingOptions {
-  readonly binding?: string;
-  readonly configPath?: string;
-  readonly wrangler?: ToolingWrangler;
+/** The project depends on the Vite plugin, and only the plugin depends on these packages. */
+async function pluginDependency(root: string, name: string): Promise<any> {
+  const plugin = await installedPackage(root, "@cloudflare/vite-plugin");
+  const directory = plugin && await installedPackage(plugin, name);
+  if (!directory) throw new ConfigurationError("Install the project dependencies, including @cloudflare/vite-plugin 2 or later.");
+  const manifest = JSON.parse(await readFile(join(directory, "package.json"), "utf8"));
+  const entry = manifest.exports?.["."]?.import ?? manifest.main;
+  const module = await import(pathToFileURL(join(directory, entry)).href);
+  return module.default ?? module;
 }
 
-async function readCloudflareConfig(
-  context: Pick<ORMToolingContext, "cwd" | "environment">,
-  options: Pick<D1ToolingOptions, "configPath" | "wrangler">,
-) {
-  let configPath = options.configPath ? resolve(context.cwd, options.configPath) : undefined;
-  if (!configPath) {
-    for (const name of ["wrangler.jsonc", "wrangler.json", "wrangler.toml"]) {
-      const candidate = join(context.cwd, name);
-      try { await access(candidate); configPath = candidate; break; } catch {}
-    }
-  }
-  if (!configPath) throw new ConfigurationError("No Wrangler configuration exists in the tooling project root.");
-  let wrangler = options.wrangler;
-  if (!wrangler) {
-    const require = createRequire(join(context.cwd, "package.json"));
-    wrangler = await import(pathToFileURL(require.resolve("wrangler")).href) as ToolingWrangler;
-  }
-  if (typeof wrangler.experimental_readRawConfig !== "function" || typeof wrangler.unstable_readConfig !== "function") {
-    throw new ConfigurationError("The project's Wrangler does not support Cossack configuration discovery. Update Wrangler.");
-  }
-  let config: WranglerConfig;
-  let raw: RawWranglerConfig;
-  try {
-    raw = wrangler.experimental_readRawConfig({ config: configPath }).rawConfig;
-    if (context.environment && !Object.hasOwn(raw.env ?? {}, context.environment)) {
-      throw new ConfigurationError(`Cloudflare environment "${context.environment}" is not configured.`);
-    }
-    config = wrangler.unstable_readConfig({ config: configPath,
-      ...(context.environment ? { env: context.environment } : {}) }, { hideWarnings: true });
-  } catch (cause) {
-    if (cause instanceof ConfigurationError) throw cause;
-    throw new ConfigurationError("Wrangler could not validate the configuration. Check its syntax and binding declarations.");
-  }
-  return { config, configPath, raw, wrangler };
-}
+const selectedMode = (context: ConfigContext) => context.mode ?? (context.target === "remote" ? "production" : "development");
 
-type ResolvedCloudflareConfig = Awaited<ReturnType<typeof readCloudflareConfig>>;
-
-/** The proxy never runs the Worker, so drop the classes it implements. Wrangler warns about each. */
-function withoutWorkerOwnedClasses(section: RawWranglerSection): { section: RawWranglerSection; changed: boolean } {
-  const next = { ...section };
-  let changed = false;
-  const durableObjects = next.durable_objects as { bindings?: { script_name?: string }[] } | undefined;
-  if (durableObjects?.bindings?.some(binding => !binding.script_name)) {
-    const bindings = durableObjects.bindings.filter(binding => binding.script_name);
-    if (bindings.length) next.durable_objects = { ...durableObjects, bindings };
-    else delete next.durable_objects;
-    changed = true;
-  }
-  const workflows = next.workflows as { script_name?: string }[] | undefined;
-  if (workflows?.some(workflow => !workflow.script_name)) {
-    next.workflows = workflows.filter(workflow => workflow.script_name);
-    changed = true;
-  }
-  if ("migrations" in next) {
-    delete next.migrations;
-    changed = true;
-  }
-  return { section: next, changed };
-}
-
-async function startToolingPlatform(
-  context: Pick<ORMToolingContext, "cwd" | "environment" | "target">,
-  resolved: ResolvedCloudflareConfig,
-  configPath: string,
-) {
-  let proxyConfigPath = configPath;
-  if (configPath === resolved.configPath) {
-    const { env, ...top } = resolved.raw;
-    const stripped = withoutWorkerOwnedClasses(top);
-    let changed = stripped.changed;
-    const environments = env && Object.fromEntries(Object.entries(env).map(([name, section]) => {
-      const result = withoutWorkerOwnedClasses(section);
-      changed ||= result.changed;
-      return [name, result.section];
-    }));
-    if (changed) {
-      // Relative paths and .dev.vars resolve from the folder of this file.
-      proxyConfigPath = join(dirname(configPath), `.wrangler.cossack-tooling-${crypto.randomUUID()}.json`);
-      await writeFile(proxyConfigPath, JSON.stringify({ ...stripped.section,
-        ...(environments ? { env: environments } : {}) }), { mode: 0o600 });
-    }
-  }
-  try {
-    return await resolved.wrangler.getPlatformProxy({ configPath: proxyConfigPath,
-      ...(configPath === resolved.configPath && context.environment ? { environment: context.environment } : {}),
-      remoteBindings: context.target === "remote",
-      persist: context.target === "remote" ? false : { path: join(context.cwd, ".wrangler/state/v3") },
-    });
-  } finally {
-    if (proxyConfigPath !== configPath) await rm(proxyConfigPath, { force: true });
-  }
+async function readCloudflareConfig(context: ConfigContext) {
+  const file = join(context.cwd, "cloudflare.config.ts");
+  if (!await exists(file)) throw new ConfigurationError("The project has no cloudflare.config.ts. For a project with wrangler.jsonc, run \"cossack upgrade\".");
+  const { loadAndParseConfig } = await pluginDependency(context.cwd, "@cloudflare/config");
+  let config: CloudflareConfig;
+  try { ({ config } = await loadAndParseConfig(file, { mode: selectedMode(context), isPreview: false })); }
+  catch { throw new ConfigurationError("Cannot load cloudflare.config.ts. Run \"cf workers types\" to see the error."); }
+  if (!config.worker) throw new ConfigurationError("cloudflare.config.ts does not define a Worker.");
+  const env = config.worker.env ?? {};
+  const databases = Object.entries(env).filter(([, item]) => item.type === "d1").map(([binding, item]) => ({ binding,
+    ...(config.accountId ? { accountId: config.accountId } : {}),
+    ...(item.name ? { databaseName: item.name } : {}),
+    ...(item.id ? { databaseId: item.id } : {}) }));
+  return { accountId: config.accountId, worker: config.worker, env, databases };
 }
 
 export interface CloudflareToolingPlatform<Env = Record<string, unknown>> {
@@ -138,17 +59,32 @@ export interface CloudflareToolingPlatform<Env = Record<string, unknown>> {
   dispose(): Promise<void>;
 }
 
-export interface CloudflareToolingPlatformOptions {
-  readonly configPath?: string;
-  readonly wrangler?: ToolingWrangler;
+async function localVariables(context: ConfigContext): Promise<Record<string, string | undefined>> {
+  const mode = selectedMode(context);
+  const read = async (name: string) => parseEnv(await readFile(join(context.cwd, name), "utf8").catch(() => ""));
+  const values: Record<string, string | undefined> = {};
+  for (const name of [".env", ".env.local", `.env.${mode}`, `.env.${mode}.local`]) Object.assign(values, await read(name));
+  const specific = `.dev.vars.${mode}`;
+  return Object.assign(values, await read(await exists(join(context.cwd, specific)) ? specific : ".dev.vars"));
 }
 
+/** The variables, secrets and Hyperdrive connections of the Worker, for a command that runs outside it. */
 export async function createCloudflareToolingPlatform<Env = Record<string, unknown>>(
-  context: ORMToolingContext, options: CloudflareToolingPlatformOptions = {},
+  context: ORMToolingContext,
 ): Promise<CloudflareToolingPlatform<Env>> {
-  const resolved = await readCloudflareConfig(context, options);
-  const platform = await startToolingPlatform(context, resolved, resolved.configPath);
-  return platform as CloudflareToolingPlatform<Env>;
+  const config = await readCloudflareConfig(context);
+  const local = await localVariables(context);
+  const env: Record<string, unknown> = {};
+  for (const [name, binding] of Object.entries(config.env)) {
+    if (binding.type === "text" || binding.type === "json") env[name] = local[name] ?? binding.value;
+    else if (binding.type === "secret") env[name] = local[name] ?? process.env[name];
+    else if (binding.type === "hyperdrive") {
+      const variable = `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_${name}`;
+      const connectionString = process.env[variable] ?? local[variable] ?? binding.dev?.connectionString;
+      if (connectionString) env[name] = { connectionString };
+    }
+  }
+  return { env: env as Env, async dispose() {} };
 }
 
 export interface D1ToolingBinding {
@@ -158,68 +94,102 @@ export interface D1ToolingBinding {
   readonly databaseId?: string;
 }
 
-export async function readD1ToolingBindings(
-  context: Pick<ORMToolingContext, "cwd" | "environment">,
-  options: Pick<D1ToolingOptions, "configPath" | "wrangler"> = {},
-): Promise<readonly D1ToolingBinding[]> {
-  const { config } = await readCloudflareConfig(context, options);
-  return config.d1_databases.map(database => ({ binding: database.binding,
-    ...(config.account_id ? { accountId: config.account_id } : {}),
-    ...(database.database_name ? { databaseName: database.database_name } : {}),
-    ...(database.database_id ? { databaseId: database.database_id } : {}),
-  }));
+export async function readD1ToolingBindings(context: ConfigContext): Promise<readonly D1ToolingBinding[]> {
+  return (await readCloudflareConfig(context)).databases;
+}
+
+/** Runs the project's `cf` CLI and returns the JSON that it prints. */
+export type CloudflareCommand = (args: readonly string[]) => Promise<unknown>;
+
+export async function cloudflareCommand(root: string, accountId?: string): Promise<CloudflareCommand> {
+  const directory = await installedPackage(root, "cf");
+  if (!directory) throw new ConfigurationError("The cf CLI is not installed in this project. Add it to devDependencies.");
+  const { bin } = JSON.parse(await readFile(join(directory, "package.json"), "utf8"));
+  return args => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [join(directory, bin.cf), ...args], { cwd: root, stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, ...(accountId ? { CLOUDFLARE_ACCOUNT_ID: accountId } : {}) } });
+    let stdout = "", stderr = "";
+    child.stdout.setEncoding("utf8").on("data", chunk => { stdout += chunk; });
+    child.stderr.setEncoding("utf8").on("data", chunk => { stderr += chunk; });
+    child.once("error", reject);
+    child.once("close", code => {
+      if (code) return reject(new Error(`cf ${args.slice(0, 2).join(" ")} failed: ${stderr.trim() || stdout.trim()}`));
+      try { resolve(JSON.parse(stdout)); } catch { reject(new Error(`cf ${args.slice(0, 2).join(" ")} did not return JSON.`)); }
+    });
+  });
+}
+
+// Linux refuses a longer argument, and cf takes the request only as an argument.
+const REQUEST_LIMIT = 128 * 1024 - 1;
+
+interface RemoteStatement { readonly sql: string; readonly params: readonly unknown[] }
+
+/** A D1 database in Cloudflare, with the interface of a Worker binding. */
+export function remoteD1(databaseId: string, command: CloudflareCommand): D1DatabaseBinding {
+  const send = async (body: unknown) => {
+    const text = JSON.stringify(body);
+    if (Buffer.byteLength(text) > REQUEST_LIMIT) throw new ConfigurationError("The statement is larger than 128 KB. Split it, or run it in the Worker.");
+    const results = await command(["d1", "query", databaseId, "--body", text]) as D1Result<any>[];
+    const failed = results.find(result => !result.success);
+    if (failed) throw new Error((failed as { error?: string }).error ?? "The remote D1 query failed.");
+    return results;
+  };
+  const statements = new WeakMap<D1PreparedStatement, RemoteStatement>();
+  const prepare = (sql: string, params: readonly unknown[] = []): D1PreparedStatement => {
+    const run = async () => (await send({ sql, params }))[0]!;
+    const statement: D1PreparedStatement = { bind: (...values) => prepare(sql, values), all: run, run };
+    statements.set(statement, { sql, params });
+    return statement;
+  };
+  return { prepare: sql => prepare(sql), batch: async items => items.length ? send({ batch: items.map(item => statements.get(item)) }) : [] };
+}
+
+/** The database ID of a binding. `cf deploy` creates a database without writing its ID to the configuration. */
+export async function remoteDatabaseId(database: D1ToolingBinding, command: CloudflareCommand): Promise<string> {
+  if (database.databaseId) return database.databaseId;
+  if (!database.databaseName) throw new ConfigurationError(`Set a name or an id for the D1 binding ${database.binding}.`);
+  const found = (await command(["d1", "list", "--name", database.databaseName]) as { name: string; uuid: string }[])
+    .find(item => item.name === database.databaseName);
+  if (!found) throw new ConfigurationError(`Cloudflare has no D1 database "${database.databaseName}". Run "cossack deploy", or "cf d1 create ${database.databaseName}".`);
+  return found.uuid;
+}
+
+export interface D1ToolingOptions {
+  readonly binding?: string;
+  readonly command?: CloudflareCommand;
 }
 
 export async function createD1ToolingAdapter(
   context: ORMToolingContext, options: D1ToolingOptions = {},
 ): Promise<Adapter> {
-  const resolved = await readCloudflareConfig(context, options);
-  const { config } = resolved;
-  let configPath = resolved.configPath;
-  const bindingName = options.binding ?? "DB";
-  const database = config.d1_databases.find(binding => binding.binding === bindingName);
-  if (!database) throw new ConfigurationError(`D1 binding "${bindingName}" is not configured for this environment.`);
+  const { accountId, worker, databases } = await readCloudflareConfig(context);
+  const binding = options.binding ?? "DB";
+  const database = databases.find(item => item.binding === binding);
+  if (!database) throw new ConfigurationError(`cloudflare.config.ts has no D1 binding "${binding}".`);
   const tooling: NonNullable<Adapter["tooling"]> = { provider: "d1", target: context.target,
-    ...(config.account_id ? { accountId: config.account_id } : {}),
-    ...(context.environment ? { environment: context.environment } : {}), binding: bindingName,
-    ...(database.database_name ? { databaseName: database.database_name } : {}),
-    ...(database.database_id ? { databaseId: database.database_id } : {}) };
-  let temporaryDirectory: string | undefined;
+    ...(context.mode ? { mode: context.mode } : {}), ...database };
   if (context.target === "remote") {
-    if (!database.database_id || /^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(database.database_id)) {
-      throw new ConfigurationError(`Remote D1 tooling requires a real database_id for ${bindingName}. Deploy/provision the database first.`);
-    }
-    // `remoteBindings` does not make a binding remote, so write a config with remote: true.
-    temporaryDirectory = join(context.cwd, ".wrangler", "cossack-tooling", crypto.randomUUID());
-    configPath = join(temporaryDirectory, "wrangler.json");
-    await mkdir(temporaryDirectory, { recursive: true });
-    await writeFile(configPath, JSON.stringify({ name: config.name ?? "cossack-tooling",
-      ...(config.account_id ? { account_id: config.account_id } : {}),
-      ...(config.main ? { main: config.main } : {}),
-      compatibility_date: config.compatibility_date,
-      compatibility_flags: config.compatibility_flags,
-      d1_databases: [{ ...database, remote: true }],
-    }), { mode: 0o600 });
+    const command = options.command ?? await cloudflareCommand(context.cwd, accountId);
+    const databaseId = await remoteDatabaseId(database, command);
+    return { ...await d1(remoteD1(databaseId, command)), tooling: { ...tooling, databaseId } };
   }
-  let platform: Awaited<ReturnType<ToolingWrangler["getPlatformProxy"]>>;
+  const { Miniflare } = await pluginDependency(context.cwd, "miniflare");
+  // The development server names the local database the same way.
+  const id = database.databaseId ?? `${binding}-${worker.name}`;
+  const miniflare = new Miniflare({
+    resourcePersistencePath: join(context.cwd, ".cloudflare/state/v3"),
+    workers: [{ config: { name: worker.name, compatibilityDate: worker.compatibilityDate, env: { [binding]: { type: "d1", id } },
+      manifest: { mainModule: "index.js", modules: { "index.js": { type: "esm", contents: "export default {}" } } } } }],
+  });
   try {
-    platform = await startToolingPlatform(context, resolved, configPath);
-  } finally {
-    if (temporaryDirectory) await rm(temporaryDirectory, { recursive: true, force: true });
-  }
-  try {
-    const binding = platform.env[bindingName] as D1DatabaseBinding | undefined;
-    if (!binding || typeof binding.prepare !== "function" || typeof binding.batch !== "function") {
-      throw new ConfigurationError(`Wrangler did not provide D1 binding "${bindingName}".`);
-    }
-    const adapter = await d1(binding);
+    const adapter = await d1(await miniflare.getD1Database(binding) as D1DatabaseBinding);
     const close = adapter.driver.close.bind(adapter.driver);
     let closed = false;
     adapter.driver.close = async () => {
       if (closed) return;
       closed = true;
-      try { await close(); } finally { await platform.dispose(); }
+      try { await close(); } finally { await miniflare.dispose(); }
     };
     return { ...adapter, tooling };
-  } catch (cause) { await platform.dispose(); throw cause; }
+  } catch (cause) { await miniflare.dispose(); throw cause; }
 }

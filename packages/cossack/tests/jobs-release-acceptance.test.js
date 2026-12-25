@@ -1,3 +1,4 @@
+import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -43,7 +44,7 @@ void runtime.dispatch('record',{value:'ok'},{scope:{request:new Request('https:/
 function tool(root, name, file) { const require = createRequire(path.join(root, 'package.json')); return path.join(path.dirname(require.resolve(name + '/package.json')), file); }
 it('runs generated actual Queue consumer with D1 ledger and preserves duplicate completion through Worker restart', async () => {
   const { root, parent } = await project(); let server;
-  const start = async () => { server = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json') }] }); await server.listen(); return server.getWorker(); };
+  const start = async () => { server = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] }); await server.listen(); return server.getWorker(); };
   try {
     await execute(process.execPath, [tool(root, 'typescript', 'bin/tsc'), '--ignoreConfig', '--noEmit', '--strict', '--skipLibCheck', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ESNext', 'jobs-types.ts'], { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 });
     await execute(process.execPath, [tool(root, 'vite', 'bin/vite.js'), 'build'], { cwd: root, env: { ...process.env, NODE_ENV: 'production', VITEST: '', WRANGLER_SEND_METRICS: 'false' }, timeout: 120000, maxBuffer: 4 * 1024 * 1024 });

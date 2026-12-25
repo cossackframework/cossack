@@ -31,10 +31,10 @@ export async function createORMFromConfig(config: ORMConfig, context?: ORMToolin
   }
   const adapter = typeof config.adapter === 'function' ? await config.adapter(selected) : config.adapter;
   try {
-    for (const [field, expected] of [['target', selected.target], ['environment', selected.environment]] as const) {
+    for (const [field, expected] of [['target', selected.target], ['mode', selected.mode]] as const) {
       const descriptor = Object.getOwnPropertyDescriptor(adapter.tooling ?? {}, field);
       if (expected && descriptor && 'value' in descriptor && typeof descriptor.value === 'string' && descriptor.value !== expected) {
-        throw new ConfigurationError('The adapter resolved a different database selection. Check its target and environment handling.');
+        throw new ConfigurationError('The adapter resolved a different database selection. Check its target and mode handling.');
       }
     }
     return createORM({ adapter, entities: config.entities,

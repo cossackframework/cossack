@@ -66,7 +66,7 @@ export async function adapterCommand(args, ctx) {
       ctx.out.line('Database contents are unaffected by adapter switching.');
       if (result.databaseChange.target === 'd1') {
         ctx.out.line(
-          'Configure the D1 binding in `wrangler.jsonc`, then run ' +
+          'Configure the D1 binding in `cloudflare.config.ts`, then run ' +
           '`cossack migration up`.',
         );
       } else if (result.databaseChange.target === 'sqlite') {

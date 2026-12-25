@@ -35,7 +35,7 @@ async function generatedAuth() {
       createCredentialVerifier, createSessionManager, hashPassword, verifyPassword, totpUri: vi.fn() },
     '@cossackframework/auth/passkeys': {},
     '@cossackframework/database': { MoreThan: (value) => value, LessThan: (value) => value, In: (values) => values, sql },
-    '@cossackframework/core': { ClientVisibleError: Error, getClientIp: () => '203.0.113.7', getRequestContext: () => request.context },
+    '@cossackframework/core': { ClientVisibleError: Error, missingTableHint: () => undefined, getClientIp: () => '203.0.113.7', getRequestContext: () => request.context },
     uqr: { renderSVG: vi.fn() },
     './brand': { siteName: async () => 'Test', mainSiteName: async () => 'Test' },
     './mail': { mailer: () => mail.sender },
@@ -645,6 +645,8 @@ describe('expired rows', () => {
     expect(await guard('/auth/magic')).toBe(404);
     expect(purgeExpiredInTurn).not.toHaveBeenCalled();
     expect(await guard('/about')).toBe('next');
+    expect(purgeExpiredInTurn, 'an anonymous page, which can be static').not.toHaveBeenCalled();
+    expect(await guard('/auth/login')).toBe('next');
     expect(purgeExpiredInTurn).toHaveBeenCalledTimes(1);
   });
 });

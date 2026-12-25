@@ -77,8 +77,8 @@ it.each([
 });
 it('fails unavailable declaration checks before generation and accepts selected-environment catalogs', async () => {
   const root = await fixture();
-  const catalog = await cli(root, '--env=production');
-  expect(catalog).toMatchObject({ ok: true, data: { environment: 'production', evaluation: 'not-performed', validation: 'not-performed' } });
+  const catalog = await cli(root, '--mode=production');
+  expect(catalog).toMatchObject({ ok: true, data: { mode: 'production', evaluation: 'not-performed', validation: 'not-performed' } });
   const result = await cli(root, '--check', '--generate');
   expect(result).toMatchObject({ ok: false, exitCode: 1, diagnostics: [{ code: 'COSSACK_CONFIG_CHECK_UNAVAILABLE' }] });
   await expect(fs.access(path.join(root, '.cossack'))).rejects.toThrow();

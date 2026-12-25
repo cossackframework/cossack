@@ -1,3 +1,4 @@
+import { clientRoot, builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import http from 'node:http';
@@ -595,7 +596,7 @@ describe.skipIf(!liveRomeDBTests())('generated CMS essentials', () => {
     const root = await project('node', ['cms']);
     await vite(root, []);
     await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-    const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+    const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
     const cloudflare = await cloudflareStub();
     const server = await productionServer(root, { APP_SECRET: 'generated-cms-test-secret-0123456789abcdef', ROMEDB_URL: service.url, ROMEDB_TOKEN: service.token,
       CMS_SETUP_CODE: 'setup-code-for-tests', ROMEDB_PENDING_DIR: path.join(root, '.cossack/romedb-pending'), MEDIA_DIR: path.join(root, 'storage/media'),
@@ -610,14 +611,14 @@ describe.skipIf(!liveRomeDBTests())('generated CMS essentials', () => {
     const database = await startRomeDBService();
     try {
       await vite(root, []);
-      const configPath = path.join(root, 'dist/ssr/wrangler.json');
+      const configPath = builtWranglerConfig(root);
       const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
       expect(config.images).toEqual({ binding: 'IMAGES' });
       expect(config.triggers.crons).toContain('* * * * *');
       await fs.writeFile(path.join(path.dirname(configPath), '.dev.vars'), [
         'APP_SECRET=generated-cms-test-secret-0123456789abcdef', `ROMEDB_URL=${database.url}`, `ROMEDB_TOKEN=${database.token}`, 'CMS_SETUP_CODE=setup-code-for-tests',
       ].join('\n') + '\n');
-      const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+      const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
       const { createTestHarness } = await import('./fixtures/test-harness.js');
       const runtime = createTestHarness({ root, workers: [{ configPath }] });
       try {
@@ -636,7 +637,7 @@ describe.skipIf(!liveRomeDBTests())('generated CMS essentials', () => {
       CMS_SETUP_CODE: 'setup-code-for-tests', ROMEDB_PENDING_DIR: path.join(root, '.cossack/romedb-pending'), MEDIA_DIR: path.join(root, 'storage/media') });
     let browser;
     try {
-      const routeIds = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8')).filePathToId;
+      const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
       const origin = server.origin.replace('127.0.0.1', 'localhost');
       const web = browserless(origin, routeIds);
       await web.post('/auth/setup', SETUP);

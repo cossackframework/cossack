@@ -1,10 +1,12 @@
 import { afterAll, expect } from 'vitest';
 import { chromium, expect as browserExpect } from '@playwright/test';
 import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { promisify } from 'node:util';
+import { changeCloudflareConfig } from './cloudflare-project.js';
 import { createLinkedApp, repository } from './linked-app.js';
 import { reapStaleRomeDBServices } from './romedb-reaper.js';
 
@@ -29,26 +31,13 @@ export function sharedApps() {
   afterAll(async () => { await Promise.all(parents.splice(0).map(root => fs.rm(root, { recursive: true, force: true }))); });
   return (adapter, features = [], options = {}) => project(adapter, features, options, parents);
 }
-/** Reuse the COSSACK_OBJECT binding. Wrangler refuses a second one. */
+/** Makes `className` the Durable Object of realtime pages. Returns false for a Node application. */
 export async function useAppDurableObject(root, className = 'AppDurableObject') {
-  const configPath = path.join(root, 'wrangler.jsonc');
-  let config;
-  try { config = JSON.parse(await fs.readFile(configPath, 'utf8')); }
-  catch (error) { if (error.code !== 'ENOENT') throw error; return false; }
-  config.durable_objects ??= { bindings: [] };
-  config.migrations ??= [];
-  const binding = config.durable_objects.bindings.find(entry => entry.name === 'COSSACK_OBJECT');
-  if (binding) {
-    const previous = binding.class_name;
-    binding.class_name = className;
-    for (const migration of config.migrations) {
-      if (Array.isArray(migration.new_sqlite_classes)) migration.new_sqlite_classes = migration.new_sqlite_classes.map(name => name === previous ? className : name);
-    }
-  } else {
-    config.durable_objects.bindings.push({ name: 'COSSACK_OBJECT', class_name: className });
-    config.migrations.push({ tag: 'realtime-v1', new_sqlite_classes: [className] });
-  }
-  await fs.writeFile(configPath, JSON.stringify(config));
+  if (!existsSync(path.join(root, 'cloudflare.config.ts'))) return false;
+  if (className !== 'AppDurableObject') await changeCloudflareConfig(root, config => {
+    config.durable_objects = { bindings: [...config.durable_objects?.bindings ?? [], { name: 'COSSACK_OBJECT', class_name: className }] };
+    config.migrations[0].new_sqlite_classes = config.migrations[0].new_sqlite_classes.map(name => name === 'AppDurableObject' ? className : name);
+  });
   return true;
 }
 
@@ -56,7 +45,11 @@ export const run = promisify(execFile);
 export const cossack = (root, args, options = {}) => run(process.execPath, [path.join(repository, 'packages/cossack/bin/cossack.js'), ...args],
   { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024, ...options });
 export { routeId } from './route-id.js';
+export async function workerTypes(root) {
+  if (existsSync(path.join(root, 'cloudflare.config.ts'))) await run('pnpm', ['exec', 'cf', 'workers', 'types', '--quiet'], { cwd: root, timeout: 30000 });
+}
 export async function typecheck(root, label) {
+  await workerTypes(root);
   await cossack(root, ['config', '--generate']).catch(() => {});
   try { return await run('pnpm', ['exec', 'tsc', '--noEmit'], { cwd: root, timeout: 60000, maxBuffer: 1024 * 1024 }); }
   catch (error) { throw new Error(`${label}: ${error.stdout}\n${error.stderr}`); }

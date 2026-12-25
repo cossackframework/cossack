@@ -1,3 +1,4 @@
+import { clientRoot, serverRoot } from './cloudflare-project.js';
 import fs from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
@@ -15,7 +16,7 @@ const browserExpect=expect;
 
 export async function verifyDevelopmentTraceApplication(root,{onRecorded,additionalAllowedPaths=[],transport='http',runtime='cloudflare',https=false,launcher}) {
   const scope='trace-acceptance-'+randomUUID();
-  const files=['src/pages/api/trace-context.ts','vite.config.ts','src/services/TraceCounter.ts','src/pages/layout.ts','src/pages/index.ts',...(transport==='durable-object'&&runtime==='cloudflare'?['wrangler.jsonc','src/index.ts']:[])];
+  const files=['src/pages/api/trace-context.ts','vite.config.ts','src/services/TraceCounter.ts','src/pages/layout.ts','src/pages/index.ts',...(transport==='durable-object'&&runtime==='cloudflare'?['cloudflare.config.ts','src/index.ts']:[])];
   const backups=new Map();
   for(const file of files){
     try{backups.set(file,await fs.readFile(path.join(root,file)));}
@@ -228,7 +229,7 @@ export async function verifyDevelopmentTraceApplication(root,{onRecorded,additio
   if(runtime==='node')await promisify(execFile)(process.execPath,[vite,'build','--ssr','src/index.ts','--outDir','dist/server'],{
     cwd:root,env:{...process.env,NODE_ENV:'production',VITEST:''},timeout:120000,maxBuffer:8*1024*1024,
   });
-  await checkProduction(path.join(root,'dist/client/assets'));await checkProduction(path.join(root,runtime==='cloudflare'?'dist/ssr':'dist/server'));
+  await checkProduction(path.join(clientRoot(root), 'assets'));await checkProduction(serverRoot(root));
   } finally {
     if(tlsDirectory)await fs.rm(tlsDirectory,{recursive:true,force:true});
     for(const [file,content] of backups){

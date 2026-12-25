@@ -37,9 +37,9 @@ function jsonOf(node) {
   return { $expression: node.getText() };
 }
 
-export async function buildAppModel(root, { environment } = {}) {
+export async function buildAppModel(root, { mode } = {}) {
   root = path.resolve(root);
-  const effective = await buildEffectiveRouteModel(root, { environment });
+  const effective = await buildEffectiveRouteModel(root, { mode });
   const routeFile = file => file.replace(/^\//, '');
   const routes = effective.pages.map(page => ({
     path: page.route, kind: page.kind, file: routeFile(page.filePath),

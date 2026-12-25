@@ -1,3 +1,4 @@
+import { builtWranglerConfig, clientRoot, serverRoot } from './fixtures/cloudflare-project.js';
 import { afterAll, beforeAll, describe, it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import net from 'node:net';
@@ -44,13 +45,13 @@ async function serveNode(root) {
 }
 
 async function serveDirectWorker(root){
-const require=createRequire(import.meta.url);const module=await import(pathToFileURL(require.resolve('miniflare',{paths:[require.resolve('wrangler/package.json')]})).href);const directory=path.join(root,'dist/ssr');const config=JSON.parse(await fs.readFile(path.join(directory,'wrangler.json'),'utf8'));
-const durableObjects=Object.fromEntries((config.durable_objects?.bindings??[]).map(binding=>[binding.name,{className:binding.class_name,useSQLite:(config.migrations??[]).some(migration=>migration.new_sqlite_classes?.includes(binding.class_name))}]));
-const main=path.resolve(directory,config.main);const modules=[{type:'ESModule',path:main}];const collect=async folder=>{for(const entry of await fs.readdir(folder,{withFileTypes:true})){const file=path.join(folder,entry.name);if(entry.isDirectory())await collect(file);else if(file!==main&&entry.name.endsWith('.js'))modules.push({type:'ESModule',path:file});}};await collect(directory);
+const require=createRequire(import.meta.url);const module=await import(pathToFileURL(require.resolve('miniflare')).href);const configPath=builtWranglerConfig(root);const directory=serverRoot(root);const config=JSON.parse(await fs.readFile(configPath,'utf8'));
+const additionalUnboundDurableObjects=['SseDurableObject','AppDurableObject'].map(className=>({className,useSQLite:true}));
+const main=path.resolve(path.dirname(configPath),config.main);const modules=[{type:'ESModule',path:main}];const collect=async folder=>{for(const entry of await fs.readdir(folder,{withFileTypes:true})){const file=path.join(folder,entry.name);if(entry.isDirectory())await collect(file);else if(file!==main&&entry.name.endsWith('.js'))modules.push({type:'ESModule',path:file});}};await collect(directory);
 // The Miniflare proxy does not forward an abort before the headers, so connect directly.
-const client=path.join(root,'dist/client');
+const client=clientRoot(root);
 const assets=async request=>{const file=path.join(client,new URL(request.url).pathname);if(!file.startsWith(client+path.sep))return new module.Response(null,{status:404});try{return new module.Response(await fs.readFile(file));}catch{return new module.Response(null,{status:404});}};
-const worker=new module.Miniflare({name:config.name,modules,modulesRoot:directory,compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,bindings:config.vars,durableObjects,serviceBindings:{ASSETS:assets},unsafeDirectSockets:[{host:'127.0.0.1',port:0}]});
+const worker=new module.Miniflare(module.convertV4MiniflareOptions({name:config.name,modules,modulesRoot:directory,compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,bindings:config.vars,additionalUnboundDurableObjects,serviceBindings:{ASSETS:assets},unsafeDirectSockets:[{host:'127.0.0.1',port:0}]}));
 try{const url=await worker.unsafeGetDirectURL(config.name);return{origin:url.origin,close:()=>worker.dispose()};}catch(error){await worker.dispose();throw error;}}
 function hydration(html){const match=/id="cossack-state">([\s\S]*?)<\/script>/i.exec(html);expect(match,'hydration JSON').toBeTruthy();return JSON.parse(match[1].trim().replace(/;$/,''));}
 async function preHeaderSocket(origin,body,key){const url=new URL(origin);const socket=net.connect({host:url.hostname,port:Number(url.port)});let bytes=0;socket.on('data',data=>bytes+=data.length);socket.on('error',()=>{});await once(socket,'connect');const json=JSON.stringify(body);socket.write(`POST /crpc HTTP/1.1\r\nHost: ${url.host}\r\nOrigin: ${url.origin}\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(json)}\r\nX-Disconnect-Case: ${key}\r\nConnection: keep-alive\r\n\r\n${json}`);return{socket,get bytes(){return bytes;}};}
@@ -70,7 +71,7 @@ describe.each(['node','cloudflare'])('native RPC concurrency and disconnect on %
   let runtime;
   try{
    if(adapter==='node'){runtime=await serveNode(root);await checkRpcConsumers(runtime.origin);}
-   else{runtime=createTestHarness({root,workers:[{configPath:path.join(root,'dist/ssr/wrangler.json')}]});const {url}=await runtime.listen();await checkRpcConsumers(new URL(url).origin);await checkDurableLifecycle(runtime,new URL(url).origin);}
+   else{runtime=createTestHarness({root,workers:[{configPath:builtWranglerConfig(root)}]});const {url}=await runtime.listen();await checkRpcConsumers(new URL(url).origin);await checkDurableLifecycle(runtime,new URL(url).origin);}
   }finally{await runtime?.close();}
  },240000);
 

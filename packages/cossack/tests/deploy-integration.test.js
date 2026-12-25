@@ -1,3 +1,4 @@
+import { builtWranglerConfig, changeCloudflareConfig, clientRoot } from './fixtures/cloudflare-project.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -283,46 +284,40 @@ it('builds a generated staging app and validates deployment without uploading', 
   await writeWorkerOptimisticSse(projectDir);
   await writeWorkerOptimisticStreams(projectDir);
   await useAppDurableObject(projectDir, 'SocketRecoveryObject');
-  const configPath = path.join(projectDir, 'wrangler.jsonc');
-  const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
-  config.env = { staging: {
-    vars: { APP_URL: 'https://staging.example.test', APP_LOCALE: 'en' }, secrets: config.secrets,
-    d1_databases: [{ binding: 'DB', database_name: 'stream-test-database',
-      database_id: '12345678-1234-1234-1234-123456789012' }],
-    durable_objects: { bindings: config.durable_objects.bindings },
-  } };
-  await fs.writeFile(configPath, JSON.stringify(config));
+  await changeCloudflareConfig(projectDir, config => { config.env = { staging: { ...config, name: 'app-staging',
+    vars: { APP_URL: 'https://staging.example.test', APP_LOCALE: 'en' },
+    d1_databases: [{ binding: 'DB', database_name: 'stream-test-database', database_id: '12345678-1234-1234-1234-123456789012' }] } }; });
   await fs.copyFile(path.join(projectDir, '.dev.vars'), path.join(projectDir, '.dev.vars.staging'));
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   const exitCode = await deployCommand([], {
-    cwd: projectDir, flags: { env: 'staging', json: true }, dryRun: true,
+    cwd: projectDir, flags: { mode: 'staging', json: true }, dryRun: true,
   });
   const result = JSON.parse(log.mock.calls[0][0]);
   if (result.data?.steps?.some(step => step.name === 'build' && step.exitCode !== 0)) {
     const { execFile } = await import('node:child_process');
     const { promisify } = await import('node:util');
     try {
-      await promisify(execFile)(process.execPath, [path.join(repository, 'node_modules/vite/bin/vite.js'), 'build'], {
-        cwd: projectDir, env: { ...process.env, CLOUDFLARE_ENV: 'staging' }, maxBuffer: 4 * 1024 * 1024,
+      await promisify(execFile)(process.execPath, [path.join(repository, 'node_modules/vite/bin/vite.js'), 'build', '--mode', 'staging'], {
+        cwd: projectDir, maxBuffer: 4 * 1024 * 1024,
       });
     } catch (error) { throw new Error(`${error.stdout}\n${error.stderr}`); }
   }
   expect(exitCode, JSON.stringify(result.diagnostics)).toBe(0);
   expect(log).toHaveBeenCalledTimes(1);
   expect(result).toMatchObject({ ok: true, data: {
-    environment: 'staging', worker: 'app-staging', dryRun: true,
-    steps: [{ name: 'types', exitCode: 0 }, { name: 'build', exitCode: 0 }, { name: 'deploy', exitCode: 0 }],
+    mode: 'staging', worker: 'app-staging', dryRun: true,
+    steps: [{ name: 'build', exitCode: 0 }, { name: 'deploy', exitCode: 0 }],
   } });
-  const artifact = JSON.parse(await fs.readFile(result.data.artifact, 'utf8'));
+  const configPath = builtWranglerConfig(projectDir);
+  const artifact = JSON.parse(await fs.readFile(configPath, 'utf8'));
   expect(artifact.vars.APP_URL).toBe('https://staging.example.test');
   expect(artifact.vars).not.toHaveProperty('APP_SECRET');
-  expect(await fs.readFile(path.join(projectDir, 'worker-configuration.d.ts'), 'utf8')).toContain('APP_SECRET');
   expect(artifact.assets.run_worker_first).toEqual(['/*', '!/assets/*']);
   expect(artifact.assets.html_handling).toBe('drop-trailing-slash');
-  const staticHome = await fs.readFile(path.join(projectDir, 'dist/client/index.html'), 'utf8');
-  const clientScripts=await fs.readdir(path.join(projectDir,'dist/client/assets'));
+  const staticHome = await fs.readFile(path.join(clientRoot(projectDir), 'index.html'), 'utf8');
+  const clientScripts=await fs.readdir(path.join(clientRoot(projectDir), 'assets'));
   for(const file of clientScripts.filter(file=>file.endsWith('.js'))){
-    const code=await fs.readFile(path.join(projectDir,'dist/client/assets',file),'utf8');
+    const code=await fs.readFile(path.join(clientRoot(projectDir), 'assets',file),'utf8');
     expect(code).not.toContain('PRIVATE_RESOURCE_POLICY_SENTINEL');expect(code).not.toContain('policy_posts');
     expect(code).not.toContain('PRIVATE_SCHEMA_REFINEMENT_SENTINEL');
     expect(code).not.toContain('PRIVATE_RESOURCE_FAILURE_SENTINEL');
@@ -337,7 +332,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   expect(readHydration(staticHome)._layout_stack[0].state.services).toEqual({
     '0': { count: 1, target: 'https://staging.example.test/' },
   });
-  const server = createTestHarness({ root: projectDir, workers: [{ configPath: result.data.artifact }] });
+  const server = createTestHarness({ root: projectDir, workers: [{ configPath }] });
   try {
     const { url: serverUrl } = await server.listen();
     const home = await server.fetch('/');
@@ -530,7 +525,7 @@ it('builds a generated staging app and validates deployment without uploading', 
     expect(authorized.headers.get('x-worker-pipeline')).toBe('ran');
     expect(authorized.headers.get('x-page-policy')).toBe('ran');
     expect(authorized.headers.get('x-layout-policy')).toBe('ran');
-    const clientManifest = JSON.parse(await fs.readFile(path.join(projectDir, 'dist/client/.vite/manifest.json'), 'utf8'));
+    const clientManifest = JSON.parse(await fs.readFile(path.join(clientRoot(projectDir), '.vite/manifest.json'), 'utf8'));
     const clientFile = clientManifest['src/client/entry-client.ts'].file;
     expect(clientFile).toMatch(/^assets\/entry-client\.[\w-]{8,}\.js$/);
     for (const method of ['GET', 'HEAD']) {

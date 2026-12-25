@@ -1,3 +1,4 @@
+import { clientRoot } from './cloudflare-project.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from 'vitest';
@@ -94,8 +95,8 @@ export async function checkApiContractAcceptance(send) {
 }
 
 export async function checkApiContractAssets(root) {
-  for (const name of await fs.readdir(path.join(root, 'dist/client/assets'))) if (name.endsWith('.js')) {
-    const code = await fs.readFile(path.join(root, 'dist/client/assets', name), 'utf8');
+  for (const name of await fs.readdir(path.join(clientRoot(root), 'assets'))) if (name.endsWith('.js')) {
+    const code = await fs.readFile(path.join(clientRoot(root), 'assets', name), 'utf8');
     for (const privateText of ['PRIVATE_API_', 'native_api_audit', 'defineApi', 'node:fs']) expect(code, name).not.toContain(privateText);
   }
 }

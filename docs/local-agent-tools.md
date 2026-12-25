@@ -46,12 +46,12 @@ A call stops after 30 seconds, and at most four calls run at once. A result over
 | Field | Values |
 | --- | --- |
 | `scope` | `routes`, `cloudflare`, `providers`, `localization`, `schedules` or `workflows` |
-| `environment` | The environment name. Default: `CLOUDFLARE_ENV` |
+| `mode` | The Vite mode. Default: `production` |
 | `route` | One route. Only for `routes` without `check` |
 | `locale` | A language code. Only for `localization`. Default: `en` |
 | `check` | With `true`, validation errors set `ok` to `false`. Default: `false` |
 
-The server reads your source files as text and does not run them. To read the Cloudflare configuration, it loads the Wrangler package of the project. Results contain the names of bindings and secrets, but no secret values.
+The server reads your source files as text and does not run them. The exception is `cloudflare.config.ts`, which it runs to read the bindings. Results contain the names of bindings and secrets, but no secret values.
 
 ## Read the installed documentation
 

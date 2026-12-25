@@ -260,6 +260,23 @@ describe('delete', () => {
 });
 
 describe('generate model / migration / seeder', () => {
+  it('registers the model in the list that a new project has', async () => {
+    const index = path.join(tmp, 'src/models/index.ts');
+    fs.mkdirSync(path.dirname(index), { recursive: true });
+    const before = "import 'reflect-metadata';\nimport { CacheItem } from './CacheItem';\n\nexport { CacheItem } from './CacheItem';\n\nexport const models = [CacheItem] as const;\n";
+    fs.writeFileSync(index, before);
+    expect(await generateCommand(['model', 'Task'], { ...ctx, dryRun: true })).toBe(0);
+    expect(fs.readFileSync(index, 'utf8')).toBe(before);
+    expect(await generateCommand(['model', 'Task'], ctx)).toBe(0);
+    const after = "import 'reflect-metadata';\nimport { CacheItem } from './CacheItem';\nimport { Task } from './Task';\n\nexport { CacheItem } from './CacheItem';\nexport { Task } from './Task';\n\nexport const models = [CacheItem, Task] as const;\n";
+    expect(fs.readFileSync(index, 'utf8')).toBe(after);
+    expect(await generateCommand(['model', 'Task'], { ...ctx, force: true })).toBe(0);
+    expect(fs.readFileSync(index, 'utf8')).toBe(after);
+    fs.writeFileSync(index, 'export const models = makeModels();\n');
+    expect(await generateCommand(['model', 'Post'], ctx)).toBe(0);
+    expect(fs.readFileSync(index, 'utf8')).toBe('export const models = makeModels();\n');
+  });
+
   it('creates a decorated Active Record model under src/models/', async () => {
     expect(await generateCommand(['model', 'User'], ctx)).toBe(0);
     const file = path.join(tmp, 'src/models/User.ts');

@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Miniflare } from 'miniflare';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bundleIsolatedPlugin, isolationReport, pluginInAppReason, pluginIsolation, PluginIsolationError } from '../src/plugin-isolation';
 import { pluginRegistryModule, readRenderedPlugins } from '../src/plugin-sources';
@@ -128,7 +128,7 @@ describe('isolated bundles', () => {
   it('runs in a Worker of its own', async () => {
     const root = project(desk);
     const bundle = await bundleIsolatedPlugin(root, readRenderedPlugins(root)[0]!, runtime(root));
-    const mf = new Miniflare({
+    const mf = new Miniflare(convertV4MiniflareOptions({
       modules: true,
       compatibilityDate: '2026-06-06',
       workerLoaders: { LOADER: {} },
@@ -136,7 +136,7 @@ describe('isolated bundles', () => {
         const plugin = env.LOADER.get('desk@1.0.0', () => ({ compatibilityDate: '2026-06-06', compatibilityFlags: ['nodejs_als'], mainModule: 'plugin.js', modules: { 'plugin.js': ${JSON.stringify(bundle.code)} }, env: {}, globalOutbound: null })).getEntrypoint();
         return Response.json({ describe: await plugin.describe(), answer: await plugin.answer({ n: 7 }) });
       } };`,
-    });
+    }));
     try {
       expect(await (await mf.dispatchFetch('http://loader/')).json()).toEqual({ describe: { name: 'desk', exports: ['answer', 'register'] }, answer: 'ticket #7' });
     } finally {
@@ -185,7 +185,7 @@ describe('the registry with isolation', () => {
     const plugin = cossackPages({ capabilities: { runtime: 'cloudflare', bindings: ['ASSETS'] }, pluginIsolation: runtime(root) });
     (plugin.configResolved as Function).call({}, { root, publicDir: false, base: '/' });
     const context = { environment: { name: 'ssr', mode: 'build', logger: { info() {} } }, addWatchFile() {}, error: (error: { message: string }) => { throw new Error(error.message); } };
-    await expect((plugin.load as Function).call(context, '\0virtual:cossack-plugins')).rejects.toThrow('desk runs isolated and needs the Worker Loader binding. Add "worker_loaders": [{ "binding": "LOADER" }]');
+    await expect((plugin.load as Function).call(context, '\0virtual:cossack-plugins')).rejects.toThrow('desk runs isolated and needs the Worker Loader binding. Add "LOADER: bindings.workerLoader()" to env in cloudflare.config.ts');
     rmSync(join(root, 'src/plugins/desk'), { recursive: true });
     await expect((plugin.load as Function).call(context, '\0virtual:cossack-plugins')).resolves.toContain('"data"');
   });

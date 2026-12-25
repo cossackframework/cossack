@@ -34,7 +34,7 @@ The server uses the first locale that it finds:
 
 1. The `cossack_locale` cookie, which `setLocale()` writes
 2. The `Accept-Language` header, if `autoDetectBrowser` is on
-3. `APP_LOCALE`, in `vars` of `wrangler.jsonc` or in `.env` on Node.js (default: `en`)
+3. `APP_LOCALE`, in `env` of `cloudflare.config.ts` or in `.env` on Node.js (default: `en`)
 
 Browser detection is off by default, because the same URL then has different content for each visitor, which affects caches and search engines. To turn it on:
 

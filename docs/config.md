@@ -48,19 +48,17 @@ Never copy a secret to `@State`.
 
 ## Environment variables
 
-On Cloudflare, put variables in `wrangler.jsonc`:
+On Cloudflare, put variables in `cloudflare.config.ts`:
 
-```jsonc
-{
-  "vars": {
-    "APP_NAME": "My App",
-    "APP_URL": "https://example.com",
-    "APP_LOCALE": "en"
-  }
+```ts
+env: {
+  APP_NAME: bindings.text('My App'),
+  APP_URL: bindings.text('https://www.example.net'),
+  APP_LOCALE: bindings.text('en'),
 }
 ```
 
-Set secrets with `npx wrangler secret put APP_SECRET`, never in `vars`. For local development, use `.dev.vars` on Cloudflare and `.env` on Node.js. In production, a Node.js process gets its variables from the host.
+Declare a secret with `bindings.secret()`, and [set its value](./deployment.md#variables-and-secrets) in Cloudflare. For local development, use `.dev.vars` on Cloudflare and `.env` on Node.js. In production, a Node.js process gets its variables from the host.
 
 The generated `src/config/app.ts` reads `APP_NAME`, `APP_ENV`, `APP_DEBUG`, `APP_URL`, `APP_LOCALE`, `APP_FALLBACK_LOCALE` and `APP_SECRET`. The framework uses `app.locale` as the default language and `app.url` as the site URL during [static generation](./static-site-generation.md).
 
@@ -119,7 +117,7 @@ export default ({ env }) => ({ url: env('SEARCH_URL') });
 - Binding kinds are `object`, `d1`, `kv`, `r2`, `durable-object` and `service`.
 - `runtimes` limits a rule, for example to `cloudflare`, `node` or `ssg`.
 
-If a value is missing or has the wrong type, every request fails with a general error, and the server log names the value. On Cloudflare, the build and `cossack config --check --env <name>` also compare the list with the Wrangler file. They cannot see whether a secret is set. On Node.js, only the running server can check the values.
+If a value is missing or has the wrong type, every request fails with a general error, and the server log names the value. On Cloudflare, the build and `cossack config --check --mode <name>` also compare the list with `cloudflare.config.ts`. They cannot see whether a secret is set. On Node.js, only the running server can check the values.
 
 ## CORS
 

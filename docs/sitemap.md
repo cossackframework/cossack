@@ -5,7 +5,7 @@ description: "The build writes sitemap.xml for the pages that SSG renders."
 
 # Sitemap Generation
 
-Every [SSG](./static-site-generation.md) build writes `sitemap.xml` with the pages that it rendered, next to the client files (`dist/client/sitemap.xml`):
+Every [SSG](./static-site-generation.md) build writes `sitemap.xml` with the pages that it rendered, in the root of the client files:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -27,11 +27,9 @@ The first match wins:
 
 1. `baseUrl` in the SSG options of the build.
 2. `APP_URL` in the shell: `APP_URL=https://my-site.com pnpm run build`.
-3. `vars.APP_URL` in the Wrangler configuration.
-4. `APP_URL` in `.env.<environment>.local`, `.env.local`, `.env.<environment>`, or `.env`.
+3. `APP_URL` in `cloudflare.config.ts`, for the mode of the build.
+4. `APP_URL` in `.env.<mode>.local`, `.env.local`, `.env.<mode>`, or `.env`.
 5. `https://example.com`.
-
-With `CLOUDFLARE_ENV` set, Wrangler values come only from that environment's `vars`, not from the top level.
 
 ## Generate a sitemap yourself
 

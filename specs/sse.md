@@ -6,13 +6,13 @@ User guide: [SSE](../docs/sse.md). A page with `transport: 'sse'` sends actions 
 
 | Runtime | Backend |
 | --- | --- |
-| Cloudflare with the `COSSACK_SSE` binding | `SseDurableObject` |
+| Cloudflare with `SseDurableObject` in `exports`, or a `COSSACK_SSE` binding | `SseDurableObject` |
 | Node | in-memory store in `packages/framework/src/transports/sse.ts` |
-| Cloudflare without the binding | none: `COSSACK_SSE_BINDING_MISSING` (500), and flash cookies cannot be read or written |
+| Cloudflare without it | none: `COSSACK_SSE_BINDING_MISSING` (500), and flash cookies cannot be read or written |
 
-Process memory must never become the Cloudflare fallback, because isolates do not share it. The presence of the binding selects the coordinator.
+Process memory must never become the Cloudflare fallback, because isolates do not share it. The router puts `ctx.exports.SseDurableObject` in `env.COSSACK_SSE`, and `ctx.exports.AppDurableObject` in `env.COSSACK_OBJECT`, unless a binding is there. This gives each preview its own objects. A binding in `env` always opens the objects of the deployed Worker.
 
-`packages/framework/src/SseDurableObject.ts` is the only SSE module that imports `cloudflare:workers`. The router and `transports/sse.ts` use the binding's shape, so Node and browser graphs stay clean. The Worker entry must export the class, with a `new_sqlite_classes` migration.
+`packages/framework/src/SseDurableObject.ts` is the only SSE module that imports `cloudflare:workers`. The router and `transports/sse.ts` use the binding's shape, so Node and browser graphs stay clean. The Worker entry must export the class, with `exports.durableObject({ storage: 'sqlite' })` in `cloudflare.config.ts`.
 
 ## The coordinator
 
@@ -71,4 +71,3 @@ A denial sends the fixed `authorization-error` event and closes. The client then
 - Each SSR replaces the entry, and `/crpc` uses the state the client sent, because there is no shared snapshot. State is lost on restart and not shared between processes.
 - A copied flash cookie can be read again until it expires.
 
-Wrangler environments do not inherit bindings. Declare `COSSACK_SSE` in each one.

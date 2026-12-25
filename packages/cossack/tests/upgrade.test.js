@@ -245,10 +245,30 @@ describe('a project\'s own files', () => {
     expect(await fs.readFile(path.join(root, 'pnpm-workspace.yaml'), 'utf8')).toBe(workspace);
   });
 
+  it('replaces the Wrangler configuration, and only shows that in a dry run', async () => {
+    const root = await cmsProject();
+    const wrangler = '{ "name": "shop", "main": "src/index.ts", "compatibility_date": "2026-06-06", "env": { "staging": {} } }';
+    await fs.rm(path.join(root, 'cloudflare.config.ts'));
+    await write(root, 'wrangler.jsonc', wrangler);
+    await installCms(root, {});
+
+    const [, planned] = await upgradeJson(root, ['--dry-run']);
+    expect(planned.data.plan.files.writes).toContainEqual({ path: 'cloudflare.config.ts' });
+    expect(planned.data.plan.files.deletes).toContain('wrangler.jsonc');
+    expect(await fs.readFile(path.join(root, 'wrangler.jsonc'), 'utf8')).toBe(wrangler);
+    expect(await exists(path.join(root, 'cloudflare.config.ts'))).toBe(false);
+
+    const [code, output] = await upgradeJson(root, []);
+    expect(code).toBe(0);
+    expect(output.data.applied.files).toContain('cloudflare.config.ts');
+    expect(await exists(path.join(root, 'wrangler.jsonc'))).toBe(false);
+    expect(await fs.readFile(path.join(root, 'cloudflare.config.ts'), 'utf8')).toContain("name: 'shop'");
+  });
+
   it('writes a host module the package needs and the project lacks, and lists the changes it asks for', async () => {
     const root = await cmsProject();
     await fs.rm(path.join(root, 'src/stores.client.ts'));
-    await installCms(root, { hostTemplate: '99.0.0', hostSteps: { '99.0.0': ['wrangler.jsonc: add the SEARCH binding.'], '0.1.0': ['An old step.'] } });
+    await installCms(root, { hostTemplate: '99.0.0', hostSteps: { '99.0.0': ['cloudflare.config.ts: add the SEARCH binding.'], '0.1.0': ['An old step.'] } });
     const before = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).cossack.template;
 
     const [code, output] = await upgradeJson(root, []);
@@ -256,7 +276,7 @@ describe('a project\'s own files', () => {
     expect(output.data.applied.files).toContain('src/stores.client.ts');
     expect(await exists(path.join(root, 'src/stores.client.ts'))).toBe(true);
     expect(output.data.applied.hostSteps).toEqual([{ package: '@cossackframework/cms', version: '0.9.0', template: '99.0.0',
-      steps: ['wrangler.jsonc: add the SEARCH binding.'], files: ['src/stores.client.ts'] }]);
+      steps: ['cloudflare.config.ts: add the SEARCH binding.'], files: ['src/stores.client.ts'] }]);
     expect(JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).cossack.template).toBe(before);
   });
 

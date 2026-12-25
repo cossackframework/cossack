@@ -73,8 +73,8 @@ You can change this setting later.
 | RomeDB file (Node) | `tenants/<name>.romedb` beside the main file | The application |
 | RomeDB service or Cloud, PostgreSQL, MySQL | `TENANT_DATABASE_URL`, with `{tenant}` in it | You |
 | Turso | `TENANT_DATABASE_URL` and `TENANT_DATABASE_TOKEN` | You |
-| D1 | The binding `DB_<SLUG>` | You, in `wrangler.jsonc` |
-| Hyperdrive | The binding `HYPERDRIVE_<SLUG>` | You, in `wrangler.jsonc` |
+| D1 | The binding `DB_<SLUG>` | You, in `cloudflare.config.ts` |
+| Hyperdrive | The binding `HYPERDRIVE_<SLUG>` | You, in `cloudflare.config.ts` |
 
 `<name>` is the tenant's address with `_` instead of `-`, and `<SLUG>` is the same in capitals: `acme-labs` becomes `acme_labs` and `DB_ACME_LABS`. `tenantORM(env, tenant)` in `src/orm/factory.ts` opens the database.
 

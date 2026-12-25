@@ -22,7 +22,7 @@ it('strictly compiles the unchanged Workflow guide examples against public gener
    root=await scaffoldLinkedApp(parent,{adapter:'cloudflare',features:['workflows'],packages:['core','renderer','framework','scaffold']});
   }
   const markdown=await fs.readFile(path.join(repository,'docs/workflows.md'),'utf8');
-  const snippets=[...markdown.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map(match=>match[1]);
+  const snippets=[...markdown.matchAll(/^```ts\n([\s\S]*?)^```/gm)].map(match=>match[1]).filter(source=>source.startsWith('import '));
   expect(snippets).toHaveLength(4);
   const files=['src/workflows/approval.ts','src/workflows/entry.ts','src/workflows/index.ts','src/handlers/approval.ts'];
   for(let index=0;index<files.length;index++) {
@@ -36,8 +36,7 @@ export async function finishRecord(env: Env, reference: string, approved: boolea
   await fs.writeFile(path.join(root,'src/auth/authorize-workflow.ts'),`import type { WorkflowIdentity } from '@cossackframework/core/workflows';
 export async function authorizeRecordWorkflow(operation: 'invoke'|'inspect'|'event'|'pause'|'resume'|'terminate', identity: WorkflowIdentity): Promise<void> { void [operation,identity]; }
 `);
-  await fs.writeFile(path.join(root,'workflow-guide-context.d.ts'),`interface Env extends CloudflareBindings {}
-declare const env: Env;
+  await fs.writeFile(path.join(root,'workflow-guide-context.d.ts'),`declare const env: Env;
 declare const trustedTenantId: string;
 declare const trustedUserId: string;
 `);
@@ -56,10 +55,10 @@ await client.sendEvent(identity,'undeclared',{approved:true});
 void eventChecks;
 `);
   const require=createRequire(path.join(root,'package.json'));
-  const wrangler=path.join(path.dirname(require.resolve('wrangler/package.json')),'bin/wrangler.js');
-  await execute(process.execPath,[wrangler,'types','--env-interface','CloudflareBindings'],{cwd:root,timeout:30000,maxBuffer:1024*1024,env:{...process.env,CLOUDFLARE_ENV:'',CLOUDFLARE_CF_FETCH_ENABLED:'false',WRANGLER_SEND_METRICS:'false',WRANGLER_HIDE_BANNER:'true',WRANGLER_LOG_PATH:path.join(parent,'wrangler.log')}});
+  const cf=path.join(path.dirname(require.resolve('cf/package.json')),'bin/cf');
+  await execute(process.execPath,[cf,'workers','types','--quiet'],{cwd:root,timeout:30000,maxBuffer:1024*1024,env:{...process.env,CLOUDFLARE_CF_FETCH_ENABLED:'false',WRANGLER_SEND_METRICS:'false'}});
   const compiler=path.join(path.dirname(require.resolve('typescript/package.json')),'bin/tsc');
-  await fs.writeFile(path.join(root,'tsconfig.workflow-guide.json'),JSON.stringify({compilerOptions:{strict:true,noEmit:true,target:'ES2022',module:'ESNext',moduleResolution:'Bundler',skipLibCheck:true,experimentalDecorators:true,types:[],lib:['ES2022','DOM']},files:[...files,'src/workflows/operations.ts','src/auth/authorize-workflow.ts','src/workflows/guide-negative.ts','workflow-guide-context.d.ts','worker-configuration.d.ts']}));
+  await fs.writeFile(path.join(root,'tsconfig.workflow-guide.json'),JSON.stringify({compilerOptions:{strict:true,noEmit:true,target:'ES2022',module:'ESNext',moduleResolution:'Bundler',skipLibCheck:true,allowImportingTsExtensions:true,experimentalDecorators:true,types:[],lib:['ES2022','DOM']},files:[...files,'src/workflows/operations.ts','src/auth/authorize-workflow.ts','src/workflows/guide-negative.ts','workflow-guide-context.d.ts','.cloudflare/types/index.d.ts']}));
   try {await execute(process.execPath,[compiler,'--project','tsconfig.workflow-guide.json'],{cwd:root,timeout:30000,maxBuffer:1024*1024});}
   catch(error) {throw new Error(error.stdout+'\n'+error.stderr);}
   await fs.writeFile(path.join(root,'workflow-public-contract.mts'),`import { input } from '@cossackframework/core/input';
@@ -73,7 +72,7 @@ const NativeEntry=createCloudflareWorkflow(definition); void NativeEntry;
 declare const binding:CloudflareWorkflowBinding;
 const client=createWorkflowClient(definition,createCloudflareWorkflowProvider(binding),{namespace:'public-contract'}); void client;
 `);
-  await fs.writeFile(path.join(root,'tsconfig.workflow-public.json'),JSON.stringify({compilerOptions:{strict:true,noEmit:true,target:'ES2022',module:'NodeNext',moduleResolution:'NodeNext',skipLibCheck:true,types:[],lib:['ES2022','DOM']},files:['workflow-public-contract.mts','worker-configuration.d.ts']}));
+  await fs.writeFile(path.join(root,'tsconfig.workflow-public.json'),JSON.stringify({compilerOptions:{strict:true,noEmit:true,target:'ES2022',module:'NodeNext',moduleResolution:'NodeNext',skipLibCheck:true,types:[],lib:['ES2022','DOM']},files:['workflow-public-contract.mts','.cloudflare/types/index.d.ts']}));
   try {await execute(process.execPath,[compiler,'--project','tsconfig.workflow-public.json'],{cwd:root,timeout:30000,maxBuffer:1024*1024});}
   catch(error) {throw new Error(error.stdout+'\n'+error.stderr);}
 

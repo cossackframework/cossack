@@ -23,12 +23,14 @@ describe('localService', () => {
         const saved = names.map(name => process.env[name]);
         try {
             for (const name of names) delete process.env[name];
-            expect(romedbDevVars()).toEqual({});
+            const config = { worker: { name: 'app', env: { ASSETS: { type: 'assets' } } } };
+            expect(romedbDevVars(config)).toBe(config);
             process.env.ROMEDB_TOKEN = 'abc';
-            expect(romedbDevVars()).toEqual({ vars: { ROMEDB_TOKEN: 'abc' } });
+            expect(romedbDevVars(config)).toEqual({ worker: { name: 'app', env: { ASSETS: { type: 'assets' }, ROMEDB_TOKEN: { type: 'text', value: 'abc' } } } });
             process.env.ROMEDB_SITES_URL = 'http://127.0.0.1:4322/v1/organizations/x';
             process.env.ROMEDB_SITES_TOKEN = 'def';
-            expect(romedbDevVars()).toEqual({ vars: { ROMEDB_TOKEN: 'abc', ROMEDB_SITES_URL: 'http://127.0.0.1:4322/v1/organizations/x', ROMEDB_SITES_TOKEN: 'def' } });
+            expect(romedbDevVars(config)).toMatchObject({ worker: { env: { ROMEDB_TOKEN: { value: 'abc' }, ROMEDB_SITES_URL: { value: 'http://127.0.0.1:4322/v1/organizations/x' }, ROMEDB_SITES_TOKEN: { value: 'def' } } } });
+            expect(Object.keys(config.worker.env)).toEqual(['ASSETS']);
         } finally {
             names.forEach((name, index) => { if (saved[index] === undefined) delete process.env[name]; else process.env[name] = saved[index]; });
         }

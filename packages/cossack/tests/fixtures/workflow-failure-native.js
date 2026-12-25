@@ -1,3 +1,5 @@
+import { createTestHarness } from './test-harness.js';
+import { builtWranglerConfig, changeCloudflareConfig } from './cloudflare-project.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -19,10 +21,7 @@ export async function prepareWorkflowFixture() {
     } else {
       root = await scaffoldLinkedApp(parent, { adapter: 'cloudflare', features: ['workflows'], packages: ['framework', 'core', 'renderer'] });
     }
-    const configFile = path.join(root, 'wrangler.jsonc');
-    const config = JSON.parse(await fs.readFile(configFile, 'utf8'));
-    config.d1_databases = [{ binding: 'DB', database_name: 'workflow-native-audit', database_id: '11111111-1111-4111-8111-111111111111' }];
-    await fs.writeFile(configFile, JSON.stringify(config));
+    await changeCloudflareConfig(root, config => { config.d1_databases = [{ binding: 'DB', database_name: 'workflow-native-audit', database_id: '11111111-1111-4111-8111-111111111111' }]; });
     await fs.writeFile(path.join(root, 'src/workflows/approval.ts'), `
 import {defineWorkflow,type WorkflowContext} from '@cossackframework/core/workflows';
 import {input as schema} from '@cossackframework/core/input';
@@ -54,8 +53,7 @@ return c.json({ok:true});
     const require = createRequire(path.join(root, 'package.json'));
     const vite = path.join(path.dirname(require.resolve('vite/package.json')), 'bin/vite.js');
     await execute(process.execPath, [vite, 'build'], { cwd: root, timeout: 120000, maxBuffer: 8 * 1024 * 1024, env: { ...process.env, NODE_ENV: 'production', VITEST: '', CLOUDFLARE_ENV: '', WRANGLER_SEND_METRICS: 'false' } });
-    const configPath = path.join(root, 'dist/ssr/wrangler.json');
-    const { createTestHarness } = require('wrangler');
+    const configPath = builtWranglerConfig(root);
     return { root, parent, configPath, makeRuntime: () => createTestHarness({ root, workers: [{ configPath }] }) };
   } catch (error) {
     await fs.rm(parent, { recursive: true, force: true });

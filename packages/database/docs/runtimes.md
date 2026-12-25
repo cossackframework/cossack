@@ -98,9 +98,11 @@ export function createToolingAdapter(context: ORMToolingContext) {
 }
 ```
 
-- A local target uses `.wrangler/state/v3`, as Wrangler and the Vite plugin do.
-- A remote target needs a real `database_id`. The helper does not create the database.
-- A named environment needs its own bindings. A missing environment is an error.
+- It reads the binding from `cloudflare.config.ts`, with `context.mode`.
+- A local target uses `.cloudflare/state/v3`, the same data as `pnpm dev`.
+- A remote target uses the `cf` CLI of the project: sign in with `cf auth login`, or set
+  `CLOUDFLARE_API_TOKEN`. It finds the database by its `id`, or else by its `name`, and does
+  not create it. A statement can have at most 128 KB.
 - Use this entry only in Node tools, not in the Worker.
 
 ### Other Cloudflare tooling
@@ -114,6 +116,10 @@ import { createCloudflareToolingPlatform } from "@cossackframework/database/tool
 const platform = await createCloudflareToolingPlatform<{ TURSO_DATABASE_URL?: string }>(context);
 // Read platform.env, then call platform.dispose() when the adapter closes.
 ```
+
+`platform.env` has the variables, the secrets and the Hyperdrive bindings. For a local
+Hyperdrive connection, set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<BINDING>` in
+`.dev.vars`, or `dev.connectionString` in the binding.
 
 ## Cloudflare Hyperdrive
 

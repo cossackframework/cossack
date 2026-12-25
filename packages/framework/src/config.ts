@@ -180,7 +180,7 @@ export function requireBinding<T = unknown>(key: string): T {
         throw new ConfigBindingError(key,
             `[Cossack] Required binding "${key}" is not configured for this environment. ` +
             `${describeAvailable(availableBindingNames())} ` +
-            'Add it to wrangler.jsonc (bindings are per-environment and are not inherited).');
+            'Add it to cloudflare.config.ts, for each mode that needs it.');
     }
     return value;
 }

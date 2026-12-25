@@ -14,7 +14,7 @@ import { Page, State, Server, Cossack } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'sse' })
-export class LiveCounter extends Cossack {
+export default class LiveCounter extends Cossack {
     @State()
     private count: number = 0;
 
@@ -34,21 +34,19 @@ export class LiveCounter extends Cossack {
 
 | Runtime | Where the state is kept |
 | --- | --- |
-| Cloudflare Workers | In a Durable Object (`SseDurableObject`). Every Worker instance shares it, and it survives restarts. |
+| Cloudflare Workers | In a Durable Object (`SseDurableObject`). Every Worker instance shares it, and it survives restarts. This needs `compatibilityDate` 2025-11-17 or later. |
 | Node.js | In the memory of one process. It is lost on restart and is not shared between processes, and rendering the page resets it. |
 
 ## Cloudflare setup
 
-Generated Cloudflare applications already have this. In another application, add the binding and export the class:
+Generated Cloudflare applications already have this. In another application, declare the class and export it:
 
-```jsonc
-{
-  "compatibility_flags": ["nodejs_als", "enable_request_signal"],
-  "durable_objects": {
-    "bindings": [{ "name": "COSSACK_SSE", "class_name": "SseDurableObject" }]
-  },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SseDurableObject"] }]
-}
+```ts
+// cloudflare.config.ts
+compatibilityFlags: ['nodejs_als', 'enable_request_signal'],
+exports: {
+  SseDurableObject: exports.durableObject({ storage: 'sqlite' }),
+},
 ```
 
 ```typescript
@@ -57,12 +55,11 @@ import { SseDurableObject } from '@cossackframework/framework/SseDurableObject';
 export { SseDurableObject };
 ```
 
-Bindings are not inherited, so repeat `durable_objects` in every named environment. Keep your other compatibility flags.
+Keep your other compatibility flags.
 
 | Error | Cause |
 | --- | --- |
-| `COSSACK_SSE_BINDING_MISSING` (HTTP 500) | The `COSSACK_SSE` binding is missing at runtime. |
-| `COSSACK_ENV_BINDING_NOT_INHERITED` | The selected environment lacks the binding (deployment check). |
+| `COSSACK_SSE_BINDING_MISSING` (HTTP 500) | `SseDurableObject` is not in `exports`, or `src/index.ts` does not export it. |
 | `COSSACK_REQUEST_SIGNAL_REQUIRED` | The `enable_request_signal` flag is missing (deployment check). |
 
 ## Scope
@@ -127,7 +124,7 @@ interface ChatMessage {
 }
 
 @Page({ transport: 'sse' })
-export class SseChat extends Cossack {
+export default class SseChat extends Cossack {
     @State()
     messages: ChatMessage[] = [];
 

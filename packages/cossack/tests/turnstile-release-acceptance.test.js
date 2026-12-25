@@ -1,3 +1,4 @@
+import { builtWranglerConfig, clientRoot } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import { chromium } from '@playwright/test';
 import fs from 'node:fs/promises';
@@ -38,7 +39,7 @@ async function serveNode(root){
   try{await expect.poll(()=>{if(child.exitCode!==null)throw new Error(output);return /TURNSTILE_ORIGIN=(http:\/\/127\.0\.0\.1:\d+)/.exec(output)?.[1];},{timeout:30000}).toBeTruthy();return{origin:/TURNSTILE_ORIGIN=(http:\/\/127\.0\.0\.1:\d+)/.exec(output)[1],close};}catch(error){await close();throw error;}
 }
 async function scanClient(root,adapter){
-  const directory=path.join(root,adapter==='cloudflare'?'dist/client':'dist');let scanned=0;
+  const directory=adapter==='cloudflare'?clientRoot(root):path.join(root,'dist');let scanned=0;
   const visit=async dir=>{for(const entry of await fs.readdir(dir,{withFileTypes:true})){if(entry.name==='server'||entry.name==='ssr')continue;const file=path.join(dir,entry.name);if(entry.isDirectory())await visit(file);else if(/\.(js|map|html)$/.test(entry.name)){scanned++;const source=await fs.readFile(file,'utf8');expect(source,file).not.toContain(TURNSTILE_SECRET_SENTINEL);expect(source,file).not.toContain(TURNSTILE_PROVIDER_SENTINEL);expect(source,file).not.toContain('/turnstile/v0/siteverify');expect(source,file).not.toContain('turnstile.secret');}}};
   await visit(directory);expect(scanned).toBeGreaterThan(0);
 }
@@ -55,6 +56,6 @@ it.each(['node','cloudflare'])('proves generated Turnstile widget lifetime and a
     if(adapter==='node')await execute(process.execPath,[tool(root,'vite','bin/vite.js'),'build','--ssr','src/index.ts','--outDir','dist/server'],options);
     await scanClient(root,adapter);browser=await chromium.launch({headless:true});
     if(adapter==='node'){runtime=await serveNode(root);await checkTurnstileAcceptance(browser,runtime.origin);}
-    else{const configPath=path.join(root,'dist/ssr/wrangler.json');const config=JSON.parse(await fs.readFile(configPath,'utf8'));config.vars={...config.vars,TURNSTILE_SITE_KEY:TURNSTILE_ENV.TURNSTILE_SITE_KEY,TURNSTILE_HOSTNAME:TURNSTILE_ENV.TURNSTILE_HOSTNAME};await fs.writeFile(configPath,JSON.stringify(config));await fs.writeFile(path.join(path.dirname(configPath),'.dev.vars'),'TURNSTILE_SECRET_KEY='+TURNSTILE_ENV.TURNSTILE_SECRET_KEY+'\n');runtime=createTestHarness({root,workers:[{configPath}]});const{url}=await runtime.listen();await checkTurnstileAcceptance(browser,new URL(url).origin);}
+    else{const configPath=builtWranglerConfig(root);const config=JSON.parse(await fs.readFile(configPath,'utf8'));config.vars={...config.vars,TURNSTILE_SITE_KEY:TURNSTILE_ENV.TURNSTILE_SITE_KEY,TURNSTILE_HOSTNAME:TURNSTILE_ENV.TURNSTILE_HOSTNAME};await fs.writeFile(configPath,JSON.stringify(config));await fs.writeFile(path.join(path.dirname(configPath),'.dev.vars'),'TURNSTILE_SECRET_KEY='+TURNSTILE_ENV.TURNSTILE_SECRET_KEY+'\n');runtime=createTestHarness({root,workers:[{configPath}]});const{url}=await runtime.listen();await checkTurnstileAcceptance(browser,new URL(url).origin);}
   }finally{await browser?.close();await runtime?.close();await fs.rm(parent,{recursive:true,force:true});}
 },240000);

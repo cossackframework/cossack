@@ -54,16 +54,6 @@ export function projectModule(root, specifier) {
   try { return createRequire(path.join(root, 'package.json')).resolve(specifier); } catch { return null; }
 }
 
-/** Version 2 reads only `cloudflare.config.ts`, and Cossack projects keep `wrangler.jsonc`. */
-export function cloudflarePluginProblem(root) {
-  const directory = packageDirectory(root, '@cloudflare/vite-plugin');
-  if (!directory) return null;
-  const { version } = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'));
-  if (!(Number.parseInt(version, 10) >= 2)) return null;
-  return { code: 'COSSACK_CLOUDFLARE_VITE_PLUGIN_UNSUPPORTED', severity: 'error',
-    message: `@cloudflare/vite-plugin ${version} does not read wrangler.jsonc, so Cossack does not support it. Install @cloudflare/vite-plugin@^1.48.0.` };
-}
-
 async function projectImport(root, specifier, required = true) {
   const file = projectModule(root, specifier);
   if (!file) {
@@ -76,28 +66,19 @@ async function projectImport(root, specifier, required = true) {
 export const VITE_MODULE_PATHS = ['/@vite/*', '/@fs/*', '/@id/*', '/node_modules/*', '/src/*'];
 
 /** In development, send Vite's own requests past the Worker.
-With `run_worker_first`, every module request goes through the Worker first. */
-export function viteRequestsSkipTheWorker(workerConfig) {
-  const rules = workerConfig?.assets?.run_worker_first;
-  const skipped = VITE_MODULE_PATHS.map(pattern => `!${pattern}`);
-  if (Array.isArray(rules)) return { assets: { run_worker_first: skipped.filter(rule => !rules.includes(rule)) } };
-  return rules === true ? { assets: { run_worker_first: ['/*', ...skipped] } } : {};
-}
-
-export function mergeWorkerConfigs(customizers, workerConfig, context, serving = false) {
-  let merged = {};
-  for (const customizer of customizers) {
-    const addition = typeof customizer === 'function' ? customizer(workerConfig, context) : customizer;
-    if (addition) merged = mergeConfig(merged, addition);
-  }
-  return serving ? mergeConfig(merged, viteRequestsSkipTheWorker(workerConfig)) : merged;
+With `runWorkerFirst`, every module request goes through the Worker first. */
+export function viteRequestsSkipTheWorker(config) {
+  const rules = config.worker?.assets?.runWorkerFirst;
+  if (!rules) return config;
+  const runWorkerFirst = [...new Set([...(rules === true ? ['/*'] : rules), ...VITE_MODULE_PATHS.map(pattern => `!${pattern}`)])];
+  return { ...config, worker: { ...config.worker, assets: { ...config.worker.assets, runWorkerFirst } } };
 }
 
 async function romedbPart(root, { runtime }) {
   const { romedbDev, romedbDevVars } = await projectImport(root, '@cossackframework/romedb/dev');
   return {
     setup: [romedbDev()],
-    cloudflare: { config: () => romedbDevVars() },
+    cloudflare: { config: romedbDevVars },
     ...(runtime === 'node'
       ? { config: { environments: { ssr: { resolve: { external: ['@romedb/client', '@romedb/node'] } } } } }
       : {}),
@@ -142,7 +123,6 @@ export function cossackApp(options = {}) {
     if (recipe?.ormOnRomeDB && !features.has('cms')) parts.push(await romedbPart(root, { runtime }));
     const partOptions = key => Object.assign({}, ...parts.map(part => part[key] ?? {}));
 
-    const wrangler = options.configPath ? { configPath: options.configPath } : {};
     const plugins = [];
     for (const part of parts) plugins.push(...(part.setup ?? []));
     if (runtime === 'node') {
@@ -152,16 +132,12 @@ export function cossackApp(options = {}) {
     const tailwind = await projectImport(root, '@tailwindcss/vite', false);
     if (tailwind) plugins.push(tailwind.default());
     if (runtime === 'cloudflare') {
-      const problem = cloudflarePluginProblem(root);
-      if (problem) throw Object.assign(new Error(`[cossack] ${problem.message}`), { code: problem.code });
       const { cloudflare } = await projectImport(root, '@cloudflare/vite-plugin');
-      const given = { ...partOptions('cloudflare'), ...options.cloudflare };
-      const customizers = [...parts.map(part => part.cloudflare?.config), options.cloudflare?.config].filter(Boolean);
-      const serving = command === 'serve';
-      const { config: _config, ...rest } = given;
-      plugins.push(cloudflare({ viteEnvironment: { name: 'ssr' }, ...rest, ...wrangler,
-        ...(serving || customizers.length ? { config: (workerConfig, context) => mergeWorkerConfigs(customizers, workerConfig, context, serving) } : {}) }),
-        framework.cossackBuildBudgets({ ...wrangler, ...options.budgets }));
+      const customizers = [...parts.map(part => part.cloudflare?.config), options.cloudflare?.config,
+        command === 'serve' && viteRequestsSkipTheWorker].filter(Boolean);
+      plugins.push(cloudflare({ ...partOptions('cloudflare'), ...options.cloudflare,
+        config: workerConfig => customizers.reduce((config, customize) => customize(config), workerConfig) }),
+        framework.cossackBuildBudgets({ runtime }));
     }
     plugins.push(cossackSecurityPlugin({ devWarning: true, ...options.security }));
     let markdownProcessor = options.markdownProcessor;
@@ -174,12 +150,11 @@ export function cossackApp(options = {}) {
     } : undefined;
     plugins.push(framework.cossackPages({
       ...partOptions('pages'),
-      ...wrangler,
       ...(markdownProcessor ? { markdownProcessor } : {}),
       ...options.pages,
       ...(capabilities ? { capabilities } : {}),
     }));
-    plugins.push(framework.cossackLang(), framework.cossackMiddlewares(), framework.cossackConfig({ ...wrangler }));
+    plugins.push(framework.cossackLang(), framework.cossackMiddlewares(), framework.cossackConfig(), framework.cossackDevelopmentErrors());
     if (features.has('workflows')) plugins.push(framework.cossackWorkflows());
     if (features.has('schedules')) plugins.push(framework.cossackSchedules());
     if (parts.some(part => part.pluginPolicy)) {
@@ -187,7 +162,7 @@ export function cossackApp(options = {}) {
       plugins.push(cossackPluginPolicy());
     }
     for (const part of parts) plugins.push(...(part.plugins ?? []));
-    if (options.ssg !== false) plugins.push(cossackSsg({ ...wrangler, ...options.ssg }));
+    if (options.ssg !== false) plugins.push(cossackSsg({ ...options.ssg }));
     plugins.push(...(options.plugins ?? []));
 
     const optional = ['@cossackframework/ui', '@cossackframework/solar-icons', '@cossackframework/auth', '@cossackframework/database'].filter(has);
@@ -196,14 +171,14 @@ export function cossackApp(options = {}) {
       ? ['@cossackframework/core', '@cossackframework/renderer'].flatMap(name => packageEntries(root, name)) : [];
     const base = {
       // Tailwind reloads the page when a file of unknown type changes, such as a database file.
-      server: { watch: { ignored: ['**/.wrangler/**', '**/storage/**', '**/.cossack/*-pending/**'] } },
+      server: { watch: { ignored: ['**/.cloudflare/**', '**/storage/**', '**/.cossack/*-pending/**'] } },
       plugins,
       build: { minify: true },
       resolve: {
         // With two copies, Vite's optimizer starts again and again and reloads the browser.
         dedupe: ['@cossackframework/core', '@cossackframework/renderer', '@cossackframework/framework',
           ...optional.filter(name => name !== '@cossackframework/database'), 'hono', 'reflect-metadata'],
-        alias: { '@': path.join(root, 'src'), '~': path.join(root, 'dist/client') },
+        alias: { '@': path.join(root, 'src') },
       },
       environments: {
         client: {

@@ -12,14 +12,14 @@ import { Cossack, Page } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page({ ssg: true })
-export class About extends Cossack {
+export default class About extends Cossack {
   render() {
     return html`<h1>About Us</h1>`;
   }
 }
 ```
 
-`pnpm run build` writes `dist/client/about/index.html`. Static pages must use the `http` transport.
+`pnpm run build` writes `about/index.html` to the client files: `dist/client` on Node.js, `.cloudflare/output/v1/workers/default/assets` on Cloudflare. Static pages must use the `http` transport.
 
 ## Dynamic routes
 
@@ -45,7 +45,7 @@ export class UserProfile extends Cossack {
 }
 ```
 
-This writes `dist/client/users/alice/index.html` and so on.
+This writes `users/alice/index.html` and so on.
 
 Set `ssg: { enabled: false }` to turn SSG off for a page.
 
@@ -76,7 +76,6 @@ Set the options in `vite.config.ts`, or use `ssg: false` to turn SSG off:
 export default cossackApp({
   ssg: {
     baseUrl: 'https://example.com',
-    outDir: 'dist/client',
   },
 });
 ```
@@ -86,10 +85,9 @@ export default cossackApp({
 | `enabled` | `true` |
 | `baseUrl` | `APP_URL`. See [Base URL](./sitemap.md#base-url). |
 | `outDir` | The output directory of the client build. |
-| `configPath` | The Wrangler file that the preset uses. |
 | `plugins` | None. Vite plugins that your page source needs, such as plugins with virtual modules. Pass new instances. |
 
-`pnpm exec cossack ssg` runs the same build. `APP_URL` is read during the build, so select the environment there: `pnpm exec cossack build --env staging`.
+`pnpm exec cossack ssg` runs the same build. `APP_URL` is read during the build, so select the mode there: `pnpm exec cossack build --mode staging`.
 
 SSG uses the `App` export of `src/App.ts` and the `template` export of `src/root.ts`. A default export also works.
 

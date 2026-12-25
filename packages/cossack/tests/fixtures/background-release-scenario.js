@@ -1,3 +1,4 @@
+import { builtWranglerConfig, changeCloudflareConfig } from './cloudflare-project.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -203,18 +204,14 @@ export async function verifyBackgroundReleaseScenario(installedRoot) {
       CREATE TABLE scenario_attempts(notification_id TEXT NOT NULL,attempt INTEGER NOT NULL,started_at INTEGER NOT NULL,cleaned_at INTEGER,context_json TEXT NOT NULL,PRIMARY KEY(notification_id,attempt));
       CREATE TABLE scenario_envelopes(body_json TEXT NOT NULL,attempt INTEGER NOT NULL);`,
     );
-    const configFile = path.join(root, 'wrangler.jsonc');
-    const config = JSON.parse(await fs.readFile(configFile, 'utf8'));
-    config.queues.consumers[0].max_batch_size = 1;
-    config.queues.consumers[0].max_batch_timeout = 1;
-    await fs.writeFile(configFile, JSON.stringify(config, null, 2));
+    await changeCloudflareConfig(root, config => { Object.assign(config.queues.consumers[0], { max_batch_size: 1, max_batch_timeout: 1 }); });
     const vite = path.join(path.dirname(requireConsumer.resolve('vite/package.json')), 'bin/vite.js');
     await command(process.execPath, [vite, 'build', '--configLoader', 'runner']);
-    const wrangler = path.join(path.dirname(requireConsumer.resolve('wrangler/package.json')), 'bin/wrangler.js');
-    await command(process.execPath, [wrangler, 'types', '--env-interface', 'CloudflareBindings']);
+    const cf = path.join(path.dirname(requireConsumer.resolve('cf/package.json')), 'bin/cf');
+    await command(process.execPath, [cf, 'workers', 'types', '--quiet']);
     const tsc = path.join(path.dirname(requireConsumer.resolve('typescript/package.json')), 'bin/tsc');
     await command(process.execPath, [tsc, '--noEmit']);
-    server = createTestHarness({ root, workers: [{ configPath: path.join(root, 'dist/ssr/wrangler.json') }] });
+    server = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
     await server.listen();
     const worker = server.getWorker();
     const env = await worker.getEnv();

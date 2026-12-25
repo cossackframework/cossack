@@ -1,3 +1,4 @@
+import { writeCloudflareConfig } from './fixtures/cloudflare-project.js';
 import { writeDevelopmentTrace } from '@cossackframework/framework/development-traces';
 import { tracesCommand } from '../src/commands/traces.js';
 import { randomUUID } from 'node:crypto';
@@ -122,12 +123,9 @@ it('exits promptly on stdin EOF and rejects invalid startup without exposing the
 }, 15_000);
 it('redacts configured secret values and keeps dependency logs off protocol output', async () => {
   const root = await fixture();
-  const { createRequire } = await import('node:module');
-  const require = createRequire(import.meta.url);
   await fs.mkdir(path.join(root, 'node_modules'), { recursive: true });
-  await fs.symlink(path.dirname(require.resolve('wrangler/package.json')), path.join(root, 'node_modules/wrangler'), 'junction');
   await fs.writeFile(path.join(root, 'index.js'), 'throw new Error("application-must-not-execute")');
-  await fs.writeFile(path.join(root, 'wrangler.jsonc'), JSON.stringify({ name: 'fixture', main: './index.js', compatibility_date: '2026-06-06', vars: { APP_SECRET: 'private-mcp-fixture-secret', APP_URL: 'https://example.com', PORT: 'private-mcp-port-sentinel' } }));
+  await writeCloudflareConfig(root, { name: 'fixture', main: './index.js', compatibility_date: '2026-06-06', vars: { APP_SECRET: 'private-mcp-fixture-secret', APP_URL: 'https://example.com', PORT: 'private-mcp-port-sentinel' } });
   await fs.mkdir(path.join(root, 'src/config'), { recursive: true });
   await fs.writeFile(path.join(root, 'src/config/app.ts'), "export const requirements = { variables: { PORT: { type: 'number', coerce: true } } }; export default () => { throw new Error('configuration-must-not-execute'); };");
   const { client, stderr } = await connect(root);
@@ -142,13 +140,6 @@ it('redacts configured secret values and keeps dependency logs off protocol outp
   expect(JSON.stringify(result)).not.toContain('private-mcp-fixture-secret');
   expect(JSON.stringify(result)).not.toContain('application-must-not-execute');
   expect(stderr()).toBe('');
-  const original = process.env.CLOUDFLARE_ENV;
-  try {
-    process.env.CLOUDFLARE_ENV = 'missing-environment';
-    await expect(inspectProject(root, { scope: 'cloudflare' })).rejects.toMatchObject({ code: 'COSSACK_ENVIRONMENT_UNKNOWN' });
-  } finally {
-    if (original === undefined) delete process.env.CLOUDFLARE_ENV; else process.env.CLOUDFLARE_ENV = original;
-  }
 }, 30_000);
 it.each(['eof', 'signal'])('releases an initialized server on %s', async action => {
   const root = await fixture();
@@ -181,13 +172,9 @@ it('serves the current protocol revision through the SDK stdio negotiation', asy
 }, 30_000);
 it('keeps one warm inspection worker without returning stale project facts', async () => {
   const root = await fixture();
-  const { createRequire } = await import('node:module');
-  const require = createRequire(import.meta.url);
   await fs.mkdir(path.join(root, 'node_modules'), { recursive: true });
-  await fs.symlink(path.dirname(require.resolve('wrangler/package.json')), path.join(root, 'node_modules/wrangler'), 'junction');
   const config = { name: 'warm-worker', compatibility_date: '2026-10-05', assets: { binding: 'ASSETS', run_worker_first: true } };
-  const configFile = path.join(root, 'wrangler.jsonc');
-  await fs.writeFile(configFile, JSON.stringify(config));
+  const configFile = await writeCloudflareConfig(root, config);
   const runner = new InspectionRunner(root); runners.push(runner);
   const codes = result => result.diagnostics.map(item => item.code);
   const routes = await runner.run({ scope: 'routes' });
@@ -198,13 +185,13 @@ it('keeps one warm inspection worker without returning stale project facts', asy
   expect(updated.data.routes.map(page => page.route)).toContain('/about');
   expect(updated).toEqual(await inspectProject(root, { scope: 'routes' }));
   expect(codes(await runner.run({ scope: 'cloudflare', check: true }))).not.toContain('COSSACK_ASSETS_WORKER_FIRST_REQUIRED');
-  await fs.writeFile(configFile, JSON.stringify({ ...config, assets: { binding: 'ASSETS', run_worker_first: false } }));
+  await writeCloudflareConfig(root, { ...config, assets: { binding: 'ASSETS', run_worker_first: false } });
   expect(codes(await runner.run({ scope: 'cloudflare', check: true }))).toContain('COSSACK_ASSETS_WORKER_FIRST_REQUIRED');
-  await fs.writeFile(configFile, '{"name": ');
-  expect(await runner.run({ scope: 'cloudflare', check: true })).toMatchObject({ ok: false, diagnostics: [{ code: 'COSSACK_WRANGLER_CONFIG_INVALID' }] });
-  await fs.writeFile(configFile, JSON.stringify(config));
+  await fs.writeFile(configFile, 'export default {');
+  expect(await runner.run({ scope: 'cloudflare', check: true })).toMatchObject({ ok: false, diagnostics: [{ code: 'COSSACK_CLOUDFLARE_CONFIG_INVALID' }] });
+  await writeCloudflareConfig(root, config);
   const recovered = await runner.run({ scope: 'cloudflare', check: true });
-  expect(codes(recovered)).not.toContain('COSSACK_WRANGLER_CONFIG_INVALID');
+  expect(codes(recovered)).not.toContain('COSSACK_CLOUDFLARE_CONFIG_INVALID');
   expect(recovered).toEqual(await inspectProject(root, { scope: 'cloudflare', check: true }));
   expect(runner.workerCount).toBe(1);
   expect(runner.activeCount).toBe(0);
@@ -398,11 +385,8 @@ it('shares localization diagnostics with the CLI without executing source or exp
 
 it('shares redacted schedule facts and invalid-definition failures with CLI inspection', async () => {
   const root = await fixture();
-  const { createRequire } = await import('node:module');
-  const require = createRequire(import.meta.url);
   await fs.mkdir(path.join(root, 'node_modules'), { recursive: true });
-  await fs.symlink(path.dirname(require.resolve('wrangler/package.json')), path.join(root, 'node_modules/wrangler'), 'junction');
-  await fs.writeFile(path.join(root, 'wrangler.jsonc'), JSON.stringify({ name: 'schedule-mcp', compatibility_date: '2026-10-05', triggers: { crons: ['0 * * * *'] } }));
+  await writeCloudflareConfig(root, { name: 'schedule-mcp', compatibility_date: '2026-10-05', triggers: { crons: ['0 * * * *'] } });
   const definition = [{ name: 'hourly', cron: '0 * * * *', job: 'record', payload: { value: 'PRIVATE_SCHEDULE_PAYLOAD' }, scope: { actorId: 'PRIVATE_SCHEDULE_ACTOR' } }];
   const file = path.join(root, 'src/schedules.json');
   const original = JSON.stringify(definition);

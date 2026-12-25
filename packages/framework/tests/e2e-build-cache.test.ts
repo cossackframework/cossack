@@ -47,7 +47,7 @@ it('invalidates changed source even when size and timestamps stay the same', () 
 
 it.each(['../core/dist/nested/index.js', '../renderer/dist/index.js', '../ui/dist/index.js',
   '../core/package.json', '../renderer/package.json', '../ui/package.json',
-  'vite.config.ts', 'dev/devtools.ts', 'scripts/e2e-build.mjs', '../../pnpm-lock.yaml'])
+  'vite.config.ts', 'cloudflare.config.ts', 'dev/devtools.ts', 'scripts/e2e-build.mjs', '../../pnpm-lock.yaml'])
   ('invalidates changed build input %s', file => {
     write(file, 'before');
     const expected = buildSignature(root, {});
@@ -65,29 +65,20 @@ it.each(['.env', '.env.production.local', '.dev.vars', '.dev.vars.staging'])
     expect(buildSignature(root, {})).not.toBe(before);
   });
 
-it.each(['APP_URL', 'APP_LOCALE', 'CLOUDFLARE_ENV'])
+it.each(['APP_URL', 'APP_LOCALE'])
   ('invalidates changed build environment %s', name => {
     expect(buildSignature(root, { [name]: 'after' }))
       .not.toBe(buildSignature(root, { [name]: 'before' }));
   });
 
-it('tracks a custom Wrangler configuration outside the application', () => {
-  const file = '../../custom/wrangler.jsonc';
-  write(file, '{"name":"before"}');
-  const environment = { CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH: file };
-  const expected = buildSignature(root, environment);
-  write(file, '{"name":"after"}');
-  expect(buildSignature(root, environment)).not.toBe(expected);
-});
-
 it('requires a matching stamp and all production entry files before reusing output', () => {
   const expected = buildSignature(root, {});
   expect(canReuseBuild(root, expected)).toBe(false);
-  const files = ['dist/client/cossack-manifest.json', 'dist/client/cossack-routes.json',
-    'dist/ssr/index.js', 'dist/ssr/wrangler.json'];
+  const files = ['assets/cossack-manifest.json', 'assets/cossack-routes.json', 'bundle/index.js', 'worker.config.json']
+    .map(file => `.cloudflare/output/v1/workers/default/${file}`);
   for (const file of files) write(file, '{}');
   expect(canReuseBuild(root, expected)).toBe(false);
-  write('dist/.e2e-build-stamp', expected);
+  write('.cloudflare/.e2e-build-stamp', expected);
   expect(canReuseBuild(root, expected)).toBe(true);
   expect(canReuseBuild(root, 'stale')).toBe(false);
   for (const file of files) {

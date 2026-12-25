@@ -1,131 +1,109 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { parseStartupProfile, type StartupProfileMeasurements } from './startup-profile.js';
-export type BuildBudgets = Record<string, { warning?: number; error?: number }>;
-export interface BudgetToolResult { code: number; stdout?: string; }
-export interface BudgetToolOptions { env?: Record<string, string>; maxOutputBytes?: number; timeoutMs?: number; toolArgs?: string[]; }
-export type BudgetToolRunner = (root: string, artifact: string, options: BudgetToolOptions) => Promise<BudgetToolResult>;
-const localMetrics = new Set(['localStartupProfileMs', 'localStartupActiveMs']);
-const metrics = new Set(['uploadKiB', 'gzipUploadKiB', 'providerStartupMs', ...localMetrics]);
-const invalid = () => Object.assign(new Error('Build budgets must use supported metrics and positive finite warning/error limits.'), { code: 'COSSACK_BUILD_BUDGET_INVALID' });
 
-export async function readBuildBudgets(root: string): Promise<BuildBudgets> {
-  let manifest;
-  try { manifest = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')); }
-  catch { throw Object.assign(new Error('Cannot read project build budgets. Check package.json.'), { code: 'COSSACK_BUILD_BUDGET_READ_FAILED' }); }
-  const input = manifest?.cossack?.buildBudgets;
-  return input === undefined ? {} : validateBuildBudgets(input);
+export type BuildBudgets = Record<string, { warning?: number; error?: number }>;
+export interface AuxiliaryBuildBudget { worker: string; budgets: BuildBudgets; }
+export interface BudgetPolicies { primary: BuildBudgets; auxiliary: AuxiliaryBuildBudget[]; }
+/** The JSON that `cf workers check` prints. */
+export interface WorkerCheck {
+  bundle: { sizeBytes: number; gzipSizeBytes: number };
+  startup: { profileWindowMs: number; activeTimeMs: number };
 }
+export type WorkerCheckRunner = (root: string, options: { mode: string; worker?: string }) => Promise<WorkerCheck>;
+
+const kib = (bytes: number) => Math.round(bytes / 1024 * 100) / 100;
+const METRICS: Record<string, { unit: 'KiB' | 'ms'; read(check: WorkerCheck): number }> = {
+  uploadKiB: { unit: 'KiB', read: check => kib(check.bundle.sizeBytes) },
+  gzipUploadKiB: { unit: 'KiB', read: check => kib(check.bundle.gzipSizeBytes) },
+  localStartupProfileMs: { unit: 'ms', read: check => check.startup.profileWindowMs },
+  localStartupActiveMs: { unit: 'ms', read: check => check.startup.activeTimeMs },
+};
+const failure = (code: string, message: string) => Object.assign(new Error(message), { code });
+const invalid = () => failure('COSSACK_BUILD_BUDGET_INVALID',
+  `Build budgets must use positive warning or error limits for ${Object.keys(METRICS).join(', ')}.`);
+const invalidAuxiliary = () => failure('COSSACK_AUXILIARY_BUILD_BUDGET_INVALID',
+  'cossack.auxiliaryBuildBudgets must be a list of { worker, budgets } with a different Worker name in each entry.');
+const isObject = (value: unknown): value is Record<string, any> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export function validateBuildBudgets(input: unknown): BuildBudgets {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid();
-  const result: BuildBudgets = {};
-  for (const [metric, limits] of Object.entries(input) as [string, any][]) {
-    if (!metrics.has(metric) || !limits || typeof limits !== 'object' || Array.isArray(limits) || !Object.keys(limits).length) throw invalid();
+  if (!isObject(input)) throw invalid();
+  for (const [metric, limits] of Object.entries(input)) {
+    if (!Object.hasOwn(METRICS, metric) || !isObject(limits) || !Object.keys(limits).length) throw invalid();
     for (const [severity, limit] of Object.entries(limits)) {
       if (!['warning', 'error'].includes(severity) || typeof limit !== 'number' || !Number.isFinite(limit) || limit <= 0) throw invalid();
     }
-    if (limits.warning !== undefined && limits.error !== undefined && limits.warning > limits.error) throw invalid();
-    result[metric] = { ...limits };
+    if (limits.warning > limits.error) throw invalid();
   }
-  return result;
+  return input;
 }
 
-export function evaluateBuildBudgets(budgets: BuildBudgets, output: unknown, local: Partial<StartupProfileMeasurements> = {}) {
-  const text = typeof output === 'string' ? output.replace(/\x1b\[[0-9;]*m/g, '') : '';
-  const matches = [...text.matchAll(/^\s*Total Upload: (\d+\.\d{2}) KiB \/ gzip: (\d+\.\d{2}) KiB\s*$/gm)];
-  const sizes: Record<string, number> = matches.length === 1 ? { uploadKiB: Number(matches[0][1]), gzipUploadKiB: Number(matches[0][2]) } : {};
+export async function readBudgetPolicies(root: string): Promise<BudgetPolicies> {
+  let settings;
+  try { settings = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).cossack; }
+  catch { throw failure('COSSACK_BUILD_BUDGET_READ_FAILED', 'Cannot read project build budgets. Check package.json.'); }
+  const auxiliary = settings?.auxiliaryBuildBudgets ?? [];
+  if (!Array.isArray(auxiliary)) throw invalidAuxiliary();
+  const names = new Set<string>();
+  for (const entry of auxiliary) {
+    if (!isObject(entry) || typeof entry.worker !== 'string' || !entry.worker || names.has(entry.worker)) throw invalidAuxiliary();
+    names.add(entry.worker);
+    validateBuildBudgets(entry.budgets);
+  }
+  return { primary: validateBuildBudgets(settings?.buildBudgets ?? {}), auxiliary };
+}
+
+export const hasBudgets = ({ primary, auxiliary }: BudgetPolicies): boolean => Object.keys(primary).length > 0 || auxiliary.length > 0;
+
+export const runWorkerCheck: WorkerCheckRunner = async (root, { mode, worker }) => {
+  const manifestPath = createRequire(path.join(root, 'package.json')).resolve('cf/package.json');
+  const { bin } = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+  const directory = await fs.mkdtemp(path.join(tmpdir(), 'cossack-budget-'));
+  try {
+    const stdout = await new Promise<string>((resolve, reject) => execFile(process.execPath,
+      [path.resolve(path.dirname(manifestPath), typeof bin === 'string' ? bin : bin.cf), 'workers', 'check', '--prebuilt', '--mode', mode,
+        '--outfile', path.join(directory, 'startup.cpuprofile'), ...(worker ? ['--worker', worker] : [])],
+      { cwd: root, timeout: 60_000, maxBuffer: 1024 * 1024 }, (error, output) => error ? reject(error) : resolve(output)));
+    return JSON.parse(stdout);
+  } finally { await fs.rm(directory, { recursive: true, force: true }); }
+};
+
+export function evaluateBuildBudgets(budgets: BuildBudgets, check: WorkerCheck) {
   const measurements = [];
-  const diagnostics = [];
+  const diagnostics: { code: string; severity: 'error' | 'warning'; message: string }[] = [];
   for (const [metric, limits] of Object.entries(budgets)) {
-    const isLocal = localMetrics.has(metric);
-    const value = isLocal ? (local as Record<string, number>)[metric] : sizes[metric];
-    const available = typeof value === 'number' && Number.isFinite(value) && value >= 0;
-    measurements.push({ metric, status: available ? 'measured' : 'unavailable',
-      ...(available ? isLocal ? { value, resolution: 0.001, source: 'wrangler-local-startup-profile', unit: 'ms' } : { value, resolution: 0.01, source: 'wrangler-dry-run' } : {}), limits });
-    if (!available) {
-      diagnostics.push({ code: 'COSSACK_BUILD_BUDGET_UNAVAILABLE', severity: limits.error === undefined ? 'warning' : 'error',
-        message: `${metric} is unavailable from local deployment validation; its configured budget was not verified.` });
-      continue;
-    }
-    // Wrangler rounds to 0.01 KiB.
-    const upper = isLocal ? value : value + 0.005;
-    const severity = limits.error !== undefined && upper > limits.error ? 'error'
-      : limits.warning !== undefined && upper > limits.warning ? 'warning' : undefined;
+    const { unit, read } = METRICS[metric]!;
+    const value = read(check);
+    measurements.push({ metric, value, unit, limits });
+    const severity = limits.error !== undefined && value > limits.error ? 'error'
+      : limits.warning !== undefined && value > limits.warning ? 'warning' : undefined;
     if (severity) diagnostics.push({ code: 'COSSACK_BUILD_BUDGET_EXCEEDED', severity,
-      message: isLocal ? `${metric} measured ${value} ms in the local startup profile, limit ${limits[severity]} ms. This is not Cloudflare provider startup time.`
-        : `${metric} measured ${value} KiB (0.01 KiB resolution), limit ${limits[severity]} KiB; the upper rounding bound does not fit.` });
+      message: `${metric} is ${value} ${unit}; the limit is ${limits[severity]} ${unit}.` });
   }
   return { measurements, diagnostics, valid: !diagnostics.some(item => item.severity === 'error') };
 }
+export type BudgetResult = ReturnType<typeof evaluateBuildBudgets>;
+export interface BudgetReport { primary: BudgetResult; auxiliary: (BudgetResult & { worker: string })[]; }
 
-
-async function measure(root: string, artifact: string, options: BudgetToolOptions): Promise<BudgetToolResult> {
-  const require = createRequire(path.join(root, 'package.json'));
-  const manifestPath = require.resolve('wrangler/package.json');
-  const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
-  const bin = typeof manifest.bin === 'string' ? manifest.bin : manifest.bin?.wrangler;
-  if (typeof bin !== 'string') throw new Error('Wrangler executable unavailable.');
-  return new Promise(resolve => {
-    const isolated = process.platform !== 'win32';
-    const child = spawn(process.execPath, [path.resolve(path.dirname(manifestPath), bin), ...(options.toolArgs ?? ['deploy', '--dry-run', '--config', artifact])], {
-      cwd: root, shell: false, detached: isolated, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...options.env },
-    });
-    let stdout = ''; let bytes = 0; let overflow = false; let timedOut = false;
-    const stop = () => { try { if (isolated && child.pid) process.kill(-child.pid, 'SIGKILL'); else if (child.pid) {
-      spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', shell: false }).on('error', () => child.kill('SIGKILL'));
-    } else child.kill('SIGKILL'); } catch { } };
-    const timer = setTimeout(() => { timedOut = true; stop(); }, Number.isFinite(options.timeoutMs) && options.timeoutMs! > 0 ? options.timeoutMs! : 30000);
-    timer.unref();
-    const capture = (chunk: Buffer, retain: boolean) => {
-      if (overflow) return;
-      bytes += chunk.length;
-      if (bytes > (options.maxOutputBytes ?? 1024 * 1024)) { overflow = true; stop(); return; }
-      if (retain) stdout += chunk.toString();
-    };
-    child.stdout.on('data', chunk => capture(chunk, true));
-    child.stderr.on('data', chunk => capture(chunk, false));
-    child.on('error', () => { clearTimeout(timer); stop(); resolve({ code: 1 }); });
-    child.on('close', code => { clearTimeout(timer); resolve({ code: overflow || timedOut ? 1 : code ?? 1, stdout }); });
-  });
+export async function checkBuildBudgets(root: string, policies: BudgetPolicies, mode: string, run: WorkerCheckRunner = runWorkerCheck): Promise<BudgetReport> {
+  const measure = async (budgets: BuildBudgets, worker?: string): Promise<BudgetResult> => {
+    if (!Object.keys(budgets).length) return { measurements: [], diagnostics: [], valid: true };
+    try { return evaluateBuildBudgets(budgets, await run(root, { mode, worker })); }
+    catch (error) {
+      return { measurements: [], valid: false, diagnostics: [{ code: 'COSSACK_BUILD_BUDGET_MEASUREMENT_FAILED', severity: 'error',
+        message: `cf workers check could not measure ${worker ? `Worker ${worker}` : 'the Worker'}: ${error instanceof Error ? error.message : error}` }] };
+    }
+  };
+  const auxiliary = [];
+  const primary = await measure(policies.primary);
+  for (const { worker, budgets } of policies.auxiliary) auxiliary.push({ worker, ...await measure(budgets, worker) });
+  return { primary, auxiliary };
 }
-export async function checkBuildBudgets(root: string, artifact: string, budgets: BuildBudgets,
-  options: BudgetToolOptions & { run?: BudgetToolRunner } = {}) {
-  const failed = () => ({ valid: false, measurements: [], diagnostics: [{ code: 'COSSACK_BUILD_BUDGET_MEASUREMENT_FAILED', severity: 'error', message: 'Local Wrangler artifact measurement failed; no configured budget was verified.' }] });
-  const needsStartup = Object.keys(budgets).some(metric => localMetrics.has(metric));
-  let directory: string | undefined;
-  try {
-    const toolOptions = { env: { ...options.env, CLOUDFLARE_ENV: '' }, maxOutputBytes: 1024 * 1024, timeoutMs: Number.isFinite(options.timeoutMs) && options.timeoutMs! > 0 ? options.timeoutMs! : 30000 };
-    const run = options.run ?? measure;
-    if (needsStartup) {
-      directory = await fs.mkdtemp(path.join(tmpdir(), 'cossack-startup-budget-'));
-      await fs.chmod(directory, 0o700);
-    }
-    const bundle = directory && path.join(directory, 'worker.bundle');
-    const result = await run(root, artifact, { ...toolOptions, ...(bundle ? { toolArgs: ['deploy', '--dry-run', '--config', artifact, '--outfile', bundle] } : {}) });
-    if (result.code !== 0) return failed();
-    let local: Partial<StartupProfileMeasurements> = {};
-    if (directory && bundle) {
-      const bundleStat = await fs.lstat(bundle);
-      if (!bundleStat.isFile() || bundleStat.isSymbolicLink() || bundleStat.size > 64 * 1024 * 1024) return failed();
-      const profile = path.join(directory, 'startup.cpuprofile');
-      const profiled = await run(root, artifact, { ...toolOptions, toolArgs: ['check', 'startup', '--worker', bundle, '--outfile', profile] });
-      if (profiled.code !== 0) return failed();
-      const stat = await fs.lstat(profile);
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 64 * 1024 * 1024) return failed();
-      const parsed = parseStartupProfile(JSON.parse(await fs.readFile(profile, 'utf8')));
-      if (!parsed) return failed();
-      local = parsed;
-    }
-    return evaluateBuildBudgets(budgets, result.stdout, local);
-  } catch { return failed(); }
-  finally {
-    if (directory) {
-      try { await fs.rm(directory, { recursive: true, force: true }); }
-      catch { return failed(); }
-    }
-  }
+
+export function summarizeBudgets({ primary, auxiliary }: BudgetReport) {
+  const diagnostics = [...primary.diagnostics, ...auxiliary.flatMap(item =>
+    item.diagnostics.map(diagnostic => ({ ...diagnostic, message: `${item.worker}: ${diagnostic.message}` })))];
+  return { diagnostics, valid: primary.valid && auxiliary.every(item => item.valid) };
 }

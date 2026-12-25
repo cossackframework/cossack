@@ -26,7 +26,7 @@ You can also start a CMS upgrade in the dashboard. See [CMS updates](/docs/cms/u
 ## What the upgrade changes
 
 - It sets the versions of the Cossack dependencies and the release's keys in `pnpm-workspace.yaml`, and then installs. Dependencies that you added or pinned stay.
-- It adds files that a package needs and your project does not have, such as `src/cms.config.ts`. It never replaces a file.
+- It adds files that a package needs and your project does not have, such as `src/cms.config.ts`. It never replaces a file, except a [Wrangler configuration](#cloudflare-configuration).
 - It merges the new version into ejected pages and into plugins from npm. For a plugin from a folder or tarball, run `cossack plugins upgrade <name> --source <new source>`.
 
 Sometimes a release needs a change in your own files. Then the upgrade lists the steps, and the build and `cossack typecheck` fail with `COSSACK_PACKAGE_HOST_OUTDATED` until you make them and set `cossack.template` in `package.json` to the version in the message.
@@ -35,7 +35,7 @@ Sometimes a release needs a change in your own files. Then the upgrade lists the
 
 Commit `src/`, `content/`, `public/`, the configuration files, the lockfile, and the `.cossack/` files if the project has them (`scaffold.json`, `plugins.json`, `base/`). The upgrade needs these to merge ejected pages and plugins.
 
-Do not commit `node_modules`, `dist`, `.wrangler`, `storage/`, `.dev.vars`, or `.env`. The generated `.gitignore` leaves them out.
+Do not commit `node_modules`, `dist`, `.cloudflare`, `storage/`, `.dev.vars`, or `.env`. The generated `.gitignore` leaves them out.
 
 Posts, media, and settings are in the database and the media storage, not in the repository. Back them up separately: use Tools → Export, the backups of RomeDB Cloud, or a copy of `storage/romedb`.
 
@@ -43,10 +43,49 @@ Posts, media, and settings are in the database and the media storage, not in the
 
 ### Changes in 1.0.0
 
+#### Cloudflare configuration
+
+Cossack now reads `cloudflare.config.ts` and uses the `cf` CLI. It does not read `wrangler.jsonc` any more, and commands then stop with `COSSACK_WRANGLER_CONFIG_UNSUPPORTED`. The new CLI converts the project:
+
+```bash
+pnpm dlx cossack@next upgrade --tag next
+```
+
+With `pnpm cossack upgrade --tag next`, run the command twice. The first run only installs the new CLI.
+
+The upgrade writes `cloudflare.config.ts` and deletes `wrangler.jsonc`. In development, `APP_URL` is then `http://localhost:5173`, unless the Wrangler file has environments. It also copies the local data from `.wrangler` to `.cloudflare`, and lists the settings that it could not convert. For `wrangler.toml`, run `npx cf migrate` first.
+
+Then check these changes:
+
+| Before | Now |
+| --- | --- |
+| Wrangler environments, `--env`, `CLOUDFLARE_ENV` | Modes, `--mode` |
+| `CloudflareBindings`, `worker-configuration.d.ts` | `Env`, `.cloudflare/types/index.d.ts`. The upgrade changes the names in `src`. |
+| `dist/client` and `dist/ssr` on Cloudflare | `.cloudflare/output` |
+| A value in `.dev.vars` that is not a declared secret | [A value per mode](./environment.md#local-values) in `cloudflare.config.ts` |
+| `wrangler secret put` | [`cf workers secrets update`](./deployment.md#variables-and-secrets) |
+| `cossack resources apply`, `--select` | `cossack deploy` creates missing D1, KV, R2 and queue resources. For others, edit `cloudflare.config.ts`. |
+| `cossack preview inspect`, `previews` in `wrangler.jsonc` | [`isPreview`](./cloudflare-previews.md#use-other-resources) in `cloudflare.config.ts` |
+| `configPath` in `cossackApp()`, `ssg` and `budgets` | Removed. The file is always `cloudflare.config.ts` in the project root. |
+| An object in `cloudflare.config` of `cossackApp()` | A function that gets the configuration and returns the one to use |
+| `configPath` in `cossack.auxiliaryBuildBudgets` | `worker`, the name of the Worker |
+| The `~` import alias | `@` |
+| `environment` in `ORMToolingContext`, in Studio and in `--json` results | `mode` |
+| `configPath` and `wrangler` in `createD1ToolingAdapter()` | Removed |
+
+Sign in again with `pnpm exec cf auth login`. A Wrangler login does not work for `cf`. In CI, `CLOUDFLARE_API_TOKEN` still works.
+
+#### Other changes
+
 - Node: set the `build` script to `vite build`. It builds the browser and the server code together. The old two commands still work, but are slower.
 - The page state is now in `<script type="application/json" id="cossack-state">`. Code that read `window.__INITIAL_STATE__ = ` from the HTML must read this element. In the browser, `window.__INITIAL_STATE__` exists after the client starts.
 - A method with `@Server()` never reaches the browser, also if it is named `render` or `head`, or has a client decorator. If it must run in the browser, remove `@Server()`.
 - The build now fails, instead of sending server code to the browser, for `export *` in `src/auth.ts`, for mixins with undecorated methods, and for undecorated components that extend a class of another Cossack package. See [Build failures](./client-bundle.md#build-failures-and-class-discovery).
+- In development, a failed page shows the error and its line instead of your `error` page. To see your own page, add `?cossack-error-page` to the address. See [Errors in development](./errors-handling.md#errors-in-development).
+- `cossack generate model` also adds the model to `src/models/index.ts`.
+- Optional: add `"test": "vitest run"` to the scripts in `package.json`. New projects have it, with an example in `src/tests`.
+- Optional: delete `vite.config.dev.ts`. It was only for work on the framework itself. In `scripts/dev.js`, then also remove the lines that use `COSSACK_LOCAL`.
+- Optional: copy the shorter theme script from `src/root.ts` of a new project.
 - Optional: add `nonce="{{ cossackNonce }}"` to your own inline scripts in `src/root.ts`. See [Content Security Policy](./content-security-policy.md).
 - These entry points had no use and are removed: `@cossackframework/framework/client`, `/runtime-adapter`, `/config-requirements`, `/markdown-frontmatter`, and `cossack/plugin-policy`. See [Versions and Public API](./versioning.md).
 
@@ -129,7 +168,7 @@ If the project holds a copy of the CMS (`src/cms/`), the upgrade stops with `COS
 
 1. Run `cossack create my-site --features cms` with the same runtime.
 2. Copy your plugins (`src/plugins/<name>/`), `content/`, `public/`, and scripts.
-3. Copy your changes to `wrangler.jsonc`, `.env.example`, and the dependencies.
+3. Copy your bindings and variables to `cloudflare.config.ts`, and your changes to `.env.example`, and the dependencies.
 4. Use the same database. The content stays.
 
 ### A hand-written Node entry from 0.8

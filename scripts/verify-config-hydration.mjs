@@ -1,3 +1,4 @@
+import { changeCloudflareConfig, clientRoot } from '../packages/cossack/tests/fixtures/cloudflare-project.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -48,18 +49,10 @@ export async function verifyConfigHydration(projectDir) {
   try {
     for (const file of ['.cossack/config.d.ts', '.cossack/routes.ts']) await save(path.join(projectDir, file));
     await preserveDirectory(path.join(projectDir, 'dist'), 'original-dist');
-    await preserveDirectory(path.join(projectDir, '.wrangler'), 'original-wrangler');
+    await preserveDirectory(path.join(projectDir, '.cloudflare'), 'original-cloudflare');
     await preserveDirectory(path.join(projectDir, 'node_modules/.vite'), 'original-vite-cache');
-    const wranglerConfig = ['wrangler.jsonc', 'wrangler.json', 'wrangler.toml'].map(name => path.join(projectDir, name));
-    for (const configFile of wranglerConfig) {
-      try { await fs.access(configFile); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
-      const wrangler = await import(require.resolve('wrangler'));
-      const { rawConfig } = wrangler.experimental_readRawConfig({ config: configFile });
-      const required = [...new Set([...(rawConfig.secrets?.required ?? []), CLASSIFICATION])];
-      if (configFile.endsWith('.toml')) throw new Error('Config hydration acceptance requires a generated Wrangler JSON/JSONC application.');
-      await write(configFile, JSON.stringify({ ...rawConfig, secrets: { ...rawConfig.secrets, required } }, null, 2));
-      break;
-    }
+    await save(path.join(projectDir, 'cloudflare.config.ts'));
+    await changeCloudflareConfig(projectDir, config => { config.secrets = { required: [...new Set([...config.secrets?.required ?? [], CLASSIFICATION])] }; });
     const devVars = path.join(projectDir, '.dev.vars');
     await save(devVars);
     await write(devVars, (backups.get(devVars)?.toString('utf8') ?? '') + `\n${CLASSIFICATION}=${JSON.stringify(SECRET)}\n`);
@@ -93,7 +86,7 @@ export default class ConfigHydrationAcceptance extends Cossack {
 }
 `);
     const cli = path.join(await fs.realpath(path.join(projectDir, 'node_modules/cossack')), 'bin/cossack.js');
-    const cliEnv = { ...process.env, CLOUDFLARE_ENV: '', WRANGLER_SEND_METRICS: 'false' };
+    const cliEnv = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
     for (const args of [['config', '--generate'], ['config', '--check'], ['inspect', 'cloudflare']]) {
       const result = await exec(process.execPath, [cli, ...args, '--json'], { cwd: projectDir, env: cliEnv, timeout: 30000, maxBuffer: 4 * 1024 * 1024 });
       privateAbsent(result.stdout + result.stderr, `installed CLI ${args.join(' ')}`);
@@ -112,7 +105,7 @@ export default class ConfigHydrationAcceptance extends Cossack {
       await server.listen();
       console.log('CONFIG_HYDRATION_ORIGIN=http://127.0.0.1:' + server.httpServer.address().port);
       process.once('message', async () => { await server.close(); process.exit(0); });
-    `], { cwd: projectDir, env: { ...process.env, CLOUDFLARE_ENV: '', NODE_ENV: 'development', VITEST: '', WRANGLER_SEND_METRICS: 'false' }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    `], { cwd: projectDir, env: { ...process.env, NODE_ENV: 'development', VITEST: '', WRANGLER_SEND_METRICS: 'false' }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     child.stdout.on('data', data => { output += data; });
     child.stderr.on('data', data => { output += data; });
     exited = once(child, 'exit');
@@ -171,7 +164,7 @@ export default class ConfigHydrationAcceptance extends Cossack {
     assert.deepEqual({ code, signal }, { code: 0, signal: null }); child = undefined;
     const vite = path.join(path.dirname(require.resolve('vite/package.json')), 'bin/vite.js');
     const built = await exec(process.execPath, [vite, 'build', '--sourcemap'], { cwd: projectDir, timeout: 120000, maxBuffer: 8 * 1024 * 1024,
-      env: { ...process.env, CLOUDFLARE_ENV: '', NODE_ENV: 'production', VITEST: '', WRANGLER_SEND_METRICS: 'false' } });
+      env: { ...process.env, NODE_ENV: 'production', VITEST: '', WRANGLER_SEND_METRICS: 'false' } });
     privateAbsent(built.stdout + built.stderr, 'production build diagnostics');
     let scripts = 0, maps = 0;
     const scan = async directory => {
@@ -185,7 +178,7 @@ export default class ConfigHydrationAcceptance extends Cossack {
         }
       }
     };
-    await scan(path.join(projectDir, 'dist/client'));
+    await scan(clientRoot(projectDir));
     assert.ok(scripts > 0 && maps > 0, 'Verify emitted scripts and source maps, not an empty asset set');
     console.log('Installed private config SSR hydration, browser/RPC, CLI metadata and production client/source-map secrecy acceptance passed.');
   } finally {

@@ -1,170 +1,140 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { createRequire } from "node:module";
-import { createCloudflareToolingPlatform, createD1ToolingAdapter, type ToolingWrangler } from "../src/tooling/cloudflare.js";
+import { join, resolve } from "node:path";
+import { cloudflareCommand, createCloudflareToolingPlatform, createD1ToolingAdapter, readD1ToolingBindings } from "../src/tooling/cloudflare.js";
 import type { ORMToolingContext } from "../src/config.js";
 import { createORM } from "../src/orm.js";
 import { MigrationRunner } from "../src/migration/runner.js";
 
 const roots: string[] = [];
-async function fixture(target: "local" | "remote" = "local"): Promise<ORMToolingContext> {
-  const cwd = await mkdtemp(join(tmpdir(), "cossack-d1-tooling-"));
+const CONFIG = `
+import { bindings, defineConfig } from 'cf/config';
+export default defineConfig(({ mode }) => ({ worker: {
+  name: 'fixture', compatibilityDate: '2026-06-06',
+  env: {
+    DB: bindings.d1({ name: mode + '-db' }),
+    LEDGER: bindings.d1({ id: '11111111-1111-1111-1111-111111111111' }),
+    APP_URL: bindings.text('https://' + mode + '.test'),
+    TOKEN: bindings.secret(),
+    HYPERDRIVE: bindings.hyperdrive({ id: 'x', dev: { connectionString: 'postgres://local' } }),
+  },
+} }));`;
+async function fixture(target: "local" | "remote" = "local", config = CONFIG): Promise<ORMToolingContext> {
+  const cwd = await realpath(await mkdtemp(join(tmpdir(), "cossack-d1-tooling-")));
   roots.push(cwd);
-  await writeFile(join(cwd, "wrangler.jsonc"), "{}");
-  return { cwd, configPath: join(cwd, "orm.config.ts"), target, environment: "staging", readOnly: true };
-}
-function mockWrangler(databaseId?: string) {
-  const dispose = vi.fn(async () => {});
-  const binding = { prepare: () => ({ bind() { return this; }, all: async () => ({ success: true, results: [] }), run: async () => ({ success: true }) }),
-    batch: async () => [] };
-  const getPlatformProxy = vi.fn<ToolingWrangler["getPlatformProxy"]>(async () => ({ env: { DB: binding }, dispose }));
-  const wrangler: ToolingWrangler = {
-    experimental_readRawConfig: () => ({ rawConfig: { env: { staging: {} } } }),
-    unstable_readConfig: () => ({ name: "fixture-staging", account_id: "selected-account", compatibility_date: "2026-06-06",
-      d1_databases: [{ binding: "DB", database_name: "staging-db", ...(databaseId ? { database_id: databaseId } : {}) }] }),
-    getPlatformProxy,
-  };
-  return { wrangler, getPlatformProxy, dispose };
+  await symlink(resolve(import.meta.dirname, "../../../node_modules"), join(cwd, "node_modules"), "junction");
+  await writeFile(join(cwd, "package.json"), '{"type":"module"}');
+  await writeFile(join(cwd, "cloudflare.config.ts"), config);
+  return { cwd, configPath: join(cwd, "orm.config.ts"), target, readOnly: false };
 }
 afterEach(async () => {
-  vi.unstubAllEnvs();
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })));
 });
 
-describe("D1 tooling target selection", () => {
-  it("forces local bindings and shares Wrangler's local state directory", async () => {
+describe("local D1 tooling", () => {
+  it("migrates the database file that the development server uses", async () => {
     const context = await fixture();
-    const { wrangler, getPlatformProxy, dispose } = mockWrangler();
-    const adapter = await createD1ToolingAdapter(context, { wrangler });
-    expect(getPlatformProxy).toHaveBeenCalledWith({ configPath: join(context.cwd, "wrangler.jsonc"),
-      environment: "staging", remoteBindings: false, persist: { path: join(context.cwd, ".wrangler/state/v3") } });
-    expect(adapter.tooling).toMatchObject({ provider: "d1", target: "local", accountId: "selected-account",
-      environment: "staging", databaseName: "staging-db" });
-    await adapter.driver.close(); await adapter.driver.close();
-    expect(dispose).toHaveBeenCalledTimes(1);
-  });
-
-  it("hides the Worker's own Durable Objects and Workflows from the proxy", async () => {
-    const context = await fixture();
-    const { wrangler, getPlatformProxy } = mockWrangler();
-    const external = { name: "REMOTE", class_name: "Remote", script_name: "other-worker" };
-    wrangler.experimental_readRawConfig = () => ({ rawConfig: {
-      name: "fixture", main: "./src/index.ts", vars: { APP_URL: "http://localhost" },
-      durable_objects: { bindings: [{ name: "COSSACK_SSE", class_name: "SseDurableObject" }, external] },
-      migrations: [{ tag: "v1", new_sqlite_classes: ["SseDurableObject"] }],
-      workflows: [{ name: "flow", binding: "FLOW", class_name: "Flow" }],
-      env: { staging: { durable_objects: { bindings: [{ name: "COSSACK_SSE", class_name: "SseDurableObject" }] } } },
-    } });
-    let configPath = "";
-    getPlatformProxy.mockImplementation(async options => {
-      configPath = options.configPath;
-      expect(dirname(configPath)).toBe(context.cwd);
-      expect(JSON.parse(await readFile(configPath, "utf8"))).toEqual({
-        name: "fixture", main: "./src/index.ts", vars: { APP_URL: "http://localhost" },
-        durable_objects: { bindings: [external] }, workflows: [], env: { staging: {} },
-      });
-      expect(options).toMatchObject({ environment: "staging", remoteBindings: false });
-      return mockWrangler().wrangler.getPlatformProxy(options);
-    });
-    const adapter = await createD1ToolingAdapter(context, { wrangler });
-    await expect(readFile(configPath)).rejects.toThrow();
-    await adapter.driver.close();
-  });
-
-  it("starts a generic tooling platform with the selected environment for remote targets", async () => {
-    const context = await fixture("remote");
-    const { wrangler, getPlatformProxy, dispose } = mockWrangler();
-    const platform = await createCloudflareToolingPlatform<{ DB: unknown }>(context, { wrangler });
-    expect(getPlatformProxy).toHaveBeenCalledWith({ configPath: join(context.cwd, "wrangler.jsonc"),
-      environment: "staging", remoteBindings: true, persist: false });
-    expect(platform.env.DB).toBeDefined();
-    await platform.dispose();
-    expect(dispose).toHaveBeenCalledTimes(1);
-  });
-
-  it("forces exactly the selected remote D1 binding and removes its temporary config", async () => {
-    const context = await fixture("remote");
-    const { wrangler, getPlatformProxy } = mockWrangler("11111111-1111-1111-1111-111111111111");
-    let configPath = "";
-    getPlatformProxy.mockImplementation(async options => {
-      configPath = options.configPath;
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      expect(config.d1_databases).toEqual([{ binding: "DB", database_name: "staging-db",
-        database_id: "11111111-1111-1111-1111-111111111111", remote: true }]);
-      expect(config).not.toHaveProperty("vars");
-      expect(config.account_id).toBe("selected-account");
-      expect(options).toMatchObject({ remoteBindings: true, persist: false });
-      expect(options).not.toHaveProperty("environment");
-      return mockWrangler().wrangler.getPlatformProxy(options);
-    });
-    const adapter = await createD1ToolingAdapter(context, { wrangler });
-    expect(adapter.tooling?.target).toBe("remote");
-    await expect(readFile(configPath)).rejects.toThrow();
-    await adapter.driver.close();
-  });
-
-  it("rejects unprovisioned remote databases and unknown environments before opening a proxy", async () => {
-    const context = await fixture("remote");
-    const { wrangler, getPlatformProxy } = mockWrangler();
-    await expect(createD1ToolingAdapter(context, { wrangler })).rejects.toThrow("real database_id");
-    await expect(createD1ToolingAdapter({ ...context, environment: "typo" }, { wrangler })).rejects.toThrow("not configured");
-    expect(getPlatformProxy).not.toHaveBeenCalled();
-  });
-
-  it("cleans up a remote configuration when proxy creation fails", async () => {
-    const context = await fixture("remote");
-    const { wrangler, getPlatformProxy } = mockWrangler("11111111-1111-1111-1111-111111111111");
-    getPlatformProxy.mockRejectedValue(new Error("proxy unavailable"));
-    await expect(createD1ToolingAdapter(context, { wrangler })).rejects.toThrow("proxy unavailable");
-    expect(await readdir(join(context.cwd, ".wrangler/cossack-tooling"))).toEqual([]);
-  });
-
-  it("redacts Wrangler configuration excerpts from tooling errors", async () => {
-    const context = await fixture();
-    const { wrangler, getPlatformProxy } = mockWrangler();
-    wrangler.unstable_readConfig = () => { throw new Error('invalid APP_SECRET = sensitive-fixture-value'); };
-    await expect(createD1ToolingAdapter(context, { wrangler })).rejects.toThrow('could not validate');
-    await expect(createD1ToolingAdapter(context, { wrangler })).rejects.not.toThrow('sensitive-fixture-value');
-    expect(getPlatformProxy).not.toHaveBeenCalled();
-  });
-
-  it("uses the real local Wrangler D1 simulator and closes its resources", async () => {
-    vi.stubEnv("WRANGLER_SEND_METRICS", "false");
-    const context = await fixture();
-    const require = createRequire(import.meta.url);
-    await mkdir(join(context.cwd, "node_modules"));
-    await symlink(dirname(require.resolve("wrangler/package.json")), join(context.cwd, "node_modules/wrangler"), "junction");
-    await writeFile(join(context.cwd, "package.json"), "{}");
-    await writeFile(join(context.cwd, "index.js"), 'export default {fetch(){return new Response("ok")}}');
-    await writeFile(join(context.cwd, "wrangler.jsonc"), JSON.stringify({ name: "d1-tooling-fixture",
-      main: "./index.js", compatibility_date: "2026-06-06",
-      env: { staging: { d1_databases: [{ binding: "DB", database_name: "staging-db" }] } },
-    }));
     const adapter = await createD1ToolingAdapter(context);
     try {
-      await adapter.driver.execute({ text: "CREATE TABLE example (id integer)", parameters: [] }, "ddl");
-      expect((await adapter.driver.introspect!()).entities.map(entity => entity.tableName)).toEqual(["example"]);
-      expect(adapter.tooling).toMatchObject({ target: "local", binding: "DB", databaseName: "staging-db" });
       const orm = createORM({ adapter, entities: [] });
-      const runner = new MigrationRunner(orm, [{ name: "001_items", operations: { up: [orm.sql.unsafe("CREATE TABLE items (id integer PRIMARY KEY, label text UNIQUE)")], down: [{ kind: "drop-table", tableName: "items" }] },
-        up({ schema, orm }) { schema.raw(orm.sql.unsafe("CREATE TABLE items (id integer PRIMARY KEY, label text UNIQUE)")); },
-        down({ schema }) { schema.dropTable("items"); },
-      }]);
-      await orm.run(async () => {
-        expect(await runner.plan()).toMatchObject([{ name: "001_items", complete: true, mode: "apply" }]);
-        expect((await orm.executeFragment(orm.sql.unsafe('PRAGMA table_info("_cossack_migrations")'), "select")).rows).toEqual([]);
-        expect(await runner.applyPlan(await runner.plan())).toEqual(["001_items"]);
-        expect(await runner.plan()).toEqual([]);
-        expect((await runner.status({ readOnly: true }))[0]?.state).toBe("applied");
-        expect(await runner.plan("down")).toMatchObject([{ mode: "revert", statements: [{ risk: "destructive" }] }]);
-        const schema = await orm.introspect();
-        expect(schema.entities.map(entity => entity.tableName)).toEqual(["example", "items"]);
-        expect(schema.entities[1]?.columns.find(column => column.columnName === "label")?.unique).toBe(true);
-        expect(await runner.applyPlan(await runner.plan("down"))).toEqual(["001_items"]);
-        expect((await orm.introspect()).entities.map(entity => entity.tableName)).toEqual(["example"]);
-      });
-    } finally { await adapter.driver.close(); }
-  }, 30_000);
+      const runner = new MigrationRunner(orm, [{ name: "example", up({ orm, schema }) { schema.raw(orm.sql.unsafe("CREATE TABLE example (id integer)")); }, down({ schema }) { schema.dropTable("example"); } }]);
+      await runner.up();
+      expect((await adapter.driver.introspect!()).entities.map(entity => entity.tableName)).toContain("example");
+      expect(adapter.tooling).toMatchObject({ target: "local", binding: "DB", databaseName: "development-db" });
+    } finally { await adapter.driver.close(); await adapter.driver.close(); }
+    // Miniflare's name for the ID "DB-fixture".
+    const files = await readdir(join(context.cwd, ".cloudflare/state/v3/d1/miniflare-D1DatabaseObject"));
+    expect(files).toContain(`${await databaseFile("DB-fixture")}.sqlite`);
+  });
+
+  it("names the missing binding and the missing configuration", async () => {
+    const context = await fixture();
+    await expect(createD1ToolingAdapter(context, { binding: "OTHER" })).rejects.toThrow('no D1 binding "OTHER"');
+    await rm(join(context.cwd, "cloudflare.config.ts"));
+    await expect(createD1ToolingAdapter(context)).rejects.toThrow("cossack upgrade");
+  });
+
+  it("does not print the configuration when it cannot load it", async () => {
+    const context = await fixture("local", "throw new Error('sensitive-fixture-value')");
+    await expect(createD1ToolingAdapter(context)).rejects.toThrow("Cannot load cloudflare.config.ts");
+    await expect(createD1ToolingAdapter(context)).rejects.not.toThrow("sensitive-fixture-value");
+  });
+});
+
+describe("remote D1 tooling", () => {
+  const ok = (results: unknown[] = []) => [{ success: true, results, meta: { changes: 1 } }];
+
+  it("finds the database by name and sends typed parameters", async () => {
+    const context = await fixture("remote");
+    const command = vi.fn(async (args: readonly string[]) => args[1] === "list"
+      ? [{ name: "production-db-old", uuid: "wrong" }, { name: "production-db", uuid: "found-id" }] : ok([{ id: 1 }]));
+    const adapter = await createD1ToolingAdapter(context, { command });
+    expect(command).toHaveBeenLastCalledWith(["d1", "list", "--name", "production-db"]);
+    expect(adapter.tooling).toMatchObject({ target: "remote", databaseId: "found-id" });
+    await expect(adapter.driver.execute({ text: "SELECT ?, ?", parameters: [1, null] }, "select")).resolves.toMatchObject({ rows: [{ id: 1 }] });
+    const [, , id, , body] = command.mock.lastCall![0];
+    expect([id, JSON.parse(body!)]).toEqual(["found-id", { sql: "SELECT ?, ?", params: [1, null] }]);
+  });
+
+  it("sends a batch as one request", async () => {
+    const command = vi.fn(async () => [...ok(), ...ok()]);
+    const adapter = await createD1ToolingAdapter(await fixture("remote"), { binding: "LEDGER", command });
+    await adapter.driver.batch!([{ query: { text: "INSERT INTO a VALUES (?)", parameters: ["x"] } }, { query: { text: "DELETE FROM b", parameters: [] } }] as any);
+    expect(command).toHaveBeenCalledTimes(1);
+    const args = (command.mock.lastCall as any)[0];
+    expect(args[2]).toBe("11111111-1111-1111-1111-111111111111");
+    expect(JSON.parse(args[4])).toEqual({ batch: [{ sql: "INSERT INTO a VALUES (?)", params: ["x"] }, { sql: "DELETE FROM b", params: [] }] });
+  });
+
+  it("reports a missing database, a failed query and a statement that is too long", async () => {
+    const context = await fixture("remote");
+    await expect(createD1ToolingAdapter(context, { command: async () => [] })).rejects.toThrow('no D1 database "production-db"');
+    const adapter = await createD1ToolingAdapter(context, { binding: "LEDGER", command: async () => [{ success: false, error: "no such table" }] });
+    await expect(adapter.driver.execute({ text: "SELECT 1", parameters: [] }, "select")).rejects.toThrow("no such table");
+    await expect(adapter.driver.execute({ text: "SELECT ?", parameters: ["x".repeat(140_000)] }, "select")).rejects.toThrow("128 KB");
+  });
+});
+
+it("reads the bindings and the variables of the selected mode", async () => {
+  const context = { ...await fixture(), mode: "staging" };
+  await writeFile(join(context.cwd, ".dev.vars"), "TOKEN=default\n");
+  await writeFile(join(context.cwd, ".dev.vars.staging"), "TOKEN=staging\nUNDECLARED=1\n");
+  expect((await readD1ToolingBindings(context))[0]).toEqual({ binding: "DB", databaseName: "staging-db" });
+  const { env } = await createCloudflareToolingPlatform(context);
+  expect(env).toEqual({ APP_URL: "https://staging.test", TOKEN: "staging", HYPERDRIVE: { connectionString: "postgres://local" } });
+});
+
+async function databaseFile(id: string) {
+  const { createHash, createHmac } = await import("node:crypto");
+  const key = createHash("sha256").update("miniflare-D1DatabaseObject").digest();
+  const hmac = (data: string | Buffer) => createHmac("sha256", key).update(data).digest().subarray(0, 16);
+  return Buffer.concat([hmac(id), hmac(hmac(id))]).toString("hex");
+}
+
+describe("the cf command", () => {
+  async function project(script: string) {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "cossack-cf-command-")));
+    roots.push(root);
+    await mkdir(join(root, "node_modules/cf"), { recursive: true });
+    await writeFile(join(root, "package.json"), "{}");
+    await writeFile(join(root, "node_modules/cf/package.json"), '{"name":"cf","type":"module","bin":{"cf":"cf.js"}}');
+    await writeFile(join(root, "node_modules/cf/cf.js"), script);
+    return root;
+  }
+
+  it("runs in the project with the account, and returns the JSON", async () => {
+    const root = await project("console.error('a notice'); console.log(JSON.stringify([process.argv.slice(2), process.cwd(), process.env.CLOUDFLARE_ACCOUNT_ID]));");
+    expect(await (await cloudflareCommand(root, "account"))(["d1", "list"])).toEqual([["d1", "list"], root, "account"]);
+  });
+
+  it("reports a failure without the statement, output that is not JSON, and a missing CLI", async () => {
+    const failing = await cloudflareCommand(await project("console.error('Not signed in.'); process.exit(1);"));
+    await expect(failing(["d1", "query", "id", "--body", "PRIVATE"])).rejects.toThrow(/^cf d1 query failed: Not signed in\.$/);
+    await expect((await cloudflareCommand(await project("console.log('done')")))(["d1", "list"])).rejects.toThrow("cf d1 list did not return JSON.");
+    const empty = await realpath(await mkdtemp(join(tmpdir(), "cossack-cf-command-")));
+    roots.push(empty);
+    await writeFile(join(empty, "package.json"), "{}");
+    await expect(cloudflareCommand(empty)).rejects.toThrow("The cf CLI is not installed");
+  });
 });

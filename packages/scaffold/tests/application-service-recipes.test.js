@@ -6,6 +6,7 @@ import { transform } from 'esbuild';
 import vm from 'node:vm';
 import { createApp, addFeature, readManifest, resolveRecipe, recipeCapabilityRequirements } from '../src/index.js';
 import { recipeCapabilities, recipeFiles } from './recipe-files.js';
+import { readWorker } from './cloudflare-config.js';
 
 const roots = [];
 async function directory() { const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-application-services-')); roots.push(root); return root; }
@@ -32,8 +33,8 @@ it('schedules compose jobs and render validated registry, provider entry, Cron c
   const recipe = resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: 'schedules' }); expect(recipe.resolvedFeatures).toContain('jobs');
   expect(JSON.stringify(recipeCapabilityRequirements(recipe))).toContain('schedules/cloudflare-cron');
   const capabilities = await recipeCapabilities(root); expect(capabilities['src/schedules.json']).toBe('schedules'); expect(capabilities['src/schedules/index.ts']).toBe('schedules');
-  const definitions = JSON.parse(await read(root, 'src/schedules.json')); const config = JSON.parse((await read(root, 'wrangler.jsonc')).replace(/^\s*\/\/.*$/gm, ''));
-  expect(config.triggers.crons).toEqual([...new Set(definitions.map(item => item.cron))]); expect(config.queues.producers[0].binding).toBe('JOBS'); expect(config.d1_databases[0].binding).toBe('JOB_STATE');
+  const definitions = JSON.parse(await read(root, 'src/schedules.json')); const config = readWorker(await read(root, 'cloudflare.config.ts'));
+  expect(config.triggers.filter(item => item.type === 'scheduled').map(item => item.schedule)).toEqual([...new Set(definitions.map(item => item.cron))]); expect(config.env).toMatchObject({ JOBS: { type: 'queue' }, JOB_STATE: { type: 'd1' } });
   expect(await read(root, 'src/schedules/index.ts')).toContain('validateScheduleDefinitions(definitions)');
   expect(await read(root, 'src/index.ts')).toContain('await createSchedules(env).scheduled(controller)');
   expect(await read(root, 'src/index.ts')).toContain("from './schedules/index'");
@@ -55,7 +56,7 @@ it('notifications create/add converge, repeated add is stable, and application-o
 });
 it('notifications render the actual ledger schema, EMAIL binding, explicit scoped opt-in and delivery job', async () => {
   const { projectDir: root } = await createApp('service', { cwd: await directory(), adapter: 'cloudflare', preset: 'minimal', features: 'notifications', interactive: false });
-  const config = JSON.parse((await read(root, 'wrangler.jsonc')).replace(/^\s*\/\/.*$/gm, '')); expect(config.send_email).toEqual([{ name: 'EMAIL' }]); expect(config.vars.MAIL_FROM).toBe('no-reply@example.com');
+  const config = readWorker(await read(root, 'cloudflare.config.ts')); expect(config.env.EMAIL.type).toBe('send-email'); expect(config.env.MAIL_FROM.value).toBe('no-reply@example.com');
   const recipe = resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: 'notifications' }); expect(recipe.resolvedFeatures).toContain('jobs');
   expect((await recipeCapabilities(root))['src/jobs/migrations/0002_notifications.sql']).toBe('notifications');
   for (const file of ['src/index.ts', 'src/jobs/index.ts', 'src/notifications/index.ts', 'src/config/notifications.ts']) await expect(transform(await read(root, file), { loader: 'ts' })).resolves.toBeDefined();

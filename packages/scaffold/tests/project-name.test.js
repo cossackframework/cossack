@@ -5,15 +5,12 @@ import path from 'node:path';
 import { transformSync } from 'esbuild';
 import { createApp, renderRecipe, resolveRecipe } from '../src/index.js';
 import { projectNameProblem } from '../src/registry.js';
+import { readWorker } from './cloudflare-config.js';
 
 const temporaryDirectories = [];
 afterEach(async () => {
   await Promise.all(temporaryDirectories.splice(0).map(directory => fs.rm(directory, { recursive: true, force: true })));
 });
-
-function parseJsonc(text) {
-  return new Function(`return (${text});`)();
-}
 
 function syntaxErrors(file, text) {
   try {
@@ -62,14 +59,14 @@ describe('project name validation', () => {
 describe('generated files escape the project name', () => {
   const name = 'we"ird\'s \\ app';
 
-  it('keeps wrangler.jsonc valid JSONC for every feature', async () => {
+  it('keeps cloudflare.config.ts valid for every feature', async () => {
     const recipe = resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: 'database,jobs,workflows' });
     const files = await renderRecipe(recipe, { projectName: name });
-    const config = parseJsonc(files.get('wrangler.jsonc').content.toString('utf8'));
+    const config = readWorker(files.get('cloudflare.config.ts').content.toString('utf8'));
     expect(config.name).toBe(name);
-    expect(config.d1_databases.map(database => database.database_name)).toEqual([`${name}-db`, `${name}-job-state`]);
-    expect(config.queues.producers[0].queue).toBe(`${name}-jobs`);
-    expect(config.workflows[0].name).toBe(`${name}-approval`);
-    expect(config.vars.JOB_NAMESPACE).toBe(`${name}-jobs-default`);
+    expect([config.env.DB.name, config.env.JOB_STATE.name]).toEqual([`${name}-db`, `${name}-job-state`]);
+    expect(config.env.JOBS.name).toBe(`${name}-jobs`);
+    expect(config.env.WORKFLOWS.name).toBe(`${name}-approval`);
+    expect(config.env.JOB_NAMESPACE.value).toBe(`${name}-jobs-default`);
   });
 });

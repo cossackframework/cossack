@@ -17,7 +17,7 @@ export async function specsCommand(args, ctx) {
     }
     const root = await findProjectRoot(ctx.cwd);
     const { buildAppModel } = await import('../app-model.js');
-    const model = await buildAppModel(root, { environment: ctx.flags.env ?? process.env.CLOUDFLARE_ENV });
+    const model = await buildAppModel(root, { mode: ctx.flags.mode });
     const { valid, errors } = validateAppModel(model);
     if (!valid) {
       return commandFailure(ctx, 'specs', 'COSSACK_SPECS_INVALID', `The app model does not match its schema: ${errors.slice(0, 5).join('; ')}`);

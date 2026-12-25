@@ -7,15 +7,16 @@ import {
 
 describe('package manager commands', () => {
   it.each([
-    ['npm/11.4.0 node/v24', 'npm', 'npm install', 'npm run dev', 'npx cossack upgrade'],
-    ['pnpm/10.29.3 npm/? node/v24', 'pnpm', 'pnpm install', 'pnpm dev', 'pnpm exec cossack upgrade'],
-    ['yarn/4.9.2 npm/? node/v24', 'yarn', 'yarn install', 'yarn dev', 'yarn cossack upgrade'],
-    ['bun/1.2.20 npm/? node/v24', 'bun', 'bun install', 'bun run dev', 'bun run cossack upgrade'],
+    ['npm/11.4.0 node/v24', 'npm', 'npm install', 'npm run dev', 'npm run migrate', 'npx cossack upgrade'],
+    ['pnpm/10.29.3 npm/? node/v24', 'pnpm', 'pnpm install', 'pnpm dev', 'pnpm migrate', 'pnpm exec cossack upgrade'],
+    ['yarn/4.9.2 npm/? node/v24', 'yarn', 'yarn install', 'yarn dev', 'yarn migrate', 'yarn cossack upgrade'],
+    ['bun/1.2.20 npm/? node/v24', 'bun', 'bun install', 'bun run dev', 'bun run migrate', 'bun run cossack upgrade'],
   ])('maps %s invocation to %s commands', (
     userAgent,
     manager,
     install,
     dev,
+    migrate,
     upgrade,
   ) => {
     const detected = detectInvokedPackageManager({
@@ -25,7 +26,7 @@ describe('package manager commands', () => {
     });
 
     expect(detected).toBe(manager);
-    expect(packageManagerCommands(detected)).toEqual({ install, dev, upgrade });
+    expect(packageManagerCommands(detected)).toEqual({ install, dev, migrate, upgrade });
   });
 
   it('detects Bun without npm invocation metadata', () => {

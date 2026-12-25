@@ -50,19 +50,19 @@ describe("ORM tooling API", () => {
       diagnostics: [{ code: "COSSACK_ORM_PROCESS_FAILED" }] });
     expect(stdout[0]).not.toContain("sensitive-fixture");
   });
-  it("passes the selected target/environment to factories and emits one JSON SQL plan", async () => {
+  it("passes the selected target/mode to factories and emits one JSON SQL plan", async () => {
     const stdout: string[] = [];
     const stderr: string[] = [];
-    expect(await runORMCommand(["migration", "plan", "--target", "remote", "--env", "staging", "--json"], {
+    expect(await runORMCommand(["migration", "plan", "--target", "remote", "--mode", "staging", "--json"], {
       configPath: resolve("test/fixtures/context.config.ts"),
       stdout: message => stdout.push(message), stderr: message => stderr.push(message),
     })).toBe(0);
     expect(stdout).toHaveLength(1);
     expect(stderr).toEqual([]);
     expect(JSON.parse(stdout[0]!)).toMatchObject({ schemaVersion: 1, command: "migration", action: "plan", ok: true,
-      data: { target: { environment: "staging", target: "remote", readOnly: true },
+      data: { target: { mode: "staging", target: "remote", readOnly: true },
         resolvedTarget: { provider: "context-fixture", accountId: "selected-account",
-          environment: "staging", target: "remote" },
+          mode: "staging", target: "remote" },
         complete: true, migrations: [{ name: "001_queued", statements: [{ text: "CREATE TABLE users (id integer primary key)" }] }] } });
   });
 
@@ -76,7 +76,7 @@ describe("ORM tooling API", () => {
   });
 
   it.each([
-    ["--local", "--remote"], ["--target=invalid"], ["--env"], ["--env=a", "--env=b"], ["--typo"],
+    ["--local", "--remote"], ["--target=invalid"], ["--mode"], ["--mode=a", "--mode=b"], ["--typo"],
   ])("reports invalid target options before loading a configuration: %j", async (...flags) => {
     const stdout: string[] = [];
     expect(await runORMCommand(["migration", "status", ...flags, "--json"], {

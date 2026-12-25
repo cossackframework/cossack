@@ -47,7 +47,7 @@ With `'magic-link'`, the sign-in page can email a link that works once, for 15 m
 
 ### Expired sessions and links
 
-The application deletes expired sessions and links at most once an hour, after a request. You do not need a schedule. To delete them at another time, call `purgeExpired()` from `@cossackframework/dashboard/app/auth` inside an ORM scope.
+The application deletes expired sessions and links at most once an hour, after a request to `/auth/` or by a signed-in user. You do not need a schedule. To delete them at another time, call `purgeExpired()` from `@cossackframework/dashboard/app/auth` inside an ORM scope.
 
 ## Read the user
 

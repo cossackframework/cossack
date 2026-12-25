@@ -10,7 +10,7 @@ export function inspectStudioDatabase(config: ORMConfig, context: ORMToolingCont
 
 export interface StudioInspectionOptions {
   projectRoot: string;
-  environment?: string;
+  mode?: string;
   target?: 'local' | 'remote';
   binding?: string;
 }
@@ -24,7 +24,7 @@ export async function inspectStudioProject(options: StudioInspectionOptions): Pr
   const config = await tooling.loadORMConfig(configPath);
   const inspection = await tooling.inspectConfiguredDatabase(config, { cwd, configPath,
     target: options.target ?? 'local', readOnly: true,
-    ...(options.environment ? { environment: options.environment } : {}) });
+    ...(options.mode ? { mode: options.mode } : {}) });
   if (options.binding && inspection.target.binding !== options.binding) {
     throw new Error('The inspected database does not match the requested Studio binding. Configure the adapter to select that binding.');
   }

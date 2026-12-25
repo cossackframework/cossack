@@ -23,4 +23,4 @@ export function startLocalSites(options: {
 export function romedbDev(options?: { url?: string; root?: string }): Plugin;
 
 /** Use it as the Cloudflare plugin's `config`. It passes the tokens to the Worker. */
-export function romedbDevVars(): { vars?: { ROMEDB_TOKEN?: string; ROMEDB_SITES_URL?: string; ROMEDB_SITES_TOKEN?: string } };
+export function romedbDevVars<Config extends { worker?: { env?: Record<string, unknown> } }>(config: Config): Config;

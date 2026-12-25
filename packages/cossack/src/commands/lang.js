@@ -6,7 +6,7 @@ import { writeFile, exists, findProjectRoot } from '../fs-utils.js';
 import { flagString } from '../flags.js';
 import { defaultLangCatalog, langJsonTemplate } from '../templates.js';
 import { createCommandOutput, runWithSpec } from '../command-spec.js';
-import { createJsoncEditor, jsoncProperty, parseJsoncObject } from '../jsonc-edit.js';
+import { addCloudflareBinding } from '@cossackframework/scaffold';
 import ts from 'typescript-api';
 
 const spec = commandSpecs.lang;
@@ -165,32 +165,16 @@ async function wireRootTemplate(root, ctx) {
 }
 
 async function wireAppLocaleEnv(root, locale, ctx) {
-  const target = path.resolve(root, 'wrangler.jsonc');
-  if (!(await exists(target))) {
+  const target = path.resolve(root, 'cloudflare.config.ts');
+  if (!(await exists(target))) return;
+  const content = await fs.readFile(target, 'utf8');
+  if (/\bAPP_LOCALE\b/.test(content)) return;
+  const binding = `bindings.text('${locale}')`;
+  const updated = addCloudflareBinding(content, 'APP_LOCALE', binding);
+  if (!updated) {
+    ctx.out?.line(`  skipped  add APP_LOCALE: ${binding} to "env" in cloudflare.config.ts.`);
     return;
   }
-  let content;
-  try {
-    content = await fs.readFile(target, 'utf8');
-  } catch {
-    return;
-  }
-  // A regex cannot tell a "vars" key from a comment.
-  const parsed = parseJsoncObject(content, target);
-  if (!parsed || !parsed.root || !ts.isObjectLiteralExpression(parsed.root)) {
-    ctx.out?.line('  skipped  wrangler.jsonc is not a valid JSONC object; add APP_LOCALE to "vars" manually.');
-    return;
-  }
-  const vars = jsoncProperty(parsed.root, 'vars');
-  if (vars && !ts.isObjectLiteralExpression(vars)) {
-    ctx.out?.line('  skipped  wrangler.jsonc "vars" is not an object; add APP_LOCALE manually.');
-    return;
-  }
-  if (parsed.value.vars && Object.hasOwn(parsed.value.vars, 'APP_LOCALE')) return;
-  const editor = createJsoncEditor(content, parsed.source);
-  if (vars) editor.set(vars, 'APP_LOCALE', locale);
-  else editor.set(parsed.root, 'vars', { APP_LOCALE: locale });
-  const updated = editor.apply();
   if (ctx.dryRun) {
     ctx.out?.file('planned', target);
     return;

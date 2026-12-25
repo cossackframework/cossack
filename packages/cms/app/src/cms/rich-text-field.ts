@@ -218,10 +218,12 @@ export class RichTextField extends Cossack {
         this.linkOpen = false;
     }
 
+    // A click must not take the focus from the text, because Tiptap returns it one frame later.
     private tool(label: string, title: string, command: RichTextCommand | (() => void), name = typeof command === 'string' ? command : ''): TemplateResult {
         const on = name !== '' && this.active.includes(name);
         return html`<button type="button" title=${title} aria-label=${title} aria-pressed=${name ? (on ? 'true' : 'false') : ''} ?disabled=${!this.ready}
             class=${`min-w-8 rounded px-2 py-1 text-xs font-medium border-none cursor-pointer disabled:cursor-default disabled:opacity-40 ${on ? 'bg-muted text-foreground' : 'bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground'}`}
+            @mousedown=${(event: Event) => event.preventDefault()}
             @click=${() => typeof command === 'string' ? this.run(command) : command()}>${label}</button>`;
     }
 

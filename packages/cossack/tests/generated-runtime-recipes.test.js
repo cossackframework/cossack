@@ -1,3 +1,4 @@
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { writeTestUtilitiesAcceptance, checkTestUtilitiesAcceptance } from './fixtures/test-utils-acceptance.js';
 import { writeAuthPrimitivesAcceptance, checkAuthPrimitives } from './fixtures/auth-primitives-acceptance.js';
 import { writeSessionDashboardAcceptance, checkSessionDashboard } from './fixtures/session-dashboard-acceptance.js';
@@ -48,13 +49,13 @@ it('runs generated mutation contracts and hydrated resource/mutation UI with fai
   catch (error) { throw new Error(`Generated recipe types: ${error.stdout}\n${error.stderr}`); }
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-  for (const file of (await fs.readdir(path.join(root, 'dist/client/assets'))).filter(file => file.endsWith('.js'))) {
-    const code = await fs.readFile(path.join(root, 'dist/client/assets', file), 'utf8');
+  for (const file of (await fs.readdir(path.join(clientRoot(root), 'assets'))).filter(file => file.endsWith('.js'))) {
+    const code = await fs.readFile(path.join(clientRoot(root), 'assets', file), 'utf8');
     expect(code).not.toContain('Submission received for');
     expect(code).not.toContain('PRIVATE_SCHEMA_REJECTION_SENTINEL');
     expect(code).not.toContain('acceptMessage');
   }
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   const routeId = manifest.filePathToId['/src/pages/mutation/index.ts'];
   const server = await productionServer(root);
   let browser;
@@ -242,15 +243,15 @@ it('builds the resource recipe and executes SSR, filtered reads, empty results, 
   catch (error) { throw new Error(`Generated resource types: ${error.stdout}\n${error.stderr}`); }
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-  const assetNames = await fs.readdir(path.join(root, 'dist/client/assets'));
+  const assetNames = await fs.readdir(path.join(clientRoot(root), 'assets'));
   let action;
   for (const file of assetNames.filter(file => file.endsWith('.js'))) {
-    const code = await fs.readFile(path.join(root, 'dist/client/assets', file), 'utf8');
+    const code = await fs.readFile(path.join(clientRoot(root), 'assets', file), 'utf8');
     expect(code).not.toContain('Framework guide');
     if (code.includes('Read-only resource')) action = code.match(/__cossack_server_resource_[a-z0-9]+/)?.[0];
   }
   expect(action).toBeTruthy();
-  const manifest = JSON.parse(await fs.readFile(path.join(root, 'dist/client/cossack-routes.json'), 'utf8'));
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
   const routeId = manifest.filePathToId['/src/pages/resource/index.ts'];
   const result = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', `
     const { app, env, runtime } = await import('./dist/server/index.js');
@@ -324,8 +325,8 @@ it('gates typed task commits across rapid changes, sibling navigation and layout
   catch (error) { throw new Error(`Generated task types: ${error.stdout}\n${error.stderr}`); }
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
-  for (const file of (await fs.readdir(path.join(root, 'dist/client/assets'))).filter(file => file.endsWith('.js'))) {
-    expect(await fs.readFile(path.join(root, 'dist/client/assets', file), 'utf8')).not.toContain('typed-task-private-server-sentinel');
+  for (const file of (await fs.readdir(path.join(clientRoot(root), 'assets'))).filter(file => file.endsWith('.js'))) {
+    expect(await fs.readFile(path.join(clientRoot(root), 'assets', file), 'utf8')).not.toContain('typed-task-private-server-sentinel');
   }
   const server = await productionServer(root);
   let browser;

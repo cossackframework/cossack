@@ -22,7 +22,7 @@ test.describe('SSG serving (preview server)', () => {
     const match = visible.match(timestamp);
     expect(match, 'expected an ISO build-date timestamp in the HTML').not.toBeNull();
 
-    const built = await readFile(new URL('../../dist/client/ssg-demo/index.html', import.meta.url), 'utf8');
+    const built = await readFile(new URL('../../.cloudflare/output/v1/workers/default/assets/ssg-demo/index.html', import.meta.url), 'utf8');
     const builtMatch = built.replace(/<!--\/?CRP[\s\S]*?-->/g, '').match(timestamp);
     expect(builtMatch).not.toBeNull();
     expect(match![1]).toBe(builtMatch![1]);

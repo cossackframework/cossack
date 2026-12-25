@@ -46,10 +46,10 @@ describe('application ORM tooling loading', () => {
     const root = await createProject('export async function runORMCommand(argv, options) { options.stdout(JSON.stringify({ schemaVersion: 1, command: argv[0], ok: true, data: { argv }, diagnostics: [] })); return 0; }');
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     expect(await migrationCommand(['rehash', '001_first', '002_second'], { cwd: root,
-      flags: { 'dry-run': true, env: 'staging', target: 'remote', json: true },
+      flags: { 'dry-run': true, mode: 'staging', target: 'remote', json: true },
     })).toBe(0);
     expect(JSON.parse(log.mock.calls[0][0]).data.argv).toEqual([
-      'migration', 'rehash', '001_first', '002_second', '--dry-run', '--env=staging', '--target=remote', '--json',
+      'migration', 'rehash', '001_first', '002_second', '--dry-run', '--mode=staging', '--target=remote', '--json',
     ]);
   });
 

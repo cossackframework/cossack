@@ -25,7 +25,7 @@ async function project(options, mounted = []) {
     'package.json': { name: '@cossackframework/framework', type: 'module', exports: {
       './vite-plugin': { types: './types.d.ts', import: './plugin.js' }, './vite-security-plugin': { import: './security.js' },
       './vite-ssg-plugin': { import: './ssg.js' }, './package-mounts': { import: './mounts.js' }, './markdown-processor': { import: './markdown.js' } } },
-    'plugin.js': ['cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackBuildBudgets', 'cossackWorkflows', 'cossackSchedules']
+    'plugin.js': ['cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackDevelopmentErrors', 'cossackBuildBudgets', 'cossackWorkflows', 'cossackSchedules']
       .map(name => `export const ${name} = ${recorded(name)};`).join('\n'),
     'security.js': `export const cossackSecurityPlugin = ${recorded('cossackSecurityPlugin')};`,
     'ssg.js': `export const cossackSsg = ${recorded('cossackSsg')};`,
@@ -49,23 +49,15 @@ describe('cossack/vite preset', () => {
     expect(projectModule(root, 'not-installed')).toBeNull();
   });
 
-  it('composes the Cloudflare runtime, and sends one Wrangler configuration path to every plugin that reads it', async () => {
+  it('composes the Cloudflare runtime', async () => {
     const root = await project({ adapter: 'cloudflare' });
-    const config = await configOf(root, { configPath: 'deployment/worker.jsonc', cloudflare: { auxiliaryWorkers: [] } });
-    expect(names(config)).toEqual(['tailwind', 'cloudflare', 'cossackBuildBudgets', 'cossackSecurityPlugin', 'cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackSsg']);
-    expect(plugin(config, 'cloudflare').options).toEqual({ viteEnvironment: { name: 'ssr' }, configPath: 'deployment/worker.jsonc', auxiliaryWorkers: [] });
-    for (const name of ['cossackBuildBudgets', 'cossackConfig', 'cossackPages']) expect(plugin(config, name).options.configPath).toBe('deployment/worker.jsonc');
+    const config = await configOf(root, { cloudflare: { persistState: false } });
+    expect(names(config)).toEqual(['tailwind', 'cloudflare', 'cossackBuildBudgets', 'cossackSecurityPlugin', 'cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackDevelopmentErrors', 'cossackSsg']);
+    expect(plugin(config, 'cloudflare').options).toEqual({ persistState: false, config: expect.any(Function) });
     expect(plugin(config, 'cossackPages').options.capabilities).toEqual({ runtime: 'cloudflare', requirements: [] });
-    expect(config.resolve.alias).toEqual({ '@': path.join(root, 'src'), '~': path.join(root, 'dist/client') });
+    expect(config.resolve.alias).toEqual({ '@': path.join(root, 'src') });
     expect(config.build.minify).toBe(true);
-    expect(config.server.watch.ignored).toEqual(['**/.wrangler/**', '**/storage/**', '**/.cossack/*-pending/**']);
-  });
-
-  it('names the supported version when the Cloudflare Vite plugin 2 is installed', async () => {
-    const root = await project({ adapter: 'cloudflare' });
-    await install(root, '@cloudflare/vite-plugin', { 'package.json': { name: '@cloudflare/vite-plugin', version: '2.2.3', type: 'module', exports: { '.': { import: './index.js' } } } });
-    await expect(configOf(root)).rejects.toThrow('Install @cloudflare/vite-plugin@^1.48.0');
-    await expect(configOf(root, { runtime: 'node' })).resolves.toBeDefined();
+    expect(config.server.watch.ignored).toEqual(['**/.cloudflare/**', '**/storage/**', '**/.cossack/*-pending/**']);
   });
 
   it('builds the browser and the server of a Node project with one command', async () => {
@@ -126,34 +118,23 @@ describe('cossack/vite preset', () => {
   it('keeps Vite\'s own requests away from the Worker in development', async () => {
     const root = await project({ adapter: 'cloudflare' });
     const skipped = ['!/@vite/*', '!/@fs/*', '!/@id/*', '!/node_modules/*', '!/src/*'];
-    expect(viteRequestsSkipTheWorker({ assets: { run_worker_first: ['/*', '!/assets/*'] } })).toEqual({ assets: { run_worker_first: skipped } });
-    expect(viteRequestsSkipTheWorker({ assets: { run_worker_first: ['/*', '!/src/*'] } }).assets.run_worker_first).not.toContain('!/src/*');
-    expect(viteRequestsSkipTheWorker({ assets: { run_worker_first: true } })).toEqual({ assets: { run_worker_first: ['/*', ...skipped] } });
-    expect(viteRequestsSkipTheWorker({ assets: { binding: 'ASSETS' } })).toEqual({});
-    expect(viteRequestsSkipTheWorker({})).toEqual({});
-    const worker = { name: 'app', assets: { run_worker_first: ['/*', '!/assets/*'] } };
-    const serve = plugin(await configOf(root, { cloudflare: { config: () => ({ vars: { A: '1' } }) } }, { mode: 'development', command: 'serve' }), 'cloudflare').options;
-    expect(serve.config(worker)).toEqual({ vars: { A: '1' }, assets: { run_worker_first: skipped } });
-    expect(plugin(await configOf(root, {}, { mode: 'development', command: 'serve' }), 'cloudflare').options.config(worker)).toEqual({ assets: { run_worker_first: skipped } });
-    expect(plugin(await configOf(root), 'cloudflare').options.config).toBeUndefined();
+    const worker = assets => ({ accountId: 'a', worker: { name: 'app', assets } });
+    expect(viteRequestsSkipTheWorker(worker({ runWorkerFirst: ['/*', '!/assets/*'] }))).toEqual(worker({ runWorkerFirst: ['/*', '!/assets/*', ...skipped] }));
+    expect(viteRequestsSkipTheWorker(worker({ runWorkerFirst: ['/*', '!/src/*'] })).worker.assets.runWorkerFirst.filter(rule => rule === '!/src/*')).toHaveLength(1);
+    expect(viteRequestsSkipTheWorker(worker({ runWorkerFirst: true, htmlHandling: 'none' }))).toEqual(worker({ runWorkerFirst: ['/*', ...skipped], htmlHandling: 'none' }));
+    for (const config of [worker({}), worker(undefined), {}]) expect(viteRequestsSkipTheWorker(config)).toBe(config);
+    const input = worker({ runWorkerFirst: ['/*'] });
+    expect(plugin(await configOf(root, {}, { mode: 'development', command: 'serve' }), 'cloudflare').options.config(input)).toEqual(worker({ runWorkerFirst: ['/*', ...skipped] }));
+    expect(plugin(await configOf(root), 'cloudflare').options.config(input)).toBe(input);
   });
 
-  it('adds up the Worker configuration of every part and the project\'s, none replacing another', async () => {
+  it('passes the Worker configuration through every part, and through the project last', async () => {
     const root = await project({ adapter: 'cloudflare' });
-    const worker = { name: 'app', assets: { run_worker_first: ['/*'] } };
-    const cms = () => ({ cloudflare: { config: () => ({ vars: { ROMEDB_URL: 'http://127.0.0.1:1', ROMEDB_TOKEN: 'local' }, exports: { PluginBridge: { type: 'worker-entrypoint' } } }) } });
-    const other = () => ({ cloudflare: { config: { vars: { PART: '1' }, compatibility_flags: ['a'] } } });
-    const changes = () => ({ cloudflare: { config: workerConfig => { workerConfig.changed = true; } } });
-    const options = { parts: [cms, other, changes], cloudflare: { config: () => ({ vars: { ROMEDB_TOKEN: 'project' }, compatibility_flags: ['b'] }) } };
-    const serve = plugin(await configOf(root, options, { mode: 'development', command: 'serve' }), 'cloudflare').options;
-    const merged = serve.config(worker);
-    expect(merged.vars).toEqual({ ROMEDB_URL: 'http://127.0.0.1:1', ROMEDB_TOKEN: 'project', PART: '1' });
-    expect(merged.exports).toEqual({ PluginBridge: { type: 'worker-entrypoint' } });
-    expect(merged.compatibility_flags).toEqual(['a', 'b']);
-    expect(merged.assets.run_worker_first).toContain('!/@vite/*');
-    expect(worker.changed).toBe(true);
-    const build = plugin(await configOf(root, options), 'cloudflare').options;
-    expect(build.config({ name: 'app' })).toEqual({ vars: { ROMEDB_URL: 'http://127.0.0.1:1', ROMEDB_TOKEN: 'project', PART: '1' }, exports: { PluginBridge: { type: 'worker-entrypoint' } }, compatibility_flags: ['a', 'b'] });
+    const setting = (name, value) => config => ({ ...config, worker: { ...config.worker, env: { ...config.worker.env, [name]: value } } });
+    const part = (name, value) => () => ({ cloudflare: { config: setting(name, value) } });
+    const options = { parts: [part('URL', 'part'), part('TOKEN', 'part')], cloudflare: { config: setting('TOKEN', 'project') } };
+    const { config } = plugin(await configOf(root, options), 'cloudflare').options;
+    expect(config({ worker: { name: 'app', env: { APP: '1' } } })).toEqual({ worker: { name: 'app', env: { APP: '1', URL: 'part', TOKEN: 'project' } } });
   });
 
   it('bundles every entry of core and the renderer for the development server, and neither for a build', async () => {

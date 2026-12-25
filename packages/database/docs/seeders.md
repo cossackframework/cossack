@@ -71,7 +71,7 @@ D1 has no interactive transactions: `"auto"` runs without one and `"required"` t
 ## Preview seeders
 
 ```sh
-pnpm exec cossack seeder run --only users --env staging --target remote --dry-run --json
+pnpm exec cossack seeder run --only users --mode staging --target remote --dry-run --json
 ```
 
 A preview does not call `run()`, so it shows such a seeder with `complete: false`. For a

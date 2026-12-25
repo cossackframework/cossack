@@ -62,7 +62,7 @@ export interface Adapter {
     readonly provider: string;
     readonly target: "local" | "remote";
     readonly accountId?: string;
-    readonly environment?: string;
+    readonly mode?: string;
     readonly binding?: string;
     readonly databaseName?: string;
     readonly databaseId?: string;

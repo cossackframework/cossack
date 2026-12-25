@@ -14,6 +14,7 @@ description: "The folders and files of a Cossack project."
 │   ├── middlewares/               Middleware definitions
 │   ├── pages/                     Pages and layouts
 │   ├── services/                  Business logic for dependency injection
+│   ├── tests/                     Tests for `pnpm test`
 │   ├── App.ts                     Component around all pages
 │   ├── index.ts                   Server entry, calls createApp()
 │   ├── root.ts                    HTML document template
@@ -22,19 +23,18 @@ description: "The folders and files of a Cossack project."
 ├── public/                        Static files
 ├── .dev.vars                      Local secrets (Node.js: .env)
 ├── AGENTS.md                      Guide for coding agents
+├── cloudflare.config.ts          Cloudflare only: the Worker and its bindings
 ├── package.json
 ├── tsconfig.json
 ├── vite.config.ts
-├── vite.config.dev.ts
-├── vitest.config.ts
-└── wrangler.jsonc                 Cloudflare only
+└── vitest.config.ts
 ```
 
 `components`, `middlewares` and `services` do not exist in a new project. `cossack generate` and the features create them.
 
 `package.json#cossack` records the runtime and the features of the project. The sign-in pages, the dashboard and the CMS are not in `src`, because they are served from their packages.
 
-`vite.config.ts` contains only `export default cossackApp()`. See [Vite plugins](/docs/vite-plugins.md) for its options. `vite.config.dev.ts` is only for work on the framework itself.
+`vite.config.ts` contains only `export default cossackApp()`. See [Vite plugins](/docs/vite-plugins.md) for its options.
 
 Import files from `src` with the `@/` alias, for example `import { User } from '@/models/User'`.
 

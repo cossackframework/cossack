@@ -5,7 +5,8 @@ const { checkForCossackUpdateMock, createAppMock } = vi.hoisted(() => ({
   createAppMock: vi.fn(),
 }));
 
-vi.mock('@cossackframework/scaffold', () => ({
+vi.mock('@cossackframework/scaffold', async importOriginal => ({
+  ...await importOriginal(),
   createApp: createAppMock,
 }));
 
@@ -30,7 +31,7 @@ describe('create command', () => {
     createAppMock.mockResolvedValue({
       projectDir: '/tmp/example',
       adapter: 'node',
-      recipe: { preset: 'minimal' },
+      recipe: { preset: 'minimal', resolvedFeatures: [] },
     });
     checkForCossackUpdateMock.mockResolvedValue(undefined);
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -52,6 +53,23 @@ describe('create command', () => {
   });
 
   it.each([
+    ['node', 'sqlite', '  npm run migrate'],
+    ['node', 'postgres', '  npm run migrate   (first set the database connection, see README.md)'],
+    ['cloudflare', 'd1', undefined],
+    ['node', undefined, undefined],
+  ])('shows the migrate step for %s with %s', async (adapter, database, expected) => {
+    const { resolveRecipe } = await import('@cossackframework/scaffold/registry');
+    const recipe = resolveRecipe({ adapter, preset: 'minimal', features: database ? ['database'] : [], database });
+    vi.stubEnv('npm_config_user_agent', 'npm/11.4.0 node/v24');
+    createAppMock.mockResolvedValue({ projectDir: '/tmp/example', adapter, recipe, status: 'created' });
+    checkForCossackUpdateMock.mockResolvedValue(undefined);
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    expect(await createCommand(['example'], { cwd: '/tmp', flags: { yes: true }, force: false })).toBe(0);
+    const lines = log.mock.calls.map(call => String(call[0]));
+    expect(lines.find(line => line.includes('migrate'))).toBe(expected);
+  });
+
+  it.each([
     ['cloudflare', 'pnpm/10.29.3 npm/? node/v24', 'pnpm install', 'pnpm dev'],
     ['node', 'npm/11.4.0 node/v24', 'npm install', 'npm run dev'],
     ['node', 'yarn/4.9.2 npm/? node/v24', 'yarn install', 'yarn dev'],
@@ -63,7 +81,7 @@ describe('create command', () => {
       createAppMock.mockResolvedValue({
         projectDir: '/tmp/example',
         adapter,
-        recipe: { preset: 'minimal' },
+        recipe: { preset: 'minimal', resolvedFeatures: [] },
       });
       checkForCossackUpdateMock.mockResolvedValue(undefined);
       const log = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -86,7 +104,7 @@ describe('create command', () => {
     createAppMock.mockResolvedValue({
       projectDir: '/tmp/example',
       adapter: 'cloudflare',
-      recipe: { preset: 'minimal' },
+      recipe: { preset: 'minimal', resolvedFeatures: [] },
     });
     checkForCossackUpdateMock.mockResolvedValue('0.8.0');
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -107,7 +125,7 @@ describe('create command', () => {
     createAppMock.mockResolvedValue({
       projectDir: '/tmp/example',
       adapter: 'node',
-      recipe: { preset: 'minimal' },
+      recipe: { preset: 'minimal', resolvedFeatures: [] },
     });
     checkForCossackUpdateMock.mockResolvedValue(undefined);
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});

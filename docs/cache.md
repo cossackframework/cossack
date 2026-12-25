@@ -78,33 +78,27 @@ A full memory store removes expired entries first, and then the least recently u
 
 ### Cloudflare KV
 
-```jsonc
-// wrangler.jsonc
-{
-  "kv_namespaces": [{ "binding": "CACHE", "id": "..." }]
-}
+```ts
+// cloudflare.config.ts
+env: {
+  CACHE: bindings.kv(),
+},
 ```
 
 KV accepts one write per key per second.
 
 ### Durable Object
 
-One Durable Object holds the whole cache. Add its binding and a migration:
+One Durable Object holds the whole cache. Add its binding and its export, and keep the generated ones:
 
-```jsonc
-// wrangler.jsonc
-{
-  "durable_objects": {
-    "bindings": [
-      // ...keep the generated bindings
-      { "name": "CACHE_DO", "class_name": "CacheDurableObject" }
-    ]
-  },
-  "migrations": [
-    // ...keep the generated entries
-    { "tag": "cache-v1", "new_sqlite_classes": ["CacheDurableObject"] }
-  ]
-}
+```ts
+// cloudflare.config.ts
+env: {
+  CACHE_DO: bindings.durableObject({ worker: 'my-app', exportName: 'CacheDurableObject' }),
+},
+exports: {
+  CacheDurableObject: exports.durableObject({ storage: 'sqlite' }),
+},
 ```
 
 Export the class from `src/index.ts`:

@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { missingTableHint } from '@cossackframework/core';
 import { routePath } from './hono-route.js';
 
 export const REQUEST_STARTED_AT_KEY = 'cossack.requestStartedAt';
@@ -67,5 +68,6 @@ export function logServerFailure(context: ServerFailureContext, kind: ServerFail
 
 export function logDevelopmentCause(error: unknown): void {
   if (error === undefined || !import.meta.env?.DEV) return;
-  console.error('[cossack] caused by:', error);
+  const hint = missingTableHint(error);
+  console.error('[cossack] caused by:', hint ?? error);
 }

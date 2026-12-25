@@ -159,7 +159,7 @@ read as data and never executed; npm installs run with --ignore-scripts.
 
 On Cloudflare, a plugin with only server code runs isolated: a Worker of its
 own, reaching only what it is granted. The first one adds the Worker Loader
-binding (LOADER, Workers Paid) to wrangler.jsonc; --in-app keeps a plugin in
+binding (LOADER, Workers Paid) to cloudflare.config.ts; --in-app keeps a plugin in
 the application instead. A plugin with pages, UI or templates, and every
 plugin on Node.js, runs in the application, where its permissions are
 checked at build, not enforced. \`list\` shows which.

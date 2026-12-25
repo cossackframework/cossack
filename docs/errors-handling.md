@@ -32,6 +32,14 @@ A subdirectory can have its own `404` and `error` pages, such as `src/pages/docs
 
 Without these files, or if the `error` page itself fails, the server answers with a plain `404 Not Found` or `Internal Server Error`. In development, the fallback also shows the error code, the request ID and the route.
 
+## Errors in development
+
+When a page fails, `cossack dev` shows the error in the browser instead of your `error` page: the message, the file and line, the code around it, and the stack. The page reloads when you save a file.
+
+- To see your own `error` page, add `?cossack-error-page` to the address.
+- Requests that do not ask for HTML get the same answer as in production.
+- The production build does not contain this page.
+
 ## Global Error Handler (500)
 
 The response has an `X-Cossack-Request-Id` header, and the server writes a failure record with the same ID to `console.error`. The record does not contain the error message or the stack trace. To log the error itself, use [`onServerFailure`](./server-logging.md#a-function-for-failures).

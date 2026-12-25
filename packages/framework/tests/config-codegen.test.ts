@@ -97,7 +97,7 @@ it('keeps factory source and values out of a built client bundle', async () => {
   expect(output).not.toContain('src/config/private');
   expect(readFileSync(join(root, '.cossack/config.d.ts'), 'utf8')).toContain('private.ts');
 });
-it('collects actual SSR declarations and selected environment without running factories', async () => {
+it('collects actual SSR declarations and build mode without running factories', async () => {
   const { build } = await import('vite');
   const { prepareConfigStore, runWithConfig, requireConfigVariable } = await import('../src/config');
   const root = project();
@@ -109,7 +109,7 @@ export default ({ env }: { env: (name: string) => string }) => { calls.push('ent
   const entry = join(root, 'entry.ts');
   writeFileSync(entry, `import factories, { requirements, environment } from 'virtual:cossack-config';
 export { factories, requirements, environment }; export { calls } from './src/config/app.ts';`);
-  const built = await build({ root, configFile: false, logLevel: 'silent', plugins: [cossackConfig({ environment: 'staging' })],
+  const built = await build({ root, configFile: false, logLevel: 'silent', mode: 'staging', plugins: [cossackConfig()],
     build: { ssr: entry, write: false, minify: false } });
   const bundles = Array.isArray(built) ? built : [built];
   const chunk = bundles.flatMap(bundle => 'output' in bundle ? bundle.output : []).find(output => output.type === 'chunk');

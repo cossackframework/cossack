@@ -110,21 +110,21 @@ export async function dispatch(argv) {
     const toolArgs = [];
     let json = false;
     let forwarding = false;
-    let environment;
+    let mode;
     for (let index = 0; index < rest.length; index++) {
       const argument = rest[index];
       if (argument === '--') forwarding = true;
-      if (!forwarding && def.spec.flags?.env && (argument === '--env' || argument.startsWith('--env='))) {
-        const value = argument === '--env' ? rest[++index] : argument.slice('--env='.length);
-        if (value === undefined || !value.trim() || value.startsWith('-')) {
+      if (!forwarding && def.spec.flags?.mode && /^(?:--mode|-m)(?:=|$)/.test(argument)) {
+        const value = argument.includes('=') ? argument.slice(argument.indexOf('=') + 1) : rest[++index];
+        if (!value?.trim() || value.startsWith('-')) {
           return commandFailure({ flags: { json: requestsJSON(rest) } }, command,
-            'COSSACK_OPTION_VALUE_REQUIRED', '--env requires a nonempty Cloudflare environment name.');
+            'COSSACK_OPTION_VALUE_REQUIRED', '--mode requires a name.');
         }
-        if (environment !== undefined) {
+        if (mode !== undefined) {
           return commandFailure({ flags: { json: requestsJSON(rest) } }, command,
-            'COSSACK_OPTION_REPEATED', '--env accepts one Cloudflare environment name.');
+            'COSSACK_OPTION_REPEATED', '--mode accepts one name.');
         }
-        environment = value;
+        mode = value;
         continue;
       }
       if (!forwarding && (argument === '--json' || argument === '--json=true')) json = true;
@@ -135,7 +135,7 @@ export async function dispatch(argv) {
       } else toolArgs.push(argument);
     }
     const loaded = await def.load();
-    return loaded.run(toolArgs, await buildCtx({ json, ...(environment === undefined ? {} : { env: environment }) }));
+    return loaded.run(toolArgs, await buildCtx({ json, ...(mode === undefined ? {} : { mode }) }));
   }
   let parsed;
   try { parsed = parseFlags(rest, def.spec); }
@@ -182,45 +182,54 @@ function printHelp(asText = false) {
 
 cossack <command> [args] [options]
 
-Commands:
-  create <name>                Scaffold a new Cossack project.
-  dev                          Start the dev server (vite dev).
-  build                        Production build, including SSG (vite build).
-  start                        Start the production server.
-  deploy                       Build and deploy to Cloudflare (--env, --dry-run, --json).
-  preview <create|inspect|cleanup> Native isolated previews and verified cleanup.
-  resources <plan|apply>        Select account-owned bindings (--account, --env, --select, --verify).
-  inspect cloudflare           Show resolved Cloudflare configuration (--env, --json).
-  check cloudflare             Validate local Cloudflare configuration without writes.
-  generate <type> <name> (g)   Generate page/component/layout/middleware/service/model/migration/seeder.
-                               Types: page(p) component(c) layout(l) middleware(m) service(s)
-                                      model migration seeder
-  delete <type> <name>    (d)  Delete a generated file/folder.
-  add <feature>                Add a feature and its prerequisites. Features:
+Every day:
+  dev                          Start the development server.
+  build                        Build for production, with static pages.
+  start                        Start the production build.
+  deploy                       Build and deploy to Cloudflare.
+  generate <type> <name> (g)   Create a page, component, layout, middleware, service, model,
+                               migration or seeder.
+  delete <type> <name>   (d)   Delete a generated file or folder.
+  typecheck                    Write the generated types, then check the types.
+  routes                       List the routes.
+
+Project:
+  create <name>                Create a project.
+  add <feature>                Add a feature and what it needs:
 ${wrapList(FEATURES, 31)}
-  remove <feature>             Remove a feature and its dependents.
-  adapter <node|cloudflare>    Switch the active runtime adapter.
-  lang <subcommand>            Manage localization catalogs under src/lang/.
-                               Subcommands: publish, add <locale>, extract, check, types.
-  migration <sub> (migrate)    Run ORM migrations. Subcommands: generate, snapshot,
-                               squash, up, down, status, rehash, check, baseline, plan.
-  schema <sub>                 ORM schema commands: inspect, pull, diff, check.
-  seeder <sub> (seed)          Run registered ORM seeders: list, run.
-  studio                       Inspect the configured database in a local browser.
-  routes                       List all routes in the project.
-  config                       List configuration factory type origins; --generate emits types.
-  typecheck                    Write the generated types, then run tsc --noEmit.
-  upgrade [dir]                Update Cossack dependencies; merge ejected copies and plugins.
+  remove <feature>             Remove a feature and what depends on it.
+  adapter <node|cloudflare>    Switch the runtime.
+  upgrade [dir]                Update Cossack, and merge ejected files and plugins.
   eject <package> <path>       Copy a served page, config or plugin into the project.
-  ssg                          Pre-render pages marked ssg:true to static HTML.
-  image <subcommand>           Image tooling. Subcommands: optimize.
-  docs                         Read offline installed-version API export and command catalogs.
-  traces                       Read recorded development snapshots and timelines.
-  test-results                 Read recorded test evidence and source freshness.
-  cms <command>                Manage a CMS site through its API: login, entries, notes,
-                               users, settings, terms, media, sites and MCP client setup.
-  info                         Print system/environment info for bug reports.
-  version (v)                  Print the CLI version.
+  plugins <command>            Manage the plugins of the project.
+
+Database:
+  migration <sub> (migrate)    up, down, status, generate, check, plan, snapshot, squash,
+                               rehash, baseline.
+  schema <sub>                 inspect, pull, diff, check.
+  seeder <sub> (seed)          list, run.
+  studio                       Inspect the database in the browser.
+
+Cloudflare:
+  check cloudflare             Check the configuration without changes.
+  inspect cloudflare           Show the resolved configuration.
+  resources plan               List the resources of the Worker.
+  preview <create|cleanup>     Deploy an isolated preview, or delete it.
+
+Content:
+  cms <command>                Manage a CMS site through its API.
+  lang <sub>                   Translations: publish, add, extract, check, types.
+  image <sub>                  optimize.
+  ssg                          Render the static pages.
+
+Tools:
+  docs                         Read the documentation of the installed version.
+  config                       List the configuration types.
+  specs                        Print a JSON model of the application.
+  traces                       Read development traces.
+  test-results                 Read recorded test results.
+  info                         Print details for a bug report.
+  version (v)                  Print the version.
 
 Options:
   --force, -f          Overwrite existing files / skip confirmation.
