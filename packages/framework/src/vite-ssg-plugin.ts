@@ -67,9 +67,17 @@ export function cossackSsg(options: CossackSsgOptions = {}): Plugin {
       }
       const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
 
+      const { routesWithoutSsg } = await import('./ssg-selection.js');
       const { getSiteUrl } = await import('./ssg-config.js');
       const baseUrl = options.baseUrl || getSiteUrl({ projectRoot, configPath: options.configPath });
       console.log(`[cossack/ssg] Using base URL: ${baseUrl}`);
+
+      const skipped = options.plugins?.length ? null : await routesWithoutSsg(projectRoot, manifest.pageKeys);
+      if (skipped) {
+        fs.writeFileSync(path.join(outDir, 'cossack-ssg-report.json'), JSON.stringify({ version: 1, outcomes: skipped }, null, 2) + '\n', 'utf-8');
+        console.log('[cossack/ssg] No page uses static rendering.');
+        return;
+      }
 
       const entry = await loadEntry(projectRoot, buildMode, options.plugins ?? []);
       const result = await entry.runSsg({ manifest, outDir, baseUrl });

@@ -634,7 +634,7 @@ function packageJson(recipe, projectName) {
   const scripts = recipe.adapter === 'node'
     ? {
         dev: 'node --env-file-if-exists=.env scripts/dev.js',
-        build: 'vite build && vite build --ssr src/index.ts --outDir dist/server',
+        build: 'vite build',
         start: 'node --env-file-if-exists=.env dist/server/index.js',
       }
     : {

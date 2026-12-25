@@ -116,3 +116,31 @@ export const view = () => html\`<\${Card}>Body</\${Note}>\`;
     message: expect.stringMatching(/src\/pages\/index\.ts:3:49 - error COSSACK_TEMPLATE_COMPONENT_CLOSE_MISMATCH/),
   });
 }, 120_000);
+
+it('writes nothing after a template error', async () => {
+  const root = await project(`import { html } from '@cossackframework/renderer';
+export const view = () => html\`<div colour="red" ?hidden=\${'x'}></div>\`;
+`);
+  await fs.mkdir(path.join(root, 'dist'));
+  await fs.writeFile(path.join(root, 'dist/previous.js'), 'previous');
+  await expect(build({ root, configFile: false, logLevel: 'silent', plugins: [cossackPages()],
+    build: { minify: false, lib: { entry: path.join(root, 'entry.js'), formats: ['es'] } } })).rejects.toThrow('COSSACK_TEMPLATE_BOOLEAN_BINDING');
+  expect(await fs.readdir(path.join(root, 'dist'))).toEqual(['previous.js']);
+}, 120_000);
+
+it('shares one check between the environments of a build, and starts a new one for the next build', async () => {
+  const { buildTemplateCheck } = await import('../src/vite-template-diagnostics.ts');
+  const root = await project(`import { html } from '@cossackframework/renderer';
+export const view = () => html\`<div colour="red"></div>\`;
+`);
+  const client = buildTemplateCheck(root, 'client');
+  const server = buildTemplateCheck(root, 'ssr');
+  expect([client.first, server.first]).toEqual([true, false]);
+  const result = await client.result();
+  expect(await server.result()).toBe(result);
+  expect(result).toMatchObject({ errors: [{ code: 'COSSACK_TEMPLATE_UNKNOWN_ATTRIBUTE' }], warnings: [] });
+  await fs.writeFile(path.join(root, 'src/pages/index.ts'), 'export const view = 1;');
+  const next = buildTemplateCheck(root, 'client');
+  expect(next.first).toBe(true);
+  expect(await next.result()).toEqual({ errors: [], warnings: [] });
+}, 120_000);

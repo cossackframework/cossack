@@ -38,7 +38,7 @@ export default {
 
 ## Node.js
 
-`nodeApplication()` serves the build output, creates the bindings from the environment variables, and starts the server when you run `node dist/server/index.js`:
+`vite build` writes the browser code to `dist/client` and the server to `dist/server`. The server output contains the Cossack packages. Other packages, such as database drivers, load from `node_modules`. `nodeApplication()` serves this output, creates the bindings from the environment variables, and starts the server when you run `node dist/server/index.js`:
 
 ```typescript
 import { createApp } from '@cossackframework/framework/router';

@@ -1,7 +1,12 @@
+import module from 'node:module';
 import { parentPort, workerData } from 'node:worker_threads';
-import { createTemplateChecker } from './template-check.js';
+
+// Vite does this for its own thread. It must come before TypeScript loads.
+module.enableCompileCache?.();
+const { createTemplateChecker } = await import('./template-check.js');
 
 const checker = createTemplateChecker(workerData.root);
+module.flushCompileCache?.();
 
 parentPort.on('message', ({ id, files = [] }) => {
   try {

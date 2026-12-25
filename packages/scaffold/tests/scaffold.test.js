@@ -411,9 +411,7 @@ describe('composition', () => {
     ));
     expect(pkg.cossack.runtime).toBe('node');
     expect(pkg.scripts.dev).toContain('--env-file-if-exists=.env');
-    expect(pkg.scripts.build).toContain(
-      'vite build --ssr src/index.ts --outDir dist/server',
-    );
+    expect(pkg.scripts.build).toBe('vite build');
     expect(pkg.scripts.start).toContain('dist/server/index.js');
     expect(pkg.scripts.migrate).toContain('migration up');
     expect(pkg.scripts).not.toHaveProperty('postinstall');

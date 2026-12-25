@@ -38,7 +38,7 @@ describe('navigation ownership in generated production Node and workerd apps', (
   beforeAll(async () => {
     [nodeRoot, workerRoot] = await Promise.all([shared('node'), shared('cloudflare')]);
     await writeNavigationOwnershipAcceptance(nodeRoot); await writeNavigationOwnershipAcceptance(workerRoot);
-    await vite(nodeRoot, []); await vite(nodeRoot, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
+    await vite(nodeRoot, []);
     await vite(workerRoot, []);
   }, 240000);
   it('replaces navigation owners when a browser moves between production Node and workerd', async () => {

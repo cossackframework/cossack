@@ -7,7 +7,7 @@ import configFactories, { requirements as configRequirements } from 'virtual:cos
 import requestMiddlewares from 'virtual:cossack-middlewares';
 import { supportedLocales, defaultLocale, loadCatalog } from 'virtual:cossack-lang';
 import { collectSsgRoutes, getStaticParams, renderSsgPage, type HtmlTemplate } from './ssg-renderer.js';
-import { resolveStaticRoutePath, resolvePageRouteFiles, filePathToRoutePath, type RoutesManifest } from './route-ids.js';
+import { resolveStaticRoutePath, resolvePageRouteFiles, ssgNotSelected, type RoutesManifest } from './route-ids.js';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -67,9 +67,7 @@ export async function runSsg(args: RunSsgArgs): Promise<SsgResult> {
   const outcomes: SsgRouteOutcome[] = [];
   const selected = new Set(ssgRoutes.map(route => route.filePath));
   for (const file of resolvePageRouteFiles(Object.keys(pages))) {
-    if (!selected.has(file)) outcomes.push({ routePath: filePathToRoutePath(file), sourceFile: file,
-      durationMs: 0, status: 'skipped', diagnostic: { code: 'COSSACK_SSG_NOT_SELECTED',
-        message: 'Source is not selected for static page generation.' } });
+    if (!selected.has(file)) outcomes.push(ssgNotSelected(file));
   }
   const plans: { route: typeof ssgRoutes[number]; outcome: SsgRouteOutcome }[] = [];
   const outputs = new Map<string, SsgRouteOutcome>();

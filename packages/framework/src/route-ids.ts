@@ -431,3 +431,7 @@ export function buildRoutesManifest(pageKeys: string[], layoutKeys: string[], ma
     }),
   };
 }
+
+export const ssgNotSelected = (file: string) => ({ routePath: filePathToRoutePath(file), sourceFile: file,
+  durationMs: 0, status: 'skipped' as const, diagnostic: { code: 'COSSACK_SSG_NOT_SELECTED',
+    message: 'Source is not selected for static page generation.' } });
