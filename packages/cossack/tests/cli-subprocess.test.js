@@ -204,12 +204,12 @@ describe('adapter, image, upgrade, and Studio machine contracts', () => {
     const cwd = await project();
     const file = path.join(cwd, 'pnpm-workspace.yaml');
     const packageSource = JSON.stringify({ name: 'app', type: 'module',
-      dependencies: { '@cossackframework/core': '^0.8.3' } });
+      dependencies: { '@cossackframework/core': '^0.8.3' }, packageManager: 'pnpm@11.19.0' });
     await fs.writeFile(path.join(cwd, 'package.json'), packageSource);
     const toolDir = path.join(tmp, 'tools');
     await fs.mkdir(toolDir);
     await fs.writeFile(path.join(toolDir, 'pnpm'), '#!/usr/bin/env node\n' +
-      'require("node:fs").writeFileSync(process.env.FIXTURE_EDIT_PATH, "// edit during planning\\n");\n' +
+      'if (process.argv[2] === "view") require("node:fs").writeFileSync(process.env.FIXTURE_EDIT_PATH, "// edit during planning\\n");\n' +
       `console.log(JSON.stringify(${JSON.stringify(installedVersion)}));\n`, { mode: 0o755 });
     const result = await runCli(['upgrade', '--tag=latest', '--json'], { cwd,
       env: { ...process.env, FIXTURE_EDIT_PATH: file, PATH: `${toolDir}${path.delimiter}${process.env.PATH}` } });
