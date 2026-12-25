@@ -17,7 +17,7 @@ export async function startPreview(root, isReady) {
   const child = spawn(process.execPath, [vite, 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
     cwd: root, detached: process.platform !== 'win32', shell: false, stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, NODE_ENV: 'production', VITEST: '', CLOUDFLARE_ENV: '', CLOUDFLARE_API_TOKEN: '', CLOUDFLARE_CF_FETCH_ENABLED: 'false', CI: 'true',
-      MINIFLARE_REGISTRY_PATH: path.join(root, '.cloudflare/registry') },
+      CLOUDFLARE_DEV_REGISTRY_PATH: path.join(root, '.cloudflare/registry') },
   });
   let stopped = false, output = '';
   const closed = new Promise(resolve => { for (const event of ['close', 'error']) child.once(event, () => { stopped = true; resolve(); }); });
