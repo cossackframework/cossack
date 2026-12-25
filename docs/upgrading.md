@@ -48,10 +48,10 @@ Posts, media, and settings are in the database and the media storage, not in the
 Cossack now reads `cloudflare.config.ts` and uses the `cf` CLI. It does not read `wrangler.jsonc` any more, and commands then stop with `COSSACK_WRANGLER_CONFIG_UNSUPPORTED`. The new CLI converts the project:
 
 ```bash
-pnpm dlx cossack@next upgrade --tag next
+pnpm dlx cossack@1.0.0-rc.2 upgrade --tag next
 ```
 
-With `pnpm cossack upgrade --tag next`, run the command twice. The first run only installs the new CLI.
+Use the exact version. For a day after a release, pnpm can run an older version for `cossack@next`, which leaves `wrangler.jsonc` in the project. With `pnpm cossack upgrade --tag next`, run the command twice. The first run only installs the new CLI.
 
 The upgrade writes `cloudflare.config.ts` and deletes `wrangler.jsonc`. In development, `APP_URL` is then `http://localhost:5173`, unless the Wrangler file has environments. It also copies the local data from `.wrangler` to `.cloudflare`, and lists the settings that it could not convert. For `wrangler.toml`, run `npx cf migrate` first.
 

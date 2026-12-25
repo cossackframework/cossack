@@ -22,9 +22,11 @@ A feature that will be removed first gets a deprecation notice in a minor releas
 A release candidate, such as `1.0.0-rc.2`, is on the npm tag `next`:
 
 ```bash
-pnpm cossack upgrade --tag next
-pnpm dlx cossack@next create my-app
+pnpm dlx cossack@1.0.0-rc.2 upgrade --tag next
+pnpm dlx cossack@1.0.0-rc.2 create my-app
 ```
+
+Use the exact version. For a day after a release, pnpm can run an older version for `cossack@next`.
 
 A release candidate can still change. It is not for production.
 
