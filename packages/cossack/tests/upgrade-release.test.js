@@ -7,13 +7,18 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { beforeEach, afterEach, describe, expect, it } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '@cossackframework/scaffold';
+import { compareVersions, handoffArguments } from '../src/upgrade-handoff.js';
+import { loadUpgradeScaffold } from '../src/upgrade-scaffold.js';
 
 const exec = promisify(execFile);
 const bin = fileURLToPath(new URL('../bin/cossack.js', import.meta.url));
+const cli = fileURLToPath(new URL('../', import.meta.url));
+const modules = fileURLToPath(new URL('../../../node_modules/', import.meta.url));
 const scaffold = fileURLToPath(new URL('../../scaffold/', import.meta.url));
-let root, app, release, tools;
+const installed = JSON.parse(await fs.readFile(path.join(cli, 'package.json'), 'utf8')).version;
+let root, app, release, releaseCli, tools;
 const hash = content => createHash('sha256').update(content).digest('hex');
 const read = relative => fs.readFile(path.join(app, relative), 'utf8');
 const json = async relative => JSON.parse(await read(relative));
@@ -43,17 +48,26 @@ beforeEach(async () => {
   source = source.replace("dependencies.ws = dependencyVersion('ws');", "dependencies['release-added'] = '^2.0.0';");
   await fs.writeFile(path.join(release, 'src/index.js'), source);
   await fs.appendFile(path.join(release, 'template/src/App.ts'), '\n// target release 1.2.3\n');
+  releaseCli = path.join(root, 'release-cli');
+  for (const directory of ['bin', 'src']) await fs.cp(path.join(cli, directory), path.join(releaseCli, directory), { recursive: true });
+  await fs.writeFile(path.join(releaseCli, 'package.json'), JSON.stringify({ ...JSON.parse(await fs.readFile(path.join(cli, 'package.json'), 'utf8')), version: '1.2.3' }));
+  await fs.mkdir(path.join(releaseCli, 'node_modules/@cossackframework'), { recursive: true });
+  await fs.symlink(release, path.join(releaseCli, 'node_modules/@cossackframework/scaffold'), 'junction');
+  for (const name of ['core', 'framework', 'renderer']) await fs.symlink(path.join(cli, 'node_modules/@cossackframework', name), path.join(releaseCli, 'node_modules/@cossackframework', name), 'junction');
+  for (const name of ['prompts', 'tsx', 'typescript-api', 'vite', 'zod']) await fs.symlink(path.join(modules, name), path.join(releaseCli, 'node_modules', name), 'junction');
   tools = path.join(root, 'tools'); await fs.mkdir(tools);
   await fs.writeFile(path.join(tools, 'pnpm'), `#!/usr/bin/env node
 const fs = require('node:fs'); const path = require('node:path');
 const args = process.argv.slice(2);
-if (args[0] === 'view') console.log(JSON.stringify('1.2.3'));
+if (args[0] === 'view') console.log(JSON.stringify(process.env.FIXTURE_LATEST ?? '1.2.3'));
 else if (args[0] === 'add') {
-  if (!['--ignore-scripts', '--ignore-workspace', '--save-exact', '--lockfile=false', '@cossackframework/scaffold@1.2.3'].every(value => args.includes(value))) process.exit(9);
+  const releases = JSON.parse(process.env.FIXTURE_RELEASES);
+  const [name, target] = Object.entries(releases).find(([name]) => args.includes(name)) ?? [];
+  if (!target || !['--ignore-scripts', '--ignore-workspace', '--save-exact', '--lockfile=false'].every(value => args.includes(value))) process.exit(9);
   fs.appendFileSync(process.env.FIXTURE_DOWNLOADS, process.cwd() + '\\n');
   if (process.env.FIXTURE_FAIL_DOWNLOAD) { console.error('download-private-value'); process.exit(1); }
   fs.mkdirSync('node_modules/@cossackframework', { recursive: true });
-  fs.symlinkSync(process.env.FIXTURE_RELEASE, path.resolve('node_modules/@cossackframework/scaffold'), 'junction');
+  fs.symlinkSync(target, path.resolve('node_modules', name.slice(0, name.lastIndexOf('@'))), 'junction');
   if (process.env.FIXTURE_EDIT) fs.appendFileSync(process.env.FIXTURE_EDIT, '\\n');
 } else if (args[0] === 'install') {
   fs.appendFileSync(process.env.FIXTURE_INSTALLS, 'install\\n');
@@ -66,7 +80,7 @@ afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
 
 function environment(overrides = {}) {
   return { ...process.env, PATH: tools + path.delimiter + process.env.PATH,
-    FIXTURE_RELEASE: release, FIXTURE_DOWNLOADS: path.join(root, 'downloads'), FIXTURE_INSTALLS: path.join(root, 'installs'), ...overrides };
+    FIXTURE_RELEASES: JSON.stringify({ 'cossack@1.2.3': releaseCli, ['@cossackframework/scaffold@' + installed]: scaffold }), FIXTURE_DOWNLOADS: path.join(root, 'downloads'), FIXTURE_INSTALLS: path.join(root, 'installs'), ...overrides };
 }
 
 async function run(args = [], env = {}) {
@@ -152,11 +166,11 @@ describe('release-aligned upgrade planning and application', () => {
     expect(result.data.plan.dependencies.conflicts).toContainEqual({ name: 'hono', reason: 'locally-modified', resolution: 'preserve' });
   });
 
-  it('fails before project effects when the requested template cannot load', async () => {
+  it('fails before project effects when the CLI of the release cannot load', async () => {
     const before = await snapshot();
     const result = await run(['--tag=1.2.3'], { FIXTURE_FAIL_DOWNLOAD: '1' });
     expect(result.ok).toBe(false);
-    expect(result.diagnostics[0].code).toBe('COSSACK_UPGRADE_TEMPLATE_UNAVAILABLE');
+    expect(result.diagnostics[0].code).toBe('COSSACK_UPGRADE_CLI_UNAVAILABLE');
     await expect(exec(process.execPath, [bin, 'upgrade', '--tag=1.2.3'], {
       cwd: app, timeout: 10000, env: environment({ FIXTURE_FAIL_DOWNLOAD: '1' }),
     })).rejects.toMatchObject({ stderr: expect.stringContaining('download-private-value') });
@@ -221,55 +235,96 @@ describe('release-aligned upgrade planning and application', () => {
     ]);
   });
 
-  it('uses real pnpm to fetch an ESM-only release tarball from a local registry', async () => {
-    const stage = path.join(root, 'packed'); await fs.mkdir(path.join(stage, 'package'), { recursive: true });
-    const packageJson = { name: '@cossackframework/scaffold', version: '1.2.3', type: 'module',
-      exports: { '.': { import: './index.js' }, './package.json': './package.json' } };
-    await fs.writeFile(path.join(stage, 'package/package.json'), JSON.stringify(packageJson));
+  it('runs the upgrade code of the requested release, not its own', async () => {
+    const file = path.join(releaseCli, 'src/upgrade-dependencies.js');
+    const source = await fs.readFile(file, 'utf8');
+    await fs.writeFile(file, source.replace('export async function planUpgradeDependencies(', `
+export async function planUpgradeDependencies(...args) {
+  const result = await plan(...args);
+  result.next.releaseCode = '1.2.3';
+  return result;
+}
+async function plan(`));
+    const applied = await run(['--tag=latest']);
+    expect(applied.ok, JSON.stringify(applied.diagnostics)).toBe(true);
+    expect((await json('package.json')).releaseCode).toBe('1.2.3');
+    const { stdout } = await exec(process.execPath, [bin, 'upgrade', '--dry-run'], { cwd: app, timeout: 20000, env: environment() });
+    expect(stdout).toContain('Running the upgrade command of Cossack 1.2.3...');
+    expect(stdout).toContain('Upgrading app at');
+  }, 20000);
+
+  it('reports a release whose CLI stops without a result', async () => {
+    await fs.writeFile(path.join(releaseCli, 'bin/cossack.js'), 'process.exit(3);');
+    const result = await run(['--tag=1.2.3']);
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics[0].code).toBe('COSSACK_UPGRADE_CLI_FAILED');
+  });
+
+  it('refuses a tag that points to an older release', async () => {
+    const before = await snapshot();
+    const result = await run([], { FIXTURE_LATEST: '0.9.11' });
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics[0]).toMatchObject({ code: 'COSSACK_UPGRADE_OLDER', message: expect.stringContaining('--tag next') });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('uses real pnpm to fetch the CLI and an ESM-only scaffold from a local registry', async () => {
     const source = pathToFileURL(path.join(scaffold, 'src/index.js')).href;
-    await fs.writeFile(path.join(stage, 'package/index.js'), `
-      import { renderRecipe as render } from ${JSON.stringify(source)};
-      export { resolveRecipe, migratePnpmBuildSettings } from ${JSON.stringify(source)};
-      export async function renderRecipe(...args) {
-        const files = await render(...args);
-        const pkg = JSON.parse(files.get('package.json').content.toString());
-        pkg.dependencies['@cossackframework/core'] = '^1.2.3';
-        files.get('package.json').content = Buffer.from(JSON.stringify(pkg));
-        files.get('src/App.ts').content = Buffer.from('// fetched release tarball\\n' + files.get('src/App.ts').content);
-        return files;
-      }
-    `);
-    const tarball = path.join(root, 'release.tgz');
-    await exec('tar', ['-czf', tarball, '-C', stage, 'package']);
-    const bytes = await fs.readFile(tarball);
+    const packages = {
+      cossack: { manifest: { bin: { cossack: './bin.js' } }, file: 'bin.js', text: `
+        console.log(JSON.stringify({ schemaVersion: 1, command: 'upgrade', ok: true, data: { args: process.argv.slice(2) }, diagnostics: [] }));` },
+      '@cossackframework/scaffold': { manifest: { exports: { '.': { import: './index.js' }, './package.json': './package.json' } }, file: 'index.js',
+        text: `export * from ${JSON.stringify(source)}; export const fetched = true;` },
+    };
     let origin;
-    const requests = [];
+    for (const [name, entry] of Object.entries(packages)) {
+      entry.id = name.replace(/\W/g, '');
+      const stage = path.join(root, 'packed-' + entry.id); await fs.mkdir(path.join(stage, 'package'), { recursive: true });
+      entry.manifest = { name, version: '1.2.3', type: 'module', ...entry.manifest };
+      await fs.writeFile(path.join(stage, 'package/package.json'), JSON.stringify(entry.manifest));
+      await fs.writeFile(path.join(stage, 'package', entry.file), entry.text);
+      await exec('tar', ['-czf', path.join(root, entry.id + '.tgz'), '-C', stage, 'package']);
+      entry.bytes = await fs.readFile(path.join(root, entry.id + '.tgz'));
+    }
     const server = createServer((req, res) => {
-      requests.push(req.url);
-      if (req.url === '/release.tgz') { res.end(bytes); return; }
-      if (!decodeURIComponent(req.url).includes('@cossackframework/scaffold')) { res.writeHead(404); res.end(); return; }
+      const url = decodeURIComponent(req.url);
+      const tarball = Object.values(packages).find(entry => url === `/${entry.id}.tgz`);
+      if (tarball) { res.end(tarball.bytes); return; }
+      const [name, entry] = Object.entries(packages).find(([name]) => url.startsWith('/' + name)) ?? [];
+      if (!entry) { res.writeHead(404); res.end(); return; }
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ name: packageJson.name, 'dist-tags': { latest: '1.2.3' },
-        time: { '1.2.3': '2020-01-01T00:00:00.000Z' },
-        versions: { '1.2.3': { ...packageJson, dist: { tarball: origin + '/release.tgz',
-          shasum: createHash('sha1').update(bytes).digest('hex') } } } }));
+      res.end(JSON.stringify({ name, 'dist-tags': { latest: '1.2.3' }, time: { '1.2.3': '2020-01-01T00:00:00.000Z' },
+        versions: { '1.2.3': { ...entry.manifest, dist: { tarball: `${origin}/${entry.id}.tgz`,
+          shasum: createHash('sha1').update(entry.bytes).digest('hex') } } } }));
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     origin = `http://127.0.0.1:${server.address().port}`;
+    const env = { pnpm_config_registry: origin, pnpm_config_store_dir: path.join(root, 'pnpm-store'), pnpm_config_cache_dir: path.join(root, 'pnpm-cache'), CI: 'true' };
     try {
-      const before = await snapshot();
-      const { stdout, stderr } = await exec(process.execPath, [bin, 'upgrade', '--tag=1.2.3', '--dry-run', '--json'],
-        { cwd: app, timeout: 45000, env: { ...process.env, pnpm_config_registry: origin,
-          pnpm_config_store_dir: path.join(root, 'pnpm-store'),
-          pnpm_config_cache_dir: path.join(root, 'pnpm-cache'), CI: 'true' } });
+      const { stdout, stderr } = await exec(process.execPath, [bin, 'upgrade', '--dry-run', '--json', '--conflicts=markers'],
+        { cwd: app, timeout: 45000, env: { ...process.env, ...env } });
       expect(stderr).toBe('');
-      const result = JSON.parse(stdout);
-      expect(result.ok).toBe(true);
-      expect(result.data.plan.templateVersion).toBe('1.2.3');
-      expect(result.data.plan.dependencies.updates).toContainEqual(expect.objectContaining({ name: '@cossackframework/core', to: '^1.2.3' }));
-      expect(result.data.plan.files.writes).toEqual([]);
-      expect(requests).toContain('/release.tgz');
-      expect(await snapshot()).toEqual(before);
-    } finally { await new Promise(resolve => server.close(resolve)); }
+      expect(JSON.parse(stdout)).toMatchObject({ ok: true, data: { args: ['upgrade', app, '--tag', '1.2.3', '--conflicts', 'markers', '--dry-run', '--json'] } });
+      for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+      const loaded = await loadUpgradeScaffold('1.2.3');
+      expect(loaded.api.fetched).toBe(true);
+      await loaded.close();
+    } finally { vi.unstubAllEnvs(); await new Promise(resolve => server.close(resolve)); }
   }, 60000);
+});
+
+describe('the hand-over to another release', () => {
+  it('orders versions as semver does', () => {
+    const sorted = ['0.9.11', '1.0.0-canary.2', '1.0.0-rc.1', '1.0.0-rc.2', '1.0.0-rc.10', '1.0.0', '1.0.1', '1.10.0', '2.0.0-rc.1'];
+    expect([...sorted].reverse().sort(compareVersions)).toEqual(sorted);
+    expect(compareVersions('1.0.0', '1.0.0')).toBe(0);
+  });
+
+  it('passes only options that this release accepts too', async () => {
+    const { parseFlags } = await import('../src/flags.js');
+    const { commandSpecs } = await import('../src/command-specs.js');
+    const [, ...args] = handoffArguments('/app', '1.2.3', { conflicts: 'markers', dryRun: true, force: true, yes: true, json: true });
+    expect(parseFlags(args, commandSpecs.upgrade)).toEqual({ args: ['/app'],
+      flags: { tag: '1.2.3', conflicts: 'markers', 'dry-run': true, force: true, yes: true, json: true } });
+  });
 });
