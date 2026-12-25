@@ -11,6 +11,12 @@ export interface TemplateHelpers {
 
 export const STATE_ELEMENT_ID = 'cossack-state';
 
+/** The name of the client entry changes with every file that it imports, also with the files that it loads later. */
+export function clientBuild(manifest: Record<string, any> | undefined): string | undefined {
+    const entry = manifest?.['src/client/entry-client.ts'];
+    return entry?.file ? [entry.file, ...(entry.css ?? [])].join(',') : undefined;
+}
+
 /** JSON.stringify does not escape `</script>`, which ends the script element. */
 export const serializeInitialState = (state: unknown): string =>
     JSON.stringify(state)
@@ -84,11 +90,13 @@ export const renderRoot = (props: RenderRootProps) => {
         ? '/src/style.css'
         : entry.css?.[0] ? `/${entry.css[0]}` : undefined;
 
+    const build = isDev ? undefined : clientBuild(props.manifest);
+
     const nonce = props.nonce ? ` nonce="${escapeHtml(props.nonce)}"` : '';
 
     // A Content Security Policy does not block a data block, so static pages need no nonce.
     const initialStateScript = props.initialState
-        ? `<script type="application/json" id="${STATE_ELEMENT_ID}">${serializeInitialState(props.initialState)}</script>`
+        ? `<script type="application/json" ${build ? `data-build="${escapeHtml(build)}" ` : ''}id="${STATE_ELEMENT_ID}">${serializeInitialState(props.initialState)}</script>`
         : '';
 
     const headTagsHtml = (props.headTags || []).map(tag => renderTag(tag, props.nonce)).join('\n');

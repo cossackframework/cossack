@@ -26,6 +26,7 @@ export default class MyPage extends Cossack {
 | `transport` | `'http'` | How the page talks to the server. See below |
 | `scope` | See below | A function that names the shared state of a realtime page |
 | `stateful` | `false` | Keeps the state of a `durable-object` page in storage |
+| `stateVersion`, `migrateState` | `1` | For saved state that no longer fits the page. See [WebSockets](./websockets.md#change-saved-state) |
 | `channels` | `['global']` | Channels for state updates. `global` is always included. See [WebSockets](./websockets.md) |
 | `middlewares` | | Hono [middleware](./middlewares.md) for this page |
 | `services` | | [Services](./services.md) that a layout shares with its pages |

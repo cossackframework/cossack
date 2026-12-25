@@ -1,0 +1,100 @@
+# @cossackframework/node-adapter
+
+const DEFAULT_WEBSOCKET_MAX_PAYLOAD: number
+interface EmailAddress
+  address: string
+  name?: string
+interface EmailMessageInput
+  bcc?: string | EmailAddress | (string | EmailAddress)[]
+  cc?: string | EmailAddress | (string | EmailAddress)[]
+  from?: string | EmailAddress
+  html?: string
+  replyTo?: string | EmailAddress
+  subject: string
+  text?: string
+  to: string | EmailAddress | (string | EmailAddress)[]
+interface EmailSendResult
+  messageId: string
+interface NodeAdapterOptions
+  destroyUnmatchedUpgrades?: boolean
+  idleTimeoutMs?: number
+  maxInstances?: number
+  maxPayload?: number
+interface NodeApplication
+  app: Hono
+  createEnv(variables?: Variables): Promise<Bindings>
+  env: Bindings
+interface NodeApplicationOptions
+  bindings?(variables: Variables): Bindings | Promise<Bindings>
+  dev?: boolean
+  entry: string
+  fetch(request: Request, env: never): Response | Promise<Response>
+  runtime: ReturnType<typeof createNodeAdapter>
+  started?(env: Bindings): void
+interface NodeEmailOptions
+  auth: { user: string; pass: string }
+  from?: string
+  host: string
+  port: number
+  secure?: boolean
+interface NodeEmailSender
+  send(message: EmailMessageInput): Promise<EmailSendResult>
+interface NodeShutdownOptions
+  dispose(): Promise<void>
+  onComplete?: (result: NodeShutdownResult) => void
+  timeoutMs?: number
+interface NodeShutdownResult
+  cleanupCompleted: boolean
+  cleanupFailed: boolean
+  forced: boolean
+interface NodeShutdownServer extends Pick<EventEmitter, 'on' | 'off'>
+  close(callback: () => void): unknown
+  closeAllConnections?(): void
+  closeIdleConnections?(): void
+interface NodeUpgradeServer
+  listenerCount?(event: 'upgrade'): number
+  off(event: 'close', listener: () => void): unknown
+  off(event: 'upgrade', listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown
+  on(event: 'upgrade', listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown
+  once(event: 'close', listener: () => void): unknown
+interface NodeWebSocketUpgrade
+  authorize?: (operation: (context: Context) => Promise<void>) => Promise<boolean>
+  componentId: string
+  context?: Context
+  createComponent(): Promise<Cossack>
+  rejectAuthorization?: boolean
+  target: string
+  user?: unknown
+interface StaticServeOptions
+  cacheControl?: string | ((filePath: string, urlPath: string) => string | undefined)
+  index?: boolean
+  prefix?: string
+  root: string
+function createNodeAdapter(options?: NodeAdapterOptions): { name: string; readonly instanceCount: number; getClientMetadata: () => { platform: string }; dispose: () => Promise<void>; handleWebSocketUpgrade(context: Context, upgrade: NodeWebSocketUpgrade): Response; attach(server: NodeUpgradeServer, fetch: (request: Request) => Response | Promise<Response>): () => void }
+function createNodeEmailSender(options: NodeEmailOptions): NodeEmailSender
+function createStaticAssets(options: StaticServeOptions): { fetch(request: Request): Promise<Response> }
+function installNodeShutdown(server: NodeShutdownServer, options: NodeShutdownOptions): { shutdown: () => Promise<NodeShutdownResult>; uninstall: () => void }
+function nodeApplication(options: NodeApplicationOptions): Promise<NodeApplication>
+function serveStatic(options: StaticServeOptions): (c: Context, next: Next) => Promise<void | Response>
+
+# @cossackframework/node-adapter/notifications
+
+function createSmtpNotificationEmailProvider(sender: NodeEmailSender): EmailDeliveryProvider
+
+# @cossackframework/node-adapter/storage
+
+class LocalStorageError extends StorageError
+  constructor()
+class LocalStorageProvider implements StorageProvider
+  constructor(options: { root: string })
+  delete(key: string, options?: StorageReadOptions): Promise<void>
+  get(key: string, options?: StorageReadOptions): Promise<StorageObject | null>
+  head(key: string, options?: StorageReadOptions): Promise<StorageMetadata | null>
+  put(key: string, body: ReadableStream<Uint8Array>, options: StoragePutOptions): Promise<StorageMetadata>
+  readonly name: "local-filesystem"
+  readonly root: string
+
+# Used by the exports
+
+type Bindings = Record<string, unknown>
+type Variables = Record<string, string | undefined>

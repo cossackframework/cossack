@@ -1,3 +1,4 @@
+import { CLIENT_BUILD_HEADER, __reportClientBuild } from './client-build';
 import { beginDevelopmentRpcTrace, type DevelopmentRpcTrace, type DevelopmentRpcOutcome } from './development-trace';
 import { collectReactiveMetadata } from './reactive-metadata';
 import { createStateApplier, snapshotTransportState, rpcSseCursor } from './rpc-state';
@@ -351,6 +352,7 @@ export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase
                 try {
                     if (controller.signal.aborted) throw new RpcError('COSSACK_RPC_CANCELLED', 'RPC call was cancelled.', { requestId });
                     const response = await request;
+                    __reportClientBuild(response.headers?.get(CLIENT_BUILD_HEADER));
                     requestId = response.headers?.get('X-Cossack-Request-Id') ?? requestId;
                     optimisticCall.requestId = requestId;
                     trace?.response(requestId);

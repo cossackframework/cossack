@@ -6,11 +6,11 @@ import { refuseCrossSiteForms } from './form-origin.js';
 import { HTTPException } from 'hono/http-exception';
 import { developmentRpcEvidence, developmentRpcInvoked, developmentRpcReturned, developmentRpcStream, developmentRpcNative } from './transports/development-trace.js';
 import { getModuleDefault } from './module-default.js';
-import { getForwardedServerMethodClass } from '@cossackframework/core';
+import { __CLIENT_BUILD_HEADER, getForwardedServerMethodClass } from '@cossackframework/core';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono, type Context, type Handler, type Next } from 'hono';
 import { matchedRoutes } from './hono-route.js';
-import { renderRoot, TemplateHelpers } from './root.js';
+import { clientBuild, renderRoot, TemplateHelpers } from './root.js';
 import { Page, PageOptions, Cossack, User, setPublicUserProjection, toPublicUser, BOUNDARY_CONTEXT_KEY, type CossackBoundaryInfo, type CossackRuntimeInfo, type Middleware, type PublicUserProjection } from '@cossackframework/core';
 import { bindOwnDurableObjects } from './own-durable-objects.js';
 import {
@@ -944,6 +944,12 @@ Route: ${escapeHtml(context.route)}</pre>`
     app.use(TRANSPORT_ROUTES.rpc, developmentRpcEvidence());
     app.use(TRANSPORT_ROUTES.upload, developmentRpcEvidence());
   }
+  if (!import.meta.env?.DEV) for (const route of [TRANSPORT_ROUTES.rpc, TRANSPORT_ROUTES.upload]) app.use(route, async (c, next) => {
+    await next();
+    if (!c.env?.ASSETS?.fetch) return;
+    const build = clientBuild(await getManifest(c.env).catch(() => undefined));
+    if (build) c.header(__CLIENT_BUILD_HEADER, build);
+  });
   app.use(TRANSPORT_ROUTES.rpc, protectTransport(routerContext));
   app.use(TRANSPORT_ROUTES.upload, protectTransport(routerContext));
   app.use(TRANSPORT_ROUTES.sse, protectTransport(routerContext));

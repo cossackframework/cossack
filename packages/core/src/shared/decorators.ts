@@ -20,7 +20,12 @@ export interface PageOptions {
   services?: ServiceClass[];
   transport?: CossackTransport;
   ssg?: boolean | SsgOptions;
+  /** Keeps the state of a `durable-object` page in storage. */
   stateful?: boolean;
+  /** Raise it when saved state no longer fits the component. Default: 1. */
+  stateVersion?: number;
+  /** Changes state that another `stateVersion` saved. Without it, or if it returns nothing, the page starts again with `init()`. */
+  migrateState?: (state: Record<string, unknown>, savedVersion: number) => Record<string, unknown> | undefined;
   /** Accept form posts from other sites, such as an OAuth `form_post` callback. Default: false. */
   allowCrossSiteForms?: boolean;
   /** The key of the shared state a request connects to. The server computes it for each connection. */

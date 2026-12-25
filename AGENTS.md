@@ -59,6 +59,7 @@ A project mounts the pages of these packages and does not copy them (`specs/pack
 | `pnpm test:unit` | Unit tests |
 | `pnpm test:e2e` | End-to-end tests |
 | `pnpm test:cms:packed` | Build a CMS app from packed tarballs. Run it after you change dependencies or entry points of a package |
+| `pnpm api:check` | Compare the public API with `api/`. If a change is intended, run `pnpm api:update` and commit `api/` |
 | `pnpm test:upgrade` | Upgrade projects of the last published release to this workspace. Run it after you change the upgrade, the scaffold or `src/tables` in `database` |
 | `pnpm test:databases` | Live PostgreSQL, MySQL and RomeDB suites |
 

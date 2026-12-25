@@ -1,0 +1,268 @@
+# @cossackframework/auth
+
+class AuthError extends Error
+  constructor(code: AuthErrorCode, options?: { cause?: unknown })
+  readonly code: AuthErrorCode
+  readonly stage: AuthErrorStage
+  toJSON(): { code: "COSSACK_AUTH_CONFIGURATION_INVALID" | "COSSACK_AUTH_CREDENTIAL_LOOKUP_FAILED" | "COSSACK_AUTH_CREDENTIAL_MAPPING_FAILED" | "COSSACK_AUTH_CREDENTIAL_UPDATE_FAILED" | "COSSACK_AUTH_PASSWORD_HASH_FAILED" | "COSSACK_AUTH_PASSWORD_INVALID" | "COSSACK_AUTH_PASSWORD_VERIFY_FAILED" | "COSSACK_AUTH_SESSION_CREATE_FAILED" | "COSSACK_AUTH_SESSION_EXTRACTION_FAILED" | "COSSACK_AUTH_SESSION_READ_FAILED" | "COSSACK_AUTH_SESSION_REVOKE_FAILED" | "COSSACK_AUTH_SESSION_ROTATE_FAILED" | "COSSACK_AUTH_SESSION_VALIDATION_FAILED" | "COSSACK_AUTH_USER_RESOLUTION_FAILED"; stage: "configuration" | "credential-lookup" | "credential-mapping" | "credential-update" | "password-hash" | "password-input" | "password-verify" | "session-create" | "session-extract" | "session-read" | "session-revoke" | "session-rotate" | "session-validate" | "user-resolve"; message: string }
+type AuthErrorCode = keyof typeof diagnostics
+type AuthErrorStage = typeof diagnostics[AuthErrorCode][0]
+type AuthKit<User> = { middleware: MiddlewareHandler<{ Variables: { user?: User; 'cossack.realtimeIdentity'?: unknown; 'cossack.captureRealtimeIdentity'?: () => Promise<AuthRealtimeIdentity> } }>; createLoginHandler: (options: LoginHandlerOptions<User>) => MiddlewareHandler; createSession?: SessionCreator<User> }
+interface AuthProvider<User>
+  createSession?: (user: User, c: Context) => Promise<{ headers: Headers }>
+  extractSessionId: (c: Context) => string | undefined | Promise<string | undefined>
+  realtime?: AuthRealtimeProvider
+  resolveUserById: (userId: string, c: Context) => Promise<User | null>
+  sessionFailure?: 'guest' | 'fail'
+  validateSessionId: (sessionId: string, c: Context) => Promise<string | null>
+interface AuthRealtimeIdentity
+  data: unknown
+  provider: string
+  version: 1
+interface AuthRealtimeProvider
+  capture: (sessionId: string, userId: string, c: Context) => unknown | Promise<unknown>
+  key: string
+  validate: (data: unknown, c: Context) => Promise<string | null>
+interface AuthSessionManager
+  create(userId: string, context: Context): Promise<IssuedAuthSession>
+  expiredCookie(): Headers
+  readonly cookieName: string
+  revoke(id: string, context: Context): Promise<Headers>
+  rotate(id: string, context: Context): Promise<IssuedAuthSession | null>
+  validate(id: string, context: Context): Promise<AuthSessionRecord | null>
+interface AuthSessionOptions
+  cookie?: { name?: string; path?: string; domain?: string; secure?: boolean; sameSite?: 'Lax' | 'Strict' | 'None' }
+  now?: () => number
+  store: AuthSessionStore
+  ttlSeconds?: number
+interface AuthSessionRecord
+  readonly createdAt: number
+  readonly expiresAt: number
+  readonly id: string
+  readonly kind: 'auth'
+  readonly userId: string
+interface AuthSessionStore
+  create(record: AuthSessionRecord, context: Context): Promise<void>
+  read(id: string, context: Context): Promise<AuthSessionRecord | null>
+  replace(expected: AuthSessionRecord, replacement: AuthSessionRecord, now: number, context: Context): Promise<boolean>
+  revoke(id: string, context: Context): Promise<void>
+interface AuthorizerKit
+  can: (c: Context, permission: string, resource?: unknown) => boolean
+  canAsync: (c: Context, permission: string, resource?: unknown) => Promise<boolean>
+  hasRole: (c: Context, ...roles: string[]) => boolean
+  hasRoleAsync: (c: Context, ...roles: string[]) => Promise<boolean>
+  requireAllPermissions: (...permissions: string[]) => MiddlewareHandler
+  requireAllRoles: (...roles: string[]) => MiddlewareHandler
+  requirePermission: (permission: string, resource?: unknown) => MiddlewareHandler
+  requireRole: (...roles: string[]) => MiddlewareHandler
+  requireUser: MiddlewareHandler
+interface AuthorizerOptions<User>
+  hasPermission?: (user: User, permission: string, resource: unknown | undefined, c: Context) => boolean | Promise<boolean>
+  hasRole?: (user: User, role: string, c: Context) => boolean | Promise<boolean>
+  onUnauthorized?: (c: Context, reason: UnauthorizedReason) => Response | Promise<Response>
+type CreateOAuthConfig = OAuthConfigOptions & ({ stateless?: false; stateStore: OAuthStateStore } | { stateless: true; stateStore?: never })
+interface CredentialVerifier<User>
+  verify(identifier: string, password: string): Promise<User | null>
+interface CredentialVerifierOptions<Record, User>
+  find(identifier: string): Promise<Record | null>
+  hasher?: PasswordHasher
+  passwordHash(record: Record): string | null
+  replacePasswordHash?(record: Record, expectedHash: string, replacement: string): Promise<boolean>
+  user(record: Record): User | Promise<User>
+interface GitLabProviderOptions
+  baseUrl?: string
+interface GoogleProviderOptions
+  hostedDomain?: string
+  offlineAccess?: boolean
+interface IssuedAuthSession
+  readonly headers: Headers
+  readonly session: AuthSessionRecord
+type LoginHandlerOptions<User> = { validateCredentials: (credentials: any, c: Context) => Promise<User | null | Response>; createSession?: SessionCreator<User> }
+interface MicrosoftProviderOptions
+  tenant?: string
+interface OAuthCookieOptions
+  maxAge?: number
+  name?: string
+  path?: string
+  sameSite?: 'lax' | 'strict' | 'none'
+  secure?: boolean
+class OAuthError extends Error
+  constructor(code: OAuthErrorCode, providerStatus?: number)
+  readonly code: OAuthErrorCode
+  readonly providerStatus?: number
+  readonly stage: OAuthErrorStage
+  readonly status: 400 | 403 | 500 | 502
+  toJSON(): { providerStatus?: number | undefined; code: "COSSACK_OAUTH_ACCOUNT_MAPPING_FAILED" | "COSSACK_OAUTH_CALLBACK_INVALID" | "COSSACK_OAUTH_CONFIGURATION_INVALID" | "COSSACK_OAUTH_CONSENT_DENIED" | "COSSACK_OAUTH_CREDENTIALS_MISSING" | "COSSACK_OAUTH_ERROR_HANDLER_FAILED" | "COSSACK_OAUTH_PROVIDER_DENIED" | "COSSACK_OAUTH_PROVIDER_UNKNOWN" | "COSSACK_OAUTH_REDIRECT_FAILED" | "COSSACK_OAUTH_SECRET_INVALID" | "COSSACK_OAUTH_STATE_CONSUME_FAILED" | "COSSACK_OAUTH_STATE_CREATE_FAILED" | "COSSACK_OAUTH_STATE_INVALID" | "COSSACK_OAUTH_STATE_MISMATCH" | "COSSACK_OAUTH_STATE_STORE_INVALID" | "COSSACK_OAUTH_STATE_UNAVAILABLE" | "COSSACK_OAUTH_TOKEN_EXCHANGE_FAILED" | "COSSACK_OAUTH_USER_INFO_FAILED"; stage: "account-mapping" | "callback" | "configuration" | "error-handler" | "redirect" | "state" | "state-consume" | "state-create" | "token-exchange" | "user-info"; status: 400 | 403 | 500 | 502; message: string }
+type OAuthErrorCallback = (err: import('./errors').OAuthError, c: Context) => Promise<Response | void> | Response | void
+type OAuthErrorCode = keyof typeof failures
+type OAuthErrorStage = typeof failures[OAuthErrorCode][0]
+interface OAuthKit
+  callback: (provider: string, opts: { onUser: OAuthUserCallback; onError?: OAuthErrorCallback; successRedirect?: string }) => MiddlewareHandler
+  redirect: (provider: string) => MiddlewareHandler
+interface OAuthProviderConfig<TProviderOpts = Record<string, unknown>>
+  clientId: string
+  clientSecret: string
+  provider?: TProviderOpts
+  redirectUrl: string
+  scopes?: string[]
+interface OAuthProviderDefinition
+  authorizeParams?: (config: OAuthProviderConfig<any>) => Record<string, string>
+  authorizeUrl: string
+  id: string
+  normalizeUser: (raw: Record<string, unknown>, tokens: TokenSet) => OAuthUser | Promise<OAuthUser>
+  scopeSeparator?: string
+  scopes: string[]
+  tokenParams?: (config: OAuthProviderConfig<any>) => Record<string, string>
+  tokenUrl: string
+  userInfoParams?: () => Record<string, string>
+  userInfoUrl: string
+interface OAuthStateRecord
+  readonly createdAt: number
+  readonly expiresAt: number
+  readonly key: string
+  readonly provider: string
+interface OAuthStateStore
+  consume(key: string, provider: string, now: number, context: Context): Promise<boolean>
+  create(record: OAuthStateRecord, context: Context): Promise<void>
+interface OAuthUser
+  avatar?: string
+  email?: string | null
+  emailVerified?: boolean
+  id: string
+  name?: string
+  nickname?: string
+  raw: Record<string, unknown>
+type OAuthUserCallback = (user: OAuthUser, tokens: TokenSet, c: Context) => Promise<Response | void> | Response | void
+interface PasswordHasher
+  hash(password: string): Promise<string>
+  needsRehash?(stored: string): boolean
+  verify(password: string, stored: string): Promise<boolean>
+interface PasswordHasherOptions
+  iterations?: number
+  maxIterations?: number
+  maxPasswordBytes?: number
+type ResourceAuthorizationCode = 'COSSACK_AUTH_UNAUTHENTICATED' | 'COSSACK_AUTH_FORBIDDEN'
+class ResourceAuthorizationError extends HTTPException
+  constructor(code: ResourceAuthorizationCode, requestId?: string)
+  readonly authorizationCode: ResourceAuthorizationCode
+interface ResourceLookupContext
+  readonly context: Context
+  readonly signal: AbortSignal
+interface ResourcePolicy<Resource, Action extends string>
+  action<Input>(action: Action, lookup: Lookup<Resource, Input>): (input: Input, options: ResourceLookupContext) => Promise<boolean>
+  authorize(context: Context, action: Action, resource: Resource | undefined | null, options?: ResourcePolicyOptions): Promise<Resource>
+  can(context: Context, action: Action, resource: Resource | undefined | null, options?: ResourcePolicyOptions): Promise<boolean>
+  middleware(action: Action, lookup: (context: Context, options: ResourcePolicyOptions) => Resource | undefined | null | Promise<Resource | undefined | null>): MiddlewareHandler
+  permissions(context: Context, resource: Resource | undefined | null, options?: ResourcePolicyOptions): Promise<Readonly<Record<Action, boolean>>>
+  readonly actions: readonly Action[]
+interface ResourcePolicyContext<User, Resource>
+  readonly context: Context
+  readonly resource: Resource
+  readonly signal: AbortSignal
+  readonly user: User
+interface ResourcePolicyOptions
+  signal?: AbortSignal
+type SessionCreator<User> = (user: User, c: Context) => Promise<{ headers: Headers }>
+interface TokenSet
+  accessToken: string
+  expiresIn?: number
+  idToken?: string
+  refreshToken?: string
+  scope?: string
+  tokenType?: string
+interface TotpOptions
+  readonly digits?: number
+  readonly period?: number
+type UnauthorizedReason = 'unauthenticated' | 'forbidden'
+function base32Decode(text: string): Uint8Array<ArrayBuffer>
+function base32Encode(bytes: Uint8Array): string
+function createAuth<User>(provider: AuthProvider<User>): AuthKit<User>
+function createAuthorizer<User>(options: AuthorizerOptions<User>): AuthorizerKit
+function createCredentialVerifier<Record, User>(options: CredentialVerifierOptions<Record, User>): CredentialVerifier<User>
+function createOAuth(config: CreateOAuthConfig): OAuthKit
+function createPasswordHasher(options?: PasswordHasherOptions): PasswordHasher
+function createResourcePolicy<Resource, User>(): <const R extends Rules<User, Resource>>(rules: R) => ResourcePolicy<Resource, Extract<keyof R, string>>
+function createSessionManager(options: AuthSessionOptions): AuthSessionManager
+function defineOAuthProvider(definition: OAuthProviderDefinition): OAuthProviderDefinition
+function generateRecoveryCodes(count?: number): string[]
+function generateTotpSecret(bytes?: number): string
+function hashPassword(password: string): Promise<string>
+function hashRecoveryCode(code: string): Promise<string>
+function normalizeRecoveryCode(code: string): string
+function totpCode(secret: string, step: number, digits?: number): Promise<string>
+function totpStep(now: number, period?: number): number
+function totpUri(input: { secret: string; issuer: string; account: string } & TotpOptions): string
+function verifyPassword(password: string, stored: string): Promise<boolean>
+function verifyTotp(secret: string, code: string, options?: TotpOptions & { now?: number; window?: number; afterStep?: number | null }): Promise<number | null>
+
+# @cossackframework/auth/turnstile
+
+class TurnstileConfigurationError extends Error
+  constructor()
+  readonly code: "COSSACK_TURNSTILE_CONFIG_INVALID"
+type TurnstileFailureCode = 'COSSACK_TURNSTILE_TOKEN_MISSING' | 'COSSACK_TURNSTILE_TOKEN_INVALID' | 'COSSACK_TURNSTILE_REJECTED' | 'COSSACK_TURNSTILE_EXPIRED_OR_REUSED' | 'COSSACK_TURNSTILE_CONTEXT_MISMATCH' | 'COSSACK_TURNSTILE_UNAVAILABLE' | 'COSSACK_TURNSTILE_RESPONSE_INVALID' | 'COSSACK_TURNSTILE_TIMEOUT'
+type TurnstileVerification = Readonly<{ success: true }> | Readonly<{ success: false; code: TurnstileFailureCode; retryable: boolean }>
+interface TurnstileVerificationInput
+  remoteIP?: string
+  token: unknown
+interface TurnstileVerifier
+  verify(input: TurnstileVerificationInput): Promise<TurnstileVerification>
+interface TurnstileVerifierOptions
+  expectedAction: string
+  expectedHostname: string
+  fetch?: typeof globalThis.fetch
+  retries?: number
+  secret: string
+  timeoutMs?: number
+function createTurnstileVerifier(options: TurnstileVerifierOptions): TurnstileVerifier
+
+# @cossackframework/auth/two-factor
+
+from @cossackframework/auth: TotpOptions
+from @cossackframework/auth: base32Decode
+from @cossackframework/auth: base32Encode
+from @cossackframework/auth: generateRecoveryCodes
+from @cossackframework/auth: generateTotpSecret
+from @cossackframework/auth: hashRecoveryCode
+from @cossackframework/auth: normalizeRecoveryCode
+from @cossackframework/auth: totpCode
+from @cossackframework/auth: totpStep
+from @cossackframework/auth: totpUri
+from @cossackframework/auth: verifyTotp
+
+# @cossackframework/auth/passkeys
+
+from @simplewebauthn/server: AuthenticationResponseJSON
+interface PasskeyConfig
+  readonly origin: string | readonly string[]
+  readonly rpID: string
+  readonly rpName: string
+from @simplewebauthn/server: PublicKeyCredentialCreationOptionsJSON
+from @simplewebauthn/server: PublicKeyCredentialRequestOptionsJSON
+interface RegisteredPasskey extends StoredPasskey
+  readonly backedUp: boolean
+  readonly deviceType: 'singleDevice' | 'multiDevice'
+from @simplewebauthn/server: RegistrationResponseJSON
+interface StoredPasskey
+  readonly counter: number
+  readonly id: string
+  readonly publicKey: string
+  readonly transports?: readonly string[]
+function passkeyAuthenticationOptions(config: PasskeyConfig, allow?: readonly StoredPasskey[]): Promise<PublicKeyCredentialRequestOptionsJSON>
+function passkeyRegistrationOptions(config: PasskeyConfig, user: { id: string; name: string; displayName?: string }, existing?: readonly StoredPasskey[]): Promise<PublicKeyCredentialCreationOptionsJSON>
+function passkeyUserId(response: AuthenticationResponseJSON): string | null
+function verifyPasskeyAuthentication(config: PasskeyConfig, response: AuthenticationResponseJSON, expectedChallenge: string, passkey: StoredPasskey): Promise<{ counter: number } | null>
+function verifyPasskeyRegistration(config: PasskeyConfig, response: RegistrationResponseJSON, expectedChallenge: string): Promise<RegisteredPasskey | null>
+
+# Used by the exports
+
+type Lookup<Resource, Input> = (input: Input, options: ResourceLookupContext) => Resource | undefined | null | Promise<Resource | undefined | null>
+interface OAuthConfigOptions
+  cookie?: OAuthCookieOptions
+  customProviders?: Record<string, OAuthProviderDefinition>
+  providers: { github?: OAuthProviderConfig<Record<string, never>>; google?: OAuthProviderConfig<GoogleProviderOptions>; gitlab?: OAuthProviderConfig<GitLabProviderOptions>; facebook?: OAuthProviderConfig<Record<string, never>>; microsoft?: OAuthProviderConfig<MicrosoftProviderOptions>; [key: string]: OAuthProviderConfig<any> | undefined }
+  secret: string | ((c: Context) => string | Promise<string>)
+type Rule<User, Resource> = (options: ResourcePolicyContext<User, Resource>) => boolean | Promise<boolean>
+type Rules<User, Resource> = Record<string, Rule<User, Resource>>
+const diagnostics: { readonly COSSACK_AUTH_CONFIGURATION_INVALID: readonly ["configuration", "Authentication configuration is invalid. Check password, cookie and storage options."]; readonly COSSACK_AUTH_PASSWORD_INVALID: readonly ["password-input", "Password input is invalid or exceeds the configured byte limit."]; readonly COSSACK_AUTH_PASSWORD_HASH_FAILED: readonly ["password-hash", "Password hashing failed. Check the runtime crypto support and configured work factor."]; readonly COSSACK_AUTH_PASSWORD_VERIFY_FAILED: readonly ["password-verify", "Password verification failed. Check the runtime crypto support and stored hash parameters."]; readonly COSSACK_AUTH_CREDENTIAL_LOOKUP_FAILED: readonly ["credential-lookup", "Credential lookup failed. Check application account storage."]; readonly COSSACK_AUTH_CREDENTIAL_UPDATE_FAILED: readonly ["credential-update", "Credential hash update failed. Check the conditional account update."]; readonly COSSACK_AUTH_CREDENTIAL_MAPPING_FAILED: readonly ["credential-mapping", "Credential user mapping failed. Check application user and role lookup."]; readonly COSSACK_AUTH_SESSION_CREATE_FAILED: readonly ["session-create", "Session creation failed. Check application session storage."]; readonly COSSACK_AUTH_SESSION_READ_FAILED: readonly ["session-read", "Session lookup failed. Check application session storage."]; readonly COSSACK_AUTH_SESSION_ROTATE_FAILED: readonly ["session-rotate", "Session rotation failed. Check the atomic session replacement."]; readonly COSSACK_AUTH_SESSION_REVOKE_FAILED: readonly ["session-revoke", "Session revocation failed. Check application session storage."]; readonly COSSACK_AUTH_SESSION_EXTRACTION_FAILED: readonly ["session-extract", "Session extraction failed. Check session extraction."]; readonly COSSACK_AUTH_SESSION_VALIDATION_FAILED: readonly ["session-validate", "Session validation failed. Check session storage and validation."]; readonly COSSACK_AUTH_USER_RESOLUTION_FAILED: readonly ["user-resolve", "User lookup failed. Check user lookup."] }
+const failures: { readonly COSSACK_OAUTH_CONFIGURATION_INVALID: readonly ["configuration", 500, "OAuth configuration is invalid. Check provider definitions and callback URLs."]; readonly COSSACK_OAUTH_SECRET_INVALID: readonly ["configuration", 500, "OAuth state secret must contain at least 16 characters. Configure a random secret through server bindings."]; readonly COSSACK_OAUTH_PROVIDER_UNKNOWN: readonly ["configuration", 500, "Unknown OAuth provider. Register the provider before mounting its routes."]; readonly COSSACK_OAUTH_CREDENTIALS_MISSING: readonly ["configuration", 500, "OAuth credentials are missing. Configure clientId, clientSecret and redirectUrl for the provider."]; readonly COSSACK_OAUTH_STATE_STORE_INVALID: readonly ["configuration", 500, "Cookie-based OAuth requires a stateStore with create and atomic consume callbacks."]; readonly COSSACK_OAUTH_REDIRECT_FAILED: readonly ["redirect", 500, "OAuth redirect preparation failed. Check provider configuration and cookie settings."]; readonly COSSACK_OAUTH_CALLBACK_INVALID: readonly ["callback", 400, "OAuth callback is missing required code or state parameters. Start a new authorization flow."]; readonly COSSACK_OAUTH_CONSENT_DENIED: readonly ["callback", 403, "OAuth consent was denied. Start a new authorization flow to try again."]; readonly COSSACK_OAUTH_PROVIDER_DENIED: readonly ["callback", 502, "OAuth provider rejected the authorization request. Check provider configuration."]; readonly COSSACK_OAUTH_STATE_INVALID: readonly ["state", 400, "OAuth state cookie is missing, expired or invalid. Start a new authorization flow."]; readonly COSSACK_OAUTH_STATE_MISMATCH: readonly ["state", 400, "OAuth state mismatch. Start a new authorization flow."]; readonly COSSACK_OAUTH_STATE_UNAVAILABLE: readonly ["state", 400, "OAuth state was already used, expired or unavailable. Start a new authorization flow."]; readonly COSSACK_OAUTH_STATE_CREATE_FAILED: readonly ["state-create", 500, "OAuth state storage failed. Check application state storage."]; readonly COSSACK_OAUTH_STATE_CONSUME_FAILED: readonly ["state-consume", 500, "OAuth state consumption failed. Check application atomic state storage."]; readonly COSSACK_OAUTH_TOKEN_EXCHANGE_FAILED: readonly ["token-exchange", 502, "OAuth token exchange failed. Check provider credentials and callback configuration."]; readonly COSSACK_OAUTH_USER_INFO_FAILED: readonly ["user-info", 502, "OAuth user-info processing failed. Check provider scopes and profile normalization."]; readonly COSSACK_OAUTH_ACCOUNT_MAPPING_FAILED: readonly ["account-mapping", 500, "OAuth account mapping failed. Check application account lookup and session creation."]; readonly COSSACK_OAUTH_ERROR_HANDLER_FAILED: readonly ["error-handler", 500, "OAuth error handler failed. Check the application onError callback."] }

@@ -24,6 +24,8 @@ import {
   type NavigateResult,
   type NavigationScrollBehavior,
   type NavigationHistoryLocation,
+  __isClientOutdated,
+  __reportClientBuild,
 } from '@cossackframework/core';
 import {
     setSupportedLocales,
@@ -133,6 +135,7 @@ function parseStateFromHTML(html: string) {
   const state = readStateElement(doc);
   if (state) return {
     state,
+    build: doc.getElementById('cossack-state')?.dataset.build,
     title: doc.title,
     lang: doc.documentElement.getAttribute('lang') ?? '',
     modulePreloads: Array.from(
@@ -160,6 +163,11 @@ function preloadPageModules(urls: readonly string[]): void {
 }
 
 const inFlightPages = new SharedPageRequests<CachedPage>();
+
+/** The server runs a newer client, so the next page needs a full load. */
+class OutdatedClientError extends Error {
+  constructor(readonly url: string) { super(`A new version serves ${url}`); }
+}
 
 class NotAPageError extends Error {
   constructor(readonly url: string) { super(`Not a page: ${url}`); }
@@ -194,6 +202,7 @@ async function fetchPage(url: string, signal?: AbortSignal, trace: NavigationTra
     const html = await response.text();
     requestSignal.throwIfAborted();
     const parsed = parseStateFromHTML(html);
+    __reportClientBuild(parsed?.build);
     const boundary = parsed?.state?._cossackBoundary;
     const source = routeIdMap.get(parsed?.state?.componentRouteId);
     const expectedKind = response.status === 404 ? '404' : 'error';
@@ -836,11 +845,13 @@ export async function createClientApp({
           await owner.wait(triggerAppUpdate(() => !owner.signal.aborted));
       }
 
+      if (!intent && __isClientOutdated()) throw new OutdatedClientError(url);
       const { state: cachedState, lang, url: responseUrl } = await owner.wait(fetchPage(url, owner.signal, trace));
       if (seq !== navigationSequence) {
         return settle({ outcome: 'superseded', url });
       }
       if (intent && !intent.isCurrent()) return settle({ outcome: 'canceled', url });
+      if (!intent && __isClientOutdated()) throw new OutdatedClientError(responseUrl);
       setProgress(100);
 
       const requestedUrl = new URL(url, window.location.href);
@@ -927,6 +938,14 @@ export async function createClientApp({
     } catch (error) {
       prepared?.dispose();
       if (seq !== navigationSequence) return settle({ outcome: 'superseded', url });
+      if (!intent && !navigationCommitted && __isClientOutdated()) {
+        const destination = error instanceof OutdatedClientError ? error.url : url;
+        // On back and forward, the address is the destination already.
+        if (navigationType === 'traverse') window.location.reload();
+        else if (navigationType === 'replace') window.location.replace(destination);
+        else window.location.assign(destination);
+        return settle({ outcome: 'failed', url, error });
+      }
       if (navigationType === 'traverse' && !navigationCommitted && !restorationAttempted) {
         await moveHistory(committedHistory, committedUrl);
         if (seq !== navigationSequence) return settle({ outcome: 'superseded', url });

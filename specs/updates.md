@@ -27,3 +27,23 @@ How a project moves from one release to the next without work, and what each rel
 - The first upgrade is the real one: published release to workspace. The second goes through the workspace's installed CLI, and its release adds a column to `users`.
 - An upgrade may change only `package.json` and `pnpm-workspace.yaml`. Type check, build, pages and saved data must work after each one.
 - `movePackagedTables()` makes the one manual change of 1.0.0. Remove it when the last published release has `@cossackframework/database/tables`.
+
+## The public API is written down
+
+`api/` holds one report for each package: every export of the imports in [versioning](../docs/versioning.md), with its types, and the types that the exports use. `pnpm api:check` (`scripts/public-api.mjs`) compares it with the build in CI. `pnpm api:update` writes it.
+
+- A removed or changed line breaks projects. After 1.0.0 it needs a major release.
+- Private members and names that start with `_` are not in the reports.
+- A new optional parameter also changes a line. The reviewer decides if the change is compatible.
+
+## Open tabs move to the new client
+
+The state element of a production page has `data-build`: the file names of the client entry and its styles. The name of the entry changes with each file that it can load. Answers to HTTP server calls have the same value in `X-Cossack-Client-Build`.
+
+- The tab compares the value with its own page (`packages/core/src/shared/client-build.ts`). The client router then loads the next page in full, without a try with the old files, because Cloudflare deletes them at the deployment.
+- Nothing reloads by itself, because the user can have unsaved input.
+- Calls over an open WebSocket do not carry the value.
+
+## Saved live state has a version
+
+A `stateful` Durable Object page saves `stateVersion` beside its state. Objects from before this field have version 1. The page's author raises it, because the framework cannot see that a field has a new meaning.

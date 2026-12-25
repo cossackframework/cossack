@@ -101,6 +101,9 @@ jobs:
       - name: Check package types
         run: pnpm run typecheck
 
+      - name: Check the public API
+        run: pnpm run api:check
+
       - name: Read Playwright version
         id: playwright
         run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"

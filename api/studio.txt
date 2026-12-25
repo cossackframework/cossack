@@ -1,0 +1,150 @@
+# @cossackframework/studio
+
+interface BrowseFilter
+  column: string
+  operator: BrowseFilterOperator
+  value?: string
+type BrowseFilterOperator = 'eq' | 'ne' | 'contains' | 'starts-with' | 'ends-with' | 'gt' | 'gte' | 'lt' | 'lte' | 'is-null' | 'is-not-null'
+interface BrowseOptions
+  filters?: BrowseFilter[]
+  page?: number
+  pageSize?: number
+  sort?: BrowseSort[]
+interface BrowseSort
+  column: string
+  direction: 'asc' | 'desc'
+type InsertCell = { mode: 'omit' } | { mode: 'null' } | { mode: 'value'; value: string; valueKind?: InsertValueKind }
+type InsertValueKind = 'text' | 'number' | 'boolean' | 'json' | 'date' | 'datetime' | 'timestamp' | 'uuid-v4' | 'uuid-v7' | 'blob'
+interface MutationResult
+  affectedRows: number
+  schema: StudioSchema
+interface StudioColumn
+  affinity: 'integer' | 'real' | 'text' | 'blob' | 'numeric'
+  autoIncrement: boolean
+  dataType: string
+  declaredKind: 'varchar' | 'number' | 'date' | 'datetime' | 'text' | 'json' | 'blob' | 'boolean' | 'other'
+  defaultValue: string | null
+  hidden: boolean
+  logicalType?: LogicalType
+  name: string
+  nullable: boolean
+  primaryKeyPosition: number
+  propertyName?: string
+interface StudioConnection
+  batch?(statements: readonly StudioStatement[]): Promise<StudioQueryResult[]>
+  close(): Promise<void>
+  execute(sql: string, parameters?: readonly unknown[]): Promise<StudioQueryResult>
+  inspect?(): Promise<DatabaseInspection>
+  readonly info: StudioConnectionInfo
+  readonly logicalSchema?: OrmSchema
+  transaction?<T>(callback: (execute: StudioExecutor, atomic: boolean) => Promise<T>): Promise<T>
+interface StudioConnectionInfo
+  binding?: string
+  databaseVersion?: string
+  label: string
+  mode?: string
+  provider: StudioProvider
+  remote: boolean
+interface StudioForeignKey
+  columns: StudioForeignKeyColumn[]
+  name: string
+  onDelete: string | null
+  onUpdate: string | null
+  referencedTable: string
+interface StudioForeignKeyColumn
+  column: string
+  position: number
+  referencedColumn: string
+interface StudioIndex
+  columns: StudioIndexColumn[]
+  name: string
+  origin: string
+  partial: boolean
+  unique: boolean
+interface StudioIndexColumn
+  collation: string | null
+  descending: boolean
+  name: string | null
+  position: number
+interface StudioInspectionOptions
+  binding?: string
+  mode?: string
+  projectRoot: string
+  target?: 'local' | 'remote'
+interface StudioObject
+  columns: StudioColumn[]
+  editable: boolean
+  foreignKeys: StudioForeignKey[]
+  indexes: StudioIndex[]
+  kind: 'table' | 'view'
+  modelName?: string
+  name: string
+  readOnlyReason?: string
+  relations?: StudioRelation[]
+  rowLocators: StudioRowLocator[]
+  sql: string | null
+  sqlDeferred?: boolean
+interface StudioPragma
+  description: string
+  kind: 'boolean' | 'number' | 'select'
+  name: string
+  options?: StudioPragmaOption[]
+  value: string
+interface StudioPragmaOption
+  label: string
+  value: string
+type StudioProvider = 'd1-local' | 'd1-remote' | 'sqlite' | 'turso' | 'postgres' | 'mysql' | 'unknown'
+interface StudioQueryResult
+  affectedRows: number
+  durationMs: number
+  insertId?: string
+  rows: Record<string, unknown>[]
+interface StudioRelation extends RelationSchema
+  readonly kind: RelationKind
+  readonly provenance: 'orm'
+type StudioRowLocator = { kind: 'primary-key'; columns: string[] } | { kind: 'unique-index'; columns: string[]; name: string } | { kind: 'sqlite-rowid'; columns: [ string ]; source: 'rowid' | '_rowid_' | 'oid' } | { kind: 'postgres-ctid'; columns: [ string, string ] }
+interface StudioRunOptions
+  applicationName?: string
+  connection?: StudioConnection
+  database?: string
+  mode?: string
+  onReady?: (info: { origin: string; remote: boolean }) => void
+  open?: boolean
+  port?: number
+  projectRoot?: string
+  provider?: StudioProvider
+  quiet?: boolean
+  remote?: boolean
+  signal?: AbortSignal
+interface StudioSchema
+  applicationName: string
+  connection: StudioConnectionInfo
+  drift?: string[]
+  inspection?: DatabaseInspection
+  inspectionAvailable?: boolean
+  objects: StudioObject[]
+interface TransportQueryResult
+  affectedRows: number
+  columns: string[]
+  durationMs: number
+  error?: string
+  objectName?: string
+  page?: number
+  pageSize?: number
+  query?: string
+  rows: Record<string, TransportValue>[]
+  totalRows?: number
+  truncated: boolean
+type TransportValue = null | boolean | number | string | { $type: 'bigint' | 'date' | 'blob' | 'number' | 'unsupported'; value: string }
+function detectStudioProvider(orm: ORM, environment?: NodeJS.ProcessEnv): Promise<StudioProvider>
+function inspectStudioDatabase(config: ORMConfig, context: ORMToolingContext): Promise<DatabaseInspection>
+function inspectStudioProject(options: StudioInspectionOptions): Promise<DatabaseInspection>
+function normalizeStudioProvider(value: unknown): StudioProvider | undefined
+function runStudio(options?: StudioRunOptions): Promise<void>
+
+# Used by the exports
+
+type StudioExecutor = (sql: string, parameters?: readonly unknown[]) => Promise<StudioQueryResult>
+interface StudioStatement
+  parameters?: readonly unknown[]
+  sql: string

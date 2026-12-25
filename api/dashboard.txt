@@ -1,0 +1,102 @@
+# @cossackframework/dashboard
+
+type AuthMethod = 'credentials' | 'magic-link' | 'oauth'
+interface DashboardConfig
+  authMethods?: AuthMethod[]
+  dashboard?: boolean
+  modules?: DashboardModuleName[]
+  navigation?: DashboardNavigationItem[]
+  oauth?: OAuthProviderName[]
+  redirectAfterLogin?: string
+  registration?: { open?: boolean; verifyEmail?: boolean; approve?: boolean; defaultRole?: string }
+  security?: { requireTwoFactor?: boolean; twoFactorRoles?: string[] }
+  tenants?: { enabled?: boolean; signIn?: 'host' | 'shared'; verifyDomains?: boolean }
+type DashboardModuleName = 'users' | 'sessions' | 'settings' | 'roles'
+interface DashboardNavigationItem
+  activeFor?: string
+  authorization?: 'authenticated' | 'admin' | { permission: string }
+  children?: { label: string; href: string }[]
+  href: string
+  icon?: IconEntry
+  id: string
+  label: string
+  parent?: string
+  placement?: 'navigation' | 'account'
+type OAuthProviderName = 'github' | 'google' | 'gitlab' | 'facebook' | 'microsoft'
+
+# @cossackframework/dashboard/app/tenants
+
+const RESERVED_SLUGS: readonly string[]
+const TENANT_SLUG: RegExp
+interface TenantInfo
+  readonly database: string
+  readonly id: string
+  readonly name: string
+  readonly primaryHost?: string
+  readonly slug: string
+  readonly status: 'creating' | 'active' | 'archived' | 'deleted'
+function accounts<T>(work: () => Promise<T>): Promise<T>
+function asMainAccount<T>(work: () => Promise<T>): Promise<T>
+function asTenantAccount<T>(work: () => Promise<T>): Promise<T>
+function currentTenant(c?: Context | undefined): TenantInfo | null
+function forgetTenantHosts(): void
+function hostName(url: string): string
+function inTenant<T>(work: () => Promise<T>): Promise<T>
+function inTenantStorage(key: string): boolean
+function mainHost(): string
+function markTenantAccountRequest(c: Context): void
+function markTenantRequest(c: Context, tenant: TenantInfo, main: ORM, orm: ORM): void
+function setTenantRegistrationOn(on: boolean): Promise<void>
+function setTenantsRunning(on: boolean): Promise<void>
+const sharedSignIn: boolean
+function tenantAccountHome(): boolean
+function tenantClaimingHost(host: string): Promise<string | null>
+function tenantOfHost(host: string, main?: string): Promise<TenantInfo | null>
+function tenantOrigin(tenant: Pick<TenantInfo, 'slug' | 'primaryHost'> | null): string | null
+function tenantRegistrationOn(): Promise<boolean>
+function tenantStoragePrefix(): string
+const tenantsEnabled: boolean
+function tenantsRunning(): Promise<boolean>
+function withMainORM<T>(orm: ORM, env: unknown, work: () => Promise<T>): Promise<T>
+function withTenant<T>(tenant: Pick<TenantInfo, 'database' | 'slug'> & Partial<TenantInfo>, work: () => Promise<T>): Promise<T>
+
+# @cossackframework/dashboard/app/middlewares/auth
+
+const authGuard: MiddlewareHandler
+const authMiddlewares: (MiddlewareHandler | MiddlewareHandler<{ Variables: { user?: PublicUser | undefined; 'cossack.realtimeIdentity'?: unknown; 'cossack.captureRealtimeIdentity'?: () => Promise<AuthRealtimeIdentity> } }>)[]
+const requireDashboardUser: MiddlewareHandler
+
+# @cossackframework/dashboard/app/middlewares/tenant
+
+function inTenantDatabase<T>(c: Context, tenant: TenantInfo, work: () => Promise<T>): Promise<T>
+function sharedSignInOnMainHost(c: Context): Response | null
+function sharedSignInOnTenantHost(c: Context, host: string, main: string): Response | null
+const tenantMiddleware: MiddlewareHandler
+
+# @cossackframework/dashboard/app/lib/permissions
+
+const ALL_PERMISSIONS: Permission[]
+const PERMISSIONS: readonly ["user:read", "user:create", "user:update", "user:delete", "role:read", "role:create", "role:update", "role:delete"]
+type Permission = (typeof PERMISSIONS)[number]
+function holds(held: readonly string[], permission: string): boolean
+function holdsAll(held: readonly string[], permissions: readonly string[]): boolean
+function permissionLabel(permission: string): string
+function permissionMatches(pattern: string, permission: string): boolean
+function validPermission(permission: string, known?: readonly string[]): boolean
+
+# @cossackframework/dashboard/app/lib/uuid
+
+from packages/core: uuidv7
+
+# Used by the exports
+
+interface PublicUser
+  approval?: 'pending'
+  avatar: string | null
+  email: string
+  id: string
+  meta: Record<string, unknown> | null
+  name: string
+  networkAdmin?: boolean
+  roles: RoleAssignment[]
+  verification?: 'sent'
