@@ -60,7 +60,7 @@ Import these models from `@/models` or from the package, not from `@/models/User
 Cossack now reads `cloudflare.config.ts` and uses the `cf` CLI. It does not read `wrangler.jsonc` any more, and commands then stop with `COSSACK_WRANGLER_CONFIG_UNSUPPORTED`. The new CLI converts the project:
 
 ```bash
-pnpm dlx cossack@1.0.0-rc.2 upgrade --tag next
+pnpm dlx cossack@1.0.0-rc.3 upgrade --tag next
 ```
 
 Use the exact version. For a day after a release, pnpm can run an older version for `cossack@next`, which leaves `wrangler.jsonc` in the project. With `pnpm cossack upgrade --tag next`, run the command twice. The first run only installs the new CLI.
@@ -109,6 +109,7 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 
 - Node: set the `build` script to `vite build`. It builds the browser and the server code together. The old two commands still work, but are slower.
 - The page state is now in `<script type="application/json" id="cossack-state">`. Code that read `window.__INITIAL_STATE__ = ` from the HTML must read this element. In the browser, `window.__INITIAL_STATE__` exists after the client starts.
+- `cossack:ready` and `window.__cossackReady` now come when every component on the page is interactive, so later than before. The options of a closed `Command` are not in the HTML.
 - A method with `@Server()` never reaches the browser, also if it is named `render` or `head`, or has a client decorator. If it must run in the browser, remove `@Server()`.
 - The build now fails, instead of sending server code to the browser, for `export *` in `src/auth.ts`, for mixins with undecorated methods, and for undecorated components that extend a class of another Cossack package. See [Build failures](./client-bundle.md#build-failures-and-class-discovery).
 - In development, a failed page shows the error and its line instead of your `error` page. To see your own page, add `?cossack-error-page` to the address. See [Errors in development](./errors-handling.md#errors-in-development).

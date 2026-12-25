@@ -19,11 +19,11 @@ A feature that will be removed first gets a deprecation notice in a minor releas
 
 ## Release candidates
 
-A release candidate, such as `1.0.0-rc.2`, is on the npm tag `next`:
+A release candidate, such as `1.0.0-rc.3`, is on the npm tag `next`:
 
 ```bash
-pnpm dlx cossack@1.0.0-rc.2 upgrade --tag next
-pnpm dlx cossack@1.0.0-rc.2 create my-app
+pnpm dlx cossack@1.0.0-rc.3 upgrade --tag next
+pnpm dlx cossack@1.0.0-rc.3 create my-app
 ```
 
 Use the exact version. For a day after a release, pnpm can run an older version for `cossack@next`.
