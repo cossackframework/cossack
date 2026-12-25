@@ -147,6 +147,8 @@ it('bounds native counter response bodies and cancels decisions before handler m
       const controller = new AbortController();
       let timer;
       const stub = c.env.COUNTERS.getByName(mode);
+      // The first request to a new object waits for the disk, which can take longer than the deadline.
+      await stub.fetch('https://limit/stats');
       let observedBody;
       const namespace = { idFromName: name => name, get: () => ({
         fetch: async (input, init) => {
