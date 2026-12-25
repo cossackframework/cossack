@@ -19,7 +19,7 @@ A feature that will be removed first gets a deprecation notice in a minor releas
 
 ## Release candidates
 
-A release candidate, such as `1.0.0-rc.1`, is on the npm tag `next`:
+A release candidate, such as `1.0.0-rc.2`, is on the npm tag `next`:
 
 ```bash
 pnpm cossack upgrade --tag next
