@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
-import { resendDroppedRequests } from './fixtures/test-server.js';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bundleWorker, resendDroppedRequests } from './fixtures/test-server.js';
 
 const dropped = () => new Response(
   'Error: Network connection lost.\n    at async Object.fetch (file:///repo/node_modules/miniflare/dist/src/workers/core/entry.worker.js:4709:22)',
@@ -41,5 +44,26 @@ describe('test server', () => {
     expect((await server.fetch('/x', { method: 'POST', body: new ReadableStream(), duplex: 'half' })).status).toBe(500);
     expect((await server.fetch(new Request('http://x/', { method: 'POST', body: 'a' }))).status).toBe(500);
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('bundleWorker', () => {
+  let directory;
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await fs.rm(directory, { recursive: true, force: true });
+  });
+
+  it.each([undefined, 'development'])('leaves NODE_ENV as %s, also when the build fails', async mode => {
+    vi.stubEnv('NODE_ENV', mode);
+    directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-bundle-worker-'));
+    const main = path.join(directory, 'worker.ts');
+    await fs.writeFile(main, 'export default { fetch: () => new Response("ok") };');
+    expect((await bundleWorker(main)).modules['index.js'].contents).toContain('ok');
+    expect(process.env.NODE_ENV).toBe(mode);
+    await fs.writeFile(main, 'export default {');
+    await expect(bundleWorker(main)).rejects.toThrow();
+    expect(process.env.NODE_ENV).toBe(mode);
+    expect('NODE_ENV' in process.env).toBe(mode !== undefined);
   });
 });

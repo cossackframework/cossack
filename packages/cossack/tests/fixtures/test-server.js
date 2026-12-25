@@ -42,11 +42,18 @@ export const durableObject = (worker, exportName) => ({ type: 'durable-object', 
 
 /** Bundles a TypeScript Worker to the `manifest` of an inline Worker. */
 export async function bundleWorker(main) {
-  const { output } = await build({
-    configFile: false, logLevel: 'error', root: path.dirname(main),
-    ssr: { noExternal: true }, resolve: { conditions: ['workerd', 'worker', 'module'] },
-    build: { ssr: main, write: false, target: 'esnext', minify: false,
-      rolldownOptions: { external: /^(?:node|cloudflare):/, output: { codeSplitting: false } } },
-  });
-  return { mainModule: 'index.js', modules: { 'index.js': { type: 'esm', contents: output[0].code } } };
+  const mode = process.env.NODE_ENV;
+  try {
+    const { output } = await build({
+      configFile: false, logLevel: 'error', root: path.dirname(main),
+      ssr: { noExternal: true }, resolve: { conditions: ['workerd', 'worker', 'module'] },
+      build: { ssr: main, write: false, target: 'esnext', minify: false,
+        rolldownOptions: { external: /^(?:node|cloudflare):/, output: { codeSplitting: false } } },
+    });
+    return { mainModule: 'index.js', modules: { 'index.js': { type: 'esm', contents: output[0].code } } };
+  } finally {
+    // Vite sets NODE_ENV when it is unset.
+    if (mode === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = mode;
+  }
 }
