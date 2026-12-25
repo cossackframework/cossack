@@ -1,4 +1,3 @@
-import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -10,7 +9,7 @@ import { once } from 'node:events';
 import { promisify } from 'node:util';
 import { createApp } from '@cossackframework/scaffold';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { createTestServer, textBindings } from './fixtures/test-server.js';
 import { writeSessionConcurrencyAcceptance, checkSessionConcurrency } from './fixtures/session-concurrency-acceptance.js';
 
 const repository=fileURLToPath(new URL('../../../',import.meta.url));const execute=promisify(execFile);
@@ -52,7 +51,7 @@ it.each(['node','cloudflare'])('proves native concurrent session, rotation, flas
    await execute(process.execPath,[tool(root,'vite','bin/vite.js'),'build','--ssr','src/index.ts','--outDir','dist/server'],{cwd:root,env:{...process.env,NODE_ENV:'production',VITEST:''},timeout:120000,maxBuffer:4*1024*1024});
    runtime=await serveNode(root);await checkSessionConcurrency((url,options)=>fetch(runtime.origin+url,{redirect:'manual',...options}));
   }else{
-   runtime=createTestHarness({root,workers:[{configPath:builtWranglerConfig(root),secrets:{APP_SECRET:'fixture-application-secret-0123456789'}}]});await runtime.listen();
+   runtime=createTestServer({workers:[{projectDir:root,envOverrides:textBindings({APP_SECRET:'fixture-application-secret-0123456789'})}]});await runtime.listen();
    const env=await runtime.getWorker().getEnv();for(const migration of plan.data.migrations)for(const statement of migration.statements){expect(statement.parameterCount).toBe(0);await env.DB.prepare(statement.text).run();}
    await checkSessionConcurrency((url,options)=>runtime.fetch(url,{redirect:'manual',...options}));
   }

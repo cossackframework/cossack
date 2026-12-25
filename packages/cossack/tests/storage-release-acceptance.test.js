@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { bundleWorker, createTestServer } from './fixtures/test-server.js';
 import { writeStorageAcceptance, checkStorageAcceptance } from './fixtures/storage-acceptance.js';
 const repository=fileURLToPath(new URL('../../../',import.meta.url));
 it('proves authorized R2 CRUD, signed access, cancellation and streamed transfers in actual workerd',async()=>{
@@ -14,7 +14,7 @@ it('proves authorized R2 CRUD, signed access, cancellation and streamed transfer
   await fs.mkdir(path.join(root,'node_modules/@cossackframework'),{recursive:true});
   const installed=process.env.COSSACK_STORAGE_INSTALLED_ROOT;
   for(const name of ['core','framework'])await fs.symlink(installed?path.join(installed,'node_modules/@cossackframework',name):path.join(repository,'packages',name),path.join(root,'node_modules/@cossackframework',name),'junction');
-  await writeStorageAcceptance(root);try { await promisify(execFile)(process.execPath,[path.join(repository,'node_modules/typescript/bin/tsc'),'--ignoreConfig','--strict','--skipLibCheck','--noEmit','--module','ESNext','--moduleResolution','Bundler','--target','ESNext','worker.ts'],{cwd:root,timeout:30000,maxBuffer:1024*1024}); } catch(error) {throw new Error(`Storage public declarations: ${error.stdout}\n${error.stderr}`);}harness=createTestHarness({root,workers:[{configPath:path.join(root,'wrangler.jsonc')}]});await harness.listen();
+  await writeStorageAcceptance(root);try { await promisify(execFile)(process.execPath,[path.join(repository,'node_modules/typescript/bin/tsc'),'--ignoreConfig','--strict','--skipLibCheck','--noEmit','--module','ESNext','--moduleResolution','Bundler','--target','ESNext','worker.ts'],{cwd:root,timeout:30000,maxBuffer:1024*1024}); } catch(error) {throw new Error(`Storage public declarations: ${error.stdout}\n${error.stderr}`);}harness=createTestServer({workers:[{miniflareConfig:{name:'storage-acceptance',compatibilityDate:'2026-07-29',manifest:await bundleWorker(path.join(root,'worker.ts')),env:{FILES:{type:'r2',name:'storage-acceptance-local'}}}}]});await harness.listen();
   await checkStorageAcceptance((url,options)=>harness.fetch(url,{redirect:'manual',...options}));
  } finally {await harness?.close();await fs.rm(root,{recursive:true,force:true});}
 },120000);

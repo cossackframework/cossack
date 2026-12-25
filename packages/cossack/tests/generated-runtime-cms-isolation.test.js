@@ -1,4 +1,4 @@
-import { builtWranglerConfig, clientRoot, serverRoot } from './fixtures/cloudflare-project.js';
+import { builtWorker, clientRoot, serverRoot } from './fixtures/cloudflare-project.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import { spawn } from 'node:child_process';
@@ -65,18 +65,15 @@ describe.skipIf(!liveRomeDBTests())('isolated CMS plugins', () => {
 
     await vite(root, []);
     await typecheck(root, 'isolated plugin Workers application');
-    const configPath = builtWranglerConfig(root);
-    expect(JSON.parse(await fs.readFile(configPath, 'utf8')).worker_loaders).toEqual([{ binding: 'LOADER' }]);
+    expect(builtWorker(root).env.LOADER).toEqual({ type: 'worker-loader' });
     expect(await markerIn(serverRoot(root))).toEqual({ code: 0, data: 1 });
 
     const database = await startRomeDBService();
     try {
-      await fs.writeFile(path.join(path.dirname(configPath), '.dev.vars'), [
-        'APP_SECRET=isolation-test-secret-0123456789abcdef', `ROMEDB_URL=${database.url}`, `ROMEDB_TOKEN=${database.token}`, 'CMS_SETUP_CODE=setup',
-      ].join('\n') + '\n');
+      const { createTestServer, textBindings } = await import('./fixtures/test-server.js');
+      const envOverrides = textBindings({ APP_SECRET: 'isolation-test-secret-0123456789abcdef', ROMEDB_URL: database.url, ROMEDB_TOKEN: database.token, CMS_SETUP_CODE: 'setup' });
       const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
-      const { createTestHarness } = await import('./fixtures/test-harness.js');
-      const runtime = createTestHarness({ root, workers: [{ configPath }] });
+      const runtime = createTestServer({ workers: [{ projectDir: root, envOverrides }] });
       try {
         const { url } = await runtime.listen();
         const { page, probe } = await exercise(root, new URL(url).origin, routeIds, () => '');

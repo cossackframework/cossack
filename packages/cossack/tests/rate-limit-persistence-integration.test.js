@@ -1,9 +1,9 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { bundleWorker, createTestServer, durableObject, sqliteObject, textBindings } from './fixtures/test-server.js';
 
 let directory;
 let server;
@@ -11,11 +11,9 @@ afterEach(async ({ task }) => {
   if (task.result?.state === 'fail') server?.debug();
   await server?.close();
   if (directory) await fs.rm(directory, { recursive: true, force: true });
-  vi.unstubAllEnvs();
 });
 
 it('persists exact fixed-window counters across concurrent Workers and actual DO eviction', async () => {
-  vi.stubEnv('WRANGLER_SEND_METRICS', 'false');
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-rate-persistence-'));
   const core = fileURLToPath(new URL('../../core/dist/index.js', import.meta.url));
   const hono = fileURLToPath(new URL('../../../node_modules/hono/dist/index.js', import.meta.url));
@@ -53,19 +51,18 @@ it('persists exact fixed-window counters across concurrent Workers and actual DO
       return app.fetch(request, selected, context);
     } };
   `);
-  const common = { main, compatibility_date: '2026-07-29', compatibility_flags: ['nodejs_compat'],
-    vars: { rateLimit: 'durable-object', RUN: 'before' } };
-  const options = { root: directory, workers: [
-    { config: { ...common, name: 'first', durable_objects: { bindings: [
-      { name: 'RATE_LIMIT_DO', class_name: 'RateLimitDurableObject' },
-      { name: 'RATE_LIMIT_ALTERNATE', class_name: 'AlternateRateLimitDurableObject' },
-    ] }, migrations: [{ tag: 'v1', new_sqlite_classes: ['RateLimitDurableObject', 'AlternateRateLimitDurableObject'] }] } },
-    { config: { ...common, name: 'second', durable_objects: { bindings: [
-      { name: 'RATE_LIMIT_DO', class_name: 'RateLimitDurableObject', script_name: 'first' },
-      { name: 'RATE_LIMIT_ALTERNATE', class_name: 'AlternateRateLimitDurableObject', script_name: 'first' },
-    ] } } },
-  ] };
-  server = createTestHarness(options);
+  const common = { compatibilityDate: '2026-07-29', compatibilityFlags: ['nodejs_compat'], manifest: await bundleWorker(main) };
+  const options = run => {
+    const env = { ...textBindings({ rateLimit: 'durable-object', RUN: run }),
+      RATE_LIMIT_DO: durableObject('first', 'RateLimitDurableObject'),
+      RATE_LIMIT_ALTERNATE: durableObject('first', 'AlternateRateLimitDurableObject') };
+    return { workers: [
+      { miniflareConfig: { ...common, name: 'first', env,
+        exports: { RateLimitDurableObject: sqliteObject, AlternateRateLimitDurableObject: sqliteObject } } },
+      { miniflareConfig: { ...common, name: 'second', env } },
+    ] };
+  };
+  server = createTestServer(options('before'));
   await server.listen();
   const first = server.getWorker('first');
   const second = server.getWorker('second');
@@ -81,22 +78,21 @@ it('persists exact fixed-window counters across concurrent Workers and actual DO
   expect(new Set(burst.map(result => result.resetAt))).toEqual(new Set([initial.resetAt]));
   expect((await hit(first, 'other')).count).toBe(1);
 
-  await first.evictDurableObject('RATE_LIMIT_DO', { name: 'shared' });
+  await first.evictDurableObject('RateLimitDurableObject', { name: 'shared' });
   expect(await hit(second)).toEqual({ count: 22, resetAt: initial.resetAt });
   await first.evictDurableObject('RateLimitDurableObject', { name: 'shared' });
   expect(await hit(first)).toEqual({ count: 23, resetAt: initial.resetAt });
 
   expect((await first.fetch('/limited', { method: 'POST' })).status).toBe(200);
   expect((await second.fetch('/limited', { method: 'POST' })).status).toBe(200);
-  await first.evictDurableObject('RATE_LIMIT_DO', { name: JSON.stringify(['route', 'member']) });
+  await first.evictDurableObject('RateLimitDurableObject', { name: JSON.stringify(['route', 'member']) });
   const blocked = await first.fetch('/limited', { method: 'POST' });
   expect(blocked.status).toBe(429);
   expect(await blocked.json()).toMatchObject({ code: 'COSSACK_RPC_RATE_LIMITED' });
   expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
   expect(await (await first.fetch('/mutations')).json()).toEqual({ mutations: 1, run: 'before' });
 
-  await server.update({ ...options, workers: options.workers.map(worker => ({ config: { ...worker.config,
-    vars: { ...worker.config.vars, RUN: 'after' } } })) });
+  await server.update(options('after'));
   expect(await hit(server.getWorker('second'))).toEqual({ count: 24, resetAt: initial.resetAt });
   expect((await server.getWorker('first').fetch('/limited', { method: 'POST' })).status).toBe(429);
   expect(await (await server.getWorker('first').fetch('/mutations')).json()).toEqual({ mutations: 0, run: 'after' });
@@ -119,7 +115,6 @@ it('persists exact fixed-window counters across concurrent Workers and actual DO
 }, 60_000);
 
 it('bounds native counter response bodies and cancels decisions before handler mutation', async () => {
-  vi.stubEnv('WRANGLER_SEND_METRICS', 'false');
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-rate-io-'));
   const core = fileURLToPath(new URL('../../core/dist/index.js', import.meta.url));
   const hono = fileURLToPath(new URL('../../../node_modules/hono/dist/index.js', import.meta.url));
@@ -192,10 +187,9 @@ it('bounds native counter response bodies and cancels decisions before handler m
     });
     export default { fetch: (request, env, context) => app.fetch(request, env, context) };
   `);
-  server = createTestHarness({ root: directory, workers: [{ config: { main, name: 'io',
-    compatibility_date: '2026-07-29', compatibility_flags: ['nodejs_compat', 'enable_request_signal'],
-    durable_objects: { bindings: [{ name: 'COUNTERS', class_name: 'CounterReplies' }] },
-    migrations: [{ tag: 'v1', new_sqlite_classes: ['CounterReplies'] }],
+  server = createTestServer({ workers: [{ miniflareConfig: { name: 'io', manifest: await bundleWorker(main),
+    compatibilityDate: '2026-07-29', compatibilityFlags: ['nodejs_compat', 'enable_request_signal'],
+    env: { COUNTERS: durableObject('io', 'CounterReplies') }, exports: { CounterReplies: sqliteObject },
   } }] });
   await server.listen();
   const worker = server.getWorker('io');

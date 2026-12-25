@@ -50,11 +50,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/test-server": "0.3.2",
     "@jridgewell/trace-mapping": "0.3.31",
     "@modelcontextprotocol/client": "^2.3.0",
     "@playwright/test": "^1.61.1",
     "vitest": "^4.1.12",
-    "wrangler": "4.177.0",
     "yaml": "^2.9.0"
   },
   "exports": {

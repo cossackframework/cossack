@@ -1,4 +1,3 @@
-import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -8,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createApp } from '@cossackframework/scaffold';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { createTestServer } from './fixtures/test-server.js';
 const execute = promisify(execFile);
 async function project() {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-notifications-release-'));
@@ -48,8 +47,8 @@ it('runs generated notification Queue delivery with opt-in, escaping and durable
   try {
     await execute(process.execPath, [tool(root, 'typescript', 'bin/tsc'), '--ignoreConfig', '--noEmit', '--strict', '--skipLibCheck', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ESNext', 'notifications-types.ts'], { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 });
     await execute(process.execPath, [tool(root, 'vite', 'bin/vite.js'), 'build'], { cwd: root, env: { ...process.env, NODE_ENV: 'production', VITEST: '', WRANGLER_SEND_METRICS: 'false' }, timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
-    server = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] }); await server.listen();
-    let worker = server.getWorker(), env = await worker.getEnv(); await worker.applyD1Migrations('JOB_STATE');
+    server = createTestServer({ workers: [{ projectDir: root }] }); await server.listen();
+    let worker = server.getWorker(), env = await worker.getEnv(); await worker.applyD1Migrations('JOB_STATE', { dir: 'src/jobs/migrations' });
     const request = async (query = '', method = 'GET', data) => {
       const response = await worker.fetch('http://localhost/api/notifications-test' + query, { method, ...(data ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) } : {}) });
       expect(response.status).toBe(200); return response.json();
@@ -68,7 +67,7 @@ it('runs generated notification Queue delivery with opt-in, escaping and durable
     expect(await request('?user=b', 'PATCH', { id: first.id, read: true })).toEqual({ changed: false });
     expect(await request('', 'PATCH', { id: first.id, read: true })).toEqual({ changed: true }); expect((await request())[0].read).toBe(true);
     expect(await request('', 'PATCH', { id: first.id, read: false })).toEqual({ changed: true }); expect((await request())[0].read).toBe(false);
-    await server.update(current => ({ ...current, workers: current.workers.map(input => ({ ...input, vars: { NOTIFICATION_RELOAD: 'second' } })) }));
+    await server.update(current => current);
     worker = server.getWorker(); env = await worker.getEnv();
     expect((await request())[0].id).toBe(first.id); expect((await request())[0].read).toBe(false);
     await request('', 'POST', { title: 'PRIVATE_TITLE', body: '<script>PRIVATE_BODY</script>', key: 'logical-one' });

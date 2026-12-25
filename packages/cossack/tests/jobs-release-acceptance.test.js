@@ -1,4 +1,3 @@
-import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -8,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createApp } from '@cossackframework/scaffold';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { createTestServer } from './fixtures/test-server.js';
 const execute = promisify(execFile);
 async function project() {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-jobs-release-'));
@@ -44,12 +43,12 @@ void runtime.dispatch('record',{value:'ok'},{scope:{request:new Request('https:/
 function tool(root, name, file) { const require = createRequire(path.join(root, 'package.json')); return path.join(path.dirname(require.resolve(name + '/package.json')), file); }
 it('runs generated actual Queue consumer with D1 ledger and preserves duplicate completion through Worker restart', async () => {
   const { root, parent } = await project(); let server;
-  const start = async () => { server = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] }); await server.listen(); return server.getWorker(); };
+  const start = async () => { server = createTestServer({ workers: [{ projectDir: root }] }); await server.listen(); return server.getWorker(); };
   try {
     await execute(process.execPath, [tool(root, 'typescript', 'bin/tsc'), '--ignoreConfig', '--noEmit', '--strict', '--skipLibCheck', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ESNext', 'jobs-types.ts'], { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 });
     await execute(process.execPath, [tool(root, 'vite', 'bin/vite.js'), 'build'], { cwd: root, env: { ...process.env, NODE_ENV: 'production', VITEST: '', WRANGLER_SEND_METRICS: 'false' }, timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
     let worker = await start(); let env = await worker.getEnv();
-    await worker.applyD1Migrations('JOB_STATE');
+    await worker.applyD1Migrations('JOB_STATE', { dir: 'src/jobs/migrations' });
     const dispatch = async (value, key, delay = 0) => { const response = await worker.fetch('http://localhost/api/jobs-test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value, key, delay }) }); expect(response.status).toBe(200); return response.json(); };
     const count = async () => Number((await env.JOB_STATE.prepare('SELECT COUNT(*) AS count FROM cossack_job_receipts').first()).count);
     await dispatch('PRIVATE_JOB_PAYLOAD', 'logical-one'); await dispatch('PRIVATE_JOB_PAYLOAD', 'logical-one');
@@ -57,7 +56,7 @@ it('runs generated actual Queue consumer with D1 ledger and preserves duplicate 
     const response = await worker.fetch('http://localhost/api/jobs-test'); const firstBoot = await response.json(); const records = firstBoot.jobs;
     await expect.poll(async () => (await env.JOB_STATE.prepare("SELECT status FROM cossack_jobs").first()).status, { timeout: 10000 }).toBe('completed');
     expect(JSON.stringify(records)).not.toContain('PRIVATE_JOB_PAYLOAD'); expect(records[0].attempt).toBe(1);
-    await server.update(current => ({ ...current, workers: current.workers.map(input => ({ ...input, vars: { JOB_RELOAD_MARKER: 'second-worker' } })) }));
+    await server.update(current => current);
     worker = server.getWorker(); env = await worker.getEnv();
     const secondBoot = await (await worker.fetch('http://localhost/api/jobs-test')).json();
     expect(secondBoot.bootId).not.toBe(firstBoot.bootId);
