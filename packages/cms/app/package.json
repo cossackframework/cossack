@@ -39,7 +39,7 @@
     "@cossackframework/framework": "workspace:*",
     "@cossackframework/renderer": "workspace:*",
     "cossack": "workspace:*",
-    "hono": "^4.13.26",
+    "hono": "^5.0.5",
     "@cossackframework/ui": "workspace:*",
     "@cossackframework/solar-icons": "0.8.0",
     "@cossackframework/cms": "workspace:*",

@@ -39,7 +39,7 @@ async function pluginPackage(version = '1.0.0', files = {}, manifest = {}) {
 
 async function project() {
   const dir = await tempDir('cossack-plugin-app-');
-  await writeFiles(dir, { 'package.json': JSON.stringify({ name: 'app', dependencies: { hono: '^4.0.0' } }, null, 2) });
+  await writeFiles(dir, { 'package.json': JSON.stringify({ name: 'app', dependencies: { hono: '^5.0.0' } }, null, 2) });
   return dir;
 }
 
@@ -57,7 +57,7 @@ describe('plugin recipes', () => {
     const manifest = JSON.parse(await read(app, 'src/plugins/support-desk/plugin.json'));
     expect(manifest).toMatchObject({ name: 'support-desk', version: '1.0.0', package: '@acme/support-desk' });
     expect(manifest.source).toBeUndefined();
-    expect(JSON.parse(await read(app, 'package.json')).dependencies).toEqual({ hono: '^4.0.0', '@cossackframework/cms': '^0.9.0' });
+    expect(JSON.parse(await read(app, 'package.json')).dependencies).toEqual({ hono: '^5.0.0', '@cossackframework/cms': '^0.9.0' });
     const state = await readPluginState(app);
     expect(Object.keys(state.plugins['support-desk'].files)).toHaveLength(4);
     expect(state.plugins['support-desk'].source.type).toBe('directory');

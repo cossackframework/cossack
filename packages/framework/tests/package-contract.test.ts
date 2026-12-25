@@ -28,9 +28,9 @@ describe('Hono package contract', () => {
       'utf8',
     ));
 
-    expect(packageJson.peerDependencies?.hono).toBe('^4.13.26 || ^5.0.5');
+    expect(packageJson.peerDependencies?.hono).toBe('^5.0.5');
     expect(packageJson.dependencies?.hono).toBeUndefined();
-    expect(packageJson.devDependencies?.hono).toMatch(/^\^4\.13\./);
+    expect(packageJson.devDependencies?.hono).toBe('^5.0.5');
   });
 });
 
@@ -137,7 +137,7 @@ describe('framework publication contract', () => {
       expect(frameworkPackage.devDependencies).toHaveProperty(name);
     }
     expect(frameworkPackage.peerDependencies).toMatchObject({
-      hono: '^4.13.26 || ^5.0.5',
+      hono: '^5.0.5',
       vite: '^8.1.7',
     });
   });

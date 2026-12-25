@@ -50,7 +50,7 @@
     "@cossackframework/renderer": "workspace:*",
     "@cossackframework/solar-icons": "^0.8.0",
     "@cossackframework/ui": "workspace:*",
-    "hono": "^4.13.26",
+    "hono": "^5.0.5",
     "prompts": "^2.4.2",
     "reflect-metadata": "^0.2.2"
   },

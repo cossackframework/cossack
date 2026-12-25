@@ -19,7 +19,7 @@ export function createRequestContextMiddleware(): MiddlewareHandler {
             assertResponseHeadersMutable(c);
             writeHeader(name, value, options);
         };
-        // In Hono 5, `header` is a getter, so an assignment throws.
+        // `header` is a getter, so an assignment throws.
         Object.defineProperty(c, 'header', { value: header, configurable: true, writable: true });
         return runWithContext(c, async () => {
             try { await next(); }

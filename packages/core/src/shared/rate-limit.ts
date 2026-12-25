@@ -584,8 +584,8 @@ export function RateLimit(first: RateLimitOptions | HonoHandler, second?: HonoHa
 /** The route pattern, so that `/items/1` and `/items/2` share one limit. */
 function rateLimitRoute(c: Context): string {
     try {
-        // `routePath()` fails for a context from another copy of Hono. Hono 5 removed the property.
-        const template = (c.req as { routePath?: string }).routePath ?? routePath(c);
+        // `routePath()` fails for a context from another copy of Hono.
+        const template = routePath(c);
         if (template) return template;
     } catch { }
     return c.req.path;

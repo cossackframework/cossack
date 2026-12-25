@@ -213,7 +213,7 @@ jobs:
       - name: Run the live database suites
         run: pnpm run test:databases --no-build
 
-  # Other supported versions. The jobs above use Node.js 22 and Hono 4.
+  # Other supported versions. The jobs above use Node.js 22.
   compatibility:
     name: Unit tests (${{ matrix.name }})
     runs-on: ubuntu-24.04
@@ -224,7 +224,6 @@ jobs:
         include:
           - { name: Node.js 24, node: '24' }
           - { name: Node.js 26, node: '26' }
-          - { name: Hono 5, node: '22', hono: '^5.0.5' }
 
     steps:
       - name: Checkout repository
@@ -240,14 +239,7 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        if: ${{ !matrix.hono }}
         run: pnpm install --frozen-lockfile
-
-      - name: Install dependencies with another Hono version
-        if: ${{ matrix.hono }}
-        run: |
-          sed -i "s/^overrides:$/overrides:\n  hono: ${{ matrix.hono }}/" pnpm-workspace.yaml
-          pnpm install --no-frozen-lockfile
 
       - name: Build workspace libraries
         run: pnpm run build

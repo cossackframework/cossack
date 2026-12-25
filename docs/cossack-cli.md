@@ -504,7 +504,7 @@ cossack upgrade
 
 Dependencies change as follows:
 
-- Packages from the project template move to the new release. If you changed the version of one, it stays and is listed. Only `@cloudflare/vite-plugin` always moves to the major version that Cossack needs.
+- Packages from the project template move to the new release. If you changed the version of one, it stays and is listed. Only `hono` and `@cloudflare/vite-plugin` always move to the major version that Cossack needs.
 - Cossack packages that you added, such as `@cossackframework/auth`, move to the same release.
 - Other packages that you added stay as they are.
 - A package that the template no longer needs is removed, unless a script in `package.json` uses its command.

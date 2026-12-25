@@ -3,7 +3,8 @@ import path from 'node:path';
 import { dependencyBaseline, planDependencyChanges } from '@cossackframework/scaffold';
 
 export const COSSACK_PACKAGE = /^(@cossackframework\/.+|cossack)$/;
-const CLOUDFLARE_PLUGIN = '@cloudflare/vite-plugin';
+// Version 1 of the plugin does not read cloudflare.config.ts. Cossack does not support Hono 4.
+const REQUIRED_MAJOR = ['@cloudflare/vite-plugin', 'hono'];
 const PLAIN_RANGE = /^([~^]?)\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/;
 const majorOf = range => Number(/^[\s~^>=v]*(\d+)/.exec(range ?? '')?.[1] ?? NaN);
 const sectionsWith = (pkg, name) => Object.keys(pkg).filter(section => Object.hasOwn(pkg[section], name));
@@ -42,8 +43,7 @@ export async function planUpgradeDependencies(root, project, desired, prior, { v
     }
     adopt(name);
   }));
-  // Version 1 of the plugin does not read cloudflare.config.ts, and then builds no Worker.
-  if (majorOf(rangeOf(current, CLOUDFLARE_PLUGIN)) < majorOf(rangeOf(target, CLOUDFLARE_PLUGIN))) adopt(CLOUDFLARE_PLUGIN);
+  for (const name of REQUIRED_MAJOR) if (majorOf(rangeOf(current, name)) < majorOf(rangeOf(target, name))) adopt(name);
 
   const plan = planDependencyChanges(project, target, previous);
   const used = [];
