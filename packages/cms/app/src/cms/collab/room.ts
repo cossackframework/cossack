@@ -1,8 +1,6 @@
 import { Client, Component, Cossack, OnEvent, OnWindow, Server, State, defineServerMiddleware } from '@cossackframework/core';
 import { html, type TemplateResult } from '@cossackframework/renderer';
 import type { Context, MiddlewareHandler } from 'hono';
-import { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Step } from '@tiptap/pm/transform';
 import {
     applyTreeOp, checkNoteAction, checkPresence, CmsError, expiredPeers, findBlock, groupPeers, hasPermission, htmlBlocksChanged, isCmsError, livePeers, parseRichTextPath, participantColor, PERMISSIONS, richTextProblem, stableJson, StepLog, systemPrincipal, treeHash, updateBlock,
     type Block, type Note, type NoteAction, type NoteRange, type Participant, type PeerPresence, type PeerState, type Principal, type RichTextDoc, type TreeOp,
@@ -12,9 +10,13 @@ import { editorView, entryValues, routeResource } from '../content';
 import type { EditorValues, EditorView } from '../editor';
 import { collabEditors } from '../rich-text-field';
 import type { CollabTransport, StepsResult } from '../rich-text.client';
-import { richTextSchema } from '../rich-text-schema';
 import { mailOrigin } from '../seo';
 import { avatarStack, type Someone } from './presence';
+import type { ProseMirrorNode } from './room-editor';
+
+/** Every Worker start loads this file, so load ProseMirror only when someone edits rich text. */
+const roomEditor = () => import('./room-editor');
+type RoomEditor = Awaited<ReturnType<typeof roomEditor>>;
 
 const PEER = /^[A-Za-z0-9_-]{8,64}$/;
 const PEERS_PER_USER = 50;
@@ -230,11 +232,10 @@ export class EntryRoom extends Cossack {
         return value && typeof value === 'object' && (value as RichTextDoc).type === 'doc' ? value as RichTextDoc : null;
     }
 
-    private docAt(path: string, at: { field: string; block?: { id: string; key: string } }): ProseMirrorNode {
+    private docAt(editor: RoomEditor, path: string, at: { field: string; block?: { id: string; key: string } }): ProseMirrorNode {
         let doc = this.docs.get(path);
         if (!doc) {
-            const json = this.docJson(at);
-            doc = json && json.content.length ? ProseMirrorNode.fromJSON(richTextSchema(), json) : richTextSchema().topNodeType.createAndFill()!;
+            doc = editor.openDocument(this.docJson(at));
             this.docs.set(path, doc);
         }
         return doc;
@@ -472,7 +473,7 @@ export class EntryRoom extends Cossack {
     @Server()
     async steps(peer: unknown, path: unknown, version: unknown, steps: unknown, clientID: unknown): Promise<StepsResult> {
         const { cms, principal } = this.contextOf();
-        await this.load(cms);
+        const [editor] = await Promise.all([roomEditor(), this.load(cms)]);
         const at = typeof path === 'string' ? this.richTextAt(path) : null;
         if (!at || !this.ownPeer(peer, principal) || typeof clientID !== 'string' || clientID.length > 64 || !Number.isSafeInteger(version) || !Array.isArray(steps) || steps.length > STEPS_MAX) return { status: 'reload' };
         const log = this.logAt(path as string);
@@ -481,11 +482,11 @@ export class EntryRoom extends Cossack {
             return since ? { status: 'behind', ...since } : { status: 'reload' };
         }
         if (!steps.length) return { status: 'accepted', version: log.version };
-        let doc = this.docAt(path as string, at);
+        let doc = this.docAt(editor, path as string, at);
         const before = doc;
         try {
             for (const json of steps) {
-                const result = Step.fromJSON(richTextSchema(), json).apply(doc);
+                const result = editor.applyStep(doc, json);
                 if (result.failed || !result.doc) return { status: 'reload' };
                 doc = result.doc;
             }
@@ -512,10 +513,10 @@ export class EntryRoom extends Cossack {
     @Server()
     async richText(path: unknown): Promise<{ doc: RichTextDoc | null; version: number }> {
         const { cms, principal } = this.contextOf();
-        await this.load(cms);
+        const [editor] = await Promise.all([roomEditor(), this.load(cms)]);
         const at = typeof path === 'string' ? this.richTextAt(path) : null;
         if (!at) return { doc: null, version: 0 };
-        return { doc: JSON.parse(JSON.stringify(this.docAt(path as string, at).toJSON())) as RichTextDoc, version: this.logAt(path as string).version };
+        return { doc: JSON.parse(JSON.stringify(this.docAt(editor, path as string, at).toJSON())) as RichTextDoc, version: this.logAt(path as string).version };
     }
 
     @Server()

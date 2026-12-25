@@ -53,3 +53,21 @@ it('loads the saved entry when the room is reset', async () => {
     expect(room.dirty).toBe(false);
     clearTimeout(room.persistTimer);
 });
+
+it('applies rich text steps in the order they arrive', async () => {
+    const { room } = entryRoom();
+    const paragraph = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+    const insert = (at: number, text: string) => ({ stepType: 'replace', from: at, to: at, slice: { content: [{ type: 'text', text }] } });
+    Object.assign(room, { richFields: new Set(['body']), values: { ...room.values, body: paragraph('b') } });
+
+    const [first, second] = await Promise.all([
+        room.steps(PEER, 'body', 0, [insert(1, 'a')], 'ada'),
+        room.steps(PEER, 'body', 0, [insert(2, 'c')], 'bob'),
+    ]);
+    expect(first).toEqual({ status: 'accepted', version: 1 });
+    expect(second.status).toBe('behind');
+    expect(await room.steps(PEER, 'body', 1, [insert(3, 'c')], 'bob')).toEqual({ status: 'accepted', version: 2 });
+    expect((await room.richText('body')).doc.content[0].content[0].text).toBe('abc');
+    expect(room.values.body.content[0].content[0].text).toBe('abc');
+    clearTimeout(room.persistTimer);
+});
