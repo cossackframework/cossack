@@ -43,6 +43,8 @@ function after(version, step) {
 
 /** Packs every published package once, and rewrites the version for each release. */
 async function packReleases(directory, current, releases) {
+  // `pnpm pack` skips the scripts, so write the files that prepack writes.
+  for (const name of ['dashboard', 'cms']) await command(repository, 'pnpm', ['--filter', `@cossackframework/${name}`, 'run', 'sync']);
   const packed = [];
   const directories = await fs.readdir(path.join(repository, 'packages'));
   await Promise.all(directories.map(async name => {
