@@ -19,3 +19,11 @@ How a project moves from one release to the next without work, and what each rel
 - `migration generate` and `squash` leave out what a managed entity declares (`schema/managed.ts`).
 - A project adds columns with a class that extends the packaged one. The ORM then uses that class wherever the packaged one is queried.
 - A project that registers its own class for a packaged table gets an error that names the class to extend.
+
+## An upgrade is tested with real packages
+
+`pnpm test:upgrade` (`scripts/test-upgrade.mjs`) packs the workspace as two releases that come after the last published one, and serves them beside npm from a local registry. It creates a dashboard and a CMS project with the published CLI, adds and edits files, saves data, and upgrades twice.
+
+- The first upgrade is the real one: published release to workspace. The second goes through the workspace's installed CLI, and its release adds a column to `users`.
+- An upgrade may change only `package.json` and `pnpm-workspace.yaml`. Type check, build, pages and saved data must work after each one.
+- `movePackagedTables()` makes the one manual change of 1.0.0. Remove it when the last published release has `@cossackframework/database/tables`.

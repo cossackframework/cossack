@@ -47,11 +47,11 @@ Posts, media, and settings are in the database and the media storage, not in the
 
 The models and migrations of users, sessions, roles, tenants and the cache are now in `@cossackframework/database/tables`, so later releases can change these tables for you. The database stays as it is.
 
-The upgrade removes the old files from `src/models` and `src/migrations` and updates both `index.ts` files. If you changed one of them:
+A project with sign-in or a database needs this change once:
 
-1. In `src/models/index.ts` and `src/migrations/index.ts`, use the lists from [Tables of the framework](/docs/migrations.md#tables-of-the-framework).
-2. Delete `0001_create_users` to `0009_create_tenants` and the account models.
-3. For columns that you added, keep a class that extends the packaged one.
+1. In `src/models/index.ts` and `src/migrations/index.ts`, use the lists from [Tables of the framework](/docs/migrations.md#tables-of-the-framework). Keep your own models and migrations in them.
+2. Delete `src/models/CacheItem.ts`, the account models, and the migrations `0001_create_users` to `0009_create_tenants`.
+3. If you added a column to one of these tables, extend the packaged class. Keep your migration.
 
 Import these models from `@/models` or from the package, not from `@/models/User`.
 

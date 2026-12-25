@@ -82,15 +82,19 @@
       "stores.client.ts",
       "orm/factory.ts"
     ],
-    "hostTemplate": "0.9.3",
+    "hostTemplate": "1.0.0",
     "hostSteps": {
       "0.9.3": [
         "Compare these files with a project that cossack create makes with the same --features and --database, and take its versions.",
-        "src/models/index.ts and src/migrations/index.ts: list accountModels, cacheModels, accountMigrations and cacheMigrations from @cossackframework/database/tables, and delete the project's own account models and migrations.",
         "Recreate the database: nothing converts one made from the earlier migrations.",
         "src/orm/factory.ts: export tenantORM, made with createTenantORMs from @cossackframework/database and given the migrations.",
         "src/bootstrap/middlewares.ts: import { tenantMiddleware } from '@cossackframework/dashboard/app/middlewares/tenant' and list it after ormRequestMiddleware, before ...authMiddlewares.",
         "src/seeders/application.seeder.ts: the admin role has the ID 'admin', and the first account has networkAdmin: true."
+      ],
+      "1.0.0": [
+        "src/models/index.ts and src/migrations/index.ts: use the lists of @cossackframework/database/tables, as docs/migrations.md shows. Keep your own models and migrations in them.",
+        "Delete src/models/CacheItem.ts, the account models and src/migrations/0001_create_users.ts to 0009_create_tenants.ts. If you added a column, extend the packaged class.",
+        "Import User and the other account models from '@/models', not from '@/models/User'."
       ]
     }
   }

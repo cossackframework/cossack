@@ -299,6 +299,11 @@ async function plan(`));
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     origin = `http://127.0.0.1:${server.address().port}`;
+    // Another pnpm would come from this registry.
+    const manifest = JSON.parse(await fs.readFile(path.join(app, 'package.json'), 'utf8'));
+    delete manifest.packageManager;
+    delete manifest.devEngines;
+    await fs.writeFile(path.join(app, 'package.json'), JSON.stringify(manifest, null, 2));
     const env = { pnpm_config_registry: origin, pnpm_config_store_dir: path.join(root, 'pnpm-store'), pnpm_config_cache_dir: path.join(root, 'pnpm-cache'), CI: 'true' };
     try {
       const { stdout, stderr } = await exec(process.execPath, [bin, 'upgrade', '--dry-run', '--json', '--conflicts=markers'],

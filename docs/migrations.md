@@ -37,13 +37,26 @@ export default {
 
 ## Tables of the framework
 
-Users, sessions, roles, tenants and the cache table come from `@cossackframework/database/tables`, with their migrations. `src/migrations/index.ts` lists them:
+Users, sessions, roles, tenants and the cache table come from `@cossackframework/database/tables`, with their migrations. The project lists them:
 
 ```ts
+// src/models/index.ts
+import 'reflect-metadata';
+import { accountModels, cacheModels } from '@cossackframework/database/tables';
+
+export * from '@cossackframework/database/tables';
+
+export const models = [...accountModels, ...cacheModels] as const;
+```
+
+```ts
+// src/migrations/index.ts
 import { accountMigrations, cacheMigrations } from '@cossackframework/database/tables';
 
 export const migrations = [...accountMigrations, ...cacheMigrations] as const;
 ```
+
+A project without sign-in lists only `cacheModels` and `cacheMigrations`.
 
 A new release can add migrations to these lists. Run `cossack migration up` after an upgrade. They run before your own, and `generate` and `squash` leave them out.
 
