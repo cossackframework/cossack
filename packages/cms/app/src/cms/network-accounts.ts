@@ -6,8 +6,7 @@ import { accounts, asMainAccount } from '#app/tenants';
 import { uuidv7 } from '#app/lib/uuid';
 import { changeUserPassword, deleteUser, setUserStatus } from '#app/services/users';
 import { releaseNetworkAdmin } from '#app/services/tenants';
-import { User } from '@/models/User';
-import { TenantMember } from '@/models/TenantMember';
+import { User, TenantMember } from '@cossackframework/database/tables';
 
 const main = <T>(work: () => Promise<T>): Promise<T> => asMainAccount(() => accounts(work));
 

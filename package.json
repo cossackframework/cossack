@@ -18,6 +18,9 @@
     "test:integration": "pnpm --filter cossack run test:integration && pnpm --filter @cossackframework/ui run test:browser",
     "test:e2e": "pnpm --filter @cossackframework/framework run test:e2e",
     "bump": "node scripts/bump.mjs",
+    "api:check": "node scripts/public-api.mjs",
+    "api:update": "node scripts/public-api.mjs --update",
+    "test:upgrade": "node scripts/test-upgrade.mjs",
     "test:databases": "node scripts/test-live-databases.mjs"
   },
   "devDependencies": {

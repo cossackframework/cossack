@@ -11,6 +11,7 @@ Import them from `@cossackframework/core`.
 | `transport` | `'http'` (default), `'sse'`, `'durable-object'` |
 | `scope` | `(c) => string`. Who shares real-time state. See `realtime.md` |
 | `stateful` | `true` saves the state in the Durable Object |
+| `stateVersion`, `migrateState` | Raise the version and convert the state when a saved field is renamed or changes type |
 | `channels` | Names for `@State({ channel })` |
 | `middlewares` | Guards and other server middleware |
 | `services` | Service classes that this layout or page owns |

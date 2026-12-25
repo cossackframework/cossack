@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createORM, type ORM } from '@cossackframework/database';
 import { nodeSQLite } from '@cossackframework/database/node';
-import { models } from '@/models/index';
+import { models } from '@/models';
 
 vi.mock('#app/tenants', () => ({ accounts: (work: () => unknown) => work(), asMainAccount: (work: () => unknown) => work(), currentTenant: () => null }));
 

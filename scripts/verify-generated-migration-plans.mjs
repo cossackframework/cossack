@@ -103,8 +103,7 @@ export async function verifyGeneratedMigrationPlans(installedProject, { cloudfla
     await json(['migration', 'up', '--local']);
     await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
     await fs.writeFile(path.join(root, 'src/pages/api/migration-acceptance.ts'), `import type { Context } from 'hono';
-import { User } from '../../models/User';
-import { Session } from '../../models/Session';
+import { User, Session } from '../../models';
 export const POST = async (c: Context) => {
   const id = crypto.randomUUID(); const publicId = crypto.randomUUID(); const now = new Date();
   await User.insert({ id, email: id + '@example.test', name: 'Acceptance', passwordHash: null, avatar: null, meta: null, createdAt: now });

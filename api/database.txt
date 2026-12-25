@@ -1,0 +1,1059 @@
+# @cossackframework/database
+
+interface Adapter
+  readonly driver: Driver
+  readonly scope?: ScopeStorage<unknown>
+  readonly tooling?: { readonly provider: string; readonly target: "local" | "remote"; readonly accountId?: string; readonly mode?: string; readonly binding?: string; readonly databaseName?: string; readonly databaseId?: string }
+const AfterInsert: () => MethodDecorator
+const AfterLoad: () => MethodDecorator
+const AfterRemove: () => MethodDecorator
+const AfterUpdate: () => MethodDecorator
+interface AppliedMigration
+  readonly appliedAt: Date
+  readonly batch: number
+  readonly checksum: string
+  readonly name: string
+abstract class BaseEntity
+  reload(): Promise<this>
+  remove(options?: DeleteOptions): Promise<this>
+  restore(): Promise<this>
+  save(): Promise<this>
+  static count<T extends BaseEntity>(this: EntityTarget<T>, where?: FindWhere<T>, options?: ReadOptions): Promise<number>
+  static create<T extends BaseEntity>(this: EntityTarget<T>, values?: Partial<EntityShape<T>>): T
+  static delete<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T> | readonly FindWhere<T>[], options?: DeleteOptions): Promise<QueryResult>
+  static deleteAll<T extends BaseEntity>(this: EntityTarget<T>, options?: DeleteOptions): Promise<QueryResult>
+  static exists<T extends BaseEntity>(this: EntityTarget<T>, where?: FindWhere<T>, options?: ReadOptions): Promise<boolean>
+  static find<T extends BaseEntity>(this: EntityTarget<T>, options?: FindOptions<T>): Promise<readonly T[]>
+  static findBy<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T>): Promise<readonly T[]>
+  static findOne<T extends BaseEntity>(this: EntityTarget<T>, options: FindOptions<T>): Promise<T | null>
+  static insert<T extends BaseEntity>(this: EntityTarget<T>, values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[]): Promise<QueryResult>
+  static query<T extends BaseEntity>(this: EntityTarget<T>, alias?: string): SelectQueryBuilder<T>
+  static restore<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult>
+  static softDelete<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult>
+  static update<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T> | readonly FindWhere<T>[], values: Partial<EntityShape<T>>): Promise<QueryResult>
+  static updateAll<T extends BaseEntity>(this: EntityTarget<T>, values: Partial<EntityShape<T>>): Promise<QueryResult>
+  static upsert<T extends BaseEntity>(this: EntityTarget<T>, values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[], conflict: readonly (keyof EntityShape<T> & string)[]): Promise<QueryResult>
+const BeforeInsert: () => MethodDecorator
+const BeforeRemove: () => MethodDecorator
+const BeforeUpdate: () => MethodDecorator
+function Column(options?: ColumnOptions | import("../schema/types.js").LogicalType): PropertyDecorator
+interface ColumnOptions
+  readonly array?: boolean
+  readonly default?: unknown
+  readonly enum?: readonly string[] | Readonly<Record<string, string | number>>
+  readonly generated?: false | "increment" | "identity" | "uuid"
+  readonly insert?: boolean
+  readonly length?: number
+  readonly name?: string
+  readonly nullable?: boolean
+  readonly precision?: number
+  readonly primary?: boolean
+  readonly renamedFrom?: string
+  readonly scale?: number
+  readonly select?: boolean
+  readonly type?: LogicalType
+  readonly unique?: boolean
+  readonly update?: boolean
+interface ColumnSchema
+  readonly array?: boolean
+  readonly columnName: string
+  readonly createDate?: boolean
+  readonly databaseType?: string
+  readonly default?: unknown
+  readonly deleteDate?: boolean
+  readonly document?: boolean
+  readonly enumValues?: readonly string[]
+  readonly generated: false | "increment" | "identity" | "uuid"
+  readonly insert: boolean
+  readonly length?: number
+  readonly logicalType: LogicalType
+  readonly nullable: boolean
+  readonly precision?: number
+  readonly primary: boolean
+  readonly propertyName: string
+  readonly recordTable?: string
+  readonly renamedFrom?: string
+  readonly scale?: number
+  readonly select: boolean
+  readonly unique: boolean
+  readonly update: boolean
+  readonly updateDate?: boolean
+  readonly version?: boolean
+interface CompiledQuery
+  readonly parameters: readonly DatabaseValue[]
+  readonly text: string
+class ConfigurationError extends ORMError
+  readonly name: "ConfigurationError"
+function CreateDateColumn(options?: ColumnOptions): PropertyDecorator
+type DatabasePlanTarget = Readonly<NonNullable<Adapter["tooling"]> & { connectionId: string; dialect: DialectName }> | Readonly<{ connectionId: string; dialect: DialectName }>
+function DeleteDateColumn(options?: ColumnOptions): PropertyDecorator
+interface DeleteOptions
+  readonly force?: boolean
+class DestructiveSchemaChangeError extends ORMError
+  readonly name: "DestructiveSchemaChangeError"
+interface Driver
+  batch?(statements: readonly BatchStatement[]): Promise<readonly QueryResult[]>
+  close(): Promise<void>
+  execute<Row = Record<string, unknown>>(query: CompiledQuery, operation?: QueryOperation, signal?: AbortSignal): Promise<QueryResult<Row>>
+  introspect?(): Promise<OrmSchema>
+  readonly capabilities: DriverCapabilities
+  readonly dialect: DialectName
+  reserve?<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+  transaction?<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+interface DriverCapabilities
+  readonly batch: boolean
+  readonly batchLimit: number
+  readonly cancellation: boolean
+  readonly documents?: boolean
+  readonly parameterLimit: number
+  readonly reserveConnection: boolean
+  readonly returning: boolean
+  readonly savepoints: boolean
+  readonly transactions: boolean
+function Entity(options?: EntityOptions | string): ClassDecorator
+type EntityInspection = ReturnType<typeof inspectFinalizedMetadata>[number]
+interface EntityMetadata extends Omit<EntitySchema, "columns" | "relations" | "indexes">
+  readonly columnByProperty: ReadonlyMap<string, ColumnMetadata>
+  readonly columns: readonly ColumnMetadata[]
+  readonly hooks: ReadonlyMap<LifecycleEvent, readonly string[]>
+  readonly indexes: readonly IndexSchema[]
+  readonly managed?: { readonly columns: readonly string[]; readonly indexes: readonly string[]; readonly relations: readonly string[] }
+  readonly primaryColumns: readonly ColumnMetadata[]
+  readonly relations: readonly RelationMetadata[]
+  readonly replaces: readonly EntityTarget[]
+  readonly target: EntityTarget
+type EntityModel = "relational" | "document"
+interface EntityOptions
+  readonly managed?: boolean
+  readonly model?: EntityModel
+  readonly name?: string
+  readonly renamedFrom?: string
+  readonly tableName?: string
+  readonly virtual?: boolean
+interface EntitySchema
+  readonly columns: readonly ColumnSchema[]
+  readonly indexes: readonly IndexSchema[]
+  readonly model?: EntityModel
+  readonly modelName: string
+  readonly relations: readonly RelationSchema[]
+  readonly renamedFrom?: string
+  readonly tableName: string
+  readonly virtual: boolean
+type EntityShape<T> = { [K in keyof T as T[K] extends (...args: never[]) => unknown ? never : K]: T[K] }
+type EntityTarget<T extends object = BaseEntity> = new (...args: never[]) => T
+const Equal: <T>(value: T) => FindOperator<T>
+interface ExecutableSQL<Result = Record<string, unknown>> extends SQLFragment<Result>
+  then<TResult1 = QueryResult<Result>, TResult2 = never>(onfulfilled?: ((value: QueryResult<Result>) => TResult1 | PromiseLike<TResult1>) | null, onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null): PromiseLike<TResult1 | TResult2>
+class ExpressionBuilder<T extends object>
+  and(...parts: readonly SQLFragment[]): SQLFragment
+  column(property: keyof T & string): SQLFragment
+  compare(property: keyof T & string, operator: string, value: unknown): SQLFragment
+  constructor(metadata: EntityMetadata, sql: SQLTag, alias?: string | undefined, encoder?: ((column: EntityMetadata["columns"][number], value: unknown) => unknown) | undefined)
+  eq(property: keyof T & string, value: unknown): SQLFragment
+  gt(property: keyof T & string, value: unknown): SQLFragment
+  gte(property: keyof T & string, value: unknown): SQLFragment
+  in(property: keyof T & string, values: readonly unknown[]): SQLFragment
+  isNull(property: keyof T & string): SQLFragment
+  like(property: keyof T & string, value: string): SQLFragment
+  lt(property: keyof T & string, value: unknown): SQLFragment
+  lte(property: keyof T & string, value: unknown): SQLFragment
+  ne(property: keyof T & string, value: unknown): SQLFragment
+  not(part: SQLFragment): SQLFragment
+  or(...parts: readonly SQLFragment[]): SQLFragment
+interface FindOperator<T = unknown>
+  readonly operator: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "like" | "in" | "not-in" | "is-null" | "is-not-null"
+  readonly value?: T | readonly T[]
+interface FindOptions<T extends BaseEntity>
+  readonly order?: Partial<Record<keyof EntityShape<T> & string, OrderDirection>>
+  readonly relations?: readonly (keyof EntityShape<T> & string)[]
+  readonly select?: readonly (keyof EntityShape<T> & string)[]
+  readonly skip?: number
+  readonly take?: number
+  readonly where?: FindWhere<T> | readonly FindWhere<T>[] | SQLFragment
+  readonly with?: readonly (keyof EntityShape<T> & string)[]
+  readonly withDeleted?: boolean
+type FindWhere<T> = { [K in keyof EntityShape<T>]?: EntityShape<T>[K] | FindOperator<EntityShape<T>[K]> }
+const In: <T>(value: readonly T[]) => FindOperator<T>
+function Index(nameOrProperties?: string | readonly string[] | IndexOptions, propertiesOrOptions?: readonly string[] | IndexOptions, maybeOptions?: IndexOptions): ClassDecorator & PropertyDecorator
+interface IndexOptions
+  readonly name?: string
+  readonly unique?: boolean
+interface IndexSchema
+  readonly columns: readonly string[]
+  readonly name: string
+  readonly unique: boolean
+const IsNotNull: () => FindOperator<any>
+const IsNull: () => FindOperator<any>
+function JoinColumn(options?: JoinColumnOptions): PropertyDecorator
+interface JoinColumnOptions
+  readonly name?: string
+  readonly referencedColumnName?: string
+function JoinTable(options?: JoinTableOptions): PropertyDecorator
+interface JoinTableOptions
+  readonly inverseJoinColumn?: { readonly name?: string; readonly referencedColumnName?: string }
+  readonly joinColumn?: { readonly name?: string; readonly referencedColumnName?: string }
+  readonly name?: string
+const LessThan: <T>(value: T) => FindOperator<T>
+const LessThanOrEqual: <T>(value: T) => FindOperator<T>
+const Like: (value: string) => FindOperator<string>
+type LogicalType = "varchar" | "text" | "integer" | "bigint" | "decimal" | "boolean" | "datetime" | "date" | "json" | "enum" | "blob" | "uuid" | `custom:${string}`
+function ManyToMany<T extends object>(target: () => EntityTarget<T>, inverse?: TypedInverse<T>, options?: RelationOptions): PropertyDecorator
+function ManyToOne<T extends object>(target: () => EntityTarget<T>, inverse?: TypedInverse<T>, options?: RelationOptions): PropertyDecorator
+class MetadataError extends ORMError
+  readonly name: "MetadataError"
+interface Migration
+  down?(context: MigrationContext): Promise<void> | void
+  readonly managed?: boolean
+  readonly name: string
+  readonly operations?: { readonly up: readonly MigrationOperation[]; readonly down?: readonly MigrationOperation[] }
+  readonly replaces?: readonly string[]
+  up?(context: MigrationContext): Promise<void> | void
+interface MigrationContext
+  readonly orm: ORM
+  readonly schema: SchemaBuilder
+class MigrationError extends ORMError
+  readonly name: "MigrationError"
+type MigrationOperation = SchemaOperation | SQLFragment
+interface MigrationPlanEntry
+  readonly affectedObjects: readonly string[]
+  readonly atomicity: "transaction" | "batch" | "none"
+  readonly bookkeeping: readonly MigrationPlanStatement[]
+  readonly checksum: string
+  readonly complete: boolean
+  readonly direction: "up" | "down"
+  readonly limitations: readonly string[]
+  readonly mode: "apply" | "revert" | "consolidate"
+  readonly name: string
+  readonly reason?: string
+  readonly replaces?: readonly string[]
+  readonly statements: readonly MigrationPlanStatement[]
+  readonly target: DatabasePlanTarget
+interface MigrationPlanStatement
+  readonly affectedObjects: readonly string[]
+  readonly affectedObjectsComplete: boolean
+  readonly order: number
+  readonly parameterCount: number
+  readonly risk: "safe" | "destructive" | "unknown"
+  readonly text: string
+interface MigrationRehashResult
+  readonly checksum: string
+  readonly name: string
+  readonly previousChecksum: string
+class MigrationRunner
+  applied(options?: { readonly readOnly?: boolean }): Promise<readonly AppliedMigration[]>
+  applyPlan(plan: readonly MigrationPlanEntry[]): Promise<readonly string[]>
+  baseline(schemaHash: string): Promise<void>
+  check(): Promise<void>
+  constructor(orm: ORM, migrations: readonly Migration[], tableName?: string)
+  down(options?: { readonly count?: number }): Promise<readonly string[]>
+  ensureTable(): Promise<void>
+  plan(direction?: "up" | "down"): Promise<readonly MigrationPlanEntry[]>
+  readonly migrations: readonly Migration[]
+  readonly orm: ORM
+  readonly tableName: string
+  rehash(names: readonly string[], options?: { readonly dryRun?: boolean }): Promise<readonly MigrationRehashResult[]>
+  status(options?: { readonly readOnly?: boolean }): Promise<readonly MigrationStatus[]>
+  up(options?: { readonly count?: number }): Promise<readonly string[]>
+interface MigrationStatus
+  readonly applied?: AppliedMigration
+  readonly checksum: string
+  readonly migration: Migration
+  readonly state: "pending" | "applied" | "changed"
+class ModelManager<T extends BaseEntity>
+  constructor(orm: ORM, target: EntityTarget<T>, metadata: EntityMetadata)
+  count(where?: FindWhere<T>, options?: ReadOptions): Promise<number>
+  create(values?: Partial<EntityShape<T>>): T
+  delete(where: FindWhere<T> | readonly FindWhere<T>[], options?: DeleteOptions): Promise<QueryResult>
+  deleteAll(options?: DeleteOptions): Promise<QueryResult>
+  deleteDateColumn(): import("../metadata/types.js").ColumnMetadata | undefined
+  exists(where?: FindWhere<T>, options?: ReadOptions): Promise<boolean>
+  find(options?: FindOptions<T>): Promise<readonly T[]>
+  findBy(where: FindWhere<T>): Promise<readonly T[]>
+  findOne(options: FindOptions<T>): Promise<T | null>
+  insert(values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[]): Promise<QueryResult>
+  insertQuery(values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[]): MutationQueryBuilder<T>
+  query(alias?: string): SelectQueryBuilder<T>
+  readonly metadata: EntityMetadata
+  readonly orm: ORM
+  readonly target: EntityTarget<T>
+  restore(where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult>
+  softDelete(where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult>
+  update(where: FindWhere<T> | readonly FindWhere<T>[], values: Partial<EntityShape<T>>): Promise<QueryResult>
+  updateAll(values: Partial<EntityShape<T>>): Promise<QueryResult>
+  upsert(values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[], conflict: readonly (keyof EntityShape<T> & string)[]): Promise<QueryResult>
+const MoreThan: <T>(value: T) => FindOperator<T>
+const MoreThanOrEqual: <T>(value: T) => FindOperator<T>
+class MutationQueryBuilder<T extends BaseEntity>
+  constructor(orm: ORM, metadata: EntityMetadata, kind: "insert" | "update" | "delete" | "upsert", values?: readonly Partial<EntityShape<T>>[] | undefined, predicate?: FindWhere<T> | SQLFragment | undefined, conflict?: readonly (keyof EntityShape<T> & string)[] | undefined, options?: { readonly all?: boolean })
+  execute<Row = Record<string, unknown>>(): Promise<QueryResult<Row>>
+  returning(...properties: readonly (keyof EntityShape<T> & string)[]): this
+  toSQL(): SQLFragment
+interface NamingStrategy
+  columnName(propertyName: string): string
+  joinTableName(ownerTable: string, propertyName: string, inverseTable: string): string
+  relationJoinColumn(propertyName: string, referencedColumn: string): string
+  tableName(entityName: string): string
+const Not: <T>(value: T) => FindOperator<T>
+const NotIn: <T>(value: readonly T[]) => FindOperator<T>
+class ORM
+  atomic(statements: readonly SQLFragment[]): Promise<readonly QueryResult[]>
+  close(): Promise<void>
+  constructor(options: ORMOptions)
+  currentScopeSequence(): number
+  currentScopedORM(): ORM
+  encode(column: ColumnMetadata, value: unknown): unknown
+  executeFragment<Row = Record<string, unknown>>(fragment: SQLFragment<unknown>, operation?: QueryOperation, signal?: AbortSignal): Promise<QueryResult<Row>>
+  hydrate<T extends BaseEntity>(metadata: EntityMetadata, row: Record<string, unknown>): Promise<T>
+  inspectCapabilities(): import("./runtime-capabilities.js").ProviderCapabilityReport
+  inspectMetadata(): readonly Readonly<{ modelName: string; tableName: string; virtual: boolean; primaryProperties: readonly string[]; columns: readonly Readonly<{ propertyName: string; columnName: string; logicalType: import("./schema/types.js").LogicalType; nullable: boolean; primary: boolean; generated: "identity" | "increment" | "uuid" | false; unique: boolean; hasDefault: boolean }>[]; relations: readonly Readonly<{ propertyName: string; kind: import("./schema/types.js").RelationKind; targetEntity: string; targetTableName: string | undefined; inverseProperty: string | undefined; owner: boolean; nullable: boolean; physical: boolean; joinColumn: string | undefined; joinProperty: string | undefined; referencedColumn: string | undefined; referencedProperty: string | undefined; joinTable?: Readonly<{ name: string; joinColumn: string; inverseJoinColumn: string; referencedColumn: string; referencedProperty: string; referencedLogicalType: import("./schema/types.js").LogicalType; inverseReferencedColumn: string; inverseReferencedProperty: string; inverseReferencedLogicalType: import("./schema/types.js").LogicalType }>; cascade: readonly ("insert" | "update")[] }>[]; indexes: readonly Readonly<{ name: string; columns: readonly string[]; unique: boolean }>[] }>[]
+  introspect(): Promise<OrmSchema>
+  isCurrentScope(): boolean
+  loadRelations<T extends BaseEntity>(entities: readonly T[], metadata: EntityMetadata, relations: readonly string[]): Promise<void>
+  markNew(entity: BaseEntity, metadata: EntityMetadata): void
+  model<T extends BaseEntity>(target: EntityTarget<T>): ModelManager<T>
+  readonly driver: Driver
+  readonly metadata: readonly EntityMetadata[]
+  readonly sql: SQLTag
+  readonly tooling: Adapter["tooling"]
+  reload<T extends BaseEntity>(entity: T): Promise<T>
+  remove<T extends BaseEntity>(entity: T, options?: DeleteOptions): Promise<T>
+  reserve<T>(callback: () => Promise<T>): Promise<T>
+  restore<T extends BaseEntity>(entity: T): Promise<T>
+  run<T>(callback: () => T): T
+  runWithDriver<T>(driver: Driver, callback: (orm: ORM) => T): T
+  save<T extends BaseEntity>(entity: T): Promise<T>
+  schema(): OrmSchema
+  transaction<T>(callback: () => Promise<T>): Promise<T>
+interface ORMConfig
+  readonly adapter: Adapter | ((context: ORMToolingContext) => Adapter | Promise<Adapter>)
+  readonly entities: readonly EntityTarget[]
+  readonly logger?: ORMLogger
+  readonly migrationDirectory?: string
+  readonly migrations?: readonly Migration[]
+  readonly namingStrategy?: NamingStrategy
+  readonly schemaSnapshot?: string
+  readonly seeds?: readonly SeederInput[]
+  readonly tenants?: ORMTenantsConfig
+class ORMError extends Error
+  constructor(message: string, cause?: unknown)
+  readonly cause?: unknown
+  readonly name: string
+interface ORMLogger
+  query(event: LoggerEvent): void
+interface ORMOptions
+  readonly adapter: Adapter
+  readonly entities: readonly EntityTarget[]
+  readonly logger?: ORMLogger | ((event: import("./adapter/types.js").LoggerEvent) => void)
+  readonly namingStrategy?: NamingStrategy
+interface ORMTenantsConfig
+  adapter(tenant: TenantDatabase, context: ORMToolingContext): Adapter | Promise<Adapter>
+  list(): readonly TenantDatabase[] | Promise<readonly TenantDatabase[]>
+interface ORMToolingContext
+  readonly configPath: string
+  readonly cwd: string
+  readonly mode?: string
+  readonly readOnly: boolean
+  readonly target: "local" | "remote"
+const ORM_SCHEMA_VERSION: 1
+function OneToMany<T extends object>(target: () => EntityTarget<T>, inverse?: TypedInverse<T>, options?: RelationOptions): PropertyDecorator
+function OneToOne<T extends object>(target: () => EntityTarget<T>, inverse?: TypedInverse<T>, options?: RelationOptions): PropertyDecorator
+interface OrmSchema
+  readonly databaseName?: string
+  readonly dialect?: "sqlite" | "postgres" | "mysql"
+  readonly entities: readonly EntitySchema[]
+  readonly generatedAt?: string
+  readonly version: typeof ORM_SCHEMA_VERSION
+function PrimaryColumn(options?: ColumnOptions): PropertyDecorator
+function PrimaryGeneratedColumn(strategyOrOptions?: "increment" | "identity" | "uuid" | ColumnOptions, options?: ColumnOptions): PropertyDecorator
+interface ProviderCapabilityReport
+  readonly batchLimit: number
+  readonly cancellation: boolean
+  readonly dialect: DialectName
+  readonly generated: { readonly increment: boolean; readonly identity: boolean; readonly uuid: 'client' }
+  readonly parameterLimit: number
+  readonly provider: string
+  readonly reserveConnection: boolean
+  readonly returning: boolean
+  readonly schema: Readonly<Record<'createTable' | 'dropTable' | 'renameTable' | 'addColumn' | 'dropColumn' | 'renameColumn' | 'alterColumn', boolean>>
+  readonly transactions: { readonly interactive: boolean; readonly nested: boolean; readonly atomicBatch: boolean; readonly ddlRollback: boolean }
+class QueryError extends ORMError
+  constructor(message: string, sql?: string | undefined, cause?: unknown)
+  readonly name: "QueryError"
+  readonly sql?: string | undefined
+interface QueryMeta
+  readonly dialect: DialectName
+  readonly durationMs: number
+  readonly lastInsertId?: string | number | bigint
+  readonly operation: QueryOperation
+  readonly rowsAffected?: number
+type QueryOperation = "select" | "insert" | "update" | "delete" | "ddl" | "raw"
+interface QueryResult<Row = Record<string, unknown>>
+  readonly meta: QueryMeta
+  readonly rows: readonly Row[]
+interface ReadOptions
+  readonly withDeleted?: boolean
+type RecordKey = string | number | bigint
+class RecordLink
+  constructor(table: string, key: RecordKey)
+  readonly key: RecordKey
+  readonly table: string
+  toJSON(): string
+  toString(): string
+type Relation<T> = T
+type RelationKind = "one-to-one" | "one-to-many" | "many-to-one" | "many-to-many"
+interface RelationOptions
+  readonly cascade?: boolean | readonly ("insert" | "update")[]
+  readonly createForeignKeyConstraints?: boolean
+  readonly nullable?: boolean
+  readonly onDelete?: "CASCADE" | "SET NULL" | "RESTRICT" | "NO ACTION"
+interface RelationSchema
+  readonly cascade: readonly ("insert" | "update")[]
+  readonly inverseProperty?: string
+  readonly joinColumn?: string
+  readonly joinProperty?: string
+  readonly joinTable?: { readonly name: string; readonly joinColumn: string; readonly inverseJoinColumn: string; readonly referencedColumn: string; readonly referencedProperty: string; readonly referencedLogicalType: LogicalType; readonly inverseReferencedColumn: string; readonly inverseReferencedProperty: string; readonly inverseReferencedLogicalType: LogicalType }
+  readonly kind: RelationKind
+  readonly nullable: boolean
+  readonly onDelete?: "CASCADE" | "SET NULL" | "RESTRICT" | "NO ACTION"
+  readonly owner: boolean
+  readonly physical: boolean
+  readonly propertyName: string
+  readonly referencedColumn?: string
+  readonly referencedProperty?: string
+  readonly targetEntity: string
+  readonly targetModel?: EntityModel
+  readonly targetTableName?: string
+const SQL: SQLConstructor
+interface SQLClient extends SQLTag
+  readonly orm?: ORM
+class SQLFragment<Result = unknown>
+  append(fragment: SQLFragment): SQLFragment<Result>
+  constructor(nodes: readonly SQLNode[])
+  readonly nodes: readonly SQLNode[]
+  readonly resultType?: Result
+type SQLInterpolation = DatabaseValue | undefined | SQLFragment | RecordLink | readonly (DatabaseValue | RecordLink)[]
+type SQLNode = { readonly kind: "text"; readonly value: string } | { readonly kind: "value"; readonly value: SQLPrimitive } | { readonly kind: "identifier"; readonly path: readonly string[] } | { readonly kind: "unsafe"; readonly value: string } | { readonly kind: "type"; readonly logicalType: string; readonly options?: Readonly<Record<string, unknown>> } | { readonly kind: "json"; readonly value: string } | { readonly kind: "fragment"; readonly value: SQLFragment }
+interface SQLOptions
+  readonly adapter: Adapter
+interface SQLTag
+  close(): Promise<void>
+  execute<Result = Record<string, unknown>>(fragment: SQLFragment<Result>): Promise<QueryResult<Result>>
+  fragment(strings: TemplateStringsArray, ...values: readonly SQLInterpolation[]): SQLFragment
+  id(...path: readonly string[]): SQLFragment
+  join(values: readonly SQLInterpolation[], separator?: SQLFragment): SQLFragment
+  json(value: unknown): SQLFragment
+  reserve<T>(callback: () => Promise<T>): Promise<T>
+  transaction<T>(callback: () => Promise<T>): Promise<T>
+  type(logicalType: LogicalType, options?: { readonly length?: number; readonly precision?: number; readonly scale?: number }): SQLFragment
+  unsafe(text: string): SQLFragment
+  values(rows: Readonly<Record<string, DatabaseValue>> | readonly Readonly<Record<string, DatabaseValue>>[]): SQLFragment
+class SchemaBuilder
+  addColumn(tableName: string, column: EntitySchema["columns"][number]): this
+  createTable(entity: EntitySchema): this
+  dropColumn(tableName: string, columnName: string): this
+  dropTable(tableName: string): this
+  execute(orm: ORM): Promise<void>
+  operations(): readonly (SchemaOperation | SQLFragment)[]
+  raw(fragment: SQLFragment): this
+  renameTable(from: string, to: string): this
+interface SchemaDiff
+  readonly destructive: readonly SchemaOperation[]
+  readonly empty: boolean
+  readonly operations: readonly SchemaOperation[]
+type SchemaOperation = { readonly kind: "create-table"; readonly entity: EntitySchema } | { readonly kind: "drop-table"; readonly tableName: string } | { readonly kind: "rename-table"; readonly from: string; readonly to: string } | { readonly kind: "add-column"; readonly tableName: string; readonly column: ColumnSchema } | { readonly kind: "drop-column"; readonly tableName: string; readonly columnName: string } | { readonly kind: "rename-column"; readonly tableName: string; readonly from: string; readonly to: string } | { readonly kind: "alter-column"; readonly tableName: string; readonly before: ColumnSchema; readonly after: ColumnSchema } | { readonly kind: "create-index"; readonly tableName: string; readonly index: IndexSchema; readonly model?: EntityModel } | { readonly kind: "drop-index"; readonly tableName: string; readonly indexName: string }
+class ScopeError extends ORMError
+  readonly name: "ScopeError"
+interface Seeder
+  readonly name: string
+  readonly operations?: readonly SQLFragment[]
+  readonly transaction?: SeederTransaction
+  run?(context: SeederContext): void | Promise<void>
+interface SeederContext
+  readonly orm: ORM
+  readonly signal?: AbortSignal
+  readonly sql: SQLTag
+class SeederError extends ORMError
+  constructor(seederName: string, cause?: unknown)
+  readonly name: "SeederError"
+  readonly seederName: string
+type SeederFunction = (orm: ORM) => void | Promise<void>
+interface SeederInfo
+  readonly name: string
+  readonly transaction: SeederTransaction
+type SeederInput = Seeder | SeederFunction
+interface SeederPlanEntry extends SeederInfo
+  readonly affectedObjects: readonly string[]
+  readonly atomicity: "transaction" | "batch" | "none"
+  readonly complete: boolean
+  readonly direction: "seed"
+  readonly limitations: readonly string[]
+  readonly reason?: string
+  readonly statements: readonly MigrationPlanStatement[]
+  readonly target: DatabasePlanTarget
+interface SeederResult extends SeederInfo
+  readonly durationMs: number
+  readonly usedTransaction: boolean
+interface SeederRunOptions
+  readonly only?: readonly string[]
+  readonly signal?: AbortSignal
+class SeederRunner
+  applyPlan(plan: readonly SeederPlanEntry[]): Promise<readonly SeederResult[]>
+  constructor(orm: ORM, seeders: readonly SeederInput[])
+  list(): readonly SeederInfo[]
+  plan(options?: SeederRunOptions): Promise<readonly SeederPlanEntry[]>
+  readonly orm: ORM
+  readonly seeders: readonly SeederInput[]
+  run(options?: SeederRunOptions): Promise<readonly SeederResult[]>
+  static inspect(seeders: readonly SeederInput[]): readonly SeederInfo[]
+type SeederTransaction = "auto" | "required" | "none"
+class SelectQueryBuilder<T extends BaseEntity, Row = T>
+  addSelect(...properties: readonly (keyof EntityShape<T> & string)[]): this
+  andWhere(predicate: Predicate<T>): this
+  average(property: keyof EntityShape<T> & string): Promise<number | null>
+  constructor(orm: ORM, metadata: EntityMetadata, alias?: string)
+  count(): Promise<number>
+  distinct(value?: boolean): this
+  exists(): Promise<boolean>
+  getMany(): Promise<readonly T[]>
+  getOne(): Promise<T | null>
+  getRawMany(): Promise<readonly Row[]>
+  groupBy(...properties: readonly (keyof EntityShape<T> & string)[]): this
+  innerJoin(table: string, alias: string, on: SQLFragment): this
+  leftJoin(table: string, alias: string, on: SQLFragment): this
+  limit(value: number): this
+  maximum(property: keyof EntityShape<T> & string): Promise<number | null>
+  minimum(property: keyof EntityShape<T> & string): Promise<number | null>
+  offset(value: number): this
+  orWhere(predicate: Predicate<T>): this
+  orderBy(property: (keyof EntityShape<T> & string) | SQLFragment, direction?: OrderDirection): this
+  protected expression(): ExpressionBuilder<T>
+  protected readonly alias: string
+  protected readonly metadata: EntityMetadata
+  protected readonly orm: ORM
+  select<K extends keyof EntityShape<T> & string>(...properties: readonly K[]): SelectQueryBuilder<T, Pick<EntityShape<T>, K>>
+  selectRaw<R>(fragment: SQLFragment<R>): SelectQueryBuilder<T, R>
+  sum(property: keyof EntityShape<T> & string): Promise<number | null>
+  toSQL(): SQLFragment
+  where(predicate: Predicate<T>): this
+  withDeleted(value?: boolean): this
+const TENANT_DATABASE: RegExp
+interface TenantDatabase
+  readonly database: string
+  readonly slug: string
+interface TenantORM
+  readonly orm: ORM
+  release(): Promise<void>
+interface TenantORMs
+  close(): Promise<void>
+  open(tenant: TenantDatabase): Promise<TenantORM>
+interface TenantORMsOptions
+  adapter(tenant: TenantDatabase): Adapter | Promise<Adapter>
+  entities: ORMOptions["entities"]
+  max?: number
+  migrations: readonly Migration[]
+  perRequest?: boolean
+function Unique(nameOrProperties: string | readonly string[], properties?: readonly string[]): ClassDecorator
+class UnsupportedCapabilityError extends ORMError
+  constructor(capability: string, dialect?: string | undefined)
+  readonly capability: string
+  readonly dialect?: string | undefined
+  readonly name: "UnsupportedCapabilityError"
+function UpdateDateColumn(options?: ColumnOptions): PropertyDecorator
+function VersionColumn(options?: ColumnOptions): PropertyDecorator
+function applyPendingMigrations(orm: ORM, migrations: readonly Migration[]): Promise<readonly string[]>
+function atomic(statements: readonly SQLFragment[]): Promise<readonly QueryResult[]>
+function columnDDL(column: ColumnSchema, dialect: Dialect): string
+function compileSQL(fragment: SQLFragment, dialect: Dialect): CompiledQuery
+function createORM(options: ORMOptions): ORM
+const createSQLTag: typeof makeTag
+function createTableDDL(entity: EntitySchema, dialect: Dialect): string[]
+function createTenantORMs(options: TenantORMsOptions): TenantORMs
+function currentDialect(): DialectName
+const defaultNamingStrategy: NamingStrategy
+function defaultSelectColumns(metadata: EntityMetadata): readonly ColumnMetadata[]
+function defineConfig<const T extends ORMConfig>(config: T): T
+function defineSeeder<const T extends Seeder>(seeder: T): Readonly<T>
+function describeOperation(operation: SchemaOperation): string
+function diffSchemas(existing: OrmSchema, desired: OrmSchema, options?: { readonly allowDestructive?: boolean }): SchemaDiff
+function inspectFinalizedMetadata(metadata: readonly EntityMetadata[]): readonly Readonly<{ modelName: string; tableName: string; virtual: boolean; primaryProperties: readonly string[]; columns: readonly Readonly<{ propertyName: string; columnName: string; logicalType: import("../index.js").LogicalType; nullable: boolean; primary: boolean; generated: "identity" | "increment" | "uuid" | false; unique: boolean; hasDefault: boolean }>[]; relations: readonly Readonly<{ propertyName: string; kind: import("../index.js").RelationKind; targetEntity: string; targetTableName: string | undefined; inverseProperty: string | undefined; owner: boolean; nullable: boolean; physical: boolean; joinColumn: string | undefined; joinProperty: string | undefined; referencedColumn: string | undefined; referencedProperty: string | undefined; joinTable?: Readonly<{ name: string; joinColumn: string; inverseJoinColumn: string; referencedColumn: string; referencedProperty: string; referencedLogicalType: import("../index.js").LogicalType; inverseReferencedColumn: string; inverseReferencedProperty: string; inverseReferencedLogicalType: import("../index.js").LogicalType }>; cascade: readonly ("insert" | "update")[] }>[]; indexes: readonly Readonly<{ name: string; columns: readonly string[]; unique: boolean }>[] }>[]
+function inspectProviderCapabilities(driver: Driver, provider?: unknown): ProviderCapabilityReport
+function isRecordLink(value: unknown): value is RecordLink
+function isSQLFragment(value: unknown): value is SQLFragment
+function isWriteConflict(error: unknown): boolean
+function renderOperation(operation: SchemaOperation, dialect: Dialect): readonly string[]
+function reverseSchemaOperations(operations: readonly SchemaOperation[], previous: OrmSchema): readonly SchemaOperation[]
+function snakeCase(value: string): string
+const sql: SQLTag
+function tenantUrl(template: string | undefined, tenant: TenantDatabase, name?: string): string
+
+# @cossackframework/database/adapter
+
+from @cossackframework/database: Adapter
+interface BatchStatement
+  readonly operation?: QueryOperation
+  readonly query: CompiledQuery
+type DatabaseValue = string | number | bigint | boolean | Date | Uint8Array | null
+interface Dialect
+  mapType(type: string, options?: Record<string, unknown>): string
+  quoteIdentifier(identifier: string): string
+  readonly capabilities: DialectCapabilities
+  readonly name: DialectName
+  readonly placeholder: (index: number) => string
+interface DialectCapabilities
+  readonly arrays: boolean
+  readonly generatedIdentity: boolean
+  readonly returning: boolean
+  readonly schemas: boolean
+type DialectName = "sqlite" | "postgres" | "mysql"
+from @cossackframework/database: Driver
+from @cossackframework/database: DriverCapabilities
+interface LoggerEvent
+  readonly code?: "COSSACK_DATABASE_QUERY_FAILED"
+  readonly dialect: DialectName
+  readonly durationMs: number
+  readonly operation: QueryOperation
+  readonly outcome: "success" | "failure"
+  readonly parameters: readonly string[]
+  readonly provider: string
+  readonly sql: string
+class MemoryDriver implements Driver
+  batch(statements: readonly BatchStatement[]): Promise<readonly QueryResult[]>
+  close(): Promise<void>
+  constructor(dialect?: "sqlite" | "postgres" | "mysql", executor?: MemoryExecutor, schemaValue?: OrmSchema | undefined)
+  execute<Row = Record<string, unknown>>(query: CompiledQuery, operation?: QueryOperation): Promise<QueryResult<Row>>
+  introspect(): Promise<OrmSchema>
+  readonly capabilities: DriverCapabilities
+  readonly dialect: "sqlite" | "postgres" | "mysql"
+  readonly statements: { query: CompiledQuery; operation: QueryOperation }[]
+  reserve<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+  transaction<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+from @cossackframework/database: ORMLogger
+from @cossackframework/database: QueryMeta
+from @cossackframework/database: QueryOperation
+from @cossackframework/database: QueryResult
+interface ScopeStorage<T>
+  get(): T | undefined
+  run<R>(value: T, callback: () => R): R
+function createAsyncLocalScope<T>(storage: AsyncLocalStorageLike<T>): ScopeStorage<T>
+
+# @cossackframework/database/node
+
+class MySQLDriver implements Driver
+  close(): Promise<void>
+  constructor(connection: MySQLConnection, pool?: MySQLPool | undefined)
+  execute<Row = Record<string, unknown>>(query: CompiledQuery, operation?: QueryOperation): Promise<QueryResult<Row>>
+  introspect(): Promise<import("../index.js").OrmSchema>
+  readonly capabilities: DriverCapabilities
+  readonly dialect: "mysql"
+  reserve<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+  transaction<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+interface NodeSQLiteOptions
+  readonly database?: SQLiteDatabase
+  readonly filename?: string
+  readonly foreignKeys?: boolean
+class PostgresDriver implements Driver
+  close(): Promise<void>
+  constructor(client: PGClient, owner?: PGPool | undefined, releaseOnClose?: boolean)
+  execute<Row = Record<string, unknown>>(query: CompiledQuery, operation?: QueryOperation): Promise<QueryResult<Row>>
+  introspect(): Promise<import("../index.js").OrmSchema>
+  readonly capabilities: DriverCapabilities
+  readonly dialect: "postgres"
+  reserve<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+  transaction<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+const SQL: NodeSQLConstructor
+from @cossackframework/database: SQLClient
+from @cossackframework/database: SQLOptions
+class SQLiteDriver implements Driver
+  close(): Promise<void>
+  constructor(database: SQLiteDatabase)
+  execute<Row = Record<string, unknown>>(query: CompiledQuery, operation?: QueryOperation): Promise<QueryResult<Row>>
+  introspect(): Promise<import("../index.js").OrmSchema>
+  readonly capabilities: DriverCapabilities
+  readonly dialect: "sqlite"
+  reserve<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+  transaction<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+interface TursoEmbeddedOptions
+  readonly encryption?: { readonly cipher: "aes128gcm" | "aes256gcm" | "aegis256" | "aegis256x2" | "aegis128l" | "aegis128x2" | "aegis128x4"; readonly hexkey: string }
+  readonly path: string
+type TursoOptions = TursoEmbeddedOptions | TursoRemoteOptions
+interface TursoRemoteOptions
+  readonly authToken?: string
+  readonly url: string
+function betterSQLite(options?: { readonly filename?: string }): Promise<Adapter>
+function mysql(options: string | Readonly<Record<string, unknown>>): Promise<Adapter>
+function nodeSQLite(options?: NodeSQLiteOptions): Promise<Adapter>
+function postgres(options: string | Readonly<Record<string, unknown>>): Promise<Adapter>
+function turso(options: TursoOptions): Promise<Adapter>
+
+# @cossackframework/database/bun
+
+interface BunAdapterOptions
+  readonly client?: BunSQLClient
+  readonly dialect?: "sqlite" | "postgres" | "mysql"
+  readonly url?: string
+class BunDriver implements Driver
+  close(): Promise<void>
+  constructor(dialect: "sqlite" | "postgres" | "mysql", client: BunSQLClient)
+  execute<Row = Record<string, unknown>>(query: CompiledQuery, operation?: QueryOperation): Promise<QueryResult<Row>>
+  readonly capabilities: import("../adapter/types.js").DriverCapabilities
+  readonly dialect: "sqlite" | "postgres" | "mysql"
+  reserve<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+  transaction<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+interface BunSQLClient
+  begin?<T>(callback: (transaction: BunSQLClient) => Promise<T>): Promise<T>
+  close(): Promise<void>
+  reserve?<T>(callback: (connection: BunSQLClient) => Promise<T>): Promise<T>
+  unsafe<Row = Record<string, unknown>>(text: string, parameters?: readonly unknown[]): Promise<BunSQLResult<Row>>
+interface BunSQLResult<Row = Record<string, unknown>> extends Array<Row>
+  readonly affectedRows?: number
+  readonly lastInsertRowid?: number | bigint
+function bun(options: BunAdapterOptions | string): Adapter
+
+# @cossackframework/database/cloudflare
+
+interface D1DatabaseBinding
+  batch<Row = Record<string, unknown>>(statements: readonly D1PreparedStatement[]): Promise<readonly D1Result<Row>[]>
+  prepare(sql: string): D1PreparedStatement
+class D1Driver implements Driver
+  batch(statements: readonly BatchStatement[]): Promise<readonly QueryResult[]>
+  close(): Promise<void>
+  constructor(binding: D1DatabaseBinding)
+  execute<Row = Record<string, unknown>>(query: CompiledQuery, operation?: QueryOperation): Promise<QueryResult<Row>>
+  introspect(): Promise<import("../index.js").OrmSchema>
+  readonly capabilities: DriverCapabilities
+  readonly dialect: "sqlite"
+interface D1PreparedStatement
+  all<Row = Record<string, unknown>>(): Promise<D1Result<Row>>
+  bind(...values: readonly unknown[]): D1PreparedStatement
+  run<Row = Record<string, unknown>>(): Promise<D1Result<Row>>
+interface D1Result<Row = Record<string, unknown>>
+  readonly meta?: { readonly changes?: number; readonly last_row_id?: number; readonly duration?: number }
+  readonly results?: readonly Row[]
+  readonly success: boolean
+interface HyperdriveBinding
+  readonly connectionString: string
+  readonly database: string
+  readonly host: string
+  readonly password: string
+  readonly port: number
+  readonly user: string
+class HyperdriveMySQLDriver implements Driver
+  close(): Promise<void>
+  constructor(createConnection: () => Promise<MySQLConnection>, reserved?: MySQLConnection | undefined)
+  execute<Row = Record<string, unknown>>(query: CompiledQuery, operation?: QueryOperation): Promise<QueryResult<Row>>
+  introspect(): Promise<import("../index.js").OrmSchema>
+  readonly capabilities: DriverCapabilities
+  readonly dialect: "mysql"
+  reserve<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+  transaction<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+class HyperdrivePostgresDriver implements Driver
+  close(): Promise<void>
+  constructor(createClient: () => PGClient, reserved?: PGClient | undefined)
+  execute<Row = Record<string, unknown>>(query: CompiledQuery, operation?: QueryOperation): Promise<QueryResult<Row>>
+  introspect(): Promise<import("../index.js").OrmSchema>
+  readonly capabilities: DriverCapabilities
+  readonly dialect: "postgres"
+  reserve<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+  transaction<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+function d1(binding: D1DatabaseBinding): Promise<Adapter>
+function hyperdriveMySQL(binding: HyperdriveBinding): Promise<Adapter>
+function hyperdrivePostgres(binding: HyperdriveBinding): Promise<Adapter>
+
+# @cossackframework/database/cloudflare-turso
+
+class CloudflareTursoDriver implements Driver
+  close(): Promise<void>
+  constructor(connection: TursoServerlessConnection)
+  execute<Row = Record<string, unknown>>(query: CompiledQuery, operation?: QueryOperation): Promise<QueryResult<Row>>
+  introspect(): Promise<import("../index.js").OrmSchema>
+  readonly capabilities: import("../adapter/types.js").DriverCapabilities
+  readonly dialect: "sqlite"
+interface CloudflareTursoOptions
+  readonly authToken?: string
+  readonly url: string
+function turso(options: string | CloudflareTursoOptions): Promise<Adapter>
+
+# @cossackframework/database/cossack
+
+interface CacheEntry<T = unknown>
+  readonly key: string
+  readonly ttlMs?: number
+  readonly value: T
+interface CacheStore
+  delete(key: string): Promise<void>
+  deleteMany(keys: string[]): Promise<void>
+  flush(): Promise<void>
+  get<T = unknown>(key: string): Promise<T | undefined>
+  getMany<T = unknown>(keys: string[]): Promise<(T | undefined)[]>
+  has(key: string): Promise<boolean>
+  readonly capabilities?: typeof DATABASE_CACHE_CAPABILITIES
+  set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void>
+  setMany<T = unknown>(entries: CacheEntry<T>[]): Promise<void>
+interface DatabaseSessionStore
+  bindUser(sessionId: string, userId: string): Promise<void>
+  create(ttlMs?: number): Promise<string>
+  destroy(sessionId: string): Promise<void>
+  get<T = unknown>(sessionId: string, key: string): Promise<T | undefined>
+  getAll(sessionId: string): Promise<Record<string, unknown>>
+  has(sessionId: string): Promise<boolean>
+  load(sessionId: string): Promise<Record<string, unknown>>
+  purgeExpired(): Promise<number>
+  set(sessionId: string, key: string, value: unknown, ttlMs?: number): Promise<void>
+  unset(sessionId: string, key: string): Promise<void>
+interface MiddlewareContext
+  get?(key: string): unknown
+  set?(key: string, value: unknown): void
+type MiddlewareNext = () => Promise<void>
+type ORMFactory<Context extends MiddlewareContext = MiddlewareContext> = (context: Context) => ORM | Promise<ORM>
+function createDatabaseCacheStore(orm?: ORM, options?: { readonly tableName?: string }): CacheStore
+function createDatabaseSessionStore(orm?: ORM, options?: { readonly tableName?: string }): DatabaseSessionStore
+function ormMiddleware<Context extends MiddlewareContext>(source: ORM | ORMFactory<Context>, contextKey?: string): (context: Context, next: MiddlewareNext) => Promise<void>
+
+# @cossackframework/database/tables
+
+class ApiToken extends BaseEntity
+  createdAt: Date
+  expiresAt: Date | null
+  id: string
+  lastUsedAt: Date | null
+  meta: Record<string, unknown> | null
+  name: string
+  scope: 'read' | 'write'
+  secretHash: string
+  userId: string
+class AuthAttempt extends BaseEntity
+  attempts: number
+  expiresAt: Date
+  id: string
+class AuthChallenge extends BaseEntity
+  attempts: number
+  challenge: string
+  expiresAt: Date
+  id: string
+  kind: string
+  userId: string | null
+class CacheItem extends BaseEntity
+  expiresAt: number | null
+  key: string
+  updatedAt: number
+  value: unknown
+class OAuthAccount extends BaseEntity
+  createdAt: Date
+  id: string
+  meta: Record<string, unknown> | null
+  provider: string
+  providerUserId: string
+  user: Relation<User>
+  userId: string
+class Passkey extends BaseEntity
+  backedUp: boolean
+  createdAt: Date
+  deviceType: string | null
+  id: string
+  lastUsedAt: Date | null
+  name: string
+  publicKey: string
+  signCount: number
+  transports: string[] | null
+  userId: string
+class Role extends BaseEntity
+  createdAt: Date
+  id: string
+  meta: Record<string, unknown> | null
+  name: string
+  permissions: string[] | null
+  userAssignments: Relation<UserRole[]>
+interface RoleAssignment
+  id: string
+  name: string
+  permissions: string[]
+class Session extends BaseEntity
+  createdAt: Date
+  data: Record<string, unknown> | null
+  expiresAt: Date
+  id: string
+  ipAddress: string | null
+  kind: SessionKind
+  location: string | null
+  meta: Record<string, unknown> | null
+  parentId: string | null
+  publicId: string | null
+  secondFactor: boolean
+  user: Relation<User | null>
+  userAgent: string | null
+  userId: string | null
+type SessionKind = 'auth' | 'password_reset' | 'verify' | 'magic' | 'oauth_state' | 'data'
+class Tenant extends BaseEntity
+  createdAt: Date
+  database: string
+  deletedAt: Date | null
+  id: string
+  meta: Record<string, unknown> | null
+  name: string
+  slug: string
+  status: 'creating' | 'active' | 'archived' | 'deleted'
+class TenantDomain extends BaseEntity
+  createdAt: Date
+  host: string
+  isPrimary: boolean
+  meta: Record<string, unknown> | null
+  tenantId: string
+  verifiedAt: Date | null
+class TenantHandoff extends BaseEntity
+  expiresAt: Date
+  id: string
+  sessionId: string
+  tenantId: string
+  userId: string
+class TenantMember extends BaseEntity
+  createdAt: Date
+  meta: Record<string, unknown> | null
+  tenantId: string
+  userId: string
+class TenantNetwork extends BaseEntity
+  key: string
+  updatedAt: Date
+  value: string
+class TenantSession extends BaseEntity
+  createdAt: Date
+  sessionPublicId: string
+  tenantId: string
+  userId: string
+class User extends BaseEntity
+  avatar: string | null
+  createdAt: Date
+  email: string
+  id: string
+  meta: Record<string, unknown> | null
+  name: string | null
+  networkAdmin: boolean
+  oauthAccounts: Relation<OAuthAccount[]>
+  passwordHash: string | null
+  roleAssignments: Relation<UserRole[]>
+  sessions: Relation<Session[]>
+  status: 'active' | 'unconfirmed' | 'pending' | 'disabled'
+  tenantAccount: boolean
+class UserRole extends BaseEntity
+  createdAt: Date
+  role: Relation<Role>
+  roleId: string
+  user: Relation<User>
+  userId: string
+class UserSecurity extends BaseEntity
+  recovery: string[] | null
+  totpConfirmedAt: Date | null
+  totpLastStep: number | null
+  totpSecret: string | null
+  updatedAt: Date
+  userId: string
+const accountMigrations: readonly [ { name: string; managed: true; operations: { up: import("../index.js").SQLFragment<unknown>[]; down: { kind: "drop-table"; tableName: string }[] } }, { name: string; managed: true; operations: { up: import("../index.js").SQLFragment<unknown>[]; down: { kind: "drop-table"; tableName: string }[] } }, { name: string; managed: true; operations: { up: import("../index.js").SQLFragment<unknown>[]; down: { kind: "drop-table"; tableName: string }[] } }, { name: string; managed: true; operations: { up: import("../index.js").SQLFragment<unknown>[]; down: { kind: "drop-table"; tableName: string }[] } }, { name: string; managed: true; operations: { up: import("../index.js").SQLFragment<unknown>[]; down: { kind: "drop-table"; tableName: string }[] } }, { name: string; managed: true; operations: { up: import("../index.js").SQLFragment<unknown>[]; down: { kind: "drop-table"; tableName: string }[] } }, { name: string; managed: true; operations: { up: import("../index.js").SQLFragment<unknown>[]; down: { kind: "drop-table"; tableName: string }[] } }, { name: string; managed: true; operations: { up: import("../index.js").SQLFragment<unknown>[]; down: { kind: "drop-table"; tableName: string }[] } } ]
+const accountModels: readonly [ typeof User, typeof Session, typeof OAuthAccount, typeof UserSecurity, typeof Passkey, typeof AuthChallenge, typeof AuthAttempt, typeof ApiToken, typeof Tenant, typeof TenantDomain, typeof TenantMember, typeof TenantHandoff, typeof TenantNetwork, typeof TenantSession, typeof Role, typeof UserRole ]
+const cacheMigrations: readonly [ { name: string; managed: true; operations: { up: import("../index.js").SQLFragment<unknown>[]; down: { kind: "drop-table"; tableName: string }[] } } ]
+const cacheModels: readonly [ typeof CacheItem ]
+
+# @cossackframework/database/tooling
+
+type CloudflareCommand = (args: readonly string[]) => Promise<unknown>
+interface CloudflareToolingPlatform<Env = Record<string, unknown>>
+  dispose(): Promise<void>
+  readonly env: Env
+interface D1ToolingBinding
+  readonly accountId?: string
+  readonly binding: string
+  readonly databaseId?: string
+  readonly databaseName?: string
+interface D1ToolingOptions
+  readonly binding?: string
+  readonly command?: CloudflareCommand
+interface DatabaseInspection
+  readonly capabilities: { readonly driver: DriverCapabilities; readonly dialect: DialectCapabilities }
+  readonly defaultValues: 'omitted'
+  readonly dialect: ORM['driver']['dialect']
+  readonly entities: readonly EntityInspection[]
+  readonly history: readonly { name: string; checksum: string; appliedAt: string; batch: number }[]
+  readonly migrations: readonly { name: string; checksum: string; state: 'pending' | 'applied' | 'changed'; appliedAt?: string; batch?: number }[]
+  readonly models: OrmSchema
+  readonly providerCapabilities: ProviderCapabilityReport
+  readonly schema: OrmSchema
+  readonly schemaVersion: 1
+  readonly target: Readonly<Record<string, string>>
+interface ORMCommandOptions
+  readonly configPath?: string
+  readonly cwd?: string
+  readonly mode?: string
+  readonly stderr?: (message: string) => void
+  readonly stdout?: (message: string) => void
+  readonly target?: "local" | "remote"
+function cloudflareCommand(root: string, accountId?: string): Promise<CloudflareCommand>
+function createCloudflareToolingPlatform<Env = Record<string, unknown>>(context: ORMToolingContext): Promise<CloudflareToolingPlatform<Env>>
+function createD1ToolingAdapter(context: ORMToolingContext, options?: D1ToolingOptions): Promise<Adapter>
+function createORMFromConfig(config: ORMConfig, context?: ORMToolingContext): Promise<ORM>
+function inspectConfiguredDatabase(config: ORMConfig, context: ORMToolingContext): Promise<DatabaseInspection>
+function inspectDatabase(orm: ORM, migrations?: NonNullable<ORMConfig['migrations']>): Promise<DatabaseInspection>
+function loadORMConfig(configPath: string): Promise<ORMConfig>
+function readD1ToolingBindings(context: ConfigContext): Promise<readonly D1ToolingBinding[]>
+function remoteD1(databaseId: string, command: CloudflareCommand): D1DatabaseBinding
+function remoteDatabaseId(database: D1ToolingBinding, command: CloudflareCommand): Promise<string>
+function runORMCommand(argv: readonly string[], options?: ORMCommandOptions): Promise<number>
+function runORMCommandInProcess(argv: readonly string[], options?: ORMCommandOptions): Promise<number>
+
+# Used by the exports
+
+interface AsyncLocalStorageLike<T>
+  getStore(): T | undefined
+  run<R>(value: T, callback: () => R): R
+interface ColumnMetadata extends ColumnSchema
+  readonly reflectedType?: unknown
+type ConfigContext = Pick<ORMToolingContext, "cwd" | "mode"> & Partial<Pick<ORMToolingContext, "target">>
+const DATABASE_CACHE_CAPABILITIES: Readonly<{ kind: 'cache'; provider: "database"; durationUnit: 'milliseconds'; locality: 'unknown'; persistence: 'unknown'; consistency: 'unknown'; atomicIncrement: false; expiryPrecision: 'milliseconds'; operations: readonly [ "get", "set", "has", "delete", "flush", "getMany", "setMany", "deleteMany" ] }>
+type LifecycleEvent = "before-insert" | "after-insert" | "before-update" | "after-update" | "before-remove" | "after-remove" | "after-load"
+type MemoryExecutor = (query: CompiledQuery, operation: QueryOperation) => Promise<Partial<QueryResult> & Pick<QueryResult, "rows">> | (Partial<QueryResult> & Pick<QueryResult, "rows">)
+interface MySQLConnection
+  beginTransaction(): Promise<void>
+  commit(): Promise<void>
+  end?(): Promise<void>
+  execute(sql: string, parameters?: readonly unknown[]): Promise<[ unknown, unknown ]>
+  query(sql: string): Promise<unknown>
+  release?(): void
+  rollback(): Promise<void>
+interface MySQLConnection
+  beginTransaction(): Promise<void>
+  commit(): Promise<void>
+  end(): Promise<void>
+  execute(text: string, parameters?: readonly unknown[]): Promise<[ unknown, unknown ]>
+  on?(event: "error" | "end", listener: () => void): unknown
+  query(text: string): Promise<[ unknown, unknown ]>
+  rollback(): Promise<void>
+interface MySQLPool extends MySQLConnection
+  getConnection(): Promise<MySQLConnection>
+  on?(event: "connection", listener: (connection: unknown) => void): unknown
+interface NodeSQLConstructor
+type OrderDirection = "asc" | "desc"
+interface PGClient
+  end?(): Promise<void>
+  query(text: string, values?: readonly unknown[]): Promise<{ rows: unknown[]; rowCount?: number | null; command?: string }>
+  release?(destroy?: boolean): void
+interface PGClient
+  connect(): Promise<void>
+  end(): Promise<void>
+  on?(event: "error" | "end", listener: () => void): unknown
+  query(text: string, parameters?: readonly unknown[]): Promise<{ rows: unknown[]; rowCount?: number | null }>
+interface PGPool extends PGClient
+  connect(): Promise<PGClient>
+type Predicate<T extends object> = FindWhere<T> | readonly FindWhere<T>[] | SQLFragment | ((expressions: ExpressionBuilder<T>) => SQLFragment)
+interface RelationMetadata extends RelationSchema
+  readonly target: EntityTarget
+interface SQLConstructor
+type SQLPrimitive = DatabaseValue | undefined
+interface SQLiteDatabase
+  close(): void
+  exec(sql: string): void
+  prepare(sql: string): SQLiteStatement
+interface SQLiteStatement
+  all(...parameters: readonly unknown[]): unknown[]
+  run(...parameters: readonly unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint }
+interface TursoServerlessConnection
+  close?(): void | Promise<void>
+  prepare(text: string): Promise<{ all(...parameters: readonly unknown[]): Promise<unknown>; run(...parameters: readonly unknown[]): Promise<unknown> }> | { all(...parameters: readonly unknown[]): Promise<unknown>; run(...parameters: readonly unknown[]): Promise<unknown> }
+type TypedInverse<T extends object> = ((object: T) => unknown) | RelationOptions
+function makeTag(executor?: (fragment: SQLFragment<unknown>) => Promise<QueryResult<unknown>>): SQLTag

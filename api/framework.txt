@@ -1,0 +1,541 @@
+# @cossackframework/framework
+
+class AppDurableObject extends CossackDurableObject
+  constructor(state: DurableObjectState, env: any)
+  getComponentRegistry(componentPath?: string): Promise<Map<string, new () => Cossack>>
+  protected authorizeWebSocketPeer(_client: WebSocket, peer: SocketPeerAttachment, operation: (context: Context) => Promise<void>): Promise<boolean>
+  protected createComponent(Component: new () => Cossack, request: DurableObjectComponentRequest): Promise<Cossack>
+class CacheDurableObject
+  constructor(state: DurableObjectState, env: unknown)
+  env: unknown
+  fetch(request: Request): Promise<Response>
+  state: DurableObjectState
+from packages/core: CossackRuntimeAdapter
+interface CreateAppOptions
+  AppComponent?: new (...args: any[]) => any
+  allowedOrigins?: string[]
+  htmlTemplate?: string | ((helpers: TemplateHelpers) => string)
+  i18n?: { autoDetectBrowser?: boolean }
+  isPluginActive?: (plugin: string, c: Context) => boolean | Promise<boolean>
+  onServerFailure?: ServerFailureHandler
+  publicUser?: PublicUserProjection
+  rpc?: { maxRequestBytes?: number; maxUploadBytes?: number; maxResponseBytes?: number }
+  runtimeAdapter?: CossackRuntimeAdapter
+type PageModule = { [key: string]: (new () => Cossack) | Handler | Record<string, Handler> }
+from packages/core: RuntimeWebSocketUpgrade
+interface ServerFailure
+  action: string
+  code: string
+  durationMs: number
+  event: 'cossack.api.failure' | 'cossack.ssr.failure' | 'cossack.request.failure' | 'cossack.rpc.failure'
+  requestId: string
+  route: string
+  runtime: string
+  stage: string
+type ServerFailureHandler = (failure: ServerFailure, error: unknown, c?: Context) => unknown
+function assertRuntimeTransportSupport(adapter: CossackRuntimeAdapter | undefined, pageOptions: PageOptions | undefined): void
+function createApp(options?: CreateAppOptions): Hono<{ Bindings: Env; Variables: { user?: User; db?: any; 'cossack.configContext'?: Pick<ConfigRequirementContext, 'runtime' | 'environment'> } }, import("hono/types").BlankSchema, "/">
+function filePathToRoutePath(filePath: string): string
+
+# @cossackframework/framework/config
+
+interface BindingRequirement extends RequirementBase
+  kind: BindingKind
+class ConfigBindingError extends Error
+  constructor(bindingName: string, message: string)
+  readonly bindingName: string
+  readonly code: "COSSACK_BINDING_MISSING"
+type ConfigFactory = (ctx: { env: EnvFunction }) => Record<string, unknown>
+class ConfigRequirementError extends Error
+  constructor(diagnostic: ConfigRequirementDiagnostic)
+  readonly code: string
+  readonly environment?: string
+  readonly kind: ConfigRequirementDiagnostic['kind']
+  readonly requirementName: string
+  readonly runtime?: ConfigRuntime
+interface ConfigRequirements
+  bindings?: Readonly<Record<string, BindingRequirement>>
+  variables?: Readonly<Record<string, VariableRequirement>>
+interface ConfigStore
+  config: Record<string, unknown>
+  env: Record<string, unknown>
+  requirementContext?: Pick<ConfigRequirementContext, 'runtime' | 'environment'>
+  variableTypes?: Record<string, VariableType>
+  variables?: Record<string, string | number | boolean>
+interface CossackConfigRegistry
+interface CossackGeneratedConfigRegistry
+type EnvFunction = (key: string, defaultValue?: string) => string
+interface VariableRequirement extends RequirementBase
+  coerce?: boolean
+  secret?: boolean
+  type: VariableType
+function binding<T = unknown>(key: string): T | undefined
+function buildConfig(factories: Record<string, unknown>, envFn: EnvFunction): Record<string, unknown>
+function config<Path extends DottedPaths<ConfigTree>>(key: Path, defaultValue?: GetByPath<ConfigTree, Path>): GetByPath<ConfigTree, Path>
+function config<T = unknown>(key: UntypedConfigKey, defaultValue?: T): T
+function configVariable<T extends VariableType>(name: string, type: T): VariableValue<T> | undefined
+function env(key: string, defaultValue?: string): string
+function prepareConfigStore(factories: Record<string, unknown>, envBindings?: Record<string, unknown>, options?: { requirements?: ConfigRequirementCollection; context?: Pick<ConfigRequirementContext, 'runtime' | 'environment'> }): ConfigStore
+function requireBinding<T = unknown>(key: string): T
+function requireConfigVariable<T extends VariableType>(name: string, type: T): VariableValue<T>
+function requireEnv(key: string): string
+function runWithConfig<T>(store: ConfigStore, fn: () => T | Promise<T>): T | Promise<T>
+
+# @cossackframework/framework/cache
+
+interface CacheConfig
+  default: string
+  stores: Record<string, CacheStoreSpec>
+from @cossackframework/framework: CacheDurableObject
+interface CacheDurableObjectNamespace
+  get(id: unknown, options?: { locationHint?: string }): { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> }
+  idFromName(name: string): unknown
+interface CacheEntry<T = unknown>
+  key: string
+  ttlMs?: number
+  value: T
+interface CacheKvNamespace
+  delete(key: string): Promise<void>
+  get(key: string, options?: { type?: 'text' | 'json' | 'arrayBuffer' | 'stream' }): Promise<unknown>
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
+interface CacheStore
+  delete(key: string): Promise<void>
+  deleteMany(keys: string[]): Promise<void>
+  flush(): Promise<void>
+  get<T = unknown>(key: string): Promise<T | undefined>
+  getMany<T = unknown>(keys: string[]): Promise<(T | undefined)[]>
+  has(key: string): Promise<boolean>
+  readonly capabilities?: StorageCapabilities
+  set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void>
+  setMany<T = unknown>(entries: CacheEntry<T>[]): Promise<void>
+type CacheStoreFactory = (spec: CacheStoreSpec, env: Record<string, any>) => CacheStore
+interface CacheStoreSpec
+  binding?: string
+  driver: 'memory' | 'kv' | 'durable-object' | 'database' | (string & {})
+  namespace?: string
+  requires?: StorageRequirements
+class DurableObjectCacheStore implements CacheStore
+  constructor(ns: CacheDurableObjectNamespace)
+  delete(key: string): Promise<void>
+  deleteMany(keys: string[]): Promise<void>
+  flush(): Promise<void>
+  get<T = unknown>(key: string): Promise<T | undefined>
+  getMany<T = unknown>(keys: string[]): Promise<(T | undefined)[]>
+  has(key: string): Promise<boolean>
+  readonly capabilities: StorageCapabilities
+  set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void>
+  setMany<T = unknown>(entries: CacheEntry<T>[]): Promise<void>
+class InMemoryCacheStore implements CacheStore
+  constructor(maxEntries?: number, maxBytes?: number)
+  delete(key: string): Promise<void>
+  deleteMany(keys: string[]): Promise<void>
+  flush(): Promise<void>
+  get<T = unknown>(key: string): Promise<T | undefined>
+  getMany<T = unknown>(keys: string[]): Promise<(T | undefined)[]>
+  has(key: string): Promise<boolean>
+  readonly capabilities: StorageCapabilities
+  set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void>
+  setMany<T = unknown>(entries: CacheEntry<T>[]): Promise<void>
+class KvCacheStore implements CacheStore
+  constructor(kv: CacheKvNamespace, options?: KvCacheStoreOptions)
+  delete(key: string): Promise<void>
+  deleteMany(keys: string[]): Promise<void>
+  flush(): Promise<void>
+  get<T = unknown>(key: string): Promise<T | undefined>
+  getMany<T = unknown>(keys: string[]): Promise<(T | undefined)[]>
+  has(key: string): Promise<boolean>
+  readonly capabilities: StorageCapabilities
+  set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void>
+  setMany<T = unknown>(entries: CacheEntry<T>[]): Promise<void>
+interface KvCacheStoreOptions
+  namespace?: string
+interface StoreBoundCache
+  delete(key: string): Promise<void>
+  deleteMany(keys: string[]): Promise<void>
+  flush(): Promise<void>
+  forget(key: string): Promise<void>
+  get<T = unknown>(key: string): Promise<T | undefined>
+  getMany<T = unknown>(keys: string[]): Promise<(T | undefined)[]>
+  has(key: string): Promise<boolean>
+  inspect(): StorageCapabilities
+  remember<T>(key: string, ttlMs: number, fn: () => T | Promise<T>): Promise<T>
+  require(requirements: StorageRequirements): StoreBoundCache
+  set<T = unknown>(key: string, value: T, ttlMs?: number): Promise<void>
+  setMany<T = unknown>(entries: CacheEntry<T>[], defaultTtlMs?: number): Promise<void>
+const cache: StoreBoundCache & { store(name: string): StoreBoundCache; setDefaultStore(store: CacheStore): void }
+function extendCacheDriver(driver: string, factory: CacheStoreFactory): void
+
+# @cossackframework/framework/session
+
+interface SessionHandle
+  bindUser(userId: string): Promise<void>
+  destroy(): Promise<void>
+  get<T = unknown>(key: string): Promise<T | undefined>
+  getAll(): Promise<Record<string, unknown>>
+  id(): string
+  set(key: string, value: unknown): Promise<void>
+  unset(key: string): Promise<void>
+interface SessionMiddlewareOptions
+  authCookieReader?: (context: Context) => string | undefined | Promise<string | undefined>
+  cookieName?: string
+  httpOnly?: boolean
+  secure?: boolean | 'auto'
+  store?: SessionStore | ((context: Context) => SessionStore | Promise<SessionStore>)
+  trustProxy?: boolean
+  ttl?: number
+interface SessionStore
+  bindUser(sessionId: string, userId: string): Promise<void>
+  create(ttlMs?: number): Promise<string>
+  destroy(sessionId: string): Promise<void>
+  get<T = unknown>(sessionId: string, key: string): Promise<T | undefined>
+  getAll(sessionId: string): Promise<Record<string, unknown>>
+  has(sessionId: string): Promise<boolean>
+  load(sessionId: string): Promise<Record<string, unknown>>
+  purgeExpired(): Promise<number>
+  set(sessionId: string, key: string, value: unknown, ttlMs?: number): Promise<void>
+  unset(sessionId: string, key: string): Promise<void>
+function createSessionMiddleware(options?: SessionMiddlewareOptions): MiddlewareHandler
+function session(): SessionHandle
+
+# @cossackframework/framework/client/app
+
+interface CreateClientAppOptions
+  AppComponent: new (...args: any[]) => any
+  container: HTMLElement | string
+  navigation?: { scroll?: NavigationScrollBehavior }
+  progressBar?: boolean
+  viewTransitions?: boolean
+function createClientApp(arg0: CreateClientAppOptions): Promise<{ navigate: (url: string, options?: NavigateOptions) => Promise<NavigateResult> } | undefined>
+
+# @cossackframework/framework/client/devtools
+
+interface BrowserDevTools
+  dispose(): void
+  inspect(file: string, options?: DevelopmentInspectionOptions): DevelopmentComponentSnapshot | null
+  recordNativeEvidence(json: unknown): void
+  snapshot(): DevelopmentTraceSnapshot | null
+  startCapture(options?: { capacity?: number }): DevelopmentTraceSession
+  stopCapture(): void
+function enableDevTools(): BrowserDevTools | undefined
+function registerDevToolsInstance(file: string, instance: object): () => void
+
+# @cossackframework/framework/router
+
+from @cossackframework/framework: CreateAppOptions
+from @cossackframework/framework: PageModule
+from @cossackframework/framework: ServerFailure
+from @cossackframework/framework: ServerFailureHandler
+from @cossackframework/framework: createApp
+from @cossackframework/framework: filePathToRoutePath
+
+# @cossackframework/framework/root
+
+const STATE_ELEMENT_ID: "cossack-state"
+interface TemplateHelpers
+  cossackBody: () => string
+  cossackNonce: string
+  cossackScripts: () => string
+function clientBuild(manifest: Record<string, any> | undefined): string | undefined
+const escapeRawScript: (text: string) => string
+const escapeRawStyle: (text: string) => string
+const renderRoot: (props: RenderRootProps) => string
+const serializeInitialState: (state: unknown) => string
+
+# @cossackframework/framework/cors
+
+interface CorsConfig
+  credentials: boolean
+  enabled: boolean
+  exposeHeaders: string[]
+  headers: string[]
+  maxAge: number
+  methods: string[]
+  origins: string[]
+  paths?: string[]
+function createCorsMiddleware(getConfig?: () => Partial<CorsConfig> | undefined): MiddlewareHandler
+function createOriginResolver(origins: string[]): (origin: string) => string | null
+const defaultCorsConfig: CorsConfig
+function isCorsPath(path: string, extra?: readonly string[]): boolean
+
+# @cossackframework/framework/sitemap-generator
+
+from packages/core: PageOptions
+interface SitemapEntry
+  changefreq?: string
+  lastmod?: string
+  loc: string
+  priority?: number
+interface SitemapOptions
+  baseUrl: string
+  defaultChangefreq?: 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never'
+  defaultPriority?: number
+  lastmod?: Date
+from packages/core: SsgOptions
+interface SsgRoute
+  component: new () => Cossack
+  filePath: string
+  frontmatter?: MarkdownFrontmatter
+  pageOptions?: PageOptions
+  routePath: string
+function generateSitemap(routes: SsgRoute[], options: SitemapOptions): string
+function generateSitemapFromUrls(urls: string[], options: SitemapOptions): string
+function generateSitemapIndex(sitemaps: { loc: string; lastmod: Date }[], options: Pick<SitemapOptions, 'baseUrl'>): string
+
+# @cossackframework/framework/scroll-reveal
+
+interface ScrollRevealOptions
+  once?: boolean
+  revealedClass?: string
+  root?: Element | null
+  rootMargin?: string
+  selector?: string
+  threshold?: number
+function setupScrollReveal(options?: ScrollRevealOptions): () => void
+
+# @cossackframework/framework/DurableObject
+
+from @cossackframework/framework: AppDurableObject
+
+# @cossackframework/framework/SseDurableObject
+
+const SSE_MAX_WAITERS: 2048
+const SSE_MAX_WAIT_MS: 25000
+class SseDurableObject extends DurableObject
+  alarm(): Promise<void>
+  broadcast(event: string, data: string): SseSnapshot
+  cancel(operationId: string): void
+  cancelWait(waiterId: string): void
+  claimFlash(nonce: string, expiresAt: number): Promise<boolean>
+  constructor(ctx: DurableObjectState, env: Cloudflare.Env)
+  currentState(): SseSnapshot | null
+  execute(action: RpcStub<Action>, operationId?: string, abort?: RpcStub<CancelAction>): Promise<Response>
+  initialize(state: string): SseInitResult
+  publish(state: string, requestId?: string): SseSnapshot
+  queueStatus(): { pending: number; queued: number; active: boolean }
+  updates(after: number, waitMs?: number, waiterId?: string): Promise<SseUpdates>
+  waiterCount(): number
+type SseInitResult = SseSnapshot & { fresh: boolean }
+type SseSnapshot = { state: string; cursor: number }
+type SseUpdate = { cursor: number; event: string; data: string }
+interface SseUpdates
+  events: SseUpdate[]
+  resync: boolean
+  retryAfterMs?: number
+  snapshot: SseSnapshot
+
+# @cossackframework/framework/vite-env
+
+No exports.
+
+# @cossackframework/framework/api
+
+interface ApiContext<I>
+  c: Context
+  input: I
+  signal: AbortSignal
+type ApiHandler<I, R, O> = ((c: Context) => Promise<Response>) & { readonly [CONTRACT]: { input: I; raw: R; output: O } }
+type ApiInput<H> = H extends ApiHandler<infer I, any, any> ? I : unknown
+type ApiMethods<M> = M extends { default: infer Default } ? Default extends (...args: any[]) => any ? { '*': Default } : {} : Pick<M, Extract<keyof M, 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'>>
+type ApiOutput<H> = H extends ApiHandler<any, any, infer O> ? O : unknown
+type ApiRawInput<H> = H extends ApiHandler<any, infer R, any> ? R : unknown
+type ApiSchemas = { params?: InputSchema<any, any>; query?: InputSchema<any, any>; body?: InputSchema<any, any> }
+function defineApi<const S extends ApiSchemas = {}, O extends InputSchema<any, any> = never>(definition: Common<S> & { output: O; handler: (context: ApiContext<Parsed<S>>) => InputOf<NoInfer<O>> | Promise<InputOf<NoInfer<O>>> }): ApiHandler<Parsed<S>, Raw<S>, RpcSerialized<InputOf<O>>>
+function defineApi<const S extends ApiSchemas = {}>(definition: Common<S> & { output?: never; handler: (context: ApiContext<Parsed<S>>) => Response | Promise<Response> }): ApiHandler<Parsed<S>, Raw<S>, Response>
+
+# @cossackframework/framework/plugins
+
+type PluginIsolation = { readonly mode: 'isolated'; readonly code?: string; readonly hash?: string; readonly bytes?: number } | { readonly mode: 'app'; readonly reason: string }
+interface PluginManifestData
+  readonly name: string
+  readonly version: string
+interface PluginRegistration
+  readonly assets: Readonly<Record<string, string>>
+  readonly isolation?: PluginIsolation
+  readonly manifest?: PluginManifestData
+  readonly module?: Record<string, unknown> | null
+  readonly name: string
+  readonly templates: Readonly<Record<string, Record<string, unknown>>>
+  readonly ui: Record<string, unknown> | null
+  readonly version: string
+function getPlugin(name: string): PluginRegistration | undefined
+const plugins: readonly import('./plugin-registry').PluginRegistration[]
+
+# @cossackframework/framework/locale
+
+interface LocaleMiddlewareOptions
+  autoDetectBrowser?: boolean
+  resolveLocale?: (context: Context) => string | undefined
+function createLocaleMiddleware(options?: LocaleMiddlewareOptions): MiddlewareHandler
+const localeMiddleware: MiddlewareHandler
+
+# @cossackframework/framework/markdown-processor
+
+interface ConfiguredMarkdownProcessor<Extensions extends object>
+  readonly frontmatterExtensions: MarkdownFrontmatterExtensions<Extensions>
+type MarkdownFrontmatter<Extensions extends object = Record<never, never>> = StandardMarkdownFrontmatter & Partial<Extensions>
+interface MarkdownFrontmatterDiagnostic
+  code: 'COSSACK_MARKDOWN_FRONTMATTER_INVALID' | 'COSSACK_MARKDOWN_FRONTMATTER_UNKNOWN_FIELD'
+  expected: string
+  field: string
+  source: { file: string; line: number; column: number }
+class MarkdownFrontmatterError extends Error
+  constructor(diagnostics: readonly MarkdownFrontmatterDiagnostic[])
+  readonly diagnostics: readonly MarkdownFrontmatterDiagnostic[]
+type MarkdownFrontmatterExtensions<Extensions extends object> = { [Key in keyof Extensions]: Key extends keyof StandardMarkdownFrontmatter ? never : MarkdownFrontmatterValidator<Extensions[Key]> }
+interface MarkdownFrontmatterOptions<Extensions extends object = Record<never, never>>
+  extensions?: MarkdownFrontmatterExtensions<Extensions>
+  filename?: string
+  source?: string
+type MarkdownFrontmatterValidator<T> = (value: unknown) => value is T
+interface MarkdownResult<Extensions extends object = Record<never, never>>
+  frontmatter: MarkdownFrontmatter<Extensions>
+  html: string
+interface StandardMarkdownFrontmatter
+  aliases?: readonly string[]
+  author?: string
+  canonical?: string
+  date?: string
+  description?: string
+  image?: string
+  locale?: string
+  ssg?: boolean
+  title?: string
+function createMarkdownProcessor<Extensions extends object>(options: Omit<MarkdownFrontmatterOptions<Extensions>, 'source' | 'filename'>): ConfiguredMarkdownProcessor<Extensions>
+function isMarkdownRoutePath(value: unknown): boolean
+function isValidatedMarkdownFrontmatter(value: unknown): value is MarkdownFrontmatter<Record<string, unknown>>
+function processMarkdown(source: string, filename?: string): Promise<MarkdownResult>
+const remarkHighlightDirectives: Plugin<[ ], Root>
+function validateMarkdownFrontmatter<Extensions extends object = Record<never, never>>(value: unknown, options?: MarkdownFrontmatterOptions<Extensions>): MarkdownFrontmatter<Extensions>
+
+# @cossackframework/framework/jobs
+
+from packages/core: JobStateDatabase
+from packages/core: createD1JobStore
+from packages/core: createSqlJobOutbox
+from packages/core: createSqlJobStore
+from packages/core: jobOutboxSchema
+from packages/core: jobStateSchema
+
+# @cossackframework/framework/notifications
+
+interface CloudflareNotificationEmailBinding
+  send(message: { to: string; from: string; subject: string; html: string; text: string }): Promise<{ messageId: string }>
+from packages/core: NotificationPersistenceError
+from packages/core: NotificationStateDatabase
+function createCloudflareNotificationEmailProvider(binding: CloudflareNotificationEmailBinding): EmailDeliveryProvider
+from packages/core: createD1NotificationStore
+from packages/core: createSqlNotificationStore
+from packages/core: notificationStateSchema
+
+# @cossackframework/framework/workflows
+
+interface CloudflareWorkflowBinding
+  create(options: { id: string; params: WorkflowEnvelope }): Promise<unknown>
+  get(id: string): Promise<CloudflareWorkflowInstance>
+interface CloudflareWorkflowClass<Env>
+interface CloudflareWorkflowInstance
+  pause(): Promise<void>
+  resume(): Promise<void>
+  sendEvent(event: { type: string; payload: unknown }): Promise<void>
+  status(): Promise<{ status: string }>
+  terminate(): Promise<void>
+function createCloudflareWorkflow<T, E extends WorkflowEvents, Env>(definition: WorkflowDefinition<T, E, Env>): CloudflareWorkflowClass<Env>
+function createCloudflareWorkflowProvider(binding: CloudflareWorkflowBinding): WorkflowProvider
+
+# @cossackframework/framework/workflows/provider
+
+from @cossackframework/framework/workflows: CloudflareWorkflowBinding
+from @cossackframework/framework/workflows: CloudflareWorkflowInstance
+from @cossackframework/framework/workflows: createCloudflareWorkflowProvider
+
+# @cossackframework/framework/storage/r2
+
+interface R2StorageBucket
+  createMultipartUpload(key: string, options?: { httpMetadata?: { contentType?: string }; customMetadata?: Record<string, string> }): Promise<R2StorageMultipart>
+  delete(key: string): Promise<void>
+  get(key: string): Promise<(R2StorageMetadata & { body: ReadableStream<Uint8Array> }) | null>
+  head(key: string): Promise<R2StorageMetadata | null>
+  put(key: string, value: Uint8Array, options?: { httpMetadata?: { contentType?: string }; customMetadata?: Record<string, string> }): Promise<R2StorageMetadata | null>
+interface R2StorageMetadata
+  customMetadata?: Record<string, string>
+  etag: string
+  httpMetadata?: { contentType?: string }
+  key: string
+  size: number
+  uploaded: Date
+interface R2StorageMultipart
+  abort(): Promise<void>
+  complete(parts: { partNumber: number; etag: string }[]): Promise<R2StorageMetadata>
+  uploadPart(partNumber: number, value: Uint8Array): Promise<{ partNumber: number; etag: string }>
+const STORAGE_SINGLE_PUT_MAX_BYTES: number
+function checkStorageSignal(signal?: AbortSignal): void
+function createR2StorageProvider(bucket: R2StorageBucket): StorageProvider
+function storageCleanup(operation: (signal: AbortSignal) => Promise<unknown>): Promise<void>
+function storageParts(body: ReadableStream<Uint8Array>, size: number, signal?: AbortSignal): AsyncGenerator<Uint8Array>
+function storageProviderFailure(code?: string): StorageError
+function storageReadBody(body: ReadableStream<Uint8Array>, signal?: AbortSignal): ReadableStream<Uint8Array>
+function storageSingleBody(body: ReadableStream<Uint8Array>, size: number, signal?: AbortSignal): Promise<Uint8Array>
+function storageSinglePut(size: number): boolean
+
+# @cossackframework/framework/storage/s3
+
+interface S3StorageProviderOptions
+  bucket: string
+  client: S3Client
+function createS3StorageProvider(arg0: S3StorageProviderOptions): StorageProvider
+
+# Used by the exports
+
+type Action = (state: string) => Promise<Response>
+type ArrayKeys<S extends ApiSchemas> = 'query' extends keyof S ? { [K in keyof RawInputOf<NonNullable<S['query']>>]: NonNullable<RawInputOf<NonNullable<S['query']>>[K]> extends readonly unknown[] ? K : never }[keyof RawInputOf<NonNullable<S['query']>>] & string : never
+type BindingKind = 'object' | 'd1' | 'kv' | 'r2' | 'durable-object' | 'service'
+const CONTRACT: unique symbol
+type CancelAction = () => Promise<void>
+interface Common<S extends ApiSchemas>
+  authorize?: (context: ApiContext<Parsed<S>>) => boolean | Promise<boolean>
+  input?: S & { [K in Exclude<keyof S, keyof ApiSchemas>]: never }
+  maxBodyBytes?: number
+  queryArrays?: readonly ArrayKeys<S>[]
+  timeoutMs?: number
+type ConfigRequirementCollection = Readonly<Record<string, ConfigRequirements>>
+interface ConfigRequirementContext
+  bindingKinds?: Readonly<Record<string, BindingKind>>
+  environment?: string
+  mode?: 'runtime' | 'declarations'
+  runtime: ConfigRuntime
+  secretNames?: readonly string[]
+interface ConfigRequirementDiagnostic
+  code: string
+  environment?: string
+  kind: 'variable' | 'binding' | 'metadata'
+  message: string
+  name: string
+  runtime?: ConfigRuntime
+  severity: 'error'
+  source?: string
+type ConfigRuntime = RuntimeName | 'ssg'
+type ConfigTree = Omit<CossackGeneratedConfigRegistry, keyof CossackConfigRegistry> & CossackConfigRegistry
+type DottedPaths<T, Prefix extends string = ''> = T extends object ? { [K in keyof T & string]: T[K] extends object ? `${Prefix}${K}` | DottedPaths<T[K], `${Prefix}${K}.`> : `${Prefix}${K}` }[keyof T & string] : never
+type GetByPath<T, Path extends string> = Path extends `${infer Head}.${infer Rest}` ? Head extends keyof T ? GetByPath<T[Head], Rest> : unknown : Path extends keyof T ? T[Path] : unknown
+type Parsed<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends InputSchema<any, any> ? InputOf<NonNullable<S[K]>> : never }
+type PluginIsolation = { readonly mode: 'isolated'; readonly code?: string; readonly hash?: string; readonly bytes?: number } | { readonly mode: 'app'; readonly reason: string }
+interface PluginManifestData
+  readonly name: string
+  readonly version: string
+interface PluginRegistration
+  readonly assets: Readonly<Record<string, string>>
+  readonly isolation?: PluginIsolation
+  readonly manifest?: PluginManifestData
+  readonly module?: Record<string, unknown> | null
+  readonly name: string
+  readonly templates: Readonly<Record<string, Record<string, unknown>>>
+  readonly ui: Record<string, unknown> | null
+  readonly version: string
+type Raw<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends InputSchema<any, any> ? RawInputOf<NonNullable<S[K]>> : never }
+type RenderRootProps = { body: string; initialState?: Record<string, any>; manifest: Record<string, any>; headTags?: HeadTag[]; componentStyles?: readonly ComponentStyle[]; inlineCss?: string; modulePreloads?: string[]; htmlTemplate?: string | ((helpers: TemplateHelpers) => string); lang?: string; localePreloadHref?: string; nonce?: string }
+interface RequirementBase
+  required?: boolean
+  runtimes?: readonly ConfigRuntime[]
+type UntypedConfigKey = keyof ConfigTree extends never ? string : never
+type VariableType = 'string' | 'number' | 'boolean'
+type VariableValue<T extends VariableType> = T extends 'number' ? number : T extends 'boolean' ? boolean : string

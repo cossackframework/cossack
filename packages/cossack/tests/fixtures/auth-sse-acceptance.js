@@ -38,8 +38,7 @@ import { defineApi } from '@cossackframework/framework/api';
 import { input as schema } from '@cossackframework/core';
 import { getCookie } from 'hono/cookie';
 import { authSessions, logout, updateUserProfile } from '@cossackframework/dashboard/app/auth';
-import { User } from '../../models/User';
-import { Session } from '../../models/Session';
+import { User, Session } from '../../models';
 import { sql } from '@cossackframework/database';
 export const POST = defineApi({
   input: { body: schema.object({ operation: schema.string(), team: schema.string() }) },

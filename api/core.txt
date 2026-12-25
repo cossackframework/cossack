@@ -1,0 +1,1811 @@
+# @cossackframework/core
+
+const ARRAY_NEXT: unique symbol
+const AUTO_BROWSER: "AUTO:BROWSER"
+interface ActionIdentity
+  context?: Context
+  owner: object
+  socket?: unknown
+  user: User | undefined
+interface ActionIdentityScope
+  get(): ActionIdentity | undefined
+  run<T>(identity: ActionIdentity, fn: () => T): T
+class ActionValidationError extends ClientVisibleError
+  constructor(fieldErrors: Record<string, unknown>, message?: string)
+  readonly fieldErrors: Record<string, unknown>
+  readonly validationCode: "COSSACK_VALIDATION_FAILED"
+interface ArgsSchema<Output extends unknown[] = unknown[], Raw extends unknown[] = Output> extends InputSchema<Output, Raw>
+type AuthorizationFailure = { code: 'COSSACK_AUTH_UNAUTHENTICATED' | 'COSSACK_AUTH_FORBIDDEN'; message: string; status: 401 | 403 }
+const BOUNDARY_CONTEXT_KEY: "cossack.boundary"
+interface BootstrapOptions
+  container?: Element | string
+  context?: Context | HydratedContext
+  deferMount?: boolean
+  env?: any
+  initialState?: any
+  page?: string
+  runtime?: CossackRuntimeInfo
+  skipGet?: boolean
+  skipInit?: boolean
+  stageNavigation?: boolean
+  user?: User
+from packages/renderer: CSSResult
+from packages/renderer: CSSResultGroup
+interface CapabilityDiagnostic
+  capability: keyof CapabilityRequirement
+  code: 'COSSACK_CAPABILITY_UNSUPPORTED' | 'COSSACK_CAPABILITY_BINDING_MISSING' | 'COSSACK_CAPABILITY_ADAPTER_REQUIRED'
+  feature: string
+  message: string
+  missingBindings: string[]
+  source: CapabilityUse['source']
+interface CapabilityRequirement
+  cloudflareBindings?: readonly string[]
+  durableState?: boolean
+  filesystem?: boolean
+  processLocalRealtime?: boolean
+  realtimeCoordination?: boolean
+  scheduledHandlers?: boolean
+  serverlessStorage?: boolean
+  transports?: readonly ('http' | 'sse' | 'durable-object')[]
+interface CapabilityResult
+  capability: keyof RequirementSet
+  missingBindings: string[]
+  status: CapabilityStatus
+type CapabilityStatus = 'available' | 'missing-binding' | 'adapter-required' | 'unsupported'
+interface CapabilityUse
+  feature: string
+  requires: CapabilityRequirement
+  source: { file: string; line?: number; column?: number }
+function Client(options?: ClientOptions): any
+interface ClientOptions
+  channel?: string
+function ClientState(): PropertyDecorator
+function ClientStore(): PropertyDecorator
+function ClientTask<Host = any>(options?: TaskOptions<Host>): MethodDecorator
+class ClientVisibleError extends Error
+  constructor(message: string)
+function Component(options?: PageOptions): ClassDecorator
+interface ComponentState
+  children: Record<string, SerializedComponentState>
+  internal: Record<string, unknown>
+  public: Record<string, unknown>
+function Computed(): MethodDecorator
+type CookieOptions = Parameters<typeof setCookie>[3]
+abstract class Cossack<Env = any, T extends CossackOptions = {}> extends CossackElement
+  activeComponents: Map<string, Cossack>
+  back(fallback?: string): Response | void
+  bootstrap(arg0?: BootstrapOptions): Promise<void>
+  broadcastEvent(eventName: string, ...payload: any[]): void
+  clearErrors(): void
+  confirmNavigation(allow: boolean): void
+  connectedCallback(): void
+  constructor()
+  destroy(): void
+  destroyAsync(): Promise<void>
+  executeAction(action: string, payload: any[], user: User | undefined, clientContext: unknown, requestId?: string, requestContext?: Context, development?: DevelopmentSocketDispatch): Promise<void>
+  get(): Promise<any>
+  getError(propertyName: string): string | undefined
+  getInitialHtml(): string
+  getInitialState(): SerializedComponentState
+  getPhase(): LifecyclePhase
+  getPublicState(): Record<string, unknown>
+  hasError(propertyName: string): boolean
+  head(context: HeadContext): HeadValue
+  init(): Promise<any>
+  invalidate$<Name extends ServerResourceName<T, this>>(name: Name): void
+  isActive(path: string, exact?: boolean): boolean
+  load$<Name extends ServerResourceName<T, this>>(name: Name): Promise<ServerResourceValue<T, this, Name>>
+  loading: Record<string, number>
+  navigate(url: string, options?: NavigateOptions): Promise<NavigateResult>
+  onCleanup(): void
+  onMount(): void
+  onNavigateComplete(pathname: string): void
+  props: Record<string, any>
+  protected c: Context & CossackContext
+  protected container?: Element
+  protected env: Env
+  protected getElementInternal(): CossackElementInternal
+  protected getInitialStateFromWindow(): SerializedComponentState | undefined
+  protected getMethod(name: string | symbol): DynamicFunction | undefined
+  protected getParentComponent(): CossackElement | undefined
+  protected getProperty(name: string | symbol): unknown
+  protected hasMethod(name: string | symbol): boolean
+  protected isInAnyPhase(phases: LifecyclePhase[]): boolean
+  protected isInPhase(phase: LifecyclePhase): boolean
+  protected isServer: boolean
+  protected performUpdate(): Promise<boolean>
+  protected readonly boundary: CossackBoundaryInfo | undefined
+  protected runtime: CossackRuntimeInfo
+  protected setProperty(name: string | symbol, value: unknown): void
+  protected user: User | undefined
+  readonly hydrationMetadata: HydrationDiagnosticMetadata | undefined
+  readonly realtime: RealtimeStatusRecord
+  reconcile$<Name extends ServerResourceName<T, this>>(failure: unknown, name: Name, ...otherNames: Name[]): Promise<ServerResourceReconciliation<Name>>
+  redirect(url: string, options: { status?: RedirectStatusCode; types?: string[]; scroll?: NavigateOptions['scroll'] }): Response | void
+  redirect(url: string, status?: RedirectStatusCode): Response | void
+  refresh$<Name extends ServerResourceName<T, this>>(name: Name): Promise<void>
+  registerComponent(component: Cossack): void
+  render(): TemplateResult | null
+  requestUpdate(name?: string, oldValue?: unknown): Promise<boolean>
+  resourceStatus$<Name extends ServerResourceName<T, this>>(name: Name): ServerResourceStatus<ServerResourceValue<T, this, Name>>
+  setCurrentPage(page: Cossack): void
+  startViewTransition<T>(callback: () => T | Promise<T>, types?: string[]): Promise<T | void>
+  updateHead(): void
+  updatePath(path: string, url?: string): void
+  updateUrlState<S extends Record<string, UrlCodec<UrlValue>>, P extends UrlStatePatch<S>>(definition: UrlStateDefinition<S>, patch: ExactUrlStatePatch<S, P>, options?: NavigateOptions): Promise<NavigateResult>
+  updated(changedProperties: Map<string | number | symbol, unknown>): void
+  urlState<S extends Record<string, UrlCodec<UrlValue>>>(definition: UrlStateDefinition<S>): UrlStateValues<S>
+  validateAll(trigger?: 'input' | 'blur' | 'submit'): Promise<boolean>
+  validateProperty(propertyName: string, trigger?: 'input' | 'blur' | 'submit'): Promise<boolean>
+  willUpdate(changedProperties: Map<string | number | symbol, unknown>): void
+  static SSR_HYDRATABLE: boolean
+  static applyHeadTags(tags: HeadTag[]): void
+  static buildHeadContext(tags: HeadTag[]): HeadContext
+  static composeHead(page: Headed, layouts: Headed[], app: Headed): HeadTag[]
+  static mergeHead(context: HeadContext, value: HeadValue): HeadTag[]
+interface CossackBoundaryInfo
+  requestId?: string
+  status: number
+  type: '404' | 'error'
+interface CossackContext
+  getFormData<T>(opts: GetFormDataOptions<T> & { rules: StoreRuleMap<T> }): Promise<ObjectValidationResult<T>>
+  getFormData<T>(opts: GetFormDataOptions<T>): Promise<T | ObjectValidationResult<T>>
+  getFormData<T>(opts?: GetFormDataOptions<T> & { rules?: undefined }): Promise<T>
+abstract class CossackDurableObject
+  abstract getComponentRegistry(componentPath?: string): Promise<Map<string, new () => Cossack>>
+  componentInstance?: Cossack
+  constructor(state: DurableObjectState, env: any)
+  env: any
+  fetch(request: Request): Promise<Response>
+  handleStateRequest(request: Request): Promise<Response>
+  protected authorizeWebSocketPeer(_client: WebSocket, peer: SocketPeerAttachment, operation: (context: Context) => Promise<void>): Promise<boolean>
+  protected createComponent(Component: new () => Cossack, request: DurableObjectComponentRequest): Promise<Cossack>
+  runtime?: DurableObjectRuntime
+  state: DurableObjectState
+  webSocketClose(ws: WebSocket, code: number, reason: string, wasClean: boolean): Promise<void>
+  webSocketError(ws: WebSocket): Promise<void>
+  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void>
+type CossackLifecycleEvent = 'mount' | 'navigate-complete'
+interface CossackOptions
+  Channels?: string
+  Resources?: string
+interface CossackRuntimeAdapter
+  getClientMetadata?(): Record<string, unknown> | Promise<Record<string, unknown>>
+  handleWebSocketUpgrade?(context: Context, upgrade: RuntimeWebSocketUpgrade): Response | Promise<Response>
+  readonly name: string
+  readonly supportedTransports?: readonly PageOptions['transport'][]
+interface CossackRuntimeInfo extends Record<string, unknown>
+  adapter?: string
+  platform: string
+interface CossackServerRuntime
+  broadcastEvent(eventName: string, payload: any[]): void
+  broadcastState(partialState: Record<string, any>): void
+  onClientMessage(client: unknown, message: string): Promise<void>
+  persistState(): Promise<void>
+  sendClientAction(client: unknown, action: string, payload: any[]): void
+abstract class CossackService<Env = any>
+  protected readonly c: Context & CossackContext
+  protected readonly env: Env
+  protected readonly user: User | undefined
+  protected redirect(url: string, status?: RedirectStatusCode): Response
+interface CossackTranslationRegistry
+type CossackTransport = 'durable-object' | 'websocket' | 'http' | 'sse'
+interface CreateInstanceOptions
+  ownsServiceScope?: boolean
+  serviceScope?: import('./service-scope.js').ServiceScope
+const DEFAULT_LOCALE: "en"
+class DIContainer
+  clear(): void
+  resolve<T>(target: new (...args: any[]) => T): T
+function Debounce(ms: number): MethodDecorator
+type DeepKeysOf<T> = T extends object ? T extends (infer _U)[] ? never : T extends NonRecurableObject ? never : { [K in keyof T & string]: T[K] extends object ? T[K] extends (infer _U)[] ? K : T[K] extends NonRecurableObject ? K : K | `${K}.${DeepKeysOf<T[K]>}` : K }[keyof T & string] : never
+type DocumentEventName = 'keydown' | 'keyup' | 'keypress' | 'click' | 'mousedown' | 'mouseup' | 'mousemove' | 'DOMContentLoaded' | 'visibilitychange' | 'selectionchange' | 'scroll' | 'fullscreenchange'
+interface DurableObjectComponentRequest
+  componentPath: string
+  context: Context
+  initialState?: SerializedComponentState
+  owner?: RealtimeOwnerKind
+  page: string
+  params: Record<string, string>
+  scopeKey?: string
+  user?: User
+class DurableObjectRateLimitStore implements RateLimitStore
+  constructor(ns: RateLimitDurableObjectNamespace)
+  hit(key: string, windowMs: number, options?: RateLimitHitOptions): Promise<{ count: number; resetAt: number }>
+  readonly capabilities: StorageCapabilities
+class DurableObjectRuntime implements CossackServerRuntime
+  broadcastEvent(eventName: string, payload: any[]): void
+  broadcastState(partialState: Record<string, any>): void
+  constructor(component: Cossack, state: DurableObjectState, stateful?: boolean, env?: unknown, authorizePeer?: DurableObjectSocketAuthorizer)
+  onClientMessage(client: WebSocket, message: string): Promise<void>
+  persistState(): Promise<void>
+  readonly stateful: boolean
+  retireClient(client: WebSocket): void
+  sendClientAction(client: WebSocket, action: string, payload: any[]): void
+  sendToClient(client: WebSocket, message: Record<string, unknown>): Promise<void>
+type DurableObjectSocketAuthorizer = (client: WebSocket, attachment: SocketPeerAttachment, operation: (context: import('hono').Context) => Promise<void>) => Promise<boolean>
+interface EventListenerOptions
+  debounce?: number
+  throttle?: number
+type ExactUrlStatePatch<S extends Record<string, UrlCodec<UrlValue>>, P extends UrlStatePatch<S>> = P & Record<Exclude<UnionKeys<P>, keyof S>, never>
+interface FlashHandle
+  keep(...keys: (string | readonly string[])[]): void
+interface FlashInputOptions
+  fields: readonly string[]
+type FlashOptions = boolean | { input?: readonly string[] | false; errors?: boolean }
+interface FlashStore
+  assertWritable?: () => void
+  incoming: Record<string, unknown>
+  kept?: true | Set<string>
+  outgoing: Record<string, unknown>
+interface FormBindingAttributes
+  '@reset': (event: Event) => void
+  '@submit': (event: Event & { readonly currentTarget: HTMLFormElement }) => Promise<FormSubmitResult<unknown>>
+  'aria-busy': boolean
+  id: string
+  novalidate: true
+class FormBindings<S extends InputSchema<object, object>>
+  constructor(controller: FormController<S>, id: string)
+  dispose(): void
+  field<P extends FormFieldPath<RawInputOf<S>>>(path: P, options?: FormFieldBindingOptions): FormFieldBinding<RawInputOf<S>, P>
+  form<TResult>(handler: (data: InputOf<S>) => TResult | Promise<TResult>, options?: FormSubmitBindingOptions<TResult>): FormBindingAttributes
+  readonly controller: FormController<S>
+  readonly id: string
+  readonly summary: FormErrorSummaryBinding
+type FormControlEvent = Event & { readonly currentTarget: FormControl }
+class FormController<S extends InputSchema<object, object>>
+  applyServerError(error: unknown): boolean
+  clearErrors<P extends FormFieldPath<RawInputOf<S>>>(path?: P): void
+  constructor(schema: S, initialValues: RawInputOf<S>)
+  fieldError<P extends FormFieldPath<RawInputOf<S>>>(path: P): string | undefined
+  getField<P extends FormFieldPath<RawInputOf<S>>>(path: P): { value: ValueAtPath<RawInputOf<S>, Extract<P, string>>; error: string | undefined; touched: boolean; dirty: boolean }
+  getFieldValue<P extends FormFieldPath<RawInputOf<S>>>(path: P): FormFieldValue<RawInputOf<S>, P>
+  markTouched<P extends FormFieldPath<RawInputOf<S>>>(path: P): void
+  readonly errors: Readonly<ErrorBag<RawInputOf<S>>>
+  readonly formError: string | undefined
+  readonly initialValues: RawInputOf<S>
+  readonly isDirty: boolean
+  readonly isSubmitted: boolean
+  readonly isSubmitting: boolean
+  readonly touched: ReadonlySet<FormFieldPath<RawInputOf<S>>>
+  readonly values: RawInputOf<S>
+  reset(initialValues?: RawInputOf<S>): void
+  setFieldError<P extends FormFieldPath<RawInputOf<S>>>(path: P, message: string): void
+  setFieldValue<P extends FormFieldPath<RawInputOf<S>>>(path: P, value: FormFieldValue<RawInputOf<S>, P>): void
+  setFormError(message: string): void
+  setValues(values: RawInputOf<S>): void
+  submit<TResult>(handler: (data: InputOf<S>) => TResult | Promise<TResult>): Promise<FormSubmitResult<TResult>>
+  subscribe(listener: () => void): () => void
+  validate(): Promise<FormValidationResult<S>>
+interface FormErrorSummaryBinding
+  id: string
+  message?: string
+  role: 'alert'
+  tabindex: -1
+interface FormFieldBinding<T extends object, P extends FormFieldPath<T>>
+  dirty: boolean
+  error: { id: string; role: 'alert' }
+  errorMessage?: string
+  input: FormInputBindingAttributes
+  label: { for: string }
+  ref: { value?: FormControl }
+  touched: boolean
+  value: FormFieldValue<T, P>
+interface FormFieldBindingOptions
+  descriptionId?: string
+  id?: string
+  kind?: 'text' | 'checkbox' | 'file' | 'files' | 'select-multiple'
+  name?: string
+type FormFieldPath<T extends object> = FormPaths<T>
+type FormFieldValue<T extends object, P extends FormFieldPath<T>> = ValueAtPath<T, Extract<P, string>>
+interface FormInputBindingAttributes
+  '.checked'?: boolean
+  '.value'?: string | number
+  '@blur': (event: FormControlEvent) => void
+  '@change'?: (event: FormControlEvent) => void
+  '@input'?: (event: FormControlEvent) => void
+  'aria-describedby'?: string
+  'aria-invalid': boolean
+  id: string
+  multiple?: boolean
+  name: string
+  type?: 'checkbox' | 'file'
+interface FormSubmitBindingOptions<TResult>
+  focusInvalid?: boolean
+  onResult?: (result: FormSubmitResult<TResult>) => void
+type FormSubmitResult<TResult> = { status: 'submitted'; result: TResult } | { status: 'invalid' } | { status: 'stale' } | { status: 'busy' }
+type FormValidationResult<S extends InputSchema<object, object>> = { valid: true; stale: false; data: InputOf<S> } | { valid: false; stale: false } | { valid: false; stale: true }
+type GetFormDataOptions<T> = { rules?: StoreRuleMap<T>; flash?: FlashOptions; maxBytes?: number }
+type HTMLElementEventName = 'click' | 'dblclick' | 'mousedown' | 'mouseup' | 'mouseover' | 'mouseenter' | 'mouseleave' | 'mousemove' | 'keydown' | 'keyup' | 'keypress' | 'input' | 'change' | 'submit' | 'reset' | 'focus' | 'blur' | 'scroll' | 'wheel' | 'contextmenu' | 'drag' | 'dragstart' | 'dragend' | 'drop' | 'touchstart' | 'touchmove' | 'touchend'
+interface HeadContext
+  description: string
+  image: string
+  links: HeadTag[]
+  meta: HeadTag[]
+  scripts: HeadTag[]
+  tags: HeadTag[]
+  title: string
+interface HeadTag
+  attributes?: Record<string, string | number | boolean | undefined>
+  children?: string
+  tag: HeadTagName
+type HeadTagName = 'title' | 'meta' | 'link' | 'script' | 'style' | 'base' | (string & {})
+interface HeadValue
+  description?: string
+  image?: string
+  links?: HeadTag[]
+  meta?: HeadTag[]
+  scripts?: HeadTag[]
+  tags?: HeadTag[]
+  title?: string
+interface Headed
+  head(ctx: HeadContext): HeadValue
+function Image(props: ImageProps): import("@cossackframework/renderer").TemplateResult<1>
+interface ImageDiagnostic
+  action: string
+  code: string
+  message: string
+  severity: 'error' | 'warning'
+interface ImageProps
+  alt?: string
+  class?: string
+  fit?: 'cover' | 'contain' | 'scale-down' | 'crop' | 'pad'
+  format?: 'webp' | 'avif'
+  height?: number
+  loading?: 'lazy' | 'eager'
+  quality?: number
+  src: string
+  width?: number
+class InMemoryRateLimitStore implements RateLimitStore
+  constructor(maxEntries?: number)
+  hit(key: string, windowMs: number, options?: RateLimitHitOptions): { count: number; resetAt: number }
+  prune(now: number): void
+  readonly capabilities: StorageCapabilities
+interface InMemoryWebSocketClient
+  close?(code?: number, reason?: string): void
+  readonly readyState: number
+  send(data: string): void
+class InMemoryWebSocketRuntime<Client extends InMemoryWebSocketClient = InMemoryWebSocketClient> implements CossackServerRuntime
+  addClient(client: Client, user?: unknown, context?: Context, authorize?: SocketOperationAuthorizer<Client>): void
+  broadcastEvent(eventName: string, payload: any[]): void
+  broadcastState(partialState: Record<string, any>): void
+  constructor(component: any, options?: InMemoryWebSocketRuntimeOptions<Client>)
+  getInitialState(): unknown
+  getPublicState(): Record<string, unknown>
+  onClientMessage(client: unknown, message: string): Promise<void>
+  persistState(): Promise<void>
+  protected isOpen(client: Client): boolean
+  protected readonly clients: Set<Client>
+  protected readonly component: any
+  readonly clientCount: number
+  removeClient(client: Client): void
+  sendClientAction(client: unknown, action: string, payload: any[]): void
+  sendInitialState(client: Client): Promise<void>
+  sendToClient(client: Client, message: Record<string, unknown>): Promise<void>
+interface InMemoryWebSocketRuntimeOptions<Client extends InMemoryWebSocketClient>
+  authorize?: SocketOperationAuthorizer<Client>
+  getContext?: (client: Client) => Context | undefined
+  getUser?: (client: Client) => unknown
+  isOpen?: (client: Client) => boolean
+  onError?: (error: unknown) => void
+type InferUrlState<D> = D extends UrlStateDefinition<infer S> ? UrlStateValues<S> : never
+function Inject<T>(serviceClass: ServiceClass<T>): PropertyDecorator
+type InputOf<S extends InputSchema<any, any>> = S extends InputSchema<infer T, any> ? T : never
+interface InputParseOptions
+  signal?: AbortSignal
+interface InputSchema<Output = unknown, Raw = Output>
+  nullable(): InputSchema<Output | null, Raw | null>
+  optional(): InputSchema<Output | undefined, Raw | undefined>
+  parse(value: unknown, options?: InputParseOptions): Promise<Output>
+  refine(check: (value: Output, options: InputParseOptions) => boolean | Promise<boolean>, message?: string): InputSchema<Output, Raw>
+class KvRateLimitStore implements RateLimitStore
+  constructor(kv: RateLimitKvNamespace, options?: KvRateLimitStoreOptions)
+  hit(key: string, windowMs: number, options?: RateLimitHitOptions): Promise<{ count: number; resetAt: number }>
+  readonly capabilities: StorageCapabilities
+interface KvRateLimitStoreOptions
+  namespace?: string
+const LOCALE_COOKIE_NAME: "cossack_locale"
+enum LifecyclePhase
+  Creating = "Creating"
+  Bootstrapping = "Bootstrapping"
+  Mounted = "Mounted"
+  Updating = "Updating"
+  Destroyed = "Destroyed"
+interface LocaleStore
+  catalogs?: Record<string, TranslationCatalog>
+  defaultLocale?: string
+  locale: string
+  messages: TranslationCatalog
+type Middleware = MiddlewareHandler
+interface NavigateOptions
+  history?: 'push' | 'replace'
+  navigationType?: NavigationType
+  scroll?: NavigationScrollBehavior
+  types?: string[]
+type NavigateOutcome = 'completed' | 'superseded' | 'canceled' | 'redirected' | 'failed'
+interface NavigateResult
+  readonly error?: unknown
+  readonly outcome: NavigateOutcome
+  readonly url: string
+interface NavigationHistoryLocation
+  readonly group: string
+  readonly position: number
+type NavigationScrollBehavior = 'auto' | 'top' | 'preserve'
+type NavigationType = 'push' | 'replace' | 'traverse'
+type NestedErrors<T> = T extends object ? T extends (infer _U)[] ? string | undefined : T extends NonRecurableObject ? string | undefined : { [K in keyof T]?: NestedErrors<T[K]> } : string | undefined
+interface ObjectValidationResult<T>
+  data: T
+  errors: NestedErrors<T>
+  flatErrors: Partial<Record<DeepKeysOf<T>, string>>
+  valid: boolean
+function On(eventName: CossackLifecycleEvent | HTMLElementEventName | (string & {})): MethodDecorator
+function OnDocument(eventName: DocumentEventName | (string & {}), options?: EventListenerOptions): MethodDecorator
+function OnEvent(eventName: string): MethodDecorator
+function OnWindow(eventName: WindowEventName | (string & {}), options?: EventListenerOptions): MethodDecorator
+function Optimistic(actionName: string): MethodDecorator
+class OptimisticEditError extends Error
+  constructor(detail: string)
+interface OptimisticEdits<Host extends object>
+  append<Key extends ArrayKeys<Host>>(field: Key, value: Item<Host[Key]>): void
+  increment<Key extends NumericKeys<Host>>(field: Key, amount: number): void
+  remove<Key extends ArrayKeys<Host>>(field: Key, value: Item<Host[Key]>): void
+function Page(options?: PageOptions): ClassDecorator
+interface PageOptions
+  allowCrossSiteForms?: boolean
+  channels?: string[]
+  middlewares?: Middleware[]
+  migrateState?: (state: Record<string, unknown>, savedVersion: number) => Record<string, unknown> | undefined
+  scope?: (c: Context) => string | Promise<string>
+  services?: ServiceClass[]
+  ssg?: boolean | SsgOptions
+  stateVersion?: number
+  stateful?: boolean
+  transport?: CossackTransport
+type PathSegment = string | typeof ARRAY_NEXT
+function PreventNavigation(): MethodDecorator
+type PublicUserProjection = (user: User) => Record<string, unknown>
+const RATE_LIMIT_METADATA_KEY: "cossack:rate-limit"
+const RATE_LIMIT_RESPONSE_MAX_BYTES: 8192
+const REALTIME_COMPONENT_ID_PROPERTY: "__cossackRealtimeId"
+const RESPONSE_HEADER_STATE_KEY: "cossack:response-header-state"
+const RPC_JSON_RESPONSE_LIMIT_MAX_BYTES: number
+const RPC_JSON_RESPONSE_MAX_BYTES: number
+const RPC_NATIVE_RESPONSE_HEADER: "X-Cossack-Rpc-Response"
+const RPC_NATIVE_RESPONSE_MAX_BYTES: number
+const RPC_RESPONSE_LIMIT_HEADER: "X-Cossack-Rpc-Limit"
+const RPC_STREAM_CONTENT_TYPE: "application/x-cossack-rpc+ndjson"
+const RPC_STREAM_MAX_FRAME_BYTES: number
+const RPC_UPLOAD_STREAM_CONTENT_TYPE: "application/vnd.cossack.upload"
+function RateLimit(options: RateLimitOptions): MethodDecorator
+function RateLimit<T extends HonoHandler>(handler: T): T
+function RateLimit<T extends HonoHandler>(options: RateLimitOptions, handler: T): T
+class RateLimitDurableObject
+  alarm(): Promise<void>
+  constructor(state: DurableObjectState, env: any)
+  env: any
+  fetch(request: Request): Promise<Response>
+  state: DurableObjectState
+interface RateLimitDurableObjectNamespace
+  get(id: unknown): { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> }
+  idFromName(name: string): unknown
+interface RateLimitHitOptions
+  requires?: StorageRequirements
+  signal?: AbortSignal
+  timeoutMs?: number
+interface RateLimitKvNamespace
+  get(key: string): Promise<string | null>
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>
+interface RateLimitOptions
+  backendTimeoutMs?: number
+  key?: (c: Context) => string
+  max?: number
+  message?: string
+  requires?: StorageRequirements
+  window?: number
+interface RateLimitStore
+  hit(key: string, windowMs: number, options?: RateLimitHitOptions): Promise<{ count: number; resetAt: number }> | { count: number; resetAt: number }
+  readonly capabilities?: StorageCapabilities
+type RawInputOf<S extends InputSchema<any, any>> = S extends InputSchema<any, infer T> ? T : never
+interface ReactiveStore<T>
+  get(): T
+  set(value: T): void
+  subscribe(listener: (value: T) => void): () => void
+  update(fn: (current: T) => T): void
+type RealtimeOwnerKind = 'page' | 'layout' | 'component'
+class RedisRateLimitStore implements RateLimitStore
+  constructor(options?: RedisRateLimitStoreOptions)
+  hit(key: string, windowMs: number, options?: RateLimitHitOptions): Promise<{ count: number; resetAt: number }>
+  readonly capabilities: StorageCapabilities
+interface RedisRateLimitStoreOptions
+  fetch?: (input: string, init?: RequestInit) => Promise<Response>
+  namespace?: string
+  token?: string
+  url?: string
+function Ref(): PropertyDecorator
+interface RefObject<T = any>
+  value: T | undefined
+interface ResponseHeaderState
+  committed: boolean
+const RootContext: import("@cossackframework/renderer").Context<Cossack<any, {}> | null>
+type RouteBuilder<Registry extends Readonly<Record<string, string>>> = <const Args extends [ name: keyof Registry & string, ...parameters: unknown[] ]>(...args: Args & CheckRouteArguments<Registry, NoInfer<Args>>) => string
+interface RouteParameter
+  catchAll: boolean
+  name: string
+  optional?: true
+type RouteParameters<Path extends string> = { [Name in Exclude<SegmentTokens<Path>, OptionalToken<Path>>]: Name extends CatchAllTokens<Path> ? readonly [ string, ...string[] ] : string } & { [Name in OptionalToken<Path>]?: string }
+class RouteUrlError extends Error
+  constructor(code: 'COSSACK_ROUTE_UNKNOWN' | 'COSSACK_ROUTE_PATTERN_UNSUPPORTED' | 'COSSACK_ROUTE_PARAMETER_INVALID', message: string, route: string, parameter?: string | undefined)
+  readonly code: 'COSSACK_ROUTE_UNKNOWN' | 'COSSACK_ROUTE_PATTERN_UNSUPPORTED' | 'COSSACK_ROUTE_PARAMETER_INVALID'
+  readonly parameter?: string | undefined
+  readonly route: string
+interface RpcCall<Result = unknown, Yield = unknown> extends PromiseLike<Result>, AsyncIterable<Yield>
+  cancel(): Promise<void>
+  catch<TResult = never>(onRejected?: ((reason: any) => TResult | PromiseLike<TResult>) | null): Promise<Result | TResult>
+  finally(onFinally?: (() => void) | null): Promise<Result>
+interface RpcCallOptions
+  signal?: AbortSignal
+  timeout?: number
+class RpcError extends Error
+  constructor(code: string, message: string, details?: { requestId?: string; status?: number; cause?: unknown; fieldErrors?: Record<string, unknown> })
+  readonly code: string
+  readonly fieldErrors?: Record<string, unknown>
+  readonly requestId?: string
+  readonly status?: number
+type RpcResult<T> = T extends RpcCall<infer Result, any> ? RpcTerminal<Result> : T extends PromiseLike<infer Value> ? RpcResult<Value> : T extends AsyncIterable<unknown> & AsyncIterator<unknown, infer Result, any> ? RpcSerialized<Awaited<Result>> : T extends AsyncIterable<unknown> ? unknown : T extends Response ? Response | undefined : RpcSerialized<T>
+type RpcSerialized<T> = 0 extends (1 & T) ? any : T extends string | number | boolean | null | undefined | void ? T : T extends symbol | bigint ? never : T extends (...args: any[]) => unknown ? never : T extends Date ? string : T extends Response | Request | Headers | Blob | ArrayBuffer | ArrayBufferView | Map<any, any> | Set<any> | WeakMap<any, any> | WeakSet<any> | WeakRef<any> | RegExp | Error | PromiseLike<any> | Number | String | Boolean ? never : T extends { toJSON(...args: any[]): infer Value } ? Value extends T ? T extends readonly unknown[] ? RpcSerializedArray<T> : RpcSerializedFields<T> : RpcSerialized<Value> : T extends readonly unknown[] ? RpcSerializedArray<T> : T extends object ? RpcSerializedOptionalHook<T> : T
+type RpcSocket = { readyState?: number; send: (data: string) => void }
+type RpcStreamFrame = { developmentTrace?: unknown } & ({ v: 1; type: 'yield' | 'done'; requestId: string; state: Record<string, unknown>; value?: unknown; scopeState?: Record<string, unknown> } | { v: 1; type: 'error'; requestId: string; code: string; message: string; fieldErrors?: Record<string, unknown> })
+type RpcYield<T> = T extends RpcCall<any, infer Yield> ? RpcSerialized<Yield> : T extends PromiseLike<infer Value> ? RpcYield<Value> : T extends AsyncIterable<infer Yield> ? RpcSerialized<Awaited<Yield>> : never
+type RuntimeName = 'cloudflare' | 'node' | 'unknown'
+interface RuntimeWebSocketUpgrade
+  authorize?: (operation: (context: Context) => Promise<void>) => Promise<boolean>
+  componentId: string
+  context?: Context
+  createComponent(): Promise<Cossack>
+  env: Record<string, unknown>
+  pathname: string
+  rejectAuthorization?: boolean
+  target: string
+  user?: unknown
+from packages/renderer: SVGTemplateResult
+interface ScrollPosition
+  x: number
+  y: number
+interface SerializedComponentState
+  appRouteId?: string
+  children?: Record<string, SerializedComponentState>
+  componentRouteId?: string
+  internal?: Record<string, unknown>
+  metadata?: { componentId: string; componentPath?: string; routePath?: string; pathname?: string; url?: string; params?: Record<string, string>; boundary?: CossackBoundaryInfo }
+  public: Record<string, unknown>
+  realtime?: { owner: 'page' | 'layout'; target: string } | null
+  realtimeComponents?: Record<string, string>
+  realtimeTarget?: string
+  routePath?: string
+  runtime?: Record<string, unknown>
+  scopeKey?: string
+  serverResources?: Record<string, { argsKey: string; value: unknown }>
+  services?: Record<string, Record<string, unknown>>
+  transport?: string
+  user?: User
+function Server<S extends ArgsSchema<any, any>>(options: Omit<ServerOptions, 'input' | 'authorize'> & { input: S; authorize?: ServerActionAuthorizer<InputOf<S>> }): ServerArgsDecorator<S>
+function Server<S extends InputSchema<any, any>>(options: Omit<ServerOptions, 'input' | 'authorize'> & { input: S; authorize?: ServerActionAuthorizer<InputOf<S>> }): ServerInputDecorator<S>
+function Server(options?: Omit<ServerOptions, 'input'> & { input?: never }): any
+interface ServerActionAuthorizationContext
+  readonly action: string
+  readonly context: Context
+  readonly signal: AbortSignal
+type ServerActionAuthorizer<Input = unknown> = (input: Input, options: ServerActionAuthorizationContext) => boolean | Promise<boolean>
+interface ServerArgsDecorator<S extends ArgsSchema<any, any>>
+interface ServerInputDecorator<S extends InputSchema<any, any>>
+interface ServerOptions
+  authorize?: ServerActionAuthorizer<any>
+  channel?: string
+  input?: InputSchema<any, any>
+  maxResponseBytes?: number
+  rpc?: false
+  serverResource?: boolean
+  timeout?: number
+  upload?: ServerUploadOptions
+type ServerResourceName<Options, Host> = Options extends { Resources: infer Names extends string } ? Names & keyof Host : string
+interface ServerResourceOptions<T, Args extends readonly unknown[] = readonly unknown[]>
+  deps?: () => Args | Readonly<Args>
+  initial?: T
+type ServerResourceReconciliation<Name extends string = string> = { readonly resources: readonly Name[] } & ({ readonly state: 'not-needed' | 'recovered' | 'disposed' | 'superseded'; readonly error?: undefined } | { readonly state: 'failed'; readonly error: unknown })
+class ServerResourceSerializationError extends Error
+  constructor(resource: string, detail: string)
+type ServerResourceStatus<Value> = { state: 'ready'; hasValue: true; value: Value; stale: false; error?: undefined } | ({ state: 'pending'; stale: boolean; error?: undefined } & ({ hasValue: true; value: Value } | { hasValue: false; value: undefined })) | ({ state: 'error'; stale: false; error: unknown } & ({ hasValue: true; value: Value } | { hasValue: false; value: undefined }))
+type ServerResourceValue<Options, Host, Name extends string> = Options extends { Resources: string } ? Host[Name & keyof Host] : unknown
+function ServerTask<Host = any>(options?: TaskOptions<Host>): MethodDecorator
+interface ServerUploadOptions
+  maxBytes: number
+function Service(options?: ServiceOptions): ClassDecorator
+type ServiceClass<T = any> = new (...args: any[]) => T
+interface ServiceMetadata
+  scope: 'singleton' | 'transient'
+interface ServiceOptions
+  scope?: 'singleton' | 'transient'
+class ServiceScope
+  bindRequest(requestContext: ServiceScopeRequestContext): void
+  constructor(parent?: ServiceScope | undefined, declarations?: readonly ServiceClass[], options?: ServiceScopeOptions)
+  describeResolutionFailure(serviceClass: ServiceClass, consumer?: object): string
+  describeScopeChain(): string[]
+  dispose(): void
+  disposeAsync(): Promise<void>
+  getOwnedService(slot: string): { serviceClass: ServiceClass; instance: any } | undefined
+  getOwnerScope(serviceClass: ServiceClass): ServiceScope | undefined
+  getRequestContext(): ServiceScopeRequestContext
+  getSlot(serviceClass: ServiceClass): string | undefined
+  hydrateOwnedService(slot: string, state: unknown): void
+  readonly ownerRouteId?: string
+  readonly ownerRoutePath?: string
+  readonly parent?: ServiceScope | undefined
+  readonly scopeKey?: string
+  resolve<T>(serviceClass: ServiceClass<T>): T
+  resolveDeclared<T>(serviceClass: ServiceClass<T>, consumer?: object): T
+  serializeOwnedState(): Record<string, Record<string, unknown>> | undefined
+  subscribe(serviceClass: ServiceClass, consumer: any): () => void
+interface ServiceScopeOptions
+  initialState?: Record<string, Record<string, unknown>>
+  ownerRouteId?: string
+  ownerRoutePath?: string
+  scopeKey?: string
+interface ServiceScopeRequestContext
+  context?: Context
+  env?: unknown
+  user?: User
+function Shared(): MethodDecorator
+interface SocketPeerAttachment
+  componentPath?: string
+  guardPath?: string
+  identity?: unknown
+  owner?: RealtimeOwnerKind
+  request?: SocketRequestSnapshot
+  scopeKey?: string
+  user?: unknown
+interface SocketRequestSnapshot
+  headers: [ string, string ][]
+  locale?: string
+  params: Record<string, string>
+  url: string
+interface SseConnection
+  close(): void
+  write(data: string): void
+class SseRuntime implements CossackServerRuntime
+  addConnection(writer: WritableStreamDefaultWriter<Uint8Array>): SseConnection
+  broadcastEvent(eventName: string, payload: any[]): void
+  broadcastState(partialState: Record<string, any>): void
+  constructor(component: Cossack)
+  onClientMessage(_client: unknown, _message: string): Promise<void>
+  persistState(): Promise<void>
+  removeConnection(connection: SseConnection): void
+  sendClientAction(_client: unknown, action: string, payload: any[]): void
+interface SsgOptions
+  enabled?: boolean
+  generateStaticParams?: () => Promise<Record<string, string>[]>
+function State(options?: StateOptions): PropertyDecorator
+interface StateOptions
+  channel?: string
+  flash?: boolean | string
+  old?: boolean | string
+  send?: boolean
+interface StateWriteRecord
+  readonly keys: Set<string>
+  stop(): void
+interface StorageCapabilities
+  atomicIncrement: boolean | 'unknown'
+  consistency: 'strong' | 'eventual' | 'unknown'
+  durationUnit: 'milliseconds'
+  expiryPrecision: 'milliseconds' | 'unknown'
+  kind: StorageKind
+  locality: 'process' | 'shared' | 'unknown'
+  operations: readonly StorageOperation[] | 'unknown'
+  persistence: 'ephemeral' | 'durable' | 'unknown'
+  provider: string
+class StorageCapabilityError extends Error
+  constructor(capability: keyof StorageRequirements)
+  readonly capability: keyof StorageRequirements
+  readonly code: "COSSACK_STORAGE_GUARANTEE_UNSUPPORTED"
+type StorageKind = 'cache' | 'rate-limit'
+type StorageOperation = 'get' | 'set' | 'has' | 'delete' | 'flush' | 'getMany' | 'setMany' | 'deleteMany' | 'hit'
+interface StorageRequirements
+  atomicIncrement?: boolean
+  durable?: boolean
+  millisecondExpiry?: boolean
+  operations?: readonly StorageOperation[]
+  shared?: boolean
+  strongConsistency?: boolean
+function Store(options?: StoreOptions): PropertyDecorator
+interface StoreOptions
+  channel?: string
+  flash?: boolean | string
+  old?: boolean | string
+  send?: boolean
+type StoreProxyTrigger = (storeKey: string, path: string) => void
+type StoreRuleMap<T = any> = { [K in keyof T]?: StoreRuleNode<T[K]> }
+type StoreRuleNode<T> = T extends object ? T extends (infer _U)[] ? ValidationRule : T extends NonRecurableObject ? ValidationRule : { [K in keyof T]?: StoreRuleNode<T[K]> } : ValidationRule
+function Task<Host = any>(options?: TaskOptions<Host>): MethodDecorator
+type TaskCommit<Values extends object> = Partial<Pick<Values, WritableTaskKeys<Values>>>
+class TaskCommitError extends Error
+  constructor(detail: string)
+interface TaskContext<Values extends object = Record<string, unknown>>
+  commit(values: TaskCommit<Values>): boolean
+  readonly component: string
+  readonly isCurrent: boolean
+  readonly signal: AbortSignal
+  readonly task: string | symbol
+  readonly trigger: string
+type TaskDependencyPath<Host> = 0 extends (1 & Host) ? string | symbol : StringTaskPath<Host> | Extract<keyof Host, symbol>
+type TaskMethod<Values extends object = Record<string, unknown>> = (signal: AbortSignal, task: import('./task.js').TaskContext<Values>) => void | (() => void | Promise<void>) | Promise<void | (() => void | Promise<void>)>
+interface TaskOptions<Host = any>
+  track?: readonly import('./task.js').TaskDependencyPath<Host>[]
+interface TaskRegistration
+  propertyKey: string | symbol
+  track?: readonly (string | symbol)[]
+from packages/renderer: TemplateResult
+function Throttle(ms: number): MethodDecorator
+type TranslationArguments<K extends TranslationKey> = keyof CossackTranslationRegistry extends never ? [ params?: TranslationParams ] : K extends keyof CossackTranslationRegistry ? keyof CossackTranslationRegistry[K] extends never ? [ params?: TranslationParams ] : [ params: CossackTranslationRegistry[K] ] : never
+type TranslationCatalog = Record<string, string>
+type TranslationKey = keyof CossackTranslationRegistry extends never ? string : Extract<keyof CossackTranslationRegistry, string>
+type TranslationParams = Record<string, string | number>
+const UPLOAD_STREAM_BRAND: unique symbol
+interface UploadStream
+  readonly name: string
+  readonly size: number
+  readonly type: string
+  stream(): ReadableStream<Uint8Array>
+interface UrlCodec<T extends UrlValue>
+type UrlCodecValue<C> = C extends UrlCodec<infer T> ? T : never
+type UrlScalar = string | number | boolean
+interface UrlStateDefinition<S extends Record<string, UrlCodec<UrlValue>>>
+  read(url: string | URL): UrlStateRead<UrlStateValues<S>>
+  readonly keys: readonly (keyof S & string)[]
+  url<P extends UrlStatePatch<S>>(current: string | URL, patch: ExactUrlStatePatch<S, P>, options?: { defaults?: 'omit' | 'include' }): string
+class UrlStateError extends Error
+  constructor(code: string, field?: string | undefined)
+  readonly code: string
+  readonly field?: string | undefined
+interface UrlStateIssue
+  readonly code: UrlStateIssueCode
+  readonly field: string
+type UrlStateIssueCode = 'invalid-encoding' | 'repeated-scalar' | 'invalid-value'
+type UrlStatePatch<S extends Record<string, UrlCodec<UrlValue>>> = { [K in keyof S]?: UrlCodecValue<S[K]> | undefined }
+interface UrlStateRead<T>
+  readonly issues: readonly UrlStateIssue[]
+  readonly values: T
+type UrlStateValues<S extends Record<string, UrlCodec<UrlValue>>> = Readonly<{ [K in keyof S]: UrlCodecValue<S[K]> }>
+type UrlValue = UrlScalar | readonly UrlScalar[] | undefined
+interface User
+  id: string
+function Validate(options?: ValidateDecoratorOptions): PropertyDecorator
+interface ValidateDecoratorOptions
+  config?: ValidationConfig
+  rules?: ValidationRule | StoreRuleMap
+interface ValidateOptions
+  config?: ValidationConfig
+  rules?: ValidationRule
+interface ValidationConfig
+  errorProperty?: string
+  runOn?: 'client' | 'server' | 'both'
+  trigger?: 'input' | 'blur' | 'submit' | 'all'
+interface ValidationResult
+  message?: string
+  valid: boolean
+  value?: any
+interface ValidationRule
+  coerce?: 'number' | 'boolean' | 'date'
+  custom?: (value: any) => boolean
+  customAsync?: (value: any, component?: any) => Promise<boolean>
+  email?: boolean
+  max?: number
+  maxLength?: number
+  message?: string
+  min?: number
+  minLength?: number
+  pattern?: RegExp
+  required?: boolean
+  url?: boolean
+interface ValidationRulesStore
+function VisibleTask(options?: VisibleTaskOptions): MethodDecorator
+type VisibleTaskMethod = (target: Element | null, entry: IntersectionObserverEntry | null) => void | (() => void)
+interface VisibleTaskOptions
+  selector?: string
+  strategy?: 'intersection-observer' | 'document-ready'
+  threshold?: number
+type WindowEventName = 'resize' | 'scroll' | 'load' | 'beforeunload' | 'unload' | 'hashchange' | 'popstate' | 'online' | 'offline' | 'storage' | 'focus' | 'blur' | 'error' | 'message'
+function applyHeadTags(tags: HeadTag[]): void
+function applyNavigationScroll(url: string, behavior: NavigationScrollBehavior, navigationType: NavigationType): 'unavailable' | 'preserve' | 'history' | 'top' | 'fragment' | 'fragment-missing'
+function assertResponseHeadersMutable(context: Context, operation?: string): void
+function assertStorageRequirements(capabilities: StorageCapabilities, requirements?: StorageRequirements): void
+function base64url(bytes: ArrayBuffer | Uint8Array): string
+function bootstrapService(instance: any): void
+function bootstrapServices(component: any): void
+function buildHeadContext(tags: HeadTag[]): HeadContext
+function checkCapabilityRequirements(runtime: RuntimeName, uses: readonly CapabilityUse[], bindingNames?: readonly string[]): CapabilityDiagnostic[]
+function clearErrors(component: any): void
+function clearValidationError(component: any, propertyName: string): void
+function closeUnauthorizedSocket(client: AuthorizedSocket): void
+function collectServerMethodMetadata(constructor: unknown): Record<string, any>
+function composeHead(pageInstance: Headed, layoutInstances: Headed[], appInstance: Headed): HeadTag[]
+function configureRateLimitFromEnv(env: Record<string, unknown> | undefined): RateLimitStore
+function connectStore<T extends Record<string, any>>(store: ReactiveStore<any>, target: T, key: keyof T): () => void
+function constantTimeEqual(a: string, b: string): boolean
+function cookie(): { get(name: string): string | undefined; getSigned(secret: string, name: string): Promise<string | undefined>; set(name: string, value: string, options?: CookieOptions): void; delete(name: string, options?: Pick<NonNullable<CookieOptions>, 'path' | 'domain' | 'secure' | 'sameSite' | 'prefix'>): void }
+function createCossackContext(context: Context | HydratedContext, isServer: boolean): Context
+function createFormBindings<S extends InputSchema<object, object>>(controller: FormController<S>, options: { id: string }): FormBindings<S>
+function createFormController<S extends InputSchema<object, object>>(schema: S, initialValues: RawInputOf<S>): FormController<S>
+function createInstance<T>(ComponentClass: new (...args: any[]) => T, options?: CreateInstanceOptions): T
+function createLayoutServiceScope(parent: ServiceScope, componentClass: Function, options?: ServiceScopeOptions): ServiceScope
+function createNavigationHistoryState(): NavigationHistoryState
+function createRef<T = any>(): RefObject<T>
+function createRootServiceScope(): ServiceScope
+function createRouteBuilder<const Registry extends Readonly<Record<string, string>>>(registry: Registry & LiteralPatterns<NoInfer<Registry>>): RouteBuilder<Registry>
+function createRpcCall<Result, Yield>(operation: AsyncGenerator<Yield, Result>, abort: () => void, onUnobservedError?: (error: unknown) => void, getRequestId?: () => string | undefined, cancellation?: { signal: AbortSignal; error: () => RpcError; setTimeout?: (timeoutMs: number) => void }): RpcCall<Result, Yield>
+function createStore<T>(initial: T): ReactiveStore<T>
+function createStoreProxy(target: Record<PropertyKey, unknown>, storeKey: string, trigger: StoreProxyTrigger, basePath?: string): Record<PropertyKey, unknown>
+function createTypedDecorators<T extends CossackOptions>(): { State: (options?: StateOptions & { channel?: T['Channels'] | 'global' }) => PropertyDecorator; Server: { <S extends InputSchema<any, any>>(options: Omit<ServerOptions, 'input' | 'authorize' | 'channel'> & { channel?: "global" | T["Channels"]; input: S; authorize?: ServerActionAuthorizer<InputOf<S>> }): ServerInputDecorator<S>; (options?: Omit<ServerOptions, 'input' | 'channel'> & { channel?: "global" | T["Channels"]; input?: never }): any } }
+from packages/renderer: css
+function defaultRateLimitKey(c: Context): string
+function defineServerMiddleware(handler: MiddlewareHandler): MiddlewareHandler
+function defineUrlState<const S extends Record<string, UrlCodec<UrlValue>>>(shape: S): UrlStateDefinition<S>
+function describeRuntimeCapabilities(runtime: RuntimeName, env: Record<string, unknown> | undefined): Record<keyof RequirementSet, CapabilityResult>
+function describeUnsupportedStateValue(value: unknown, path?: string): string | null
+function describeUnsupportedValue(value: unknown, path?: string, seen?: WeakSet<object>, options?: { handled?: (value: object) => boolean }): string | null
+function detectBrowserLocale(acceptLanguage: string | null | undefined, supported: string[], fallback?: string): string
+function dispatchSocketRpcMessage(root: any, data: unknown, client: unknown, getUser?: (client: any) => unknown, getContext?: (client: any) => Context | undefined, authorize?: (client: any, operation: (context: Context) => Promise<void>) => Promise<boolean>): Promise<void>
+function enableClientNavigation(onNavigate: (url: string, options?: NavigateOptions) => Promise<boolean | NavigateResult>, onPreFetch?: (url: string) => Promise<void>): () => void
+function enforceActionAuthorization(constructor: unknown, action: string, payload: unknown[], context: Context | undefined, signal: AbortSignal): Promise<void>
+function enforceActionInput(constructor: unknown, action: string, payload: unknown[], options?: InputParseOptions): Promise<unknown[]>
+function enforceMethodRateLimit(c: Context, constructor: unknown, action: string, scopePrefix: string): Promise<Response | null>
+function enforceRateLimit(c: Context, scopeKey: string, options: RateLimitOptions): Promise<Response | null>
+function evaluateCapability(runtime: RuntimeName, capability: keyof RequirementSet, env: Record<string, unknown> | undefined, requirement?: unknown): CapabilityResult
+function evaluateRateLimit(c: Context, scopeKey: string, options: RateLimitOptions, signal?: AbortSignal | undefined): Promise<{ message: string; retryAfter: number } | null>
+function evaluateTransportCapability(runtime: RuntimeName, transport: string, env: Record<string, unknown> | undefined): CapabilityResult
+function findServerMethodRegistration(constructor: unknown, action: string): Record<string, unknown> | undefined
+function findServiceInstance(component: any, serviceClass: new (...args: any[]) => any): any | null
+function finishHydration(): Promise<void>
+function flash(key: string, value: unknown): void
+function flash(values: Record<string, unknown>): void
+function flash(): FlashHandle
+function flashInput(data: Record<string, unknown>, options: FlashInputOptions): void
+function flashed<T = unknown>(key: string): T | undefined
+function flashedAll(): Record<string, unknown>
+function flattenRuleTree(node: unknown, prefix: string, out?: Record<string, ValidationRule>): Record<string, ValidationRule>
+function focusFirst(root: HTMLElement): void
+function focusLast(root: HTMLElement): void
+function focusNext(root: HTMLElement, opts?: { reverse?: boolean; from?: HTMLElement | null }): void
+function focusTrap(root: HTMLElement): () => void
+function formatCapabilityResult(result: CapabilityResult): string
+function forwardServiceMethods(component: any, serviceInstance: any): void
+function generateToken(bytes?: number): string
+function getAuthorizationFailure(error: unknown): AuthorizationFailure | undefined
+function getClientIp(c: Context): string
+function getConstructorParamNames(component: any): string[]
+function getContainer(): DIContainer
+function getDefaultLocale(): string
+function getError(component: any, propertyName: string): string | undefined
+function getForwardedServerMethodClass(component: any, action: unknown): Function | undefined
+function getLocale(): string
+function getLocaleCatalog(locale?: string): TranslationCatalog | undefined
+function getNavigationHistoryLocation(state: unknown): NavigationHistoryLocation | undefined
+function getRateLimitForAction(constructor: unknown, action: string): RateLimitOptions | undefined
+function getRateLimitStore(env?: Record<string, unknown>): RateLimitStore
+function getRequestContext(): Context | undefined
+function getSavedScrollPosition(state: unknown): ScrollPosition | undefined
+function getServiceMetadata(target: any): ServiceMetadata | undefined
+function getServiceState(instance: any): Record<string, unknown>
+function getSupportedLocales(): string[]
+function getTabbable(root: HTMLElement): HTMLElement[]
+function getValidationErrorProperty(component: any): string
+function getValidationRules(target: any): ValidationRulesStore
+function hasError(component: any, propertyName: string): boolean
+function hasFlashed(key: string): boolean
+from packages/renderer: html
+function hydrateServiceState(instance: any, state: unknown): void
+function imageDiagnostics(props: ImageProps, options?: { provider?: string; development?: boolean }): ImageDiagnostic[]
+const input: Readonly<{ string(options?: Rules): InputSchema<string>; number<const C extends boolean = false>(options?: Rules & { coerce?: C; integer?: boolean }): InputSchema<number, C extends true ? number | string : number>; boolean<const C extends boolean = false>(options?: { coerce?: C }): InputSchema<boolean, C extends true ? boolean | string : boolean>; literal<const T extends string | number | boolean | null>(value: T): InputSchema<T>; enum<const Values extends readonly [ string, ...string[] ]>(values: Values): InputSchema<Values[number]>; date<const C extends boolean = false>(options?: { coerce?: C }): InputSchema<Date, C extends true ? Date | string : Date>; object<const S extends Shape>(shape: S, options?: { unknownKeys?: 'reject' | 'strip' }): InputSchema<ObjectOutput<S>, ObjectRaw<S>>; array<S extends InputSchema<any, any>>(item: S, options?: { minItems?: number; maxItems?: number }): InputSchema<InputOf<S>[], RawInputOf<S>[]>; record<T extends object = Record<string, unknown>>(): InputSchema<T>; args<const S extends readonly InputSchema<any, any>[]>(...items: S): ArgsSchema<ArgsOutput<S>, ArgsRaw<S>>; file(options?: { maxBytes?: number; mediaTypes?: readonly string[] }): InputSchema<File>; upload(options?: { mediaTypes?: readonly string[] }): InputSchema<UploadStream> }>
+function inspectRateLimitStore(env?: Record<string, unknown>): StorageCapabilities
+function isActionValidationError(value: unknown): value is ActionValidationError
+function isArgsSchema(value: unknown): value is ArgsSchema<any, any>
+function isClientVisibleError(value: unknown): value is ClientVisibleError
+function isInputSchema(value: unknown): value is InputSchema<any, any>
+function isLocale(locale: string): boolean
+function isOriginAllowed(originHeader: string | null | undefined, requestUrl: string, allowedOrigins?: readonly string[]): boolean
+function isPlainObjectOrArray(value: object): boolean
+function isRealtimeComponent(component: unknown): boolean
+function isRpcCallableAction(constructor: unknown, action: unknown): action is string
+const isServer: boolean
+function isService(target: any): boolean
+function isUncertainRpcError(error: unknown): error is RpcError
+function isUploadStream(value: unknown): value is UploadStream
+function keptFlash(store: FlashStore): Record<string, unknown>
+function matchesTrackedPath(dep: string | symbol, changedPaths: Set<string>): boolean
+function measureCallState(target: object, state: Record<string, unknown>): { bytes: number; size: string; largest: string } | undefined
+function mergeHead(context: HeadContext, value: HeadValue): HeadTag[]
+function missingTableHint(error: unknown): string | undefined
+function missingTableName(error: unknown): string | undefined
+function navigationHistoryStateAt(state: unknown, location: NavigationHistoryLocation): NavigationHistoryState
+function normalizeLocale(locale: string): string | undefined
+from packages/renderer: nothing
+function old<T = unknown>(key: string): T | undefined
+function optimistic<Host extends object>(target: Host): OptimisticEdits<Host>
+function parseFormData(input: FormData | Record<string, unknown>): Record<string, unknown>
+function parseKeyPath(key: string): PathSegment[]
+function proxyServiceMethods(component: any, serviceInstance: any): void
+function readLocaleCookie(): string | undefined
+function readRpcNativeResponse(response: Response, signal?: AbortSignal): Promise<Response>
+function readRpcStream(response: Response, signal?: AbortSignal): AsyncGenerator<RpcStreamFrame>
+function readStorageCapabilities(declaration: unknown, kind: StorageKind): StorageCapabilities
+function realtimeComponentId(constructor: unknown): string | undefined
+function recordStateWrites(target: object): StateWriteRecord
+function redisRateLimitStoreFromEnv(env: Record<string, string | undefined>, options?: Omit<RedisRateLimitStoreOptions, 'url' | 'token'>): RedisRateLimitStore
+function reflash(): void
+function registerLocale(locale: string, messages: TranslationCatalog): void
+function registerServiceState(component: any, serviceInstance: any): void
+function replacePlaceholders(template: string, params: TranslationParams): string
+function replyState(target: object, state: Record<string, unknown>, written: ReadonlySet<string>): Record<string, unknown>
+function resetContainer(): void
+function resolveAutoLocale(locale: string): string | undefined
+function resolveStatePath(component: any, path: string): unknown
+function routeParameters(pattern: string): RouteParameter[]
+function rpc$<ServerReturn>(call: ServerReturn): RpcCall<RpcResult<ServerReturn>, RpcYield<ServerReturn>>
+function rpc$<Factory extends () => unknown>(factory: Factory, options: RpcCallOptions): RpcCall<RpcResult<ReturnType<Factory>>, RpcYield<ReturnType<Factory>>>
+function rpcCancellations(client: unknown): Map<string, () => void>
+function sanitizeClientState(constructor: unknown, state: unknown): Record<string, unknown>
+function sanitizeServiceState(serviceClass: ServiceClass, state: unknown): Record<string, unknown>
+function saveCurrentScrollPosition(): void
+function selectPluralForm(template: string, count: number, locale: string): string
+function sendRpcFrame(client: unknown, frame: RpcStreamFrame, development?: (type: RpcStreamFrame['type']) => string | undefined): void
+function server$<T, Args extends readonly unknown[]>(loader: (...args: Args) => T | Promise<T>, options: ServerResourceOptions<T, Args> & { initial: T }): T
+function server$<T, Args extends readonly unknown[] = readonly [ ]>(loader: (...args: Args) => T | Promise<T>, options?: ServerResourceOptions<T, Args>): T | undefined
+function serverMethodResponseLimit(constructor: unknown, action: string): number | undefined
+function serverMethodUploadLimit(constructor: unknown, action: string): number | undefined
+function setActionIdentityScope(scope: ActionIdentityScope | null): ActionIdentityScope | null
+function setClientAddress(request: Request, address: string | undefined | null): void
+function setDefaultLocale(locale: string): void
+function setFlashStoreGetter(getter: (() => FlashStore | undefined) | null): void
+function setLocale(locale: string): Promise<void>
+function setLocaleLoader(loader: ((locale: string) => Promise<TranslationCatalog>) | null): void
+function setLocaleStoreGetter(getter: (() => LocaleStore | undefined) | null): void
+function setPublicUserProjection(projection: PublicUserProjection | undefined): void
+function setRateLimitStore(store: RateLimitStore): void
+function setRequestContextGetter(getter: (() => Context | undefined) | null): (() => Context | undefined) | null
+function setRequestLocale(locale: string): void
+function setSupportedLocales(locales: string[]): void
+function setValidationError(component: any, propertyName: string, message: string): void
+function setValidationRules(target: any, rules: ValidationRulesStore): void
+function signValue<T>(payload: T, secret: string): Promise<string>
+function snapshotRpcFrame(frame: RpcStreamFrame): unknown
+function snapshotRpcValue(value: unknown, path?: string, options?: { handled?: (value: object) => boolean }): unknown
+function startHydration(): void
+function storageCapabilities(kind: StorageKind, provider: string): StorageCapabilities
+function storageRequirements(input: unknown): Readonly<StorageRequirements>
+function storeRules<T = any>(rules: StoreRuleMap<T>): StoreRuleMap<T>
+function subscribeToService(instance: any, listener: (key: string, value: unknown) => void): () => void
+function supportsTransport(runtime: RuntimeName, transport: string): boolean
+function supportsViewTransitionTypes(): boolean
+function supportsViewTransitions(): boolean
+from packages/renderer: svg
+function toPublicUser(user: User | undefined): User | undefined
+function toRawStoreValue<T>(value: T): T
+from packages/renderer: unsafeCSS
+function unsentStateKeys(target: object): ReadonlySet<string>
+function uploadTooLarge(size: number, limit: number): RpcError
+const url: Readonly<{ string(options?: { default?: string; minLength?: number; maxLength?: number }): UrlCodec<string>; number: typeof numberCodec; integer(options?: { default?: number; min?: number; max?: number }): UrlCodec<number>; boolean(options?: { default?: boolean }): UrlCodec<boolean>; enum<const V extends readonly [ string, ...string[] ]>(values: V, options?: { default?: V[number] }): UrlCodec<V[number]>; array<T extends UrlScalar>(item: UrlCodec<T>, options?: { default?: readonly T[]; maxItems?: number }): UrlCodec<readonly T[]>; optional<T extends UrlValue>(codec: UrlCodec<T>): UrlCodec<T | undefined>; custom<T extends UrlScalar>(options: { default: T; parse(raw: string): T | undefined; serialize(value: NoInfer<T>): string }): UrlCodec<T> }>
+function uuidv7(now?: number): string
+function validateAll(component: any, trigger?: 'input' | 'blur' | 'submit'): Promise<boolean>
+function validateObject<T>(data: T, rules: StoreRuleMap<T>): Promise<ObjectValidationResult<T>>
+function validateProperty(component: any, propertyName: string, trigger?: 'input' | 'blur' | 'submit'): Promise<boolean>
+function validateRpcByteLimit(value: unknown, label?: string): number | undefined
+function validateRpcFrame(frame: any): RpcStreamFrame
+function validateValue(value: any, rules: ValidationRule, options?: { empty?: 'skip' | 'validate' }): ValidationResult
+function validateValueAsync(value: any, rules: ValidationRule, component?: any): Promise<ValidationResult>
+function verifyValue<T>(token: string, secret: string): Promise<T | null>
+
+# @cossackframework/core/input
+
+from @cossackframework/core: ActionValidationError
+from @cossackframework/core: ArgsSchema
+from @cossackframework/core: InputOf
+from @cossackframework/core: InputParseOptions
+from @cossackframework/core: InputSchema
+from @cossackframework/core: RawInputOf
+from @cossackframework/core: input
+from @cossackframework/core: isActionValidationError
+from @cossackframework/core: isArgsSchema
+from @cossackframework/core: parseFormData
+
+# @cossackframework/core/app-model
+
+const APP_MODEL_SCHEMA_VERSION: 1
+interface AppModel
+  classes: AppModelClass[]
+  generator: { name: 'cossack'; version: string }
+  layouts: AppModelLayout[]
+  routes: AppModelRoute[]
+  schemaVersion: typeof APP_MODEL_SCHEMA_VERSION
+interface AppModelAttribute
+  binding?: AppModelExpression
+  kind: AppModelAttributeKind
+  name: string
+  parts?: (string | AppModelExpression)[]
+  value?: string | null
+type AppModelAttributeKind = 'attribute' | 'property' | 'boolean' | 'event' | 'spread'
+interface AppModelClass
+  comment: string | null
+  decorators: AppModelDecorator[]
+  exported: boolean
+  extends: string | null
+  kind: AppModelClassKind
+  location: AppModelLocation
+  methods: AppModelMethod[]
+  name: string
+  props: { type: string; members: AppModelMember[] } | null
+  render: AppModelNode[] | null
+  resources: AppModelResource[]
+  services: { name: string; service: string }[]
+  state: AppModelState[]
+type AppModelClassKind = 'page' | 'layout' | 'component' | 'service' | 'class'
+interface AppModelComponentNode
+  children: AppModelNode[]
+  class: string
+  kind: 'component'
+  location: AppModelLocation
+  props: AppModelAttribute[]
+type AppModelControl = 'conditional' | 'and' | 'or' | 'when' | 'choose' | 'repeat' | 'map' | 'returns'
+interface AppModelControlNode
+  branches: { label: string; nodes: AppModelNode[] }[]
+  control: AppModelControl
+  key?: string
+  kind: 'control'
+  location: AppModelLocation
+  parameters?: string[]
+  source: string | null
+interface AppModelDecorator
+  arguments: AppModelJson[]
+  name: string
+interface AppModelElementNode
+  attributes: AppModelAttribute[]
+  children: AppModelNode[]
+  kind: 'element'
+  location: AppModelLocation
+  namespace: 'html' | 'svg' | 'mathml'
+  tag: string
+interface AppModelExpression
+  source: string
+  type: string
+interface AppModelExpressionNode extends AppModelExpression
+  kind: 'expression'
+  location: AppModelLocation
+type AppModelJson = string | number | boolean | null | AppModelJson[] | { [key: string]: AppModelJson }
+interface AppModelLayout
+  className: string | null
+  file: string
+  scope: string
+  services: string[]
+interface AppModelLocation
+  column: number
+  file: string
+  line: number
+interface AppModelMember
+  comment: string | null
+  name: string
+  optional: boolean
+  type: string
+interface AppModelMethod
+  async: boolean
+  comment: string | null
+  decorators: AppModelDecorator[]
+  kind: AppModelMethodKind
+  location: AppModelLocation
+  name: string
+  parameters: { name: string; type: string; optional: boolean }[]
+  returnType: string
+  static: boolean
+type AppModelMethodKind = 'server' | 'client' | 'shared' | 'computed' | 'task' | 'lifecycle' | 'method'
+type AppModelNode = AppModelElementNode | AppModelComponentNode | AppModelControlNode | AppModelTextNode | AppModelExpressionNode
+interface AppModelResource
+  comment: string | null
+  location: AppModelLocation
+  name: string
+  source: string
+  type: string
+interface AppModelRoute
+  className: string | null
+  file: string
+  kind: string
+  layouts: string[]
+  params: string[]
+  path: string
+  ssg: boolean | null
+  stateful: boolean | null
+  transport: string | null
+interface AppModelState
+  comment: string | null
+  decorator: string
+  initial: string | null
+  location: AppModelLocation
+  name: string
+  type: string
+interface AppModelTextNode
+  kind: 'text'
+  text: string
+const appModelSchema: { readonly type: string; readonly additionalProperties: boolean; readonly properties: Record<string, Schema>; readonly required: string[]; readonly $schema: 'https://json-schema.org/draft/2020-12/schema'; readonly $id: 'https://cossackframework.com/schemas/app-model-1.json'; readonly title: 'Cossack app model'; readonly $defs: { readonly json: { readonly anyOf: readonly [ { readonly type: readonly [ 'string', 'number', 'boolean', 'null' ] }, { type: string; items: Schema }, { readonly type: 'object'; readonly additionalProperties: { $ref: string } } ] }; readonly location: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly route: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly layout: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly decorator: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly member: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly class: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly expression: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly attribute: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly node: { readonly oneOf: readonly [ { $ref: string }, { $ref: string }, { $ref: string }, { $ref: string }, { $ref: string } ] }; readonly element: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly component: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly control: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly text: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] }; readonly expressionNode: { type: string; additionalProperties: boolean; properties: Record<string, Schema>; required: string[] } } }
+function validateAppModel(value: unknown): { valid: boolean; errors: string[] }
+
+# @cossackframework/core/url-state
+
+from @cossackframework/core: ExactUrlStatePatch
+from @cossackframework/core: InferUrlState
+from @cossackframework/core: UrlCodec
+from @cossackframework/core: UrlCodecValue
+from @cossackframework/core: UrlScalar
+from @cossackframework/core: UrlStateDefinition
+from @cossackframework/core: UrlStateError
+from @cossackframework/core: UrlStateIssue
+from @cossackframework/core: UrlStateIssueCode
+from @cossackframework/core: UrlStatePatch
+from @cossackframework/core: UrlStateRead
+from @cossackframework/core: UrlStateValues
+from @cossackframework/core: UrlValue
+from @cossackframework/core: defineUrlState
+from @cossackframework/core: url
+
+# @cossackframework/core/routes
+
+from @cossackframework/core: RouteBuilder
+from @cossackframework/core: RouteParameter
+from @cossackframework/core: RouteParameters
+from @cossackframework/core: RouteUrlError
+from @cossackframework/core: createRouteBuilder
+from @cossackframework/core: routeParameters
+
+# @cossackframework/core/devtools
+
+const DEVELOPMENT_RPC_HEADER: "X-Cossack-Development-Trace"
+interface DevelopmentComponentDetails
+  lifecycle: string
+  resources: { entries: DevelopmentResourceSnapshot[]; truncated: boolean }
+  scopes: { entries: DevelopmentScopeSnapshot[]; truncated: boolean }
+  state: DevelopmentStateSnapshot
+  transports: { entries: DevelopmentTransportSnapshot[]; truncated: boolean }
+type DevelopmentComponentRole = 'app' | 'layout' | 'page' | 'loading'
+type DevelopmentComponentSnapshot = { capturedAt: number } & ({ componentId: number; status: 'available'; details: DevelopmentComponentDetails } | { componentId: number | null; status: 'unavailable' | 'stopped' | 'collected' })
+interface DevelopmentInspectionOptions
+  state?: readonly string[]
+interface DevelopmentNativeEvidence extends Omit<DevelopmentStreamEvidence, 'outcome'>
+  outcome: 'succeeded' | 'failed' | 'cancelled'
+type DevelopmentNavigationDiagnostic = { phase: 'start'; navigationType: NavigationType } | { phase: 'cache'; decision: 'hit' | 'miss' | 'shared' } | { phase: 'invalidate'; entries: number } | { phase: 'layouts'; retained: number; created: number; retired: number; rootReplaced: boolean } | { phase: 'scroll'; behavior: NavigationScrollBehavior; decision: 'unavailable' | 'preserve' | 'history' | 'top' | 'fragment' | 'fragment-missing' } | { phase: 'transition'; decision: 'disabled' | 'unsupported' | 'callback' | 'typed' | 'types-unsupported' | 'animation-skipped' } | { phase: 'finish'; outcome: NavigateOutcome; committed: boolean }
+type DevelopmentNavigationEvent = { readonly sequence: number; readonly timestamp: number; readonly kind: 'navigation'; readonly navigationId: number | null } & (DevelopmentNavigationDiagnostic | { phase: 'component-prepared'; componentId: number; role: DevelopmentComponentRole })
+interface DevelopmentNavigationTrace
+  component(component: object, role: DevelopmentComponentRole): void
+  record(event: DevelopmentNavigationDiagnostic): void
+interface DevelopmentResourceSnapshot
+  hasValue: boolean
+  name: string
+  stale: boolean
+  state: 'unbound' | 'pending' | 'ready' | 'error'
+interface DevelopmentRpcEvent
+  readonly callId: string
+  readonly componentId: number
+  readonly kind: 'rpc'
+  readonly outcome: DevelopmentRpcOutcome | null
+  readonly phase: 'start' | 'response' | 'state-reconciled' | 'finish'
+  readonly requestId: string | null
+  readonly sequence: number
+  readonly timestamp: number
+  readonly transport: 'http' | 'websocket'
+interface DevelopmentRpcEvidence
+  callId: string
+  dispatchId: string
+  invokedAt: number | null
+  receivedAt: number
+  requestId: string
+  respondedAt: number
+  result: 'none' | 'value' | 'stream' | 'native'
+  returnedAt: number | null
+  schemaVersion: 1
+  status: number
+type DevelopmentRpcOutcome = 'succeeded' | 'failed' | 'cancelled' | 'timeout' | 'disconnected'
+interface DevelopmentScopeSnapshot
+  disposed: boolean
+  parentId: number | null
+  pendingCalls: number
+  scopeId: number
+  services: { slot: string; name: string; initialized: boolean }[]
+  subscribers: number
+  truncated: boolean
+interface DevelopmentServerNativeEvent extends DevelopmentNativeEvidence
+  readonly kind: 'server-native'
+  readonly phase: 'finish'
+  readonly sequence: number
+  readonly timestamp: number
+interface DevelopmentServerRpcEvent extends DevelopmentRpcEvidence
+  readonly kind: 'server-rpc'
+  readonly phase: 'response'
+  readonly sequence: number
+  readonly timestamp: number
+interface DevelopmentServerSocketEvent extends DevelopmentSocketEvidence
+  readonly kind: 'server-socket'
+  readonly phase: 'response' | 'finish'
+  readonly sequence: number
+  readonly timestamp: number
+interface DevelopmentServerStreamEvent extends DevelopmentStreamEvidence
+  readonly kind: 'server-stream'
+  readonly phase: 'finish'
+  readonly sequence: number
+  readonly timestamp: number
+interface DevelopmentServiceRpcEvent extends Omit<DevelopmentRpcEvent, 'kind' | 'componentId' | 'transport'>
+  readonly kind: 'service-rpc'
+  readonly serviceId: number
+  readonly transport: 'http'
+interface DevelopmentSocketEvidence extends Omit<DevelopmentRpcEvidence, 'status'>
+  frame: 'yield' | 'done' | 'error'
+interface DevelopmentStateSnapshot
+  fields: { name: string; visibility: 'public' | 'client'; value: DevelopmentValue }[]
+  truncated: boolean
+interface DevelopmentStreamEvidence
+  callId: string
+  cleanup: 'completed' | 'failed'
+  dispatchId: string
+  finishedAt: number
+  outcome: 'succeeded' | 'failed'
+  requestId: string
+  schemaVersion: 1
+type DevelopmentTraceEvent = DevelopmentRpcEvent | DevelopmentServiceRpcEvent | DevelopmentNavigationEvent | DevelopmentServerRpcEvent | DevelopmentServerStreamEvent | DevelopmentServerSocketEvent | DevelopmentServerNativeEvent
+interface DevelopmentTraceSession
+  inspect(component: object, options?: DevelopmentInspectionOptions): DevelopmentComponentSnapshot
+  snapshot(): DevelopmentTraceSnapshot
+  stop(): void
+interface DevelopmentTraceSnapshot
+  readonly capacity: number
+  readonly capturedAt: number
+  readonly collecting: boolean
+  readonly components: { entries: readonly DevelopmentComponentSnapshot[]; dropped: number; tracking: 'weak' | 'unavailable' }
+  readonly dropped: number
+  readonly events: readonly DevelopmentTraceEvent[]
+  readonly schemaVersion: 1
+  readonly sessionId: string
+  readonly startedAt: number
+interface DevelopmentTransportSnapshot
+  attempts: number
+  resynced: boolean
+  slot: number
+  state: 'connecting' | 'open' | 'reconnecting' | 'closed'
+  transport: 'sse' | 'websocket'
+type DevelopmentValue = { type: 'null' | 'undefined' | 'omitted' | 'redacted' | 'unsupported' | 'accessor' | 'truncated' | 'cycle' | 'hole' } | { type: 'string'; value: string } | { type: 'number'; value: number | null } | { type: 'boolean'; value: boolean } | { type: 'array'; items: DevelopmentValue[]; truncated: boolean } | { type: 'object'; entries: { name: string; value: DevelopmentValue }[]; truncated: boolean }
+function createDevelopmentNavigationTrace(navigationId: number | null): DevelopmentNavigationTrace | undefined
+function parseDevelopmentNativeEvidence(json: unknown): DevelopmentNativeEvidence | undefined
+function parseDevelopmentRpcEvidence(json: string | null): DevelopmentRpcEvidence | undefined
+function parseDevelopmentSocketEvidence(json: unknown): DevelopmentSocketEvidence | undefined
+function parseDevelopmentStreamEvidence(json: unknown): DevelopmentStreamEvidence | undefined
+function recordDevelopmentNativeEvidence(json: unknown): void
+function startDevelopmentTrace(options?: { capacity?: number }): DevelopmentTraceSession
+
+# @cossackframework/core/transport-routes
+
+const RESERVED_TRANSPORT_PATHS: readonly ReservedTransportPath[]
+interface ReservedTransportPath
+  match: 'exact' | 'namespace'
+  path: string
+  purpose: string
+  route: string
+const TRANSPORT_ACTION: "cossack.transportAction"
+const TRANSPORT_GUARD_PATH: "cossack.transportGuardPath"
+const TRANSPORT_ROUTES: Readonly<{ readonly rpc: '/crpc'; readonly upload: '/upload'; readonly sse: '/sse/:componentRouteId'; readonly websocket: '/ws/:id' }>
+const TRANSPORT_TARGET_PATH: "cossack.transportTargetPath"
+type TransportRouteName = keyof typeof TRANSPORT_ROUTES
+function findReservedTransportPath(pattern: string): ReservedTransportPath | undefined
+function isTransportPath(pathname: string, ...names: TransportRouteName[]): boolean
+function transportAction(c: { get: (key: any) => unknown }): string | undefined
+function transportGuardPath(c: { get: (key: any) => unknown }): string | undefined
+function transportPath(name: TransportRouteName, param?: string): string
+function transportTargetPath(c: { get: (key: any) => unknown }): string | undefined
+
+# @cossackframework/core/jobs
+
+interface JobAdapter
+  publish(envelope: JobEnvelope, options: { delaySeconds: number }): Promise<void>
+  readonly durability: 'process' | 'durable'
+type JobClaim = { status: 'acquired'; token: string; attempt: number } | { status: 'busy'; retryAfterSeconds: number } | { status: 'completed' | 'failed' }
+interface JobClaimOptions
+  attempt: number
+  job: string
+  leaseMs: number
+  now: number
+interface JobContext
+  onCleanup(callback: () => void | Promise<void>): void
+  readonly attempt: number
+  readonly id: string
+  readonly key: string
+  readonly scope: Readonly<JobScope>
+interface JobDefinition<T>
+  handle(payload: T, context: JobContext): void | Promise<void>
+  maxAttempts?: number
+  retryDelaySeconds?: number
+  schema: JobSchema<T>
+interface JobDelivery
+  failed: number
+  sent: number
+interface JobDispatchOptions
+  delaySeconds?: number
+  idempotencyKey?: string
+  scope: JobScope
+interface JobEnvelope
+  createdAt: number
+  id: string
+  job: string
+  key: string
+  namespace: string
+  payload: unknown
+  scope: JobScope
+  version: 1
+type JobFailureCode = 'JOB_PAYLOAD_INVALID' | 'JOB_PERMANENT_FAILURE' | 'JOB_RETRY_EXHAUSTED' | 'JOB_TRANSIENT_FAILURE' | 'JOB_CLEANUP_FAILED' | 'JOB_STORE_FAILED' | 'JOB_SEND_FAILED' | 'JOB_OUTBOX_FAILED'
+interface JobInspection
+  action?: 'fix-payload' | 'fix-handler-and-dispatch-new-key' | 'inspect-handler-and-provider'
+  attempt: number
+  code?: JobFailureCode
+  job: string
+  key: string
+  status: 'running' | 'retrying' | 'completed' | 'failed'
+  updatedAt: number
+interface JobOutbox
+  claim(options: JobOutboxClaimOptions): Promise<{ token: string; entries: readonly JobOutboxEntry[] }>
+  readonly durability: 'process' | 'durable'
+  sent(keys: readonly string[], token: string): Promise<number>
+  statements(entry: JobOutboxEntry & { createdAt: number }): readonly JobStatement[]
+interface JobOutboxClaimOptions
+  before?: number
+  keys?: readonly string[]
+  leaseMs: number
+  limit: number
+  now: number
+interface JobOutboxEntry
+  envelope: JobEnvelope
+  key: string
+  runAt: number
+type JobPayload<J> = J extends JobDefinition<infer T> ? T : never
+interface JobQueueBinding
+  send(body: JobEnvelope, options: { contentType: 'json'; delaySeconds: number }): Promise<unknown>
+interface JobQueueMessage
+  ack(): void
+  readonly attempts: number
+  readonly body: unknown
+  retry(options: { delaySeconds: number }): void
+type JobRegistry = Record<string, JobDefinition<any>>
+type JobResult = { status: 'completed' | 'duplicate' | 'failed'; code?: JobFailureCode } | { status: 'retry'; delaySeconds: number; code?: JobFailureCode }
+interface JobRuntimeOptions<J extends JobRegistry>
+  adapter: JobAdapter
+  jobs: J
+  leaseMs?: number
+  logger?: (event: JobInspection) => void
+  namespace: string
+  now?: () => number
+  outbox?: JobOutbox
+  store: JobStore
+interface JobSchema<T>
+  parse(value: unknown): Promise<T>
+interface JobScope
+  actorId?: string
+  tenantId?: string
+interface JobStateDatabase
+  prepare(sql: string): { bind(...values: (string | number | null)[]): { first<T>(): Promise<T | null>; all<T>(): Promise<{ results: T[] }>; run(): Promise<{ meta: { changes?: number } }> } }
+interface JobStatement
+  readonly params: readonly (string | number | null)[]
+  readonly sql: string
+interface JobStore
+  claim(key: string, options: JobClaimOptions): Promise<JobClaim>
+  complete(key: string, token: string, now: number): Promise<boolean>
+  fail(key: string, token: string, failure: { terminal: boolean; now: number; retryAt: number; code: JobFailureCode; action: NonNullable<JobInspection['action']> }): Promise<boolean>
+  inspect(options?: { status?: JobInspection['status']; limit?: number }): Promise<readonly JobInspection[]>
+  readonly durability: 'process' | 'durable'
+class LocalJobAdapter implements JobAdapter
+  advance(seconds: number): void
+  constructor(now?: number)
+  drain(runtime: { consume(envelope: unknown, attempt?: number): Promise<JobResult> }): Promise<readonly JobResult[]>
+  now: () => number
+  publish(envelope: JobEnvelope, options: { delaySeconds: number }): Promise<void>
+  readonly durability: 'process'
+  restore(snapshot: readonly Pending[]): void
+  snapshot(): readonly Pending[]
+class MemoryJobOutbox implements JobOutbox
+  apply(statements: readonly JobStatement[]): void
+  claim(options: JobOutboxClaimOptions): Promise<{ token: string; entries: readonly JobOutboxEntry[] }>
+  keys(): readonly string[]
+  readonly durability: 'process'
+  sent(keys: readonly string[], token: string): Promise<number>
+  statements(entry: JobOutboxEntry & { createdAt: number }): readonly JobStatement[]
+class MemoryJobStore implements JobStore
+  claim(key: string, options: JobClaimOptions): Promise<JobClaim>
+  complete(key: string, token: string, now: number): Promise<boolean>
+  constructor(snapshot?: readonly [ string, RecordState ][])
+  fail(key: string, token: string, failure: Parameters<JobStore['fail']>[2]): Promise<boolean>
+  inspect(options?: Parameters<JobStore['inspect']>[0]): Promise<readonly JobInspection[]>
+  readonly durability: 'process'
+  snapshot(): readonly [ string, RecordState ][]
+class PermanentJobError extends Error
+  constructor()
+interface PreparedJob
+  readonly id: string
+  readonly key: string
+  readonly statements: readonly JobStatement[]
+class TransientJobError extends Error
+  constructor()
+function createCloudflareJobAdapter(binding: JobQueueBinding): JobAdapter
+const createD1JobStore: typeof createSqlJobStore
+function createJobRuntime<J extends JobRegistry>(options: JobRuntimeOptions<J>): { dispatch: <K extends keyof J & string>(name: K, payload: JobPayload<J[K]>, config: JobDispatchOptions) => Promise<string>; prepare: <K extends keyof J & string>(name: K, payload: JobPayload<J[K]>, config: JobDispatchOptions) => Promise<PreparedJob>; deliver: (prepared: readonly Pick<PreparedJob, 'key'>[] | Pick<PreparedJob, 'key'>) => Promise<JobDelivery>; deliverPending: (config?: { limit?: number; olderThanMs?: number }) => Promise<JobDelivery>; consume: (raw: unknown, attempt?: number) => Promise<JobResult>; queue: (batch: { readonly messages: readonly JobQueueMessage[] }) => Promise<void>; inspect: (config?: Parameters<JobStore['inspect']>[0]) => Promise<readonly JobInspection[]> }
+function createSqlJobOutbox(database: JobStateDatabase): JobOutbox
+function createSqlJobStore(database: JobStateDatabase): JobStore
+function defineJob<T>(definition: JobDefinition<T>): JobDefinition<T>
+const jobOutboxSchema: "CREATE TABLE IF NOT EXISTS cossack_job_outbox (\n key TEXT PRIMARY KEY, envelope TEXT NOT NULL,\n run_at INTEGER NOT NULL, created_at INTEGER NOT NULL,\n lease_until INTEGER NOT NULL, token TEXT\n);\nCREATE INDEX IF NOT EXISTS cossack_job_outbox_due ON cossack_job_outbox(lease_until, created_at);"
+const jobStateSchema: "CREATE TABLE IF NOT EXISTS cossack_jobs (\n key TEXT PRIMARY KEY, job TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('running','retrying','completed','failed')),\n attempt INTEGER NOT NULL, updated_at INTEGER NOT NULL,\n lease_until INTEGER NOT NULL, token TEXT NOT NULL,\n code TEXT, action TEXT\n);\nCREATE INDEX IF NOT EXISTS cossack_jobs_status ON cossack_jobs(status, updated_at);"
+
+# @cossackframework/core/schedules
+
+interface ScheduleDefinition<Name extends string = string, Payload = unknown>
+  readonly cron: string
+  readonly job: Name
+  readonly name: string
+  readonly payload: Payload
+  readonly scope: Readonly<JobScope>
+interface ScheduleEvent extends ScheduleOccurrence
+  readonly cron: string
+interface ScheduleInspection
+  readonly cron: string
+  readonly duplicate: 'job-idempotency'
+  readonly job: string
+  readonly missed: 'no-catchup'
+  readonly name: string
+  readonly overlap: 'distinct-occurrences-allowed'
+  readonly retries: 'jobs'
+  readonly timeBasis: 'UTC'
+interface ScheduleOccurrence
+  readonly scheduledTime: number
+type ValidatedScheduleDefinitions = readonly ScheduleDefinition[] & { readonly [VALIDATED_SCHEDULES]: true }
+function createScheduleRuntime<D extends { dispatch: (...args: any[]) => Promise<string> }, S extends readonly ScheduleDefinition<DispatcherJob<D>>[]>(options: { schedules: S | ValidatedScheduleDefinitions; dispatcher: D }): { list: () => readonly ScheduleInspection[]; runOnce: (name: S[number]['name'], config: ScheduleOccurrence) => Promise<string>; scheduled: (event: ScheduleEvent) => Promise<readonly string[]> }
+function validateScheduleCron(raw: unknown): string
+function validateScheduleDefinitions(raw: unknown): ValidatedScheduleDefinitions
+
+# @cossackframework/core/notifications
+
+interface EmailDeliveryProvider
+  readonly idempotency: 'provider' | 'none'
+  send(message: { to: string; from: string; subject: string; html: string; text: string }, context: { idempotencyKey: string }): Promise<{ status: 'provider-accepted'; messageId?: string }>
+interface InAppNotification
+  content: NotificationContent
+  createdAt: number
+  id: string
+  read: boolean
+  template: string
+type MemoryNotificationSnapshot = readonly [ string, StoredNotification ][]
+class MemoryNotificationStore implements NotificationStore
+  beginSend(id: string, token: string, options: { now: number; idempotency: 'provider' | 'none' }): Promise<boolean>
+  claim(id: string, options: { now: number; leaseMs: number }): Promise<NotificationClaim>
+  constructor(snapshot?: MemoryNotificationSnapshot)
+  finish(id: string, token: string, result: NotificationFinish): Promise<boolean>
+  get(id: string): Promise<NotificationRecord | undefined>
+  insert(record: NotificationRecord): Promise<{ created: boolean; record: NotificationRecord }>
+  list(recipient: Pick<NotificationRecipient, 'tenantId' | 'userId'>, options: { limit: number }): Promise<readonly NotificationRecord[]>
+  readonly durability: 'process'
+  recordDelivered(id: string, messageId: string, now: number): Promise<boolean>
+  setRead(id: string, recipient: Pick<NotificationRecipient, 'tenantId' | 'userId'>, read: boolean): Promise<boolean>
+  snapshot(): MemoryNotificationSnapshot
+type NotificationChannel = 'email' | 'in-app'
+type NotificationClaim = { status: 'acquired'; token: string; record: NotificationRecord; sending?: EmailDeliveryProvider['idempotency'] } | { status: 'busy' } | { status: 'missing' } | { status: 'terminal'; record: NotificationRecord }
+interface NotificationContent
+  html: NotificationHtml
+  subject: string
+  text: string
+type NotificationData<T> = T extends NotificationTemplate<infer D> ? D : never
+class NotificationDeliveryError extends Error
+  constructor(outcome: 'rejected' | 'unknown', options?: { retryable?: boolean })
+  readonly outcome: 'rejected' | 'unknown'
+  readonly retryable: boolean
+interface NotificationEnqueueOptions
+  channel: NotificationChannel
+  idempotencyKey?: string
+  recipient: NotificationRecipient
+interface NotificationEnqueueResult
+  id?: string
+  status: NotificationStatus | 'suppressed'
+type NotificationFailureCode = 'NOTIFICATION_PREFERENCE_DISABLED' | 'NOTIFICATION_PREFERENCES_UNAVAILABLE' | 'NOTIFICATION_PROVIDER_REJECTED' | 'NOTIFICATION_DELIVERY_UNKNOWN' | 'NOTIFICATION_CHANNEL_UNAVAILABLE'
+interface NotificationFinish
+  code?: NotificationFailureCode
+  messageId?: string
+  now: number
+  status: NotificationStatus
+type NotificationHtml = string & { readonly [notificationHtmlBrand]: true }
+interface NotificationInspection
+  attempt: number
+  channel: NotificationChannel
+  code?: NotificationFailureCode
+  createdAt: number
+  id: string
+  status: NotificationStatus
+  template: string
+  updatedAt: number
+class NotificationPersistenceError extends Error
+  constructor()
+  readonly code: "NOTIFICATION_STORE_FAILED"
+interface NotificationRecipient
+  email?: string
+  tenantId: string
+  userId: string
+interface NotificationRecord
+  attempt: number
+  channel: NotificationChannel
+  code?: NotificationFailureCode
+  content: NotificationContent
+  createdAt: number
+  data: unknown
+  id: string
+  key: string
+  messageId?: string
+  read: boolean
+  recipient: NotificationRecipient
+  status: NotificationStatus
+  template: string
+  updatedAt: number
+type NotificationRegistry = Record<string, NotificationTemplate<any>>
+interface NotificationRuntime<T extends NotificationRegistry>
+  deliver(id: string): Promise<NotificationInspection>
+  enqueue<K extends keyof T & string>(name: K, data: NotificationData<T[K]>, options: NotificationEnqueueOptions): Promise<NotificationEnqueueResult>
+  inspect(id: string): Promise<NotificationInspection | undefined>
+  list(recipient: Pick<NotificationRecipient, 'tenantId' | 'userId'>, options?: { limit?: number }): Promise<readonly InAppNotification[]>
+  preview<K extends keyof T & string>(name: K, data: NotificationData<T[K]>): Promise<NotificationContent>
+  recordDelivered(id: string, evidence: { messageId: string }): Promise<boolean>
+  setRead(id: string, recipient: Pick<NotificationRecipient, 'tenantId' | 'userId'>, read: boolean): Promise<boolean>
+interface NotificationRuntimeOptions<T extends NotificationRegistry>
+  dispatch(id: string, recipient: Readonly<NotificationRecipient>): Promise<unknown>
+  email?: { provider: EmailDeliveryProvider; from: string }
+  leaseMs?: number
+  maxAttempts?: number
+  namespace: string
+  now?: () => number
+  preferences(context: { recipient: Readonly<NotificationRecipient>; template: keyof T & string; channel: NotificationChannel }): boolean | Promise<boolean>
+  store: NotificationStore
+  templates: T
+interface NotificationSchema<T>
+  parse(value: unknown): Promise<T>
+interface NotificationStateDatabase
+  prepare(sql: string): { bind(...values: (string | number | null)[]): { first<T>(): Promise<T | null>; all<T>(): Promise<{ results: T[] }>; run(): Promise<{ meta: { changes?: number } }> } }
+type NotificationStatus = 'queued' | 'provider-accepted' | 'failed' | 'unknown' | 'delivered'
+interface NotificationStore
+  beginSend(id: string, token: string, options: { now: number; idempotency: EmailDeliveryProvider['idempotency'] }): Promise<boolean>
+  claim(id: string, options: { now: number; leaseMs: number }): Promise<NotificationClaim>
+  finish(id: string, token: string, result: NotificationFinish): Promise<boolean>
+  get(id: string): Promise<NotificationRecord | undefined>
+  insert(record: NotificationRecord): Promise<{ created: boolean; record: NotificationRecord }>
+  list(recipient: Pick<NotificationRecipient, 'tenantId' | 'userId'>, options: { limit: number }): Promise<readonly NotificationRecord[]>
+  readonly durability: 'process' | 'durable'
+  recordDelivered(id: string, messageId: string, now: number): Promise<boolean>
+  setRead(id: string, recipient: Pick<NotificationRecipient, 'tenantId' | 'userId'>, read: boolean): Promise<boolean>
+interface NotificationTemplate<T>
+  render(data: T): NotificationContent | Promise<NotificationContent>
+  schema: NotificationSchema<T>
+const createD1NotificationStore: typeof createSqlNotificationStore
+function createNotificationRuntime<T extends NotificationRegistry>(options: NotificationRuntimeOptions<T>): NotificationRuntime<T>
+function createSqlNotificationStore(database: NotificationStateDatabase): NotificationStore
+function defineNotificationTemplate<T>(template: NotificationTemplate<T>): NotificationTemplate<T>
+function escapeNotificationHtml(value: string): NotificationHtml
+function isNotificationDeliveryError(error: unknown): error is NotificationDeliveryError
+function notificationHtml(strings: TemplateStringsArray, ...values: readonly (string | number | boolean | null | undefined)[]): NotificationHtml
+const notificationStateSchema: "CREATE TABLE IF NOT EXISTS cossack_notifications (\n id TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, tenant_id TEXT NOT NULL, user_id TEXT NOT NULL,\n channel TEXT NOT NULL CHECK(channel IN ('email','in-app')), record_json TEXT NOT NULL,\n status TEXT NOT NULL CHECK(status IN ('queued','provider-accepted','failed','unknown','delivered')),\n created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, attempt INTEGER NOT NULL DEFAULT 0,\n is_read INTEGER NOT NULL DEFAULT 0 CHECK(is_read IN (0,1)), code TEXT, message_id TEXT,\n token TEXT, lease_until INTEGER NOT NULL DEFAULT 0, sending TEXT CHECK(sending IN ('none','provider'))\n);\nCREATE INDEX IF NOT EXISTS cossack_notifications_inbox ON cossack_notifications(tenant_id,user_id,channel,status,created_at,id);"
+
+# @cossackframework/core/storage
+
+class Storage<Context>
+  constructor(options: StorageOptions<Context>)
+  delete(context: Context, key: string, options?: StorageReadOptions): Promise<void>
+  get(context: Context, key: string, options?: StorageTransferOptions): Promise<StorageObject | null>
+  handleSignedRequest(context: Context, request: Request): Promise<Response>
+  head(context: Context, key: string, options?: StorageReadOptions): Promise<StorageMetadata | null>
+  presignedUpload(context: Context, key: string, options: StorageAccessOptions & { size: number }): Promise<StoragePresignedUpload>
+  put(context: Context, key: string, body: ReadableStream<Uint8Array>, options: StorageUploadOptions): Promise<StorageMetadata>
+  signedUrl(context: Context, key: string, operation: 'get' | 'put', options: StorageAccessOptions): Promise<string>
+interface StorageAccessOptions
+  contentType?: string
+  customMetadata?: Record<string, string>
+  expiresIn: number
+  size?: number
+interface StorageAuthorization<Context>
+  context: Context
+  key: string
+  operation: StorageOperation
+type StorageAuthorizer<Context> = (request: StorageAuthorization<Context>) => boolean | Promise<boolean>
+class StorageError extends Error
+  constructor(code: string, message: string)
+  readonly code: string
+interface StorageMetadata
+  contentType?: string
+  customMetadata?: Record<string, string>
+  etag?: string
+  key: string
+  size: number
+  uploaded?: Date
+interface StorageObject extends StorageMetadata
+  body: ReadableStream<Uint8Array>
+type StorageOperation = 'put' | 'get' | 'head' | 'delete'
+interface StorageOptions<Context>
+  authorize: StorageAuthorizer<Context>
+  contentTypes?: readonly string[]
+  maxBytes?: number
+  provider: StorageProvider
+  signing?: { secret: string; endpoint: string }
+interface StoragePresignOptions
+  contentType?: string
+  customMetadata?: Record<string, string>
+  expiresIn: number
+  size: number
+interface StoragePresignedUpload
+  headers: Record<string, string>
+  method: 'PUT'
+  url: string
+interface StorageProgress
+  total?: number
+  transferred: number
+interface StorageProvider
+  delete(key: string, options?: StorageReadOptions): Promise<void>
+  get(key: string, options?: StorageReadOptions): Promise<StorageObject | null>
+  head(key: string, options?: StorageReadOptions): Promise<StorageMetadata | null>
+  presign?(key: string, options: StoragePresignOptions): Promise<StoragePresignedUpload>
+  put(key: string, body: ReadableStream<Uint8Array>, options: StoragePutOptions): Promise<StorageMetadata>
+  readonly name: string
+interface StoragePutOptions extends StorageReadOptions
+  contentType?: string
+  customMetadata?: Record<string, string>
+  size: number
+interface StorageReadOptions
+  signal?: AbortSignal
+interface StorageTransferOptions extends StorageReadOptions
+  onProgress?: (progress: StorageProgress) => void
+interface StorageUploadOptions extends StoragePutOptions, StorageTransferOptions
+function validateStorageKey(key: string): void
+
+# @cossackframework/core/workflows
+
+interface WorkflowContext<E extends WorkflowEvents, Env>
+  readonly env: Env
+  readonly identity: WorkflowIdentity
+  readonly step: WorkflowStep<E>
+type WorkflowData = null | boolean | number | string | WorkflowData[] | { [key: string]: WorkflowData }
+interface WorkflowDefinition<T, E extends WorkflowEvents, Env = unknown>
+  readonly events: E
+  readonly name: string
+  readonly schema: WorkflowSchema<T>
+  readonly version: number
+  run(input: T, context: WorkflowContext<E, Env>): WorkflowData | Promise<WorkflowData>
+interface WorkflowDriver
+  do<T extends WorkflowData>(name: string, callback: () => Promise<T>, options?: WorkflowStepOptions): Promise<T>
+  sleep(name: string, milliseconds: number): Promise<void>
+  waitForEvent(name: string, type: string, options?: { timeout?: number }): Promise<unknown>
+interface WorkflowEnvelope
+  readonly format: 1
+  readonly identity: WorkflowIdentity
+  readonly payload: unknown
+class WorkflowError extends Error
+  constructor(code: 'WORKFLOW_INPUT_INVALID' | 'WORKFLOW_EVENT_INVALID' | 'WORKFLOW_IDENTITY_INVALID' | 'WORKFLOW_PROVIDER_UNAVAILABLE' | 'WORKFLOW_DUPLICATE' | 'WORKFLOW_TERMINATED')
+  readonly code: 'WORKFLOW_INPUT_INVALID' | 'WORKFLOW_EVENT_INVALID' | 'WORKFLOW_IDENTITY_INVALID' | 'WORKFLOW_PROVIDER_UNAVAILABLE' | 'WORKFLOW_DUPLICATE' | 'WORKFLOW_TERMINATED'
+type WorkflowEvents = Record<string, WorkflowSchema<any>>
+interface WorkflowIdentity
+  readonly id: string
+  readonly key: string
+  readonly name: string
+  readonly namespace: string
+  readonly scope: Readonly<WorkflowScope>
+  readonly version: number
+interface WorkflowInspection
+  readonly code?: 'WORKFLOW_FAILED' | 'WORKFLOW_PROVIDER_UNAVAILABLE'
+  readonly durability: 'process' | 'durable'
+  readonly identity: WorkflowIdentity
+  readonly status: WorkflowStatus
+interface WorkflowProvider
+  control(id: string, action: 'pause' | 'resume' | 'terminate'): Promise<void>
+  create(envelope: WorkflowEnvelope): Promise<void>
+  inspect(id: string): Promise<WorkflowStatus>
+  readonly durability: 'process' | 'durable'
+  sendEvent(id: string, type: string, payload: unknown): Promise<void>
+interface WorkflowSchema<T>
+  parse(value: unknown): Promise<T>
+interface WorkflowScope
+  actorId?: string
+  tenantId?: string
+type WorkflowStatus = 'queued' | 'running' | 'paused' | 'waiting' | 'complete' | 'failed' | 'terminated' | 'unknown'
+interface WorkflowStep<E extends WorkflowEvents>
+  do<T extends WorkflowData>(name: string, callback: () => T | Promise<T>, options?: WorkflowStepOptions): Promise<T>
+  sleep(name: string, milliseconds: number): Promise<void>
+  waitForEvent<K extends keyof E & string>(name: string, type: K, options?: { timeout?: number }): Promise<WorkflowValue<E[K]>>
+interface WorkflowStepOptions
+  retries?: { limit: number; delay: number; backoff?: 'constant' | 'linear' | 'exponential' }
+  timeout?: number
+type WorkflowValue<S> = S extends WorkflowSchema<infer T> ? T : never
+function createLocalWorkflowProvider<T, E extends WorkflowEvents, Env>(definition: WorkflowDefinition<T, E, Env>, options: { env: Env; sleep?: (milliseconds: number, signal: AbortSignal) => Promise<void> }): WorkflowProvider
+function createWorkflowClient<T, E extends WorkflowEvents, Env>(definition: WorkflowDefinition<T, E, Env>, provider: WorkflowProvider, options: { namespace: string; authorize?: (operation: 'invoke' | 'inspect' | 'event' | 'pause' | 'resume' | 'terminate', identity: WorkflowIdentity) => void | Promise<void> }): { invoke(input: T, invocation: { key: string; scope?: WorkflowScope }): Promise<WorkflowIdentity>; inspect(identity: WorkflowIdentity): Promise<WorkflowInspection>; sendEvent<K extends keyof E & string>(identity: WorkflowIdentity, type: K, payload: WorkflowValue<E[K]>): Promise<void>; pause(identity: WorkflowIdentity): Promise<void>; resume(identity: WorkflowIdentity): Promise<void>; terminate(identity: WorkflowIdentity): Promise<void> }
+function defineWorkflow<T, E extends WorkflowEvents, Env = unknown>(definition: WorkflowDefinition<T, E, Env>): WorkflowDefinition<T, E, Env>
+function executeWorkflow<T, E extends WorkflowEvents, Env>(definition: WorkflowDefinition<T, E, Env>, envelope: WorkflowEnvelope, driver: WorkflowDriver, env: Env): Promise<unknown>
+function validateWorkflowIdentity(identity: WorkflowIdentity, definition: { name: string; version: number }, namespace?: string): Promise<WorkflowIdentity>
+function workflowData(value: unknown): unknown
+
+# Used by the exports
+
+type ArgsOutput<S extends readonly InputSchema<any, any>[]> = { -readonly [K in keyof S]: S[K] extends InputSchema<infer T, any> ? T : never }
+type ArgsRaw<S extends readonly InputSchema<any, any>[]> = { -readonly [K in keyof S]: S[K] extends InputSchema<any, infer T> ? T : never }
+type ArrayKeys<Host> = { [Key in WritableKeys<Host>]: Host[Key] extends unknown[] ? Key : never }[WritableKeys<Host>]
+interface AuthorizedSocket
+  close?(code?: number, reason?: string): void
+  readonly readyState: number
+  send(data: string): void
+const COSSACK_NAVIGATION_STATE: "__cossackNavigation"
+type CatchAllTokens<Path extends string> = Path extends `${infer Head}/${infer Tail}` ? (Head extends `:${infer Name}{.+}` ? Name : never) | CatchAllTokens<Tail> : Path extends `:${infer Name}{.+}` ? Name : never
+type CheckRouteArguments<Registry extends Readonly<Record<string, string>>, Args extends unknown[]> = Args extends [ infer Name extends keyof Registry & string, ...infer Rest ] ? IsUnion<Name> extends true ? never : keyof RouteParameters<Registry[Name]> extends never ? Rest extends [ ] ? unknown : never : Rest extends [ ] ? ({} extends RouteParameters<Registry[Name]> ? unknown : never) : Rest extends [ infer Params ] ? [ Params ] extends [ RouteParameters<Registry[Name]> ] ? Exclude<KeysOfUnion<Params>, keyof RouteParameters<Registry[Name]>> extends never ? unknown : never : never : never : never
+interface CossackElementInternal
+interface DevelopmentSocketDispatch
+  frame(type: DevelopmentSocketEvidence['frame']): string | undefined
+  invoked(): void
+  returned(result: DevelopmentSocketEvidence['result']): void
+type DispatcherJob<D extends { dispatch: (...args: any[]) => Promise<string> }> = [ Extract<Parameters<D['dispatch']>[0], string> ] extends [ never ] ? string : Extract<Parameters<D['dispatch']>[0], string>
+type DynamicFunction = (...args: unknown[]) => unknown
+type Equal<Left, Right, Yes, No> = (<T>() => T extends Left ? 1 : 2) extends (<T>() => T extends Right ? 1 : 2) ? Yes : No
+type Equal<Left, Right, Yes, No> = (<T>() => T extends Left ? 1 : 2) extends (<T>() => T extends Right ? 1 : 2) ? Yes : No
+type ErrorBag<T extends object> = Partial<Record<FormFieldPath<T>, string>> & Record<string, string | undefined>
+type FormControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+type FormPaths<T, Depth extends unknown[] = [ ]> = Depth['length'] extends 8 ? never : T extends Date | File | Blob ? never : T extends readonly (infer Item)[] ? `${number}` | (FormPaths<Item, [ ...Depth, unknown ]> extends infer Path extends string ? `${number}.${Path}` : never) : T extends object ? { [Key in Extract<keyof T, string>]: Key | (FormPaths<T[Key], [ ...Depth, unknown ]> extends infer Path extends string ? `${Key}.${Path}` : never) }[Extract<keyof T, string>] : never
+type HonoHandler = (c: Context) => unknown
+type HydratedContext = { req: { param: (key?: string) => any; path: string; query: (key?: string) => any; url?: string } }
+type IsTaskFunction<Value> = [ NonNullable<Value> ] extends [ never ] ? false : NonNullable<Value> extends Function ? true : false
+type IsUnion<Value, Whole = Value> = Value extends Whole ? ([ Whole ] extends [ Value ] ? false : true) : never
+type Item<Value> = Value extends (infer Entry)[] ? Entry : never
+type KeysOfUnion<Value> = Value extends unknown ? keyof Value : never
+type LiteralPatterns<Registry extends Readonly<Record<string, string>>> = { [Name in keyof Registry]: string extends Registry[Name] ? never : IsUnion<Registry[Name]> extends true ? never : Registry[Name] }
+type NavigationHistoryState = Record<string, unknown> & { [COSSACK_NAVIGATION_STATE]?: { scroll?: ScrollPosition; location?: NavigationHistoryLocation } }
+type NonRecurableObject = Date | RegExp | Map<unknown, unknown> | Set<unknown> | Promise<unknown> | File | Blob | ArrayBuffer | DataView | Int8Array | Uint8Array | Uint8ClampedArray | Int16Array | Uint16Array | Int32Array | Uint32Array | Float32Array | Float64Array | BigInt64Array | BigUint64Array
+type NumericKeys<Host> = { [Key in WritableKeys<Host>]: Host[Key] extends number ? Key : never }[WritableKeys<Host>]
+type ObjectOutput<S extends Shape> = { [K in Exclude<keyof S, OptionalKeys<S>>]: InputOf<S[K]> } & { [K in OptionalKeys<S>]?: Exclude<InputOf<S[K]>, undefined> }
+type ObjectRaw<S extends Shape> = { [K in Exclude<keyof S, OptionalKeys<S>>]: RawInputOf<S[K]> } & { [K in OptionalKeys<S>]?: Exclude<RawInputOf<S[K]>, undefined> }
+type OptionalKeys<S extends Shape> = { [K in keyof S]: undefined extends InputOf<S[K]> ? K : never }[keyof S]
+type OptionalToken<Path extends string> = Path extends `${string}/${infer Tail}` ? OptionalToken<Tail> : Path extends `:${infer Name}?` ? Name : never
+type ParameterToken<Segment extends string> = Segment extends `:${infer Name}{.+}` ? Name : Segment extends `:${infer Name}?` ? Name : Segment extends `:${infer Name}` ? Name : never
+interface Pending
+  attempt: number
+  availableAt: number
+  envelope: JobEnvelope
+  order: number
+interface RealtimeConnectionStatus
+  attempts: number
+  lastError?: string
+  lastEventId?: number | string
+  resynced?: boolean
+  state: 'connecting' | 'open' | 'reconnecting' | 'closed'
+  updatedAt: number
+interface RealtimeStatusRecord
+  sse: RealtimeConnectionStatus
+  websocket: RealtimeConnectionStatus
+interface RecordState
+  expiresAt?: number
+  inspection: JobInspection
+  token?: string
+type RequirementSet = Required<Pick<CapabilityRequirement, 'transports' | 'realtimeCoordination' | 'processLocalRealtime' | 'scheduledHandlers' | 'serverlessStorage' | 'filesystem' | 'durableState' | 'cloudflareBindings'>>
+type RpcClientValue<T> = T extends Response ? Response | undefined : RpcSerialized<T>
+type RpcSerializedArray<T extends readonly unknown[]> = { [K in keyof T]: RpcSerialized<Exclude<T[K], undefined>> | (undefined extends T[K] ? null : never) }
+type RpcSerializedFields<T> = { [K in keyof T as K extends string | number ? Exclude<T[K], undefined> extends (...args: any[]) => unknown ? never : K : never]: RpcSerialized<T[K]> }
+type RpcSerializedOptionalHook<T> = 'toJSON' extends keyof T ? Extract<T['toJSON' & keyof T], (...args: any[]) => unknown> extends infer Hook ? [ Hook ] extends [ never ] ? RpcSerializedFields<T> : Hook extends (...args: any[]) => infer Result ? RpcSerializedFields<T> | RpcSerialized<Result> : RpcSerializedFields<T> : RpcSerializedFields<T> : RpcSerializedFields<T>
+type RpcTerminal<T> = RpcClientValue<Awaited<T>>
+type Rules = Omit<ValidationRule, 'coerce' | 'custom' | 'customAsync'>
+type Schema = Record<string, unknown>
+type SegmentTokens<Path extends string> = Path extends `${infer Head}/${infer Tail}` ? ParameterToken<Head> | SegmentTokens<Tail> : ParameterToken<Path>
+type Shape = Record<string, InputSchema<any, any>>
+type SocketOperationAuthorizer<Client extends AuthorizedSocket> = (client: Client, operation: (context: Context) => Promise<void>) => Promise<boolean>
+interface StoredNotification
+  expiresAt?: number
+  record: NotificationRecord
+  sending?: 'provider' | 'none'
+  token?: string
+type StringTaskPath<Value, Depth extends unknown[] = [ ]> = 0 extends (1 & Value) ? string : Depth['length'] extends 6 ? never : Value extends TaskLeaf ? never : Value extends readonly (infer Item)[] ? 'length' | `${number}` | `${number}.${StringTaskPath<NonNullable<Item>, [ ...Depth, unknown ]>}` : Value extends object ? { [Key in Extract<keyof Value, string>]-?: IsTaskFunction<Value[Key]> extends true ? never : Key | `${Key}.${StringTaskPath<NonNullable<Value[Key]>, [ ...Depth, unknown ]>}` }[Extract<keyof Value, string>] : never
+type TaskLeaf = Function | Date | RegExp | Map<unknown, unknown> | Set<unknown> | PromiseLike<unknown> | Blob | ArrayBuffer | AbortSignal | ReadableStream
+type UnionKeys<T> = T extends unknown ? keyof T : never
+const VALIDATED_SCHEDULES: unique symbol
+type ValueAtPath<T, P extends string> = P extends `${infer Key}.${infer Rest}` ? T extends readonly (infer Item)[] ? Key extends `${number}` ? ValueAtPath<Item, Rest> : never : Key extends keyof T ? ValueAtPath<T[Key], Rest> : never : T extends readonly (infer Item)[] ? P extends `${number}` ? Item : never : P extends keyof T ? T[P] : never
+type WritableKeys<Host> = { [Key in keyof Host]-?: Equal<{ [Field in Key]: Host[Field] }, { -readonly [Field in Key]: Host[Field] }, Key, never> }[keyof Host] & string
+type WritableTaskKeys<Values> = { [Key in keyof Values]-?: IsTaskFunction<Values[Key]> extends true ? never : Equal<{ [Field in Key]: Values[Field] }, { -readonly [Field in Key]: Values[Field] }, Key, never> }[keyof Values] & string
+const notificationHtmlBrand: unique symbol
+function numberCodec(options?: { default?: number; min?: number; max?: number; integer?: boolean }): UrlCodec<number>

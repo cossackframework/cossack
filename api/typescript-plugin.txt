@@ -1,0 +1,3 @@
+# @cossackframework/typescript-plugin
+
+No exports.

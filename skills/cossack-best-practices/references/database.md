@@ -4,7 +4,7 @@ Models from `@cossackframework/database` find the database of the current reques
 
 ```ts
 import { Like, sql } from '@cossackframework/database';
-import { User } from '@/models/User';
+import { User } from '@/models';
 
 const users = await User.find({
   where: { email: Like('%@example.com') },

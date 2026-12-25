@@ -20,12 +20,14 @@ export async function resolveRegistryVersion(name, tag) {
   } catch { return null; }
 }
 
-export async function loadUpgradeScaffold(tag) {
-  if (typeof tag !== 'string' || !tag.trim()) throw Object.assign(new Error('The manifest must record a scaffold template version before dependency ownership can be reconstructed.'),
-    { code: 'COSSACK_UPGRADE_BASELINE_MISSING' });
-  const version = VERSION.test(tag) ? tag : await resolveRegistryVersion(NAME, tag);
-  if (!version) throw Object.assign(new Error('Could not resolve the requested scaffold release. Check the registry and --tag.'),
+export async function resolveUpgradeVersion(tag) {
+  const version = VERSION.test(tag) ? tag : await resolveRegistryVersion('cossack', tag);
+  if (!version) throw Object.assign(new Error('Could not resolve the requested release. Check the registry and --tag.'),
     { code: 'COSSACK_UPGRADE_VERSION_UNRESOLVED' });
+  return version;
+}
+
+export async function loadUpgradeScaffold(version) {
   const local = JSON.parse(await fs.readFile(require.resolve(`${NAME}/package.json`), 'utf8'));
   if (version === local.version) return { version, api: installed, close: async () => {} };
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-upgrade-scaffold-'));

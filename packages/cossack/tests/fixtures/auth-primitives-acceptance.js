@@ -9,8 +9,7 @@ import { input as schema } from '@cossackframework/core';
 import { defineApi } from '@cossackframework/framework/api';
 import { getCookie } from 'hono/cookie';
 import { auth, authSessions, registerUser, loginUser, logout } from '@cossackframework/dashboard/app/auth';
-import { User } from '../../models/User';
-import { Session } from '../../models/Session';
+import { User, Session } from '../../models';
 
 export const POST = defineApi({
   input: { body: schema.object({ operation: schema.string(), email: schema.string(), password: schema.string() }) },

@@ -15,6 +15,7 @@ import { ModelManager } from "./entity/manager.js";
 import { defaultSelectColumns } from "./query/builder.js";
 import type { BaseEntity } from "./entity/base-entity.js";
 import { finalizeMetadata } from "./metadata/finalize.js";
+import { getDraft } from "./metadata/store.js";
 import { defaultNamingStrategy, type NamingStrategy } from "./metadata/naming.js";
 import type {
   ColumnMetadata,
@@ -112,6 +113,7 @@ export class ORM {
         throw new UnsupportedCapabilityError(`document entity ${metadata.modelName} (document tables need the RomeDB adapter)`, this.driver.dialect);
       }
       this.metadataByTarget.set(metadata.target, metadata);
+      for (const replaced of metadata.replaces) this.metadataByTarget.set(replaced, metadata);
       this.metadataByName.set(metadata.modelName, metadata);
     }
     this.sql = createSQLTag((fragment) => this.executeFragment<unknown>(fragment));
@@ -205,9 +207,13 @@ export class ORM {
     const scoped = this.currentScopedORM();
     if (scoped !== this) return scoped.model(target);
     const metadata = this.metadataByTarget.get(target);
+    if (metadata && metadata.target !== target) return this.model(metadata.target as EntityTarget<T>);
     if (!metadata) {
+      const other = this.metadata.find(item => item.tableName === getDraft(target)?.options.tableName);
       throw new ConfigurationError(
-        `${target.name} is not registered. Add it to createORM({ entities: [...] }).`,
+        `${target.name} is not registered. ` + (other
+          ? `${other.modelName} has the table ${other.tableName}. Make it extend this ${target.name}, or register this one.`
+          : "Add it to createORM({ entities: [...] })."),
       );
     }
     let manager = this.managers.get(target);

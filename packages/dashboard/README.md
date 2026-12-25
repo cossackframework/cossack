@@ -12,7 +12,8 @@ Your project keeps:
 | File | Use |
 | --- | --- |
 | `src/dashboard.config.ts` | Sign-in methods, OAuth providers, dashboard modules, your own screens in the navigation, the page after sign-in. |
-| `src/models/`, `src/migrations/`, `src/seeders/` | Users, sessions, roles and OAuth accounts. |
+| `src/models/index.ts`, `src/migrations/index.ts` | The lists of models and migrations. The account tables come from `@cossackframework/database/tables`. |
+| `src/seeders/` | The first account. |
 | `src/stores.client.ts` | Client stores. |
 
 To replace a page, add a file at the same path under `src/pages/`, or copy the original with `cossack eject dashboard <path>`.

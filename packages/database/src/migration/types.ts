@@ -13,6 +13,8 @@ export interface Migration {
   readonly name: string;
   /** Names of the migrations that this squashed baseline replaces. */
   readonly replaces?: readonly string[];
+  /** A package ships this migration. It runs before the project's own, and `squash` leaves it out. */
+  readonly managed?: boolean;
   readonly operations?: { readonly up: readonly MigrationOperation[]; readonly down?: readonly MigrationOperation[] };
   up?(context: MigrationContext): Promise<void> | void;
   down?(context: MigrationContext): Promise<void> | void;

@@ -275,10 +275,8 @@ const ORM_PATHS = new Set([
   'src/orm/factory.ts',
   'src/middlewares/orm.ts',
   'src/models/index.ts',
-  'src/models/CacheItem.ts',
   'src/migrations/index.ts',
   'src/seeders/index.ts',
-  'src/migrations/0006_create_cache_table.ts',
 ]);
 const AUTH_PATHS = new Set([
   'src/auth-input.ts',
@@ -306,12 +304,6 @@ const AUTH_PATHS = new Set([
 const AUTH_ORM_PATHS = new Set([
   'src/lib/uuid.ts',
   'src/services/security.ts',
-  'src/migrations/0001_create_users.ts',
-  'src/migrations/0002_create_sessions.ts',
-  'src/migrations/0005_create_oauth_accounts.ts',
-  'src/migrations/0007_create_account_security.ts',
-  'src/migrations/0008_create_api_tokens.ts',
-  'src/migrations/0009_create_tenants.ts',
   'src/services/api-tokens.ts',
   'src/services/admin-guard.ts',
   'src/services/tenants.ts',
@@ -324,20 +316,6 @@ const AUTH_ORM_PATHS = new Set([
   'src/pages/auth/tenant/redirect.ts',
   'src/pages/auth/tenant/callback.ts',
   'src/pages/auth/recovery.ts',
-  'src/models/ApiToken.ts',
-  'src/models/Tenant.ts',
-  'src/models/TenantDomain.ts',
-  'src/models/TenantMember.ts',
-  'src/models/TenantHandoff.ts',
-  'src/models/TenantNetwork.ts',
-  'src/models/TenantSession.ts',
-  'src/models/User.ts',
-  'src/models/Session.ts',
-  'src/models/OAuthAccount.ts',
-  'src/models/UserSecurity.ts',
-  'src/models/Passkey.ts',
-  'src/models/AuthChallenge.ts',
-  'src/models/AuthAttempt.ts',
 ]);
 const DASHBOARD_CORE_PATHS = new Set([
   'src/dashboard/access.ts',
@@ -366,12 +344,6 @@ const RBAC_PATHS = new Set([
   'src/services/rbac.ts',
   'src/services/roles.ts',
   'src/services/users.ts',
-]);
-const RBAC_ORM_PATHS = new Set([
-  'src/migrations/0003_create_roles.ts',
-  'src/migrations/0004_create_user_roles.ts',
-  'src/models/Role.ts',
-  'src/models/UserRole.ts',
 ]);
 const MODULE_PATHS = {
   users: [
@@ -418,7 +390,6 @@ function capabilityFor(rel, recipe) {
   if (AUTH_PATHS.has(rel)) return recipe.resolvedFeatures.includes('auth') ? 'auth' : null;
   if (DASHBOARD_CORE_PATHS.has(rel)) return recipe.resolvedFeatures.includes('dashboard') ? 'dashboard' : null;
   if (rel === 'src/seeders/application.seeder.ts') return recipe.resolvedFeatures.includes('dashboard') && recipe.resolvedFeatures.includes('database') && !recipe.resolvedFeatures.includes('cms') ? 'dashboard' : null;
-  if (RBAC_ORM_PATHS.has(rel)) return ormAuth ? 'auth' : null;
   if (RBAC_PATHS.has(rel)) return recipe.resolvedFeatures.includes('auth') ? 'auth' : null;
   for (const paths of Object.values(MODULE_PATHS)) {
     if (paths.includes(rel)) return recipe.resolvedFeatures.includes('dashboard') ? 'dashboard' : null;
@@ -1173,27 +1144,26 @@ extendCacheDriver('database', () => createDatabaseCacheStore());
 `;
 }
 
-const ACCOUNT_MODELS = ['User', 'Session', 'OAuthAccount', 'UserSecurity', 'Passkey', 'AuthChallenge', 'AuthAttempt', 'ApiToken', 'Tenant', 'TenantDomain', 'TenantMember', 'TenantHandoff', 'TenantNetwork', 'TenantSession', 'Role', 'UserRole'];
-const ACCOUNT_MIGRATIONS = [
-  '0001_create_users.ts', '0002_create_sessions.ts', '0003_create_roles.ts', '0004_create_user_roles.ts', '0005_create_oauth_accounts.ts',
-  '0007_create_account_security.ts', '0008_create_api_tokens.ts', '0009_create_tenants.ts',
-];
+const usesAccounts = (recipe) => recipe.resolvedFeatures.includes('auth');
 
-function modelsBarrel(recipe, names = accountBarrelNames(recipe)) {
-  const imports = names.map((name) => `import { ${name} } from './${name}';`);
-  const exports = names.map((name) => `export { ${name} } from './${name}';`);
+/** The package ships these tables and their migrations, so a release can change them without a change to the project. */
+function modelsBarrel(recipe) {
+  const lists = [...(usesAccounts(recipe) ? ['accountModels'] : []), 'cacheModels'];
   return `import 'reflect-metadata';
-${imports.join('\n')}
+import { ${lists.join(', ')} } from '@cossackframework/database/tables';
 
-${exports.join('\n')}
+export * from '@cossackframework/database/tables';
 
-export const models = [${names.join(', ')}] as const;
+export const models = [${lists.map((name) => `...${name}`).join(', ')}] as const;
 `;
 }
 
-function accountBarrelNames(recipe) {
-  const ormAuth = recipe.resolvedFeatures.includes('auth');
-  return [...(ormAuth ? ACCOUNT_MODELS : []), 'CacheItem'];
+function migrationsBarrel(recipe) {
+  const lists = [...(usesAccounts(recipe) ? ['accountMigrations'] : []), 'cacheMigrations'];
+  return `import { ${lists.join(', ')} } from '@cossackframework/database/tables';
+
+export const migrations = [${lists.map((name) => `...${name}`).join(', ')}] as const;
+`;
 }
 
 function registeredBarrel(kind, files) {
@@ -1551,9 +1521,8 @@ export async function renderRecipe(recipe, options = {}) {
       capability: 'database',
     });
     const ormAuth = recipe.resolvedFeatures.includes('auth');
-    const migrationFiles = [...(ormAuth ? ACCOUNT_MIGRATIONS : []), '0006_create_cache_table.ts'].sort();
     files.set('src/migrations/index.ts', {
-      content: text(registeredBarrel('migrations', migrationFiles)),
+      content: text(migrationsBarrel(recipe)),
       capability: 'database',
     });
     const seedFiles = ['application.seeder.ts'];

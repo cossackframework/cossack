@@ -9,7 +9,8 @@ cossack add auth --auth-methods credentials,oauth --oauth github
 `@cossackframework/dashboard` then serves the sign-in pages (`/auth/login`, `/auth/register`, password reset, two-step sign-in, magic links, OAuth). The project keeps:
 
 - `src/dashboard.config.ts`: the settings (see `dashboard-cms.md`)
-- `src/models`, `src/migrations`, `src/seeders`: the account schema
+- `src/models/index.ts`, `src/migrations/index.ts`: they list the account tables of `@cossackframework/database/tables`. To add a column, extend the class (`docs/migrations.md`)
+- `src/seeders`: the first account
 - `...authMiddlewares` in `src/bootstrap/middlewares.ts`
 
 Do not create `src/auth.ts` in such a project. In server code, import from `@cossackframework/dashboard/app/auth`. To change a page, run `cossack eject dashboard /auth/login`.

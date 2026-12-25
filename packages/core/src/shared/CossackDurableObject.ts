@@ -56,14 +56,17 @@ export abstract class CossackDurableObject {
         this.componentInstance = component;
     }
 
+    private async loadComponent(componentPath: string): Promise<(new () => Cossack) | undefined> {
+        const Component = (await this.getComponentRegistry(componentPath)).get(componentPath);
+        if (Component) return Component;
+        logRuntimeFailure({ runtime: 'cloudflare' }, 'initialization');
+        this.state.getWebSockets().forEach(ws => ws.close(1011, 'Component not found'));
+        return undefined;
+    }
+
     private async createAndBootstrapComponent(request: DurableObjectComponentRequest): Promise<Cossack | undefined> {
-        const PageComponent = (await this.getComponentRegistry(request.componentPath)).get(request.componentPath);
-        if (!PageComponent) {
-            logRuntimeFailure({ runtime: 'cloudflare' }, 'initialization');
-            this.state.getWebSockets().forEach(ws => ws.close(1011, 'Component not found'));
-            return undefined;
-        }
-        return this.createComponent(PageComponent, request);
+        const Component = await this.loadComponent(request.componentPath);
+        return Component && this.createComponent(Component, request);
     }
 
     /** Builds the component without calling `init()`. */
@@ -81,24 +84,44 @@ export abstract class CossackDurableObject {
         if (this.componentInstance) return;
         await this.initializeComponent(async () => {
             if (this.componentInstance) return;
-            const stored = await this.state.storage.get(['stateful', 'componentPath', 'url', 'params', 'scopeKey', 'componentState']);
+            const stored = await this.state.storage.get(['stateful', 'componentPath', 'url', 'params', 'scopeKey', 'componentState', 'stateVersion']);
             if (stored.get('stateful') !== true) return;
             const componentPath = stored.get('componentPath') as string | undefined;
             const url = stored.get('url') as string | undefined;
             if (!componentPath || !url) return;
             const params = stored.get('params') as Record<string, string> || {};
+            const Component = await this.loadComponent(componentPath);
+            if (!Component) return;
+            const initialState = await this.readSavedState(Component, stored);
+            if (!initialState) return;
             // Assigning the stored state through setters would broadcast it and save it again.
-            const component = await this.createAndBootstrapComponent({
+            const component = await this.createComponent(Component, {
                 componentPath, page: url, params, scopeKey: stored.get('scopeKey') as string | undefined,
                 context: socketRequestContext({ url: new URL(url, 'https://cossack.invalid').href, params, headers: [] }, this.env, undefined),
-                initialState: stored.get('componentState') as SerializedComponentState | undefined,
+                initialState,
             });
-            if (!component) return;
             try {
                 component._render();
                 this.publishComponent(component);
             } catch (error) { await this.disposeComponent(component); throw error; }
         });
+    }
+
+    /** Returns nothing if the saved state does not fit the component. The next request then starts it again. */
+    private async readSavedState(Component: new () => Cossack, stored: Map<string, unknown>): Promise<SerializedComponentState | undefined> {
+        const saved = stored.get('componentState') as SerializedComponentState | undefined ?? { public: {} };
+        const options: PageOptions | undefined = Reflect.getMetadata('page:options', Component);
+        const stateVersion = options?.stateVersion ?? 1;
+        const savedVersion = stored.get('stateVersion') as number | undefined ?? 1;
+        if (savedVersion === stateVersion) return saved;
+        const migrated = options?.migrateState?.(structuredClone(saved.public), savedVersion);
+        if (!migrated) {
+            await this.state.storage.delete(['stateful', 'componentState', 'stateVersion']);
+            return undefined;
+        }
+        const componentState = { ...saved, public: migrated };
+        await this.state.storage.put({ componentState, stateVersion });
+        return componentState;
     }
 
     private async startComponent(request: DurableObjectComponentRequest, search: string): Promise<void> {
@@ -112,7 +135,7 @@ export abstract class CossackDurableObject {
                 const { componentPath, page, params, scopeKey } = request;
                 await this.state.storage.put({ componentPath, url: `${page}${search}`, params,
                     ...(scopeKey === undefined ? {} : { scopeKey }),
-                    componentState: component.getInitialState(), stateful: true });
+                    componentState: component.getInitialState(), stateVersion: options.stateVersion ?? 1, stateful: true });
             }
             this.publishComponent(component);
         } catch (error) { await this.disposeComponent(component); throw error; }
@@ -288,6 +311,7 @@ export abstract class CossackDurableObject {
     async handleStateRequest(request: Request): Promise<Response> {
         const url = new URL(request.url);
 
+        await this.ensureComponentInstance();
         const storedStateful = await this.state.storage.get('stateful');
         if (storedStateful !== true) {
             return new Response(JSON.stringify({ public: {} }), {
@@ -295,7 +319,6 @@ export abstract class CossackDurableObject {
             });
         }
 
-        await this.ensureComponentInstance();
         if (!this.componentInstance) {
             return new Response(JSON.stringify({ error: 'Component not initialized' }), { status: 404 });
         }

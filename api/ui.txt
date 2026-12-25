@@ -1,0 +1,772 @@
+# @cossackframework/ui
+
+class Accordion extends Cossack
+  contentRef: RefObject<HTMLDivElement>
+  onCleanup(): void
+  onMount(): void
+  props: AccordionProps
+  render(): TemplateResult<1>
+  toggle(): void
+  wrapperRef: RefObject<HTMLDivElement>
+type AccordionProps = DisclosureProps & { summary: string | TemplateResult; headingLevel?: 2 | 3 | 4 | 5 | 6 }
+class Alert extends Cossack
+  props: AlertProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+class AlertDialog extends Cossack
+  close(): void
+  dialogRef: RefObject<HTMLDialogElement>
+  onCleanup(): void
+  props: AlertDialogProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type AlertDialogProps = Omit<DialogControlProps, 'id' | 'title' | 'aria-label' | 'aria-labelledby' | 'aria-describedby' | 'closeOnBackdrop'> & { id: string; title: string; description?: string; cancelLabel?: string; actionLabel?: string; actionVariant?: 'primary' | 'destructive'; actionDisabled?: boolean; onAction?: (event: ControlEvent<HTMLButtonElement, PointerEvent>) => unknown }
+type AlertProps = Omit<GlobalAttributes<HTMLDivElement>, 'title' | 'role' | 'aria-live' | 'aria-atomic'> & { announcement?: 'assertive' | 'polite' | 'off'; variant?: "default" | "success" | "warning" | "destructive"; accent?: boolean; title?: string; icon?: IconEntry | null }
+from packages/renderer: AnchorAttributes
+from packages/renderer: AriaAttributes
+class AspectRatio extends Cossack
+  props: AspectRatioProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type AspectRatioProps = GlobalAttributes<HTMLDivElement> & { ratio?: number }
+class Attachment extends Cossack
+  props: AttachmentProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type AttachmentProps = GlobalAttributes<HTMLDivElement> & { name: string; size?: string; type?: AttachmentType; thumbnail?: string; thumbnailProps?: AttachmentThumbnailProps; status?: string; statusVariant?: AttachmentStatusVariant; removeLabel?: string; removeProps?: AttachmentRemoveProps; onRemove?: (event: ControlEvent<HTMLButtonElement, PointerEvent>) => unknown }
+type AttachmentRemoveProps = Omit<ButtonAttributes, 'type' | 'role' | 'aria-label' | 'aria-labelledby' | 'popovertarget' | 'popovertargetaction' | 'formaction' | 'formenctype' | 'formmethod' | 'formnovalidate' | '?formnovalidate' | 'formtarget'>
+type AttachmentStatusVariant = "neutral" | "success" | "error"
+type AttachmentThumbnailProps = Omit<GlobalAttributes<HTMLImageElement>, keyof AriaAttributes | 'role' | 'tabindex' | 'autofocus' | '?autofocus' | 'contenteditable'> & { loading?: 'eager' | 'lazy'; decoding?: 'sync' | 'async' | 'auto'; referrerpolicy?: ReferrerPolicy }
+type AttachmentType = "file" | "image" | "audio" | "video" | "archive" | "code"
+class Avatar extends Cossack
+  onCleanup(): void
+  props: AvatarProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+class AvatarGroup extends Cossack
+  props: AvatarGroupProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+interface AvatarGroupItem
+  alt: string
+  src?: string
+  value: string
+type AvatarGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby'> & { label: string; items: readonly AvatarGroupItem[]; max?: number; size?: number; shape?: 'circle' | 'square'; direction?: 'row' | 'row-reverse'; overlap?: number; ring?: boolean; overflowLabel?: (count: number) => string }
+type AvatarProps = Omit<GlobalAttributes<HTMLSpanElement>, 'role' | 'aria-label' | 'aria-labelledby' | 'aria-hidden' | 'tabindex' | 'autofocus' | '?autofocus' | 'contenteditable'> & { src?: string; alt: string; size?: number; shape?: 'circle' | 'square'; loading?: 'eager' | 'lazy'; decoding?: 'sync' | 'async' | 'auto'; referrerpolicy?: ReferrerPolicy; onImageLoad?: (event: ControlEvent<HTMLImageElement>) => unknown; onImageError?: (event: ControlEvent<HTMLImageElement>) => unknown }
+class Badge extends Cossack
+  props: BadgeProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type BadgeProps = GlobalAttributes<HTMLSpanElement> & { variant?: "default" | "secondary" | "success" | "warning" | "destructive" | "outline" }
+class Breadcrumb extends Cossack
+  onCleanup(): void
+  props: BreadcrumbProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type BreadcrumbItem = { value: string } & ({ label: string; ariaLabel?: string } | { label: unknown; ariaLabel: string }) & ({ href: string; linkProps?: BreadcrumbLinkProps; textProps?: never } | { href?: undefined; textProps?: BreadcrumbTextProps; linkProps?: never })
+type BreadcrumbLinkProps = Omit<AnchorAttributes, 'href' | 'role' | 'tabindex' | 'aria-current' | 'aria-label' | 'aria-labelledby'>
+type BreadcrumbListProps = Omit<GlobalAttributes<HTMLOListElement>, 'role' | 'tabindex'>
+type BreadcrumbProps = Omit<GlobalAttributes<HTMLElement>, 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'> & { label?: string; items?: readonly BreadcrumbItem[]; separator?: string; listProps?: BreadcrumbListProps }
+type BreadcrumbTextProps = Omit<GlobalAttributes<HTMLSpanElement>, 'role' | 'tabindex' | 'aria-current' | 'aria-label' | 'aria-labelledby'>
+class Bubble extends Cossack
+  props: BubbleProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type BubbleProps = GlobalAttributes<HTMLDivElement> & { variant?: "sent" | "received"; shape?: "default" | "pill" | "square"; time?: string; datetime?: string; reactions?: readonly BubbleReaction[]; reactionsLabel?: string }
+interface BubbleReaction
+  count?: number
+  emoji: string
+  label: string
+class Button extends Cossack
+  props: ButtonProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+from packages/renderer: ButtonAttributes
+class ButtonGroup extends Cossack
+  props: ButtonGroupProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type ButtonGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby' | 'tabindex'> & { label: string; orientation?: 'horizontal' | 'vertical'; 'data-orientation'?: never }
+type ButtonProps = ButtonAttributes & { variant?: "default" | "secondary" | "destructive" | "outline" | "ghost" | "link"; size?: "default" | "sm" | "lg" | "icon"; block?: boolean }
+class Calendar extends Cossack
+  onCleanup(): void
+  props: CalendarProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type CalendarProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role'> & { id: string; value?: string; defaultValue?: string; min?: string; max?: string; disabled?: boolean; readonly?: boolean; onValueChange?: (iso: string) => unknown; onSelect?: (iso: string) => unknown; locale?: string; weekStartsOn?: number; today?: string; previousLabel?: string; nextLabel?: string }
+class Card extends Cossack
+  props: CardProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+class CardBody extends Cossack
+  props: CardBodyProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type CardBodyProps = GlobalAttributes<HTMLDivElement>
+class CardFooter extends Cossack
+  props: CardFooterProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type CardFooterProps = GlobalAttributes<HTMLDivElement>
+class CardHeader extends Cossack
+  props: CardHeaderProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type CardHeaderProps = GlobalAttributes<HTMLDivElement>
+type CardProps = GlobalAttributes<HTMLDivElement> & { hoverable?: boolean; padding?: "none" | "sm" | "default" | "lg" }
+class Carousel extends Cossack
+  onCleanup(): void
+  props: CarouselProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+  scrollNext(): void
+  scrollPrev(): void
+  scrollToSlide(value: string): void
+type CarouselProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'aria-label' | 'aria-labelledby'> & { id: string; label: string; slides: readonly CarouselSlide[]; slideSize?: string; viewportProps?: CarouselViewportProps; viewportLabel?: string; previousLabel?: string; nextLabel?: string; emptyLabel?: string; onValueChange?: (value: string | undefined) => unknown }
+interface CarouselSlide
+  content: unknown
+  label: string
+  props?: CarouselSlideProps
+  size?: string
+  value: string
+type CarouselSlideProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'aria-label' | 'aria-labelledby'>
+type CarouselViewportProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'>
+from packages/renderer: CheckControlAttributes
+class Checkbox extends Cossack
+  props: CheckboxProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type CheckboxProps = CheckControlAttributes & { checked?: boolean; indeterminate?: boolean; label?: string }
+class CodeEditor extends Cossack
+  onCleanup(): void
+  props: CodeEditorProps
+  render(): TemplateResult
+  updated(changed: Map<string | number | symbol, unknown>): void
+type CodeEditorProps = { id: string; value: string; language?: string; label?: string; placeholder?: string; readOnly?: boolean; original?: string; schema?: object; class?: string; onChange?(value: string): void; onSubmit?(value: string): void }
+class Collapsible extends Cossack
+  contentRef: import("@cossackframework/core").RefObject<HTMLDivElement>
+  onCleanup(): void
+  onMount(): void
+  props: CollapsibleProps
+  render(): TemplateResult<1>
+  toggle(): void
+  wrapperRef: import("@cossackframework/core").RefObject<HTMLDivElement>
+type CollapsibleProps = DisclosureProps & { trigger: string | TemplateResult }
+class ColorPicker extends Cossack
+  props: ColorPickerProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type ColorPickerProps = { id?: string; value: string; label: string; disabled?: boolean; class?: string; onChange?(value: string): void }
+class Combobox extends Cossack
+  onCleanup(): void
+  props: ComboboxProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type ComboboxOption = { value: string; label: string; disabled?: boolean }
+type ComboboxProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'role' | 'aria-expanded' | 'aria-controls' | 'aria-activedescendant' | 'aria-autocomplete' | 'aria-haspopup'> & { id: string; options?: readonly ComboboxOption[]; value?: string; defaultValue?: string; onValueChange?: (value: string) => unknown; name?: string; form?: string; disabled?: boolean; readonly?: boolean; required?: boolean; placeholder?: string; emptyLabel?: string; requiredMessage?: string }
+class Command extends Cossack
+  getFiltered(): CommandItem[]
+  onCleanup(): void
+  props: CommandProps
+  readonly isOpen: boolean
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+  setOpen(open: boolean): void
+type CommandItem = { readonly id: string; readonly label: string; readonly group?: string; readonly disabled?: boolean; readonly description?: string; readonly matched?: boolean }
+type CommandProps = Omit<DialogControlProps, 'id' | 'aria-label' | 'aria-labelledby' | 'onOpenChange'> & { id: string; label: string; items?: readonly CommandItem[]; onSelect?: (id: string) => unknown; onOpenChange?: (open: boolean) => unknown; onSearchChange?: (search: string) => unknown; shortcut?: boolean; shortcutInEditable?: boolean; grouped?: boolean; renderItem?: (item: Readonly<CommandItem>) => unknown; placeholder?: string; searchLabel?: string; emptyLabel?: string; closeLabel?: string }
+class ContextMenu extends Cossack
+  hide(): void
+  onCleanup(): void
+  props: ContextMenuProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type ContextMenuProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'aria-disabled'> & { id: string; menuLabel: string; items?: readonly ContextMenuItem[]; disabled?: boolean; menuProps?: MenuPanelProps }
+from packages/renderer: ControlEvent
+class ControlledValue<T>
+  base(props: object, current: T): T
+  changed(props: object, current: T, value: T): boolean
+  emit<V extends T>(props: object, value: V): V
+  pending(props: object): boolean
+  reset(): void
+class CopyField extends Cossack
+  copy(): Promise<void>
+  onCleanup(): void
+  props: CopyFieldProps
+  render(): TemplateResult<1>
+type CopyFieldProps = GlobalAttributes<HTMLDivElement> & { value: string; label: string; copyLabel?: string; copiedLabel?: string; copyFailedLabel?: string; mono?: boolean; rows?: number; onCopy?: (value: string) => unknown }
+class DataTable<Row> extends Cossack
+  props: DataTableProps<Row>
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+  selectRow(id: string, checked: boolean): void
+  selectVisible(checked: boolean): void
+  sortColumn(id: string): void
+type DataTableColumn<Row> = { id: string; header: string; sortable?: boolean; cell?: (row: Row) => unknown } & ({ key: keyof Row; accessor?: never } | { key?: never; accessor: (row: Row) => unknown })
+type DataTableProps<Row> = { id?: string; rows: readonly Row[]; columns: readonly DataTableColumn<Row>[]; getRowId: (row: Row) => string; caption: string; state: DataTableState; rowCount: number; onStateChange: (state: DataTableState) => void; loading?: boolean; error?: string | null; onRetry?: () => void; emptyMessage?: string; filterLabel?: string; pageSizeOptions?: readonly number[]; selection?: ReadonlySet<string>; onSelectionChange?: (selection: Set<string>) => void; isRowSelectable?: (row: Row) => boolean; rowLabel?: (row: Row) => string }
+interface DataTableSort
+  columnId: string
+  direction: 'asc' | 'desc'
+interface DataTableState
+  filter: string
+  page: number
+  pageSize: number
+  sort?: DataTableSort
+class DatePicker extends Cossack
+  onCleanup(): void
+  props: DatePickerProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type DatePickerProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'role'> & { id: string; value?: string; defaultValue?: string; min?: string; max?: string; name?: string; form?: string; required?: boolean; disabled?: boolean; readonly?: boolean; onValueChange?: (iso: string) => unknown; locale?: string; weekStartsOn?: number; today?: string; openLabel?: string; calendarLabel?: string; previousLabel?: string; nextLabel?: string }
+type DialogControlProps = Omit<GlobalAttributes<HTMLDialogElement>, 'role' | 'aria-modal' | 'tabindex'> & { open?: boolean; defaultOpen?: boolean; closeOnBackdrop?: boolean; closeOnEscape?: boolean; onOpenChange?: (open: boolean, event: ControlEvent<HTMLDialogElement>) => unknown }
+type DisclosurePanelProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'style' | 'inert' | '?inert' | 'hidden' | '?hidden' | 'aria-hidden' | '@beforematch'>
+type DisclosureProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & { id: string; open?: boolean; defaultOpen?: boolean; disabled?: boolean; onOpenChange?: (open: boolean) => unknown; triggerProps?: DisclosureTriggerProps; panelProps?: DisclosurePanelProps }
+type DisclosureTriggerProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'disabled' | '?disabled' | 'aria-expanded' | 'aria-controls' | 'popovertarget' | 'popovertargetaction'>
+class Drawer extends Cossack
+  close(): void
+  dialogRef: RefObject<HTMLDialogElement>
+  onCleanup(): void
+  props: DrawerProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type DrawerProps = Omit<DialogControlProps, 'title'> & { side?: "top" | "bottom" | "left" | "right"; size?: string; title?: string; closeLabel?: string; showCloseButton?: boolean }
+class DropdownMenu extends Cossack
+  closeMenu(): void
+  menuRef: RefObject<HTMLDivElement>
+  onCleanup(): void
+  props: DropdownMenuProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+  showMenu(): void
+type DropdownMenuProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'popovertarget' | 'popovertargetaction' | 'aria-haspopup' | 'aria-expanded' | 'aria-controls'> & { id: string; trigger?: unknown; side?: 'top' | 'bottom' | 'left' | 'right'; align?: 'start' | 'center' | 'end'; items?: readonly MenuItem[]; block?: boolean; menuProps?: MenuPanelProps }
+class Empty extends Cossack
+  props: EmptyProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type EmptyProps = Omit<GlobalAttributes<HTMLDivElement>, 'title'> & { icon?: unknown; title?: string; description?: string }
+class Field extends Cossack
+  props: FieldProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type FieldControlAttributes = Readonly<{ id: string; required: boolean; 'aria-describedby': string | undefined; 'aria-invalid': 'true' | undefined }>
+type FieldProps = GlobalAttributes<HTMLDivElement> & { label: string; for: string; hint?: string; error?: string; required?: boolean; control: (attributes: FieldControlAttributes) => unknown }
+class Form extends Cossack
+  props: FormProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+from packages/renderer: FormAttributes
+type FormProps = Omit<FormAttributes, "novalidate" | "?novalidate"> & { bindings?: FormBindingAttributes; submit?: (event: ControlEvent<HTMLFormElement, SubmitEvent>) => unknown; novalidate?: boolean }
+from packages/renderer: GlobalAttributes
+class HoverCard extends Cossack
+  hide(): void
+  onCleanup(): void
+  popoverRef: RefObject<HTMLDivElement>
+  props: HoverCardProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+  show(): void
+type HoverCardProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & HoverSettings & { id: string; label: string; content: unknown; contentProps?: Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'aria-modal' | 'aria-label'> }
+class Icon extends Cossack
+  props: IconProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+from @cossackframework/solar-icons: IconEntry
+class IconPicker extends Cossack
+  props: IconPickerProps
+  render(): TemplateResult
+interface IconPickerCatalog
+  entry(name: string): IconEntry
+  readonly categories: readonly IconPickerCategory[]
+  readonly icon?: (category: IconPickerCategory) => string
+interface IconPickerCategory
+  readonly id: string
+  readonly label: string
+  readonly names: readonly string[]
+type IconPickerProps = { id: string; value: string; icons: IconPickerSource; style?: IconStyle; label?: string; allowEmpty?: boolean; disabled?: boolean; onChange?(name: string): void }
+type IconPickerSource = Readonly<Record<string, IconEntry>> | (() => Promise<Readonly<Record<string, IconEntry>>>) | IconPickerCatalog
+type IconProps = Omit<SvgAttributes, 'width' | 'height' | 'viewBox' | 'role' | 'aria-label' | 'aria-labelledby' | 'aria-hidden' | 'tabindex' | 'focusable'> & { entry: Readonly<IconEntry>; variant?: IconStyle; size?: number; label?: string }
+from @cossackframework/solar-icons: IconRegistry
+from @cossackframework/solar-icons: IconStyle
+class Input extends Cossack
+  props: InputProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+from packages/renderer: InputAttributes
+class InputGroup extends Cossack
+  props: InputGroupProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type InputGroupProps = InputAttributes & { prefix?: unknown; suffix?: unknown }
+class InputOTP extends Cossack
+  onCleanup(): void
+  props: InputOTPProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type InputOTPProps = OTPAttributes & { length?: number; value?: string; defaultValue?: string; onValueChange?: (value: string, event: ControlEvent<HTMLInputElement>) => unknown; onComplete?: (value: string, event: ControlEvent<HTMLInputElement>) => unknown; size?: "sm" | "default" | "lg"; autocomplete?: 'one-time-code' | 'off' }
+type InputProps = InputAttributes & { variant?: "default" | "error"; size?: "default" | "sm" | "lg" }
+class Item extends Cossack
+  props: ItemProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type ItemProps = GlobalAttributes<HTMLDivElement> & { media?: unknown; trailing?: unknown; divider?: boolean; hoverable?: boolean; compact?: boolean }
+class Kbd extends Cossack
+  props: KbdProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type KbdProps = GlobalAttributes<HTMLElement>
+class Label extends Cossack
+  props: LabelProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+from packages/renderer: LabelAttributes
+type LabelProps = LabelAttributes & { for?: string; muted?: boolean }
+class Marker extends Cossack
+  props: MarkerProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type MarkerProps = GlobalAttributes<HTMLDivElement> & { variant?: "default" | "unread" }
+type MenuItem = { separator: true; label?: never; onClick?: never; disabled?: never; destructive?: never } | { separator?: false; label: string; onClick?: (event: ControlEvent<HTMLButtonElement, MouseEvent>) => unknown; disabled?: boolean; destructive?: boolean }
+type MenuPanelProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'tabindex' | 'aria-modal'>
+class Menubar extends Cossack
+  onCleanup(): void
+  props: MenubarProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type MenubarMenu = { value: string; label: string; disabled?: boolean; items?: readonly MenuItem[]; triggerProps?: MenubarTriggerProps; menuProps?: Omit<MenuPanelProps, 'aria-label' | 'aria-labelledby'> }
+type MenubarProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby' | 'aria-orientation'> & { id: string; label: string; menus?: readonly MenubarMenu[]; disabled?: boolean; chevron?: boolean }
+type MenubarTriggerProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'tabindex' | 'disabled' | '?disabled' | 'aria-disabled' | 'aria-label' | 'aria-labelledby' | 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'popovertarget' | 'popovertargetaction'>
+class Message extends Cossack
+  props: MessageProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type MessageProps = GlobalAttributes<HTMLDivElement> & { name?: string; time?: string; datetime?: string; variant?: "sent" | "received"; avatar?: unknown }
+class MessageScroller extends Cossack
+  onCleanup(): void
+  props: MessageScrollerProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+  scrollToBottom(): void
+type MessageScrollerJumpProps = Omit<ButtonAttributes, 'type' | 'role' | 'aria-label' | 'aria-labelledby' | 'aria-controls' | 'popovertarget' | 'popovertargetaction'>
+type MessageScrollerProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & { id: string; label: string; viewportProps?: MessageScrollerViewportProps; jumpProps?: MessageScrollerJumpProps; jumpLabel?: string; threshold?: number; initialPosition?: 'start' | 'end' }
+type MessageScrollerViewportProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'>
+class Modal extends Cossack
+  dialogRef: RefObject<HTMLDialogElement>
+  onCleanup(): void
+  props: ModalProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type ModalProps = DialogControlProps & { size?: string }
+class MultiSelect extends Cossack
+  onCleanup(): void
+  props: MultiSelectProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type MultiSelectProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'role' | 'aria-expanded' | 'aria-controls' | 'aria-activedescendant' | 'aria-autocomplete' | 'aria-haspopup' | 'aria-required' | 'aria-invalid' | 'aria-describedby'> & { id: string; options?: readonly string[]; value?: readonly string[]; defaultValue?: readonly string[]; name?: string; form?: string; disabled?: boolean; readonly?: boolean; required?: boolean; placeholder?: string; allowCreate?: boolean; max?: number; lockedValues?: readonly string[]; onValueChange?: (value: string[]) => unknown; validate?: (value: string) => string | null; error?: string; 'aria-describedby'?: string; emptyLabel?: string; requiredMessage?: string; maxMessage?: string; createLabel?: (value: string) => string; removeLabel?: (value: string) => string }
+from packages/renderer: NativeEvents
+class NativeSelect extends Cossack
+  props: NativeSelectProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type NativeSelectProps = SelectAttributes & { size?: "default" | "sm" | "lg"; variant?: "default" | "error"; inline?: boolean }
+class NavigationMenu extends Cossack
+  onCleanup(): void
+  props: NavigationMenuProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type NavigationMenuLink = { value: string; label: string; href: string; description?: string; linkProps?: NavigationMenuLinkProps }
+type NavigationMenuLinkProps = Omit<AnchorAttributes, 'href' | 'role' | 'tabindex'>
+type NavigationMenuPanelProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'tabindex' | 'hidden' | '?hidden' | 'inert' | '?inert' | 'aria-hidden' | 'aria-modal'>
+type NavigationMenuProps = Omit<GlobalAttributes<HTMLElement>, 'id' | 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'> & { id: string; label: string; sections?: readonly NavigationMenuSection[]; disabled?: boolean; trigger?: 'hover' | 'click'; openDelay?: number; closeDelay?: number }
+type NavigationMenuSection = { value: string; label: string; disabled?: boolean; items?: readonly NavigationMenuLink[]; triggerProps?: NavigationMenuTriggerProps; panelProps?: NavigationMenuPanelProps }
+type NavigationMenuTriggerProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'tabindex' | 'disabled' | '?disabled' | 'aria-label' | 'aria-labelledby' | 'aria-expanded' | 'aria-controls' | 'aria-haspopup' | 'popovertarget' | 'popovertargetaction'>
+from packages/renderer: OrderedListAttributes
+class Pagination extends Cossack
+  onCleanup(): void
+  props: PaginationProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type PaginationButtonProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'tabindex' | 'disabled' | '?disabled' | 'aria-disabled' | 'aria-current' | 'aria-label' | 'aria-labelledby' | 'popovertarget' | 'popovertargetaction'>
+type PaginationLinkProps = Omit<AnchorAttributes, 'id' | 'href' | 'role' | 'tabindex' | 'aria-disabled' | 'aria-current' | 'aria-label' | 'aria-labelledby'>
+type PaginationProps = PaginationBase & ({ onPageChange: (page: number) => unknown; buttonProps?: PaginationButtonProps; href?: never; linkProps?: never } | { href: (page: number) => string; linkProps?: PaginationLinkProps; onPageChange?: never; buttonProps?: never })
+from packages/renderer: PasswordAttributes
+class PasswordInput extends Cossack
+  inputRef: RefObject<HTMLInputElement>
+  props: PasswordInputProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type PasswordInputProps = PasswordAttributes & { value?: string; disabled?: boolean; size?: "default" | "sm" | "lg"; onValueChange?: (value: string, event: ControlEvent<HTMLInputElement, InputEvent>) => unknown; showLabel?: string; hideLabel?: string }
+class Popover extends Cossack
+  hide(): void
+  onCleanup(): void
+  popoverRef: RefObject<HTMLDivElement>
+  props: PopoverProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+  show(): void
+  toggle(): void
+type PopoverContentProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'aria-modal'>
+type PopoverProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'popovertarget' | 'popovertargetaction' | 'aria-expanded' | 'aria-controls'> & { id: string; trigger?: unknown; side?: "top" | "bottom" | "left" | "right"; align?: "start" | "center" | "end"; contentProps?: PopoverContentProps }
+class Progress extends Cossack
+  props: ProgressProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type ProgressProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby' | 'aria-valuenow' | 'aria-valuemin' | 'aria-valuemax' | 'aria-valuetext' | 'tabindex' | 'autofocus' | '?autofocus' | 'contenteditable'> & { label: string; value?: number | null; max?: number; valueText?: string; size?: 'sm' | 'md' | 'lg' }
+from packages/renderer: QuoteAttributes
+class RadioGroup extends Cossack
+  props: RadioGroupProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type RadioGroupItem = { value: string; label?: unknown; disabled?: boolean; id?: string }
+type RadioGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-orientation'> & { name: string; value?: string; orientation?: "horizontal" | "vertical"; items?: readonly RadioGroupItem[]; disabled?: boolean; required?: boolean; form?: string; onValueChange?: (value: string, event: ControlEvent<HTMLInputElement>) => unknown }
+from packages/renderer: RangeAttributes
+class Resizable extends Cossack
+  onCleanup(): void
+  props: ResizableProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type ResizableHandleProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby' | 'aria-controls' | 'aria-orientation' | 'aria-valuemin' | 'aria-valuemax' | 'aria-valuenow' | 'aria-disabled' | '@keydown' | '@pointerdown' | '@pointermove' | '@pointerup' | '@pointercancel' | '@lostpointercapture'>
+type ResizablePanelProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'hidden' | '?hidden' | 'inert' | '?inert' | 'aria-hidden'>
+type ResizableProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & { id: string; label: string; primary: unknown; secondary: unknown; primaryProps?: Omit<ResizablePanelProps, 'role' | 'aria-label' | 'aria-labelledby'>; secondaryProps?: ResizablePanelProps; handleProps?: ResizableHandleProps; size?: number; defaultSize?: number; minSize?: number; orientation?: 'horizontal' | 'vertical'; step?: number; disabled?: boolean; onSizeChange?: (size: number) => unknown }
+class ScrollArea extends Cossack
+  props: ScrollAreaProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type ScrollAreaProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby'> & { label: string; height?: number | string }
+class SecretNotice extends Cossack
+  props: SecretNoticeProps
+  render(): TemplateResult<1>
+type SecretNoticeProps = Omit<CopyFieldProps, 'label' | 'title'> & { label: string; title?: string | TemplateResult; message?: string | TemplateResult; note?: string | TemplateResult; onDone?: () => unknown; doneLabel?: string }
+class SegmentBar extends Cossack
+  props: SegmentBarProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type SegmentBarItem = { id: string; label: string; value: number; valueText?: string }
+type SegmentBarProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby'> & { label: string; items: readonly SegmentBarItem[]; legend?: boolean }
+from packages/renderer: SelectAttributes
+class Separator extends Cossack
+  props: SeparatorProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type SeparatorProps = { decorative?: boolean } & (({ orientation?: 'horizontal' } & SeparatorAttributes<HTMLHRElement>) | ({ orientation: 'vertical' } & SeparatorAttributes<HTMLDivElement>))
+class Sheet extends Cossack
+  dialogRef: RefObject<HTMLDialogElement>
+  onCleanup(): void
+  props: SheetProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type SheetProps = DialogControlProps & { side?: "left" | "right" | "top" | "bottom"; size?: string; fullScreen?: boolean }
+class Sidebar extends Cossack
+  onCleanup(): void
+  props: SidebarProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type SidebarGroupItem = SidebarItemBase & { children: readonly SidebarItem[]; href?: string }
+type SidebarItem = SidebarLinkItem | SidebarGroupItem
+type SidebarLinkItem = SidebarItemBase & { href: string; children?: never }
+type SidebarLinkProps = Omit<AnchorAttributes, 'href' | 'role' | 'tabindex' | 'aria-current' | 'aria-label' | 'aria-labelledby'>
+type SidebarNavProps = Omit<GlobalAttributes<HTMLElement>, 'id' | 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'>
+type SidebarProps = Omit<GlobalAttributes<HTMLElement>, 'id' | 'role' | 'hidden' | '?hidden' | 'inert' | '?inert' | 'aria-hidden'> & { id: string; label: string; items?: readonly SidebarItem[]; navProps?: SidebarNavProps; title?: string; brand?: unknown; footer?: unknown; collapsed?: boolean; width?: string; onNavigate?: (item: SidebarItem, event: ControlEvent<HTMLAnchorElement, MouseEvent>) => unknown; onCollapsedChange?: (collapsed: boolean) => unknown; expandLabel?: string; collapseLabel?: string } & ({ collapsible?: 'icon'; restoreFocusTo?: never } | { collapsible: 'offcanvas'; restoreFocusTo: string })
+class Skeleton extends Cossack
+  props: SkeletonProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type SkeletonDimension = number | string
+type SkeletonProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'tabindex' | 'aria-hidden' | 'autofocus' | '?autofocus' | 'contenteditable'> & ({ circle?: false; width?: SkeletonDimension; height?: SkeletonDimension; size?: never } | { circle: true; size?: SkeletonDimension; width?: never; height?: never })
+class Slider extends Cossack
+  props: SliderProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type SliderProps = RangeAttributes & { value?: number; min?: number; max?: number; step?: number; disabled?: boolean; label?: string }
+class Spinner extends Cossack
+  props: SpinnerProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type SpinnerProps = Omit<SvgAttributes, 'role' | 'aria-label' | 'aria-labelledby' | 'aria-hidden' | 'aria-live' | 'aria-atomic' | 'tabindex' | 'focusable' | 'width' | 'height' | 'viewBox' | 'stroke' | 'stroke-width' | 'fill'> & { size?: number; stroke?: number; color?: string; label?: string }
+interface SpriteIconEntry extends IconEntry
+  readonly href: string
+from packages/renderer: SvgAttributes
+class Switch extends Cossack
+  props: SwitchProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type SwitchProps = CheckControlAttributes & { checked?: boolean }
+class Table extends Cossack
+  props: TableProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+class TableBody extends Cossack
+  props: GlobalAttributes<HTMLTableSectionElement>
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+class TableCell extends Cossack
+  props: TableCellAttributes
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+from packages/renderer: TableCellAttributes
+class TableHead extends Cossack
+  props: TableHeadAttributes
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+from packages/renderer: TableHeadAttributes
+class TableHeader extends Cossack
+  props: GlobalAttributes<HTMLTableSectionElement>
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type TableProps = GlobalAttributes<HTMLTableElement> & { striped?: boolean; wrapperProps?: GlobalAttributes<HTMLDivElement> }
+class TableRow extends Cossack
+  props: GlobalAttributes<HTMLTableRowElement>
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+class Tabs extends Cossack
+  onCleanup(): void
+  props: TabsProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+  tablistRef: RefObject<HTMLDivElement>
+type TabsItem = { value: string; icon?: unknown; content?: unknown; disabled?: boolean } & ({ label: string; ariaLabel?: string } | { label: unknown; ariaLabel: string })
+type TabsListProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'aria-label' | 'aria-labelledby' | 'aria-orientation' | 'tabindex'>
+type TabsProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & { id: string; label: string; value?: string; defaultValue?: string; onValueChange?: (value: string) => unknown; items?: readonly TabsItem[]; orientation?: 'horizontal' | 'vertical'; variant?: 'pill' | 'underline'; activation?: 'automatic' | 'manual'; listProps?: TabsListProps }
+class Textarea extends Cossack
+  props: TextareaProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+from packages/renderer: TextareaAttributes
+type TextareaProps = TextareaAttributes & { variant?: "default" | "error"; size?: "default" | "sm" | "lg"; rows?: number }
+interface ToastItem
+  readonly duration: number
+  readonly id: string
+  readonly message: string
+  readonly variant: ToastVariant
+interface ToastOptions
+  duration?: number
+  variant?: ToastVariant
+interface ToastStore
+  clear(): void
+  dismiss(id: string): void
+  dispose(): void
+  error(message: string, options?: Omit<ToastOptions, 'variant'>): string
+  get(): readonly ToastItem[]
+  show(message: string, options?: ToastOptions): string
+  subscribe(listener: (items: readonly ToastItem[]) => void): () => void
+  success(message: string, options?: Omit<ToastOptions, 'variant'>): string
+  warning(message: string, options?: Omit<ToastOptions, 'variant'>): string
+interface ToastStoreOptions
+  maxToasts?: number
+type ToastVariant = 'default' | 'success' | 'warning' | 'destructive'
+class Toaster extends Cossack
+  onCleanup(): void
+  onMount(): void
+  props: ToasterProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type ToasterProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby' | 'aria-live' | 'aria-atomic' | 'aria-relevant'> & { position?: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left' | 'bottom-center'; label?: string; dismissLabel?: string; store?: ToastStore }
+class Toggle extends Cossack
+  props: ToggleProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+class ToggleGroup extends Cossack
+  groupRef: RefObject<HTMLDivElement>
+  isSelected(value: string): boolean
+  onCleanup(): void
+  props: ToggleGroupProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+  toggle(value: string): void
+type ToggleGroupItem = { value: string; disabled?: boolean } & ({ label?: string; ariaLabel?: string } | { label: unknown; ariaLabel: string })
+type ToggleGroupProps = ToggleGroupBase & ({ type?: 'single'; value?: string; defaultValue?: string; onValueChange?: (value: string) => unknown } | { type: 'multiple'; value?: readonly string[]; defaultValue?: readonly string[]; onValueChange?: (value: string[]) => unknown })
+type ToggleProps = Omit<ButtonAttributes, 'type' | 'role' | 'aria-pressed' | 'popovertarget' | 'popovertargetaction'> & { pressed?: boolean; defaultPressed?: boolean; size?: 'default' | 'sm' | 'lg' | 'icon'; onPressedChange?: (pressed: boolean) => unknown }
+class Tooltip extends Cossack
+  onCleanup(): void
+  props: TooltipProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type TooltipProps = Omit<GlobalAttributes<HTMLSpanElement>, 'id'> & HoverSettings & { id: string; label: string }
+class Turnstile extends Cossack
+  connect(host: HTMLElement): void
+  onCleanup(): void
+  onDispose(): void
+  props: TurnstileProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+  reset(): Promise<void>
+interface TurnstileClient
+  remove(widgetId: string): void
+  render(container: HTMLElement, options: TurnstileRenderOptions): string
+interface TurnstileError
+  code: 'script-load' | 'render-failed' | 'widget-error' | 'timeout' | 'unsupported' | 'invalid-token'
+  providerCode?: string
+type TurnstileLoader = (document: Document, signal: AbortSignal) => Promise<TurnstileClient>
+type TurnstileProps = { id: string; siteKey: string; action?: string; theme?: 'auto' | 'light' | 'dark'; size?: 'normal' | 'compact' | 'flexible'; language?: string; label?: string; responseFieldName?: string; resetKey?: string | number; onSuccess?: (token: string) => void; onTokenChange?: (token: string) => void; onExpired?: () => void; onError?: (error: TurnstileError) => void; loadClient?: TurnstileLoader }
+interface TurnstileRenderOptions
+  'error-callback'(code: string): void
+  'expired-callback'(): void
+  'refresh-expired': 'manual'
+  'response-field': false
+  'timeout-callback'(): void
+  'unsupported-callback'(): void
+  action?: string
+  callback(token: string): void
+  language?: string
+  sitekey: string
+  size?: 'normal' | 'compact' | 'flexible'
+  theme?: 'auto' | 'light' | 'dark'
+class Typography extends Cossack
+  props: TypographyProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type TypographyProps = (TextAttributes<HTMLParagraphElement> & { variant?: 'p' | 'lead' | 'muted' }) | (TextAttributes<HTMLHeadingElement> & { variant: 'h1' | 'h2' | 'h3' | 'h4' }) | (QuoteAttributes & { variant: 'blockquote'; start?: never; reversed?: never; '?reversed'?: never; type?: never }) | (OrderedListAttributes & { variant: 'ol'; cite?: never }) | (TextAttributes<HTMLUListElement> & { variant: 'ul' }) | (TextAttributes<HTMLElement> & { variant: 'code' | 'kbd' | 'small' })
+const UI_PALETTES: readonly UiPalette[]
+const UI_PALETTE_META: "ui-palette"
+interface UiFormBindings<S extends InputSchema<object, object>>
+  dispose(): void
+  field<P extends FormFieldPath<RawInputOf<S>>>(path: P, options?: FormFieldBindingOptions): UiFormFieldBinding<RawInputOf<S>, P>
+  form: FormBindings<S>['form']
+  native: FormBindings<S>
+  readonly summary: FormErrorSummaryBinding
+interface UiFormFieldBinding<T extends object, P extends FormFieldPath<T>> extends FormFieldBinding<T, P>
+  checkboxProps: CheckboxProps
+  inputProps: InputProps
+interface UiPalette
+  readonly dark: readonly string[]
+  readonly id: string
+  readonly kind: 'base' | 'accent'
+  readonly label: string
+  readonly light: readonly string[]
+function createToastStore(arg0?: ToastStoreOptions): ToastStore
+function createUiFormBindings<S extends InputSchema<object, object>>(controller: FormController<S>, options: { id: string }): UiFormBindings<S>
+function isCalendarDate(value: unknown): value is string
+function isIconPickerCatalog(source: IconPickerSource): source is IconPickerCatalog
+function isSpriteEntry(entry: Readonly<IconEntry>): entry is SpriteIconEntry
+function normalizeStyle(style: string): IconStyle
+const toast: ToastStore
+const toastStore: ToastStore
+
+# @cossackframework/ui/blocks
+
+class AuthForm extends Cossack
+  onCleanup(): void
+  onMount(): void
+  props: AuthFormProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+interface AuthFormContext
+  readonly signal: AbortSignal
+type AuthFormData = { mode: 'login'; email: string; password: string } | { mode: 'signup'; email: string; password: string; name: string }
+interface AuthFormLabels
+  email: string
+  failure: string
+  hidePassword: string
+  javascriptRequired: string
+  loginSubmit: string
+  loginSwitch: string
+  loginTitle: string
+  name: string
+  password: string
+  passwordTooShort: string
+  pending: string
+  showPassword: string
+  signupSubmit: string
+  signupSwitch: string
+  signupTitle: string
+type AuthFormMode = 'login' | 'signup'
+type AuthFormNativeProps = Omit<FormAttributes, 'id' | 'action' | 'method' | 'enctype' | 'target' | 'novalidate' | '?novalidate' | 'aria-label' | 'aria-labelledby' | 'aria-busy'>
+type AuthFormProps = SharedProps & ({ mode: AuthFormMode; defaultMode?: never; onModeChange: (mode: AuthFormMode) => unknown } | { mode?: never; defaultMode?: AuthFormMode; onModeChange?: (mode: AuthFormMode) => unknown })
+interface AuthFormProvider
+  readonly id: string
+  readonly label: string
+interface AuthFormResult
+  error?: string
+  fieldErrors?: Partial<Record<'email' | 'password' | 'name', string>>
+interface BulkBarLabels
+  apply?: string
+  bulkActions?: string
+  selected?: string
+interface BulkBarOptions
+  apply(): void
+  choices: readonly BulkChoice[]
+  choose(key: string): void
+  count: number
+  id: string
+  labels?: BulkBarLabels
+  value: string
+interface BulkChoice
+  confirm?: string
+  key: string
+  label: string
+type CommandItem = NativeCommandItem & { readonly icon?: Readonly<IconEntry>; readonly shortcut?: string }
+class CommandPalette extends Cossack
+  props: CommandPaletteProps
+  readonly isOpen: boolean
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+  setOpen(open: boolean): void
+  toggle(): void
+type CommandPaletteProps = SharedProps & ({ open: boolean; defaultOpen?: never; onOpenChange: (open: boolean) => unknown } | { open?: never; defaultOpen?: boolean; onOpenChange?: (open: boolean) => unknown })
+class DashboardShell extends Cossack
+  props: DashboardShellProps
+  render(): TemplateResult
+type DashboardShellIcons = Partial<Record<'light' | 'dark' | 'expand' | 'logout', IconEntry>>
+interface DashboardShellLabels
+  collapse?: string
+  darkMode?: string
+  expand?: string
+  help?: string
+  lightMode?: string
+  logOut?: string
+  navigation?: string
+  palette?: string
+  palettePlaceholder?: string
+  screenOptions?: string
+  taskbar?: string
+  toggleTheme?: string
+  viewSite?: string
+interface DashboardShellLink
+  href: string
+  icon?: IconEntry
+  label: string
+interface DashboardShellNotice
+  href?: string
+  id: string
+  message: string
+  tone: NoticeTone
+type DashboardShellProps = { brand: DashboardShellBrand; account: { name: string; email: string; avatar?: string | null }; navigation: readonly SidebarItem[]; sidebarFooter?: TemplateResult; accountLinks?: readonly DashboardShellLink[]; collapsed: boolean; onCollapsedChange(collapsed: boolean): unknown; onLogout(): unknown; onThemeToggle?(): unknown; commands?: readonly CommandItem[]; onCommand?(id: string): unknown; onCommandSearch?(text: string): unknown; notices?: readonly DashboardShellNotice[]; statuses?: readonly DashboardShellStatus[]; taskbar?: boolean; error?: string; labels?: DashboardShellLabels; icons?: DashboardShellIcons; width?: string }
+interface DashboardShellStatus
+  count?: number
+  href: string
+  id: string
+  label: string
+  tone?: 'info' | 'warning' | 'error'
+class DashboardStat extends Cossack
+  props: DashboardStatProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type DashboardStatProps = Omit<GlobalAttributes<HTMLUListElement>, 'role'> & { stats: readonly StatItem[]; columns?: 2 | 3 | 4; trendLabels?: Partial<Record<StatTrend, string>>; toneLabels?: Partial<Record<Exclude<StatTone, 'neutral'>, string>> }
+type LinkButtonVariant = keyof typeof LINK_BUTTON
+interface ListColumn<T>
+  cell(row: T): unknown
+  class?: string
+  label: string | TemplateResult
+  sort?: 'ascending' | 'descending' | 'none'
+interface ListFiltersOptions
+  action: string
+  clearLabel?: string
+  filterLabel?: string
+  filters?: TemplateResult | null
+  hidden?: Readonly<Record<string, string>>
+  id?: string
+  search: { name: string; value: string; placeholder: string }
+  searchIcon?: IconEntry
+interface ListFooterLabels
+  item?: string
+  items?: string
+  next?: string
+  page?(page: number): string
+  pagination?: string
+  previous?: string
+interface ListFooterOptions
+  href(page: number): string
+  labels?: ListFooterLabels
+  more?: boolean
+  page: number
+  total: number
+  totalPages: number
+interface ListSelection<T>
+  change(ids: string[]): void
+  label(row: T): string
+  selectAllLabel?: string
+  selectable?: readonly string[]
+  selected: readonly string[]
+interface ListTableOptions<T>
+  caption?: string
+  columns: readonly (ListColumn<T> | false | null | undefined)[]
+  empty?: string | TemplateResult
+  key(row: T): string
+  rowAttribute?: string
+  rows: readonly T[]
+  selection?: ListSelection<T>
+type NoticeTone = 'info' | 'success' | 'warning' | 'error'
+interface PageHeaderOptions
+  actions?: TemplateResult | null
+  description?: string
+  titleActions?: TemplateResult | null
+interface RowAction
+  danger?: boolean
+  href?: string
+  id: string
+  label: string
+  run?(): void
+class SettingsPanel extends Cossack
+  onCleanup(): void
+  onMount(): void
+  props: SettingsPanelProps
+  render(): import("@cossackframework/renderer").TemplateResult<1>
+type SettingsPanelProps = SharedProps & ({ values: SettingsValues; defaultValues?: never; onValuesChange: (values: SettingsValues) => unknown } | { values?: never; defaultValues?: SettingsValues; onValuesChange?: (values: SettingsValues) => unknown })
+type SettingsRow = RowIdentity & ({ readonly type: 'switch'; readonly name?: string; readonly required?: boolean } | { readonly type: 'text'; readonly name?: string; readonly placeholder?: string; readonly autocomplete?: string; readonly readonly?: boolean; readonly required?: boolean } | { readonly type: 'button'; readonly action: string; readonly variant?: 'outline' | 'destructive' })
+interface SettingsSection
+  readonly description?: string
+  readonly id: string
+  readonly rows: readonly SettingsRow[]
+  readonly title: string
+type SettingsValues = Readonly<Record<string, boolean | string>>
+type StatItem = StatIdentity & ({ readonly change?: never; readonly trend?: never; readonly tone?: never } | { readonly change: string; readonly trend?: StatTrend; readonly tone?: StatTone })
+type StatTone = 'positive' | 'negative' | 'neutral'
+type StatTrend = 'up' | 'down' | 'neutral'
+function bulkBar(options: BulkBarOptions): TemplateResult
+function countBadge(count: number): TemplateResult
+function linkButton(label: string, href: string, variant?: LinkButtonVariant, options?: { size?: 'sm' | 'md' }): TemplateResult
+function listFilters(options: ListFiltersOptions): TemplateResult
+function listFooter(options: ListFooterOptions): TemplateResult
+function listTable<T>(options: ListTableOptions<T>): TemplateResult
+function notice(text: string, tone?: NoticeTone): TemplateResult
+function pageHeader(title: string, options?: PageHeaderOptions): TemplateResult
+function rememberTab(value: string, values: readonly string[], name?: string): void
+function rowActions(actions: readonly RowAction[]): TemplateResult
+function selectAllBox(ids: readonly string[], selected: readonly string[], change: (ids: string[]) => void, label?: string): TemplateResult
+function selectBox(id: string, label: string, selected: readonly string[], change: (ids: string[]) => void): TemplateResult
+function tabFromQuery<T extends string>(query: string | undefined, values: readonly T[]): T
+function toggleSelected(selected: readonly string[], id: string, checked: boolean): string[]
+
+# Used by the exports
+
+type ContextMenuItem = MenuItem
+interface DashboardShellBrand
+  href?: string
+  logo?: string
+  logoOnly?: boolean
+  mark?: TemplateResult
+  name: string
+type HoverSettings = { openDelay?: number; closeDelay?: number; disabled?: boolean; side?: 'top' | 'bottom' | 'left' | 'right' }
+const LINK_BUTTON: { readonly primary: 'bg-primary text-primary-foreground hover:opacity-90'; readonly outline: 'border border-border text-foreground hover:bg-muted' }
+type OTPAttributes = Pick<InputAttributes, keyof GlobalAttributes<HTMLInputElement> | 'name' | 'form' | 'required' | '?required' | 'disabled' | '?disabled' | 'readonly' | '?readonly' | 'enterkeyhint'>
+type PaginationBase = Omit<GlobalAttributes<HTMLElement>, 'role' | 'tabindex' | 'aria-label' | 'aria-labelledby'> & { page: number; totalPages: number; maxButtons?: number; label?: string; previousLabel?: string; nextLabel?: string; pageLabel?: (page: number) => string; disabled?: boolean }
+type RowIdentity = { readonly key: string; readonly label: string; readonly hint?: string; readonly badge?: string; readonly disabled?: boolean }
+type SeparatorAttributes<Element extends HTMLElement> = Omit<GlobalAttributes<Element>, 'role' | 'tabindex' | 'aria-hidden' | 'aria-orientation' | 'aria-valuenow' | 'aria-valuemin' | 'aria-valuemax'>
+type SharedProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & { id: string; onSubmit: (data: AuthFormData, context: AuthFormContext) => void | AuthFormResult | Promise<void | AuthFormResult>; providers?: readonly AuthFormProvider[]; onSocial?: (provider: string, context: AuthFormContext) => void | AuthFormResult | Promise<void | AuthFormResult>; disabled?: boolean; signupPasswordMinLength?: number; labels?: Partial<AuthFormLabels>; formProps?: AuthFormNativeProps }
+type SharedProps = Omit<CommandProps, 'items' | 'renderItem' | 'grouped' | 'open' | 'defaultOpen' | 'onOpenChange' | 'onSelect'> & { commands: readonly CommandItem[]; onSelect: (id: string) => unknown }
+type SharedProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'tabindex'> & { id: string; sections: readonly SettingsSection[]; disabled?: boolean; onAction?: (key: string) => unknown }
+type SidebarItemBase = { value: string; label: string; icon?: IconEntry; active?: boolean; linkProps?: SidebarLinkProps }
+type StatIdentity = { readonly id: string; readonly label: string; readonly value: string | number; readonly icon?: Readonly<IconEntry> }
+type TextAttributes<Element extends HTMLElement> = GlobalAttributes<Element> & { cite?: never; start?: never; reversed?: never; '?reversed'?: never; type?: never }
+type ToggleGroupBase = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'aria-label' | 'aria-labelledby' | 'tabindex'> & { label: string; items?: readonly ToggleGroupItem[]; disabled?: boolean; orientation?: 'horizontal' | 'vertical' }

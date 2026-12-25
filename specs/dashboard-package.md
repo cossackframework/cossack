@@ -4,9 +4,9 @@
 
 - One tracked source. Edit `packages/dashboard/app/src`. The rest of `packages/dashboard/app` is a development application that `pnpm sync` writes (`pnpm dev:dashboard`). The scaffold template has no shell files, only the list of served paths (`packages/scaffold/src/dashboard-recipe.js`).
 - The CMS ships a copy written by its own `pnpm sync`. It replaces a few modules on purpose: `auth-options.ts`, `mail.ts`, `avatars.ts`, `auth-events.ts`, `brand.ts`, `lib/permissions.ts`, `services/rbac.ts` and some of `dashboard/`. One shared copy is not possible, because the shell's relative imports cannot resolve to a different package per project.
-- The project keeps its schema: `src/models/`, `src/migrations/`, `src/seeders/`, `src/orm/`, `src/middlewares/orm.ts`. Served code imports the models as `@/models/<Name>`.
+- The account tables and their migrations are in `@cossackframework/database/tables`, because only that package is built and used by both the dashboard and the CMS. The project keeps the lists (`src/models/index.ts`, `src/migrations/index.ts`), `src/seeders/`, `src/orm/` and `src/middlewares/orm.ts`. Served code imports the models from the package.
 - Choices are values. `src/dashboard.config.ts` exports `dashboard: DashboardConfig` (sign-in methods, OAuth providers, modules, security, tenants). Served code reads it only through its `auth-options.ts`. The guard answers 404 for a page whose method or module is off. All account models are always installed, so no served query depends on the recipe.
-- A new column needs a migration in the project, so list it in `cossack.hostSteps`.
+- A new column is a new migration at the end of `accountMigrations`, with `managed: true`. Never edit a released one. [updates](updates.md) has the rules.
 
 ## Account rules
 

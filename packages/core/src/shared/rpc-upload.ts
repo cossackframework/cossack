@@ -1,3 +1,4 @@
+import { CLIENT_BUILD_HEADER } from './client-build';
 import { RPC_NATIVE_RESPONSE_HEADER, RPC_STREAM_CONTENT_TYPE, RPC_STREAM_MAX_FRAME_BYTES, RpcError } from './rpc-stream';
 
 export function sendRpcUpload(url: string, body: FormData | Blob, signal: AbortSignal,
@@ -16,7 +17,7 @@ export function sendRpcUpload(url: string, body: FormData | Blob, signal: AbortS
                 const separator = line.indexOf(':');
                 if (separator > 0) result.append(line.slice(0, separator).trim(), line.slice(separator + 1).trim());
             }
-            for (const key of ['Content-Type', RPC_NATIVE_RESPONSE_HEADER, 'X-Cossack-Request-Id']) {
+            for (const key of ['Content-Type', RPC_NATIVE_RESPONSE_HEADER, 'X-Cossack-Request-Id', CLIENT_BUILD_HEADER]) {
                 const value = xhr.getResponseHeader?.(key);
                 if (value && !result.has(key)) result.set(key, value);
             }

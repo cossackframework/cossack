@@ -36,6 +36,6 @@ description: "The folders and files of a Cossack project."
 
 `vite.config.ts` contains only `export default cossackApp()`. See [Vite plugins](/docs/vite-plugins.md) for its options.
 
-Import files from `src` with the `@/` alias, for example `import { User } from '@/models/User'`.
+Import files from `src` with the `@/` alias, for example `import { User } from '@/models'`.
 
 See also [Routing](/docs/routing.md), [Services](/docs/services.md), [Middlewares](/docs/middlewares.md), [Configuration](/docs/config.md) and [Customizing the HTML Template](/docs/customizing-html-template.md).

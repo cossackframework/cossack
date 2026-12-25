@@ -179,6 +179,20 @@ Set the variables in the environment of the process. On `SIGTERM` or `SIGINT`, t
 
 Realtime state is in the memory of one process, so several processes do not share it. See [Server Adapters](./adapters.md) for options and reverse proxies.
 
+## Browser tabs that are open during a deployment
+
+A tab keeps the client files that it loaded. When the server has a newer build, the next page change is a full page load, so the tab gets the new files. A change of the query only, such as a filter or a page number, keeps the page and its input.
+
+A tab notices the new build when it loads a page or calls a server method over HTTP. It then sends the event `cossack:new-version` once. Use it to show a message:
+
+```typescript
+document.addEventListener('cossack:new-version', () => {
+    document.querySelector('#new-version')?.removeAttribute('hidden');
+});
+```
+
+Until that page change, an old tab can call the new server. Keep a server method that you remove or change for one more release, or make its new arguments optional.
+
 ## Security headers and limits
 
 The CMS adds `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` and, over HTTPS, `Strict-Transport-Security` to responses that do not set them. It does not send a `Content-Security-Policy`. To add one, see [Content Security Policy](./content-security-policy.md).

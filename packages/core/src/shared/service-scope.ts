@@ -1,3 +1,4 @@
+import { CLIENT_BUILD_HEADER, __reportClientBuild } from './client-build';
 import { logRuntimeFailure, type RuntimeFailureContext } from './server-diagnostics';
 import { beginDevelopmentServiceRpcTrace } from './development-trace';
 import { registerDevelopmentScope, developmentName } from './development-inspection';
@@ -423,6 +424,7 @@ export class ServiceScope {
                 const operation = async function* (): AsyncGenerator<unknown, unknown> {
                     try {
                         const response = await request;
+                        __reportClientBuild(response.headers.get(CLIENT_BUILD_HEADER));
                         requestId = response.headers.get('X-Cossack-Request-Id') ?? requestId;
                         trace?.response(requestId);
                         trace?.server(response);

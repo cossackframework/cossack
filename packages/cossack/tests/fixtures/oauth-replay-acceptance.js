@@ -39,9 +39,7 @@ export async function writeOAuthReplayAcceptance(root, providerOrigin) {
 import { createOAuth, defineOAuthProvider } from '@cossackframework/auth';
 import { defineApi } from '@cossackframework/framework/api';
 import { oauthStateStore, handleOAuthUser } from '@cossackframework/dashboard/app/auth';
-import { User } from '../../models/User';
-import { Session } from '../../models/Session';
-import { OAuthAccount } from '../../models/OAuthAccount';
+import { User, Session, OAuthAccount } from '../../models';
 
 const origin = ${JSON.stringify(providerOrigin)};
 const definition = defineOAuthProvider({ id: 'fixture', authorizeUrl: origin + '/authorize',

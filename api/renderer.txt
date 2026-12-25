@@ -1,0 +1,364 @@
+# @cossackframework/renderer
+
+class BindResult
+  constructor(component: unknown, fieldName: string)
+  readonly component: unknown
+  readonly fieldName: string
+const COMPONENT_RANGE: unique symbol
+class CSSResult
+  constructor(cssText: string, token: symbol)
+  readonly cssText: string
+  toString(): string
+type CSSResultGroup = CSSResult | readonly CSSResultGroup[]
+class CacheResult
+  constructor(value: unknown)
+  readonly value: unknown
+interface ComponentRange
+  readonly end: Comment
+  readonly start: Comment
+interface ComponentResult
+  children: unknown
+  clazz: new () => CossackElement
+  parent?: CossackElement | null
+  props: Record<string, unknown>
+  serviceScope?: unknown
+interface ComponentStyle
+  readonly cssText: string
+  readonly scopeId: string
+interface Context<T>
+  defaultValue?: T
+  id: string
+class CossackElement implements ReactiveControllerHost
+  addController(controller: ReactiveController): void
+  addEventListener(type: string, callback: EventListenerOrEventListenerObject | null, _options?: boolean | AddEventListenerOptions): void
+  addRenderListener(listener: (template: TemplateResult | unknown | null) => void): void
+  children: unknown
+  connectedCallback(): void
+  constructor()
+  consume<T>(context: Context<T>): T | undefined
+  disconnectedCallback(): void
+  dispatchEvent(event: Event): boolean
+  mount(container: HTMLElement, hydrateFirst?: boolean): void
+  props: Record<string, unknown>
+  protected performUpdate(): Promise<boolean>
+  provide<T>(context: Context<T>, value: T): void
+  readonly hydrationMetadata: HydrationDiagnosticMetadata | undefined
+  readonly updateComplete: Promise<boolean>
+  removeController(controller: ReactiveController): void
+  removeEventListener(type: string, callback: EventListenerOrEventListenerObject | null, _options?: boolean | EventListenerOptions): void
+  removeRenderListener(listener: (template: TemplateResult | unknown | null) => void): void
+  render(): TemplateResult | null
+  requestUpdate(name?: string, oldValue?: unknown): Promise<boolean>
+  resetRenderState(): void
+  shouldUpdate(_changedProperties: PropertyValues): boolean
+  updated(_changedProperties: PropertyValues): void
+  willUpdate(_changedProperties: PropertyValues): void
+  static components: Record<string, typeof CossackElement>
+  static properties: PropertyDeclarations
+  static readonly currentRenderingInstance: CossackElement | null
+  static styles?: CSSResultGroup
+class GuardResult
+  constructor(deps: unknown, factory: () => unknown)
+  readonly deps: unknown
+  readonly factory: () => unknown
+interface HydrationDiagnosticMetadata
+  component?: string
+  expectedClientOnly?: boolean
+  fields?: Record<number, string>
+  source?: { file: string; line?: number; column?: number }
+  statePath?: string
+class IfDefinedResult
+  constructor(value: unknown)
+  readonly value: unknown
+class KeyResult
+  constructor(value: unknown, template: unknown)
+  readonly template: unknown
+  readonly value: unknown
+class LiveResult
+  constructor(value: unknown)
+  readonly value: unknown
+class PreventDefaultResult
+  constructor(handler: EventListener, novalidate: boolean)
+  readonly handler: EventListener
+  readonly novalidate: boolean
+type PropertyDeclaration = { type?: unknown; reflect?: boolean; state?: boolean }
+interface PropertyDeclarations
+type PropertyValues = Map<string | number | symbol, unknown>
+interface ReactiveController
+  hostConnected?(): void
+  hostDisconnected?(): void
+  hostUpdate?(): void
+  hostUpdated?(): void
+interface ReactiveControllerHost
+  addController(controller: ReactiveController): void
+  readonly updateComplete: Promise<boolean>
+  removeController(controller: ReactiveController): void
+  requestUpdate(): void
+type RefCallback = (el: Element | undefined) => void
+class RepeatResult<T = unknown>
+  constructor(items: readonly T[], keyFn: (item: T, index: number) => unknown, templateFn: (item: T, index: number) => unknown)
+  readonly items: readonly T[]
+  readonly keyFn: (item: T, index: number) => unknown
+  readonly templateFn: (item: T, index: number) => unknown
+type SVGTemplateResult = TemplateResult<2>
+class TemplateResult<T extends TemplateResultType = TemplateResultType>
+  constructor(strings: TemplateStringsArray, values: unknown[], litType?: T)
+  readonly strings: TemplateStringsArray
+  readonly values: unknown[]
+type TemplateResultType = 1 | 2
+interface TemplateTypeMap
+  bind: BindResult
+  boolean: boolean | null | undefined | typeof nothing
+  component: CossackElement
+  global: GlobalAttributes
+  html: HTMLElementAttributeMap
+  htmlElements: HTMLElementTagNameMap
+  ifDefined: IfDefinedResult
+  listener: ((event: any) => unknown) | PreventDefaultResult | null | undefined | typeof nothing
+  live: LiveResult
+  omitted: null | undefined | typeof nothing
+  preventDefault: PreventDefaultResult
+  ref: RefValue
+  svg: SVGElementAttributeMap
+  svgElements: SVGElementTagNameMap
+  svgGlobal: SVGElementAttributes
+class UnsafeHTMLResult
+  constructor(value: string)
+  readonly value: string
+const bind: (component: unknown, fieldName: string) => BindResult
+const cache: (value: unknown) => CacheResult
+const captureRenderDrafts: (container: Node) => { restore(current: () => boolean, owners?: Iterable<readonly [ CossackElement, CossackElement ]>): void; discard(): void }
+const choose: <T>(value: T, cases: Array<[ T, (v: T, i: number) => unknown ]>, defaultCase?: () => unknown) => unknown
+const classMap: (classInfo: Record<string, string | boolean | number>) => string
+const collectComponentStyles: <T>(render: () => T) => { result: T; styles: ComponentStyle[] }
+function component<T extends CossackElement>(clazz: new () => T, props: T['props'], children?: unknown): TemplateResult<1>
+function component<T extends CossackElement>(clazz: new () => T, props?: T['props'], children?: unknown): TemplateResult<1>
+function createContext<T>(defaultValue?: T): Context<T>
+const css: (strings: TemplateStringsArray, ...values: unknown[]) => CSSResult
+const escapeHtml: (unsafe: unknown) => string
+const getComponentRange: (instance: object) => ComponentRange | undefined
+const guard: (deps: unknown, factory: () => unknown) => GuardResult
+const html: (strings: TemplateStringsArray, ...values: unknown[]) => TemplateResult<1>
+const hydrate: (result: TemplateResult, container: Node, metadata?: HydrationDiagnosticMetadata) => void
+const ifDefined: (value: unknown) => IfDefinedResult
+const instanceStack: CossackElement[]
+const isComponentResult: (value: unknown) => value is ComponentResult
+const isTemplateResult: (value: unknown) => value is TemplateResult
+const isUnsafeHTML: (value: unknown) => value is UnsafeHTMLResult
+const join: <T>(iterable: Iterable<T> | ArrayLike<T>, valueFn: (item: T, index: number) => unknown, joiner: unknown | ((index: number) => unknown)) => unknown[]
+const key: (value: unknown, template: unknown) => KeyResult
+const live: (value: unknown) => LiveResult
+const map: <T>(iterable: Iterable<T> | ArrayLike<T>, identityFn: (item: T, index: number) => unknown) => unknown[]
+const nothing: unique symbol
+const popCurrentInstance: () => CossackElement | undefined
+const preventDefault: (handler: EventListener, options?: { novalidate?: boolean }) => PreventDefaultResult
+const pushCurrentInstance: (instance: CossackElement) => number
+const range: (startOrEnd: number, end?: number, step?: number) => number[]
+const render: (result: TemplateResult, container: Node) => void
+const renderComponentStyles: (styles: readonly ComponentStyle[]) => string
+const renderToString: (result: TemplateResult, opts?: { hydrate?: boolean }) => string
+function repeat<T>(items: readonly T[], template: (item: T, index: number) => unknown): RepeatResult<T>
+function repeat<T>(items: readonly T[], keyFn: (item: T, index: number) => unknown, template: (item: T, index: number) => unknown): RepeatResult<T>
+function resolveField(component: unknown, path: string): unknown
+const setComponentRange: (instance: object, range: ComponentRange | undefined) => void
+function setField(component: unknown, path: string, value: unknown): void
+const styleMap: (styleInfo: Record<string, string | undefined | null>) => string
+const svg: (strings: TemplateStringsArray, ...values: unknown[]) => SVGTemplateResult
+const unsafeCSS: (value: unknown) => CSSResult
+const unsafeHTML: (value: string) => UnsafeHTMLResult
+const when: (condition: unknown, trueCase: (c: unknown) => unknown, falseCase?: (c: unknown) => unknown) => unknown
+
+# @cossackframework/renderer/server
+
+from @cossackframework/renderer: CSSResult
+from @cossackframework/renderer: CSSResultGroup
+from @cossackframework/renderer: ComponentStyle
+from @cossackframework/renderer: SVGTemplateResult
+from @cossackframework/renderer: TemplateResult
+from @cossackframework/renderer: collectComponentStyles
+from @cossackframework/renderer: css
+from @cossackframework/renderer: escapeHtml
+from @cossackframework/renderer: html
+function minifyHtml(html: string): string
+from @cossackframework/renderer: nothing
+from @cossackframework/renderer: renderComponentStyles
+from @cossackframework/renderer: renderToString
+from @cossackframework/renderer: svg
+from @cossackframework/renderer: unsafeCSS
+
+# Used by the exports
+
+type AnchorAttributes = GlobalAttributes<HTMLAnchorElement> & Attributes<{ href: string; target: string; rel: string; download: string | boolean; hreflang: string; type: string; referrerpolicy: ReferrerPolicy; ping: string }>
+type AreaAttributes = GlobalAttributes<HTMLAreaElement> & Attributes<{ alt: string; coords: string; shape: 'circle' | 'default' | 'poly' | 'rect'; href: string; target: string; download: string | boolean; ping: string; rel: string; referrerpolicy: ReferrerPolicy }>
+type AriaAttributes = { [Name in keyof ARIAMixin as ARIAMixin[Name] extends string | null ? Name extends `aria${infer Suffix}` ? `aria-${Lowercase<Suffix>}` : never : never]?: Attribute<string | boolean | number> } & { [Name in keyof ARIAMixin as Name extends `aria${infer Suffix}Elements` ? `aria-${Lowercase<Suffix>}` : Name extends `aria${infer Suffix}Element` ? `aria-${Lowercase<Suffix>}` : never]?: Attribute<string> }
+type Attribute<Value> = Value | IfDefinedResult | null | typeof nothing
+type Attributes<Shape> = { [Key in keyof Shape]?: Attribute<Shape[Key]> } & { [Key in keyof Shape as NonNullable<Shape[Key]> extends boolean ? `?${Key & string}` : never]?: boolean | null | typeof nothing }
+type AudioAttributes = GlobalAttributes<HTMLAudioElement> & Media
+type BaseAttributes = GlobalAttributes<HTMLBaseElement> & Attributes<{ href: string; target: string }>
+type ButtonAttributes = GlobalAttributes<HTMLButtonElement> & Attributes<{ type: 'button' | 'submit' | 'reset'; disabled: boolean; name: string; value: string | number; form: string; formaction: string; formenctype: string; formmethod: 'get' | 'post' | 'dialog'; formnovalidate: boolean; formtarget: string; popovertarget: string; popovertargetaction: 'hide' | 'show' | 'toggle'; command: string; commandfor: string }>
+type CanvasAttributes = GlobalAttributes<HTMLCanvasElement> & Attributes<{ width: number; height: number }>
+type ColAttributes = GlobalAttributes<HTMLTableColElement> & Attributes<{ span: number }>
+type ControlEvent<Element extends HTMLElement | SVGElement, EventType extends Event = Event> = EventType & { readonly currentTarget: Element }
+type CrossOrigin = 'anonymous' | 'use-credentials' | ''
+type DataAttributes = GlobalAttributes<HTMLDataElement> & Attributes<{ value: string | number }>
+type DetailsAttributes = GlobalAttributes<HTMLDetailsElement> & Attributes<{ open: boolean; name: string }>
+type DialogAttributes = GlobalAttributes<HTMLDialogElement> & Attributes<{ open: boolean; closedby: 'any' | 'closerequest' | 'none' }>
+type EmbedAttributes = GlobalAttributes<HTMLEmbedElement> & Attributes<{ src: string; type: string; width: number | string; height: number | string }>
+type EnterKeyHint = 'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send'
+type FetchPriority = 'high' | 'low' | 'auto'
+type FieldsetAttributes = GlobalAttributes<HTMLFieldSetElement> & Attributes<{ disabled: boolean; form: string; name: string }>
+type FormAttributes = GlobalAttributes<HTMLFormElement> & Attributes<{ action: string; method: 'get' | 'post' | 'dialog'; enctype: string; target: string; name: string; autocomplete: 'on' | 'off'; 'accept-charset': string; rel: string; novalidate: boolean }>
+type GlobalAttributes<Element extends HTMLElement = HTMLElement> = NativeEvents<Element> & AriaAttributes & Attributes<{ id: string; class: string; style: string; title: string; role: string; lang: string; dir: 'ltr' | 'rtl' | 'auto'; tabindex: number; hidden: boolean | 'until-found'; inert: boolean; autofocus: boolean; slot: string; part: string; exportparts: string; accesskey: string; draggable: boolean | 'true' | 'false'; spellcheck: boolean | 'true' | 'false'; contenteditable: boolean | 'true' | 'false' | 'plaintext-only'; translate: 'yes' | 'no'; autocapitalize: 'off' | 'none' | 'on' | 'sentences' | 'words' | 'characters'; autocorrect: 'on' | 'off'; writingsuggestions: boolean | 'true' | 'false'; inputmode: InputMode; enterkeyhint: EnterKeyHint; popover: boolean | 'auto' | 'manual' | 'hint'; is: string; nonce: string; itemscope: boolean; itemtype: string; itemprop: string; itemid: string; itemref: string }> & { [Name: `data-${string}`]: Attribute<string | number | boolean> | undefined }
+interface HTMLElementAttributeMap
+  a: AnchorAttributes
+  abbr: GlobalAttributes
+  address: GlobalAttributes
+  area: AreaAttributes
+  article: GlobalAttributes
+  aside: GlobalAttributes
+  audio: AudioAttributes
+  b: GlobalAttributes
+  base: BaseAttributes
+  bdi: GlobalAttributes
+  bdo: GlobalAttributes
+  blockquote: QuoteAttributes
+  body: GlobalAttributes<HTMLBodyElement>
+  br: GlobalAttributes<HTMLBRElement>
+  button: ButtonAttributes
+  canvas: CanvasAttributes
+  caption: GlobalAttributes<HTMLTableCaptionElement>
+  cite: GlobalAttributes
+  code: GlobalAttributes
+  col: ColAttributes
+  colgroup: ColAttributes
+  data: DataAttributes
+  datalist: GlobalAttributes<HTMLDataListElement>
+  dd: GlobalAttributes
+  del: ModAttributes
+  details: DetailsAttributes
+  dfn: GlobalAttributes
+  dialog: DialogAttributes
+  div: GlobalAttributes<HTMLDivElement>
+  dl: GlobalAttributes<HTMLDListElement>
+  dt: GlobalAttributes
+  em: GlobalAttributes
+  embed: EmbedAttributes
+  fieldset: FieldsetAttributes
+  figcaption: GlobalAttributes
+  figure: GlobalAttributes
+  footer: GlobalAttributes
+  form: FormAttributes
+  h1: GlobalAttributes<HTMLHeadingElement>
+  h2: GlobalAttributes<HTMLHeadingElement>
+  h3: GlobalAttributes<HTMLHeadingElement>
+  h4: GlobalAttributes<HTMLHeadingElement>
+  h5: GlobalAttributes<HTMLHeadingElement>
+  h6: GlobalAttributes<HTMLHeadingElement>
+  head: GlobalAttributes<HTMLHeadElement>
+  header: GlobalAttributes
+  hgroup: GlobalAttributes
+  hr: GlobalAttributes<HTMLHRElement>
+  html: HtmlAttributes
+  i: GlobalAttributes
+  iframe: IframeAttributes
+  img: ImageAttributes
+  input: InputElementAttributes
+  ins: ModAttributes
+  kbd: GlobalAttributes
+  label: LabelAttributes
+  legend: GlobalAttributes<HTMLLegendElement>
+  li: ListItemAttributes
+  link: LinkAttributes
+  main: GlobalAttributes
+  map: MapAttributes
+  mark: GlobalAttributes
+  menu: GlobalAttributes<HTMLMenuElement>
+  meta: MetaAttributes
+  meter: MeterAttributes
+  nav: GlobalAttributes
+  noscript: GlobalAttributes
+  object: ObjectAttributes
+  ol: OrderedListAttributes
+  optgroup: OptgroupAttributes
+  option: OptionAttributes
+  output: OutputAttributes
+  p: GlobalAttributes<HTMLParagraphElement>
+  picture: GlobalAttributes<HTMLPictureElement>
+  pre: GlobalAttributes<HTMLPreElement>
+  progress: ProgressAttributes
+  q: QuoteAttributes
+  rp: GlobalAttributes
+  rt: GlobalAttributes
+  ruby: GlobalAttributes
+  s: GlobalAttributes
+  samp: GlobalAttributes
+  script: ScriptAttributes
+  search: GlobalAttributes
+  section: GlobalAttributes
+  select: SelectElementAttributes
+  slot: SlotAttributes
+  small: GlobalAttributes
+  source: SourceAttributes
+  span: GlobalAttributes<HTMLSpanElement>
+  strong: GlobalAttributes
+  style: StyleAttributes
+  sub: GlobalAttributes
+  summary: GlobalAttributes
+  sup: GlobalAttributes
+  table: GlobalAttributes<HTMLTableElement>
+  tbody: GlobalAttributes<HTMLTableSectionElement>
+  td: TableCellAttributes
+  template: TemplateElementAttributes
+  textarea: TextareaAttributes
+  tfoot: GlobalAttributes<HTMLTableSectionElement>
+  th: TableHeadAttributes
+  thead: GlobalAttributes<HTMLTableSectionElement>
+  time: TimeAttributes
+  title: GlobalAttributes<HTMLTitleElement>
+  tr: GlobalAttributes<HTMLTableRowElement>
+  track: TrackAttributes
+  u: GlobalAttributes
+  ul: GlobalAttributes<HTMLUListElement>
+  var: GlobalAttributes
+  video: VideoAttributes
+  wbr: GlobalAttributes
+type HtmlAttributes = GlobalAttributes<HTMLHtmlElement> & Attributes<{ xmlns: string }>
+type IframeAttributes = GlobalAttributes<HTMLIFrameElement> & Attributes<{ src: string; srcdoc: string; name: string; sandbox: string; allow: string; allowfullscreen: boolean; width: number | string; height: number | string; referrerpolicy: ReferrerPolicy; loading: 'eager' | 'lazy' }>
+type ImageAttributes = GlobalAttributes<HTMLImageElement> & Attributes<{ alt: string; src: string; srcset: string; sizes: string; crossorigin: CrossOrigin; usemap: string; ismap: boolean; width: number | string; height: number | string; referrerpolicy: ReferrerPolicy; decoding: 'sync' | 'async' | 'auto'; loading: 'eager' | 'lazy'; fetchpriority: FetchPriority }>
+type InputAttributes = GlobalAttributes<HTMLInputElement> & Attributes<{ type: 'button' | 'checkbox' | 'color' | 'date' | 'datetime-local' | 'email' | 'file' | 'hidden' | 'image' | 'month' | 'number' | 'password' | 'radio' | 'range' | 'reset' | 'search' | 'submit' | 'tel' | 'text' | 'time' | 'url' | 'week'; name: string; value: string | number; placeholder: string; disabled: boolean; readonly: boolean; required: boolean; multiple: boolean; checked: boolean; autocomplete: string; inputmode: InputMode; enterkeyhint: EnterKeyHint; min: string | number; max: string | number; step: number | 'any'; minlength: number; maxlength: number; pattern: string; accept: string; capture: 'user' | 'environment'; list: string; dirname: string; form: string; formaction: string; formenctype: string; formmethod: 'get' | 'post' | 'dialog'; formnovalidate: boolean; formtarget: string; src: string; alt: string; width: number; height: number; popovertarget: string; popovertargetaction: 'hide' | 'show' | 'toggle' }> & { '.value'?: ValueBinding<string | number>; '.checked'?: ValueBinding<boolean>; '.indeterminate'?: ValueBinding<boolean> }
+type InputElementAttributes = InputAttributes & Attributes<{ size: number }>
+type InputMode = 'none' | 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'email' | 'url'
+type LabelAttributes = GlobalAttributes<HTMLLabelElement> & Attributes<{ for: string }>
+type LinkAttributes = GlobalAttributes<HTMLLinkElement> & Attributes<{ href: string; crossorigin: CrossOrigin; rel: string; as: string; media: string; hreflang: string; type: string; sizes: string; imagesrcset: string; imagesizes: string; referrerpolicy: ReferrerPolicy; integrity: string; blocking: string; color: string; disabled: boolean; fetchpriority: FetchPriority }>
+type ListItemAttributes = GlobalAttributes<HTMLLIElement> & Attributes<{ value: number }>
+type MapAttributes = GlobalAttributes<HTMLMapElement> & Attributes<{ name: string }>
+type Media = Attributes<{ src: string; crossorigin: CrossOrigin; preload: 'none' | 'metadata' | 'auto' | ''; autoplay: boolean; loop: boolean; muted: boolean; controls: boolean; controlslist: string; disableremoteplayback: boolean }>
+type MetaAttributes = GlobalAttributes<HTMLMetaElement> & Attributes<{ name: string; 'http-equiv': string; content: string; charset: string; media: string }>
+type MeterAttributes = GlobalAttributes<HTMLMeterElement> & Attributes<{ value: number; min: number; max: number; low: number; high: number; optimum: number }>
+type ModAttributes = GlobalAttributes<HTMLModElement> & Attributes<{ cite: string; datetime: string }>
+type NativeEvents<Element extends HTMLElement | SVGElement> = { [Name in keyof HTMLElementEventMap as `@${Name}`]?: ((event: ControlEvent<Element, HTMLElementEventMap[Name]>) => unknown) | PreventDefaultResult | null | typeof nothing }
+type ObjectAttributes = GlobalAttributes<HTMLObjectElement> & Attributes<{ data: string; type: string; name: string; form: string; width: number | string; height: number | string }>
+type OptgroupAttributes = GlobalAttributes<HTMLOptGroupElement> & Attributes<{ disabled: boolean; label: string }>
+type OptionAttributes = GlobalAttributes<HTMLOptionElement> & Attributes<{ disabled: boolean; label: string; selected: boolean; value: string | number }>
+type OrderedListAttributes = GlobalAttributes<HTMLOListElement> & Attributes<{ start: number; reversed: boolean; type: '1' | 'a' | 'A' | 'i' | 'I' }>
+type OutputAttributes = GlobalAttributes<HTMLOutputElement> & Attributes<{ for: string; form: string; name: string }>
+type ProgressAttributes = GlobalAttributes<HTMLProgressElement> & Attributes<{ value: number; max: number }>
+type QuoteAttributes = GlobalAttributes<HTMLQuoteElement> & Attributes<{ cite: string }>
+type RefValue = { value?: unknown } | ((element: any) => unknown) | null | undefined | typeof nothing
+type SVGElementAttributeMap = { [Tag in keyof SVGElementTagNameMap]: SVGElementAttributes<SVGElementTagNameMap[Tag]> }
+type SVGElementAttributes<Element extends SVGElement = SVGElement> = NativeEvents<Element> & AriaAttributes & Attributes<{ id: string; class: string; style: string; lang: string; 'xml:lang': string; 'xml:space': string; tabindex: number; role: string; autofocus: boolean; nonce: string; focusable: 'true' | 'false'; xmlns: string; 'xmlns:xlink': string; version: string; requiredExtensions: string; systemLanguage: string; 'alignment-baseline': string; 'baseline-shift': SvgValue; clip: string; 'clip-path': string; 'clip-rule': 'nonzero' | 'evenodd' | 'inherit'; color: string; 'color-interpolation': string; 'color-interpolation-filters': string; cursor: string; direction: string; display: string; 'dominant-baseline': string; fill: string; 'fill-opacity': SvgValue; 'fill-rule': 'nonzero' | 'evenodd' | 'inherit'; filter: string; 'flood-color': string; 'flood-opacity': SvgValue; font: string; 'font-family': string; 'font-size': SvgValue; 'font-size-adjust': SvgValue; 'font-stretch': string; 'font-style': string; 'font-variant': string; 'font-weight': SvgValue; 'image-rendering': string; 'letter-spacing': SvgValue; 'lighting-color': string; marker: string; 'marker-end': string; 'marker-mid': string; 'marker-start': string; mask: string; 'mask-type': string; opacity: SvgValue; overflow: string; 'paint-order': string; 'pointer-events': string; 'shape-rendering': string; 'stop-color': string; 'stop-opacity': SvgValue; stroke: string; 'stroke-dasharray': SvgValue; 'stroke-dashoffset': SvgValue; 'stroke-linecap': 'butt' | 'round' | 'square' | 'inherit'; 'stroke-linejoin': 'arcs' | 'bevel' | 'miter' | 'miter-clip' | 'round' | 'inherit'; 'stroke-miterlimit': SvgValue; 'stroke-opacity': SvgValue; 'stroke-width': SvgValue; 'text-anchor': 'start' | 'middle' | 'end' | 'inherit'; 'text-decoration': string; 'text-overflow': string; 'text-rendering': string; transform: string; 'transform-box': string; 'transform-origin': string; 'unicode-bidi': string; 'vector-effect': string; visibility: string; 'white-space': string; 'word-spacing': SvgValue; 'writing-mode': string; 'mix-blend-mode': string; isolation: string; x: SvgValue; y: SvgValue; width: SvgValue; height: SvgValue; cx: SvgValue; cy: SvgValue; r: SvgValue; rx: SvgValue; ry: SvgValue; x1: SvgValue; y1: SvgValue; x2: SvgValue; y2: SvgValue; d: string; points: string; pathLength: SvgValue; viewBox: string; preserveAspectRatio: string; href: string; 'xlink:href': string; 'xlink:title': string; dx: SvgValue; dy: SvgValue; rotate: SvgValue; textLength: SvgValue; lengthAdjust: 'spacing' | 'spacingAndGlyphs'; startOffset: SvgValue; method: 'align' | 'stretch'; spacing: 'auto' | 'exact'; side: 'left' | 'right'; path: string; gradientUnits: 'userSpaceOnUse' | 'objectBoundingBox'; gradientTransform: string; spreadMethod: 'pad' | 'reflect' | 'repeat'; fx: SvgValue; fy: SvgValue; fr: SvgValue; offset: SvgValue; patternUnits: 'userSpaceOnUse' | 'objectBoundingBox'; patternContentUnits: 'userSpaceOnUse' | 'objectBoundingBox'; patternTransform: string; markerWidth: SvgValue; markerHeight: SvgValue; markerUnits: 'strokeWidth' | 'userSpaceOnUse'; refX: SvgValue; refY: SvgValue; orient: SvgValue; maskUnits: 'userSpaceOnUse' | 'objectBoundingBox'; maskContentUnits: 'userSpaceOnUse' | 'objectBoundingBox'; clipPathUnits: 'userSpaceOnUse' | 'objectBoundingBox'; filterUnits: 'userSpaceOnUse' | 'objectBoundingBox'; primitiveUnits: 'userSpaceOnUse' | 'objectBoundingBox'; in: string; in2: string; result: string; stdDeviation: SvgValue; mode: string; operator: string; values: string; type: string; k: SvgValue; k1: SvgValue; k2: SvgValue; k3: SvgValue; k4: SvgValue; kernelMatrix: string; order: SvgValue; divisor: SvgValue; bias: SvgValue; targetX: SvgValue; targetY: SvgValue; edgeMode: string; preserveAlpha: 'true' | 'false'; surfaceScale: SvgValue; diffuseConstant: SvgValue; specularConstant: SvgValue; specularExponent: SvgValue; kernelUnitLength: SvgValue; azimuth: SvgValue; elevation: SvgValue; pointsAtX: SvgValue; pointsAtY: SvgValue; pointsAtZ: SvgValue; limitingConeAngle: SvgValue; baseFrequency: SvgValue; numOctaves: SvgValue; seed: SvgValue; stitchTiles: 'stitch' | 'noStitch'; scale: SvgValue; xChannelSelector: 'R' | 'G' | 'B' | 'A'; yChannelSelector: 'R' | 'G' | 'B' | 'A'; radius: SvgValue; tableValues: string; slope: SvgValue; intercept: SvgValue; amplitude: SvgValue; exponent: SvgValue; attributeName: string; attributeType: string; begin: string; dur: string; end: string; min: string; max: string; repeatCount: SvgValue; repeatDur: string; restart: 'always' | 'whenNotActive' | 'never'; from: SvgValue; to: SvgValue; by: SvgValue; additive: 'replace' | 'sum'; accumulate: 'none' | 'sum'; calcMode: 'discrete' | 'linear' | 'paced' | 'spline'; keyTimes: string; keySplines: string; keyPoints: string; target: string; download: string | boolean; hreflang: string; ping: string; rel: string; referrerpolicy: ReferrerPolicy; crossorigin: CrossOrigin; decoding: 'sync' | 'async' | 'auto'; media: string }> & { [Name: `data-${string}`]: Attribute<string | number | boolean> | undefined }
+type ScriptAttributes = GlobalAttributes<HTMLScriptElement> & Attributes<{ src: string; type: string; nomodule: boolean; async: boolean; defer: boolean; crossorigin: CrossOrigin; integrity: string; referrerpolicy: ReferrerPolicy; blocking: string; fetchpriority: FetchPriority }>
+type SelectAttributes = GlobalAttributes<HTMLSelectElement> & Attributes<{ name: string; form: string; disabled: boolean; required: boolean; multiple: boolean; autocomplete: string }> & { '.value'?: ValueBinding<string> }
+type SelectElementAttributes = SelectAttributes & Attributes<{ size: number }>
+type SlotAttributes = GlobalAttributes<HTMLSlotElement> & Attributes<{ name: string }>
+type SourceAttributes = GlobalAttributes<HTMLSourceElement> & Attributes<{ type: string; media: string; src: string; srcset: string; sizes: string; width: number; height: number }>
+type StyleAttributes = GlobalAttributes<HTMLStyleElement> & Attributes<{ media: string; blocking: string }>
+type SvgValue = string | number
+type TableCellAttributes = GlobalAttributes<HTMLTableCellElement> & Attributes<{ colspan: number; rowspan: number; headers: string }>
+type TableHeadAttributes = TableCellAttributes & Attributes<{ scope: 'row' | 'col' | 'rowgroup' | 'colgroup'; abbr: string }>
+type TemplateElementAttributes = GlobalAttributes<HTMLTemplateElement> & Attributes<{ shadowrootmode: 'open' | 'closed'; shadowrootdelegatesfocus: boolean; shadowrootclonable: boolean; shadowrootserializable: boolean }>
+type TextareaAttributes = GlobalAttributes<HTMLTextAreaElement> & Attributes<{ name: string; form: string; placeholder: string; disabled: boolean; readonly: boolean; required: boolean; autocomplete: string; cols: number; rows: number; minlength: number; maxlength: number; wrap: 'soft' | 'hard'; dirname: string; inputmode: InputMode; enterkeyhint: EnterKeyHint }> & { '.value'?: ValueBinding<string> }
+type TimeAttributes = GlobalAttributes<HTMLTimeElement> & Attributes<{ datetime: string }>
+type TrackAttributes = GlobalAttributes<HTMLTrackElement> & Attributes<{ default: boolean; kind: 'subtitles' | 'captions' | 'descriptions' | 'chapters' | 'metadata'; label: string; src: string; srclang: string }>
+type ValueBinding<Value> = Value | BindResult | LiveResult | null | typeof nothing
+type VideoAttributes = GlobalAttributes<HTMLVideoElement> & Media & Attributes<{ poster: string; playsinline: boolean; width: number; height: number; disablepictureinpicture: boolean }>

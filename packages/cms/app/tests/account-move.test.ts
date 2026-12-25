@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createORM, SchemaBuilder, type ORM } from '@cossackframework/database';
 import { nodeSQLite } from '@cossackframework/database/node';
-import { models } from '@/models/index';
-import { User } from '@/models/User';
-import { UserSecurity } from '@/models/UserSecurity';
+import { models } from '@/models';
+import { User, UserSecurity } from '@cossackframework/database/tables';
 
 const databases = vi.hoisted(() => ({ tenant: undefined as unknown }));
 vi.mock('../src/tenants', async original => ({ ...await original<object>(), tenantsEnabled: true, currentTenant: () => null, withTenant: (_: unknown, work: () => Promise<unknown>) => (databases.tenant as ORM).run(work) }));

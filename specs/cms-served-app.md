@@ -9,7 +9,7 @@ A CMS project holds no CMS files. `@cossackframework/cms` mounts them as describ
 | Served by the package | Everything under `packages/cms/app/src` that `app/cossack-recipe.json` lists as `served` (the CMS's own) or `shell` (synced from the dashboard package) |
 | The project's | `src/cms.config.ts`, `src/stores.client.ts`, `src/bootstrap/middlewares.ts`, the entry files, `src/config/`, the account schema (`orm.config.ts`, `src/orm/`, `src/models/`, `src/migrations/`, `src/seeders/`, `src/middlewares/orm.ts`), plugins and content |
 
-- The host contract is the `cossack.host` list in `packages/cms/package.json`: `cms.config.ts`, `stores.client.ts`, `orm/factory.ts` and the account models. `packages/cms/tests/host-contract.test.ts` fails on any other `@/` import.
+- The host contract is the `cossack.host` list in `packages/cms/package.json`: `cms.config.ts`, `stores.client.ts` and `orm/factory.ts`. `packages/cms/tests/host-contract.test.ts` fails on any other `@/` import.
 - `src/cms.config.ts` names the storage (`cloudflareStorage` or `nodeStorage` from `@cossackframework/cms/storage/*`), the resources and modules, and options such as `reservedPaths`, `blocks`, `settings` and providers. `cms/index.ts` merges them over its defaults.
 - `cms/middlewares.ts` exports `cmsMiddlewares` in the order they must run: host, session, principal, sign-in guard. The project lists them and adds its own after.
 - `cms/entry.ts` exports `cmsAppOptions`, `cmsScheduled` and `startCmsMaintenance` for the entry files. `cms/worker.ts` exports the Durable Object and Worker classes.

@@ -30,7 +30,7 @@ describe('dashboard recipe', () => {
     for (const rel of files.keys()) expect(isServedDashboardPath(rel), rel).toBe(false);
     for (const rel of ['src/auth.ts', 'src/pages/auth/login/index.ts', 'src/pages/dashboard/layout.ts', 'src/dashboard/registry.ts', 'src/services/users.ts', 'src/middlewares/auth.ts', 'src/config/auth.ts', 'src/lib/uuid.ts'])
       expect(files.has(rel), rel).toBe(false);
-    for (const rel of ['src/models/User.ts', 'src/models/Session.ts', 'src/models/Role.ts', 'src/models/UserRole.ts', 'src/models/OAuthAccount.ts', 'src/migrations/0001_create_users.ts',
+    for (const rel of ['src/models/index.ts', 'src/migrations/index.ts',
       'src/seeders/application.seeder.ts', 'src/orm/factory.ts', 'src/middlewares/orm.ts', 'src/stores.client.ts', 'src/dashboard.config.ts'])
       expect(files.has(rel), rel).toBe(true);
     expect(text(files, 'src/bootstrap/middlewares.ts')).toContain(`import { authMiddlewares } from '${DASHBOARD_PACKAGE}/app/middlewares/auth';`);
@@ -92,12 +92,10 @@ describe('dashboard recipe', () => {
 
   it('installs roles with every ORM sign-in, and seeds them only with a dashboard', async () => {
     const sessions = await render({ features: ['dashboard'], dashboardModules: ['sessions'] });
-    for (const rel of ['src/models/Role.ts', 'src/models/UserRole.ts', 'src/migrations/0003_create_roles.ts', 'src/migrations/0004_create_user_roles.ts']) expect(sessions.has(rel), rel).toBe(true);
-    expect(text(sessions, 'src/migrations/index.ts')).toContain("'./0004_create_user_roles'");
-    expect(text(sessions, 'src/models/User.ts')).toContain('roleAssignments');
+    expect(text(sessions, 'src/migrations/index.ts')).toContain('...accountMigrations');
     expect(text(sessions, 'src/seeders/application.seeder.ts')).toContain('ALL_PERMISSIONS');
     const signIn = await render({ preset: 'auth' });
-    expect(signIn.has('src/models/Role.ts')).toBe(true);
+    expect(text(signIn, 'src/models/index.ts')).toContain('...accountModels');
     expect(text(signIn, 'src/seeders/application.seeder.ts')).toContain('// Add application seed data here.');
   });
 

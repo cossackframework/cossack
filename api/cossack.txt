@@ -1,0 +1,23 @@
+# cossack/vite
+
+interface CossackAppOptions
+  cloudflare?: Record<string, unknown>
+  config?: UserConfig | ((env: ConfigEnv) => UserConfig | Promise<UserConfig>)
+  markdownProcessor?: CossackPagesOptions['markdownProcessor']
+  node?: Record<string, unknown>
+  pages?: CossackPagesOptions
+  parts?: Array<(context: { root: string; runtime: string; mode: string; command: 'build' | 'serve' }) => unknown>
+  plugins?: PluginOption[]
+  root?: string
+  runtime?: 'cloudflare' | 'node'
+  security?: Record<string, unknown>
+  ssg?: Record<string, unknown> | false
+function cossackApp(options?: CossackAppOptions): (env: ConfigEnv) => Promise<UserConfig>
+function projectModule(root: string, specifier: string): string | null
+
+# cossack/vitest-reporter
+
+class default implements Reporter
+  onInit(context: Vitest): void
+  onTestRunEnd(modules: ReadonlyArray<TestModule>, errors: ReadonlyArray<unknown>, reason: TestRunEndReason): Promise<void>
+  onTestRunStart(specifications: ReadonlyArray<TestSpecification>): Promise<void>

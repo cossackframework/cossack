@@ -10,8 +10,10 @@ import {
 } from '@cossackframework/scaffold';
 import { hostFilesSince, hostStepsSince, mountedPackages, projectTemplate, versionBelow } from '@cossackframework/framework/package-mounts';
 import { readPluginState, upgradePlugin } from '@cossackframework/scaffold/plugins';
-import { loadUpgradeScaffold, resolveRegistryVersion } from '../upgrade-scaffold.js';
+import { loadUpgradeScaffold, resolveRegistryVersion, resolveUpgradeVersion } from '../upgrade-scaffold.js';
 import { mergeEjected } from '../eject.js';
+import { compareVersions, runReleaseUpgrade } from '../upgrade-handoff.js';
+import { readPackageVersion } from '../pkg.js';
 import { COSSACK_PACKAGE, planUpgradeDependencies } from '../upgrade-dependencies.js';
 import { applyWranglerMigration, planWranglerMigration } from '../wrangler-migration.js';
 
@@ -69,6 +71,16 @@ async function upgradeCommandInner(args, ctx) {
   const projectPkg = await readJsonIfExists(path.join(root, 'package.json'));
   if (!projectPkg) throw Object.assign(new Error('No package.json found. Is this a Cossack project?'),
     { code: 'COSSACK_PROJECT_MISSING' });
+  const version = await resolveUpgradeVersion(tag);
+  const newer = compareVersions(version, readPackageVersion());
+  if (newer < 0 && version !== tag) throw Object.assign(new Error(
+    `The tag "${tag}" is Cossack ${version}, which is older than this CLI (${readPackageVersion()}). For a release candidate, use --tag next. To go back, name the exact version.`),
+    { code: 'COSSACK_UPGRADE_OLDER' });
+  if (newer > 0) {
+    ctx.out.line(`Running the upgrade command of Cossack ${version}...`);
+    return runReleaseUpgrade(root, version, { conflicts: flagString(ctx.flags.conflicts), dryRun: ctx.dryRun,
+      force: ctx.force, yes: ctx.flags.yes, json: ctx.flags.json });
+  }
   const stored = await fs.readFile(path.join(root, '.cossack/scaffold.json'), 'utf8')
     .then(source => {
       const value = JSON.parse(source);
@@ -89,7 +101,7 @@ async function upgradeCommandInner(args, ctx) {
   const expected = new Map();
   for (const relative of ['package.json', 'pnpm-workspace.yaml', '.cossack/scaffold.json']) expected.set(relative, await hashFile(path.join(root, relative)));
   const wrangler = await planWranglerMigration(root);
-  const target = await loadUpgradeScaffold(tag);
+  const target = await loadUpgradeScaffold(version);
   let original;
   try {
     const projectName = projectPkg.name || path.basename(root);
@@ -112,7 +124,7 @@ async function upgradeCommandInner(args, ctx) {
         JSON.parse(prior.get('package.json').content.toString()),
         { version: target.version, scripts: (migratedPkg ? JSON.parse(migratedPkg) : projectPkg).scripts, resolveVersion: resolveRegistryVersion });
     }
-    const resolved = merged ?? await resolveVersions(collectCossackDeps(projectPkg), tag);
+    const resolved = merged ?? await resolveVersions(collectCossackDeps(projectPkg), version);
     const unresolved = resolved.updates.filter(update => !update.to);
     const markers = flagString(ctx.flags.conflicts) === 'markers';
     const ejectedPreview = await mergeEjected(root, { markers, dryRun: true });
@@ -415,9 +427,11 @@ export function upgradeHelp() {
   return commandSpecs.upgrade.help(`cossack upgrade [directory]
 
 Upgrade the project to the release selected by --tag (default: latest).
+For a release newer than this CLI, the command fetches that release's CLI with
+pnpm into temporary storage and runs its upgrade.
 The dependencies the recipe owns and the Cossack packages you added follow the
 release. Local pins and deleted dependencies are preserved and reported, except
-for @cloudflare/vite-plugin below the major version that the release needs.
+for hono and @cloudflare/vite-plugin below the major version that the release needs.
 Other packages you added are preserved, and so is a package that a script in
 package.json uses. The project's own files are never compared or changed, with one exception: a project with
 wrangler.jsonc gets cloudflare.config.ts, and the Wrangler file is deleted. After the install, the upgrade writes a host module a package

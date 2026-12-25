@@ -1,10 +1,7 @@
 import { generateRecoveryCodes, generateTotpSecret, hashRecoveryCode, verifyTotp } from '@cossackframework/auth';
 import { ClientVisibleError } from '@cossackframework/core';
 import { atomic, currentDialect, isWriteConflict, LessThanOrEqual, MoreThan, sql } from '@cossackframework/database';
-import { AuthAttempt } from '@/models/AuthAttempt';
-import { AuthChallenge } from '@/models/AuthChallenge';
-import { Passkey } from '@/models/Passkey';
-import { UserSecurity } from '@/models/UserSecurity';
+import { AuthAttempt, AuthChallenge, Passkey, UserSecurity } from '@cossackframework/database/tables';
 
 export interface PasskeyInfo {
   id: string;

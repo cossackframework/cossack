@@ -9,7 +9,7 @@ A seeder writes known data to the database. Define it with `defineSeeder()`:
 
 ```ts
 import { defineSeeder } from '@cossackframework/database';
-import { Role } from '../models/Role';
+import { Role } from '../models';
 
 export default defineSeeder({
   name: 'roles',

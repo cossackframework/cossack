@@ -70,6 +70,10 @@
       "types": "./dist/cossack/index.d.ts",
       "import": "./dist/cossack/index.js"
     },
+    "./tables": {
+      "types": "./dist/tables/index.d.ts",
+      "import": "./dist/tables/index.js"
+    },
     "./tooling": {
       "types": "./dist/tooling/index.d.ts",
       "import": "./dist/tooling/index.js"

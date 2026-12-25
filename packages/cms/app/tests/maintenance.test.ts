@@ -2,8 +2,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Tenant } from '@/models/Tenant';
-import { TenantDomain } from '@/models/TenantDomain';
+import { Tenant, TenantDomain } from '@cossackframework/database/tables';
 
 vi.stubGlobal('__', (value: string) => value);
 const directory = mkdtempSync(path.join(tmpdir(), 'cms-maintenance-'));

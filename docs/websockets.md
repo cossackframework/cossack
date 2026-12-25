@@ -59,6 +59,24 @@ With `stateful: true`, the state is saved in the Durable Object's storage. Use t
 @Page({ transport: 'durable-object', stateful: true })
 ```
 
+### Change saved state
+
+A deployment keeps the saved state. A new `@State` field gets its default value, so adding one needs no work. If you rename a field or change its type, raise `stateVersion`, and write `migrateState`:
+
+```typescript
+@Page({
+    transport: 'durable-object',
+    stateful: true,
+    stateVersion: 2, // the default is 1
+    migrateState: (state, savedVersion) => ({ ...state, items: String(state.list).split(',') }),
+})
+```
+
+- `migrateState` gets the saved `@State` fields and the version that saved them. It runs once for each object, before the page uses the state.
+- Without `migrateState`, or if it returns nothing, the saved state is deleted and the page starts again with `init()`.
+- If it throws, the page does not start and the saved state stays.
+- After a rollback, `savedVersion` is higher than `stateVersion`.
+
 ## Scope : controlling which Durable Object instance a page connects to
 
 By default, each page and its route params have one instance: `/room/1` and `/room/1?tab=chat` share it, and `/room/2` has another one. `scope` returns a key that replaces the route params:

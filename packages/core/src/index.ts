@@ -26,6 +26,7 @@ export * from './shared/server-resource';
 export * from './shared/task';
 export { optimistic, OptimisticEditError, type OptimisticEdits } from './shared/optimistic';
 export * from './shared/request-context';
+export { CLIENT_BUILD_HEADER as __CLIENT_BUILD_HEADER, __isClientOutdated, __reportClientBuild } from './shared/client-build';
 export { setActionIdentityScope, type ActionIdentity, type ActionIdentityScope } from './shared/action-identity-scope';
 export { cookie } from './shared/cookie';
 export type { CookieOptions } from './shared/cookie';

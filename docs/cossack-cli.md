@@ -498,9 +498,11 @@ cossack upgrade
 
 | Option | Description |
 | --- | --- |
-| `--tag <latest\|canary\|<version>>` | Version to upgrade to (default: `latest`). |
+| `--tag <latest\|next\|<version>>` | Version to upgrade to (default: `latest`). |
 | `--dry-run` | Show the plan and write nothing. |
 | `--conflicts=markers` | Write git-style conflict markers into a file whose merge conflicts. Without it, the file stays as it is and is listed. |
+
+If the release is newer than the installed CLI, the command fetches the CLI of that release with pnpm and runs its `upgrade`. The fixes of the new release therefore also apply to the upgrade itself. A tag that points to an older release stops with `COSSACK_UPGRADE_OLDER`. To go back, name the exact version.
 
 Dependencies change as follows:
 

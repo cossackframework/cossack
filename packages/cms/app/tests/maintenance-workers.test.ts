@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, expect, it, vi } from 'vitest';
-import { Tenant } from '@/models/Tenant';
+import { Tenant } from '@cossackframework/database/tables';
 
 vi.stubGlobal('__', (value: string) => value);
 const opened = vi.hoisted(() => ({ environments: [] as unknown[], tenantEnvironments: [] as unknown[], closed: 0 }));

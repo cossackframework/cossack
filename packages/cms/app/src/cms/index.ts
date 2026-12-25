@@ -13,7 +13,7 @@ import { devMailTransport, markMailKeptOnly } from './dev-mail';
 import { ormPeople } from './people';
 import { tenantSites } from './sites';
 import { accounts, asMainAccount, withTenant } from '../tenants';
-import { TenantMember } from '@/models/TenantMember';
+import { TenantMember } from '@cossackframework/database/tables';
 // The full pages registry would import this module again through the layouts.
 import pageFiles from 'virtual:cossack-page-files';
 

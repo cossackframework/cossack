@@ -1,0 +1,236 @@
+# @cossackframework/romedb
+
+from @romedb/client: BatchResult
+const CLOUD_REQUEST_BYTES: 1048576
+from @romedb/client: Capabilities
+class CardinalityError extends Error
+  constructor(expected: string, actual: number)
+from @romedb/client: ClientError
+from @romedb/client: ClientLimit
+from @romedb/client: ConnectOptions
+type DatabaseClient = RemoteDatabase | EmbeddedClient
+interface DatabaseDirectory
+  create(name: string): Promise<string>
+  delete(id: string): Promise<void>
+  url(id: string): string
+from @romedb/client: DatabaseFile
+from @romedb/client: DatabaseInfo
+class DuplicateColumnError extends Error
+  constructor(columns: string[])
+  readonly columns: string[]
+class EngineVersionError extends Error
+  constructor(engineVersion: string | undefined, required: string)
+  readonly engineVersion: string | undefined
+  readonly required: string
+from @romedb/client: FileExportOptions
+from @romedb/client: Float64
+const LOCAL_REQUEST_BYTES: 65536
+const MAX_ROWS: 1000
+const MAX_STATEMENTS: 32
+class MemoryPendingWriteStore implements PendingWriteStore
+  delete(id: string): Promise<void>
+  get(id: string): Promise<PendingWrite | undefined>
+  list(options?: PendingListOptions): Promise<readonly PendingWrite[]>
+  put(id: string, write: PendingWrite): Promise<void>
+  readonly durability: "process"
+from @romedb/client: Outcome
+interface PendingCursor
+  readonly id: string
+  readonly savedAt: number
+interface PendingListOptions
+  after?: PendingCursor
+  limit?: number
+interface PendingWrite
+  readonly kind?: string
+  readonly request: PreparedWrite
+  readonly savedAt: number
+class PendingWriteConflictError extends Error
+  constructor(id: string)
+interface PendingWriteStore
+  delete(id: string): Promise<void>
+  get(id: string): Promise<PendingWrite | undefined>
+  list(options?: PendingListOptions): Promise<readonly PendingWrite[]>
+  put(id: string, write: PendingWrite): Promise<void>
+  readonly durability: 'process' | 'durable'
+  unreadable?(): readonly string[]
+from @romedb/client: PortableValue
+from @romedb/client: PreparedWrite
+from @romedb/client: QueryResult
+const REQUIRED_ENGINE_VERSION: "0.2.21"
+const RESULT_BYTES: 262144
+interface ReadCallOptions extends RequestOptions
+  afterSequence?: number
+  workLimits?: WorkLimits
+from @romedb/client: ReadOptions
+type Reconciler = (write: PendingWrite, db: RomeDB) => Promise<'committed' | 'absent' | 'unknown'>
+from @romedb/client: RecordId = Record
+interface RecoveryReport
+  confirmed: string[]
+  pending: string[]
+  reconciled: string[]
+  rolledBack: string[]
+  unreadable: string[]
+from @romedb/client: RemoteDatabase
+from @romedb/client: RequestOptions
+class RequestTooLargeError extends Error
+  constructor(cause: unknown)
+  readonly cause: unknown
+class RomeDB
+  close(): Promise<void>
+  constructor(options: RomeDBOptions)
+  exportFile(options?: FileExportOptions): Promise<DatabaseFile>
+  maxRequestBytes(): Promise<number>
+  maxResultBytes(): Promise<number>
+  preflight(options?: RequestOptions): Promise<DatabaseInfo>
+  read(statements: Statement[], options?: ReadCallOptions): Promise<BatchResult>
+  readonly pending: PendingWriteStore
+  readonly url: string
+  recover(id: string, options?: RequestOptions): Promise<'confirmed' | 'rolled-back' | 'reconciled' | 'pending' | 'missing'>
+  recoverPending(options?: RequestOptions & { limit?: number }): Promise<RecoveryReport>
+  sequence(): Promise<number>
+  warm(options?: RequestOptions): Promise<WarmResult | undefined>
+  write(statements: Statement[], options?: WriteCallOptions): Promise<BatchResult>
+interface RomeDBOptions
+  connect?: () => Promise<DatabaseClient>
+  engineVersion?: string
+  fetch?: typeof globalThis.fetch
+  now?: () => number
+  pending: PendingWriteStore
+  reconcilers?: { [kind: string]: Reconciler }
+  requestSignal?: () => AbortSignal | undefined
+  retry?: RomeDBRetryOptions
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
+  timeoutMs?: number
+  token?: string
+  url: string
+  workLimits?: Partial<RomeDBWorkLimits>
+interface RomeDBRetryOptions
+  attempts?: number
+  maxDelayMs?: number
+interface RomeDBWorkLimits
+  read: WorkLimits
+  write: WorkLimits
+type Row = { [column: string]: Value }
+interface RqlBound
+  all<T>(): Promise<{ results: T[] }>
+  first<T>(): Promise<T | null>
+  run(): Promise<{ meta: { changes?: number } }>
+interface RqlDatabase
+  prepare(sql: string): RqlStatement
+interface RqlDatabaseOptions
+  kind?: string
+  schema?: string | readonly string[]
+  signal?: AbortSignal
+interface RqlStatement
+  bind(...values: Bindable[]): RqlBound
+interface Statement
+  params?: { [key: string]: Value }
+  rql: string
+const TRANSPORT_VERSION: 1
+type TransportValue = null | boolean | string | number | TransportValue[] | { [key: string]: TransportValue }
+class UncertainWriteError extends Error
+  constructor(request: PreparedWrite, cause: unknown)
+  readonly cause: unknown
+  readonly request: PreparedWrite
+  readonly requestId: string
+from @romedb/client: Value
+from @romedb/client: Vector
+from @romedb/client: WarmResult
+from @romedb/client: WorkLimits
+interface WriteCallOptions extends ReadCallOptions
+  ifSequence?: number
+  kind?: string
+  requestId?: string
+  retryConflicts?: number
+from @romedb/client: WriteOptions
+function affected(batch: BatchResult, statement: number): number
+function compareVersions(a: string, b: string): number
+from @romedb/client: connect
+function createRomeDB(options: RomeDBOptions): RomeDB
+function decodePendingWrite(stored: string): PendingWrite
+from @romedb/client: decodeValue
+function encodePendingWrite(write: PendingWrite): string
+from @romedb/client: encodeValue
+function first<T extends Row = Row>(result: QueryResult): T | undefined
+function fromTransport(value: unknown, depth?: number): Value
+function isClientFull(error: unknown): boolean
+from @romedb/client: normalizeUrl
+function numberPlaceholders(sql: string): string
+function objects<T extends Row = Row>(result: QueryResult): T[]
+function one<T extends Row = Row>(result: QueryResult): T
+function organizationDatabases(options: { url: string; token: string; fetch?: typeof globalThis.fetch }): DatabaseDirectory
+function pagePendingWrites(writes: readonly PendingWrite[], options?: PendingListOptions): PendingWrite[]
+function pendingCursor(write: PendingWrite): PendingCursor
+function preparedRequestId(request: PreparedWrite): string
+function rqlDatabase(db: RomeDB, options?: RqlDatabaseOptions): RqlDatabase
+function rqlStatement(statement: { readonly sql: string; readonly params: readonly Bindable[] }): Statement
+function scalar(result: QueryResult): Value
+function statementBytes(statements: readonly Statement[]): number
+function toTransport(value: Value): TransportValue
+from @romedb/client: validatePrepared
+
+# @cossackframework/romedb/node
+
+class CorruptPendingWriteError extends Error
+  constructor(id: string, cause: unknown)
+  readonly id: string
+class FilePendingWriteStore implements PendingWriteStore
+  constructor(directory: string)
+  delete(id: string): Promise<void>
+  get(id: string): Promise<PendingWrite | undefined>
+  list(options?: PendingListOptions): Promise<readonly PendingWrite[]>
+  put(id: string, write: PendingWrite): Promise<void>
+  readonly durability: "durable"
+  unreadable(): readonly string[]
+interface NodeConnectionOptions
+  maxOpen?: number
+  timeoutMs?: number
+  token?: string
+  url: string
+function connectNode(options: NodeConnectionOptions): Promise<DatabaseClient>
+function fileDatabases(directory: string): DatabaseDirectory
+function isServiceUrl(url: string): boolean
+
+# @cossackframework/romedb/cloudflare
+
+interface DurableObjectNamespaceLike
+  get(id: never): DurableObjectStubLike
+  idFromName(name: string): unknown
+class DurableObjectPendingWriteStore implements PendingWriteStore
+  constructor(namespace: DurableObjectNamespaceLike, options?: { name?: string })
+  delete(id: string): Promise<void>
+  get(id: string): Promise<PendingWrite | undefined>
+  list(options?: PendingListOptions): Promise<readonly PendingWrite[]>
+  put(id: string, write: PendingWrite): Promise<void>
+  readonly durability: "durable"
+  unreadable(): readonly string[]
+class RomeDBPendingWrites
+  constructor(state: DurableObjectStateLike)
+  fetch(request: Request): Promise<Response>
+
+# @cossackframework/romedb/orm
+
+from packages/database: RecordKey
+from packages/database: RecordLink
+type RomeDBOrmOptions = Omit<RomeDBAdapterOptions, 'values'>
+from packages/database: isRecordLink
+function romedb(db: RomeDB, options?: RomeDBOrmOptions): Promise<Adapter>
+function romedbClient(orm?: ORM): RomeDB
+
+# Used by the exports
+
+type Bindable = string | number | null | bigint | boolean
+interface DurableObjectStateLike
+  storage: DurableObjectStorageLike
+interface DurableObjectStorageLike
+  delete(key: string): Promise<boolean>
+  get<T>(key: string): Promise<T | undefined>
+  list<T>(options?: { prefix?: string; limit?: number }): Promise<Map<string, T>>
+  put<T>(key: string, value: T): Promise<void>
+  transaction<T>(closure: (txn: DurableObjectStorageLike) => Promise<T>): Promise<T>
+interface DurableObjectStubLike
+  fetch(input: string | Request, init?: RequestInit): Promise<Response>
+interface EmbeddedClient extends Client
+  exportFile(options?: FileExportOptions): Promise<DatabaseFile>
+  readonly sequenceKnown: boolean
+  readonly url: string

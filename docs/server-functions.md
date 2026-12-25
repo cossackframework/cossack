@@ -9,7 +9,7 @@ description: "Load read-only server data into a component with server$, with dep
 
 ```typescript
 import { Cossack, Page, server$ } from '@cossackframework/core';
-import { User } from '@/models/User';
+import { User } from '@/models';
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'http' })
