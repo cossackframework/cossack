@@ -4,8 +4,7 @@ import { uuidv7 } from '../lib/uuid';
 import { holdsAll, validPermission } from '../lib/permissions';
 import { authOptions } from '../auth-options';
 import { permissionsOf } from './rbac';
-import { Role } from '@/models/Role';
-import { UserRole } from '@/models/UserRole';
+import { Role, UserRole } from '@cossackframework/database/tables';
 
 const ADMIN_ROLE = 'admin';
 

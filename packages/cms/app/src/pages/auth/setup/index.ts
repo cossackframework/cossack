@@ -1,5 +1,5 @@
 import { hashPassword } from '@cossackframework/auth';
-import { User } from '@/models/User';
+import { User } from '@cossackframework/database/tables';
 import { Client, Cossack, Page, RateLimit, State, flash, flashed, type HeadValue } from '@cossackframework/core';
 import { Alert } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';

@@ -3,7 +3,7 @@ import type { MiddlewareHandler } from 'hono';
 import type { PublicUser } from '../auth';
 import { holds, holdsAll } from '../lib/permissions';
 
-export type { RoleAssignment } from '@/models/User';
+export type { RoleAssignment } from '@cossackframework/database/tables';
 
 export const guard = createAuthorizer<PublicUser>({
     hasRole: (user, role) => user.networkAdmin === true || user.roles.some((r) => r.id === role || r.name === role),

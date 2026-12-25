@@ -4,9 +4,7 @@ import type { Context } from 'hono';
 import type { ORM } from '@cossackframework/database';
 import { getRequestContext } from '@cossackframework/core';
 import { authOptions } from './auth-options';
-import { Tenant } from '@/models/Tenant';
-import { TenantDomain } from '@/models/TenantDomain';
-import { TenantNetwork } from '@/models/TenantNetwork';
+import { Tenant, TenantDomain, TenantNetwork } from '@cossackframework/database/tables';
 import { inStorage, storagePrefix } from './lib/tenant-storage';
 
 export interface TenantInfo {

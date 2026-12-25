@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { transformSync } from 'esbuild';
 import * as database from '../../database/src/index.ts';
 import { mysql, nodeSQLite, postgres } from '../../database/src/runtime/node.ts';
-import { renderRecipe, resolveRecipe } from '../src/index.js';
+import { packagedMigrations } from './packaged-migrations.js';
 
 const postgresUrl = process.env.COSSACK_TEST_POSTGRES_URL || undefined;
 const mysqlUrl = process.env.COSSACK_TEST_MYSQL_URL || undefined;
@@ -18,12 +18,6 @@ function load(source) {
   return module.exports;
 }
 
-async function migrations() {
-  const files = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'full-stack', oauth: 'github' }));
-  return [...files].filter(([file]) => /^src\/migrations\/\d+_.*\.ts$/.test(file))
-    .map(([, value]) => load(value.content.toString()).default).sort((a, b) => a.name.localeCompare(b.name));
-}
-
 const guard = load(readFileSync(new URL('../../dashboard/app/src/services/admin-guard.ts', import.meta.url), 'utf8'));
 
 const targets = [
@@ -36,7 +30,7 @@ const PEOPLE = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'];
 
 describe.each(targets)('the last administrator on $name', target => {
   it.skipIf(target.skip)('stays when every administrator is removed at once', async () => {
-    const all = await migrations();
+    const all = packagedMigrations;
     const orm = database.createORM({ adapter: await target.open(), entities: [] });
     const { sql } = orm;
     const run = (fragment, operation) => orm.executeFragment(fragment, operation);

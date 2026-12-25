@@ -1,6 +1,6 @@
-import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '@cossackframework/database';
+import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '../../index.js';
 
-@Entity({ tableName: 'passkeys' })
+@Entity({ tableName: 'passkeys', managed: true })
 export class Passkey extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })
   declare id: string;

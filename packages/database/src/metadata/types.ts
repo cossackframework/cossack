@@ -21,6 +21,8 @@ export interface EntityOptions {
   readonly virtual?: boolean;
   /** `"document"` stores the entity in a RomeDB document table. Default `"relational"`. */
   readonly model?: EntityModel;
+  /** A package ships the migrations of these columns, so `cossack migration generate` and `squash` leave them out. */
+  readonly managed?: boolean;
 }
 
 export interface ColumnOptions {
@@ -90,6 +92,10 @@ export interface EntityMetadata extends Omit<EntitySchema, "columns" | "relation
   readonly primaryColumns: readonly ColumnMetadata[];
   readonly hooks: ReadonlyMap<LifecycleEvent, readonly string[]>;
   readonly columnByProperty: ReadonlyMap<string, ColumnMetadata>;
+  /** Entity classes that this one extends on the same table. Queries on them return this class. */
+  readonly replaces: readonly EntityTarget[];
+  /** What a package's migrations own in this table. */
+  readonly managed?: { readonly columns: readonly string[]; readonly indexes: readonly string[]; readonly relations: readonly string[] };
 }
 
 export interface DraftRelation {

@@ -10,6 +10,13 @@ import { serializeEvidence, planTarget, executionPolicy, operationStatements, sn
 import { checksumMatches, migrationChecksum as checksum } from "./checksum.js";
 import type { BatchStatement } from "../adapter/types.js";
 
+type AppliedStatus = MigrationStatus & { applied: AppliedMigration };
+
+/** Statuses arrive in the order that `up` applies them. */
+function latestFirst(statuses: readonly AppliedStatus[]): AppliedStatus[] {
+  return [...statuses].reverse().sort((left, right) => right.applied.batch - left.applied.batch);
+}
+
 export class MigrationRunner {
   private readonly planned = new WeakMap<object, { direction: "up" | "down"; history: string; checksums: string; output: string; target: string; definitions: readonly Migration[] }>();
   constructor(
@@ -123,8 +130,7 @@ export class MigrationRunner {
     if (changed) throw new MigrationError(`Applied migration ${changed.migration.name} has a changed checksum.`);
     const selected = direction === "up"
       ? statuses.filter(item => item.state === "pending")
-      : statuses.filter(item => item.applied).sort((left, right) =>
-        right.applied!.batch - left.applied!.batch || right.migration.name.localeCompare(left.migration.name)).slice(0, 1);
+      : latestFirst(statuses.filter((item): item is AppliedStatus => Boolean(item.applied))).slice(0, 1);
     const entries: MigrationPlanEntry[] = [];
     for (const status of selected) {
       let reason: string | undefined;
@@ -259,9 +265,7 @@ export class MigrationRunner {
     const statuses = await this.status();
     const changed = statuses.find(item => item.state === "changed");
     if (changed) throw new MigrationError(`Applied migration ${changed.migration.name} has a changed checksum.`);
-    const applied = statuses
-      .filter((item): item is MigrationStatus & { applied: AppliedMigration } => Boolean(item.applied))
-      .sort((left, right) => right.applied.batch - left.applied.batch || right.migration.name.localeCompare(left.migration.name))
+    const applied = latestFirst(statuses.filter((item): item is AppliedStatus => Boolean(item.applied)))
       .slice(0, options.count ?? 1);
     const names: string[] = [];
     for (const status of applied) {
@@ -336,9 +340,13 @@ export class MigrationRunner {
   }
 
   private sorted(): readonly Migration[] {
-    const sorted = [...this.migrations].sort((left, right) => left.name.localeCompare(right.name));
-    const duplicates = sorted.filter((item, index) => sorted[index - 1]?.name === item.name);
-    if (duplicates.length) throw new MigrationError(`Duplicate migration name ${duplicates[0]?.name}.`);
+    const sorted = [...this.migrations].sort((left, right) =>
+      Number(right.managed ?? false) - Number(left.managed ?? false) || left.name.localeCompare(right.name));
+    const names = new Set<string>();
+    for (const { name } of sorted) {
+      if (names.has(name)) throw new MigrationError(`Duplicate migration name ${name}.`);
+      names.add(name);
+    }
     return sorted;
   }
 

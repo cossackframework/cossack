@@ -1,27 +1,13 @@
 import { expect, it } from 'vitest';
-import { transformSync } from 'esbuild';
 import * as database from '../../database/src/index.ts';
 import { nodeSQLite } from '../../database/src/runtime/node.ts';
-import { renderRecipe, resolveRecipe } from '../src/index.js';
-
-async function migrations() {
-  const files = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'full-stack', oauth: 'github' }));
-  return [...files].filter(([file]) => /^src\/migrations\/\d+_.*\.ts$/.test(file)).map(([, value]) => {
-    const { code } = transformSync(value.content.toString(), { loader: 'ts', format: 'cjs', target: 'es2022' });
-    const module = { exports: {} };
-    new Function('require', 'module', 'exports', code)(name => {
-      if (name !== '@cossackframework/database') throw new Error(`Unexpected dependency ${name}`);
-      return database;
-    }, module, module.exports);
-    return module.exports.default;
-  }).sort((a, b) => a.name.localeCompare(b.name));
-}
+import { callbackMigrations, packagedMigrations } from './packaged-migrations.js';
 
 it('preserves applied callback definitions and data while planning/applying only new declarative migrations', async () => {
-  const current = await migrations();
+  const current = packagedMigrations;
   const pending = current.find(item => item.name === '0009_create_tenants');
   expect(pending).toBeDefined();
-  const legacy = current.filter(item => item !== pending).map(({ operations, ...definition }) => definition);
+  const legacy = callbackMigrations.filter(item => item.name !== pending.name);
   const orm = database.createORM({ adapter: await nodeSQLite(), entities: [] });
   try {
     await orm.run(async () => {
@@ -52,7 +38,7 @@ it('keeps the database session store working on the sessions table: its rows are
   const orm = database.createORM({ adapter: await nodeSQLite(), entities: [] });
   try {
     await orm.run(async () => {
-      await new database.MigrationRunner(orm, await migrations()).up();
+      await new database.MigrationRunner(orm, packagedMigrations).up();
       const store = createDatabaseSessionStore(orm);
       const id = await store.create(60_000);
       await store.set(id, 'cart', 2, 60_000);
@@ -63,8 +49,8 @@ it('keeps the database session store working on the sessions table: its rows are
 });
 
 it('blindly replacing applied callback templates rejects planning/execution and baseline does not reconcile them', async () => {
-  const current = await migrations();
-  const legacy = current.map(({ operations, ...definition }) => definition);
+  const current = packagedMigrations;
+  const legacy = callbackMigrations;
   const orm = database.createORM({ adapter: await nodeSQLite(), entities: [] });
   try {
     await orm.run(async () => {

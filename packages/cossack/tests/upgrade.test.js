@@ -311,7 +311,7 @@ describe('a project\'s own files', () => {
     for (const relative of ['orm.config.ts', 'src/orm', 'src/models', 'src/seeders']) await fs.rm(path.join(root, relative), { recursive: true });
     await fs.rm(path.join(root, 'src/migrations'), { recursive: true });
     await write(root, 'src/migrations/0001_own.ts', '// The project\'s own migration.\n');
-    await installCms(root, { host: ['cms.config.ts', 'stores.client.ts', 'orm/factory.ts', 'models/User.ts'], hostTemplate: '99.0.0',
+    await installCms(root, { host: ['cms.config.ts', 'stores.client.ts', 'orm/factory.ts'], hostTemplate: '99.0.0',
       hostSteps: { '99.0.0': ['src/bootstrap/middlewares.ts: list ormRequestMiddleware first.'] },
       hostFiles: { '99.0.0': ['orm.config.ts', 'src/orm/', 'src/models/', 'src/migrations/', 'src/seeders/'], '0.1.0': ['src/old.ts'] } });
 
@@ -322,26 +322,24 @@ describe('a project\'s own files', () => {
     expect(steps.files).toContain('orm.config.ts');
     expect(steps.files).toContain('src/orm/factory.ts');
     expect(steps.files).toContain('src/models/index.ts');
-    expect(steps.files).toContain('src/models/User.ts');
     expect(steps.files).toContain('src/seeders/index.ts');
     expect(steps.files.filter(file => file.startsWith('src/migrations/'))).toEqual([]);
     expect(await fs.readdir(path.join(root, 'src/migrations'))).toEqual(['0001_own.ts']);
-    expect(await exists(path.join(root, 'src/models/CacheItem.ts'))).toBe(true);
 
-    await fs.writeFile(path.join(root, 'src/models/User.ts'), '// The project\'s own model.\n');
+    await fs.writeFile(path.join(root, 'src/models/index.ts'), '// The project\'s own model.\n');
     const [, again] = await upgradeJson(root, []);
     expect(again.data.applied.hostSteps[0].files).toEqual([]);
-    expect(await fs.readFile(path.join(root, 'src/models/User.ts'), 'utf8')).toBe('// The project\'s own model.\n');
+    expect(await fs.readFile(path.join(root, 'src/models/index.ts'), 'utf8')).toBe('// The project\'s own model.\n');
   });
 
   it('completes a folder that holds only files of the release, as the first run of a 0.9.2 project leaves it', async () => {
     const root = await cmsProject();
-    const cms = { host: ['cms.config.ts', 'stores.client.ts', 'orm/factory.ts', 'models/User.ts', 'models/Role.ts'], hostTemplate: '99.0.0',
-      hostFiles: { '99.0.0': ['src/orm/', 'src/models/'] } };
-    const hostModules = ['src/orm/factory.ts', 'src/models/User.ts', 'src/models/Role.ts'];
+    const cms = { host: ['cms.config.ts', 'stores.client.ts', 'orm/factory.ts'], hostTemplate: '99.0.0',
+      hostFiles: { '99.0.0': ['src/orm/', 'src/models/', 'src/seeders/'] } };
+    const hostModules = ['src/orm/factory.ts', 'src/seeders/index.ts'];
     const afterFirstRun = async () => {
       const kept = await Promise.all(hostModules.map(file => fs.readFile(path.join(root, file))));
-      for (const folder of ['src/orm', 'src/models']) await fs.rm(path.join(root, folder), { recursive: true });
+      for (const folder of ['src/orm', 'src/models', 'src/seeders']) await fs.rm(path.join(root, folder), { recursive: true });
       for (const [index, file] of hostModules.entries()) await write(root, file, kept[index]);
     };
     await afterFirstRun();
@@ -351,17 +349,17 @@ describe('a project\'s own files', () => {
     expect(code).toBe(0);
     const [steps] = output.data.applied.hostSteps;
     expect(steps.files).toContain('src/models/index.ts');
-    expect(steps.files).toContain('src/models/Session.ts');
+    expect(steps.files).toContain('src/seeders/application.seeder.ts');
     expect(steps.files.filter(file => hostModules.includes(file))).toEqual([]);
     expect(await exists(path.join(root, 'src/models/index.ts'))).toBe(true);
 
-    for (const own of [{ file: 'src/models/Role.ts', text: '// The project\'s own model.\n' }, { file: 'src/models/Own.ts', text: 'export {};\n' }]) {
+    for (const own of [{ file: 'src/seeders/index.ts', text: '// The project\'s own seeders.\n' }, { file: 'src/seeders/Own.ts', text: 'export {};\n' }]) {
       await afterFirstRun();
       await write(root, own.file, own.text);
       const [, next] = await upgradeJson(root, []);
-      expect(next.data.applied.hostSteps[0].files.filter(file => file.startsWith('src/models/'))).toEqual([]);
-      expect(await exists(path.join(root, 'src/models/index.ts'))).toBe(false);
-      await fs.rm(path.join(root, 'src/models'), { recursive: true });
+      expect(next.data.applied.hostSteps[0].files.filter(file => file.startsWith('src/seeders/'))).toEqual([]);
+      expect(await exists(path.join(root, 'src/seeders/application.seeder.ts'))).toBe(false);
+      await fs.rm(path.join(root, 'src/seeders'), { recursive: true });
       await upgradeJson(root, []);
     }
   });

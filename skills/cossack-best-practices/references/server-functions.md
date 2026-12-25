@@ -4,7 +4,7 @@ Use `server$` for read-only data that `render()` shows. The loader runs on the s
 
 ```typescript
 import { ClientState, Cossack, Page, server$ } from '@cossackframework/core';
-import { User } from '@/models/User';
+import { User } from '@/models';
 
 @Page()
 export default class UsersPage extends Cossack<any, { Resources: 'users' | 'user' }> {

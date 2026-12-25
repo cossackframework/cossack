@@ -1,7 +1,7 @@
-import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '@cossackframework/database';
+import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '../../index.js';
 
 /** Which tenants a main session reached, so signing out ends those sessions too. */
-@Entity({ tableName: 'tenant_sessions' })
+@Entity({ tableName: 'tenant_sessions', managed: true })
 export class TenantSession extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'session_public_id', length: 36 })
   declare sessionPublicId: string;

@@ -1,6 +1,6 @@
-import { BaseEntity, Column, Entity, PrimaryColumn } from '@cossackframework/database';
+import { BaseEntity, Column, Entity, PrimaryColumn } from '../../index.js';
 
-@Entity({ tableName: 'auth_challenges' })
+@Entity({ tableName: 'auth_challenges', managed: true })
 export class AuthChallenge extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })
   declare id: string;

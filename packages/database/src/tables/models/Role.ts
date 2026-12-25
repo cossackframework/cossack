@@ -6,10 +6,10 @@ import {
   OneToMany,
   PrimaryColumn,
   type Relation,
-} from '@cossackframework/database';
-import { UserRole } from './UserRole';
+} from '../../index.js';
+import { UserRole } from './UserRole.js';
 
-@Entity({ tableName: 'roles' })
+@Entity({ tableName: 'roles', managed: true })
 export class Role extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })
   declare id: string;

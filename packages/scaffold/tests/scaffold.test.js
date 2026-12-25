@@ -1111,24 +1111,14 @@ it.each(['resource', 'mutation', 'scoped-service', 'protected-route'])('composes
 });
 
 it.each([
-  { features: ['database'], auth: false, rbac: false },
-  { features: ['auth'], auth: true, rbac: true },
-  { features: ['dashboard'], dashboardModules: ['sessions'], auth: true, rbac: true },
-  { features: ['dashboard'], dashboardModules: ['users'], auth: true, rbac: true },
-])('keeps generated entity relations and registrations aligned with selected features: %j', async selection => {
+  { features: ['database'], auth: false },
+  { features: ['auth'], auth: true },
+  { features: ['dashboard'], dashboardModules: ['sessions'], auth: true },
+  { features: ['dashboard'], dashboardModules: ['users'], auth: true },
+])('lists the packaged models and migrations of the selected features: %j', async selection => {
   const files = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'minimal', ...selection }));
-  const registered = files.get('src/models/index.ts').content.toString();
-  for (const name of ['User', 'Session', 'OAuthAccount']) {
-    expect(files.has(`src/models/${name}.ts`)).toBe(selection.auth);
-    expect(registered.includes(`import { ${name} }`)).toBe(selection.auth);
-  }
-  for (const name of ['Role', 'UserRole']) {
-    expect(files.has(`src/models/${name}.ts`)).toBe(selection.rbac);
-    expect(registered.includes(`import { ${name} }`)).toBe(selection.rbac);
-  }
-  if (selection.auth) {
-    const user = files.get('src/models/User.ts').content.toString();
-    expect(user.includes('roleAssignments')).toBe(selection.rbac);
-    expect(user.includes("import { UserRole }")).toBe(selection.rbac);
-  }
+  const read = file => files.get(file).content.toString();
+  expect([...files.keys()].filter(file => /^src\/(?:models|migrations)\//.test(file)).sort()).toEqual(['src/migrations/index.ts', 'src/models/index.ts']);
+  expect(read('src/models/index.ts')).toContain(`export const models = [${selection.auth ? '...accountModels, ' : ''}...cacheModels] as const;`);
+  expect(read('src/migrations/index.ts')).toContain(`export const migrations = [${selection.auth ? '...accountMigrations, ' : ''}...cacheMigrations] as const;`);
 });

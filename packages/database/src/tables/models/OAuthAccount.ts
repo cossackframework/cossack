@@ -7,10 +7,10 @@ import {
   ManyToOne,
   PrimaryColumn,
   type Relation,
-} from '@cossackframework/database';
-import { User } from './User';
+} from '../../index.js';
+import { User } from './User.js';
 
-@Entity({ tableName: 'oauth_accounts' })
+@Entity({ tableName: 'oauth_accounts', managed: true })
 export class OAuthAccount extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })
   declare id: string;

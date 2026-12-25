@@ -1,4 +1,4 @@
-import { sql, type Migration } from '@cossackframework/database';
+import { sql, type Migration } from '../../index.js';
 
 // Also holds single-use tokens. `kind` tells the rows apart.
 const up = [
@@ -26,16 +26,11 @@ const up = [
 
 export default {
   name: '0002_create_sessions',
+  managed: true,
   operations: {
     up,
     down: [
       { kind: 'drop-table', tableName: 'sessions' },
     ],
-  },
-  up({ schema }) {
-    for (const statement of up) schema.raw(statement);
-  },
-  down({ schema }) {
-    schema.dropTable('sessions');
   },
 } satisfies Migration;

@@ -124,23 +124,7 @@
     "host": [
       "cms.config.ts",
       "stores.client.ts",
-      "orm/factory.ts",
-      "models/User.ts",
-      "models/Session.ts",
-      "models/Role.ts",
-      "models/UserRole.ts",
-      "models/OAuthAccount.ts",
-      "models/UserSecurity.ts",
-      "models/Passkey.ts",
-      "models/AuthChallenge.ts",
-      "models/AuthAttempt.ts",
-      "models/ApiToken.ts",
-      "models/Tenant.ts",
-      "models/TenantDomain.ts",
-      "models/TenantMember.ts",
-      "models/TenantHandoff.ts",
-      "models/TenantNetwork.ts",
-      "models/TenantSession.ts"
+      "orm/factory.ts"
     ],
     "hostTemplate": "0.9.3",
     "hostSteps": {

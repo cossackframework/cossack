@@ -6,10 +6,10 @@ import {
   OneToMany,
   PrimaryColumn,
   type Relation,
-} from '@cossackframework/database';
-import { OAuthAccount } from './OAuthAccount';
-import { Session } from './Session';
-import { UserRole } from './UserRole';
+} from '../../index.js';
+import { OAuthAccount } from './OAuthAccount.js';
+import { Session } from './Session.js';
+import { UserRole } from './UserRole.js';
 
 export interface RoleAssignment {
   id: string;
@@ -17,7 +17,7 @@ export interface RoleAssignment {
   permissions: string[];
 }
 
-@Entity({ tableName: 'users' })
+@Entity({ tableName: 'users', managed: true })
 export class User extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })
   declare id: string;
@@ -60,15 +60,4 @@ export class User extends BaseEntity {
 
   @OneToMany(() => UserRole, (assignment) => assignment.user)
   declare roleAssignments: Relation<UserRole[]>;
-}
-
-declare module '@cossackframework/core' {
-  interface User {
-    id: string;
-    email: string;
-    name: string;
-    avatar: string | null;
-    meta: Record<string, unknown> | null;
-    roles: RoleAssignment[];
-  }
 }

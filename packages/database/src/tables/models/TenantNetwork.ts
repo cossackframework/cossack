@@ -1,6 +1,6 @@
-import { BaseEntity, Column, Entity, PrimaryColumn } from '@cossackframework/database';
+import { BaseEntity, Column, Entity, PrimaryColumn } from '../../index.js';
 
-@Entity({ tableName: 'tenant_network' })
+@Entity({ tableName: 'tenant_network', managed: true })
 export class TenantNetwork extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'key', length: 191 })
   declare key: string;

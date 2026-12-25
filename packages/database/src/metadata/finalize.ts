@@ -1,7 +1,7 @@
 import { MetadataError } from "../errors.js";
 import type { LogicalType } from "../schema/types.js";
 import { defaultNamingStrategy, type NamingStrategy } from "./naming.js";
-import { getDraft } from "./store.js";
+import { getDraft, inheritedDraft, replacedEntities } from "./store.js";
 import type {
   ColumnMetadata,
   EntityMetadata,
@@ -39,9 +39,21 @@ function inverseProperty(callback?: (object: object) => unknown): string | undef
 }
 
 export function finalizeMetadata(
-  targets: readonly EntityTarget[],
+  entities: readonly EntityTarget[],
   naming: NamingStrategy = defaultNamingStrategy,
 ): readonly EntityMetadata[] {
+  const replacement = new Map<EntityTarget, EntityTarget>();
+  for (const entity of entities) {
+    for (const { target } of replacedEntities(entity)) {
+      const other = replacement.get(target);
+      if (!other || entity.prototype instanceof other) replacement.set(target, entity);
+      else if (!(other.prototype instanceof entity)) {
+        throw new MetadataError(`${entity.name} and ${other.name} both extend ${target.name} on the same table. Register one of them.`);
+      }
+    }
+  }
+  const registered = (target: EntityTarget): EntityTarget => replacement.get(target) ?? target;
+  const targets = entities.filter(entity => !replacement.has(entity));
   const targetSet = new Set(targets);
   const names = new Set<string>();
   const tables = new Set<string>();
@@ -52,12 +64,14 @@ export function finalizeMetadata(
   }>();
 
   for (const target of targets) {
-    const draft = getDraft(target);
+    const draft = inheritedDraft(target);
     if (!draft) throw new MetadataError(`${target.name} is missing @Entity().`);
     const modelName = draft.options.name ?? target.name;
     const tableName = draft.options.tableName ?? naming.tableName(modelName);
     if (names.has(modelName)) throw new MetadataError(`Duplicate entity name "${modelName}".`);
-    if (tables.has(tableName)) throw new MetadataError(`Duplicate table name "${tableName}".`);
+    if (tables.has(tableName)) {
+      throw new MetadataError(`Duplicate table name "${tableName}". To add fields to an entity of a package, extend its class.`);
+    }
     names.add(modelName);
     tables.add(tableName);
     preliminary.set(target, { modelName, tableName, draft });
@@ -138,7 +152,7 @@ export function finalizeMetadata(
     const relations = item.draft.relations.map((draft): RelationMetadata => {
       let relationTarget: EntityTarget;
       try {
-        relationTarget = draft.target();
+        relationTarget = registered(draft.target());
       } catch (cause) {
         throw new MetadataError(`Could not resolve relation ${item.modelName}.${draft.propertyName}.`, cause);
       }
@@ -172,7 +186,7 @@ export function finalizeMetadata(
       if (inverse) {
         const inverseDraft = targetDraft.relations.find(relation => relation.propertyName === inverse)!;
         let inverseTarget: EntityTarget | undefined;
-        try { inverseTarget = inverseDraft.target(); } catch { }
+        try { inverseTarget = registered(inverseDraft.target()); } catch { }
         const expectedInverse = { "one-to-one": "one-to-one", "many-to-one": "one-to-many", "one-to-many": "many-to-one", "many-to-many": "many-to-many" } as const;
         if (inverseDraft.kind !== expectedInverse[draft.kind]) throw new MetadataError(`${item.modelName}.${draft.propertyName} (${draft.kind}) has incompatible inverse ${targetItem.modelName}.${inverse} (${inverseDraft.kind}).`);
         if (inverseTarget !== target) throw new MetadataError(`${item.modelName}.${draft.propertyName} inverse ${targetItem.modelName}.${inverse} does not target ${item.modelName}.`);
@@ -324,8 +338,22 @@ export function finalizeMetadata(
 
     const hooks = new Map<LifecycleEvent, readonly string[]>();
     for (const [event, methods] of item.draft.hooks) hooks.set(event, Object.freeze([...methods]));
+    const packaged = [target, ...replacedEntities(target).map(parent => parent.target)]
+      .find(candidate => getDraft(candidate)?.options.managed);
+    const managedDraft = packaged && inheritedDraft(packaged);
+    const managedProperties = new Set(managedDraft?.columns.map(column => column.propertyName));
+    const managedRelations = new Set(managedDraft?.relations.map(relation => relation.propertyName));
+    const managed = managedDraft && {
+      columns: columns.filter(column => managedProperties.has(column.propertyName) ||
+        relations.some(relation => managedRelations.has(relation.propertyName) && relation.joinColumn === column.columnName))
+        .map(column => column.columnName),
+      indexes: indexes.slice(0, managedDraft.indexes.length).map(index => index.name),
+      relations: [...managedRelations],
+    };
     return Object.freeze({
       target,
+      replaces: Object.freeze([...replacement].filter(([, by]) => by === target).map(([replaced]) => replaced)),
+      ...(managed ? { managed: Object.freeze(managed) } : {}),
       modelName: item.modelName,
       tableName: item.tableName,
       ...(item.draft.options.renamedFrom === undefined ? {} : { renamedFrom: item.draft.options.renamedFrom }),

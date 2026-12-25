@@ -3,10 +3,7 @@ import { CmsError, type PeoplePort, type Person, type PersonRole } from '@cossac
 import { hashPassword } from '@cossackframework/auth';
 import { uuidv7 } from '#app/lib/uuid';
 import { asMainAccount, accounts, currentTenant } from '#app/tenants';
-import { User } from '@/models/User';
-import { Role } from '@/models/Role';
-import { UserRole } from '@/models/UserRole';
-import { TenantMember } from '@/models/TenantMember';
+import { User, Role, UserRole, TenantMember } from '@cossackframework/database/tables';
 
 /** RomeDB binds at most 500 values in one statement. */
 const STATEMENT_IDS = 500;

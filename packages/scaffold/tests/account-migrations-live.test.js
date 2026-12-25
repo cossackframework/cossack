@@ -1,23 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { transformSync } from 'esbuild';
 import * as database from '../../database/src/index.ts';
 import { mysql, nodeSQLite, postgres } from '../../database/src/runtime/node.ts';
-import { renderRecipe, resolveRecipe } from '../src/index.js';
+import { packagedMigrations } from './packaged-migrations.js';
 
 const postgresUrl = process.env.COSSACK_TEST_POSTGRES_URL || undefined;
 const mysqlUrl = process.env.COSSACK_TEST_MYSQL_URL || undefined;
 if (process.env.COSSACK_TEST_REQUIRE_LIVE === '1' && !(postgresUrl && mysqlUrl)) {
   throw new Error('COSSACK_TEST_REQUIRE_LIVE=1 requires COSSACK_TEST_POSTGRES_URL and COSSACK_TEST_MYSQL_URL.');
-}
-
-async function migrations() {
-  const files = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'full-stack', oauth: 'github' }));
-  return [...files].filter(([file]) => /^src\/migrations\/\d+_.*\.ts$/.test(file)).map(([, value]) => {
-    const { code } = transformSync(value.content.toString(), { loader: 'ts', format: 'cjs', target: 'es2022' });
-    const module = { exports: {} };
-    new Function('require', 'module', 'exports', code)(() => database, module, module.exports);
-    return module.exports.default;
-  }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const JSON_COLUMNS = ['api_tokens.meta', 'oauth_accounts.meta', 'passkeys.transports', 'roles.meta', 'roles.permissions', 'sessions.data',
@@ -36,7 +25,7 @@ const targets = [
 
 describe.each(targets)('account migrations on $name', target => {
   it.skipIf(target.skip)('apply, keep JSON columns as JSON, and revert', async () => {
-    const all = await migrations();
+    const all = packagedMigrations;
     const orm = database.createORM({ adapter: await target.open(), entities: [] });
     const { sql } = orm;
     try {

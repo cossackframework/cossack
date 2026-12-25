@@ -38,7 +38,7 @@ describe('@cossackframework/dashboard', () => {
         // npm 12 returns an object by package name. Earlier versions return an array.
         const packed = (Object.values(JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: root, encoding: 'utf8' })))[0] as { files: { path: string }[] }).files.map(file => file.path);
         for (const rel of served) expect(packed, rel).toContain(`app/${rel}`);
-        for (const rel of ['app/src/models/User.ts', 'app/src/migrations/0001_create_users.ts', 'app/src/dashboard.config.ts', 'app/src/index.ts', 'app/package.json', 'app/.env', 'app/src/App.ts'])
+        for (const rel of ['app/src/models/index.ts', 'app/src/migrations/index.ts', 'app/src/dashboard.config.ts', 'app/src/index.ts', 'app/package.json', 'app/.env', 'app/src/App.ts'])
             expect(packed, rel).not.toContain(rel);
         expect(packed).toContain('src/index.ts');
     });

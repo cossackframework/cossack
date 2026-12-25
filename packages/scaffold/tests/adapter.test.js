@@ -205,7 +205,7 @@ describe('adapter switching', () => {
     const page = path.join(project.projectDir, 'src/pages/index.ts');
     const migration = path.join(
       project.projectDir,
-      'src/migrations/0006_create_cache_table.ts',
+      'src/migrations/index.ts',
     );
     await fs.appendFile(runtime, '\n// runtime edit\n');
     await fs.appendFile(page, '\n// application edit\n');

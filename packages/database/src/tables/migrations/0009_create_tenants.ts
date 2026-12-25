@@ -1,4 +1,4 @@
-import { sql, type Migration } from '@cossackframework/database';
+import { sql, type Migration } from '../../index.js';
 
 // Only the main database uses these tables. `database` and `key` are reserved words in MySQL.
 const up = [
@@ -65,6 +65,7 @@ const up = [
 
 export default {
   name: '0009_create_tenants',
+  managed: true,
   operations: {
     up,
     down: [
@@ -75,16 +76,5 @@ export default {
       { kind: 'drop-table', tableName: 'tenant_domains' },
       { kind: 'drop-table', tableName: 'tenants' },
     ],
-  },
-  up({ schema }) {
-    for (const statement of up) schema.raw(statement);
-  },
-  down({ schema }) {
-    schema.dropTable('tenant_network');
-    schema.dropTable('tenant_sessions');
-    schema.dropTable('tenant_handoffs');
-    schema.dropTable('tenant_members');
-    schema.dropTable('tenant_domains');
-    schema.dropTable('tenants');
   },
 } satisfies Migration;

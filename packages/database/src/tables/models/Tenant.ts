@@ -1,7 +1,7 @@
-import { BaseEntity, Column, Entity, PrimaryColumn } from '@cossackframework/database';
+import { BaseEntity, Column, Entity, PrimaryColumn } from '../../index.js';
 
 /** An organization with its own database. Rows are in the main database only. */
-@Entity({ tableName: 'tenants' })
+@Entity({ tableName: 'tenants', managed: true })
 export class Tenant extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })
   declare id: string;

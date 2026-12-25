@@ -15,9 +15,7 @@ import { mailer } from './mail';
 import { avatarUploads as storedAvatars, storeAvatar } from './avatars';
 import { authEvents } from './auth-events';
 import { accounts, currentTenant, hostName, inTenant, mainHost, sharedSignIn, tenantOfHost, tenantOrigin } from './tenants';
-import { TenantHandoff } from '@/models/TenantHandoff';
-import { TenantSession } from '@/models/TenantSession';
-import { Tenant } from '@/models/Tenant';
+import { TenantHandoff, TenantSession, Tenant, User, type RoleAssignment, Role, UserRole, Session, type SessionKind, OAuthAccount, TenantMember } from '@cossackframework/database/tables';
 import { asMainAccount, asTenantAccount, markTenantAccountRequest, tenantAccountHome, withTenant } from './tenants';
 import { ALL_PERMISSIONS } from './lib/permissions';
 import { mainSiteName, siteName } from './brand';
@@ -25,12 +23,17 @@ import * as security from './services/security';
 import * as apiTokens from './services/api-tokens';
 import * as adminGuard from './services/admin-guard';
 import type { ApiToken } from './services/api-tokens';
-import { User, type RoleAssignment } from '@/models/User';
-import { Role } from '@/models/Role';
-import { UserRole } from '@/models/UserRole';
-import { Session, type SessionKind } from '@/models/Session';
-import { OAuthAccount } from '@/models/OAuthAccount';
-import { TenantMember } from '@/models/TenantMember';
+
+declare module '@cossackframework/core' {
+  interface User {
+    id: string;
+    email: string;
+    name: string;
+    avatar: string | null;
+    meta: Record<string, unknown> | null;
+    roles: RoleAssignment[];
+  }
+}
 
 const SESSION_COOKIE = 'session_id';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;

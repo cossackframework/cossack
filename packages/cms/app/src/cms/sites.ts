@@ -2,11 +2,7 @@
 import { In } from '@cossackframework/database';
 import { CmsError, MAIN_SITE, siteHost, type SiteDomain, type SiteRecord, type SitesStore, type SiteStatus } from '@cossackframework/cms/server';
 import { accounts, asMainAccount, forgetTenantHosts } from '#app/tenants';
-import { Tenant } from '@/models/Tenant';
-import { TenantDomain } from '@/models/TenantDomain';
-import { TenantMember } from '@/models/TenantMember';
-import { TenantNetwork } from '@/models/TenantNetwork';
-import { TenantSession } from '@/models/TenantSession';
+import { Tenant, TenantDomain, TenantMember, TenantNetwork, TenantSession } from '@cossackframework/database/tables';
 
 const ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const DATABASE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;

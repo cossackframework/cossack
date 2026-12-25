@@ -5,7 +5,7 @@ import type { PublicUser } from '../auth';
 import { holds, holdsAll } from '../lib/permissions';
 import type { MiddlewareHandler } from 'hono';
 
-export type { RoleAssignment } from '@/models/User';
+export type { RoleAssignment } from '@cossackframework/database/tables';
 
 export const ADMIN_ROLE = 'admin';
 

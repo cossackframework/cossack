@@ -1,7 +1,7 @@
-import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '@cossackframework/database';
+import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '../../index.js';
 
 /** Which accounts can open a tenant. Their roles are in the tenant's own database. */
-@Entity({ tableName: 'tenant_members' })
+@Entity({ tableName: 'tenant_members', managed: true })
 export class TenantMember extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'tenant_id', length: 191 })
   declare tenantId: string;

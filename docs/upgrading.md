@@ -16,7 +16,7 @@ This updates the Cossack packages. The CMS, the sign-in pages, and the dashboard
 1. Make a branch.
 2. Run `pnpm cossack upgrade --dry-run` to see the plan, then run it without the flag.
 3. Resolve conflicts. Only pages from `cossack eject` and plugins can have them. Edit the file, or run `pnpm cossack upgrade --conflicts=markers` to get conflict markers.
-4. Run your tests and build. The build names ejected pages that are behind their package.
+4. Run `cossack migration up` if the project uses the database, then your tests and the build. The build names ejected pages that are behind their package.
 5. Back up the database, then deploy.
 
 A CMS project updates its database when the new version starts. An older version refuses the updated database, so to go back, restore the backup together with the old code.
@@ -42,6 +42,18 @@ Posts, media, and settings are in the database and the media storage, not in the
 ## Changes per version
 
 ### Changes in 1.0.0
+
+#### Account tables
+
+The models and migrations of users, sessions, roles, tenants and the cache are now in `@cossackframework/database/tables`, so later releases can change these tables for you. The database stays as it is.
+
+The upgrade removes the old files from `src/models` and `src/migrations` and updates both `index.ts` files. If you changed one of them:
+
+1. In `src/models/index.ts` and `src/migrations/index.ts`, use the lists from [Tables of the framework](/docs/migrations.md#tables-of-the-framework).
+2. Delete `0001_create_users` to `0009_create_tenants` and the account models.
+3. For columns that you added, keep a class that extends the packaged one.
+
+Import these models from `@/models` or from the package, not from `@/models/User`.
 
 #### Cloudflare configuration
 

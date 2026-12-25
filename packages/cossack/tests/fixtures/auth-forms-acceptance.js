@@ -14,8 +14,7 @@ import type { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { sql } from '@cossackframework/database';
 import { authSessions } from '@cossackframework/dashboard/app/auth';
-import { User } from '../../models/User';
-import { Session } from '../../models/Session';
+import { User, Session } from '../../models';
 export const POST = async (c: Context) => {
   const { operation, email = '', fault = '' } = await c.req.json<Record<string, string>>();
   if (operation === 'inspect') {

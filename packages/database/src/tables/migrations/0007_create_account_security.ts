@@ -1,4 +1,4 @@
-import { sql, type Migration } from '@cossackframework/database';
+import { sql, type Migration } from '../../index.js';
 
 const up = [
   sql.fragment`
@@ -47,6 +47,7 @@ const up = [
 
 export default {
   name: '0007_create_account_security',
+  managed: true,
   operations: {
     up,
     down: [
@@ -55,14 +56,5 @@ export default {
       { kind: 'drop-table', tableName: 'passkeys' },
       { kind: 'drop-table', tableName: 'user_security' },
     ],
-  },
-  up({ schema }) {
-    for (const statement of up) schema.raw(statement);
-  },
-  down({ schema }) {
-    schema.dropTable('auth_attempts');
-    schema.dropTable('auth_challenges');
-    schema.dropTable('passkeys');
-    schema.dropTable('user_security');
   },
 } satisfies Migration;

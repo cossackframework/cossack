@@ -1,4 +1,4 @@
-import { sql, type Migration } from '@cossackframework/database';
+import { sql, type Migration } from '../../index.js';
 
 // `key` is a reserved word in MySQL.
 const up = [
@@ -15,16 +15,11 @@ const up = [
 
 export default {
   name: '0006_create_cache_table',
+  managed: true,
   operations: {
     up,
     down: [
       { kind: 'drop-table', tableName: 'cache_items' },
     ],
-  },
-  up({ schema }) {
-    for (const statement of up) schema.raw(statement);
-  },
-  down({ schema }) {
-    schema.dropTable('cache_items');
   },
 } satisfies Migration;

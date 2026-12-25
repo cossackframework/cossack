@@ -8,13 +8,13 @@ import {
   ManyToOne,
   PrimaryColumn,
   type Relation,
-} from '@cossackframework/database';
-import { User } from './User';
+} from '../../index.js';
+import { User } from './User.js';
 
 /** `auth` is a sign-in. `data` holds flash messages and session() values. The others are tokens. */
 export type SessionKind = 'auth' | 'password_reset' | 'verify' | 'magic' | 'oauth_state' | 'data';
 
-@Entity({ tableName: 'sessions' })
+@Entity({ tableName: 'sessions', managed: true })
 @Index('sessions_user_id_kind', ['userId', 'kind'])
 export class Session extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })

@@ -88,7 +88,7 @@ async function registration(database) {
     : entry.replace('  dev: import.meta.env?.DEV,', '  dev: import.meta.env?.DEV,\n  bindings: () => ({ EMAIL: mailbox }),')));
   await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
   await fs.writeFile(path.join(root, 'src/pages/api/reset-rows.ts'), `import type { Context } from 'hono';
-import { Session } from '../../models/Session';
+import { Session } from '../../models';
 export const GET = async (c: Context) => c.json((await Session.find({ where: { kind: 'password_reset' } })).map(row => ({ id: row.id, userId: row.userId })));
 `);
   if (database === 'sqlite') await cossack(root, ['migration', 'up', '--json']);

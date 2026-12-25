@@ -1,7 +1,7 @@
-import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '@cossackframework/database';
+import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '../../index.js';
 
 /** A password for an app or a script. It acts as the user who made it. */
-@Entity({ tableName: 'api_tokens' })
+@Entity({ tableName: 'api_tokens', managed: true })
 export class ApiToken extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 191 })
   declare id: string;

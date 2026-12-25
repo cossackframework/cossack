@@ -1,6 +1,6 @@
 import { authOptions } from '../auth-options';
 import { ClientVisibleError } from '@cossackframework/core';
-import { ApiToken as ApiTokenRow } from '@/models/ApiToken';
+import { ApiToken as ApiTokenRow } from '@cossackframework/database/tables';
 import { clock, randomToken, sha256Hex } from './security';
 
 export type ApiTokenScope = 'read' | 'write';

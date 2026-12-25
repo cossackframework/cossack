@@ -35,6 +35,33 @@ export default {
 } satisfies Migration;
 ```
 
+## Tables of the framework
+
+Users, sessions, roles, tenants and the cache table come from `@cossackframework/database/tables`, with their migrations. `src/migrations/index.ts` lists them:
+
+```ts
+import { accountMigrations, cacheMigrations } from '@cossackframework/database/tables';
+
+export const migrations = [...accountMigrations, ...cacheMigrations] as const;
+```
+
+A new release can add migrations to these lists. Run `cossack migration up` after an upgrade. They run before your own, and `generate` and `squash` leave them out.
+
+To add a column to one of these tables, extend its class in `src/models`, add the class to the list in `src/models/index.ts`, and generate a migration:
+
+```ts
+import { Column, Entity } from '@cossackframework/database';
+import { User } from '@cossackframework/database/tables';
+
+@Entity()
+export class Member extends User {
+  @Column({ type: 'varchar', name: 'app_phone', length: 40, nullable: true })
+  declare phone: string | null;
+}
+```
+
+Every query then returns `Member`, also in the sign-in pages. Give the column a prefix, because a release can add a column with a common name. For small values, use the `meta` column.
+
 ## Commands
 
 | Command | What it does |

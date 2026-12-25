@@ -1,6 +1,6 @@
-import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '@cossackframework/database';
+import { BaseEntity, Column, Entity, Index, PrimaryColumn } from '../../index.js';
 
-@Entity({ tableName: 'tenant_domains' })
+@Entity({ tableName: 'tenant_domains', managed: true })
 export class TenantDomain extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'host', length: 191 })
   declare host: string;

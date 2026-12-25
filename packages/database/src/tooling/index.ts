@@ -14,6 +14,7 @@ import {
   describeOperation,
   reverseSchemaOperations,
 } from "../schema/diff.js";
+import { withManagedTables } from "../schema/managed.js";
 import type { OrmSchema } from "../schema/types.js";
 import { generateMigration, generateModels } from "./generate.js";
 import { formatError } from "./format-error.js";
@@ -380,7 +381,8 @@ async function migrationCommand(
         `or "cossack migration squash <name>" to create a new baseline.`,
       );
     }
-    const diff = diffSchemas(previous, desired, {
+    const known = withManagedTables(previous, desired, orm.metadata);
+    const diff = diffSchemas(known, desired, {
       allowDestructive: enabled(args, "allow-destructive"),
     });
     if (diff.empty) {
@@ -396,7 +398,7 @@ async function migrationCommand(
     await ensureAbsent(output);
     await mkdir(dirname(output), { recursive: true });
     await writeFile(output, generateMigration(name, diff.operations, orm.driver.dialect, {
-      downOperations: reverseSchemaOperations(diff.operations, previous),
+      downOperations: reverseSchemaOperations(diff.operations, known),
     }), "utf8");
     if (await registerMigration(paths.directory, output)) {
       out(`Registered ${name} in ${join(paths.directory, "index.ts")}.`);
@@ -423,15 +425,17 @@ async function migrationCommand(
       ...(desired.dialect === undefined ? {} : { dialect: desired.dialect }),
       entities: [],
     };
-    const diff = diffSchemas(empty, desired, { allowDestructive: true });
+    const known = withManagedTables(empty, desired, orm.metadata);
+    const own = (config.migrations ?? []).filter(migration => !migration.managed);
+    const diff = diffSchemas(known, desired, { allowDestructive: true });
     const output = resolve(cwd, String(args.flags.get("output") ?? join(paths.directory, `${name}.ts`)));
     if (enabled(args, "prune")) validatePruneOutput(paths.directory, output);
     if (enabled(args, "dry-run")) return { dryRun: true, output, operations: diff.operations,
-      destructive: diff.destructive, replaces: (config.migrations ?? []).map(migration => migration.name),
+      destructive: diff.destructive, replaces: own.map(migration => migration.name),
       prune: enabled(args, "prune"), sql: diff.operations.flatMap(operation => renderOperation(operation, dialectFor(orm.driver.dialect))) };
     await ensureAbsent(output);
     await mkdir(dirname(output), { recursive: true });
-    const replaces = (config.migrations ?? []).map((migration) => migration.name);
+    const replaces = own.map((migration) => migration.name);
     await writeFile(output, generateMigration(name, diff.operations, orm.driver.dialect, {
       replaces,
       reversible: false,
@@ -490,6 +494,8 @@ async function writeSchemaSnapshot(path: string, schema: OrmSchema): Promise<voi
   await writeFile(path, `${source}\n`, "utf8");
 }
 
+const MIGRATION_LIST = /export\s+const\s+migrations\s*=\s*\[([\s\S]*?)\]\s*as const\s*;/;
+
 async function pruneMigrations(directory: string, output: string): Promise<void> {
   validatePruneOutput(directory, output);
   const outputName = basename(output);
@@ -503,10 +509,16 @@ async function pruneMigrations(directory: string, output: string): Promise<void>
     await rm(join(directory, entry.name));
   }
   const importPath = `./${outputName.slice(0, -extname(outputName).length)}`;
+  const barrel = join(directory, "index.ts");
+  const previous = await readFile(barrel, "utf8").catch(() => "");
+  // The lists of packages, such as ...accountMigrations.
+  const spreads = [...(MIGRATION_LIST.exec(previous)?.[1] ?? "").matchAll(/\.\.\.\s*([\w$]+)/g)].map(match => match[1]!);
+  const imports = [...previous.matchAll(/^import\s[^;]*;/gm)].map(match => match[0])
+    .filter(line => spreads.some(name => new RegExp(`\\b${name}\\b`).test(line)));
   await writeFile(
-    join(directory, "index.ts"),
-    `import squashed from ${JSON.stringify(importPath)};\n\n` +
-      `export const migrations = [squashed] as const;\n`,
+    barrel,
+    [...imports, `import squashed from ${JSON.stringify(importPath)};`].join("\n") +
+      `\n\nexport const migrations = [${[...spreads.map(name => `...${name}`), "squashed"].join(", ")}] as const;\n`,
     "utf8",
   );
 }
@@ -531,8 +543,7 @@ async function registerMigration(directory: string, output: string): Promise<boo
     if ((cause as { code?: string }).code === "ENOENT") return false;
     throw cause;
   }
-  const declaration = /export\s+const\s+migrations\s*=\s*\[([\s\S]*?)\]\s*as const\s*;/;
-  const match = declaration.exec(source);
+  const match = MIGRATION_LIST.exec(source);
   if (!match) return false;
   const outputName = basename(output);
   const importPath = `./${outputName.slice(0, -extname(outputName).length)}`;
@@ -549,7 +560,7 @@ async function registerMigration(directory: string, output: string): Promise<boo
     `${entries ? " " : ""}${identifier}] as const;`;
   await writeFile(
     barrel,
-    `import ${identifier} from ${JSON.stringify(importPath)};\n${source.replace(declaration, replacement)}`,
+    `import ${identifier} from ${JSON.stringify(importPath)};\n${source.replace(MIGRATION_LIST, replacement)}`,
     "utf8",
   );
   return true;

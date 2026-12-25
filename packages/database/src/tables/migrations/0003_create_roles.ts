@@ -1,4 +1,4 @@
-import { sql, type Migration } from '@cossackframework/database';
+import { sql, type Migration } from '../../index.js';
 
 const up = [
   sql.fragment`
@@ -14,16 +14,11 @@ const up = [
 
 export default {
   name: '0003_create_roles',
+  managed: true,
   operations: {
     up,
     down: [
       { kind: 'drop-table', tableName: 'roles' },
     ],
-  },
-  up({ schema }) {
-    for (const statement of up) schema.raw(statement);
-  },
-  down({ schema }) {
-    schema.dropTable('roles');
   },
 } satisfies Migration;

@@ -1,7 +1,7 @@
-import { BaseEntity, Column, Entity, PrimaryColumn } from '@cossackframework/database';
+import { BaseEntity, Column, Entity, PrimaryColumn } from '../../index.js';
 
 /** A one-time code that moves a sign-in from the main host to a tenant's host. */
-@Entity({ tableName: 'tenant_handoffs' })
+@Entity({ tableName: 'tenant_handoffs', managed: true })
 export class TenantHandoff extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'id', length: 64 })
   declare id: string;

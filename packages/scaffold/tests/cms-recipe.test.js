@@ -54,9 +54,7 @@ describe('cms recipe', () => {
       'src/App.ts', 'src/bootstrap/middlewares.ts', 'src/client/entry-client.ts', 'src/cms.config.ts', 'src/components/ui/index.ts', 'src/config/app.ts', 'src/config/cache.ts', 'src/config/cors.ts',
       'src/index.ts', 'src/root.ts', 'src/stores.client.ts', 'src/style.css', 'src/tests/config.test.ts', 'src/vite-env.d.ts',
     ]);
-    expect([...files.keys()].filter(rel => rel.startsWith('src/models/')).sort()).toEqual(['ApiToken', 'AuthAttempt', 'AuthChallenge', 'CacheItem', 'OAuthAccount', 'Passkey', 'Role', 'Session', 'Tenant', 'TenantDomain',
-      'TenantHandoff', 'TenantMember', 'TenantNetwork', 'TenantSession', 'User', 'UserRole', 'UserSecurity', 'index'].map(name => `src/models/${name}.ts`));
-    expect(files.has('src/migrations/0001_create_users.ts')).toBe(true);
+    expect([...files.keys()].filter(rel => /^src\/(?:models|migrations)\//.test(rel)).sort()).toEqual(['src/migrations/index.ts', 'src/models/index.ts']);
     expect([...files].filter(([, entry]) => entry.capability === 'cms').map(([rel]) => rel).sort()).toEqual(['.github/workflows/cossack-update.yml', 'src/cms.config.ts']);
     expect(text(files, 'src/cms.config.ts')).toContain('export const options: CmsProjectConfig = {');
     expect(text(files, 'src/cms.config.ts')).toContain('export const modules = [contentModule, formsModule];');
@@ -85,7 +83,7 @@ describe('cms recipe', () => {
     const orm = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'minimal', features: ['dashboard'] }), { servedFiles: true });
     expect(text(orm, 'src/auth.ts')).toContain('export const twoFactorAvailable = true;');
     expect(orm.has('src/services/security.ts')).toBe(true);
-    expect(text(orm, 'src/models/index.ts')).toContain('UserSecurity, Passkey, AuthChallenge, AuthAttempt, ApiToken');
+    expect(text(orm, 'src/models/index.ts')).toContain('...accountModels');
     expect(text(orm, 'src/passkeys.client.ts')).not.toContain('@simplewebauthn');
     expect(JSON.parse(text(orm, 'package.json')).cossack.packages).toEqual(['@cossackframework/dashboard']);
     expect(orm.has('src/pages/dashboard/index.ts')).toBe(true);
@@ -179,7 +177,7 @@ describe('cms recipe', () => {
   it('keeps the application seeder that makes an administrator for projects without the CMS', async () => {
     const both = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'minimal', features: ['cms', 'database'] }));
     expect(text(both, 'src/seeders/application.seeder.ts')).toContain('Add application seed data here.');
-    expect(text(both, 'src/models/index.ts')).toContain('User');
+    expect(text(both, 'src/models/index.ts')).toContain('...accountModels');
     const plain = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'minimal', features: ['dashboard'] }));
     expect(text(plain, 'src/seeders/application.seeder.ts')).toContain('ADMIN_EMAIL');
     expect(both.has('src/auth.ts')).toBe(false);

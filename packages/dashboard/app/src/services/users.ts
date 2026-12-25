@@ -10,10 +10,7 @@ import * as apiTokens from './api-tokens';
 import * as adminGuard from './admin-guard';
 import { defaultRole } from './roles';
 import { authOptions } from '../auth-options';
-import { User } from '@/models/User';
-import { UserRole } from '@/models/UserRole';
-import { Role } from '@/models/Role';
-import type { RoleAssignment } from '@/models/User';
+import { User, UserRole, Role, type RoleAssignment } from '@cossackframework/database/tables';
 
 export interface UserSummary {
   id: string;

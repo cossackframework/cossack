@@ -5,16 +5,7 @@ import { accounts, asMainAccount, currentTenant, forgetTenantHosts, inTenant, ma
 import * as security from './security';
 import { removeNetworkAdmin } from './admin-guard';
 import { authOptions } from '../auth-options';
-import { Tenant } from '@/models/Tenant';
-import { TenantDomain } from '@/models/TenantDomain';
-import { TenantMember } from '@/models/TenantMember';
-import { TenantNetwork } from '@/models/TenantNetwork';
-import { User } from '@/models/User';
-import { Role } from '@/models/Role';
-import { UserRole } from '@/models/UserRole';
-import { UserSecurity } from '@/models/UserSecurity';
-import { Passkey } from '@/models/Passkey';
-import { ApiToken } from '@/models/ApiToken';
+import { Tenant, TenantDomain, TenantMember, TenantNetwork, User, Role, UserRole, UserSecurity, Passkey, ApiToken } from '@cossackframework/database/tables';
 
 export interface TenantSummary extends TenantInfo {
   readonly createdAt: string;

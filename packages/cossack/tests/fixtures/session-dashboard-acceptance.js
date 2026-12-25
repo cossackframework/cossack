@@ -20,8 +20,7 @@ import { defineApi } from '@cossackframework/framework/api';
 import { getCookie } from 'hono/cookie';
 import { sql } from '@cossackframework/database';
 import { authSessions, registerUser } from '@cossackframework/dashboard/app/auth';
-import { User } from '../../models/User';
-import { Session } from '../../models/Session';
+import { User, Session } from '../../models';
 
 export const POST = defineApi({
   input: { body: schema.object({ operation: schema.string(), account: schema.string(), reference: schema.string() }) },

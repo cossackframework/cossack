@@ -7,11 +7,11 @@ import {
   ManyToOne,
   PrimaryColumn,
   type Relation,
-} from '@cossackframework/database';
-import { Role } from './Role';
-import { User } from './User';
+} from '../../index.js';
+import { Role } from './Role.js';
+import { User } from './User.js';
 
-@Entity({ tableName: 'user_roles' })
+@Entity({ tableName: 'user_roles', managed: true })
 export class UserRole extends BaseEntity {
   @PrimaryColumn({ type: 'varchar', name: 'user_id', length: 191 })
   declare userId: string;

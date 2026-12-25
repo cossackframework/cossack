@@ -23,6 +23,7 @@
       "@cossackframework/database/cloudflare": ["./src/runtime/cloudflare.ts"],
       "@cossackframework/database/cloudflare-turso": ["./src/runtime/cloudflare-turso.ts"],
       "@cossackframework/database/cossack": ["./src/cossack/index.ts"],
+      "@cossackframework/database/tables": ["./src/tables/index.ts"],
       "@cossackframework/database/tooling": ["./src/tooling/index.ts"]
     },
     "types": ["node", "vitest/globals"]
