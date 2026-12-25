@@ -1,6 +1,7 @@
 // Do not import the renderer statically here: Vite loads this file with its configuration.
 
-import type { Plugin, PluginOption, InlineConfig } from 'vite';
+import type { Plugin, PluginOption, InlineConfig, ResolvedConfig } from 'vite';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { mountedPackages } from './package-mounts.js';
@@ -19,7 +20,10 @@ export function cossackSsg(options: CossackSsgOptions = {}): Plugin {
   const enabled = options.enabled !== false;
   let buildMode = 'production';
   let projectRoot = process.cwd();
+  let resolvedConfig: ResolvedConfig | undefined;
   const failedEnvironments = new Set<string>();
+  /** The URL each imported asset has in the client build, by module id. */
+  const clientAssets = new Map<string, string>();
 
   return {
     name: 'cossack-ssg',
@@ -29,6 +33,7 @@ export function cossackSsg(options: CossackSsgOptions = {}): Plugin {
     configResolved(config) {
       buildMode = config.mode;
       projectRoot = config.root || projectRoot;
+      resolvedConfig = config;
       if (!enabled || config.command !== 'build') return;
       const owner = config.configFile || projectRoot;
       const ownIndex = config.plugins.findIndex(plugin => plugin.name === 'cossack-ssg');
@@ -45,6 +50,21 @@ export function cossackSsg(options: CossackSsgOptions = {}): Plugin {
     buildStart() { failedEnvironments.delete(this.environment?.name ?? 'client'); },
     buildEnd(error) { if (error) failedEnvironments.add(this.environment?.name ?? 'client'); },
     renderError() { failedEnvironments.add(this.environment?.name ?? 'client'); },
+
+    generateBundle(_options, bundle) {
+      if (!enabled || !resolvedConfig || (this.environment?.name ?? 'client') !== 'client') return;
+      clientAssets.clear();
+      for (const id of this.getModuleIds()) {
+        if (!isAssetModule(id, resolvedConfig)) continue;
+        const url = clientAssetUrl(id, this.getModuleInfo(id)?.code, {
+          base: resolvedConfig.base,
+          fileName: reference => this.getFileName(reference),
+          stylesheet: source => Object.values(bundle).find(output =>
+            output.type === 'asset' && output.originalFileNames.includes(source))?.fileName,
+        });
+        if (url !== undefined) clientAssets.set(id, url);
+      }
+    },
 
     async closeBundle() {
       if (this.environment?.name !== 'client') return;
@@ -78,7 +98,10 @@ export function cossackSsg(options: CossackSsgOptions = {}): Plugin {
         return;
       }
 
-      const entry = await loadEntry(projectRoot, buildMode, outDir, options.plugins ?? []);
+      // Assets that only server code imports, so the client build has no file for them.
+      const serverAssets = new Map<string, string>();
+      const entry = await loadEntry(projectRoot, buildMode, outDir, options.plugins ?? [],
+        resolvedConfig && ssgAssets(resolvedConfig, clientAssets, serverAssets));
       const result = await entry.runSsg({ manifest, outDir, baseUrl });
       if (result.outcomes) {
         fs.writeFileSync(path.join(outDir, 'cossack-ssg-report.json'),
@@ -115,6 +138,14 @@ export function cossackSsg(options: CossackSsgOptions = {}): Plugin {
         console.log(`[cossack/ssg] Written: ${outputFilePath}`);
         renderedRoutes.push(routePath);
       }
+      // Publish a server-only asset only when a page refers to it.
+      for (const [fileName, source] of serverAssets) {
+        if (!renderedPages.some(page => page.html.includes(fileName))) continue;
+        const target = path.join(outDir, fileName);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.copyFileSync(source, target);
+        console.log(`[cossack/ssg] Written: ${target}`);
+      }
 
       if (renderedRoutes.length > 0) {
         console.log('\n[cossack/ssg] Generating sitemap...');
@@ -142,6 +173,77 @@ export function cossackSsg(options: CossackSsgOptions = {}): Plugin {
 
 export default cossackSsg;
 
+// `runnerImport` is a development environment, where Vite gives an imported asset
+// its source path (`/src/fonts/x.woff2`). Static pages need the URL the client
+// build gave it, so the client build records the URLs and the runner loads them.
+
+const cleanId = (id: string) => id.replace(/[?#].*$/, '');
+const isStylesheet = (id: string) => /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/.test(cleanId(id));
+
+/** Whether Vite resolves the module to the URL of a file. */
+function isAssetModule(id: string, config: ResolvedConfig): boolean {
+  if (id.startsWith('\0') || /[?&](?:raw|worker|sharedworker)\b/.test(id)) return false;
+  return /[?&]url\b/.test(id) || config.assetsInclude(cleanId(id));
+}
+
+/** The base of a URL in HTML. A relative base (`./`) has no meaning there. */
+const urlBase = (base: string) => /^(?:\/|https?:)/.test(base) ? base : '/';
+
+/**
+ * The URL in the client build's code for an asset: `export default "<url>"`, where
+ * Vite keeps a placeholder for an emitted file until it renders the chunk.
+ */
+function clientAssetUrl(id: string, code: string | null | undefined, output: {
+  base: string;
+  fileName(reference: string): string;
+  stylesheet(source: string): string | undefined;
+}): string | undefined {
+  const literal = code?.match(/export default ("(?:[^"\\]|\\.)*");?\s*$/)?.[1];
+  if (!literal) return undefined;
+  const value = JSON.parse(literal) as string;
+  if (value.startsWith('data:')) return value;
+  const url = (fileName: string, postfix = '') => encodeURI(urlBase(output.base) + fileName) + postfix;
+  const asset = value.match(/^__VITE_ASSET__([\w$]+)__(?:\$_(.*?)__)?$/);
+  if (asset) return url(output.fileName(asset[1]!), asset[2]);
+  if (value.startsWith('__VITE_CSS_URL__')) {
+    const fileName = output.stylesheet(cleanId(id));
+    return fileName === undefined ? undefined : url(fileName);
+  }
+  // A file of the public directory: its development URL is already right.
+  return undefined;
+}
+
+/**
+ * Give the runner the client build's URL for each asset. An asset that only server
+ * code imports is not in the client build: it gets a name here, and `serverAssets`
+ * (file name to source) tells the caller what to write.
+ */
+function ssgAssets(config: ResolvedConfig, clientAssets: ReadonlyMap<string, string>, serverAssets: Map<string, string>): Plugin {
+  return {
+    name: 'cossack-ssg-assets',
+    enforce: 'pre',
+    async load(id) {
+      const module = (url: string) => ({ code: `export default ${JSON.stringify(url)}`, moduleType: 'js' as const });
+      const built = clientAssets.get(id);
+      if (built !== undefined) return module(built);
+      const source = cleanId(id);
+      const fs = requireRealFs();
+      if (!isAssetModule(id, config) || /[?&]inline\b/.test(id) || !fs.existsSync(source)) return;
+      if (isStylesheet(id)) {
+        this.warn(`[cossack/ssg] ${source} is imported with ?url only by server code, so the client build has no file for it. ` +
+          'Import it from code that also runs in the browser, or put it in the public directory.');
+        return;
+      }
+      const path = await import('node:path');
+      const { name, ext } = path.parse(source);
+      const hash = createHash('sha256').update(fs.readFileSync(source)).digest('base64url').slice(0, 8);
+      const fileName = path.posix.join(config.build.assetsDir, `${name.replace(/[^\w.-]+/g, '_')}.${hash}${ext}`);
+      serverAssets.set(fileName, source);
+      return module(urlBase(config.base) + fileName);
+    },
+  };
+}
+
 interface SsgEntryModule {
   runSsg: (args: {
     manifest: unknown;
@@ -157,6 +259,7 @@ async function loadEntry(
   mode: string,
   clientDirectory: string,
   applicationPlugins: PluginOption[],
+  assets: Plugin | undefined,
 ): Promise<SsgEntryModule> {
   const { runnerImport } = await import('vite');
   const path = await import('node:path');
@@ -196,6 +299,7 @@ async function loadEntry(
       },
     },
     plugins: [
+      assets,
       ...applicationPlugins,
       cossackPages({ markdownProcessor: getConfiguredMarkdownProcessor(), deferPages: false }),
       cossackLang(),

@@ -91,6 +91,10 @@ export default cossackApp({
 
 SSG uses the `App` export of `src/App.ts` and the `template` export of `src/root.ts`. A default export also works.
 
+## Imported assets
+
+An asset that a page, a layout, or `App` imports, such as `import font from './x.woff2?url'`, has the same URL in the HTML file as in the client build. If only server code uses it, such as `init()`, the build writes the file when a static page refers to it. This does not apply to a stylesheet imported with `?url`: import it from browser code too, or put it in `public/`.
+
 ## Output
 
 Next to the HTML files, the build writes these files in the output directory:
