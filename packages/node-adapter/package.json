@@ -65,13 +65,13 @@
   "devDependencies": {
     "@types/nodemailer": "^8.0.1",
     "@types/ws": "^8.18.0",
-    "hono": "^4.13.26",
+    "hono": "^5.0.5",
     "typescript": "^7.0.2",
     "vite": "^8.1.7",
     "vitest": "^4.1.12"
   },
   "peerDependencies": {
-    "hono": "^4.13.26 || ^5.0.5",
+    "hono": "^5.0.5",
     "vite": "^8.1.7"
   },
   "peerDependenciesMeta": {

@@ -92,7 +92,7 @@ describe('collectCossackDeps', () => {
       dependencies: {
         '@cossackframework/framework': '^0.7.4',
         cossack: '^0.7.4',
-        hono: '^4.0.0',
+        hono: '^5.0.0',
       },
       devDependencies: {
         '@cossackframework/core': '^0.7.4',

@@ -65,7 +65,7 @@ A handler of a page without `render()` that returns nothing answers with its `@S
 
 ```typescript
 async post() {
-    const user = await this.c.req.json();
+    const user = await this.c.req.json<{ name: string }>();
     return this.c.json({ success: true, name: user.name }, 201);
 }
 ```

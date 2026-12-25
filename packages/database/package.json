@@ -103,7 +103,7 @@
     "@tursodatabase/database": "^0.7.2",
     "@tursodatabase/serverless": "^1.4.0",
     "better-sqlite3": ">=11",
-    "hono": "^4.13.26 || ^5.0.5",
+    "hono": "^5.0.5",
     "mysql2": ">=3.11",
     "pg": ">=8.13",
     "reflect-metadata": ">=0.2"
@@ -130,7 +130,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.19.0",
-    "hono": "^4.13.26",
+    "hono": "^5.0.5",
     "miniflare": "5.20261217.1",
     "reflect-metadata": "^0.2.2",
     "typescript": "^7.0.2",

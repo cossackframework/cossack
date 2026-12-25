@@ -25,7 +25,7 @@ You can also start a CMS upgrade in the dashboard. See [CMS updates](/docs/cms/u
 
 ## What the upgrade changes
 
-- It sets the versions of the Cossack dependencies and the release's keys in `pnpm-workspace.yaml`, and then installs. Dependencies that you added or pinned stay.
+- It sets the versions of the Cossack dependencies and the release's keys in `pnpm-workspace.yaml`, and then installs. Dependencies that you added or pinned stay, except [`hono` and `@cloudflare/vite-plugin`](/docs/cossack-cli.md#cossack-upgrade-dir), which move to the major version that Cossack needs.
 - It adds files that a package needs and your project does not have, such as `src/cms.config.ts`. It never replaces a file, except a [Wrangler configuration](#cloudflare-configuration).
 - It merges the new version into ejected pages and into plugins from npm. For a plugin from a folder or tarball, run `cossack plugins upgrade <name> --source <new source>`.
 
@@ -74,6 +74,24 @@ Then check these changes:
 | `configPath` and `wrangler` in `createD1ToolingAdapter()` | Removed |
 
 Sign in again with `pnpm exec cf auth login`. A Wrangler login does not work for `cf`. In CI, `CLOUDFLARE_API_TOKEN` still works.
+
+#### Hono 5
+
+Cossack now needs Hono 5 and does not work with Hono 4. `cossack upgrade` changes the version in `package.json`, also if you pinned Hono 4. If you installed other packages for Hono, update them to versions that support Hono 5.
+
+Change your code only if it uses one of these:
+
+| Before | Now |
+| --- | --- |
+| `await c.req.json()` has the type `any` | It is `unknown`. Give the type, `c.req.json<{ name: string }>()`, or validate the value. |
+| Values of `c.req.query()` and `c.req.queries()` without a key | They can be `undefined` in TypeScript. |
+| `c.json(undefined)` sends an empty body | It throws. Use `c.body(null, 204)`. |
+| Signed cookies from `setSignedCookie()` | The old ones are not valid any more. `cookie().getSigned()` returns `undefined` for them, so set them again. |
+| `c.req.routePath`, `c.req.matchedRoutes` | `routePath(c)`, `matchedRoutes(c)` from `hono/route` |
+| `app.mount()` | `mount()` from `hono/mount` |
+| `hono/bun`, `hono/cloudflare-workers`, `hono/deno` and other runtime imports | The package with the same name, such as `@hono/bun` |
+
+For the full list, see the [Hono migration guide](https://github.com/honojs/hono/blob/main/docs/MIGRATION.md).
 
 #### Other changes
 

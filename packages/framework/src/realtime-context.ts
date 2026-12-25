@@ -57,7 +57,7 @@ export async function withRealtimeAuthorization<T>(
         if (name.toLowerCase() === 'set-cookie') assertResponseHeadersMutable(c);
         return c;
     }) as typeof c.header;
-    // In Hono 5, `header` is a getter, so an assignment throws.
+    // `header` is a getter, so an assignment throws.
     Object.defineProperty(c, 'header', { value: header, configurable: true, writable: true });
     ensureRequestContextAlsWired();
     let outcome: { context: Context; value: T } | null = null;

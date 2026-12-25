@@ -37,11 +37,11 @@
     "test": "vitest"
   },
   "devDependencies": {
-    "hono": "^4.13.26",
+    "hono": "^5.0.5",
     "vitest": "^4.1.12"
   },
   "peerDependencies": {
-    "hono": "^4.13.26 || ^5.0.5"
+    "hono": "^5.0.5"
   },
   "exports": {
     ".": "./src/index.ts",

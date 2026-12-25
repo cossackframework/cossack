@@ -10,8 +10,8 @@ afterEach(() => fs.rm(root, { recursive: true, force: true }));
 
 const prior = { dependencies: { '@cossackframework/core': '^0.9.8' }, devDependencies: { '@cloudflare/vite-plugin': '^1.48.0', wrangler: '^4.115.0' } };
 const desired = { dependencies: { '@cossackframework/core': '^1.0.0' }, devDependencies: { '@cloudflare/vite-plugin': '^2.2.3', cf: '^1.3.0' } };
-const plan = (project, { scripts = {}, resolveVersion = async (_name, version) => version, wanted = desired } = {}) =>
-  planUpgradeDependencies(root, project, wanted, prior, { version: '1.0.0', scripts, resolveVersion });
+const plan = (project, { scripts = {}, resolveVersion = async (_name, version) => version, wanted = desired, before = prior } = {}) =>
+  planUpgradeDependencies(root, project, wanted, before, { version: '1.0.0', scripts, resolveVersion });
 
 describe('Cossack packages that the project added', () => {
   it('move to the release and keep the form of their range', async () => {
@@ -52,6 +52,23 @@ describe('the Cloudflare Vite plugin', () => {
     const { next, conflicts } = await plan(withPlugin(range));
     expect(next.devDependencies['@cloudflare/vite-plugin']).toBe(range);
     expect(conflicts).toContainEqual({ name: '@cloudflare/vite-plugin', reason: 'locally-modified', resolution: 'preserve' });
+  });
+});
+
+describe('Hono', () => {
+  const withRange = (base, hono) => ({ ...base, dependencies: { ...base.dependencies, hono } });
+  const withHono = range => plan(withRange(prior, range), { wanted: withRange(desired, '^5.0.5'), before: withRange(prior, '^4.13.25') });
+
+  it.each(['^4.13.26', '4.6.0', '~4.13.0', '>=4'])('moves from %s to the major version that the release needs', async range => {
+    const { next, conflicts } = await withHono(range);
+    expect(next.dependencies.hono).toBe('^5.0.5');
+    expect(conflicts.map(item => item.name)).not.toContain('hono');
+  });
+
+  it.each(['^5.1.0', '5.0.5', '^6.0.0', 'file:../hono'])('keeps %s', async range => {
+    const { next, conflicts } = await withHono(range);
+    expect(next.dependencies.hono).toBe(range);
+    expect(conflicts).toContainEqual({ name: 'hono', reason: 'locally-modified', resolution: 'preserve' });
   });
 });
 
