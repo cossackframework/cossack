@@ -165,7 +165,7 @@ async function main() {
   log(`  ${'(cms) src/version.ts'.padEnd(32)} ${newVersion}`);
   if (!dryRun) {
     const source = await readFile(CMS_VERSION_FILE, 'utf8');
-    const next = source.replace(/(export const CMS_VERSION = ')[^']*(';)/, `$1${newVersion}$2`);
+    const next = source.replace(/(export const CMS_VERSION: string = ')[^']*(';)/, `$1${newVersion}$2`);
     if (next === source && !source.includes(`'${newVersion}'`)) throw new Error('packages/cms/src/version.ts has no CMS_VERSION to set.');
     await writeFile(CMS_VERSION_FILE, next, 'utf8');
   }
