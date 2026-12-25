@@ -23,9 +23,6 @@
   "devDependencies": {
     "typescript": "^7.0.2"
   },
-  "workspaces": [
-    "packages/*"
-  ],
   "version": "1.0.0-rc.2",
   "engines": {
     "node": ">=22.19"
