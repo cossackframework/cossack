@@ -1,8 +1,7 @@
-import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { afterEach, beforeAll, describe, it } from 'vitest';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { createTestServer } from './fixtures/test-server.js';
 import { cleanupRoots, productionServer, sharedApps, vite } from './fixtures/generated-app.js';
 import { checkRealtimeSharedBrowser, checkRealtimeSharedProtocol, writeRealtimeSharedAcceptance } from './fixtures/realtime-shared-acceptance.js';
 
@@ -27,7 +26,7 @@ describe('realtime layouts and components shared across pages in generated produ
       finally { await server.close(); }
       return;
     }
-    const harness = createTestHarness({ root: workerRoot, workers: [{ configPath: builtWranglerConfig(workerRoot) }] });
+    const harness = createTestServer({ workers: [{ projectDir: workerRoot }] });
     try { const { url } = await harness.listen(); await check(new URL(url).origin); }
     finally { await harness.close(); }
   }

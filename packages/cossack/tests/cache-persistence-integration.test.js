@@ -1,20 +1,18 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { bundleWorker, createTestServer, durableObject, sqliteObject, textBindings } from './fixtures/test-server.js';
 
 let directory, server;
 afterEach(async ({ task }) => {
   if (task.result?.state === 'fail') server?.debug();
   await server?.close(); server = undefined;
   if (directory) await fs.rm(directory, { recursive: true, force: true });
-  vi.unstubAllEnvs();
 });
 
 it('uses compiled cache contracts with native KV, cross-Worker DO storage, eviction and request binding changes', async () => {
-  vi.stubEnv('WRANGLER_SEND_METRICS', 'false');
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-cache-persistence-'));
   const modulePath = relative => fileURLToPath(new URL(relative, import.meta.url));
   const main = path.join(directory, 'worker.ts');
@@ -60,19 +58,16 @@ it('uses compiled cache contracts with native KV, cross-Worker DO storage, evict
       return app.fetch(request, selected, context);
     } };
   `);
-  const common = { main, compatibility_date: '2026-07-29', compatibility_flags: ['nodejs_compat', 'enable_request_signal'], vars: { RUN: 'before' },
-    kv_namespaces: [{ binding: 'CACHE', id: 'a'.repeat(32) }, { binding: 'CACHE_ALT', id: 'b'.repeat(32) }] };
-  const options = { root: directory, workers: [
-    { config: { ...common, name: 'first', durable_objects: { bindings: [
-      { name: 'CACHE_DO', class_name: 'CacheDurableObject' },
-      { name: 'CACHE_DO_ALT', class_name: 'AlternateCacheDurableObject' },
-    ] }, migrations: [{ tag: 'v1', new_sqlite_classes: ['CacheDurableObject', 'AlternateCacheDurableObject'] }] } },
-    { config: { ...common, name: 'second', durable_objects: { bindings: [
-      { name: 'CACHE_DO', class_name: 'CacheDurableObject', script_name: 'first' },
-      { name: 'CACHE_DO_ALT', class_name: 'AlternateCacheDurableObject', script_name: 'first' },
-    ] } } },
-  ] };
-  server = createTestHarness(options); await server.listen();
+  const common = { compatibilityDate: '2026-07-29', compatibilityFlags: ['nodejs_compat', 'enable_request_signal'], manifest: await bundleWorker(main) };
+  const options = run => {
+    const env = { ...textBindings({ RUN: run }), CACHE: { type: 'kv', id: 'a'.repeat(32) }, CACHE_ALT: { type: 'kv', id: 'b'.repeat(32) },
+      CACHE_DO: durableObject('first', 'CacheDurableObject'), CACHE_DO_ALT: durableObject('first', 'AlternateCacheDurableObject') };
+    return { workers: [
+      { miniflareConfig: { ...common, name: 'first', env, exports: { CacheDurableObject: sqliteObject, AlternateCacheDurableObject: sqliteObject } } },
+      { miniflareConfig: { ...common, name: 'second', env } },
+    ] };
+  };
+  server = createTestServer(options('before')); await server.listen();
   let first = server.getWorker('first'), second = server.getWorker('second');
   const invoke = async (worker, input, query = '') => {
     const response = await worker.fetch('/action' + query, { method: 'POST', body: JSON.stringify(input) });
@@ -96,7 +91,7 @@ it('uses compiled cache contracts with native KV, cross-Worker DO storage, evict
   expect(await invoke(second, { operation: 'getMany', keys: [...keys, 'missing'] })).toEqual([
     ...keys.map(() => ({ found: true, value: null })), { found: false },
   ]);
-  await first.evictDurableObject('CACHE_DO', { name: 'default' });
+  await first.evictDurableObject('CacheDurableObject', { name: 'default' });
   expect(await invoke(second, { operation: 'get', key: '.' })).toEqual({ found: true, value: null });
   expect(await invoke(first, { operation: 'get', key: '.' }, '?binding=alternate')).toEqual({ found: false });
   await invoke(first, { operation: 'set', key: '.', value: 'alternate' }, '?binding=alternate');
@@ -123,7 +118,7 @@ it('uses compiled cache contracts with native KV, cross-Worker DO storage, evict
     expect(await invoke(second, { operation: 'has', key: 'expiry' }, '?driver=' + driver)).toBe(false);
   }
   expect(await (await first.fetch('/retention')).json()).toMatchObject({ version: 1, value: 'short' });
-  await server.update({ ...options, workers: options.workers.map(worker => ({ config: { ...worker.config, vars: { RUN: 'after' } } })) });
+  await server.update(options('after'));
   first = server.getWorker('first'); second = server.getWorker('second');
   expect(await (await first.fetch('/run')).json()).toBe('after');
   expect(await invoke(second, { operation: 'get', key: '.' })).toEqual({ found: true, value: null });

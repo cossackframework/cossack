@@ -1,4 +1,4 @@
-import { builtWranglerConfig, clientRoot } from './fixtures/cloudflare-project.js';
+import { clientRoot } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import { chromium } from '@playwright/test';
 import fs from 'node:fs/promises';
@@ -11,7 +11,7 @@ import { promisify } from 'node:util';
 import { parseSync } from 'vite';
 import { createApp } from '@cossackframework/scaffold';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { createTestServer, textBindings } from './fixtures/test-server.js';
 import { writeTurnstileAcceptance, checkTurnstileAcceptance, TURNSTILE_ENV, TURNSTILE_SECRET_SENTINEL, TURNSTILE_PROVIDER_SENTINEL } from './fixtures/turnstile-acceptance.js';
 const execute=promisify(execFile);
 async function project(adapter) {
@@ -56,6 +56,6 @@ it.each(['node','cloudflare'])('proves generated Turnstile widget lifetime and a
     if(adapter==='node')await execute(process.execPath,[tool(root,'vite','bin/vite.js'),'build','--ssr','src/index.ts','--outDir','dist/server'],options);
     await scanClient(root,adapter);browser=await chromium.launch({headless:true});
     if(adapter==='node'){runtime=await serveNode(root);await checkTurnstileAcceptance(browser,runtime.origin);}
-    else{const configPath=builtWranglerConfig(root);const config=JSON.parse(await fs.readFile(configPath,'utf8'));config.vars={...config.vars,TURNSTILE_SITE_KEY:TURNSTILE_ENV.TURNSTILE_SITE_KEY,TURNSTILE_HOSTNAME:TURNSTILE_ENV.TURNSTILE_HOSTNAME};await fs.writeFile(configPath,JSON.stringify(config));await fs.writeFile(path.join(path.dirname(configPath),'.dev.vars'),'TURNSTILE_SECRET_KEY='+TURNSTILE_ENV.TURNSTILE_SECRET_KEY+'\n');runtime=createTestHarness({root,workers:[{configPath}]});const{url}=await runtime.listen();await checkTurnstileAcceptance(browser,new URL(url).origin);}
+    else{runtime=createTestServer({workers:[{projectDir:root,envOverrides:textBindings(TURNSTILE_ENV)}]});const{url}=await runtime.listen();await checkTurnstileAcceptance(browser,new URL(url).origin);}
   }finally{await browser?.close();await runtime?.close();await fs.rm(parent,{recursive:true,force:true});}
 },240000);

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { bundleWorker, createTestServer, durableObject, sqliteObject, textBindings } from './fixtures/test-server.js';
 import { readRpcStream } from '../../core/dist/index.js';
 
 let directory;
@@ -11,11 +11,9 @@ let server;
 afterEach(async () => {
   await server?.close();
   if (directory) await fs.rm(directory, { recursive: true, force: true });
-  vi.unstubAllEnvs();
 });
 
 it('coordinates native RPC callbacks across Workers and keeps SQLite state after reload', async () => {
-  vi.stubEnv('WRANGLER_SEND_METRICS', 'false');
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-sse-coordinator-'));
   const installedRoot = process.env.COSSACK_SSE_INSTALLED_FRAMEWORK_ROOT;
   const installedFramework = installedRoot && await fs.realpath(path.join(installedRoot, 'node_modules/@cossackframework/framework'));
@@ -93,15 +91,14 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
       },
     };
   `);
-  const common = { main, compatibility_date: '2026-06-06', compatibility_flags: ['nodejs_compat'] };
-  const options = { root: directory, workers: [
-    { config: { ...common, name: 'first', vars: { MARK: 'first' },
-      durable_objects: { bindings: [{ name: 'COSSACK_SSE', class_name: 'SseDurableObject' }] },
-      migrations: [{ tag: 'v1', new_sqlite_classes: ['SseDurableObject'] }] } },
-    { config: { ...common, name: 'second', vars: { MARK: 'second' },
-      durable_objects: { bindings: [{ name: 'COSSACK_SSE', class_name: 'SseDurableObject', script_name: 'first' }] } } },
-  ] };
-  server = createTestHarness(options);
+  const common = { compatibilityDate: '2026-06-06', compatibilityFlags: ['nodejs_compat'], manifest: await bundleWorker(main) };
+  const COSSACK_SSE = durableObject('first', 'SseDurableObject');
+  const options = (values = {}) => ({ workers: [
+    { miniflareConfig: { ...common, name: 'first', env: { ...textBindings({ MARK: 'first', ...values }), COSSACK_SSE },
+      exports: { SseDurableObject: sqliteObject } } },
+    { miniflareConfig: { ...common, name: 'second', env: { ...textBindings({ MARK: 'second', ...values }), COSSACK_SSE } } },
+  ] });
+  server = createTestServer(options());
   const { url } = await server.listen();
   const invoke = async (worker, route = '/increment') => {
     const response = await server.getWorker(worker).fetch(new URL(route, url));
@@ -157,9 +154,7 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
     .rejects.toThrow();
   expect((await invoke('first')).at(-1).value).toBeGreaterThan(103);
 
-  await server.update({ ...options, workers: options.workers.map(worker => ({ config: {
-    ...worker.config, vars: { ...worker.config.vars, RELOAD: true },
-  } })) });
+  await server.update(options({ RELOAD: 'true' }));
   const beforeReload = JSON.parse((await state()).state).count;
   expect(beforeReload).toBeGreaterThanOrEqual(104);
   expect(JSON.parse((await state()).state)).toEqual({ count: beforeReload });
@@ -193,7 +188,6 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
 }, 60_000);
 
 it('atomically consumes signed flash nonces across Workers and rejects invalid expiry input', async () => {
-  vi.stubEnv('WRANGLER_SEND_METRICS', 'false');
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-flash-claims-'));
   const coordinator = fileURLToPath(new URL('../../framework/src/SseDurableObject.ts', import.meta.url));
   const main = path.join(directory, 'worker.ts');
@@ -207,13 +201,11 @@ it('atomically consumes signed flash nonces across Workers and rejects invalid e
       return Response.json(await env.COSSACK_SSE.getByName('cossack.flash.v1:' + nonce).claimFlash(nonce, expiresAt));
     } };
   `);
-  const common = { main, compatibility_date: '2026-06-06', compatibility_flags: ['nodejs_compat'] };
-  server = createTestHarness({ root: directory, workers: [
-    { config: { ...common, name: 'claim-first',
-      durable_objects: { bindings: [{ name: 'COSSACK_SSE', class_name: 'SseDurableObject' }] },
-      migrations: [{ tag: 'v1', new_sqlite_classes: ['SseDurableObject'] }] } },
-    { config: { ...common, name: 'claim-second',
-      durable_objects: { bindings: [{ name: 'COSSACK_SSE', class_name: 'SseDurableObject', script_name: 'claim-first' }] } } },
+  const common = { compatibilityDate: '2026-06-06', compatibilityFlags: ['nodejs_compat'], manifest: await bundleWorker(main),
+    env: { COSSACK_SSE: durableObject('claim-first', 'SseDurableObject') } };
+  server = createTestServer({ workers: [
+    { miniflareConfig: { ...common, name: 'claim-first', exports: { SseDurableObject: sqliteObject } } },
+    { miniflareConfig: { ...common, name: 'claim-second' } },
   ] });
   const { url } = await server.listen();
   const nonce = crypto.randomUUID();
@@ -227,7 +219,6 @@ it('atomically consumes signed flash nonces across Workers and rejects invalid e
 }, 60_000);
 
 it('cancels native queued callbacks and pending guards without releasing another action’s slot', async () => {
-  vi.stubEnv('WRANGLER_SEND_METRICS', 'false');
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-sse-cancellation-'));
   const coordinator = fileURLToPath(new URL('../../framework/src/SseDurableObject.ts', import.meta.url));
   const limiter = fileURLToPath(new URL('../../core/src/shared/rate-limit-io.ts', import.meta.url));
@@ -262,14 +253,12 @@ it('cancels native queued callbacks and pending guards without releasing another
       }, id, async () => { controller.abort(); });
     } };
   `);
-  const common = { main, compatibility_date: '2026-06-06', compatibility_flags: ['nodejs_compat'] };
-  server = createTestHarness({ root: directory, workers: [{ config: {
-    ...common, name: 'queue',
-    durable_objects: { bindings: [{ name: 'COSSACK_SSE', class_name: 'SseDurableObject' }] },
-    migrations: [{ tag: 'v1', new_sqlite_classes: ['SseDurableObject'] }],
-  } }, { config: { ...common, name: 'peer',
-    durable_objects: { bindings: [{ name: 'COSSACK_SSE', class_name: 'SseDurableObject', script_name: 'queue' }] },
-  } }] });
+  const common = { compatibilityDate: '2026-06-06', compatibilityFlags: ['nodejs_compat'], manifest: await bundleWorker(main),
+    env: { COSSACK_SSE: durableObject('queue', 'SseDurableObject') } };
+  server = createTestServer({ workers: [
+    { miniflareConfig: { ...common, name: 'queue', exports: { SseDurableObject: sqliteObject } } },
+    { miniflareConfig: { ...common, name: 'peer' } },
+  ] });
   const { url } = await server.listen();
   await server.fetch('/initialize');
   const origin = server.getWorker('peer');

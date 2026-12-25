@@ -1,5 +1,4 @@
-import { builtWranglerConfig } from '../packages/cossack/tests/fixtures/cloudflare-project.js';
-import { createTestHarness } from '../packages/cossack/tests/fixtures/test-harness.js';
+import { createTestServer } from '../packages/cossack/tests/fixtures/test-server.js';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -119,8 +118,6 @@ export const POST = async (c: Context) => {
     await command(root, tool('cf', 'bin/cf'), ['workers', 'types', '--quiet'], environment);
     await command(root, tool('typescript', 'bin/tsc'), ['--noEmit'], environment);
     await command(root, tool('vite', 'bin/vite.js'), ['build'], environment);
-    const nativeConfig = builtWranglerConfig(root, config => ({ ...config, d1_databases: config.d1_databases.map(binding => binding.binding === 'DB'
-      ? { ...binding, database_name: 'fresh-native-migration-acceptance', database_id: '7e8f7a6b-2c3d-4e5f-9012-3456789abcde' } : binding) }));
     const hostOverrides = {
       WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_CF_FETCH_ENABLED: 'false',
       WRANGLER_SEND_ERROR_REPORTS: 'false', COSSACK_DISABLE_UPDATE_CHECK: '1',
@@ -130,7 +127,7 @@ export const POST = async (c: Context) => {
     const priorHost = Object.fromEntries(Object.keys(hostOverrides).map(key => [key, process.env[key]]));
     Object.assign(process.env, hostOverrides);
     try {
-      harness = createTestHarness({ root, workers: [{ configPath: nativeConfig }] });
+      harness = createTestServer({ workers: [{ projectDir: root }] });
       const { url } = await harness.listen();
       const worker = harness.getWorker();
       const { DB } = await worker.getEnv();

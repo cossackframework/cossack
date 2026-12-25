@@ -1,5 +1,4 @@
-import { createTestHarness } from './fixtures/test-harness.js';
-import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
+import { createTestServer } from './fixtures/test-server.js';
 import { it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -15,7 +14,7 @@ const execute = promisify(execFile);
 it.each([{ features: [] }, { features: ['workflows'] }])('resolves a real workerd production fault with features $features', async ({ features }) => {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-production-source-maps-'));
   const gate = process.env.COSSACK_SOURCE_MAPS_INSTALLED_ROOT;
-  let harness;
+  let server;
   try {
     let root;
     if (gate) {
@@ -32,13 +31,13 @@ it.each([{ features: [] }, { features: ['workflows'] }])('resolves a real worker
     const vite = path.join(path.dirname(require.resolve('vite/package.json')), 'bin/vite.js');
     await execute(process.execPath, [vite, 'build'], { cwd: root, timeout: 120000, maxBuffer: 8 * 1024 * 1024,
       env: { ...process.env, NODE_ENV: 'production', VITEST: '', CLOUDFLARE_ENV: '', WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_CF_FETCH_ENABLED: 'false' } });
-    harness = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
-    const { url } = await harness.listen();
+    server = createTestServer({ workers: [{ projectDir: root }] });
+    const { url } = await server.listen();
     const resolved = await verifyProductionSourceMap(root, new URL(url).origin, fixture);
     expect(resolved.file).toContain(fixture.relative);
     expect(resolved.line).toBe(2);
   } finally {
-    try { await harness?.close(); }
+    try { await server?.close(); }
     finally { await fs.rm(parent, { recursive: true, force: true }); }
   }
 }, 180000);

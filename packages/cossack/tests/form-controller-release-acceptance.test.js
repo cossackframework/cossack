@@ -1,4 +1,3 @@
-import { builtWranglerConfig } from './fixtures/cloudflare-project.js';
 import { it, expect } from 'vitest';
 import { chromium } from '@playwright/test';
 import fs from 'node:fs/promises';
@@ -11,7 +10,7 @@ import { promisify } from 'node:util';
 import { parseSync } from 'vite';
 import { createApp } from '@cossackframework/scaffold';
 import { scaffoldLinkedApp } from './fixtures/linked-app.js';
-import { createTestHarness } from './fixtures/test-harness.js';
+import { createTestServer } from './fixtures/test-server.js';
 import { writeFormControllerAcceptance, checkFormControllerAcceptance } from './fixtures/form-controller-acceptance.js';
 
 const execute=promisify(execFile);
@@ -56,6 +55,6 @@ it.each(['node','cloudflare'])('proves native accessible form lifecycle and file
     if(adapter==='node')await execute(process.execPath,[tool(root,'vite','bin/vite.js'),'build','--ssr','src/index.ts','--outDir','dist/server'],{cwd:root,env:{...process.env,NODE_ENV:'production',VITEST:''},timeout:120000,maxBuffer:4*1024*1024});
     browser=await chromium.launch({headless:true});
     if(adapter==='node'){runtime=await serveNode(root);await checkFormControllerAcceptance(browser,runtime.origin);}
-    else{runtime=createTestHarness({root,workers:[{configPath:builtWranglerConfig(root)}]});const {url}=await runtime.listen();await checkFormControllerAcceptance(browser,new URL(url).origin);}
+    else{runtime=createTestServer({ workers: [{ projectDir: root }] });const {url}=await runtime.listen();await checkFormControllerAcceptance(browser,new URL(url).origin);}
   }finally{await browser?.close();await runtime?.close();await fs.rm(parent,{recursive:true,force:true});}
 },240000);

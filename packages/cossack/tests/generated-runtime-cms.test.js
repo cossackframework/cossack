@@ -1,4 +1,4 @@
-import { clientRoot, builtWranglerConfig } from './fixtures/cloudflare-project.js';
+import { clientRoot, builtWorker } from './fixtures/cloudflare-project.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import { spawn } from 'node:child_process';
@@ -731,16 +731,13 @@ describe.skipIf(!liveRomeDBTests())('generated CMS application', () => {
     try {
       await vite(root, []);
       await typecheck(root, 'Workers CMS');
-      const configPath = builtWranglerConfig(root);
-      const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
-      expect(config.durable_objects.bindings).toContainEqual({ name: 'ROMEDB_PENDING', class_name: 'RomeDBPendingWrites' });
-      expect(config.r2_buckets).toContainEqual(expect.objectContaining({ binding: 'MEDIA' }));
-      await fs.writeFile(path.join(path.dirname(configPath), '.dev.vars'), [
-        'APP_SECRET=generated-cms-test-secret-0123456789abcdef', `ROMEDB_URL=${database.url}`, `ROMEDB_TOKEN=${database.token}`, 'CMS_SETUP_CODE=setup-code-for-tests',
-      ].join('\n') + '\n');
+      const { env } = builtWorker(root);
+      expect(env.ROMEDB_PENDING).toMatchObject({ type: 'durable-object', exportName: 'RomeDBPendingWrites' });
+      expect(env.MEDIA).toMatchObject({ type: 'r2' });
+      const { createTestServer, textBindings } = await import('./fixtures/test-server.js');
+      const envOverrides = textBindings({ APP_SECRET: 'generated-cms-test-secret-0123456789abcdef', ROMEDB_URL: database.url, ROMEDB_TOKEN: database.token, CMS_SETUP_CODE: 'setup-code-for-tests' });
       const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
-      const { createTestHarness } = await import('./fixtures/test-harness.js');
-      const runtime = createTestHarness({ root, workers: [{ configPath }] });
+      const runtime = createTestServer({ workers: [{ projectDir: root, envOverrides }] });
       try {
         const { url } = await runtime.listen();
         await exercise(new URL(url).origin, routeIds, () => '');

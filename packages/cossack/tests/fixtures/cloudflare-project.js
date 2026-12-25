@@ -1,8 +1,7 @@
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { convertToWranglerConfig } from '@cloudflare/config';
 import { renderCloudflareConfig } from '@cossackframework/scaffold';
 import { readCloudflareDeclarationConfig } from '@cossackframework/framework/config-preflight';
 
@@ -17,20 +16,8 @@ function ownObjects(config) {
   for (const binding of config.durable_objects?.bindings ?? []) if (binding.script_name === config.name) delete binding.script_name;
 }
 
-/** Writes the built Worker as a Wrangler configuration, which `createTestHarness` reads. Returns its path. */
-export function builtWranglerConfig(root, change = config => config) {
-  const { manifest: { mainModule }, ...worker } = JSON.parse(readFileSync(path.join(root, OUTPUT, 'worker.config.json'), 'utf8'));
-  const { assets, ...config } = convertToWranglerConfig({ worker });
-  ownObjects(config);
-  const migrations = path.join(root, 'src/jobs/migrations');
-  for (const database of config.d1_databases ?? []) if (database.binding === 'JOB_STATE' && existsSync(migrations)) database.migrations_dir = migrations;
-  const file = path.join(root, OUTPUT, 'wrangler.json');
-  const secrets = path.join(root, OUTPUT, '.dev.vars');
-  if (existsSync(path.join(root, '.dev.vars')) && !existsSync(secrets)) copyFileSync(path.join(root, '.dev.vars'), secrets);
-  writeFileSync(file, JSON.stringify(change({ ...config, main: `bundle/${mainModule}`, no_bundle: true, find_additional_modules: true, base_dir: 'bundle',
-    rules: [{ type: 'ESModule', globs: ['**/*.js', '**/*.mjs'] }], ...(assets ? { assets: { ...assets, directory: 'assets' } } : {}) })));
-  return file;
-}
+/** The Worker configuration in the Build Output. */
+export const builtWorker = root => JSON.parse(readFileSync(path.join(root, OUTPUT, 'worker.config.json'), 'utf8'));
 
 /** Changes the project's `cloudflare.config.ts` through the field names of a Wrangler configuration. */
 export async function changeCloudflareConfig(root, change, modes) {

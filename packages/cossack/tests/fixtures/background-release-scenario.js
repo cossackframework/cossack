@@ -1,4 +1,4 @@
-import { builtWranglerConfig, changeCloudflareConfig } from './cloudflare-project.js';
+import { changeCloudflareConfig } from './cloudflare-project.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -9,7 +9,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { createTestHarness } from './test-harness.js';
+import { createTestServer } from './test-server.js';
 const execute = promisify(execFile);
 const repository = path.resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 
@@ -211,11 +211,11 @@ export async function verifyBackgroundReleaseScenario(installedRoot) {
     await command(process.execPath, [cf, 'workers', 'types', '--quiet']);
     const tsc = path.join(path.dirname(requireConsumer.resolve('typescript/package.json')), 'bin/tsc');
     await command(process.execPath, [tsc, '--noEmit']);
-    server = createTestHarness({ root, workers: [{ configPath: builtWranglerConfig(root) }] });
+    server = createTestServer({ workers: [{ projectDir: root }] });
     await server.listen();
     const worker = server.getWorker();
     const env = await worker.getEnv();
-    await worker.applyD1Migrations('JOB_STATE');
+    await worker.applyD1Migrations('JOB_STATE', { dir: 'src/jobs/migrations' });
     const all = async (sql, ...params) =>
       (
         await env.JOB_STATE.prepare(sql)
