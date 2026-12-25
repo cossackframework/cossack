@@ -41,6 +41,8 @@ export class Command extends Cossack {
     @ClientState() private activeId: string | undefined;
     private initialOpened?: boolean;
     private previousOpened?: boolean;
+    /** The options are in the page from the first opening. They stay after it closes, so the closing animation keeps them. */
+    private listed = false;
     private element?: HTMLDialogElement;
     private removeShortcut?: () => void;
     private generation = 0;
@@ -135,7 +137,8 @@ export class Command extends Cossack {
         }
         this.initialOpened ??= !!this.props.defaultOpen;
         if (this.previousOpened !== this.isOpen) { this.searchText = ''; this.activeId = undefined; this.previousOpened = this.isOpen; }
-        const filtered = this.getFiltered(), active = this.active(filtered);
+        this.listed ||= this.isOpen;
+        const filtered = this.listed ? this.getFiltered() : [], active = this.active(filtered);
         const option = (item: CommandItem) => html`<div id=${this.optionId(item.id)} role="option" aria-label=${item.label} aria-description=${ifDefined(item.description)} aria-selected=${item.id === active?.id} aria-disabled=${!!item.disabled}
             class=${classMap({ 'cs-command__item flex items-center gap-2 px-3 py-2 text-sm rounded-md': true, 'bg-accent text-accent-foreground': item.id === active?.id, 'opacity-50 cursor-not-allowed': !!item.disabled, 'cursor-pointer': !item.disabled })}
             @pointerdown=${(event: PointerEvent) => event.preventDefault()}
@@ -161,7 +164,7 @@ export class Command extends Cossack {
                         ${repeat(group.items, item => item.id, option)}
                     </div>`) : repeat(filtered, item => item.id, option)}
                 </div>
-                ${filtered.length ? null : html`<p role="status" class="px-3 py-6 text-center text-sm text-muted-foreground">${emptyLabel}</p>`}
+                ${filtered.length || !this.listed ? null : html`<p role="status" class="px-3 py-6 text-center text-sm text-muted-foreground">${emptyLabel}</p>`}
             </div>
         </dialog>`;
     }

@@ -1088,6 +1088,7 @@ class NodePart implements Part {
       }
       this.componentInstance.children = result.children;
       try {
+        (this.componentInstance as any)._frameworkHydrating?.();
         (this.componentInstance as any)._frameworkRendererAttached?.();
         this.restoreComponentDraft(this.componentInstance);
         this.componentInstance.connectedCallback();
