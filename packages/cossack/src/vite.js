@@ -217,6 +217,8 @@ export function cossackApp(options = {}) {
               ...sharedEntries,
               ...optional.filter(name => name !== '@cossackframework/solar-icons'),
               ...(has('@cossackframework/ui') ? ['@cossackframework/ui/blocks'] : []),
+              // `src/middlewares/orm.ts` imports these. Vite finds them late, and then bundles everything again.
+              ...(has('@cossackframework/database') ? ['@cossackframework/database/cossack', '@cossackframework/framework/session'] : []),
               '@cossackframework/framework/cache',
               '@cossackframework/framework/api',
               '@cossackframework/framework/client/devtools',

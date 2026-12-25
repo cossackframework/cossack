@@ -102,11 +102,20 @@ describe('cossack/vite preset', () => {
     expect(minimal.resolve.dedupe).toEqual(['@cossackframework/core', '@cossackframework/renderer', '@cossackframework/framework', 'hono', 'reflect-metadata']);
     expect(minimal.environments.ssr.optimizeDeps.include).not.toContain('@cossackframework/ui');
     expect(minimal.environments.ssr.optimizeDeps.include).not.toContain('@cossackframework/ui/blocks');
+    expect(minimal.environments.ssr.optimizeDeps.include).not.toContain('@cossackframework/database/cossack');
     const full = await configOf(await project({ adapter: 'node', preset: 'full-stack' }));
     expect(full.resolve.dedupe).toEqual(expect.arrayContaining(['@cossackframework/ui', '@cossackframework/solar-icons', '@cossackframework/auth']));
     expect(full.environments.ssr.resolve.noExternal).toEqual(expect.arrayContaining(['@cossackframework/ui', '@cossackframework/solar-icons']));
     expect(full.environments.ssr.optimizeDeps.include).toEqual(expect.arrayContaining(['@cossackframework/ui', '@cossackframework/auth', '@cossackframework/database']));
     expect(full.environments.ssr.optimizeDeps.include).toContain('@cossackframework/ui/blocks');
+  });
+
+  it('bundles what the database middleware imports', async () => {
+    const root = await project({ adapter: 'cloudflare', preset: 'database' });
+    const middleware = await fs.readFile(path.join(root, 'src/middlewares/orm.ts'), 'utf8');
+    const imported = [...middleware.matchAll(/from '(@cossackframework\/[^']+)'/g)].map(match => match[1]);
+    expect(imported).toEqual(expect.arrayContaining(['@cossackframework/database/cossack', '@cossackframework/framework/session']));
+    expect((await configOf(root)).environments.ssr.optimizeDeps.include).toEqual(expect.arrayContaining(imported));
   });
 
   it('adds the plugins of the workflow and schedule features', async () => {
