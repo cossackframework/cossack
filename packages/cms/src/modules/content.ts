@@ -30,7 +30,9 @@ export const contentModule: CmsModule = {
                 publishedAt = at;
                 next = { ...next, publishedAt: at };
             }
-            if (status === 'published' && typeof publishedAt === 'number' && publishedAt > at) next = { ...next, status: 'scheduled' };
+            // The server clock can step back, so an entry that is already live stays live unless its date moves later.
+            const live = input.previous?.status === 'published' && typeof input.previous.publishedAt === 'number' && typeof publishedAt === 'number' && publishedAt <= input.previous.publishedAt;
+            if (status === 'published' && !live && typeof publishedAt === 'number' && publishedAt > at) next = { ...next, status: 'scheduled' };
             else if (status === 'scheduled' && typeof publishedAt === 'number' && publishedAt <= at) next = { ...next, status: 'published' };
             if ('unpublishAt' in draft && typeof draft.unpublishAt === 'number') {
                 if (typeof publishedAt === 'number' && draft.unpublishAt <= publishedAt) throw new CmsError('CMS_VALIDATION', 'The unpublish time must be after the publication time.', { fields: { unpublishAt: 'Choose a time after the publication.' } });
