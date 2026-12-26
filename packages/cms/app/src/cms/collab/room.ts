@@ -2,7 +2,7 @@ import { Client, Component, Cossack, OnEvent, OnWindow, Server, State, defineSer
 import { html, type TemplateResult } from '@cossackframework/renderer';
 import type { Context, MiddlewareHandler } from 'hono';
 import {
-    applyTreeOp, checkNoteAction, checkPresence, CmsError, expiredPeers, findBlock, groupPeers, hasPermission, htmlBlocksChanged, isCmsError, livePeers, parseRichTextPath, participantColor, PERMISSIONS, richTextProblem, stableJson, StepLog, systemPrincipal, treeHash, updateBlock,
+    applyTreeOp, checkNoteAction, checkPresence, CmsError, expiredPeers, findBlock, groupPeers, hasPermission, htmlBlocksChanged, isCmsError, livePeers, mergeValue, parseRichTextPath, participantColor, PERMISSIONS, richTextProblem, stableJson, StepLog, systemPrincipal, treeHash, updateBlock,
     type Block, type Note, type NoteAction, type NoteRange, type Participant, type PeerPresence, type PeerState, type Principal, type RichTextDoc, type TreeOp,
 } from '@cossackframework/cms';
 import type { CmsHost } from '@cossackframework/cms/server';
@@ -97,7 +97,8 @@ export type NoteChange =
 
 export interface RoomHandle {
     readonly peer: string;
-    set(field: string, value: unknown): Promise<{ applied: boolean }>;
+    /** With `base`, the text that `value` was typed from, the room merges the change. */
+    set(field: string, value: unknown, base?: string): Promise<{ applied: boolean }>;
     tree(op: TreeOp): Promise<{ applied: boolean; hash: string }>;
     blocks(field: string): Promise<{ blocks: Block[]; hash: string }>;
     transport(path: string): CollabTransport;
@@ -111,7 +112,7 @@ export interface RoomHandle {
 
 export type EntryRoomProps = {
     onReady(handle: RoomHandle): void;
-    onSnapshot(snapshot: RoomSnapshot, options: { initial: boolean; resets: readonly string[] }): void;
+    onSnapshot(snapshot: RoomSnapshot, options: { initial: boolean; resets: readonly string[]; rejoined?: boolean }): void;
     onSet(peer: string, field: string, value: unknown): void;
     onTree(peer: string, op: TreeOp, hash: string): void;
     onPeers(peers: readonly PeerState[], self: string): void;
@@ -413,10 +414,11 @@ export class EntryRoom extends Cossack {
     }
 
     @Server()
-    async set(peer: unknown, field: unknown, value: unknown): Promise<{ applied: boolean }> {
+    async set(peer: unknown, field: unknown, input: unknown, base?: unknown): Promise<{ applied: boolean }> {
         const { cms, principal } = this.contextOf();
         await this.load(cms);
-        if (!this.ownPeer(peer, principal) || typeof field !== 'string' || !this.scalarFields.has(field) || stableJson(value).length > VALUE_MAX) return { applied: false };
+        if (!this.ownPeer(peer, principal) || typeof field !== 'string' || !this.scalarFields.has(field) || stableJson(input).length > VALUE_MAX || (base !== undefined && stableJson(base).length > VALUE_MAX)) return { applied: false };
+        const value = mergeValue(base, input, this.values[field]);
         if (this.htmlRefused(principal, value, this.values[field])) return { applied: false };
         this.values = { ...this.values, [field]: value };
         this.changed(field);
@@ -438,13 +440,20 @@ export class EntryRoom extends Cossack {
         for (const path of this.docs.keys()) if (path.startsWith(`${field}:`) && !this.richTextAt(path)) { this.docs.delete(path); this.logs.delete(path); }
         this.changed(field);
         const hash = treeHash(next);
-        this.broadcastEvent('tree', peer, checked, hash);
+        this.broadcastEvent('tree', peer, this.merged(checked, next), hash);
         return { applied: true, hash };
     }
 
+    private merged(op: TreeOp, blocks: readonly Block[]): TreeOp {
+        if (op.kind !== 'patch' || op.base === undefined) return op;
+        const { base: _base, ...rest } = op;
+        return { ...rest, value: findBlock(blocks, op.id)?.data[op.path.slice(5)] };
+    }
+
     private checkOp(value: unknown): TreeOp | null {
-        if (!value || typeof value !== 'object' || stableJson(value).length > VALUE_MAX) return null;
-        const op = value as Record<string, unknown>;
+        if (!value || typeof value !== 'object') return null;
+        const { base, ...op } = value as Record<string, unknown>;
+        if (stableJson(op).length > VALUE_MAX || (base !== undefined && (typeof base !== 'string' || stableJson(base).length > VALUE_MAX))) return null;
         if (typeof op.field !== 'string' || !this.blockFields.has(op.field)) return null;
         const id = typeof op.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(op.id) ? op.id : null;
         const anchor = (entry: unknown): entry is string | null => entry === null || (typeof entry === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(entry));
@@ -456,7 +465,7 @@ export class EntryRoom extends Cossack {
                 if (!id || typeof op.path !== 'string') return null;
                 const block = findBlock((this.values[op.field] as Block[] | undefined) ?? [], id);
                 if (block && op.path.startsWith('data.') && this.richKeys.get(block.type)?.has(op.path.slice(5))) return null;
-                return { kind: 'patch', field: op.field, id, path: op.path, ...('value' in op ? { value: op.value } : {}) };
+                return { kind: 'patch', field: op.field, id, path: op.path, ...('value' in op ? { value: op.value } : {}), ...(base !== undefined && op.path.startsWith('data.') ? { base: base as string } : {}) };
             }
             default: return null;
         }
@@ -683,7 +692,7 @@ export class EntryRoom extends Cossack {
                 this.peers = new Map();
                 this.hear(snapshot.peers);
                 if (initial) this.props.onReady(this.handle());
-                this.props.onSnapshot(snapshot, { initial, resets: initial ? [] : Object.keys(snapshot.versions) });
+                this.props.onSnapshot(snapshot, { initial, resets: initial ? [] : Object.keys(snapshot.versions), rejoined: !initial });
                 if (!initial) for (const path of Object.keys(snapshot.versions)) { const editor = collabEditors.get(path); if (editor?.collab && editor.collab.version !== snapshot.versions[path]) void editor.collab.reload(); }
                 this.status();
             } catch {
@@ -716,7 +725,7 @@ export class EntryRoom extends Cossack {
         const room = this;
         return {
             peer: this.peerId,
-            set: (field, value) => room.set(room.peerId, field, value),
+            set: (field, value, base) => room.set(room.peerId, field, value, base),
             tree: op => room.tree(room.peerId, op),
             blocks: field => room.blocks(field),
             transport: path => ({

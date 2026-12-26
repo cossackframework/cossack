@@ -1,5 +1,6 @@
 import { blocksShapeProblem } from './block-shape';
 import { findBlock, insertBlock, placeBlocks, removeBlock, updateBlock, type Block } from './blocks';
+import { mergeText } from './text-merge';
 
 export const COLLAB_COLORS: readonly string[] = Object.freeze(['#2563eb', '#db2777', '#059669', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#4d7c0f']);
 
@@ -118,6 +119,11 @@ export function scalarKey(field: string): string {
     return `field:${field}`;
 }
 
+export function parsePatchKey(key: string): { field: string; id: string; path: string } | null {
+    const match = /^block:([^:]+):([^:]+):(.+)$/.exec(key);
+    return match ? { field: match[1]!, id: match[2]!, path: match[3]! } : null;
+}
+
 export function patchKey(field: string, id: string, path: string): string {
     return `block:${field}:${id}:${path}`;
 }
@@ -136,7 +142,9 @@ export type TreeOp =
     | { readonly kind: 'insert'; readonly field: string; readonly block: Block; readonly parent: string | null; readonly after: string | null }
     | { readonly kind: 'move'; readonly field: string; readonly id: string; readonly parent: string | null; readonly after: string | null }
     | { readonly kind: 'remove'; readonly field: string; readonly id: string }
-    | { readonly kind: 'patch'; readonly field: string; readonly id: string; readonly path: string; readonly value?: unknown };
+    | { readonly kind: 'patch'; readonly field: string; readonly id: string; readonly path: string; readonly value?: unknown;
+        /** The text that `value` was typed from. Changes of others since then are kept. */
+        readonly base?: string };
 
 export interface TreeOpsOptions {
     readonly skip?: (type: string, key: string) => boolean;
@@ -212,13 +220,19 @@ function indexAfter(blocks: readonly Block[], parent: string | null, after: stri
     return at < 0 ? undefined : at + 1;
 }
 
-function patched<T extends Block>(block: T, path: string, value: unknown): T {
+/** A value that is text on both sides merges with `current`. Any other value replaces it. */
+export function mergeValue(base: unknown, value: unknown, current: unknown): unknown {
+    return typeof base === 'string' && typeof value === 'string' && (typeof current === 'string' || current === null || current === undefined)
+        ? mergeText(base, value, current ?? '') : value;
+}
+
+function patched<T extends Block>(block: T, path: string, value: unknown, base?: string): T {
     if (path === 'type') return { ...block, type: String(value) };
     if (path.startsWith('data.')) {
         const data = { ...block.data } as Record<string, unknown>;
         const key = path.slice(5);
         if (value === undefined) delete data[key];
-        else data[key] = value;
+        else data[key] = mergeValue(base, value, data[key]);
         return { ...block, data };
     }
     const next = { ...block } as Record<string, unknown>;
@@ -249,7 +263,7 @@ export function applyTreeOp<T extends Block>(blocks: readonly T[], op: TreeOp): 
             if (!PATCH_PATH.test(op.path) || !findBlock(blocks, op.id)) return null;
             if (op.path === 'type' && typeof op.value !== 'string') return null;
             if ((op.path === 'layout' || op.path === 'style' || op.path === 'when') && op.value !== undefined && op.value !== null && (typeof op.value !== 'object' || Array.isArray(op.value))) return null;
-            return updateBlock(blocks, op.id, block => patched(block, op.path, op.value));
+            return updateBlock(blocks, op.id, block => patched(block, op.path, op.value, op.base));
         }
     }
 }

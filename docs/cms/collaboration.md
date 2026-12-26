@@ -22,8 +22,9 @@ Only signed-in users who may update the entry can join. Application passwords ca
 
 | Content | Rule |
 | --- | --- |
-| Title, slug, status, dates, terms, field groups | The last change to each field wins. |
-| Blocks | Changes to different blocks do not affect each other. In one block, the last change to each setting wins. |
+| Title, summary and other plain or Markdown text fields | Text from several people merges by character. |
+| Slug, status, dates, terms, SEO settings, field groups | The last change to each field wins. |
+| Blocks | Changes to different blocks do not affect each other. In one block, text that you type merges by character. For each other setting, the last change wins. |
 | Rich text | Text from several people merges by character. |
 
 The rich text of a block that you edit in the side panel is shared when you close the panel. A rich text field with multiple items merges as one value, so the last change wins.

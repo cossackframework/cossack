@@ -2,7 +2,7 @@ import { Cossack, Page, State, ClientState, Server, Client, On, OnWindow, Preven
 import { input } from '@cossackframework/core/input';
 import { Avatar, Button, Checkbox, Combobox, Icon, Input, Modal, NativeSelect, Textarea, CodeEditor, Tabs } from '@cossackframework/ui';
 import { html, component, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
-import { applyTreeOp, ARTICLE_TYPES, blockId, CORE_BLOCKS, entryAuthors, groupPeers, livePeers, patchKey, PendingKeys, richTextPath, parseRichTextPath, scalarKey, treeHash, treeOps, systemPrincipal, entryChecks, evaluateRule, fieldVisibility, findBlock, flattenBlocks, flattenGroupFields, formatBytes, hasPermission, isCmsError, languageName, mediaKind, recordSchema, recordTitle, renderSeoTemplate, richTextBlocks, TITLE_SEPARATORS, updateBlock, PERMISSIONS, participantColor, formatNoteTarget, noteBlock, noteField, noteThreads, parseNoteTarget, type Block, type BlockCondition, type Check, type EmbeddedBlock, type JsonSchema, type MediaKind, type Note, type NoteAction, type NoteRange, type NoteStatus, type NoteThread, type RecordShape, type RichTextDoc, type Participant, type PeerPresence, type PeerState, type TreeOp, blocksPlain, richTextPlain, principalId } from '@cossackframework/cms';
+import { applyTreeOp, ARTICLE_TYPES, blockId, CORE_BLOCKS, entryAuthors, groupPeers, livePeers, mergeText, parsePatchKey, patchKey, PendingKeys, SharedTexts, richTextPath, parseRichTextPath, scalarKey, treeHash, treeOps, systemPrincipal, entryChecks, evaluateRule, fieldVisibility, findBlock, flattenBlocks, flattenGroupFields, formatBytes, hasPermission, isCmsError, languageName, mediaKind, recordSchema, recordTitle, renderSeoTemplate, richTextBlocks, TITLE_SEPARATORS, updateBlock, PERMISSIONS, participantColor, formatNoteTarget, noteBlock, noteField, noteThreads, parseNoteTarget, type Block, type BlockCondition, type Check, type EmbeddedBlock, type JsonSchema, type MediaKind, type Note, type NoteAction, type NoteRange, type NoteStatus, type NoteThread, type RecordShape, type RichTextDoc, type Participant, type PeerPresence, type PeerState, type TextChange, type TreeOp, blocksPlain, richTextPlain, principalId } from '@cossackframework/cms';
 import { blockPanel } from '#app/cms/block-panel';
 import { describeBlockError } from '#app/cms/block-errors';
 import { blockIdOf, styleValues, withStyle, type BlockTab, type StyleValues } from '#app/cms/style-controls';
@@ -10,10 +10,11 @@ import { renderMarkdown, type CmsHost } from '@cossackframework/cms/server';
 import { openMatches } from '#app/cms/site';
 import { mentionableUsers } from '#app/cms/site-editing';
 import { applyEntryJson, editorView, entryJson, entryValues, fieldErrors, listUpTo, mediaPreviews, parentOptions, patternBlocks, routeResource, saveEntry, termOptions, type MediaPreview, type SaveIntent } from '#app/cms/content';
-import { blockDefaults, contentField, controlValue, editorBlocks, editorInput, entryUrl, suggestedSlug, type EditorBlock, type EditorField, type EditorValues, type EditorView, type TermOption } from '#app/cms/editor';
+import { blockDefaults, contentField, controlValue, editorBlocks, editorInput, entryUrl, isTypedText, suggestedSlug, type EditorBlock, type EditorField, type EditorValues, type EditorView, type TermOption } from '#app/cms/editor';
 import { collabEditors, RichTextField, richTextEditors, type RichTextFieldProps } from '#app/cms/rich-text-field';
 import type { Caret, NoteMark } from '#app/cms/rich-text.client';
 import { EntryRoom, type NoteChange, type RoomHandle, type RoomSnapshot } from '#app/cms/collab/room';
+import { keepCaret } from '#app/cms/collab/caret';
 import { avatarStack, namesOf, onTab, presenceChip, presenceOutline, type Someone } from '#app/cms/collab/presence';
 import { BlockTree, blockSummary } from '#app/cms/block-tree';
 import { inlineNoteTools, noteButton, noteMarker, notesRail, type NoteAnchorView, type NoteComposer } from '#app/cms/notes-rail';
@@ -39,6 +40,11 @@ const BINDABLE_FIELD_BLOCKS: Record<string, EditorField['kind']> = { text: 'stri
 interface BlockDialog { field: string; id: string; type: string; values: Record<string, unknown>; errors: Record<string, string>; embedded: boolean; tab: BlockTab; style: StyleValues; when?: BlockCondition; editor?: string }
 
 interface TranslationLink { code: string; label: string; id: string | null; title: string; status: string }
+
+/** An empty text can be stored as null or as no value. Null means that the value is not text. */
+function textOf(value: unknown): string | null {
+    return typeof value === 'string' ? value : value === null || value === undefined ? '' : null;
+}
 
 function sameValue(a: unknown, b: unknown): boolean {
     if (a === b) return true;
@@ -109,6 +115,7 @@ export default class EntryEditor extends Cossack {
     @ClientState() roomStatus = { connected: false, dirty: false, diverged: false, oversized: false };
     private self = '';
     private pending = new PendingKeys();
+    private texts = new SharedTexts();
     private beforeJoin = new Map<string, { previous: unknown; value: unknown }>();
     private presenceTimer: ReturnType<typeof setTimeout> | undefined;
     private previewRefresh: ReturnType<typeof setTimeout> | undefined;
@@ -333,6 +340,12 @@ export default class EntryEditor extends Cossack {
             const after = Array.isArray(value) ? value as EditorBlock[] : [];
             for (const op of treeOps(name, before, after, { skip: (type, key) => this.richKeys(type).includes(key) })) {
                 const key = op.kind === 'patch' ? patchKey(name, op.id, op.path) : `tree:${name}`;
+                if (op.kind === 'patch' && this.typedText(name, op, after)) {
+                    const was = textOf(findBlock(before, op.id)?.data[op.path.slice(5)]);
+                    const is = textOf(op.value);
+                    if (was !== null && is !== null && op.value !== undefined) { this.sendText(key, this.texts.changed(key, was, is)); continue; }
+                }
+                this.texts.drop(key);
                 this.pending.sent(key);
                 room.tree(op).then(result => { if (!result.applied) { this.pending.settled(key); void this.resyncBlocks(name); } })
                     .catch(() => this.pending.settled(key));
@@ -340,8 +353,50 @@ export default class EntryEditor extends Cossack {
             return;
         }
         const key = scalarKey(name);
+        const was = textOf(previous);
+        if (this.typedField(name) && was !== null && typeof value === 'string') { this.sendText(key, this.texts.changed(key, was, value)); return; }
         this.pending.sent(key);
         room.set(name, value).then(result => { if (!result.applied) this.pending.settled(key); }).catch(() => this.pending.settled(key));
+    }
+
+    private typedField(name: string): boolean {
+        return name === (this.view?.titleField || 'title') || name === 'summary' || isTypedText(this.fieldOf(name));
+    }
+
+    private typedText(field: string, op: { id: string; path: string }, blocks: readonly EditorBlock[]): boolean {
+        if (!op.path.startsWith('data.')) return false;
+        const type = findBlock(blocks, op.id)?.type;
+        return isTypedText(this.view?.blocks.find(block => block.name === type)?.fields.find(field => field.name === op.path.slice(5)));
+    }
+
+    @Client()
+    private sendText(key: string, change: TextChange | null) {
+        const room = this.room;
+        if (!room || !change) return;
+        const at = parsePatchKey(key);
+        const sent = at ? room.tree({ kind: 'patch', field: at.field, id: at.id, path: at.path, value: change.value, base: change.base }) : room.set(key.slice(scalarKey('').length), change.value, change.base);
+        sent.then(result => {
+            if (result.applied) return;
+            this.texts.failed(key, change);
+            if (at) void this.resyncBlocks(at.field);
+        }).catch(() => this.texts.failed(key, change));
+    }
+
+    /** Puts the texts that the room does not have yet into blocks that came from the room. */
+    @Client()
+    private withOpenTexts(field: string, blocks: EditorBlock[]): EditorBlock[] {
+        let next = blocks;
+        for (const key of this.texts.keys) {
+            const at = parsePatchKey(key);
+            if (at?.field !== field) continue;
+            const name = at.path.slice(5);
+            const theirs = textOf(findBlock(blocks, at.id)?.data[name]);
+            const mine = textOf(findBlock(this.blocks(field), at.id)?.data[name]);
+            if (!findBlock(blocks, at.id) || theirs === null || mine === null) { this.texts.drop(key); continue; }
+            const text = this.texts.received(key, mine, theirs);
+            if (text !== theirs) next = updateBlock(next, at.id, block => ({ ...block, data: { ...block.data, [name]: text } }));
+        }
+        return next;
     }
 
     @Client()
@@ -350,8 +405,10 @@ export default class EntryEditor extends Cossack {
         if (!room) return;
         try {
             const { blocks } = await room.blocks(name);
-            this.values = { ...this.values, [name]: blocks as EditorBlock[] };
-            this.followDialog(name);
+            const before = this.blocks(name);
+            keepCaret();
+            this.values = { ...this.values, [name]: this.withOpenTexts(name, blocks as EditorBlock[]) };
+            this.followDialog(name, before);
             this.previewsSoon();
         } catch { }
     }
@@ -363,8 +420,10 @@ export default class EntryEditor extends Cossack {
     }
 
     @Client()
-    private onSnapshot(snapshot: RoomSnapshot, options: { initial: boolean; resets: readonly string[] }) {
+    private onSnapshot(snapshot: RoomSnapshot, options: { initial: boolean; resets: readonly string[]; rejoined?: boolean }) {
         const values = { ...this.values };
+        const previous = this.values;
+        if (options.initial || options.rejoined) this.texts.clear();
         const trees: string[] = [];
         const early = options.initial ? new Map(this.beforeJoin) : new Map<string, { previous: unknown; value: unknown }>();
         if (options.initial) this.beforeJoin.clear();
@@ -374,11 +433,18 @@ export default class EntryEditor extends Cossack {
             if (early.has(name)) continue;
             // A new array of equal blocks remounts their rich text editors, and the person typing loses focus.
             if (sameValue(values[name], value)) continue;
-            values[name] = value;
-            if (field?.kind === 'blocks') trees.push(name);
+            if (field?.kind === 'blocks') {
+                values[name] = this.withOpenTexts(name, value as EditorBlock[]);
+                trees.push(name);
+                continue;
+            }
+            const mine = textOf(values[name]);
+            const theirs = textOf(value);
+            values[name] = this.texts.has(scalarKey(name)) && mine !== null && theirs !== null ? this.texts.received(scalarKey(name), mine, theirs) : value;
         }
+        keepCaret();
         this.values = values;
-        for (const name of trees) this.followDialog(name);
+        for (const name of trees) this.followDialog(name, (previous[name] as EditorBlock[] | undefined) ?? []);
         this.rev = snapshot.rev;
         this.notes = snapshot.notes;
         this.noteAuthors = { ...this.noteAuthors, ...snapshot.people };
@@ -393,17 +459,49 @@ export default class EntryEditor extends Cossack {
     @Client()
     private onRemoteSet(peer: string, name: string, value: unknown) {
         const key = scalarKey(name);
-        if (peer === this.self) { this.pending.settled(key); return; }
+        const own = peer === this.self;
+        if (own && !this.texts.has(key)) this.pending.settled(key);
         if (!this.pending.accepts(key)) return;
-        this.values = { ...this.values, [name]: value };
+        const next = this.typedField(name) ? this.receiveText(key, own, this.values[name], value) : own ? this.values[name] : value;
+        if (next === this.values[name]) return;
+        keepCaret();
+        this.values = { ...this.values, [name]: next };
         if (this.fieldOf(name)?.media) this.previewsSoon();
+    }
+
+    /** Returns the new local value of a text after the room applied a change of this or another editor. */
+    @Client()
+    private receiveText(key: string, own: boolean, local: unknown, value: unknown): unknown {
+        const mine = textOf(local);
+        const theirs = textOf(value);
+        if (mine === null || theirs === null || !this.texts.has(key)) { this.texts.drop(key); return value; }
+        if (!own) return this.texts.received(key, mine, theirs);
+        const { local: next, change } = this.texts.confirmed(key, mine, theirs);
+        this.sendText(key, change);
+        return next;
     }
 
     @Client()
     private onRemoteTree(peer: string, op: TreeOp, hash: string) {
         const name = op.field;
         const key = op.kind === 'patch' ? patchKey(name, op.id, op.path) : `tree:${name}`;
-        if (peer === this.self) {
+        const own = peer === this.self;
+        if (op.kind === 'patch' && this.typedText(name, op, this.blocks(name))) {
+            if (own && !this.texts.has(key)) this.pending.settled(key);
+            if (!this.pending.accepts(key)) return;
+            const before = this.blocks(name);
+            const local = findBlock(before, op.id)?.data[op.path.slice(5)];
+            const value = this.receiveText(key, own, local, op.value);
+            if (value === local) return;
+            const next = applyTreeOp(before, { ...op, value }) as EditorBlock[] | null;
+            if (!next) { void this.resyncBlocks(name); return; }
+            keepCaret();
+            this.values = { ...this.values, [name]: next };
+            this.followDialog(name, before, op);
+            this.previewsSoon();
+            return;
+        }
+        if (own) {
             this.pending.settled(key);
             if (this.pending.accepts(`tree:${name}`) && treeHash(this.blocks(name)) !== hash) void this.resyncBlocks(name);
             return;
@@ -411,8 +509,10 @@ export default class EntryEditor extends Cossack {
         if (!this.pending.accepts(key)) return;
         const next = applyTreeOp(this.blocks(name), op) as EditorBlock[] | null;
         if (!next) { void this.resyncBlocks(name); return; }
+        const before = this.blocks(name);
+        keepCaret();
         this.values = { ...this.values, [name]: next };
-        this.followDialog(name, op);
+        this.followDialog(name, before, op);
         if (this.pending.accepts(`tree:${name}`) && treeHash(next) !== hash) void this.resyncBlocks(name);
         this.previewsSoon();
     }
@@ -493,7 +593,7 @@ export default class EntryEditor extends Cossack {
     }
 
     @Client()
-    private followDialog(field: string, op?: TreeOp) {
+    private followDialog(field: string, before: readonly EditorBlock[], op?: TreeOp) {
         const dialog = this.blockDialog;
         if (!dialog || dialog.embedded || dialog.field !== field) return;
         if (op && (op.kind === 'insert' || op.kind === 'move' || op.id !== dialog.id)) return;
@@ -501,7 +601,14 @@ export default class EntryEditor extends Cossack {
         if (!block) { this.blockDialog = null; return; }
         const option = this.view?.blocks.find(entry => entry.name === block.type);
         if (!option) return;
-        const valueOf = (entry: EditorField) => block.data[entry.name] ?? controlValue(entry, entry.defaultValue);
+        const was = findBlock(before, dialog.id);
+        const valueOf = (entry: EditorField) => {
+            const value = block.data[entry.name] ?? controlValue(entry, entry.defaultValue);
+            const typed = dialog.values[entry.name];
+            const known = textOf(was?.data[entry.name]);
+            // The block holds the trimmed text, so keep the space that the person just typed.
+            return was && isTypedText(entry) && typeof typed === 'string' && typeof value === 'string' && known !== null ? mergeText(known, typed, value, 'mine') : value;
+        };
         const { when: _previous, ...rest } = dialog;
         if (op?.kind === 'patch') {
             if (op.path.startsWith('data.')) {

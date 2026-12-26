@@ -31,6 +31,12 @@ export interface EditorField {
     fields: EditorField[];
 }
 
+/** Text that a person types into a plain input. Pickers also store strings, and those must not merge. */
+export function isTypedText(field: EditorField | undefined): boolean {
+    return !!field && (field.kind === 'string' || field.kind === 'text') && !field.multiple && !field.media && !field.icon && !field.brand && !field.choicesFrom
+        && !['slug', 'status', 'locale', 'template'].includes(field.name);
+}
+
 export interface TermOption { id: string; name: string; depth: number }
 
 export interface EditorTaxonomy {
