@@ -1325,6 +1325,15 @@ interface SettingsSection
   readonly label: string
 type SettingsValue = string | number | boolean | null
 type ShareNetwork = (typeof SHARE_NETWORKS)[number]
+class SharedTexts
+  changed(key: string, previous: string, value: string): TextChange | null
+  clear(): void
+  confirmed(key: string, local: string, value: string): { local: string; change: TextChange | null }
+  drop(key: string): void
+  failed(key: string, change: TextChange): void
+  has(key: string): boolean
+  readonly keys: string[]
+  received(key: string, local: string, value: string): string
 type SiteBasics = Pick<SiteView, 'title' | 'tagline' | 'logo' | 'locale' | 'homeUrl' | 'searchUrl' | 'url' | 'breadcrumbs' | 'menus' | 'languages'>
 interface SiteCreatedEvent
   readonly admin: UserRef
@@ -1545,6 +1554,9 @@ interface TermWriteInput
   readonly id: string | null
   readonly previous: TermShape | null
   readonly taxonomy: string
+interface TextChange
+  readonly base: string
+  readonly value: string
 type TextPart = { readonly kind: 'text'; readonly text: string } | { readonly kind: 'block'; readonly block: Block }
 interface ThemeAreaManifest
   readonly blocks?: readonly Block[]
@@ -1585,7 +1597,7 @@ interface ThemeSource
   readonly templates?: { readonly [stem: string]: { readonly [name: string]: unknown } }
   readonly ui?: { readonly [name: string]: unknown } | null
 type TokenClass = 'c' | 's' | 'n' | 'k' | 't' | 'f' | 'a' | 'g' | 'o' | 'i' | 'd'
-type TreeOp = { readonly kind: 'insert'; readonly field: string; readonly block: Block; readonly parent: string | null; readonly after: string | null } | { readonly kind: 'move'; readonly field: string; readonly id: string; readonly parent: string | null; readonly after: string | null } | { readonly kind: 'remove'; readonly field: string; readonly id: string } | { readonly kind: 'patch'; readonly field: string; readonly id: string; readonly path: string; readonly value?: unknown }
+type TreeOp = { readonly kind: 'insert'; readonly field: string; readonly block: Block; readonly parent: string | null; readonly after: string | null } | { readonly kind: 'move'; readonly field: string; readonly id: string; readonly parent: string | null; readonly after: string | null } | { readonly kind: 'remove'; readonly field: string; readonly id: string } | { readonly kind: 'patch'; readonly field: string; readonly id: string; readonly path: string; readonly value?: unknown; readonly base?: string }
 interface TreeOpsOptions
   readonly skip?: (type: string, key: string) => boolean
 const UNRESTRICTED_GRANT: "capability:unrestricted"
@@ -1894,9 +1906,12 @@ const menuBeforeSave: FilterPoint<readonly MenuItem[], MenuWriteInput>
 function menuItemId(): string
 function menuProblems(items: unknown): string[]
 function menuSize(items: readonly MenuItem[]): number
+function mergeText(base: string, mine: string, theirs: string, first?: 'mine' | 'theirs'): string
+function mergeValue(base: unknown, value: unknown, current: unknown): unknown
 function metaProblems(fields: { readonly [name: string]: FieldDeclaration }, value: unknown, next: () => string): { errors: { [name: string]: string }; values: { [name: string]: unknown } }
 function moveBlock<T extends Block>(blocks: readonly T[], id: string, parent: string | null, index: number): T[]
 function moveRows(rows: readonly MenuRow[], from: number, to: number, depth: number): MenuRow[]
+function moveSelection(before: string, after: string, start: number, end: number): { start: number; end: number }
 function nextCronTime(expression: string | CronFields, after: number): number
 function normalizeMenu(items: readonly MenuItem[]): MenuItem[]
 function normalizeRichText(value: unknown): RichTextDoc
@@ -1913,6 +1928,7 @@ const pages: CollectionDefinition
 function parseBlockText(text: string, types: ReadonlyMap<string, BlockDeclaration>, prefix?: string): ParsedText
 function parseCron(expression: string): CronFields
 function parseNoteTarget(text: unknown): NoteTarget | null
+function parsePatchKey(key: string): { field: string; id: string; path: string } | null
 function parseRichTextPath(path: string): { field: string; block?: { id: string; key: string } } | null
 function parseSettingsDocument(text: string): SettingsDocument
 function parseUpdateAnswer(body: unknown, installed: string): UpdateAnswer | null
@@ -3582,6 +3598,7 @@ from @cossackframework/cms: SettingsGroup
 from @cossackframework/cms: SettingsSection
 from @cossackframework/cms: SettingsValue
 from @cossackframework/cms: ShareNetwork
+from @cossackframework/cms: SharedTexts
 from @cossackframework/cms: SiteBasics
 from @cossackframework/cms: SiteCreatedEvent
 interface SiteDomain
@@ -3735,6 +3752,7 @@ interface TermUsage
   readonly resource: string
   readonly storage: string
 from @cossackframework/cms: TermWriteInput
+from @cossackframework/cms: TextChange
 from @cossackframework/cms: TextPart
 from @cossackframework/cms: ThemeAreaManifest
 from @cossackframework/cms: ThemeContext
@@ -4045,10 +4063,13 @@ from @cossackframework/cms: menuBeforeSave
 from @cossackframework/cms: menuItemId
 from @cossackframework/cms: menuProblems
 from @cossackframework/cms: menuSize
+from @cossackframework/cms: mergeText
+from @cossackframework/cms: mergeValue
 from @cossackframework/cms: metaProblems
 function migrate(db: RomeDB, resources: readonly Resource[], options?: MigrateOptions): Promise<MigrationReport>
 from @cossackframework/cms: moveBlock
 from @cossackframework/cms: moveRows
+from @cossackframework/cms: moveSelection
 function negotiateFormat(accept: string | undefined, contentType: string): ImageFormat
 function networkSite(record: SiteRecord): NetworkSite
 from @cossackframework/cms: nextCronTime
@@ -4070,6 +4091,7 @@ from @cossackframework/cms: parseBlockText
 from @cossackframework/cms: parseCron
 function parseMeta(value: unknown): { readonly [field: string]: unknown }
 from @cossackframework/cms: parseNoteTarget
+from @cossackframework/cms: parsePatchKey
 from @cossackframework/cms: parseRichTextPath
 from @cossackframework/cms: parseSettingsDocument
 from @cossackframework/cms: parseUpdateAnswer

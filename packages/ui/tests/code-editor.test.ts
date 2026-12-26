@@ -66,3 +66,19 @@ it('runs onSubmit on Ctrl+Enter, and inserts a line without it', async () => {
     expect(submitted).toEqual(['SELECT 1']);
     expect(content.textContent).toBe('SELECT 1');
 });
+
+it('keeps the caret at its place when a new value arrives', async () => {
+    const { mountCodeEditor } = await import('../src/internal/code-editor.client');
+    const { EditorView } = await import('@codemirror/view');
+    const host = document.createElement('div');
+    document.body.append(host);
+    const seen: string[] = [];
+    const editor = mountCodeEditor(host, { value: 'one two', language: '', label: 'Code', readOnly: false, original: null, schema: null, onChange: (value: string) => { seen.push(value); } } as Parameters<typeof mountCodeEditor>[1]);
+    const view = EditorView.findFromDOM(host)!;
+    view.dispatch({ selection: { anchor: 5 } });
+    editor.setValue('one two three');
+    expect(view.state.selection.main.head).toBe(5);
+    editor.setValue('My one two three');
+    expect([view.state.doc.toString(), view.state.selection.main.head, seen]).toEqual(['My one two three', 8, []]);
+    editor.destroy();
+});
