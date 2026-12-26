@@ -65,6 +65,34 @@ describe('RomeDB binding: the client\'s places', () => {
         await db.close();
     });
 
+    it('outlasts slow calls with the default retries, for reads and writes', async () => {
+        const fake = service({ delayMs: 400 });
+        const pending = new MemoryPendingWriteStore();
+        const db = createRomeDB({ url: LOCAL, token: 't', pending, fetch: fake.fetch });
+        const burst = await Promise.allSettled(Array.from({ length: 80 }, () => db.read([{ rql: 'SELECT 1' }])));
+        expect(burst.filter(result => result.status === 'rejected')).toEqual([]);
+        const reads = Array.from({ length: 32 }, () => db.read([{ rql: 'SELECT 1' }]));
+        await pause(10);
+        await expect(db.write([{ rql: 'UPDATE x SET y = 1' }])).resolves.toBeDefined();
+        await Promise.all(reads);
+        expect([fake.reads, fake.writes]).toEqual([112, 1]);
+        expect(await pending.list()).toHaveLength(0);
+        await db.close();
+    });
+
+    it('does not count the wait for a place as a retry, and stops after a few seconds', async () => {
+        const waits: number[] = [];
+        const fake = service({ hang: sql => sql === 'SELECT stranded' });
+        const db = createRomeDB({ url: LOCAL, token: 't', pending: new MemoryPendingWriteStore(), fetch: fake.fetch, retry: { attempts: 1 }, sleep: async ms => { waits.push(ms); } });
+        for (let i = 0; i < 32; i++) void db.read([{ rql: 'SELECT stranded' }]).catch(() => {});
+        await pause(10);
+        await expect(db.read([{ rql: 'SELECT 1' }])).rejects.toMatchObject({ limit: 'client-requests' });
+        const total = waits.reduce((sum, ms) => sum + ms, 0);
+        expect(total).toBeGreaterThanOrEqual(5_000);
+        expect(total).toBeLessThan(5_400);
+        await db.close();
+    });
+
     it('ends a call with the request it belongs to, which gives its place back', async () => {
         let request = new AbortController();
         const fake = service({ hang: sql => sql === 'SELECT slow' });

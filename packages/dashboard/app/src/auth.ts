@@ -42,17 +42,22 @@ const AUTH: SessionKind = 'auth';
 
 const warnedSessionErrors = new Set<string>();
 
-/** Treats the request as a guest, so public pages work before the database is ready. */
-function warnAboutSessionDatabase(error: unknown): void {
+/** Treats the request as a guest, so public pages work when the database does not answer. */
+function sessionLookupFailed(error: unknown, c: Context | undefined): void {
+  const missing = missingTableHint(error) !== undefined;
+  // Without the tables nobody can be signed in. After any other error, somebody can be.
+  if (!missing) c?.set('auth.sessionUnavailable', true);
   // The message can hold connection details, so print only the type and the code.
   const name = error instanceof Error ? error.name : typeof error;
   const code = (error as { code?: unknown } | null)?.code;
   const kind = typeof code === 'string' || typeof code === 'number' ? `${name} ${code}` : name;
-  if (warnedSessionErrors.has(kind)) return;
-  warnedSessionErrors.add(kind);
+  const warned = `${kind} ${missing}`;
+  if (warnedSessionErrors.has(warned)) return;
+  warnedSessionErrors.add(warned);
   console.warn(
     `[Cossack Auth] Session lookup failed with ${kind}; continuing as guest.\n` +
-    'If the database is not set up, configure the DB binding and run `pnpm migrate` before using auth.',
+    (missing ? 'The tables do not exist: run `pnpm migrate` before using auth.'
+      : 'Pages that need a user answer 503. Check that the database is configured, runs and is not overloaded.'),
   );
 }
 
@@ -218,7 +223,15 @@ export const authSessions = createSessionManager({
       if (parent && tenant) await accounts(() => TenantSession.upsert({ sessionPublicId: parent, tenantId: tenant.id, userId: record.userId, createdAt: new Date() }, ['sessionPublicId', 'tenantId']));
       await authEvents.signedIn({ id: record.userId });
     },
-    async read(id) { return authSession(await sessions(() => Session.findOne({ where: { id } }))); },
+    async read(id, c) {
+      try { return authSession(await sessions(() => Session.findOne({ where: { id } }))); }
+      catch (error) {
+        // The session manager hides the cause of an error, so look for a missing table here.
+        if (missingTableHint(error) === undefined) throw error;
+        sessionLookupFailed(error, c);
+        return null;
+      }
+    },
     async replace(expected, replacement, now) {
       // One conditional statement, so only one of two concurrent rotations succeeds.
       const result = await sessions(async () => sql`
@@ -274,11 +287,11 @@ export const auth = createAuth<PublicUser>({
       }
       return session?.userId ?? null;
     } catch (error) {
-      warnAboutSessionDatabase(error);
+      sessionLookupFailed(error, c);
       return null;
     }
   },
-  resolveUserById: async (userId) => {
+  resolveUserById: async (userId, context) => {
     try {
       if (await tenantAccount(userId)) {
         const c = getRequestContext();
@@ -292,7 +305,7 @@ export const auth = createAuth<PublicUser>({
       const roles = await loadUserRoles(userId);
       return publicUser(row, roles);
     } catch (error) {
-      warnAboutSessionDatabase(error);
+      sessionLookupFailed(error, context);
       return null;
     }
   },
@@ -630,6 +643,8 @@ declare module 'hono' {
   interface ContextVariableMap {
     'auth.signInSecondFactor': boolean;
     'auth.sessionSecondFactor': boolean;
+    /** The session could not be read, so the visitor can be signed in. */
+    'auth.sessionUnavailable': boolean;
   }
 }
 

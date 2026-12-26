@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { transformSync } from 'esbuild';
 import { renderRecipe, resolveRecipe } from '../src/index.js';
 import { OAuthError, createCredentialVerifier, createSessionManager, hashPassword, verifyPassword } from '../../auth/src/index.ts';
-import { input, isClientVisibleError, ClientVisibleError } from '../../core/dist/index.js';
+import { input, isClientVisibleError, ClientVisibleError, missingTableHint } from '../../core/dist/index.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -35,7 +35,7 @@ async function generatedAuth() {
       createCredentialVerifier, createSessionManager, hashPassword, verifyPassword, totpUri: vi.fn() },
     '@cossackframework/auth/passkeys': {},
     '@cossackframework/database': { MoreThan: (value) => value, LessThan: (value) => value, In: (values) => values, sql },
-    '@cossackframework/core': { ClientVisibleError: Error, missingTableHint: () => undefined, getClientIp: () => '203.0.113.7', getRequestContext: () => request.context },
+    '@cossackframework/core': { ClientVisibleError: Error, missingTableHint, getClientIp: () => '203.0.113.7', getRequestContext: () => request.context },
     uqr: { renderSVG: vi.fn() },
     './brand': { siteName: async () => 'Test', mainSiteName: async () => 'Test' },
     './mail': { mailer: () => mail.sender },
@@ -391,7 +391,24 @@ describe('generated auth security', () => {
       expect(JSON.stringify(warn.mock.calls)).not.toContain('PRIVATE_DATABASE_PASSWORD_TOKEN');
       expect(warn.mock.calls[0][0]).toContain('Session lookup failed with AuthError COSSACK_AUTH_SESSION_READ_FAILED;');
       expect(warn.mock.calls[1][0]).toContain('Session lookup failed with Error;');
-      expect(warn.mock.calls[0][0]).toContain('pnpm migrate');
+      expect(warn.mock.calls[0][0]).toContain('answer 503');
+    } finally { warn.mockRestore(); }
+  });
+  it('marks a session that could not be read, except when the tables do not exist', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { provider, Session, User } = await generatedAuth();
+      const lookup = async (step, error) => {
+        const c = { set: vi.fn() };
+        Session.findOne.mockRejectedValue(error); User.findOne.mockRejectedValue(error);
+        expect(await provider[step]('fixture', c)).toBeNull();
+        return c.set.mock.calls;
+      };
+      for (const step of ['validateSessionId', 'resolveUserById']) {
+        expect(await lookup(step, new Error('Client request limit reached')), step).toEqual([['auth.sessionUnavailable', true]]);
+        expect(await lookup(step, new Error('no such table: sessions')), step).toEqual([]);
+      }
+      expect(warn.mock.calls.some(([text]) => text.includes('pnpm migrate'))).toBe(true);
     } finally { warn.mockRestore(); }
   });
   it('does not accept reset tokens as login sessions', async () => {
@@ -666,12 +683,27 @@ function generatedGuard(files, authMethods) {
     if (name === '../auth-options') return { authOptions: { authMethods, oauth: [], modules: [], dashboard: true } };
     throw new Error(`Unexpected guard dependency: ${name}`);
   }, module, module.exports);
-  return async path => {
+  return async (path, unavailable = false) => {
     const next = vi.fn();
-    const answer = await module.exports.authGuard({ req: { path, method: 'GET' }, get: () => null, notFound: () => 404, redirect: to => `redirect ${to}` }, next);
+    const answer = await module.exports.authGuard({ req: { path, method: 'GET' }, get: key => key === 'auth.sessionUnavailable' ? unavailable : null, notFound: () => 404, redirect: to => `redirect ${to}`,
+      text: (body, status, headers) => ({ status, headers }) }, next);
     return next.mock.calls.length ? 'next' : answer;
   };
 }
+
+describe('a session that could not be read', () => {
+  it('answers 503 for the dashboard, and never the login page', async () => {
+    const files = await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'auth', features: ['dashboard'] }), { servedFiles: true });
+    const guard = generatedGuard(files, ['credentials']);
+    vi.stubGlobal('config', () => '/auth/login');
+    try {
+      expect(await guard('/dashboard')).toBe('redirect /auth/login');
+      expect(await guard('/dashboard', true)).toMatchObject({ status: 503, headers: { 'retry-after': '5' } });
+      expect(await guard('/auth/login', true)).toBe('next');
+      expect(await guard('/', true)).toBe('next');
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
 
 describe('sign-in links (magic-link)', () => {
   const served = () => renderRecipe(resolveRecipe({ adapter: 'node', preset: 'auth', features: ['dashboard'] }), { servedFiles: true });
