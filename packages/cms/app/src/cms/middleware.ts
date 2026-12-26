@@ -129,6 +129,9 @@ export const cmsPrincipal: MiddlewareHandler = async (c, next) => {
         c.set('cms.token', true);
         c.set('cms.tokenScope', token.scope);
     }
+    if (c.get('auth.sessionUnavailable') && !c.get('cms.token') && API_PATH.test(c.req.path) && !VISITOR_API.test(c.req.path) && !c.req.path.startsWith('/api/auth/')) {
+        return c.json({ error: 'Your session could not be checked. Try again in a moment.', code: 'CMS_UNAVAILABLE' }, 503, { 'retry-after': '5', 'cache-control': 'no-store' });
+    }
     if (!HOLDING_EXEMPT.test(c.req.path) && !hasPermission(c.get('principal'), PERMISSIONS.dashboard)) {
         const mode = await c.get('cms').settings.get('general.maintenance').catch(() => 'off') as 'off' | 'maintenance' | 'soon';
         if (mode !== 'off') {

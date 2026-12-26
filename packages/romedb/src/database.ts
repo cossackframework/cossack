@@ -144,6 +144,9 @@ export function isClientFull(error: unknown): boolean {
 }
 
 const CONFLICT_WAIT_MS = 20;
+/** Total wait for a free place, and the longest single wait, when the client is full. */
+const FULL_CLIENT_WAIT_MS = 5_000;
+const FULL_CLIENT_STEP_MS = 250;
 
 const DEFAULT_LIMITS: RomeDBWorkLimits = {
     read: { rowsRead: 50_000, vmSteps: 2_000_000 },
@@ -202,13 +205,14 @@ export class RomeDB {
     async read(statements: Statement[], options: ReadCallOptions = {}): Promise<BatchResult> {
         const scoped = this.#scoped(options);
         const call = { ...scoped, workLimits: scoped.workLimits ?? this.#limits.read };
-        for (let attempt = 1; ; attempt++) {
+        const place = this.#placeWait();
+        for (let attempt = 1; ;) {
             const client = await this.#connection();
             try {
                 return await client.read(clientStatements(statements), call);
             } catch (error) {
                 if (tooLarge(error)) throw new RequestTooLargeError(error);
-                const delay = this.#retryDelay(error, attempt, call.signal);
+                const delay = isClientFull(error) ? place(call.signal) : this.#retryDelay(error, attempt++, call.signal);
                 if (delay === undefined) throw error;
                 await this.#wait(delay, call.signal);
             }
@@ -220,7 +224,7 @@ export class RomeDB {
         const call = this.#scoped(options);
         const retries = call.retryConflicts ?? 0;
         let conflicts = 0;
-        let refusals = 0;
+        const place = this.#placeWait();
         for (;;) {
             const client = await this.#connection();
             const started = this.#now();
@@ -228,7 +232,7 @@ export class RomeDB {
                 return await this.#writeOnce(client, statements, conflicts === 0 ? call : { ...call, requestId: undefined });
             } catch (error) {
                 if (isClientFull(error)) {
-                    const delay = this.#retryDelay(error, ++refusals, call.signal);
+                    const delay = place(call.signal);
                     if (delay === undefined) throw error;
                     await this.#wait(delay, call.signal);
                     continue;
@@ -411,10 +415,22 @@ Use `emptyTables` to leave out rows. Read `body` to the end or cancel it. */
         return this.#client;
     }
 
+    /** The request was not sent, so a full client does not use up `retry.attempts`. */
+    #placeWait(): (signal: AbortSignal | undefined) => number | undefined {
+        let refusals = 0;
+        let waited = 0;
+        return signal => {
+            if (signal?.aborted || waited >= FULL_CLIENT_WAIT_MS) return undefined;
+            const delay = Math.min(this.#maxDelay, FULL_CLIENT_STEP_MS, 25 * 2 ** ++refusals) + Math.ceil(Math.random() * 50);
+            waited += delay;
+            return delay;
+        };
+    }
+
     #retryDelay(error: unknown, attempt: number, signal: AbortSignal | undefined, writing = false): number | undefined {
         if (attempt >= this.#attempts || signal?.aborted || !(error instanceof ClientError)) return undefined;
         if (error.code === 'RDB_CANCELLED' || error.code === 'RDB_AUTH' || error.code === 'RDB_FORBIDDEN' || error.code === 'RDB_CLOSED') return undefined;
-        if (isClientFull(error)) return Math.min(this.#maxDelay, 25 * 2 ** attempt) + Math.floor(Math.random() * 50);
+        if (isClientFull(error)) return undefined;
         const backpressure = error.status === 503 || error.status === 429;
         if (!backpressure && !(writing && error.outcome === 'unknown') && !(error.outcome === 'read-failed' && (error.code === 'RDB_TRANSPORT' || error.status === undefined))) return undefined;
         const base = error.retryAfterMs ?? 50 * 2 ** (attempt - 1);
