@@ -6,10 +6,12 @@ import { deployCommand } from '../src/commands/deploy.js';
 import { inspectDeployment, inspectBuiltDeployment, removeCloudflareOutput } from '../src/deployment.js';
 import { inspectConfigurationRequirements } from '../src/config-inspection.js';
 import { runProjectTool } from '../src/project-tools.js';
+import { keepPreviousClientFiles } from '../src/previous-client-files.js';
 
 vi.mock('../src/deployment.js', () => ({ DEFAULT_MODE: 'production', inspectDeployment: vi.fn(), inspectBuiltDeployment: vi.fn(), removeCloudflareOutput: vi.fn() }));
 vi.mock('../src/config-inspection.js', () => ({ inspectConfigurationRequirements: vi.fn() }));
 vi.mock('../src/project-tools.js', () => ({ runProjectTool: vi.fn() }));
+vi.mock('../src/previous-client-files.js', () => ({ keepPreviousClientFiles: vi.fn() }));
 const roots = [];
 afterEach(async () => {
   vi.restoreAllMocks(); vi.resetAllMocks();
@@ -23,6 +25,7 @@ async function setup(flags = {}) {
   inspectBuiltDeployment.mockResolvedValue(path.join(cwd, '.cloudflare/output'));
   inspectConfigurationRequirements.mockResolvedValue({ valid: true, diagnostics: [] });
   runProjectTool.mockResolvedValue(0);
+  keepPreviousClientFiles.mockResolvedValue({ kept: 0, diagnostics: [] });
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   return { cwd, flags: { json: true, ...flags }, dryRun: flags['dry-run'] === true, result: () => JSON.parse(log.mock.calls[0][0]), log };
 }
@@ -47,6 +50,26 @@ describe('deploy command', () => {
     });
     expect(await deployCommand([], ctx)).toBe(0);
     expect(calls()).toEqual(['vite build --mode production', 'cf deploy --prebuilt --mode production']);
+  });
+
+  it('keeps the client files of earlier builds between the build and the upload', async () => {
+    const ctx = await setup();
+    const warning = { code: 'COSSACK_DEPLOY_PREVIOUS_FILES', severity: 'warning', message: 'One file is missing.' };
+    keepPreviousClientFiles.mockImplementation(async () => {
+      expect(calls()).toEqual(['vite build --mode production']);
+      return { kept: 3, diagnostics: [warning] };
+    });
+    expect(await deployCommand([], ctx)).toBe(0);
+    expect(keepPreviousClientFiles).toHaveBeenCalledWith(ctx.cwd, {}, { keep: true });
+    expect(ctx.result()).toMatchObject({ ok: true, data: { previousFiles: 3 }, diagnostics: [warning] });
+  });
+
+  it('removes them with --no-previous-files, and reads nothing in a dry run', async () => {
+    await deployCommand([], await setup({ 'no-previous-files': true }));
+    expect(keepPreviousClientFiles).toHaveBeenCalledWith(expect.any(String), {}, { keep: false });
+    keepPreviousClientFiles.mockClear();
+    await deployCommand([], await setup({ 'dry-run': true }));
+    expect(keepPreviousClientFiles).not.toHaveBeenCalled();
   });
 
   it('stops before deployment when the build fails', async () => {

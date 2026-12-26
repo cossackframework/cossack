@@ -95,6 +95,8 @@ cossack deploy --mode staging
 cossack deploy --mode staging --dry-run --json
 ```
 
+It keeps the client files of earlier builds [for a day](./deployment.md#browser-tabs-that-are-open-during-a-deployment). `--no-previous-files` removes them at once.
+
 A dry run writes the build, but uploads nothing. It does not make sure that the remote secrets exist.
 
 ### `cossack preview`

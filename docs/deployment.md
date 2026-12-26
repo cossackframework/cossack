@@ -181,6 +181,12 @@ Realtime state is in the memory of one process, so several processes do not shar
 
 ## Browser tabs that are open during a deployment
 
+On Cloudflare, a visitor can still get a page of the previous build for a short time. So `cossack deploy` keeps the files in `/assets/` of earlier builds for at least one day after a new build replaces them. It reads them from `APP_URL`, with the list in `/assets/cossack-files.json`, and adds them to the upload.
+
+- It works from the second deployment with this version of Cossack, because the first one writes the list.
+- `APP_URL` must be the public `https` address of the application. If the files cannot be read there, for example behind Cloudflare Access, the deployment continues with the warning `COSSACK_DEPLOY_PREVIOUS_FILES`.
+- To remove a script that must not be public any more, run `cossack deploy --no-previous-files`.
+
 A tab keeps the client files that it loaded. When the server has a newer build, the next page change is a full page load, so the tab gets the new files. A change of the query only, such as a filter or a page number, keeps the page and its input.
 
 A tab notices the new build when it loads a page or calls a server method over HTTP. It then sends the event `cossack:new-version` once. Use it to show a message:
