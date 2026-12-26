@@ -97,6 +97,25 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(pending.status).toBe('pending');
     });
 
+    it('keeps a published entry live when the clock steps back', async () => {
+        const repository = cms.resource('cms/posts');
+        const created = await repository.create({ title: 'Live', status: 'published' }, { principal: author });
+        const publishedAt = clock;
+        clock -= 1000;
+        try {
+            const renamed = await repository.update(created.id, { title: 'Still live' }, { principal: author, expectedRevision: created.rev });
+            expect(renamed).toMatchObject({ status: 'published', publishedAt });
+            const saved = await repository.update(created.id, { title: 'Live again', status: 'published', publishedAt }, { principal: author, expectedRevision: renamed.rev });
+            expect(saved).toMatchObject({ status: 'published', publishedAt });
+            expect(await repository.get(created.id, { principal: ANONYMOUS })).toMatchObject({ title: 'Live again' });
+            const moved = await repository.update(created.id, { publishedAt: publishedAt + 60_000 }, { principal: author, expectedRevision: saved.rev });
+            expect(moved.status).toBe('scheduled');
+            await repository.delete(created.id, { principal: editor, expectedRevision: moved.rev });
+        } finally {
+            clock = publishedAt;
+        }
+    });
+
     it('takes published entries back to draft at their unpublish time', async () => {
         const repository = cms.resource('cms/posts');
         const until = clock + 30 * 60_000;
