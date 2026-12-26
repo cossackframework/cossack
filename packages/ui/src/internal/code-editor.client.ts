@@ -112,7 +112,15 @@ export function mountCodeEditor(parent: HTMLElement, options: CodeEditorOptions)
         setValue(value) {
             if (value === held) return;
             held = value;
-            view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
+            // Replace only the part that differs, so the selection stays at its place in the text.
+            const before = view.state.doc.toString();
+            const after = value.replace(/\r\n?/g, '\n');
+            const shorter = Math.min(before.length, after.length);
+            let start = 0;
+            while (start < shorter && before[start] === after[start]) start++;
+            let end = 0;
+            while (end < shorter - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+            view.dispatch({ changes: { from: start, to: before.length - end, insert: after.slice(start, after.length - end) } });
         },
         setLanguage: apply,
         configure(next) {

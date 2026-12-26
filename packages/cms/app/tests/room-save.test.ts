@@ -71,3 +71,23 @@ it('applies rich text steps in the order they arrive', async () => {
     expect(room.values.body.content[0].content[0].text).toBe('abc');
     clearTimeout(room.persistTimer);
 });
+
+it('merges text that two people type at the same time', async () => {
+    const { room } = entryRoom();
+    expect(await room.set(PEER, 'title', 'Old hat', 'Old')).toEqual({ applied: true });
+    await room.set(PEER, 'title', 'My Old', 'Old');
+    expect(room.values.title).toBe('My Old hat');
+    expect(room.broadcastEvent).toHaveBeenLastCalledWith('set', PEER, 'title', 'My Old hat');
+    await room.set(PEER, 'title', 'Last');
+    expect(room.values.title).toBe('Last');
+
+    Object.assign(room, { blockFields: new Set(['content']), values: { ...room.values, content: [{ _id: 'p', type: 'core/paragraph', data: { text: 'one two' } }] } });
+    const patch = { kind: 'patch', field: 'content', id: 'p', path: 'data.text', base: 'one two' };
+    await room.tree(PEER, { ...patch, value: 'one two three' });
+    const { hash } = await room.tree(PEER, { ...patch, value: 'zero one two' });
+    expect(room.values.content[0].data.text).toBe('zero one two three');
+    const { base: _base, ...op } = patch;
+    expect(room.broadcastEvent).toHaveBeenLastCalledWith('tree', PEER, { ...op, value: 'zero one two three' }, hash);
+    expect((await room.tree(PEER, { ...patch, base: 'x'.repeat(70_000), value: 'a' })).applied).toBe(false);
+    clearTimeout(room.persistTimer);
+});

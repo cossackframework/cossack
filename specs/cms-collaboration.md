@@ -1,6 +1,6 @@
 # Co-editing
 
-User guide: [co-editing](../docs/cms/collaboration.md). Code: `packages/cms/src/collab.ts` (merge rules), `packages/cms/src/server/drafts.ts`, and `packages/cms/app/src/cms/collab/` (`room.ts`, `rich-text-collab.client.ts`, `presence.ts`).
+User guide: [co-editing](../docs/cms/collaboration.md). Code: `packages/cms/src/collab.ts` and `text-merge.ts` (merge rules), `packages/cms/src/server/drafts.ts`, and `packages/cms/app/src/cms/collab/` (`room.ts`, `caret.ts`, `rich-text-collab.client.ts`, `presence.ts`).
 
 ## The room
 
@@ -14,8 +14,9 @@ There is no CRDT. The room orders every change, which is enough without offline 
 
 | Value | Rule |
 | --- | --- |
-| Scalar | Last write wins. An editor ignores a remote value while its own change of that field is in flight (`PendingKeys`). |
-| Blocks | Operations by block ID (`treeOps`, `applyTreeOp`). An operation that no longer applies is dropped. `treeHash` shows a divergence, and the editor then fetches the room's tree. |
+| Text of a plain input (`isTypedText`) | The editor sends `base`, the text that it typed from, with the new text. The room merges the two changes (`mergeText`) and broadcasts the result. `SharedTexts` keeps one change of each text in flight and puts later typing on top of what the room returns. `keepCaret` moves the selection of the focused input when a remote change is drawn. |
+| Other scalars | Last write wins. An editor ignores a remote value while its own change of that field is in flight (`PendingKeys`). |
+| Blocks | Operations by block ID (`treeOps`, `applyTreeOp`). An operation that no longer applies is dropped. A patch of typed text merges like a plain input. `treeHash` shows a divergence, and the editor then fetches the room's tree. |
 | Rich text | `prosemirror-collab` with the room as authority. `StepLog` keeps the last 500 steps per document. An older client reloads the document and loses unconfirmed steps. |
 
 A field with several rich texts travels as one value. Rich text in a block's side panel reaches the document when the panel closes.
