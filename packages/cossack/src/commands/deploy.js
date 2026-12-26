@@ -7,6 +7,7 @@ import { DEFAULT_MODE, inspectDeployment, inspectBuiltDeployment, removeCloudfla
 import { inspectConfigurationRequirements } from '../config-inspection.js';
 import { runProjectTool } from '../project-tools.js';
 import { buildWithBudgets } from '../build-budgets.js';
+import { keepPreviousClientFiles } from '../previous-client-files.js';
 
 export async function deployCommand(args, ctx) {
   if (showCommandHelp(commandSpecs.deploy, args, ctx, deployHelp)) return 0;
@@ -40,12 +41,18 @@ export async function deployCommand(args, ctx) {
     if (!requirements.valid) return report(false, requirements.diagnostics);
 
     await removeCloudflareOutput(root);
-    const { exitCode, budgets, diagnostics = [] } = await buildWithBudgets(root, mode, env =>
+    const { exitCode, budgets, diagnostics: buildDiagnostics = [] } = await buildWithBudgets(root, mode, env =>
       step('build', () => runProjectTool(root, 'vite', ['build', '--mode', mode], { env, ...stdio })));
     Object.assign(data, budgets);
+    const diagnostics = [...buildDiagnostics];
     if (exitCode) return report(false, budgets ? diagnostics : [{ code: 'COSSACK_DEPLOY_BUILD_FAILED', severity: 'error',
       message: `build failed with exit code ${exitCode}. Run without --json for tool diagnostics.` }]);
     data.artifact = await inspectBuiltDeployment(root, inspection.config, mode);
+    if (!ctx.dryRun) {
+      const previous = await keepPreviousClientFiles(root, inspection.config, { keep: ctx.flags['no-previous-files'] !== true });
+      data.previousFiles = previous.kept;
+      diagnostics.push(...previous.diagnostics);
+    }
 
     const uploaded = await step('deploy', () => runProjectTool(root, 'cf', ['deploy', '--prebuilt', '--mode', mode,
       ...(ctx.flags['secrets-file'] ? ['--secrets-file', path.resolve(ctx.cwd, ctx.flags['secrets-file'])] : []),
@@ -64,11 +71,15 @@ export async function deployCommand(args, ctx) {
 }
 
 export function deployHelp() {
-  return commandSpecs.deploy.help(`cossack deploy [--mode <name>] [--secrets-file <file>] [--dry-run] [--json]
+  return commandSpecs.deploy.help(`cossack deploy [--mode <name>] [--secrets-file <file>] [--no-previous-files] [--dry-run] [--json]
 
 Validate cloudflare.config.ts, build with the selected mode, and deploy the
 verified output with the cf CLI (\`cf deploy --prebuilt\`). cf creates D1
 databases, KV namespaces, R2 buckets and queues that do not exist yet.
+The files in /assets/ of earlier builds stay available for a day after they are
+replaced, because a visitor can still get a page of the previous build. They
+come from APP_URL. --no-previous-files removes them at once, for example when an
+old script contains something that must not be public.
 --dry-run builds and validates locally without uploading or provisioning.
 The first deployment needs --secrets-file with every secret that the
 configuration names, because the Worker does not exist yet. Later deployments

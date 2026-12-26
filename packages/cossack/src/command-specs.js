@@ -85,6 +85,7 @@ export const commandSpecs = {
   deploy: new CommandSpec({ name: 'deploy', globals: ['json', 'help'], flags: {
     mode,
     'secrets-file': str('File with secrets to upload with the Worker, as JSON or KEY=value lines.'),
+    'no-previous-files': bool('Remove the client files of earlier builds at once. By default they stay for a day.'),
     'dry-run': bool('Build and validate locally; writes build artifacts without uploading.'),
   } }),
   generate: new CommandSpec({ name: 'generate', aliases: ['g'], globals: mutations,
