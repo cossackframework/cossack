@@ -20,7 +20,7 @@ describe('client dependency pre-bundling', () => {
 
     it('pre-bundles the devtools entry with an installed framework', () => {
         expect(clientOptimizedDependencies(installed)).toEqual([
-            '@cossackframework/core', '@cossackframework/core/devtools', '@cossackframework/renderer',
+            '@cossackframework/core', '@cossackframework/core/internal', '@cossackframework/core/devtools', '@cossackframework/renderer',
             '@cossackframework/framework/client/devtools',
         ]);
     });

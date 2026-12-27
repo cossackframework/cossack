@@ -15,8 +15,7 @@ const codes = (source, override = {}) => lint(source, override).map(diagnostic =
 describe('plugin policy', () => {
   it('accepts a plugin that stays within its manifest', () => {
     expect(lint(`
-      import { beforeWrite, hasPermission } from '@cossackframework/cms';
-import { type PluginContext } from '@cossackframework/cms/internal';
+      import { beforeWrite, hasPermission, type PluginContext } from '@cossackframework/cms';
       import type { CmsHost } from '@cossackframework/cms/server';
       import { RecordId } from '@cossackframework/romedb/values';
       export function register(context: PluginContext) {

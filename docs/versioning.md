@@ -48,7 +48,7 @@ A minor release can drop a Node.js version after its end of life.
 
 These are public: the imports below, the commands and options in the [CLI documentation](./cossack-cli.md), and the behavior that this documentation describes.
 
-Everything else is internal and can change in any release. That includes imports that are not listed, names that start with `_` or `__`, the content of `.cossack/`, generated files, and the HTML that Cossack writes.
+Everything else is internal and can change in any release. That includes imports that are not listed, such as the ones that end in `/internal`, names that start with `_` or `__`, the content of `.cossack/`, generated files, and the HTML that Cossack writes.
 
 - `cossack/vite`, `cossack/vitest-reporter`
 - `@cossackframework/core`, `@cossackframework/core/input`, `@cossackframework/core/app-model`, `@cossackframework/core/url-state`, `@cossackframework/core/routes`, `@cossackframework/core/devtools`, `@cossackframework/core/transport-routes`, `@cossackframework/core/jobs`, `@cossackframework/core/schedules`, `@cossackframework/core/notifications`, `@cossackframework/core/storage`, `@cossackframework/core/workflows`

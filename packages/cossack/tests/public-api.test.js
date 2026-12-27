@@ -9,7 +9,7 @@ const IMPORT = /(?:from|import|import\(|@import|@source) ?['"]((?:@cossackframew
 /** Exports that only Cossack's own packages use. Add an entry here or to docs/versioning.md. */
 const INTERNAL = {
   cossack: ['src/*', 'bin/*'],
-  core: ['storage-capabilities', 'runtime-capabilities', 'server-diagnostics', 'static-assets', 'prebundle-dependencies', 'hooks'],
+  core: ['internal', 'storage-capabilities', 'runtime-capabilities', 'server-diagnostics', 'static-assets', 'prebundle-dependencies', 'hooks'],
   framework: ['storage-capabilities', 'runtime-capabilities', 'vite-plugin', 'vite-security-plugin', 'vite-ssg-plugin', 'api-handler',
     'ssg-renderer', 'ssg-config', 'route-ids', 'page-inspection', 'route-codegen', 'package-mounts', 'plugin-sources', 'plugin-isolation',
     'development-traces', 'config-codegen', 'config-inspection', 'config-preflight', 'build-budgets', 'deployment-artifact',
@@ -18,7 +18,7 @@ const INTERNAL = {
   'node-adapter': ['vite'],
   database: ['romedb', 'cli'],
   romedb: ['values', 'testing', 'dev'],
-  cms: ['updates', 'isolate', 'node', 'storage', 'vite', 'app/*', 'app/cms/blocks.css'],
+  cms: ['internal', 'server/internal', 'updates', 'isolate', 'node', 'storage', 'vite', 'app/*', 'app/cms/blocks.css'],
   dashboard: ['app/*'],
   scaffold: ['', 'registry', 'plugins'],
 };

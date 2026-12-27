@@ -141,6 +141,10 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 
 New: [`@State({ locked: true })`](./states.md#lock-values-that-the-browser-must-not-change) keeps a visitor from changing a value that your methods trust, such as a record ID.
 
+#### Smaller public API
+
+`@cossackframework/core`, `@cossackframework/cms` and `@cossackframework/cms/server` export only the names that projects use. The other names moved to `@cossackframework/core/internal`, `@cossackframework/cms/internal` and `@cossackframework/cms/server/internal`. An import from there works, but it can break in any release. `cossack typecheck` shows each name that is missing.
+
 #### Forms and validation
 
 [`createForm()`](./forms.md) replaces the old form tools, and one [schema](./validation.md) replaces the rule objects. `cossack upgrade` lists the files that you must change.

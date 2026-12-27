@@ -27,6 +27,7 @@ vi.mock('@cossackframework/core/internal', async importOriginal => {
         applyNavigationScroll: vi.fn(() => 'top'),
     };
 });
+vi.mock('@cossackframework/core', async importOriginal => ({ ...await importOriginal<typeof import('@cossackframework/core')>() }));
 const { Cossack, applyNavigationScroll } = await import('@cossackframework/core/internal');
 
 class Component {
@@ -735,7 +736,7 @@ describe('development navigation diagnostics', () => {
     });
 
     it.each(['unsupported','callback','typed','types-unsupported'] as const)('reports the %s transition path', async mode => {
-        const core = await import('@cossackframework/core/internal');
+        const core = await import('@cossackframework/core');
         vi.spyOn(core,'supportsViewTransitionTypes').mockReturnValue(mode==='typed');
         if(mode!=='unsupported') (document as any).startViewTransition=(argument:any)=>{
             const update=typeof argument==='function'?argument:argument.update;
