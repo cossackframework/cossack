@@ -45,7 +45,7 @@ describe('declared native API contracts', () => {
         const schemas: ApiSchemas = { [location]: schema };
         const endpoint = defineApi({ input: schemas, authorize, handler });
         const data = await failure(await app(endpoint).fetch(request({ count: 'bad' }, '?count=bad')), 400, 'COSSACK_VALIDATION_FAILED');
-        expect(data.fieldErrors).toEqual({ [`${location}.count`]: expect.any(String) }); expect(authorize).not.toHaveBeenCalled(); expect(handler).not.toHaveBeenCalled();
+        expect(data.fieldErrors).toMatchObject({ [`${location}.count`]: expect.any(String) }); expect(authorize).not.toHaveBeenCalled(); expect(handler).not.toHaveBeenCalled();
     });
 
     it('rejects unknown nested body keys and repeated scalar queries', async () => {

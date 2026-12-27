@@ -19,24 +19,25 @@ abstract class BaseEntity
   restore(): Promise<this>
   save(): Promise<this>
   static count<T extends BaseEntity>(this: EntityTarget<T>, where?: FindWhere<T>, options?: ReadOptions): Promise<number>
-  static create<T extends BaseEntity>(this: EntityTarget<T>, values?: Partial<EntityShape<T>>): T
+  static create<T extends BaseEntity>(this: EntityTarget<T>, values?: CreateValues<T>): NewRow<T>
   static delete<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T> | readonly FindWhere<T>[], options?: DeleteOptions): Promise<QueryResult>
   static deleteAll<T extends BaseEntity>(this: EntityTarget<T>, options?: DeleteOptions): Promise<QueryResult>
   static exists<T extends BaseEntity>(this: EntityTarget<T>, where?: FindWhere<T>, options?: ReadOptions): Promise<boolean>
-  static find<T extends BaseEntity>(this: EntityTarget<T>, options?: FindOptions<T>): Promise<readonly T[]>
-  static findBy<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T>): Promise<readonly T[]>
-  static findOne<T extends BaseEntity>(this: EntityTarget<T>, options: FindOptions<T>): Promise<T | null>
+  static find<T extends BaseEntity, const Select extends readonly ColumnKey<T>[] | undefined = undefined, const With extends WithRelations<T> = {}>(this: EntityTarget<T>, options?: FindQuery<T, Select, With>): Promise<readonly LoadedRow<T, Select, With>[]>
+  static findBy<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T>): Promise<readonly RowOf<T>[]>
+  static findOne<T extends BaseEntity, const Select extends readonly ColumnKey<T>[] | undefined = undefined, const With extends WithRelations<T> = {}>(this: EntityTarget<T>, options: FindQuery<T, Select, With>): Promise<LoadedRow<T, Select, With> | null>
   static insert<T extends BaseEntity>(this: EntityTarget<T>, values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[]): Promise<QueryResult>
   static query<T extends BaseEntity>(this: EntityTarget<T>, alias?: string): SelectQueryBuilder<T>
   static restore<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult>
   static softDelete<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult>
   static update<T extends BaseEntity>(this: EntityTarget<T>, where: FindWhere<T> | readonly FindWhere<T>[], values: Partial<EntityShape<T>>): Promise<QueryResult>
   static updateAll<T extends BaseEntity>(this: EntityTarget<T>, values: Partial<EntityShape<T>>): Promise<QueryResult>
-  static upsert<T extends BaseEntity>(this: EntityTarget<T>, values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[], conflict: readonly (keyof EntityShape<T> & string)[]): Promise<QueryResult>
+  static upsert<T extends BaseEntity>(this: EntityTarget<T>, values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[], conflict: readonly ColumnKey<T>[]): Promise<QueryResult>
 const BeforeInsert: () => MethodDecorator
 const BeforeRemove: () => MethodDecorator
 const BeforeUpdate: () => MethodDecorator
 function Column(column: TypedColumn): PropertyDecorator
+type ColumnKey<T> = { [K in keyof T]-?: T[K] extends AnyMethod ? never : [ RelatedModel<T[K]> ] extends [ never ] ? K : never }[keyof T] & string
 interface ColumnOptions
   readonly array?: boolean
   readonly default?: unknown
@@ -85,6 +86,7 @@ interface CompiledQuery
 class ConfigurationError extends ORMError
   readonly name: "ConfigurationError"
 function CreateDateColumn(options?: ColumnOptions): PropertyDecorator
+type CreateValues<T> = Partial<EntityShape<T>> & RelationValues<T>
 type DatabasePlanTarget = Readonly<NonNullable<Adapter["tooling"]> & { connectionId: string; dialect: DialectName }> | Readonly<{ connectionId: string; dialect: DialectName }>
 function DeleteDateColumn(options?: ColumnOptions): PropertyDecorator
 interface DeleteOptions
@@ -139,7 +141,7 @@ interface EntitySchema
   readonly renamedFrom?: string
   readonly tableName: string
   readonly virtual: boolean
-type EntityShape<T> = { [K in keyof T as T[K] extends (...args: never[]) => unknown ? never : K]: T[K] }
+type EntityShape<T> = { [K in keyof T as K extends ColumnKey<T> ? K : never]: T[K] }
 type EntityTarget<T extends object = BaseEntity> = new (...args: never[]) => T
 const Equal: <T>(value: T) => FindOperator<T>
 interface ExecutableSQL<Result = Record<string, unknown>> extends SQLFragment<Result>
@@ -164,14 +166,14 @@ interface FindOperator<T = unknown>
   readonly operator: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "like" | "in" | "not-in" | "is-null" | "is-not-null"
   readonly value?: T | readonly T[]
 interface FindOptions<T extends BaseEntity>
-  readonly order?: Partial<Record<keyof EntityShape<T> & string, OrderDirection>>
-  readonly relations?: readonly (keyof EntityShape<T> & string)[]
-  readonly select?: readonly (keyof EntityShape<T> & string)[]
+  readonly order?: Partial<Record<ColumnKey<T>, OrderDirection>>
+  readonly select?: readonly ColumnKey<T>[]
   readonly skip?: number
   readonly take?: number
   readonly where?: FindWhere<T> | readonly FindWhere<T>[] | SQLFragment
-  readonly with?: readonly (keyof EntityShape<T> & string)[]
+  readonly with?: WithRelations<T>
   readonly withDeleted?: boolean
+type FindQuery<T extends BaseEntity, Select, With> = Omit<FindOptions<T>, "select" | "with"> & { readonly select?: Select; readonly with?: With & KnownRelations<T, With> }
 type FindWhere<T> = { [K in keyof EntityShape<T>]?: EntityShape<T>[K] | FindOperator<EntityShape<T>[K]> }
 const In: <T>(value: readonly T[]) => FindOperator<T>
 function Index(nameOrProperties?: string | readonly string[] | IndexOptions, propertiesOrOptions?: readonly string[] | IndexOptions, maybeOptions?: IndexOptions): ClassDecorator & PropertyDecorator
@@ -196,6 +198,8 @@ interface JoinTableOptions
 const LessThan: <T>(value: T) => FindOperator<T>
 const LessThanOrEqual: <T>(value: T) => FindOperator<T>
 const Like: (value: string) => FindOperator<string>
+type LoadedRelations<T, With> = { -readonly [K in keyof With as K extends RelationKey<T> ? K : never]: LoadedValue<Exclude<T[K & keyof T], undefined>, Exclude<With[K], undefined>> | (undefined extends With[K] ? undefined : never) }
+type LoadedRow<T extends BaseEntity, Select, With> = With extends object ? [ keyof With ] extends [ never ] ? RowColumns<T, Select> : RowColumns<T, Select> & LoadedRelations<T, With> : RowColumns<T, Select>
 type LogicalType = "varchar" | "text" | "integer" | "bigint" | "decimal" | "boolean" | "datetime" | "date" | "json" | "enum" | "blob" | "uuid" | `custom:${string}`
 function ManyToMany<T extends object>(target: () => EntityTarget<T>, inverse?: TypedInverse<T>, options?: RelationOptions): PropertyDecorator
 function ManyToOne<T extends object>(target: () => EntityTarget<T>, inverse?: TypedInverse<T>, options?: RelationOptions): PropertyDecorator
@@ -262,14 +266,14 @@ interface MigrationStatus
 class ModelManager<T extends BaseEntity>
   constructor(orm: ORM, target: EntityTarget<T>, metadata: EntityMetadata)
   count(where?: FindWhere<T>, options?: ReadOptions): Promise<number>
-  create(values?: Partial<EntityShape<T>>): T
+  create(values?: CreateValues<T>): NewRow<T>
   delete(where: FindWhere<T> | readonly FindWhere<T>[], options?: DeleteOptions): Promise<QueryResult>
   deleteAll(options?: DeleteOptions): Promise<QueryResult>
   deleteDateColumn(): import("../metadata/types.js").ColumnMetadata | undefined
   exists(where?: FindWhere<T>, options?: ReadOptions): Promise<boolean>
-  find(options?: FindOptions<T>): Promise<readonly T[]>
-  findBy(where: FindWhere<T>): Promise<readonly T[]>
-  findOne(options: FindOptions<T>): Promise<T | null>
+  find<const Select extends readonly ColumnKey<T>[] | undefined = undefined, const With extends WithRelations<T> = {}>(options?: FindQuery<T, Select, With>): Promise<readonly LoadedRow<T, Select, With>[]>
+  findBy(where: FindWhere<T>): Promise<readonly RowOf<T>[]>
+  findOne<const Select extends readonly ColumnKey<T>[] | undefined = undefined, const With extends WithRelations<T> = {}>(options: FindQuery<T, Select, With>): Promise<LoadedRow<T, Select, With> | null>
   insert(values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[]): Promise<QueryResult>
   insertQuery(values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[]): MutationQueryBuilder<T>
   query(alias?: string): SelectQueryBuilder<T>
@@ -280,36 +284,38 @@ class ModelManager<T extends BaseEntity>
   softDelete(where: FindWhere<T> | readonly FindWhere<T>[]): Promise<QueryResult>
   update(where: FindWhere<T> | readonly FindWhere<T>[], values: Partial<EntityShape<T>>): Promise<QueryResult>
   updateAll(values: Partial<EntityShape<T>>): Promise<QueryResult>
-  upsert(values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[], conflict: readonly (keyof EntityShape<T> & string)[]): Promise<QueryResult>
+  upsert(values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[], conflict: readonly ColumnKey<T>[]): Promise<QueryResult>
 const MoreThan: <T>(value: T) => FindOperator<T>
 const MoreThanOrEqual: <T>(value: T) => FindOperator<T>
 class MutationQueryBuilder<T extends BaseEntity>
-  constructor(orm: ORM, metadata: EntityMetadata, kind: "insert" | "update" | "delete" | "upsert", values?: readonly Partial<EntityShape<T>>[] | undefined, predicate?: FindWhere<T> | SQLFragment | undefined, conflict?: readonly (keyof EntityShape<T> & string)[] | undefined, options?: { readonly all?: boolean })
+  constructor(orm: ORM, metadata: EntityMetadata, kind: "insert" | "update" | "delete" | "upsert", values?: readonly Partial<EntityShape<T>>[] | undefined, predicate?: FindWhere<T> | SQLFragment | undefined, conflict?: readonly ColumnKey<T>[] | undefined, options?: { readonly all?: boolean })
   execute<Row = Record<string, unknown>>(): Promise<QueryResult<Row>>
-  returning(...properties: readonly (keyof EntityShape<T> & string)[]): this
+  returning(...properties: readonly ColumnKey<T>[]): this
   toSQL(): SQLFragment
 interface NamingStrategy
   columnName(propertyName: string): string
   joinTableName(ownerTable: string, propertyName: string, inverseTable: string): string
   relationJoinColumn(propertyName: string, referencedColumn: string): string
   tableName(entityName: string): string
+type NewRow<T extends BaseEntity> = [ RelationKey<T> ] extends [ never ] ? T : RowOf<T> & RelationValues<T>
 const Not: <T>(value: T) => FindOperator<T>
 const NotIn: <T>(value: readonly T[]) => FindOperator<T>
 class ORM
   atomic(statements: readonly SQLFragment[]): Promise<readonly QueryResult[]>
   close(): Promise<void>
+  columnValue(entity: BaseEntity, column: ColumnMetadata): unknown
   constructor(options: ORMOptions)
   currentScopeSequence(): number
   currentScopedORM(): ORM
   encode(column: ColumnMetadata, value: unknown): unknown
   executeFragment<Row = Record<string, unknown>>(fragment: SQLFragment<unknown>, operation?: QueryOperation, signal?: AbortSignal): Promise<QueryResult<Row>>
-  hydrate<T extends BaseEntity>(metadata: EntityMetadata, row: Record<string, unknown>): Promise<T>
+  hydrate<T extends BaseEntity>(metadata: EntityMetadata, row: Record<string, unknown>, hidden?: ReadonlySet<string>): Promise<T>
   inspectCapabilities(): import("./runtime-capabilities.js").ProviderCapabilityReport
   inspectMetadata(): readonly Readonly<{ modelName: string; tableName: string; virtual: boolean; primaryProperties: readonly string[]; columns: readonly Readonly<{ propertyName: string; columnName: string; logicalType: import("./schema/types.js").LogicalType; nullable: boolean; primary: boolean; generated: "identity" | "increment" | "uuid" | false; unique: boolean; hasDefault: boolean }>[]; relations: readonly Readonly<{ propertyName: string; kind: import("./schema/types.js").RelationKind; targetEntity: string; targetTableName: string | undefined; inverseProperty: string | undefined; owner: boolean; nullable: boolean; physical: boolean; joinColumn: string | undefined; joinProperty: string | undefined; referencedColumn: string | undefined; referencedProperty: string | undefined; joinTable?: Readonly<{ name: string; joinColumn: string; inverseJoinColumn: string; referencedColumn: string; referencedProperty: string; referencedLogicalType: import("./schema/types.js").LogicalType; inverseReferencedColumn: string; inverseReferencedProperty: string; inverseReferencedLogicalType: import("./schema/types.js").LogicalType }>; cascade: readonly ("insert" | "update")[] }>[]; indexes: readonly Readonly<{ name: string; columns: readonly string[]; unique: boolean }>[] }>[]
   introspect(): Promise<OrmSchema>
   isCurrentScope(): boolean
-  loadRelations<T extends BaseEntity>(entities: readonly T[], metadata: EntityMetadata, relations: readonly string[]): Promise<void>
   markNew(entity: BaseEntity, metadata: EntityMetadata): void
+  metadataFor(target: EntityTarget): EntityMetadata
   model<T extends BaseEntity>(target: EntityTarget<T>): ModelManager<T>
   readonly driver: Driver
   readonly metadata: readonly EntityMetadata[]
@@ -323,6 +329,7 @@ class ORM
   runWithDriver<T>(driver: Driver, callback: (orm: ORM) => T): T
   save<T extends BaseEntity>(entity: T): Promise<T>
   schema(): OrmSchema
+  setRelation(entity: BaseEntity, property: string, value: unknown, partial: boolean): void
   transaction<T>(callback: () => Promise<T>): Promise<T>
 interface ORMConfig
   readonly adapter: Adapter | ((context: ORMToolingContext) => Adapter | Promise<Adapter>)
@@ -357,6 +364,7 @@ interface ORMToolingContext
 const ORM_SCHEMA_VERSION: 1
 function OneToMany<T extends object>(target: () => EntityTarget<T>, inverse?: TypedInverse<T>, options?: RelationOptions): PropertyDecorator
 function OneToOne<T extends object>(target: () => EntityTarget<T>, inverse?: TypedInverse<T>, options?: RelationOptions): PropertyDecorator
+type OrderDirection = "asc" | "desc"
 interface OrmSchema
   readonly databaseName?: string
   readonly dialect?: "sqlite" | "postgres" | "mysql"
@@ -400,7 +408,21 @@ class RecordLink
   toJSON(): string
   toString(): string
 type Relation<T> = T
+class RelationDepthError extends ORMError
+  constructor(path: string, limit: number)
+  readonly limit: number
+  readonly name: "RelationDepthError"
+  readonly path: string
+interface RelationFindOptions<T extends BaseEntity>
+  readonly select?: readonly ColumnKey<T>[]
+  readonly where?: FindWhere<T> | readonly FindWhere<T>[] | SQLFragment
+  readonly with?: WithRelations<T>
+  readonly withDeleted?: boolean
+type RelationKey<T> = { [K in keyof T]-?: [ RelatedModel<T[K]> ] extends [ never ] ? never : K }[keyof T] & string
 type RelationKind = "one-to-one" | "one-to-many" | "many-to-one" | "many-to-many"
+interface RelationListOptions<T extends BaseEntity> extends RelationFindOptions<T>
+  readonly limit?: number
+  readonly order?: Partial<Record<ColumnKey<T>, OrderDirection>>
 interface RelationOptions
   readonly cascade?: boolean | readonly ("insert" | "update")[]
   readonly createForeignKeyConstraints?: boolean
@@ -423,6 +445,7 @@ interface RelationSchema
   readonly targetEntity: string
   readonly targetModel?: EntityModel
   readonly targetTableName?: string
+type RowOf<T extends BaseEntity, Options extends FindOptions<T> = {}> = LoadedRow<T, OptionOf<Options, "select">, OptionOf<Options, "with">>
 const SQL: SQLConstructor
 interface SQLClient extends SQLTag
   readonly orm?: ORM
@@ -506,33 +529,33 @@ class SeederRunner
   run(options?: SeederRunOptions): Promise<readonly SeederResult[]>
   static inspect(seeders: readonly SeederInput[]): readonly SeederInfo[]
 type SeederTransaction = "auto" | "required" | "none"
-class SelectQueryBuilder<T extends BaseEntity, Row = T>
-  addSelect(...properties: readonly (keyof EntityShape<T> & string)[]): this
+class SelectQueryBuilder<T extends BaseEntity, Row = T, Loaded = RowOf<T>>
+  addSelect<const Select extends readonly ColumnKey<T>[]>(...properties: Select): SelectQueryBuilder<T, Row, Loaded & LoadedRow<T, Select, {}>>
   andWhere(predicate: Predicate<T>): this
-  average(property: keyof EntityShape<T> & string): Promise<number | null>
+  average(property: ColumnKey<T>): Promise<number | null>
   constructor(orm: ORM, metadata: EntityMetadata, alias?: string)
   count(): Promise<number>
   distinct(value?: boolean): this
   exists(): Promise<boolean>
-  getMany(): Promise<readonly T[]>
-  getOne(): Promise<T | null>
+  getMany(): Promise<readonly Loaded[]>
+  getOne(): Promise<Loaded | null>
   getRawMany(): Promise<readonly Row[]>
-  groupBy(...properties: readonly (keyof EntityShape<T> & string)[]): this
+  groupBy(...properties: readonly ColumnKey<T>[]): this
   innerJoin(table: string, alias: string, on: SQLFragment): this
   leftJoin(table: string, alias: string, on: SQLFragment): this
   limit(value: number): this
-  maximum(property: keyof EntityShape<T> & string): Promise<number | null>
-  minimum(property: keyof EntityShape<T> & string): Promise<number | null>
+  maximum(property: ColumnKey<T>): Promise<number | null>
+  minimum(property: ColumnKey<T>): Promise<number | null>
   offset(value: number): this
   orWhere(predicate: Predicate<T>): this
-  orderBy(property: (keyof EntityShape<T> & string) | SQLFragment, direction?: OrderDirection): this
+  orderBy(property: ColumnKey<T> | SQLFragment, direction?: OrderDirection): this
   protected expression(): ExpressionBuilder<T>
   protected readonly alias: string
   protected readonly metadata: EntityMetadata
   protected readonly orm: ORM
-  select<K extends keyof EntityShape<T> & string>(...properties: readonly K[]): SelectQueryBuilder<T, Pick<EntityShape<T>, K>>
-  selectRaw<R>(fragment: SQLFragment<R>): SelectQueryBuilder<T, R>
-  sum(property: keyof EntityShape<T> & string): Promise<number | null>
+  select<const Select extends readonly ColumnKey<T>[]>(...properties: Select): SelectQueryBuilder<T, Pick<T, Select[number]>, LoadedRow<T, Select, {}>>
+  selectRaw<R>(fragment: SQLFragment<R>): SelectQueryBuilder<T, R, Loaded>
+  sum(property: ColumnKey<T>): Promise<number | null>
   toSQL(): SQLFragment
   where(predicate: Predicate<T>): this
   withDeleted(value?: boolean): this
@@ -560,6 +583,7 @@ class UnsupportedCapabilityError extends ORMError
   readonly name: "UnsupportedCapabilityError"
 function UpdateDateColumn(options?: ColumnOptions): PropertyDecorator
 function VersionColumn(options?: ColumnOptions): PropertyDecorator
+type WithRelations<T extends BaseEntity> = { readonly [K in RelationKey<T>]?: true | OptionsOfRelation<T[K]> }
 function applyPendingMigrations(orm: ORM, migrations: readonly Migration[]): Promise<readonly string[]>
 function atomic(statements: readonly SQLFragment[]): Promise<readonly QueryResult[]>
 function columnDDL(column: ColumnSchema, dialect: Dialect): string
@@ -999,13 +1023,20 @@ function runORMCommandInProcess(argv: readonly string[], options?: ORMCommandOpt
 
 # Used by the exports
 
+type AnyMethod = (...args: never[]) => void
 interface AsyncLocalStorageLike<T>
   getStore(): T | undefined
   run<R>(value: T, callback: () => R): R
 interface ColumnMetadata extends ColumnSchema
 type ConfigContext = Pick<ORMToolingContext, "cwd" | "mode"> & Partial<Pick<ORMToolingContext, "target">>
 const DATABASE_CACHE_CAPABILITIES: Readonly<{ kind: 'cache'; provider: "database"; durationUnit: 'milliseconds'; locality: 'unknown'; persistence: 'unknown'; consistency: 'unknown'; atomicIncrement: false; expiryPrecision: 'milliseconds'; operations: readonly [ "get", "set", "has", "delete", "flush", "getMany", "setMany", "deleteMany" ] }>
+type IsAny<V> = 0 extends 1 & V ? true : false
+type IsList<V> = NonNullable<V> extends readonly unknown[] ? true : false
+type KnownOptions<V, O> = O extends object ? { [P in keyof O]: P extends "with" ? KnownRelations<RelatedModel<V>, O[P]> : P extends keyof OptionsOfRelation<V> ? O[P] : never } : O
+type KnownRelations<T extends BaseEntity, W> = [ WithRelations<T> ] extends [ W ] ? unknown : { [K in keyof W]: K extends RelationKey<T> ? KnownOptions<T[K], W[K]> : never }
 type LifecycleEvent = "before-insert" | "after-insert" | "before-update" | "after-update" | "before-remove" | "after-remove" | "after-load"
+type LoadedModel<M, O> = M extends BaseEntity ? LoadedRow<M, OptionOf<O, "select">, OptionOf<O, "with">> : M
+type LoadedValue<V, O> = V extends readonly (infer Item)[] ? LoadedModel<Item, O>[] : LoadedModel<V, O> | ("where" extends keyof O ? null : never)
 type MemoryExecutor = (query: CompiledQuery, operation: QueryOperation) => Promise<Partial<QueryResult> & Pick<QueryResult, "rows">> | (Partial<QueryResult> & Pick<QueryResult, "rows">)
 interface MySQLConnection
   beginTransaction(): Promise<void>
@@ -1027,7 +1058,8 @@ interface MySQLPool extends MySQLConnection
   getConnection(): Promise<MySQLConnection>
   on?(event: "connection", listener: (connection: unknown) => void): unknown
 interface NodeSQLConstructor
-type OrderDirection = "asc" | "desc"
+type OptionOf<O, Name extends string> = Name extends keyof O ? O[Name] : undefined
+type OptionsOfRelation<V> = IsList<V> extends true ? RelationListOptions<RelatedModel<V>> : RelationFindOptions<RelatedModel<V>>
 interface PGClient
   end?(): Promise<void>
   query(text: string, values?: readonly unknown[]): Promise<{ rows: unknown[]; rowCount?: number | null; command?: string }>
@@ -1040,8 +1072,12 @@ interface PGClient
 interface PGPool extends PGClient
   connect(): Promise<PGClient>
 type Predicate<T extends object> = FindWhere<T> | readonly FindWhere<T>[] | SQLFragment | ((expressions: ExpressionBuilder<T>) => SQLFragment)
+type RelatedModel<V> = IsAny<V> extends true ? never : V extends readonly (infer Item)[] ? (Item extends BaseEntity ? Item : never) : V extends BaseEntity ? V : never
 interface RelationMetadata extends RelationSchema
   readonly target: EntityTarget
+type RelationValues<T> = { [K in RelationKey<T>]?: LoadedValue<Exclude<T[K], undefined>, true> }
+type RowColumns<T extends BaseEntity, Select> = Select extends readonly unknown[] ? RowMethods<T> & SelectedColumns<T, Select> : [ RelationKey<T> ] extends [ never ] ? T : RowMethods<T> & EntityShape<T>
+type RowMethods<T> = BaseEntity & { [K in keyof T as K extends keyof BaseEntity | ColumnKey<T> | RelationKey<T> ? never : K]: T[K] }
 interface SQLConstructor
 type SQLPrimitive = DatabaseValue | undefined
 interface SQLiteDatabase
@@ -1051,6 +1087,7 @@ interface SQLiteDatabase
 interface SQLiteStatement
   all(...parameters: readonly unknown[]): unknown[]
   run(...parameters: readonly unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint }
+type SelectedColumns<T, Select extends readonly unknown[]> = number extends Select["length"] ? { [K in keyof T as K extends Select[number] ? K : never]?: T[K] } : { [K in keyof T as K extends Select[number] ? K : never]-?: T[K] }
 interface TursoServerlessConnection
   close?(): void | Promise<void>
   prepare(text: string): Promise<{ all(...parameters: readonly unknown[]): Promise<unknown>; run(...parameters: readonly unknown[]): Promise<unknown> }> | { all(...parameters: readonly unknown[]): Promise<unknown>; run(...parameters: readonly unknown[]): Promise<unknown> }

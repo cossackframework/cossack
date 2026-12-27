@@ -99,7 +99,7 @@ type CarouselViewportProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role
 from packages/renderer: CheckControlAttributes
 class Checkbox extends Cossack<CheckboxProps>
   render(): import("@cossackframework/renderer").TemplateResult<1>
-type CheckboxProps = CheckControlAttributes & { checked?: boolean; indeterminate?: boolean; label?: string }
+type CheckboxProps = CheckControlAttributes & { checked?: boolean; '.checked'?: boolean; indeterminate?: boolean; label?: string }
 class CodeEditor extends Cossack<CodeEditorProps>
   onCleanup(): void
   render(): TemplateResult
@@ -188,11 +188,11 @@ type EmptyProps = Omit<GlobalAttributes<HTMLDivElement>, 'title'> & { icon?: unk
 class Field extends Cossack<FieldProps>
   render(): import("@cossackframework/renderer").TemplateResult<1>
 type FieldControlAttributes = Readonly<{ id: string; required: boolean; 'aria-describedby': string | undefined; 'aria-invalid': 'true' | undefined }>
-type FieldProps = GlobalAttributes<HTMLDivElement> & { label: string; for: string; hint?: string; error?: string; required?: boolean; control: (attributes: FieldControlAttributes) => unknown }
+type FieldProps = GlobalAttributes<HTMLDivElement> & ({ for: string; field?: undefined } | { field: Pick<FormField, 'id' | 'error' | 'input'>; for?: string }) & { label: string; hint?: string; error?: string; required?: boolean; control: (attributes: FieldAttributes) => unknown }
 class Form extends Cossack<FormProps>
   render(): import("@cossackframework/renderer").TemplateResult<1>
 from packages/renderer: FormAttributes
-type FormProps = Omit<FormAttributes, "novalidate" | "?novalidate"> & { bindings?: FormBindingAttributes; submit?: (event: ControlEvent<HTMLFormElement, SubmitEvent>) => unknown; novalidate?: boolean }
+type FormProps = Omit<FormAttributes, "novalidate" | "?novalidate"> & { submit?: (event: ControlEvent<HTMLFormElement, SubmitEvent>) => unknown; novalidate?: boolean }
 from packages/renderer: GlobalAttributes
 class HoverCard extends Cossack<HoverCardProps>
   hide(): void
@@ -294,7 +294,7 @@ from packages/renderer: PasswordAttributes
 class PasswordInput extends Cossack<PasswordInputProps>
   inputRef: RefObject<HTMLInputElement>
   render(): import("@cossackframework/renderer").TemplateResult<1>
-type PasswordInputProps = PasswordAttributes & { value?: string; disabled?: boolean; size?: "default" | "sm" | "lg"; onValueChange?: (value: string, event: ControlEvent<HTMLInputElement, InputEvent>) => unknown; showLabel?: string; hideLabel?: string }
+type PasswordInputProps = PasswordAttributes & { '.value'?: string; value?: string; disabled?: boolean; size?: "default" | "sm" | "lg"; onValueChange?: (value: string, event: ControlEvent<HTMLInputElement, InputEvent>) => unknown; showLabel?: string; hideLabel?: string }
 class Popover extends Cossack<PopoverProps>
   hide(): void
   onCleanup(): void
@@ -362,7 +362,7 @@ interface SpriteIconEntry extends IconEntry
 from packages/renderer: SvgAttributes
 class Switch extends Cossack<SwitchProps>
   render(): import("@cossackframework/renderer").TemplateResult<1>
-type SwitchProps = CheckControlAttributes & { checked?: boolean }
+type SwitchProps = CheckControlAttributes & { checked?: boolean; '.checked'?: boolean }
 class Table extends Cossack<TableProps>
   render(): import("@cossackframework/renderer").TemplateResult<1>
 class TableBody extends Cossack<GlobalAttributes<HTMLTableSectionElement>>
@@ -462,15 +462,6 @@ class Typography extends Cossack<TypographyProps>
 type TypographyProps = (TextAttributes<HTMLParagraphElement> & { variant?: 'p' | 'lead' | 'muted' }) | (TextAttributes<HTMLHeadingElement> & { variant: 'h1' | 'h2' | 'h3' | 'h4' }) | (QuoteAttributes & { variant: 'blockquote'; start?: never; reversed?: never; '?reversed'?: never; type?: never }) | (OrderedListAttributes & { variant: 'ol'; cite?: never }) | (TextAttributes<HTMLUListElement> & { variant: 'ul' }) | (TextAttributes<HTMLElement> & { variant: 'code' | 'kbd' | 'small' })
 const UI_PALETTES: readonly UiPalette[]
 const UI_PALETTE_META: "ui-palette"
-interface UiFormBindings<S extends InputSchema<object, object>>
-  dispose(): void
-  field<P extends FormFieldPath<RawInputOf<S>>>(path: P, options?: FormFieldBindingOptions): UiFormFieldBinding<RawInputOf<S>, P>
-  form: FormBindings<S>['form']
-  native: FormBindings<S>
-  readonly summary: FormErrorSummaryBinding
-interface UiFormFieldBinding<T extends object, P extends FormFieldPath<T>> extends FormFieldBinding<T, P>
-  checkboxProps: CheckboxProps
-  inputProps: InputProps
 interface UiPalette
   readonly dark: readonly string[]
   readonly id: string
@@ -478,7 +469,6 @@ interface UiPalette
   readonly label: string
   readonly light: readonly string[]
 function createToastStore(arg0?: ToastStoreOptions): ToastStore
-function createUiFormBindings<S extends InputSchema<object, object>>(controller: FormController<S>, options: { id: string }): UiFormBindings<S>
 function isCalendarDate(value: unknown): value is string
 function isIconPickerCatalog(source: IconPickerSource): source is IconPickerCatalog
 function isSpriteEntry(entry: Readonly<IconEntry>): entry is SpriteIconEntry
@@ -672,6 +662,7 @@ interface DashboardShellBrand
   logoOnly?: boolean
   mark?: TemplateResult
   name: string
+type FieldAttributes = FieldControlAttributes & Partial<Omit<FormField['input'], keyof FieldControlAttributes>>
 type HoverSettings = { openDelay?: number; closeDelay?: number; disabled?: boolean; side?: 'top' | 'bottom' | 'left' | 'right' }
 const LINK_BUTTON: { readonly primary: 'bg-primary text-primary-foreground hover:opacity-90'; readonly outline: 'border border-border text-foreground hover:bg-muted' }
 type OTPAttributes = Pick<InputAttributes, keyof GlobalAttributes<HTMLInputElement> | 'name' | 'form' | 'required' | '?required' | 'disabled' | '?disabled' | 'readonly' | '?readonly' | 'enterkeyhint'>

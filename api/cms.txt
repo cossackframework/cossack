@@ -2267,11 +2267,11 @@ class CmsAutomations
   save(input: AutomationInput, options: { id?: string; principal: Principal }): Promise<Automation>
   setActive(id: string, active: boolean, principal: Principal): Promise<boolean>
 class CmsAutosaves
-  constructor(db: RomeDB, options?: { now?: () => number; sharedFields?: SharedFieldsOf })
-  discard(resource: string, recordId: string, userId: string): Promise<void>
-  get(resource: string, recordId: string, userId: string): Promise<Autosave | null>
+  constructor(kernel: HostKernel)
+  discard(resource: string, recordId: string, principal: Principal): Promise<void>
+  latest(resource: string, recordId: string, principal: Principal): Promise<Autosave | null>
   purge(olderThanMs?: number): Promise<void>
-  save(resource: string, recordId: string, userId: string, data: unknown): Promise<number>
+  save(resource: string, recordId: string, principal: Principal, data: unknown): Promise<number>
 class CmsCache
   constructor(db: RomeDB, options?: { now?: () => number })
   delete(key: string): Promise<void>
@@ -2286,17 +2286,21 @@ class CmsCache
   take<T = unknown>(key: string): Promise<T | undefined>
 class CmsComments
   approvedCounts(resource: string, recordIds: readonly string[]): Promise<Map<string, number>>
-  constructor(db: RomeDB, options?: { now?: () => number; changed?: (entries: readonly { resource: string; recordId: string }[]) => void | Promise<void> })
+  constructor(kernel: HostKernel, options?: { changed?: (entries: readonly { resource: string; recordId: string }[]) => void | Promise<void> })
   counts(): Promise<{ [K in CommentStatus]: number }>
   create(row: Omit<CommentRow, 'createdAt' | 'updatedAt'>, guard?: { readonly rql: string; readonly params: { readonly [key: string]: Value } }): Promise<CommentShape>
   delete(ids: readonly string[]): Promise<void>
   deleteForEntry(resource: string, recordId: string, before: number): Promise<void>
   deleteForResource(resource: string, before: number): Promise<void>
+  enabled(settings: SiteSettings): boolean
   forEntry(resource: string, recordId: string, status?: CommentStatus): Promise<CommentShape[]>
   get(id: string): Promise<CommentShape | null>
   hasApproved(email: string): Promise<boolean>
   insert(row: Omit<CommentRow, 'createdAt' | 'updatedAt'>, guard?: { readonly rql: string; readonly params: { readonly [key: string]: Value } }): Statement
   list(options?: CommentListOptions): Promise<{ items: CommentShape[]; total: number }>
+  moderate(ids: readonly string[], status: CommentStatus | 'delete', principal: Principal): Promise<void>
+  open(collection: CollectionDefinition, record: RecordShape, settings: SiteSettings): boolean
+  post(input: { collection: string; entry: string; parent?: string | null; content?: string; authorName?: string; authorEmail?: string; authorUrl?: string; trap?: string }, context: { principal: Principal; ip?: string; userAgent?: string }): Promise<{ comment: CommentShape; collection: CollectionDefinition; entry: RecordShape; url: string | null }>
   setStatus(ids: readonly string[], status: CommentStatus): Promise<number>
   update(id: string, input: { content?: string; authorName?: string; authorEmail?: string; authorUrl?: string }): Promise<CommentShape>
 class CmsDrafts
@@ -2311,13 +2315,11 @@ from @cossackframework/cms: CmsError
 from @cossackframework/cms: CmsErrorCode
 class CmsFieldGroups
   all(): Promise<FieldGroup[]>
-  constructor(db: RomeDB, options?: { now?: () => number })
-  forTarget(target: FieldGroupTarget): Promise<FieldGroup[]>
+  constructor(kernel: HostKernel)
+  delete(id: string, principal: Principal): Promise<void>
+  for(target: FieldGroupTarget): FieldGroup[]
   get(id: string): Promise<FieldGroup | null>
-  put(group: FieldGroup, principal: Principal): Promise<void>
-  putStatement(group: FieldGroup, principal: Principal): Statement
-  remove(id: string): Promise<boolean>
-  reset(): void
+  save(input: FieldGroup, principal: Principal): Promise<FieldGroup>
 interface CmsFile
   readonly alt: string
   readonly caption: string
@@ -2337,7 +2339,7 @@ interface CmsFile
 class CmsForms
   all(): Promise<LoadedForm[]>
   closed(form: LoadedForm): Promise<string | null>
-  constructor(host: CmsHost, options?: { mail?: CmsMail; mailFrom?: string })
+  constructor(kernel: HostKernel, options?: { mail?: CmsMail; mailFrom?: string })
   counts(form: LoadedForm, principal: Principal): Promise<{ [K in SubmissionStatus]: number }>
   csv(form: LoadedForm, options: { status?: SubmissionStatus }, principal: Principal): AsyncGenerator<string>
   delete(form: LoadedForm, ids: readonly string[], principal: Principal): Promise<number>
@@ -2359,122 +2361,51 @@ class CmsForms
   submit(key: string, raw: SubmittedValues, context: SubmitContext): Promise<SubmitResult>
   takeResult(formId: string, id: string): Promise<unknown>
 class CmsHost
-  activateTheme(name: string, principal: Principal): Promise<void>
-  activePluginNames(): readonly string[]
-  activeTheme(): Promise<string | null>
-  archiveUrl(collection: CollectionDefinition, locale?: string | null): Promise<string | null>
-  areaLocations(): Promise<{ name: string; label: string; defaults: readonly Block[]; theme: string; active: boolean }[]>
-  assertActive(resource: Resource, options?: { fresh?: boolean }): Promise<void>
-  autosave(resourceId: string, id: string, principal: Principal, data: unknown): Promise<number>
-  availableThemes(): Promise<ThemeInfo[]>
   batch(writes: readonly BatchWrite[], context: OperationContext & { readonly guards?: readonly BatchGuard[] }): Promise<(RecordShape | null)[]>
-  blocks(): Promise<(BlockDeclaration & { readonly plugin?: string })[]>
-  builtinCollection(name: string): CollectionDefinition | undefined
-  collection(name: string): CollectionDefinition
-  collections(): CollectionDefinition[]
-  commands(): { plugin: string; command: PluginCommand }[]
-  commentsOpen(collection: CollectionDefinition, record: RecordShape, settings: SiteSettings): boolean
   constructor(options: CmsOptions)
-  createPreviewLink(resourceId: string, id: string, principal: Principal, ttlMs?: number): Promise<PreviewLink>
-  deleteCollection(name: string, principal: Principal): Promise<void>
-  deleteFieldGroup(id: string, principal: Principal): Promise<void>
-  deleteTaxonomy(name: string, principal: Principal): Promise<void>
-  discardAutosave(resourceId: string, id: string, principal: Principal): Promise<void>
-  discussions(settings: SiteSettings): boolean
-  editorLayoutAdditions(collection: string): EditorLayoutAddition[]
-  entryTemplates(): Promise<string[]>
-  entryUrls(collection: CollectionDefinition, records: readonly RecordShape[], context?: OperationContext): Promise<Map<string, string | null>>
-  expire(): void
-  fieldGroupsFor(target: FieldGroupTarget): FieldGroup[]
-  grantPlugin(name: string, principal: Principal, options?: { unrestricted?: boolean }): Promise<PluginStatus>
-  installed(): Promise<boolean>
-  isolatedCall(name: string, member: string, args: readonly unknown[], principals: readonly Principal[]): Promise<unknown>
-  jobs(): JobStore
-  languages(): Promise<SiteLanguages>
-  latestAutosave(resourceId: string, id: string, principal: Principal): Promise<Autosave | null>
-  localePrefix(locale: unknown, languages: SiteLanguages): string
-  menuLocations(): Promise<{ name: string; label: string; theme: string; active: boolean }[]>
-  migrate(options?: { signal?: AbortSignal }): Promise<MigrationReport>
-  moderateComments(ids: readonly string[], status: CommentStatus | 'delete', principal: Principal): Promise<void>
-  notifications(): NotificationStore
   now(): number
-  outboxWrites: number
-  outboxWritten(): void
-  plan(options?: { signal?: AbortSignal }): Promise<SchemaPlan>
-  pluginActive(name: string): Promise<boolean>
-  pluginCms(name: string): PluginCms
-  postComment(input: { collection: string; entry: string; parent?: string | null; content?: string; authorName?: string; authorEmail?: string; authorUrl?: string; trap?: string }, context: { principal: Principal; ip?: string; userAgent?: string }): Promise<{ comment: CommentShape; collection: CollectionDefinition; entry: RecordShape; url: string | null }>
-  previewByToken(token: string): Promise<{ resource: Resource; record: RecordShape } | null>
-  readable(principal: Principal): Resource[]
   readonly ai: AiProvider | null
   readonly areas: CmsAreas
   readonly attempts: CmsAttempts
   readonly audit: CmsAudit
   readonly automations: CmsAutomations
   readonly autosaves: CmsAutosaves
-  readonly blockTypes: ReadonlyMap<string, BlockDeclaration>
+  readonly blocks: CmsBlocks
   readonly cache: CmsCache
+  readonly collections: CmsCollections
   readonly comments: CmsComments
   readonly db: RomeDB
   readonly drafts: CmsDrafts
+  readonly entries: CmsEntries
   readonly fieldGroups: CmsFieldGroups
   readonly files: FileService | null
   readonly forms: CmsForms
   readonly hooks: HookRegistry
   readonly indexnow: CmsIndexNow
+  readonly languages: CmsLanguages
   readonly mail: CmsMailer | null
-  readonly mailFrom: string
   readonly menus: CmsMenus
-  readonly network: RomeDB
   readonly notes: CmsNotes
   readonly oauth: readonly string[]
   readonly outbox: Outbox
-  readonly payments: PaymentsProvider | null
-  readonly people: PeoplePort
+  readonly payments: CmsPayments
+  readonly plugins: CmsPlugins
   readonly previews: CmsPreviews
   readonly purge: CmsPurge
-  readonly readLimits: WorkLimits
   readonly redirects: CmsRedirects
-  readonly resources: readonly Resource[]
   readonly schedules: CmsSchedules
+  readonly schema: CmsSchema
+  readonly search: SiteSearch
   readonly settings: CmsSettings
   readonly site: string
-  readonly siteSearch: SiteSearch
   readonly taxonomies: CmsTaxonomies
+  readonly themes: CmsThemes
   readonly traffic: CmsTraffic
-  readonly userFields: FieldValues
   readonly users: CmsUsers
   readonly webhooks: CmsWebhooks
-  readonly writeLimits: WorkLimits
   ready(options?: { force?: boolean }): Promise<void>
-  receivePayment(request: Request): Promise<PaymentEvent | null>
-  redirectStatements(resource: Resource, before: RecordShape, after: RecordShape, guard: { rql: string; params: { [key: string]: Value } }, by: string | null): Promise<Statement[]>
-  refreshActivation(): void
-  registrationDraft(input: { email: string; name: string; roles: readonly string[]; approval: boolean }, context: { origin: string }): Promise<RegistrationDraft>
   resource(id: string): ResourceRepository
-  resourceById(id: string): Resource
-  revokePlugin(name: string, principal: Principal): Promise<void>
-  revokePreviewLinks(resourceId: string, id: string, principal: Principal): Promise<void>
-  rootSlugConflicts(resourceId: string, base: string, locale?: string | null, stem?: string): Promise<string[]>
-  runCommand(plugin: string, name: string, input: { readonly [option: string]: string | number | boolean }, context: CommandContext): Promise<unknown>
-  runSchedule(options?: { limit?: number }): Promise<{ published: number; unpublished: number }>
-  saveCollection(given: CollectionDefinition, principal: Principal, options?: { readonly groups?: readonly { readonly id: string; readonly order?: number }[] }): Promise<CollectionDefinition>
-  saveFieldGroup(input: FieldGroup, principal: Principal): Promise<FieldGroup>
-  saveLanguages(input: { default: string; others: readonly string[]; urls?: 'hide-default' | 'all' }, principal: Principal): Promise<SiteLanguages>
-  saveTaxonomy(input: TaxonomyDeclaration, principal: Principal): Promise<TaxonomyDeclaration>
-  sitemapEntries(name: string, options?: { offset?: number; limit?: number }): Promise<{ id: string; url: string; title: string; locale: string | null; translationGroup: string | null; publishedAt: number | null; updatedAt: number; image?: string }[]>
-  slotLinks(slot: string, principal: Principal): Promise<(SlotLink & { plugin: string })[]>
   status(): Promise<ActivationStatus>
-  themeData(name: string | null, candidates: readonly string[], input: ThemeLoaderInput, context: { principal: Principal; options?: { readonly [name: string]: unknown }; locale?: string }): Promise<ThemeData>
-  themeLoaders(name: string | null): string[]
-  themes(): ThemeInfo[]
-  translateEntry(collectionName: string, id: string, locale: string, principal: Principal): Promise<RecordShape>
-  translations(collection: CollectionDefinition, record: RecordShape, context?: OperationContext): Promise<Map<string, RecordShape>>
-  translationsOf(collection: CollectionDefinition, records: readonly RecordShape[], context?: OperationContext): Promise<Map<string, Map<string, RecordShape>>>
-  uploadAvatar(userId: string, file: { name: string; contentType: string; size: number; body: ReadableStream<Uint8Array> }, context: { principal: Principal; signal?: AbortSignal }): Promise<string>
-  userRegistered(user: UserRef, state: UserRegisteredEvent['state']): Promise<void>
-  userSignedIn(user: UserRef, sessionId: string): Promise<void>
-  userSignedInStatement(user: UserRef, sessionId: string): Promise<Statement>
 class CmsIndexNow
   constructor(settings: CmsSettings, options?: IndexNowOptions)
   key(): Promise<string | null>
@@ -2483,9 +2414,15 @@ class CmsIndexNow
   readonly recent: { at: number; urls: string[]; status: number }[]
   submit(urls: readonly string[]): Promise<number | null>
   static concerns(event: ResourceEvent, collection: CollectionDefinition): boolean
+class CmsLanguages
+  constructor(kernel: HostKernel)
+  get(): Promise<SiteLanguages>
+  prefix(locale: unknown, languages: SiteLanguages): string
+  save(input: { default: string; others: readonly string[]; urls?: 'hide-default' | 'all' }, principal: Principal): Promise<SiteLanguages>
 interface CmsMail
   send(message: { readonly to: string; readonly from: string; readonly subject: string; readonly text: string; readonly replyTo?: string }): Promise<unknown>
 interface CmsMailer
+  readonly from: string
   send(message: OutgoingMail): Promise<boolean>
 type CmsMember = CmsUser & { readonly principal: Principal }
 class CmsMenus
@@ -2611,11 +2548,12 @@ interface CmsOptions
   readonly workLimits?: { readonly read?: WorkLimits; readonly write?: WorkLimits }
 from @cossackframework/cms: CmsPluginManifest
 class CmsPreviews
-  constructor(db: RomeDB, options?: { now?: () => number })
+  constructor(kernel: HostKernel)
   count(resource: string, recordId: string): Promise<number>
-  create(resource: string, recordId: string, createdBy: string | null, ttlMs?: number): Promise<PreviewLink>
+  create(resource: string, recordId: string, principal: Principal, ttlMs?: number): Promise<PreviewLink>
+  open(token: string): Promise<{ resource: Resource; record: RecordShape } | null>
   purgeExpired(): Promise<void>
-  revoke(resource: string, recordId: string): Promise<void>
+  revoke(resource: string, recordId: string, principal: Principal): Promise<void>
   verify(token: string): Promise<{ resource: string; recordId: string; expiresAt: number } | null>
 type CmsProjectConfig = CmsProjectOptions | ((env: Readonly<Record<string, unknown>>, site: { readonly id: string; readonly host?: string | null }) => CmsProjectOptions)
 type CmsProjectOptions = Partial<Pick<CmsOptions, 'reservedPaths' | 'blocks' | 'settings' | 'taxonomies' | 'payments' | 'ai' | 'purgers' | 'mail' | 'mailFrom' | 'files' | 'oauth'>> & { readonly updates?: UpdatesOptions }
@@ -2676,21 +2614,33 @@ class CmsTaxonomies
   ancestors(term: TermShape): Promise<TermShape[]>
   assertTerms(taxonomy: string, ids: readonly string[], field: string): Promise<void>
   bySlug(taxonomy: string, slug: string): Promise<TermShape | null>
-  constructor(db: RomeDB, options: { taxonomies: () => ReadonlyMap<string, TaxonomyDeclaration>; usage: (taxonomy: string) => readonly TermUsage[]; canAssign: (principal: Principal, taxonomy: TaxonomyDeclaration) => boolean; slugChanged?: (taxonomy: TaxonomyDeclaration, from: string, to: string, guard: { rql: string; params: { [key: string]: Value } }) => Statement[]; beforeSave?: (draft: TermDraft, input: TermWriteInput) => Promise<TermDraft>; checkMeta?: (taxonomy: string) => MetaCheck; fields?: (taxonomy: string) => FieldValues | null; changed?: () => void | Promise<void>; now?: () => number })
+  constructor(kernel: HostKernel, options: { taxonomies: () => ReadonlyMap<string, TaxonomyDeclaration>; usage: (taxonomy: string) => readonly TermUsage[]; canAssign: (principal: Principal, taxonomy: TaxonomyDeclaration) => boolean; slugChanged?: (taxonomy: TaxonomyDeclaration, from: string, to: string, guard: { rql: string; params: { [key: string]: Value } }) => Statement[]; beforeSave?: (draft: TermDraft, input: TermWriteInput) => Promise<TermDraft>; checkMeta?: (taxonomy: string) => MetaCheck; fields?: (taxonomy: string) => FieldValues | null; changed?: () => void | Promise<void> })
   counts(taxonomy: string, ids: readonly string[]): Promise<Map<string, number>>
   create(taxonomy: string, input: TermInput, context: { principal: Principal }): Promise<TermShape>
   declaration(name: string): TaxonomyDeclaration
   delete(id: string, context: { principal: Principal }): Promise<void>
+  deleteDeclaration(name: string, principal: Principal): Promise<void>
   ensure(taxonomy: string, names: readonly string[], context: { principal: Principal }): Promise<string[]>
   get(id: string): Promise<TermShape | null>
   getMany(ids: readonly string[]): Promise<Map<string, TermShape>>
   list(taxonomy: string, options?: { search?: string; limit?: number; offset?: number }): Promise<{ items: TermShape[]; total: number }>
   readonly declarations: readonly TaxonomyDeclaration[]
+  saveDeclaration(input: TaxonomyDeclaration, principal: Principal): Promise<TaxonomyDeclaration>
   subtree(id: string): Promise<string[]>
   tree(taxonomy: string): Promise<TermShape[]>
   update(id: string, input: TermInput, context: { principal: Principal }): Promise<TermShape>
   usage(taxonomy: string): readonly TermUsage[]
   usingFile(fileId: string): Promise<TermShape[]>
+class CmsThemes
+  activate(name: string, principal: Principal): Promise<void>
+  active(): Promise<string | null>
+  all(): ThemeInfo[]
+  areas(): Promise<{ name: string; label: string; defaults: readonly Block[]; theme: string; active: boolean }[]>
+  available(): Promise<ThemeInfo[]>
+  constructor(kernel: HostKernel, options: { loaderTimeoutMs?: number; dataLimit?: number })
+  data(name: string | null, candidates: readonly string[], input: ThemeLoaderInput, context: { principal: Principal; options?: { readonly [name: string]: unknown }; locale?: string }): Promise<ThemeData>
+  entryTemplates(): Promise<string[]>
+  menuLocations(): Promise<{ name: string; label: string; theme: string; active: boolean }[]>
 class CmsTraffic
   constructor(db: RomeDB, options?: { now?: () => number })
   forgetNotFound(path: string): Promise<void>
@@ -2716,11 +2666,13 @@ interface CmsUser
   readonly status: 'active' | 'disabled'
 class CmsUsers
   addMember(accountId: string, options?: { roles?: readonly string[]; meta?: unknown }): Promise<CmsUser | null>
+  adopt(): Promise<{ network: number; site: number; pending: number }>
   after(after: string | null, limit?: number): Promise<{ users: CmsUser[]; next: string | null }>
   authors(options?: { limit?: number; offset?: number }): Promise<CmsUser[]>
   bySlug(slug: string): Promise<CmsUser | null>
-  constructor(db: RomeDB, options: { people: PeoplePort; fields: FieldValues; checkMeta?: MetaCheck; now?: () => number })
+  constructor(kernel: HostKernel)
   count(): Promise<number>
+  countOwn(): Promise<number>
   countRoles(options?: { search?: string }): Promise<number>
   create(input: { email: string; name: string; password?: string; roles?: readonly string[]; id?: string; meta?: unknown }): Promise<CmsUser>
   defineRole(role: { id: string; name: string; permissions: readonly string[] }): Promise<CmsRole>
@@ -2730,12 +2682,16 @@ class CmsUsers
   getMany(ids: readonly string[]): Promise<Map<string, CmsUser>>
   list(options?: { search?: string; role?: string; limit?: number; offset?: number }): Promise<UserPage>
   principal(id: string): Promise<Principal | null>
+  registered(user: UserRef, state: UserRegisteredEvent['state']): Promise<void>
+  registrationDraft(input: { email: string; name: string; roles: readonly string[]; approval: boolean }, context: { origin: string }): Promise<RegistrationDraft>
   resolve(id: string): Promise<CmsMember | null>
   role(id: string): Promise<CmsRole | null>
   roles(options?: { search?: string; limit?: number; offset?: number }): Promise<CmsRole[]>
   setRoles(id: string, roles: readonly string[]): Promise<void>
   setSystemMeta(id: string, key: string, value: unknown): Promise<boolean>
+  signedIn(user: UserRef, sessionId: string): Promise<void>
   update(id: string, patch: { name?: string; email?: string; avatar?: string | null; meta?: unknown; slug?: string }, options?: { principal?: Principal }): Promise<boolean>
+  uploadAvatar(userId: string, file: { name: string; contentType: string; size: number; body: ReadableStream<Uint8Array> }, context: { principal: Principal; signal?: AbortSignal }): Promise<string>
   usingFile(fileId: string): Promise<CmsUser[]>
   withSlugs(users: ReadonlyMap<string, CmsUser>): Promise<Map<string, CmsUser>>
 class CmsWebhooks
@@ -3213,12 +3169,15 @@ class Outbox
   remove(id: string): Promise<boolean>
   retry(id: string): Promise<boolean>
   statement(topic: string, event: { readonly eventId: string; readonly at: number }, options?: { availableAt?: number; ignoreDuplicate?: boolean }): Statement
+  writes: number
+  written(): void
 interface OutboxOptions
   baseDelayMs?: number
   leaseMs?: number
   maxAttempts?: number
   maxDelayMs?: number
   now?: () => number
+  written?: () => void
 interface OutgoingMail
   readonly from?: string
   readonly kind?: MailKind
@@ -3495,7 +3454,7 @@ class ResourceRepository
   ancestors(ids: readonly string[], field: string, context: OperationContext, depth?: number): Promise<Map<string, RecordShape[]>>
   canRead(record: RecordShape, context: OperationContext): Promise<boolean>
   canUpdate(record: RecordShape, context: OperationContext): Promise<boolean>
-  constructor(host: CmsHost, id: string)
+  constructor(kernel: HostKernel, id: string)
   count(filter: ListFilter, context: OperationContext): Promise<number>
   countMany(filters: readonly ListFilter[], context: OperationContext): Promise<number[]>
   create(input: { readonly [field: string]: unknown }, context: OperationContext & { readonly id?: string }): Promise<RecordShape>
@@ -3653,9 +3612,9 @@ interface SiteRegistration
 type SiteResolution = { readonly kind: 'site'; readonly site: NetworkSite } | { readonly kind: 'redirect'; readonly host: string; readonly site: string } | { readonly kind: 'archived'; readonly site: NetworkSite } | { readonly kind: 'missing' }
 class SiteSearch
   collections(): SearchedCollection[]
-  constructor(host: CmsHost)
+  constructor(kernel: HostKernel)
+  query(text: string, options?: SiteSearchOptions): Promise<SiteSearchPage>
   rebuild(options?: { only?: string; signal?: AbortSignal }): Promise<void>
-  search(text: string, options?: SiteSearchOptions): Promise<SiteSearchPage>
   signature(name: string): string | null
   statements(resource: Resource, key: string, op: string, readable: RecordShape | null): Statement[]
   status(options?: { signal?: AbortSignal }): Promise<{ entries: number; rebuilding: boolean }>
@@ -4254,7 +4213,6 @@ from @cossackframework/cms: withRowIds
 from @cossackframework/cms: withTarget
 function withheldFieldNames(fields: { readonly [name: string]: FieldDeclaration }): Set<string>
 function workerLoaderRunner(options: { readonly loader: WorkerLoaderLike; readonly exports: () => LoopbackExports; readonly compatibilityDate?: string; readonly limits?: Partial<Record<IsolatedWork, IsolateLimits>> }): PluginRunner
-function writeBatch(host: CmsHost, writes: readonly BatchWrite[], context: OperationContext & { readonly guards?: readonly BatchGuard[] }): Promise<(RecordShape | null)[]>
 from @cossackframework/cms: writing
 function zoneCandidates(host: string): string[]
 
@@ -4346,6 +4304,11 @@ function cmsPages(serve: WorkerFetch): typeof CmsPages
 
 # Used by the exports
 
+interface Activation
+  readonly grants: ReadonlyMap<string, ReadonlySet<string>>
+  readonly hashes: ReadonlyMap<string, string>
+  readonly hostVersions: ReadonlySet<number>
+  readonly policy: NetworkPolicy
 interface AiBindings
   AI?: { run(model: string, input: unknown): Promise<unknown> }
   ANTHROPIC_API_KEY?: string
@@ -4382,6 +4345,26 @@ interface CmsAreasOptions
   readonly check: (blocks: unknown) => Promise<Block[]>
   readonly now?: () => number
   readonly ttlMs?: number
+class CmsBlocks
+  available(): Promise<(BlockDeclaration & { readonly plugin?: string })[]>
+  constructor(kernel: HostKernel)
+  readonly types: ReadonlyMap<string, BlockDeclaration>
+class CmsCollections
+  all(): CollectionDefinition[]
+  archiveUrl(collection: CollectionDefinition, locale?: string | null): Promise<string | null>
+  builtin(name: string): CollectionDefinition | undefined
+  constructor(kernel: HostKernel)
+  delete(name: string, principal: Principal): Promise<void>
+  get(name: string): CollectionDefinition
+  save(given: CollectionDefinition, principal: Principal, options?: { readonly groups?: readonly { readonly id: string; readonly order?: number }[] }): Promise<CollectionDefinition>
+class CmsEntries
+  constructor(kernel: HostKernel)
+  runSchedule(options?: { limit?: number }): Promise<{ published: number; unpublished: number }>
+  sitemap(name: string, options?: { offset?: number; limit?: number }): Promise<{ id: string; url: string; title: string; locale: string | null; translationGroup: string | null; publishedAt: number | null; updatedAt: number; image?: string }[]>
+  translate(collectionName: string, id: string, locale: string, principal: Principal): Promise<RecordShape>
+  translations(collection: CollectionDefinition, record: RecordShape, context?: OperationContext): Promise<Map<string, RecordShape>>
+  translationsOf(collection: CollectionDefinition, records: readonly RecordShape[], context?: OperationContext): Promise<Map<string, Map<string, RecordShape>>>
+  urls(collection: CollectionDefinition, records: readonly RecordShape[], context?: OperationContext): Promise<Map<string, string | null>>
 interface CmsMenusOptions
   readonly beforeSave?: (items: readonly MenuItem[], input: MenuWriteInput) => Promise<readonly MenuItem[]>
   readonly changed?: () => void | Promise<void>
@@ -4389,6 +4372,31 @@ interface CmsMenusOptions
   readonly now?: () => number
   readonly resolve: (items: readonly MenuItem[], locale?: string) => Promise<ResolvedMenuItem[]>
   readonly ttlMs?: number
+class CmsPayments
+  constructor(kernel: HostKernel, provider: PaymentsProvider | null)
+  readonly provider: PaymentsProvider | null
+  receive(request: Request): Promise<PaymentEvent | null>
+class CmsPlugins
+  active(name: string): Promise<boolean>
+  activeNames(): readonly string[]
+  commands(): { plugin: string; command: PluginCommand }[]
+  constructor(kernel: HostKernel)
+  editorLayouts(collection: string): EditorLayoutAddition[]
+  for(name: string): PluginCms
+  grant(name: string, principal: Principal, options?: { unrestricted?: boolean }): Promise<PluginStatus>
+  isolatedCall(name: string, member: string, args: readonly unknown[], principals: readonly Principal[]): Promise<unknown>
+  revoke(name: string, principal: Principal): Promise<void>
+  run(plugin: string, name: string, input: { readonly [option: string]: string | number | boolean }, context: CommandContext): Promise<unknown>
+  slotLinks(slot: string, principal: Principal): Promise<(SlotLink & { plugin: string })[]>
+class CmsSchema
+  constructor(kernel: HostKernel)
+  installed(): Promise<boolean>
+  migrate(options?: { signal?: AbortSignal }): Promise<MigrationReport>
+  plan(options?: { signal?: AbortSignal }): Promise<SchemaPlan>
+  readable(principal: Principal): Resource[]
+  readonly resources: readonly Resource[]
+  refresh(): void
+  resource(id: string): Resource
 interface CmsStorage<Env = never>
   databaseConnection(env: Env): DatabaseConnection
   imageTransformer(env: Env): ImageTransformer | undefined
@@ -4400,6 +4408,15 @@ interface CmsStorage<Env = never>
   siteDirectory(env: Env): DatabaseDirectory | null
 type Context = { principal: Principal }
 type DatabaseConnection = Pick<RomeDBOptions, 'url' | 'token' | 'connect'>
+class FieldGroupStore
+  all(): Promise<FieldGroup[]>
+  constructor(db: RomeDB, options?: { now?: () => number })
+  forTarget(target: FieldGroupTarget): Promise<FieldGroup[]>
+  get(id: string): Promise<FieldGroup | null>
+  put(group: FieldGroup, principal: Principal): Promise<void>
+  putStatement(group: FieldGroup, principal: Principal): Statement
+  remove(id: string): Promise<boolean>
+  reset(): void
 class FieldValues
   constructor(db: RomeDB, options: FieldValuesOptions)
   decode(rows: readonly (readonly Value[])[]): Map<string, { readonly [field: string]: unknown }>
@@ -4416,10 +4433,40 @@ interface FieldValuesOptions
   readonly now?: () => number
   readonly resource: () => Resource
   readonly storageOf: (resourceId: string) => string
+class HostKernel
+  constructor(host: CmsHost, options: CmsOptions)
+  purgeLater(reason: string, input: { tags?: readonly string[]; urls?: readonly string[] }): Promise<void>
+  purgeSite(reason: string): Promise<void>
+  readonly activation: SiteActivation
+  readonly db: RomeDB
+  readonly definitions: SiteDefinitions
+  readonly env: Readonly<Record<string, unknown>>
+  readonly fetch: typeof globalThis.fetch
+  readonly hooks: HookRegistry
+  readonly host: CmsHost
+  readonly mailFrom: string
+  readonly network: RomeDB
+  readonly now: () => number
+  readonly people: PeoplePort
+  readonly readLimits: WorkLimits
+  readonly reservedPaths: ReadonlySet<string>
+  readonly runner: PluginRunner | null
+  readonly runtime: PluginRuntime
+  readonly secrets: (name: string) => string | undefined
+  readonly site: string
+  readonly themes: Map<string, ThemeInfo>
+  readonly writeLimits: WorkLimits
 interface HostStep
   readonly description: string
   readonly statements: readonly Statement[]
   readonly version: number
+interface HostedPlugin
+  readonly commands: Map<string, CommandHandler>
+  readonly manifest: CmsPluginManifest
+  readonly problems: readonly string[]
+  readonly registration: PluginRegistrationLike
+  readonly requested: readonly string[]
+  readonly resources: readonly string[]
 interface ImagesBinding
   input(stream: ReadableStream<Uint8Array>): ImagesChain
 interface ImagesChain
@@ -4452,6 +4499,14 @@ interface MigrateOptions
   signal?: AbortSignal
 type Node = { [key: string]: unknown }
 type Options = Omit<FieldDeclaration, 'kind'>
+class PluginRuntime
+  add(registration: PluginRegistrationLike): void
+  constructor(kernel: HostKernel)
+  isolatedCall(name: string, member: string, args: readonly unknown[], principals: readonly Principal[]): Promise<unknown>
+  readonly plugins: Map<string, HostedPlugin>
+  readonly points: Map<string, { readonly point: ExtensionPoint; readonly plugin: string }>
+  register(plugin: HostedPlugin): void
+  resolvePoints(): void
 type Scalar = string | number | boolean
 interface SharedFieldsEvent
   readonly actor: WriteActor
@@ -4463,3 +4518,52 @@ interface SharedFieldsEvent
   readonly resource: string
   readonly topic: 'resource.shared'
 type SharedFieldsOf = (resource: string) => readonly string[]
+class SiteActivation
+  activePlugins: ReadonlySet<string>
+  assertActive(resource: Resource, options?: { fresh?: boolean }): Promise<void>
+  constructor(kernel: HostKernel, options: { ttlMs?: number })
+  expire(): void
+  forget(): void
+  granted(name: string, state: Activation): ReadonlySet<string>
+  installed(): Promise<boolean>
+  migrate(options?: { signal?: AbortSignal }): Promise<MigrationReport>
+  plan(options?: { signal?: AbortSignal }): Promise<SchemaPlan>
+  pluginActive(name: string): Promise<boolean>
+  pluginStatus(plugin: HostedPlugin, state: Activation): Promise<PluginStatus>
+  ready(options?: { force?: boolean }): Promise<void>
+  refreshPlugins(): Promise<void>
+  shown(collection: CollectionDefinition): boolean
+  state(): Promise<Activation>
+  status(): Promise<ActivationStatus>
+class SiteDefinitions
+  apply(storedCollections: ReadonlyMap<string, CollectionDefinition>, storedTaxonomies: ReadonlyMap<string, TaxonomyDeclaration>): void
+  checkMeta(target: FieldGroupTarget, meta: unknown, previous: { readonly [field: string]: unknown } | null, principal?: Principal): Promise<{ readonly [field: string]: unknown }>
+  collectionResource(definition: CollectionDefinition, labels: { [name: string]: string }): Resource
+  collections: Map<string, CollectionDefinition>
+  constructor(kernel: HostKernel)
+  declareResources(options: CmsOptions): void
+  declareTypes(options: CmsOptions): void
+  groupFields(target: FieldGroupTarget): { fields: { [name: string]: FieldDeclaration }; layout: Block[] }
+  groups: readonly FieldGroup[]
+  groupsFor(target: FieldGroupTarget): FieldGroup[]
+  load(): Promise<void>
+  readonly blocks: Map<string, BlockDeclaration & { readonly plugin?: string }>
+  readonly builtinCollections: Map<string, CollectionDefinition>
+  readonly builtinTaxonomies: Map<string, TaxonomyDeclaration>
+  readonly declared: Map<string, Resource>
+  readonly groupStore: FieldGroupStore
+  readonly repositories: Map<string, ResourceRepository>
+  readonly stored: readonly Resource[]
+  readonly termFields: Map<string, FieldValues>
+  readonly userFields: FieldValues
+  readonly visible: readonly Resource[]
+  register(resource: Resource): Resource
+  repository(id: string): ResourceRepository
+  resourceById(id: string): Resource
+  resources: Map<string, Resource>
+  sharedFields(id: string): readonly string[]
+  targetScope(target: FieldGroupTarget): string[]
+  taxonomies: Map<string, TaxonomyDeclaration>
+  taxonomyLabels(): { [name: string]: string }
+  termValues(taxonomy: string): FieldValues | null
+  valuesMedia(fields: { readonly [name: string]: FieldDeclaration }, values: { readonly [field: string]: unknown }): string[]
