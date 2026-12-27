@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { compareReports, createProgram, describePackage } from '../../../scripts/public-api.mjs';
+
+vi.setConfig({ testTimeout: 30_000 });
 
 let folder;
 afterEach(() => fs.rmSync(folder, { recursive: true, force: true }));

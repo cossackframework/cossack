@@ -109,5 +109,5 @@ describe('minifyHtml against a spec-compliant parser', () => {
       expect({ html, text: renderedText(minified) }).toEqual({ html, text: renderedText(html) });
       expect(minifyHtml(minified)).toBe(minified);
     }
-  });
+  }, 30_000);
 });

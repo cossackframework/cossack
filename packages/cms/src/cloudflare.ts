@@ -63,7 +63,7 @@ export function createPagesEntrypoint<Env = unknown>(serve: (request: Request, e
         async purge(tags: readonly string[]): Promise<PagesPurge> {
             // The local runtime has no Workers Cache.
             if (!this.ctx.cache) return { ok: true, message: '' };
-            const result = await this.ctx.cache.purge({ tags });
+            const result = await this.ctx.cache.purge({ tags: [...tags] });
             return { ok: result.success, message: result.success ? '' : result.errors?.map(error => error.message).join(' ') || 'Workers Cache refused the purge.' };
         }
     };
