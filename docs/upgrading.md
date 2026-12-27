@@ -114,6 +114,17 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 | `init()` of a static page (`ssg`) could redirect without an effect | The build fails. Remove `ssg` or the redirect. |
 | A `server$` field in a child component was empty in the HTML, and the browser loaded it again | The server waits for it. If it fails, the server shows the error page. |
 
+#### Calls and state
+
+| Before | Now |
+| --- | --- |
+| A `Date` in state, arguments, results and `server$` data arrived as a string | It arrives as a `Date`. `Map`, `Set` and `bigint` also work. Remove `new Date(value)` around strings that are now dates, and change types from `string` to `Date`. API routes (`c.json()`) still send strings. |
+| A state field that a method set to `undefined` kept its old value in the browser | It is cleared. |
+| The reply of a call had all public state | It has only the fields that changed. This matters only to code that reads `/crpc` replies itself. |
+| An object could have a field named `$cossack` | The name is reserved, and the call fails. |
+
+New: [`@State({ locked: true })`](./states.md#lock-values-that-the-browser-must-not-change) keeps a visitor from changing a value that your methods trust, such as a record ID.
+
 #### Workers Cache for CMS pages
 
 On Cloudflare Workers, new CMS projects hold the pages of visitors in [Workers Cache](/docs/cms/cache.md#cloudflare-workers). A cache rule of the zone does nothing for a Worker. Your project works without this change, but then each page view runs the Worker and reads the database.

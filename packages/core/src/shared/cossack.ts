@@ -97,6 +97,7 @@ import type {
 import type { User } from './user';
 import type { RedirectStatusCode } from 'hono/utils/http-status';
 import { ServerResourceSerializationError, type ServerResourceOptions, type ServerResourceName, type ServerResourceValue, type ServerResourceStatus, type ServerResourceReconciliation } from './server-resource';
+import { toWireValue, WIRE_TAG } from './wire';
 import type { ServiceClass } from './container';
 import type { ServiceScope } from './service-scope';
 
@@ -209,7 +210,8 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             if (value === undefined && subject === 'dependencies') {
                 throw new TypeError('undefined dependency; use null for an absent value');
             }
-            if (typeof value === 'bigint' || typeof value === 'function' || typeof value === 'symbol') {
+            if (typeof value === 'bigint') return toWireValue(value);
+            if (typeof value === 'function' || typeof value === 'symbol') {
                 throw new TypeError(`unsupported dependency type ${typeof value}`);
             }
             if (typeof value === 'number' && !Number.isFinite(value)) {
@@ -217,14 +219,17 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             }
             if (!value || typeof value !== 'object') return value;
             if (ancestors.has(value)) throw new TypeError('circular dependency');
-            if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) {
-                throw new TypeError(`unsupported dependency ${value.constructor?.name || 'object'}`);
-            }
-            if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {
-                throw new TypeError('custom toJSON hook');
-            }
             ancestors.add(value);
             try {
+                const tagged = toWireValue(value, normalize);
+                if (tagged) return tagged;
+                if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) {
+                    throw new TypeError(`unsupported dependency ${value.constructor?.name || 'object'}`);
+                }
+                if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {
+                    throw new TypeError('custom toJSON hook');
+                }
+                if (Object.hasOwn(value, WIRE_TAG)) throw new TypeError(`reserved field ${WIRE_TAG}`);
                 return Array.isArray(value)
                     ? Array.from(value, normalize)
                     : Object.fromEntries(Object.keys(value).sort().map(key => [key, normalize((value as Record<string, unknown>)[key])]));

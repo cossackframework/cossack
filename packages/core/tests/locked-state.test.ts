@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import { Cossack, Store, State } from '../src';
 import { callState } from '../src/shared/call-state';
+import { beginOptimisticCall } from '../src/shared/optimistic-state';
 import { createStateApplier, snapshotTransportState } from '../src/shared/rpc-state';
 import { assertNoLockedState, holdSealedState } from '../src/shared/locked-state';
 
@@ -29,7 +30,7 @@ describe('locked state in the browser', () => {
         class Draft extends Cossack { @State({ locked: true }) at: Date | undefined = undefined; @State({ locked: true }) id: number | null = null; render() { return null as never; } }
         const draft = new Draft();
         holdSealedState(draft, { values: {}, seal: 'signed' });
-        const apply = createStateApplier(draft, snapshotTransportState(callState(draft, {})), {} as never);
+        const apply = createStateApplier(draft, snapshotTransportState(callState(draft, {})), beginOptimisticCall(draft, 'save', undefined, []));
         apply({ _cossack_sealed: { values: { at: new Date(5), id: null }, seal: 'next' } });
         expect([draft.at, draft.id]).toEqual([new Date(5), null]);
         expect(callState(draft, {})).toEqual({ _cossack_sealed: { values: { at: new Date(5), id: null }, seal: 'next' } });

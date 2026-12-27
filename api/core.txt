@@ -398,6 +398,7 @@ interface InputSchema<Output = unknown, Raw = Output>
   optional(): InputSchema<Output | undefined, Raw | undefined>
   parse(value: unknown, options?: InputParseOptions): Promise<Output>
   refine(check: (value: Output, options: InputParseOptions) => boolean | Promise<boolean>, message?: string): InputSchema<Output, Raw>
+type JsonSerialized<T> = 0 extends (1 & T) ? any : T extends string | number | boolean | null | undefined | void ? T : T extends symbol | bigint ? never : T extends (...args: any[]) => unknown ? never : T extends Date ? string : T extends Response | Request | Headers | Blob | ArrayBuffer | ArrayBufferView | Map<any, any> | Set<any> | WeakMap<any, any> | WeakSet<any> | WeakRef<any> | RegExp | Error | PromiseLike<any> | Number | String | Boolean ? never : T extends { toJSON(...args: any[]): infer Value } ? Value extends T ? T extends readonly unknown[] ? JsonSerializedArray<T> : JsonSerializedFields<T> : JsonSerialized<Value> : T extends readonly unknown[] ? JsonSerializedArray<T> : T extends object ? JsonSerializedOptionalHook<T> : T
 class KvRateLimitStore implements RateLimitStore
   constructor(kv: RateLimitKvNamespace, options?: KvRateLimitStoreOptions)
   hit(key: string, windowMs: number, options?: RateLimitHitOptions): Promise<{ count: number; resetAt: number }>
@@ -552,9 +553,9 @@ class RpcError extends Error
   readonly requestId?: string
   readonly status?: number
 type RpcResult<T> = T extends RpcCall<infer Result, any> ? RpcTerminal<Result> : T extends PromiseLike<infer Value> ? RpcResult<Value> : T extends AsyncIterable<unknown> & AsyncIterator<unknown, infer Result, any> ? RpcSerialized<Awaited<Result>> : T extends AsyncIterable<unknown> ? unknown : T extends Response ? Response | undefined : RpcSerialized<T>
-type RpcSerialized<T> = 0 extends (1 & T) ? any : T extends string | number | boolean | null | undefined | void ? T : T extends symbol | bigint ? never : T extends (...args: any[]) => unknown ? never : T extends Date ? string : T extends Response | Request | Headers | Blob | ArrayBuffer | ArrayBufferView | Map<any, any> | Set<any> | WeakMap<any, any> | WeakSet<any> | WeakRef<any> | RegExp | Error | PromiseLike<any> | Number | String | Boolean ? never : T extends { toJSON(...args: any[]): infer Value } ? Value extends T ? T extends readonly unknown[] ? RpcSerializedArray<T> : RpcSerializedFields<T> : RpcSerialized<Value> : T extends readonly unknown[] ? RpcSerializedArray<T> : T extends object ? RpcSerializedOptionalHook<T> : T
+type RpcSerialized<T> = 0 extends (1 & T) ? any : T extends string | number | boolean | null | undefined | void ? T : T extends symbol ? never : T extends bigint | Date ? T : T extends Map<infer Key, infer Value> ? Map<RpcSerialized<Key>, RpcSerialized<Value>> : T extends Set<infer Value> ? Set<RpcSerialized<Value>> : T extends (...args: any[]) => unknown ? never : T extends Response | Request | Headers | Blob | ArrayBuffer | ArrayBufferView | WeakMap<any, any> | WeakSet<any> | WeakRef<any> | RegExp | Error | PromiseLike<any> | Number | String | Boolean ? never : T extends { toJSON(...args: any[]): infer Value } ? Value extends T ? T extends readonly unknown[] ? RpcSerializedArray<T> : RpcSerializedFields<T> : RpcSerialized<Value> : T extends readonly unknown[] ? RpcSerializedArray<T> : T extends object ? RpcSerializedOptionalHook<T> : T
 type RpcSocket = { readyState?: number; send: (data: string) => void }
-type RpcStreamFrame = { developmentTrace?: unknown } & ({ v: 1; type: 'yield' | 'done'; requestId: string; state: Record<string, unknown>; value?: unknown; scopeState?: Record<string, unknown> } | { v: 1; type: 'error'; requestId: string; code: string; message: string; fieldErrors?: Record<string, unknown> })
+type RpcStreamFrame = { developmentTrace?: unknown } & ({ v: 1; type: 'yield' | 'done'; requestId: string; state: Record<string, unknown>; value?: unknown; scopeState?: Record<string, unknown>; scopeTarget?: boolean } | { v: 1; type: 'error'; requestId: string; code: string; message: string; fieldErrors?: Record<string, unknown> })
 type RpcYield<T> = T extends RpcCall<any, infer Yield> ? RpcSerialized<Yield> : T extends PromiseLike<infer Value> ? RpcYield<Value> : T extends AsyncIterable<infer Yield> ? RpcSerialized<Awaited<Yield>> : never
 type RuntimeName = 'cloudflare' | 'node' | 'unknown'
 interface RuntimeWebSocketUpgrade
@@ -584,6 +585,7 @@ interface SerializedComponentState
   routePath?: string
   runtime?: Record<string, unknown>
   scopeKey?: string
+  seal?: string
   serverResources?: Record<string, { argsKey: string; value: unknown }>
   services?: Record<string, Record<string, unknown>>
   transport?: string
@@ -687,6 +689,7 @@ function State(options?: StateOptions): PropertyDecorator
 interface StateOptions
   channel?: string
   flash?: boolean | string
+  locked?: boolean
   old?: boolean | string
   send?: boolean
 interface StateWriteRecord
@@ -719,6 +722,7 @@ function Store(options?: StoreOptions): PropertyDecorator
 interface StoreOptions
   channel?: string
   flash?: boolean | string
+  locked?: boolean
   old?: boolean | string
   send?: boolean
 type StoreProxyTrigger = (storeKey: string, path: string) => void
@@ -841,6 +845,7 @@ function createRef<T = any>(): RefObject<T>
 function createRootServiceScope(): ServiceScope
 function createRouteBuilder<const Registry extends Readonly<Record<string, string>>>(registry: Registry & LiteralPatterns<NoInfer<Registry>>): RouteBuilder<Registry>
 function createRpcCall<Result, Yield>(operation: AsyncGenerator<Yield, Result>, abort: () => void, onUnobservedError?: (error: unknown) => void, getRequestId?: () => string | undefined, cancellation?: { signal: AbortSignal; error: () => RpcError; setTimeout?: (timeoutMs: number) => void }): RpcCall<Result, Yield>
+function createStateChanges(sent?: Record<string, unknown>): (state: Record<string, unknown>) => Record<string, unknown>
 function createStore<T>(initial: T): ReactiveStore<T>
 function createStoreProxy(target: Record<PropertyKey, unknown>, storeKey: string, trigger: StoreProxyTrigger, basePath?: string): Record<PropertyKey, unknown>
 function createTypedDecorators<T extends CossackOptions>(): { State: (options?: StateOptions & { channel?: T['Channels'] | 'global' }) => PropertyDecorator; Server: { <S extends InputSchema<any, any>>(options: Omit<ServerOptions, 'input' | 'authorize' | 'channel'> & { channel?: "global" | T["Channels"]; input: S; authorize?: ServerActionAuthorizer<InputOf<S>> }): ServerInputDecorator<S>; (options?: Omit<ServerOptions, 'input' | 'channel'> & { channel?: "global" | T["Channels"]; input?: never }): any } }
@@ -974,9 +979,11 @@ function setRequestLocale(locale: string): void
 function setSupportedLocales(locales: string[]): void
 function setValidationError(component: any, propertyName: string, message: string): void
 function setValidationRules(target: any, rules: ValidationRulesStore): void
+function signText(message: string, secret: string): Promise<string>
 function signValue<T>(payload: T, secret: string): Promise<string>
 function snapshotRpcFrame(frame: RpcStreamFrame): unknown
-function snapshotRpcValue(value: unknown, path?: string, options?: { handled?: (value: object) => boolean }): unknown
+function snapshotRpcValue(value: unknown, path?: string, options?: { handled?: (value: object) => boolean; plain?: boolean }): unknown
+function snapshotStateRecord(state: Record<string, unknown>, path?: string): Record<string, unknown>
 function startHydration(): void
 function storageCapabilities(kind: StorageKind, provider: string): StorageCapabilities
 function storageRequirements(input: unknown): Readonly<StorageRequirements>
@@ -1755,6 +1762,9 @@ type HydratedContext = { req: { param: (key?: string) => any; path: string; quer
 type IsTaskFunction<Value> = [ NonNullable<Value> ] extends [ never ] ? false : NonNullable<Value> extends Function ? true : false
 type IsUnion<Value, Whole = Value> = Value extends Whole ? ([ Whole ] extends [ Value ] ? false : true) : never
 type Item<Value> = Value extends (infer Entry)[] ? Entry : never
+type JsonSerializedArray<T extends readonly unknown[]> = { [K in keyof T]: JsonSerialized<Exclude<T[K], undefined>> | (undefined extends T[K] ? null : never) }
+type JsonSerializedFields<T> = { [K in keyof T as K extends string | number ? Exclude<T[K], undefined> extends (...args: any[]) => unknown ? never : K : never]: JsonSerialized<T[K]> }
+type JsonSerializedOptionalHook<T> = 'toJSON' extends keyof T ? Extract<T['toJSON' & keyof T], (...args: any[]) => unknown> extends infer Hook ? [ Hook ] extends [ never ] ? JsonSerializedFields<T> : Hook extends (...args: any[]) => infer Result ? JsonSerializedFields<T> | JsonSerialized<Result> : JsonSerializedFields<T> : JsonSerializedFields<T> : JsonSerializedFields<T>
 type KeysOfUnion<Value> = Value extends unknown ? keyof Value : never
 type LiteralPatterns<Registry extends Readonly<Record<string, string>>> = { [Name in keyof Registry]: string extends Registry[Name] ? never : IsUnion<Registry[Name]> extends true ? never : Registry[Name] }
 type NavigationHistoryState = Record<string, unknown> & { [COSSACK_NAVIGATION_STATE]?: { scroll?: ScrollPosition; location?: NavigationHistoryLocation } }
