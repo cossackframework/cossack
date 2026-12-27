@@ -116,9 +116,9 @@ live('the ORM on RomeDB', () => {
             const updated = await Session.update({ id: 's1' }, { hits: 5 });
             expect(updated.meta.rowsAffected).toBe(1);
 
-            const [loaded] = await User.find({ where: { id: user.id }, relations: ['sessions'] });
+            const [loaded] = await User.find({ where: { id: user.id }, with: { sessions: true } });
             expect(loaded!.sessions.map(session => session.id).sort()).toEqual(['s1', 's2']);
-            const [session] = await Session.find({ where: { id: 's2' }, relations: ['user'] });
+            const [session] = await Session.find({ where: { id: 's2' }, with: { user: true } });
             expect(session!.user.email).toBe('ada@example.com');
 
             await User.upsert({ id: user.id, email: 'ada@example.com', active: true, createdAt: new Date() }, ['email']);
@@ -198,19 +198,19 @@ live('the ORM on RomeDB', () => {
             expect(stored[0]!.owner_id).toBe(owner.id);
             expect((stored[0]!.author as { handle: string }).handle).toBe('ada');
 
-            const [loaded] = await Article.find({ where: { id: 'engines' }, relations: ['author', 'owner'] });
+            const [loaded] = await Article.find({ where: { id: 'engines' }, with: { author: true, owner: true, reviewers: true } });
             expect(loaded!.authorId).toBe(ada.id);
             expect(loaded!.author.handle).toBe('ada');
             expect(loaded!.owner!.email).toBe('owner@example.com');
 
-            const [person] = await Person.find({ where: { id: ada.id }, relations: ['articles'] });
+            const [person] = await Person.find({ where: { id: ada.id }, with: { articles: true } });
             expect(person!.articles.map(item => item.id).sort()).toEqual(['engines', 'notes']);
             expect(await Article.count({ authorId: ada.id })).toBe(2);
 
             const grace = (await Person.findOne({ where: { id: 'grace' } }))!;
             loaded!.reviewers = [ada, grace];
             await loaded!.save();
-            const [reviewed] = await Article.find({ where: { id: 'engines' }, relations: ['reviewers'] });
+            const [reviewed] = await Article.find({ where: { id: 'engines' }, with: { reviewers: true } });
             expect(reviewed!.reviewers.map(person => person.handle).sort()).toEqual(['ada', 'grace']);
             const joined = await orm.sql<{ orm_people_id: string }>`SELECT orm_people_id FROM orm_article_reviewers ORDER BY orm_people_id`;
             expect(joined.rows.map(row => row.orm_people_id).sort()).toEqual([ada.id, 'grace'].sort());
@@ -219,6 +219,46 @@ live('the ORM on RomeDB', () => {
             expect(await Article.count()).toBe(1);
         });
     });
+
+    it('loads nested relations with a limit for each parent, over documents and rows', async () => {
+        await orm.run(async () => {
+            const owners = [];
+            for (const n of [1, 2]) owners.push(await User.create({ email: `nested${n}@example.com`, meta: null, createdAt: new Date() }).save());
+            for (const [index, owner] of owners.entries()) await Session.insert([1, 2, 3].map(hits => ({ id: `nested-${index}-${hits}`, userId: owner.id, hits })));
+            const users = await User.find({
+                where: { email: In(owners.map(owner => owner.email)) }, order: { email: 'asc' },
+                with: { sessions: { select: ['id'], order: { hits: 'desc' }, limit: 2, with: { user: { select: ['email'] } } } },
+            });
+            expect(users.map(user => user.sessions.map(session => `${session.id} ${session.user.email}`))).toEqual([
+                ['nested-0-3 nested1@example.com', 'nested-0-2 nested1@example.com'], ['nested-1-3 nested2@example.com', 'nested-1-2 nested2@example.com'],
+            ]);
+
+            const people = [];
+            for (const handle of ['nested-a', 'nested-b', 'nested-c']) people.push(await Person.create({ handle, active: true, age: null, profile: null, joinedAt: null }).save());
+            for (const [index, author] of [people[0]!, people[0]!, people[0]!, people[1]!].entries()) {
+                await Article.create({ id: `nested-${index}`, title: `t${index}`, author, owner: owners[index % 2]!, reviewers: people.slice(index % 2) }).save();
+            }
+            const authors = await Person.find({
+                where: { id: In(people.map(person => person.id)) }, order: { handle: 'asc' },
+                with: { articles: { select: ['title'], where: { id: In(['nested-0', 'nested-1', 'nested-2', 'nested-3']) }, order: { title: 'desc' }, limit: 2, with: {
+                    owner: { select: ['email'] }, reviewers: { select: ['handle'], order: { handle: 'desc' }, limit: 1 }, author: true,
+                } } },
+            });
+            const shown = authors.map(author => author.articles.map(item => [item.title, item.owner?.email, item.reviewers.map(person => person.handle), item.author.handle]));
+            expect(shown).toEqual([
+                [['t2', 'nested1@example.com', ['nested-c'], 'nested-a'], ['t1', 'nested2@example.com', ['nested-c'], 'nested-a']],
+                [['t3', 'nested2@example.com', ['nested-c'], 'nested-b']],
+                [],
+            ]);
+            expect(JSON.parse(JSON.stringify(authors[1]!.articles[0]!.reviewers))).toEqual([{ handle: 'nested-c' }]);
+            const all = await Article.findOne({ where: { id: 'nested-0' }, with: { reviewers: { order: { handle: 'asc' } } } });
+            expect(all!.reviewers.map(person => person.handle)).toEqual(['nested-a', 'nested-b', 'nested-c']);
+
+            await Session.delete({ userId: In(owners.map(owner => owner.id)) });
+            await Article.delete({ id: In(['nested-0', 'nested-1', 'nested-2', 'nested-3']) });
+            await Person.delete({ id: In(people.map(person => person.id)) });
+        });
+    }, 30_000);
 
     it('gives the RomeDB instance for RomeQL the ORM does not write', async () => {
         await orm.run(async () => {

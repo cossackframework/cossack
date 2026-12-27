@@ -6,11 +6,11 @@ export async function showResults(): Promise<void> {
   try {
     await orm.run(async () => {
       const users = await User.find({
-        relations: ["posts"],
+        with: { posts: true },
         order: { name: "asc" },
       });
       const posts = await Post.find({
-        relations: ["author"],
+        with: { author: true },
         order: { createdAt: "asc" },
       });
 

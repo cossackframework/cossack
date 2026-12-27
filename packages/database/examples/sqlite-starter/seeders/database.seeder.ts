@@ -50,16 +50,15 @@ export const databaseSeeder = defineSeeder({
       }
 
       for (const postInput of input.posts) {
-        let post = await Post.findOne({ where: { slug: postInput.slug } });
+        const post = await Post.findOne({ where: { slug: postInput.slug } });
         if (!post) {
-          post = Post.create({
+          await Post.create({
             slug: postInput.slug,
             title: postInput.title,
             body: postInput.body,
             published: postInput.published,
-          });
-          post.author = user;
-          await post.save();
+            author: user,
+          }).save();
         }
       }
     }

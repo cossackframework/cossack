@@ -17,7 +17,7 @@ const users = await User.find({
   order: { name: "asc" },
   take: 25,
   skip: 50,
-  relations: ["posts"],
+  with: { posts: true },
 });
 
 const one = await User.findOne({ where: { email: "ada@example.com" } }); // or null
@@ -26,8 +26,33 @@ const count = await User.count({ active: true });
 const exists = await User.exists({ email: "ada@example.com" });
 ```
 
-If you use `select` with `relations`, include the key columns of the relation. For models
-with soft deletion, `withDeleted: true` includes deleted rows.
+`with` loads [relations](./relationships.md#loading-relations). For models with soft
+deletion, `withDeleted: true` includes deleted rows.
+
+## Result types
+
+The type of a row follows the query. It has the selected columns, the loaded relations and
+the methods of the model:
+
+```ts
+const [user] = await User.find({ select: ["id", "name"], with: { posts: true } });
+user.name;
+user.posts[0].title;
+user.email; // type error: not selected
+```
+
+For a function parameter or a variable, use `RowOf`:
+
+```ts
+import type { RowOf } from "@cossackframework/database";
+
+function greet(user: RowOf<User>) {} // all columns, no relations
+function list(user: RowOf<User, { select: ["id"]; with: { posts: true } }>) {}
+```
+
+- For a model without relations, `RowOf<User>` is `User`.
+- With `select`, a getter of the model is not in the type.
+- If TypeScript does not know the list in `select`, its columns are optional.
 
 ## Find operators
 
@@ -109,7 +134,7 @@ const rows = await User.query("user")
   .getMany();
 ```
 
-To load related models, use `relations` instead.
+To load related models, use `with` in `find()` instead.
 
 ## Aggregates
 
