@@ -1731,7 +1731,7 @@ function cacheControl(hold: CacheHold, options?: { purging?: boolean; max?: numb
 function cacheHoldSeconds(hold: CacheHold, options?: { purging?: boolean }): number
 const cachePurge: ActionPoint<CachePurgeEvent>
 function cacheTagHeader(tags: Iterable<string>): string
-const cacheTags: { site: (site: string) => string; collection: (site: string, collection: string) => string; entry: (site: string, collection: string, id: string) => string; term: (site: string, taxonomy: string, slug: string) => string }
+const cacheTags: { site: (site: string) => string; collection: (site: string, collection: string) => string; entry: (site: string, collection: string, id: string) => string; term: (site: string, taxonomy: string, slug: string) => string; path: (site: string, path: string) => string }
 function canonicalJson(value: unknown): string
 const categories: TaxonomyDeclaration
 function checkComment(input: { content?: unknown; authorName?: unknown; authorEmail?: unknown; authorUrl?: unknown }, requireNameEmail: boolean): { content: string; authorName: string; authorEmail: string; authorUrl: string }
@@ -1925,6 +1925,7 @@ function notificationProblems(value: unknown, inputs: readonly FormField[]): str
 function notificationRules(value: unknown): NotificationRule[]
 function orderedFields<T>(fields: { readonly [name: string]: T }, order?: readonly string[]): { [name: string]: T }
 const pages: CollectionDefinition
+function pagesCacheControl(hold: CacheHold, options?: { max?: number }): string
 function parseBlockText(text: string, types: ReadonlyMap<string, BlockDeclaration>, prefix?: string): ParsedText
 function parseCron(expression: string): CronFields
 function parseNoteTarget(text: unknown): NoteTarget | null
@@ -2189,6 +2190,7 @@ from @cossackframework/cms: CacheHold
 from @cossackframework/cms: CachePurgeEvent
 interface CachePurger
   purge(event: CachePurgeEvent, context: PurgeContext): Promise<void>
+  readonly internal?: boolean
   readonly name: string
 from @cossackframework/cms: Capability
 interface CapabilityHost
@@ -2625,6 +2627,7 @@ class CmsPurge
   readonly heard: boolean
   readonly purgers: readonly CachePurger[]
   readonly recent: PurgeRecord[]
+  readonly shared: boolean
   readonly tag: { readonly site: () => string; readonly collection: (collection: string) => string; readonly entry: (collection: string, id: string) => string; readonly term: (taxonomy: string, slug: string) => string }
 interface CmsPurgeOptions
   readonly cache: CmsCache
@@ -4087,6 +4090,7 @@ from @cossackframework/cms: notificationProblems
 from @cossackframework/cms: notificationRules
 from @cossackframework/cms: orderedFields
 from @cossackframework/cms: pages
+from @cossackframework/cms: pagesCacheControl
 from @cossackframework/cms: parseBlockText
 from @cossackframework/cms: parseCron
 function parseMeta(value: unknown): { readonly [field: string]: unknown }
@@ -4256,10 +4260,20 @@ function zoneCandidates(host: string): string[]
 
 # @cossackframework/cms/cloudflare
 
+interface CmsPagesProps
+  readonly host: string | null
+  readonly origin: string
+  readonly site: string
+interface PagesPurge
+  readonly message: string
+  readonly ok: boolean
 class PluginTail extends WorkerEntrypoint<unknown, { plugin: string }>
   tail(events: readonly unknown[]): void
+type WorkerFetch<Env = any> = (request: Request, env: Env, ctx: any) => Response | Promise<Response>
 function cloudflarePluginRunner(options?: { binding?: string; compatibilityDate?: string; limits?: Partial<Record<IsolatedWork, IsolateLimits>> }): PluginRunner | null
+function createPagesEntrypoint<Env = unknown>(serve: (request: Request, env: Env, ctx: any, props: CmsPagesProps) => Response | Promise<Response>): typeof CmsPages
 function createPluginBridge<Env = unknown>(open: (env: Env, site: string) => CmsHost | null | Promise<CmsHost | null>): typeof PluginBridge
+function workersCachePurger(options?: { now?: () => number }): CachePurger | null
 
 # @cossackframework/cms/storage/cloudflare
 
@@ -4307,6 +4321,7 @@ function cmsFor(env: CmsBindings): CmsHost
 function currentCms(): CmsHost
 function localAddress(appUrl: string | undefined): boolean
 function networkFor(env: CmsBindings): CmsNetwork
+function setPagesPurger(purger: () => CachePurger | null): void
 function setPluginRunner(runner: PluginRunner | null): void
 function siteDatabase(env: CmsBindings, id: string): Promise<RomeDB>
 function siteUrl(env: CmsBindings, site: Pick<NetworkSite, 'host'>): string | undefined
@@ -4317,6 +4332,17 @@ function updateSettingsOf(network: CmsNetwork): { check: boolean; url: string; c
 
 function requireAny(...permissions: string[]): MiddlewareHandler
 function requireNetworkAdmin(): MiddlewareHandler
+
+# @cossackframework/cms/app/cms/worker
+
+interface PagesCacheOptions
+  ignoreCookies?: readonly string[]
+  skip?: (request: Request) => boolean
+const PluginBridge: typeof PluginBridge
+from @cossackframework/cms/cloudflare: PluginTail
+from packages/romedb: RomeDBPendingWrites
+function cmsFetch(serve: WorkerFetch, options?: PagesCacheOptions): WorkerFetch
+function cmsPages(serve: WorkerFetch): typeof CmsPages
 
 # Used by the exports
 

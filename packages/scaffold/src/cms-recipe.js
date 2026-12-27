@@ -65,20 +65,22 @@ export const options: CmsProjectConfig = {
   };
 }
 
-export function patchCmsWorkerEntry(source, { schedules }) {
-  let patched = source.replace("import { template } from './root';", "import { template } from './root';\nimport { cmsAppOptions, cmsScheduled } from '@cossackframework/cms/app/cms/entry';");
+export function patchCmsWorkerEntry(source, { schedules, pagesCache }) {
+  let patched = source.replace("import { template } from './root';", `import { template } from './root';\nimport { cmsAppOptions, cmsScheduled } from '@cossackframework/cms/app/cms/entry';${pagesCache ? "\nimport { cmsFetch, cmsPages } from '@cossackframework/cms/app/cms/worker';" : ''}`);
   patched = patched.replace('  htmlTemplate: template,\n', '  htmlTemplate: template,\n  // A rendered plugin\'s pages and handlers answer only while the plugin is active in the CMS.\n  ...cmsAppOptions,\n');
   patched = patched.replace('export { SseDurableObject };', `export { SseDurableObject };
 // The CMS's Durable Object class and Worker entrypoints, which cloudflare.config.ts names: pending
 // RomeDB writes (ROMEDB_PENDING), and the bridge and log tail of isolated plugins.
-export { RomeDBPendingWrites, PluginBridge, PluginTail } from '@cossackframework/cms/app/cms/worker';`);
-  if (schedules) {
-    return patched.replace(
+export { RomeDBPendingWrites, PluginBridge, PluginTail } from '@cossackframework/cms/app/cms/worker';${pagesCache ? `
+// Workers Cache holds the pages of visitors. cloudflare.config.ts turns it on for this entrypoint.
+export const CmsPages = cmsPages(app.fetch);` : ''}`);
+  patched = schedules
+    ? patched.replace(
       'async scheduled(controller: ScheduledController, env: Env) { await createSchedules(env).scheduled(controller); },',
       'async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {\n    cmsScheduled(env, ctx);\n    // The CMS\'s every-minute cron runs only its maintenance unless a schedule uses that cron too.\n    const schedules = createSchedules(env);\n    if (schedules.list().some(schedule => schedule.cron === controller.cron)) await schedules.scheduled(controller);\n  },',
-    );
-  }
-  return patched.replace('fetch: app.fetch,', 'fetch: app.fetch,\n  // Recover unconfirmed writes, deliver outbox events and keep the Cloud database warm.\n  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {\n    cmsScheduled(env, ctx);\n  },');
+    )
+    : patched.replace('fetch: app.fetch,', 'fetch: app.fetch,\n  // Recover unconfirmed writes, deliver outbox events and keep the Cloud database warm.\n  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {\n    cmsScheduled(env, ctx);\n  },');
+  return pagesCache ? patched.replace('fetch: app.fetch,', 'fetch: cmsFetch(app.fetch),') : patched;
 }
 
 export function patchCmsNodeEntry(source) {

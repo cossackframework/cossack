@@ -105,6 +105,16 @@ Change your code only if it uses one of these:
 
 For the full list, see the [Hono migration guide](https://github.com/honojs/hono/blob/main/docs/MIGRATION.md).
 
+#### Workers Cache for CMS pages
+
+On Cloudflare Workers, new CMS projects hold the pages of visitors in [Workers Cache](/docs/cms/cache.md#cloudflare-workers). A cache rule of the zone does nothing for a Worker. Your project works without this change, but then each page view runs the Worker and reads the database.
+
+Read about the cost there first. Then make these changes yourself, because `cossack upgrade` does not edit the two files:
+
+1. In `src/index.ts`, import `cmsFetch` and `cmsPages` from `@cossackframework/cms/app/cms/worker`. Add `export const CmsPages = cmsPages(app.fetch);` and change `fetch: app.fetch` to `fetch: cmsFetch(app.fetch)`.
+2. In `cloudflare.config.ts`, add `CmsPages: exports.worker({ cache: { enabled: true } })` to `exports`.
+3. Delete the cache rule of the zone. Remove `CLOUDFLARE_API_TOKEN` too, if only the CMS used it.
+
 #### Other changes
 
 - Node: set the `build` script to `vite build`. It builds the browser and the server code together. The old two commands still work, but are slower.
