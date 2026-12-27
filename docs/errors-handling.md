@@ -9,8 +9,8 @@ Cossack renders your own 404 and error pages from files in `src/pages`.
 
 | File | When it renders |
 | :--- | :--- |
-| `src/pages/404/index.ts` | A browser request matches no route (status 404) |
-| `src/pages/error/index.ts` | The server fails to render a page (500), or middleware or a guard denies a page with 401 or 403 |
+| `src/pages/404/index.ts` | A browser request matches no route, or a page throws an `HTTPException` with status 404 |
+| `src/pages/error/index.ts` | The server fails to render a page (500), middleware or a guard denies a page with 401 or 403, or a page throws an `HTTPException` with another status |
 
 ```typescript
 import { Cossack, Page, type HeadValue } from '@cossackframework/core';
@@ -31,6 +31,28 @@ export default class NotFoundPage extends Cossack {
 A subdirectory can have its own `404` and `error` pages, such as `src/pages/docs/404/index.ts`. The nearest one is used. These pages use the App and the layouts of their directories, like any other page.
 
 Without these files, or if the `error` page itself fails, the server answers with a plain `404 Not Found` or `Internal Server Error`. In development, the fallback also shows the error code, the request ID and the route.
+
+## Answer with a status
+
+To answer with a status from `init()`, `get()` or `render()` of a page, a layout or the App, throw an `HTTPException`:
+
+```typescript
+import { HTTPException } from 'hono/http-exception';
+
+async init() {
+    this.task = await findTask(this.c.req.param('id'));
+    if (!this.task) throw new HTTPException(404, { message: 'Task not found' });
+}
+```
+
+Status 404 shows the nearest `404` page. Other statuses from 400 show the nearest `error` page. The response keeps the status, and the server writes no failure record.
+
+The exception answers with its own response, which is the message as text, in these cases:
+
+- It has a `res` option.
+- No `404` or `error` page exists, or that page throws an `HTTPException` too.
+- The client accepts JSON but not HTML.
+- Middleware throws it. To show the `404` page from middleware, return `c.notFound()`.
 
 ## Errors in development
 
@@ -63,7 +85,7 @@ A `404` or `error` page, its layouts and the App read `this.boundary`. On other 
 | Field | Value |
 | :--- | :--- |
 | `type` | `'404'` or `'error'` |
-| `status` | 404, 500, or the 401 or 403 of a denial |
+| `status` | 404, 500, the 401 or 403 of a denial, or the status of an `HTTPException` |
 | `requestId` | The ID in the `X-Cossack-Request-Id` header and in the failure record |
 
 ```typescript

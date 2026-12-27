@@ -198,7 +198,6 @@ async function fetchPage(url: string, signal?: AbortSignal, trace: NavigationTra
   return inFlightPages.read(key, async requestSignal => {
     const response = await fetch(key, { signal: requestSignal });
     requestSignal.throwIfAborted();
-    if (!response.ok && response.status !== 404 && response.status !== 500) throw new Error(`Failed to load page: ${response.status} ${response.statusText}`);
     const html = await response.text();
     requestSignal.throwIfAborted();
     const parsed = parseStateFromHTML(html);

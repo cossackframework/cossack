@@ -21,7 +21,7 @@ export interface ComponentState {
 
 export interface CossackBoundaryInfo {
     type: '404' | 'error';
-    /** The response status: 401, 403, 404 or 500. */
+    /** The response status, such as 403, 404 or 500. */
     status: number;
     /** The value of the `X-Cossack-Request-Id` response header. */
     requestId?: string;

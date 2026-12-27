@@ -338,6 +338,11 @@ function wantsHtmlDocument(c: Context): boolean {
   return (c.req.header('accept') ?? '').toLowerCase().includes('text/html');
 }
 
+function wantsJsonOnly(c: Context): boolean {
+  const accept = c.req.header('accept') ?? '';
+  return /\bapplication\/(?:[\w.+-]+\+)?json\b/i.test(accept) && !/\btext\/html\b/i.test(accept);
+}
+
 export interface CreateAppOptions {
   AppComponent?: new (...args: any[]) => any;
   htmlTemplate?: string | ((helpers: TemplateHelpers) => string);
@@ -776,6 +781,7 @@ export function createApp(options: CreateAppOptions = {}) {
           return c.json({ error: denial.message, code: denial.code, requestId }, denial.status);
         }
         c.header('X-Cossack-Request-Id', failureContext.requestId);
+        if (err instanceof HTTPException) return renderHttpException(c, err, path, failureContext.requestId);
         logServerFailure(failureContext, 'ssr', 'render', 'COSSACK_SSR_INTERNAL', err);
         const errorPage = findNearestSpecialPage(path, 'error');
         const development = wantsHtmlDocument(c) && await developmentFailure(c, err, 'COSSACK_SSR_INTERNAL', failureContext, !!errorPage && path !== errorPage.path);
@@ -794,6 +800,16 @@ export function createApp(options: CreateAppOptions = {}) {
         catch (error) { logServerFailure(failureContext, 'ssr', 'service-cleanup', 'COSSACK_SSR_CLEANUP_FAILED', error); }
       }
     };
+  };
+
+  const renderHttpException = async (c: Context, error: HTTPException, path: string, requestId: string): Promise<Response> => {
+    // A boundary page that throws would render itself again.
+    if (error.res || error.status < 400 || isBoundaryPath(path) || wantsJsonOnly(c)) return error.getResponse();
+    const type = error.status === 404 ? '404' : 'error';
+    const boundary = findNearestSpecialPage(path, type);
+    if (!boundary) return error.getResponse();
+    c.status(error.status);
+    return renderBoundary(boundary.component, boundary.path, c, { type, status: error.status, requestId });
   };
 
   const developmentFailure = async (c: Context, error: unknown, code: string, failure: { requestId: string; route: string }, hasErrorPage: boolean): Promise<Response | undefined> => {
@@ -884,9 +900,7 @@ Route: ${escapeHtml(context.route)}</pre>`
     return selected;
   };
   const renderNotFound = async (c: Context): Promise<Response> => {
-    const accept = c.req.header('accept') ?? '';
-    const wantsJson = /\bapplication\/(?:[\w.+-]+\+)?json\b/i.test(accept) && !/\btext\/html\b/i.test(accept);
-    if (classifyRoute(c.req.path) === 'api' || TRANSPORT_PATH.test(c.req.path) || wantsJson) {
+    if (classifyRoute(c.req.path) === 'api' || TRANSPORT_PATH.test(c.req.path) || wantsJsonOnly(c)) {
       return c.json({ error: 'Not Found', code: 'COSSACK_NOT_FOUND' }, 404);
     }
     const selected = await resolveActiveNotFound(c);

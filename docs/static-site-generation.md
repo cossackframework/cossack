@@ -89,6 +89,8 @@ export default cossackApp({
 
 `pnpm exec cossack ssg` runs the same build. `APP_URL` is read during the build, so select the mode there: `pnpm exec cossack build --mode staging`.
 
+SSG uses the `resolve.alias` of your Vite configuration. It does not use the plugins of your configuration, so list those that your page source needs in `plugins`.
+
 SSG uses the `App` export of `src/App.ts` and the `template` export of `src/root.ts`. A default export also works.
 
 ## Imported assets

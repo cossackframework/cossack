@@ -61,7 +61,7 @@ export class Alert extends Cossack {
                     : null}
                 <div class=${iconEntry ? "col-start-2" : ""}>
                     ${title ? html`<div class="font-medium">${title}</div>` : null}
-                    <div class="text-sm text-muted-foreground">${this.children}</div>
+                    <div class=${variant === 'default' ? 'text-sm text-muted-foreground' : 'text-sm text-foreground/80'}>${this.children}</div>
                 </div>
             </div>
         `;

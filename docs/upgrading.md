@@ -113,6 +113,7 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 - A method with `@Server()` never reaches the browser, also if it is named `render` or `head`, or has a client decorator. If it must run in the browser, remove `@Server()`.
 - The build now fails, instead of sending server code to the browser, for `export *` in `src/auth.ts`, for mixins with undecorated methods, and for undecorated components that extend a class of another Cossack package. See [Build failures](./client-bundle.md#build-failures-and-class-discovery).
 - In development, a failed page shows the error and its line instead of your `error` page. To see your own page, add `?cossack-error-page` to the address. See [Errors in development](./errors-handling.md#errors-in-development).
+- An `HTTPException` that a page throws now shows your nearest `404` or `error` page with its status. Before, a browser got the message as text. To keep your own response, pass it as `res`. See [Answer with a status](./errors-handling.md#answer-with-a-status).
 - `cossack generate model` also adds the model to `src/models/index.ts`.
 - Optional: add `"test": "vitest run"` to the scripts in `package.json`. New projects have it, with an example in `src/tests`.
 - Optional: delete `vite.config.dev.ts`. It was only for work on the framework itself. In `scripts/dev.js`, then also remove the lines that use `COSSACK_LOCAL`.
