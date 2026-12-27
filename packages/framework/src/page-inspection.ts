@@ -164,6 +164,17 @@ export async function extractPageOptionsFromAst(code: string) {
   };
 }
 
+export async function inspectMarkdownPageOptions(source: string): Promise<{ ssg: boolean | null; reason: string | null }> {
+  const { matter } = await import('vfile-matter');
+  const file = { data: {} as { matter?: unknown }, toString: () => source };
+  try { matter(file as unknown as Parameters<typeof matter>[0]); }
+  catch { return { ssg: null, reason: 'The frontmatter is not valid YAML.' }; }
+  const fields = file.data.matter ?? {};
+  if (typeof fields !== 'object' || Array.isArray(fields)) return { ssg: null, reason: 'The frontmatter must have named fields.' };
+  const { ssg = true } = fields as { ssg?: unknown };
+  return typeof ssg === 'boolean' ? { ssg, reason: null } : { ssg: null, reason: 'The frontmatter field ssg must be true or false.' };
+}
+
 export async function extractMethodClassificationsFromAst(code: string, file = 'page.ts', compilerId = file) {
   const parseSync = await loadParseSync();
   if (!parseSync) return null;
