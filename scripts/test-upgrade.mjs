@@ -330,7 +330,10 @@ async function verifyProject(name, { directory, base, releases, published }) {
       const changed = [...before].filter(([file, content]) => now.get(file) !== content).map(([file]) => file);
       const added = [...now.keys()].filter(file => !before.has(file));
       say(`upgraded to ${version}: changed ${changed.join(', ') || 'nothing'}; added ${added.join(', ') || 'nothing'}`);
-      assert.deepEqual(changed.filter(file => !['package.json', 'pnpm-workspace.yaml'].includes(file)), [], 'An upgrade changes no file of the project');
+      const settings = before.get('tsconfig.json');
+      const converted = index === 0 && /"emitDecoratorMetadata"/.test(settings);
+      assert.deepEqual(changed.filter(file => !['package.json', 'pnpm-workspace.yaml', ...(converted ? ['tsconfig.json'] : [])].includes(file)), [], 'An upgrade changes no file of the project');
+      if (converted) assert.equal(now.get('tsconfig.json').replace(/\s/g, ''), settings.replace(/"emitDecoratorMetadata":\s*true,?/, '').replace(/\s/g, ''), 'The upgrade removes only emitDecoratorMetadata');
       const pkg = JSON.parse(now.get('package.json'));
       assert.equal(pkg.scripts.own, 'node own.mjs');
       assert.equal(pkg.dependencies['is-odd'], '3.0.1');
