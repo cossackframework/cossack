@@ -71,6 +71,7 @@ fetch: cmsFetch(app.fetch, {
 - A page with a [CSP nonce](/docs/content-security-policy.md), a `Set-Cookie` header or a `Vary` header other than `Accept` is not stored.
 - Cloudflare allows about 5 purges a minute for each account, and 25 at once. If it refuses a purge, the CMS tries again later and then purges the whole site one time.
 - Another process can use old settings for 30 seconds. So after a purge of every page, the CMS purges once more, one or two minutes later.
+- A page that depends on the time can be late by the hold, such as a form with a closing date. The form still refuses late answers.
 - Each deploy starts with an empty cache.
 - Development does not use the cache. To check a deployed site, request a page two times without cookies and look for `Cf-Cache-Status: HIT`.
 
