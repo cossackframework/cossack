@@ -1,6 +1,7 @@
 import './metadata';
 import { ActionValidationError } from './errors';
-import { isArgsSchema, isInputSchema, type InputParseOptions } from './input-schema';
+import { isArgsSchema } from './input-schema';
+import { isSchema, parseInput, type InputParseOptions } from './standard-schema';
 import { RpcError } from './rpc-stream';
 
 export async function enforceActionInput(
@@ -15,22 +16,17 @@ export async function enforceActionInput(
     }
     const registration = findServerMethodRegistration(constructor, action);
     if (!registration || !Object.hasOwn(registration, 'input')) return payload;
-    if (isArgsSchema(registration.input)) {
-        try { return await registration.input.parse(payload, options); }
-        catch (error) {
-            if (options.signal?.aborted) throw new RpcError('COSSACK_RPC_CANCELLED', 'RPC call was cancelled.');
-            throw error;
-        }
+    const { input } = registration;
+    if (!isSchema(input)) throw new Error('[Cossack] Invalid server action input contract. Use input.object() or another Standard Schema validator.');
+    const several = isArgsSchema(input);
+    if (!several && payload.length > 1) throw new ActionValidationError({ _: 'This action accepts one input argument.' });
+    try {
+        const data = await parseInput(input, several ? payload : payload[0], options);
+        return several ? data as unknown[] : [data];
+    } catch (error) {
+        if (options.signal?.aborted) throw new RpcError('COSSACK_RPC_CANCELLED', 'RPC call was cancelled.');
+        throw error;
     }
-    if (isInputSchema(registration.input)) {
-        if (payload.length > 1) throw new ActionValidationError({ _: 'This action accepts one input argument.' });
-        try { return [await registration.input.parse(payload[0], options)]; }
-        catch (error) {
-            if (options.signal?.aborted) throw new RpcError('COSSACK_RPC_CANCELLED', 'RPC call was cancelled.');
-            throw error;
-        }
-    }
-    throw new Error('[Cossack] Invalid server action input contract. Use an input schema; rule maps must migrate to input.object().');
 }
 
 export function findServerMethodRegistration(constructor: unknown, action: string): Record<string, unknown> | undefined {

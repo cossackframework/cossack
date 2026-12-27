@@ -36,7 +36,6 @@ const cases: Record<string, Record<string, string>> = {
   'bare crypto': { [P]: page(`@Client() go() { return sign('a'); }`, `import { sign } from '@/lib/sign';`), 'src/lib/sign.ts': `import { createHmac } from 'crypto';\nexport const sign = (x: string) => createHmac('sha256', 'SECRET_MARKER').update(x).digest('hex');` },
   'param type metadata': { [P]: page(`@Server() async pay(range: Gateway) { return 1; }`, `import { Gateway } from '@/lib/gateway';`), 'src/lib/gateway.ts': `export class Gateway { static key = 'SECRET_MARKER'; }\nconsole.log(Gateway.key);` },
   'static same name': { [P]: page(`@Client() load() { return 1; } static async load() { return 'SECRET_MARKER'; }`) },
-  'validate server': { [P]: `import { Validate } from '@cossackframework/core';\n` + page(`@Server() @Validate({}) async a() { return 'SECRET_MARKER'; }`) },
   'undecorated wrapped field': { [P]: page(`@Server() accessorless = check satisfies unknown;`, `const check = async () => 'SECRET_MARKER';`) },
   'init default': { [P]: page(`async init(k = 'SECRET_MARKER') { return k; }`) },
   'loader default': { [P]: page(`users = server$(async (k = 'SECRET_MARKER') => k, { initial: '' });`, `import { server$ } from '@cossackframework/core';`) },
