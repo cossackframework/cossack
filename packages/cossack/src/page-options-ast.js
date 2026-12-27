@@ -1,2 +1,2 @@
-export { isHttpHandlerModule, inspectApiContractsFromAst, inspectDefaultClassExport, extractPageOptionsFromAst, extractMethodClassificationsFromAst }
+export { isHttpHandlerModule, inspectApiContractsFromAst, inspectDefaultClassExport, extractPageOptionsFromAst, extractMethodClassificationsFromAst, inspectMarkdownPageOptions }
   from '@cossackframework/framework/page-inspection';

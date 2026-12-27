@@ -463,7 +463,7 @@ class TypeRules {
         unknown(base);
         return;
       }
-      this.value(expression!, this.types.boolean, [], 'COSSACK_TEMPLATE_BOOLEAN_BINDING', `${name} on ${tag}`, ' Use a boolean, such as !!value.');
+      this.value(expression!, this.types.boolean, [this.checker.getNumberType()], 'COSSACK_TEMPLATE_BOOLEAN_BINDING', `${name} on ${tag}`, ' Use a boolean or a number, such as !!value.');
       return;
     }
     if (html && /^on[a-z]/i.test(name)) {

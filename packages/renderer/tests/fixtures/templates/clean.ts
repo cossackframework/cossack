@@ -9,6 +9,7 @@ export class Clean extends CossackElement {
   url: string | undefined;
   open = false;
   count = 0;
+  loading: Record<string, number> = {};
   input = { value: undefined as HTMLInputElement | undefined };
   pick: typeof Card = Card;
 
@@ -31,6 +32,7 @@ export class Clean extends CossackElement {
             ${repeat(this.items, (item) => item.id, (item) => html`<option value=${item.id} ?selected=${item.done}>${item.label}</option>`)}
           </select>
           <textarea rows="3" .value=${this.name}></textarea>
+          <button type="submit" ?disabled=${this.loading.save} ?hidden=${this.loading.save || this.open}>Save</button>
           <button type="submit" disabled @click=${this.toggle}>Save</button>
         </form>
         <table><tr><th scope="col" colspan="2">A</th></tr><tr><td colspan=${2}>${this.count}</td></tr></table>

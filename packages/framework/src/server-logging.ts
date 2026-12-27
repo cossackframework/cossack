@@ -1,6 +1,8 @@
 import type { Context } from 'hono';
 import { missingTableHint } from '@cossackframework/core';
+import { describeFailure, type FailureError } from '@cossackframework/core/server-diagnostics';
 import { routePath } from './hono-route.js';
+import { completeRpcFailure } from './transports/rpc-logging.js';
 
 export const REQUEST_STARTED_AT_KEY = 'cossack.requestStartedAt';
 
@@ -21,6 +23,8 @@ export interface ServerFailure {
   durationMs: number;
   stage: string;
   code: string;
+  error?: FailureError;
+  causes?: FailureError[];
 }
 export type ServerFailureHandler = (failure: ServerFailure, error: unknown, c?: Context) => unknown;
 let failureHandler: ServerFailureHandler | undefined;
@@ -28,6 +32,7 @@ export function setServerFailureHandler(handler: ServerFailureHandler | undefine
   failureHandler = typeof handler === 'function' ? handler : undefined;
 }
 export function reportServerFailure(failure: ServerFailure, error: unknown, c?: Context): void {
+  completeRpcFailure(failure, error);
   logDevelopmentCause(error);
   if (!failureHandler || error === undefined) return;
   try {
@@ -56,12 +61,11 @@ export function createServerFailureContext(c: Context, options: { route?: string
     action: label(options.action ?? 'unknown', 80), runtime: label(runtime, 40),
     startedAt: typeof startedAt === 'number' && Number.isFinite(startedAt) ? startedAt : performance.now(), c };
 }
-/** The production log omits the error, because its message can hold private data. */
 export function logServerFailure(context: ServerFailureContext, kind: ServerFailureKind, stage: ServerFailureStage, code: ServerFailureCode, error?: unknown): void {
   const elapsed = performance.now() - context.startedAt;
   const failure: ServerFailure = { event: `cossack.${kind}.failure`, requestId: uuid.test(context.requestId) ? context.requestId : 'unavailable',
     route: label(context.route, 160), action: label(context.action, 80), runtime: label(context.runtime, 40),
-    durationMs: Number.isFinite(elapsed) ? Math.max(0, Math.round(elapsed)) : 0, stage, code };
+    durationMs: Number.isFinite(elapsed) ? Math.max(0, Math.round(elapsed)) : 0, stage, code, ...describeFailure(error) };
   console.error(failure);
   reportServerFailure(failure, error, context.c);
 }

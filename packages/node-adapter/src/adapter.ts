@@ -108,7 +108,7 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
       let completion: Promise<void> | undefined;
       try {
         const entry: Entry = {
-          runtime: new InMemoryWebSocketRuntime<WebSocket>(component, { onError: () => logRuntimeFailure({ runtime: 'node' }, 'dispatch') }),
+          runtime: new InMemoryWebSocketRuntime<WebSocket>(component, { onError: error => logRuntimeFailure({ runtime: 'node' }, 'dispatch', 'COSSACK_RUNTIME_FAILED', error) }),
           clients: new Set(), actions: new Set(), lastActive: Date.now(),
           dispose: () => completion ??= (async () => {
             for (const client of entry.clients) {
@@ -129,7 +129,7 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
     return creation;
   };
   const connect = async (ws: WebSocket, upgrade: NodeWebSocketUpgrade) => {
-    ws.on('error', error => logRuntimeFailure({ runtime: 'node' }, 'socket'));
+    ws.on('error', error => logRuntimeFailure({ runtime: 'node' }, 'socket', 'COSSACK_RUNTIME_FAILED', error));
     if (upgrade.rejectAuthorization) {
       closeUnauthorizedSocket(ws);
       return;
@@ -148,7 +148,7 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
         entry.clients.delete(ws);
         entry.runtime.removeClient(ws);
         entry.lastActive = Date.now();
-        void prune().catch(error => logRuntimeFailure({ runtime: 'node' }, 'runtime-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED'));
+        void prune().catch(error => logRuntimeFailure({ runtime: 'node' }, 'runtime-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED', error));
       });
       ws.on('message', data => {
         if (stopped || ws.readyState !== WebSocket.OPEN) return;
@@ -156,14 +156,14 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
         const action = entry.runtime.onClientMessage(ws, data.toString());
         entry.actions.add(action);
         void action.catch(error => {
-          logRuntimeFailure({ runtime: 'node' }, 'dispatch');
+          logRuntimeFailure({ runtime: 'node' }, 'dispatch', 'COSSACK_RUNTIME_FAILED', error);
           ws.close(1013, 'Runtime unavailable');
         }).finally(() => entry.actions.delete(action));
       });
       ws.resume();
       await entry.runtime.sendInitialState(ws);
     } catch (error) {
-      logRuntimeFailure({ runtime: 'node' }, 'initialization');
+      logRuntimeFailure({ runtime: 'node' }, 'initialization', 'COSSACK_RUNTIME_FAILED', error);
       ws.close(1013, 'Runtime unavailable');
     } finally {
       // A refused socket must still read the close frame of the peer.
@@ -235,11 +235,11 @@ export function createNodeAdapter(options: NodeAdapterOptions = {}) {
           try { wss.handleUpgrade(request, socket, head, ws => { void connect(ws, state.upgrade!); }); }
           finally { handshakeHeaders.delete(request); }
         })().catch(error => {
-          logRuntimeFailure({ runtime: 'node' }, 'upgrade');
+          logRuntimeFailure({ runtime: 'node' }, 'upgrade', 'COSSACK_RUNTIME_FAILED', error);
           socket.destroy();
         });
       };
-      const onClose = () => { void dispose().catch(error => logRuntimeFailure({ runtime: 'node' }, 'runtime-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED')); };
+      const onClose = () => { void dispose().catch(error => logRuntimeFailure({ runtime: 'node' }, 'runtime-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED', error)); };
       server.on('upgrade', onUpgrade);
       server.once('close', onClose);
       const remove = () => { server.off('upgrade', onUpgrade); server.off('close', onClose); detach.delete(remove); };
