@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cossack": {
+      "command": "node",
+      "args": ["node_modules/cossack/bin/cossack-mcp.js", "--project", "."]
+    }
+  }
+}

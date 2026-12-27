@@ -1,7 +1,7 @@
 /** Throw it from a `@Server` method to show its message to the user. Other messages stay hidden. */
 export class ClientVisibleError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = 'ClientVisibleError';
     Object.setPrototypeOf(this, new.target.prototype);
   }

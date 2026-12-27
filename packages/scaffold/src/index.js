@@ -2,7 +2,7 @@ import { workflowsRecipeFiles } from './workflow-recipes.js';
 import { DASHBOARD_PACKAGE, dashboardConfigFile, dashboardSourceDir, isServedDashboardPath, mountsDashboard } from './dashboard-recipe.js';
 export { DASHBOARD_PACKAGE, SERVED_DASHBOARD_PATHS, isServedDashboardPath } from './dashboard-recipe.js';
 import { CMS_PACKAGE, cmsRecipeFiles, cmsSetupCode, isCmsPath, isServedCmsPath, patchCmsNodeEntry, patchCmsWorkerEntry } from './cms-recipe.js';
-import { jobsRecipeFiles, turnstileRecipeFiles, schedulesRecipeFiles, notificationsRecipeFiles } from './service-recipes.js';
+import { aiRecipeFiles, jobsRecipeFiles, turnstileRecipeFiles, schedulesRecipeFiles, notificationsRecipeFiles } from './service-recipes.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
@@ -249,7 +249,9 @@ const BASE_PATHS = new Set([
   '.prettierrc.json',
   '.vscode/cossack.code-snippets',
   '.vscode/settings.json',
+  '.mcp.json',
   'AGENTS.md',
+  'CLAUDE.md',
   'pnpm-workspace.yaml',
   'README.md',
   'scripts/dev.js',
@@ -555,6 +557,7 @@ function packageJson(recipe, projectName) {
     }
   }
   if (recipe.resolvedFeatures.includes('auth') || recipe.resolvedFeatures.includes('turnstile')) dependencies['@cossackframework/auth'] = `^${templateVersion}`;
+  if (recipe.resolvedFeatures.includes('ai')) dependencies['@anthropic-ai/sdk'] = dependencyVersion('@anthropic-ai/sdk');
   if (mountsDashboard(recipe)) dependencies[DASHBOARD_PACKAGE] = `^${templateVersion}`;
   if (recipe.adapter === 'node') {
     dependencies['@cossackframework/node-adapter'] = `^${templateVersion}`;
@@ -603,7 +606,7 @@ function packageJson(recipe, projectName) {
       };
   scripts.test = 'vitest run';
   scripts.typecheck = 'cossack typecheck';
-  scripts['check:templates'] = 'cossack check templates';
+  scripts.check = 'cossack check';
   scripts.format = 'prettier --write "src/**/*.ts"';
   if (recipe.resolvedFeatures.includes('database')) {
     scripts.migrate = recipe.adapter === 'node'
@@ -1345,6 +1348,7 @@ function nodeEnvironmentValues(recipe, projectName, example = false) {
     }
   }
   if (recipe.resolvedFeatures.includes('turnstile')) values.push(['TURNSTILE_SITE_KEY', 'your-site-key'], ['TURNSTILE_SECRET_KEY', 'your-secret-key'], ['TURNSTILE_HOSTNAME', 'localhost']);
+  if (recipe.resolvedFeatures.includes('ai')) values.push(...aiEnvironmentValues(example));
   if (recipe.resolvedFeatures.includes('cms')) {
     values.push(...cmsEnvironmentValues(example, 'node'), ['ROMEDB_PENDING_DIR', '.cossack/romedb-pending'], ['MEDIA_DIR', 'storage/media']);
     for (const name of ['S3_BUCKET', 'S3_REGION', 'S3_ENDPOINT', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY']) values.push([name, '']);
@@ -1367,11 +1371,16 @@ function cloudflareEnvironmentValues(recipe, example = false) {
     values.push(...oauthEnvironmentValues(recipe, example));
   }
   if (recipe.resolvedFeatures.includes('turnstile')) values.push(['TURNSTILE_SECRET_KEY', 'your-secret-key']);
+  if (recipe.resolvedFeatures.includes('ai')) values.push(...aiEnvironmentValues(example));
   if (recipe.resolvedFeatures.includes('cms')) values.push(...cmsEnvironmentValues(example, 'cloudflare'));
   else if (ormOnRomeDB(recipe)) values.push(...(example
     ? [['ROMEDB_URL', 'https://cloud.romedb.com/v1/organizations/<organization>/databases/<database>'], ['ROMEDB_TOKEN', 'your-romedb-database-grant']]
     : [['ROMEDB_URL', 'http://127.0.0.1:4321']]));
   return values;
+}
+
+function aiEnvironmentValues(example) {
+  return [['ANTHROPIC_API_KEY', example ? 'your-anthropic-api-key' : ''], ['MCP_TOKEN', example ? 'replace-with-a-random-token' : generateAuthSecret()]];
 }
 
 function cmsEnvironmentValues(example, adapter) {
@@ -1576,9 +1585,9 @@ export async function renderRecipe(recipe, options = {}) {
       capability: 'base',
     });
   }
-  for (const [feature, generated] of [['turnstile', turnstileRecipeFiles], ['jobs', jobsRecipeFiles], ['schedules', schedulesRecipeFiles], ['notifications', notificationsRecipeFiles], ['workflows', workflowsRecipeFiles]]) {
+  for (const [feature, generated] of [['turnstile', turnstileRecipeFiles], ['jobs', jobsRecipeFiles], ['schedules', schedulesRecipeFiles], ['notifications', notificationsRecipeFiles], ['workflows', workflowsRecipeFiles], ['ai', aiRecipeFiles]]) {
     if (!recipe.resolvedFeatures.includes(feature)) continue;
-    for (const [file, source] of Object.entries(generated({ notifications: recipe.resolvedFeatures.includes('notifications'), ledger: jobLedger(recipe) }))) files.set(file, { content: text(source), capability: feature });
+    for (const [file, source] of Object.entries(generated({ notifications: recipe.resolvedFeatures.includes('notifications'), ledger: jobLedger(recipe), auth: recipe.resolvedFeatures.includes('auth'), projectName: options.projectName }))) files.set(file, { content: text(source), capability: feature });
   }
   if (recipe.resolvedFeatures.includes('workflows')) {
     const entry = files.get('src/index.ts');

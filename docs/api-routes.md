@@ -17,6 +17,8 @@ export const POST = async (c) => {
 };
 ```
 
+To offer functions to an AI agent instead, see [Assistants and MCP](./ai.md).
+
 Name the export `GET`, `POST`, `PUT`, `DELETE` or `PATCH`. A default export handles every method and takes precedence over named exports. Use explicit exports, because `export *` fails the build.
 
 | File | URL |

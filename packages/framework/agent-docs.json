@@ -178,6 +178,22 @@
       ]
     },
     {
+      "id": "model-tools-and-mcp",
+      "title": "Offer functions to a model or an agent",
+      "summary": "Use defineTool for functions that a model can call, defineMcp for an MCP server, and modelTools for a chat in the application.",
+      "imports": [
+        "@cossackframework/framework/mcp"
+      ],
+      "markdown": "`defineTool` takes a `description`, an `input` schema and `run({ input, c, signal })`. Its result goes to the model as JSON. Describe a field with `.describe()`. `authorize({ c })` hides a tool from other visitors. Set `readOnly: true` if the tool changes nothing.\n\nThe model sees the message of a `ClientVisibleError`, of invalid input and of an authorization error. Any other error is logged as `COSSACK_TOOL_FAILED`.\n\nExport `defineMcp({ name, authorize, tools })` as the default of an API route, such as `src/pages/api/mcp.ts`. `authorize` is required: `bearerToken(() => config('ai.mcpToken'))`, your own function, or `true` for everyone.\n\n`await modelTools(c, tools)` returns `name`, `description`, `inputSchema` and `run` for each tool, which fits `betaTool()` of the Anthropic SDK. `cossack add ai` writes all of this.",
+      "examples": [
+        {
+          "id": "model-tools-and-mcp-example",
+          "language": "typescript",
+          "source": "import { Hono } from 'hono';\nimport { input } from '@cossackframework/core';\nimport { bearerToken, defineMcp, defineTool, modelTools } from '@cossackframework/framework/mcp';\nconst tools = {add: defineTool({description: 'Adds two numbers.', readOnly: true,\n  input: input.object({a: input.number().describe('The first number.'), b: input.number()}), run: ({input}) => ({sum: input.a + input.b})})};\nconst app = new Hono();\napp.all('/mcp', defineMcp({name: 'calculator', authorize: bearerToken('fixture'), tools}));\napp.get('/names', async c => c.json((await modelTools(c, tools)).map(tool => tool.name)));\nconst send = (token: string) => app.fetch(new Request('https://app.example.test/mcp', {method: 'POST',\n  headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},\n  body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'add', arguments: {a: 1, b: 2}}})}));\nif ((await send('wrong')).status !== 403) throw Error('A wrong token must be refused');\nconst answer = await (await send('fixture')).json() as {result: {content: {text: string}[]}};\nif (JSON.parse(answer.result.content[0]!.text).sum !== 3) throw Error('Invalid tool result');\nif (await (await app.fetch(new Request('https://app.example.test/names'))).text() !== '[\"add\"]') throw Error('Invalid tools');\n"
+        }
+      ]
+    },
+    {
       "id": "localized-static-rendering",
       "title": "Static pages in several languages",
       "summary": "Generate static pages per locale, with the same rendering as the server.",

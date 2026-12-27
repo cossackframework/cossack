@@ -33,7 +33,7 @@ require('node:module').syncBuiltinESMExports();
   try {
     await assert.rejects(node(['--eval', 'fetch("https://example.invalid")']), /OFFLINE_GUIDE_BATCH/);
     await fs.unlink(attempts);
-    const { stdout, stderr } = await node([path.join(cliFolder, 'bin/cossack.js'), 'docs', '--json']);
+    const { stdout, stderr } = await node([path.join(cliFolder, 'bin/cossack.js'), 'docs', '--json', '--full']);
     assert.equal(stderr, '');
     const catalog = JSON.parse(stdout);
     assert.equal(catalog.ok, true);
@@ -92,7 +92,7 @@ console.log(item.pkg+':'+item.guide+':'+item.example);
       await client.connect(new StdioClientTransport({command:process.execPath,args:['--require',guard,path.join(cliFolder,'bin/cossack-mcp.js'),'--project',projectDir],env,cwd:projectDir,stderr:'pipe'}));
       const remote = await client.callTool({name:'read_documentation',arguments:{}});
       assert.equal(remote.isError, false);
-      assert.deepEqual(remote.structuredContent.data, catalog.data);
+      assert.deepEqual(remote.structuredContent.data, JSON.parse((await node([path.join(cliFolder, 'bin/cossack.js'), 'docs', '--json'])).stdout).data);
     } finally { await client.close(); }
     await assert.rejects(fs.readFile(attempts), {code:'ENOENT'});
     console.log(JSON.stringify({totalGuides,totalExamples,changedGuides:selected.length,compiledAndExecuted:files.length,offlineCliMcp:'passed',nativeWorkflow:'not-run'}));

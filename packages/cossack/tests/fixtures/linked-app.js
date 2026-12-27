@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 export const repository = fileURLToPath(new URL('../../../../', import.meta.url));
 export const workspacePackages = Object.freeze([
-  'framework', 'core', 'renderer', 'auth', 'database', 'ui', 'scaffold', 'test-utils', 'node-adapter', 'typescript-plugin', 'romedb', 'cms', 'dashboard',
+  'framework', 'core', 'renderer', 'auth', 'database', 'ui', 'scaffold', 'node-adapter', 'typescript-plugin', 'romedb', 'cms', 'dashboard',
 ]);
 
 export async function linkRepositoryModules(root, { packages = workspacePackages, includeHidden = false, exclude = [], modules = path.join(root, 'node_modules') } = {}) {

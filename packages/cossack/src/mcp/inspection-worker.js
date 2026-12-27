@@ -1,6 +1,11 @@
 import { readDevelopmentTraces } from '@cossackframework/framework/development-traces';
 import { readTestResults } from '../test-results-service.js';
-import { readDocumentation } from '../documentation-service.js';
+import { documentation } from '../documentation-service.js';
+import { explainCode } from '../docs-library.js';
+import { readDatabaseSchema } from '../database-schema.js';
+import { callApp } from '../app-client.js';
+import { devLogs } from '../commands/logs.js';
+import { checkProject } from '../check-service.js';
 import { parentPort, workerData } from 'node:worker_threads';
 import { inspectProject } from '../inspection-service.js';
 import { diagnosticCode, diagnosticMessage } from '../output.js';
@@ -16,7 +21,12 @@ function restoreEnvironment() {
 function operate(root, input) {
   if (input.operation === 'traces') return readDevelopmentTraces(root, input);
   if (input.operation === 'test-results') return readTestResults(root, input);
-  if (input.operation === 'documentation') return readDocumentation(root, input);
+  if (input.operation === 'documentation') return documentation(root, input);
+  if (input.operation === 'explain') return explainCode(root, input.code).then(data => ({ ok: true, data, diagnostics: [] }));
+  if (input.operation === 'call') return callApp(root, input);
+  if (input.operation === 'logs') return devLogs(root, input);
+  if (input.operation === 'database') return readDatabaseSchema(root, input);
+  if (input.operation === 'check') return checkProject(root, input);
   return inspectProject(root, input);
 }
 

@@ -1,6 +1,6 @@
 import { commandSpecs } from '../command-specs.js';
 import { findProjectRoot } from '../fs-utils.js';
-import { runProjectTool, runProjectToolCaptured } from '../project-tools.js';
+import { runProjectTool, runProjectToolCaptured, toolFailure } from '../project-tools.js';
 import { runWithSpec } from '../command-spec.js';
 import { DEFAULT_MODE } from '../deployment.js';
 
@@ -38,15 +38,13 @@ export async function ssgCommand(args, ctx) {
   const mode = ctx.flags.mode ?? DEFAULT_MODE;
   const buildArgs = ['build', '--mode', mode, ...viteArgs];
   if (ctx.flags.json === true) {
-    const { code } = await runProjectToolCaptured(root, 'vite', buildArgs, { discardOutput: true,
-    });
+    const output = await runProjectToolCaptured(root, 'vite', buildArgs);
+    const { code } = output;
     return { exitCode: code, data: { exitCode: code, mode,
-      legacyFlags: legacy.map(item => item.flag),
-      ...(code ? { nextActions: ['cossack ssg'] } : {}) },
+      legacyFlags: legacy.map(item => item.flag) },
       diagnostics: [...(legacy.length ? [{ code: 'COSSACK_SSG_LEGACY_OPTION_IGNORED', severity: 'warning',
         message: 'Legacy SSG options were ignored. Configure cossackSsg() in vite.config.ts.' }] : []),
-      ...(code ? [{ code: 'COSSACK_SSG_BUILD_FAILED', severity: 'error',
-        message: 'SSG build failed. Run cossack ssg without --json for tool diagnostics.' }] : [])] };
+      ...(code ? [toolFailure(root, output, 'COSSACK_SSG_BUILD_FAILED')] : [])] };
   }
   return runProjectTool(root, 'vite', buildArgs);
   });

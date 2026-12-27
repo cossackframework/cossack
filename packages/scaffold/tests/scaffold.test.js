@@ -604,7 +604,7 @@ describe('composition', () => {
     await expect(fs.readFile(path.join(project.projectDir, 'AGENTS.md'), 'utf8'))
       .resolves.toContain('Cossack Framework');
     await expect(fs.readFile(path.join(project.projectDir, 'AGENTS.md'), 'utf8'))
-      .resolves.toContain('pnpm exec cossack docs --json');
+      .resolves.toContain('pnpm exec cossack docs search');
 
     await expect(fs.access(path.join(project.projectDir, 'src/auth.ts'))).rejects.toThrow();
     const auth = (await renderRecipe(resolveRecipe({ adapter: 'node', preset: 'full-stack' }), { servedFiles: true })).get('src/auth.ts').content.toString();

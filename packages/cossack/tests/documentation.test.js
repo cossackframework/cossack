@@ -62,7 +62,7 @@ it('distinguishes legacy manifests, absent packages and invalid escaping targets
 it('CLI emits one standard envelope containing the shared service data',async()=>{
   const {root}=await fixture(); const result=await readDocumentation(root,{package:'@cossackframework/core'});
   const log=vi.spyOn(console,'log').mockImplementation(()=>{});
-  expect(await docsCommand([],{cwd:root,flags:{json:true,package:'@cossackframework/core'}})).toBe(0);
+  expect(await docsCommand([],{cwd:root,flags:{full:true,json:true,package:'@cossackframework/core'}})).toBe(0);
   expect(log).toHaveBeenCalledTimes(1);
   expect(JSON.parse(log.mock.calls[0][0])).toEqual({schemaVersion:1,command:'docs',...result});
 });
@@ -71,26 +71,25 @@ it('CLI text distinguishes a legacy TypeScript entry from declaration files', as
   await fs.writeFile(path.join(folder, 'package.json'), JSON.stringify({ name: manifest.name, version: manifest.version, main: 'index.ts' }));
   await fs.writeFile(path.join(folder, 'index.ts'), 'export function resolve(value: string): string { return value; } throw new Error("DO_NOT_EXECUTE");');
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-  expect(await docsCommand([], { cwd: root, flags: { package: manifest.name, symbols: true } })).toBe(0);
+  expect(await docsCommand([], { cwd: root, flags: { package: manifest.name, symbols: true, symbol: 'resolve' } })).toBe(0);
   const output = log.mock.calls.map(call => call[0]).join('\n');
-  expect(output).toContain('@cossackframework/core (legacy manifest: present)');
-  expect(output).toContain('Declarations: index.ts (typescript-source, indexed)');
-  expect(output).toContain('resolve:');
+  expect(output).toContain('@cossackframework/core 0.1.2');
+  expect(output).toContain('(value: string): string');
   expect(output).not.toContain('DO_NOT_EXECUTE');
 });
 it('CLI subprocess accepts offline discovery and rejects invalid flags before effects',async()=>{
   const {root}=await fixture(); const bin=fileURLToPath(new URL('../bin/cossack.js',import.meta.url));
   const {stdout,stderr}=await exec(process.execPath,[bin,'docs','--package','@cossackframework/core','--json'],{cwd:root});
-  expect(stderr).toBe(''); expect(JSON.parse(stdout)).toMatchObject({command:'docs',ok:true,data:{packages:[{version:'0.1.2'}]}});
+  expect(stderr).toBe(''); expect(JSON.parse(stdout)).toMatchObject({command:'docs',ok:true,data:{package:{version:'0.1.2'}}});
   const failure=await exec(process.execPath,[bin,'docs','--package','../../secret','--json'],{cwd:root}).catch(error=>error);
   expect(failure.code).toBe(1); expect(JSON.parse(failure.stdout).ok).toBe(false);
 },30000);
 it('CLI exposes signatures and requires a selected package before compilation',async()=>{
   const {root}=await fixture(); const bin=fileURLToPath(new URL('../bin/cossack.js',import.meta.url));
   const {stdout}=await exec(process.execPath,[bin,'docs','--package','@cossackframework/core','--symbols','--json'],{cwd:root});
-  expect(JSON.parse(stdout)).toMatchObject({ok:true,data:{coverage:{symbols:'installed-declarations-and-typescript-source'},packages:[{declarations:{status:'indexed',entries:[{symbols:[{name:'present',type:'string'}]}]}}]}});
+  expect(JSON.parse(stdout)).toMatchObject({ok:true,data:{package:{symbols:{'@cossackframework/core':['present']}}}});
   const filtered=await exec(process.execPath,[bin,'docs','--package','@cossackframework/core','--symbols','--symbol','present','--json'],{cwd:root});
-  expect(JSON.parse(filtered.stdout).data.packages[0].declarations.selection).toEqual({name:'present',matched:true});
+  expect(JSON.parse(filtered.stdout).data.package.declarations).toEqual([{name:'present',kind:expect.any(String),type:'string',imports:['@cossackframework/core']}]);
   const invalidFilter=await exec(process.execPath,[bin,'docs','--package','@cossackframework/core','--symbol','present','--json'],{cwd:root}).catch(error=>error);
   expect(JSON.parse(invalidFilter.stdout).diagnostics[0].code).toBe('COSSACK_DOCS_SYMBOL_INVALID');
   const invalid=await exec(process.execPath,[bin,'docs','--symbols','--json'],{cwd:root}).catch(error=>error);

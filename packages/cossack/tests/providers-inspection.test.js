@@ -69,7 +69,7 @@ it('reports unavailable optional stores without failing a valid memory default',
   const ctx = await fixture(`export default { default:'memory', stores:{ memory:{driver:'memory'}, edge:{driver:'kv'} } };`);
   const result = await inspectProviders(ctx.cwd);
   expect(result.cache.stores[1]).toMatchObject({bindingStatus:'missing'});
-  expect(result.diagnostics).toContainEqual(expect.objectContaining({code:'COSSACK_CACHE_BINDING_MISSING',severity:'warning'}));
+  expect(result.diagnostics).toContainEqual(expect.objectContaining({code:'COSSACK_CACHE_BINDING_MISSING',severity:'info'}));
   const log = vi.spyOn(console,'log').mockImplementation(()=>{});
   expect(await checkCommand(['providers'],ctx)).toBe(0); expect(JSON.parse(log.mock.calls[0][0]).ok).toBe(true);
   await fs.writeFile(path.join(ctx.cwd,'src/config/cache.ts'), `export default { default:'edge', stores:{ edge:{driver:'kv'} } };`);

@@ -61,13 +61,13 @@ require('node:module').syncBuiltinESMExports();
     assert.match(await fs.readFile(attempts, 'utf8'), /network attempt/);
     await fs.unlink(attempts);
 
-    const catalog = await invoke(['docs', '--json']);
+    const catalog = await invoke(['docs', '--json', '--full']);
     assert.equal(catalog.ok, true);
     const cliManifest = JSON.parse(await fs.readFile(path.join(cliFolder, 'package.json'), 'utf8'));
     assert.equal(catalog.data.cliVersion, cliManifest.version);
     assert.equal(catalog.data.guide.version, cliManifest.version);
     assert.equal(catalog.data.guide.markdown, await fs.readFile(path.join(cliFolder, 'src/agent-guide.md'), 'utf8'));
-    assert.match(await fs.readFile(path.join(projectDir, 'AGENTS.md'), 'utf8'), /cossack docs --json/);
+    assert.match(await fs.readFile(path.join(projectDir, 'AGENTS.md'), 'utf8'), /cossack docs search/);
     assert.ok(catalog.data.commands.some(command => command.name === 'docs'));
     for (const pkg of catalog.data.packages.filter(pkg => pkg.installed)) {
       const folder = await fs.realpath(path.join(projectDir, 'node_modules', pkg.name));
@@ -370,7 +370,7 @@ for (let i = 0; i < sources.length; i++) esbuild.buildSync({
     }
     console.log(`Checked, bundled and executed ${authExamples.length} packaged auth examples with Node networking disabled.`);
 
-    const args = ['docs', '--package', '@cossackframework/renderer', '--symbols', '--json'];
+    const args = ['docs', '--package', '@cossackframework/renderer', '--symbols', '--json', '--full'];
     const documented = await invoke(args);
     assert.equal(documented.ok, true);
     const renderer = documented.data.packages[0];
@@ -381,18 +381,18 @@ for (let i = 0; i < sources.length; i++) esbuild.buildSync({
     await client.connect(transport);
     const remote = await client.callTool({ name: 'read_documentation', arguments: { package: renderer.name, symbols: true } });
     assert.equal(remote.isError, false);
-    assert.deepEqual(remote.structuredContent.data, documented.data);
+    assert.deepEqual(remote.structuredContent.data, (await invoke(args.slice(0, -1))).data);
 
-    const coreDocs = await invoke(['docs', '--package', '@cossackframework/core', '--symbols', '--symbol', 'input', '--json']);
+    const coreDocs = await invoke(['docs', '--package', '@cossackframework/core', '--symbols', '--symbol', 'input', '--json', '--full']);
     assert.equal(coreDocs.ok, true);
     const inputResolution = coreDocs.data.packages[0].declarations.resolutions.find(entry => entry.import === '@cossackframework/core/input' && entry.status === 'declaration');
     const inputEntry = coreDocs.data.packages[0].declarations.entries.find(entry => entry.file === inputResolution?.file);
     assert.ok(inputEntry?.symbols.some(symbol => symbol.name === 'input' && symbol.status === 'indexed'), 'Portable input declarations must be indexed');
     const coreRemote = await client.callTool({ name: 'read_documentation', arguments: { package: '@cossackframework/core', symbols: true, symbol: 'input' } });
     assert.equal(coreRemote.isError, false);
-    assert.deepEqual(coreRemote.structuredContent.data, coreDocs.data);
+    assert.deepEqual(coreRemote.structuredContent.data, (await invoke(['docs', '--package', '@cossackframework/core', '--symbols', '--symbol', 'input', '--json'])).data);
 
-    const authDocs = await invoke(['docs', '--package', '@cossackframework/auth', '--symbols', '--json']);
+    const authDocs = await invoke(['docs', '--package', '@cossackframework/auth', '--symbols', '--json', '--full']);
     assert.equal(authDocs.ok, true);
     assert.equal(authDocs.data.coverage.runtimeSupport, 'not-verified');
     const authEntry = authDocs.data.packages[0].declarations.entries.find(entry => entry.sourceKind === 'typescript-source');
@@ -401,7 +401,7 @@ for (let i = 0; i < sources.length; i++) esbuild.buildSync({
     }
     const authRemote = await client.callTool({ name: 'read_documentation', arguments: { package: '@cossackframework/auth', symbols: true } });
     assert.equal(authRemote.isError, false);
-    assert.deepEqual(authRemote.structuredContent.data, authDocs.data);
+    assert.deepEqual(authRemote.structuredContent.data, (await invoke(['docs', '--package', '@cossackframework/auth', '--symbols', '--json'])).data);
 
     const reporterConfig = path.join(scratch, 'reporter.config.ts');
     await fs.writeFile(reporterConfig, `import { defineConfig } from 'vitest/config';
@@ -463,7 +463,7 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
       console.log('Installed Node cold WebSocket startup, source reload, HMR and binding parity passed.');
     }
 
-    const ui = await invoke(['docs', '--package', '@cossackframework/ui', '--symbols', '--json']);
+    const ui = await invoke(['docs', '--package', '@cossackframework/ui', '--symbols', '--json', '--full']);
     assert.equal(ui.ok, true);
     const uiPackage = ui.data.packages[0];
     assert.equal(uiPackage.installed, true);
@@ -822,12 +822,12 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
     }
     for (const name of ['SettingsValues', 'SettingsRow', 'SettingsSection']) assert.ok(uiSymbols.some(symbol => symbol.name === name));
     assert.ok(uiPackage.guidance.guides.some(guide => guide.id === 'native-settings-panel'));
-    const uiFiltered = await invoke(['docs', '--package', uiPackage.name, '--symbols', '--symbol', 'SettingsPanel', '--json']);
+    const uiFiltered = await invoke(['docs', '--package', uiPackage.name, '--symbols', '--symbol', 'SettingsPanel', '--json', '--full']);
     assert.equal(uiFiltered.ok, true);
     assert.deepEqual(uiFiltered.data.packages[0].declarations.entries.flatMap(entry => entry.symbols.map(symbol => symbol.name)), ['SettingsPanel']);
     const uiRemote = await client.callTool({ name: 'read_documentation', arguments: { package: uiPackage.name, symbols: true, symbol: 'SettingsPanel' } });
     assert.equal(uiRemote.isError, false, JSON.stringify(uiRemote));
-    assert.deepEqual(uiRemote.structuredContent.data, uiFiltered.data);
+    assert.deepEqual(uiRemote.structuredContent.data, (await invoke(['docs', '--package', uiPackage.name, '--symbols', '--symbol', 'SettingsPanel', '--json'])).data);
     console.log('Installed UI prop descriptions and index contracts match across CLI/MCP.');
 
     const manifestPath = path.join(projectDir, 'node_modules', renderer.name, 'package.json');
@@ -842,9 +842,9 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
       changed.version = '0.0.0-acceptance';
       changed.exports = { './removed-by-acceptance': null };
       await replaceManifest(JSON.stringify(changed));
-      const refreshed = await invoke(['docs', '--package', renderer.name, '--json']);
+      const refreshed = await invoke(['docs', '--package', renderer.name, '--json', '--full']);
       const remoteRefresh = await client.callTool({ name: 'read_documentation', arguments: { package: renderer.name } });
-      assert.deepEqual(remoteRefresh.structuredContent.data, refreshed.data);
+      assert.deepEqual(remoteRefresh.structuredContent.data, (await invoke(['docs', '--package', renderer.name, '--json'])).data);
       assert.equal(refreshed.data.packages[0].version, changed.version);
       assert.equal(refreshed.data.packages[0].guidance.status, 'partial');
       assert.deepEqual(refreshed.data.packages[0].guidance.guides, []);

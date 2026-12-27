@@ -114,6 +114,7 @@ export const requirements = {
 export default ({ env }) => ({ url: env('SEARCH_URL') });
 ```
 
+- Every value is required, unless it has `required: false`.
 - Variable types are `string`, `number` and `boolean`.
 - Binding kinds are `object`, `d1`, `kv`, `r2`, `durable-object` and `service`.
 - `runtimes` limits a rule, for example to `cloudflare`, `node` or `ssg`.

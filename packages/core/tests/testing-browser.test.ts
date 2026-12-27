@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Cossack, CossackService, Inject, Service, ServiceScope, State } from '@cossackframework/core';
+import { Cossack, CossackService, Inject, Service, ServiceScope, State } from '../src/index';
 import { html } from '@cossackframework/renderer';
-import { render } from '../src/index';
-import { controlledAsync } from '../src/server';
+import { render } from '../src/testing/browser';
 
 afterEach(() => { document.body.innerHTML = ''; vi.restoreAllMocks(); });
 
@@ -47,7 +46,7 @@ describe('browser lifecycle helper', () => {
 
     it('awaits async component/service cleanup once and removes the DOM even after failure', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
-        const gate = controlledAsync<void>();
+        const gate = Promise.withResolvers<void>();
         const calls: string[] = [];
         class Resource { onDispose() { calls.push('service'); } }
         Service()(Resource);

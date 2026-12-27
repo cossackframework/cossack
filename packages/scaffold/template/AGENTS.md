@@ -1,20 +1,24 @@
 # Cossack Framework application
 
-The examples use pnpm. Before you use an unfamiliar API, read the docs of the installed version:
+One component runs on the server and in the browser. Its methods call each other without `fetch()`.
+The examples use pnpm.
+
+Look things up in the installed version, offline, before you use an API that you do not know:
 
 ```sh
-pnpm exec cossack docs --json
-pnpm exec cossack docs --package @cossackframework/core --symbols --json
-pnpm exec cossack inspect routes --json
+pnpm exec cossack docs search <words>        # the sections that fit best
+pnpm exec cossack docs <page>                # one page, for example: forms
+pnpm exec cossack docs --package @cossackframework/ui --symbols --symbol Button
+pnpm exec cossack explain <code>             # what an error code means
 ```
 
-After you change code:
+After every change, run `pnpm check` and the related tests. `pnpm check` finds type errors,
+wrong templates, code that must not reach the browser, and problems with routes and configuration.
 
-- Run `pnpm typecheck` and the related tests.
-- Run `pnpm exec cossack check routes --json`.
-- After you edit `html` templates, run `pnpm exec cossack check templates --json`.
+- A `@Server()` method runs on the server, and every visitor can call it. Check who calls and what
+  they send. `@Client()` keeps a method in the browser. An event handler needs one of the two.
+- `@State()` goes to the browser. Keep secrets out of it, and do not trust a value that comes back.
+- Write child components as tags: `<${Card} padding="sm">...</${Card}>`.
+- Use the `--json` form of a command when you read its output with a program.
 
-Write child components as tags: `<${Card} padding="sm">...</${Card}>`. Keep server
-logic in server methods, and never trust state or input from the browser.
-
-The MCP server is `cossack-mcp --project /absolute/path/to/app`.
+`.mcp.json` starts the MCP server `cossack`, which offers the same checks and docs as tools.

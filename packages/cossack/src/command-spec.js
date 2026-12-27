@@ -10,8 +10,8 @@ export const GLOBAL_FLAGS = {
 
 export class CommandSpec {
   constructor({ name, aliases = [], flags = {}, globals = Object.keys(GLOBAL_FLAGS),
-    positionals = [], minPositionals = 0, forwardsArgs = false, subcommands, check }) {
-    Object.assign(this, { name, aliases, flags, globals, positionals, minPositionals, forwardsArgs, subcommands, check });
+    positionals = [], minPositionals = 0, forwardsArgs = false, variadic = false, subcommands, check }) {
+    Object.assign(this, { name, aliases, flags, globals, positionals, minPositionals, forwardsArgs, variadic, subcommands, check });
   }
 
   definitions(args, all = false) {
@@ -85,7 +85,7 @@ export class CommandSpec {
       message: `Unknown subcommand for '${this.name}'. Available: ${Object.keys(this.subcommands).join(', ')}.`,
     });
     const positionals = this.subcommands && sub ? ['subcommand', ...(sub.positionals ?? [])] : this.positionals;
-    if (!sub?.variadic && args.length > positionals.length) diagnostics.push({
+    if (!this.variadic && !sub?.variadic && args.length > positionals.length) diagnostics.push({
       code: 'COSSACK_ARGUMENT_UNEXPECTED', severity: 'error',
       message: `'${this.name}' accepts ${positionals.length} positional argument(s): ${positionals.join(', ') || '(none)'}.`,
     });

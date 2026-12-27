@@ -1,10 +1,10 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
-import { CossackService, getRequestContext, Service, ServiceScope } from '@cossackframework/core';
-import { setRequestContextGetter } from '@cossackframework/core/internal';
-import { controlledAsync, withRequestScope } from '../src/server';
+import { CossackService, getRequestContext, Service, ServiceScope } from '../src/index';
+import { setRequestContextGetter } from '../src/internal';
+import { withRequestScope } from '../src/testing/index';
 
-describe('withRequestScope (RT-29)', () => {
+describe('withRequestScope', () => {
     it('scopes getRequestContext to the supplied context and restores the getter', async () => {
         expect(getRequestContext()).toBeUndefined();
         const context = { req: { path: '/test' } } as any;
@@ -49,8 +49,8 @@ describe('withRequestScope (RT-29)', () => {
     });
 
     it('isolates overlapping scopes even when one completes first', async () => {
-        const firstReady = controlledAsync<void>();
-        const releaseFirst = controlledAsync<void>();
+        const firstReady = Promise.withResolvers<void>();
+        const releaseFirst = Promise.withResolvers<void>();
         const first = { req: { path: '/first' } } as any;
         const second = { req: { path: '/second' } } as any;
         const a = withRequestScope({ context: first }, async () => {
@@ -81,32 +81,5 @@ describe('withRequestScope (RT-29)', () => {
             new ServiceScope(serviceScope, [Owned], { ownerRouteId: 'layout' });
         });
         expect(observed).toEqual([context]);
-    });
-});
-
-describe('controlledAsync (RT-29)', () => {
-    it('rejects invalid timeout bounds instead of silently scheduling an immediate timer', () => {
-        for (const timeoutMs of [-1, NaN, Infinity]) {
-            expect(() => controlledAsync({ timeoutMs })).toThrow('finite nonnegative');
-        }
-    });
-
-    it('resolves once and reports settlement', async () => {
-        const deferred = controlledAsync<string>();
-        expect(deferred.settled).toBe(false);
-        deferred.resolve('value');
-        expect(deferred.settled).toBe(true);
-        await expect(deferred.promise).resolves.toBe('value');
-        deferred.reject(new Error('too late'));
-        await expect(deferred.promise).resolves.toBe('value');
-    });
-
-    it('cancel aborts the shared signal and rejects', async () => {
-        const deferred = controlledAsync<number>();
-        const aborted = new Promise<boolean>(resolve =>
-            deferred.signal.addEventListener('abort', () => resolve(true)));
-        deferred.cancel();
-        expect(await aborted).toBe(true);
-        await expect(deferred.promise).rejects.toThrow('cancelled');
     });
 });

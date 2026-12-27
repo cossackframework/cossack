@@ -31,3 +31,18 @@ export function runProjectTool(root, name, args, options = {}) {
 export function runProjectToolCaptured(root, name, args, options = {}) {
   return invokeProjectTool(root, name, args, options, runCaptured);
 }
+
+const OUTPUT = 4000;
+
+/** The error that Vite printed, as a diagnostic. */
+export function toolFailure(root, { stdout = '', stderr = '' }, code) {
+  const [errors, output] = [stderr, stdout].map(text => text.replace(/\x1b\[[0-9;]*m/g, '').replaceAll(`${root}${path.sep}`, ''));
+  const find = text => text.search(/error during build:|Build failed with|^\S*Error: /m);
+  const text = find(errors) >= 0 ? errors : `${output}\n${errors}`;
+  const start = find(text);
+  const message = (start < 0 ? text.trim().slice(-OUTPUT) : text.slice(start).replace(/^error during build:\s*/, '')).split('\n')
+    .filter(line => !/^\s+at |^\s*$/.test(line)).join('\n').trim().slice(0, OUTPUT);
+  const place = /(?:^|[\s([])((?:src|scripts)\/[^\s:?]+)(?:\?[^\s:]*)?:(\d+)(?::(\d+))?/.exec(message);
+  return { code: /\b(?:COSSACK|CMS)_[A-Z0-9_]+\b/.exec(message)?.[0] ?? code, severity: 'error', message: message || 'Vite failed without a message.',
+    ...(place ? { file: place[1], line: Number(place[2]), ...(place[3] ? { column: Number(place[3]) } : {}), source: place.slice(1).filter(Boolean).join(':') } : {}) };
+}

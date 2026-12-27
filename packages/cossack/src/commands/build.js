@@ -1,5 +1,5 @@
 import { commandSpecs } from '../command-specs.js';
-import { runProjectTool, runProjectToolCaptured } from '../project-tools.js';
+import { runProjectTool, runProjectToolCaptured, toolFailure } from '../project-tools.js';
 import { runWithSpec } from '../command-spec.js';
 import { findProjectRoot } from '../fs-utils.js';
 import { buildWithBudgets } from '../build-budgets.js';
@@ -12,16 +12,20 @@ export async function buildCommand(args, ctx) {
     const root = await findProjectRoot(ctx.cwd);
     const json = ctx.flags.json === true;
     const mode = ctx.flags.mode ?? DEFAULT_MODE;
+    let output;
     if (!json) console.log('  build   vite build');
     const { exitCode, budgets, diagnostics = [] } = await buildWithBudgets(root, mode, async env => {
       const viteArgs = ['build', '--mode', mode, ...args];
-      return json ? (await runProjectToolCaptured(root, 'vite', viteArgs, { env, discardOutput: true })).code
-        : runProjectTool(root, 'vite', viteArgs, { env });
+      if (!json) return runProjectTool(root, 'vite', viteArgs, { env });
+      output = await runProjectToolCaptured(root, 'vite', viteArgs, { env });
+      return output.code;
     });
     if (!json) for (const diagnostic of diagnostics) console.error(`${diagnostic.code}: ${diagnostic.message}`);
-    if (exitCode && !budgets) diagnostics.push({ code: 'COSSACK_BUILD_FAILED', severity: 'error',
-      message: 'Vite build failed. Run cossack build without --json for tool diagnostics.' });
-    return { exitCode, data: { exitCode, mode, ...budgets, ...(exitCode && !budgets ? { nextActions: ['cossack build'] } : {}) }, diagnostics };
+    if (exitCode && !budgets) {
+      diagnostics.push(output ? toolFailure(root, output, 'COSSACK_BUILD_FAILED')
+        : { code: 'COSSACK_BUILD_FAILED', severity: 'error', message: 'The Vite build failed.' });
+    }
+    return { exitCode, data: { exitCode, mode, ...budgets }, diagnostics };
   });
 }
 

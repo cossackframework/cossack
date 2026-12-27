@@ -43,7 +43,7 @@ export function reportServerFailure(failure: ServerFailure, error: unknown, c?: 
 }
 export type ServerFailureKind = 'api' | 'ssr' | 'request';
 export type ServerFailureStage = 'input' | 'authorize' | 'handler' | 'output' | 'render' | 'component-cleanup' | 'service-cleanup' | 'middleware';
-export type ServerFailureCode = 'COSSACK_API_INTERNAL' | 'COSSACK_SSR_INTERNAL' | 'COSSACK_SSR_CLEANUP_FAILED' | 'COSSACK_REQUEST_INTERNAL';
+export type ServerFailureCode = 'COSSACK_API_INTERNAL' | 'COSSACK_SSR_INTERNAL' | 'COSSACK_SSR_CLEANUP_FAILED' | 'COSSACK_REQUEST_INTERNAL' | 'COSSACK_TOOL_FAILED';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function label(value: unknown, max: number): string {
   if (typeof value !== 'string') return 'unknown';

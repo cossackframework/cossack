@@ -62,3 +62,6 @@ todo.md
 NOTES.md
 requests.md
 reports.md
+
+# Written by scripts/copy-docs.mjs before the package is packed.
+/packages/cossack/docs/

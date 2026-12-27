@@ -109,7 +109,7 @@ TypeScript cannot infer types inside a template. Annotate callback parameters, s
 
 ## Template Checks
 
-The Vite build and `cossack check templates` check every `html` and `svg` template:
+The Vite build and `cossack check` check every `html` and `svg` template:
 
 - Unclosed or wrongly nested elements, and `<div />` on an HTML element.
 - Bindings that are not one of the forms above, or that are inside a comment.

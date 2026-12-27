@@ -105,7 +105,7 @@ describe('command dispatch', () => {
   it.each(['build', 'ssg'])('%s consumes --json and emits exactly one envelope', async command => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     expect(await dispatch([command, '--json', '--mode', 'staging'])).toBe(0);
-    expect(runCaptured).toHaveBeenCalledWith(process.execPath, [viteExecutable, 'build', '--mode', 'staging'], { ...viteOptions, ...(command === 'build' ? { env: {} } : {}), discardOutput: true });
+    expect(runCaptured).toHaveBeenCalledWith(process.execPath, [viteExecutable, 'build', '--mode', 'staging'], { ...viteOptions, ...(command === 'build' ? { env: {} } : {}) });
     expect(run).not.toHaveBeenCalled();
     expect(output).toHaveBeenCalledTimes(1);
     expect(JSON.parse(output.mock.calls[0][0])).toMatchObject({

@@ -52,12 +52,12 @@ describe('cossack/vite preset', () => {
   it('composes the Cloudflare runtime', async () => {
     const root = await project({ adapter: 'cloudflare' });
     const config = await configOf(root, { cloudflare: { persistState: false } });
-    expect(names(config)).toEqual(['tailwind', 'cloudflare', 'cossackBuildBudgets', 'cossackSecurityPlugin', 'cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackDevelopmentErrors', 'cossackSsg']);
+    expect(names(config)).toEqual(['tailwind', 'cloudflare', 'cossackBuildBudgets', 'cossackSecurityPlugin', 'cossackPages', 'cossackLang', 'cossackMiddlewares', 'cossackConfig', 'cossackDevelopmentErrors', 'cossackSsg', 'cossack-dev-log']);
     expect(plugin(config, 'cloudflare').options).toEqual({ persistState: false, config: expect.any(Function) });
     expect(plugin(config, 'cossackPages').options.capabilities).toEqual({ runtime: 'cloudflare', requirements: [] });
     expect(config.resolve.alias).toEqual({ '@': path.join(root, 'src') });
     expect(config.build.minify).toBe(true);
-    expect(config.server.watch.ignored).toEqual(['**/.cloudflare/**', '**/storage/**', '**/.cossack/*-pending/**']);
+    expect(config.server.watch.ignored).toEqual(['**/.cloudflare/**', '**/storage/**', '**/.cossack/*-pending/**', '**/.cossack/dev/**']);
   });
 
   it('stops when the Cloudflare plugin does not read cloudflare.config.ts', async () => {

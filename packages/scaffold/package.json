@@ -47,6 +47,7 @@
   ],
   "scaffold": {
     "dependencyVersions": {
+      "@anthropic-ai/sdk": "^1.25.0",
       "@aws-sdk/client-s3": "^3.1156.0",
       "@cloudflare/vite-plugin": "^2.2.3",
       "@cossackframework/solar-icons": "0.8.0",

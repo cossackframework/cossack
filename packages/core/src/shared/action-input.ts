@@ -17,7 +17,7 @@ export async function enforceActionInput(
     const registration = findServerMethodRegistration(constructor, action);
     if (!registration || !Object.hasOwn(registration, 'input')) return payload;
     const { input } = registration;
-    if (!isSchema(input)) throw new Error('[Cossack] Invalid server action input contract. Use input.object() or another Standard Schema validator.');
+    if (!isSchema(input)) throw new TypeError(`[Cossack] The input of ${action}() is not a schema. Use input.object({ ... }) for one argument, input.args(first, second) for several, or another Standard Schema validator.`);
     const several = isArgsSchema(input);
     if (!several && payload.length > 1) throw new ActionValidationError({ _: 'This action accepts one input argument.' });
     try {

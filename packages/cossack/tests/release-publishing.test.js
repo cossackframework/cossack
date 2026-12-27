@@ -29,12 +29,9 @@ describe('release publishing coverage', () => {
     for (const pkg of packages) {
       expect(pkg.publishConfig?.access, pkg.name).toBe('public');
       expect(pkg.repository?.url).toContain('github.com/cossackframework/cossack');
-      expect(pkg.dependencies ?? {}).not.toHaveProperty('@cossackframework/test-utils');
     }
   });
-  it('keeps test-utils internal and keeps the publish job identity', () => {
-    const internal = JSON.parse(readFileSync(path.join(root, 'packages/test-utils/package.json'), 'utf8'));
-    expect(internal.private).toBe(true);
+  it('publishes every public package with the same job identity', () => {
     const published = packages.map(pkg => pkg.name);
     const privatePackages = manifests('packages').filter(pkg => pkg.private).map(pkg => pkg.name);
     expect([...publishedPackageNames].sort()).toEqual([...published].sort());
@@ -42,7 +39,6 @@ describe('release publishing coverage', () => {
     for (const name of published) expect(COSSACK_PACKAGES, name).toContain(name);
     const workspace = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
     expect(workspace.private).toBe(true);
-    expect(workspace.scripts.build).toContain('pnpm --filter @cossackframework/test-utils run build');
     expect(workflow.jobs.publish.environment).toBe('Publish to npm');
     expect(workflow.jobs.publish.permissions['id-token']).toBe('write');
   });

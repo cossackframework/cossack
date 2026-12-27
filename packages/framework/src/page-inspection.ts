@@ -222,15 +222,22 @@ export async function extractMethodClassificationsFromAst(code: string, file = '
 }
 
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE', 'PATCH']);
+/** Functions that return an HTTP handler, by module. */
+const HANDLER_FACTORIES = new Map([
+  ['@cossackframework/framework/api', 'defineApi'],
+  ['@cossackframework/framework/mcp', 'defineMcp'],
+  ['@cossackframework/core', 'RateLimit'],
+]);
 function apiSyntax(program: AstNode) {
   const locals = new Map<string, AstNode>();
-  const factories = new Set<string>();
-  const namespaces = new Set<string>();
+  const factories = new Map<string, string>();
+  const namespaces = new Map<string, string>();
   for (const statement of program.body) {
-    if (statement.type === 'ImportDeclaration' && statement.importKind !== 'type' && statement.source?.value === '@cossackframework/framework/api') {
+    const factoryName = statement.type === 'ImportDeclaration' && statement.importKind !== 'type' ? HANDLER_FACTORIES.get(statement.source?.value) : undefined;
+    if (factoryName) {
       for (const specifier of statement.specifiers ?? []) {
-        if (specifier.type === 'ImportSpecifier' && specifier.importKind !== 'type' && specifier.imported?.name === 'defineApi') factories.add(specifier.local.name);
-        if (specifier.type === 'ImportNamespaceSpecifier') namespaces.add(specifier.local.name);
+        if (specifier.type === 'ImportSpecifier' && specifier.importKind !== 'type' && specifier.imported?.name === factoryName) factories.set(specifier.local.name, factoryName);
+        if (specifier.type === 'ImportNamespaceSpecifier') namespaces.set(specifier.local.name, factoryName);
       }
     }
     const declaration = statement.declaration ?? statement;
@@ -249,13 +256,18 @@ function apiSyntax(program: AstNode) {
     }
     return null;
   };
-  const factory = (value: AstNode) => {
+  const handlerCall = (value: AstNode): { name: string; node: AstNode } | null => {
     const node = resolve(value);
     if (node?.type !== 'CallExpression' || node.optional) return null;
     const callee = resolve(node.callee);
-    return callee?.type === 'Identifier' && factories.has(callee.name) ||
-      callee?.type === 'MemberExpression' && !callee.computed && !callee.optional &&
-      callee.object?.type === 'Identifier' && namespaces.has(callee.object.name) && callee.property?.name === 'defineApi' ? node : null;
+    const name = callee?.type === 'Identifier' ? factories.get(callee.name)
+      : callee?.type === 'MemberExpression' && !callee.computed && !callee.optional && callee.object?.type === 'Identifier'
+        && callee.property?.name === namespaces.get(callee.object.name) ? callee.property.name : undefined;
+    return name ? { name, node } : null;
+  };
+  const factory = (value: AstNode) => {
+    const call = handlerCall(value);
+    return call?.name === 'defineApi' ? call.node : null;
   };
   const exports: { method: string; value: AstNode; source: AstNode }[] = [];
   for (const statement of program.body) {
@@ -275,7 +287,7 @@ function apiSyntax(program: AstNode) {
     }
   }
   const defaultExport = exports.find(entry => entry.method === '*');
-  const isFunction = (value: AstNode) => ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(resolve(value)?.type) || Boolean(factory(value));
+  const isFunction = (value: AstNode) => ['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(resolve(value)?.type) || Boolean(handlerCall(value));
   const http = defaultExport ? isFunction(defaultExport.value) : exports.length > 0;
   return { resolve, factory, http, exports: defaultExport ? [defaultExport] : exports };
 }

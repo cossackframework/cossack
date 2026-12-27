@@ -206,6 +206,7 @@ cossack add dashboard --dry-run
 | `protected-route` | `auth` |
 | `jobs` | |
 | `turnstile` | `ui` |
+| `ai` | `ui` |
 | `schedules` | `jobs` |
 | `notifications` | `jobs` |
 | `workflows` | |
@@ -440,24 +441,73 @@ List the pages, layouts and API routes, including those of mounted packages. `co
 | `--mode <name>` | Mode that `cloudflare.config.ts` receives. |
 | `--markdown` | Include Markdown routes if the project does not record the `markdown` feature. |
 
-### `cossack inspect` and `cossack check`
+### `cossack check`
 
-`inspect` prints facts about the project, and `check` fails if it finds a problem. Neither one runs your application code, so dynamic values are reported as unknown. All scopes except `templates` accept `--mode <name>`.
+Check the whole project. Run it after each change and in CI. It does not run your application or connect to a server.
+
+```bash
+cossack check
+```
+
+It finds type errors, wrong [templates](./template.md#template-checks), server code that would reach the browser, conflicts between routes, and problems with the cache, translations, schedules, workflows and `cloudflare.config.ts`. An error gives exit code 1. A setting that only a deployment needs is a warning, unless you pass `--mode <name>`. `--verbose` adds hints for templates.
+
+With `--json`, `data.checks` has the result of each part, and each problem is a diagnostic with a `code`, a `severity`, a `message` and a `source`.
+
+To run one part, name it: `routes`, `templates`, `cloudflare`, `providers`, `schedules` or `workflows`.
+
+### `cossack inspect`
+
+Print facts about one part of the project. It does not run your application code, so dynamic values are reported as unknown.
 
 ```bash
 cossack inspect routes /team --verbose
-cossack check routes --json
-cossack check cloudflare --mode staging
+cossack inspect cloudflare --mode staging
 ```
 
 | Scope | What it covers |
 | --- | --- |
-| `routes` | Page options, transports, methods, layouts and services. The options of a Markdown page come from its frontmatter. `check` also reports routes on reserved paths. |
+| `routes` | Page options, transports, methods, layouts and services. The options of a Markdown page come from its frontmatter. |
 | `cloudflare` | `cloudflare.config.ts` for a mode: bindings, required secret names and errors. Values are never printed. |
 | `providers` | The [cache](./cache.md) and [rate limiter](./rate-limiting.md) backends. |
 | `workflows` | The [workflow](./workflows.md) manifests. |
 | `schedules` | The [schedule](./schedules.md) manifests. |
-| `templates` | `check` only: the [template checks](./template.md#template-checks) that the build also runs. `--verbose` adds hints. |
+
+### `cossack docs`
+
+Read the documentation of the installed version, without a network connection.
+
+```bash
+cossack docs                          # the pages
+cossack docs search upload a file     # the sections that fit the words best
+cossack docs forms                    # one page
+cossack docs --package @cossackframework/ui --symbols --symbol Button
+```
+
+`--package <name> --symbols` lists the exports of a package, and `--symbol <name>` prints the types of one. For a UI component, it prints the props.
+
+### `cossack explain <code>`
+
+Say what an error code of Cossack means and how to fix it. The code is in the log, in the response, or in the output of a command.
+
+```bash
+cossack explain COSSACK_VALIDATION_FAILED
+```
+
+### `cossack call <path> [method] [arguments]`
+
+Open a page of the running `cossack dev`, and call one of its server methods as the browser does. Each argument is JSON or text.
+
+```bash
+cossack call /tasks                   # the status, text and state of the page
+cossack call /tasks add Milk          # calls add('Milk')
+cossack call /auth/login login '{"email":"ada@example.com","password":"..."}'
+```
+
+Later calls keep the cookies, so the last command signs in. `--visitor <name>` keeps the cookies of several people apart. `--url <address>` uses another server. If a call fails, the command also prints the errors of the server log.
+
+### `cossack logs`
+
+Read the last output of `cossack dev`: requests, `console` output of the server, and errors of the server, the build and the browser. `--errors` prints only problems, and `--limit <number>` sets how many entries (default: 50).
 
 ### `cossack config`
 
@@ -489,7 +539,6 @@ cossack specs --schema   # the JSON Schema of the model
 
 | Command | Description |
 | --- | --- |
-| `cossack docs` | Read the exports and guidance of the installed packages. `--package <name> --symbols` lists declarations, and `--symbol <name>` returns one. See [Local agent tools](./local-agent-tools.md). |
 | `cossack traces` | Read the latest [development trace](./development-traces.md), or the one that `--session <uuid>` names. |
 | `cossack test-results` | Read the latest [stored test run](./test-results.md), or the one that `--run <uuid>` names. |
 | `cossack info` | Print the system and package versions for a bug report. |

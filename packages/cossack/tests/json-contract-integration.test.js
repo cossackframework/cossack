@@ -29,13 +29,14 @@ const NODE = [
   'check routes', 'check templates',
   'routes', 'routes --generate --dry-run', 'routes --markdown',
   'config', 'config --generate --dry-run',
-  'docs', 'docs --package @cossackframework/core',
+  'docs', 'docs --package @cossackframework/core', 'docs forms', 'docs search file upload', 'explain COSSACK_ROUTE_UNKNOWN',
   'traces', 'test-results', 'specs', 'specs --schema', 'info', 'version',
   'image optimize --dry-run',
 ];
 const CLOUDFLARE = ['check providers', 'config --check', 'inspect workflows', 'check workflows', 'inspect schedules', 'check schedules', 'inspect cloudflare', 'check cloudflare', 'resources plan'];
 const CLOUDFLARE_LAST = ['deploy --dry-run'];
 const SKIPPED = {
+  call: 'needs a running development server', logs: 'needs a running development server',
   dev: 'runs until it is stopped', start: 'runs until it is stopped', studio: 'runs until it is stopped',
   eject: 'needs a mounted package', preview: 'needs a Cloudflare account', cms: 'needs a running CMS', upgrade: 'needs the package registry',
   'migration baseline': 'needs a database without a migration history', 'migration rehash': 'needs a changed migration',

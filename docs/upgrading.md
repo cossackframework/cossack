@@ -212,6 +212,19 @@ The type of a row now has only what the query loads. Run `cossack typecheck` and
 
 `save()` now writes a relation only if you changed it. Before, it cleared the key of a row whose related row was soft-deleted. See [Relationships](../packages/database/docs/relationships.md#loading-relations).
 
+#### Tests, checks and agents
+
+| Before | Now |
+| --- | --- |
+| `@cossackframework/test-utils` | Removed. [`cossack/testing`](./testing.md) opens the pages of your application and calls their methods. For one component in a DOM, use `@cossackframework/core/testing/browser`. |
+| A `vitest.config.ts` with plugins of Cossack | `export default cossackTest()` from [`cossack/vitest`](./testing.md) |
+| `cossack check templates` as the check script | `cossack check` runs it together with all other checks |
+| `cossack docs` printed every guide | It prints the list of pages. Use `cossack docs search <words>` or `cossack docs <page>`. |
+| `cossack docs --json` returned every detail | It returns a short form. `--full` returns the old one. |
+| An MCP tool of a CMS plugin could get wrong input | The CMS checks the input against the schema of the tool first |
+
+New: [`cossack check`, `explain`, `call` and `logs`](./cossack-cli.md#cossack-check) help a coding agent, and you, to find and fix a problem. [`cossack add ai`](./ai.md) adds a chat and an MCP server.
+
 #### Other changes
 
 - Node: set the `build` script to `vite build`. It builds the browser and the server code together. The old two commands still work, but are slower.

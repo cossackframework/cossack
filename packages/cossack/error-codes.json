@@ -1,0 +1,5085 @@
+{
+ "CMS_BOT_CHECK": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "docs": [
+   "cms/api.md#sessions"
+  ]
+ },
+ "CMS_CONFLICT": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "These widgets changed since you opened them. Reload and try again.",
+   "A record changed while the batch ran. Reload and try again.",
+   "A record with the same ID or unique value already exists.",
+   "The collection could not be saved: …",
+   "… refer to this collection.",
+   "A … translation exists that you cannot open.",
+   "The schema could not be updated: …",
+   "The upload was cancelled.",
+   "The file is already being deleted.",
+   "You already sent this form.",
+   "This address already sent this form.",
+   "This menu changed since you opened it. Reload it and try again.",
+   "Another menu has this name.",
+   "A site with this ID exists.",
+   "This address is taken. Choose another.",
+   "Plugin … was not enabled: unrestricted access has to be confirmed on its own.",
+   "A user with this email already exists.",
+   "A user with this ID already exists.",
+   "A redirect from … already exists.",
+   "A record with the same unique value already exists.",
+   "The record changed since it was read. Reload and try again.",
+   "The record changed or was deleted since it was read.",
+   "The schema could not be applied: …",
+   "The imported collections could not be created: …",
+   "An import into this site is running. Wait for it to finish.",
+   "Import into a new site: this one has entries or accounts of its own.",
+   "Settings changed while they were being read. Reload and try again.",
+   "Another site uses this database.",
+   "Another site answers on this domain.",
+   "The parent changed while the term was saved. Try again.",
+   "The term changed while it was saved. Reload and try again.",
+   "The term changed while it was deleted. Reload and try again.",
+   "Another term has the same value in a unique field.",
+   "A term with this slug already exists.",
+   "Some … have parents. Move them to the top level first.",
+   "… use this taxonomy.",
+   "Another user has the same value in a unique field."
+  ],
+  "docs": [
+   "cms/api.md#the-api",
+   "cms/languages.md#translate-entries",
+   "cms/plugins.md#write-batches"
+  ]
+ },
+ "CMS_EMAIL": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   ", or a prompt).",
+   ", password from CMS_PASSWORD or a prompt); it stores an application password for the address under ~/.config/cossack/. In a project, the address defaults to the APP_URL of .env. COSSACK_CMS_URL, COSSACK_CMS_TOKEN and COSSACK_CMS_SITE override the stored login, for CI. On a network, --site <id> acts on one site (site accounts sign in with --site too). Writes take --data '{\"title\":\"Hello\"}' (or @file, @- for stdin) and --set title=Hello; deletes and resets need --yes. Themes, menus, their locations and the theme's widget areas (themes, menus, locations, areas) take the appearance permission. Plugins (plugins list, grant, revoke) take the plugins permission. `cossack cms mcp` prints the configuration an MCP client needs for the same site. Locked out? With CMS_RECOVERY_CODE set in the site's environment, `cossack cms password reset --email you@example.com` prints a one-hour reset link without signing in (the code from CMS_RECOVERY_CODE, the project's .env, or a prompt). Commands: …",
+   ") and CMS_PASSWORD."
+  ],
+  "docs": [
+   "cms/api.md#signing-in"
+  ]
+ },
+ "CMS_FORBIDDEN": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "Plugin … has no grant for ….",
+   "Plugin … runs isolated, where unrestricted access does not exist.",
+   "Not allowed to manage widgets.",
+   "Only people allowed to post HTML can add or change Custom HTML blocks.",
+   "This automation sends what you may not read (…).",
+   "Not allowed to create ….",
+   "A record of the batch is somewhere you are not a member.",
+   "Plugin … does not own this file.",
+   "Plugin … may not assign the role ….",
+   "Plugin … does not declare the secret ….",
+   "… is managed by its module and has its own screens.",
+   "Built-in collections cannot be deleted.",
+   "Discussions are turned off on this site.",
+   "Comments are closed.",
+   "Not allowed to moderate comments.",
+   "Not allowed to change collections.",
+   "Only its editors can translate a protected or members-only entry.",
+   "The group … comes from the plugin …; it is changed in its manifest.",
+   "The group … comes from the plugin …; it is removed with the plugin.",
+   "Not allowed to upload files.",
+   "Not allowed to finish this upload.",
+   "Not allowed to … this file.",
+   "The check against bots failed. Try again.",
+   "Not allowed to handle form submissions.",
+   "Plugin … asked for …, which isolated plugins cannot use.",
+   "Plugin … asked for ….",
+   "Plugin … called … with … arguments; it takes …, the last its operation context.",
+   "Plugin … must act as the principal its handler was given, or as plugin:….",
+   "Not allowed to manage menus.",
+   "Confirm your email address before registering a site.",
+   "This network does not let people register sites.",
+   "Only network admins manage sites.",
+   "Plugin … is not granted ….",
+   "Plugin … is not granted network access to ….",
+   "Not allowed to manage plugins.",
+   "The network activates … on every site.",
+   "Only a network admin can grant unrestricted access.",
+   "The network keeps … active on every site.",
+   "Not allowed to run …:….",
+   "Plugin … may not … ….",
+   "Plugin … is not granted … on ….",
+   "Not allowed to edit this entry.",
+   "Only editors read this record's revisions.",
+   "… is the same in every language, and you cannot edit every translation.",
+   "Not allowed to … … there: you are not a member.",
+   "Not allowed to … ….",
+   "Not allowed to change settings.",
+   "No Stripe webhook secret is configured.",
+   "The webhook signature is missing.",
+   "The webhook is too old.",
+   "The webhook signature does not match.",
+   "Not allowed to add ….",
+   "Not allowed to manage terms.",
+   "Built-in taxonomies cannot be deleted.",
+   "Not allowed to change this picture.",
+   "Only its author changes a note.",
+   "Only its author or an administrator removes a note.",
+   "Cross-site writes are not allowed.",
+   "Only its editors can copy a protected or members-only entry.",
+   "Create application passwords from a signed-in session.",
+   "Not allowed to read notes on this entry.",
+   "Not allowed to leave notes on this entry.",
+   "Not allowed to change notes on this entry.",
+   "You cannot give a role with permissions you do not have.",
+   "Only role managers choose roles; leave roles out for the default role.",
+   "Only an administrator can change this account.",
+   "Change your own email from your user screen in the dashboard, with your current password.",
+   "Change your own password from your profile, with your current password.",
+   "Only role managers change roles.",
+   "Only an administrator can delete this account.",
+   "Not allowed to see roles.",
+   "Not allowed to purge the cache.",
+   "Not allowed to manage webhooks.",
+   "Not allowed to manage redirects.",
+   "Not allowed to see the media library.",
+   "Manage sites on the network host (the main site).",
+   "The network is off: turn it on under Settings → Network first.",
+   "This application password can only read."
+  ],
+  "docs": [
+   "cms/api.md#the-api",
+   "cms/languages.md#fields-that-are-the-same-in-every-language",
+   "cms/plugins.md#capabilities"
+  ]
+ },
+ "CMS_LIMIT": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "These changes are too large for one batch. Make fewer at a time.",
+   "These changes are too large for one write. Make them in smaller steps.",
+   "The cached value is larger than 1 MB.",
+   "A job payload is JSON up to 64 KB.",
+   "You are posting comments too quickly. Wait a moment and try again.",
+   "The … is too large: an entry this size could not be saved. Shorten it, or split it into several entries.",
+   "Files must be at least 1 byte.",
+   "SVG files must be at most … MB.",
+   "You sent this form a moment ago. Wait a few seconds and try again.",
+   "The files add up to more than … MB.",
+   "This account registered as many sites as a day allows. Try again tomorrow.",
+   "An entry holds at most … notes. Resolve and remove some first.",
+   "Search over more than 4096 owned records needs a separate collection per owner.",
+   "An entry with more than … translations cannot change a field that is the same in every language.",
+   "Records nest at most 32 levels deep.",
+   "This entry is too large to save. Shorten it, or split it into several entries.",
+   "This change is too large for one write. Make it in smaller steps.",
+   "A row in this export is larger than the database takes in one write, so the export cannot be imported here.",
+   "A settings save contains at most … fields.",
+   "This settings save exceeds the … KiB the database takes in one write. Apply fewer changes.",
+   "The settings store exceeds the supported 20000-row read limit.",
+   "Terms nest at most 16 levels deep.",
+   "The value is too large.",
+   "Settings documents contain at most … fields.",
+   "Settings documents must not exceed 48 KiB.",
+   "The formatted settings file exceeds 48 KiB and cannot be exported."
+  ]
+ },
+ "CMS_NOT_FOUND": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "Site … is not available.",
+   "Plugin … has no handler for job ….",
+   "Plugin … has no handler for command ….",
+   "Automation not found.",
+   "File not found.",
+   "Unknown collection ….",
+   "The entry is gone.",
+   "Comment not found.",
+   "This entry does not take comments.",
+   "Unknown resource ….",
+   "Entry not found.",
+   "Field group not found.",
+   "Upload not found.",
+   "This form does not exist.",
+   "The submission is gone.",
+   "Menu not found.",
+   "No site with the ID ….",
+   "There is no such site.",
+   "This site has not requested an export.",
+   "Unknown plugin ….",
+   "Unknown theme ….",
+   "The note to reply to does not exist.",
+   "User not found.",
+   "Unknown setting of plugin ….",
+   "Plugin … does not run isolated on this site.",
+   "Unknown command …:….",
+   "Record not found.",
+   "Redirect not found.",
+   "Revision not found.",
+   "Unknown settings group ….",
+   "Unknown taxonomy ….",
+   "Term not found.",
+   "Webhook not found.",
+   "The note no longer exists.",
+   "Unknown content type.",
+   "The entry does not exist.",
+   "No such application password.",
+   "Note not found.",
+   "No settings group … you may edit; the groups are ….",
+   "No such file.",
+   "Site not found.",
+   "No widget area …; the areas are ….",
+   "The network is off: only the main site answers.",
+   "No active account with the email … on this site."
+  ],
+  "docs": [
+   "cms/api.md#the-api"
+  ]
+ },
+ "CMS_PASSWORD": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "(or run in a terminal to be asked).",
+   "or a prompt); it stores an application password for the address under ~/.config/cossack/. In a project, the address defaults to the APP_URL of .env. COSSACK_CMS_URL, COSSACK_CMS_TOKEN and COSSACK_CMS_SITE override the stored login, for CI. On a network, --site <id> acts on one site (site accounts sign in with --site too). Writes take --data '{\"title\":\"Hello\"}' (or @file, @- for stdin) and --set title=Hello; deletes and resets need --yes. Themes, menus, their locations and the theme's widget areas (themes, menus, locations, areas) take the appearance permission. Plugins (plugins list, grant, revoke) take the plugins permission. `cossack cms mcp` prints the configuration an MCP client needs for the same site. Locked out? With CMS_RECOVERY_CODE set in the site's environment, `cossack cms password reset --email you@example.com` prints a one-hour reset link without signing in (the code from CMS_RECOVERY_CODE, the project's .env, or a prompt). Commands: …",
+   "with --email or CMS_EMAIL. The application comes from --url, COSSACK_CMS_URL or the project's APP_URL; credentials from the environment go to a non-local APP_URL only when --url or COSSACK_CMS_URL confirms it. Options: …",
+   "and URL."
+  ],
+  "docs": [
+   "cms/api.md#signing-in",
+   "cossack-cli.md#cossack-add-plugin"
+  ]
+ },
+ "CMS_RATE_LIMITED": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "Too many recovery attempts. Wait fifteen minutes.",
+   "No active account with the email … on this site."
+  ],
+  "docs": [
+   "cms/api.md#sessions"
+  ]
+ },
+ "CMS_RECOVERY_OFF": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "Recovery mode is off: set CMS_RECOVERY_CODE in the environment to turn it on."
+  ]
+ },
+ "CMS_RECOVERY_WEAK": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "CMS_RECOVERY_CODE must be at least … characters."
+  ]
+ },
+ "CMS_SCHEMA_MISMATCH": {
+  "packages": [
+   "cms"
+  ],
+  "messages": []
+ },
+ "CMS_SECOND_FACTOR_REQUIRED": {
+  "packages": [
+   "cossack",
+   "cms"
+  ],
+  "messages": [
+   "This site requires two-step sign-in: set it up under Profile → Security first."
+  ],
+  "docs": [
+   "cms/api.md#sessions"
+  ]
+ },
+ "CMS_SETUP_CODE": {
+  "packages": [
+   "scaffold",
+   "cms"
+  ],
+  "messages": [],
+  "docs": [
+   "cossack-cli.md#cossack-add-cms"
+  ]
+ },
+ "CMS_UNAUTHENTICATED": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "Not allowed to manage widgets.",
+   "Sign in to save drafts.",
+   "Sign in to comment.",
+   "Not allowed to moderate comments.",
+   "Not allowed to change collections.",
+   "Not allowed to upload files.",
+   "Not allowed to finish this upload.",
+   "Not allowed to … this file.",
+   "Sign in to send this form.",
+   "Not allowed to handle form submissions.",
+   "Not allowed to manage menus.",
+   "Sign in to register a site.",
+   "Sign in to request an export.",
+   "Sign in to withdraw an export request.",
+   "Not allowed to run …:….",
+   "Not allowed to edit this entry.",
+   "Not allowed to create ….",
+   "Not allowed to … ….",
+   "Not allowed to change settings.",
+   "Not allowed to manage terms.",
+   "Not allowed to change this picture.",
+   "Sign in, or send an application password.",
+   "Not allowed to see the media library.",
+   "The application password is not valid.",
+   "The recovery code is not correct.",
+   "No active account with the email … on this site."
+  ],
+  "docs": [
+   "cms/api.md#the-api"
+  ]
+ },
+ "CMS_UNAVAILABLE": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "This call to plugin … has ended.",
+   "… is waiting for a schema migration.",
+   "Plugin … is not active.",
+   "The site has no file storage.",
+   "The site cannot send email: no sender is configured.",
+   "The application has no AI provider.",
+   "The application has no payments provider.",
+   "Field groups could not be read.",
+   "The form's submissions table could not be updated: …",
+   "The application does not export PluginBridge, which isolated plugins call the CMS through.",
+   "This network cannot add sites yet: it needs a provider for site databases.",
+   "Turn the network on in Settings before adding sites.",
+   "The site's schema could not be applied: …",
+   "Plugin …'s request was redirected too many times.",
+   "Plugin … cannot run isolated here.",
+   "Stripe did not answer a lookup: …",
+   "Stripe answered a lookup with ….",
+   "Stripe answered a lookup with something other than JSON.",
+   "Stripe refused the checkout: …",
+   "This application has no accounts that sites share, so a member is made with create().",
+   "File storage is not configured.",
+   "Sites need a place for their databases: set ROMEDB_SITES_URL and ROMEDB_SITES_TOKEN, or run on Node with a file database.",
+   "This site is archived.",
+   "Your session could not be checked. Try again in a moment.",
+   "The recovery could not be recorded in Tools → Activity, so it was not made. Try again.",
+   "Another database copy is being made. Try again in a moment.",
+   "The database copy took too long to make. Download the JSON export instead."
+  ],
+  "docs": [
+   "cms/api.md#the-api",
+   "cms/plugins.md#capabilities"
+  ]
+ },
+ "CMS_UNCERTAIN": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "The changes were sent but not confirmed. They will be completed or reported shortly.",
+   "The change was sent but not confirmed. It will be completed or reported shortly.",
+   "The settings save was sent but not confirmed. Its exact request is saved for recovery. Reload before making another change."
+  ]
+ },
+ "CMS_UPDATE_HOOK_TOKEN": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "to the environment."
+  ],
+  "docs": [
+   "cms/index.md#what-the-project-holds",
+   "cms/updates.md#the-update-button",
+   "cms/updates.md#with-github"
+  ]
+ },
+ "CMS_UPDATE_HOOK_URL": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "and CMS_UPDATE_HOOK_TOKEN to the environment.",
+   "and the token's access."
+  ],
+  "docs": [
+   "cms/index.md#what-the-project-holds",
+   "cms/updates.md#the-update-button",
+   "cms/updates.md#with-github"
+  ]
+ },
+ "CMS_VALIDATION": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "The unpublish time must be after the publication time.",
+   "The unpublish time has passed.",
+   "Write a note.",
+   "Notes can be at most … characters.",
+   "Which note?",
+   "The note has no place to go.",
+   "Unknown note action.",
+   "… is not a widget area of a theme.",
+   "Invalid entry or user.",
+   "A batch has 1-… writes.",
+   "A batch has at most … guards.",
+   "Each guard needs a distinct name of letters, digits, dots, colons, underscores or hyphens.",
+   "A write creates, updates or deletes a record.",
+   "A batch writes … once.",
+   "The database rejected the values.",
+   "Cache keys are 1-200 printable characters without spaces.",
+   "A streamed upload needs its size.",
+   "to must be one email address.",
+   "subject is 1 to 200 characters.",
+   "text is up to 100 KB.",
+   "replyTo must be an email address.",
+   "at must be a time in milliseconds.",
+   "delayMs must be a non-negative number.",
+   "A job runs within a year.",
+   "A job key is 1-120 printable characters without spaces.",
+   "Cache keys are 1-150 printable characters without spaces.",
+   "The list reaches the first 10,000 rows. Filter it.",
+   "Unknown comment status.",
+   "The comment you reply to is gone.",
+   "Replies cannot nest deeper here.",
+   "A plugin returned an invalid comment.",
+   "Meta must be an object of fields.",
+   "baseRev must be a nonnegative integer.",
+   "Invalid entry.",
+   "… is not one of the site's languages.",
+   "Only JPEG, PNG, WebP and AVIF images can be cropped.",
+   "The file is not a valid … file.",
+   "Files of type … are not accepted.",
+   "The file is not a valid SVG document.",
+   "Unknown media kind ….",
+   "Some file details are invalid.",
+   "Check the fields marked below.",
+   "A plugin set … to a value the form does not take: …",
+   "A plugin rejected the submission.",
+   "Unknown submission status.",
+   "Plugin … must fetch with a Request.",
+   "Languages are distinct codes such as en, fr or pt-br, at most 20.",
+   "Language in URLs is hide-default or all.",
+   "Item “…”: …",
+   "… is not a menu location of a theme.",
+   "A plugin returned an invalid menu.",
+   "Menu names are 1-… characters.",
+   "Enter a language code, such as en or pt-br.",
+   "Choose an active account as the first administrator.",
+   "Enter a site name of at most 120 characters.",
+   "Choose one name before .…: up to 40 lowercase letters, digits and hyphens.",
+   "Enter a network name of at most 120 characters.",
+   "Enter a domain, such as example.com.",
+   "Choose an installed theme.",
+   "Unknown plugins: ….",
+   "Site exports are request or self.",
+   "Site registration is on or off.",
+   "… cannot be activated: …",
+   "New sites start at an address ending in .…; add their own domains once they exist.",
+   "Invalid user.",
+   "Unknown note status.",
+   "Unknown role.",
+   "Enter a valid email address.",
+   "A role needs an ID of lowercase letters and a name.",
+   "Field group … of …: …",
+   "Plugin … has an invalid manifest: …",
+   "A batch is a list of writes.",
+   "limit must be 1..100.",
+   "offset must be 0..10000.",
+   "Cursors apply to the default order, or the creation or update time, without an offset.",
+   "Count 1-30 filters at a time.",
+   "… has no searchable fields.",
+   "Search needs text.",
+   "limit must be 1..200.",
+   "Search reaches the first 10000 results.",
+   "That search could not be read.",
+   "… is not a reference field.",
+   "Guard … counts with a whole min, max or both.",
+   "expectedRevision must be a positive integer.",
+   "Cannot filter on ….",
+   "Filter … with contains or containsAny (1-50 values).",
+   "Filter … …",
+   "Filter … with contains or containsAny (1-50 values) on an indexed multiple field.",
+   "Filter … with 1-100 values.",
+   "Cannot filter … that way.",
+   "Cannot filter on the owner.",
+   "Cannot sort by ….",
+   "A plugin rejected the change.",
+   "Start a translation from the entry it translates.",
+   "… names too many files.",
+   "… names a missing file.",
+   "… cannot be this record or one below it.",
+   "… names a missing record.",
+   "Resolve the open note before publishing.",
+   "… is not a template of the active theme.",
+   "Record input must be an object.",
+   "Some fields are invalid.",
+   "Record IDs are 1-80 letters, digits, underscores or hyphens.",
+   "Invalid page cursor.",
+   "Widgets …",
+   "Blocks of … are not available while the plugin is inactive.",
+   "Widgets name too many files.",
+   "Widgets name a missing file.",
+   "This is not a site export.",
+   "This export has version …; this install reads version 1. Update it first.",
+   "This export comes from a newer CMS: … has …, which this install does not. Update it first.",
+   "The export has a value that is not a RomeDB value. Export the site again.",
+   "The export has a row of … that does not match its columns.",
+   "The export has a table without a name or model.",
+   "The export has text after its end.",
+   "The export is not valid: expected \"…\" but found \"…\".",
+   "The export is not valid JSON.",
+   "The export ends early: expected …. Download it again.",
+   "perPage must be 1..50.",
+   "page must be a positive integer.",
+   "Some settings are invalid.",
+   "Settings values must be an object.",
+   "Some saved settings no longer match their declarations. Correct these values before exporting or applying the document.",
+   "Site IDs are lowercase letters, digits and hyphens, other than main and new.",
+   "Enter each domain once, as a host name such as blog.example.com.",
+   "Enter a host name, such as blog.example.com.",
+   "A term cannot move below itself.",
+   "… are chosen, not typed.",
+   "… can hold at most 100 terms.",
+   "… holds an invalid term ID.",
+   "… names a term that does not exist.",
+   "A plugin returned an invalid term.",
+   "… have no parents.",
+   "The parent term does not exist.",
+   "Icons are Solar icon names, such as tag.",
+   "Enter a name of at most 120 characters.",
+   "Slugs use lowercase letters, digits and single hyphens.",
+   "Descriptions can be at most 2000 characters.",
+   "… cannot be used: …",
+   "The avatar must be an https URL or a site path.",
+   "… is not a system meta key.",
+   "Choose a PNG, JPEG, GIF, WebP or AVIF image.",
+   "Settings must be an object of namespaces and fields.",
+   "Each settings namespace must contain an object of fields.",
+   "Settings allow only scalar values at two levels.",
+   "Settings JSON must be text.",
+   "Enter valid JSON without comments or trailing commas.",
+   "Duplicate settings key: ….",
+   "Invalid peer.",
+   "Resolve the thread, not a reply.",
+   "Send the fields as a JSON object.",
+   "The JSON is not valid: …",
+   "The JSON must be an object of the entry's fields.",
+   "… is required.",
+   "… is too long.",
+   "rev is the revision you read, 0 before the first save.",
+   "… is an ISO 8601 time, such as 2026-11-06T09:00:00Z.",
+   "scope is read or write.",
+   "expiresInDays is 1 to 3650.",
+   "status is one of …, or any.",
+   "… do not use ….",
+   "Pages reach the first 10,000 entries. Filter the list, or use the export.",
+   "Cannot sort on ….",
+   "sort takes field or field:asc or field:desc.",
+   "… are not published.",
+   "… have no status.",
+   "status is draft, pending, published or trash; publish with a future time to schedule.",
+   "revision is a positive integer.",
+   "status is open or resolved.",
+   "roles are role IDs, such as editor.",
+   "password must be at least 8 characters.",
+   "status is active or disabled.",
+   "Your own account stays active.",
+   "Delete your own account from your profile, or ask another administrator.",
+   "… must be a list of up to 500 strings.",
+   "events lists one or more of ….",
+   "status is one of ….",
+   "The file's details are text.",
+   "status is active, archived or deleted.",
+   "No network account has that email. Add the person under Network → Users first.",
+   "The main site cannot be archived or deleted.",
+   "items is a list of menu items.",
+   "locations is a list of menu location names.",
+   "… is not a menu location of a theme; the locations are ….",
+   "menu is a menu ID, or null for none.",
+   "Give the email address of the account.",
+   "Choose an export file.",
+   "Invalid database ID.",
+   "Unknown site status."
+  ],
+  "docs": [
+   "cms/api.md#the-api",
+   "cms/settings.md"
+  ]
+ },
+ "COSSACK_ACTION_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Unknown cms command …. Available: ….",
+   "Unknown cms … subcommand …. Available: ….",
+   "Unknown subcommand for '…'. Available: …."
+  ]
+ },
+ "COSSACK_ADAPTER_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Adapter switching failed. Check the scaffold manifest and provider; run without --json for diagnostics."
+  ]
+ },
+ "COSSACK_ADAPTER_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Unknown adapter: …. Supported values: …"
+  ]
+ },
+ "COSSACK_API_CANCELLED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Request cancelled."
+  ],
+  "docs": [
+   "api-routes.md#errors"
+  ]
+ },
+ "COSSACK_API_INPUT_TOO_LARGE": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Request body is too large.",
+   "Request input is too large."
+  ],
+  "docs": [
+   "api-routes.md#errors"
+  ]
+ },
+ "COSSACK_API_INTERNAL": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Internal Server Error"
+  ],
+  "help": "A handler of an API route threw an error that is not for the visitor. Find the request ID of the response in the server log: the entry has the original error.",
+  "docs": [
+   "api-routes.md#errors"
+  ]
+ },
+ "COSSACK_API_JSON_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Malformed JSON request body."
+  ],
+  "docs": [
+   "api-routes.md#errors"
+  ]
+ },
+ "COSSACK_API_MEDIA_TYPE": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Expected a JSON request body."
+  ],
+  "docs": [
+   "api-routes.md#errors"
+  ]
+ },
+ "COSSACK_API_QUERY_REPEATED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Repeated query parameters require an array declaration."
+  ],
+  "docs": [
+   "api-routes.md#errors"
+  ]
+ },
+ "COSSACK_API_REJECTED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "An API route threw a ClientVisibleError. The message says why.",
+  "docs": [
+   "api-routes.md#errors"
+  ]
+ },
+ "COSSACK_API_TIMEOUT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Request timed out."
+  ],
+  "docs": [
+   "api-routes.md#errors"
+  ]
+ },
+ "COSSACK_APP_URL_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Set APP_URL to the application URL for this mode."
+  ]
+ },
+ "COSSACK_ARGUMENT_MISSING": {
+  "packages": [
+   "scaffold",
+   "cossack"
+  ],
+  "messages": [
+   "Please provide a project name",
+   "… takes ….",
+   "'…' requires … positional argument(s): ….",
+   "Supply a locale positional argument or --locale.",
+   "add plugin needs a package directory, .tgz tarball or npm package.",
+   "Name the files to upload.",
+   "Missing name. Usage: cossack delete … <name>",
+   "Missing name. Usage: cossack generate … <name>",
+   "Usage: cossack lang add <locale> (e.g. `cossack lang add es`)",
+   "Name a plugin package directory, .tgz tarball or npm package."
+  ],
+  "docs": [
+   "cossack-cli.md#json-output"
+  ]
+ },
+ "COSSACK_ARGUMENT_UNEXPECTED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… takes ….",
+   "'…' accepts … positional argument(s): ….",
+   "A second argument is only supported by add ui <component> and add plugin <source>.",
+   "A component name is only supported by `cossack add ui`."
+  ]
+ },
+ "COSSACK_ASSETS_BINDING_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Name the bindings.assets() binding ASSETS."
+  ]
+ },
+ "COSSACK_ASSETS_NAMESPACE_RESERVED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "…/ uses the …/ namespace, which is reserved for hashed build output. Cloudflare serves …/* without running the Worker, and the generated Node server serves it before the framework, so page and global policies cannot protect these files. Move them to another public directory.",
+   "… resolves to …, inside the …/ namespace reserved for hashed build output. Cloudflare serves …/* without running the Worker, so routes there do not run and their policies do not apply. Rename the route."
+  ],
+  "docs": [
+   "deployment.md#static-assets-and-authentication"
+  ]
+ },
+ "COSSACK_ASSETS_PATTERN_UNCOVERED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The browser build wrote files outside assets/. The Worker answers a request for such a file, which costs more. Remove the custom entryFileNames, chunkFileNames or assetFileNames from the Vite configuration."
+ },
+ "COSSACK_ASSETS_WORKER_FIRST_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Set assets.runWorkerFirst to true or to …. To serve static pages without the Worker, add their paths after it, such as \"!/docs/*\". Any other value lets Cloudflare serve public files before authentication and route policies run."
+  ]
+ },
+ "COSSACK_AUTH_CANCELLED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Request was cancelled."
+  ]
+ },
+ "COSSACK_AUTH_CONFIGURATION_INVALID": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Authentication configuration is invalid. Check password, cookie and storage options."
+  ]
+ },
+ "COSSACK_AUTH_CREDENTIAL_LOOKUP_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Credential lookup failed. Check application account storage."
+  ]
+ },
+ "COSSACK_AUTH_CREDENTIAL_MAPPING_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Credential user mapping failed. Check application user and role lookup."
+  ]
+ },
+ "COSSACK_AUTH_CREDENTIAL_UPDATE_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Credential hash update failed. Check the conditional account update."
+  ]
+ },
+ "COSSACK_AUTH_FORBIDDEN": {
+  "packages": [
+   "core",
+   "framework",
+   "auth",
+   "cms"
+  ],
+  "messages": [
+   "An entry room needs a saved entry."
+  ],
+  "docs": [
+   "api-routes.md#errors",
+   "authorization.md#typed-resource-policies"
+  ]
+ },
+ "COSSACK_AUTH_PASSWORD_HASH_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Password hashing failed. Check the runtime crypto support and configured work factor."
+  ]
+ },
+ "COSSACK_AUTH_PASSWORD_INVALID": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Password input is invalid or exceeds the configured byte limit."
+  ]
+ },
+ "COSSACK_AUTH_PASSWORD_VERIFY_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Password verification failed. Check the runtime crypto support and stored hash parameters."
+  ]
+ },
+ "COSSACK_AUTH_REALTIME_VALIDATION_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "continuing as guest. Check realtime session storage."
+  ]
+ },
+ "COSSACK_AUTH_SESSION_CREATE_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Session creation failed. Check application session storage."
+  ]
+ },
+ "COSSACK_AUTH_SESSION_EXTRACTION_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Session extraction failed. Check session extraction.",
+   "Check session extraction."
+  ]
+ },
+ "COSSACK_AUTH_SESSION_READ_FAILED": {
+  "packages": [
+   "auth",
+   "dashboard",
+   "cms"
+  ],
+  "messages": [
+   "Session lookup failed. Check application session storage."
+  ]
+ },
+ "COSSACK_AUTH_SESSION_REVOKE_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Session revocation failed. Check application session storage."
+  ]
+ },
+ "COSSACK_AUTH_SESSION_ROTATE_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Session rotation failed. Check the atomic session replacement."
+  ]
+ },
+ "COSSACK_AUTH_SESSION_VALIDATION_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Session validation failed. Check session storage and validation.",
+   "Check session storage and validation."
+  ]
+ },
+ "COSSACK_AUTH_UNAUTHENTICATED": {
+  "packages": [
+   "core",
+   "framework",
+   "auth"
+  ],
+  "messages": [],
+  "help": "The visitor is not signed in, and the method or page needs an account. Send the visitor to the sign-in page.",
+  "docs": [
+   "api-routes.md#errors",
+   "authorization.md#typed-resource-policies",
+   "websockets.md#share-real-time-state-across-pages-with-scope"
+  ]
+ },
+ "COSSACK_AUTH_USER_RESOLUTION_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "User lookup failed. Check user lookup.",
+   "Check user lookup."
+  ]
+ },
+ "COSSACK_AUXILIARY_BUILD_BUDGET_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "cossack.auxiliaryBuildBudgets must be a list of { worker, budgets } with a different Worker name in each entry."
+  ]
+ },
+ "COSSACK_BINDING_MISSING": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The code reads a binding that the runtime does not have. Add it to cloudflare.config.ts, or set it in the environment of a Node.js server.",
+  "docs": [
+   "config.md#api-reference"
+  ]
+ },
+ "COSSACK_BINDING_PLACEHOLDER": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "A binding of cloudflare.config.ts has no resource yet. cossack deploy creates D1 databases, KV namespaces, R2 buckets and queues, or run cossack resources plan to see what each binding needs.",
+  "docs": [
+   "cloudflare-resources.md"
+  ]
+ },
+ "COSSACK_BROWSER_CODE_UNSAFE": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The browser build cannot remove server code from this file, so it stops. Move the server part to a file in src/server/, or use it only in a method with @Server()."
+ },
+ "COSSACK_BUILD_BINDINGS_UNKNOWN": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "No cloudflare.config.ts found."
+  ]
+ },
+ "COSSACK_BUILD_BUDGET_EXCEEDED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "… is … …; the limit is … …."
+  ]
+ },
+ "COSSACK_BUILD_BUDGET_FAILED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The build is larger or slower than a limit in cossack.buildBudgets of package.json. Make the build smaller, or raise the limit."
+ },
+ "COSSACK_BUILD_BUDGET_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Build budgets must use positive warning or error limits for …."
+  ]
+ },
+ "COSSACK_BUILD_BUDGET_MEASUREMENT_FAILED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "cf workers check could not measure …: …"
+  ],
+  "docs": [
+   "build-budgets.md"
+  ]
+ },
+ "COSSACK_BUILD_BUDGET_READ_FAILED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Cannot read project build budgets. Check package.json."
+  ]
+ },
+ "COSSACK_BUILD_BUDGET_RUNTIME_UNSUPPORTED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Build budgets measure a Cloudflare Worker, and this project does not build one."
+  ]
+ },
+ "COSSACK_BUILD_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The Vite build failed."
+  ],
+  "help": "The Vite build failed. The message has its output, with the file and line."
+ },
+ "COSSACK_CACHE_BINDING_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cache store requires a configured … binding."
+  ]
+ },
+ "COSSACK_CACHE_BINDING_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cache binding name is dynamic or invalid."
+  ]
+ },
+ "COSSACK_CACHE_CONFIG_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The cache configuration depends on values that are known only at runtime, so the check cannot read it. This is not an error."
+ },
+ "COSSACK_CACHE_DEFAULT_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cache default does not select a declared store."
+  ]
+ },
+ "COSSACK_CACHE_DEFAULT_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cache default cannot be resolved within this declaration scope."
+  ]
+ },
+ "COSSACK_CACHE_DRIVER_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cache driver must use the documented name format."
+  ]
+ },
+ "COSSACK_CACHE_PROVIDER_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cache driver cannot be resolved without executing configuration."
+  ]
+ },
+ "COSSACK_CACHE_STORE_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cache store names must use the documented format."
+  ]
+ },
+ "COSSACK_CALL_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… answered …."
+  ]
+ },
+ "COSSACK_CALL_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The page is a path that starts with /, such as /tasks?done=1."
+  ]
+ },
+ "COSSACK_CAPABILITY_ADAPTER_REQUIRED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [],
+  "help": "The feature needs an adapter that the project does not have. Install the adapter of your runtime.",
+  "docs": [
+   "vite-plugins.md#runtime-capability-checks"
+  ]
+ },
+ "COSSACK_CAPABILITY_BINDING_MISSING": {
+  "packages": [
+   "core",
+   "scaffold"
+  ],
+  "messages": [],
+  "help": "The feature needs a binding that cloudflare.config.ts does not have.",
+  "docs": [
+   "vite-plugins.md#runtime-capability-checks"
+  ]
+ },
+ "COSSACK_CAPABILITY_REQUIREMENTS_UNKNOWN": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "…: page transport requirements are unknown. …"
+  ],
+  "docs": [
+   "vite-plugins.md#runtime-capability-checks"
+  ]
+ },
+ "COSSACK_CAPABILITY_UNSUPPORTED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "… requires … on …: …."
+  ],
+  "docs": [
+   "vite-plugins.md#runtime-capability-checks"
+  ]
+ },
+ "COSSACK_CLIENT_MANIFEST_MISSING": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The server cannot find the files of the browser build. Run cossack build again, and deploy the whole dist folder.",
+  "docs": [
+   "upgrading.md#a-hand-written-node-entry-from-08"
+  ]
+ },
+ "COSSACK_CLIENT_OUTDATED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The application has a new version. Load the page again."
+  ],
+  "docs": [
+   "deployment.md#browser-tabs-that-are-open-during-a-deployment",
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_CLOUDFLARE_CONFIG_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Cannot load …: …",
+   "… does not define a Worker."
+  ]
+ },
+ "COSSACK_CLOUDFLARE_CONFIG_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "No cloudflare.config.ts was found. Check the project root."
+  ]
+ },
+ "COSSACK_CLOUDFLARE_CONFIG_UNAVAILABLE": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Install the project dependencies, including @cloudflare/vite-plugin 2 or later, before checking Cloudflare configuration."
+  ]
+ },
+ "COSSACK_CLOUDFLARE_TYPES_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "cf workers types failed. Check cloudflare.config.ts, or run pnpm exec cf workers types for its output."
+  ]
+ },
+ "COSSACK_CMS_BOT_CHECK": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "This site checks sign-ins for bots, so the CLI cannot sign in with a password. Create an application password in the dashboard (your profile) and pass it with --token or COSSACK_CMS_TOKEN."
+  ]
+ },
+ "COSSACK_CMS_CONFIRM_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is permanent: add --yes to confirm."
+  ]
+ },
+ "COSSACK_CMS_CONFLICT": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The entry changed since you read it. Read it again, and repeat the change with the new revision.",
+  "docs": [
+   "cms/api.md#the-cli"
+  ]
+ },
+ "COSSACK_CMS_CREDENTIALS_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Pass --email and set CMS_PASSWORD (or run in a terminal to be asked)."
+  ]
+ },
+ "COSSACK_CMS_DATABASE": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "The cms feature keeps content and accounts in RomeDB, so it takes no --database …. Leave out --database."
+  ],
+  "docs": [
+   "upgrading.md#changes-in-094"
+  ]
+ },
+ "COSSACK_CMS_DATA_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "--data is not JSON: …",
+   "--data is a JSON object of fields.",
+   "--set takes name=value, not ….",
+   "Cannot read …: …",
+   "--set has an invalid field name …."
+  ]
+ },
+ "COSSACK_CMS_EMAIL_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Pass --email with the account's email address."
+  ]
+ },
+ "COSSACK_CMS_FILE_UNREADABLE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cannot read …: …"
+  ]
+ },
+ "COSSACK_CMS_FORBIDDEN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The account or token has no permission for this. Use an account with a role that has it.",
+  "docs": [
+   "cms/api.md#the-cli"
+  ]
+ },
+ "COSSACK_CMS_IMPORT_COLLECTION": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "No collection named …; pass --posts <collection>."
+  ]
+ },
+ "COSSACK_CMS_IMPORT_FILE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Pass the export file: cossack cms import wxr <file.xml>.",
+   "Cannot read …."
+  ]
+ },
+ "COSSACK_CMS_IMPORT_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The file is not a WordPress export (WXR)."
+  ]
+ },
+ "COSSACK_CMS_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The site refused the data. The message names the field.",
+  "docs": [
+   "cms/api.md#the-cli"
+  ]
+ },
+ "COSSACK_CMS_INVALID_ARGUMENT": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "\"…\" is not a valid ID or name here."
+  ]
+ },
+ "COSSACK_CMS_LOGINS_UNREADABLE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cannot read …: …",
+   "… is not a cossack logins file."
+  ]
+ },
+ "COSSACK_CMS_LOGIN_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Not signed in to ……. Run cossack cms login --url ……, or set COSSACK_CMS_TOKEN.",
+   "No network login is stored for ….",
+   "Not signed in to ……."
+  ],
+  "docs": [
+   "cms/api.md#the-cli"
+  ]
+ },
+ "COSSACK_CMS_NETWORK_LOGIN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Site … has no login of its own: it uses the network login for …, which every site of the network shares. To sign out of all of them, run cossack cms logout --url … --network."
+  ]
+ },
+ "COSSACK_CMS_NOT_FOUND": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The site has no such entry, collection or address. Check the name and the site URL.",
+  "docs": [
+   "cms/api.md#the-cli"
+  ]
+ },
+ "COSSACK_CMS_RECOVERY_CODE_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Set CMS_RECOVERY_CODE to the code in the site's environment (or run in a terminal to be asked)."
+  ]
+ },
+ "COSSACK_CMS_REVISION_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Could not read the current revision; pass --rev."
+  ]
+ },
+ "COSSACK_CMS_SECOND_FACTOR_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "This site requires two-step sign-in. Set it up in the dashboard under your profile, then sign in again."
+  ]
+ },
+ "COSSACK_CMS_SIGN_IN_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Sign-in failed. Check the email, the password and the address.",
+   "Sign-in gave no session."
+  ]
+ },
+ "COSSACK_CMS_SITE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   ", or the login's site).",
+   "override the stored login, for CI. On a network, --site <id> acts on one site (site accounts sign in with --site too). Writes take --data '{\"title\":\"Hello\"}' (or @file, @- for stdin) and --set title=Hello; deletes and resets need --yes. Themes, menus, their locations and the theme's widget areas (themes, menus, locations, areas) take the appearance permission. Plugins (plugins list, grant, revoke) take the plugins permission. `cossack cms mcp` prints the configuration an MCP client needs for the same site. Locked out? With CMS_RECOVERY_CODE set in the site's environment, `cossack cms password reset --email you@example.com` prints a one-hour reset link without signing in (the code from CMS_RECOVERY_CODE, the project's .env, or a prompt). Commands: …"
+  ],
+  "docs": [
+   "cms/api.md#signing-in",
+   "cossack-cli.md#cossack-cms-command"
+  ]
+ },
+ "COSSACK_CMS_SITE_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "--site is a site ID, such as blog or main."
+  ]
+ },
+ "COSSACK_CMS_TOKEN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "and COSSACK_CMS_SITE override the stored login, for CI. On a network, --site <id> acts on one site (site accounts sign in with --site too). Writes take --data '{\"title\":\"Hello\"}' (or @file, @- for stdin) and --set title=Hello; deletes and resets need --yes. Themes, menus, their locations and the theme's widget areas (themes, menus, locations, areas) take the appearance permission. Plugins (plugins list, grant, revoke) take the plugins permission. `cossack cms mcp` prints the configuration an MCP client needs for the same site. Locked out? With CMS_RECOVERY_CODE set in the site's environment, `cossack cms password reset --email you@example.com` prints a one-hour reset link without signing in (the code from CMS_RECOVERY_CODE, the project's .env, or a prompt). Commands: …",
+   "; otherwise set CMS_PASSWORD with --email or CMS_EMAIL. The application comes from --url, COSSACK_CMS_URL or the project's APP_URL; credentials from the environment go to a non-local APP_URL only when --url or COSSACK_CMS_URL confirms it. Options: …",
+   "), or set --email (or CMS_EMAIL) and CMS_PASSWORD.",
+   "); the command then uses that application password."
+  ],
+  "docs": [
+   "cms/api.md#signing-in",
+   "cossack-cli.md#cossack-cms-command"
+  ]
+ },
+ "COSSACK_CMS_TWO_FACTOR_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "This account signs in with a second factor: pass --code <code> from the authenticator app.",
+   "This account signs in with a second factor. Run cossack cms login --url … (or set COSSACK_CMS_TOKEN); the command then uses that application password."
+  ]
+ },
+ "COSSACK_CMS_UNAUTHENTICATED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The login is missing or has expired. Run cossack cms login --url <address>.",
+  "docs": [
+   "cms/api.md#the-cli"
+  ]
+ },
+ "COSSACK_CMS_UNAVAILABLE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The site cannot answer now, for example during maintenance or an update of the database. Try again later."
+ },
+ "COSSACK_CMS_UNREACHABLE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cannot reach …: …"
+  ]
+ },
+ "COSSACK_CMS_URL": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   ", the project's APP_URL, or the current login).",
+   ") to confirm.",
+   ", or run cossack cms login from the project.",
+   ", COSSACK_CMS_TOKEN and COSSACK_CMS_SITE override the stored login, for CI. On a network, --site <id> acts on one site (site accounts sign in with --site too). Writes take --data '{\"title\":\"Hello\"}' (or @file, @- for stdin) and --set title=Hello; deletes and resets need --yes. Themes, menus, their locations and the theme's widget areas (themes, menus, locations, areas) take the appearance permission. Plugins (plugins list, grant, revoke) take the plugins permission. `cossack cms mcp` prints the configuration an MCP client needs for the same site. Locked out? With CMS_RECOVERY_CODE set in the site's environment, `cossack cms password reset --email you@example.com` prints a one-hour reset link without signing in (the code from CMS_RECOVERY_CODE, the project's .env, or a prompt). Commands: …",
+   "or the project's APP_URL; credentials from the environment go to a non-local APP_URL only when --url or COSSACK_CMS_URL confirms it. Options: …",
+   ", or APP_URL in the project)."
+  ],
+  "docs": [
+   "cms/api.md#signing-in",
+   "cossack-cli.md#cossack-cms-command"
+  ]
+ },
+ "COSSACK_CMS_URL_INSECURE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is plain HTTP. Use an https:// address; credentials are not sent unencrypted. For a development host, pass --allow-http (or set COSSACK_CMS_ALLOW_HTTP=1)."
+  ]
+ },
+ "COSSACK_CMS_URL_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is not a URL."
+  ]
+ },
+ "COSSACK_CMS_URL_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Which CMS? Pass --url, set COSSACK_CMS_URL, or run cossack cms login from the project."
+  ]
+ },
+ "COSSACK_CMS_URL_UNCONFIRMED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is not sent to …, which only this folder's .env names. Pass --url … (or set COSSACK_CMS_URL) to confirm.",
+   "Your password is not sent to …, which only this folder's .env names. Pass --url … (or set COSSACK_CMS_URL) to confirm.",
+   "Your recovery code is not sent to …, which only this folder's .env names. Pass --url … (or set COSSACK_CMS_URL) to confirm."
+  ]
+ },
+ "COSSACK_CODE_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is an error of the TypeScript compiler. Its message is in the output of cossack typecheck.",
+   "'…' is not a code of this version.…"
+  ]
+ },
+ "COSSACK_COMMAND_ABORTED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Command '…' exited with code …."
+  ]
+ },
+ "COSSACK_COMMAND_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Command '…' exited with code ….",
+   "Command execution failed. Run without --json for diagnostics."
+  ]
+ },
+ "COSSACK_COMMAND_PROCESS_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Could not start the command process. Check the CLI installation and working directory."
+  ]
+ },
+ "COSSACK_COMMAND_SHUTDOWN_TIMEOUT": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Command exceeded its execution/startup deadline.",
+   "The server did not stop before the shutdown deadline."
+  ]
+ },
+ "COSSACK_COMMAND_TIMEOUT": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Command exceeded its execution/startup deadline."
+  ],
+  "docs": [
+   "cossack-cli.md#json-output"
+  ]
+ },
+ "COSSACK_COMMAND_TIMEOUT_MS": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "must be an integer between 1 and 86400000."
+  ],
+  "docs": [
+   "cossack-cli.md#json-output"
+  ]
+ },
+ "COSSACK_COMMAND_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Unknown plugins subcommand: …. Use list, check, upgrade or remove.",
+   "Unknown command: …. Run cossack --help."
+  ]
+ },
+ "COSSACK_COMPILER_INSPECTION_UNKNOWN": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The compiler cannot read a class without running the code, for example because a base class comes from an expression. Write the class with static names."
+ },
+ "COSSACK_COMPONENT_CLEANUP_FAILED": {
+  "packages": [
+   "core",
+   "framework",
+   "node-adapter"
+  ],
+  "messages": [],
+  "help": "onUnmount() or a cleanup function of a component threw an error. The log entry has the error."
+ },
+ "COSSACK_CONFIG_BINDING_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "must match binding kind …",
+   "cannot be validated safely"
+  ]
+ },
+ "COSSACK_CONFIG_CHECK_UNAVAILABLE": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Configuration declaration checks require a Cloudflare project with a cloudflare.config.ts file. Process and development environment values are not inspected."
+  ]
+ },
+ "COSSACK_CONFIG_EDIT_UNSUPPORTED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Add …: … to \"env\" in cloudflare.config.ts, then run the command again."
+  ]
+ },
+ "COSSACK_CONFIG_GENERATION_CONFLICT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Configuration generation cannot replace a symbolic link: …",
+   "Configuration generation found an authored .cossack/config.d.ts."
+  ]
+ },
+ "COSSACK_CONFIG_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "A file in src/config returned values that do not match the schema of its defineConfig(). The message lists each value.",
+  "docs": [
+   "config.md#checked-values"
+  ]
+ },
+ "COSSACK_CONFIG_REQUIRED_MISSING": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "is required but absent",
+   "Configuration variable \"…\" is required but absent."
+  ]
+ },
+ "COSSACK_CONFIG_REQUIREMENTS_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Configuration requirements could not be established from static literal metadata.",
+   "Configuration requirement metadata must use the documented literal schema.",
+   "has invalid metadata"
+  ]
+ },
+ "COSSACK_CONFIG_REQUIREMENTS_UNKNOWN": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Configuration requirements could not be established from static literal metadata."
+  ]
+ },
+ "COSSACK_CONFIG_REQUIREMENT_CONFLICT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "has incompatible declarations"
+  ]
+ },
+ "COSSACK_CONFIG_REQUIREMENT_UNDECLARED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Configuration variable \"…\" …."
+  ]
+ },
+ "COSSACK_CONFIG_RUNTIME_UNSUPPORTED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "requires Cloudflare for binding kind …"
+  ]
+ },
+ "COSSACK_CONFIG_VALUE_UNREADABLE": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "cannot be read safely"
+  ]
+ },
+ "COSSACK_CONFIG_VARIABLE_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "must be a ……"
+  ]
+ },
+ "COSSACK_CONFIG_VARIABLE_TYPE_MISMATCH": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Configuration variable \"…\" …."
+  ]
+ },
+ "COSSACK_CREATE_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Project creation failed. Check the destination and recipe; run without --json for diagnostics."
+  ]
+ },
+ "COSSACK_CROSS_SITE_REQUEST": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "A form on another site cannot post to this page.",
+   "A page on another site cannot use this server."
+  ],
+  "docs": [
+   "forms.md#forms-from-other-sites",
+   "upgrading.md#changes-in-093"
+  ]
+ },
+ "COSSACK_DATABASE_QUERY_FAILED": {
+  "packages": [
+   "database"
+  ],
+  "messages": [],
+  "help": "The database refused a query. The original error is in the log, with the query but without its values."
+ },
+ "COSSACK_DATABASE_TABLE_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The database has no table '…'."
+  ]
+ },
+ "COSSACK_DELETE_TYPE_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Unknown delete type: …. Valid: page(p) component(c) layout(l) middleware(m) service(s)"
+  ]
+ },
+ "COSSACK_DEPLOY_ARTIFACT_MISSING": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "The build did not write .cloudflare/output. Enable the Cloudflare Vite plugin."
+  ]
+ },
+ "COSSACK_DEPLOY_BUILD_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "build failed with exit code …. Run without --json for tool diagnostics."
+  ]
+ },
+ "COSSACK_DEPLOY_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Deployment failed. Check project dependencies and configuration; run without --json for diagnostics."
+  ]
+ },
+ "COSSACK_DEPLOY_PREVIOUS_FILES": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… During this deployment, a page of the previous build can miss its scripts."
+  ],
+  "docs": [
+   "deployment.md#browser-tabs-that-are-open-during-a-deployment"
+  ]
+ },
+ "COSSACK_DEPLOY_TARGET_MISMATCH": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "The build used mode \"…\", not \"…\".",
+   "Built … differs from cloudflare.config.ts. Check the Vite configuration."
+  ]
+ },
+ "COSSACK_DEPLOY_UPLOAD_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "cf deploy failed. Run without --json for tool diagnostics."
+  ]
+ },
+ "COSSACK_DEVTOOLS_DISABLED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Development trace capture is disabled outside development."
+  ]
+ },
+ "COSSACK_DEV_SERVER_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… does not answer.",
+   "The development server is not running. Start it with cossack dev."
+  ]
+ },
+ "COSSACK_DOCS_DECLARATIONS_INCOMPLETE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Some installed declarations are unavailable, unresolved or have compiler diagnostics. Runtime imports remain unverified."
+  ]
+ },
+ "COSSACK_DOCS_EXPORTS_INCOMPLETE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Some export patterns cannot be enumerated completely. See exportDiscovery reasons."
+  ]
+ },
+ "COSSACK_DOCS_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The documentation of an installed package could not be read. Install the dependencies again."
+ },
+ "COSSACK_DOCS_GUIDANCE_INCOMPLETE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Installed usage guidance is invalid or references unavailable imports."
+  ]
+ },
+ "COSSACK_DOCS_MANIFEST_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Installed package manifest has an invalid identity.",
+   "Cannot read the installed package manifest."
+  ]
+ },
+ "COSSACK_DOCS_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The documentation of the CLI package is missing. Install the cossack package again."
+  ]
+ },
+ "COSSACK_DOCS_PACKAGE_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is not installed in this project."
+  ]
+ },
+ "COSSACK_DOCS_PACKAGE_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "--symbols requires --package.",
+   "Select one package when requesting symbols."
+  ]
+ },
+ "COSSACK_DOCS_PACKAGE_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Select a supported Cossack package."
+  ]
+ },
+ "COSSACK_DOCS_PAGE_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "There is no page '…'.…",
+   "The page '…' has no section '…'. Sections: …."
+  ]
+ },
+ "COSSACK_DOCS_QUERY_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "cossack docs takes one page, or the word search and the words to look for."
+ },
+ "COSSACK_DOCS_SYMBOL_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "--symbol requires --symbols and a nonempty name of at most 256 characters.",
+   "symbol requires symbols and a nonempty name of at most 256 characters."
+  ]
+ },
+ "COSSACK_DOCS_SYMBOL_NOT_FOUND": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The requested public declaration was not found. See availableSymbols in declaration entries."
+  ]
+ },
+ "COSSACK_EJECT_EDITED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… … edited. Pass --force to delete … and lose the edits."
+  ]
+ },
+ "COSSACK_EJECT_EXISTS": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… already …. Pass --force to replace … with the package's version."
+  ]
+ },
+ "COSSACK_EJECT_MANIFEST_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is not valid JSON."
+  ]
+ },
+ "COSSACK_EJECT_MANIFEST_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "No …: ejected files are recorded there. Create the project with cossack create."
+  ]
+ },
+ "COSSACK_EJECT_NOT_OVERRIDABLE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is a shared module of …: the package's own code imports it by relative path and would never use a copy. Only pages, layouts, configuration files and whole plugins can be ejected. Change behaviour there with a plugin or the project's configuration."
+  ],
+  "docs": [
+   "cossack-cli.md#cossack-eject-package-path"
+  ]
+ },
+ "COSSACK_EJECT_NOT_SERVED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… serves no route …. cossack routes lists the routes and who serves them.",
+   "… has no file …."
+  ]
+ },
+ "COSSACK_EJECT_PACKAGE_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is not a mounted package. Mounted: …."
+  ]
+ },
+ "COSSACK_EJECT_PATH_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Name the file, route or plugin to eject."
+  ]
+ },
+ "COSSACK_EJECT_PATH_UNSAFE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is not a path inside the package."
+  ]
+ },
+ "COSSACK_EJECT_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is not an ejected file. Ejected: …."
+  ]
+ },
+ "COSSACK_FEATURE_ADD_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Feature addition failed. Check the runtime and recipe; run without --json for diagnostics."
+  ]
+ },
+ "COSSACK_FEATURE_REMOVE_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Feature removal failed. Check the scaffold manifest; run without --json for diagnostics."
+  ]
+ },
+ "COSSACK_FEATURE_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Unknown feature: …. Available features: …"
+  ]
+ },
+ "COSSACK_FILE_EXISTS": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "File already exists: …. Use --force to overwrite.",
+   "Refusing to overwrite …. Use --force to overwrite."
+  ],
+  "docs": [
+   "cossack-cli.md#json-output"
+  ]
+ },
+ "COSSACK_FILE_NOT_FOUND": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "No … files found for \"…\"."
+  ]
+ },
+ "COSSACK_GENERATE_TYPE_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Unknown generate type: …. Valid: page(p) component(c) layout(l) middleware(m) service(s) model migration seeder"
+  ]
+ },
+ "COSSACK_HANDLER_UNDECORATED": {
+  "packages": [
+   "framework",
+   "cossack"
+  ],
+  "messages": [
+   "….… is an event handler without a decorator. Add @Client() to run it in the browser, or @Server() to run it on the server, where every visitor can call it.",
+   "an event handler needs a decorator. Add @Client() to run it in the browser, or @Server() to run it on the server, where every visitor can call it. …"
+  ],
+  "help": "A method without a decorator is server code that every visitor can call. @Client() keeps a click handler in the browser. cossack upgrade adds the decorators.",
+  "docs": [
+   "client-bundle.md#event-handlers-need-a-decorator"
+  ]
+ },
+ "COSSACK_HOOK_CANCELLED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "… did not finish … before its deadline."
+  ],
+  "docs": [
+   "cms/hooks.md#how-handlers-run"
+  ]
+ },
+ "COSSACK_HOOK_FAILED": {
+  "packages": [
+   "core",
+   "cms"
+  ],
+  "messages": [
+   "A filter must return the next value."
+  ],
+  "docs": [
+   "cms/hooks.md#how-handlers-run"
+  ]
+ },
+ "COSSACK_HOOK_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [],
+  "help": "A plugin registered a handler of the wrong kind for a hook. A filter returns a value, and an action does not."
+ },
+ "COSSACK_HOOK_TIMEOUT": {
+  "packages": [
+   "core",
+   "cms"
+  ],
+  "messages": [
+   "… did not finish … before its deadline.",
+   "Plugin … did not finish before its deadline."
+  ],
+  "docs": [
+   "cms/hooks.md#how-handlers-run"
+  ]
+ },
+ "COSSACK_IMAGE_CONVERSION_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Image conversion failed for …. Check the source and ImageMagick format support."
+  ]
+ },
+ "COSSACK_IMAGE_DIMENSION_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Image dimensions must be positive integer pixels.",
+   "Supply a positive width and height, or omit them."
+  ]
+ },
+ "COSSACK_IMAGE_FIT_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The image fit is unsupported.",
+   "Use cover, contain, scale-down, crop or pad."
+  ]
+ },
+ "COSSACK_IMAGE_FORMAT_INVALID": {
+  "packages": [
+   "core",
+   "cossack"
+  ],
+  "messages": [
+   "The requested format cannot be rendered as an image.",
+   "Use webp or avif; JSON metadata is not an img source.",
+   "Unsupported --format \"…\". Use webp or avif."
+  ]
+ },
+ "COSSACK_IMAGE_PATH_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Image source must be inside public/: …",
+   "Unsafe image path: …. Paths must stay inside public/ and output files cannot be symlinks."
+  ]
+ },
+ "COSSACK_IMAGE_PROVIDER_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The image provider is unsupported.",
+   "Set VITE_COSSACK_IMAGE_PROVIDER to none or cloudflare."
+  ]
+ },
+ "COSSACK_IMAGE_PROVIDER_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "ImageMagick is not installed. Install ImageMagick to run cossack image optimize."
+  ]
+ },
+ "COSSACK_IMAGE_QUALITY_INVALID": {
+  "packages": [
+   "core",
+   "cossack"
+  ],
+  "messages": [
+   "Image quality must be an integer from 1 to 100.",
+   "Correct the quality value.",
+   "--quality must be an integer between 0 and 100."
+  ]
+ },
+ "COSSACK_IMAGE_SOURCE_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The image source is unsupported.",
+   "Use a relative asset, HTTP image URL or image data URI."
+  ],
+  "docs": [
+   "images.md"
+  ]
+ },
+ "COSSACK_IMAGE_SOURCE_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Image source not found: …"
+  ]
+ },
+ "COSSACK_IMAGE_SUBCOMMAND_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Unknown image subcommand: …. Available: optimize"
+  ]
+ },
+ "COSSACK_IMAGE_TRANSFORM_LOCAL": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Local development renders the original image.",
+   "Verify transforms on a Cloudflare zone with Image Resizing enabled."
+  ]
+ },
+ "COSSACK_IMAGE_TRANSFORM_UNAVAILABLE": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The original image is rendered; transform options are not applied.",
+   "Configure Cloudflare Image Resizing or generate local variants with cossack image optimize."
+  ]
+ },
+ "COSSACK_INSPECTION_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Inspection failed. Check the project configuration; run without --json for diagnostics."
+  ]
+ },
+ "COSSACK_INSPECTION_SCOPE_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Unknown inspection scope."
+  ]
+ },
+ "COSSACK_LANG_CHECK_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Fix localization errors before generating types."
+  ]
+ },
+ "COSSACK_LANG_LOCALE_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Use a language code such as en or pt-BR."
+  ]
+ },
+ "COSSACK_LANG_OUTPUT_EXISTS": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Translation type output is not owned by this command; use --force to replace it."
+  ]
+ },
+ "COSSACK_LANG_OUTPUT_UNSAFE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The .cossack directory must be a regular directory.",
+   "Translation types must be a regular file."
+  ]
+ },
+ "COSSACK_LOCALE_DEFAULT": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Use cossack lang publish to create the default en catalog."
+  ]
+ },
+ "COSSACK_LOCALE_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Use a locale code such as en, es, or zh-Hant."
+  ]
+ },
+ "COSSACK_MARKDOWN_ALIAS_DYNAMIC": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Markdown output aliases require a static source route."
+  ]
+ },
+ "COSSACK_MARKDOWN_FRONTMATTER_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The frontmatter of a Markdown page is not valid YAML, or a field has the wrong type. The message has the file, the line and the expected type."
+ },
+ "COSSACK_MARKDOWN_FRONTMATTER_UNKNOWN_FIELD": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The frontmatter of a Markdown page has a field that Cossack does not know. Check the spelling, or declare your own field in the extensions option of createMarkdownProcessor()."
+ },
+ "COSSACK_MARKDOWN_LOCALE_UNAVAILABLE": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Content locale has no application catalog.",
+   "Markdown locale has no application catalog."
+  ]
+ },
+ "COSSACK_MCP_BUSY": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The MCP server already runs the most inspections that it can. Wait for one to finish."
+ },
+ "COSSACK_MCP_CANCELED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The client cancelled the request."
+ },
+ "COSSACK_MCP_CLOSED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The MCP server is shutting down."
+ },
+ "COSSACK_MCP_RESULT_TOO_LARGE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The answer is larger than an MCP client can use. Ask for less, for example one export with symbol.",
+  "docs": [
+   "local-agent-tools.md#tools"
+  ]
+ },
+ "COSSACK_MCP_START_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Provide an existing project directory with a valid package.json."
+  ]
+ },
+ "COSSACK_MCP_TIMEOUT": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The inspection took too long. Run the same command with the CLI to see where it stops."
+ },
+ "COSSACK_NAVIGATION_DRAFT_ACCESSOR": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "[Cossack] Cannot transfer navigation draft \"…\": accessor \"…\" is not stored data. Use data properties for the draft and keep computed getters on the component."
+  ],
+  "docs": [
+   "url-state.md#use-it-in-a-component"
+  ]
+ },
+ "COSSACK_NAVIGATION_FETCH_TIMEOUT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "[Cossack] Page response exceeded its 30-second deadline."
+  ],
+  "docs": [
+   "prevent-navigation.md#navigation-completion-contract"
+  ]
+ },
+ "COSSACK_NAVIGATION_HISTORY_RESTORE_FAILED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "[Cossack] Could not restore the owned history entry."
+  ],
+  "docs": [
+   "prevent-navigation.md#guards-during-back-and-forward"
+  ]
+ },
+ "COSSACK_NAVIGATION_RENDER_SKIPPED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "[Cossack] App declined the navigation render."
+  ],
+  "docs": [
+   "prevent-navigation.md#navigation-completion-contract"
+  ]
+ },
+ "COSSACK_NAVIGATION_TIMEOUT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "[Cossack] Navigation exceeded its 30-second deadline."
+  ],
+  "docs": [
+   "prevent-navigation.md#navigation-completion-contract"
+  ]
+ },
+ "COSSACK_NOT_FOUND": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Not Found"
+  ],
+  "docs": [
+   "errors-handling.md#global-error-handler-500"
+  ]
+ },
+ "COSSACK_OAUTH_ACCOUNT_MAPPING_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth account mapping failed. Check application account lookup and session creation."
+  ]
+ },
+ "COSSACK_OAUTH_CALLBACK_INVALID": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth callback is missing required code or state parameters. Start a new authorization flow."
+  ]
+ },
+ "COSSACK_OAUTH_CONFIGURATION_INVALID": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth configuration is invalid. Check provider definitions and callback URLs."
+  ]
+ },
+ "COSSACK_OAUTH_CONSENT_DENIED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth consent was denied. Start a new authorization flow to try again."
+  ]
+ },
+ "COSSACK_OAUTH_CREDENTIALS_MISSING": {
+  "packages": [
+   "auth",
+   "dashboard",
+   "cms"
+  ],
+  "messages": [
+   "OAuth credentials are missing. Configure clientId, clientSecret and redirectUrl for the provider."
+  ]
+ },
+ "COSSACK_OAUTH_ERROR_HANDLER_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth error handler failed. Check the application onError callback."
+  ]
+ },
+ "COSSACK_OAUTH_PROVIDER_DENIED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth provider rejected the authorization request. Check provider configuration."
+  ]
+ },
+ "COSSACK_OAUTH_PROVIDER_UNKNOWN": {
+  "packages": [
+   "auth",
+   "dashboard",
+   "cms"
+  ],
+  "messages": [
+   "Unknown OAuth provider. Register the provider before mounting its routes."
+  ]
+ },
+ "COSSACK_OAUTH_REDIRECT_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth redirect preparation failed. Check provider configuration and cookie settings."
+  ]
+ },
+ "COSSACK_OAUTH_SECRET_INVALID": {
+  "packages": [
+   "auth",
+   "dashboard",
+   "cms"
+  ],
+  "messages": [
+   "OAuth state secret must contain at least 16 characters. Configure a random secret through server bindings."
+  ]
+ },
+ "COSSACK_OAUTH_STATE_CONSUME_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth state consumption failed. Check application atomic state storage."
+  ]
+ },
+ "COSSACK_OAUTH_STATE_CREATE_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth state storage failed. Check application state storage."
+  ]
+ },
+ "COSSACK_OAUTH_STATE_INVALID": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth state cookie is missing, expired or invalid. Start a new authorization flow."
+  ]
+ },
+ "COSSACK_OAUTH_STATE_MISMATCH": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth state mismatch. Start a new authorization flow."
+  ]
+ },
+ "COSSACK_OAUTH_STATE_STORE_INVALID": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "Cookie-based OAuth requires a stateStore with create and atomic consume callbacks."
+  ]
+ },
+ "COSSACK_OAUTH_STATE_UNAVAILABLE": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth state was already used, expired or unavailable. Start a new authorization flow."
+  ]
+ },
+ "COSSACK_OAUTH_TOKEN_EXCHANGE_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth token exchange failed. Check provider credentials and callback configuration."
+  ]
+ },
+ "COSSACK_OAUTH_USER_INFO_FAILED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [
+   "OAuth user-info processing failed. Check provider scopes and profile normalization."
+  ],
+  "docs": [
+   "oauth.md#provider-specific-options"
+  ]
+ },
+ "COSSACK_OPTION_CONFLICT": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Conflicting values were supplied for --… and its alias.",
+   "Select one database target using --target, --local, or --remote.",
+   "The locale argument conflicts with --locale.",
+   "--dry-run requires --generate for routes.",
+   "--dry-run requires --generate for config."
+  ]
+ },
+ "COSSACK_OPTION_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Option --… accepts: ….",
+   "--limit takes a number from 1 to 9999.",
+   "--json expects true or false.",
+   "--… expects true or false."
+  ]
+ },
+ "COSSACK_OPTION_REPEATED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Option --… accepts one value.",
+   "--mode accepts one name."
+  ]
+ },
+ "COSSACK_OPTION_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Unknown option --… for '…'….",
+   "Unknown option --… for '…'."
+  ],
+  "docs": [
+   "cossack-cli.md#json-output"
+  ]
+ },
+ "COSSACK_OPTION_UNSUPPORTED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "--… is not an option of …. Options: ….",
+   "Option --… is supported for: …."
+  ]
+ },
+ "COSSACK_OPTION_VALUE_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Option --… requires ….",
+   "--mode requires a name.",
+   "--… expects a value."
+  ]
+ },
+ "COSSACK_ORM_ERROR": {
+  "packages": [
+   "database"
+  ],
+  "messages": [],
+  "help": "The database package stopped with an error that has no code of its own. The message has the cause."
+ },
+ "COSSACK_ORM_PROCESS_FAILED": {
+  "packages": [
+   "database"
+  ],
+  "messages": [
+   "Database tooling exited before returning a result. Run without --json for tool diagnostics."
+  ]
+ },
+ "COSSACK_ORM_RESULT_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Database tooling returned no valid result. Check the installed ORM version; run without --json for diagnostics."
+  ]
+ },
+ "COSSACK_ORM_UNAVAILABLE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Database tooling is unavailable. Run cossack add database and pnpm install; check package.json and ORM configuration."
+  ]
+ },
+ "COSSACK_PACKAGE_HOST_MISSING": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "… needs … in the application. Run cossack upgrade to write the missing files."
+  ],
+  "docs": [
+   "routing.md#what-the-package-needs-from-the-application"
+  ]
+ },
+ "COSSACK_PACKAGE_HOST_OUTDATED": {
+  "packages": [
+   "framework",
+   "cossack"
+  ],
+  "messages": [
+   "… Run cossack upgrade.",
+   "… …Then set cossack.template to \"…\" in package.json.",
+   "), as the build does. 2. Cloudflare projects: cf workers types (.cloudflare/types/index.d.ts). 3. .cossack/routes.ts: typed URLs of the project's and the mounted packages' pages. 4. .cossack/config.d.ts: the keys and types of config(). 5. tsc --noEmit. With --json, each compiler error is a diagnostic with its TS code, file, line and column. The project's \"typecheck\" script runs this command."
+  ],
+  "docs": [
+   "cossack-cli.md#cossack-typecheck",
+   "cossack-cli.md#cossack-upgrade-dir",
+   "routing.md#what-the-package-needs-from-the-application",
+   "upgrading.md#what-the-upgrade-changes"
+  ]
+ },
+ "COSSACK_PACKAGE_MOUNT_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "the middleware module of ' + key + ' must default-export an array of middleware.'); middlewares.push(...list); } for (const key of Object.keys(pluginModules).sort()) { const list = pluginModules[key].default; if (!Array.isArray(list)) throw new Error('[Cossack] COSSACK_PLUGIN_MIDDLEWARE_INVALID: ' + key.slice(1) + ' must default-export an array of middleware.'); // Tagged with the plugin's name, so the router runs them only while it is active. const plugin = key.split('/')[3]; middlewares.push(...list.map(middleware => Object.assign((c, next) => middleware(c, next), { cossackPlugin: plugin }))); } export default middlewares;"
+  ]
+ },
+ "COSSACK_PAGE_SERVICES_UNSUPPORTED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Pages do not create service scopes. Move services to an ancestor layout's @Page({ services: [...] })."
+  ]
+ },
+ "COSSACK_PLUGIN_COMMAND_CREDENTIALS": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Set --url (or COSSACK_CMS_URL, or APP_URL in the project).",
+   "Run cossack cms login --url <url> (or set COSSACK_CMS_TOKEN), or set --email (or CMS_EMAIL) and CMS_PASSWORD."
+  ]
+ },
+ "COSSACK_PLUGIN_COMMAND_UNAUTHENTICATED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Sign-in failed: …"
+  ]
+ },
+ "COSSACK_PLUGIN_CONFLICT": {
+  "packages": [
+   "scaffold",
+   "cossack"
+  ],
+  "messages": [
+   "…/…/ already exists and is not a rendered plugin. Move it or re-run with --force.",
+   "Plugin conflicts: …. Resolve them, or re-run with --force to overwrite."
+  ],
+  "docs": [
+   "cms/plugins.md#upgrade-and-remove"
+  ]
+ },
+ "COSSACK_PLUGIN_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "A plugin of the CMS threw an error in the isolated runtime. The message comes from the plugin."
+ },
+ "COSSACK_PLUGIN_HOOK": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is not declared in the manifest hooks."
+  ],
+  "docs": [
+   "cms/plugins.md#policy-lints"
+  ]
+ },
+ "COSSACK_PLUGIN_INCOMPATIBLE": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "Plugin \"…\" requires …."
+  ]
+ },
+ "COSSACK_PLUGIN_INSTALL_FAILED": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "Refusing to pass … to pnpm through the Windows shell. Install the package yourself, then re-run.",
+   "pnpm could not start: …",
+   "pnpm add … failed with exit code …."
+  ]
+ },
+ "COSSACK_PLUGIN_ISOLATED_IMPORT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "server.ts of an isolated plugin imports a module that it cannot use. The message names the module and the import chain.",
+  "docs": [
+   "cms/plugins.md#where-server-code-runs"
+  ]
+ },
+ "COSSACK_PLUGIN_ISOLATION_BINDING": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "[cossack] COSSACK_PLUGIN_ISOLATION_BINDING: … … isolated and … the Worker Loader binding. Add \"…: bindings.workerLoader()\" to env in cloudflare.config.ts (Dynamic Workers need the Workers Paid plan), or add the plugin with --in-app.",
+   "… … isolated and … the Worker Loader binding. Add \"…: bindings.workerLoader()\" to env in cloudflare.config.ts (Dynamic Workers need the Workers Paid plan), or add the plugin with --in-app."
+  ],
+  "docs": [
+   "cms/plugins.md#where-server-code-runs"
+  ]
+ },
+ "COSSACK_PLUGIN_MANIFEST_INVALID": {
+  "packages": [
+   "framework",
+   "scaffold",
+   "cossack"
+  ],
+  "messages": [
+   "… is missing or is not JSON (…). Render plugins with cossack add plugin.",
+   "… must name the plugin … and give its version.",
+   "' + file.slice(1) + ' must name the plugin ' + JSON.stringify(name) + ' and give its version.'); } return Object.freeze({ name, version: manifest.version, manifest: freeze(manifest), module: modules['/…/' + name + '/…'] ?? null, ...(isolation[name] ? { isolation: freeze(isolation[name]) } : {}), ui: uiModules['/…/' + name + '/…'] ?? null, templates: templatesOf(name), assets: assetsOf(name), }); })); export { plugins }; export default plugins;",
+   "package.json#cossack.plugin must name a manifest file inside the package.",
+   "node_modules/… declares the name ….",
+   "The plugin package needs a package.json with a name and version.",
+   "Invalid plugin manifest: …",
+   "… is missing (…).",
+   "… must be a JSON file of at most … bytes.",
+   "… is missing.",
+   "… exceeds … bytes.",
+   "… is not valid JSON.",
+   "The rendered manifest is missing or is not JSON."
+  ]
+ },
+ "COSSACK_PLUGIN_MIDDLEWARE_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "' + key.slice(1) + ' must default-export an array of middleware.'); // Tagged with the plugin's name, so the router runs them only while it is active. const plugin = key.split('/')[3]; middlewares.push(...list.map(middleware => Object.assign((c, next) => middleware(c, next), { cossackPlugin: plugin }))); } export default middlewares;"
+  ]
+ },
+ "COSSACK_PLUGIN_NAME_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "…/… is not a valid plugin name. Use lowercase letters, digits and hyphens."
+  ]
+ },
+ "COSSACK_PLUGIN_NAME_TAKEN": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "Plugin \"…\" is already rendered from ….",
+   "The new source renders \"…\", not \"…\"."
+  ]
+ },
+ "COSSACK_PLUGIN_NETWORK": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Plugins do not open connections with …. Use context.fetch with a granted host.",
+   "Plugins do not open connections with ….",
+   "Plugins do not open … connections. Use context.fetch with a granted host.",
+   "Plugins call other hosts with context.fetch and a literal URL on a host in permissions.network.",
+   "Use a literal URL (or a template with a literal origin) so the host can be checked.",
+   "… is not in permissions.network."
+  ],
+  "docs": [
+   "cms/plugins.md#policy-lints"
+  ]
+ },
+ "COSSACK_PLUGIN_NOT_INSTALLED": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "… is not installed. Install it as a dev dependency, then re-run."
+  ]
+ },
+ "COSSACK_PLUGIN_PARSE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The file could not be parsed: …"
+  ],
+  "docs": [
+   "cms/plugins.md#policy-lints"
+  ]
+ },
+ "COSSACK_PLUGIN_PAYLOAD": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "Plugin … could not be called with …: its data cannot be copied into the plugin's Worker (…)."
+  ],
+  "docs": [
+   "cms/plugins.md#where-server-code-runs"
+  ]
+ },
+ "COSSACK_PLUGIN_PERMISSION": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Command … requires …, which the manifest does not define.",
+   "Slot … link … requires …, which the manifest does not define.",
+   "Resource … access requires …, which the manifest does not define.",
+   "context.… needs permissions.… in the manifest.",
+   "Name permissions with string literals so they can be checked against the manifest.",
+   "… is not defined in permissions.define.",
+   "Name resources with string literals so they can be checked against the manifest.",
+   "… is not one of the plugin's resources or in permissions.resources.",
+   "plugins.for() takes the plugin's own name, …."
+  ],
+  "docs": [
+   "cms/plugins.md#policy-lints"
+  ]
+ },
+ "COSSACK_PLUGIN_RAW_QUERY": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Plugins do not use the RomeDB client (…). Use context.cms repositories.",
+   "Plugins do not import …. Use the context passed to register().",
+   "Plugins do not load ….",
+   "This text looks like a RomeQL statement. Plugins read and write through context.cms repositories.",
+   "This template looks like a RomeQL statement. Plugins read and write through context.cms repositories.",
+   "Plugins do not call the database binding (db.…). Use context.cms repositories.",
+   "Plugins use c.get('cms').plugins.for('…'), not the whole host."
+  ],
+  "docs": [
+   "cms/plugins.md#policy-lints"
+  ]
+ },
+ "COSSACK_PLUGIN_ROUTE_CONFLICT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "… and … both serve the plugin …. Mount one of them.",
+   "… and … both define …. Move or remove one of them."
+  ],
+  "docs": [
+   "cms/plugins.md#pages",
+   "routing.md#overriding-a-package-file"
+  ]
+ },
+ "COSSACK_PLUGIN_SECRET": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Plugins do not read host secrets (…).",
+   "Plugins do not read process.env. Declare configuration in src/plugins/<name>/config.",
+   "Name secrets with string literals so they can be checked against permissions.secrets.",
+   "… is not in permissions.secrets."
+  ],
+  "docs": [
+   "cms/plugins.md#policy-lints"
+  ]
+ },
+ "COSSACK_PLUGIN_SOURCE_INVALID": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "Name a plugin package directory, tarball or npm package.",
+   "… is not a plugin package directory or tarball.",
+   "… is not an npm package name."
+  ]
+ },
+ "COSSACK_PLUGIN_SOURCE_LIMIT": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "The plugin tarball exceeds 16 MiB.",
+   "Plugin source exceeds … files.",
+   "… exceeds 1 MiB.",
+   "Plugin source exceeds 16 MiB."
+  ]
+ },
+ "COSSACK_PLUGIN_SOURCE_MISSING": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "The plugin has no …/ source directory.",
+   "The plugin has no … source directory."
+  ]
+ },
+ "COSSACK_PLUGIN_SOURCE_UNSAFE": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "Plugin source cannot contain symbolic links: ….",
+   "Plugin source contains a special file: ….",
+   "… leads outside the plugin package.",
+   "Plugin source cannot provide plugin.json; it is rendered from the manifest.",
+   "Unsafe plugin source path: ….",
+   "Plugin tarball entry … is not a regular file.",
+   "Plugins render only under …/: ….",
+   "Plugins cannot write through a symbolic link: …."
+  ]
+ },
+ "COSSACK_PLUGIN_STATE_INVALID": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "… is not a plugin state file.",
+   "… could not be read: …"
+  ]
+ },
+ "COSSACK_PLUGIN_TARBALL_INVALID": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "The plugin tarball is not a gzip archive.",
+   "The plugin tarball is truncated."
+  ]
+ },
+ "COSSACK_PLUGIN_UNKNOWN": {
+  "packages": [
+   "scaffold",
+   "cossack"
+  ],
+  "messages": [
+   "No rendered plugin named \"…\"."
+  ]
+ },
+ "COSSACK_PLUGIN_UNRESTRICTED": {
+  "packages": [
+   "scaffold",
+   "cossack"
+  ],
+  "messages": [
+   "… has unrestricted access: its code skips these checks and can do anything in this application."
+  ],
+  "docs": [
+   "cms/plugins.md#policy-lints"
+  ]
+ },
+ "COSSACK_PREVIEW_ACCOUNT_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Pass the Cloudflare account ID with --account."
+  ]
+ },
+ "COSSACK_PROJECT_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cannot read project package.json. Check that it contains valid JSON."
+  ]
+ },
+ "COSSACK_PROJECT_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "No package.json found. Is this a Cossack project?"
+  ]
+ },
+ "COSSACK_PROJECT_NAME_INVALID": {
+  "packages": [
+   "scaffold",
+   "cossack"
+  ],
+  "messages": [
+   "… Example: cossack create my-app"
+  ]
+ },
+ "COSSACK_PROJECT_TOOL_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cannot find the project's … package. Install the project dependencies first.",
+   "The installed … package has no … executable."
+  ]
+ },
+ "COSSACK_PROMPT_ABORTED": {
+  "packages": [
+   "scaffold",
+   "cossack"
+  ],
+  "messages": [
+   "Error creating Cossack app: …"
+  ]
+ },
+ "COSSACK_PROVIDER_ENV_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Selected Cloudflare variables/binding declarations could not be read."
+  ]
+ },
+ "COSSACK_RATE_LIMIT_BINDING_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Configured limiter binding is missing or has the wrong kind."
+  ]
+ },
+ "COSSACK_RATE_LIMIT_CONFIG_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Rate-limit window must be positive integer milliseconds within the alarm range."
+  ],
+  "help": "The window of a rate limit must be a positive whole number of milliseconds."
+ },
+ "COSSACK_RATE_LIMIT_PROVIDER_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Explicit limiter mode is invalid; it does not fall back to memory."
+  ]
+ },
+ "COSSACK_REALTIME_AUTH_CHANGED": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "Realtime authorization changed. Reload the page to reconnect."
+  ],
+  "docs": [
+   "sse.md#session-changes-on-an-open-subscription"
+  ]
+ },
+ "COSSACK_REALTIME_AUTH_REQUIRED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Realtime authentication needs a valid revalidation provider."
+  ],
+  "docs": [
+   "sse.md#session-changes-on-an-open-subscription"
+  ]
+ },
+ "COSSACK_REALTIME_AUTH_UNAVAILABLE": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Realtime authentication is unavailable. Reload to try again."
+  ],
+  "docs": [
+   "sse.md#session-changes-on-an-open-subscription"
+  ]
+ },
+ "COSSACK_REALTIME_COMPONENT_ANONYMOUS": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "…:…: a realtime component class needs a name."
+  ]
+ },
+ "COSSACK_REALTIME_COMPONENT_SCOPE_REQUIRED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "…:…: the realtime component … needs a scope function. Every page that embeds it shares its instance per scope key. To run a child in its page's instance instead, omit transport."
+  ]
+ },
+ "COSSACK_REALTIME_COMPONENT_UNEXPORTED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "…:…: export the realtime component …; the server builds it from the registry."
+  ]
+ },
+ "COSSACK_REALTIME_COMPONENT_UNREGISTERED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "… uses",
+   "[Cossack] COSSACK_REALTIME_COMPONENT_UNREGISTERED: … uses transport: 'websocket' but is not in the realtime component registry. Export it from a file under src/ and pass @Component() a literal options object with transport: 'websocket' and scope."
+  ]
+ },
+ "COSSACK_REALTIME_SCOPE_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "A realtime component needs a scope function that returns a text, for example the ID of a room."
+ },
+ "COSSACK_REQUEST_INTERNAL": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Internal Server Error"
+  ],
+  "help": "A middleware threw an error. Find the request ID of the response in the server log: the entry has the original error.",
+  "docs": [
+   "errors-handling.md#global-error-handler-500"
+  ]
+ },
+ "COSSACK_REQUEST_SIGNAL_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Add enable_request_signal to compatibilityFlags and remove disable_request_signal so disconnected RPC callers cancel pending work."
+  ],
+  "docs": [
+   "deployment.md#configure",
+   "sse.md#cloudflare-setup"
+  ]
+ },
+ "COSSACK_RESOURCE_LOOKUP_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "cf … failed: …"
+  ],
+  "docs": [
+   "cloudflare-resources.md"
+  ]
+ },
+ "COSSACK_RESPONSE_HEADERS_COMMITTED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Cannot … after response headers are finalized. Perform this operation before returning a streamed response."
+  ],
+  "docs": [
+   "http.md#flash-data",
+   "http.md#cookies",
+   "rpc.md#responses-redirects-and-cookies",
+   "session.md#read-and-write",
+   "session.md#flash-and-old-input",
+   "sse.md#async-generator-streaming"
+  ]
+ },
+ "COSSACK_ROUTE_ALIAS_UNSUPPORTED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "[Cossack] PageOptions.route is not supported. Define the URL through the component file path under src/pages."
+  ]
+ },
+ "COSSACK_ROUTE_BOUNDARY_SOURCE_REQUIRED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Boundaries have source identities. Inspect one of: …"
+  ]
+ },
+ "COSSACK_ROUTE_DEFAULT_EXPORT_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "A file in src/pages needs a default export: a class with @Page(), or exported HTTP handlers such as GET."
+ },
+ "COSSACK_ROUTE_DEFAULT_EXPORT_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The default export of a page is an expression that the check cannot follow. Export the class directly."
+ },
+ "COSSACK_ROUTE_DISPATCH_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Declared member precedence could not be resolved statically."
+  ]
+ },
+ "COSSACK_ROUTE_GENERATION_CONFLICT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Route generation found an authored .cossack/routes.ts. Move that file before generating routes."
+  ]
+ },
+ "COSSACK_ROUTE_INHERITANCE_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Base declarations could not be resolved statically…."
+  ]
+ },
+ "COSSACK_ROUTE_METHODS_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Own-method compiler classification is unavailable."
+  ]
+ },
+ "COSSACK_ROUTE_OPTIONS_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Route options could not be resolved statically."
+  ]
+ },
+ "COSSACK_ROUTE_PARAMETER_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Invalid parameters for route ……."
+  ],
+  "docs": [
+   "routing.md#typed-urls"
+  ]
+ },
+ "COSSACK_ROUTE_PATTERN_UNSUPPORTED": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "Unsupported route pattern ….",
+   "Unsupported literal segment in ….",
+   "Unsupported or repeated parameter in ….",
+   "Only the last segment can be optional in ….",
+   "[Cossack] COSSACK_ROUTE_PATTERN_UNSUPPORTED: … …. Page routes support [name], [...name] and one optional [[name]] as the last segment. Use a sibling index page for the empty case instead."
+  ],
+  "docs": [
+   "routing.md#optional-segments",
+   "routing.md#typed-urls"
+  ]
+ },
+ "COSSACK_ROUTE_TRANSPORT_INVALID": {
+  "packages": [
+   "core",
+   "cossack"
+  ],
+  "messages": [
+   "[Cossack] Unknown transport …. Use 'http', 'sse' or 'websocket'.",
+   "[Cossack] A page with hydrate: false has no JavaScript and cannot use the … transport. Remove one of them.",
+   "Route transport must be http, sse, or websocket."
+  ]
+ },
+ "COSSACK_ROUTE_UNKNOWN": {
+  "packages": [
+   "core",
+   "cossack"
+  ],
+  "messages": [
+   "Unknown route ….",
+   "No route matches '…'. Run cossack inspect routes to list routes.",
+   "No matching route. Inspect routes to list valid identities."
+  ],
+  "docs": [
+   "routing.md#typed-urls"
+  ]
+ },
+ "COSSACK_RPC_ALREADY_CONSUMED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "RPC results already have a consumer."
+  ],
+  "docs": [
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_RPC_BUFFER_EXCEEDED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "RPC consumer fell behind the bounded realtime buffer."
+  ]
+ },
+ "COSSACK_RPC_CALL_REQUIRED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "RPC call options require a factory, for example rpc$(() => this.save(), { timeout: 500 }).",
+   "rpc$ requires a browser server-method proxy call. Use it in @Client code before awaiting or iterating the call."
+  ],
+  "docs": [
+   "rpc.md"
+  ]
+ },
+ "COSSACK_RPC_CANCELLED": {
+  "packages": [
+   "core",
+   "framework",
+   "scaffold"
+  ],
+  "messages": [
+   "RPC call was cancelled.",
+   "The call exceeded its …ms deadline. The server outcome is unknown and is never retried.",
+   "Rate-limit decision was cancelled.",
+   "RPC call was cancelled because the page is leaving.",
+   "'; if (!stopped) this.failure = error instanceof Error ? error.message : 'The assistant did not answer.'; } if (this.reply.trim()) { this.messages = [...this.messages, { role: 'assistant', content: this.reply.trim() }]; } else { this.messages = before; this.draft ||= content; } this.reply = ''; this.busy = false; } @Client() stop() { void this.call?.cancel(); } @Client() submit(event: Event) { event.preventDefault(); void this.send(); } @Client() onKey(event: KeyboardEvent) { // During text composition, such as in Japanese, Enter accepts a word. if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return; this.submit(event); } render() { …const bubble = (role: ChatMessage['role'], content: unknown) => { const variant = role === 'user' ? 'sent' : 'received'; return component(Message, { variant }, component(Bubble, { variant }, html`<span class=\"whitespace-pre-wrap\">${content}</span>`)); }; return html`<main class=\"mx-auto flex h-dvh max-w-2xl flex-col gap-4 p-6\"> <h1 class=\"text-2xl font-semibold\">Assistant</h1> <div class=\"min-h-0 flex-1\"> ${component(MessageScroller, { id: 'assistant-messages', label: 'Conversation', class: 'h-full', viewportProps: { 'aria-busy': this.busy } }, html` ${this.messages.map(({ role, content }) => bubble(role, content))} ${this.busy ? bubble('assistant', this.reply || 'Thinking…') : ''} `)} </div> <p role=\"alert\" class=\"text-sm text-destructive\">${this.failure}</p> <form class=\"flex items-end gap-2\" @submit=${this.submit}> <div class=\"flex-1\">${component(Textarea, { name: 'message', rows: 2, 'aria-label': 'Message', '.value': this.draft, '@input': (event: Event) => { this.draft = (event.target as HTMLTextAreaElement).value; }, '@keydown': this.onKey })}</div> ${this.busy ? component(Button, { type: 'button', variant: 'outline', '@click': this.stop }, 'Stop') : component(Button, { type: 'submit' }, 'Send')} </form> </main>`; } }"
+  ],
+  "docs": [
+   "optimistic.md#handle-an-uncertain-result",
+   "rpc.md#timeout-and-cancellation",
+   "rpc.md#errors",
+   "websockets.md#calling-actions-over-websockets"
+  ]
+ },
+ "COSSACK_RPC_CLEANUP_FAILED": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [],
+  "help": "The call finished, but the cleanup of a component threw an error afterwards. The log entry has the error."
+ },
+ "COSSACK_RPC_CLIENT_ERROR": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "Internal Server Error"
+  ],
+  "docs": [
+   "errors-handling.md#errors-in-server-methods",
+   "rpc.md#errors",
+   "websockets.md#calling-actions-over-websockets"
+  ]
+ },
+ "COSSACK_RPC_FAILED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "HTTP error! status: …"
+  ]
+ },
+ "COSSACK_RPC_FORBIDDEN": {
+  "packages": [
+   "core",
+   "framework",
+   "dashboard",
+   "cms"
+  ],
+  "messages": [
+   "Action '…' is not a callable server method.",
+   "Action '…' is not a callable service method",
+   "Action '…' is not a callable server method",
+   "Authentication required",
+   "This site requires two-step sign-in: set it up under Profile → Security first."
+  ],
+  "docs": [
+   "rpc.md#errors",
+   "websockets.md#calling-actions-over-websockets"
+  ]
+ },
+ "COSSACK_RPC_HTTP_RESPONSE_REQUIRED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Native HTTP responses require an HTTP or SSE action. WebSocket actions must return data."
+  ],
+  "docs": [
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_RPC_INTERNAL_ERROR": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "Internal Server Error"
+  ],
+  "help": "A server method threw an error that is not for the visitor. Find the request ID of the response in the server log: the entry has the original error. To show a message to the visitor, throw a ClientVisibleError.",
+  "docs": [
+   "errors-handling.md#errors-in-server-methods",
+   "rpc.md#errors",
+   "server-logging.md",
+   "websockets.md#calling-actions-over-websockets"
+  ]
+ },
+ "COSSACK_RPC_NETWORK_FAILED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "RPC request failed. The server outcome is unknown and is never retried.",
+   "RPC response failed. The server outcome is unknown and is never retried.",
+   "RPC stream failed. The server outcome is unknown and is never retried.",
+   "Upload response failed. The server outcome is unknown and is never retried.",
+   "Upload failed. The server outcome is unknown and is never retried.",
+   "Service RPC request failed. The server outcome is unknown and is never retried."
+  ],
+  "docs": [
+   "optimistic.md#handle-an-uncertain-result",
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_RPC_NOT_FOUND": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "Action '…' not found.",
+   "Target component '…' not found.",
+   "Invalid component ID",
+   "Target component '…' not found. The server renders the parent again to find it, so the parent must render it from state, a server$ field or params, and components in a list must get different props."
+  ],
+  "docs": [
+   "components.md#server-actions-in-components",
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_RPC_RATE_LIMITED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [],
+  "help": "The visitor called a method more often than its @RateLimit allows. Retry-After says how many seconds to wait.",
+  "docs": [
+   "rate-limiting.md",
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_RPC_REQUEST_DUPLICATE": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "A call with this request ID is already active.",
+   "An SSE operation with this ID is already active."
+  ]
+ },
+ "COSSACK_RPC_REQUEST_INVALID": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "'…' takes a streamed file: call it over HTTP or SSE.",
+   "Invalid RPC action request.",
+   "'…' streams its upload: pass it exactly one File.",
+   "Malformed value in RPC data.",
+   "RPC data is nested too deeply.",
+   "Invalid SSE operation ID.",
+   "Invalid action",
+   "'…' does not take a streamed upload",
+   "Invalid service target",
+   "Invalid route params",
+   "Invalid RPC request at ….",
+   "Invalid transport body",
+   "The upload does not carry the … bytes it declared.",
+   "Invalid RPC request at (root)."
+  ],
+  "docs": [
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_RPC_REQUEST_TOO_LARGE": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "The request… is over the …-byte limit of server method calls (…)."
+  ],
+  "docs": [
+   "rpc.md#errors",
+   "states.md#keep-large-fields-out-of-calls"
+  ]
+ },
+ "COSSACK_RPC_RESPONSE_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Invalid RPC response.",
+   "Invalid SSE snapshot cursor."
+  ],
+  "docs": [
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_RPC_RESPONSE_TOO_LARGE": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "RPC JSON response exceeds the byte limit. Use an HTTP endpoint for larger bodies.",
+   "Native RPC response exceeds the byte limit. Use an HTTP endpoint for larger or continuous bodies.",
+   "The response of '…' is … bytes, over its limit of … bytes. Page the data, return less state, use an HTTP route, or raise maxResponseBytes (at most 16 MiB)."
+  ],
+  "docs": [
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_RPC_SERIALIZATION_FAILED": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "Cannot serialize arguments or state for '…'….",
+   "Cannot serialize the realtime request for '…'….",
+   "Cannot serialize RPC data: unsupported value at ….",
+   "Cannot serialize RPC frame.",
+   "Cannot serialize service request.",
+   "Cannot serialize RPC stream value or state."
+  ],
+  "docs": [
+   "rpc.md#what-you-can-send-and-return",
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_RPC_STATE_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "SSE action frame carries no object state."
+  ]
+ },
+ "COSSACK_RPC_STREAM_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Invalid RPC stream frame.",
+   "Unsupported or malformed RPC stream frame.",
+   "RPC stream has no response body.",
+   "RPC stream contains data after its result.",
+   "RPC stream contains frames after its result.",
+   "RPC stream contains inconsistent frames.",
+   "Invalid RPC frame."
+  ],
+  "docs": [
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_RPC_STREAM_TOO_LARGE": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "RPC stream frame exceeds the byte limit.",
+   "RPC frame exceeds the byte limit."
+  ]
+ },
+ "COSSACK_RPC_STREAM_TRUNCATED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "RPC stream ended inside a frame.",
+   "RPC stream ended without a result."
+  ]
+ },
+ "COSSACK_RPC_TIMEOUT": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The call exceeded its …ms deadline. The server outcome is unknown and is never retried.",
+   "Rate-limit backend deadline exceeded. The counter may already have been charged."
+  ],
+  "docs": [
+   "optimistic.md#handle-an-uncertain-result",
+   "rpc.md#timeout-and-cancellation",
+   "rpc.md#errors",
+   "websockets.md#calling-actions-over-websockets"
+  ]
+ },
+ "COSSACK_RPC_TRANSPORT_CLOSED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "WebSocket request context is unavailable. Reconnect before calling server methods.",
+   "The realtime connection closed before the call finished. The server result is unknown."
+  ],
+  "docs": [
+   "optimistic.md#handle-an-uncertain-result",
+   "rpc.md#errors",
+   "websockets.md#calling-actions-over-websockets"
+  ]
+ },
+ "COSSACK_RPC_TRANSPORT_FAILED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Cannot send the realtime request for '…'."
+  ]
+ },
+ "COSSACK_RPC_TRANSPORT_UNAVAILABLE": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The realtime connection did not open, so '…' was not dispatched.",
+   "The realtime connection is not open, so '…' was not dispatched.",
+   "No transport is available for '…'."
+  ]
+ },
+ "COSSACK_RPC_UNAUTHENTICATED": {
+  "packages": [
+   "dashboard",
+   "cms"
+  ],
+  "messages": [
+   "Authentication required"
+  ]
+ },
+ "COSSACK_RPC_UPLOAD_TOO_LARGE": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "The file of … is over the … limit of this upload (upload.maxBytes)."
+  ],
+  "docs": [
+   "rpc.md#stream-a-large-file",
+   "rpc.md#errors"
+  ]
+ },
+ "COSSACK_RUNTIME_BINDINGS_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Runtime bindings could not be read from deployment configuration."
+  ]
+ },
+ "COSSACK_RUNTIME_FAILED": {
+  "packages": [
+   "core",
+   "framework",
+   "node-adapter"
+  ],
+  "messages": [
+   "Static HTML rendering failed.",
+   "Static HTML requires a public request-independent route.",
+   "Internal Server Error"
+  ]
+ },
+ "COSSACK_SCAFFOLD_METADATA_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Recorded scaffold metadata is invalid or unsupported."
+  ]
+ },
+ "COSSACK_SCHEDULER_ADAPTER_REQUIRED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "src/schedules.json works on Cloudflare Workers only. On Node.js, start the job from a cron job of the system.",
+  "docs": [
+   "schedules.md#generated-cloudflare-applications"
+  ]
+ },
+ "COSSACK_SCHEDULES_INVALID": {
+  "packages": [
+   "framework",
+   "cossack"
+  ],
+  "messages": [
+   "Schedule inspection failed. Check src/schedules.json and scheduler declarations."
+  ]
+ },
+ "COSSACK_SCHEDULE_CONFIGURATION_UNKNOWN": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The check cannot read the triggers of cloudflare.config.ts. Write the crons list as a static value."
+ },
+ "COSSACK_SCHEDULE_TRIGGERS_MISMATCH": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The crons of cloudflare.config.ts and src/schedules.json are not the same. Put every cron expression in both.",
+  "docs": [
+   "schedules.md#generated-cloudflare-applications"
+  ]
+ },
+ "COSSACK_SECRET_IN_VARS": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Declare … with bindings.secret(), and remove its value from cloudflare.config.ts."
+  ]
+ },
+ "COSSACK_SERVER_ENTRY_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "dist/server/index.js not found. Run pnpm run build first."
+  ]
+ },
+ "COSSACK_SERVER_RESOURCE_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "server$ is written in a form that the compiler cannot move to the server. Use it as a class field with { initial }, or directly in render(), with an inline function."
+ },
+ "COSSACK_SERVICE_CLEANUP_FAILED": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [],
+  "help": "The cleanup of a service threw an error. The log entry has the error."
+ },
+ "COSSACK_SPECS_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The app model does not match its schema: …"
+  ]
+ },
+ "COSSACK_SSE_BINDING_MISSING": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "SSE pages on Cloudflare need the SseDurableObject Durable Object. Export it from the Worker entry, and add it to exports in cloudflare.config.ts.",
+  "docs": [
+   "sse.md#cloudflare-setup"
+  ]
+ },
+ "COSSACK_SSE_BUSY": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Too many pending actions for this scope."
+  ],
+  "docs": [
+   "sse.md#shared-state"
+  ]
+ },
+ "COSSACK_SSG_BUILD_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The build that renders the static pages failed. The message has the output of Vite, and the page that failed."
+ },
+ "COSSACK_SSG_DUPLICATE_OUTPUT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Multiple static routes resolve to the same output file."
+  ]
+ },
+ "COSSACK_SSG_INVALID_PARAMS": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "generateStaticParams must return an array of string parameter records.",
+   "Static parameters do not resolve to a safe complete output path."
+  ]
+ },
+ "COSSACK_SSG_LEGACY_OPTION_IGNORED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Legacy SSG options were ignored. Configure cossackSsg() in vite.config.ts."
+  ]
+ },
+ "COSSACK_SSG_MANIFEST_MISSING": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The build made no list of pages before the static pages. Put cossackPages() before cossackSsg() in the Vite configuration, or use the preset cossack/vite."
+ },
+ "COSSACK_SSG_NOT_PUBLIC": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Static HTML requires a public request-independent route."
+  ]
+ },
+ "COSSACK_SSG_NOT_SELECTED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Source is not selected for static page generation."
+  ]
+ },
+ "COSSACK_SSG_NO_PARAMS": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "generateStaticParams returned no routes."
+  ]
+ },
+ "COSSACK_SSG_PLUGIN_COMPATIBILITY": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The Vite plugins are in the wrong order. Put the Cossack plugins before cossackSsg(), or use the preset cossack/vite.",
+  "docs": [
+   "static-site-generation.md#output"
+  ]
+ },
+ "COSSACK_SSG_VALIDATION_ABORTED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Static rendering was skipped because output validation failed."
+  ]
+ },
+ "COSSACK_SSR_CLEANUP_FAILED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The page was sent, but the cleanup of a component or service threw an error afterwards. The log entry has the error."
+ },
+ "COSSACK_SSR_INTERNAL": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "A page threw an error on the server, in init(), a server$ loader or render(). In development the page shows the error. In production, find the request ID in the server log.",
+  "docs": [
+   "errors-handling.md#global-error-handler-500"
+  ]
+ },
+ "COSSACK_STATE_LOCKED": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "The locked state of this call was changed, or it belongs to another user or page. Reload the page."
+  ],
+  "docs": [
+   "states.md#lock-values-that-the-browser-must-not-change"
+  ]
+ },
+ "COSSACK_STORAGE_ABORTED": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "The storage operation was cancelled.",
+   "The storage transfer was cancelled.",
+   "Storage operation cancelled."
+  ],
+  "docs": [
+   "storage.md#errors"
+  ]
+ },
+ "COSSACK_STORAGE_ACCESS_EXPIRED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The signed access is expired or invalid."
+  ],
+  "docs": [
+   "storage.md#errors"
+  ]
+ },
+ "COSSACK_STORAGE_ACCESS_INVALID": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "Signed access must expire within one day.",
+   "Signed access metadata is too large.",
+   "The signed access is invalid.",
+   "A presigned upload needs a size and expires within a week."
+  ],
+  "docs": [
+   "storage.md#errors"
+  ]
+ },
+ "COSSACK_STORAGE_BODY_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Storage streams must yield byte chunks.",
+   "A byte body is required."
+  ]
+ },
+ "COSSACK_STORAGE_CONFIG_INVALID": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "Configure an authorizer and a valid byte limit.",
+   "Configure an absolute secure storage endpoint.",
+   "Configure a secure endpoint and a signing secret of at least 32 bytes.",
+   "Create the S3Client with requestChecksumCalculation: 'WHEN_REQUIRED' to presign uploads."
+  ]
+ },
+ "COSSACK_STORAGE_FORBIDDEN": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The object operation is not authorized."
+  ],
+  "docs": [
+   "storage.md#errors"
+  ]
+ },
+ "COSSACK_STORAGE_GUARANTEE_UNSUPPORTED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [],
+  "help": "The cache store or rate limiter cannot give a guarantee that the code requires. Select another provider, or remove the requirement.",
+  "docs": [
+   "cache.md#required-guarantees-and-inspection"
+  ]
+ },
+ "COSSACK_STORAGE_KEY_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Use a relative object key without empty or traversal segments."
+  ],
+  "docs": [
+   "storage.md#errors"
+  ]
+ },
+ "COSSACK_STORAGE_METADATA_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Metadata must contain plain string fields.",
+   "Metadata has too many fields.",
+   "Metadata exceeds its byte limit."
+  ]
+ },
+ "COSSACK_STORAGE_METHOD_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [],
+  "help": "A signed URL works for one method only: GET for a download, PUT for an upload."
+ },
+ "COSSACK_STORAGE_PROVIDER_FAILED": {
+  "packages": [
+   "core",
+   "framework",
+   "node-adapter"
+  ],
+  "messages": [
+   "Local storage failed. Check the isolated root, object metadata, and filesystem permissions."
+  ],
+  "docs": [
+   "storage.md#errors"
+  ]
+ },
+ "COSSACK_STORAGE_REQUIREMENTS_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Storage requirements are invalid."
+  ]
+ },
+ "COSSACK_STORAGE_REQUIREMENTS_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Required storage guarantees are dynamic and cannot be checked statically."
+  ]
+ },
+ "COSSACK_STORAGE_SIGNING_UNAVAILABLE": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Configure a storage endpoint and signing secret."
+  ],
+  "docs": [
+   "storage.md#errors"
+  ]
+ },
+ "COSSACK_STORAGE_SIZE_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The declared size must fit the configured byte limit."
+  ],
+  "docs": [
+   "storage.md#errors"
+  ]
+ },
+ "COSSACK_STORAGE_SIZE_MISMATCH": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "The body does not match its declared byte count.",
+   "The body exceeds its declared byte count."
+  ],
+  "docs": [
+   "storage.md#errors"
+  ]
+ },
+ "COSSACK_STORAGE_TRANSFER_FAILED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The storage source failed.",
+   "The storage transfer failed."
+  ]
+ },
+ "COSSACK_STORAGE_TYPE_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "The content type is not permitted.",
+   "A permitted content type is required."
+  ],
+  "docs": [
+   "storage.md#errors"
+  ]
+ },
+ "COSSACK_STUDIO_DRIVER": {
+  "packages": [
+   "studio"
+  ],
+  "messages": [
+   ") to sqlite, turso, d1, postgres, or mysql."
+  ],
+  "docs": [
+   "studio.md#options"
+  ]
+ },
+ "COSSACK_STUDIO_EXECUTION_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Studio did not become ready before the startup deadline."
+  ]
+ },
+ "COSSACK_STUDIO_EXPORT_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "@cossackframework/studio does not export runStudio()."
+  ]
+ },
+ "COSSACK_STUDIO_NOT_INSTALLED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "@cossackframework/studio is not installed in this project. Run `cossack add studio` followed by `pnpm install`."
+  ]
+ },
+ "COSSACK_STUDIO_PORT_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "--port must be an integer between 1 and 65535."
+  ]
+ },
+ "COSSACK_STUDIO_STARTUP_TIMEOUT": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Studio did not become ready before the startup deadline."
+  ]
+ },
+ "COSSACK_STUDIO_TIMEOUT_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "--timeout must be an integer between 1 and 300000 milliseconds."
+  ]
+ },
+ "COSSACK_SUBCOMMAND_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Unknown lang subcommand: …. Available: publish, add, extract, check, types"
+  ]
+ },
+ "COSSACK_TARGET_INCOMPATIBLE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The database provider does not support the selected runtime.",
+   "--remote requires the D1 driver."
+  ]
+ },
+ "COSSACK_TARGET_NOT_DIRECTORY": {
+  "packages": [
+   "scaffold"
+  ],
+  "messages": [
+   "Target path exists and is not a directory: …"
+  ]
+ },
+ "COSSACK_TASK_CLEANUP_FAILED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [],
+  "help": "A background task finished, but its cleanup threw an error. The log entry has the error."
+ },
+ "COSSACK_TASK_FAILED": {
+  "packages": [
+   "core"
+  ],
+  "messages": [],
+  "help": "A background task threw an error. The log entry has the error."
+ },
+ "COSSACK_TEMPLATE_ATTRIBUTE_TYPE": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "… on …",
+   "… needs a value: it takes ….",
+   "… takes …, not \"…\".…"
+  ]
+ },
+ "COSSACK_TEMPLATE_BOOLEAN_BINDING": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "… on …",
+   "Use a boolean or a number, such as !!value."
+  ]
+ },
+ "COSSACK_TEMPLATE_COMPONENT_CALL": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "Write this as a component tag: <${…} ...>...</${…}>. Keep component() for classes chosen at runtime."
+  ]
+ },
+ "COSSACK_TEMPLATE_COMPONENT_CLOSE_MISMATCH": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "This closing tag binds …, but its opening tag binds …. Close a component tag with the same class."
+  ]
+ },
+ "COSSACK_TEMPLATE_DROPPED_BINDING": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "A component closing tag takes no attributes.",
+   "A binding inside an HTML comment renders nothing.",
+   "This binding interrupts an attribute name and renders nothing.",
+   "A binding inside an end tag renders nothing.",
+   "A binding in a tag must be an attribute value (name=${value}) or a spread (...=${props}). This one renders nothing."
+  ]
+ },
+ "COSSACK_TEMPLATE_DUPLICATE_ATTRIBUTE": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "… is set more than once. The element keeps only the first."
+  ]
+ },
+ "COSSACK_TEMPLATE_EVENT_ATTRIBUTE": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "\"…\" is an inline event attribute. Bind a listener instead: @…=${handler}."
+  ]
+ },
+ "COSSACK_TEMPLATE_EVENT_HANDLER": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "The … handler of …"
+  ]
+ },
+ "COSSACK_TEMPLATE_INLINE_SCRIPT": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "A <script> in a template runs only on a full page load: not after client navigation or a re-render. Run the code from a @Client() method or onMount instead."
+  ]
+ },
+ "COSSACK_TEMPLATE_MISSING_PROP": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "<${…}> needs …."
+  ]
+ },
+ "COSSACK_TEMPLATE_NOT_A_COMPONENT": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "A component tag binds a component class; … is …."
+  ]
+ },
+ "COSSACK_TEMPLATE_PARTIAL_BINDING": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "A spread takes one whole value: ...=${props}.",
+   "The … binding … takes one whole value: …=${value}."
+  ]
+ },
+ "COSSACK_TEMPLATE_PREFIX_WITHOUT_BINDING": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "The … binding … needs a value: …=${value}."
+  ]
+ },
+ "COSSACK_TEMPLATE_PROPERTY_READONLY": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "… property … is read-only."
+  ]
+ },
+ "COSSACK_TEMPLATE_PROPERTY_TYPE": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "… property …"
+  ]
+ },
+ "COSSACK_TEMPLATE_PROP_TYPE": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "The … prop of …",
+   "The … prop of … takes …, not ….…"
+  ]
+ },
+ "COSSACK_TEMPLATE_REF_BINDING": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "ref takes a ref object or a callback: ref=${ref}.",
+   "ref takes a ref object or a callback"
+  ]
+ },
+ "COSSACK_TEMPLATE_SELF_CLOSING_ELEMENT": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "<… /> does not close the element in HTML. Write <…></…>."
+  ]
+ },
+ "COSSACK_TEMPLATE_UNCLOSED_COMPONENT": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "The component tag has no closing tag. Close it with </${Component}> or end the start tag with />."
+  ]
+ },
+ "COSSACK_TEMPLATE_UNCLOSED_ELEMENT": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "<…> is not closed."
+  ]
+ },
+ "COSSACK_TEMPLATE_UNEXPECTED_COMPONENT_END": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "This component closing tag has no open component tag."
+  ]
+ },
+ "COSSACK_TEMPLATE_UNEXPECTED_END_TAG": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "<…> is a void element and takes no end tag."
+  ]
+ },
+ "COSSACK_TEMPLATE_UNKNOWN_ATTRIBUTE": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "… has no attribute \"…\"."
+  ]
+ },
+ "COSSACK_TEMPLATE_UNKNOWN_BINDING_PREFIX": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "\"…\" is not a valid … binding name.",
+   "\"…\" has an unknown binding prefix. Use name=, .property=, ?boolean=, @event= or ...=."
+  ]
+ },
+ "COSSACK_TEMPLATE_UNKNOWN_ELEMENT_ATTRIBUTE": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "… is not a known element, so only global attributes are known. \"…\" is not one."
+  ]
+ },
+ "COSSACK_TEMPLATE_UNKNOWN_EVENT": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "… has no … event. Did you mean …?"
+  ]
+ },
+ "COSSACK_TEMPLATE_UNKNOWN_PROP": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "\"…\" is not a prop of …."
+  ]
+ },
+ "COSSACK_TEMPLATE_UNKNOWN_PROPERTY": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "… has no property \"…\"."
+  ]
+ },
+ "COSSACK_TEMPLATE_UNTAGGED_MARKUP": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "This template literal renders as escaped text, not markup. Tag it: html`...`."
+  ]
+ },
+ "COSSACK_TEMPLATE_UNTERMINATED": {
+  "packages": [
+   "renderer"
+  ],
+  "messages": [
+   "The template ends inside a comment.",
+   "The template ends inside an end tag.",
+   "The template ends inside a start tag."
+  ]
+ },
+ "COSSACK_TIMEOUT_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "COSSACK_COMMAND_TIMEOUT_MS must be an integer between 1 and 86400000."
+  ]
+ },
+ "COSSACK_TOOL_FAILED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "A tool that a model called threw an error that is not for the model, so the model got only \"The tool failed.\" The log entry has the original error. To tell the model what to do instead, throw a ClientVisibleError.",
+  "docs": [
+   "ai.md#tools",
+   "errors-handling.md#global-error-handler-500"
+  ]
+ },
+ "COSSACK_TRACE_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [],
+  "help": "The stored development trace could not be read. Record a new one."
+ },
+ "COSSACK_TRACE_INVALID": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Development trace evidence has an invalid schema or exceeds its limits.",
+   "Stored development trace evidence is invalid. Record a new capture."
+  ]
+ },
+ "COSSACK_TRACE_LIMIT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Trace directory exceeds its entry limit.",
+   "Trace directory exceeds its record limit."
+  ]
+ },
+ "COSSACK_TRACE_PATH": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Trace records require real project-local directories, not links."
+  ]
+ },
+ "COSSACK_TRACE_PROJECT": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Trace evidence belongs to another project location. Record it here again."
+  ]
+ },
+ "COSSACK_TRACE_SESSION_INVALID": {
+  "packages": [
+   "framework",
+   "cossack"
+  ],
+  "messages": [
+   "Use a capture session UUID, not a path."
+  ]
+ },
+ "COSSACK_TRANSPORT_BINDING_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The selected runtime does not support this route transport."
+  ]
+ },
+ "COSSACK_TRANSPORT_ROUTE_RESERVED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "… resolves to …. The router registers … before application routes, so requests there reach the transport and this route never runs. Rename the route."
+  ],
+  "docs": [
+   "routing.md#reserved-paths"
+  ]
+ },
+ "COSSACK_TRANSPORT_UNSUPPORTED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The selected runtime does not support this route transport."
+  ]
+ },
+ "COSSACK_TURNSTILE_CONFIG_INVALID": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [],
+  "help": "The Turnstile check needs a secret key. Set it on the server, and use the secret of the same widget as the site key."
+ },
+ "COSSACK_TURNSTILE_CONTEXT_MISMATCH": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [],
+  "help": "The Turnstile token is for another hostname or action. Use the same action in the widget and in the check, and add the hostname to the widget in the Cloudflare dashboard."
+ },
+ "COSSACK_TURNSTILE_EXPIRED_OR_REUSED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [],
+  "help": "A Turnstile token works once, for five minutes. Reset the widget to get a new one."
+ },
+ "COSSACK_TURNSTILE_REJECTED": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [],
+  "help": "Cloudflare refused the Turnstile token. Check that the site key and the secret key are from the same widget."
+ },
+ "COSSACK_TURNSTILE_RESPONSE_INVALID": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [],
+  "help": "Cloudflare answered the Turnstile check with an unknown response. Try again."
+ },
+ "COSSACK_TURNSTILE_TIMEOUT": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [],
+  "help": "The Turnstile check took too long. Try again."
+ },
+ "COSSACK_TURNSTILE_TOKEN_INVALID": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [],
+  "help": "The value is not a Turnstile token."
+ },
+ "COSSACK_TURNSTILE_TOKEN_MISSING": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [],
+  "help": "The form was sent without a Turnstile token. Render the Turnstile component in the form, and wait until the widget is ready."
+ },
+ "COSSACK_TURNSTILE_UNAVAILABLE": {
+  "packages": [
+   "auth"
+  ],
+  "messages": [],
+  "help": "Cloudflare could not check the Turnstile token now. Try again."
+ },
+ "COSSACK_TYPECHECK_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The TypeScript compiler failed without an error. Run cossack typecheck without --json for its output."
+  ]
+ },
+ "COSSACK_UI_COMPONENT_UNKNOWN": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Unknown UI component: …. Available components: …"
+  ]
+ },
+ "COSSACK_UPGRADE_APPLY_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Dependency installation failed. Changes are recorded in applied; run … install to retry."
+  ]
+ },
+ "COSSACK_UPGRADE_BASELINE_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The project must declare an exact Cossack release (its @cossackframework/framework dependency, or cossack.template) before its dependencies can be planned."
+  ]
+ },
+ "COSSACK_UPGRADE_CLI_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The upgrade command of Cossack … stopped without a result. Run again without --json, and check the project with git status."
+  ]
+ },
+ "COSSACK_UPGRADE_CLI_UNAVAILABLE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cannot load the upgrade command of Cossack …. Check the registry, then try again; no project changes were applied."
+  ]
+ },
+ "COSSACK_UPGRADE_CMS_COPIED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "This project holds a copied CMS (src/cms/, src/pages/dashboard/(cms)/, ...), which this release no longer updates. Create a new project with cossack create --features cms, then copy your plugins (src/plugins/<name>), content and seed scripts into it. See docs/upgrading.md."
+  ],
+  "docs": [
+   "upgrading.md#a-copied-cms"
+  ]
+ },
+ "COSSACK_UPGRADE_INSTALL_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Dependency installation failed. Changes are recorded in applied; run … install to retry.",
+   "Dependency installation with … failed."
+  ]
+ },
+ "COSSACK_UPGRADE_MANIFEST_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cannot read .cossack/scaffold.json. Restore valid JSON before upgrading."
+  ]
+ },
+ "COSSACK_UPGRADE_MANIFEST_UNSUPPORTED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Scaffold manifest schema 2 uses the removed legacy Kysely database API. Back up the database, convert models and queries to the Active Record @cossackframework/database API, run `cossack schema check`, and baseline migration history before upgrading.",
+   "Unsupported scaffold manifest schema …. Recreate the project with the current alpha CLI.",
+   "Unsupported scaffold manifest. Check its schema version; run without --json for diagnostics."
+  ]
+ },
+ "COSSACK_UPGRADE_OLDER": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The tag \"…\" is Cossack …, which is older than this CLI (…). For a release candidate, use --tag next. To go back, name the exact version."
+  ],
+  "docs": [
+   "cossack-cli.md#cossack-upgrade-dir"
+  ]
+ },
+ "COSSACK_UPGRADE_PATH_UNSAFE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Upgrade cannot replace ownership through a symbolic link: …."
+  ]
+ },
+ "COSSACK_UPGRADE_PLAN_STALE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "File changed during planning: …. Re-run upgrade; no changes were applied."
+  ]
+ },
+ "COSSACK_UPGRADE_RECIPE_REFUSED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cossack … cannot render this project's recipe: …"
+  ]
+ },
+ "COSSACK_UPGRADE_TEMPLATE_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Target scaffold contains an invalid relative path."
+  ]
+ },
+ "COSSACK_UPGRADE_TEMPLATE_UNAVAILABLE": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cannot load the requested scaffold release. Check package availability and compatibility; no project changes were applied."
+  ]
+ },
+ "COSSACK_UPGRADE_UNRESOLVED_CONFLICT": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… still has conflict markers from an earlier upgrade. Resolve them and remove the marker lines, then run upgrade again."
+  ],
+  "docs": [
+   "cossack-cli.md#cossack-upgrade-dir"
+  ]
+ },
+ "COSSACK_UPGRADE_VERSION_UNRESOLVED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Could not resolve …@…. Check the registry and retry; no changes were applied.",
+   "Could not resolve the requested release. Check the registry and --tag."
+  ]
+ },
+ "COSSACK_UPGRADE_WRANGLER_INVALID": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "… is not valid. Correct it, then upgrade again."
+  ]
+ },
+ "COSSACK_UPGRADE_WRANGLER_TOML": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Cossack converts wrangler.jsonc, not wrangler.toml. Run \"npx cf migrate\" first, then upgrade again."
+  ]
+ },
+ "COSSACK_VALIDATION_FAILED": {
+  "packages": [
+   "core",
+   "framework"
+  ],
+  "messages": [
+   "Validation failed."
+  ],
+  "docs": [
+   "api-routes.md#errors",
+   "cossack-cli.md#cossack-explain-code",
+   "errors-handling.md#errors-in-server-methods",
+   "rpc.md#errors",
+   "testing.md#pages",
+   "validation.md"
+  ]
+ },
+ "COSSACK_VARIABLE_PLACEHOLDER": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Replace the placeholder for …."
+  ]
+ },
+ "COSSACK_WEBSOCKET_MESSAGE_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [],
+  "help": "A browser sent a WebSocket message that is not valid. It is ignored. An old tab after a deployment can cause this."
+ },
+ "COSSACK_WORKER_ENTRY_MISSING": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The configured Worker entry file does not exist."
+  ]
+ },
+ "COSSACK_WORKFLOWS_INVALID": {
+  "packages": [
+   "framework",
+   "cossack"
+  ],
+  "messages": [
+   "Workflow inspection failed. Check src/workflows.json and selected bindings."
+  ]
+ },
+ "COSSACK_WORKFLOW_BINDINGS_MISMATCH": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "A workflow of src/workflows.json has no binding with the same name and class in cloudflare.config.ts.",
+  "docs": [
+   "workflows.md#connect-it-to-cloudflare"
+  ]
+ },
+ "COSSACK_WORKFLOW_CONFIGURATION_UNKNOWN": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "The check cannot read the workflows of cloudflare.config.ts. Write them as static values."
+ },
+ "COSSACK_WORKFLOW_PROVIDER_REQUIRED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [],
+  "help": "Workflows work on Cloudflare Workers only.",
+  "docs": [
+   "workflows.md#connect-it-to-cloudflare"
+  ]
+ },
+ "COSSACK_WRANGLER_CONFIG_UNSUPPORTED": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "Cossack reads cloudflare.config.ts, not …. Run \"cossack upgrade\" to convert it, or see docs/upgrading.md."
+  ],
+  "docs": [
+   "upgrading.md#cloudflare-configuration"
+  ]
+ },
+ "COSSACK_WS_CONTEXT_INVALID": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "Invalid WebSocket identity context."
+  ]
+ },
+ "COSSACK_WS_CONTEXT_TOO_LARGE": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "WebSocket peer context exceeds the attachment limit."
+  ],
+  "docs": [
+   "websockets.md#action-identity-and-request-context"
+  ]
+ },
+ "COSSACK_WS_SCOPE_MISMATCH": {
+  "packages": [
+   "core"
+  ],
+  "messages": [
+   "WebSocket component does not match its Durable Object scope."
+  ]
+ }
+}

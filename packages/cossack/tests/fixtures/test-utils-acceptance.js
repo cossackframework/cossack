@@ -1,8 +1,7 @@
 import { clientRoot } from './cloudflare-project.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { createTestApp } from '@cossackframework/core/testing';
 import { expect } from 'vitest';
 import { expect as browserExpect } from '@playwright/test';
 
@@ -34,25 +33,19 @@ export async function writeTestUtilitiesAcceptance(root) {
   await write('src/pages/api/utility-audit.ts', `import {audit} from '../../UtilityService';export const GET=(c:any)=>c.json(audit);`);
 }
 export async function checkTestUtilitiesAcceptance(browser,origin,root) {
-  const {createServerApp,authFixture,readHydrationState}=await import((await promisify(execFile)(process.execPath,['--input-type=module','-e',"process.stdout.write(import.meta.resolve('@cossackframework/test-utils/server'))"],{cwd:root})).stdout);
-  const app=createServerApp({fetch:request=>fetch(request),env:{},baseUrl:origin});
-  const credentials=viewer=>authFixture({headers:{'x-fixture-user':viewer}});
-  const html=await(await app.request('/helper',credentials('alice'))).text();
-  const hydration=readHydrationState(html);
-  expect(hydration).toBeTruthy();expect(hydration.public.count).toBe(2);
-  const id=hydration.componentRouteId;
-  const denied=await app.componentRpc({componentRouteId:id,action:'increment',state:hydration.public},credentials('bob'));
-  expect(denied.status).toBe(403);
-  const accepted=await app.componentRpc({componentRouteId:id,action:'increment',state:hydration.public},credentials('alice'));
-  expect(accepted.status,await accepted.clone().text()).toBe(200);
-  expect((await accepted.json())._cossack_return).toEqual({count:3,viewer:'alice'});
+  const app=viewer=>createTestApp({fetch:request=>fetch(request)},{url:origin,headers:{'x-fixture-user':viewer}});
+  const alice=await app('alice').open('/helper');
+  expect(alice.state).toEqual({count:2});
+  const bob=await app('bob').open('/helper');
+  await expect(bob.call('increment')).rejects.toMatchObject({status:403});
+  expect(await alice.call('increment')).toEqual({count:3,viewer:'alice'});expect(alice.state.count).toBe(3);
   const manifest=JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'),'utf8'));
-  const ownerRouteId=manifest.filePathToId['/src/pages/helper/layout.ts'];
+  const ownerRouteId=manifest.filePathToId['/src/pages/helper/layout.ts'],componentRouteId=manifest.filePathToId['/src/pages/helper/index.ts'];
   const snapshots=await Promise.all(['alice','bob'].map(async viewer=>{
-    const response=await app.serviceRpc({ownerRouteId,slot:'0',componentRouteId:id,pageParams:hydration.metadata.params,action:'snapshot'},credentials(viewer));
+    const response=await app(viewer).request('/crpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({service:{ownerRouteId,slot:'0'},componentRouteId,pageParams:{},action:'snapshot',payload:[],state:{}})});
     expect(response.status,await response.clone().text()).toBe(200);return (await response.json())._cossack_return;
   }));
-  const audit=await(await app.request('/api/utility-audit')).json();
+  const audit=await(await fetch(origin+'/api/utility-audit')).json();
   snapshots.forEach(({before,after},index)=>{
     expect(after).toEqual(before);expect(before.viewer).toBe(['alice','bob'][index]);
     expect(audit.filter(entry=>entry.marker===before.marker)).toHaveLength(1);

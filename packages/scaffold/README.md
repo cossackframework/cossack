@@ -56,6 +56,7 @@ The versions of third-party packages in new projects are in `package.json` under
 | `protected-route` | `/protected-route`: a layout that requires a session | Run `cossack migration up`. In an existing app, set `AUTH_REDIRECT_AFTER_LOGIN`. |
 | `jobs` | A Cloudflare Queue producer and consumer with a D1 ledger | Apply the `JOB_STATE` migration. Read the [jobs guide](../../docs/jobs.md). |
 | `turnstile` | A contact page with a Turnstile widget and server verification | Set `TURNSTILE_SITE_KEY`, `TURNSTILE_HOSTNAME` and the secret `TURNSTILE_SECRET_KEY`. Read the [server guide](../auth/docs/turnstile.md). |
+| `ai` | `/assistant`: a chat with Claude, and an MCP server at `/api/mcp`, with the same tools | Set the secret `ANTHROPIC_API_KEY`. Read the [guide](../../docs/ai.md). |
 | `schedules` | `src/schedules.json` and a Cron handler that dispatches jobs | Keep the JSON file and the Cron triggers the same. Read the [schedules guide](../../docs/schedules.md). |
 | `notifications` | Email templates, a delivery ledger and user preferences | Apply both migrations and set `MAIL_FROM`. Preferences start disabled. Read the [notifications guide](../../docs/notifications.md). |
 

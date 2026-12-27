@@ -48,6 +48,13 @@ describe('template diagnostics', () => {
     expect(handler.message).toContain('KeyboardEvent');
   });
 
+  it('suggests the event for a misspelled one, and accepts custom events', () => {
+    expect(check('misspelled-event.ts').map(({ code, severity, line, message }) => ({ code, severity, line, message }))).toEqual([
+      { code: 'COSSACK_TEMPLATE_UNKNOWN_EVENT', severity: 'warning', line: 5, message: '<button> has no @clik event. Did you mean @click?' },
+      { code: 'COSSACK_TEMPLATE_UNKNOWN_EVENT', severity: 'warning', line: 6, message: '<input> has no @inptu event. Did you mean @input?' },
+    ]);
+  });
+
   it('runs structural rules without types', () => {
     expect(check('defects/self-closing-element.ts', { types: false }).map((diagnostic) => diagnostic.code))
       .toEqual(['COSSACK_TEMPLATE_SELF_CLOSING_ELEMENT']);
