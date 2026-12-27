@@ -132,7 +132,7 @@ describe('serveStatic', () => {
         app.use('*', serveStatic({ root }));
         const response = await app.request('/blob.bin');
         expect(response.headers.get('content-length')).toBe(String(bytes.byteLength));
-        expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+        expect(Buffer.from(await response.arrayBuffer()).equals(bytes)).toBe(true);
         const head = await app.request('/blob.bin', { method: 'HEAD' });
         expect(head.status).toBe(200);
         expect(head.headers.get('content-length')).toBe(String(bytes.byteLength));

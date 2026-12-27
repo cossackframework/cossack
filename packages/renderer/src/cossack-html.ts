@@ -281,10 +281,7 @@ const valueToString = (value: unknown, opts: { hydrate?: boolean } = {}): string
   }
   if (isComponentResult(value)) {
     const instance = new value.clazz();
-    Object.assign(instance, value.props);
-    if ('props' in instance) {
-      (instance as any).props = value.props;
-    }
+    assignProps(instance, value.props);
     instance.children = value.children;
     instance.__parent = value.parent || CossackElement.currentRenderingInstance;
     if (value.serviceScope && typeof (instance as any)._setServiceScope === 'function') {
@@ -314,6 +311,14 @@ const valueToString = (value: unknown, opts: { hydrate?: boolean } = {}): string
     return value.value;
   }
   return escapeHtml(nodeValueText(value));
+};
+
+/** Props stay in `props`. A field gets a value only if `static properties` declares it. */
+const assignProps = (instance: CossackElement, props: Record<string, unknown>): void => {
+  instance.props = props;
+  for (const name of Object.keys((instance.constructor as typeof CossackElement).properties ?? {})) {
+    if (Object.hasOwn(props, name)) (instance as unknown as Record<string, unknown>)[name] = props[name];
+  }
 };
 
 const BOOLEAN_ATTRS = new Set([
@@ -1082,10 +1087,7 @@ class NodePart implements Part {
         }
       };
       this.componentInstance.addRenderListener(this.renderListener);
-      Object.assign(this.componentInstance, result.props);
-      if ('props' in this.componentInstance) {
-        (this.componentInstance as any).props = result.props;
-      }
+      assignProps(this.componentInstance, result.props);
       this.componentInstance.children = result.children;
       try {
         (this.componentInstance as any)._frameworkHydrating?.();
@@ -1103,10 +1105,7 @@ class NodePart implements Part {
     }
     const instance = this.componentInstance;
     if (this._draft?.snapshot.component?.instance === instance) this.restoreComponentDraft(instance);
-    Object.assign(instance, result.props);
-    if ('props' in instance) {
-      (instance as any).props = result.props;
-    }
+    assignProps(instance, result.props);
     instance.children = result.children;
     instance.requestUpdate();
   }
@@ -1204,10 +1203,7 @@ class NodePart implements Part {
         this.updateComponentTemplate(template);
       };
       this.componentInstance.addRenderListener(this.renderListener);
-      Object.assign(this.componentInstance, result.props);
-      if ('props' in this.componentInstance) {
-        (this.componentInstance as any).props = result.props;
-      }
+      assignProps(this.componentInstance, result.props);
       this.componentInstance.children = result.children;
       try {
         (this.componentInstance as any)._frameworkRendererAttached?.();
@@ -1223,10 +1219,7 @@ class NodePart implements Part {
     }
     const instance = this.componentInstance;
     if (this._draft?.snapshot.component?.instance === instance) this.restoreComponentDraft(instance);
-    Object.assign(instance, result.props);
-    if ('props' in instance) {
-      (instance as any).props = result.props;
-    }
+    assignProps(instance, result.props);
     instance.children = result.children;
     instance.requestUpdate();
   }

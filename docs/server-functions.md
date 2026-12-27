@@ -25,7 +25,7 @@ export default class UsersPage extends Cossack<any, { Resources: 'users' }> {
 }
 ```
 
-The build moves the loader to the server and removes its body and imports from the client bundle. SSR waits for the data, and the browser reuses it without a second request.
+The build moves the loader to the server and removes its body and imports from the client bundle. SSR waits for the data, also in child components, and the browser reuses it without a second request.
 
 ## Where to use it
 

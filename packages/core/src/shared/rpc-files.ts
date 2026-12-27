@@ -27,7 +27,7 @@ export function rpcFormData(body: Record<string, unknown>, files: Map<string, Fi
     const form = new FormData();
     for (const [key, value] of Object.entries(body)) {
         if (value === undefined) continue;
-        form.set(key, ['state', 'payload', 'service', 'pageParams'].includes(key) ? JSON.stringify(value) : String(value));
+        form.set(key, ['state', 'payload', 'service', 'pageParams', 'targetPath'].includes(key) ? JSON.stringify(value) : String(value));
     }
     for (const [id, file] of files) form.set(id, file);
     return form;

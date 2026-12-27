@@ -6,7 +6,7 @@ import { refuseCrossSiteForms } from './form-origin.js';
 import { HTTPException } from 'hono/http-exception';
 import { developmentRpcEvidence, developmentRpcInvoked, developmentRpcReturned, developmentRpcStream, developmentRpcNative } from './transports/development-trace.js';
 import { getModuleDefault } from './module-default.js';
-import { __CLIENT_BUILD_HEADER, getForwardedServerMethodClass } from '@cossackframework/core';
+import { __CLIENT_BUILD_HEADER, __resolveRpcChild, __ServerRenderPass, getForwardedServerMethodClass } from '@cossackframework/core';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono, type Context, type Handler, type Next } from 'hono';
 import { matchedRoutes } from './hono-route.js';
@@ -110,6 +110,17 @@ function warnLargeCallState(components: readonly (readonly [string, Cossack])[],
 
 function serializeRpcResult(value: unknown, state: unknown) {
   return { value: snapshotRpcValue(value, 'value'), state: snapshotRpcValue(state, 'state') };
+}
+
+class ResponseInstead {
+  constructor(readonly response: Response) {}
+}
+
+/** `init()` can answer with a response, or redirect without returning it. */
+function stopForResponse(c: Context, instance: Cossack): void {
+  const location = instance.__cossack_response ? undefined : c.res.headers.get('Location');
+  const response = instance.__cossack_response ?? (location ? c.redirect(location) : undefined);
+  if (response) throw new ResponseInstead(response);
 }
 
 async function rpcRedirectResponse(c: Context, result: unknown, send: (data: Record<string, unknown>) => Response): Promise<Response | undefined> {
@@ -302,7 +313,7 @@ async function getInlineCss(env: any): Promise<string | undefined> {
     cachedInlineCss = null;
     return undefined;
   } catch (e) {
-    logRuntimeFailure({ runtime: 'unknown', action: 'inline-client-css' }, 'initialization');
+    logRuntimeFailure({ runtime: 'unknown', action: 'inline-client-css' }, 'initialization', 'COSSACK_RUNTIME_FAILED', e);
     cachedInlineCss = null;
     return undefined;
   }
@@ -620,11 +631,12 @@ export function createApp(options: CreateAppOptions = {}) {
               if (Object.keys(responseData.public ?? {}).length) doInitialState = { public: responseData.public };
             }
           } catch (e) {
-            logRuntimeFailure({ runtime: 'cloudflare', route: path, action: 'read-state' }, 'initial-state');
+            logRuntimeFailure({ runtime: 'cloudflare', route: path, action: 'read-state' }, 'initial-state', 'COSSACK_RUNTIME_FAILED', e);
           }
         }
 
         await appInstance.bootstrap({ context: c, user, env: c.env, runtime: runtimeInfo, page: c.req.path });
+        stopForResponse(c, appInstance);
 
         const layoutStates: Record<string, any> = {};
         const layoutRealtime: Record<string, string> = {};
@@ -641,6 +653,7 @@ export function createApp(options: CreateAppOptions = {}) {
             const lInst = createInstance(LComp, { serviceScope: layoutServiceScope, ownsServiceScope: true });
             requestComponents.push(lInst);
             await lInst.bootstrap({ context: c, user, env: c.env, runtime: runtimeInfo, page: c.req.path });
+            stopForResponse(c, lInst);
             layoutInstances.push(lInst);
             layoutStates[lPath] = lInst.getInitialState();
           },
@@ -662,6 +675,7 @@ export function createApp(options: CreateAppOptions = {}) {
           initialState: doInitialState,
           skipInit: shouldSkipInit || doInitialState !== undefined,
         });
+        stopForResponse(c, pageInstance);
 
         if (shouldSkipInit) {
           (pageInstance as any).loading.init = 1;
@@ -687,16 +701,18 @@ export function createApp(options: CreateAppOptions = {}) {
         let body: any;
         let finalHtml = '';
         let componentStyles: ComponentStyle[] = [];
-        const resourceOwners = [pageInstance, ...layoutInstances, appInstance];
+        const renderPass = new __ServerRenderPass([pageInstance, ...layoutInstances, appInstance]);
         for (let pass = 0; pass < 10; pass++) {
-          body = (pageInstance as any)._getWrappedTemplate();
-          for (let i = layoutInstances.length - 1; i >= 0; i--) {
-            layoutInstances[i].children = body;
-            body = layoutInstances[i]._getWrappedTemplate();
-          }
-          appInstance.children = body;
-          ({ result: finalHtml, styles: componentStyles } = collectComponentStyles(() => appInstance._render()));
-          const pending = resourceOwners.flatMap((owner) => owner.__serverResourcePending());
+          renderPass.run(() => {
+            body = (pageInstance as any)._getWrappedTemplate();
+            for (let i = layoutInstances.length - 1; i >= 0; i--) {
+              layoutInstances[i].children = body;
+              body = layoutInstances[i]._getWrappedTemplate();
+            }
+            appInstance.children = body;
+            ({ result: finalHtml, styles: componentStyles } = collectComponentStyles(() => appInstance._render()));
+          });
+          const pending = renderPass.pending();
           if (!pending.length) break;
           if (pass === 9) throw new Error('[Cossack server$] SSR resources did not stabilize after 10 render passes.');
           await Promise.all(pending);
@@ -773,6 +789,7 @@ export function createApp(options: CreateAppOptions = {}) {
           }),
         );
       } catch (err) {
+        if (err instanceof ResponseInstead) return err.response;
         const denial = getAuthorizationFailure(err);
         if (denial) {
           const requestId = c.res.headers.get('X-Cossack-Request-Id') ?? crypto.randomUUID();
@@ -1111,7 +1128,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           if (isClientVisibleError(e)) {
             return c.json({ error: e.message, code: 'COSSACK_RPC_CLIENT_ERROR', requestId }, 400);
           }
-          reportServerFailure(logRpcFailure(logContext, 'action'), e, c);
+          reportServerFailure(logRpcFailure(logContext, 'action', 'COSSACK_RPC_INTERNAL_ERROR', { error: e }), e, c);
           return c.json({ error: 'Internal Server Error', code: 'COSSACK_RPC_INTERNAL_ERROR', requestId }, 500);
         }
         if (isRpcStream(actionResult)) {
@@ -1159,7 +1176,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         if (denial) return c.json({ error: denial.message, code: denial.code, requestId }, denial.status);
         if (!isActionValidationError(error) && !isClientVisibleError(error) &&
             !(error instanceof RpcError && error.code === 'COSSACK_RPC_CANCELLED')) {
-          reportServerFailure(logRpcFailure(logContext, 'request'), error, c);
+          reportServerFailure(logRpcFailure(logContext, 'request', 'COSSACK_RPC_INTERNAL_ERROR', { error }), error, c);
         }
         return c.json({ error: error instanceof RpcError ? error.message : 'Internal Server Error',
           code: error instanceof RpcError ? error.code : 'COSSACK_RPC_INTERNAL_ERROR', requestId }, 500);
@@ -1170,7 +1187,7 @@ Route: ${escapeHtml(context.route)}</pre>`
 
     const resolved = resolveComponentRpcTarget(routerContext, body);
     if ('error' in resolved) {
-      return resolved.error === 'component' ? c.json({ error: 'Invalid component ID' }, 400)
+      return resolved.error === 'component' ? c.json({ error: 'Invalid component ID', code: 'COSSACK_RPC_NOT_FOUND', requestId }, 400)
         : c.json({ error: 'Invalid route params', code: 'COSSACK_RPC_REQUEST_INVALID', requestId }, 400);
     }
     const { componentPath } = resolved.target;
@@ -1248,16 +1265,22 @@ Route: ${escapeHtml(context.route)}</pre>`
         componentInstance.__cossack_rpcOwner = componentPath;
         const coordinatorRuntime = sseStub ? attachCoordinatorRuntime(componentInstance, sseStub) : undefined;
         await componentInstance.bootstrap({ context: componentContext, user, env: c.env, runtime: runtimeInfo, skipInit: true });
+        if (componentInstance.__cossack_response) {
+          const answered = componentInstance.__cossack_response;
+          return await rpcRedirectResponse(c, answered, data => rpcJsonResponse(c, data, routerContext.rpcResponseLimit!, logContext)) ?? answered;
+        }
+        const targetsChild = !!target && target !== componentInstance._id;
         if (authoritativeState !== undefined) applyReceivedState(componentInstance, authoritativeState);
-        else if (!target || target === componentInstance._id) applyReceivedState(componentInstance, state);
-        if ((!target || target === componentInstance._id) && !isRpcCallableActionOrService(componentInstance, action)) {
+        else applyReceivedState(componentInstance, targetsChild ? body.targetPath?.[0].state : state);
+        if (!targetsChild && !isRpcCallableActionOrService(componentInstance, action)) {
           return c.json({ error: `Action '${action}' is not a callable server method`, code: 'COSSACK_RPC_FORBIDDEN', requestId }, 403);
         }
-        componentInstance.__renderRpcTarget();
         let targetInstance: any = componentInstance;
-        if (target && target !== targetInstance._id) {
-          if (targetInstance.activeComponents.has(target)) targetInstance = targetInstance.activeComponents.get(target);
-          else return c.json({ error: `Target component '${target}' not found`, code: 'COSSACK_RPC_NOT_FOUND', requestId }, 404);
+        if (targetsChild) {
+          targetInstance = await __resolveRpcChild(componentInstance, target, body.targetPath, applyReceivedState);
+          if (!targetInstance) return c.json({ error: `Target component '${target}' not found. ` +
+            'The server renders the parent again to find it, so the parent must render it from state, a server$ field or params, ' +
+            'and components in a list must get different props.', code: 'COSSACK_RPC_NOT_FOUND', requestId }, 404);
         }
 
         // The shared state replaces the browser's, so an old tab cannot overwrite it.
@@ -1326,7 +1349,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           if (isClientVisibleError(e)) {
             return c.json({ error: e.message, code: 'COSSACK_RPC_CLIENT_ERROR', requestId }, 400);
           }
-          reportServerFailure(logRpcFailure(logContext, 'action'), e, c);
+          reportServerFailure(logRpcFailure(logContext, 'action', 'COSSACK_RPC_INTERNAL_ERROR', { error: e }), e, c);
           return c.json({ error: 'Internal Server Error', code: 'COSSACK_RPC_INTERNAL_ERROR', requestId }, 500);
         }
         if (componentContext.req.raw.signal.aborted) {
@@ -1397,7 +1420,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         if (denial) return c.json({ error: denial.message, code: denial.code, requestId }, denial.status);
         if (!isActionValidationError(error) && !isClientVisibleError(error) &&
             !(error instanceof RpcError && error.code === 'COSSACK_RPC_CANCELLED')) {
-          reportServerFailure(logRpcFailure(logContext, 'request'), error, c);
+          reportServerFailure(logRpcFailure(logContext, 'request', 'COSSACK_RPC_INTERNAL_ERROR', { error }), error, c);
         }
         return c.json({ error: error instanceof RpcError ? error.message : 'Internal Server Error',
           code: error instanceof RpcError ? error.code : 'COSSACK_RPC_INTERNAL_ERROR', requestId }, 500);
@@ -1418,7 +1441,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         if (cancelSent) { stopBody?.(); return; }
         cancelSent = true;
         const pending = sseStub.cancel(operationId).catch(error => {
-          logRpcFailure(logContext, 'coordinator-cancellation', 'COSSACK_RPC_CLEANUP_FAILED');
+          logRpcFailure(logContext, 'coordinator-cancellation', 'COSSACK_RPC_CLEANUP_FAILED', { error });
         });
         try { c.executionCtx.waitUntil(pending); } catch { }
         void pending;
@@ -1466,7 +1489,7 @@ Route: ${escapeHtml(context.route)}</pre>`
               else controller.enqueue(next.value);
             } catch (error) {
               if (closed) return;
-              logRpcFailure(logContext, 'coordinator-stream');
+              logRpcFailure(logContext, 'coordinator-stream', 'COSSACK_RPC_INTERNAL_ERROR', { error });
               finishBody(); controller.error(error);
             }
           },
@@ -1477,7 +1500,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         return new Response(ownedBody, { status: response.status, statusText: response.statusText, headers: response.headers });
       } catch (error) {
         await cleanup();
-        logRpcFailure(logContext, 'coordinator-action');
+        logRpcFailure(logContext, 'coordinator-action', 'COSSACK_RPC_INTERNAL_ERROR', { error });
         return c.json({ error: 'Internal Server Error', code: 'COSSACK_RPC_INTERNAL_ERROR', requestId }, 500);
       } finally {
         if (!bodyOwnsCancellation) signal.removeEventListener('abort', cancel);

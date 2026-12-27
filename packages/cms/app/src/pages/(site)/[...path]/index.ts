@@ -16,7 +16,8 @@ import type { SiteDocument } from '#app/cms/site-editor';
 import { contentMenus, siteInfo, type SiteInfo } from '#app/cms/site';
 import type { MenuItemView } from '@cossackframework/cms';
 import { fieldErrors } from '#app/cms/content';
-import { entryAsMarkdown, wantsMarkdown } from '#app/cms/machine';
+import { entryAsMarkdown } from '#app/cms/machine';
+import { wantsMarkdown } from '#app/cms/accept';
 import { applyCacheHeaders, cacheHeaders, listedCollections } from '#app/cms/cache';
 import { trackCrawler, trackNotFound } from '#app/cms/traffic';
 import { siteOrigin } from '#app/cms/seo';
@@ -204,7 +205,8 @@ export default class SitePath extends Cossack {
             }
             this.c.set('cms.taskbar', { seo: this.seo, frame: this.frameEditable, entry: this.editable && shown
                 ? { collection: this.editable.collection, id: this.editable.id, status: String(shown.record.status ?? ''), dashboard: this.editable.dashboard, inPlace: true } : null });
-            if (usage.user && viewOptions.user) this.c.header('cache-control', 'private, no-store');
+            // The result of a form shows the values that the visitor sent.
+            if ((usage.user && viewOptions.user) || this.c.req.query('result') !== undefined) this.c.header('cache-control', 'private, no-store');
             if (this.kind === 'entry' && this.entry) this.data = await themeData(cms, this.theme, { kind: 'entry', collection: this.entry.collection, template: this.entry.template }, this.entry, principal, resolved.locale);
             else if (this.kind === 'home' || this.kind === 'list') this.data = await themeData(cms, this.theme, this.view, this.view, principal, resolved.locale);
             await applyCacheHeaders(this.c, cms, this.cacheTags(cms, resolved, shown));

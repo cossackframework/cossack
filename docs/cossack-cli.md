@@ -451,7 +451,7 @@ cossack check cloudflare --mode staging
 
 | Scope | What it covers |
 | --- | --- |
-| `routes` | Page options, transports, methods, layouts and services. `check` also reports routes on reserved paths. |
+| `routes` | Page options, transports, methods, layouts and services. The options of a Markdown page come from its frontmatter. `check` also reports routes on reserved paths. |
 | `cloudflare` | `cloudflare.config.ts` for a mode: bindings, required secret names and errors. Values are never printed. |
 | `providers` | The [cache](./cache.md) and [rate limiter](./rate-limiting.md) backends. |
 | `workflows` | The [workflow](./workflows.md) manifests. |
@@ -465,6 +465,13 @@ List the project's [configuration](./config.md) files. `--check --mode <name>` c
 ### `cossack typecheck`
 
 Write the generated types, and then run `tsc --noEmit`. The types are `.cloudflare/types/index.d.ts` (Cloudflare), `.cossack/routes.ts` and `.cossack/config.d.ts`. If a mounted package needs a change in your files, the command stops first with `COSSACK_PACKAGE_HOST_OUTDATED` and the steps.
+
+With `--json`, each type error is a diagnostic:
+
+```json
+{ "code": "TS2322", "severity": "error", "message": "Type 'string' is not assignable to type 'number'.",
+  "file": "src/pages/index.ts", "line": 3, "column": 7, "source": "src/pages/index.ts:3:7" }
+```
 
 ### `cossack specs`
 

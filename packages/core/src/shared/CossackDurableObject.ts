@@ -45,7 +45,7 @@ export abstract class CossackDurableObject {
 
     private async disposeComponent(component: Cossack): Promise<void> {
         try { await component.destroyAsync(); }
-        catch { logRuntimeFailure({ runtime: 'cloudflare' }, 'component-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED'); }
+        catch (error) { logRuntimeFailure({ runtime: 'cloudflare' }, 'component-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED', error); }
     }
 
     private publishComponent(component: Cossack): void {
@@ -337,7 +337,7 @@ export abstract class CossackDurableObject {
         await this.ensureComponentInstance();
         if (!this.componentInstance) {
             try { if (!await this.wakeComponent(ws)) return; }
-            catch { logRuntimeFailure({ runtime: 'cloudflare' }, 'initialization'); }
+            catch (error) { logRuntimeFailure({ runtime: 'cloudflare' }, 'initialization', 'COSSACK_RUNTIME_FAILED', error); }
         }
         if (!this.componentInstance || !this.runtime) {
             ws.close(1011, 'Component not available, please reconnect');

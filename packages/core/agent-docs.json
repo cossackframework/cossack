@@ -378,7 +378,7 @@
       "imports": [
         "@cossackframework/core/server-diagnostics"
       ],
-      "markdown": "`logRuntimeFailure` writes one `cossack.runtime.failure` record with the stage, code, `requestId`, route pattern, action, component, runtime and duration. Pass names from your code, never real URLs, query strings, state or errors. An unknown runtime or ID is replaced.\n\nThe browser gets a general message for an unexpected error. Throw `ClientVisibleError` only for a message that the user can see, and `ActionValidationError` for field errors. Never copy the text of an internal error into them.",
+      "markdown": "`logRuntimeFailure` writes one `cossack.runtime.failure` record with the stage, code, `requestId`, route pattern, action, component, runtime and duration. Pass names from your code, never real URLs, query strings or state. An unknown runtime or ID is replaced. Pass the thrown value as the fourth argument. The record then holds its class, code and stack, and those of its causes, without the messages.\n\nThe browser gets a general message for an unexpected error. Throw `ClientVisibleError` only for a message that the user can see, and `ActionValidationError` for field errors. Never copy the text of an internal error into them.",
       "examples": [
         {
           "id": "fixed-server-failure-diagnostics",

@@ -1,4 +1,4 @@
-import { routeParameters, type RouteParameter } from '@cossackframework/core/routes';
+import { routeParameters, __textHash, type RouteParameter } from '@cossackframework/core/routes';
 export { routeParameters };
 
 export const APP_ROUTE_ID = 'cossack_app';
@@ -354,11 +354,13 @@ export function computeRouteIds(pageKeys: string[], layoutKeys: string[]): Route
   routeIdMap.set(APP_ROUTE_ID, APP_FILE_PATH);
 
   const resolvedPageKeys = resolvePageRouteFiles(pageKeys);
-  [...resolvedPageKeys, ...layoutKeys].sort().forEach((path, index) => {
-    const id = `cmp_${index.toString(36)}`;
+  // The ID depends on the path only, so an open tab cannot reach another page after a deployment.
+  for (const path of [...resolvedPageKeys, ...layoutKeys].sort()) {
+    let id = `cmp_${__textHash(path)}`;
+    while (routeIdMap.has(id)) id += '_';
     routeIdMap.set(id, path);
     routePathToIdMap.set(path, id);
-  });
+  }
 
   for (const path of resolvedPageKeys) {
     const kind = classifyRoute(filePathToHttpRoute(path));

@@ -98,7 +98,7 @@ export function cossackCmsIcons() {
     };
 }
 
-const WORKER_ENTRYPOINTS = ['PluginBridge', 'PluginTail'];
+const WORKER_ENTRYPOINTS = ['PluginBridge', 'PluginTail', 'CmsPages'];
 
 /** Without this, each development start loads the Worker twice to find its exports. */
 function developmentExports(root, { worker, ...config }) {

@@ -16,7 +16,7 @@ export async function inspectRuntimeMetadata(root, pages, mode, requirements = [
     }
   }
   const env = Object.fromEntries(bindings.map(binding => [binding, true]));
-  const transports = pages.filter(page => page.extraction.method === 'ast').map(page => ({
+  const transports = pages.filter(page => page.extraction.method !== 'unknown').map(page => ({
     route: page.route, source: page.source, transport: page.transport ?? 'http',
     ...evaluateTransportCapability(name, page.transport ?? 'http', env),
   }));
@@ -29,7 +29,7 @@ export async function inspectRuntimeMetadata(root, pages, mode, requirements = [
   diagnostics.push(...checkCapabilityRequirements(name, requirements, bindings)
     .map(result => ({ ...result, severity: 'error', source: result.source.file })));
   diagnostics.push(...checkCapabilityRequirements(name, pages
-    .filter(page => page.extraction.method === 'ast' && page.transport === 'durable-object' && page.stateful === true)
+    .filter(page => page.extraction.method !== 'unknown' && page.transport === 'durable-object' && page.stateful === true)
     .map(page => ({ feature: 'stateful page', source: { file: page.source }, requires: { durableState: true } })), bindings)
     .map(result => ({ ...result, severity: 'error', source: result.source.file })));
   return { name, status: 'inspected', mode: mode ?? null, scope: 'Configuration presence only; remote resources and runtime setup are not verified.', bindings, capabilities: describeRuntimeCapabilities(name, env), transports, diagnostics };

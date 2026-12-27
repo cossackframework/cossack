@@ -101,7 +101,7 @@ export function protectTransport(ctx: RouterContext): MiddlewareHandler {
             ownerMiddlewares = realtimeOwnerMiddlewares(resolved.target.owner);
             guarded = withRuntimeRouteParams(c, resolved.target.params);
         }
-        if (!componentPath) return c.json({ error: 'Invalid component ID' }, 400);
+        if (!componentPath) return c.json({ error: 'Invalid component ID', code: 'COSSACK_RPC_NOT_FOUND' }, 400);
         guarded.set(TRANSPORT_GUARD_PATH, componentPath);
         guarded.set(TRANSPORT_TARGET_PATH, targetPath ?? componentPath);
         if (action !== undefined) guarded.set(TRANSPORT_ACTION, action);

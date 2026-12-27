@@ -6,7 +6,7 @@ import { inspectServiceOwnership } from './service-ownership.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { extractMethodClassificationsFromAst } from './page-options-ast.js';
-import { extractPageOptionsFromAst, inspectDefaultClassExport, isHttpHandlerModule, inspectApiContractsFromAst } from './page-options-ast.js';
+import { extractPageOptionsFromAst, inspectDefaultClassExport, isHttpHandlerModule, inspectApiContractsFromAst, inspectMarkdownPageOptions } from './page-options-ast.js';
 import { filePathToHttpRoute, classifyRoute, resolveLayoutPaths, resolveNearestSpecialPage, routeParameters } from '@cossackframework/framework/route-ids';
 import { discoverRoutes, scanPagesDir } from '@cossackframework/framework/route-codegen';
 export { filePathToHttpRoute, classifyRoute, scanPagesDir };
@@ -79,6 +79,29 @@ export function nearestSpecialPage(pageFilePath, pages, type) {
   return resolveNearestSpecialPage(pageFilePath, pages.map(page => page.filePath), type);
 }
 
+async function readSource(projectRoot, manifest, filePath) {
+  // Plugin pages have a /src/pages/ key, but the file is in src/plugins/<name>/pages/.
+  const absolute = path.join(projectRoot, (manifest.sources?.[filePath] ?? filePath).slice(1));
+  return { absolute, source: await fs.promises.readFile(absolute, 'utf8') };
+}
+
+async function markdownPage(projectRoot, manifest, page, layouts) {
+  let facts;
+  try { facts = await inspectMarkdownPageOptions((await readSource(projectRoot, manifest, page.filePath)).source); }
+  catch { facts = { ssg: null, reason: 'The page source could not be read.' }; }
+  const reason = 'The framework makes the component of a Markdown page.';
+  return {
+    ...page, routeStyle: 'markdown', layouts, transport: 'http', stateful: null, ssg: facts.ssg, middlewares: 0, services: [],
+    serverMethods: [], clientMethods: [], strippedMethods: [], members: [], inheritedDeclarations: [],
+    declarationDispatch: { status: 'not-applicable', scope: reason, members: [] },
+    inheritance: { status: 'not-applicable', bases: [] },
+    methodExtraction: { method: 'not-applicable', reason },
+    moduleExport: { status: 'resolved', reason },
+    extraction: { method: facts.reason ? 'unknown' : 'frontmatter', reason: facts.reason },
+    source: page.filePath,
+  };
+}
+
 export async function buildEffectiveRouteModel(projectRoot, options = {}) {
   const scaffold = await inspectScaffoldMetadata(projectRoot);
   const includeMarkdown = options.includeMarkdown ?? scaffold.recipe?.features?.some(feature => feature.name === 'markdown') ?? false;
@@ -87,6 +110,10 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
   const idFor = filePath => model.manifest.filePathToId[filePath] ?? null;
   const pages = [];
   for (const page of model.pages) {
+    if (/\.mdx?$/.test(page.filePath)) {
+      pages.push(await markdownPage(projectRoot, model.manifest, { ...page, routeId: idFor(page.filePath) }, layoutStackForPage(page.filePath, layoutKeys)));
+      continue;
+    }
     let options = { transport: null, ssg: null, middlewares: 0, services: [], decoratorLine: null };
     let moduleExport = { status: 'unknown', reason: 'The source could not be read.' };
     let method = 'unknown';
@@ -95,9 +122,7 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
     let routeStyle = 'component';
     let apiContracts = null;
     try {
-      // Plugin pages have a /src/pages/ key, but the file is in src/plugins/<name>/pages/.
-      const absolute = path.join(projectRoot, (model.manifest.sources?.[page.filePath] ?? page.filePath).slice(1));
-      const source = await fs.promises.readFile(absolute, 'utf8');
+      const { absolute, source } = await readSource(projectRoot, model.manifest, page.filePath);
       if (await isHttpHandlerModule(source)) {
         routeStyle = 'http-handlers';
         apiContracts = await inspectApiContractsFromAst(source, page.filePath);
@@ -164,8 +189,7 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
     let method = 'unknown';
     let reason = null;
     try {
-      const absolute = path.join(projectRoot, (model.manifest.sources?.[layout.filePath] ?? layout.filePath).slice(1));
-      const source = await fs.promises.readFile(absolute, 'utf8');
+      const { source } = await readSource(projectRoot, model.manifest, layout.filePath);
       moduleExport = await inspectDefaultClassExport(source);
       const ast = await extractPageOptionsFromAst(source);
       if (ast === null) {
@@ -204,7 +228,7 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
         const layout = layouts.find(candidate => candidate.filePath === filePath);
         return { source: layout?.source ?? filePath, count: layout?.middlewares ?? null };
       }),
-      { source: page.source, count: page.extraction.method === 'ast' ? page.middlewares : null },
+      { source: page.source, count: page.extraction.method === 'unknown' ? null : page.middlewares },
     ];
     page.layoutAndPageMiddlewareCount = page.middlewareStack.every(entry => entry.count !== null)
       ? page.middlewareStack.reduce((total, entry) => total + entry.count, 0) : null;

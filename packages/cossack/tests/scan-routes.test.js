@@ -15,6 +15,8 @@ import {
   layoutStackForPage,
 } from '../src/scan-routes.js';
 
+import { checkRouteModel, explainRoute } from '../src/inspection-service.js';
+
 let tmp;
 
 beforeEach(() => {
@@ -202,6 +204,36 @@ describe('effective route metadata (RT-07)', () => {
     expect(model.pages.find(page => page.route === '/feed.xml')).toMatchObject({ routeStyle: 'http-handlers', transport: 'http' });
     expect(model.pages.find(page => page.route === '/shop')).toMatchObject({ routeStyle: 'component', transport: 'sse', extraction: { method: 'ast', reason: null } });
     expect(model.layouts.find(layout => layout.filePath === '/src/pages/shop/layout.ts')).toMatchObject({ services: ['Cart'], extraction: { method: 'ast' } });
+  });
+
+  it('reads the options of a Markdown page from its frontmatter', async () => {
+    write('src/pages/blog/layout.ts', '@Page({ middlewares: [guard] })\nexport default class BlogLayout {}');
+    write('src/pages/blog/hello.md', '---\ntitle: Hello\n---\n\n# Hello\n\nexport default 1 <b>\n');
+    write('src/pages/blog/live.mdx', '---\nssg: false\n---\n# Live');
+    write('src/pages/blog/plain.md', '# No frontmatter');
+    write('src/pages/blog/wrong.md', '---\nssg: sometimes\n---\n');
+    write('src/pages/blog/broken.md', '---\ntitle: [PRIVATE\n---\n');
+    const effective = await buildEffectiveRouteModel(project(), { includeMarkdown: true });
+    const page = name => effective.pages.find(candidate => candidate.route === `/blog/${name}`);
+    expect(page('hello')).toMatchObject({ routeStyle: 'markdown', transport: 'http', ssg: true, middlewares: 0, services: [],
+      layouts: ['/src/pages/blog/layout.ts'], moduleExport: { status: 'resolved' }, extraction: { method: 'frontmatter', reason: null },
+      declarationDispatch: { status: 'not-applicable' }, inheritance: { status: 'not-applicable' }, layoutAndPageMiddlewareCount: 1 });
+    expect(page('live').ssg).toBe(false);
+    expect(page('plain').ssg).toBe(true);
+    expect(page('wrong')).toMatchObject({ ssg: null, extraction: { method: 'unknown', reason: 'The frontmatter field ssg must be true or false.' } });
+    expect(page('broken').extraction).toEqual({ method: 'unknown', reason: 'The frontmatter is not valid YAML.' });
+
+    const { ok, diagnostics } = checkRouteModel(effective);
+    expect(ok).toBe(false);
+    expect(diagnostics.map(({ code, source }) => ({ code, source }))).toEqual([
+      { code: 'COSSACK_ROUTE_OPTIONS_UNKNOWN', source: '/src/pages/blog/broken.md' },
+      { code: 'COSSACK_ROUTE_OPTIONS_UNKNOWN', source: '/src/pages/blog/wrong.md' },
+    ]);
+    const reasons = explainRoute(effective, '/blog/hello').reasons.join('\n');
+    expect(reasons).toContain('Markdown');
+    expect(reasons).toContain('SSG enabled by default');
+    expect(reasons).not.toContain('@Page');
+    expect(explainRoute(effective, '/blog/live').reasons).toContain('SSG disabled by the frontmatter field ssg');
   });
 
   it('uses runtime route precedence before assigning IDs', async () => {

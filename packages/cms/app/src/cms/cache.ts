@@ -1,23 +1,29 @@
 import type { Context } from 'hono';
-import { cacheControl, cacheTagHeader, type RenderedBlock } from '@cossackframework/cms';
+import { getRequestContext } from '@cossackframework/core';
+import { cacheControl, cacheTagHeader, pagesCacheControl, type RenderedBlock } from '@cossackframework/cms';
 import type { CmsHost } from '@cossackframework/cms/server';
+import { isPagesRun, PAGES_CONTROL } from './page-cache';
 
-export interface CacheHeaders { 'cache-control': string; 'cache-tag': string }
+export interface CacheHeaders { 'cache-control': string; 'cache-tag': string; [PAGES_CONTROL]?: string }
+
+function executionContext(): object | undefined {
+    try { return getRequestContext()?.executionCtx; } catch { return undefined; }
+}
 
 /** `max` limits the cache time in seconds. */
 export async function cacheHeaders(cms: CmsHost, tags: Iterable<string>, options: { max?: number } = {}): Promise<CacheHeaders> {
     const hold = await cms.settings.get('cache.hold');
     return {
-        'cache-control': cacheControl(hold, { purging: cms.purge.configured, ...(options.max !== undefined ? { max: options.max } : {}) }),
+        'cache-control': cacheControl(hold, { purging: cms.purge.shared, ...(options.max !== undefined ? { max: options.max } : {}) }),
         'cache-tag': cacheTagHeader([cms.purge.tag.site(), ...tags]),
+        ...(isPagesRun(executionContext()) ? { [PAGES_CONTROL]: pagesCacheControl(hold, options) } : {}),
     };
 }
 
 export async function applyCacheHeaders(c: Context, cms: CmsHost, tags: Iterable<string>, options: { max?: number } = {}): Promise<void> {
     if (c.res.headers.has('cache-control')) return;
     const headers = await cacheHeaders(cms, tags, options);
-    c.header('cache-control', headers['cache-control']);
-    c.header('cache-tag', headers['cache-tag']);
+    for (const [name, value] of Object.entries(headers)) c.header(name, value);
 }
 
 const LISTING_BLOCKS = new Set(['core/latest-entries']);

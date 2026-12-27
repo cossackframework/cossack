@@ -68,7 +68,8 @@ async function essentials(origin, routeIds, diagnostics, { runtime, cloudflare =
   expect(lockedOut.status).toBe(429);
   expect((await lockedOut.json()).error).toMatch(/Too many sign-in attempts/);
   if (runtime === 'node') contains(await web.page('/dashboard/tools/health'), 'No email sender');
-  contains(await web.page('/dashboard/tools/jobs'), 'Nothing is waiting.');
+  // Setup changes settings, so a second purge can wait for the next minute.
+  expect(await web.page('/dashboard/tools/jobs')).toMatch(/Nothing is waiting\.|cache\.purge:main:\d+/);
   contains(await web.page('/dashboard/tools/activity'), 'data-testid=activity');
   contains(await web.page('/dashboard/calendar'), 'data-testid=calendar');
   contains(await web.page('/dashboard/tools/replace'), 'Find and replace');
@@ -281,7 +282,7 @@ async function essentials(origin, routeIds, diagnostics, { runtime, cloudflare =
   expect(cachedPage.headers.get('cache-control')).toBe(`public, max-age=0, s-maxage=${hold}, stale-while-revalidate=60`);
   expect(cachedPage.headers.get('cache-tag')).toMatch(/^cms:main,cms:main:e:posts:[0-9a-f-]{36},cms:main:c:posts/);
   expect((await fetch(`${origin}/`)).headers.get('cache-tag')).toContain('cms:main:c:posts');
-  expect((await fetch(`${origin}/feed`)).headers.get('cache-tag')).toBe('cms:main,cms:main:c:posts');
+  expect((await fetch(`${origin}/feed`)).headers.get('cache-tag')).toBe(`cms:main,cms:main:c:posts${runtime === 'node' ? '' : ',cms:main:p:-feed'}`);
   expect((await fetch(`${origin}/nowhere-at-all`)).headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60, stale-while-revalidate=60');
   const anonymousApi = await fetch(`${origin}/api/cms/content/posts`);
   expect(anonymousApi.headers.get('cache-control')).toBe('public, max-age=60');

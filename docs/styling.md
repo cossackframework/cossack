@@ -63,9 +63,12 @@ export class Button extends Cossack {
         `;
     }
 }
+```
 
-// Parent usage
-<${Button} class="w-full">Submit</${Button}>
+In the parent:
+
+```typescript
+html`<${Button} class="w-full">Submit</${Button}>`
 ```
 
 ## Custom CSS

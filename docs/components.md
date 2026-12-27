@@ -68,7 +68,7 @@ export class FileUploader extends Cossack {
 }
 ```
 
-When the parent renders again, the child gets the new props. To send a value to the parent, call a callback prop:
+A prop does not change a field with the same name. When the parent renders again, the child gets the new props. To send a value to the parent, call a callback prop:
 
 ```typescript
 // Parent
@@ -96,6 +96,13 @@ export class Counter extends Cossack {
 ```
 
 Each `Counter` on a page has its own state. The server receives the current state with the call, and returns the new state. The state comes from the browser, so check it before you trust it.
+
+In the method, `this.props` has the props of this component. To get them, the server renders the parents again, with their state from the browser. This has two rules:
+
+- The parents must render the component from `@State`, `@Store`, a `server$` field or route params. If they render it from a `@ClientState` field or from a `send: false` field, the call fails with `COSSACK_RPC_NOT_FOUND`.
+- Components in a list need props that tell them apart, such as an `id` or the row itself. The server finds the row by its props, so a call reaches the correct row after you sort the list or remove a row.
+
+Check permissions in the method. A row that comes from `@State` has values from the browser.
 
 `this.user`, `this.env` and `this.c` work as in a page. See [Framework Context API](./framework-context.md).
 

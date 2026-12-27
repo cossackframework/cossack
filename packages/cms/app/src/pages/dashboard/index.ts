@@ -135,7 +135,8 @@ export default class DashboardPage extends Cossack {
             ...status.plugins.filter(plugin => !plugin.active && plugin.missing.length).map(plugin => ({ text: `${plugin.name}: ${plugin.reason ?? __('not enabled.')}`, href: '/dashboard/plugins' })),
         ];
         if (this.canMigrate) {
-            this.outbox = (await cms.outbox.pending({ limit: 100 }).catch(() => [])).length;
+            const now = Date.now();
+            this.outbox = (await cms.outbox.pending({ limit: 100 }).catch(() => [])).filter(event => event.attempts > 0 || event.availableAt <= now).length;
             this.unconfirmed = (await cms.db.pending.list({ limit: 100 })).length;
         }
         this.widgets = status.plugins.filter(plugin => plugin.active).map(plugin => plugin.name);

@@ -159,15 +159,18 @@ describe('component disposal calls destroy()', () => {
 });
 
 describe('component connection ordering', () => {
-    it('assigns direct props, props, and children before connectedCallback()', () => {
+    it('assigns props and children before connectedCallback(), and a field only when static properties declares it', () => {
         const observed: Array<Record<string, unknown>> = [];
 
         class Child extends CossackElement {
+            static properties = { size: { type: String } };
+            declare size: string;
             value = 'default';
 
             connectedCallback() {
                 observed.push({
                     value: this.value,
+                    size: this.size,
                     propsValue: this.props.value,
                     children: this.children,
                 });
@@ -182,12 +185,13 @@ describe('component connection ordering', () => {
         const container = document.createElement('div');
         render(html`${{
             ...makeComponentResult(Child),
-            props: { value: 'passed' },
+            props: { value: 'passed', size: 'large' },
             children: 'projected',
         }}`, container);
 
         expect(observed).toEqual([{
-            value: 'passed',
+            value: 'default',
+            size: 'large',
             propsValue: 'passed',
             children: 'projected',
         }]);

@@ -18,7 +18,8 @@ export function createS3StorageProvider({ client, bucket }: S3StorageProviderOpt
                     checkStorageSignal(options.signal);
                     const result = await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: value, ContentLength: value.byteLength, ContentType: options.contentType, Metadata: options.customMetadata }), { abortSignal: options.signal }); etag = result.ETag;
                 } else {
-                    const created = await client.send(new CreateMultipartUploadCommand({ Bucket: bucket, Key: key, ContentType: options.contentType, Metadata: options.customMetadata }), { abortSignal: options.signal });
+                    // Without the upload ID, a cancelled request would leave the upload in the bucket.
+                    const created = await client.send(new CreateMultipartUploadCommand({ Bucket: bucket, Key: key, ContentType: options.contentType, Metadata: options.customMetadata }));
                     uploadId = created.UploadId; if (!uploadId) throw storageProviderFailure();
                     const parts: { PartNumber: number; ETag: string }[] = [];
                     for await (const part of storageParts(body, options.size, options.signal)) {
