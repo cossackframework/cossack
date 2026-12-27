@@ -5,7 +5,7 @@ runs on Workers and Node.js. For the browser part, see the
 [widget guide](../../ui/docs/turnstile.md).
 
 ```ts
-import { validateObject } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { createTurnstileVerifier } from '@cossackframework/auth/turnstile';
 
 const verifier = createTurnstileVerifier({
@@ -14,18 +14,14 @@ const verifier = createTurnstileVerifier({
   expectedAction: 'contact',
 });
 
-async function submitContact(request: Request) {
-  const form = await request.formData();
-  const checked = await validateObject({ message: form.get('message') }, {
-    message: { required: true, maxLength: 2000 },
-  });
-  if (!checked.valid || typeof checked.data.message !== 'string') {
-    return new Response('Invalid submission', { status: 400 });
-  }
-  const verification = await verifier.verify({ token: form.get('cf-turnstile-response') });
-  if (!verification.success) return new Response('Verification required', { status: 400 });
-  await saveContactMessage(checked.data.message);
-  return new Response('Accepted');
+const contact = input.object({ message: input.string({ required: true, maxLength: 2000 }), token: input.string({ maxLength: 2048 }) });
+
+// Inside a page:
+@Server({ input: contact })
+async send({ message, token }: InputOf<typeof contact>) {
+  const verification = await verifier.verify({ token });
+  if (!verification.success) throw new ClientVisibleError('Complete the check and send again.');
+  await saveContactMessage(message);
 }
 ```
 

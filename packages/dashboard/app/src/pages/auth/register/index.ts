@@ -1,34 +1,19 @@
-import { Cossack, Page, State, ClientStore, Validate, Client, Server, storeRules, isClientVisibleError } from '@cossackframework/core';
+import { Cossack, ClientVisibleError, Page, State, Server, createForm, flash, isClientVisibleError } from '@cossackframework/core';
 import { Field, Input, PasswordInput, Button, Alert, Turnstile } from '@cossackframework/ui';
-import { html, component, bind } from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/renderer';
 import { authSessions, registerUser, registrationOpen } from '#app/auth';
 import { registerInput, returnPath, type RegisterInput } from '#app/auth-input';
 import { botCheckKey, passesBotCheck } from '#app/auth-bot-check';
-import { BOT_CHECK_FAILED, botCheckToken } from '#app/auth-bot-token';
+import { BOT_CHECK_FAILED } from '#app/auth-bot-token';
 
 const REGISTRATION_MESSAGES = new Set(['An account with this email already exists.', 'Registration is closed on this site.']);
 
-interface RegisterForm {
-    name: string;
-    email: string;
-    password: string;
-}
-
 @Page({ transport: 'http' })
 export default class RegisterPage extends Cossack {
-    @ClientStore()
-    @Validate({
-        rules: storeRules<RegisterForm>({
-            email: { required: true, email: true, message: 'Enter a valid email' },
-            password: { required: true, minLength: 8, message: 'Password must be at least 8 characters' },
-        }),
-        config: { trigger: 'all', runOn: 'client' }
-    })
-    form: RegisterForm = { name: '', email: '', password: '' };
+    form = createForm(this, registerInput, { id: 'register', values: { name: '', email: '', password: '', turnstile: '' }, action: this.register });
 
-    @State() error = '';
-    @State() sent = false;
-    @State() pending = false;
+    @State({ flash: true }) sent = false;
+    @State({ flash: true }) pending = false;
     @State() closed = false;
     @State() botKey: string | null = null;
     @State() returnTo = '';
@@ -39,41 +24,28 @@ export default class RegisterPage extends Cossack {
         this.returnTo = returnPath(this.c.req.query('redirect')) ?? '';
     }
 
-    @Client()
-    async handleSubmit(event: Event) {
-        event.preventDefault();
-        this.error = '';
-        const ok = await this.validateAll();
-        if (!ok) return;
-        try {
-            await this.register({ name: this.form.name, email: this.form.email, password: this.form.password, turnstile: botCheckToken(event.target) });
-        } catch {
-            this.error = 'Could not create the account. Check your details and try again.';
-        }
-    }
-
-    @Client()
-    async recheck(field: 'email' | 'password', value: string) {
-        this.form[field] = value;
-        if (this.hasError(`form.${field}`)) await this.validateProperty(`form.${field}`, 'input');
+    async post() {
+        const response = await this.form.post();
+        if (this.sent) flash('sent', true);
+        if (this.pending) flash('pending', true);
+        return response;
     }
 
     @Server({ input: registerInput })
-    async register(submitted: RegisterInput) {
-        const { name, email, password, turnstile } = await registerInput.parse(submitted);
-        this.error = '';
-        if (!(await passesBotCheck(turnstile, 'register'))) { this.error = BOT_CHECK_FAILED; return; }
+    async register({ name, email, password, turnstile }: RegisterInput) {
+        if (!(await passesBotCheck(turnstile, 'register'))) throw new ClientVisibleError(BOT_CHECK_FAILED);
         try {
             const user = await registerUser(email, password, name || undefined);
             if (user.verification === 'sent') { this.sent = true; return; }
             if (user.approval === 'pending') { this.pending = true; return; }
             const { headers } = await authSessions.create(user.id, this.c);
             headers.forEach((value, key) => this.c.header(key, value));
-            this.redirect(returnPath(this.returnTo) ?? config('auth.redirectAfterLogin'));
+            // post() runs without init().
+            this.redirect(returnPath(this.returnTo || this.c.req.query('redirect')) ?? config('auth.redirectAfterLogin'));
         } catch (error) {
-            this.error = isClientVisibleError(error) && REGISTRATION_MESSAGES.has(error.message)
+            throw new ClientVisibleError(isClientVisibleError(error) && REGISTRATION_MESSAGES.has(error.message)
                 ? error.message
-                : 'Could not create the account. Try again or sign in.';
+                : 'Could not create the account. Try again or sign in.');
         }
     }
 
@@ -98,15 +70,17 @@ export default class RegisterPage extends Cossack {
         `;
         return html`
             <h3 class="mb-6 text-xl font-semibold text-foreground">${__('Register')}</h3>
-            <form @submit="${(e: Event) => this.handleSubmit(e)}" class="space-y-4">
-                ${component(Field, { label: __('Name'), for: 'name',
-                    control: attributes => component(Input, { ...attributes, type: 'text', autocomplete: 'name', '.value': bind(this.form, 'name') }) })}
-                ${component(Field, { label: __('Email'), for: 'email', error: this.getError('form.email'),
-                    control: attributes => component(Input, { ...attributes, type: 'email', autocomplete: 'username', spellcheck: 'false', required: true, placeholder: 'user@example.com', variant: this.hasError('form.email') ? 'error' : 'default', '.value': bind(this.form, 'email'), '@input': (e: Event) => this.recheck('email', (e.target as HTMLInputElement).value) }) })}
-                ${component(Field, { label: __('Password'), for: 'password', error: this.getError('form.password'),
-                    control: attributes => component(PasswordInput, { ...attributes, autocomplete: 'new-password', required: true, minlength: 8, value: this.form.password, onValueChange: (v: string) => this.recheck('password', v) }) })}
-                ${this.botKey ? component(Turnstile, { id: 'register-verify', siteKey: this.botKey, action: 'register', label: __('Bot protection') }) : null}
-                ${this.error ? component(Alert, { variant: 'destructive' }, this.error) : null}
+            <form ...=${this.form.attributes} class="space-y-4">
+                ${component(Field, { label: __('Name'), field: this.form.field('name'),
+                    control: attributes => component(Input, { ...attributes, type: 'text', autocomplete: 'name' }) })}
+                ${component(Field, { label: __('Email'), field: this.form.field('email'),
+                    control: attributes => component(Input, { ...attributes, type: 'email', autocomplete: 'username', spellcheck: 'false', required: true, placeholder: 'user@example.com' }) })}
+                ${component(Field, { label: __('Password'), field: this.form.field('password'),
+                    control: attributes => component(PasswordInput, { ...attributes, autocomplete: 'new-password', required: true, minlength: 8 }) })}
+                ${this.botKey ? component(Turnstile, { id: 'register-verify', siteKey: this.botKey, action: 'register', label: __('Bot protection'),
+                    // Cloudflare accepts a token once.
+                    resetKey: this.form.error, responseFieldName: 'turnstile', onTokenChange: token => this.form.setValue('turnstile', token) }) : null}
+                ${this.form.error ? component(Alert, { variant: 'destructive' }, this.form.error) : null}
                 ${component(Button, { type: 'submit', block: true }, __('Create Account'))}
             </form>
             <p class="mt-6 text-center text-sm text-muted-foreground">

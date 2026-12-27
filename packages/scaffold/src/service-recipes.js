@@ -1,6 +1,6 @@
 export function turnstileRecipeFiles() {
   return {
-    'src/turnstile-input.ts': `import { input } from '@cossackframework/core';
+    'src/turnstile-input.ts': `import { input } from '@cossackframework/core/input';
 export const contactInput = input.object({ message: input.string({ required: true, maxLength: 1000 }), token: input.string({ maxLength: 2048 }) });
 `,
     'src/config/turnstile.ts': `import type { EnvFunction } from '@cossackframework/framework/config';
@@ -11,39 +11,41 @@ export const requirements = { variables: {
 } } as const;
 export default ({ env }: { env: EnvFunction }) => ({ siteKey: env('TURNSTILE_SITE_KEY'), secret: env('TURNSTILE_SECRET_KEY'), hostname: env('TURNSTILE_HOSTNAME') });
 `,
-    'src/pages/contact/index.ts': `import { Cossack, Page, Client, ClientState, State, Server, ActionValidationError, createFormController, createFormBindings } from '@cossackframework/core';
+    'src/pages/contact/index.ts': `import { Cossack, Page, Server, State, ActionValidationError, createForm } from '@cossackframework/core';
+import type { InputOf } from '@cossackframework/core/input';
 import { html, component } from '@cossackframework/renderer';
 import { Turnstile } from '@cossackframework/ui';
 import { createTurnstileVerifier } from '@cossackframework/auth/turnstile';
-import { config } from '@cossackframework/framework/config';
 import { contactInput } from '../../turnstile-input';
+
 @Page({ transport: 'http' })
 export default class ContactPage extends Cossack {
-  form = createFormController(contactInput, { message: '', token: '' });
-  bindings = createFormBindings(this.form, { id: 'contact-form' });
-  unsubscribe?: () => void;
+  form = createForm(this, contactInput, { id: 'contact-form', values: { message: '', token: '' }, action: this.send, onSuccess: () => { this.sent++; } });
   @State() siteKey = '';
-  @Server() async init() { this.siteKey = config<string>('turnstile.siteKey'); }
-  @ClientState() resetKey = 0;
-  @ClientState() outcome = '';
-  @Client() onMount() { this.unsubscribe = this.form.subscribe(() => { void this.requestUpdate(); }); }
-  onCleanup() { this.unsubscribe?.(); this.bindings.dispose(); }
-  @Server({ input: contactInput }) async send(data: { message: string; token: string }) {
+  @State() sent = 0;
+
+  init() { this.siteKey = config<string>('turnstile.siteKey'); }
+
+  @Server({ input: contactInput })
+  async send({ token }: InputOf<typeof contactInput>) {
     const verifier = createTurnstileVerifier({ secret: config<string>('turnstile.secret'), expectedHostname: config<string>('turnstile.hostname'), expectedAction: 'contact' });
-    const result = await verifier.verify({ token: data.token });
-    if (!result.success) throw new ActionValidationError({ token: 'Complete a fresh verification before sending.' });
-    // Send/store the message here, after authoritative server verification.
-    return { accepted: true };
+    const result = await verifier.verify({ token });
+    if (!result.success) throw new ActionValidationError({ _: 'Complete a fresh verification before sending.' });
+    // Store or send the message here.
   }
-  @Client() result(value: { status: string }) { this.outcome = value.status; this.resetKey++; }
+
   render() {
-    const message = this.bindings.field('message');
-    return html\`<main><h1>Contact</h1><form ...=\${this.bindings.form(data => this.send(data), { onResult: result => this.result(result) })}>
-      <label ...=\${message.label}>Message</label><textarea ...=\${message.input}></textarea><span ...=\${message.error}>\${message.errorMessage ?? ''}</span>
-      \${component(Turnstile, { id: 'contact-verification', siteKey: this.siteKey, action: 'contact', resetKey: this.resetKey,
-        onTokenChange: token => this.form.setFieldValue('token', token) })}
-      <p id="verification-error" role="alert">\${this.form.fieldError('token') ?? ''}</p>
-      <button type="submit">Send</button><output>\${this.outcome}</output>
+    const { form } = this;
+    const message = form.field('message');
+    return html\`<main><h1>Contact</h1><form ...=\${form.attributes}>
+      <label ...=\${message.label}>Message</label><textarea ...=\${message.input}></textarea>
+      \${message.error ? html\`<p ...=\${message.message}>\${message.error}</p>\` : ''}
+      \${component(Turnstile, { id: 'contact-verification', siteKey: this.siteKey, action: 'contact',
+        // Cloudflare accepts a token once.
+        resetKey: \`\${this.sent}\${form.error ?? ''}\`, responseFieldName: 'token', onTokenChange: token => form.setValue('token', token) })}
+      \${form.error ? html\`<p ...=\${form.message}>\${form.error}</p>\` : ''}
+      <button type="submit" ?disabled=\${form.pending}>Send</button>
+      \${form.submitted ? html\`<p role="status">Message sent.</p>\` : ''}
     </form></main>\`;
   }
 }

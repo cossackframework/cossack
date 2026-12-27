@@ -12,6 +12,8 @@ const MAX_ERRORS = 128;
 const TEXT_RULES = ['required', 'minLength', 'maxLength', 'pattern', 'email', 'url', 'message'];
 const NUMBER_RULES = ['min', 'max', 'message'];
 
+/** A function runs at each check, so it can translate: `() => __('Enter a name.')`. */
+export type RuleMessage = string | (() => string);
 export interface TextRules {
     /** `true` refuses blank text. `false` accepts an empty string without the other rules. */
     required?: boolean;
@@ -22,15 +24,15 @@ export interface TextRules {
     /** An http or https address. */
     url?: boolean;
     /** Replaces the message of each rule. */
-    message?: string;
+    message?: RuleMessage;
 }
 export interface NumberRules {
     min?: number;
     max?: number;
-    message?: string;
+    message?: RuleMessage;
 }
 export interface RefineOptions {
-    message?: string;
+    message?: RuleMessage;
     /** The field that shows the error, such as `confirm`. Default: the value itself. */
     path?: string;
 }
@@ -43,7 +45,7 @@ export interface InputSchema<Output = unknown, Raw = Output> extends StandardSch
     optional(): InputSchema<Output | undefined, Raw | undefined>;
     nullable(): InputSchema<Output | null, Raw | null>;
     /** Your own check. Return `false` for an error. */
-    refine(check: (value: Output, options: InputParseOptions) => boolean | Promise<boolean>, options?: string | RefineOptions): InputSchema<Output, Raw>;
+    refine(check: (value: Output, options: InputParseOptions) => boolean | Promise<boolean>, options?: RuleMessage | RefineOptions): InputSchema<Output, Raw>;
 }
 declare const ARGS_BRAND: unique symbol;
 export interface ArgsSchema<Output extends unknown[] = unknown[], Raw extends unknown[] = Output> extends InputSchema<Output, Raw> {
@@ -102,8 +104,11 @@ async function refinement(pending: Promise<boolean>, state: State): Promise<bool
     try { return await Promise.race([pending, interrupted]); }
     finally { signal.removeEventListener('abort', abort); }
 }
-function error(state: State, path: Path, message: string): typeof INVALID {
-    if (state.issues.length < MAX_ERRORS) state.issues.push({ message, path });
+function validMessage(value: unknown): value is RuleMessage {
+    return typeof value === 'function' || typeof value === 'string' && value !== '' && value.length <= 1024;
+}
+function error(state: State, path: Path, message: RuleMessage): typeof INVALID {
+    if (state.issues.length < MAX_ERRORS) state.issues.push({ message: typeof message === 'function' ? message() : message, path });
     return INVALID;
 }
 function schema<T, R = T>(reader: Reader, blank = false): InputSchema<T, R> {
@@ -124,8 +129,8 @@ function schema<T, R = T>(reader: Reader, blank = false): InputSchema<T, R> {
         nullable() { return schema<T | null, R | null>((value, state, path, depth) =>
             value === null ? null : reader(value, state, path, depth), blank); },
         refine(check, options = {}) {
-            const { message = 'Invalid value.', path: field } = typeof options === 'string' ? { message: options } : optionsRecord(options, ['message', 'path']) as RefineOptions;
-            if (typeof check !== 'function' || typeof message !== 'string' || !message || message.length > 1024
+            const { message = 'Invalid value.', path: field } = typeof options === 'string' || typeof options === 'function' ? { message: options } : optionsRecord(options, ['message', 'path']) as RefineOptions;
+            if (typeof check !== 'function' || !validMessage(message)
                 || field !== undefined && (typeof field !== 'string' || !field)) configuration();
             const target = field?.split('.') ?? [];
             const failed = (state: State, cause: unknown): never => {
@@ -177,16 +182,16 @@ function rulesSnapshot(value: unknown, allowed: readonly string[]): Record<strin
             || ['min', 'max'].includes(key) && (typeof entry !== 'number' || !Number.isFinite(entry))
             || ['required', 'email', 'url'].includes(key) && typeof entry !== 'boolean'
             || key === 'pattern' && !(entry instanceof RegExp)
-            || key === 'message' && (typeof entry !== 'string' || !entry || entry.length > 1024)) configuration();
+            || key === 'message' && !validMessage(entry)) configuration();
         if (entry instanceof RegExp) copy[key] = new RegExp(entry.source, entry.flags);
     }
     if ((copy.min as number) > (copy.max as number) || (copy.minLength as number) > (copy.maxLength as number)) configuration();
     return Object.freeze(copy);
 }
-function coercible(options: unknown): { coerce: boolean; message?: string } {
+function coercible(options: unknown): { coerce: boolean; message?: RuleMessage } {
     const { coerce = false, message } = optionsRecord(options, ['coerce', 'message']);
-    if (typeof coerce !== 'boolean' || message !== undefined && (typeof message !== 'string' || !message)) configuration();
-    return { coerce, message: message as string | undefined };
+    if (typeof coerce !== 'boolean' || message !== undefined && !validMessage(message)) configuration();
+    return { coerce, message: message as RuleMessage | undefined };
 }
 function textProblem(value: string, rules: TextRules): string | undefined {
     if (rules.required && !value.trim()) return 'This field is required';
@@ -234,7 +239,7 @@ export const input = /* @__PURE__ */ Object.freeze({
             return value;
         }, coerce);
     },
-    boolean<const C extends boolean = false>(options: { coerce?: C; message?: string } = {}): InputSchema<boolean, C extends true ? boolean | string : boolean> {
+    boolean<const C extends boolean = false>(options: { coerce?: C; message?: RuleMessage } = {}): InputSchema<boolean, C extends true ? boolean | string : boolean> {
         const { coerce, message } = coercible(options);
         return schema((value, state, path) => {
             if (coerce && typeof value === 'string') {
@@ -256,7 +261,7 @@ export const input = /* @__PURE__ */ Object.freeze({
         return schema((candidate, state, path) => typeof candidate === 'string' && choices.includes(candidate)
             ? candidate : error(state, path, 'Unexpected value.'));
     },
-    date<const C extends boolean = false>(options: { coerce?: C; message?: string } = {}): InputSchema<Date, C extends true ? Date | string : Date> {
+    date<const C extends boolean = false>(options: { coerce?: C; message?: RuleMessage } = {}): InputSchema<Date, C extends true ? Date | string : Date> {
         const { coerce, message } = coercible(options);
         return schema((value, state, path) => {
             if (coerce && typeof value === 'string' && value.length <= 32) {
@@ -307,10 +312,10 @@ export const input = /* @__PURE__ */ Object.freeze({
             } finally { state.ancestors.delete(value as object); }
         });
     },
-    array<S extends Schema>(item: S, options: { minItems?: number; maxItems?: number; message?: string } = {}): InputSchema<InputOf<S>[], RawInputOf<S>[]> {
+    array<S extends Schema>(item: S, options: { minItems?: number; maxItems?: number; message?: RuleMessage } = {}): InputSchema<InputOf<S>[], RawInputOf<S>[]> {
         options = optionsRecord(options, ['minItems', 'maxItems', 'message']) as typeof options;
         const { minItems: min = 0, maxItems: max = MAX_ITEMS, message } = options;
-        if (!isSchema(item) || message !== undefined && (typeof message !== 'string' || !message)
+        if (!isSchema(item) || message !== undefined && !validMessage(message)
             || !Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 0 || max < min || max > MAX_ITEMS) configuration();
         return schema((value, state, path, depth) => {
             if (!enter(value, state, path, true)) return INVALID;

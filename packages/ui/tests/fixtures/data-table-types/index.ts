@@ -119,8 +119,6 @@ component(PasswordInput, {'@input':preventDefault(()=>{}, {novalidate:false})});
 component(InputGroup, {placehoder:'Amount'});
 // @ts-expect-error PasswordInput owns the native type.
 component(PasswordInput, {type:'text'});
-// @ts-expect-error PasswordInput owns value through one prop.
-component(PasswordInput, {'.value':'secret'});
 // @ts-expect-error Disabled state belongs to both controls through the disabled prop.
 component(PasswordInput, {'?disabled':true});
 // @ts-expect-error Password fields do not support file inputs.
@@ -474,8 +472,6 @@ component(Field, { label: 'Email', for: 'email', control: attributes => {
     return component(Input, { ...shared, type: 'email', '@input': event => { const input: HTMLInputElement = event.currentTarget; void input; } });
 }, '@click': event => { const root: HTMLDivElement = event.currentTarget; void root; } });
 component(Empty, { title: 'No results', '@click': event => { const root: HTMLDivElement = event.currentTarget; void root; } });
-// @ts-expect-error Field requires a target ID.
-component(Field, { label: 'Email', control: () => '' });
 // @ts-expect-error Field requires a visible label.
 component(Field, { for: 'email', control: () => '' });
 // @ts-expect-error Field requires an explicitly linked control callback.

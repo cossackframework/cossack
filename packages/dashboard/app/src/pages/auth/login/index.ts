@@ -1,12 +1,13 @@
-import { Cossack, Page, State, ClientStore, Validate, Client, Server, storeRules } from '@cossackframework/core';
+import { Cossack, Page, State, Client, ClientVisibleError, Server, createForm, isClientVisibleError } from '@cossackframework/core';
 import { Field, Input, PasswordInput, Button, Alert, Turnstile } from '@cossackframework/ui';
-import { html, component, bind, unsafeHTML } from '@cossackframework/renderer';
+import { html, component, unsafeHTML } from '@cossackframework/renderer';
 import { setCookie } from 'hono/cookie';
 import { authSessions, beginTwoFactor, completePasskeySignIn, createSession, loginUser, passkeySignIn, registrationOpen, requestMagicLink, twoFactorAvailable, TWO_FACTOR_COOKIE } from '#app/auth';
-import { loginInput, returnPath, type LoginInput } from '#app/auth-input';
+import { loginInput, magicLinkInput, returnPath, type LoginInput, type MagicLinkInput } from '#app/auth-input';
 import { botCheckKey, passesBotCheck } from '#app/auth-bot-check';
-import { BOT_CHECK_FAILED, botCheckToken } from '#app/auth-bot-token';
+import { BOT_CHECK_FAILED } from '#app/auth-bot-token';
 import { authOptions } from '#app/auth-options';
+import { usePasskey } from '#app/passkeys.client';
 import { OAUTH_PROVIDER_ICONS, OAUTH_PROVIDER_LABELS } from '#app/auth-providers';
 
 const OAUTH_REFUSALS: Record<string, string> = {
@@ -18,29 +19,15 @@ const OAUTH_REFUSALS: Record<string, string> = {
 };
 
 const TOLD = new Set(['SignInLockedError', 'SignInPendingError', 'SignInPasskeyError', 'SignInMemberError']);
-import { usePasskey } from '#app/passkeys.client';
-
-interface LoginForm {
-    email: string;
-    password: string;
-}
 
 @Page({ transport: 'http' })
 export default class LoginPage extends Cossack {
-    @ClientStore()
-    @Validate({
-        rules: storeRules<LoginForm>({
-            email: { required: true, email: true, message: 'Enter a valid email' },
-            password: { required: true, minLength: 8, message: 'Password must be at least 8 characters' },
-        }),
-        config: { trigger: 'all', runOn: 'client' }
-    })
-    form: LoginForm = { email: '', password: '' };
+    form = createForm(this, loginInput, { id: 'login', values: { email: '', password: '', turnstile: '' }, action: this.login });
+    link = createForm(this, magicLinkInput, { id: 'link', values: { email: '', turnstile: '' }, action: this.sendLink });
 
     @State() error = '';
     @State() canRegister = true;
     @State() passkeys = false;
-    @State() linkSent = false;
     @State() botKey: string | null = null;
     @State() returnTo = '';
     @State() oauth: string[] = [];
@@ -58,42 +45,29 @@ export default class LoginPage extends Cossack {
         this.returnTo = returnPath(this.c.req.query('redirect')) ?? '';
     }
 
+    // post() runs without init().
+    private back(): string | null {
+        return returnPath(this.returnTo || this.c.req.query('redirect'));
+    }
+
     private signedInPath(): string {
-        return returnPath(this.returnTo) ?? config('auth.redirectAfterLogin');
+        return this.back() ?? config('auth.redirectAfterLogin');
     }
 
-    @Client()
-    async handleSubmit(event: Event) {
-        event.preventDefault();
-        this.error = '';
-        const ok = await this.validateAll();
-        if (!ok) return;
-        try {
-            await this.login({ email: this.form.email, password: this.form.password, turnstile: botCheckToken(event.target) });
-        } catch {
-            this.error = 'Could not sign in. Check your details and try again.';
-        }
-    }
-
-    @Client()
-    async recheck(field: keyof LoginForm, value: string) {
-        this.form[field] = value;
-        if (this.hasError(`form.${field}`)) await this.validateProperty(`form.${field}`, 'input');
+    post() {
+        return authOptions.authMethods.includes('credentials') ? this.form.post() : this.link.post();
     }
 
     @Server({ input: loginInput })
-    async login(submitted: LoginInput) {
-        // A direct server call skips the form validation.
-        const { email, password, turnstile } = await loginInput.parse(submitted);
-        this.error = '';
-        if (!(await passesBotCheck(turnstile, 'login'))) { this.error = BOT_CHECK_FAILED; return; }
+    async login({ email, password, turnstile }: LoginInput) {
+        if (!(await passesBotCheck(turnstile, 'login'))) throw new ClientVisibleError(BOT_CHECK_FAILED);
         try {
             const user = await loginUser(email, password);
-            if (!user) { this.error = 'Invalid credentials'; return; }
+            if (!user) throw new ClientVisibleError('Invalid credentials');
             const pending = await beginTwoFactor(user.id);
             if (pending) {
                 setCookie(this.c, TWO_FACTOR_COOKIE, pending, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure: new URL(this.c.req.url).protocol === 'https:' });
-                const back = returnPath(this.returnTo);
+                const back = this.back();
                 this.redirect(back ? `/auth/two-factor?redirect=${encodeURIComponent(back)}` : '/auth/two-factor');
                 return;
             }
@@ -101,24 +75,25 @@ export default class LoginPage extends Cossack {
             headers.forEach((value, key) => this.c.header(key, value));
             this.redirect(this.signedInPath());
         } catch (error) {
-            this.error = TOLD.has((error as Error)?.name) ? (error as Error).message : 'Could not sign in. Try again.';
+            if (isClientVisibleError(error) && error.message === 'Invalid credentials') throw error;
+            throw new ClientVisibleError(TOLD.has((error as Error)?.name) ? (error as Error).message : 'Could not sign in. Try again.');
         }
     }
 
     @Client()
-    async emailLink(event: Event) {
-        event.preventDefault();
-        if (!this.form.email) { this.error = __('Enter your email first.'); return; }
-        await this.sendLink(this.form.email, botCheckToken((event.target as HTMLElement | null)?.closest?.('form') ?? null));
+    async emailLink() {
+        const { email, turnstile } = this.form.values;
+        if (!email) { this.link.setError('_', __('Enter your email first.')); return; }
+        this.link.setValue('email', email);
+        this.link.setValue('turnstile', turnstile);
+        await this.link.submit();
     }
 
-    @Server()
-    async sendLink(email: string, turnstile = '') {
-        this.error = '';
-        if (!authOptions.authMethods.includes('magic-link')) return;
-        if (!(await passesBotCheck(turnstile, 'login'))) { this.error = BOT_CHECK_FAILED; return; }
-        try { await requestMagicLink(String(email).trim().toLowerCase().slice(0, 254), returnPath(this.returnTo) ?? ''); } catch { }
-        this.linkSent = true;
+    @Server({ input: magicLinkInput })
+    async sendLink({ email, turnstile }: MagicLinkInput) {
+        if (!authOptions.authMethods.includes('magic-link')) throw new ClientVisibleError('Sign-in links are off on this site.');
+        if (!(await passesBotCheck(turnstile, 'login'))) throw new ClientVisibleError(BOT_CHECK_FAILED);
+        try { await requestMagicLink(email.trim().toLowerCase(), this.back() ?? ''); } catch { }
     }
 
     @Client()
@@ -155,18 +130,21 @@ export default class LoginPage extends Cossack {
                 <span>Continue with ${OAUTH_PROVIDER_LABELS[provider] ?? provider}</span>
             </a>`)}
         </div>` : null;
-        const linkSent = this.linkSent ? component(Alert, {}, __('If an account exists for that email, a sign-in link is on its way. It works once, for fifteen minutes.')) : null;
-        const botCheck = this.botKey ? component(Turnstile, { id: 'login-verify', siteKey: this.botKey, action: 'login', label: __('Bot protection') }) : null;
+        const problem = this.form.error ?? this.link.error ?? this.error;
+        const linkSent = this.link.submitted ? component(Alert, {}, __('If an account exists for that email, a sign-in link is on its way. It works once, for fifteen minutes.')) : null;
+        const botCheck = this.botKey ? component(Turnstile, { id: 'login-verify', siteKey: this.botKey, action: 'login', label: __('Bot protection'),
+            // Cloudflare accepts a token once.
+            resetKey: problem, responseFieldName: 'turnstile', onTokenChange: token => this.credentials ? this.form.setValue('turnstile', token) : this.link.setValue('turnstile', token) }) : null;
         if (!this.credentials) return html`
             <h3 class="mb-6 text-xl font-semibold text-foreground">${__('Login')}</h3>
-            ${this.magicLink ? html`<form @submit="${(e: Event) => this.emailLink(e)}" class="space-y-4">
-                ${component(Field, { label: __('Email'), for: 'email', error: this.getError('form.email'),
-                    control: attributes => component(Input, { ...attributes, type: 'email', autocomplete: 'username', spellcheck: 'false', required: true, placeholder: 'user@example.com', '.value': bind(this.form, 'email') }) })}
+            ${this.magicLink ? html`<form ...=${this.link.attributes} class="space-y-4">
+                ${component(Field, { label: __('Email'), field: this.link.field('email'),
+                    control: attributes => component(Input, { ...attributes, type: 'email', autocomplete: 'username', spellcheck: 'false', required: true, placeholder: 'user@example.com' }) })}
                 ${linkSent}
                 ${botCheck}
-                ${this.error ? component(Alert, { variant: 'destructive' }, this.error) : null}
+                ${problem ? component(Alert, { variant: 'destructive' }, problem) : null}
                 ${component(Button, { type: 'submit', block: true }, __('Email me a sign-in link'))}
-            </form>` : this.error ? component(Alert, { variant: 'destructive' }, this.error) : null}
+            </form>` : problem ? component(Alert, { variant: 'destructive' }, problem) : null}
             ${this.magicLink && providers ? html`<div class="mt-6 flex items-center gap-3" aria-hidden="true">
                 <div class="h-px flex-1 bg-border"></div>
                 <span class="text-xs font-medium uppercase text-muted-foreground">or</span>
@@ -176,18 +154,18 @@ export default class LoginPage extends Cossack {
         `;
         return html`
             <h3 class="mb-6 text-xl font-semibold text-foreground">${__('Login')}</h3>
-            <form @submit="${(e: Event) => this.handleSubmit(e)}" class="space-y-4">
-                ${component(Field, { label: __('Email'), for: 'email', error: this.getError('form.email'),
-                    control: attributes => component(Input, { ...attributes, type: 'email', autocomplete: 'username', spellcheck: 'false', required: true, placeholder: 'user@example.com', variant: this.hasError('form.email') ? 'error' : 'default', '.value': bind(this.form, 'email'), '@input': (e: Event) => this.recheck('email', (e.target as HTMLInputElement).value) }) })}
-                ${component(Field, { label: __('Password'), for: 'password', error: this.getError('form.password'),
-                    control: attributes => component(PasswordInput, { ...attributes, autocomplete: 'current-password', required: true, value: this.form.password, onValueChange: (v: string) => this.recheck('password', v) }) })}
+            <form ...=${this.form.attributes} class="space-y-4">
+                ${component(Field, { label: __('Email'), field: this.form.field('email'),
+                    control: attributes => component(Input, { ...attributes, type: 'email', autocomplete: 'username', spellcheck: 'false', required: true, placeholder: 'user@example.com' }) })}
+                ${component(Field, { label: __('Password'), field: this.form.field('password'),
+                    control: attributes => component(PasswordInput, { ...attributes, autocomplete: 'current-password', required: true }) })}
                 <div class="flex items-center ${this.magicLink ? 'justify-between' : 'justify-end'} gap-3 text-sm">
-                    ${this.magicLink ? html`<button type="button" class="text-primary hover:underline bg-transparent border-none p-0 cursor-pointer" @click=${(e: Event) => this.emailLink(e)}>${__('Email me a sign-in link')}</button>` : null}
+                    ${this.magicLink ? html`<button type="button" class="text-primary hover:underline bg-transparent border-none p-0 cursor-pointer" @click=${() => this.emailLink()}>${__('Email me a sign-in link')}</button>` : null}
                     <a href="/auth/forgot-password" class="text-primary hover:underline">${__('Forgot password?')}</a>
                 </div>
                 ${linkSent}
                 ${botCheck}
-                ${this.error ? component(Alert, { variant: 'destructive' }, this.error) : null}
+                ${problem ? component(Alert, { variant: 'destructive' }, problem) : null}
                 ${component(Button, { type: 'submit', block: true }, __('Sign In'))}
             </form>
             ${providers ? html`<div class="mt-6 flex items-center gap-3" aria-hidden="true">

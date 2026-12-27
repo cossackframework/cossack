@@ -112,8 +112,8 @@ return this.c.redirect('/form');
 
 On Cloudflare, flash needs the [`SseDurableObject`](./sse.md#cloudflare-setup) Durable Object, which generated projects have. Without it, flash reads and writes fail.
 
-`getFormData()` flashes validation errors by default, but not the input. Use `flash: { input: ['name', 'address.city'] }` to keep those fields, or `flash: false` to turn both off.
+A form with [`createForm()`](./forms.md) keeps its errors and values by itself. Use these functions for your own `post()` handler.
 
 Select each field by its full path, such as `contacts.0.label`. Whole objects, files, and dates are left out. Fields whose names contain words such as `password`, `secret`, `token`, or `apikey`, and the fields `pin`, `otp`, `cvv`, and `cvc`, are always left out. Do not list other secret fields, and do not put secrets in messages.
 
-Call flash functions before you return a streaming generator. Later calls reject with `COSSACK_RESPONSE_HEADERS_COMMITTED`. See the [form recipe](./forms.md#server-side-validation).
+Call flash functions before you return a streaming generator. Later calls reject with `COSSACK_RESPONSE_HEADERS_COMMITTED`. See [your own handler](./forms.md#your-own-handler).

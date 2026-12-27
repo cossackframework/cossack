@@ -1,52 +1,29 @@
-import { Cossack, Page, Store, State, Validate, Client, Server, storeRules } from '@cossackframework/core';
+import { Cossack, Page, Server, createForm } from '@cossackframework/core';
+import { input, type InputOf } from '@cossackframework/core/input';
 import { Card, CardBody, CardHeader, Field, Input, Button, Checkbox, Form } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
-import { html, component, bind } from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/renderer';
 import { requireRoleManager } from '#app/services/rbac';
 import { createRole } from '#app/services/roles';
 import { PERMISSIONS, permissionLabel, type Permission } from '#app/lib/permissions';
 
-interface NewRoleForm {
-    name: string;
-    permissions: Permission[];
-}
+const roleInput = input.object({
+    name: input.string({ required: true, maxLength: 120, message: () => __('Enter a role name of at most 120 characters.') }),
+    permissions: input.array(input.string({ maxLength: 200 })),
+});
+type RoleInput = InputOf<typeof roleInput>;
 
 @Page({ transport: 'http', middlewares: [requireRoleManager] })
 export default class NewRolePage extends Cossack {
-    @Store()
-    @Validate({
-        rules: storeRules<NewRoleForm>({
-            name: { required: true, message: 'Name is required' },
-        }),
-        config: { trigger: 'all', runOn: 'both' }
-    })
-    form: NewRoleForm = { name: '', permissions: [] };
+    form = createForm(this, roleInput, { id: 'role', values: { name: '', permissions: [] }, action: this.create });
 
-    @State() error = '';
-
-    @Client()
-    togglePermission(perm: Permission, checked: boolean) {
-        this.form.permissions = checked
-            ? [...this.form.permissions, perm]
-            : this.form.permissions.filter((p) => p !== perm);
+    post() {
+        return this.form.post();
     }
 
-    @Client()
-    async handleSubmit(event: Event) {
-        event.preventDefault();
-        this.error = '';
-        const ok = await this.validateAll();
-        if (!ok) return;
-        try {
-            await this.create(this.form.name, this.form.permissions);
-        } catch (e: any) {
-            this.error = e?.message || __('Could not create role');
-        }
-    }
-
-    @Server()
-    async create(name: string, permissions: Permission[]) {
-        await createRole({ name, permissions });
+    @Server({ input: roleInput })
+    async create({ name, permissions }: RoleInput) {
+        await createRole({ name, permissions: permissions as Permission[] });
         this.redirect('/dashboard/roles');
     }
 
@@ -54,26 +31,21 @@ export default class NewRolePage extends Cossack {
         return html`
             <div class="max-w-2xl space-y-6">
                 ${pageHeader(__('New role'), { description: __('Define a role and the permissions it grants.') })}
-                ${this.error ? notice(this.error, 'error') : null}
+                ${this.form.error ? notice(this.form.error, 'error') : null}
 
                 ${component(Card, {}, html`
                     ${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${__('Details')}</h2>`)}
                     ${component(CardBody, {}, html`
-                        ${component(Form, {
-                            submit: (e: Event) => this.handleSubmit(e),
-                        }, html`
+                        ${component(Form, this.form.attributes, html`
                             <div class="flex flex-col space-y-4">
-                            ${component(Field, { label: __('Name'), for: 'name', error: this.getError('form.name'),
-                                control: attributes => component(Input, { ...attributes, type: 'text', placeholder: 'editor', '.value': bind(this.form, 'name') }) })}
+                            ${component(Field, { label: __('Name'), field: this.form.field('name'),
+                                control: attributes => component(Input, { ...attributes, type: 'text', placeholder: 'editor' }) })}
 
                             <div>
                                 <p class="text-sm font-medium text-foreground mb-2">${__('Permissions')}</p>
                                 <div class="space-y-2">
                                     ${PERMISSIONS.map((perm) => html`
-                                        <div class="[&_.cs-checkbox]:items-start [&_.cs-checkbox>input]:mt-0.5">${component(Checkbox, {
-                                            checked: this.form.permissions.includes(perm),
-                                            '@change': (e: any) => this.togglePermission(perm, e.target.checked),
-                                        }, html`<span>
+                                        <div class="[&_.cs-checkbox]:items-start [&_.cs-checkbox>input]:mt-0.5">${component(Checkbox, this.form.field('permissions', { option: perm }).input, html`<span>
                                             <span class="block text-sm text-foreground">${__(permissionLabel(perm))}</span>
                                             <span class="block text-xs text-muted-foreground font-mono">${perm}</span>
                                         </span>`)}</div>

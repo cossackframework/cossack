@@ -5,12 +5,14 @@ import { Cossack, Component } from "@cossackframework/core";
 export type SwitchProps = CheckControlAttributes & {
     /** Omit it to let the browser keep the state. */
     checked?: boolean;
+    /** Set by a field of `createForm()`. */
+    '.checked'?: boolean;
 }
 
 @Component()
 export class Switch extends Cossack<SwitchProps> {
     render() {
-        const { checked, ...rest } = this.props;
+        const { '.checked': bound, checked = bound, ...rest } = this.props;
 
         const wrapperClasses = classMap({
             "cs-switch": true,

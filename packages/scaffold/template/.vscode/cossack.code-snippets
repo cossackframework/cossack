@@ -214,15 +214,18 @@
     ],
     "description": "Add a component with typed props"
   },
-  "Cossack Validate": {
-    "prefix": "cvalidate",
+  "Cossack Form": {
+    "prefix": "cform",
     "scope": "typescript",
     "body": [
-      "@State()",
-      "@Validate({ required: true, ${1:minLength: ${2:2}} })",
-      "${3:fieldName}: ${4:string} = '';"
+      "form = createForm(this, ${1:schema}, { values: { ${2:name}: '' }, action: this.${3:save} });",
+      "",
+      "@Server({ input: ${1:schema} })",
+      "async ${3:save}(data: InputOf<typeof ${1:schema}>) {",
+      "  $0",
+      "}"
     ],
-    "description": "Add a validated @State property"
+    "description": "Add a form with a server method"
   },
   "Cossack Head": {
     "prefix": "chead",

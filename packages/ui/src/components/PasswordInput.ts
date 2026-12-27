@@ -13,6 +13,8 @@ import { EyeIcon } from "@cossackframework/solar-icons/eye";
 import { EyeClosedIcon } from "@cossackframework/solar-icons/eye-closed";
 
 export type PasswordInputProps = PasswordAttributes & {
+    /** Set by a field of `createForm()`. Otherwise use `value`. */
+    '.value'?: string;
     /** Omit it to let the browser keep the value, for example with autofill. */
     value?: string;
     /** Disables the input and the reveal button. */
@@ -39,7 +41,7 @@ export class PasswordInput extends Cossack<PasswordInputProps> {
     private renderedProps?: PasswordInputProps;
 
     render() {
-        const { value, placeholder = "••••••••", autocomplete = "current-password",
+        const { '.value': bound, value = bound, placeholder = "••••••••", autocomplete = "current-password",
             size = "default", disabled = false, onValueChange, showLabel = "Show password",
             hideLabel = "Hide password", '@input': nativeInput, ...rest } = this.props;
         const onInput: EventListener = event => {

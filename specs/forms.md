@@ -63,7 +63,7 @@ The server sends the state of a form with the page only when it differs from `va
 
 ## Config
 
-A file in `src/config` can export `schema`. It checks what the factory returns, for each request, and must be synchronous. `requirements` stays a literal, because the build and the CLI read it without running the file. It lists what a deployment must provide, and `schema` holds the rules for values.
+`defineConfig(schema, factory)` checks what a file in `src/config` returns, for each request, and must be synchronous. `requirements` stays a literal, because the build and the CLI read it without running the file. It lists what a deployment must provide, and the schema holds the rules for values.
 
 ## Not included
 
