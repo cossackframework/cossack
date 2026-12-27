@@ -60,7 +60,7 @@ Import these models from `@/models` or from the package, not from `@/models/User
 Cossack now reads `cloudflare.config.ts` and uses the `cf` CLI. It does not read `wrangler.jsonc` any more, and commands then stop with `COSSACK_WRANGLER_CONFIG_UNSUPPORTED`. The new CLI converts the project:
 
 ```bash
-pnpm dlx cossack@1.0.0-rc.3 upgrade --tag next
+pnpm dlx cossack@1.0.0-rc.4 upgrade --tag next
 ```
 
 Use the exact version. For a day after a release, pnpm can run an older version for `cossack@next`, which leaves `wrangler.jsonc` in the project. With `pnpm cossack upgrade --tag next`, run the command twice. The first run only installs the new CLI.
