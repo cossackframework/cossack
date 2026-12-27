@@ -74,22 +74,22 @@ export default class CollectionBuilder extends Cossack {
     async load(name: string) {
         const cms = this.c.get('cms');
         let definition;
-        try { definition = cms.collection(name); }
+        try { definition = cms.collections.get(name); }
         catch { this.error = __('This collection does not exist.'); this.c.status(404); return; }
         if (definition.managed) { this.error = __('This collection is managed by its module and has its own screens.'); this.c.status(404); return; }
-        const builtin = cms.builtinCollection(name);
+        const builtin = cms.collections.builtin(name);
         this.draft = collectionDraft(definition);
         this.builtinTaxonomies = [...(builtin?.taxonomies ?? [])];
         this.builtinFields = Object.keys(builtin?.fields ?? {});
         this.builtinFeatures = Object.entries(builtin?.features ?? {}).filter(([, on]) => on).map(([feature]) => feature);
-        const attached = cms.fieldGroupsFor({ kind: 'collection', name });
+        const attached = cms.fieldGroups.for({ kind: 'collection', name });
         this.groups = attached.map(group => ({ id: group.id, title: group.title, placement: group.placement ?? 'main', fields: this.groupFields(group.blocks), plugin: group.plugin ?? '' }));
         this.available = (await cms.fieldGroups.all()).filter(group => !attached.some(entry => entry.id === group.id)).map(group => ({ id: group.id, title: group.title }));
         this.attaching = '';
         this.taxonomies = cms.taxonomies.declarations.map(taxonomy => ({ name: taxonomy.name, label: taxonomy.label }));
-        this.blocks = (await cms.blocks()).map(block => ({ name: block.name, label: block.label }));
-        this.targets = cms.collections().map(collection => ({ name: collection.name, label: collection.label }));
-        const resource = cms.resourceById(`cms/${name}`);
+        this.blocks = (await cms.blocks.available()).map(block => ({ name: block.name, label: block.label }));
+        this.targets = cms.collections.all().map(collection => ({ name: collection.name, label: collection.label }));
+        const resource = cms.schema.resource(`cms/${name}`);
         this.fieldNames = Object.entries(resource.fields).filter(([field, declaration]) => !['slug', 'status', 'parent', 'menuOrder', 'seo', 'locale', 'translationGroup', 'commentsOpen', 'template', 'password', 'content'].includes(field) && !['blocks', 'richtext', 'json', 'vector', 'bigint'].includes(declaration.kind))
             .map(([field, declaration]) => ({ name: field, label: declaration.label ?? field }));
         const options = await blockOptions(cms);
@@ -99,7 +99,7 @@ export default class CollectionBuilder extends Cossack {
         this.presets = await activePresets(cms);
         this.sources = await sourceChoices(cms);
         this.boxes = editorBoxes({ collection: definition, fields: resource.fields, groups: attached, taxonomies: this.taxonomies.filter(taxonomy => (definition.taxonomies ?? []).includes(taxonomy.name)), special: CORE_FIELDS });
-        this.additions = cms.editorLayoutAdditions(name);
+        this.additions = cms.plugins.editorLayouts(name);
         const resolved = resolveEditorLayout(definition.editor, this.boxes, this.additions, { keep: true });
         this.missing = resolved.missing;
         this.added = resolved.added;
@@ -171,7 +171,7 @@ export default class CollectionBuilder extends Cossack {
         this.error = '';
         this.message = '';
         const name = this.c.req.param('name') ?? '';
-        if (!this.c.get('cms').collections().some(collection => collection.name === name)) { this.error = __('Collection not found.'); return; }
+        if (!this.c.get('cms').collections.all().some(collection => collection.name === name)) { this.error = __('Collection not found.'); return; }
         const draft: CollectionDraft = { ...input, name };
         const options = await blockOptions(this.c.get('cms'));
         const types = new Map(options.map(option => [option.name, option]));
@@ -184,7 +184,7 @@ export default class CollectionBuilder extends Cossack {
         if ('error' in sidebar) { this.error = `${__('Editor layout')}: ${sidebar.error}`; return; }
         const editor: EditorLayout | undefined = layout ? { tabs: tabs.value as Block[], sidebar: sidebar.value as Block[] } : undefined;
         try {
-            const saved = await this.c.get('cms').saveCollection(definitionOf(draft, converted.value as Block[], editor), this.c.get('principal'), { groups: groups.map((id, order) => ({ id, order })) });
+            const saved = await this.c.get('cms').collections.save(definitionOf(draft, converted.value as Block[], editor), this.c.get('principal'), { groups: groups.map((id, order) => ({ id, order })) });
             await this.load(saved.name);
             this.message = __('Collection saved.');
         } catch (error) {
@@ -195,7 +195,7 @@ export default class CollectionBuilder extends Cossack {
     @Server()
     async remove() {
         try {
-            await this.c.get('cms').deleteCollection(this.c.req.param('name') ?? '', this.c.get('principal'));
+            await this.c.get('cms').collections.delete(this.c.req.param('name') ?? '', this.c.get('principal'));
             return this.redirect('/dashboard/collections');
         } catch (error) {
             this.error = isCmsError(error) ? error.message : __('The collection could not be deleted.');

@@ -35,7 +35,7 @@ afterAll(async () => {
 
 it('opens an ORM for one scheduled run on Workers, gives each site the bindings, and closes the ORM', async () => {
     const network = networkFor(env as never);
-    await network.main.migrate();
+    await network.main.schema.migrate();
     await network.setEnabled(true, { principal: systemPrincipal('test') });
     const orm = await getORM(env);
     const site = { deletedAt: null, createdAt: new Date() };

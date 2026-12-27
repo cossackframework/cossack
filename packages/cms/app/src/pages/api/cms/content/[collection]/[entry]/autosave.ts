@@ -12,7 +12,7 @@ export const POST = async (c: Context) => {
     const cms = c.get('cms');
     try {
         const { resource } = routeResource(cms, c.req.param('collection') ?? '');
-        const at = await cms.autosave(resource.id, c.req.param('entry') ?? '', c.get('principal'), values);
+        const at = await cms.autosaves.save(resource.id, c.req.param('entry') ?? '', c.get('principal'), values);
         return c.json({ at });
     } catch (error) {
         if (isCmsError(error)) return c.json({ error: error.message, code: error.code }, error.status as 400);

@@ -24,7 +24,7 @@ src/plugins/my-theme/
 └── assets/              logo, cover, stylesheets, fonts
 ```
 
-Activate it under Appearance → Themes, or with `cms.activateTheme(name, principal)`.
+Activate it under Appearance → Themes, or with `cms.themes.activate(name, principal)`.
 
 ## The manifest
 

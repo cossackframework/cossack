@@ -36,7 +36,7 @@ async function describe(cms: CmsHost, rows: readonly MenuRow[], principal: Princ
     const found = new Map<string, { title: string; draft: boolean }>();
     for (const [name, ids] of entries) {
         try {
-            const collection = cms.collection(name);
+            const collection = cms.collections.get(name);
             for (const record of (await cms.resource(`cms/${name}`).getMany(ids, { principal })).values()) {
                 found.set(`${name}:${record.id}`, { title: recordTitle(record, 'title'), draft: collection.publishable !== false && record.status !== 'published' });
             }
@@ -47,13 +47,13 @@ async function describe(cms: CmsHost, rows: readonly MenuRow[], principal: Princ
         if (row.kind === 'link') { targets[row.id] = { title: row.url ?? '', type: __('Custom link'), icon: 'link-round', draft: false, missing: false, edit: null }; continue; }
         if (row.kind === 'heading') { targets[row.id] = { title: '', type: __('Heading'), icon: 'text-field', draft: false, missing: false, edit: null }; continue; }
         if (row.kind === 'archive') {
-            const collection = cms.collections().find(entry => entry.name === row.collection);
+            const collection = cms.collections.all().find(entry => entry.name === row.collection);
             targets[row.id] = { title: collection?.label ?? row.collection ?? '', type: __('Archive'), icon: 'folder-with-files', draft: false, missing: !collection?.path, edit: null };
             continue;
         }
         if (row.kind === 'entry') {
             const entry = found.get(`${row.collection}:${row.entry}`);
-            const collection = cms.collections().find(item => item.name === row.collection);
+            const collection = cms.collections.all().find(item => item.name === row.collection);
             targets[row.id] = { title: entry?.title ?? __('Deleted entry'), type: collection?.singular ?? row.collection ?? '', icon: collection?.icon ?? 'document-text', draft: entry?.draft ?? false, missing: !entry, edit: entry ? `/dashboard/content/${row.collection}/${row.entry}` : null };
             continue;
         }
@@ -73,7 +73,7 @@ async function syncedPatterns(cms: CmsHost, principal: Principal): Promise<{ id:
 
 async function sources(cms: CmsHost, principal: Principal): Promise<Source[]> {
     const list: Source[] = [];
-    for (const collection of cms.collections()) {
+    for (const collection of cms.collections.all()) {
         if (collection.path === null || collection.path === undefined || collection.slug === false) continue;
         const publishable = collection.publishable !== false;
         const page = await cms.resource(`cms/${collection.name}`).list({
@@ -141,7 +141,7 @@ export default class MenuEditor extends Cossack {
         this.sources = await sources(cms, principal);
         this.patterns = await syncedPatterns(cms, principal);
         const assigned = await cms.menus.locations();
-        this.locations = (await cms.menuLocations()).map(location => ({ ...location, checked: assigned.get(location.name) === menu.id }));
+        this.locations = (await cms.themes.menuLocations()).map(location => ({ ...location, checked: assigned.get(location.name) === menu.id }));
         this.message = this.c.req.query('saved') === '1' ? __('Menu saved.') : '';
     }
 
@@ -215,7 +215,7 @@ export default class MenuEditor extends Cossack {
             entries = query.trim() ? (await cms.taxonomies.list(source, { search: query, limit: 50 })).items.map(term => ({ id: term.id, title: term.name, depth: 0 }))
                 : (await cms.taxonomies.tree(source)).slice(0, 100).map(term => ({ id: term.id, title: term.name, depth: term.depth }));
         } else {
-            const collection = cms.collection(source);
+            const collection = cms.collections.get(source);
             const where = collection.publishable === false ? {} : { where: { status: 'published' } };
             const records = query.trim() ? await openMatches(cms, `cms/${source}`, await cms.resource(`cms/${source}`).search(query.slice(0, 100), { limit: 30, ...where }, { principal }).catch(() => []), principal)
                 : (await cms.resource(`cms/${source}`).list({ ...where, limit: 30 }, { principal })).records;
@@ -394,7 +394,7 @@ export default class MenuEditor extends Cossack {
                 typed.push({ ...row, ...(Object.keys(meta).length ? { meta } : { meta: undefined }) });
             }
             const menu = await cms.menus.update(this.c.req.param('id') ?? '', { name, items: buildMenu(typed) }, { principal, expectedRevision: revision });
-            await cms.menus.place(menu.id, locations, { principal, known: (await cms.menuLocations()).map(location => location.name) });
+            await cms.menus.place(menu.id, locations, { principal, known: (await cms.themes.menuLocations()).map(location => location.name) });
             this.name = menu.name;
             this.revision = menu.revision;
             this.rows = this.withMetaValues(flattenMenu(menu.items));

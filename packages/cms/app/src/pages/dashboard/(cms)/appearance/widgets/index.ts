@@ -49,7 +49,7 @@ export default class WidgetsPage extends Cossack {
         const saved = await cms.areas.all();
         this.options = await widgetOptions(cms);
         this.sources = await sourceChoices(cms);
-        this.areas = (await cms.areaLocations()).map(area => {
+        this.areas = (await cms.themes.areas()).map(area => {
             const stored = saved.get(area.name);
             return { name: area.name, label: area.label, theme: area.theme, active: area.active, revision: stored?.revision ?? 0, blocks: editorBlocks((stored?.blocks ?? area.defaults) as EditorBlock[], this.options), changed: false, defaulted: !stored, hasDefaults: area.defaults.length > 0 };
         });
@@ -67,7 +67,7 @@ export default class WidgetsPage extends Cossack {
         const converted = blocksInput(area.blocks, new Map(options.map(option => [option.name, option])));
         if ('error' in converted) { this.error = converted.error; return; }
         try {
-            const known = (await cms.areaLocations()).map(entry => entry.name);
+            const known = (await cms.themes.areas()).map(entry => entry.name);
             const saved = await cms.areas.save(name, converted.value, { principal: this.c.get('principal'), expectedRevision: area.revision, known });
             this.options = options;
             this.areas = this.areas.map(entry => entry.name === name ? { ...entry, revision: saved.revision, blocks: editorBlocks(saved.blocks as EditorBlock[], options), changed: false, defaulted: false } : entry);
@@ -82,7 +82,7 @@ export default class WidgetsPage extends Cossack {
         this.error = '';
         this.message = '';
         try {
-            const areas = await cms.areaLocations();
+            const areas = await cms.themes.areas();
             await cms.areas.reset(name, { principal: this.c.get('principal'), known: areas.map(entry => entry.name) });
             const area = areas.find(entry => entry.name === name);
             this.options = await widgetOptions(cms);

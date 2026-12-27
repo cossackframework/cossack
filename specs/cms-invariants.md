@@ -32,7 +32,7 @@ Client `@State` is input, never proof. Each `@Server` method reads again what it
 
 - A page reads its collection and ID from `c.req.param`, not from its state.
 - Field definitions come from the host before a value is checked or written.
-- Only `translateEntry` can join an entry to a translation group. A save may keep or clear `translationGroup`. A save of shared fields reaches at most `SHARED_MEMBERS` entries.
+- Only `cms.entries.translate` can join an entry to a translation group. A save may keep or clear `translationGroup`. A save of shared fields reaches at most `SHARED_MEMBERS` entries.
 - `packages/cossack/tests/generated-runtime-cms-access.test.js` calls every route and `@Server` method as each kind of user. A new method fails until it has an expected row.
 
 ## 4. Writes and side effects

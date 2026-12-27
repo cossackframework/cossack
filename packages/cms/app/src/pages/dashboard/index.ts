@@ -56,8 +56,8 @@ export default class DashboardPage extends Cossack {
         const principal = this.c.get('principal');
         const context = { principal };
         const glance: Glance[] = [];
-        for (const collection of cms.collections()) {
-            const resource = cms.resourceById(`cms/${collection.name}`);
+        for (const collection of cms.collections.all()) {
+            const resource = cms.schema.resource(`cms/${collection.name}`);
             if (evaluateRule(resource.access.create, principal) === 'deny' && !hasPermission(principal, `cms/${collection.name}:read`)) continue;
             const repository = cms.resource(resource.id);
             const counts = collection.publishable === false
@@ -69,7 +69,7 @@ export default class DashboardPage extends Cossack {
         if (cms.files && (hasPermission(principal, PERMISSIONS.upload) || hasPermission(principal, PERMISSIONS.manageMedia))) this.media = (await cms.files.list({ limit: 1 })).total;
         if (hasPermission(principal, PERMISSIONS.manageUsers)) this.users = (await cms.users.list({ limit: 1 })).total;
         const recent: (Item & { owner: string })[] = [];
-        for (const collection of cms.collections()) {
+        for (const collection of cms.collections.all()) {
             if (collection.publishable === false || collection.name === 'forms') continue;
             const page = await cms.resource(`cms/${collection.name}`).list({ where: { status: 'published' }, order: { field: 'publishedAt', direction: 'desc' }, limit: 5 }, context).catch(() => ({ records: [] }));
             recent.push(...page.records.map(record => ({ title: recordTitle(record, 'title'), href: `/dashboard/content/${collection.name}/${record.id}`, at: Number(record.publishedAt), meta: collection.singular, owner: record.owner ?? '' })));
@@ -89,7 +89,7 @@ export default class DashboardPage extends Cossack {
         }
         const pending: Item[] = [];
         let pendingTotal = 0;
-        for (const collection of cms.collections()) {
+        for (const collection of cms.collections.all()) {
             if (collection.publishable === false || !hasPermission(principal, `cms/${collection.name}:update`)) continue;
             const repository = cms.resource(`cms/${collection.name}`);
             const count = await repository.count({ where: { status: 'pending' } }, context).catch(() => 0);
@@ -113,7 +113,7 @@ export default class DashboardPage extends Cossack {
                 if (!record || !await cms.resource(note.resource).canUpdate(record, context)) continue;
                 const author = authors.get(note.userId);
                 const excerpt = note.quote ? `“${note.quote.slice(0, 80)}”` : note.body.replace(/@\[([^\]]+)\]\([^)]+\)/g, '@$1').slice(0, 80);
-                items.push({ title: recordTitle(record, cms.resourceById(note.resource).titleField), href: `/dashboard/content/${owner === 'cms' ? name : `${owner}.${name}`}/${record.id}?notes=open`, at: note.updatedAt, meta: excerpt,
+                items.push({ title: recordTitle(record, cms.schema.resource(note.resource).titleField), href: `/dashboard/content/${owner === 'cms' ? name : `${owner}.${name}`}/${record.id}?notes=open`, at: note.updatedAt, meta: excerpt,
                     ...(author ? { author: { name: author.name || author.email, avatar: author.avatar } } : {}) });
             }
             this.notesForMe = items;

@@ -72,9 +72,9 @@ export default class CommentsPage extends Cossack {
         for (const name of new Set(result.items.map(item => item.resource))) {
             if (!name.startsWith('cms/')) continue;
             try {
-                const collection = cms.collection(name.slice(4));
+                const collection = cms.collections.get(name.slice(4));
                 const records = await cms.resource(name).getMany(result.items.filter(item => item.resource === name).map(item => item.recordId), { principal });
-                const urls = await cms.entryUrls(collection, [...records.values()]);
+                const urls = await cms.entries.urls(collection, [...records.values()]);
                 for (const record of records.values()) entries.set(`${name}:${record.id}`, { title: recordTitle(record, 'title'), edit: `/dashboard/content/${collection.name}/${record.id}`, view: record.status === 'published' ? urls.get(record.id) ?? null : null });
             } catch (error) { if (!isCmsError(error)) throw error; }
         }
@@ -95,7 +95,7 @@ export default class CommentsPage extends Cossack {
         this.error = '';
         this.message = '';
         try {
-            await this.c.get('cms').moderateComments(ids, status, this.c.get('principal'));
+            await this.c.get('cms').comments.moderate(ids, status, this.c.get('principal'));
         } catch (error) { this.error = isCmsError(error) ? error.message : __('The comments could not be changed.'); }
         await this.load();
     }
@@ -112,7 +112,7 @@ export default class CommentsPage extends Cossack {
         this.error = '';
         this.message = '';
         try {
-            await this.c.get('cms').postComment({ collection: row.collection, entry: row.entryId, parent: row.id, content }, { principal: this.c.get('principal') });
+            await this.c.get('cms').comments.post({ collection: row.collection, entry: row.entryId, parent: row.id, content }, { principal: this.c.get('principal') });
             this.replying = '';
             this.replyText = '';
             this.message = __('Reply posted.');

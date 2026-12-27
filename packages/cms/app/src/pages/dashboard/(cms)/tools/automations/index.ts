@@ -25,7 +25,7 @@ export default class AutomationsPage extends Cossack {
 
     async init() {
         const cms = this.c.get('cms');
-        this.collections = cms.collections().filter(collection => !collection.managed && collection.name !== 'forms').map(collection => ({ name: collection.name, label: collection.label }));
+        this.collections = cms.collections.all().filter(collection => !collection.managed && collection.name !== 'forms').map(collection => ({ name: collection.name, label: collection.label }));
         this.forms = (await cms.forms.all().catch(() => [])).map(form => ({ slug: String(form.record.slug ?? ''), title: String(form.record.title ?? form.record.slug ?? '') })).filter(form => form.slug);
         await this.load(this.c.req.query('id') ?? '');
     }

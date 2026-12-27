@@ -11,7 +11,7 @@ describe.skipIf(!live)('audit trail and the outbox admin', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), modules: [contentModule], now: () => clock });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
     }, 30_000);
 

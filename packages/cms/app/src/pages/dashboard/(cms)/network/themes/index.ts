@@ -30,7 +30,7 @@ export default class NetworkThemes extends Cossack {
     async init() {
         const net = network(this.c);
         const hidden = (await net.policy()).hiddenThemes;
-        this.themes = net.main.themes().map(theme => ({
+        this.themes = net.main.themes.all().map(theme => ({
             name: theme.name, label: theme.label, version: theme.version, description: theme.description, logo: theme.logo, hidden: hidden.has(theme.name), problems: [...theme.problems],
         }));
         this.message = flashed<string>('network.message') ?? '';

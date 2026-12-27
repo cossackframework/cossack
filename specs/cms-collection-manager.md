@@ -1,6 +1,6 @@
 # Collections: Features, Field Groups and Template
 
-A collection is a definition: data that the host turns into a resource. Code: `packages/cms/src/collections.ts`, and `saveCollection` in `packages/cms/src/server/host.ts`.
+A collection is a definition: data that the host turns into a resource. Code: `packages/cms/src/collections.ts`, and `cms.collections.save` in `packages/cms/src/server/collections.ts`.
 
 | Part | Purpose |
 | --- | --- |
@@ -13,7 +13,7 @@ A collection is a definition: data that the host turns into a resource. Code: `p
 
 - Custom fields come only from field groups, so a field is defined in one place. `fields` in a definition is for modules and plugins, and the manager shows them read-only.
 - `title` is always on, because lists, search and slugs need it. No group may use a name in `RESERVED_FIELDS`.
-- The group owns its attachment. `FieldGroup.targets` is the only list, so nothing can disagree. A collection target has its own `order`. `saveCollection(definition, principal, { groups })` rewrites the targets and plans the schema once.
+- The group owns its attachment. `FieldGroup.targets` is the only list, so nothing can disagree. A collection target has its own `order`. `cms.collections.save(definition, principal, { groups })` rewrites the targets and plans the schema once.
 - The template belongs to the `content` feature. Its text can bind to fields (`{{ $.price }}`). When a bound field is gone, the binding stays, the manager warns, and the site renders nothing.
 - `templateLock` is `insert` (reorder only) or `all` (fill in only).
 - `managed: true` marks a collection with its own screens, such as forms. The manager hides it, and groups cannot target it.

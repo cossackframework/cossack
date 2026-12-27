@@ -10,7 +10,7 @@ describe.skipIf(!live)('starter content', () => {
 
     beforeAll(async () => {
         cms = createCMS({ people: memoryPeople(),  db: service.database(), modules: [contentModule, formsModule] });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
         for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
         admin = (await cms.users.principal((await cms.users.create({ email: 'admin@example.com', name: 'Admin', roles: ['admin'] })).id))!;

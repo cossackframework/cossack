@@ -59,7 +59,7 @@ export const resolveSitePath = defineServerMiddleware(async (c, next) => {
             if (lock === 'password') return c.text('This entry is password protected.', 403);
             if (lock === 'members') return c.text('This entry is for members.', 403);
             trackCrawler(c, 'markdown');
-            const url = (await cms.entryUrls(resolved.collection, [resolved.record])).get(resolved.record.id) ?? c.req.path;
+            const url = (await cms.entries.urls(resolved.collection, [resolved.record])).get(resolved.record.id) ?? c.req.path;
             // Caches ignore `Vary`, so do not store Markdown that `Accept` selected.
             const addressed = /^(?:md|markdown)$/.test(c.req.query('format') ?? '');
             const headers = addressed && !isMembersOnly(resolved.record) && !isProtected(resolved.record) ? await cacheHeaders(cms, [cms.purge.tag.entry(resolved.collection.name, resolved.record.id), cms.purge.tag.collection(resolved.collection.name)]) : { 'cache-control': 'private, no-store' };
@@ -115,12 +115,12 @@ export default class SitePath extends Cossack {
             if (resolved.kind === 'none' || resolved.kind === 'redirect') {
                 this.c.status(404);
                 const locale = resolved.kind === 'none' ? resolved.locale : undefined;
-                const chosen = await notFoundPage(cms, locale ?? (await cms.languages()).default);
+                const chosen = await notFoundPage(cms, locale ?? (await cms.languages.get()).default);
                 if (chosen) {
                     this.kind = 'entry';
                     this.entry = chosen;
                     this.notFound = true;
-                    this.site = await siteInfo(cms, locale ?? (await cms.languages()).default, { url: this.c.req.url });
+                    this.site = await siteInfo(cms, locale ?? (await cms.languages.get()).default, { url: this.c.req.url });
                     this.data = await themeData(cms, this.theme, { kind: 'entry', collection: chosen.collection, template: chosen.template }, chosen, this.c.get('principal'), locale);
                 } else this.data = await themeData(cms, this.theme, { kind: 'not-found' }, this.view, this.c.get('principal'), locale);
                 await applyCacheHeaders(this.c, cms, [], { max: 60 });
@@ -144,7 +144,7 @@ export default class SitePath extends Cossack {
                     this.kind = 'entry';
                     this.entry = home.page;
                     shown = { collection: 'pages', record: home.record };
-                    this.seo = await entrySeo(cms, this.c, cms.collection('pages'), home.record, { ...home.page, url: base }, links);
+                    this.seo = await entrySeo(cms, this.c, cms.collections.get('pages'), home.record, { ...home.page, url: base }, links);
                 } else {
                     this.kind = 'home';
                     this.view = { ...this.view, kind: 'home', ...home.view };
@@ -158,8 +158,8 @@ export default class SitePath extends Cossack {
                 this.seo = await listSeo(cms, this.c, { kind: 'search', title: this.view.title, description: '', url: base, locale: resolved.locale, links, noindex: true });
             } else if (resolved.kind === 'entry' && resolved.collection.name === 'pages' && resolved.record.id === settings['reading.pageForPosts']) {
                 this.kind = 'list';
-                this.view = { ...this.view, title: String(resolved.record.title ?? ''), collection: 'posts', ...await archive(cms, cms.collection('posts'), page, { base, locale: resolved.locale }) };
-                const posts = cms.collection('posts');
+                this.view = { ...this.view, title: String(resolved.record.title ?? ''), collection: 'posts', ...await archive(cms, cms.collections.get('posts'), page, { base, locale: resolved.locale }) };
+                const posts = cms.collections.get('posts');
                 this.seo = await listSeo(cms, this.c, { kind: 'archive', collection: posts, title: this.view.title, description: '', url: base, locale: resolved.locale, links, page, noindex: posts.robots?.archiveNoindex, nofollow: posts.robots?.nofollow });
             } else if (resolved.kind === 'entry') {
                 this.kind = 'entry';
@@ -185,7 +185,7 @@ export default class SitePath extends Cossack {
                 this.view = { ...this.view, kind: 'term', title: `${taxonomy.singular}: ${resolved.term.name}`, description: resolved.term.description, ...await termArchive(cms, resolved.term, page, base, resolved.locale) };
                 this.seo = await listSeo(cms, this.c, { kind: 'term', term: resolved.term, taxonomy: taxonomy.label, title: this.view.title, description: this.view.description, url: base, locale: resolved.locale, links, page, noindex: taxonomy.noindex });
             } else if (resolved.kind === 'author') {
-                const author = authorView(resolved.user, localePrefix(await cms.languages(), resolved.locale));
+                const author = authorView(resolved.user, localePrefix(await cms.languages.get(), resolved.locale));
                 this.kind = 'list';
                 this.view = { ...this.view, kind: 'author', author, taxonomy: null, title: author.name, description: author.bio, ...await authorArchive(cms, resolved.user, page, base, resolved.locale) };
                 this.seo = await authorSeo(cms, this.c, { user: resolved.user, url: base, locale: resolved.locale, links, page });
@@ -221,7 +221,7 @@ export default class SitePath extends Cossack {
         const listed = (collections: Iterable<string>) => { for (const name of collections) tags.push(tag.collection(name)); };
         if (shown) tags.push(tag.entry(shown.collection, shown.record.id), tag.collection(shown.collection));
         if (this.entry) listed(listedCollections(this.entry.content));
-        if (resolved.kind === 'home' || resolved.kind === 'search' || resolved.kind === 'author') listed(cms.collections().filter(collection => typeof collection.path === 'string').map(collection => collection.name));
+        if (resolved.kind === 'home' || resolved.kind === 'search' || resolved.kind === 'author') listed(cms.collections.all().filter(collection => typeof collection.path === 'string').map(collection => collection.name));
         if (resolved.kind === 'archive') listed([resolved.collection.name]);
         if (this.kind === 'list' && this.view.collection) listed([this.view.collection]);
         if (resolved.kind === 'term') {

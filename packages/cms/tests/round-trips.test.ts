@@ -31,7 +31,7 @@ describe.skipIf(!live)('round trips', () => {
     beforeAll(async () => {
         reads = overlapping(service.database());
         cms = createCMS({ people: memoryPeople(),  db: reads.db, modules: [contentModule], now: () => clock });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
         for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
     }, 60_000);
@@ -56,7 +56,7 @@ describe.skipIf(!live)('round trips', () => {
         reads.reset();
         await cms.ready();
         expect(reads.most()).toBe(2);
-        expect(cms.collections().map(collection => collection.name)).toContain('posts');
+        expect(cms.collections.all().map(collection => collection.name)).toContain('posts');
     });
 });
 
@@ -85,7 +85,7 @@ describe.skipIf(!live)('round trips of an entry event nothing listens to', () =>
     beforeAll(async () => {
         log = recorded(service.database());
         cms = createCMS({ people: memoryPeople(), db: log.db, modules: [contentModule], siteUrl: 'https://quiet.example' });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
         while ((await cms.outbox.dispatch({ limit: 100 })).delivered.length) { }
     }, 60_000);

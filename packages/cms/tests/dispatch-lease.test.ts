@@ -9,7 +9,7 @@ import { live, romedbService } from './helpers';
 describe.skipIf(!live)('dispatch leases', () => {
     const service = romedbService();
     let cms: CmsHost;
-    beforeAll(async () => { cms = createCMS({ db: service.database() }); expect((await cms.migrate()).failed).toBeUndefined(); });
+    beforeAll(async () => { cms = createCMS({ db: service.database() }); expect((await cms.schema.migrate()).failed).toBeUndefined(); });
 
     it('sends each webhook delivery once when a slow batch outlasts its lease', async () => {
         let clock = Date.now();

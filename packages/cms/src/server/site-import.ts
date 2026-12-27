@@ -1,6 +1,5 @@
 import { decodeValue, MAX_STATEMENTS, RequestTooLargeError, type PortableValue, type Statement, type Value } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
-import { NETWORK_ADMIN } from '../permissions';
 import { UNRESTRICTED_GRANT } from '../manifest';
 import { HOST_TABLES } from './host-schema';
 import { EXPORT_SKIPPED_TABLES, newSecret, quote } from './site-export';
@@ -30,7 +29,7 @@ const BATCH_SHARE = 0.75;
 const STATEMENT_TEXT = 1024;
 
 export async function siteImport(host: CmsHost, source: ReadableStream<Uint8Array> | AsyncIterable<Uint8Array | string>, options: SiteImportOptions = {}): Promise<SiteImportReport> {
-    const migrated = await host.migrate(options.signal ? { signal: options.signal } : {});
+    const migrated = await host.schema.migrate(options.signal ? { signal: options.signal } : {});
     if (migrated.failed) throw new CmsError('CMS_CONFLICT', `The schema could not be applied: ${migrated.failed.message}`);
     await host.ready({ force: true });
     const lease = await claim(host);
@@ -104,12 +103,12 @@ async function importInto(host: CmsHost, source: ReadableStream<Uint8Array> | As
     await lease.release();
     forget(host);
     await host.ready({ force: true });
-    await host.siteSearch.rebuild();
+    await host.search.rebuild();
     return { site: header.site, exportedAt: header.exportedAt, tables: count, rows, skipped, members };
 }
 
 export async function siteImportState(host: CmsHost): Promise<'new' | 'stopped' | 'running' | 'used'> {
-    if (!(await host.installed())) return 'new';
+    if (!(await host.schema.installed())) return 'new';
     const marker = (await host.db.read([{ rql: 'SELECT updated_at FROM cms_network WHERE key = $key', params: { $key: IMPORT_KEY } }])).results[0]!.rows[0];
     if (marker) return Number(marker[0] as bigint) > host.now() - IMPORT_LEASE_MS ? 'running' : 'stopped';
     return (await ownAccounts(host)) > 0 || await hasEntries(host) ? 'used' : 'new';
@@ -118,7 +117,7 @@ export async function siteImportState(host: CmsHost): Promise<'new' | 'stopped' 
 async function openCollections(host: CmsHost, options: SiteImportOptions): Promise<Map<string, { model: string }>> {
     forget(host);
     await host.ready({ force: true });
-    const report = await host.migrate(options.signal ? { signal: options.signal } : {});
+    const report = await host.schema.migrate(options.signal ? { signal: options.signal } : {});
     if (report.failed) throw new CmsError('CMS_CONFLICT', `The imported collections could not be created: ${report.failed.message}`);
     return tablesHere(host);
 }
@@ -126,7 +125,7 @@ async function openCollections(host: CmsHost, options: SiteImportOptions): Promi
 function forget(host: CmsHost): void {
     host.settings.refresh();
     host.menus.refresh();
-    host.refreshActivation();
+    host.schema.refresh();
 }
 
 async function tablesHere(host: CmsHost): Promise<Map<string, { model: string }>> {
@@ -206,18 +205,18 @@ async function claim(host: CmsHost): Promise<Lease> {
 
 async function hasEntries(host: CmsHost): Promise<boolean> {
     const tables = await tablesHere(host);
-    const storages = [...new Set(host.resources.map(resource => resource.storage))].filter(storage => tables.has(storage));
+    const storages = [...new Set(host.schema.resources.map(resource => resource.storage))].filter(storage => tables.has(storage));
     if (!storages.length) return false;
     const result = await host.db.read(storages.map(storage => ({ rql: `SELECT 1 FROM ${quote(storage)} LIMIT 1` })));
     return result.results.some(rows => rows.rows.length > 0);
 }
 
 async function ownAccounts(host: CmsHost): Promise<number> {
-    return host.people.ownCount ? host.people.ownCount() : host.people.count();
+    return host.users.countOwn();
 }
 
 async function adoptPeople(host: CmsHost, before: readonly { id: string; roles: readonly string[] }[]): Promise<SiteImportReport['members']> {
-    const counts = { ...(await host.people.adopt?.() ?? { network: 0, site: 0, pending: 0 }) };
+    const counts = { ...await host.users.adopt() };
     for (const member of before) {
         if (await host.users.get(member.id)) continue;
         const roles = [];

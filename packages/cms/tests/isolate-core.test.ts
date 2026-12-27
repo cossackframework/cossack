@@ -5,7 +5,7 @@ import { createIsolateRuntime, type CurrentCall } from '../src/isolate-core';
 import { ISOLATE_PROTOCOL, type IsolateBridge, type IsolateCall, type IsolateRun } from '../src/isolation';
 import type { CmsPluginManifest } from '../src/manifest';
 import { systemPrincipal } from '../src/permissions';
-import type { PluginContext } from '../src/server/host';
+import type { PluginContext } from '../src/server/plugin-types';
 
 const saved = defineAction<{ id: string }>('cms.resource.after-commit', { version: 1, timeoutMs: 10_000 });
 const draft = defineFilter<{ title: string }, { resource: string }>('cms.resource.before-write', { version: 1, timeoutMs: 2_000 });

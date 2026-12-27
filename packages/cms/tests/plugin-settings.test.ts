@@ -20,24 +20,24 @@ describe.skipIf(!live)('plugin settings lifecycle', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), plugins: [plugin()] });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
     }, 30_000);
 
     it('lets administrators configure an inactive plugin without activating it', async () => {
-        expect(await cms.pluginActive('delivery')).toBe(false);
+        expect(await cms.plugins.active('delivery')).toBe(false);
         await expect(cms.settings.update('plugin:delivery', { sender: 'Not allowed' }, { principal: editor })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         await cms.settings.update('plugin:delivery', { enabled: true, sender: 'Saved sender' }, { principal: admin });
         expect(await cms.settings.get('plugin:delivery.sender')).toBe('Saved sender');
-        expect(await cms.pluginActive('delivery')).toBe(false);
+        expect(await cms.plugins.active('delivery')).toBe(false);
         await expect(context.settings.all()).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
     });
 
     it('reads saved values after activation and refuses reads after revocation', async () => {
-        await cms.grantPlugin('delivery', admin);
+        await cms.plugins.grant('delivery', admin);
         expect(await context.settings.all()).toEqual({ enabled: true, sender: 'Saved sender' });
         expect(await context.settings.get('enabled')).toBe(true);
-        await cms.revokePlugin('delivery', admin);
+        await cms.plugins.revoke('delivery', admin);
         await expect(context.settings.get('enabled')).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
         expect(await cms.settings.get('plugin:delivery.sender')).toBe('Saved sender');
     });
@@ -63,7 +63,7 @@ describe.skipIf(!live)('plugin settings lifecycle', () => {
         expect(hybrid.settings.group('hybrid').permission).toBe('cms:appearance');
         expect(hybrid.settings.group('hybrid').json).not.toBe(true);
         expect(hybrid.settings.group('plugin:hybrid').permission).toBe('cms:settings');
-        await hybrid.grantPlugin('hybrid', admin);
+        await hybrid.plugins.grant('hybrid', admin);
         expect(await context.settings.get('sender')).toBe('Original sender');
     });
 
@@ -81,7 +81,7 @@ describe.skipIf(!live)('plugin settings lifecycle', () => {
         await current.settings.applyDocument({ 'plugin:brand': { accent: '#ABCDEF88', download: null } }, { principal: admin });
         expect((await current.settings.snapshot({ principal: admin }))['plugin:brand']).toEqual({ accent: '#ABCDEF88', download: null });
         await current.settings.applyDocument({ 'plugin:brand': exported['plugin:brand']! }, { principal: admin });
-        await current.grantPlugin('brand', admin);
+        await current.plugins.grant('brand', admin);
         expect(await context.settings.all()).toEqual({ accent: '#1234', download: '/media/guide.pdf' });
     });
 });

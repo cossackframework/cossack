@@ -13,7 +13,7 @@ import { apiTokenUser, secondFactorRequired, securityStatus, type PublicUser } f
 import { authOptions } from '../auth-options';
 
 export async function pluginRouteActive(plugin: string, c: Context): Promise<boolean> {
-    try { return await (c.get('cms') ?? cmsFor(c.env as CmsBindings)).pluginActive(plugin); }
+    try { return await (c.get('cms') ?? cmsFor(c.env as CmsBindings)).plugins.active(plugin); }
     catch { return false; }
 }
 
@@ -65,10 +65,10 @@ async function serveSite(c: Context, next: Next): Promise<Response | void> {
     c.set('cms.settings', settings ?? {});
     const supported = getSupportedLocales();
     if (supported.length > 1 && !getCookie(c, LOCALE_COOKIE_NAME)) {
-        const main = (await cms.languages()).default;
+        const main = (await cms.languages.get()).default;
         if (supported.some(code => code.toLowerCase() === main.toLowerCase())) setRequestLocale(main);
     }
-    const writes = cms.outboxWrites;
+    const writes = cms.outbox.writes;
     await next();
     // Database calls after this point outlive the response.
     answered(c);
@@ -76,7 +76,7 @@ async function serveSite(c: Context, next: Next): Promise<Response | void> {
     // A shared cache must keep one answer per site.
     if (url.pathname.startsWith('/api/') && !/(^|,)\s*x-cossack-site\s*(,|$)/i.test(c.res.headers.get('vary') ?? '')) c.header('vary', 'X-Cossack-Site', { append: true });
     const now = Date.now();
-    if (cms.outboxWrites !== writes) later(c, cms.outbox.dispatch({ limit: 10 }).then(() => cms.webhooks.dispatch({ limit: 10 })));
+    if (cms.outbox.writes !== writes) later(c, cms.outbox.dispatch({ limit: 10 }).then(() => cms.webhooks.dispatch({ limit: 10 })));
     if (now - (lastMaintenance.get(found.site.database) ?? 0) > 60_000) {
         lastMaintenance.set(found.site.database, now);
         later(c, runMaintenance(cms, { warm: false }));

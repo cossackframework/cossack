@@ -66,7 +66,7 @@ describe.skipIf(!live)('site registry and host resolution', () => {
 
     beforeAll(async () => {
         main = createCMS({ db: service.database() });
-        expect((await main.migrate()).failed).toBeUndefined();
+        expect((await main.schema.migrate()).failed).toBeUndefined();
         network = new CmsNetwork({ db: main.db, open: () => ({ close: async () => {} }) as unknown as RomeDB, host: stubHost, networkHost: () => 'example.com:5173', now: () => now, sites: memorySites({ now: () => now }) });
     });
 

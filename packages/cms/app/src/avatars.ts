@@ -6,5 +6,5 @@ export const avatarUploads = true;
 
 export async function storeAvatar(userId: string, file: File): Promise<string> {
   const principal = (getRequestContext()?.get('principal') as Principal | undefined) ?? ANONYMOUS;
-  return currentCms().uploadAvatar(userId, { name: file.name, contentType: file.type, size: file.size, body: file.stream() }, { principal });
+  return currentCms().users.uploadAvatar(userId, { name: file.name, contentType: file.type, size: file.size, body: file.stream() }, { principal });
 }

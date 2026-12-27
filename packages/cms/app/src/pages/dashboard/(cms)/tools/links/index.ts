@@ -24,17 +24,17 @@ export default class LinksPage extends Cossack {
         const cms = this.c.get('cms');
         const host = new URL(this.c.req.url).host;
         try {
-            const readable = new Set(cms.readable(ANONYMOUS).map(resource => resource.id));
-            const collections = cms.collections().filter(collection => typeof collection.path === 'string' && collection.slug !== false && !collection.managed && readable.has(`cms/${collection.name}`));
+            const readable = new Set(cms.schema.readable(ANONYMOUS).map(resource => resource.id));
+            const collections = cms.collections.all().filter(collection => typeof collection.path === 'string' && collection.slug !== false && !collection.managed && readable.has(`cms/${collection.name}`));
             const found: { record: RecordShape; collection: typeof collections[number]; url: string; links: string[] }[] = [];
             for (const collection of collections) {
                 if (found.length >= SCAN_LIMIT) { this.sampled = true; break; }
-                const resource = cms.resourceById(`cms/${collection.name}`);
+                const resource = cms.schema.resource(`cms/${collection.name}`);
                 const repository = cms.resource(resource.id);
                 const where: { [field: string]: FieldFilter } = collection.publishable === false ? {} : { status: 'published' };
                 for (let offset = 0; offset < SCAN_LIMIT && found.length < SCAN_LIMIT; offset += 100) {
                     const page = await repository.list({ where, limit: 100, offset, order: { field: 'updatedAt', direction: 'desc' } }, { principal: ANONYMOUS });
-                    const urls = await cms.entryUrls(collection, page.records);
+                    const urls = await cms.entries.urls(collection, page.records);
                     for (const record of page.records) {
                         const url = urls.get(record.id);
                         if (!url) continue;

@@ -34,8 +34,8 @@ export default class CustomizePage extends Cossack {
         const principal = this.c.get('principal');
         this.mediaEnabled = !!cms.files && [PERMISSIONS.upload, PERMISSIONS.manageMedia, PERMISSIONS.manageUsers].some(permission => hasPermission(principal, permission));
         this.mediaUpload = !!cms.files && hasPermission(principal, PERMISSIONS.upload);
-        const name = await cms.activeTheme();
-        const theme = cms.themes().find(entry => entry.name === name);
+        const name = await cms.themes.active();
+        const theme = cms.themes.all().find(entry => entry.name === name);
         if (!theme) return;
         this.theme = { name: theme.name, label: theme.label };
         if (theme.options) ({ rows: this.rows, values: this.values } = await settingRows(cms, theme.options, this.c.get('principal')));
@@ -120,7 +120,7 @@ export default class CustomizePage extends Cossack {
         this.error = '';
         this.errors = {};
         const cms = this.c.get('cms');
-        const theme = cms.themes().find(entry => entry.name === this.theme.name);
+        const theme = cms.themes.all().find(entry => entry.name === this.theme.name);
         if (!theme) { this.error = __('No theme is active.'); return; }
         const themePresets = resolvePresets(theme.presets);
         const changes = (kind: 'colors' | 'gradients', list: { slug: string; value: string }[]) => Object.fromEntries(list.filter(entry => {

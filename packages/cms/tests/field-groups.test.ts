@@ -54,22 +54,22 @@ describe.skipIf(!live)('field groups', () => {
 
     beforeAll(async () => {
         cms = createCMS({ people: memoryPeople(),  db: service.database(), modules: [contentModule] });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
     }, 30_000);
 
     it('attaches groups from the collection, in order, and one with a repeater on its own', async () => {
-        await cms.saveCollection(products, admin);
-        expect(Object.keys(cms.resourceById('cms/products').fields)).toEqual(expect.arrayContaining(['content', 'featuredImage']));
-        await cms.saveFieldGroup(details, admin);
-        await expect(cms.saveCollection(products, admin, { groups: [{ id: 'nope' }] })).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('nope') });
-        await cms.saveFieldGroup({ id: 'clash', title: 'Clash', targets: [], blocks: [fieldBlock('x', 'text', { name: 'excerpt', label: 'Excerpt' })] }, admin);
-        await expect(cms.saveCollection({ ...products, features: { ...products.features, excerpt: true } }, admin, { groups: [{ id: 'clash' }] })).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('Clash') });
-        const saved = await cms.saveCollection(products, admin, { groups: [{ id: 'details' }] });
+        await cms.collections.save(products, admin);
+        expect(Object.keys(cms.schema.resource('cms/products').fields)).toEqual(expect.arrayContaining(['content', 'featuredImage']));
+        await cms.fieldGroups.save(details, admin);
+        await expect(cms.collections.save(products, admin, { groups: [{ id: 'nope' }] })).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('nope') });
+        await cms.fieldGroups.save({ id: 'clash', title: 'Clash', targets: [], blocks: [fieldBlock('x', 'text', { name: 'excerpt', label: 'Excerpt' })] }, admin);
+        await expect(cms.collections.save({ ...products, features: { ...products.features, excerpt: true } }, admin, { groups: [{ id: 'clash' }] })).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('Clash') });
+        const saved = await cms.collections.save(products, admin, { groups: [{ id: 'details' }] });
         expect(saved.fields).toEqual({});
-        expect(cms.fieldGroupsFor({ kind: 'collection', name: 'products' }).map(group => group.id)).toEqual(['details']);
+        expect(cms.fieldGroups.for({ kind: 'collection', name: 'products' }).map(group => group.id)).toEqual(['details']);
         expect((await cms.fieldGroups.get('details'))!.targets).toEqual([{ kind: 'collection', name: 'products', order: 0 }]);
-        const resource = cms.resourceById('cms/products');
+        const resource = cms.schema.resource('cms/products');
         expect(Object.keys(resource.fields)).toEqual(expect.arrayContaining(['sku', 'price', 'onSale', 'salePrice']));
         expect(resource.fields.price).toMatchObject({ kind: 'number', required: true, min: 0, index: true });
         expect(resource.layout?.map(block => block._id)).toEqual(['cols', 'tabs']);
@@ -77,20 +77,20 @@ describe.skipIf(!live)('field groups', () => {
         expect(first).toMatchObject({ price: 1, sku: 'FIRST' });
         await cms.resource('cms/products').delete(first.id, { principal: editor, expectedRevision: first.rev });
 
-        await expect(cms.saveFieldGroup({ ...specs, targets: [{ kind: 'collection', name: 'nope' }] }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('nope') });
-        await expect(cms.saveFieldGroup({ ...specs, blocks: [fieldBlock('x', 'text', { name: 'price', label: 'Price' })] }, admin)).rejects.toMatchObject({ message: expect.stringContaining('already in the group') });
-        await expect(cms.saveFieldGroup(specs, editor)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        const group = await cms.saveFieldGroup(specs, admin);
+        await expect(cms.fieldGroups.save({ ...specs, targets: [{ kind: 'collection', name: 'nope' }] }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('nope') });
+        await expect(cms.fieldGroups.save({ ...specs, blocks: [fieldBlock('x', 'text', { name: 'price', label: 'Price' })] }, admin)).rejects.toMatchObject({ message: expect.stringContaining('already in the group') });
+        await expect(cms.fieldGroups.save(specs, editor)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        const group = await cms.fieldGroups.save(specs, admin);
         expect(group.blocks[1]!.children!.map(block => block.data.name)).toEqual(['name', 'kind', 'url', 'notes']);
-        expect(cms.fieldGroupsFor({ kind: 'collection', name: 'products' }).map(entry => entry.id)).toEqual(['details', 'specs']);
-        await cms.saveCollection(products, admin, { groups: [{ id: 'specs' }, { id: 'details' }] });
-        expect(cms.fieldGroupsFor({ kind: 'collection', name: 'products' }).map(entry => entry.id)).toEqual(['specs', 'details']);
-        await cms.saveCollection(products, admin, { groups: [{ id: 'specs' }] });
-        expect(cms.resourceById('cms/products').fields.price).toBeUndefined();
-        await cms.saveCollection(products, admin, { groups: [{ id: 'details' }, { id: 'specs' }] });
-        expect(cms.fieldGroupsFor({ kind: 'collection', name: 'products' }).map(entry => entry.id)).toEqual(['details', 'specs']);
+        expect(cms.fieldGroups.for({ kind: 'collection', name: 'products' }).map(entry => entry.id)).toEqual(['details', 'specs']);
+        await cms.collections.save(products, admin, { groups: [{ id: 'specs' }, { id: 'details' }] });
+        expect(cms.fieldGroups.for({ kind: 'collection', name: 'products' }).map(entry => entry.id)).toEqual(['specs', 'details']);
+        await cms.collections.save(products, admin, { groups: [{ id: 'specs' }] });
+        expect(cms.schema.resource('cms/products').fields.price).toBeUndefined();
+        await cms.collections.save(products, admin, { groups: [{ id: 'details' }, { id: 'specs' }] });
+        expect(cms.fieldGroups.for({ kind: 'collection', name: 'products' }).map(entry => entry.id)).toEqual(['details', 'specs']);
 
-        const withSpecs = cms.resourceById('cms/products');
+        const withSpecs = cms.schema.resource('cms/products');
         expect(withSpecs.fields.specs).toMatchObject({ kind: 'rows', max: 10 });
         expect(withSpecs.fields).not.toHaveProperty('specs__name');
         const info = await cms.db.read([{ rql: 'INFO FOR TABLE r__cms__products' }]);
@@ -140,8 +140,8 @@ describe.skipIf(!live)('field groups', () => {
     });
 
     it('shows a group on terms, users and menu items as meta, checked the same way', async () => {
-        await cms.saveFieldGroup(extras, admin);
-        expect(cms.resourceById('cms/posts').fields.links).toMatchObject({ kind: 'rows' });
+        await cms.fieldGroups.save(extras, admin);
+        expect(cms.schema.resource('cms/posts').fields.links).toMatchObject({ kind: 'rows' });
 
         const term = await cms.taxonomies.create('categories', { name: 'Red things', meta: { color: 'red', badge: 'hot', links: [{ href: '/a' }] } }, { principal: admin });
         expect(term.meta).toEqual({ color: 'red', badge: 'hot', links: [{ _id: expect.any(String), href: '/a' }] });
@@ -166,16 +166,16 @@ describe.skipIf(!live)('field groups', () => {
 
     it('keeps a user\'s field values as a document: unique and indexed fields, references, and one field per write', async () => {
         const post = await cms.resource('cms/posts').create({ title: 'Favourite', status: 'published' }, { principal: admin });
-        await cms.saveFieldGroup({ id: 'staff', title: 'Staff', targets: [{ kind: 'users' }], blocks: [
+        await cms.fieldGroups.save({ id: 'staff', title: 'Staff', targets: [{ kind: 'users' }], blocks: [
             fieldBlock('handle', 'text', { name: 'handle', label: 'Handle', unique: true, max: 40 }),
             fieldBlock('team', 'text', { name: 'team', label: 'Team', index: true }),
             fieldBlock('favourite', 'reference', { name: 'favourite', label: 'Favourite', target: 'posts' }),
         ] }, admin);
-        const storage = cms.resourceById('cms/user_fields').storage;
+        const storage = cms.schema.resource('cms/user_fields').storage;
         const info = await cms.db.read([{ rql: `INFO FOR TABLE ${storage}` }]);
         const indexes = (info.results[0]!.rows[0]![0] as { indexes: { name: string; unique?: boolean }[] }).indexes.map(index => index.name);
         expect(indexes).toEqual(expect.arrayContaining([`${storage}__u_handle`, `${storage}__team`]));
-        expect(cms.resources.map(resource => resource.id)).not.toContain('cms/user_fields');
+        expect(cms.schema.resources.map(resource => resource.id)).not.toContain('cms/user_fields');
         expect(() => cms.resource('cms/user_fields')).toThrow();
 
         const ada = await cms.users.create({ email: 'ada@example.com', name: 'Ada', meta: { handle: 'ada', team: 'core', favourite: post.id } });
@@ -202,7 +202,7 @@ describe.skipIf(!live)('field groups', () => {
         expect(await cms.users.delete(cy.id)).toBe(true);
         const left = await cms.db.read([{ rql: `SELECT count(*) FROM ${storage} d WHERE record::id(d.id) = $id`, params: { $id: cy.id } }]);
         expect(Number(left.results[0]!.rows[0]![0])).toBe(0);
-        await cms.deleteFieldGroup('staff', admin);
+        await cms.fieldGroups.delete('staff', admin);
     });
 
     it('keeps a term\'s field values as a document of its taxonomy, which has a table only while groups are attached', async () => {
@@ -211,12 +211,12 @@ describe.skipIf(!live)('field groups', () => {
         expect(await tables()).not.toContain('r__cms__tf_tags');
         const plain = await cms.taxonomies.create('tags', { name: 'Plain' }, { principal: admin });
         expect(plain.meta).toEqual({});
-        await cms.saveFieldGroup({ id: 'codes', title: 'Codes', targets: [{ kind: 'taxonomy', name: 'tags' }], blocks: [
+        await cms.fieldGroups.save({ id: 'codes', title: 'Codes', targets: [{ kind: 'taxonomy', name: 'tags' }], blocks: [
             fieldBlock('code', 'text', { name: 'code', label: 'Code', unique: true, max: 20 }),
             fieldBlock('shelf', 'text', { name: 'shelf', label: 'Shelf', index: true }),
         ] }, admin);
         expect(await tables()).toContain('r__cms__tf_tags');
-        expect(cms.resources.map(resource => resource.id)).not.toContain('cms/tf_tags');
+        expect(cms.schema.resources.map(resource => resource.id)).not.toContain('cms/tf_tags');
         const first = await cms.taxonomies.create('tags', { name: 'First', meta: { code: 'A1', shelf: 'top' } }, { principal: admin });
         expect(first.meta).toEqual({ code: 'A1', shelf: 'top' });
         expect((await cms.taxonomies.update(plain.id, { meta: { shelf: 'top' } }, { principal: admin })).meta).toEqual({ shelf: 'top' });
@@ -232,12 +232,12 @@ describe.skipIf(!live)('field groups', () => {
         await cms.taxonomies.delete(first.id, { principal: admin });
         const left = await cms.db.read([{ rql: 'SELECT count(*) FROM r__cms__tf_tags' }]);
         expect(Number(left.results[0]!.rows[0]![0])).toBe(1);
-        await cms.deleteFieldGroup('codes', admin);
+        await cms.fieldGroups.delete('codes', admin);
         expect((await cms.taxonomies.get(plain.id))!.meta).toEqual({});
     });
 
     it('checks blocks in meta as an entry\'s: Custom HTML needs cms:html, and invalid blocks are refused', async () => {
-        await cms.saveFieldGroup({ id: 'panel', title: 'Panel', targets: [{ kind: 'menus' }], blocks: [fieldBlock('mega', 'blocks', { name: 'mega', label: 'Mega' })] }, admin);
+        await cms.fieldGroups.save({ id: 'panel', title: 'Panel', targets: [{ kind: 'menus' }], blocks: [fieldBlock('mega', 'blocks', { name: 'mega', label: 'Mega' })] }, admin);
         const designer: Principal = { kind: 'user', id: 'designer-1', roles: ['designer'], permissions: ['cms:dashboard', 'cms:appearance'] };
         const script = { _id: 'h1', type: 'core/html', data: { html: '<script>alert(1)</script>' } };
         const item = (panel: unknown[]) => [{ id: 'shop', kind: 'link' as const, label: 'Shop', url: '/shop', meta: { mega: panel }, children: [] }];
@@ -249,25 +249,25 @@ describe.skipIf(!live)('field groups', () => {
             .rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('Custom HTML') });
         await expect(cms.menus.update(menu.id, { items: item([{ _id: 'x', type: 'core/nope', data: {} }]) }, { principal: admin, expectedRevision: kept.revision }))
             .rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        await cms.deleteFieldGroup('panel', admin);
+        await cms.fieldGroups.delete('panel', admin);
     });
 
     it('drops a group: entries keep their values, the index goes, and the names free up', async () => {
-        await cms.deleteFieldGroup('specs', admin);
-        expect(cms.resourceById('cms/products').fields.specs).toBeUndefined();
+        await cms.fieldGroups.delete('specs', admin);
+        expect(cms.schema.resource('cms/products').fields.specs).toBeUndefined();
         const info = await cms.db.read([{ rql: 'INFO FOR TABLE r__cms__products' }]);
         expect((info.results[0]!.rows[0]![0] as { indexes: { name: string }[] }).indexes.map(index => index.name)).not.toContain('r__cms__products__r_specs__name');
         const entries = cms.resource('cms/products');
         const skates = (await entries.list({ where: { sku: 'RS-1' } }, { principal: editor })).records[0]!;
         expect(skates).not.toHaveProperty('specs');
-        await expect(cms.deleteFieldGroup('specs', admin)).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
-        await cms.saveFieldGroup({ ...specs, blocks: [fieldBlock('specs', 'text', { name: 'specs', label: 'Specs as text' })] }, admin);
-        expect(cms.resourceById('cms/products').fields.specs).toMatchObject({ kind: 'string' });
+        await expect(cms.fieldGroups.delete('specs', admin)).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
+        await cms.fieldGroups.save({ ...specs, blocks: [fieldBlock('specs', 'text', { name: 'specs', label: 'Specs as text' })] }, admin);
+        expect(cms.schema.resource('cms/products').fields.specs).toMatchObject({ kind: 'string' });
     });
 
     it('detaches a deleted collection\'s groups in the batch that drops it, so a failed delete keeps both', async () => {
-        await cms.saveCollection({ ...products, name: 'gadgets', label: 'Gadgets', singular: 'Gadget', path: 'gadgets' }, admin);
-        await cms.saveFieldGroup({ id: 'shared-notes', title: 'Notes', targets: [{ kind: 'collection', name: 'gadgets' }, { kind: 'collection', name: 'posts' }], blocks: [fieldBlock('remark', 'text', { name: 'remark', label: 'Remark' })] }, admin);
+        await cms.collections.save({ ...products, name: 'gadgets', label: 'Gadgets', singular: 'Gadget', path: 'gadgets' }, admin);
+        await cms.fieldGroups.save({ id: 'shared-notes', title: 'Notes', targets: [{ kind: 'collection', name: 'gadgets' }, { kind: 'collection', name: 'posts' }], blocks: [fieldBlock('remark', 'text', { name: 'remark', label: 'Remark' })] }, admin);
         const db = cms.db as unknown as { write: (...args: unknown[]) => Promise<unknown> };
         const write = db.write.bind(db);
         let fail = true;
@@ -276,14 +276,14 @@ describe.skipIf(!live)('field groups', () => {
             return write(...args);
         };
         try {
-            await expect(cms.deleteCollection('gadgets', admin)).rejects.toThrow('the database went away');
+            await expect(cms.collections.delete('gadgets', admin)).rejects.toThrow('the database went away');
         } finally { db.write = write; }
         const targets = async () => (await cms.fieldGroups.get('shared-notes'))!.targets.map(target => (target as { name?: string }).name);
         expect(await targets()).toEqual(['gadgets', 'posts']);
-        expect(cms.resourceById('cms/gadgets').fields.remark).toBeDefined();
-        await cms.deleteCollection('gadgets', admin);
+        expect(cms.schema.resource('cms/gadgets').fields.remark).toBeDefined();
+        await cms.collections.delete('gadgets', admin);
         expect(await targets()).toEqual(['posts']);
-        expect(cms.resourceById('cms/posts').fields.remark).toBeDefined();
+        expect(cms.schema.resource('cms/posts').fields.remark).toBeDefined();
     });
 
 });
@@ -303,45 +303,45 @@ describe.skipIf(!live)('editor layouts and plugin field groups', () => {
 
     beforeAll(async () => {
         cms = createCMS({ people: memoryPeople(),  db: service.database(), modules: [contentModule], plugins: [shop] });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
-        await cms.saveCollection(products, admin);
+        await cms.collections.save(products, admin);
     }, 30_000);
 
     it('stores a collection\'s editor layout and refuses an invalid one', async () => {
         const layout = { tabs: [{ _id: 'edit', type: 'editor/tab', data: { label: 'Product' }, children: [{ _id: 'content', type: 'editor/box', data: { box: 'field:content' } }] }], sidebar: [] };
-        const saved = await cms.saveCollection({ ...products, editor: layout }, admin);
+        const saved = await cms.collections.save({ ...products, editor: layout }, admin);
         expect(saved.editor).toEqual(layout);
-        expect(cms.collection('products').editor).toEqual(layout);
+        expect(cms.collections.get('products').editor).toEqual(layout);
         const other = createCMS({ people: memoryPeople(),  db: service.database(), modules: [contentModule], plugins: [shop] });
         await other.ready();
-        expect(other.collection('products').editor).toEqual(layout);
-        await expect(cms.saveCollection({ ...products, editor: { tabs: [{ _id: 'main', type: 'editor/tab', data: { label: 'Main' } }], sidebar: [] } }, admin))
+        expect(other.collections.get('products').editor).toEqual(layout);
+        await expect(cms.collections.save({ ...products, editor: { tabs: [{ _id: 'main', type: 'editor/tab', data: { label: 'Main' } }], sidebar: [] } }, admin))
             .rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('The first tab is edit.') });
-        const posts = cms.collection('posts');
-        await cms.saveCollection({ ...posts, editor: layout }, admin);
-        expect(cms.collection('posts').editor).toEqual(layout);
-        expect(cms.builtinCollection('posts')!.editor).toBeUndefined();
+        const posts = cms.collections.get('posts');
+        await cms.collections.save({ ...posts, editor: layout }, admin);
+        expect(cms.collections.get('posts').editor).toEqual(layout);
+        expect(cms.collections.builtin('posts')!.editor).toBeUndefined();
     });
 
     it('seeds a plugin\'s field groups when it is granted, read-only and attached by the manifest; its tabs apply while it is active', async () => {
-        expect(cms.fieldGroupsFor({ kind: 'collection', name: 'products' }).map(group => group.id)).toEqual([]);
-        expect(cms.editorLayoutAdditions('products')).toEqual([]);
-        await cms.grantPlugin('shop', admin);
+        expect(cms.fieldGroups.for({ kind: 'collection', name: 'products' }).map(group => group.id)).toEqual([]);
+        expect(cms.plugins.editorLayouts('products')).toEqual([]);
+        await cms.plugins.grant('shop', admin);
         const shipping = (await cms.fieldGroups.get('shop-shipping'))!;
         expect(shipping).toMatchObject({ plugin: 'shop', title: 'Shipping', targets: [{ kind: 'collection', name: 'products' }] });
-        expect(cms.fieldGroupsFor({ kind: 'collection', name: 'products' }).map(group => group.id)).toEqual(['shop-shipping']);
-        expect(cms.resourceById('cms/products').fields.weight).toMatchObject({ kind: 'number', index: true });
-        expect(cms.editorLayoutAdditions('products')).toEqual([{ plugin: 'shop', layout: { tabs: shop.manifest.editor[0]!.tabs, sidebar: [] } }]);
+        expect(cms.fieldGroups.for({ kind: 'collection', name: 'products' }).map(group => group.id)).toEqual(['shop-shipping']);
+        expect(cms.schema.resource('cms/products').fields.weight).toMatchObject({ kind: 'number', index: true });
+        expect(cms.plugins.editorLayouts('products')).toEqual([{ plugin: 'shop', layout: { tabs: shop.manifest.editor[0]!.tabs, sidebar: [] } }]);
         const entry = await cms.resource('cms/products').create({ title: 'Crate', weight: 12 }, { principal: admin });
         expect(entry.weight).toBe(12);
-        await expect(cms.saveFieldGroup({ ...shipping, title: 'Delivery' }, admin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        await expect(cms.deleteFieldGroup('shop-shipping', admin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        await cms.saveCollection(cms.collection('products'), admin, { groups: [] });
-        expect(cms.fieldGroupsFor({ kind: 'collection', name: 'products' }).map(group => group.id)).toEqual(['shop-shipping']);
-        await cms.revokePlugin('shop', admin);
-        expect(cms.editorLayoutAdditions('products')).toEqual([]);
-        expect(cms.fieldGroupsFor({ kind: 'collection', name: 'products' }).map(group => group.id)).toEqual(['shop-shipping']);
+        await expect(cms.fieldGroups.save({ ...shipping, title: 'Delivery' }, admin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await expect(cms.fieldGroups.delete('shop-shipping', admin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await cms.collections.save(cms.collections.get('products'), admin, { groups: [] });
+        expect(cms.fieldGroups.for({ kind: 'collection', name: 'products' }).map(group => group.id)).toEqual(['shop-shipping']);
+        await cms.plugins.revoke('shop', admin);
+        expect(cms.plugins.editorLayouts('products')).toEqual([]);
+        expect(cms.fieldGroups.for({ kind: 'collection', name: 'products' }).map(group => group.id)).toEqual(['shop-shipping']);
         expect((await cms.resource('cms/products').get(entry.id, { principal: admin }))?.weight).toBe(12);
     });
 });

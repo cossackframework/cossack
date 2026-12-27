@@ -59,7 +59,7 @@ export default class SetupPage extends Cossack {
         }
         if (raw || value('action') === 'import') return this.importSite(raw);
         const cms = this.c.get('cms');
-        const report = await cms.migrate();
+        const report = await cms.schema.migrate();
         if (report.failed) {
             flash('cms.setup', `The schema could not be applied: ${report.failed.message}`);
             return this.redirect('/auth/setup');

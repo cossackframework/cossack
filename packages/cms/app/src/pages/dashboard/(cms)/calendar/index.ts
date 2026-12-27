@@ -31,7 +31,7 @@ export default class CalendarPage extends Cossack {
         const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
         this.weekdays = Array.from({ length: 7 }, (_, index) => __(names[(weekStart + index) % 7]!));
         const byDay = new Map<string, Day['entries']>();
-        for (const collection of cms.collections()) {
+        for (const collection of cms.collections.all()) {
             if (collection.publishable === false || collection.managed) continue;
             try {
                 const page = await cms.resource(`cms/${collection.name}`).list({ where: { publishedAt: { gte: start, lt: end }, status: { in: ['published', 'scheduled'] } }, order: { field: 'publishedAt', direction: 'asc' }, limit: 100 }, { principal });

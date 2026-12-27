@@ -363,7 +363,7 @@ export function toolError(error: unknown): { message: string; data?: unknown } |
 export async function siteInstructions(c: Context): Promise<string> {
     const cms = c.get('cms');
     const title = String(await cms.settings.get('general.siteTitle').catch(() => '')) || 'this site';
-    const collections = cms.collections().map(entry => `${entry.name} (${entry.label}${entry.publishable === false ? ', not published' : ''})`).join(', ');
+    const collections = cms.collections.all().map(entry => `${entry.name} (${entry.label}${entry.publishable === false ? ', not published' : ''})`).join(', ');
     return [
         `You manage ${title}, a Cossack CMS site. Call get_site first for who you are and what the site has.`,
         `Collections: ${collections || 'none yet'}. Entries have id, rev, status (draft, pending, scheduled, published, trash) and publishedAt; list_collections names every field.`,

@@ -146,8 +146,8 @@ export interface CollectionSummary {
 
 export function collectionsList(c: Context): { items: CollectionSummary[] } {
     const cms = c.get('cms');
-    return { items: cms.collections().map(collection => {
-        const resource = cms.resourceById(`cms/${collection.name}`);
+    return { items: cms.collections.all().map(collection => {
+        const resource = cms.schema.resource(`cms/${collection.name}`);
         return {
             name: collection.name, label: collection.label, singular: collection.singular, description: collection.description ?? '',
             publishable: collection.publishable !== false, slug: collection.slug !== false, hierarchical: collection.hierarchical === true,
@@ -175,7 +175,7 @@ export interface EntryPage {
 export async function entriesList(c: Context, name: string, query: Query): Promise<EntryPage> {
     const cms = c.get('cms');
     const principal = c.get('principal');
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     const repository = cms.resource(`cms/${collection.name}`);
     const page = integer(query.page, 1, 1, 10_002);
     const perPage = integer(query.perPage, 10, 1, 100);
@@ -191,7 +191,7 @@ export async function entriesList(c: Context, name: string, query: Query): Promi
     }
     const locale = query.locale;
     if (locale) {
-        if (!(await cms.languages()).all.includes(locale)) throw new CmsError('CMS_VALIDATION', `${locale} is not one of the site's languages.`);
+        if (!(await cms.languages.get()).all.includes(locale)) throw new CmsError('CMS_VALIDATION', `${locale} is not one of the site's languages.`);
         where.locale = locale;
     }
     const [taxonomy, slug] = (query.term ?? '').split(':', 2);
@@ -201,7 +201,7 @@ export async function entriesList(c: Context, name: string, query: Query): Promi
         if (!term) throw new CmsError('CMS_NOT_FOUND', 'Term not found.');
         where[taxonomy] = { containsAny: (await cms.taxonomies.subtree(term.id)).slice(0, 50) };
     }
-    const fields = cms.resourceById(`cms/${collection.name}`).fields;
+    const fields = cms.schema.resource(`cms/${collection.name}`).fields;
     for (const [key, raw] of Object.entries(query)) {
         const field = /^filter\[([a-zA-Z0-9_.]{1,200})\]$/.exec(key)?.[1];
         if (!field || typeof raw !== 'string') continue;
@@ -270,19 +270,19 @@ export async function siteSearch(c: Context, query: Query): Promise<{ items: Sea
     const q = (query.q ?? '').trim().slice(0, 200);
     const page = integer(query.page, 1, 1, 1000);
     const perPage = integer(query.perPage, 10, 1, 50);
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     if (query.locale && !languages.all.includes(query.locale)) throw new CmsError('CMS_VALIDATION', `${query.locale} is not one of the site's languages.`);
-    const only = query.collection ? [cms.collection(query.collection).name] : undefined;
-    const found = await cms.siteSearch.search(q, { page, perPage, ...(languages.multilingual ? { locale: query.locale || languages.default } : {}), ...(only ? { collections: only } : {}) });
+    const only = query.collection ? [cms.collections.get(query.collection).name] : undefined;
+    const found = await cms.search.query(q, { page, perPage, ...(languages.multilingual ? { locale: query.locale || languages.default } : {}), ...(only ? { collections: only } : {}) });
     const byCollection = new Map<string, string[]>();
     for (const hit of found.hits) byCollection.set(hit.collection, [...byCollection.get(hit.collection) ?? [], hit.id]);
     const shown = new Map<string, { title: string; url: string | null }>();
     for (const [name, ids] of byCollection) {
-        const collection = cms.collections().find(entry => entry.name === name);
+        const collection = cms.collections.all().find(entry => entry.name === name);
         if (!collection) continue;
         const records = [...(await cms.resource(`cms/${name}`).getMany(ids, { principal: ANONYMOUS })).values()]
             .filter(record => !entryLock(record, { editor: false, signedIn: false, roles: [] }));
-        const urls = await cms.entryUrls(collection, records);
+        const urls = await cms.entries.urls(collection, records);
         for (const record of records) shown.set(`${name}:${record.id}`, { title: recordTitle(record, 'title'), url: urls.get(record.id) ?? null });
     }
     const items = found.hits.flatMap(hit => {
@@ -316,11 +316,11 @@ export interface EntryView { item: ApiEntry; patterns: Record<string, { title: s
 export async function entryRead(c: Context, name: string, key: string, options: { preview?: string; html?: boolean } = {}): Promise<EntryView | null> {
     const cms = c.get('cms');
     const principal = c.get('principal');
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     const repository = cms.resource(`cms/${collection.name}`);
     let record: RecordShape | null | undefined;
     if (options.preview) {
-        const preview = await cms.previewByToken(options.preview);
+        const preview = await cms.previews.open(options.preview);
         record = preview?.resource.id === `cms/${collection.name}` && preview.record.id === key ? preview.record : null;
     } else {
         const bySlug = collection.slug !== false && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)
@@ -329,9 +329,9 @@ export async function entryRead(c: Context, name: string, key: string, options: 
         record = bySlug ?? (KEY.test(key) ? await repository.get(key, { principal }) : null);
     }
     if (!record) return null;
-    const languages = await cms.languages();
-    const translations = languages.multilingual ? Object.fromEntries(await Promise.all([...await cms.translations(collection, record, { principal })]
-        .map(async ([code, entry]) => [code, { id: entry.id, url: (await cms.entryUrls(collection, [entry])).get(entry.id) ?? null }] as const))) : {};
+    const languages = await cms.languages.get();
+    const translations = languages.multilingual ? Object.fromEntries(await Promise.all([...await cms.entries.translations(collection, record, { principal })]
+        .map(async ([code, entry]) => [code, { id: entry.id, url: (await cms.entries.urls(collection, [entry])).get(entry.id) ?? null }] as const))) : {};
     const item = (await apiEntries(cms, collection, [record], options.html === true, principal))[0]!;
     return { item, patterns: await apiPatterns(cms, collection, [item]), translations };
 }
@@ -355,7 +355,7 @@ export async function entryBlock(c: Context, name: string, key: string, blockId:
 
 export async function entryCreate(c: Context, name: string, fields: Body): Promise<{ item: ApiEntry }> {
     const cms = c.get('cms');
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     const record = await cms.resource(`cms/${collection.name}`).create(fields, { principal: signedIn(c) });
     return { item: (await apiEntries(cms, collection, [record], false, signedIn(c)))[0]! };
 }
@@ -363,7 +363,7 @@ export async function entryCreate(c: Context, name: string, fields: Body): Promi
 export async function entryUpdate(c: Context, name: string, id: string, fields: Body, rev: unknown): Promise<{ item: ApiEntry }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     const resource = `cms/${collection.name}`;
     const current = await entryOf(cms, resource, id, principal);
     const record = await cms.resource(resource).update(id, fields, { principal, expectedRevision: expected(rev, current.rev) });
@@ -373,7 +373,7 @@ export async function entryUpdate(c: Context, name: string, id: string, fields: 
 export async function entryDelete(c: Context, name: string, id: string, rev: unknown): Promise<void> {
     const cms = c.get('cms');
     const principal = signedIn(c);
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     const current = await entryOf(cms, `cms/${collection.name}`, id, principal);
     await cms.resource(`cms/${collection.name}`).delete(id, { principal, expectedRevision: expected(rev, current.rev) });
 }
@@ -381,7 +381,7 @@ export async function entryDelete(c: Context, name: string, id: string, rev: unk
 export async function entryPublish(c: Context, name: string, id: string, input: Body): Promise<{ item: ApiEntry }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     if (collection.publishable === false) throw new CmsError('CMS_VALIDATION', `${collection.label} are not published.`);
     const resource = `cms/${collection.name}`;
     const current = await entryOf(cms, resource, id, principal);
@@ -397,7 +397,7 @@ export async function entryUnpublish(c: Context, name: string, id: string, input
 export async function entrySetStatus(c: Context, name: string, id: string, status: string, rev: unknown): Promise<{ item: ApiEntry }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     if (collection.publishable === false) throw new CmsError('CMS_VALIDATION', `${collection.label} have no status.`);
     if (!(CONTENT_STATUSES as readonly string[]).includes(status) || status === 'scheduled') throw new CmsError('CMS_VALIDATION', 'status is draft, pending, published or trash; publish with a future time to schedule.');
     const resource = `cms/${collection.name}`;
@@ -411,10 +411,10 @@ export interface RevisionSummary { revision: number; at: number; actor: string |
 export async function entryRevisions(c: Context, name: string, id: string, query: Query): Promise<{ current: number; items: RevisionSummary[] }> {
     const cms = c.get('cms');
     const principal = c.get('principal');
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     const resource = `cms/${collection.name}`;
     const current = await entryOf(cms, resource, id, principal);
-    const titleField = cms.resourceById(resource).titleField;
+    const titleField = cms.schema.resource(resource).titleField;
     const revisions = await cms.resource(resource).revisions(id, { principal }, { limit: integer(query.limit, 20, 1, 100) });
     return { current: current.rev, items: revisions.map(revision => ({
         revision: revision.revision, at: revision.at, actor: revision.actor, title: recordTitle(revision.data, titleField), status: typeof revision.data.status === 'string' ? revision.data.status : null,
@@ -424,7 +424,7 @@ export async function entryRevisions(c: Context, name: string, id: string, query
 export async function entryRevision(c: Context, name: string, id: string, revision: number): Promise<{ revision: number; at: number; actor: string | null; data: RecordShape }> {
     const cms = c.get('cms');
     const principal = c.get('principal');
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     await entryOf(cms, `cms/${collection.name}`, id, principal);
     const found = Number.isSafeInteger(revision) && revision >= 1 ? await cms.resource(`cms/${collection.name}`).revision(id, revision, { principal }) : null;
     if (!found) throw new CmsError('CMS_NOT_FOUND', 'Revision not found.');
@@ -434,7 +434,7 @@ export async function entryRevision(c: Context, name: string, id: string, revisi
 export async function entryRestore(c: Context, name: string, id: string, revision: number, rev: unknown): Promise<{ item: ApiEntry }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     const resource = `cms/${collection.name}`;
     const current = await entryOf(cms, resource, id, principal);
     if (!Number.isSafeInteger(revision) || revision < 1) throw new CmsError('CMS_VALIDATION', 'revision is a positive integer.');
@@ -444,7 +444,7 @@ export async function entryRestore(c: Context, name: string, id: string, revisio
 
 export async function notesForEntry(c: Context, name: string, id: string, status: string | undefined): Promise<{ threads: NoteThread[] }> {
     const cms = c.get('cms');
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     const resource = `cms/${collection.name}`;
     const principal = c.get('principal');
     const record = await entryOf(cms, resource, id, principal);
@@ -456,7 +456,7 @@ export async function notesForEntry(c: Context, name: string, id: string, status
 export async function noteAdd(c: Context, name: string, id: string, input: Body): Promise<{ note: Note }> {
     const cms = c.get('cms');
     const principal = signedIn(c);
-    const collection = cms.collection(name);
+    const collection = cms.collections.get(name);
     const resource = `cms/${collection.name}`;
     const repository = cms.resource(resource);
     const record = await entryOf(cms, resource, id, principal);
@@ -465,8 +465,8 @@ export async function noteAdd(c: Context, name: string, id: string, input: Body)
     const note = await cms.notes.create({
         resource, recordId: id, userId: principal.id, body: String(input.body ?? ''),
         ...(typeof input.parentId === 'string' ? { parentId: input.parentId } : { target: typeof input.target === 'string' ? input.target : 'entry', range: checkNoteRange(input.range), quote: typeof input.quote === 'string' ? input.quote : '' }),
-    }, { announce: { origin: mailOrigin(c), route: collection.name, collection: collection.name, title: recordTitle(record, cms.resourceById(resource).titleField), author: author?.name || author?.email || principal.id } });
-    cms.outboxWritten();
+    }, { announce: { origin: mailOrigin(c), route: collection.name, collection: collection.name, title: recordTitle(record, cms.schema.resource(resource).titleField), author: author?.name || author?.email || principal.id } });
+    cms.outbox.written();
     return { note };
 }
 
@@ -496,8 +496,8 @@ export async function noteChange(c: Context, noteId: string, input: Body): Promi
         const [owner, resourceName] = note.resource.split('/');
         const author = await cms.users.get(found.principal.id).catch(() => null);
         note = (await cms.notes.setStatus(note.id, input.status, found.principal.id, { announce: { origin: mailOrigin(c), route: owner === 'cms' ? resourceName! : `${owner}.${resourceName}`, collection: owner === 'cms' ? resourceName! : null,
-            title: recordTitle(found.record, cms.resourceById(note.resource).titleField), author: author?.name || author?.email || found.principal.id } })) ?? note;
-        if (note.status === 'resolved') cms.outboxWritten();
+            title: recordTitle(found.record, cms.schema.resource(note.resource).titleField), author: author?.name || author?.email || found.principal.id } })) ?? note;
+        if (note.status === 'resolved') cms.outbox.written();
     }
     return { note };
 }
@@ -523,7 +523,7 @@ export async function notesAcross(c: Context, status: string | undefined, limit:
         if (!record || !await cms.resource(entry.resource).canUpdate(record, { principal })) continue;
         const threads = noteThreads(await cms.notes.forEntry(entry.resource, entry.recordId)).filter(thread => !status || thread.root.status === status);
         if (!threads.length) continue;
-        items.push({ collection: resourceName, entryId: entry.recordId, title: recordTitle(record, cms.resourceById(entry.resource).titleField), status: typeof record.status === 'string' ? record.status : null, threads });
+        items.push({ collection: resourceName, entryId: entry.recordId, title: recordTitle(record, cms.schema.resource(entry.resource).titleField), status: typeof record.status === 'string' ? record.status : null, threads });
     }
     return { items };
 }
@@ -832,13 +832,13 @@ export async function pluginsList(c: Context): Promise<{ items: PluginView[] }> 
 
 export async function pluginGrant(c: Context, name: string): Promise<{ item: PluginView }> {
     const principal = pluginsAllowed(c);
-    await c.get('cms').grantPlugin(name, principal);
+    await c.get('cms').plugins.grant(name, principal);
     return { item: await pluginRead(c, name) };
 }
 
 export async function pluginRevoke(c: Context, name: string): Promise<{ item: PluginView }> {
     const principal = pluginsAllowed(c);
-    await c.get('cms').revokePlugin(name, principal);
+    await c.get('cms').plugins.revoke(name, principal);
     return { item: await pluginRead(c, name) };
 }
 
@@ -938,7 +938,7 @@ export interface AreaView {
 }
 
 async function menuLocationNames(cms: CmsHost): Promise<string[]> {
-    return (await cms.menuLocations()).map(location => location.name);
+    return (await cms.themes.menuLocations()).map(location => location.name);
 }
 
 async function menuView(cms: CmsHost, menu: MenuShape): Promise<MenuView> {
@@ -982,13 +982,13 @@ export interface ThemeSummaryView { name: string; label: string; description: st
 export async function themesList(c: Context): Promise<{ items: ThemeSummaryView[] }> {
     allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     const cms = c.get('cms');
-    const [themes, active] = await Promise.all([cms.availableThemes(), cms.activeTheme()]);
+    const [themes, active] = await Promise.all([cms.themes.available(), cms.themes.active()]);
     return { items: themes.map(theme => ({ name: theme.name, label: theme.label, description: theme.description ?? '', version: theme.version, active: theme.name === active, problems: [...theme.problems] })) };
 }
 
 export async function themeActivate(c: Context, name: string): Promise<{ item: ThemeSummaryView }> {
     const principal = allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
-    await c.get('cms').activateTheme(name, principal);
+    await c.get('cms').themes.activate(name, principal);
     const item = (await themesList(c)).items.find(theme => theme.name === name);
     if (!item) throw new CmsError('CMS_NOT_FOUND', `Unknown theme ${name}.`);
     return { item };
@@ -997,7 +997,7 @@ export async function themeActivate(c: Context, name: string): Promise<{ item: T
 export async function menuLocationsList(c: Context): Promise<{ items: MenuLocationView[] }> {
     allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     const cms = c.get('cms');
-    const [locations, assigned] = await Promise.all([cms.menuLocations(), cms.menus.locations()]);
+    const [locations, assigned] = await Promise.all([cms.themes.menuLocations(), cms.menus.locations()]);
     return { items: locations.map(location => ({ ...location, menu: assigned.get(location.name) ?? null })) };
 }
 
@@ -1049,7 +1049,7 @@ export async function menuDelete(c: Context, id: string): Promise<void> {
 }
 
 async function areaViews(cms: CmsHost): Promise<AreaView[]> {
-    const [declared, saved] = await Promise.all([cms.areaLocations(), cms.areas.all()]);
+    const [declared, saved] = await Promise.all([cms.themes.areas(), cms.areas.all()]);
     return declared.map(area => {
         const row = saved.get(area.name);
         return { name: area.name, label: area.label, theme: area.theme, active: area.active, rev: row?.revision ?? 0, saved: !!row, blocks: row ? row.blocks : area.defaults, defaults: area.defaults, updatedAt: row?.updatedAt ?? 0 };
@@ -1072,7 +1072,7 @@ export async function areaRead(c: Context, name: string): Promise<{ item: AreaVi
 export async function areaUpdate(c: Context, name: string, input: Body): Promise<{ item: AreaView }> {
     const principal = allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     const cms = c.get('cms');
-    const known = (await cms.areaLocations()).map(area => area.name);
+    const known = (await cms.themes.areas()).map(area => area.name);
     const current = await cms.areas.get(name);
     await cms.areas.save(name, input.blocks, { principal, expectedRevision: expected(input.rev, current.revision, 0), known });
     return areaRead(c, name);
@@ -1081,5 +1081,5 @@ export async function areaUpdate(c: Context, name: string, input: Body): Promise
 export async function areaReset(c: Context, name: string): Promise<void> {
     const principal = allowed(c, PERMISSIONS.manageAppearance, APPEARANCE);
     const cms = c.get('cms');
-    await cms.areas.reset(name, { principal, known: (await cms.areaLocations()).map(area => area.name) });
+    await cms.areas.reset(name, { principal, known: (await cms.themes.areas()).map(area => area.name) });
 }

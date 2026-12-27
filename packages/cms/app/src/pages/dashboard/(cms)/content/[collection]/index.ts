@@ -119,7 +119,7 @@ export default class EntriesPage extends Cossack {
         let resource;
         try { ({ resource } = routeResource(cms, this.route)); }
         catch { this.error = __('This content type does not exist.'); this.c.status(404); return; }
-        const collection = resource.owner === 'cms' ? cms.collection(resource.name) : null;
+        const collection = resource.owner === 'cms' ? cms.collections.get(resource.name) : null;
         this.label = resource.label ?? resource.id;
         this.singular = collection?.singular ?? __('entry');
         this.publishable = Boolean(collection && collection.publishable !== false);
@@ -127,7 +127,7 @@ export default class EntriesPage extends Cossack {
         // The client can change these values, so keep them in range.
         this.perPage = clampPerPage(this.perPage, PAGE_SIZE);
         this.hidden = Array.isArray(this.hidden) ? this.hidden.filter(id => typeof id === 'string').slice(0, 50) : [];
-        const languages = await cms.languages();
+        const languages = await cms.languages.get();
         this.languages = collection && languages.multilingual ? languages.all.map(code => ({ code, label: languageName(code) })) : [];
         this.defaultLocale = this.languages.length ? languages.default : '';
         if (!this.languages.length) this.locale = '';
@@ -187,8 +187,8 @@ export default class EntriesPage extends Cossack {
             const noteCounts = await cms.notes.counts(resource.id, records.map(record => record.id)).catch(() => new Map<string, number>());
             const termIds = this.taxonomy ? records.flatMap(record => (record[this.taxonomy!.name] as string[] | undefined) ?? []) : [];
             const terms = await cms.taxonomies.getMany(termIds);
-            const urls = collection ? await cms.entryUrls(collection, records) : new Map<string, string | null>();
-            const translations = collection && this.languages.length ? await cms.translationsOf(collection, records, context) : new Map<string, Map<string, RecordShape>>();
+            const urls = collection ? await cms.entries.urls(collection, records) : new Map<string, string | null>();
+            const translations = collection && this.languages.length ? await cms.entries.translationsOf(collection, records, context) : new Map<string, Map<string, RecordShape>>();
             const images = imageField && cms.files ? await cms.files.getMany(records.map(record => record[imageField]).filter((id): id is string => typeof id === 'string' && !!id)) : new Map();
             const visible = (record: RecordShape) => (record.status === 'published' && typeof record.publishedAt === 'number') || !this.publishable ? urls.get(record.id) ?? null : null;
             const base = `/dashboard/content/${this.route}`;
@@ -395,7 +395,7 @@ export default class EntriesPage extends Cossack {
         this.fromRoute();
         this.error = '';
         try {
-            const translation = await this.c.get('cms').translateEntry(this.route, id, locale, this.c.get('principal'));
+            const translation = await this.c.get('cms').entries.translate(this.route, id, locale, this.c.get('principal'));
             return this.redirect(`/dashboard/content/${this.route}/${translation.id}`);
         } catch (error) { this.error = isCmsError(error) ? error.message : __('The translation could not be started.'); }
     }

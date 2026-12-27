@@ -12,13 +12,13 @@ describe.skipIf(!live)('users over the people port', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), modules: [contentModule], people });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
         for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
     }, 30_000);
 
     it('reads who a user is from the port, and keeps the slug and field values itself', async () => {
-        await cms.saveFieldGroup({ id: 'staff', title: 'Staff', targets: [{ kind: 'users' }], blocks: [fieldBlock('handle', 'text', { name: 'handle', label: 'Handle', unique: true })] }, admin);
+        await cms.fieldGroups.save({ id: 'staff', title: 'Staff', targets: [{ kind: 'users' }], blocks: [fieldBlock('handle', 'text', { name: 'handle', label: 'Handle', unique: true })] }, admin);
         const ada = await cms.users.create({ email: 'ada@example.com', name: 'Ada Lovelace', roles: ['editor'], meta: { handle: 'ada' } });
         expect(ada).toMatchObject({ email: 'ada@example.com', name: 'Ada Lovelace', status: 'active', roles: ['editor'], slug: 'ada-lovelace', meta: { handle: 'ada' }, account: 'site', createdAt: 5000 });
         expect(ada.permissions).toContain('cms/*');

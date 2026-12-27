@@ -32,7 +32,7 @@ export default class WebhooksPage extends Cossack {
     }
 
     async init() {
-        this.collections = this.c.get('cms').collections().map(collection => ({ name: collection.name, label: collection.label }));
+        this.collections = this.c.get('cms').collections.all().map(collection => ({ name: collection.name, label: collection.label }));
         await this.load(this.c.req.query('id') ?? '');
     }
 
@@ -75,7 +75,7 @@ export default class WebhooksPage extends Cossack {
         try {
             const principal = this.c.get('principal');
             const hook = await cms.webhooks.save({ name: form.name, url: form.url, events: form.events, collections: form.collections, active: form.active },
-                { ...(form.id ? { id: form.id } : {}), by: principal.kind === 'user' ? principal.id : null, collections: cms.collections().map(collection => collection.name) });
+                { ...(form.id ? { id: form.id } : {}), by: principal.kind === 'user' ? principal.id : null, collections: cms.collections.all().map(collection => collection.name) });
             await this.load(hook.id);
             if (hook.secret) this.revealed = hook.secret;
         } catch (error) {

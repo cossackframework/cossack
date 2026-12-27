@@ -23,8 +23,8 @@ Or in code:
 
 ```ts
 const cms = c.get('cms');
-await cms.saveLanguages({ default: 'en', others: ['fr', 'vi'], urls: 'all' }, principal);
-const languages = await cms.languages();
+await cms.languages.save({ default: 'en', others: ['fr', 'vi'], urls: 'all' }, principal);
+const languages = await cms.languages.get();
 // { default: 'en', others: ['fr', 'vi'], all: ['en', 'fr', 'vi'], multilingual: true, prefixDefault: true }
 ```
 
@@ -41,19 +41,19 @@ If you remove a language, the site no longer serves its entries.
 - A slug is unique in each language. Language codes are reserved as slugs at the root of the site.
 - A separate domain or subdomain for each language is not supported.
 
-`cms.entryUrls(collection, records)`, `cms.archiveUrl(collection, locale)` and `cms.localePrefix(locale, languages)` build URLs.
+`cms.entries.urls(collection, records)`, `cms.collections.archiveUrl(collection, locale)` and `cms.languages.prefix(locale, languages)` build URLs.
 
 ## Translate entries
 
 In the entry editor, select + Translate in the Languages box. The translation starts as a draft copy without the slug, status and publication date.
 
 ```ts
-const french = await cms.translateEntry('pages', about.id, 'fr', principal);
-const byLanguage = await cms.translations(cms.collection('pages'), about, { principal });
+const french = await cms.entries.translate('pages', about.id, 'fr', principal);
+const byLanguage = await cms.entries.translations(cms.collections.get('pages'), about, { principal });
 byLanguage.get('fr')?.id; // the French translation
 ```
 
-`translateEntry` returns the translation that exists, or fails with `CMS_CONFLICT` if the user cannot open it. For a list of entries, use `cms.translationsOf(collection, records, context)`.
+`cms.entries.translate` returns the translation that exists, or fails with `CMS_CONFLICT` if the user cannot open it. For a list of entries, use `cms.entries.translationsOf(collection, records, context)`.
 
 The entries list shows one language at a time. Use the language filter, `?lang=fr` or `?lang=all`.
 

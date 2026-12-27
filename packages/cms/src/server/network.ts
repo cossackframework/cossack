@@ -6,7 +6,8 @@ import { LOCALE } from '../collections';
 import { slugify } from '../fields';
 import { DEFAULT_ROLES, isNetworkAdmin, principalId, systemPrincipal, type Principal } from '../permissions';
 import { unrestrictedGrantAudit } from './audit';
-import { PLUGIN_ENABLED, type CmsHost, type PluginStatus } from './host';
+import type { CmsHost } from './host';
+import { PLUGIN_ENABLED, type PluginStatus } from './plugin-types';
 import { pluginState, POLICY_KEYS, readPolicy, type NetworkPluginState, type NetworkPolicy, type NetworkThemeState, type StoredPluginStates, type StoredThemeStates } from './network-policy';
 import { missingTable, sharedRead } from './shared-read';
 import { seedStarterContent } from './seed';
@@ -182,7 +183,7 @@ export class CmsNetwork {
         const host = this.hostOf(networkSite(record));
         await this.inSite(networkSite(record), async () => {
         if (!done('schema')) {
-            const report = await host.migrate();
+            const report = await host.schema.migrate();
             if (report.failed) throw new CmsError('CMS_UNAVAILABLE', `The site's schema could not be applied: ${report.failed.message}`);
             await host.ready({ force: true });
             record = (await this.sites.update(id, { step: 'schema' }))!;
@@ -191,15 +192,15 @@ export class CmsNetwork {
             const system = systemPrincipal('network');
             const defaults = await this.settings();
             for (const role of DEFAULT_ROLES) await host.users.defineRole({ ...role, permissions: [...role.permissions] });
-            host.expire();
+            host.schema.refresh();
             await host.ready();
             await host.settings.update('general', { siteTitle: record!.name, adminEmail: admin.email }, { principal: system });
             const language = input.language || defaults.defaultLanguage;
             if (language && host.settings.groups.some(group => group.id === 'languages')) await host.settings.update('languages', { default: language }, { principal: system });
-            if (defaults.defaultTheme && (await host.availableThemes()).some(theme => theme.name === defaults.defaultTheme)) await host.activateTheme(defaults.defaultTheme, system);
+            if (defaults.defaultTheme && (await host.themes.available()).some(theme => theme.name === defaults.defaultTheme)) await host.themes.activate(defaults.defaultTheme, system);
             const policy = await this.policy();
             for (const name of defaults.defaultPlugins) {
-                if (pluginState(policy, name) === 'available') await host.grantPlugin(name, system).catch(error => console.warn(`[cms] site ${id} could not enable ${name}: ${(error as Error).message}`));
+                if (pluginState(policy, name) === 'available') await host.plugins.grant(name, system).catch(error => console.warn(`[cms] site ${id} could not enable ${name}: ${(error as Error).message}`));
             }
             record = (await this.sites.update(id, { step: 'seeded' }))!;
         }
@@ -210,7 +211,7 @@ export class CmsNetwork {
             if (principal) await seedStarterContent(host, { principal }).catch(error => console.warn(`[cms] starter content for site ${id}: ${(error as Error).message}`));
             const event: SiteCreatedEvent = { eventId: `site.created:${id}`, topic: 'site.created', at: this.#now(),
                 site: { id, name: record!.name, host: networkSite(record!).host }, admin: { id: admin.id, email: admin.email, name: admin.name } };
-            if (await host.outbox.enqueue('site.created', event, { ignoreDuplicate: true })) host.outboxWritten();
+            if (await host.outbox.enqueue('site.created', event, { ignoreDuplicate: true })) host.outbox.written();
             record = (await this.sites.update(id, { step: 'members' }))!;
         }
         });
@@ -322,7 +323,7 @@ export class CmsNetwork {
         const next = { ...await this.settings(), ...patch };
         if (typeof next.name !== 'string' || next.name.length > 120) throw new CmsError('CMS_VALIDATION', 'Enter a network name of at most 120 characters.', { fields: { name: 'is too long.' } });
         if (next.subdomainSuffix && !siteHost(next.subdomainSuffix)) throw new CmsError('CMS_VALIDATION', 'Enter a domain, such as example.com.', { fields: { subdomainSuffix: 'is invalid.' } });
-        if (next.defaultTheme && !this.main.themes().some(theme => theme.name === next.defaultTheme && !theme.problems.length)) throw new CmsError('CMS_VALIDATION', 'Choose an installed theme.', { fields: { defaultTheme: 'is unknown.' } });
+        if (next.defaultTheme && !this.main.themes.all().some(theme => theme.name === next.defaultTheme && !theme.problems.length)) throw new CmsError('CMS_VALIDATION', 'Choose an installed theme.', { fields: { defaultTheme: 'is unknown.' } });
         const plugins = new Set((await this.main.status()).plugins.filter(plugin => !plugin.themeOnly).map(plugin => plugin.name));
         const unknown = next.defaultPlugins.filter(name => !plugins.has(name));
         if (unknown.length) throw new CmsError('CMS_VALIDATION', `Unknown plugins: ${unknown.join(', ')}.`, { fields: { defaultPlugins: 'are unknown.' } });
@@ -428,7 +429,7 @@ export class CmsNetwork {
 
     async setThemeState(name: string, state: NetworkThemeState, context: { principal: Principal }): Promise<void> {
         requireNetworkAdmin(context.principal);
-        if (!this.main.themes().some(theme => theme.name === name)) throw new CmsError('CMS_NOT_FOUND', `Unknown theme ${name}.`);
+        if (!this.main.themes.all().some(theme => theme.name === name)) throw new CmsError('CMS_NOT_FOUND', `Unknown theme ${name}.`);
         await this.#updateValue<StoredThemeStates>(POLICY_KEYS.themes, stored => {
             if (state === 'hidden') stored[name] = 'hidden';
             else delete stored[name];
@@ -437,8 +438,8 @@ export class CmsNetwork {
     }
 
     #expireHosts(): void {
-        this.main.expire();
-        for (const host of this.#hosts.values()) host.expire();
+        this.main.schema.refresh();
+        for (const host of this.#hosts.values()) host.schema.refresh();
     }
 
     async state<T>(key: string): Promise<T | undefined> {
@@ -477,7 +478,7 @@ export class CmsNetwork {
         const sites: { site: NetworkSite; name: string }[] = [{ site: MAIN, name: (await this.settings()).name || 'Main site' }, ...records.map(record => ({ site: networkSite(record), name: record.name }))];
         const found: { site: NetworkSite; name: string; pending: number }[] = [];
         for (const entry of sites) {
-            const plan = await this.hostOf(entry.site).plan().catch(() => null);
+            const plan = await this.hostOf(entry.site).schema.plan().catch(() => null);
             const pending = plan ? plan.steps.filter(step => step.kind === 'host').length : 0;
             if (pending) found.push({ ...entry, pending });
         }
@@ -489,7 +490,7 @@ export class CmsNetwork {
         const upgraded: string[] = [];
         const failed: { site: string; message: string }[] = [];
         for (const { site } of (await this.updates()).slice(0, context.limit ?? 10)) {
-            const report = await this.hostOf(site).migrate().catch(error => ({ failed: { message: (error as Error).message } }));
+            const report = await this.hostOf(site).schema.migrate().catch(error => ({ failed: { message: (error as Error).message } }));
             if (report.failed) failed.push({ site: site.id, message: report.failed.message });
             else upgraded.push(site.id);
         }

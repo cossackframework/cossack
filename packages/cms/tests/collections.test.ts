@@ -26,17 +26,17 @@ describe.skipIf(!live)('collections built in the dashboard', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), modules: [contentModule], plugins: [plugin] });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
     }, 30_000);
 
     it('creates a collection with its own taxonomy and stores entries schemaless', async () => {
-        await expect(cms.saveCollection(products, editor)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        await expect(cms.saveCollection(products, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('brands') });
-        await cms.saveTaxonomy({ name: 'brands', label: 'Brands', singular: 'Brand', hierarchical: false, path: 'brand' }, admin);
-        const saved = await cms.saveCollection(products, admin);
+        await expect(cms.collections.save(products, editor)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await expect(cms.collections.save(products, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('brands') });
+        await cms.taxonomies.saveDeclaration({ name: 'brands', label: 'Brands', singular: 'Brand', hierarchical: false, path: 'brand' }, admin);
+        const saved = await cms.collections.save(products, admin);
         expect(saved).toMatchObject({ name: 'products', taxonomies: ['brands'] });
-        expect(cms.collections().map(collection => collection.name)).toEqual(['pages', 'patterns', 'posts', 'products']);
+        expect(cms.collections.all().map(collection => collection.name)).toEqual(['pages', 'patterns', 'posts', 'products']);
         const info = await cms.db.read([{ rql: 'INFO FOR TABLE r__cms__products' }]);
         const table = info.results[0]!.rows[0]![0] as { strict: boolean; fields: { path: string[] }[]; indexes: { name: string; kind: string }[] };
         expect(table.strict).toBe(false);
@@ -70,7 +70,7 @@ describe.skipIf(!live)('collections built in the dashboard', () => {
             ...products, features: {},
             fields: { price: field.string({ label: 'Price text' }), sku: field.string({ max: 40, label: 'SKU' }), color: field.enum(['red', 'blue'], { default: 'red', label: 'Color' }) },
         };
-        await cms.saveCollection(changed, admin);
+        await cms.collections.save(changed, admin);
         const info = await cms.db.read([{ rql: 'INFO FOR TABLE r__cms__products' }]);
         const indexes = (info.results[0]!.rows[0]![0] as { indexes: { name: string }[] }).indexes.map(index => index.name);
         expect(indexes).not.toContain('r__cms__products__u_sku');
@@ -79,26 +79,26 @@ describe.skipIf(!live)('collections built in the dashboard', () => {
         expect(after).not.toHaveProperty('content');
         const updated = await entries.update(before.id, { price: 'on request', color: 'blue' }, { principal: admin, expectedRevision: after.rev });
         expect(updated).toMatchObject({ price: 'on request', color: 'blue' });
-        await cms.saveCollection(products, admin);
+        await cms.collections.save(products, admin);
     });
 
     it('lets another isolate pick up a changed collection without waiting', async () => {
         const other = createCMS({ db: service.database(), modules: [contentModule], plugins: [plugin] });
         await other.ready();
         expect((await other.resource('cms/products').list({}, { principal: admin })).records).toHaveLength(1);
-        await cms.saveCollection({ ...products, fields: { ...products.fields, weight: field.number({ label: 'Weight' }) } }, admin);
+        await cms.collections.save({ ...products, fields: { ...products.fields, weight: field.number({ label: 'Weight' }) } }, admin);
         const entry = await other.resource('cms/products').create({ title: 'Heavy', price: 3, weight: 2.5 }, { principal: admin });
         expect(entry).toMatchObject({ weight: 2.5 });
     });
 
     it('extends built-in collections and keeps their core fields', async () => {
-        await expect(cms.deleteCollection('posts', admin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        await expect(cms.saveCollection({ ...cms.collection('posts'), fields: { title: field.string() } }, admin)).rejects.toMatchObject({ message: expect.stringContaining('title is a core field') });
-        const extended = await cms.saveCollection({ ...cms.collection('posts'), label: 'Articles', path: 'blog', fields: { ...cms.collection('posts').fields, subtitle: field.string({ max: 120, label: 'Subtitle' }) } }, admin);
+        await expect(cms.collections.delete('posts', admin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await expect(cms.collections.save({ ...cms.collections.get('posts'), fields: { title: field.string() } }, admin)).rejects.toMatchObject({ message: expect.stringContaining('title is a core field') });
+        const extended = await cms.collections.save({ ...cms.collections.get('posts'), label: 'Articles', path: 'blog', fields: { ...cms.collections.get('posts').fields, subtitle: field.string({ max: 120, label: 'Subtitle' }) } }, admin);
         expect(extended).toMatchObject({ label: 'Articles', path: 'blog', builtin: true });
         expect(Object.keys(extended.fields)).toEqual(['sticky', 'subtitle']);
         expect(extended.features).toEqual({ content: true, excerpt: true, featuredImage: true, password: true, members: true });
-        expect(Object.keys(cms.resourceById('cms/posts').fields)).toEqual(expect.arrayContaining(['subtitle', 'content', 'featuredImage', 'sticky']));
+        expect(Object.keys(cms.schema.resource('cms/posts').fields)).toEqual(expect.arrayContaining(['subtitle', 'content', 'featuredImage', 'sticky']));
         const post = await cms.resource('cms/posts').create({ title: 'With subtitle', subtitle: 'Below the title' }, { principal: admin });
         expect(post).toMatchObject({ subtitle: 'Below the title', slug: 'with-subtitle' });
         const stored = await cms.db.read([{ rql: "SELECT definition FROM cms_collections WHERE name = 'posts'" }]);
@@ -106,15 +106,15 @@ describe.skipIf(!live)('collections built in the dashboard', () => {
     });
 
     it('offers plugin blocks only while the plugin is active', async () => {
-        expect((await cms.blocks()).map(block => block.name)).not.toContain('promo/banner');
-        expect(cms.blockTypes.has('promo/banner')).toBe(true);
-        await cms.grantPlugin('promo', admin);
-        expect((await cms.blocks()).map(block => block.name)).toContain('promo/banner');
+        expect((await cms.blocks.available()).map(block => block.name)).not.toContain('promo/banner');
+        expect(cms.blocks.types.has('promo/banner')).toBe(true);
+        await cms.plugins.grant('promo', admin);
+        expect((await cms.blocks.available()).map(block => block.name)).toContain('promo/banner');
     });
 
     it('deletes collections and taxonomies only when nothing depends on them', async () => {
-        await expect(cms.deleteTaxonomy('brands', admin)).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
-        await expect(cms.deleteTaxonomy('categories', admin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await expect(cms.taxonomies.deleteDeclaration('brands', admin)).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
+        await expect(cms.taxonomies.deleteDeclaration('categories', admin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         const comment = { resource: 'cms/products', recordId: 'p1', parentId: null, userId: null, authorName: 'Ann', authorEmail: 'ann@example.com', authorUrl: '', content: 'Nice', status: 'approved' as const, ipHash: null, userAgent: null };
         await cms.comments.create({ ...comment, id: 'c-products-1' });
         await cms.comments.create({ ...comment, id: 'c-posts-1', resource: 'cms/posts' });
@@ -124,7 +124,7 @@ describe.skipIf(!live)('collections built in the dashboard', () => {
             { rql: "INSERT INTO cms_revisions (id, resource, record_id, revision, data, actor, at) VALUES ('cms/products:p1:1', 'cms/products', 'p1', 1, '{}', 'admin-1', 1)" },
             { rql: "INSERT INTO cms_revisions (id, resource, record_id, revision, data, actor, at) VALUES ('cms/posts:kept:1', 'cms/posts', 'kept', 1, '{}', 'admin-1', 1)" },
         ]);
-        await cms.deleteCollection('products', admin);
+        await cms.collections.delete('products', admin);
         expect(await cms.comments.get('c-products-1')).not.toBeNull();
         await cms.comments.create({ ...comment, id: 'c-products-again' });
         await cms.db.write([{ rql: "UPDATE cms_comments SET created_at = created_at + 60000 WHERE id = 'c-products-again'" }]);
@@ -134,11 +134,11 @@ describe.skipIf(!live)('collections built in the dashboard', () => {
         expect(await cms.comments.get('c-posts-1')).not.toBeNull();
         const revisions = await cms.db.read([{ rql: "SELECT id FROM cms_revisions WHERE id IN ('cms/products:p1:1', 'cms/posts:kept:1')" }]);
         expect(revisions.results[0]!.rows.map(row => row[0])).toEqual(['cms/posts:kept:1']);
-        expect(cms.collections().map(collection => collection.name)).toEqual(['posts', 'pages', 'patterns']);
+        expect(cms.collections.all().map(collection => collection.name)).toEqual(['posts', 'pages', 'patterns']);
         expect(() => cms.resource('cms/products')).toThrow(/Unknown resource/);
         const tables = await cms.db.read([{ rql: 'INFO FOR DB' }]);
         expect((tables.results[0]!.rows[0]![0] as { tables: { name: string }[] }).tables.map(table => table.name)).not.toContain('r__cms__products');
-        await cms.deleteTaxonomy('brands', admin);
+        await cms.taxonomies.deleteDeclaration('brands', admin);
         expect(cms.taxonomies.declarations.map(taxonomy => taxonomy.name)).toEqual(['categories', 'tags']);
     });
 

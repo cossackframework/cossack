@@ -25,7 +25,7 @@ export default class TaxonomiesPage extends Cossack {
     @Server()
     async load() {
         const cms = this.c.get('cms');
-        const collections = cms.collections();
+        const collections = cms.collections.all();
         this.rows = await Promise.all(cms.taxonomies.declarations.map(async taxonomy => ({
             name: taxonomy.name, label: taxonomy.label, hierarchical: taxonomy.hierarchical, builtin: taxonomy.builtin === true, path: taxonomy.path ?? null,
             collections: collections.filter(collection => collection.taxonomies?.includes(taxonomy.name)).map(collection => collection.label),
@@ -50,7 +50,7 @@ export default class TaxonomiesPage extends Cossack {
         try {
             const name = fieldName(draft.label);
             const cms = this.c.get('cms');
-            await cms.saveTaxonomy({ name, label: draft.label.trim(), singular: draft.singular.trim() || draft.label.trim(), hierarchical: draft.hierarchical,
+            await cms.taxonomies.saveDeclaration({ name, label: draft.label.trim(), singular: draft.singular.trim() || draft.label.trim(), hierarchical: draft.hierarchical,
                 path: draft.path.trim() || null }, this.c.get('principal'));
             this.draft = { label: '', singular: '', hierarchical: false, path: '' };
             await this.load();

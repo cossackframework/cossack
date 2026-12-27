@@ -47,7 +47,7 @@ function rowDefaults(input: FormField): FormValues {
 
 export async function formView(cms: CmsHost, form: LoadedForm, request: FormRequest, render: (block: Block) => RenderedBlock): Promise<FormView> {
     const { slug } = form.ref;
-    const types = cms.blockTypes;
+    const types = cms.blocks.types;
     const kinds: { [type: string]: InputKind } = {};
     for (const input of flatFormInputs(form.ref.inputs)) kinds[input.type] = input.kind;
     const base = { id: form.ref.id, slug, title: form.ref.title, action: `/api/cms/forms/${slug}`, page: request.url, submitLabel: form.settings.submitLabel || 'Submit', startedAt: cms.now(), kinds };
