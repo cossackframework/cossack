@@ -46,6 +46,23 @@ export class GuardResult {
   ) {}
 }
 
+/** A value that can change in place, without a render of the template around it. */
+export class LiveSlot {
+  /** @internal */
+  readonly parts = new Set<{ update(value: unknown): void; readonly startNode: Node }>();
+  constructor(public value: unknown = null) {}
+
+  /** Returns false when the slot is not on the page. */
+  update(value: unknown): boolean {
+    this.value = value;
+    const parts = [...this.parts].filter(part => part.startNode.isConnected);
+    for (const part of parts) part.update(this);
+    return parts.length > 0;
+  }
+
+  toString(): string { return String(this.value); }
+}
+
 export class CacheResult {
   constructor(public readonly value: unknown) {}
 }

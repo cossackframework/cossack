@@ -5,7 +5,7 @@ import { acquireStyle, flushStyleAcquisitions, isManagedStyle, releaseStyle, upd
 import { ComponentResult, isComponentResult } from './component';
 import { compileComponentTags, mayContainComponentTags, type ComponentPlan, type TemplatePlan, type TemplateSlot } from './component-tags';
 import { CossackElement, pushCurrentInstance, popCurrentInstance, getComponentRange, setComponentRange, type ComponentRange } from './cossack-element';
-import { LiveResult, RepeatResult, KeyResult, BindResult, PreventDefaultResult, IfDefinedResult, GuardResult, CacheResult, resolveField, setField } from './directives';
+import { LiveResult, RepeatResult, KeyResult, BindResult, PreventDefaultResult, IfDefinedResult, GuardResult, CacheResult, LiveSlot, resolveField, setField } from './directives';
 
 export type TemplateResultType = 1 | 2;
 
@@ -161,6 +161,7 @@ const nodeValueText = (value: unknown): string => typeof value === 'function' ? 
 const unwrapNodeValue = (value: unknown): unknown => {
   for (;;) {
     if (value instanceof LiveResult || value instanceof IfDefinedResult) value = value.value;
+    else if (value instanceof LiveSlot) value = value.value;
     else if (value instanceof BindResult) value = resolveField(value.component, value.fieldName);
     else return value;
   }
@@ -843,7 +844,17 @@ class NodePart implements Part {
     this._hydrating = true;
   }
 
+  private _slot: LiveSlot | null = null;
+
+  private _joinSlot(slot: LiveSlot | null) {
+    if (this._slot === slot) return;
+    this._slot?.parts.delete(this);
+    slot?.parts.add(this);
+    this._slot = slot;
+  }
+
   update(value: unknown) {
+    this._joinSlot(value instanceof LiveSlot ? value : null);
     value = unwrapNodeValue(value);
     const committed = this._committed;
     this._committed = undefined;
@@ -1438,6 +1449,7 @@ class NodePart implements Part {
   }
 
   dispose() {
+    this._joinSlot(null);
     this._draft = undefined;
     this._componentDraft = undefined;
     this._cacheDrafts.clear();

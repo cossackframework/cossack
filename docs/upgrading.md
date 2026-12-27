@@ -140,6 +140,7 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 | An object could have a field named `$cossack` | The name is reserved, and the call fails. |
 | A redirect in a server method loaded the new page from the start | The page changes without a reload, as with a link. Layouts stay, and so does code that runs once per load. To load it from the start, set `window.location.href` in a client method. |
 | Flash data could be read once on Cloudflare, through a Durable Object | The browser deletes the cookie after the next page. No Durable Object is used. |
+| A state change in a page also rendered its layouts and the app component | Only the page renders. If a layout shows a value of the page, share it with a [store](./reactive-store.md) or a [service](./services.md). |
 | A hidden tab kept its SSE connection | It disconnects after five minutes, and connects again when the visitor returns. See [SSE](./sse.md#cloudflare-setup). |
 
 New: [`@State({ locked: true })`](./states.md#lock-values-that-the-browser-must-not-change) keeps a visitor from changing a value that your methods trust, such as a record ID.

@@ -56,7 +56,7 @@ afterEach(() => {
 });
 
 describe('a page state change', () => {
-  it('renders the page once, and once for a handler that sets several fields', async () => {
+  it('renders the page once and nothing around it, also for a handler that sets several fields', async () => {
     window.history.replaceState({}, '', '/editor');
     document.body.innerHTML = '<div id="app"></div>';
     window.__INITIAL_STATE__ = payload();
@@ -69,7 +69,7 @@ describe('a page state change', () => {
     await settle();
     expect(document.querySelector('main')?.textContent).toBe('Hello');
     expect(renders.page - before.page).toBe(1);
-    expect(renders.app - before.app).toBe(1);
+    expect(renders.app - before.app).toBe(0);
 
     const middle = { ...renders };
     editor!.title = 'Hello world';
@@ -77,7 +77,7 @@ describe('a page state change', () => {
     await settle();
     expect(document.querySelector('main')?.textContent).toBe('Hello world (unsaved)');
     expect(renders.page - middle.page).toBe(1);
-    expect(renders.layout - middle.layout).toBe(1);
-    expect(renders.app - middle.app).toBe(1);
+    expect(renders.layout - middle.layout).toBe(0);
+    expect(renders.app - middle.app).toBe(0);
   });
 });
