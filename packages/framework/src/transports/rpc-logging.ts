@@ -42,14 +42,6 @@ export interface RpcFailure extends FailureDetails {
   limitBytes?: number;
 }
 
-// The router reports the error of a failure right after the call that logs it, so a line without an error waits for it.
-const unlogged = new WeakSet<object>();
-
-export function completeRpcFailure(failure: object, error?: unknown): void {
-  if (!unlogged.delete(failure)) return;
-  console.error(Object.assign(failure, describeFailure(error)));
-}
-
 export function logRpcFailure(
   context: RpcFailureContext | undefined,
   stage: RpcFailureStage,
@@ -70,10 +62,6 @@ export function logRpcFailure(
     ...(detail.limitBytes !== undefined ? { limitBytes: Math.max(0, Math.round(detail.limitBytes)) } : {}),
     ...describeFailure(detail.error),
   };
-  if (detail.error !== undefined || detail.limitBytes !== undefined) console.error(failure);
-  else {
-    unlogged.add(failure);
-    queueMicrotask(() => completeRpcFailure(failure));
-  }
+  console.error(failure);
   return failure;
 }

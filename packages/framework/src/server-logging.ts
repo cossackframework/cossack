@@ -2,7 +2,6 @@ import type { Context } from 'hono';
 import { missingTableHint } from '@cossackframework/core';
 import { describeFailure, type FailureError } from '@cossackframework/core/server-diagnostics';
 import { routePath } from './hono-route.js';
-import { completeRpcFailure } from './transports/rpc-logging.js';
 
 export const REQUEST_STARTED_AT_KEY = 'cossack.requestStartedAt';
 
@@ -32,7 +31,6 @@ export function setServerFailureHandler(handler: ServerFailureHandler | undefine
   failureHandler = typeof handler === 'function' ? handler : undefined;
 }
 export function reportServerFailure(failure: ServerFailure, error: unknown, c?: Context): void {
-  completeRpcFailure(failure, error);
   logDevelopmentCause(error);
   if (!failureHandler || error === undefined) return;
   try {

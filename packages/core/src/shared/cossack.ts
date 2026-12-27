@@ -1484,14 +1484,14 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                 || isClientVisibleError(e)
                 || (e instanceof RpcError && (e.code === 'COSSACK_RPC_CANCELLED' || e.code === 'COSSACK_RPC_RATE_LIMITED'));
             if (!expected) {
-                logRuntimeFailure(failureContext, 'action', 'COSSACK_RPC_INTERNAL_ERROR');
+                logRuntimeFailure(failureContext, 'action', 'COSSACK_RPC_INTERNAL_ERROR', e);
                 if (import.meta.env?.DEV) console.error(`[Cossack] Server action '${this.constructor.name}.${action}' failed:`, e);
             }
         } finally {
             if (iterator) {
                 const stream = iterator;
                 try { await (detached ? withIdentity(() => stream.return?.(undefined)) : stream.return?.(undefined)); }
-                catch { logRuntimeFailure(failureContext, 'action-cleanup', 'COSSACK_RPC_CLEANUP_FAILED'); }
+                catch (error) { logRuntimeFailure(failureContext, 'action-cleanup', 'COSSACK_RPC_CLEANUP_FAILED', error); }
             }
             if (detached) this._detachedStreams--;
             else {
@@ -1577,7 +1577,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             }
         } catch (e: any) {
             if (controller ? controller.signal.aborted : this._taskSuperseded(task, generation)) return;
-            if (this.isServer) logRuntimeFailure(this._failureContext(String(task)), 'task-setup', 'COSSACK_TASK_FAILED');
+            if (this.isServer) logRuntimeFailure(this._failureContext(String(task)), 'task-setup', 'COSSACK_TASK_FAILED', e);
             else console.error(
                 `[Cossack] Task '${String(task)}' on ${this.constructor.name} failed during ${trigger} (${e instanceof TaskCommitError ? 'commit' : 'setup'}):`, e);
         }
@@ -1627,7 +1627,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         if (!lateCleanup) this._taskCleanups.delete(task);
         const failureContext = this._failureContext(String(task));
         const report = (error: unknown) => {
-            if (this.isServer) logRuntimeFailure(failureContext, 'task-cleanup', 'COSSACK_TASK_CLEANUP_FAILED');
+            if (this.isServer) logRuntimeFailure(failureContext, 'task-cleanup', 'COSSACK_TASK_CLEANUP_FAILED', error);
             else console.error(`[Cossack] Task '${String(task)}' on ${this.constructor.name} failed during ${trigger} (cleanup):`, error);
         };
         const invoke = () => {
@@ -2090,16 +2090,16 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
 
             this._runtime?.broadcastState(partialState);
             persisted = this._runtime?.persistState();
-        } catch {
-            logRuntimeFailure(this._failureContext(), 'delivery');
+        } catch (error) {
+            logRuntimeFailure(this._failureContext(), 'delivery', 'COSSACK_RUNTIME_FAILED', error);
         } finally {
             if (!snapshotTaken) this.broadcastScheduled = false;
         }
         if (!persisted) return;
         try {
             await persisted;
-        } catch {
-            logRuntimeFailure(this._failureContext(), 'delivery');
+        } catch (error) {
+            logRuntimeFailure(this._failureContext(), 'delivery', 'COSSACK_RUNTIME_FAILED', error);
         }
     }
 
@@ -2441,7 +2441,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                 popCurrentInstance();
             }
             if (propagateError) throw e;
-            if (failureContext) logRuntimeFailure(failureContext, 'dispatch', 'COSSACK_RUNTIME_FAILED');
+            if (failureContext) logRuntimeFailure(failureContext, 'dispatch', 'COSSACK_RUNTIME_FAILED', e);
             else console.error('Error during update:', e);
         } finally {
             this._updateCommitting = false;
@@ -2765,7 +2765,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         this._cleanupCompletion = Promise.all(pending).then(() => errors);
         void this._cleanupCompletion.then(allErrors => {
             for (const error of allErrors.slice(syncErrors.length)) {
-                if (this.isServer) logRuntimeFailure(failureContext, 'component-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED');
+                if (this.isServer) logRuntimeFailure(failureContext, 'component-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED', error);
                 else console.error(`[Cossack] Error cleaning up ${this.constructor.name}:`, error);
             }
         });

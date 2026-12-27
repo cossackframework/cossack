@@ -46,8 +46,10 @@ export async function inspectProviders(root, mode) {
     const file = path.join(root, 'src/config/cache.ts');
     const stat = await fs.stat(file);
     if (stat.size > 512 * 1024) throw Object.assign(new Error(), { code: 'TOO_LARGE' });
-    const publicVariables = variables && Object.fromEntries(['CACHE_DRIVER', 'CACHE_BINDING', 'CACHE_DO_BINDING']
-      .filter(key => Object.hasOwn(variables, key) && variables[key] != null).map(key => [key, String(variables[key])]));
+    // A server reads its variables when it starts, so check the default that the config declares.
+    const declared = variables ?? (runtime === 'cloudflare' || runtime === 'unknown' ? undefined : {});
+    const publicVariables = declared && Object.fromEntries(['CACHE_DRIVER', 'CACHE_BINDING', 'CACHE_DO_BINDING']
+      .filter(key => Object.hasOwn(declared, key) && declared[key] != null).map(key => [key, String(declared[key])]));
     parsed = await inspectCacheConfigFromAst(await fs.readFile(file, 'utf8'), publicVariables);
   } catch (error) {
     if (error.code === 'ENOENT') parsed = { status: 'resolved', selection: { status: 'resolved', value: '__default' }, stores: [

@@ -313,7 +313,7 @@ async function getInlineCss(env: any): Promise<string | undefined> {
     cachedInlineCss = null;
     return undefined;
   } catch (e) {
-    logRuntimeFailure({ runtime: 'unknown', action: 'inline-client-css' }, 'initialization');
+    logRuntimeFailure({ runtime: 'unknown', action: 'inline-client-css' }, 'initialization', 'COSSACK_RUNTIME_FAILED', e);
     cachedInlineCss = null;
     return undefined;
   }
@@ -631,7 +631,7 @@ export function createApp(options: CreateAppOptions = {}) {
               if (Object.keys(responseData.public ?? {}).length) doInitialState = { public: responseData.public };
             }
           } catch (e) {
-            logRuntimeFailure({ runtime: 'cloudflare', route: path, action: 'read-state' }, 'initial-state');
+            logRuntimeFailure({ runtime: 'cloudflare', route: path, action: 'read-state' }, 'initial-state', 'COSSACK_RUNTIME_FAILED', e);
           }
         }
 
@@ -1128,7 +1128,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           if (isClientVisibleError(e)) {
             return c.json({ error: e.message, code: 'COSSACK_RPC_CLIENT_ERROR', requestId }, 400);
           }
-          reportServerFailure(logRpcFailure(logContext, 'action'), e, c);
+          reportServerFailure(logRpcFailure(logContext, 'action', 'COSSACK_RPC_INTERNAL_ERROR', { error: e }), e, c);
           return c.json({ error: 'Internal Server Error', code: 'COSSACK_RPC_INTERNAL_ERROR', requestId }, 500);
         }
         if (isRpcStream(actionResult)) {
@@ -1176,7 +1176,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         if (denial) return c.json({ error: denial.message, code: denial.code, requestId }, denial.status);
         if (!isActionValidationError(error) && !isClientVisibleError(error) &&
             !(error instanceof RpcError && error.code === 'COSSACK_RPC_CANCELLED')) {
-          reportServerFailure(logRpcFailure(logContext, 'request'), error, c);
+          reportServerFailure(logRpcFailure(logContext, 'request', 'COSSACK_RPC_INTERNAL_ERROR', { error }), error, c);
         }
         return c.json({ error: error instanceof RpcError ? error.message : 'Internal Server Error',
           code: error instanceof RpcError ? error.code : 'COSSACK_RPC_INTERNAL_ERROR', requestId }, 500);
@@ -1349,7 +1349,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           if (isClientVisibleError(e)) {
             return c.json({ error: e.message, code: 'COSSACK_RPC_CLIENT_ERROR', requestId }, 400);
           }
-          reportServerFailure(logRpcFailure(logContext, 'action'), e, c);
+          reportServerFailure(logRpcFailure(logContext, 'action', 'COSSACK_RPC_INTERNAL_ERROR', { error: e }), e, c);
           return c.json({ error: 'Internal Server Error', code: 'COSSACK_RPC_INTERNAL_ERROR', requestId }, 500);
         }
         if (componentContext.req.raw.signal.aborted) {
@@ -1420,7 +1420,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         if (denial) return c.json({ error: denial.message, code: denial.code, requestId }, denial.status);
         if (!isActionValidationError(error) && !isClientVisibleError(error) &&
             !(error instanceof RpcError && error.code === 'COSSACK_RPC_CANCELLED')) {
-          reportServerFailure(logRpcFailure(logContext, 'request'), error, c);
+          reportServerFailure(logRpcFailure(logContext, 'request', 'COSSACK_RPC_INTERNAL_ERROR', { error }), error, c);
         }
         return c.json({ error: error instanceof RpcError ? error.message : 'Internal Server Error',
           code: error instanceof RpcError ? error.code : 'COSSACK_RPC_INTERNAL_ERROR', requestId }, 500);
@@ -1441,7 +1441,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         if (cancelSent) { stopBody?.(); return; }
         cancelSent = true;
         const pending = sseStub.cancel(operationId).catch(error => {
-          logRpcFailure(logContext, 'coordinator-cancellation', 'COSSACK_RPC_CLEANUP_FAILED');
+          logRpcFailure(logContext, 'coordinator-cancellation', 'COSSACK_RPC_CLEANUP_FAILED', { error });
         });
         try { c.executionCtx.waitUntil(pending); } catch { }
         void pending;
@@ -1489,7 +1489,7 @@ Route: ${escapeHtml(context.route)}</pre>`
               else controller.enqueue(next.value);
             } catch (error) {
               if (closed) return;
-              logRpcFailure(logContext, 'coordinator-stream');
+              logRpcFailure(logContext, 'coordinator-stream', 'COSSACK_RPC_INTERNAL_ERROR', { error });
               finishBody(); controller.error(error);
             }
           },
@@ -1500,7 +1500,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         return new Response(ownedBody, { status: response.status, statusText: response.statusText, headers: response.headers });
       } catch (error) {
         await cleanup();
-        logRpcFailure(logContext, 'coordinator-action');
+        logRpcFailure(logContext, 'coordinator-action', 'COSSACK_RPC_INTERNAL_ERROR', { error });
         return c.json({ error: 'Internal Server Error', code: 'COSSACK_RPC_INTERNAL_ERROR', requestId }, 500);
       } finally {
         if (!bodyOwnsCancellation) signal.removeEventListener('abort', cancel);
