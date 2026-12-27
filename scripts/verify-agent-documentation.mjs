@@ -670,14 +670,15 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
     assert.ok(uiSymbols.find(symbol => symbol.name === 'Progress').propsContract.members.some(member => member.name === 'label' && !member.optional));
     assert.ok(uiSymbols.some(symbol => symbol.name === 'SvgAttributes'));
     assert.ok(uiPackage.guidance.guides.some(guide => guide.id === 'native-status'));
-    for (const name of ['Field', 'Empty']) {
+    for (const [name, status] of [['Field', 'partial'], ['Empty', 'declared']]) {
       const control = uiSymbols.find(symbol => symbol.name === name);
-      assert.equal(control.propsContract.status, 'declared');
+      assert.equal(control.propsContract.status, status);
       assert.ok(!control.propsContract.indexSignatures.some(index => index.keyType === 'string' && index.valueType === 'any'));
       assert.ok(control.propsContract.members.some(member => member.name === '@click' && member.type.includes('HTMLDivElement')));
     }
     const field = uiSymbols.find(symbol => symbol.name === 'Field');
-    for (const name of ['label', 'for', 'control']) assert.ok(field.propsContract.members.some(member => member.name === name && !member.optional));
+    for (const name of ['label', 'control']) assert.ok(field.propsContract.members.some(member => member.name === name && !member.optional));
+    for (const name of ['for', 'field']) assert.ok(field.propsContract.variants.some(variant => variant.members.some(member => member.name === name && !member.optional)));
     assert.ok(field.propsContract.members.find(member => member.name === 'control').callSignatures.length);
     assert.ok(uiSymbols.some(symbol => symbol.name === 'FieldControlAttributes'));
     assert.ok(uiPackage.guidance.guides.some(guide => guide.id === 'native-field-empty'));
