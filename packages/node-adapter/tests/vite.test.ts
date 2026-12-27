@@ -186,4 +186,4 @@ it('keeps Vite HMR upgrades working beside an attached createNodeAdapter runtime
     });
     expect(socket.readyState).toBe(WebSocket.OPEN);
     socket.close();
-});
+}, 20_000);

@@ -192,7 +192,8 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     private _serviceScopeLifetime?: ServiceScope;
     private _serviceInjectionCleanups = new Map<string | symbol, () => void>();
     private _cleanupCompletion?: Promise<unknown[]>;
-    private _serverResources = new Map<string, ServerResourceEntry>();
+    private _ownServerResources?: Map<string, ServerResourceEntry>;
+    private _keptServerResources?: (own: Map<string, ServerResourceEntry>) => Map<string, ServerResourceEntry>;
     private _bindingServerResource = false;
     private _resourceReconciliations = new WeakMap<object, Map<string, Promise<ServerResourceReconciliation>>>();
     static readonly __cossackResourceFields: readonly string[] = [];
@@ -405,12 +406,22 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         if (!this.isServer) void this.requestUpdate();
     }
 
-    public _frameworkShareServerResources(resources = this._serverResources): Map<string, ServerResourceEntry> {
-        return this._serverResources = resources;
+    private get _serverResources(): Map<string, ServerResourceEntry> {
+        if (!this._ownServerResources) {
+            const own = new Map<string, ServerResourceEntry>();
+            this._ownServerResources = this._keptServerResources?.(own) ?? own;
+        }
+        return this._ownServerResources;
+    }
+    private set _serverResources(resources: Map<string, ServerResourceEntry>) { this._ownServerResources = resources; }
+
+    /** `kept` runs when the component first uses `server$` data. Most components have none. */
+    public _frameworkKeepServerResources(kept: (own: Map<string, ServerResourceEntry>) => Map<string, ServerResourceEntry>): void {
+        this._keptServerResources = kept;
     }
 
     public __serverResourcePending(): Promise<unknown>[] {
-        return [...this._serverResources.values()].flatMap((entry) => entry.pending ? [entry.pending] : []);
+        return [...this._ownServerResources?.values() ?? []].flatMap((entry) => entry.pending ? [entry.pending] : []);
     }
     protected container?: Element;
     private _updateCommitting = false;
@@ -573,8 +584,8 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         if (import.meta.env?.DEV) registerDevelopmentInspector(this, fields => {
             const metadata = collectReactiveMetadata(this.constructor);
             const clientKeys = new Set([...metadata.clientState, ...metadata.clientStore]);
-            const resources: DevelopmentComponentDetails['resources'] = { entries: [], truncated: this._serverResources.size > 64 };
-            for (const [name, entry] of this._serverResources) {
+            const resources: DevelopmentComponentDetails['resources'] = { entries: [], truncated: (this._ownServerResources?.size ?? 0) > 64 };
+            for (const [name, entry] of this._ownServerResources ?? []) {
                 if (resources.entries.length >= 64) break;
                 resources.entries.push({ name: developmentName(name), state: entry.pending ? 'pending' : entry.failed ? 'error' : entry.resolved ? 'ready' : 'pending',
                     hasValue: !!entry.hasValue, stale: !!entry.hasValue && (!!entry.pending || (!entry.failed && !entry.resolved)) });
@@ -2292,7 +2303,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
 
     /** A call renders the parents without their `server$` data. This starts the loads that were left out. */
     public _frameworkUnloadedResources(): Promise<unknown>[] {
-        return [...this._serverResources].filter(([, entry]) => entry.loader && !entry.resolved && !entry.failed)
+        return [...this._ownServerResources ?? []].filter(([, entry]) => entry.loader && !entry.resolved && !entry.failed)
             .map(([name, entry]) => entry.pending ?? this._loadServerResource(name, entry));
     }
 
@@ -2667,7 +2678,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
 
     private _serializeServerResources(): Pick<SerializedComponentState, 'serverResources'> {
-        const resolved = [...this._serverResources].filter(([, entry]) => entry.resolved);
+        const resolved = [...this._ownServerResources ?? []].filter(([, entry]) => entry.resolved);
         return resolved.length ? { serverResources: Object.fromEntries(
             resolved.map(([name, entry]) => [name, { argsKey: entry.argsKey, value: entry.value }])) } : {};
     }
@@ -2759,7 +2770,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             this._ownsServiceScope = false;
             this._serviceScopeLifetime = undefined;
         }
-        this._serverResources.clear();
+        this._ownServerResources?.clear();
         this._resourceReconciliations = new WeakMap();
         const syncErrors = errors.slice();
         this._cleanupCompletion = Promise.all(pending).then(() => errors);
