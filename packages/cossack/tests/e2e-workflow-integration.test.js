@@ -8,7 +8,7 @@ import { expect, it } from 'vitest';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const workflow = parse(readFileSync(path.join(root, '.github/workflows/e2e-tests.yml'), 'utf8'));
-const job = workflow.jobs['e2e-tests'];
+const job = workflow.jobs.changes;
 const detection = job.steps.find(step => step.id === 'changes').run;
 
 function detectChange(filename, missingBase = false, eventName = 'pull_request') {
@@ -59,13 +59,17 @@ it.each(['release', 'workflow_dispatch'])('runs every optional suite when called
 });
 
 it('pins the runner, installs only Chromium and uploads existing reports after test failures', () => {
-  expect(job['runs-on']).toBe('ubuntu-24.04');
   expect(workflow.on).toHaveProperty('workflow_dispatch');
-  const browserInstall = job.steps.find(step => step.run?.includes('playwright install'));
+  const prepare = parse(readFileSync(path.join(root, '.github/actions/prepare/action.yml'), 'utf8'));
+  const browserInstall = prepare.runs.steps.find(step => step.run?.includes('playwright install'));
   expect(browserInstall.run).toContain('playwright install chromium --with-deps');
-  const upload = job.steps.find(step => step.uses?.startsWith('actions/upload-artifact@'));
-  expect(upload.if).toContain('!cancelled()');
-  expect(upload.if).toContain('hashFiles(');
-  expect(upload.if).not.toContain('success()');
-  expect(upload.with.path).toContain('packages/studio/test-results/');
+  for (const current of Object.values(workflow.jobs)) expect(current['runs-on']).toBe('ubuntu-24.04');
+  const uploads = Object.values(workflow.jobs).flatMap(({ steps }) => steps).filter(step => step.uses?.startsWith('actions/upload-artifact@'));
+  expect(uploads.length).toBeGreaterThan(0);
+  for (const upload of uploads) {
+    expect(upload.if).toContain('!cancelled()');
+    expect(upload.if).toContain('hashFiles(');
+    expect(upload.if).not.toContain('success()');
+  }
+  expect(uploads.some(upload => upload.with.path.includes('packages/studio/test-results/'))).toBe(true);
 });

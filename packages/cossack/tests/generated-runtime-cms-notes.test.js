@@ -74,6 +74,8 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       await browserExpect(eveText).toHaveText('Hello world', { timeout: 20_000 });
 
       await adaText.click();
+      // ProseMirror sets the selection again 20 ms after the editor gets the focus.
+      await adaPage.waitForTimeout(200);
       await adaPage.keyboard.press('Home');
       for (let step = 0; step < 5; step++) await adaPage.keyboard.press('Shift+ArrowRight');
       await adaPage.locator('[data-block-tree-item="rt"] [aria-label="Add a note on the selection"]').click();
