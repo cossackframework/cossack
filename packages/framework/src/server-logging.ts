@@ -49,10 +49,15 @@ function label(value: unknown, max: number): string {
   if (typeof value !== 'string') return 'unknown';
   return value.replace(/[^a-zA-Z0-9_.$/\[\]:*-]/g, '_').slice(0, max) || 'unknown';
 }
+/** Before the response exists, reading `c.res` makes an empty one, and Hono then builds the real response twice. */
+export function preparedHeader(c: Context, name: string): string | null {
+  return (c.finalized ? c.res : c.body(null)).headers.get(name);
+}
 export function createServerFailureContext(c: Context, options: { route?: string; action?: string; runtime?: string } = {}): ServerFailureContext {
-  const existing = c.res.headers.get('X-Cossack-Request-Id');
+  const existing = preparedHeader(c, 'X-Cossack-Request-Id');
   const requestId = existing && uuid.test(existing) ? existing : crypto.randomUUID();
   c.header('X-Cossack-Request-Id', requestId);
+  c.set('cossack.requestId', requestId);
   const runtime = options.runtime ?? c.get('cossack.configContext')?.runtime ?? 'unknown';
   const startedAt = c.get(REQUEST_STARTED_AT_KEY);
   return { requestId, route: label(options.route ?? routePath(c), 160),

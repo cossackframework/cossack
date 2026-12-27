@@ -362,4 +362,12 @@ describe('minifyHtml tokenization', () => {
         expect(minified.querySelector('svg')!.children.length).toBe(2);
         expect(minified.querySelector('circle')!.getAttribute('stroke')).toBe('red');
     });
+
+    it('keeps elements that preserve their text between simple tags', () => {
+        expect(minifyHtml('<ul>\n  <li>a  b</li>\n  <li><PRE>x  y</PRE></li>\n  <li><textarea>x  <b>  y</textarea></li></ul>'))
+            .toBe('<ul>\n<li>a b</li>\n<li><PRE>x  y</PRE></li>\n<li><textarea>x  <b>  y</textarea></li></ul>');
+        expect(minifyHtml('<div>\n  <!--CSA-S--> a <!--CSA-E-->  <!-- c -->  <b>1 < 2</b> </div>'))
+            .toBe('<div>\n<!--CSA-S--> a <!--CSA-E--> <b>1 < 2</b> </div>');
+        expect(minifyHtml('<p>a <!--CSA-S')).toBe('<p>a <!--CSA-S');
+    });
 });

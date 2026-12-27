@@ -1,4 +1,4 @@
-import { forEachHtmlToken, RAW_TEXT_TAGS, type HtmlAttribute, type HtmlToken } from './template-analysis';
+import { isAlphaCode, opensRawText, RAW_TEXT_TAGS, readHtmlToken, type HtmlAttribute, type HtmlToken } from './template-analysis';
 
 type StartTag = Extract<HtmlToken, { type: 'start-tag' }>;
 
@@ -19,7 +19,9 @@ const PRESERVING_UTILITIES = new Set(['whitespace-pre', 'whitespace-pre-wrap', '
 const UNQUOTED_VALUE = /^[a-zA-Z0-9_.-]+$/;
 
 // Conditional comments and hydration markers.
-const KEPT_COMMENT = /^<!--(?:\[if\s|\/?CRP|CSA-[SE])/;
+const isKeptComment = (html: string, start: number): boolean =>
+    html.startsWith('CSA-', start + 4) ? /[SE]/.test(html[start + 8]!)
+        : html.startsWith('CRP', start + 4) || html.startsWith('/CRP', start + 4) || /^\[if\s/.test(html.slice(start + 4, start + 8));
 
 // Without the comment, the text around it could become a tag or an entity.
 const joinIsUnsafe = (textBefore: string): boolean => /(?:<|&[a-zA-Z0-9#]*)$/.test(textBefore);
@@ -29,32 +31,7 @@ const isDefaultType = (tag: string, value: string): boolean => {
     return tag === 'script' ? type === 'text/javascript' : (tag === 'style' || tag === 'link') && type === 'text/css';
 };
 
-// CSS keeps form feeds and no-break spaces, so they stay.
-const collapseWhitespace = (text: string): string => {
-    let out = '';
-    let copied = 0;
-    for (let i = 0; i < text.length;) {
-        const code = text.charCodeAt(i);
-        if (code !== 32 && code !== 9 && code !== 10 && code !== 13) {
-            i++;
-            continue;
-        }
-        let end = i;
-        let lineBreak = false;
-        for (; end < text.length; end++) {
-            const next = text.charCodeAt(end);
-            if (next === 10 || next === 13) lineBreak = true;
-            else if (next !== 32 && next !== 9) break;
-        }
-        if (end - i > 1 || code === 9 || code === 13) {
-            out += text.slice(copied, i) + (lineBreak ? '\n' : ' ');
-            copied = end;
-        }
-        i = end;
-    }
-    return copied === 0 ? text : out + text.slice(copied);
-};
-const LEADING_PARSER_WHITESPACE = /^[ \t\n\f\r]+/;
+const isParserWhitespace = (code: number): boolean => code === 32 || (code <= 13 && code >= 9 && code !== 11);
 
 const preservesWhitespace = (html: string, attributes: readonly HtmlAttribute[]): boolean => {
     for (const attr of attributes) {
@@ -74,23 +51,131 @@ const preservesWhitespace = (html: string, attributes: readonly HtmlAttribute[])
     return false;
 };
 
+const COPIED_AS_WRITTEN = new Set([...RAW_TEXT_TAGS, ...PREFORMATTED]);
+
+const simplePart = { html: '', end: 0 };
+
+/**
+ * Minifies text, tags without attributes and hydration markers, up to the first part that is something else.
+ * They are most of a page, and this loop makes no objects for them.
+ */
+const minifySimplePart = (html: string, start: number): typeof simplePart => {
+    let out = '';
+    let copied = start;
+    let i = start;
+    while (i < html.length) {
+        const open = html.indexOf('<', i);
+        if (open < 0) break;
+        const next = html.charCodeAt(open + 1);
+        let end = open + 1;
+        if (next === 33) {
+            if (!html.startsWith('<!--', open) || !isKeptComment(html, open)) break;
+            end = html.indexOf('-->', open + 4) + 3;
+            if (end < 3) break;
+        } else {
+            const nameStart = next === 47 ? open + 2 : open + 1;
+            if (!isAlphaCode(html.charCodeAt(nameStart))) break;
+            end = nameStart + 1;
+            for (let code = html.charCodeAt(end); isAlphaCode(code) || (code >= 48 && code <= 57) || code === 45; code = html.charCodeAt(end)) end++;
+            if (html.charCodeAt(end) !== 62) break;
+            // No shorter name is in the set.
+            if (next !== 47 && end - nameStart > 2 && COPIED_AS_WRITTEN.has(html.slice(nameStart, end).toLowerCase())) break;
+            end++;
+        }
+        while (i < open) {
+            const code = html.charCodeAt(i++);
+            if (code !== 32 && code !== 9 && code !== 10 && code !== 13) continue;
+            const run = i - 1;
+            let lineBreak = code === 10 || code === 13;
+            for (; i < open; i++) {
+                const following = html.charCodeAt(i);
+                if (following === 10 || following === 13) lineBreak = true;
+                else if (following !== 32 && following !== 9) break;
+            }
+            if (code === (lineBreak ? 10 : 32)) {
+                if (i === run + 1) continue;
+                out += html.slice(copied, run + 1);
+            } else {
+                out += html.slice(copied, run) + (lineBreak ? '\n' : ' ');
+            }
+            copied = i;
+        }
+        i = end;
+    }
+    simplePart.html = copied < i ? out + html.slice(copied, i) : out;
+    simplePart.end = i;
+    return simplePart;
+};
+
 const enum Phase { BeforeHtml, BeforeHead, InHead, AfterHead, Body }
 
 /** Keeps spaces in `<pre>`, inline styles and Tailwind classes. It cannot see stylesheets. */
 export function minifyHtml(html: string): string {
     let out = '';
-    let text = '';
-    let phase = Phase.BeforeHtml;
+    // The part of `html` that goes to the output as it is, and is not in `out` yet.
+    let keptStart = 0;
+    let keptEnd = 0;
+    // The text since the last tag: one part of `html`, or a string when a removed comment was in it.
+    let textStart = 0;
+    let textEnd = 0;
+    let joinedText = '';
+    let phase = Phase.BeforeHtml as Phase;
     let verbatim: { name: string; depth: number; raw: boolean } | null = null;
 
-    const flushText = () => {
-        if (!text) return;
-        if (phase !== Phase.Body) {
-            text = text.replace(LEADING_PARSER_WHITESPACE, '');
-            if (text) phase = Phase.Body;
+    const keep = (start: number, end: number) => {
+        if (start !== keptEnd) {
+            out += html.slice(keptStart, keptEnd);
+            keptStart = start;
         }
-        out += collapseWhitespace(text);
-        text = '';
+        keptEnd = end;
+    };
+
+    const write = (text: string) => {
+        out += html.slice(keptStart, keptEnd) + text;
+        keptStart = keptEnd = 0;
+    };
+
+    // CSS keeps form feeds and no-break spaces, so they stay.
+    const writeCollapsed = (source: string, start: number, end: number) => {
+        const put = source === html ? keep : (from: number, to: number) => write(source.slice(from, to));
+        let copied = start;
+        for (let i = start; i < end;) {
+            const code = source.charCodeAt(i);
+            if (code !== 32 && code !== 9 && code !== 10 && code !== 13) {
+                i++;
+                continue;
+            }
+            let runEnd = i;
+            let lineBreak = false;
+            for (; runEnd < end; runEnd++) {
+                const next = source.charCodeAt(runEnd);
+                if (next === 10 || next === 13) lineBreak = true;
+                else if (next !== 32 && next !== 9) break;
+            }
+            if (runEnd - i > 1 || code === 9 || code === 13) {
+                const first = code === (lineBreak ? 10 : 32);
+                if (first || i > copied) put(copied, first ? i + 1 : i);
+                if (!first) write(lineBreak ? '\n' : ' ');
+                copied = runEnd;
+            }
+            i = runEnd;
+        }
+        if (end > copied) put(copied, end);
+    };
+
+    const flushText = () => {
+        if (textStart === textEnd && !joinedText) return;
+        const source = joinedText || html;
+        let start = joinedText ? 0 : textStart;
+        const end = joinedText ? joinedText.length : textEnd;
+        textStart = textEnd = 0;
+        joinedText = '';
+        if (phase !== Phase.Body) {
+            while (start < end && isParserWhitespace(source.charCodeAt(start))) start++;
+            if (start === end) return;
+            phase = Phase.Body;
+        }
+        writeCollapsed(source, start, end);
     };
 
     const startTagPhase = (name: string) => {
@@ -142,9 +227,9 @@ export function minifyHtml(html: string): string {
         return tag + (slash ? '/>' : '>');
     };
 
-    forEachHtmlToken(html, (token: HtmlToken) => {
+    const visit = (token: HtmlToken) => {
         if (verbatim) {
-            out += html.slice(token.start, token.end);
+            keep(token.start, token.end);
             if (token.type === 'end-tag' && token.name === verbatim.name && verbatim.name !== 'plaintext') {
                 if (verbatim.raw || --verbatim.depth === 0) verbatim = null;
             } else if (token.type === 'start-tag' && token.name === verbatim.name && !verbatim.raw) {
@@ -154,12 +239,14 @@ export function minifyHtml(html: string): string {
         }
         switch (token.type) {
             case 'text':
-                text += html.slice(token.start, token.end);
+                if (joinedText) joinedText += html.slice(token.start, token.end);
+                else if (textStart === textEnd) [textStart, textEnd] = [token.start, token.end];
+                else joinedText = html.slice(textStart, textEnd) + html.slice(token.start, token.end);
                 break;
             case 'comment':
-                if (KEPT_COMMENT.test(html.slice(token.start, token.end)) || joinIsUnsafe(text)) {
+                if (isKeptComment(html, token.start) || joinIsUnsafe(joinedText || html.slice(textStart, textEnd))) {
                     flushText();
-                    out += html.slice(token.start, token.end);
+                    keep(token.start, token.end);
                 }
                 break;
             case 'start-tag': {
@@ -167,7 +254,8 @@ export function minifyHtml(html: string): string {
                 startTagPhase(token.name);
                 const { name } = token;
                 const preserving = !VOID_ELEMENTS.has(name) && (PREFORMATTED.has(name) || preservesWhitespace(html, token.attributes));
-                out += preserving || RAW_TEXT_TAGS.has(name) ? startTagAsWritten(token) : startTag(token);
+                if (token.attributes.length === 0 && !token.selfClosing && token.end === token.nameEnd + 1) keep(token.start, token.end);
+                else write(preserving || RAW_TEXT_TAGS.has(name) ? startTagAsWritten(token) : startTag(token));
                 if (preserving) verbatim = { name, depth: 1, raw: RAW_PREFORMATTED.has(name) };
                 break;
             }
@@ -175,15 +263,32 @@ export function minifyHtml(html: string): string {
                 flushText();
                 if (phase === Phase.InHead && token.name === 'head') phase = Phase.AfterHead;
                 else if (phase !== Phase.Body && !HEAD_ELEMENTS.has(token.name)) phase = Phase.Body;
-                out += `${html.slice(token.start, token.nameEnd)}>`;
+                if (token.end === token.nameEnd + 1) keep(token.start, token.end);
+                else write(`${html.slice(token.start, token.nameEnd)}>`);
                 break;
             case 'raw-text':
             case 'other':
                 flushText();
-                out += html.slice(token.start, token.end);
+                keep(token.start, token.end);
                 break;
         }
-    });
+    };
+
+    let rawTextTag = '';
+    for (let start = 0; start < html.length;) {
+        if (phase === Phase.Body && !verbatim && !rawTextTag && textStart === textEnd && !joinedText) {
+            const simple = minifySimplePart(html, start);
+            if (simple.end > start) {
+                write(simple.html);
+                start = simple.end;
+                continue;
+            }
+        }
+        const token = readHtmlToken(html, start, rawTextTag);
+        visit(token);
+        rawTextTag = opensRawText(token);
+        start = token.end;
+    }
     flushText();
-    return out;
+    return out + html.slice(keptStart, keptEnd);
 }

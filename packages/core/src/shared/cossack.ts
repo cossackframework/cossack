@@ -1257,8 +1257,10 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         if (this.isServer) {
             try {
                 const request = context ?? this._ambientContext();
-                header = request?.res?.headers?.get('X-Cossack-Request-Id') ?? undefined;
-                runtime = typeof request?.get === 'function' ? request.get('cossack.configContext')?.runtime : undefined;
+                const read = typeof request?.get === 'function' ? (key: string) => request.get(key) : undefined;
+                // Before the response exists, reading `res` makes Hono build it twice.
+                header = read?.('cossack.requestId') ?? request?.res?.headers?.get('X-Cossack-Request-Id') ?? undefined;
+                runtime = read?.('cossack.configContext')?.runtime;
             } catch { }
         }
         return { requestId: requestId ?? header,

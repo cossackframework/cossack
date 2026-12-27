@@ -446,131 +446,122 @@ interface MutableAttribute {
   quote: '"' | "'" | '';
 }
 
-export const tokenizeHtml = (source: string): HtmlToken[] => {
-  const tokens: HtmlToken[] = [];
-  forEachHtmlToken(source, (token) => { tokens.push(token); });
-  return tokens;
-};
+const isNameEnd = (code: number): boolean => code === 32 || code === 62 || code === 47 || (code <= 13 && code >= 9 && code !== 11);
+const isSpaceCode = (code: number): boolean => code === 32 || (code <= 13 && code >= 9 && code !== 11);
+export const isAlphaCode = (code: number): boolean => (code >= 97 && code <= 122) || (code >= 65 && code <= 90);
 
-export const forEachHtmlToken = (source: string, visit: (token: HtmlToken) => void): void => {
-  const t = createTokenizer();
-  let start = 0;
-  let nameEnd = -1;
-  let attributes: MutableAttribute[] = [];
+const enum Code { Exclamation = 33, Quote = 34, Apostrophe = 39, Dash = 45, Slash = 47, Equals = 61, Greater = 62, Question = 63 }
+
+const readStartTag = (source: string, start: number): HtmlToken => {
+  const { length } = source;
+  let j = start + 1;
+  while (j < length && !isNameEnd(source.charCodeAt(j))) j++;
+  const nameEnd = j;
+  const attributes: MutableAttribute[] = [];
   let attr: MutableAttribute | undefined;
   let slash = false;
-
-  const startTag = (end: number, closed: boolean) => {
-    if (attr && attr.nameEnd < 0) attr.nameEnd = end;
-    if (attr && attr.valueStart >= 0 && attr.valueEnd < 0) attr.valueEnd = end;
-    visit({
-      type: 'start-tag', start, end, name: t.tagName, nameEnd: nameEnd < 0 ? end : nameEnd,
-      attributes, selfClosing: closed && slash, closed,
-    });
-  };
-
-  for (let j = 0; j < source.length;) {
-    const ch = source[j];
-    const from = t.state;
-    const next = step(t, source, j);
-    const to = t.state;
-    switch (from) {
-      case State.Data:
-        if (to !== State.Data) {
-          if (j > start) visit({ type: 'text', start, end: j });
-          start = j;
-          if (to === State.TagName) {
-            nameEnd = -1;
-            attributes = [];
-            attr = undefined;
-            slash = false;
-          }
-        }
-        break;
-      case State.RawText:
-        if (to === State.EndTag) {
-          if (j > start) visit({ type: 'raw-text', start, end: j, tag: t.rawTextTag });
-          start = j;
-        }
-        break;
-      case State.EndTag:
-        if (to === State.Data) {
-          let end = start + 2;
-          while (end < next && !isSpace(source[end]) && source[end] !== '/' && source[end] !== '>') end++;
-          visit({ type: 'end-tag', start, end: next, name: source.slice(start + 2, end).toLowerCase(), nameEnd: end });
-          start = next;
-        }
-        break;
-      case State.Comment:
-      case State.BogusComment:
-        if (to === State.Data) {
-          visit({ type: from === State.Comment ? 'comment' : 'other', start, end: next });
-          start = next;
-        }
-        break;
-      case State.TagName:
-        if (to !== State.TagName) nameEnd = j;
-        break;
-      case State.BeforeAttrName:
-      case State.AfterAttrName:
-        if (to === State.AttrName) {
-          attr = { name: '', nameStart: j, nameEnd: -1, valueStart: -1, valueEnd: -1, quote: '' };
-          attributes.push(attr);
-        } else if (to === State.Data || to === State.RawText) {
-          startTag(next, true);
-          start = next;
-        }
-        slash = ch === '/';
-        break;
-      case State.AttrName:
-        if (to !== State.AttrName && attr) {
-          attr.nameEnd = j;
-          attr.name = source.slice(attr.nameStart, j);
-        }
-        break;
-      case State.BeforeAttrValue:
-        if (!attr) break;
-        if (to === State.AttrValueQuoted) {
-          attr.quote = t.quote;
-          attr.valueStart = j + 1;
-        } else if (to === State.AttrValueUnquoted) {
-          attr.valueStart = j;
-        } else if (to === State.Data || to === State.RawText) {
-          attr.valueStart = attr.valueEnd = j;
-          startTag(next, true);
-          start = next;
-        }
-        break;
-      case State.AttrValueQuoted:
-      case State.AttrValueUnquoted:
-        if (to === State.BeforeAttrName && attr) attr.valueEnd = j;
-        break;
+  let closed = false;
+  while (j < length) {
+    const code = source.charCodeAt(j);
+    if (code === Code.Greater) {
+      j++;
+      closed = true;
+      break;
     }
-    j = next;
-  }
-
-  if (start < source.length) {
-    const end = source.length;
-    switch (t.state) {
-      case State.Data:
-        visit({ type: 'text', start, end });
-        break;
-      case State.RawText:
-        visit({ type: 'raw-text', start, end, tag: t.rawTextTag });
-        break;
-      case State.TagName:
-      case State.BeforeAttrName:
-      case State.AttrName:
-      case State.AfterAttrName:
-      case State.BeforeAttrValue:
-      case State.AttrValueQuoted:
-      case State.AttrValueUnquoted:
-        if (attr && attr.name === '') attr.name = source.slice(attr.nameStart, attr.nameEnd < 0 ? end : attr.nameEnd);
-        startTag(end, false);
-        break;
-      default:
-        visit({ type: 'other', start, end });
-        break;
+    if (code === Code.Slash || isSpaceCode(code)) {
+      slash = code === Code.Slash;
+      if (slash) attr = undefined;
+      j++;
+      continue;
     }
+    slash = false;
+    if (code !== Code.Equals || !attr) {
+      const nameStart = j++;
+      while (j < length && source.charCodeAt(j) !== Code.Equals && !isNameEnd(source.charCodeAt(j))) j++;
+      attr = { name: source.slice(nameStart, j), nameStart, nameEnd: j, valueStart: -1, valueEnd: -1, quote: '' };
+      attributes.push(attr);
+      continue;
+    }
+    j++;
+    while (j < length && isSpaceCode(source.charCodeAt(j))) j++;
+    if (j < length) {
+      const first = source.charCodeAt(j);
+      if (first === Code.Quote || first === Code.Apostrophe) {
+        attr.quote = first === Code.Quote ? '"' : "'";
+        attr.valueStart = j + 1;
+        const end = source.indexOf(attr.quote, j + 1);
+        attr.valueEnd = end < 0 ? length : end;
+        j = end < 0 ? length : end + 1;
+      } else {
+        attr.valueStart = j;
+        while (j < length && source.charCodeAt(j) !== Code.Greater && !isSpaceCode(source.charCodeAt(j))) j++;
+        attr.valueEnd = j;
+      }
+    }
+    attr = undefined;
   }
+  return { type: 'start-tag', start, end: j, name: source.slice(start + 1, nameEnd).toLowerCase(), nameEnd, attributes, selfClosing: closed && slash, closed };
+};
+
+const readEndTag = (source: string, start: number): HtmlToken => {
+  const close = source.indexOf('>', start);
+  if (close < 0) return { type: 'other', start, end: source.length };
+  let nameEnd = start + 2;
+  while (!isNameEnd(source.charCodeAt(nameEnd))) nameEnd++;
+  return { type: 'end-tag', start, end: close + 1, name: source.slice(start + 2, nameEnd).toLowerCase(), nameEnd };
+};
+
+const readComment = (source: string, start: number): HtmlToken => {
+  // `<!-->` and `<!--->` also close a comment.
+  let close = source.indexOf('>', start + 4);
+  while (close >= 0 && (source.charCodeAt(close - 1) !== Code.Dash || source.charCodeAt(close - 2) !== Code.Dash)) {
+    close = source.indexOf('>', close + 1);
+  }
+  return close < 0 ? { type: 'other', start, end: source.length } : { type: 'comment', start, end: close + 1 };
+};
+
+const rawTextEnd = (source: string, start: number, tag: string): number => {
+  for (let j = source.indexOf('</', start); j >= 0; j = source.indexOf('</', j + 2)) {
+    const after = j + 2 + tag.length;
+    if (source.slice(j + 2, after).toLowerCase() === tag && (after >= source.length || isNameEnd(source.charCodeAt(after)))) return j;
+  }
+  return source.length;
+};
+
+/** Reads the same syntax as `step`, but a whole token at a time. `rawTextTag` is the open `<script>`, `<style>`, `<textarea>` or `<title>`. */
+export const readHtmlToken = (source: string, start: number, rawTextTag: string): HtmlToken => {
+  if (rawTextTag) {
+    const end = rawTextEnd(source, start, rawTextTag);
+    return end > start ? { type: 'raw-text', start, end, tag: rawTextTag } : readEndTag(source, start);
+  }
+  for (let open = source.indexOf('<', start); open >= 0; open = source.indexOf('<', open + 1)) {
+    const next = source.charCodeAt(open + 1);
+    const closing = next === Code.Slash;
+    // The parser reads `<!doctype>`, `<?x>` and `</ >` as comments up to `>`.
+    const bogus = next === Code.Exclamation || next === Code.Question || (closing && open + 2 < source.length);
+    if (!bogus && !isAlphaCode(next)) continue;
+    if (open > start) return { type: 'text', start, end: open };
+    if (!bogus) return readStartTag(source, start);
+    if (closing && isAlphaCode(source.charCodeAt(start + 2))) return readEndTag(source, start);
+    if (source.startsWith('<!--', start)) return readComment(source, start);
+    const close = source.indexOf('>', start);
+    return { type: 'other', start, end: close < 0 ? source.length : close + 1 };
+  }
+  return { type: 'text', start, end: source.length };
+};
+
+/** The raw-text element that `token` opens, or an empty string. */
+export const opensRawText = (token: HtmlToken): string =>
+  token.type === 'start-tag' && token.closed && RAW_TEXT_TAGS.has(token.name) ? token.name : '';
+
+export const tokenizeHtml = (source: string): HtmlToken[] => {
+  const tokens: HtmlToken[] = [];
+  let rawTextTag = '';
+  for (let start = 0; start < source.length;) {
+    const token = readHtmlToken(source, start, rawTextTag);
+    tokens.push(token);
+    rawTextTag = opensRawText(token);
+    start = token.end;
+  }
+  return tokens;
 };

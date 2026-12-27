@@ -16,6 +16,16 @@ describe('values that JSON cannot hold', () => {
         expect(parseWire(stringifyWire(value))).toEqual(value);
     });
 
+    it('writes plain data and values with toJSON as JSON.stringify does', () => {
+        const nested = Object.assign(Object.create(null), { list: [undefined, null, NaN, 'x'], none: undefined });
+        for (const value of [nested, { url: new URL('https://a.test/') }, { a: { toJSON: () => ({ b: 1 }) } }, Object.assign([1], { toJSON: () => 'x' })]) {
+            expect(stringifyWire(value)).toBe(JSON.stringify(value));
+        }
+        expect(stringifyWire({ a: { toJSON: () => ({ n: 2n }) } })).toBe('{"a":{"n":{"$cossack":"bigint","value":"2"}}}');
+        const loop: Record<string, unknown> = {}; loop.self = loop;
+        expect(() => stringifyWire(loop)).toThrow(/circular/i);
+    });
+
     it('rejects a field named like the marker, so data cannot pose as another type', () => {
         expect(() => snapshotRpcValue({ row: { $cossack: 'date', value: 'x' } })).toThrow(/row \(reserved field '\$cossack'\)/);
     });

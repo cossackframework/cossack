@@ -19,7 +19,23 @@ export function toWireValue(value: unknown, convert: (value: unknown, path: stri
     return undefined;
 }
 
+/** False for anything that a plain `JSON.stringify` could write in another way. */
+function isPlainJson(value: unknown, depth = 0): boolean {
+    if (typeof value !== 'object' || value === null) return typeof value !== 'bigint' && typeof value !== 'function';
+    if (depth > 64) return false;
+    if (Array.isArray(value)) {
+        for (const item of value) if (!isPlainJson(item, depth + 1)) return false;
+        return !('toJSON' in value);
+    }
+    const prototype = Object.getPrototypeOf(value);
+    if ((prototype !== Object.prototype && prototype !== null) || 'toJSON' in value) return false;
+    for (const key of Object.keys(value)) if (!isPlainJson((value as Record<string, unknown>)[key], depth + 1)) return false;
+    return true;
+}
+
 export function stringifyWire(value: unknown): string {
+    // A replacer makes JSON.stringify several times slower.
+    if (isPlainJson(value)) return JSON.stringify(value);
     return JSON.stringify(value, function (this: any, key: string, item: unknown) {
         return toWireValue(this[key]) ?? item;
     });
