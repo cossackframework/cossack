@@ -78,6 +78,8 @@ import { HTTPException } from 'hono/http-exception';
 throw new HTTPException(404, { message: `Task ${id} not found` });
 ```
 
+A page with `render()` then shows your nearest `404` or `error` page with this status. See [Error Handling](./errors-handling.md#answer-with-a-status). A page without `render()` answers with the message as text.
+
 ## Flash data
 
 Flash data carries values to the next page request, for example a success message after a redirect.

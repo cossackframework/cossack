@@ -420,7 +420,7 @@ describe('navigation completion behavior', () => {
         `<script type="application/json" id="cossack-state">${JSON.stringify({ routePath: source, componentPath: source,
             componentRouteId: id, pathname: '/missing', _cossackBoundary: { type, source } })}</script>`, { status });
 
-    it.each([[404, '404'], [500, 'error']] as const)('commits a server-selected %s boundary by source identity and never caches its failure', async (status, type) => {
+    it.each([[404, '404'], [500, 'error'], [410, 'error'], [403, 'error']] as const)('commits a server-selected %s boundary by source identity and never caches its failure', async (status, type) => {
         const source = `/src/pages/(group)/${type}/index.ts`;
         vi.stubGlobal('fetch', vi.fn(async () => boundaryDocument(status, type, source)));
         expect(await navigate('/missing')).toMatchObject({ outcome: 'completed' });
@@ -434,6 +434,7 @@ describe('navigation completion behavior', () => {
         [404, 'error', '/src/pages/(group)/error/index.ts'],
         [404, '404', '/src/pages/start/index.ts'],
         [500, 'error', '/src/pages/(group)/404/index.ts'],
+        [410, '404', '/src/pages/(group)/404/index.ts'],
     ])('rejects a failure document with mismatched status/type/module (%#)', async (status, type, source) => {
         vi.stubGlobal('fetch', vi.fn(async () => boundaryDocument(status as number, type as string, source as string)));
         expect(await navigate('/missing')).toMatchObject({ outcome: 'failed' }); expect(window.location.pathname).toBe('/start');
