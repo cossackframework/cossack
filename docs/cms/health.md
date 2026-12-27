@@ -13,7 +13,7 @@ The page lists problems and links to the setting or the entries to fix. Examples
 
 ## Crawler visits
 
-The table counts requests from known search engines and AI crawlers, by day and by kind of page. Browsers are not counted. If an AI crawler never appears, look at Settings → Crawlers and at the bot settings of your CDN. Requests that a cache answers are not counted.
+The table counts requests from known search engines and AI crawlers, by day and by kind of page. Browsers are not counted. If an AI crawler never appears, look at Settings → Crawlers and at the bot settings of your CDN. Requests that a cache answers are not counted. Each server keeps the counts in memory and saves them about once a minute, so a server that stops loses the last ones.
 
 ## Missing pages
 

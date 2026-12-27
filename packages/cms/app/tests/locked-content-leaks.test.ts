@@ -28,7 +28,7 @@ function host(records: RecordShape[]): CmsHost {
             : { list: async () => ({ records }), get: async (id: string) => records.find(entry => entry.id === id) ?? null, canUpdate: async () => false, editable: async () => new Set<string>() },
         schema: { resource: () => resource },
         entries: { urls: async (_collection: unknown, entries: readonly RecordShape[]) => new Map(entries.map(entry => [entry.id, `/posts/${String(entry.slug)}`])) },
-        users: { getMany: async () => new Map() },
+        users: { profiles: async () => new Map() },
         languages: { get: async () => ({ multilingual: false, all: ['en'], default: 'en' }) },
         taxonomies: { getMany: async () => new Map() },
         blocks: { types: new Map() },

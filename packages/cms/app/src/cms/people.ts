@@ -1,5 +1,5 @@
 import { In, MoreThan, sql, type RowOf } from '@cossackframework/database';
-import { CmsError, type PeoplePort, type Person, type PersonRole } from '@cossackframework/cms/server';
+import { CmsError, type PeoplePort, type Person, type PersonName, type PersonRole } from '@cossackframework/cms/server';
 import { hashPassword } from '@cossackframework/auth';
 import { uuidv7 } from '#app/lib/uuid';
 import { asMainAccount, accounts, currentTenant } from '#app/tenants';
@@ -25,6 +25,9 @@ function personRole(role: RowOf<Role>): PersonRole {
     return Object.freeze({ id: role.id, name: role.name, permissions: Object.freeze([...(role.permissions ?? [])].sort()) });
 }
 
+/** Visitors see the name, so it must not be the address. */
+const shownName = (user: Pick<RowOf<User>, 'name' | 'email'>) => user.name === user.email ? user.email.split('@')[0]! : user.name ?? '';
+
 async function people(users: readonly RowOf<User>[]): Promise<Person[]> {
     if (!users.length) return [];
     const ids = users.map(user => user.id);
@@ -39,9 +42,7 @@ async function people(users: readonly RowOf<User>[]): Promise<Person[]> {
     const last = new Map(signIns.rows.map(row => [row.userId, row.at ? new Date(row.at).getTime() : null]));
     const network = new Set(admins.map(user => user.id));
     return users.map(user => Object.freeze({
-        id: user.id, email: user.email,
-        // Visitors see the name, so it must not be the address.
-        name: user.name === user.email ? user.email.split('@')[0]! : user.name ?? '', avatar: user.avatar,
+        id: user.id, email: user.email, name: shownName(user), avatar: user.avatar,
         status: user.status === 'active' ? 'active' as const : 'disabled' as const,
         roles: Object.freeze(assignments.filter(entry => entry.userId === user.id).map(entry => byId.get(entry.roleId)).filter((role): role is PersonRole => role !== undefined).sort((a, b) => a.id < b.id ? -1 : 1)),
         networkAdmin: network.has(user.id),
@@ -64,6 +65,12 @@ export const ormPeople: PeoplePort = {
         const wanted = [...new Set(ids)].slice(0, 200);
         if (!wanted.length) return new Map();
         return new Map((await people(await User.find({ where: { id: In(wanted) } }))).map(person => [person.id, person]));
+    },
+    async names(ids) {
+        const wanted = [...new Set(ids)].slice(0, 200);
+        if (!wanted.length) return new Map();
+        const users = await User.find({ select: ['id', 'email', 'name', 'avatar', 'status'], where: { id: In(wanted) } });
+        return new Map(users.map(user => [user.id, { id: user.id, name: shownName(user), avatar: user.avatar, status: user.status === 'active' ? 'active' : 'disabled' } satisfies PersonName]));
     },
     async findByEmail(email) {
         const user = await User.findOne({ where: { email: email.trim().toLowerCase() } });
