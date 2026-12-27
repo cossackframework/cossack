@@ -16,8 +16,10 @@ export function construct<T>(target: new () => T): T {
     return new target();
 }
 
+const NO_INJECTIONS: ReadonlyMap<string | symbol, ServiceClass> = new Map();
+
 export function injectedServices(target: object): ReadonlyMap<string | symbol, ServiceClass> {
-    return Reflect.getMetadata('cossack:inject', target.constructor) ?? new Map();
+    return Reflect.getMetadata('cossack:inject', target.constructor) ?? NO_INJECTIONS;
 }
 
 export function defineInjection(target: object, key: string | symbol, get: () => unknown): void {

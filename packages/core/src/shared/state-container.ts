@@ -3,7 +3,6 @@ import { developmentName, developmentValueReader, type DevelopmentStateSnapshot 
 export class StateContainer {
     private _publicState = new Map<string, unknown>();
     private _internalState = new Map<string, unknown>();
-    private _initializedKeys = new Set<string>();
 
     developmentSnapshot(selected: ReadonlySet<string>, clientKeys: ReadonlySet<string>): DevelopmentStateSnapshot {
         if (!import.meta.env?.DEV) return { fields: [], truncated: false };
@@ -43,16 +42,14 @@ export class StateContainer {
 
     setPublic(key: string, value: unknown): void {
         this._publicState.set(key, value);
-        this._initializedKeys.add(key);
     }
 
     setInternal(key: string, value: unknown): void {
         this._internalState.set(key, value);
-        this._initializedKeys.add(key);
     }
 
     isInitialized(key: string): boolean {
-        return this._initializedKeys.has(key);
+        return this._publicState.has(key) || this._internalState.has(key);
     }
 
     hasPublicState(): boolean {

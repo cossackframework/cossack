@@ -83,3 +83,37 @@ it('keeps the accessors of a child that has a server task', async () => {
     expect(runs).toEqual([true]);
     await page.destroyAsync();
 });
+
+it('waits for the cleanup of a child, and reports its error', async () => {
+    const events: string[] = [];
+    @Component()
+    class Slow extends Cossack {
+        async onCleanup() { await new Promise(resolve => setTimeout(resolve)); events.push('slow'); }
+        render() { return html`<i></i>`; }
+    }
+    @Component()
+    class Quick extends Cossack {
+        onCleanup() { events.push('quick'); }
+        render() { return html`<i></i>`; }
+    }
+    @Component()
+    class Broken extends Cossack {
+        onCleanup() { throw new Error('broken cleanup'); }
+        render() { return html`<i></i>`; }
+    }
+    class Page extends Cossack {
+        broken = false;
+        render() { return html`${component(Slow)}${component(Quick)}${this.broken ? component(Broken) : ''}`; }
+    }
+    for (const broken of [false, true]) {
+        events.length = 0;
+        const page = new Page();
+        page.broken = broken;
+        await page.bootstrap({ context: await context(), skipInit: true });
+        page._render();
+        const result = await page.destroyAsync().then(() => undefined, error => error);
+        expect(events).toEqual(['quick', 'slow']);
+        if (broken) expect(result.errors[0].errors[0].message).toBe('broken cleanup');
+        else expect(result).toBeUndefined();
+    }
+});

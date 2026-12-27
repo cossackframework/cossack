@@ -178,6 +178,8 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     private _serviceScopeLifetime?: ServiceScope;
     private _serviceInjectionCleanups?: Map<string | symbol, () => void>;
     private _cleanupCompletion?: Promise<unknown[]>;
+    /** The cleanup ended without an error and without a wait, so there is no `_cleanupCompletion`. */
+    private _cleanedUp = false;
     private _ownServerResources?: Map<string, ServerResourceEntry>;
     private _keptServerResources?: (own: Map<string, ServerResourceEntry>) => Map<string, ServerResourceEntry>;
     private _bindingServerResource = false;
@@ -495,7 +497,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     private _stateContainer = new StateContainer();
     /** The state fields that stay plain fields, so the container does not have them. */
     private _plainStateKeys?: readonly string[];
-    private _storeProxies = new Map<string, object>();
+    private _storeProxies?: Map<string, object>;
     private _childrenStateRegistry: Record<string, SerializedComponentState> = NO_CHILD_STATES;
 
     private _currentPage?: Cossack;
@@ -538,7 +540,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
     public loading: Record<string, number> = {};
     private _lastHeadTags?: string;
 
-    private _visibleTaskObservers: Map<string | symbol, { observer: IntersectionObserver, observed: Set<Element> }> = new Map();
+    private _visibleTaskObservers?: Map<string | symbol, { observer: IntersectionObserver, observed: Set<Element> }>;
 
     @Server({ rpc: false })
     private _runtime?: CossackServerRuntime;
@@ -1131,7 +1133,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         for (const [key, value] of draft.values) {
             if (!this._stateContainer.isInitialized(key)) continue;
             this._stateContainer.setInternal(key, value);
-            this._storeProxies.delete(key);
+            this._storeProxies?.delete(key);
         }
         adoptForms(this, draft.forms);
         return true;
@@ -1775,17 +1777,18 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                     observer.observe(el);
                 }
 
-                this._visibleTaskObservers.set(propertyKey, { observer, observed });
+                (this._visibleTaskObservers ??= new Map()).set(propertyKey, { observer, observed });
             }
         }
     }
 
     private initializeState(serializedState?: SerializedComponentState) {
+        if (this._plainStateKeys) return;
         // Browser only, because on the server this state can come from a client.
         if (!this.isServer && serializedState?.serverResources) this._hydrateServerResources(serializedState.serverResources);
         if (!this.isServer && serializedState?.forms) hydrateForms(this, serializedState.forms);
         const { state: stateProperties, store: storeProperties, clientState: clientStateProperties,
-            clientStore: clientStoreProperties, keys: allKeys } = collectReactiveMetadata(this.constructor);
+            clientStore: clientStoreProperties, keys: allKeys, publicKeys } = collectReactiveMetadata(this.constructor);
 
         let source: Record<string, unknown> | undefined;
         const stateSource = (): Record<string, unknown> => source ??= this.isServer
@@ -1798,11 +1801,10 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
             if (seal) holdSealedState(this, { seal, values: Object.fromEntries(locked.map(key => [key, stateSource()[key]])) });
         }
 
-        if (this._plainStateKeys) return;
         // An accessor makes every other field of the instance slower, so the server adds one only where something follows the writes.
         const untracked = this.isServer && !collectTaskRegistrations(this.constructor, true).length;
         const plain = untracked && isServerRenderChild(this) && !isRealtimeComponent(this);
-        if (plain) this._plainStateKeys = [...Object.keys(stateProperties), ...Object.keys(storeProperties)];
+        if (plain) this._plainStateKeys = publicKeys;
 
         for (const key of allKeys) {
             if (this._stateContainer.isInitialized(key)) {
@@ -1865,14 +1867,14 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                     if (raw === null || typeof raw !== 'object' || !isPlainObjectOrArray(raw)) {
                         return raw;
                     }
-                    let cached = this._storeProxies.get(key);
+                    let cached = this._storeProxies?.get(key);
                     if (!cached) {
                         cached = createStoreProxy(
                             raw as Record<PropertyKey, unknown>,
                             key,
                             (_storeKey, path) => triggerReactivity(path),
                         );
-                        this._storeProxies.set(key, cached);
+                        (this._storeProxies ??= new Map()).set(key, cached);
                     }
                     return cached;
                 };
@@ -1894,7 +1896,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                             } else {
                                 this._stateContainer.setInternal(key, newValue);
                             }
-                            this._storeProxies.delete(key);
+                            this._storeProxies?.delete(key);
 
                             triggerReactivity();
 
@@ -2600,7 +2602,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         return this._readPublicState('public state');
     }
 
-    private _stateSerializationWarned = new Map<string, string>();
+    private _stateSerializationWarned?: Map<string, string>;
     private _readPublicState(boundary: string): Record<string, unknown> {
         const state = this._plainStateKeys
             ? Object.fromEntries(this._plainStateKeys.map(key => [key, this.getProperty(key)]))
@@ -2608,9 +2610,9 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         if (import.meta.env?.DEV === true) {
             for (const [field, value] of Object.entries(state)) {
                 const issue = describeUnsupportedStateValue(value, `state.${field}`);
-                if (!issue) { this._stateSerializationWarned.delete(field); continue; }
-                if (this._stateSerializationWarned.get(field) === issue) continue;
-                this._stateSerializationWarned.set(field, issue);
+                if (!issue) { this._stateSerializationWarned?.delete(field); continue; }
+                if (this._stateSerializationWarned?.get(field) === issue) continue;
+                (this._stateSerializationWarned ??= new Map()).set(field, issue);
                 console.warn(`[Cossack] Unsupported public state on ${this.constructor.name} field '${field}' ` +
                     `during ${boundary}: ${issue}. Use plain data, Date, Map, Set or bigint, or keep browser-owned values in @ClientState/@ClientStore.`);
             }
@@ -2653,7 +2655,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         // `clear()` allocates a new table, also for an empty collection, and most components have no children.
         if (this._retiredServerComponents.size || this.activeComponents.size) {
             for (const child of new Set([...this._retiredServerComponents, ...this.activeComponents.values()])) {
-                release(() => child.destroyAsync());
+                release(() => child._destroyAsChild());
             }
             this._retiredServerComponents.clear();
             this.activeComponents.clear();
@@ -2671,13 +2673,13 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
 
             release(() => disconnectSSE(this));
 
-            this._visibleTaskObservers.forEach(({ observer }) => release(() => observer.disconnect()));
-            this._visibleTaskObservers.clear();
+            this._visibleTaskObservers?.forEach(({ observer }) => release(() => observer.disconnect()));
+            this._visibleTaskObservers?.clear();
 
             this.eventCleanupFns.forEach(cleanup => release(cleanup));
             this.eventCleanupFns = [];
 
-            this._storeProxies.clear();
+            this._storeProxies?.clear();
         }
         if (this._ownsServiceScope || this._serviceScopeLifetime) {
             const scope = this._serviceScopeLifetime ?? this._serviceScope;
@@ -2701,15 +2703,26 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                     else console.error(`[Cossack] Error cleaning up ${this.constructor.name}:`, error);
                 }
             });
-        } else {
+        } else if (errors.length) {
             this._cleanupCompletion = Promise.resolve(errors);
+        } else {
+            this._cleanedUp = true;
         }
         if (syncErrors.length) throw new AggregateError(syncErrors, `[Cossack] Failed to clean up ${this.constructor.name}.`);
     }
 
+    /** Returns a promise only if there is something to wait for. A page can have hundreds of children. */
+    private _destroyAsChild(): Promise<void> | undefined {
+        if (this.destroy !== Cossack.prototype.destroy || this.destroyAsync !== Cossack.prototype.destroyAsync) return this.destroyAsync();
+        try { this.destroy(); } catch (error) {
+            if (!this._cleanupCompletion) return Promise.reject(error);
+        }
+        return this._cleanedUp ? undefined : this.destroyAsync();
+    }
+
     public async destroyAsync(): Promise<void> {
         try { this.destroy(); } catch (error) {
-            if (!this._cleanupCompletion) throw error;
+            if (!this._cleanupCompletion && !this._cleanedUp) throw error;
         }
         const errors = await this._cleanupCompletion;
         if (errors?.length) throw new AggregateError(errors, `[Cossack] Failed to clean up ${this.constructor.name}.`);
