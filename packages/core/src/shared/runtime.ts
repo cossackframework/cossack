@@ -71,7 +71,7 @@ export async function dispatchSocketRpcMessage(
         });
     } catch (error) {
         if (actionFailed) throw error;
-        logRuntimeFailure({ requestId }, 'authentication');
+        logRuntimeFailure({ requestId }, 'authentication', 'COSSACK_RUNTIME_FAILED', error);
     }
     if (allowed && operationRan) return;
     const authChanged = 'Realtime authorization changed. Reload the page to reconnect.';

@@ -1,3 +1,5 @@
+import { describeFailure, type FailureDetails } from '@cossackframework/core/server-diagnostics';
+
 export interface RpcFailureContext {
   requestId: string;
   route: string;
@@ -27,7 +29,7 @@ function boundedLabel(value: string, maxLength: number): string {
   return value.replace(/[^a-zA-Z0-9_.$/\[\]-]/g, '_').slice(0, maxLength) || 'unknown';
 }
 
-export interface RpcFailure {
+export interface RpcFailure extends FailureDetails {
   event: 'cossack.rpc.failure';
   requestId: string;
   route: string;
@@ -40,11 +42,19 @@ export interface RpcFailure {
   limitBytes?: number;
 }
 
+// The router reports the error of a failure right after the call that logs it, so a line without an error waits for it.
+const unlogged = new WeakSet<object>();
+
+export function completeRpcFailure(failure: object, error?: unknown): void {
+  if (!unlogged.delete(failure)) return;
+  console.error(Object.assign(failure, describeFailure(error)));
+}
+
 export function logRpcFailure(
   context: RpcFailureContext | undefined,
   stage: RpcFailureStage,
   code: RpcFailureCode = 'COSSACK_RPC_INTERNAL_ERROR',
-  size?: { bytes?: number; limitBytes: number },
+  detail: { bytes?: number; limitBytes?: number; error?: unknown } = {},
 ): RpcFailure {
   const elapsed = context ? performance.now() - context.startedAt : 0;
   const failure: RpcFailure = {
@@ -56,9 +66,14 @@ export function logRpcFailure(
     durationMs: Number.isFinite(elapsed) ? Math.max(0, Math.round(elapsed)) : 0,
     stage,
     code,
-    ...(size?.bytes !== undefined ? { bytes: Math.max(0, Math.round(size.bytes)) } : {}),
-    ...(size ? { limitBytes: Math.max(0, Math.round(size.limitBytes)) } : {}),
+    ...(detail.bytes !== undefined ? { bytes: Math.max(0, Math.round(detail.bytes)) } : {}),
+    ...(detail.limitBytes !== undefined ? { limitBytes: Math.max(0, Math.round(detail.limitBytes)) } : {}),
+    ...describeFailure(detail.error),
   };
-  console.error(failure);
+  if (detail.error !== undefined || detail.limitBytes !== undefined) console.error(failure);
+  else {
+    unlogged.add(failure);
+    queueMicrotask(() => completeRpcFailure(failure));
+  }
   return failure;
 }

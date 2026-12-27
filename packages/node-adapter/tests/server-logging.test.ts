@@ -47,6 +47,7 @@ it('redacts guarded bootstrap failures and closes with a static reason', async (
   const spy = logs(); const { socket } = await guarded(component(), { createFails: true });
   expect(await closed(socket)).toEqual({ code: 1013, reason: 'Runtime unavailable' });
   assertSafe(spy, ['initialization']);
+  expect(spy.mock.calls[0][0]).toMatchObject({ error: { name: 'Error', stack: expect.stringMatching(/^at /) } });
 });
 it('drops malformed guarded frames without exposing parser excerpts and can still dispatch the next frame', async () => {
   const spy = logs(); const page = component(); const { socket } = await guarded(page);

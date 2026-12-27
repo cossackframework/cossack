@@ -25,8 +25,10 @@ type PageModule = { [key: string]: (new () => Cossack) | Handler | Record<string
 from packages/core: RuntimeWebSocketUpgrade
 interface ServerFailure
   action: string
+  causes?: FailureError[]
   code: string
   durationMs: number
+  error?: FailureError
   event: 'cossack.api.failure' | 'cossack.ssr.failure' | 'cossack.request.failure' | 'cossack.rpc.failure'
   requestId: string
   route: string

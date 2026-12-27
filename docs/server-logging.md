@@ -1,6 +1,6 @@
 # Server failure events
 
-When a request fails with an unexpected error, the framework logs one line without the error itself, so that private data stays out of the logs. In development, a second line, `[cossack] caused by:`, shows the error and its stack.
+When a request fails with an unexpected error, the framework logs one line. The line has the class and the stack of the error, but not its message, because a message can hold private data. In development, a second line, `[cossack] caused by:`, shows the whole error.
 
 | Event | Source |
 | --- | --- |
@@ -10,7 +10,25 @@ When a request fails with an unexpected error, the framework logs one line witho
 | `cossack.request.failure` | Middleware or configuration |
 | `cossack.runtime.failure` | Work outside a request's answer, such as tasks and cleanup |
 
-A line contains `event`, `requestId`, `route` (the route template, not the URL), `action`, `runtime`, `durationMs`, `stage`, and `code`. The response header `X-Cossack-Request-Id` has the same ID. Error pages can show it through [`this.boundary`](./errors-handling.md#what-the-page-is-told).
+A line contains `event`, `requestId`, `route` (the route template, not the URL), `action`, `runtime`, `durationMs`, `stage`, and `code`. If an error caused the failure, the line also contains `error`, and `causes` for up to three nested `cause` values:
+
+```json
+{
+  "event": "cossack.rpc.failure",
+  "action": "save",
+  "code": "COSSACK_RPC_INTERNAL_ERROR",
+  "error": { "name": "OrderError", "code": "STOCK_EMPTY", "stack": "at Shop.save (/app/dist/server/index.js:120:11)\nat ..." },
+  "causes": [{ "name": "TypeError", "stack": "at reserve (/app/dist/server/index.js:98:7)\nat ..." }]
+}
+```
+
+| Field | Value |
+| --- | --- |
+| `name` | The class of the error. For a thrown value that is not an object, its type, such as `string` |
+| `code` | The `code` of the error, if it has 3 to 64 capital letters, digits and `_`, and starts with a letter |
+| `stack` | At most 10 `at` lines, without query strings. It is absent if the message changed after the stack was written |
+
+The response header `X-Cossack-Request-Id` has the same ID. Error pages can show it through [`this.boundary`](./errors-handling.md#what-the-page-is-told).
 
 ## A function for failures
 
@@ -22,13 +40,14 @@ import { createApp, type ServerFailure } from '@cossackframework/framework/route
 const app = createApp({
   onServerFailure(failure: ServerFailure, error: unknown, c) {
     console.error(JSON.stringify({ event: 'app.failure', requestId: failure.requestId, route: failure.route,
-      name: error instanceof Error ? error.name : 'unknown' }));
+      message: error instanceof Error ? error.message : String(error) }));
   },
 });
 ```
 
 - It runs for SSR, RPC, API, and request failures. It does not run for denials, validation errors, client-visible errors, cancelled calls, or an `HTTPException`.
 - `failure` is the logged line, `error` is the thrown value, and `c` is the Hono context, which can be absent.
+- The message of an error can hold private data. Log it only in a place that may hold such data.
 - It cannot change the response. Errors that it throws are ignored.
 - It can return a promise. On Cloudflare the framework passes it to `waitUntil`.
 - If you call `createApp` more than once in a process, the last function is used.

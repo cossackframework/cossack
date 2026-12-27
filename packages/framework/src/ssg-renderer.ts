@@ -288,9 +288,9 @@ export async function renderSsgPage(
     } finally {
       const errors: unknown[] = [];
       for (const instance of renderInstances.reverse()) {
-        try { await instance.destroyAsync(); } catch (error) { errors.push(error); logRuntimeFailure({ runtime: 'node', component: 'ssg-renderer' }, 'component-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED'); }
+        try { await instance.destroyAsync(); } catch (error) { errors.push(error); logRuntimeFailure({ runtime: 'node', component: 'ssg-renderer' }, 'component-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED', error); }
       }
-      try { await requestServiceScope.disposeAsync(); } catch (error) { errors.push(error); logRuntimeFailure({ runtime: 'node', component: 'ssg-renderer' }, 'service-cleanup', 'COSSACK_SERVICE_CLEANUP_FAILED'); }
+      try { await requestServiceScope.disposeAsync(); } catch (error) { errors.push(error); logRuntimeFailure({ runtime: 'node', component: 'ssg-renderer' }, 'service-cleanup', 'COSSACK_SERVICE_CLEANUP_FAILED', error); }
       if (errors.length) {
         throw new AggregateError(renderFailed ? [renderError, ...errors] : errors,
           `[cossack/ssg] Static rendering failed during ${renderFailed ? 'rendering and cleanup' : 'cleanup'}.`,
@@ -308,7 +308,7 @@ function readManifestFile(): Record<string, any> {
     const manifestContent = fs.readFileSync(manifestPath, 'utf-8');
     return JSON.parse(manifestContent);
   } catch (e) {
-    logRuntimeFailure({ runtime: 'node', component: 'ssg-manifest' }, 'initialization');
+    logRuntimeFailure({ runtime: 'node', component: 'ssg-manifest' }, 'initialization', 'COSSACK_RUNTIME_FAILED', e);
     return {};
   }
 }
