@@ -5,7 +5,7 @@ import {
     forms, formSettings, formsModule, formVisibility, inputName, notificationProblems, renderMergeTags, resolveResource, ruleMatches, submissionOf, submissionResource, submissionResourceName, validateBlocks,
     displayRows, flatFormInputs, inputHtmlName, inputKey, FORM_ROW_LIMIT, FORM_ITEM_LIMIT, MULTIPLE_INPUT_KINDS, acceptsFile, fileType, formFiles,
     validateSubmission, visibleBlocks, type Block, type BlockDeclaration, type FormRow,
-} from '../src/index';
+} from '../src/internal';
 
 const types: ReadonlyMap<string, BlockDeclaration> = new Map([...CORE_BLOCKS, ...FORM_BLOCKS].map(block => [block.name, block]));
 const input = (id: string, type: string, data: { [key: string]: unknown }, extra: Partial<Block> = {}): Block => ({ _id: id, type: `form/${type}`, data: { label: id, ...data }, ...extra });

@@ -1,5 +1,6 @@
 /** Uses Anthropic when `ANTHROPIC_API_KEY` is set, else the Workers AI binding `AI`, else none. */
-import { checkAiRequest, type AiProvider, type AiRequest } from '@cossackframework/cms/server';
+import { type AiProvider } from '@cossackframework/cms/server';
+import { checkAiRequest, type AiRequest } from '@cossackframework/cms/server/internal';
 
 export interface AiBindings {
     ANTHROPIC_API_KEY?: string;

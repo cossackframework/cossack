@@ -1,7 +1,8 @@
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Badge, Button, Icon, Tabs } from '@cossackframework/ui';
-import { blockId, hiddenKey, type Block, type BlockDeclaration } from '@cossackframework/cms';
+import { blockId, type Block, type BlockDeclaration } from '@cossackframework/cms';
+import { hiddenKey } from '@cossackframework/cms/internal';
 import { presenceChip, presenceOutline, type Someone } from './collab/presence';
 import { controlValue, type BlockOption, type EditorBlock, type EditorField } from './editor';
 import { icon } from './icons';

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.stubGlobal('env', (_name: string, fallback: string) => fallback);
 vi.stubGlobal('__', (text: string) => text);
 import { Hono } from 'hono';
-import { ANONYMOUS, contentModule, createCMS, defineResource, field, systemPrincipal, userPrincipal, type CmsHost } from '../../src/server/index';
+import { ANONYMOUS, contentModule, createCMS, defineResource, field, systemPrincipal, userPrincipal, type CmsHost } from '../../src/server/internal';
 import { live, romedbService } from '../../tests/helpers';
 import { editorView, entryValues, saveEntry } from '../src/cms/content';
 import { draftEntry, draftMedia } from '../src/cms/site-editing';

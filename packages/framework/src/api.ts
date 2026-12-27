@@ -2,8 +2,8 @@ import type { Context } from 'hono';
 import { createServerFailureContext, logServerFailure } from './server-logging.js';
 import { discardRequestBody, readBoundedBody } from './request-body.js';
 import { HTTPException } from 'hono/http-exception';
-import { getAuthorizationFailure, isClientVisibleError, isSchema, parseInput, snapshotRpcValue, validate,
-    type FieldErrors, type InputOf, type JsonSerialized, type RawInputOf, type Schema } from '@cossackframework/core';
+import { getAuthorizationFailure, isClientVisibleError, validate, type FieldErrors, type InputOf, type JsonSerialized, type RawInputOf, type Schema } from '@cossackframework/core';
+import { isSchema, parseInput, snapshotRpcValue } from '@cossackframework/core/internal';
 
 export type ApiSchemas = { params?: Schema; query?: Schema; body?: Schema };
 type Parsed<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends Schema ? InputOf<NonNullable<S[K]>> : never };

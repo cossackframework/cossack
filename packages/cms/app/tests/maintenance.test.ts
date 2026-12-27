@@ -12,7 +12,7 @@ const { networkFor } = await import('../src/cms/index');
 const { runNetworkMaintenance } = await import('../src/cms/maintenance');
 const { currentTenant } = await import('../src/tenants');
 const { getORM } = await import('@/orm/factory');
-const { networkSite } = await import('@cossackframework/cms/server');
+const { networkSite } = await import('@cossackframework/cms/server/internal');
 const { systemPrincipal } = await import('@cossackframework/cms');
 
 const DAY = 24 * 60 * 60_000;

@@ -1,7 +1,11 @@
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Button, Checkbox, Icon, MultiSelect, Sheet } from '@cossackframework/ui';
-import { blockId, BLOCK_LIMITS, BREAKPOINTS, findBlock, formatNoteTarget, insertBlock, noteBlock, noteThreads, parseNoteTarget, parseRichTextPath, placeBlocks, removeBlock, richTextPath, shiftBlock, updateBlock, type BlockMove, type BlockPlace, type Breakpoint, type EmbeddedBlock, type Note, type NoteRange, type NoteStatus, type RichTextDoc } from '@cossackframework/cms';
+import { blockId, type EmbeddedBlock, type RichTextDoc } from '@cossackframework/cms';
+import {
+    BLOCK_LIMITS, BREAKPOINTS, findBlock, formatNoteTarget, insertBlock, noteBlock, noteThreads, parseNoteTarget, parseRichTextPath, placeBlocks, removeBlock,
+    richTextPath, shiftBlock, updateBlock, type BlockMove, type BlockPlace, type Breakpoint, type Note, type NoteRange, type NoteStatus,
+} from '@cossackframework/cms/internal';
 import { blockDefaults, controlValue, editorInput, newBlock, type BlockOption, type EditorValues } from './editor';
 import { BREAKPOINT_DEVICES, blockSummary, declarationsOf, offeredIn } from './block-tree';
 import { icon } from './icons';

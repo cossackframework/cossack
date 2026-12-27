@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { RomeDB } from '@cossackframework/romedb';
 import type { StorageProvider } from '@cossackframework/core/storage';
-import { CmsNetwork, createCMS, MAIN, memorySites, prefixedStorage, siteHost, systemPrincipal, type CmsHost, type NetworkSite } from '../src/server/index';
+import { CmsNetwork, createCMS, MAIN, memorySites, prefixedStorage, siteHost, systemPrincipal, type CmsHost, type NetworkSite } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 function memoryStorage(): StorageProvider & { objects: Map<string, Uint8Array> } {

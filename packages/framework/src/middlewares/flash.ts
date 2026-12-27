@@ -1,7 +1,8 @@
 import type { MiddlewareHandler } from 'hono';
 import { isTransportPath } from '../transport-routes.js';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
-import { assertResponseHeadersMutable, keptFlash, signValue, verifyValue, type FlashStore } from '@cossackframework/core';
+import { signValue, verifyValue } from '@cossackframework/core';
+import { assertResponseHeadersMutable, keptFlash, type FlashStore } from '@cossackframework/core/internal';
 import { ensureFlashAlsWired, runWithFlash } from '../flash-context.js';
 import { getSseCoordinator, isCloudflareRuntime } from '../transports/sse.js';
 

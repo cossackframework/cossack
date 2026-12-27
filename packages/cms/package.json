@@ -88,7 +88,9 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./internal": "./src/internal.ts",
     "./server": "./src/server/index.ts",
+    "./server/internal": "./src/server/internal.ts",
     "./updates": "./src/updates.ts",
     "./isolate": "./src/isolate.ts",
     "./cloudflare": "./src/cloudflare.ts",

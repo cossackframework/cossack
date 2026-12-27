@@ -1,4 +1,5 @@
-import { __readRpcTargetSteps, __restoreWire, RPC_UPLOAD_STREAM_CONTENT_TYPE, RpcError } from '@cossackframework/core';
+import { RpcError } from '@cossackframework/core';
+import { __readRpcTargetSteps, __restoreWire, RPC_UPLOAD_STREAM_CONTENT_TYPE } from '@cossackframework/core/internal';
 import { TRANSPORT_ROUTES } from '../transport-routes.js';
 import type { Context } from 'hono';
 import { parseBody } from 'hono/utils/body';

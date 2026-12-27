@@ -1,6 +1,7 @@
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { ColorPicker, Icon, Input, NativeSelect, Popover, Tabs } from '@cossackframework/ui';
-import { BACKGROUND_SIZES, blockIdProblem, CUSTOM_COLOR, TEXT_ALIGNMENTS, type BlockStyle, type Preset, type StyleProperty, type ThemePresets } from '@cossackframework/cms';
+import { type BlockStyle, type Preset, type ThemePresets } from '@cossackframework/cms';
+import { BACKGROUND_SIZES, blockIdProblem, CUSTOM_COLOR, TEXT_ALIGNMENTS, type StyleProperty } from '@cossackframework/cms/internal';
 import type { EditorBlock } from './editor';
 import { mediaControl, type MediaPreview } from './field-controls';
 import { icon } from './icons';

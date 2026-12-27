@@ -234,7 +234,7 @@ describe('plugin source stripping', () => {
       'a.ts': "import { createRomeDB } from '@cossackframework/romedb'; export const x = createRomeDB;",
       'b.ts': "import { RomeDBPendingWrites } from '@cossackframework/romedb/cloudflare'; export { RomeDBPendingWrites };",
       'c.ts': "import { RecordId } from '@cossackframework/romedb/values'; export { RecordId };",
-      'd.ts': "import { createResourceRepository } from '@cossackframework/cms/server'; export { createResourceRepository };",
+      'd.ts': "import { createResourceRepository } from '@cossackframework/cms/server/internal'; export { createResourceRepository };",
       'e.ts': "import { defineResource } from '@cossackframework/cms'; export { defineResource };",
     });
     expect(isServerOnlyModule(join(root, 'a.ts'))).toBe(true);

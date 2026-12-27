@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToString } from '@cossackframework/renderer';
-import { CmsError, systemPrincipal, userPrincipal } from '../../src/index';
-import type { CmsHost } from '../../src/server';
+import { CmsError, systemPrincipal, userPrincipal } from '../../src/internal';
+import type { CmsHost } from '../../src/server/internal';
 import type { MediaPreview } from '../src/cms/field-controls';
 import { uploadFile } from '../src/cms/media-chooser';
 import { SettingsFile, type SettingsFileProps } from '../src/cms/settings-file';

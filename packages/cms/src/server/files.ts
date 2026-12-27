@@ -6,7 +6,7 @@ import { hasPermission, PERMISSIONS, principalId, type Principal } from '../perm
 import { containsPattern } from './users';
 import { IMAGE_WIDTHS, imageEditsProblems, transformable, variantRect, variantWidth, type ImageEdits } from '../images';
 import { FORMAT_TYPES, negotiateFormat, type ImageFormat, type ImageTransformer } from './images';
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
 import { readByIds, readPaged } from './budget';
 
 export interface CmsFile {

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createCMS, systemPrincipal, userPrincipal, type CmsHost, type PluginContext } from '../src/server/index';
-import { beforeWrite, field } from '../src/index';
+import { createCMS, systemPrincipal, userPrincipal, type CmsHost, type PluginContext } from '../src/server/internal';
+import { beforeWrite, field } from '../src/internal';
 import { live, romedbService } from './helpers';
 
 const system = systemPrincipal('batch tests');

@@ -1,5 +1,6 @@
 import { isCmsError, systemPrincipal } from '@cossackframework/cms';
-import { networkSite, type CmsHost, type CmsNetwork } from '@cossackframework/cms/server';
+import { type CmsHost, type CmsNetwork } from '@cossackframework/cms/server';
+import { networkSite } from '@cossackframework/cms/server/internal';
 import type { ORM } from '@cossackframework/database';
 import * as ormFactory from '@/orm/factory';
 import { withMainORM } from '#app/tenants';

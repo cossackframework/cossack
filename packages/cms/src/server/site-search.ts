@@ -1,6 +1,6 @@
 import { defineAction } from '@cossackframework/core/hooks';
 import { isLockedRecord } from './locked';
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
 import type { Statement, Value } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import { ANONYMOUS, hasPermission, ruleScope } from '../permissions';

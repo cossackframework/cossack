@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { RomeDB } from '@cossackframework/romedb';
-import { contentModule, createCMS, DEFAULT_ROLES, type CmsHost, memoryPeople } from '../src/server/index';
+import { contentModule, createCMS, DEFAULT_ROLES, type CmsHost, memoryPeople } from '../src/server/internal';
 import { live, romedbService } from './helpers';
 
 function overlapping(db: RomeDB): { db: RomeDB; most(): number; reset(): void } {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectionResource, posts, type RecordShape } from '@cossackframework/cms';
+import { posts, type RecordShape } from '@cossackframework/cms';
+import { collectionResource } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import type { Context } from 'hono';
 

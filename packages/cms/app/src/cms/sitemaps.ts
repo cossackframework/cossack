@@ -1,4 +1,5 @@
-import { ANONYMOUS, ARTICLE_TYPES, authorUrl, CmsError, type RecordShape } from '@cossackframework/cms';
+import { ANONYMOUS, authorUrl, CmsError, type RecordShape } from '@cossackframework/cms';
+import { ARTICLE_TYPES } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { isMembersOnly, isProtected } from './site';
 

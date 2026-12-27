@@ -1,7 +1,8 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
 import { Button, Card, CardBody, CodeEditor, ColorPicker, Field, Input } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { customCssProblem, hasPermission, isCmsError, PERMISSIONS, presetOverridesProblem, resolvePresets, slugify, type Preset } from '@cossackframework/cms';
+import { hasPermission, isCmsError, PERMISSIONS, slugify, type Preset } from '@cossackframework/cms';
+import { customCssProblem, presetOverridesProblem, resolvePresets } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { findSettingsMedia, settingControl, settingInput, settingRows, type SettingRow, type SettingValues } from '#app/cms/settings-form';
 import { linkButton, notice, pageHeader } from '#app/cms/ui';

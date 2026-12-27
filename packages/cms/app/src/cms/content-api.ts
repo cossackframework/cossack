@@ -1,8 +1,10 @@
 import type { Context } from 'hono';
 import { ClientVisibleError } from '@cossackframework/core';
 import type { Principal } from '@cossackframework/cms';
-import { flattenBlocks, isCmsError, isSameOriginPost, richTextBlocks, richTextHtml, systemPrincipal, type Block, type CollectionDefinition, type RecordShape, type RichTextDoc } from '@cossackframework/cms';
-import { withheldFieldNames, type CmsHost } from '@cossackframework/cms/server';
+import { isCmsError, richTextHtml, systemPrincipal, type Block, type CollectionDefinition, type RecordShape, type RichTextDoc } from '@cossackframework/cms';
+import { flattenBlocks, isSameOriginPost, richTextBlocks } from '@cossackframework/cms/internal';
+import { type CmsHost } from '@cossackframework/cms/server';
+import { withheldFieldNames } from '@cossackframework/cms/server/internal';
 import { blocksHtml } from './content';
 import { entryLock } from './site';
 

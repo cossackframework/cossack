@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ANONYMOUS, contentModule, createCMS, field, manifestProblems, type CmsHost, type PluginRegistrationLike, type Principal, type ThemeLoaders, type EntryLoaderContext, type LayoutLoaderContext } from '../src/server/index';
+import { ANONYMOUS, contentModule, createCMS, field, manifestProblems, type CmsHost, type PluginRegistrationLike, type Principal, type ThemeLoaders, type EntryLoaderContext, type LayoutLoaderContext } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 const admin: Principal = { kind: 'user', id: 'admin-1', roles: ['admin'], permissions: ['*'] };

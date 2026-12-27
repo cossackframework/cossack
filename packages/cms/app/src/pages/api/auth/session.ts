@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { isSameOriginPost } from '@cossackframework/cms';
+import { isSameOriginPost } from '@cossackframework/cms/internal';
 import { passesBotCheck } from '#app/auth-bot-check';
 import { auth, completeTwoFactor, beginTwoFactor, createSession, loginUser, logout, SignInLockedError, SignInPasskeyError } from '#app/auth';
 

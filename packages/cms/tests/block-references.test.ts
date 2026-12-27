@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockProblems, CORE_BLOCKS, field, hasBlockReference, parseBlockText, textBlocks, textFieldProblem, validateBlocks, type Block, type BlockDeclaration } from '../src/index';
+import { blockProblems, CORE_BLOCKS, field, hasBlockReference, parseBlockText, textBlocks, textFieldProblem, validateBlocks, type Block, type BlockDeclaration } from '../src/internal';
 
 const types = new Map<string, BlockDeclaration>(CORE_BLOCKS.map(block => [block.name, block]));
 

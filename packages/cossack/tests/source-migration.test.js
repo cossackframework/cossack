@@ -186,7 +186,8 @@ describe('column types', () => {
 
 describe('names', () => {
   it('writes the new transport, the pending navigation and plain getters', async () => {
-    const result = await migrate(`import { Cossack, Page, Computed } from '@cossackframework/core';
+    const result = await migrate(`import { Cossack, Page } from '@cossackframework/core';
+import { Computed } from '@cossackframework/core/internal';
 @Page({ transport: 'durable-object', stateful: true })
 export default class Room extends Cossack {
   driver = 'durable-object';
@@ -259,7 +260,8 @@ class Third extends First {
 });
 
 it('lists the files that use a removed form name', async () => {
-  const text = `import { Cossack, Validate as Check, storeRules } from '@cossackframework/core';
+  const text = `import { Cossack } from '@cossackframework/core';
+import { Validate as Check, storeRules } from '@cossackframework/core/internal';
 export default class Contact extends Cossack {
   async post() { return this.c.getFormData({ rules: {} }); }
 }

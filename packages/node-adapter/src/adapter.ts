@@ -3,7 +3,8 @@ import { WebSocket, WebSocketServer } from 'ws';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Context } from 'hono';
-import { closeUnauthorizedSocket, InMemoryWebSocketRuntime, setClientAddress, type Cossack } from '@cossackframework/core';
+import { setClientAddress, type Cossack } from '@cossackframework/core';
+import { closeUnauthorizedSocket, InMemoryWebSocketRuntime } from '@cossackframework/core/internal';
 import { isTransportPath } from '@cossackframework/core/transport-routes';
 
 export interface NodeWebSocketUpgrade {

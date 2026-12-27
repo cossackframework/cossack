@@ -1,12 +1,5 @@
-import {
-    createInstance,
-    createLayoutServiceScope,
-    createRootServiceScope,
-    type BootstrapOptions,
-    type Cossack,
-    type ServiceScope,
-    type ServiceScopeRequestContext,
-} from '@cossackframework/core';
+import { type BootstrapOptions, type Cossack, type ServiceScope, type ServiceScopeRequestContext } from '@cossackframework/core';
+import { createInstance, createLayoutServiceScope, createRootServiceScope } from '@cossackframework/core/internal';
 import { getModuleDefault } from './module-default.js';
 import { resolveLayoutPaths } from './route-ids.js';
 

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { contentModule, DEFAULT_ROLES, formsModule, type Principal } from '../src/index';
-import { createCMS, seedStarterContent, type CmsHost, memoryPeople } from '../src/server/index';
+import { contentModule, DEFAULT_ROLES, formsModule, type Principal } from '../src/internal';
+import { createCMS, seedStarterContent, type CmsHost, memoryPeople } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 describe.skipIf(!live)('starter content', () => {

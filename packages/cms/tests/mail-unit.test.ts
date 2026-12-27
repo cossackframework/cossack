@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHookRegistry, type HookRegistry } from '@cossackframework/core/hooks';
-import { EXTENSION_POINTS, MAIL_ACCENT, MAIL_LIMITS, mailBeforeSend, mailBodyHtml, mailHtml, mailMessageOf, mailRecipientsLocked, type MailMessage } from '../src/index';
+import { EXTENSION_POINTS, MAIL_ACCENT, MAIL_LIMITS, mailBeforeSend, mailBodyHtml, mailHtml, mailMessageOf, mailRecipientsLocked, type MailMessage } from '../src/internal';
 import { siteMailer, type OutgoingMail } from '../src/server/mail';
 
 const site = { title: 'Acme', url: 'https://acme.example' };

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { contentModule, createCMS, type CmsHost, type NoteAnnouncedEvent } from '../src/server/index';
+import { contentModule, createCMS, type CmsHost, type NoteAnnouncedEvent } from '../src/server/internal';
 import { mentionToken, NOTE_LIMITS } from '../src/notes';
 import { live, romedbService } from './helpers';
 

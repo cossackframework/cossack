@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RomeDB } from '@cossackframework/romedb';
-import { CmsNetwork, contentModule, createCMS, field, memorySites, NETWORK_ADMIN, networkSite, systemPrincipal, type Block, type CmsHost, type NetworkSite, type PluginRegistrationLike, type Principal } from '../src/server/index';
+import { CmsNetwork, contentModule, createCMS, field, memorySites, NETWORK_ADMIN, networkSite, systemPrincipal, type Block, type CmsHost, type NetworkSite, type PluginRegistrationLike, type Principal } from '../src/server/internal';
 import { networkPeople, romedbService, live } from './helpers';
 
 const networkAdmin: Principal = { kind: 'user', id: 'root', roles: ['admin', NETWORK_ADMIN], permissions: ['*'] };

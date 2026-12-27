@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CmsError, field, systemPrincipal } from '../../src/index';
-import type { CmsHost } from '../../src/server';
+import { CmsError, field, systemPrincipal } from '../../src/internal';
+import type { CmsHost } from '../../src/server/internal';
 import { SettingsDraft, settingsChanges, settingsNavigation } from '../src/cms/settings-draft';
 import { settingControlId, settingInput, settingsEditorSnapshot, type SettingRow } from '../src/cms/settings-form';
 

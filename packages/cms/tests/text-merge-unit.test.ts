@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTreeOp, mergeText, mergeValue, moveSelection, parsePatchKey, patchKey, SharedTexts, type TextChange } from '../src';
+import { applyTreeOp, mergeText, mergeValue, moveSelection, parsePatchKey, patchKey, SharedTexts, type TextChange } from '../src/internal';
 
 describe('merging text', () => {
     it('keeps the changes of both sides', () => {

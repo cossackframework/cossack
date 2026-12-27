@@ -1,4 +1,4 @@
-import { moveSelection } from '@cossackframework/cms';
+import { moveSelection } from '@cossackframework/cms/internal';
 
 const TURNS = 200;
 

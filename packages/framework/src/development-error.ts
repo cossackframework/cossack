@@ -1,4 +1,4 @@
-import { missingTableHint } from '@cossackframework/core';
+import { missingTableHint } from '@cossackframework/core/internal';
 
 export const DEVELOPMENT_ERROR_SCRIPT = '__cossack/error.js';
 export const DEVELOPMENT_ERROR_FRAME = '__cossack/error-frame';

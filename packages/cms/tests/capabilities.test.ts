@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_ROLES, nextCronTime, SYSTEM_META } from '../src/index';
-import { createCMS, systemPrincipal, type CmsHost, type PluginContext, memoryPeople } from '../src/server/index';
+import { DEFAULT_ROLES, nextCronTime, SYSTEM_META } from '../src/internal';
+import { createCMS, systemPrincipal, type CmsHost, type PluginContext, memoryPeople } from '../src/server/internal';
 import { live, memoryStorage, pngBytes, romedbService } from './helpers';
 
 const admin = systemPrincipal('capability tests');

@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Context } from 'hono';
-import { setActionIdentityScope, setRequestContextGetter, type ActionIdentity } from '@cossackframework/core';
+import { setActionIdentityScope, setRequestContextGetter, type ActionIdentity } from '@cossackframework/core/internal';
 
 const ctxAls = new AsyncLocalStorage<Context>();
 // A streaming action runs on after the queue moves to the next caller, so keep its user here.

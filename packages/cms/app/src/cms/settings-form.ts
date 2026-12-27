@@ -1,6 +1,7 @@
 import { Checkbox, ColorPicker, Field, Input, NativeSelect, Textarea, UI_PALETTES, type FieldControlAttributes } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { CmsError, hasPermission, iconHref, isCmsError, isIconStyle, PERMISSIONS, recordTitle, type FieldMediaKind, type Principal, type SettingControl, type SettingDeclaration, type SettingsDocument, type SettingsGroup } from '@cossackframework/cms';
+import { CmsError, hasPermission, isCmsError, PERMISSIONS, recordTitle, type Principal, type SettingDeclaration, type SettingsDocument, type SettingsGroup } from '@cossackframework/cms';
+import { iconHref, isIconStyle, type FieldMediaKind, type SettingControl } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { findMedia } from './content';
 import { SettingsFile, type SettingsMedia } from './settings-file';

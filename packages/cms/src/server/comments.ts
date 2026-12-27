@@ -11,7 +11,7 @@ import type { RecordShape } from '../records';
 import { type Principal, ANONYMOUS, hasPermission, PERMISSIONS, principalId } from '../permissions';
 import { sha256Hex } from './tokens';
 import { commentBeforeSave, type WriteActor } from '../hooks';
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
 
 export interface CollectionDeletedEvent {
     readonly eventId: string;

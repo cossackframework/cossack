@@ -2,7 +2,8 @@ import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackfr
 import { input } from '@cossackframework/core/input';
 import { Badge, Button, Card, CardBody, CardHeader, Checkbox, Field, Input, NativeSelect, Textarea } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { AUTOMATION_EVENT_LABELS, AUTOMATION_EVENTS, isCmsError, PERMISSIONS, type Automation, type AutomationEvent } from '@cossackframework/cms';
+import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
+import { AUTOMATION_EVENT_LABELS, AUTOMATION_EVENTS, type Automation, type AutomationEvent } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { linkButton, notice, pageHeader, shortDate } from '#app/cms/ui';
 

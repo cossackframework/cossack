@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createCMS, defineResource, field, manifestProblems, memberRuleProblems, resourceProblems, ruleScope, systemPrincipal, userPrincipal, type CmsHost, type ResourceDeclaration } from '../src/server/index';
+import { createCMS, defineResource, field, manifestProblems, memberRuleProblems, resourceProblems, ruleScope, systemPrincipal, userPrincipal, type CmsHost, type ResourceDeclaration } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 const system = systemPrincipal('test');

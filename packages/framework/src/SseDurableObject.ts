@@ -1,5 +1,5 @@
 import { DurableObject, type RpcStub } from 'cloudflare:workers';
-import { __stringifyWire,  readRpcStream, RPC_NATIVE_RESPONSE_HEADER, RPC_STREAM_CONTENT_TYPE, RPC_STREAM_MAX_FRAME_BYTES, type RpcStreamFrame } from '@cossackframework/core';
+import { __stringifyWire, readRpcStream, RPC_NATIVE_RESPONSE_HEADER, RPC_STREAM_CONTENT_TYPE, RPC_STREAM_MAX_FRAME_BYTES, type RpcStreamFrame } from '@cossackframework/core/internal';
 
 const MAX_PENDING = 32;
 const MAX_EVENTS = 128;

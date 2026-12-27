@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ClientError, type RomeDB } from '@cossackframework/romedb';
 import { CmsSettings } from '../src/server/site-settings';
-import { field, systemPrincipal, type SettingsGroup } from '../src/index';
+import { field, systemPrincipal, type SettingsGroup } from '../src/internal';
 
 const context = { principal: systemPrincipal('settings read tests') };
 const groups: SettingsGroup[] = [{ id: 'data', label: 'Data', json: true, fields: {

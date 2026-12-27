@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
-import { commandInput, isCmsError, isSameOriginPost } from '@cossackframework/cms';
+import { isCmsError } from '@cossackframework/cms';
+import { commandInput, isSameOriginPost } from '@cossackframework/cms/internal';
 
 export const POST = async (c: Context) => {
     if (!isSameOriginPost(c.req.raw)) return c.json({ error: 'Forbidden', code: 'CMS_FORBIDDEN' }, 403);

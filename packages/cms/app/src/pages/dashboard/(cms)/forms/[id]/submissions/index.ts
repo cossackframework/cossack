@@ -1,8 +1,9 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
 import { Badge, Button, Card, CardBody, Checkbox, Input, NativeSelect } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { displayValue, isCmsError, PERMISSIONS, SUBMISSION_STATUSES, type SubmissionStatus } from '@cossackframework/cms';
-import type { LoadedForm } from '@cossackframework/cms/server';
+import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
+import { displayValue, SUBMISSION_STATUSES, type SubmissionStatus } from '@cossackframework/cms/internal';
+import type { LoadedForm } from '@cossackframework/cms/server/internal';
 import { requireAny } from '#app/cms/guards';
 import { linkButton, notice, pageHeader, shortDate } from '#app/cms/ui';
 

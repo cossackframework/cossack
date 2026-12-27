@@ -3,7 +3,8 @@ import { Cossack, Page, State, Server, type HeadValue } from '@cossackframework/
 import { Avatar, Badge, Icon } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { plugins } from '@cossackframework/framework/plugins';
-import { evaluateRule, hasPermission, PERMISSIONS, recordTitle } from '@cossackframework/cms';
+import { hasPermission, PERMISSIONS, recordTitle } from '@cossackframework/cms';
+import { evaluateRule } from '@cossackframework/cms/internal';
 import { icon } from '#app/cms/icons';
 import { box, notice, screenHelp, shortDate } from '#app/cms/ui';
 import { agentIcon, browserIcon, osIcon } from '#app/dashboard/agent-icons';

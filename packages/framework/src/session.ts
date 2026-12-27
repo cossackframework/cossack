@@ -1,4 +1,5 @@
-import { assertResponseHeadersMutable, getRequestContext } from '@cossackframework/core';
+import { getRequestContext } from '@cossackframework/core';
+import { assertResponseHeadersMutable } from '@cossackframework/core/internal';
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 

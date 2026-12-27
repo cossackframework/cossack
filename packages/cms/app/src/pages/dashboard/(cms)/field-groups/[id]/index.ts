@@ -2,7 +2,8 @@ import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackfr
 import { input } from '@cossackframework/core/input';
 import { AlertDialog, Button, Card, CardBody, CardHeader, Checkbox, Field, Input, NativeSelect, Textarea } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { CORE_FIELDS, isCmsError, PERMISSIONS, type Block, type FieldGroup, type FieldGroupTarget } from '@cossackframework/cms';
+import { isCmsError, PERMISSIONS, type Block, type FieldGroup, type FieldGroupTarget } from '@cossackframework/cms';
+import { CORE_FIELDS } from '@cossackframework/cms/internal';
 import { collectionName } from '#app/cms/builder';
 import { blockOptions } from '#app/cms/content';
 import { blocksInput, editorBlocks, type BlockOption, type EditorBlock } from '#app/cms/editor';

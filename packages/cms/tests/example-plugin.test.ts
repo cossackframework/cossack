@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { dashboardNotices, dashboardTaskbar, entryActions, manifestProblems, siteMarkdown, systemPrincipal } from '../src/index';
-import { contentModule, createCMS, type CmsHost } from '../src/server/index';
+import { dashboardNotices, dashboardTaskbar, entryActions, manifestProblems, siteMarkdown, systemPrincipal } from '../src/internal';
+import { contentModule, createCMS, type CmsHost } from '../src/server/internal';
 import { register } from '../app/src/plugins/example/server';
 import { live, romedbService } from './helpers';
 

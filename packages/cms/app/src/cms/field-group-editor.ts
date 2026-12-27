@@ -1,6 +1,7 @@
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
-import { findBlock, updateBlock, type BlockCondition } from '@cossackframework/cms';
+import { type BlockCondition } from '@cossackframework/cms';
+import { findBlock, updateBlock } from '@cossackframework/cms/internal';
 import { blockPanel } from './block-panel';
 import { BlockTree } from './block-tree';
 import { fieldName } from './builder';

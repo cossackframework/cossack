@@ -3,7 +3,7 @@ import {
     backgroundImageUrl, blockAllowedIn, blockCategory, blockIdProblem, blockMedia, blockProblems, blocksShapeProblem, blockStyleAttributes, blockSupports, blockTreeProblem, checkComment, collectionProblems, collectionResource, compareRecords, contentBlocks, extendCollection, CORE_BLOCKS, customCssProblem, DEFAULT_PRESETS, diffWords,
     field, findBlock, flattenBlocks, imageEditsProblems, imageSrcset, imageUrl, insertBlock, languageFlag, languageName, layerPresets, moveBlock, placeBlocks, posts, presetOverridesProblem, presetProblems, presetStyle, redirectPath, redirectProblems, removeBlock,
     normalizeRichText, resolvePresets, richTextBlocks, shiftBlock, themeProblems, validateBlocks, validateValue, variantRect, variantWidth, webhookUrlProblem, BLOCK_CATEGORIES, FORM_BLOCKS, type Block,
-} from '../src/index';
+} from '../src/internal';
 import { negotiateFormat } from '../src/server/images';
 
 describe('essentials helpers', () => {

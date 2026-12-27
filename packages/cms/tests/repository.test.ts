@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHookRegistry } from '@cossackframework/core/hooks';
-import { afterCommit, beforeWrite, createCMS, defineResource, field, systemPrincipal, userPrincipal, type CmsHost, type ResourceEvent } from '../src/server/index';
+import { afterCommit, beforeWrite, createCMS, defineResource, field, systemPrincipal, userPrincipal, type CmsHost, type ResourceEvent } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 const system = systemPrincipal('test');

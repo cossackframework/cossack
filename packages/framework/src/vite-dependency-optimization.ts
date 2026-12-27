@@ -6,7 +6,7 @@ import type { DepOptimizationConfig } from 'vite';
 
 /** List browser dependencies here. When Vite finds one late, the page can break with 504 errors. */
 export function clientOptimizedDependencies(frameworkModuleUrl: string): string[] {
-    const include = ['@cossackframework/core', '@cossackframework/core/devtools', '@cossackframework/renderer'];
+    const include = ['@cossackframework/core', '@cossackframework/core/internal', '@cossackframework/core/devtools', '@cossackframework/renderer'];
     if (isInstalledPackage(frameworkModuleUrl)) include.push('@cossackframework/framework/client/devtools');
     return include;
 }

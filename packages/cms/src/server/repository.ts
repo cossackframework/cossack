@@ -18,7 +18,7 @@ import type { FieldFilter, ListFilter, ListOptions, RecordPage, RecordShape, Rev
 
 export type { FieldFilter, ListFilter, ListOptions };
 import type { AccessRule, MemberRule, Resource, ResourceAction } from '../resource';
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
 import type { HostKernel } from './kernel';
 import { redirectStatements, rootSlugConflicts } from './entries';
 

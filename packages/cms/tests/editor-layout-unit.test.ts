@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     boxBlock, boxFields, collectionProblems, collectionResource, CORE_FIELDS, defaultEditorLayout, EDIT_TAB, EDITOR_TAB_ID, editorBoxes, editorLayoutProblems, editorLayoutTypes, editorTabId, extendCollection, field, forms, layoutBoxes, manifestProblems, posts,
     resolveEditorLayout, type Block, type CollectionDefinition, type EditorLayout, type FieldGroup,
-} from '../src/index';
+} from '../src/internal';
 
 const fieldBlock = (id: string, kind: string, name: string): Block => ({ _id: id, type: `field/${kind}`, data: { name, label: name } });
 

@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { SUBMISSION_STATUSES, type SubmissionStatus } from '@cossackframework/cms';
+import { SUBMISSION_STATUSES, type SubmissionStatus } from '@cossackframework/cms/internal';
 import { apiError } from '#app/cms/content-api';
 
 export const GET = async (c: Context) => {

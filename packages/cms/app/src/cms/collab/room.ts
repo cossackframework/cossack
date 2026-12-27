@@ -1,10 +1,11 @@
 import { Client, Component, Cossack, OnEvent, OnWindow, Server, State, defineServerMiddleware } from '@cossackframework/core';
 import { html, type TemplateResult } from '@cossackframework/renderer';
 import type { Context, MiddlewareHandler } from 'hono';
+import { applyTreeOp, CmsError, hasPermission, isCmsError, PERMISSIONS, systemPrincipal, treeHash, type Block, type Principal, type RichTextDoc, type TreeOp } from '@cossackframework/cms';
 import {
-    applyTreeOp, checkNoteAction, checkPresence, CmsError, expiredPeers, findBlock, groupPeers, hasPermission, htmlBlocksChanged, isCmsError, livePeers, mergeValue, parseRichTextPath, participantColor, PERMISSIONS, richTextProblem, stableJson, StepLog, systemPrincipal, treeHash, updateBlock,
-    type Block, type Note, type NoteAction, type NoteRange, type Participant, type PeerPresence, type PeerState, type Principal, type RichTextDoc, type TreeOp,
-} from '@cossackframework/cms';
+    checkNoteAction, checkPresence, expiredPeers, findBlock, groupPeers, htmlBlocksChanged, livePeers, mergeValue, parseRichTextPath, participantColor,
+    richTextProblem, stableJson, StepLog, updateBlock, type Note, type NoteAction, type NoteRange, type Participant, type PeerPresence, type PeerState,
+} from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { editorView, entryValues, routeResource } from '../content';
 import type { EditorValues, EditorView } from '../editor';

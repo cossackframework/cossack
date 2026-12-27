@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRomeDB, MemoryPendingWriteStore, type RomeDB } from '@cossackframework/romedb';
 import { connectNode } from '@cossackframework/romedb/node';
 import { servesDirectories, startRomeDBDirectory, startRomeDBService } from '@cossackframework/romedb/testing';
-import { CmsNetwork, contentModule, createCMS, DEFAULT_ROLES, FILE_EXPORT_EMPTIED_TABLES, formsModule, memorySites, seedStarterContent, siteFile, systemPrincipal, type CmsHost, type NetworkSite } from '../src/server/index';
+import { CmsNetwork, contentModule, createCMS, DEFAULT_ROLES, FILE_EXPORT_EMPTIED_TABLES, formsModule, memorySites, seedStarterContent, siteFile, systemPrincipal, type CmsHost, type NetworkSite } from '../src/server/internal';
 import { networkPeople, romedbService, live } from './helpers';
 
 const modules = [contentModule, formsModule];

@@ -1,6 +1,7 @@
 import { Context, type MiddlewareHandler } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getLocale, getRequestContext, RESPONSE_HEADER_STATE_KEY } from '@cossackframework/core';
+import { getLocale, getRequestContext } from '@cossackframework/core';
+import { RESPONSE_HEADER_STATE_KEY } from '@cossackframework/core/internal';
 import { captureRealtimeIdentity, revalidateRealtimeIdentity, snapshotRealtimeRequest, withRealtimeAuthorization } from '../src/realtime-context';
 import { binding, config, requireEnv, requireConfigVariable } from '../src/config';
 import { TRANSPORT_GUARD_PATH, TRANSPORT_TARGET_PATH, transportGuardPath, transportTargetPath } from '../src/transport-routes';

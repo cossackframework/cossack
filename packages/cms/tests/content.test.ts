@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { StorageProvider } from '@cossackframework/core/storage';
-import { contentModule, createCMS, DEFAULT_ROLES, type CmsHost, type Principal } from '../src/server/index';
-import type { Block } from '../src/index';
+import { contentModule, createCMS, DEFAULT_ROLES, type CmsHost, type Principal } from '../src/server/internal';
+import type { Block } from '../src/internal';
 import type { RomeDB } from '@cossackframework/romedb';
 import { romedbService, live } from './helpers';
 

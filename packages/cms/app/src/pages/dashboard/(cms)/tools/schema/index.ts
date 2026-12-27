@@ -1,7 +1,8 @@
 import { Cossack, Page, State, flash, flashed, type HeadValue } from '@cossackframework/core';
 import { Card, CardBody, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { isSameOriginPost, PERMISSIONS } from '@cossackframework/cms';
+import { PERMISSIONS } from '@cossackframework/cms';
+import { isSameOriginPost } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { notice, pageHeader } from '#app/cms/ui';
 

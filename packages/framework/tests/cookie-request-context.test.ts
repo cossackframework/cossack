@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { Hono } from 'hono';
-import { cookie, getRequestContext, __resetRequestContextForTests } from '@cossackframework/core';
+import { cookie, getRequestContext } from '@cossackframework/core';
+import { __resetRequestContextForTests } from '@cossackframework/core/internal';
 import { createRequestContextMiddleware } from '../src/middlewares/request-context';
 import { runWithContext, ensureRequestContextAlsWired } from '../src/request-context-als';
 

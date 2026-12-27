@@ -1,5 +1,13 @@
-import { blockCategory, blockMedia, entryAuthors, blockSupports, bulkActions, cloneBlocks, editorBoxes, escapeHtml, fieldGroupDeclarations, type FieldGroupTarget, CmsError, CORE_FIELDS, hasPermission, entryActions, entryColumns, flattenBlocks, isCmsError, mediaUrl, principalId, recordTitle, resolveEditorLayout, richTextHtml, richTextMedia, type Block, type BlockDeclaration, type CollectionDefinition, type EntryAction, type EntryColumn, type ListOptions, type MediaKind, type Principal, type RecordShape, type Resource, type RichTextDoc, type WriteActor } from '@cossackframework/cms';
-import { lockedCopy, renderMarkdown, type CmsHost } from '@cossackframework/cms/server';
+import {
+    bulkActions, escapeHtml, fieldGroupDeclarations, type FieldGroupTarget, CmsError, hasPermission, entryActions, entryColumns, isCmsError, mediaUrl,
+    recordTitle, richTextHtml, type Block, type BlockDeclaration, type CollectionDefinition, type EntryAction, type EntryColumn, type ListOptions, type MediaKind,
+    type Principal, type RecordShape, type Resource, type RichTextDoc, type WriteActor,
+} from '@cossackframework/cms';
+import {
+    blockCategory, blockMedia, entryAuthors, blockSupports, cloneBlocks, editorBoxes, CORE_FIELDS, flattenBlocks, principalId, resolveEditorLayout, richTextMedia,
+} from '@cossackframework/cms/internal';
+import { renderMarkdown, type CmsHost } from '@cossackframework/cms/server';
+import { lockedCopy } from '@cossackframework/cms/server/internal';
 import { activePresets, entryLock } from './site';
 import { controlValue, editorBlocks, editorField, editorFields, editorInput, type BlockOption, type EditorBlock, type EditorField, type EditorGroup, type EditorTaxonomy, type EditorValues, type EditorView, type SourceChoice, type SourceChoices, type TermOption } from './editor';
 

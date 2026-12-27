@@ -4,9 +4,10 @@ import {HTTPException} from 'hono/http-exception';
 import { createResourcePolicy } from '../../auth/src/index';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    __parseWire, __restoreWire, Cossack, CossackService, ClientVisibleError, ActionValidationError, createInstance, InMemoryWebSocketRuntime,
-    Page, rpc$, Server, Service, ServiceScope, State, RateLimit, input, type InputOf, setRateLimitStore, __resetRateLimitForTests, RPC_NATIVE_RESPONSE_MAX_BYTES, getRequestContext,
+    Cossack, CossackService, ClientVisibleError, ActionValidationError, Page, rpc$, Server, Service, ServiceScope, State, RateLimit, input, type InputOf,
+    setRateLimitStore, getRequestContext,
 } from '@cossackframework/core';
+import { __parseWire, __restoreWire, createInstance, InMemoryWebSocketRuntime, __resetRateLimitForTests, RPC_NATIVE_RESPONSE_MAX_BYTES } from '@cossackframework/core/internal';
 import { proxyHttpMethods, proxyServerMethods } from '../../core/dist/shared/method-proxy.js';
 import { failPendingSocketCalls, routeSocketFrame, wsPendingCalls } from '../../core/dist/shared/transport-connections.js';
 import { computeRouteIds } from '../src/route-ids';

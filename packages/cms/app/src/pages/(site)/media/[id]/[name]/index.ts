@@ -1,5 +1,5 @@
 import { Cossack, Page } from '@cossackframework/core';
-import { cacheTagHeader } from '@cossackframework/cms';
+import { cacheTagHeader } from '@cossackframework/cms/internal';
 
 const HEADERS = {
     'x-content-type-options': 'nosniff',

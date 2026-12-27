@@ -4,38 +4,14 @@ import { NavigationOwner } from './navigation-owner.js';
 import { SharedPageRequests } from './shared-page-requests.js';
 import { notifyComponents } from './notify-components.js';
 import { getModuleDefault } from '../module-default.js';
-import { __parseWire,
-  Cossack,
-  applyNavigationScroll,
-  createNavigationHistoryState,
-  createInstance,
-  createLayoutServiceScope,
-  createRootServiceScope,
-  getNavigationHistoryLocation,
-  navigationHistoryStateAt,
-  enableClientNavigation,
-  finishHydration,
-  LifecyclePhase,
-  saveCurrentScrollPosition,
-  startHydration,
-  supportsViewTransitions,
-  supportsViewTransitionTypes,
-  type NavigateOptions,
-  type NavigateResult,
-  type NavigationScrollBehavior,
-  type NavigationHistoryLocation,
-  __isClientOutdated,
-  __reportClientBuild,
-} from '@cossackframework/core';
+import { Cossack, supportsViewTransitions, supportsViewTransitionTypes, type NavigateOptions, type NavigateResult, type NavigationScrollBehavior } from '@cossackframework/core';
 import {
-    setSupportedLocales,
-    setDefaultLocale,
-    setLocaleLoader,
-    registerLocale,
-    __hydrateLocale,
-    getDefaultLocale,
-    getLocale,
-} from '@cossackframework/core';
+    __parseWire, applyNavigationScroll, createNavigationHistoryState, createInstance, createLayoutServiceScope, createRootServiceScope,
+    getNavigationHistoryLocation, navigationHistoryStateAt, enableClientNavigation, finishHydration, LifecyclePhase, saveCurrentScrollPosition, startHydration,
+    type NavigationHistoryLocation, __isClientOutdated, __reportClientBuild,
+} from '@cossackframework/core/internal';
+import { registerLocale, getDefaultLocale, getLocale } from '@cossackframework/core';
+import { setSupportedLocales, setDefaultLocale, setLocaleLoader, __hydrateLocale } from '@cossackframework/core/internal';
 import { CossackElement, captureRenderDrafts } from '@cossackframework/renderer';
 import { classifyRoute, computeRouteIds, createRouteMatcher, filePathToHttpRoute, filePathToRoutePath, resolvePageRouteFiles } from '../route-ids.js';
 import registry from 'virtual:cossack-pages';

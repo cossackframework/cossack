@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { iconNames, iconRegistry } from '@cossackframework/solar-icons/registry';
 import { catalog, render } from '../scripts/icon-catalog.mjs';
-import { interfaceGroup, DEFAULT_ICON_STYLE, field, HOT_ICON_NAMES, ICON_CATEGORIES, ICON_NAME_SET, ICON_SET_VERSION, ICON_SPRITE_GROUPS, ICON_SPRITE_VERSION, ICON_STYLES, iconCategoryOf, iconHref, iconSpriteGroup, iconSpriteUrl, isIconName, validateValue } from '../src/index';
+import { interfaceGroup, DEFAULT_ICON_STYLE, field, HOT_ICON_NAMES, ICON_CATEGORIES, ICON_NAME_SET, ICON_SET_VERSION, ICON_SPRITE_GROUPS, ICON_SPRITE_VERSION, ICON_STYLES, iconCategoryOf, iconHref, iconSpriteGroup, iconSpriteUrl, isIconName, validateValue } from '../src/internal';
 import { cossackCmsIcons, iconSprite, xmlSafe } from '../src/vite';
 
 describe('the icon catalog', () => {

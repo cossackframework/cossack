@@ -19,7 +19,7 @@ import { migrate, nextGenerationStatement } from './schema';
 import { sha256Hex } from './tokens';
 import { bound, type ResourceRepository } from './repository';
 import type { CmsFile } from './files';
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
 import { readBatches, requestBatches } from './budget';
 import type { HostKernel } from './kernel';
 

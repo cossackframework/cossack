@@ -2,13 +2,18 @@ import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackfr
 import { input } from '@cossackframework/core/input';
 import { AlertDialog, Badge, Button, Card, CardBody, CardHeader, Checkbox, Field, Input, NativeSelect, Tabs, Textarea } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { bindingPaths, findBlock, flattenBlocks, flattenGroupFields, hasPermission, isCmsError, PERMISSIONS, RESERVED_FIELDS, SCHEMA_PROPERTIES, SCHEMA_TYPE_LABELS, SCHEMA_TYPES, SEO_TEMPLATE_VARIABLES, updateBlock, type Block, type RichTextDoc, type SchemaType, type ThemePresets } from '@cossackframework/cms';
+import { hasPermission, isCmsError, PERMISSIONS, type Block, type RichTextDoc, type ThemePresets } from '@cossackframework/cms';
+import {
+    bindingPaths, findBlock, flattenBlocks, flattenGroupFields, RESERVED_FIELDS, SCHEMA_PROPERTIES, SCHEMA_TYPE_LABELS, SCHEMA_TYPES, SEO_TEMPLATE_VARIABLES,
+    updateBlock, type SchemaType,
+} from '@cossackframework/cms/internal';
 import { collectionDraft, definitionOf, type CollectionDraft } from '#app/cms/builder';
 import { blockPanel } from '#app/cms/block-panel';
 import { BlockTree } from '#app/cms/block-tree';
 import { blockFilePreviews, blockOptions, findMedia, optionsOf, sourceChoices } from '#app/cms/content';
 import { EditorLayoutEditor, type EditorLayoutDraft } from '#app/cms/editor-layout-editor';
-import { CORE_FIELDS, editorBoxes, editorLayoutTypes, resolveEditorLayout, type EditorBox, type EditorLayout, type EditorLayoutAddition } from '@cossackframework/cms';
+import { type EditorLayout } from '@cossackframework/cms';
+import { CORE_FIELDS, editorBoxes, editorLayoutTypes, resolveEditorLayout, type EditorBox, type EditorLayoutAddition } from '@cossackframework/cms/internal';
 import { blocksInput, controlValue, editorBlocks, editorInput, type BlockOption, type EditorBlock, type EditorField, type SourceChoices } from '#app/cms/editor';
 import { bindingChoices, blockFields, moveItem, type BindingChoice, type MediaHooks, type MediaPreview } from '#app/cms/field-controls';
 import { requireAny } from '#app/cms/guards';

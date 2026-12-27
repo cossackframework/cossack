@@ -1,7 +1,7 @@
 // Runs first, so cookie(), session() and getRequestContext() work in every later middleware.
 
 import type { MiddlewareHandler } from 'hono';
-import { assertResponseHeadersMutable, RESPONSE_HEADER_STATE_KEY, type ResponseHeaderState } from '@cossackframework/core';
+import { assertResponseHeadersMutable, RESPONSE_HEADER_STATE_KEY, type ResponseHeaderState } from '@cossackframework/core/internal';
 import { ensureRequestContextAlsWired, runWithContext } from '../request-context-als.js';
 import { RESPONSE_LIFETIME_KEY, ResponseLifetime } from '../response-lifetime.js';
 import { REQUEST_STARTED_AT_KEY } from '../server-logging.js';

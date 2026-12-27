@@ -1,5 +1,5 @@
 import { Context, type MiddlewareHandler } from 'hono';
-import { assertResponseHeadersMutable, getLocaleCatalog, RESPONSE_HEADER_STATE_KEY } from '@cossackframework/core';
+import { assertResponseHeadersMutable, getLocaleCatalog, RESPONSE_HEADER_STATE_KEY } from '@cossackframework/core/internal';
 import configuredMiddlewares from 'virtual:cossack-middlewares';
 import { gatePluginMiddlewares } from './plugin-activity.js';
 import configFactories, { requirements as configRequirements, environment as configEnvironment } from 'virtual:cossack-config';

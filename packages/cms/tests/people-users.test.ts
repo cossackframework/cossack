@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { contentModule, createCMS, DEFAULT_ROLES, memoryPeople, type Block, type CmsHost, type Principal } from '../src/server/index';
+import { contentModule, createCMS, DEFAULT_ROLES, memoryPeople, type Block, type CmsHost, type Principal } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 const admin: Principal = { kind: 'user', id: 'admin-1', roles: ['admin'], permissions: ['*'] };

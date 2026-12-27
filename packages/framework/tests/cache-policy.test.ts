@@ -1,6 +1,6 @@
 import { Context } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setRequestContextGetter } from '@cossackframework/core';
+import { setRequestContextGetter } from '@cossackframework/core/internal';
 import { cache, CacheDurableObject, DurableObjectCacheStore, InMemoryCacheStore, KvCacheStore, __resetCacheForTests } from '../src/cache';
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); __resetCacheForTests(); setRequestContextGetter(() => undefined); });

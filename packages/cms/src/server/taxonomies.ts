@@ -5,7 +5,7 @@ import { hasPermission, PERMISSIONS, principalId, type Principal } from '../perm
 import type { TermDraft, TermWriteInput, WriteActor } from '../hooks';
 import type { TaxonomyDeclaration, TermShape } from '../taxonomy';
 import { containsPattern, inList } from './users';
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
 import { readBatches, readByIds, readPaged } from './budget';
 import { uniqueFieldOf, type FieldValues } from './field-values';
 import { sha256Hex } from './tokens';

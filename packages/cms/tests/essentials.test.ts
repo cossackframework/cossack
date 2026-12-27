@@ -3,7 +3,7 @@ import type { StorageProvider } from '@cossackframework/core/storage';
 import {
     ANONYMOUS, contentModule, createCMS, DEFAULT_ROLES, field, imageSrcset, MAX_FILE_VARIANTS, VARIANT_ASPECTS, posts, verifyWebhookSignature,
     type CmsHost, type CmsModule, type ImageTransformer, type Principal,
-} from '../src/server/index';
+} from '../src/server/internal';
 import { romedbService, live, smallRequests } from './helpers';
 import { RecordId } from '@cossackframework/romedb';
 

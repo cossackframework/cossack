@@ -1,5 +1,5 @@
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
-import type { FieldMediaKind } from '@cossackframework/cms';
+import type { FieldMediaKind } from '@cossackframework/cms/internal';
 import { Button, Input, type FieldControlAttributes } from '@cossackframework/ui';
 import { component, html } from '@cossackframework/renderer';
 import type { MediaPreview } from './field-controls';

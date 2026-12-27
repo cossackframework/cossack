@@ -93,7 +93,7 @@ describe('published client dependency boundaries', () => {
       const compiled = join(root, 'compiled.mjs');
       await writeFile(compiled, code);
       expect((await import(compiled)).isServer).toBe(true);
-      const core = await import('@cossackframework/core');
+      const core = await import('@cossackframework/core/internal');
       expect(core.isServer).toBe(true);
     }, 30000);
 

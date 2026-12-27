@@ -1,4 +1,4 @@
-import { cacheTagHeader, cacheTags } from '@cossackframework/cms';
+import { cacheTagHeader, cacheTags } from '@cossackframework/cms/internal';
 import { isTransportPath } from '@cossackframework/core/transport-routes';
 import { wantsMarkdown } from './accept';
 

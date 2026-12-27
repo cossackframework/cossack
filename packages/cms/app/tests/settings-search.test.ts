@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { field, type SettingsGroup } from '../../src/index';
-import type { CmsHost } from '../../src/server';
+import { field, type SettingsGroup } from '../../src/internal';
+import type { CmsHost } from '../../src/server/internal';
 import { settingsSearchEntries, searchSettings, settingsSectionId } from '../src/cms/settings-search';
 import { filterSettingsLinks, settingsLinks } from '../src/cms/settings-nav';
 

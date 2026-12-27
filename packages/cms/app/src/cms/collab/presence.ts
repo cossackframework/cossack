@@ -1,6 +1,6 @@
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Avatar } from '@cossackframework/ui';
-import type { Participant } from '@cossackframework/cms';
+import type { Participant } from '@cossackframework/cms/internal';
 
 export interface Someone {
     readonly user: string;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { collectionResource, CORE_BLOCKS, posts, type RecordShape } from '@cossackframework/cms';
+import { CORE_BLOCKS, posts, type RecordShape } from '@cossackframework/cms';
+import { collectionResource } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { entryLock, entryViewParts } from '../src/cms/site';
 import { apiEntries } from '../src/cms/content-api';

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
-import { ANONYMOUS, contentModule, createCMS, DEFAULT_ROLES, memoryPeople, type CmsHost, type CmsUser, type Principal } from '../../src/server/index';
+import { ANONYMOUS, contentModule, createCMS, DEFAULT_ROLES, memoryPeople, type CmsHost, type CmsUser, type Principal } from '../../src/server/internal';
 import { live, romedbService } from '../../tests/helpers';
 
 vi.stubGlobal('env', (_name: string, fallback: string) => fallback);

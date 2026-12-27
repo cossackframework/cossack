@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockProblems, CORE_BLOCKS, SHARE_BRAND_URLS, SHARE_NETWORKS, validateBlocks, type Block } from '../src/index';
+import { blockProblems, CORE_BLOCKS, SHARE_BRAND_URLS, SHARE_NETWORKS, validateBlocks, type Block } from '../src/internal';
 import { brandIcon } from '../src/server/brands';
 
 const types = new Map(CORE_BLOCKS.map(block => [block.name, block]));

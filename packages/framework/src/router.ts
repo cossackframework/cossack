@@ -6,32 +6,29 @@ import { refuseCrossSiteForms } from './form-origin.js';
 import { HTTPException } from 'hono/http-exception';
 import { developmentRpcEvidence, developmentRpcInvoked, developmentRpcReturned, developmentRpcStream, developmentRpcNative } from './transports/development-trace.js';
 import { getModuleDefault } from './module-default.js';
-import { __createStateChanges, __lockedStateKeys, __openSealedState, __SEALED_STATE_KEY, __sealState, __WIRE_UNDEFINED, type __SealContext, __parseWire, __snapshotStateRecord, __stringifyWire,  __CLIENT_BUILD_HEADER, __resolveRpcChild, __ServerRenderPass } from '@cossackframework/core';
+import {
+    __createStateChanges, __lockedStateKeys, __openSealedState, __SEALED_STATE_KEY, __sealState, __WIRE_UNDEFINED, type __SealContext, __parseWire,
+    __snapshotStateRecord, __stringifyWire, __CLIENT_BUILD_HEADER, __resolveRpcChild, __ServerRenderPass,
+} from '@cossackframework/core/internal';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono, type Context, type Handler, type Next } from 'hono';
 import { matchedRoutes } from './hono-route.js';
 import { clientBuild, renderRoot, TemplateHelpers } from './root.js';
-import { Page, PageOptions, Cossack, User, setPublicUserProjection, toPublicUser, BOUNDARY_CONTEXT_KEY, type CossackBoundaryInfo, type CossackRuntimeInfo, type Middleware, type PublicUserProjection } from '@cossackframework/core';
-import { bindOwnDurableObjects } from './own-durable-objects.js';
 import {
-  createInstance,
-  createRootServiceScope,
-  snapshotRpcValue,
-  RpcError,
-  getServiceState,
-  isOriginAllowed,
-  isRpcCallableAction,
-  sanitizeClientState,
-  sanitizeServiceState,
-  recordStateWrites,
-  replyState,
-  unsentStateKeys,
-  measureCallState,
-  collectServerMethodMetadata,
+    Page, PageOptions, Cossack, User, setPublicUserProjection, toPublicUser, type CossackBoundaryInfo, type CossackRuntimeInfo, type Middleware,
+    type PublicUserProjection,
 } from '@cossackframework/core';
-import { enforceMethodRateLimit } from '@cossackframework/core';
-import { enforceActionInput, enforceActionAuthorization, getAuthorizationFailure, isActionValidationError, isClientVisibleError } from '@cossackframework/core';
-import { RPC_JSON_RESPONSE_MAX_BYTES, RPC_RESPONSE_LIMIT_HEADER, serverMethodResponseLimit, serverMethodUploadLimit, uploadTooLarge, validateRpcByteLimit } from '@cossackframework/core';
+import { BOUNDARY_CONTEXT_KEY } from '@cossackframework/core/internal';
+import { bindOwnDurableObjects } from './own-durable-objects.js';
+import { RpcError } from '@cossackframework/core';
+import {
+    createInstance, createRootServiceScope, snapshotRpcValue, getServiceState, isOriginAllowed, isRpcCallableAction, sanitizeClientState, sanitizeServiceState,
+    recordStateWrites, replyState, unsentStateKeys, measureCallState, collectServerMethodMetadata,
+} from '@cossackframework/core/internal';
+import { enforceMethodRateLimit } from '@cossackframework/core/internal';
+import { getAuthorizationFailure, isActionValidationError, isClientVisibleError } from '@cossackframework/core';
+import { enforceActionInput, enforceActionAuthorization } from '@cossackframework/core/internal';
+import { RPC_JSON_RESPONSE_MAX_BYTES, RPC_RESPONSE_LIMIT_HEADER, serverMethodResponseLimit, serverMethodUploadLimit, uploadTooLarge, validateRpcByteLimit } from '@cossackframework/core/internal';
 
 function withRpcSignal(c: Context, signal: AbortSignal): Context {
   const raw = new Proxy(c.req.raw, {
@@ -184,7 +181,8 @@ import { createFlashMiddleware, resolveSecret } from './middlewares/flash.js';
 import { createRequestContextMiddleware } from './middlewares/request-context.js';
 import { runWithContext } from './request-context-als.js';
 import { createCorsMiddleware } from './middlewares/cors.js';
-import { getLocale, getLocaleCatalog, getDefaultLocale } from '@cossackframework/core';
+import { getLocale, getDefaultLocale } from '@cossackframework/core';
+import { getLocaleCatalog } from '@cossackframework/core/internal';
 import { runWithConfig, prepareConfigStore } from './config.js';
 import type { ConfigRuntime, ConfigRequirementContext } from './config-requirements.js';
 import { assertRuntimeTransportSupport, type CossackRuntimeAdapter } from './runtime-adapter.js';

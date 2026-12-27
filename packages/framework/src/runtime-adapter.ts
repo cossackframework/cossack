@@ -1,5 +1,6 @@
-import type { CossackRuntimeAdapter, PageOptions } from '@cossackframework/core';
-export type { CossackRuntimeAdapter, RuntimeWebSocketUpgrade } from '@cossackframework/core';
+import type { PageOptions } from '@cossackframework/core';
+import type { CossackRuntimeAdapter } from '@cossackframework/core/internal';
+export type { CossackRuntimeAdapter, RuntimeWebSocketUpgrade } from '@cossackframework/core/internal';
 
 export function assertRuntimeTransportSupport(
   adapter: CossackRuntimeAdapter | undefined,

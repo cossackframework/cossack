@@ -1,4 +1,5 @@
-import { blockTreeProblem, moveRows, placeBlocks, type BlockDeclaration, type MenuRow } from '@cossackframework/cms';
+import { type BlockDeclaration } from '@cossackframework/cms';
+import { blockTreeProblem, moveRows, placeBlocks, type MenuRow } from '@cossackframework/cms/internal';
 import type { EditorBlock } from './editor';
 
 export function blockRows(blocks: readonly EditorBlock[]): MenuRow[] {

@@ -2,7 +2,8 @@ import { Client, ClientState, Cossack, Page, Server, State, server$, setRequestL
 import { analyticsTags, NO_ANALYTICS, type AnalyticsServices } from '#app/cms/analytics';
 import { listedCollections } from '#app/cms/cache';
 import { html } from '@cossackframework/renderer';
-import { hasPermission, PERMISSIONS, PLACEHOLDER_SCRIPT, usesUserBinding, type RenderedBlock, type SiteView, type ThemeData } from '@cossackframework/cms';
+import { hasPermission, PERMISSIONS, type RenderedBlock, type SiteView, type ThemeData } from '@cossackframework/cms';
+import { PLACEHOLDER_SCRIPT, usesUserBinding } from '@cossackframework/cms/internal';
 import { areaViews, bindableEntry, bindingScopes, languageLinks, resolvedOptions, siteMenus, siteView, themeData, themeState, unlockCookie, type Resolved, type ThemeState } from '#app/cms/site';
 import { getCookie } from 'hono/cookie';
 import { blockOptions } from '#app/cms/content';

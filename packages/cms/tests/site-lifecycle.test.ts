@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { decodeValue, type RomeDB } from '@cossackframework/romedb';
-import { CmsNetwork, createCMS, memorySites, siteExport, systemPrincipal, userPrincipal, type CmsHost, type Principal } from '../src/server/index';
+import { CmsNetwork, createCMS, memorySites, siteExport, systemPrincipal, userPrincipal, type CmsHost, type Principal } from '../src/server/internal';
 import { networkPeople, romedbService, live } from './helpers';
 
 describe.skipIf(!live)('adding, archiving and deleting sites', () => {

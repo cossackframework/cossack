@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { contentModule, createCMS, type CmsHost, type Principal } from '../../src/server/index';
+import { contentModule, createCMS, type CmsHost, type Principal } from '../../src/server/internal';
 import { live, romedbService } from '../../tests/helpers';
 
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));

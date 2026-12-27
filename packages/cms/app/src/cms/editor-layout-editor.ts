@@ -1,7 +1,10 @@
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input } from '@cossackframework/ui';
-import { EDIT_TAB, EDITOR_LAYOUT_INSIDE, EDITOR_TAB_ID, EDITOR_TAB_RESERVED, editorTabId, findBlock, flattenBlocks, layoutBoxes, resolveEditorLayout, updateBlock, type EditorBox, type EditorLayoutAddition } from '@cossackframework/cms';
+import {
+    EDIT_TAB, EDITOR_LAYOUT_INSIDE, EDITOR_TAB_ID, EDITOR_TAB_RESERVED, editorTabId, findBlock, flattenBlocks, layoutBoxes, resolveEditorLayout, updateBlock,
+    type EditorBox, type EditorLayoutAddition,
+} from '@cossackframework/cms/internal';
 import { blockPanel } from './block-panel';
 import { BlockTree } from './block-tree';
 import { editorBlocks, editorInput, type BlockOption, type EditorBlock } from './editor';

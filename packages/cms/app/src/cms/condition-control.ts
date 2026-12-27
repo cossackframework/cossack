@@ -1,6 +1,7 @@
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Button, Checkbox, Input, NativeSelect } from '@cossackframework/ui';
-import { CONDITION_LIMIT, inputName, type BlockCondition, type ConditionOperator, type ConditionRule } from '@cossackframework/cms';
+import { type BlockCondition } from '@cossackframework/cms';
+import { CONDITION_LIMIT, inputName, type ConditionOperator, type ConditionRule } from '@cossackframework/cms/internal';
 import type { BlockOption, EditorBlock } from './editor';
 
 export interface ConditionField { name: string; label: string }

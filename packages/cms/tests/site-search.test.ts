@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { contentModule, createCMS, DEFAULT_ROLES, SITE_SEARCH, type CmsHost, type Principal, memoryPeople } from '../src/server/index';
+import { contentModule, createCMS, DEFAULT_ROLES, SITE_SEARCH, type CmsHost, type Principal, memoryPeople } from '../src/server/internal';
 import type { RomeDB } from '@cossackframework/romedb';
 import { romedbService, live } from './helpers';
 

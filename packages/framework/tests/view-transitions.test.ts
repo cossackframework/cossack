@@ -31,10 +31,10 @@ describe('View Transitions: data-transition-types click interception', () => {
   };
   let onNavigateCalls: { url: string; options?: TestNavigateOptions }[];
   let cleanupNavigation: (() => void) | undefined;
-  let enableClientNavigation: typeof import('@cossackframework/core').enableClientNavigation;
+  let enableClientNavigation: typeof import('@cossackframework/core/internal').enableClientNavigation;
 
   beforeAll(async () => {
-    ({ enableClientNavigation } = await import('@cossackframework/core'));
+    ({ enableClientNavigation } = await import('@cossackframework/core/internal'));
   }, 60_000);
 
   beforeEach(() => {

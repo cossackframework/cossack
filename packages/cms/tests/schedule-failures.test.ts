@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHookRegistry } from '@cossackframework/core/hooks';
-import { beforeWrite, CmsError, contentModule, createCMS, type CmsHost, type Principal } from '../src/server/index';
+import { beforeWrite, CmsError, contentModule, createCMS, type CmsHost, type Principal } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 const admin: Principal = { kind: 'user', id: 'admin-1', roles: ['admin'], permissions: ['*'] };

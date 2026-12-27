@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { missingTableHint } from '@cossackframework/core';
+import { missingTableHint } from '@cossackframework/core/internal';
 import { describeFailure, type FailureError } from '@cossackframework/core/server-diagnostics';
 import { routePath } from './hono-route.js';
 

@@ -1,6 +1,7 @@
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Button, Checkbox, CodeEditor, Combobox, DropdownMenu, Icon, IconPicker, Input, NativeSelect, Textarea } from '@cossackframework/ui';
-import { hasBinding, ITEM_LIMITS, mediaKind, withBinding } from '@cossackframework/cms';
+import { mediaKind } from '@cossackframework/cms';
+import { hasBinding, ITEM_LIMITS, withBinding } from '@cossackframework/cms/internal';
 import type { BlockOption, EditorField, SourceChoices } from './editor';
 import { icon, ICON_CATALOG } from './icons';
 import { iconButton } from './ui';

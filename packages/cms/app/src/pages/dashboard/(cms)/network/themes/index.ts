@@ -1,7 +1,8 @@
 import { Cossack, Page, State, flash, flashed, type HeadValue } from '@cossackframework/core';
 import { Badge, Card, CardBody } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { isCmsError, isSameOriginPost } from '@cossackframework/cms';
+import { isCmsError } from '@cossackframework/cms';
+import { isSameOriginPost } from '@cossackframework/cms/internal';
 import { artwork, notice, pageHeader } from '#app/cms/ui';
 import { requireNetworkAdmin } from '#app/cms/guards';
 import { network } from '#app/cms/network-ui';

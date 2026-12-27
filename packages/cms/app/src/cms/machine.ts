@@ -1,5 +1,7 @@
-import { ANONYMOUS, ARTICLE_TYPES, blocksMarkdown, entryAuthors, entryMarkdown, mediaUrl, recordTitle, resolveBindings, richTextMarkdown, siteMarkdown, type CollectionDefinition, type RecordShape, type RichTextDoc, type Block } from '@cossackframework/cms';
-import { excerptOf, type CmsFile, type CmsHost } from '@cossackframework/cms/server';
+import { ANONYMOUS, mediaUrl, recordTitle, resolveBindings, siteMarkdown, type CollectionDefinition, type RecordShape, type RichTextDoc, type Block } from '@cossackframework/cms';
+import { ARTICLE_TYPES, blocksMarkdown, entryAuthors, entryMarkdown, richTextMarkdown } from '@cossackframework/cms/internal';
+import { excerptOf, type CmsHost } from '@cossackframework/cms/server';
+import { type CmsFile } from '@cossackframework/cms/server/internal';
 import { bindingScopes, isMembersOnly, isProtected } from './site';
 
 const PER_COLLECTION = 50;

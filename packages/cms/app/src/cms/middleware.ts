@@ -1,8 +1,11 @@
 import type { Context, MiddlewareHandler, Next } from 'hono';
 import { getCookie } from 'hono/cookie';
-import { enforceRateLimit, getClientIp, getSupportedLocales, LOCALE_COOKIE_NAME, setRequestLocale } from '@cossackframework/core';
-import { ANONYMOUS, escapeHtml, hasPermission, PERMISSIONS, userPrincipal, type Principal, DEFAULT_ICON_STYLE, isIconStyle } from '@cossackframework/cms';
-import { MAIN_SITE, networkSite, type SiteResolution } from '@cossackframework/cms/server';
+import { getClientIp, getSupportedLocales, setRequestLocale } from '@cossackframework/core';
+import { enforceRateLimit, LOCALE_COOKIE_NAME } from '@cossackframework/core/internal';
+import { ANONYMOUS, escapeHtml, hasPermission, PERMISSIONS, userPrincipal, type Principal } from '@cossackframework/cms';
+import { DEFAULT_ICON_STYLE, isIconStyle } from '@cossackframework/cms/internal';
+import { type SiteResolution } from '@cossackframework/cms/server';
+import { MAIN_SITE, networkSite } from '@cossackframework/cms/server/internal';
 import { cmsFor, networkFor, type CmsBindings } from './index';
 import { inTenantDatabase, sharedSignInOnMainHost, sharedSignInOnTenantHost } from '../middlewares/tenant';
 import { hostName, mainHost } from '../tenants';

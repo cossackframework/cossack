@@ -1,4 +1,5 @@
-import { CmsError, flattenBlocks, hasPermission, participantColor, PERMISSIONS, recordTitle, richTextBlocks, type Block, type CollectionDefinition, type EntryView, type Principal, type RecordShape, type RichTextDoc } from '@cossackframework/cms';
+import { CmsError, hasPermission, PERMISSIONS, recordTitle, type Block, type CollectionDefinition, type EntryView, type Principal, type RecordShape, type RichTextDoc } from '@cossackframework/cms';
+import { flattenBlocks, participantColor, richTextBlocks } from '@cossackframework/cms/internal';
 import type { FormRequest } from './site-forms';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { blockOptions, editorView, entryInput, entryValues, findMedia, mediaPreviews, saveEntry, sourceChoices } from './content';

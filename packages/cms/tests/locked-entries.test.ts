@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHookRegistry } from '@cossackframework/core/hooks';
-import { afterCommit, createCMS, defineResource, field, isLockedRecord, lockedView, systemPrincipal, userPrincipal, withheldFieldNames, type CmsHost, type RecordShape, type ResourceEvent } from '../src/server/index';
+import { afterCommit, createCMS, defineResource, field, isLockedRecord, lockedView, systemPrincipal, userPrincipal, withheldFieldNames, type CmsHost, type RecordShape, type ResourceEvent } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 const notes = defineResource({

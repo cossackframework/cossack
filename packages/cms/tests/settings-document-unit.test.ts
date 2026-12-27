@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     checkSettingsDocument, field, isPortableSetting, parseSettingsDocument, settingsJsonSchema, stringifySettingsDocument,
     SETTINGS_DOCUMENT_MAX_BYTES, SETTINGS_DOCUMENT_MAX_FIELDS, type SettingsGroup,
-} from '../src/index';
+} from '../src/internal';
 
 describe('settings JSON documents', () => {
     it('reads strict two-level scalar documents without changing their values', () => {

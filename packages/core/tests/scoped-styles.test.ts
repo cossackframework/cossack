@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import { collectComponentStyles, isTemplateResult, renderToString } from '@cossackframework/renderer';
 import { Cossack } from '../src/shared/cossack';
-import { css, html } from '../src/index';
+import { css, html } from '../src/internal';
 
 describe('Cossack component output finalization', () => {
   it('applies renderer scoped styles to the page/layout composition path', () => {

@@ -1,10 +1,10 @@
 import { Cossack, Page, State, ClientState, Server, Client, type HeadValue } from '@cossackframework/core';
 import { AlertDialog, Button, Card, CardBody, Checkbox, Icon, Input, Sheet, Tabs } from '@cossackframework/ui';
 import { html, component, repeat, type TemplateResult } from '@cossackframework/renderer';
+import { isCmsError, PERMISSIONS, recordTitle, safeLinkUrl, type Principal } from '@cossackframework/cms';
 import {
-    allowedMoves, buildMenu, dropDepths, flattenMenu, isCmsError, MENU_ATTRIBUTE, MENU_LIMITS, menuItemId, moveRows, PERMISSIONS, recordTitle, safeLinkUrl, shiftRows, subtreeEnd,
-    type MenuMove, type MenuRow, type Principal,
-} from '@cossackframework/cms';
+    allowedMoves, buildMenu, dropDepths, flattenMenu, MENU_ATTRIBUTE, MENU_LIMITS, menuItemId, moveRows, shiftRows, subtreeEnd, type MenuMove, type MenuRow,
+} from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { requireAny } from '#app/cms/guards';
 import { groupsView, listUpTo, metaInput, metaValues, type GroupsView } from '#app/cms/content';

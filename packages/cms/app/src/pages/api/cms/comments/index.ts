@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import { createTurnstileVerifier } from '@cossackframework/auth/turnstile';
-import { isCmsError, isSameOriginPost, systemPrincipal, type CommentShape } from '@cossackframework/cms';
+import { isCmsError, systemPrincipal } from '@cossackframework/cms';
+import { isSameOriginPost, type CommentShape } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { getCookie } from 'hono/cookie';
 import { getClientIp } from '@cossackframework/core';

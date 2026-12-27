@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { beforeWrite, NETWORK_ADMIN, PERMISSIONS, UNRESTRICTED_GRANT, userPrincipal, type CmsPluginManifest } from '../src/index';
-import { createCMS, defineResource, field, systemPrincipal, type CmsHost, type PluginContext } from '../src/server/index';
+import { beforeWrite, NETWORK_ADMIN, PERMISSIONS, UNRESTRICTED_GRANT, userPrincipal, type CmsPluginManifest } from '../src/internal';
+import { createCMS, defineResource, field, systemPrincipal, type CmsHost, type PluginContext } from '../src/server/internal';
 import { live, romedbService } from './helpers';
 
 const owner = userPrincipal('owner', [NETWORK_ADMIN], [PERMISSIONS.managePlugins]);

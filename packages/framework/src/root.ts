@@ -1,4 +1,5 @@
-import { __stringifyWire,  HeadTag } from '@cossackframework/core';
+import { HeadTag } from '@cossackframework/core';
+import { __stringifyWire } from '@cossackframework/core/internal';
 import { escapeHtml } from '@cossackframework/renderer';
 import { minifyHtml, renderComponentStyles, type ComponentStyle } from '@cossackframework/renderer/server';
 

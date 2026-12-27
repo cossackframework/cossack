@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RomeDB } from '@cossackframework/romedb';
-import { CmsNetwork, contentModule, createCMS, DEFAULT_ROLES, formsModule, memorySites, seedStarterContent, siteExport, siteImport, systemPrincipal, type CmsHost, type NetworkSite } from '../src/server/index';
+import { CmsNetwork, contentModule, createCMS, DEFAULT_ROLES, formsModule, memorySites, seedStarterContent, siteExport, siteImport, systemPrincipal, type CmsHost, type NetworkSite } from '../src/server/internal';
 import { networkPeople, romedbService, live } from './helpers';
 
 async function exported(host: CmsHost, site: string): Promise<string[]> {

@@ -1,5 +1,6 @@
-import { noteMail, type Note } from '@cossackframework/cms';
-import type { CmsHost, NoteAnnouncedEvent } from '@cossackframework/cms/server';
+import { noteMail, type Note } from '@cossackframework/cms/internal';
+import type { CmsHost } from '@cossackframework/cms/server';
+import type { NoteAnnouncedEvent } from '@cossackframework/cms/server/internal';
 
 export async function announceNoteEvent(cms: CmsHost, event: NoteAnnouncedEvent): Promise<void> {
     const note = await cms.notes.get(event.noteId);

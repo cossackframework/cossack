@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createCMS, parseSettingsDocument, systemPrincipal, userPrincipal, type CmsHost, type PluginContext, type PluginSettingsDeclaration } from '../src/server/index';
+import { createCMS, parseSettingsDocument, systemPrincipal, userPrincipal, type CmsHost, type PluginContext, type PluginSettingsDeclaration } from '../src/server/internal';
 import { live, romedbService } from './helpers';
 
 const admin = systemPrincipal('plugin settings tests');

@@ -1,9 +1,11 @@
 import { createRomeDB } from '@cossackframework/romedb';
 import { getRequestContext } from '@cossackframework/core';
-import { cloudflarePurger, cmsReconcilers, CmsNetwork, createCMS, DEFAULT_RESERVED_PATHS, MAIN_SITE, prefixedStorage, stripePayments, type CachePurger, type CmsHost, type NetworkSite, type PluginRunner } from '@cossackframework/cms/server';
+import { cloudflarePurger, CmsNetwork, createCMS, stripePayments, type CachePurger, type CmsHost, type NetworkSite } from '@cossackframework/cms/server';
+import { cmsReconcilers, DEFAULT_RESERVED_PATHS, MAIN_SITE, prefixedStorage, type PluginRunner } from '@cossackframework/cms/server/internal';
 import type { CmsStorage } from '@cossackframework/cms/storage';
 import { aiProvider, type AiBindings } from './ai';
-import { DEFAULT_UPDATES_CHANNEL, DEFAULT_UPDATES_URL, type IconStyleName, type Principal } from '@cossackframework/cms';
+import { DEFAULT_UPDATES_URL, type IconStyleName, type Principal } from '@cossackframework/cms';
+import { DEFAULT_UPDATES_CHANNEL } from '@cossackframework/cms/internal';
 import { plugins } from '@cossackframework/framework/plugins';
 import { modules, options as projectOptions, resources, storage as projectStorage } from '@/cms.config';
 import { announceNoteEvent } from './notes-announce';

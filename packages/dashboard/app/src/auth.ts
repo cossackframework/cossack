@@ -7,7 +7,8 @@ import {
 } from '@cossackframework/auth/passkeys';
 export { hashPassword, verifyPassword } from '@cossackframework/auth';
 import { In, LessThan, MoreThan, sql, type RowOf } from '@cossackframework/database';
-import { ClientVisibleError, getClientIp, getRequestContext, missingTableHint } from '@cossackframework/core';
+import { ClientVisibleError, getClientIp, getRequestContext } from '@cossackframework/core';
+import { missingTableHint } from '@cossackframework/core/internal';
 import { renderSVG } from 'uqr';
 import { uuidv7 } from './lib/uuid';
 import { authOptions } from './auth-options';

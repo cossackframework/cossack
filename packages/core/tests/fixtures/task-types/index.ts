@@ -1,4 +1,5 @@
-import { Cossack, Task, ClientTask, ServerTask, type TaskContext, type TaskDependencyPath } from '@cossackframework/core';
+import { Cossack, Task, ClientTask, ServerTask, type TaskContext } from '@cossackframework/core';
+import { type TaskDependencyPath } from '@cossackframework/core/internal';
 class Parent extends Cossack { inherited = 1; }
 class Search extends Parent {
     query = '';

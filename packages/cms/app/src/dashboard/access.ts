@@ -1,7 +1,12 @@
 import { registrations } from '#app/auth';
 import type { Context } from 'hono';
-import { ANONYMOUS, applyDashboardMenu, dashboardLinkModuleId, dashboardMenuOf, dashboardNotices as noticesPoint, dashboardNoticesOf, dashboardTaskbar, EMPTY_DASHBOARD_MENU, evaluateRule, hasPermission, isCmsError, isNetworkAdmin, PERMISSIONS, recordTitle, taskbarItemsOf, type DashboardNotice, type Principal, type WriteActor } from '@cossackframework/cms';
-import { MAIN_SITE, type CmsHost } from '@cossackframework/cms/server';
+import {
+    ANONYMOUS, dashboardNotices as noticesPoint, dashboardTaskbar, hasPermission, isCmsError, PERMISSIONS, recordTitle, type DashboardNotice, type Principal,
+    type WriteActor,
+} from '@cossackframework/cms';
+import { applyDashboardMenu, dashboardLinkModuleId, dashboardMenuOf, dashboardNoticesOf, EMPTY_DASHBOARD_MENU, evaluateRule, isNetworkAdmin, taskbarItemsOf } from '@cossackframework/cms/internal';
+import { type CmsHost } from '@cossackframework/cms/server';
+import { MAIN_SITE } from '@cossackframework/cms/server/internal';
 import { icon } from '../cms/icons';
 import { currentCms, networkFor, siteUrl, updateSettings, type CmsBindings } from '../cms/index';
 import { updateAvailable } from '../cms/updates';

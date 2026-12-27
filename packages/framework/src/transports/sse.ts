@@ -1,5 +1,6 @@
 import { getModuleDefault } from '../module-default.js';
-import { __parseWire, __stringifyWire,  Cossack, createInstance, getLocale, isOriginAllowed, sanitizeClientState, type CossackServerRuntime, type PageOptions } from '@cossackframework/core';
+import { Cossack, getLocale, type PageOptions } from '@cossackframework/core';
+import { __parseWire, __stringifyWire, createInstance, isOriginAllowed, sanitizeClientState, type CossackServerRuntime } from '@cossackframework/core/internal';
 import type { Context } from 'hono';
 import type { RouterContext } from '../route-ids.js';
 import { createServiceScopeChain } from '../service-scope-chain.js';

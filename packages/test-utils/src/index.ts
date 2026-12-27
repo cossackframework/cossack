@@ -1,4 +1,5 @@
-import { Cossack, createInstance, type ServiceScope } from '@cossackframework/core';
+import { Cossack, type ServiceScope } from '@cossackframework/core';
+import { createInstance } from '@cossackframework/core/internal';
 
 export interface RenderOptions<T extends Cossack> extends Omit<NonNullable<Parameters<Cossack['bootstrap']>[0]>, 'container' | 'initialState'> {
     props?: Partial<T['props']>;

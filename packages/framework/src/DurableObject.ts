@@ -1,5 +1,6 @@
 import { getModuleDefault } from './module-default.js';
-import { CossackDurableObject, Cossack, type DurableObjectComponentRequest, type PageOptions } from '@cossackframework/core';
+import { Cossack, type PageOptions } from '@cossackframework/core';
+import { CossackDurableObject, type DurableObjectComponentRequest } from '@cossackframework/core/internal';
 import type { Context, MiddlewareHandler } from 'hono';
 import applicationRegistry from 'virtual:cossack-pages';
 import realtimeRegistry from 'virtual:cossack-realtime-components';
@@ -10,7 +11,7 @@ import { realtimeOwnerMiddlewares } from './transports/realtime-target.js';
 import { withRealtimeAuthorization, type RealtimeIdentity, type RealtimeRequestSnapshot } from './realtime-context.js';
 import { ensureRequestContextAlsWired } from './request-context-als.js';
 import { pluginActivityGate } from './plugin-activity.js';
-import type { SocketPeerAttachment } from '@cossackframework/core';
+import type { SocketPeerAttachment } from '@cossackframework/core/internal';
 
 let routeIds: RouteIdMaps | undefined;
 

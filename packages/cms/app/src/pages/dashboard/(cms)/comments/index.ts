@@ -1,7 +1,8 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
 import { Avatar, Badge, Button, Card, CardBody, Checkbox, Input, NativeSelect, Pagination, Textarea } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { CmsError, COMMENT_STATUSES, hasPermission, isCmsError, PERMISSIONS, recordTitle, type CommentStatus } from '@cossackframework/cms';
+import { CmsError, hasPermission, isCmsError, PERMISSIONS, recordTitle } from '@cossackframework/cms';
+import { COMMENT_STATUSES, type CommentStatus } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { notice, pageHeader, shortDate } from '#app/cms/ui';
 

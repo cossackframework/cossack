@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCMS, defineResource, field, HOST_STEPS, planSchema, readCatalog, resolveResource, type ResourceDeclaration } from '../src/server/index';
+import { createCMS, defineResource, field, HOST_STEPS, planSchema, readCatalog, resolveResource, type ResourceDeclaration } from '../src/server/internal';
 import { createRomeDB, MemoryPendingWriteStore } from '@cossackframework/romedb';
 import { romedbService, live } from './helpers';
 

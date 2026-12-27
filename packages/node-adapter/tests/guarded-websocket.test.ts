@@ -3,7 +3,8 @@ import { Hono } from 'hono';
 import { WebSocket } from 'ws';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createNodeAdapter } from '../src/adapter';
-import { Cossack, Page, Server, State, RateLimit, InMemoryRateLimitStore, setRateLimitStore, isOriginAllowed } from '@cossackframework/core';
+import { Cossack, Page, Server, State, RateLimit, InMemoryRateLimitStore, setRateLimitStore } from '@cossackframework/core';
+import { isOriginAllowed } from '@cossackframework/core/internal';
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { await Promise.all(cleanups.splice(0).map(cleanup => cleanup())); });
 function page() {

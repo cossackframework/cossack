@@ -1,6 +1,7 @@
 import { component, html, ifDefined, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
 import { Turnstile } from '@cossackframework/ui';
-import { acceptList, FORM_FILE_LIMIT, FORM_FILE_MAX_MB, type Block, type FormView, type InputView, type RenderedBlock, type ThemeHelpers } from '@cossackframework/cms';
+import { type Block, type FormView, type InputView, type RenderedBlock, type ThemeHelpers } from '@cossackframework/cms';
+import { acceptList, FORM_FILE_LIMIT, FORM_FILE_MAX_MB } from '@cossackframework/cms/internal';
 
 export const FORM_INPUT = 'w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring aria-[invalid=true]:border-destructive';
 const LABEL = 'block text-sm font-medium text-foreground';

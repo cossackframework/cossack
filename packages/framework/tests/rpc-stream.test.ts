@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ClientVisibleError, readRpcStream, RPC_STREAM_MAX_FRAME_BYTES } from '@cossackframework/core';
+import { ClientVisibleError } from '@cossackframework/core';
+import { readRpcStream, RPC_STREAM_MAX_FRAME_BYTES } from '@cossackframework/core/internal';
 import { createRpcStreamResponse } from '../src/transports/rpc-stream';
 
 const local = new AsyncLocalStorage<string>();

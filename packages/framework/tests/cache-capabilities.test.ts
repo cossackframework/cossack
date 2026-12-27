@@ -1,6 +1,6 @@
 import { Context } from 'hono';
 import { afterEach, expect, it, vi } from 'vitest';
-import { setRequestContextGetter } from '@cossackframework/core';
+import { setRequestContextGetter } from '@cossackframework/core/internal';
 import { cache, InMemoryCacheStore, __resetCacheForTests, extendCacheDriver } from '../src/cache';
 import { runWithConfig } from '../src/config';
 

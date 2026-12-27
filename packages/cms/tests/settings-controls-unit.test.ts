@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RomeDB } from '@cossackframework/romedb';
-import { general, pluginSettingsProblems, settingRoles, settingsJsonSchema, themeProblems, twoFactorRequired, userPrincipal, validateSettingValue, type SettingDeclaration, type SettingsGroup } from '../src/index';
+import { general, pluginSettingsProblems, settingRoles, settingsJsonSchema, themeProblems, twoFactorRequired, userPrincipal, validateSettingValue, type SettingDeclaration, type SettingsGroup } from '../src/internal';
 import { CmsSettings } from '../src/server/site-settings';
 
 const color: SettingDeclaration = { kind: 'string', control: 'color', default: '#2563eb' };

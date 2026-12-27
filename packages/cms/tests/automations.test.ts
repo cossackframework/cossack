@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { contentModule, createCMS, field, systemPrincipal, userPrincipal, type CmsHost, memoryPeople } from '../src/server/index';
+import { contentModule, createCMS, field, systemPrincipal, userPrincipal, type CmsHost, memoryPeople } from '../src/server/internal';
 import { live, romedbService } from './helpers';
 
 const admin = systemPrincipal('automation tests');

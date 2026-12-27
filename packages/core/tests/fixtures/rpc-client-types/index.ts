@@ -1,4 +1,5 @@
-import { Client, Cossack, CossackService, Server, Service, rpc$, type RpcCall, type RpcYield, type RpcSerialized } from '@cossackframework/core';
+import { Client, Cossack, CossackService, Server, Service, rpc$, type RpcCall, type RpcYield } from '@cossackframework/core';
+import { type RpcSerialized } from '@cossackframework/core/internal';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type Assert<T extends true> = T;

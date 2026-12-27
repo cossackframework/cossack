@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRomeDB, decodeValue, MemoryPendingWriteStore, RecordId, type RomeDB } from '@cossackframework/romedb';
 import { connectNode, fileDatabases } from '@cossackframework/romedb/node';
-import { CmsNetwork, contentModule, createCMS, formsModule, DEFAULT_ROLES, memorySites, siteExport, systemPrincipal, type CmsHost, type NetworkSite, type SitesStore } from '../src/server/index';
+import { CmsNetwork, contentModule, createCMS, formsModule, DEFAULT_ROLES, memorySites, siteExport, systemPrincipal, type CmsHost, type NetworkSite, type SitesStore } from '../src/server/internal';
 import { networkPeople } from './helpers';
 
 const probe = await mkdtemp(path.join(os.tmpdir(), 'cossack-probe-'));

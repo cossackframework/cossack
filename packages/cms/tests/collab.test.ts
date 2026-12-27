@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { contentModule, createCMS, saveBytes, type CmsHost, type Principal } from '../src/server/index';
+import { contentModule, createCMS, saveBytes, type CmsHost, type Principal } from '../src/server/internal';
 import { live, romedbService, smallRequests } from './helpers';
 
 describe.skipIf(!live)('shared drafts', () => {

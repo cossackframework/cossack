@@ -6,8 +6,8 @@ import { Cossack } from '@cossackframework/core';
 import { createApiHandler } from '../src/api-handler';
 
 const { rateLimit } = vi.hoisted(() => ({ rateLimit: vi.fn(async () => null) }));
-vi.mock('@cossackframework/core', async importOriginal => ({
-    ...await importOriginal<typeof import('@cossackframework/core')>(), enforceMethodRateLimit: rateLimit,
+vi.mock('@cossackframework/core/internal', async importOriginal => ({
+    ...await importOriginal<typeof import('@cossackframework/core/internal')>(), enforceMethodRateLimit: rateLimit,
 }));
 beforeEach(() => { vi.stubEnv('DEV', false); });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); rateLimit.mockReset(); rateLimit.mockResolvedValue(null); });

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHookRegistry } from '@cossackframework/core/hooks';
-import { createCMS, type CmsHost } from '../src/server/index';
+import { createCMS, type CmsHost } from '../src/server/internal';
 import { CmsWebhooks } from '../src/server/webhooks';
 import { Outbox } from '../src/server/outbox';
 import { pluginJob } from '../src/hooks';

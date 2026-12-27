@@ -1,7 +1,7 @@
 import { In, sql, type RowOf } from '@cossackframework/database';
 import { hashPassword } from '@cossackframework/auth';
 import { ClientVisibleError } from '@cossackframework/core';
-import { MAIN_SITE, NETWORK_ADMIN } from '@cossackframework/cms';
+import { MAIN_SITE, NETWORK_ADMIN } from '@cossackframework/cms/internal';
 import { accounts, asMainAccount } from '#app/tenants';
 import { uuidv7 } from '#app/lib/uuid';
 import { changeUserPassword, deleteUser, setUserStatus } from '#app/services/users';

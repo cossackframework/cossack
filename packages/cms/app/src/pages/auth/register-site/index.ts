@@ -2,7 +2,7 @@ import { ActionValidationError, ClientVisibleError, Cossack, createForm, isClien
 import { input, type InputOf } from '@cossackframework/core/input';
 import { Alert, Button, Field, Input, PasswordInput, Turnstile } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { networkSite } from '@cossackframework/cms/server';
+import { networkSite } from '@cossackframework/cms/server/internal';
 import { authSessions, logout, type PublicUser } from '#app/auth';
 import { registerSite, siteRegistrationOpen } from '#app/cms/site-registration';
 import { botCheckKey, passesBotCheck } from '#app/auth-bot-check';

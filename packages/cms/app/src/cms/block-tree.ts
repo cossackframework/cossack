@@ -1,7 +1,10 @@
 import { Client, ClientState, Component, Cossack, getTabbable } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { AlertDialog, Badge, DropdownMenu, Icon } from '@cossackframework/ui';
-import { blockId, BLOCK_LIMITS, BREAKPOINTS, cloneBlocks, FIELD_GROUP_LAYOUT, insertBlock, placeBlocks, removeBlock, shiftBlock, updateBlock, type BlockDeclaration, type BlockMove, type Breakpoint } from '@cossackframework/cms';
+import { blockId, type BlockDeclaration } from '@cossackframework/cms';
+import {
+    BLOCK_LIMITS, BREAKPOINTS, cloneBlocks, FIELD_GROUP_LAYOUT, insertBlock, placeBlocks, removeBlock, shiftBlock, updateBlock, type BlockMove, type Breakpoint,
+} from '@cossackframework/cms/internal';
 import { fieldName } from './builder';
 import { BlockInserter } from './block-inserter';
 import { reorderBlocks } from './block-rows';

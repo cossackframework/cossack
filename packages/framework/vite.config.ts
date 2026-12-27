@@ -41,6 +41,7 @@ const demoIconDependencies = [
 // The UI and the application must share one renderer, so bundle these together.
 const sharedDevelopmentDependencies = [
   '@cossackframework/core',
+  '@cossackframework/core/internal',
   '@cossackframework/core/devtools',
   '@cossackframework/core/routes',
   '@cossackframework/renderer',

@@ -1,4 +1,5 @@
-import { blockMedia, hasPermission, isCmsError, PERMISSIONS, richTextMedia, type Block, type FieldDeclaration, type Principal, type RichTextDoc } from '@cossackframework/cms';
+import { hasPermission, isCmsError, PERMISSIONS, type Block, type FieldDeclaration, type Principal, type RichTextDoc } from '@cossackframework/cms';
+import { blockMedia, richTextMedia } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { recordTitle } from '@cossackframework/cms';
 import { listUpTo } from './content';

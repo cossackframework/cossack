@@ -1,7 +1,8 @@
 import { Cossack, Page, State, flash, flashed, type HeadValue } from '@cossackframework/core';
 import { Badge, Button, Card, CardBody, CardHeader } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { ANONYMOUS, isSameOriginPost, type Principal } from '@cossackframework/cms';
+import { ANONYMOUS, type Principal } from '@cossackframework/cms';
+import { isSameOriginPost } from '@cossackframework/cms/internal';
 import { defineServerMiddleware } from '@cossackframework/core';
 import { networkFor, updateSettings, type CmsBindings } from '#app/cms/index';
 import { clearRequest, requestUpdate, updateHook, updateStatus, type UpdateStatus } from '#app/cms/updates';

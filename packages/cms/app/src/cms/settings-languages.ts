@@ -1,7 +1,8 @@
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { Button, Checkbox, NativeSelect, Input } from '@cossackframework/ui';
 import { component, html } from '@cossackframework/renderer';
-import { isCmsError, languageName, LOCALE, type Principal } from '@cossackframework/cms';
+import { isCmsError, type Principal } from '@cossackframework/cms';
+import { languageName, LOCALE } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import type { SettingsDraft } from './settings-draft';
 import { notice } from './ui';

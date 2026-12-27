@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { collectionResource, posts, userPrincipal } from '@cossackframework/cms';
+import { posts, userPrincipal } from '@cossackframework/cms';
+import { collectionResource } from '@cossackframework/cms/internal';
 
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
 vi.stubGlobal('env', (_name: string, fallback: string) => fallback);

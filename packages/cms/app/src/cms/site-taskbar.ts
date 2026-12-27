@@ -1,7 +1,8 @@
 import type { Context } from 'hono';
 import { settingsSectionHref } from './settings-search';
 import type { User } from '@cossackframework/core';
-import { ANONYMOUS, evaluateRule, hasPermission, PERMISSIONS, type Principal } from '@cossackframework/cms';
+import { ANONYMOUS, hasPermission, PERMISSIONS, type Principal } from '@cossackframework/cms';
+import { evaluateRule } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { siteHasLogo, siteLogo, siteName } from '../brand';
 import { navigation } from '../dashboard/access';

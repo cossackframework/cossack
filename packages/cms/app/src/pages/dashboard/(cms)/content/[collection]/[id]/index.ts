@@ -2,7 +2,17 @@ import { Cossack, Page, State, ClientState, Server, Client, On, OnWindow, Preven
 import { input } from '@cossackframework/core/input';
 import { Avatar, Button, Checkbox, Combobox, Icon, Input, Modal, NativeSelect, Textarea, CodeEditor, Tabs } from '@cossackframework/ui';
 import { html, component, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
-import { applyTreeOp, ARTICLE_TYPES, blockId, CORE_BLOCKS, entryAuthors, groupPeers, livePeers, mergeText, parsePatchKey, patchKey, PendingKeys, SharedTexts, richTextPath, parseRichTextPath, scalarKey, treeHash, treeOps, systemPrincipal, entryChecks, evaluateRule, fieldVisibility, findBlock, flattenBlocks, flattenGroupFields, formatBytes, hasPermission, isCmsError, languageName, mediaKind, recordSchema, recordTitle, renderSeoTemplate, richTextBlocks, TITLE_SEPARATORS, updateBlock, PERMISSIONS, participantColor, formatNoteTarget, noteBlock, noteField, noteThreads, parseNoteTarget, type Block, type BlockCondition, type Check, type EmbeddedBlock, type JsonSchema, type MediaKind, type Note, type NoteAction, type NoteRange, type NoteStatus, type NoteThread, type RecordShape, type RichTextDoc, type Participant, type PeerPresence, type PeerState, type TextChange, type TreeOp, blocksPlain, richTextPlain, principalId } from '@cossackframework/cms';
+import {
+    applyTreeOp, blockId, CORE_BLOCKS, treeHash, treeOps, systemPrincipal, fieldVisibility, hasPermission, isCmsError, mediaKind, recordTitle, PERMISSIONS,
+    type Block, type BlockCondition, type Check, type EmbeddedBlock, type MediaKind, type RecordShape, type RichTextDoc, type TreeOp, richTextPlain,
+} from '@cossackframework/cms';
+import {
+    ARTICLE_TYPES, entryAuthors, groupPeers, livePeers, mergeText, parsePatchKey, patchKey, PendingKeys, SharedTexts, richTextPath, parseRichTextPath, scalarKey,
+    entryChecks, evaluateRule, findBlock, flattenBlocks, flattenGroupFields, formatBytes, languageName, recordSchema, renderSeoTemplate, richTextBlocks,
+    TITLE_SEPARATORS, updateBlock, participantColor, formatNoteTarget, noteBlock, noteField, noteThreads, parseNoteTarget, type JsonSchema, type Note,
+    type NoteAction, type NoteRange, type NoteStatus, type NoteThread, type Participant, type PeerPresence, type PeerState, type TextChange, blocksPlain,
+    principalId,
+} from '@cossackframework/cms/internal';
 import { blockPanel } from '#app/cms/block-panel';
 import { describeBlockError } from '#app/cms/block-errors';
 import { blockIdOf, styleValues, withStyle, type BlockTab, type StyleValues } from '#app/cms/style-controls';
@@ -24,7 +34,7 @@ import { FieldGroupView, plainBlocks, visibilityTypes, type RowPath } from '#app
 import { box, CONTROL, countBadge, iconButton, linkButton, notice, rememberTab, shortDate, STATUS_LABELS, statusBadge, tabFromQuery } from '#app/cms/ui';
 import { editorLayoutView } from '#app/cms/editor-layout-view';
 import { hasIcon, icon } from '#app/cms/icons';
-import { boxFields, layoutBoxes } from '@cossackframework/cms';
+import { boxFields, layoutBoxes } from '@cossackframework/cms/internal';
 import { conditionControl, conditionFields } from '#app/cms/condition-control';
 import { notificationRulesControl } from '#app/cms/notification-rules';
 import { siteOrigin } from '#app/cms/seo';

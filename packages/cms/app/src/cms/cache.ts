@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import { getRequestContext } from '@cossackframework/core';
-import { cacheControl, cacheTagHeader, pagesCacheControl, type RenderedBlock } from '@cossackframework/cms';
+import { cacheControl, type RenderedBlock } from '@cossackframework/cms';
+import { cacheTagHeader, pagesCacheControl } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { isPagesRun, PAGES_CONTROL } from './page-cache';
 

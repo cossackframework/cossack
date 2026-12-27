@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { VisitKind } from '@cossackframework/cms/server';
+import type { VisitKind } from '@cossackframework/cms/server/internal';
 
 function later(c: Context, work: Promise<unknown>): void {
     const settled = work.catch(error => console.error('[cms] traffic could not be recorded', error));

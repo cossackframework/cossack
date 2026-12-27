@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CMS_VERSION, checkForUpdate, compareVersions, parseUpdateAnswer, updateCheckUrl, type UpdateCheck } from '../src/index';
+import { CMS_VERSION, checkForUpdate, compareVersions, parseUpdateAnswer, updateCheckUrl, type UpdateCheck } from '../src/internal';
 
 const respond = (body: unknown, status = 200) => async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 

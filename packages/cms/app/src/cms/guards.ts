@@ -1,6 +1,7 @@
 import { defineServerMiddleware } from '@cossackframework/core';
 import { isTransportPath } from '@cossackframework/core/transport-routes';
-import { ANONYMOUS, hasPermission, isNetworkAdmin, MAIN_SITE, type Principal } from '@cossackframework/cms';
+import { ANONYMOUS, hasPermission, type Principal } from '@cossackframework/cms';
+import { isNetworkAdmin, MAIN_SITE } from '@cossackframework/cms/internal';
 import type { Context } from 'hono';
 
 const principal = (c: Context): Principal => c.get('principal') ?? ANONYMOUS;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RomeDB } from '@cossackframework/romedb';
-import { field, manifestProblems, pluginSettingsGroupId, pluginSettingsProblems, type PluginSettingsDeclaration } from '../src/index';
-import { createCMS, type PluginContext } from '../src/server/index';
+import { field, manifestProblems, pluginSettingsGroupId, pluginSettingsProblems, type PluginSettingsDeclaration } from '../src/internal';
+import { createCMS, type PluginContext } from '../src/server/internal';
 
 const settings: PluginSettingsDeclaration = {
     label: 'Newsletter', description: 'Delivery options.',

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { StorageProvider } from '@cossackframework/core/storage';
-import { beforeWrite, createCMS, createJobStore, createNotificationStore, FileService, systemPrincipal, userPrincipal, type CmsHost, type PluginContext } from '../src/server/index';
+import { beforeWrite, createCMS, createJobStore, createNotificationStore, FileService, systemPrincipal, userPrincipal, type CmsHost, type PluginContext } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 const context = {} as never;

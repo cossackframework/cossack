@@ -2,7 +2,7 @@ import type { RomeDB, Statement, Value } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import { containsPattern } from './users';
 import { REDIRECT_PATH as PATH, redirectPath, redirectProblems, type Redirect, type RedirectInput, type RedirectStatus } from '../redirects';
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
 import { requestBatches } from './budget';
 
 const WRITE = { kind: 'cms.redirects', retryConflicts: 5 } as const;

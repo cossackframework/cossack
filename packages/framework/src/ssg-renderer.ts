@@ -5,16 +5,12 @@ import './config-globals.js';
 import { getModuleDefault } from './module-default.js';
 import * as fs from 'fs';
 import * as path from 'path';
-import { __lockedStateKeys, __ServerRenderPass, Cossack, Page, PageOptions, createInstance, createRootServiceScope } from '@cossackframework/core';
+import { Cossack, Page, PageOptions } from '@cossackframework/core';
+import { __lockedStateKeys, __ServerRenderPass, createInstance, createRootServiceScope } from '@cossackframework/core/internal';
 import { html } from '@cossackframework/renderer';
 import { collectComponentStyles, type ComponentStyle } from '@cossackframework/renderer/server';
-import {
-    getLocale,
-    getLocaleCatalog,
-    getSupportedLocales,
-    getDefaultLocale,
-    DEFAULT_LOCALE,
-} from '@cossackframework/core';
+import { getLocale, getSupportedLocales, getDefaultLocale } from '@cossackframework/core';
+import { getLocaleCatalog, DEFAULT_LOCALE } from '@cossackframework/core/internal';
 import { renderRoot, TemplateHelpers } from './root.js';
 import { runWithConfig, prepareConfigStore, type ConfigFactory } from './config.js';
 import { ensureLocaleAlsWired, runWithLocale } from './i18n-context.js';

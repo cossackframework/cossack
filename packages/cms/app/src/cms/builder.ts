@@ -1,5 +1,6 @@
 import type { EditorLayout } from '@cossackframework/cms';
-import type { Block, CollectionDefinition, FieldDeclaration, SchemaType } from '@cossackframework/cms';
+import type { Block, CollectionDefinition, FieldDeclaration } from '@cossackframework/cms';
+import type { SchemaType } from '@cossackframework/cms/internal';
 
 export const FIELD_TYPES = [
     { type: 'text', label: 'Single line', description: 'One line of text, such as a subtitle or SKU.' },

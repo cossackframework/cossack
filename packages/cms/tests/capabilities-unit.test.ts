@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAPABILITIES, manifestProblems, requestedGrants, SYSTEM_META, UNRESTRICTED_GRANT, type CmsPluginManifest } from '../src/index';
+import { CAPABILITIES, manifestProblems, requestedGrants, SYSTEM_META, UNRESTRICTED_GRANT, type CmsPluginManifest } from '../src/internal';
 import { pluginCapabilities, pluginMetaKey, type CapabilityHost } from '../src/server/capabilities';
 
 const base: CmsPluginManifest = { schemaVersion: 1, name: 'desk', version: '1.0.0' };

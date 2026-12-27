@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { setFlashStoreGetter, type FlashStore } from '@cossackframework/core';
+import { setFlashStoreGetter, type FlashStore } from '@cossackframework/core/internal';
 
 const flashAls = new AsyncLocalStorage<FlashStore>();
 

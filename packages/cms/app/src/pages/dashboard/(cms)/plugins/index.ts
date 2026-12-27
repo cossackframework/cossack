@@ -1,7 +1,8 @@
 import { Client, ClientState, Cossack, Page, State, flash, flashed, type HeadValue } from '@cossackframework/core';
 import { Badge, Card, CardBody, Input, NativeSelect, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { hasPermission, isCmsError, isNetworkAdmin, isSameOriginPost, PERMISSIONS } from '@cossackframework/cms';
+import { hasPermission, isCmsError, PERMISSIONS } from '@cossackframework/cms';
+import { isNetworkAdmin, isSameOriginPost } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { artwork, authorLine, notice, pageHeader, unrestrictedConfirm, unrestrictedNotice } from '#app/cms/ui';
 import { settingsSectionHref } from '#app/cms/settings-search';

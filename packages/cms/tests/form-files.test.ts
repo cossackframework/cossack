@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createHookRegistry } from '@cossackframework/core/hooks';
 import {
     ANONYMOUS, contentModule, createCMS, DEFAULT_ROLES, formsModule, formSubmitted, formValidate,
-    type Block, type CmsHost, type FormFile, type FormSubmittedEvent, type FormValues, type Principal, memoryPeople } from '../src/server/index';
+    type Block, type CmsHost, type FormFile, type FormSubmittedEvent, type FormValues, type Principal, memoryPeople } from '../src/server/internal';
 import { live, memoryStorage, pngBytes, romedbService } from './helpers';
 
 const admin: Principal = { kind: 'user', id: 'admin-1', roles: ['admin'], permissions: ['*'] };

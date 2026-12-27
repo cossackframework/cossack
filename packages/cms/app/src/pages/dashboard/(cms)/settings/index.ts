@@ -2,7 +2,8 @@ import { Client, ClientState, Cossack, Inject, OnDocument, OnWindow, Page, Preve
 import { input } from '@cossackframework/core/input';
 import { Badge, Card, CardBody } from '@cossackframework/ui';
 import { component, html, repeat, type TemplateResult } from '@cossackframework/renderer';
-import { hasPermission, isCmsError, isNetworkAdmin, MAIN_SITE, PERMISSIONS, type SettingsDocument, type SettingsSection as SectionDeclaration } from '@cossackframework/cms';
+import { hasPermission, isCmsError, PERMISSIONS, type SettingsDocument, type SettingsSection as SectionDeclaration } from '@cossackframework/cms';
+import { isNetworkAdmin, MAIN_SITE } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { SettingsDraft, settingsNavigation } from '#app/cms/settings-draft';
 import { findSettingsMedia, settingControl, settingInput, settingRows, settingsEditorSnapshot, type ChoiceCache, type SettingRow, type SettingValue, type SettingValues } from '#app/cms/settings-form';

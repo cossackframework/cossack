@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { setRequestContextGetter } from '@cossackframework/core';
+import { setRequestContextGetter } from '@cossackframework/core/internal';
 import { runWithConfig, type ConfigStore } from '../src/config';
 import {
     InMemoryCacheStore,

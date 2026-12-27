@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectionResource, posts, type Note, type Principal, type RecordShape } from '@cossackframework/cms';
+import { posts, type Principal, type RecordShape } from '@cossackframework/cms';
+import { collectionResource, type Note } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));

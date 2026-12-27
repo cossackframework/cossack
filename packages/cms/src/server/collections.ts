@@ -1,4 +1,4 @@
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
 import { MAX_STATEMENTS, type Statement } from '@cossackframework/romedb';
 import { htmlBlocksChanged, validateBlocks } from '../blocks';
 import { collectionProblems, contentBlocks, extendCollection, orderedFields, RESERVED_FIELDS, type CollectionDefinition } from '../collections';

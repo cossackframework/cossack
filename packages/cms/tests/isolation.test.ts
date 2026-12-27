@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { afterCommit, beforeWrite, DEFAULT_ROLES, PERMISSIONS, userPrincipal, type CmsPluginManifest } from '../src/index';
-import { createCMS, systemPrincipal, type CmsHost, type PluginContext, memoryPeople } from '../src/server/index';
+import { afterCommit, beforeWrite, DEFAULT_ROLES, PERMISSIONS, userPrincipal, type CmsPluginManifest } from '../src/internal';
+import { createCMS, systemPrincipal, type CmsHost, type PluginContext, memoryPeople } from '../src/server/internal';
 import { live, romedbService } from './helpers';
 import { inProcessRunner, isolatedRegistration } from './isolation-runner';
 

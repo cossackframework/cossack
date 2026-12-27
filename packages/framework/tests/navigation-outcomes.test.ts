@@ -17,8 +17,8 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock('virtual:cossack-pages', () => ({ default: fixture.registry }));
 vi.mock('virtual:cossack-lang', () => ({ supportedLocales: [], defaultLocale: 'en', loadCatalog: async () => ({}) }));
-vi.mock('@cossackframework/core', async importOriginal => {
-    const actual = await importOriginal<typeof import('@cossackframework/core')>();
+vi.mock('@cossackframework/core/internal', async importOriginal => {
+    const actual = await importOriginal<typeof import('@cossackframework/core/internal')>();
     return { ...actual,
         createInstance: (Component: new () => any, options: any) => Object.assign(new Component(), { scope: options?.serviceScope }),
         createRootServiceScope: () => ({ disposeAsync: async () => {} }),
@@ -27,7 +27,7 @@ vi.mock('@cossackframework/core', async importOriginal => {
         applyNavigationScroll: vi.fn(() => 'top'),
     };
 });
-const { Cossack, applyNavigationScroll } = await import('@cossackframework/core');
+const { Cossack, applyNavigationScroll } = await import('@cossackframework/core/internal');
 
 class Component {
     scope: any;
@@ -337,7 +337,7 @@ describe('navigation completion behavior', () => {
         expect(created).toHaveBeenCalledOnce(); expect(destroyed).not.toHaveBeenCalled(); expect(hydrate).toHaveBeenCalledOnce();
     });
     it('merges rapid query patches and discards late responses without changing the pending address', async () => {
-        const { defineUrlState, url } = await import('@cossackframework/core');
+        const { defineUrlState, url } = await import('@cossackframework/core/internal');
         const fields = defineUrlState({ search: url.string(), page: url.integer({ default: 1 }) });
         const source = window.location.href;
         let release!: (response: Response) => void;
@@ -354,7 +354,7 @@ describe('navigation completion behavior', () => {
     });
 
     it('keeps separate declaration patches while one query request is pending', async () => {
-        const { defineUrlState, url } = await import('@cossackframework/core');
+        const { defineUrlState, url } = await import('@cossackframework/core/internal');
         const paging = defineUrlState({ page: url.integer({ default: 1 }) });
         const search = defineUrlState({ search: url.string() });
         const source = window.location.href;
@@ -369,7 +369,7 @@ describe('navigation completion behavior', () => {
     });
 
     it('clears canceled and failed query intents before the next patch', async () => {
-        const { defineUrlState, url } = await import('@cossackframework/core');
+        const { defineUrlState, url } = await import('@cossackframework/core/internal');
         const fields = defineUrlState({ search: url.string(), page: url.integer({ default: 1 }) });
         const source = window.location.href;
         const update = (patch: { page?: number; search?: string }) => Cossack._onUpdateUrlState!(source, base => fields.url(base, patch), () => true);
@@ -392,7 +392,7 @@ describe('navigation completion behavior', () => {
     });
 
     it('does not merge an abandoned patch from a disposed owner into a live layout update', async () => {
-        const { defineUrlState, url } = await import('@cossackframework/core');
+        const { defineUrlState, url } = await import('@cossackframework/core/internal');
         const fields = defineUrlState({ search: url.string(), page: url.integer({ default: 1 }) });
         let active = true; let release!: (response: Response) => void;
         const source = window.location.href;
@@ -706,7 +706,7 @@ describe('development navigation diagnostics', () => {
     it('loads a handler route as a document without fetching it first, and never prefetches it', async () => {
         const fetchMock = vi.fn(async () => documentResponse('fast'));
         vi.stubGlobal('fetch', fetchMock);
-        const core = await import('@cossackframework/core');
+        const core = await import('@cossackframework/core/internal');
         const prefetch = vi.mocked(core.enableClientNavigation).mock.calls.at(-1)![1]!;
         await prefetch('/feed.xml');
         const result = await navigate('/feed.xml');
@@ -718,7 +718,7 @@ describe('development navigation diagnostics', () => {
         let release!: (response: Response) => void;
         const pending = new Promise<Response>(resolve=>{release=resolve;});
         vi.stubGlobal('fetch', vi.fn(async(target:string)=>target==='/slow'?pending:documentResponse('fast')));
-        const core = await import('@cossackframework/core');
+        const core = await import('@cossackframework/core/internal');
         const prefetch = vi.mocked(core.enableClientNavigation).mock.calls.at(-1)![1]!;
         await prefetch('/slow');
         const older = navigate('/slow');
@@ -735,7 +735,7 @@ describe('development navigation diagnostics', () => {
     });
 
     it.each(['unsupported','callback','typed','types-unsupported'] as const)('reports the %s transition path', async mode => {
-        const core = await import('@cossackframework/core');
+        const core = await import('@cossackframework/core/internal');
         vi.spyOn(core,'supportsViewTransitionTypes').mockReturnValue(mode==='typed');
         if(mode!=='unsupported') (document as any).startViewTransition=(argument:any)=>{
             const update=typeof argument==='function'?argument:argument.update;

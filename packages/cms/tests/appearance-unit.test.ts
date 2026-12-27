@@ -3,7 +3,7 @@ import {
     allowedMoves, buildMenu, checkRichText, dropDepths, flattenMenu, manifestProblems, menuProblems, moveRows, normalizeMenu, richTextBlocks, richTextEmpty,
     richTextFromPlain, richTextHtml, richTextMedia, richTextParts, richTextPlain, safeLinkUrl, shiftRows, siteThemeProblems, themeProblems, validateValue, field, assembleSiteTheme, layerSiteThemes, entryTemplate, archiveTemplate, templateCandidates, entryTemplateChoices, type SiteTheme,
     type MenuItem, type MenuRow, type RichTextDoc,
-} from '../src/index';
+} from '../src/internal';
 import { collectionSpec } from '../src/server/schema';
 import { resolveResource } from '../src/resource';
 

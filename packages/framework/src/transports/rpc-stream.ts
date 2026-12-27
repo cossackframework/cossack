@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { snapshotRpcFrame, RPC_NATIVE_RESPONSE_HEADER, isActionValidationError, isClientVisibleError, RPC_STREAM_CONTENT_TYPE, RPC_STREAM_MAX_FRAME_BYTES, RpcError, type RpcStreamFrame } from '@cossackframework/core';
+import { isActionValidationError, isClientVisibleError, RpcError } from '@cossackframework/core';
+import { snapshotRpcFrame, RPC_NATIVE_RESPONSE_HEADER, RPC_STREAM_CONTENT_TYPE, RPC_STREAM_MAX_FRAME_BYTES, type RpcStreamFrame } from '@cossackframework/core/internal';
 import { logRpcFailure, type RpcFailureContext } from './rpc-logging.js';
 
 interface RpcStreamOptions {

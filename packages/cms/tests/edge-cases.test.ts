@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { contentModule, createCMS, defineResource, DEFAULT_ROLES, field, formsModule, memoryPeople, slugify, systemPrincipal, userPrincipal, validateSubmission, type Block, type CmsHost, type ImageTransformer, type Principal } from '../src/server/index';
+import { contentModule, createCMS, defineResource, DEFAULT_ROLES, field, formsModule, memoryPeople, slugify, systemPrincipal, userPrincipal, validateSubmission, type Block, type CmsHost, type ImageTransformer, type Principal } from '../src/server/internal';
 import { live, memoryStorage, pngBytes, romedbService } from './helpers';
 
 const admin: Principal = { kind: 'user', id: 'admin-1', roles: ['admin'], permissions: ['*'] };

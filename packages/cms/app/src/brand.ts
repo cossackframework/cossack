@@ -1,5 +1,5 @@
 import { getRequestContext } from '@cossackframework/core';
-import { MAIN_SITE } from '@cossackframework/cms';
+import { MAIN_SITE } from '@cossackframework/cms/internal';
 import { currentCms, networkFor, siteUrl, type CmsBindings } from './cms/index';
 import { getCookie } from 'hono/cookie';
 import type { Context } from 'hono';
