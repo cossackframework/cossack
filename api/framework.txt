@@ -308,11 +308,9 @@ from @cossackframework/framework: AppDurableObject
 const SSE_MAX_WAITERS: 2048
 const SSE_MAX_WAIT_MS: 25000
 class SseDurableObject extends DurableObject
-  alarm(): Promise<void>
   broadcast(event: string, data: string): SseSnapshot
   cancel(operationId: string): void
   cancelWait(waiterId: string): void
-  claimFlash(nonce: string, expiresAt: number): Promise<boolean>
   constructor(ctx: DurableObjectState, env: Cloudflare.Env)
   currentState(): SseSnapshot | null
   execute(action: RpcStub<Action>, operationId?: string, abort?: RpcStub<CancelAction>): Promise<Response>
@@ -403,6 +401,7 @@ interface StandardMarkdownFrontmatter
   canonical?: string
   date?: string
   description?: string
+  hydrate?: boolean
   image?: string
   locale?: string
   ssg?: boolean
@@ -539,7 +538,7 @@ interface PluginRegistration
   readonly ui: Record<string, unknown> | null
   readonly version: string
 type Raw<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends Schema ? RawInputOf<NonNullable<S[K]>> : never }
-type RenderRootProps = { body: string; initialState?: Record<string, any>; manifest: Record<string, any>; headTags?: HeadTag[]; componentStyles?: readonly ComponentStyle[]; inlineCss?: string; modulePreloads?: string[]; htmlTemplate?: string | ((helpers: TemplateHelpers) => string); lang?: string; localePreloadHref?: string; nonce?: string }
+type RenderRootProps = { body: string; initialState?: Record<string, any>; hydrate?: boolean; manifest: Record<string, any>; headTags?: HeadTag[]; componentStyles?: readonly ComponentStyle[]; inlineCss?: string; modulePreloads?: string[]; htmlTemplate?: string | ((helpers: TemplateHelpers) => string); lang?: string; localePreloadHref?: string; nonce?: string }
 interface RequirementBase
   required?: boolean
   runtimes?: readonly ConfigRuntime[]

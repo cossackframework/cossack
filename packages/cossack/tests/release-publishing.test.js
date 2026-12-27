@@ -56,7 +56,11 @@ describe('release publishing coverage', () => {
     const integration = parse(readFileSync(path.join(root, '.github/workflows/integration-tests.yml'), 'utf8'));
     expect(e2e.on).toHaveProperty('workflow_call');
     expect(integration.on).toHaveProperty('workflow_call');
-    const e2eSteps = e2e.jobs['e2e-tests'].steps;
+    const gate = e2e.jobs['e2e-tests'];
+    expect(gate.if).toBe('${{ always() }}');
+    expect(gate.steps).toEqual([expect.objectContaining({ run: 'exit 1',
+      if: "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" })]);
+    const e2eSteps = gate.needs.flatMap(name => e2e.jobs[name].steps);
     const e2eRuns = e2eSteps.map(step => step.run ?? '');
     for (const command of ['pnpm run typecheck', 'pnpm run test:unit', 'pnpm run test:scaffold:local',
       'pnpm --filter @cossackframework/framework run test:e2e', 'pnpm --filter @cossackframework/studio exec playwright test']) {

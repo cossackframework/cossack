@@ -296,9 +296,14 @@ interface OptimisticEdits<Host extends object>
   increment<Key extends NumericKeys<Host>>(field: Key, amount: number): void
   remove<Key extends ArrayKeys<Host>>(field: Key, value: Item<Host[Key]>): void
 function Page(options?: PageOptions): ClassDecorator
+interface PageCacheOptions
+  seconds: number
+  staleSeconds?: number
 interface PageOptions
   allowCrossSiteForms?: boolean
+  cache?: PageCacheOptions
   channels?: string[]
+  hydrate?: boolean
   middlewares?: Middleware[]
   migrateState?: (state: Record<string, unknown>, savedVersion: number) => Record<string, unknown> | undefined
   scope?: (c: Context) => string | Promise<string>
@@ -426,6 +431,7 @@ interface ServerOptions
   upload?: ServerUploadOptions
 type ServerResourceName<Name extends string> = Name extends keyof Cossack ? never : Name
 interface ServerResourceOptions<T, Args extends readonly unknown[] = readonly unknown[]>
+  defer?: boolean
   deps?: () => Args | Readonly<Args>
   initial?: T
 type ServerResourceReconciliation<Name extends string = string> = { readonly resources: readonly Name[] } & ({ readonly state: 'not-needed' | 'recovered' | 'disposed' | 'superseded'; readonly error?: undefined } | { readonly state: 'failed'; readonly error: unknown })
