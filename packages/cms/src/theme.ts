@@ -304,6 +304,8 @@ export interface RenderedBlock {
     readonly dataOnly?: boolean;
     readonly pattern?: string;
     readonly sourceId?: string;
+    /** The plugin whose server code drew the block's children. */
+    readonly drawnBy?: string;
     readonly document?: string;
     readonly locked?: boolean;
     readonly children?: readonly RenderedBlock[];

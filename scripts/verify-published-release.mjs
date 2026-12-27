@@ -73,10 +73,10 @@ export async function verifyPublishedRelease(projectDir) {
       }, files: [`${mode}-imports.ts`],
     }, null, 2));
   }
-  const generatedFrameworkEntries = new Set([
+  const generatedEntries = new Set([
     '@cossackframework/framework', '@cossackframework/framework/router',
     '@cossackframework/framework/DurableObject', '@cossackframework/framework/SseDurableObject',
-    '@cossackframework/framework/workflows',
+    '@cossackframework/framework/workflows', '@cossackframework/database/durable-object',
     '@cossackframework/framework/client/app', '@cossackframework/framework/ssg-renderer',
     '@cossackframework/framework/locale',
     '@cossackframework/framework/plugins',
@@ -85,7 +85,7 @@ export async function verifyPublishedRelease(projectDir) {
   for (const entry of plan.exports) {
     if (!entry.targets.some(target => target.status === 'present' && !target.conditions.includes('types') && /\.(?:js|mjs|cjs)$/.test(target.target))) continue;
     let deferred;
-    if (generatedFrameworkEntries.has(entry.import)) deferred = 'generated application or native Cloudflare graph';
+    if (generatedEntries.has(entry.import)) deferred = 'generated application or native Cloudflare graph';
     else if (entry.package === '@cossackframework/ui') deferred = 'generated browser graph';
     else if (entry.package === 'cossack' && entry.import !== 'cossack/vitest-reporter') deferred = 'CLI invocation and guide fixtures';
     else if (entry.import === '@cossackframework/database/cli') deferred = 'generated database CLI invocation';

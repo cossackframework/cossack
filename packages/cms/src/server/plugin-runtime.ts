@@ -1,7 +1,7 @@
 import type { ActionPoint, ExtensionPoint, FilterContext, FilterPoint } from '@cossackframework/core/hooks';
 import { CmsError } from '../errors';
 import { EXTENSION_POINTS, pluginJob } from '../hooks';
-import { ISOLATE_PROTOCOL, type IsolateCall, type IsolatePoint, type IsolateRun } from '../isolation';
+import { ISOLATE_PROTOCOL, serverBlocks, type IsolateCall, type IsolatePoint, type IsolateRun } from '../isolation';
 import { isPluginPoint, manifestProblems, providedPoints, requestedGrants, UNRESTRICTED_GRANT, type CmsPluginManifest } from '../manifest';
 import type { Principal } from '../permissions';
 import { pluginSettingsGroupId } from '../plugin-settings';
@@ -9,9 +9,12 @@ import { resolveResource } from '../resource';
 import { pluginCapabilities, type PluginJobContext } from './capabilities';
 import { serveIsolatedCall, type IsolatedPluginCode, type IsolatedWork } from './isolation';
 import type { HostKernel } from './kernel';
-import type { HostedPlugin, PluginContext, PluginRegistrationLike } from './plugin-types';
+import type { DrawnBlock, HostedPlugin, PluginContext, PluginRegistrationLike } from './plugin-types';
+import type { Block } from '../blocks';
+import { checkDrawnBlocks } from './drawn-blocks';
 
 const ISOLATED_WORK_MS = 60_000;
+const DRAW_MS = 2_000;
 
 function isolatedCode(registration: PluginRegistrationLike): IsolatedPluginCode | null {
     const isolation = registration.isolation;
@@ -38,7 +41,7 @@ export class PluginRuntime {
         if (!problems.length) {
             for (const declaration of manifest.resources ?? []) resources.push(this.#kernel.definitions.register(resolveResource({ ...declaration, owner: registration.name }, registration.name)).id);
         }
-        this.plugins.set(registration.name, { registration, manifest, problems, resources, requested: problems.length ? [] : requestedGrants(manifest), commands: new Map() });
+        this.plugins.set(registration.name, { registration, manifest, problems, resources, requested: problems.length ? [] : requestedGrants(manifest), commands: new Map(), blocks: new Map() });
     }
 
     resolvePoints(): void {
@@ -68,6 +71,7 @@ export class PluginRuntime {
         const declared = new Set((plugin.manifest.hooks ?? []).map(hook => hook.point));
         const provided = new Set((plugin.manifest.provides ?? []).map(declaration => declaration.point));
         const declaredCommands = new Set((plugin.manifest.commands ?? []).map(command => command.name));
+        const drawnBlocks = serverBlocks(plugin.manifest);
         const anyPoint = plugin.manifest.permissions?.unrestricted === true;
         const checkHook = (point: ExtensionPoint) => {
             if (!anyPoint && !declared.has(point.name)) throw new Error(`Plugin ${name} registers ${point.name}, which its manifest does not declare in hooks.`);
@@ -122,6 +126,15 @@ export class PluginRuntime {
                 add: (command, handler) => {
                     if (!declaredCommands.has(command)) throw new Error(`Plugin ${name} adds command ${command}, which its manifest does not declare.`);
                     plugin.commands.set(command, handler);
+                },
+            },
+            blocks: {
+                add: (block, draw) => {
+                    if (!drawnBlocks.has(block)) throw new Error(`Plugin ${name} draws block ${block}, which its manifest does not declare with "server": true.`);
+                    plugin.blocks.set(block, draw);
+                },
+                refresh: async () => {
+                    if (await active()) await this.#kernel.host.purge.queue(`Plugin ${name}`, { tags: [this.#kernel.host.purge.tag.plugin(name)] });
                 },
             },
             cms: this.#kernel.host.plugins.for(name),
@@ -208,9 +221,31 @@ export class PluginRuntime {
                 context.hooks.addFilter(point as FilterPoint<unknown, unknown>, (value, ctx) => this.#runIsolated(name, { kind: 'filter', point: point.name, value, input: (ctx as FilterContext<unknown>).input }, 'hook', [], ctx.deadline), options);
             }
         }
+        for (const block of serverBlocks(plugin.manifest)) {
+            context.blocks.add(block, data => this.#runIsolated(name, { kind: 'block', name: block, data }, 'hook', [], Date.now() + DRAW_MS) as Promise<DrawnBlock[]>);
+        }
         for (const command of plugin.manifest.commands ?? []) {
             context.commands.add(command.name, (input, { principal }) => this.#runIsolated(name, { kind: 'command', name: command.name, input, principal }, 'work', [principal]));
         }
+    }
+
+    async drawBlock(type: string, data: { readonly [field: string]: unknown }): Promise<Block[]> {
+        const [name = '', block = ''] = type.split('/');
+        const plugin = this.plugins.get(name);
+        if (!plugin || plugin.problems.length || !serverBlocks(plugin.manifest).has(block) || !(await this.#kernel.host.plugins.active(name))) return [];
+        const controller = new AbortController();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+            const draw = plugin.blocks.get(block);
+            if (!draw) throw new Error('its server code does not call context.blocks.add() for it.');
+            const late = new Promise<never>((_resolve, reject) => {
+                timer = setTimeout(() => { const error = new Error(`it did not finish in ${DRAW_MS / 1_000} seconds.`); controller.abort(error); reject(error); }, DRAW_MS);
+            });
+            return checkDrawnBlocks(await Promise.race([draw(structuredClone(data), { signal: controller.signal }), late]), this.#kernel.host.blocks.types);
+        } catch (error) {
+            console.error(`[cossack] COSSACK_PLUGIN_BLOCK: ${type} is not shown: ${(error as Error).message}`);
+            return [];
+        } finally { clearTimeout(timer); }
     }
 
     #pointNamed(name: string): ExtensionPoint | undefined {

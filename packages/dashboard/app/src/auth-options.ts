@@ -19,6 +19,7 @@ export const authOptions: Required<Omit<DashboardConfig, 'security' | 'registrat
     dashboard: showsDashboard,
     redirectAfterLogin: dashboard.redirectAfterLogin ?? (showsDashboard ? '/dashboard' : '/'),
     navigation: dashboard.navigation ?? [],
+    resources: dashboard.resources ?? [],
     registration: {
         open: dashboard.registration?.open !== false,
         verifyEmail: dashboard.registration?.verifyEmail === true,

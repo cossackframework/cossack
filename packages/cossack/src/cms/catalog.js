@@ -23,6 +23,8 @@ export const CMS_FLAGS = {
   expires: str('Days until the application password expires (login; default: never).'),
   'dry-run': bool('Report what an import would do without writing (import).'),
   'second-factors': bool('Also remove the account\'s authenticator app, recovery codes and passkeys (password reset).'),
+  'no-media': bool('Leave the media files on the old site (import).'),
+  'no-comments': bool('Import no comments (import).'),
   posts: str('The collection WordPress posts go to (import; default: posts).'),
   pages: str('The collection WordPress pages go to (import; default: pages).'),
   status: str('A status: entries (draft, pending, scheduled, published, trash, any), notes (open, resolved), users (active, disabled), sites (active, archived, deleted).'),
@@ -69,7 +71,7 @@ const WRITE = Object.freeze({ write: true });
 
 export const CMS_COMMANDS = [
   { noun: 'login', verb: null, summary: 'Sign in and store an application password for this address (and site).', positionals: [], flags: ['email', 'code', 'token', 'name', 'scope', 'expires'] },
-  { noun: 'import', verb: 'wxr', summary: 'Import a WordPress export (WXR): categories, tags, posts and pages, with redirects from old permalinks.', positionals: ['file'], flags: ['dry-run', 'posts', 'pages'] },
+  { noun: 'import', verb: 'wxr', summary: 'Import a WordPress export (WXR): posts, pages, media, comments, categories and tags, with redirects from old permalinks.', positionals: ['file'], flags: ['dry-run', 'posts', 'pages', 'no-media', 'no-comments'] },
   { noun: 'logout', verb: null, summary: 'Revoke the stored application password and forget the login.', positionals: [], flags: ['network'] },
   { noun: 'whoami', verb: null, summary: 'Who the stored password acts as, on which site.', positionals: [], flags: [] },
   { noun: 'password', verb: 'reset', summary: 'Recovery mode: a one-hour password reset link for an account, with the site\'s CMS_RECOVERY_CODE; no sign-in needed.', positionals: [], flags: ['email', 'second-factors'] },

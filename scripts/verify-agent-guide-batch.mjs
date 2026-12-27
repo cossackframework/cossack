@@ -70,7 +70,7 @@ require('node:module').syncBuiltinESMExports();
     const runtime = path.join(scratch, 'run.mjs');
     const entries = files.map(item => ({...item, file: pathToFileURL(path.join(scratch, 'compiled', path.basename(item.file, '.ts') + '.js')).href}));
     const bundler = await import(pathToFileURL(createRequire(installed.resolve('tsx/package.json')).resolve('esbuild')).href);
-    for (const item of entries.filter(item => item.pkg === '@cossackframework/ui')) {
+    for (const item of entries.filter(item => ['@cossackframework/ui', '@cossackframework/dashboard'].includes(item.pkg))) {
       const outfile = fileURLToPath(item.file).replace(/\.js$/, '.mjs');
       await bundler.build({entryPoints:[fileURLToPath(item.file)],outfile,bundle:true,platform:'node',format:'esm',target:'node22',logLevel:'silent'});
       item.file = pathToFileURL(outfile).href;

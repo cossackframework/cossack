@@ -334,6 +334,31 @@ export async function postgres(
   return adapter(new PostgresDriver(pool, pool));
 }
 
+const SCHEMA = /^[a-z_][a-z0-9_-]{0,62}$/;
+
+/**
+ * One schema of a PostgreSQL database, which is created when it is missing. The connection reads no other schema.
+ * PostgreSQL gets the schema as a start option, which PgBouncer refuses unless `ignore_startup_parameters` names `options`.
+ */
+export async function postgresSchema(
+  options: string | Readonly<Record<string, unknown>>,
+  schema: string,
+): Promise<Adapter> {
+  if (!SCHEMA.test(schema)) throw new TypeError("A schema name has lowercase letters, digits, - and _ only, and at most 63 characters.");
+  const opened = await postgres({
+    max: 3,
+    ...(typeof options === "string" ? { connectionString: options } : options),
+    options: `-c search_path="${schema}"`,
+  });
+  try {
+    await opened.driver.execute({ text: `CREATE SCHEMA IF NOT EXISTS "${schema}"`, parameters: [] }, "ddl");
+    return opened;
+  } catch (error) {
+    await opened.driver.close().catch(() => undefined);
+    throw error;
+  }
+}
+
 export async function mysql(
   options: string | Readonly<Record<string, unknown>>,
 ): Promise<Adapter> {

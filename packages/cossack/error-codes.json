@@ -200,6 +200,7 @@
   "messages": [
    "Site … is not available.",
    "Plugin … has no handler for job ….",
+   "Plugin … does not draw block ….",
    "Plugin … has no handler for command ….",
    "Automation not found.",
    "File not found.",
@@ -207,8 +208,9 @@
    "The entry is gone.",
    "Comment not found.",
    "This entry does not take comments.",
-   "Unknown resource ….",
+   "… does not take comments.",
    "Entry not found.",
+   "Unknown resource ….",
    "Field group not found.",
    "Upload not found.",
    "This form does not exist.",
@@ -465,6 +467,10 @@
    "The comment you reply to is gone.",
    "Replies cannot nest deeper here.",
    "A plugin returned an invalid comment.",
+   "comments lists 1 to 100 comments.",
+   "comments lists objects.",
+   "status is one of ….",
+   "createdAt is a time in milliseconds.",
    "Meta must be an object of fields.",
    "baseRev must be a nonnegative integer.",
    "Invalid entry.",
@@ -610,7 +616,6 @@
    "Delete your own account from your profile, or ask another administrator.",
    "… must be a list of up to 500 strings.",
    "events lists one or more of ….",
-   "status is one of ….",
    "The file's details are text.",
    "status is active, archived or deleted.",
    "No network account has that email. Add the person under Network → Users first.",
@@ -1426,6 +1431,14 @@
    "cms/api.md#the-cli"
   ]
  },
+ "COSSACK_CMS_NOT_INSTALLED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "Plugins and themes need the CMS. Run cossack add cms, or pass --package to write an npm package."
+  ]
+ },
  "COSSACK_CMS_RECOVERY_CODE_REQUIRED": {
   "packages": [
    "cossack"
@@ -1650,7 +1663,7 @@
    "cossack"
   ],
   "messages": [
-   "Unknown plugins subcommand: …. Use list, check, upgrade or remove.",
+   "Unknown plugins subcommand: …. Use list, search, check, upgrade or remove.",
    "Unknown command: …. Run cossack --help."
   ]
  },
@@ -2122,6 +2135,7 @@
   ],
   "messages": [
    "File already exists: …. Use --force to overwrite.",
+   "… exists. Use --force to overwrite its files.",
    "Refusing to overwrite …. Use --force to overwrite."
   ],
   "docs": [
@@ -2141,7 +2155,7 @@
    "cossack"
   ],
   "messages": [
-   "Unknown generate type: …. Valid: page(p) component(c) layout(l) middleware(m) service(s) model migration seeder"
+   "Unknown generate type: …. Valid: page(p) component(c) layout(l) middleware(m) service(s) model migration seeder plugin theme"
   ]
  },
  "COSSACK_HANDLER_UNDECORATED": {
@@ -2690,6 +2704,7 @@
    "Conflicting values were supplied for --… and its alias.",
    "Select one database target using --target, --local, or --remote.",
    "The locale argument conflicts with --locale.",
+   "--standalone and --extends cannot be used together.",
    "--dry-run requires --generate for routes.",
    "--dry-run requires --generate for config."
   ]
@@ -2818,6 +2833,17 @@
   ],
   "messages": [
    "Pages do not create service scopes. Move services to an ancestor layout's @Page({ services: [...] })."
+  ]
+ },
+ "COSSACK_PLUGIN_BLOCK": {
+  "packages": [
+   "cms"
+  ],
+  "messages": [
+   "… is not shown: …"
+  ],
+  "docs": [
+   "cms/blocks.md#blocks-drawn-by-server-code"
   ]
  },
  "COSSACK_PLUGIN_COMMAND_CREDENTIALS": {
@@ -3048,6 +3074,15 @@
   "docs": [
    "cms/plugins.md#pages",
    "routing.md#overriding-a-package-file"
+  ]
+ },
+ "COSSACK_PLUGIN_SEARCH_FAILED": {
+  "packages": [
+   "cossack"
+  ],
+  "messages": [
+   "The npm registry … did not answer: …",
+   "The npm registry … answered the search with …."
   ]
  },
  "COSSACK_PLUGIN_SECRET": {

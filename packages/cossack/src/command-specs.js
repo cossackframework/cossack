@@ -94,7 +94,11 @@ export const commandSpecs = {
       title: str('Page title.', { when: ['page', 'p'] }),
       description: str('Page description.', { when: ['page', 'p'] }),
       'no-index': bool('Write a flat file, without a folder and index.ts.', { aliases: ['ni'], when: ['page', 'p'] }),
-    } }),
+      package: bool('Write an npm package in ./<name>/ instead of src/plugins/<name>/.', { when: ['plugin', 'theme'] }),
+      extends: str('Parent theme (default: default-theme).', { when: ['theme'] }),
+      standalone: bool('Write a full theme without a parent.', { when: ['theme'] }),
+    }, check: (_args, flags) => flags.standalone === true && flags.extends !== undefined
+      ? [{ code: 'COSSACK_OPTION_CONFLICT', severity: 'error', message: '--standalone and --extends cannot be used together.' }] : [] }),
   delete: new CommandSpec({ name: 'delete', aliases: ['d'], globals: mutations,
     positionals: ['type', 'name'], minPositionals: 2 }),
   add: new CommandSpec({ name: 'add', globals: mutations,
@@ -116,6 +120,7 @@ export const commandSpecs = {
     subcommands: {
       list: { positionals: [] },
       check: { positionals: ['name'] },
+      search: { positionals: ['words...'], variadic: true },
       upgrade: { positionals: ['name'], minPositionals: 1, flags: { source: str('Render from this package directory, tarball or npm package instead of the recorded source.'),
         'allow-unrestricted': bool('Accept a new version that starts asking for unrestricted access.'),
         'in-app': bool('Keep the plugin in the application from now on.') } },

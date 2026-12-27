@@ -2096,7 +2096,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
 
     public render(): TemplateResult | null { return null; }
     public async get(): Promise<any> {}
-    public async init(): Promise<any> {}
+    public init(): any {}
 
     public head(context: HeadContext): HeadValue {
         return {};

@@ -225,6 +225,21 @@ The type of a row now has only what the query loads. Run `cossack typecheck` and
 
 New: [`cossack check`, `explain`, `call` and `logs`](./cossack-cli.md#cossack-check) help a coding agent, and you, to find and fix a problem. [`cossack add ai`](./ai.md) adds a chat and an MCP server.
 
+#### Dashboard and database
+
+- New: [`defineResource()`](./dashboard.md) gives a model a list, forms and permissions in the dashboard.
+- The permission in a `navigation` item now also matches a pattern such as `report:*`, and the administrator sees every item.
+- The build keeps the class names of models. Before, a model with `@Entity()` and no table name could read a wrong table in production.
+- New in the ORM: [`Contains()`](./queries.md) finds text in upper and lower case on every database, and `constraintViolation()` names the rule that a refused write broke.
+- New [tenants](./tenants.md#where-a-tenants-database-is) need no deploy and no `createdb`: a new D1 project keeps each one in a Durable Object, and a new PostgreSQL project in a schema. An existing project keeps its `src/orm/factory.ts` and its databases.
+
+#### CMS plugins, search and import
+
+- The CMS needs RomeDB 0.2.22 or later. After you apply the update in Tools → Schema, the search finds `Zürich` for `zurich`.
+- The WordPress import makes blocks from the content, and imports the media, comments, authors and SEO texts too. Use `--no-media` and `--no-comments` to leave them out.
+- New: `cossack generate plugin <name>`, `cossack generate theme <name>` and `cossack plugins search <words>`.
+- New: the server code of an isolated plugin can [draw blocks](./cms/blocks.md#blocks-drawn-by-server-code).
+
 #### Other changes
 
 - Node: set the `build` script to `vite build`. It builds the browser and the server code together. The old two commands still work, but are slower.

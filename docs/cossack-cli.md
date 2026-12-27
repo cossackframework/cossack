@@ -154,6 +154,8 @@ cossack generate <type> <name> [options]
 | `model` | | `src/models/<Name>.ts`, and its entry in `src/models/index.ts` |
 | `migration` | | `src/migrations/<timestamp>_<name>.ts` |
 | `seeder` | | `src/seeders/<name>.ts` |
+| `plugin` | | `src/plugins/<name>/`: a [CMS plugin](./cms/plugins.md) with records, a dashboard page, a block and a hook |
+| `theme` | | `src/plugins/<name>/`: a [CMS theme](./cms/themes.md) that extends `default-theme` |
 
 Page options:
 
@@ -164,6 +166,14 @@ Page options:
 | `--description <string>` | Set the description. Implies `--head`. |
 | `--no-index`, `--ni` | Write `src/pages/<name>.ts` instead of a directory with `index.ts`. The route is the same. |
 
+Plugin and theme options:
+
+| Option | Description |
+| --- | --- |
+| `--package` | Write an npm package in `./<name>/` instead. It does not need a project. |
+| `--extends <theme>` | Themes: the parent theme. |
+| `--standalone` | Themes: write a full theme without a parent. |
+
 ```bash
 cossack g page dashboard --title "Dashboard" --description "Overview of your account"
 cossack g page hello --no-index            # src/pages/hello.ts
@@ -171,6 +181,7 @@ cossack g page /blog/hello-world.md        # src/pages/blog/hello-world/index.md
 cossack g layout admin/dashboard           # src/pages/admin/dashboard/layout.ts
 cossack g component UserCard
 cossack g migration create_posts
+cossack g plugin support-desk
 ```
 
 ### `cossack delete` (alias: `d`)
@@ -296,11 +307,12 @@ Remove a feature, the features that depend on it, and the prerequisites that not
 cossack remove database --dry-run
 ```
 
-### `cossack plugins <list|check|upgrade|remove> [name]`
+### `cossack plugins <list|search|check|upgrade|remove> [name]`
 
 Manage the [plugins](./cms/plugins.md#commands) in `src/plugins/`:
 
 - `list` shows the plugins and where each one runs.
+- `search [words]` finds plugins on npm. A plugin has the keyword `cossack-plugin`, and a theme also `cossack-theme`.
 - `check [name]` runs the policy checks that a build also runs.
 - `upgrade <name>` copies the plugin again from its recorded source or from `--source`. Your edits stay. If the new version changes a file that you edited, the command reports a conflict unless you pass `--force`. It also accepts `--in-app` and `--allow-unrestricted`.
 - `remove <name>` deletes the files that you did not edit.

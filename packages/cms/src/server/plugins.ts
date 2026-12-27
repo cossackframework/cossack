@@ -1,3 +1,4 @@
+import type { Block } from '../blocks';
 import type { EditorLayoutAddition } from '../editor-layout';
 import { CmsError } from '../errors';
 import { UNRESTRICTED_GRANT, type PluginCommand, type SlotLink } from '../manifest';
@@ -136,6 +137,11 @@ export class CmsPlugins {
     }
 
     active(name: string): Promise<boolean> { return this.#kernel.activation.pluginActive(name); }
+
+    /** Empty for a block that no plugin draws on the server, and after an error. */
+    drawBlock(type: string, data: { readonly [field: string]: unknown }): Promise<Block[]> {
+        return this.#kernel.runtime.drawBlock(type, data);
+    }
 
     isolatedCall(name: string, member: string, args: readonly unknown[], principals: readonly Principal[]): Promise<unknown> {
         return this.#kernel.runtime.isolatedCall(name, member, args, principals);

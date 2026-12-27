@@ -14,6 +14,7 @@ export const SERVED_DASHBOARD_PATHS = [
   'src/dashboard/',
   'src/services/users.ts',
   'src/services/roles.ts',
+  'src/services/resources.ts',
   'src/services/rbac.ts',
   'src/services/security.ts',
   'src/services/api-tokens.ts',

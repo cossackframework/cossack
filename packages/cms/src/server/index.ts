@@ -1,5 +1,5 @@
 export { CmsHost, createCMS, type CmsOptions, type CmsProjectConfig, type CmsProjectOptions } from './host';
-export type { ActivationStatus, CommandHandler, PluginAuthorView, PluginCms, PluginContext, PluginStatus, PluginUnrestricted } from './plugin-types';
+export type { ActivationStatus, BlockDrawer, CommandHandler, DrawnBlock, PluginAuthorView, PluginCms, PluginContext, PluginStatus, PluginUnrestricted } from './plugin-types';
 export type { EntryLoaderContext, ThemeLoader, ThemeLoaderContext, ThemeLoaders } from './themes';
 export { ResourceRepository, type BatchGuard, type BatchWrite, type OperationContext, type PreparedWrite } from './repository';
 export { migrate, type MigrationReport } from './schema';

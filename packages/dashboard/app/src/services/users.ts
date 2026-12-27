@@ -107,12 +107,12 @@ export async function listUsers(options: ListUsersOptions = {}): Promise<ListUse
   const { search, roleId, page = 1, pageSize = 20 } = options;
   const safePage = Math.max(1, page);
   const safeSize = Math.max(1, pageSize);
-  const like = search ? `%${search}%` : null;
+  const like = search ? `%${search.toLowerCase().replace(/[!%_]/g, '!$&')}%` : null;
   const roleFilter = roleId
     ? sql.fragment`AND u.id IN (SELECT user_id FROM user_roles WHERE role_id = ${roleId})`
     : sql.fragment``;
   const searchFilter = like
-    ? sql.fragment`AND (u.name LIKE ${like} OR u.email LIKE ${like})`
+    ? sql.fragment`AND (LOWER(u.name) LIKE ${like} ESCAPE '!' OR LOWER(u.email) LIKE ${like} ESCAPE '!')`
     : sql.fragment``;
 
   const [pageResult, countResult] = await Promise.all([

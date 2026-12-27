@@ -48,7 +48,7 @@ export interface CatalogTable {
     model: string;
     strict?: boolean;
     fields?: CatalogField[];
-    indexes?: { name: string; kind: string; paths?: string[][]; path?: string[]; unique: boolean }[];
+    indexes?: { name: string; kind: string; paths?: string[][]; path?: string[]; unique: boolean; fold?: boolean }[];
 }
 
 export interface LedgerState {
@@ -169,7 +169,7 @@ export function defineFieldRql(collection: string, field: FieldSpec, options: { 
 
 export function indexRql(collection: string, index: IndexSpec): string {
     const paths = index.paths.map(indexPath).join(', ');
-    if (index.kind === 'fulltext') return `CREATE SEARCH INDEX ${index.name} ON ${collection}(${paths}) USING FULLTEXT`;
+    if (index.kind === 'fulltext') return `CREATE SEARCH INDEX ${index.name} ON ${collection}(${paths}) USING FULLTEXT WITH (fold=true)`;
     // One entry per element, so `array::contains(field, $value)` can use the index.
     if (index.kind === 'array') return `CREATE SEARCH INDEX ${index.name} ON ${collection}(${paths}) USING ARRAY`;
     return `CREATE ${index.unique ? 'UNIQUE ' : ''}INDEX ${index.name} ON ${collection} (${paths})`;
@@ -324,6 +324,10 @@ export async function planSchema(resources: readonly Resource[], catalog: Catalo
                 const existing = catalogIndexes.get(index.name);
                 if (!existing) { additive.push({ rql: indexRql(collection.name, index) }); continue; }
                 const paths = (existing.paths ?? (existing.path ? [existing.path] : [])).map(path => path.join('.'));
+                if (existing.kind === 'fulltext' && index.kind === 'fulltext' && (existing.fold !== true || paths.join(',') !== index.paths.join(','))) {
+                    additive.push({ rql: `DROP INDEX ${index.name}` }, { rql: indexRql(collection.name, index) });
+                    continue;
+                }
                 if (existing.kind !== index.kind || existing.unique !== index.unique || paths.join(',') !== index.paths.join(',')) {
                     if (resource.schemaless) additive.push({ rql: `DROP INDEX ${index.name}` }, { rql: indexRql(collection.name, index) });
                     else problems.push({ resource: resource.id, message: `Index ${index.name} differs from the database. Rename the index to replace it.` });

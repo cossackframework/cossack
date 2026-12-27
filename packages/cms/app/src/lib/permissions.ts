@@ -90,6 +90,6 @@ export function holdsAll(held: readonly string[], permissions: readonly string[]
     return permissions.every(permission => holds(held, permission));
 }
 
-export function validPermission(permission: string): boolean {
+export function validPermission(permission: string, _known?: readonly string[]): boolean {
     return /^(?:\*|[a-z][a-z0-9:/._*-]{0,127})$/.test(permission);
 }

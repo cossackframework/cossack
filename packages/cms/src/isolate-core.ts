@@ -2,8 +2,8 @@ import { createHookRegistry, HookError, type ExtensionPoint, type HookRegistry }
 import type { CmsPluginManifest } from './manifest';
 import { mediaUrl } from './media';
 import type { Principal } from './permissions';
-import { ISOLATE_PROTOCOL, type IsolateBridge, type IsolateCall, type IsolateMember, type IsolatePoint } from './isolation';
-import type { CommandHandler, PluginContext } from './server/plugin-types';
+import { ISOLATE_PROTOCOL, serverBlocks, type IsolateBridge, type IsolateCall, type IsolateMember, type IsolatePoint } from './isolation';
+import type { BlockDrawer, CommandHandler, PluginContext } from './server/plugin-types';
 import type { PluginJobHandler } from './server/capabilities';
 
 export interface CallScope<T> {
@@ -21,6 +21,7 @@ interface SiteRegistrations {
     readonly points: ReadonlyMap<string, ExtensionPoint>;
     readonly commands: ReadonlyMap<string, CommandHandler>;
     readonly jobs: ReadonlyMap<string, PluginJobHandler>;
+    readonly blocks: ReadonlyMap<string, BlockDrawer>;
 }
 
 export interface IsolateRuntime {
@@ -39,6 +40,7 @@ export function createIsolateRuntime(plugin: Readonly<Record<string, unknown>>, 
     const declared = new Set((manifest.hooks ?? []).map(hook => hook.point));
     const provided = new Set((manifest.provides ?? []).map(point => point.point));
     const declaredCommands = new Set((manifest.commands ?? []).map(command => command.name));
+    const drawnBlocks = serverBlocks(manifest);
 
     const current = (): CurrentCall => {
         const store = scope.getStore();
@@ -52,6 +54,7 @@ export function createIsolateRuntime(plugin: Readonly<Record<string, unknown>>, 
         const points = new Map<string, ExtensionPoint>(call.points.map((point: IsolatePoint) => [point.name, Object.freeze({ ...point })]));
         const commands = new Map<string, CommandHandler>();
         const jobs = new Map<string, PluginJobHandler>();
+        const blocks = new Map<string, BlockDrawer>();
         const checkHook = (point: ExtensionPoint) => {
             if (!declared.has(point.name)) throw new Error(`Plugin ${name} registers ${point.name}, which its manifest does not declare in hooks.`);
             const known = points.get(point.name);
@@ -107,6 +110,13 @@ export function createIsolateRuntime(plugin: Readonly<Record<string, unknown>>, 
                     if (!declaredCommands.has(command)) throw new Error(`Plugin ${name} adds command ${command}, which its manifest does not declare.`);
                     commands.set(command, handler);
                 },
+            },
+            blocks: {
+                add: (block: string, draw: BlockDrawer) => {
+                    if (!drawnBlocks.has(block)) throw new Error(`Plugin ${name} draws block ${block}, which its manifest does not declare with "server": true.`);
+                    blocks.set(block, draw);
+                },
+                refresh: () => forward('blocks.refresh'),
             },
             cms: { resource, batch: (writes: unknown, context: unknown) => forward('cms.batch', writes, withoutSignal(context)) },
             settings: {
@@ -167,7 +177,7 @@ export function createIsolateRuntime(plugin: Readonly<Record<string, unknown>>, 
         const register = plugin.register;
         if (typeof register === 'function') await (register as (context: PluginContext) => unknown)(context as unknown as PluginContext);
         hooks.freeze();
-        return { hooks, points, commands, jobs };
+        return { hooks, points, commands, jobs, blocks };
     }
 
     function registrations(call: IsolateCall): Promise<SiteRegistrations> {
@@ -210,6 +220,11 @@ export function createIsolateRuntime(plugin: Readonly<Record<string, unknown>>, 
                         const applyFilters = site.hooks.applyFilters.bind(site.hooks) as (point: ExtensionPoint, value: unknown, input: unknown, options: { timeoutMs: number }) => Promise<unknown>;
                         try { return await applyFilters(point, run.value, run.input, { timeoutMs }); }
                         catch (error) { throw cause(error); }
+                    }
+                    case 'block': {
+                        const draw = site.blocks.get(run.name);
+                        if (!draw) throw failure('CMS_NOT_FOUND', `Plugin ${name} does not draw block ${run.name}.`);
+                        return withDeadline(call.deadline, signal => Promise.resolve(draw(run.data, { signal })));
                     }
                     case 'command': {
                         const handler = site.commands.get(run.name);

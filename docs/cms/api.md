@@ -79,7 +79,7 @@ cossack cms <command> [args] [--url …] [--site …] [--json]
 | `login`, `logout`, `whoami` | Sign in, sign out, show the current user. |
 | `mcp` | Print the configuration for an MCP client. |
 | `password reset --email <email> [--second-factors]` | [Recovery mode](#recovery-mode). |
-| `import wxr <file> [--posts <collection>] [--pages <collection>] [--dry-run]` | [Import from WordPress](#import-from-wordpress). |
+| `import wxr <file> [--posts <collection>] [--pages <collection>] [--no-media] [--no-comments] [--dry-run]` | [Import from WordPress](#import-from-wordpress). |
 | `collections list`, `collections schema <collection>` | List content types, or get the JSON Schema of one. |
 | `types [--out <file>]` | Write the [types of your records](#typed-records) to `src/cms-types.d.ts`. |
 | `entries list <collection>` | List entries. Options: `--status` (`draft`, `pending`, `scheduled`, `published`, `trash`, `any`), `--q`, `--term categories:news`, `--filter field=value`, `--locale`, `--page`, `--per-page`, `--format html`. The default is published entries. |
@@ -137,14 +137,23 @@ await posts.create({ title: 'Hello' }, { principal });
 
 ### Import from WordPress
 
-`import wxr <file>` reads a WordPress export:
+In WordPress, open Tools → Export, choose All content, and download the file. Then:
 
-- Categories and tags become terms.
-- Posts and pages become entries. HTML content becomes a Custom HTML block.
-- An old permalink that differs from the new address becomes a redirect.
-- A post with a password becomes a draft if the collection has no password field.
+```bash
+cossack cms import wxr ./wordpress.xml --dry-run
+cossack cms import wxr ./wordpress.xml
+```
 
-The import does not include attachments and comments. Upload the media separately and update the links.
+- Posts and pages become entries with their dates, categories, tags, passwords, excerpts, featured images, and the descriptions from Yoast SEO or Rank Math.
+- Content becomes blocks. Text becomes Rich text blocks. Images, galleries, columns, buttons, embeds, code and files become the block of the same kind. HTML that has no block becomes a Custom HTML block.
+- Media files are downloaded from the old site, so keep it online until the import is done. `--no-media` leaves them there.
+- Comments keep their author, date, replies and status. Spam, trash and pingbacks are left out. `--no-comments` leaves out all comments.
+- An author becomes the author of an entry if a user has the same email address. Create the users first.
+- An old permalink that differs from the new address becomes a redirect, and links between posts become relative.
+
+`--dry-run` writes nothing and lists what will not fit, such as a shortcode. The import writes `<file>.import.json` next to the export. If the import stops, run it again and it continues. Delete that file to start again.
+
+Your user needs permission to upload files and moderate comments, and to post HTML if the content has Custom HTML blocks.
 
 ### Menu data
 
@@ -219,6 +228,7 @@ Parameters of the list: `status`, `q`, `term`, `locale`, `filter[field]`, `sort`
 | `POST /uploads` `{ name, type, size }`, `PUT /uploads/<id>`, `POST /uploads/<id>/complete` | Upload in three steps. The first answer says where to send the bytes: `{ id, url, method, headers, direct }`. |
 | `GET /comments?collection=&entry=`, `POST /comments` | Approved comments of an entry, or a new comment. |
 | `GET /comments/queue?status=&q=&page=&perPage=`, `PATCH /comments/<id>` `{ status }`, `DELETE /comments/<id>` | Moderate comments. |
+| `POST /comments/import` `{ collection, entry, comments: [{ key?, parent?, authorName?, authorEmail?, authorUrl?, content, status, createdAt }] }` | Add up to 100 comments from another system with their dates. `parent` is the `key` or the ID of another comment. Returns `{ ids, errors }`. Needs the permission to moderate comments. |
 | `GET /forms/<slug>`, `POST /forms/<slug>` | The inputs of a form, or a new submission. |
 | `GET /forms/<slug>/submissions?status=&q=&limit=&after=`, `GET /forms/<slug>/submissions/export` | Submissions, or a CSV file. Needs `cms:submissions`. |
 | `GET /menus/<location>` | The menu at a location, as visitors see it. |

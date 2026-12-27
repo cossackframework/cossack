@@ -25,6 +25,22 @@ async function exercise(root, origin, routeIds, diagnostics) {
   const opened = await command(root, origin, 'open', ['--subject', ' Printer jam ']);
   expect(opened.subject).toBe('Printer jam [checked]');
   await expect.poll(async () => (await command(root, origin, 'show', ['--id', opened.id]))?.status, { timeout: 30_000 }).toBe('triaged');
+  const create = async (collection, body) => {
+    const created = await web.request(`/api/cms/content/${collection}`, { method: 'POST', headers: { 'content-type': 'application/json', origin, 'sec-fetch-site': 'same-origin' }, body: JSON.stringify(collection === 'pages' ? { status: 'published', ...body } : body) });
+    expect(created.status, await created.clone().text()).toBe(201);
+    return (await created.json()).item;
+  };
+  const boardBlock = (id, data = { title: 'Ticket board' }) => ({ _id: id, type: 'tickets-probe/board', data });
+  const shown = await fetch(new URL((await create('pages', { title: 'Support board', content: [boardBlock('b1')] })).url, origin));
+  const board = await shown.text();
+  expect(board, diagnostics()).toContain('Ticket board');
+  expect(board).toContain('Printer jam [checked] is triaged');
+  const pattern = await create('patterns', { title: 'Board', content: [{ _id: 'g1', type: 'core/group', data: {}, children: [boardBlock('b1')] }] });
+  const inPattern = await fetch(new URL((await create('pages', { title: 'Pattern board', content: [{ _id: 'p1', type: 'core/pattern', data: { pattern: pattern.id } }] })).url, origin));
+  expect(await inPattern.text()).toContain('Printer jam [checked] is triaged');
+  const empty = await fetch(new URL((await create('pages', { title: 'Empty board', content: [boardBlock('b1', {})] })).url, origin));
+  expect([empty.status, (await empty.text()).includes('is not shown')]).toEqual([200, false]);
+  for (const response of [shown, inPattern, empty]) expect(response.headers.get('cache-tag')).toContain('cms:main:b:tickets-probe');
   return { page, probe: await command(root, origin, 'probe') };
 }
 

@@ -33,6 +33,7 @@ export const cacheTags = {
     collection: (site: string, collection: string): string => `cms:${part(site)}:c:${part(collection)}`,
     entry: (site: string, collection: string, id: string): string => `cms:${part(site)}:e:${part(collection)}:${part(id)}`,
     term: (site: string, taxonomy: string, slug: string): string => `cms:${part(site)}:t:${part(taxonomy)}:${part(slug)}`,
+    plugin: (site: string, plugin: string): string => `cms:${part(site)}:b:${part(plugin)}`,
     path: (site: string, path: string): string => `cms:${part(site)}:p:${part(path)}`,
 };
 

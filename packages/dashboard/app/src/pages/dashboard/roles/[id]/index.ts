@@ -5,7 +5,8 @@ import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
 import { html, component } from '@cossackframework/renderer';
 import { requireRoleManager } from '#app/services/rbac';
 import { getRole, updateRole } from '#app/services/roles';
-import { PERMISSIONS, permissionLabel, type Permission } from '#app/lib/permissions';
+import type { Permission } from '#app/lib/permissions';
+import { rolePermissions } from '#app/dashboard/access';
 
 const roleInput = input.object({
     name: input.string({ required: true, maxLength: 120, message: () => __('Enter a role name of at most 120 characters.') }),
@@ -19,9 +20,11 @@ export default class EditRolePage extends Cossack {
 
     @State() name = '';
     @State() error = '';
+    @State() permissions: { key: string; label: string }[] = [];
 
     @Server()
     async init() {
+        this.permissions = rolePermissions();
         const id = this.c.req.param('id')!;
         const role = await getRole(id);
         if (!role) {
@@ -65,9 +68,9 @@ export default class EditRolePage extends Cossack {
                             <div>
                                 <p class="text-sm font-medium text-foreground mb-2">${__('Permissions')}</p>
                                 <div class="space-y-2">
-                                    ${PERMISSIONS.map((perm) => html`
+                                    ${this.permissions.map(({ key: perm, label }) => html`
                                         <div class="[&_.cs-checkbox]:items-start [&_.cs-checkbox>input]:mt-0.5">${component(Checkbox, this.form.field('permissions', { option: perm }).input, html`<span>
-                                            <span class="block text-sm text-foreground">${__(permissionLabel(perm))}</span>
+                                            <span class="block text-sm text-foreground">${__(label)}</span>
                                             <span class="block text-xs text-muted-foreground font-mono">${perm}</span>
                                         </span>`)}</div>
                                     `)}

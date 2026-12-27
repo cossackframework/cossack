@@ -57,12 +57,13 @@ function list(user: RowOf<User, { select: ["id"]; with: { posts: true } }>) {}
 ## Find operators
 
 ```ts
-import { In, IsNull, Like, MoreThanOrEqual } from "@cossackframework/database";
+import { Contains, In, IsNull, Like, MoreThanOrEqual } from "@cossackframework/database";
 
 const users = await User.find({
   where: {
     age: MoreThanOrEqual(18),
     email: Like("%@example.com"),
+    name: Contains("ada"),
     role: In(["admin", "editor"]),
     deletedAt: IsNull(),
   },
@@ -70,10 +71,13 @@ const users = await User.find({
 ```
 
 The operators are `Equal`, `Not`, `MoreThan`, `MoreThanOrEqual`, `LessThan`,
-`LessThanOrEqual`, `Like`, `In`, `NotIn`, `IsNull` and `IsNotNull`.
+`LessThanOrEqual`, `Like`, `Contains`, `In`, `NotIn`, `IsNull` and `IsNotNull`.
 
 - Properties in one object are joined with `AND`. An array of objects is joined with `OR`.
 - `undefined` throws a `ConfigurationError`. Use `null` or `IsNull()` to match `NULL`.
+- `Contains(text)` finds the text anywhere in the column, in upper or lower case. SQLite, D1 and
+  RomeDB change the case of only the letters A to Z. `%` and `_` have no special meaning.
+- `Like(pattern)` is case-sensitive on PostgreSQL.
 - `In([])` and an empty array of objects match no rows.
 
 ## Query builder
@@ -95,7 +99,7 @@ const users = await User.query("user")
 ```
 
 `where()`, `andWhere()` and `orWhere()` also take an object. The callback has `eq`, `ne`,
-`gt`, `gte`, `lt`, `lte`, `like`, `in`, `isNull`, `and`, `or` and `not`.
+`gt`, `gte`, `lt`, `lte`, `like`, `contains`, `in`, `isNull`, `and`, `or` and `not`.
 
 Read the result with `getMany()`, `getOne()` or `getRawMany()`.
 

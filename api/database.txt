@@ -85,6 +85,8 @@ interface CompiledQuery
   readonly text: string
 class ConfigurationError extends ORMError
   readonly name: "ConfigurationError"
+type ConstraintViolation = "unique" | "foreign-key" | "not-null"
+const Contains: (text: string) => FindOperator<string>
 function CreateDateColumn(options?: ColumnOptions): PropertyDecorator
 type CreateValues<T> = Partial<EntityShape<T>> & RelationValues<T>
 type DatabasePlanTarget = Readonly<NonNullable<Adapter["tooling"]> & { connectionId: string; dialect: DialectName }> | Readonly<{ connectionId: string; dialect: DialectName }>
@@ -151,6 +153,7 @@ class ExpressionBuilder<T extends object>
   column(property: keyof T & string): SQLFragment
   compare(property: keyof T & string, operator: string, value: unknown): SQLFragment
   constructor(metadata: EntityMetadata, sql: SQLTag, alias?: string | undefined, encoder?: ((column: EntityMetadata["columns"][number], value: unknown) => unknown) | undefined)
+  contains(property: keyof T & string, text: string): SQLFragment
   eq(property: keyof T & string, value: unknown): SQLFragment
   gt(property: keyof T & string, value: unknown): SQLFragment
   gte(property: keyof T & string, value: unknown): SQLFragment
@@ -163,7 +166,7 @@ class ExpressionBuilder<T extends object>
   not(part: SQLFragment): SQLFragment
   or(...parts: readonly SQLFragment[]): SQLFragment
 interface FindOperator<T = unknown>
-  readonly operator: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "like" | "in" | "not-in" | "is-null" | "is-not-null"
+  readonly operator: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "like" | "contains" | "in" | "not-in" | "is-null" | "is-not-null"
   readonly value?: T | readonly T[]
 interface FindOptions<T extends BaseEntity>
   readonly order?: Partial<Record<ColumnKey<T>, OrderDirection>>
@@ -588,6 +591,7 @@ function applyPendingMigrations(orm: ORM, migrations: readonly Migration[]): Pro
 function atomic(statements: readonly SQLFragment[]): Promise<readonly QueryResult[]>
 function columnDDL(column: ColumnSchema, dialect: Dialect): string
 function compileSQL(fragment: SQLFragment, dialect: Dialect): CompiledQuery
+function constraintViolation(error: unknown): ConstraintViolation | null
 function createORM(options: ORMOptions): ORM
 const createSQLTag: typeof makeTag
 function createTableDDL(entity: EntitySchema, dialect: Dialect): string[]
@@ -604,6 +608,7 @@ function inspectProviderCapabilities(driver: Driver, provider?: unknown): Provid
 function isRecordLink(value: unknown): value is RecordLink
 function isSQLFragment(value: unknown): value is SQLFragment
 function isWriteConflict(error: unknown): boolean
+function modelMetadata(target: EntityTarget<any>): EntityMetadata
 function renderOperation(operation: SchemaOperation, dialect: Dialect): readonly string[]
 function reverseSchemaOperations(operations: readonly SchemaOperation[], previous: OrmSchema): readonly SchemaOperation[]
 function snakeCase(value: string): string
@@ -707,6 +712,7 @@ function betterSQLite(options?: { readonly filename?: string }): Promise<Adapter
 function mysql(options: string | Readonly<Record<string, unknown>>): Promise<Adapter>
 function nodeSQLite(options?: NodeSQLiteOptions): Promise<Adapter>
 function postgres(options: string | Readonly<Record<string, unknown>>): Promise<Adapter>
+function postgresSchema(options: string | Readonly<Record<string, unknown>>, schema: string): Promise<Adapter>
 function turso(options: TursoOptions): Promise<Adapter>
 
 # @cossackframework/database/bun
@@ -779,9 +785,33 @@ class HyperdrivePostgresDriver implements Driver
   readonly dialect: "postgres"
   reserve<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
   transaction<T>(callback: (driver: Driver) => Promise<T>): Promise<T>
+class SQLiteObjectDriver implements Driver
+  batch(statements: readonly BatchStatement[]): Promise<readonly QueryResult[]>
+  close(): Promise<void>
+  constructor(stub: SQLiteObjectStub)
+  execute<Row = Record<string, unknown>>(query: CompiledQuery, operation?: QueryOperation): Promise<QueryResult<Row>>
+  introspect(): Promise<import("../index.js").OrmSchema>
+  readonly capabilities: DriverCapabilities
+  readonly dialect: "sqlite"
+interface SQLiteObjectQuery
+  readonly parameters: readonly unknown[]
+  readonly text: string
+interface SQLiteObjectResult
+  readonly changes: number
+  readonly lastInsertId: number
+  readonly rows: Record<string, unknown>[]
+interface SQLiteObjectStub
+  execute(queries: readonly SQLiteObjectQuery[]): Promise<readonly SQLiteObjectResult[]>
 function d1(binding: D1DatabaseBinding): Promise<Adapter>
 function hyperdriveMySQL(binding: HyperdriveBinding): Promise<Adapter>
 function hyperdrivePostgres(binding: HyperdriveBinding): Promise<Adapter>
+function sqliteObject(stub: unknown): Promise<Adapter>
+
+# @cossackframework/database/durable-object
+
+class SQLiteObject<Env = unknown> extends DurableObject<Env>
+  deleteDatabase(): Promise<void>
+  execute(queries: readonly SQLiteObjectQuery[]): SQLiteObjectResult[]
 
 # @cossackframework/database/cloudflare-turso
 

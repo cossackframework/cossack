@@ -28,7 +28,7 @@ export type DatabaseClient = RemoteDatabase | EmbeddedClient;
 
 export interface Statement { rql: string; params?: { [key: string]: Value } }
 
-export const REQUIRED_ENGINE_VERSION = '0.2.21';
+export const REQUIRED_ENGINE_VERSION = '0.2.22';
 
 export interface RomeDBWorkLimits {
     read: WorkLimits;

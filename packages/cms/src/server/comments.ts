@@ -30,6 +30,18 @@ export function collectionDeletedStatement(resource: string, eventId: string, at
     };
 }
 
+export interface CommentImport {
+    readonly key?: string;
+    /** The `key` of another comment in this call, or the ID of a comment on the same entry. */
+    readonly parent?: string | null;
+    readonly authorName?: string;
+    readonly authorEmail?: string;
+    readonly authorUrl?: string;
+    readonly content: string;
+    readonly status: CommentStatus;
+    readonly createdAt: number;
+}
+
 export interface CommentListOptions {
     readonly status?: CommentStatus;
     readonly resource?: string;
@@ -106,16 +118,16 @@ export class CmsComments {
     }
 
     /** `guard` is an SQL condition. The insert happens only while it holds. */
-    insert(row: Omit<CommentRow, 'createdAt' | 'updatedAt'>, guard?: { readonly rql: string; readonly params: { readonly [key: string]: Value } }): Statement {
+    insert(row: Omit<CommentRow, 'createdAt' | 'updatedAt'> & { readonly createdAt?: number }, guard?: { readonly rql: string; readonly params: { readonly [key: string]: Value } }): Statement {
         const now = this.#now();
-        const values = '$id, $resource, $record, $parent, $user, $name, $email, $url, $content, $status, $ip, $agent, $now, $now';
+        const values = '$id, $resource, $record, $parent, $user, $name, $email, $url, $content, $status, $ip, $agent, $at, $now';
         return {
             rql: `INSERT INTO cms_comments (id, resource, record_id, parent_id, user_id, author_name, author_email, author_url, content, status, ip_hash, user_agent, created_at, updated_at)
                 ${guard ? `SELECT ${values} WHERE ${guard.rql}` : `VALUES (${values})`}`,
             params: {
                 ...guard?.params,
                 $id: row.id, $resource: row.resource, $record: row.recordId, $parent: row.parentId, $user: row.userId, $name: row.authorName, $email: row.authorEmail.toLowerCase(),
-                $url: row.authorUrl, $content: row.content, $status: row.status, $ip: row.ipHash, $agent: row.userAgent, $now: now,
+                $url: row.authorUrl, $content: row.content, $status: row.status, $ip: row.ipHash, $agent: row.userAgent, $at: row.createdAt ?? now, $now: now,
             },
         };
     }
@@ -242,6 +254,52 @@ export class CmsComments {
             { rql: `EXISTS (SELECT 1 FROM ${storage} WHERE id = type::record('${storage}', $commentEntry))`, params: { $commentEntry: record.id } });
         const url = (await this.#kernel.host.entries.urls(collection, [record])).get(record.id) ?? null;
         return { comment, collection, entry: record, url };
+    }
+
+    /** Adds comments from another system with their dates and status. It sends no notifications. `ids` gives the new ID for each `key`. */
+    async import(input: { collection: string; entry: string; comments: readonly CommentImport[] }, principal: Principal): Promise<{ ids: { [key: string]: string }; errors: string[] }> {
+        if (!hasPermission(principal, PERMISSIONS.moderateComments)) throw new CmsError(principal.kind === 'anonymous' ? 'CMS_UNAUTHENTICATED' : 'CMS_FORBIDDEN', 'Not allowed to moderate comments.');
+        const collection = this.#kernel.definitions.collections.get(input.collection);
+        if (!collection?.comments) throw new CmsError('CMS_NOT_FOUND', `${input.collection} does not take comments.`);
+        if (!Array.isArray(input.comments) || !input.comments.length || input.comments.length > 100) throw new CmsError('CMS_VALIDATION', 'comments lists 1 to 100 comments.');
+        const resource = `cms/${collection.name}`;
+        const record = await this.#kernel.definitions.repository(resource).get(input.entry, { principal });
+        if (!record) throw new CmsError('CMS_NOT_FOUND', 'Entry not found.');
+        const ids: { [key: string]: string } = {};
+        const errors: string[] = [];
+        const checked = input.comments.flatMap((comment, index) => {
+            const key = typeof comment?.key === 'string' && comment.key ? comment.key : String(index);
+            try {
+                if (!comment || typeof comment !== 'object') throw new CmsError('CMS_VALIDATION', 'comments lists objects.');
+                if (!(COMMENT_STATUSES as readonly string[]).includes(comment.status)) throw new CmsError('CMS_VALIDATION', `status is one of ${COMMENT_STATUSES.join(', ')}.`);
+                if (!Number.isSafeInteger(comment.createdAt) || comment.createdAt < 0) throw new CmsError('CMS_VALIDATION', 'createdAt is a time in milliseconds.');
+                // Old comments can have an address that is not valid today.
+                const url = typeof comment.authorUrl === 'string' && comment.authorUrl.length <= 200 && /^https?:\/\/[^\s]+$/.test(comment.authorUrl) ? comment.authorUrl : '';
+                const email = typeof comment.authorEmail === 'string' && comment.authorEmail.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(comment.authorEmail.trim()) ? comment.authorEmail : '';
+                const fields = checkComment({ ...comment, authorUrl: url, authorEmail: email }, false);
+                ids[key] = uuidv7();
+                return [{ key, parent: comment.parent ?? null, status: comment.status, createdAt: comment.createdAt, fields }];
+            } catch (error) {
+                if (!(error instanceof CmsError)) throw error;
+                errors.push(`${key}: ${error.message}`);
+                return [];
+            }
+        });
+        const statements: Statement[] = [];
+        for (const comment of checked) {
+            let parentId: string | null = null;
+            if (comment.parent) {
+                parentId = ids[comment.parent] ?? null;
+                if (!parentId) {
+                    const parent = await this.get(comment.parent);
+                    if (parent?.resource === resource && parent.recordId === record.id) parentId = parent.id;
+                }
+            }
+            statements.push(this.insert({ id: ids[comment.key]!, resource, recordId: record.id, parentId, userId: null, ...comment.fields, status: comment.status, ipHash: null, userAgent: null, createdAt: comment.createdAt }));
+        }
+        for (const batch of await requestBatches(this.#db, statements)) await this.#db.write(batch, WRITE);
+        if (checked.some(comment => comment.status === 'approved')) await this.#changed?.([{ resource, recordId: record.id }]);
+        return { ids, errors };
     }
 
     async moderate(ids: readonly string[], status: CommentStatus | 'delete', principal: Principal): Promise<void> {

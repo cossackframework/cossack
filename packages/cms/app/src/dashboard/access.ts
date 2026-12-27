@@ -14,6 +14,11 @@ import { recoveryCode } from '../cms/recovery';
 import { openMatches } from '../cms/site';
 import { dashboardModules } from './registry';
 import type { DashboardModule, DashboardModuleLink, DashboardStatus } from './types';
+import { PERMISSIONS as ROLE_PERMISSIONS, permissionLabel } from '../lib/permissions';
+
+export function rolePermissions(): { key: string; label: string }[] {
+    return ROLE_PERMISSIONS.map(key => ({ key, label: permissionLabel(key) }));
+}
 
 /** Computes a value once for each request. The layout, the taskbar and the command palette share it. */
 export function remember<T>(c: Context, key: string, compute: () => Promise<T>): Promise<T> {

@@ -1,6 +1,6 @@
 import { Client, ClientState, Cossack, Page, Server, State, server$, setRequestLocale, type HeadContext, type HeadTag, type HeadValue } from '@cossackframework/core';
 import { analyticsTags, NO_ANALYTICS, type AnalyticsServices } from '#app/cms/analytics';
-import { listedCollections } from '#app/cms/cache';
+import { blockTags } from '#app/cms/cache';
 import { html } from '@cossackframework/renderer';
 import { hasPermission, PERMISSIONS, type RenderedBlock, type SiteView, type ThemeData } from '@cossackframework/cms';
 import { PLACEHOLDER_SCRIPT, usesUserBinding } from '@cossackframework/cms/internal';
@@ -161,7 +161,7 @@ export default class SiteLayout extends Cossack {
             if (usage.user && user) this.c.header('cache-control', 'private, no-store');
             this.data = await themeData(cms, this.theme, 'layout', this.site, this.c.get('principal'), page.locale);
             this.analytics = user ? NO_ANALYTICS : { cloudflareToken: settings['analytics.cloudflareToken'] || '', googleMeasurementId: settings['analytics.googleMeasurementId'] || '' };
-            this.c.set('cms.cacheTags', [...listedCollections(Object.values(this.site.areas).flat())].map(name => cms.purge.tag.collection(name)));
+            this.c.set('cms.cacheTags', blockTags(cms, Object.values(this.site.areas).flat()));
         } catch { this.site = { ...this.site, title: config('app.name') }; }
     }
 

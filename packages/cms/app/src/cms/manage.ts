@@ -21,6 +21,7 @@ import { siteUrl, type CmsBindings } from './index';
 import { mailOrigin } from './seo';
 import type { CachePurgeEvent } from '@cossackframework/cms';
 import type { PurgeRecord } from '@cossackframework/cms/server';
+import type { CommentImport } from '@cossackframework/cms/server/internal';
 
 export type Query = { readonly [key: string]: string | undefined };
 export type Body = { readonly [key: string]: unknown };
@@ -702,6 +703,10 @@ export async function commentsQueue(c: Context, query: Query): Promise<{ items: 
     const page = integer(query.page, 1, 1, 10_000);
     const result = await c.get('cms').comments.list({ status: status as CommentStatus, limit: perPage, offset: (page - 1) * perPage, ...(typeof query.q === 'string' && query.q ? { search: query.q } : {}) });
     return { ...result, page, pages: Math.max(1, Math.ceil(result.total / perPage)) };
+}
+
+export async function commentsImport(c: Context, input: Body): Promise<{ ids: Record<string, string>; errors: string[] }> {
+    return c.get('cms').comments.import({ collection: String(input.collection ?? ''), entry: String(input.entry ?? ''), comments: input.comments as CommentImport[] }, signedIn(c));
 }
 
 export async function commentModerate(c: Context, id: string, input: Body): Promise<{ item: CommentShape }> {

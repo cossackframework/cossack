@@ -46,6 +46,7 @@
     "@cossackframework/renderer": "workspace:*",
     "@cossackframework/scaffold": "workspace:*",
     "@modelcontextprotocol/server": "^2.3.0",
+    "parse5": "8.1.1",
     "prompts": "^2.4.2",
     "tsx": "^4.23.0",
     "typescript-api": "npm:typescript@6.0.3",

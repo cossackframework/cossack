@@ -155,6 +155,7 @@ export async function packIsolated(version = '1.0.0') {
       resources: [{ name: 'tickets', label: 'Tickets', titleField: 'subject', fields: { subject: { kind: 'string', required: true, max: 120 }, status: { kind: 'string', max: 20 } } }],
       hooks: [{ point: 'cms.resource.before-write', version: 1 }, { point: 'cms.resource.after-commit', version: 1 }],
       permissions: { jobs: true },
+      blocks: [{ name: 'tickets-probe/board', label: 'Board', server: true, fields: { title: { kind: 'string', max: 80 } } }],
       commands: [
         { name: 'open', description: 'Open a ticket.', options: { subject: { type: 'string', description: 'What it is about.' } } },
         { name: 'show', description: 'Show a ticket.', options: { id: { type: 'string', description: 'The ticket.' } } },
@@ -179,6 +180,11 @@ export function register(context: PluginContext) {
     const ticket = await tickets.get(payload.id, own);
     if (ticket && ticket.status !== 'triaged') await tickets.update(payload.id, { status: 'triaged' }, { ...own, expectedRevision: ticket.rev });
     console.log(\`[tickets-probe] triaged \${payload.id}\`);
+  });
+  context.blocks.add('board', async data => {
+    if (!data.title) return [];
+    const page = await tickets.list({ limit: 5 }, own);
+    return [{ type: 'core/heading', data: { text: String(data.title), level: 'h2' } }, { type: 'core/list', data: { items: page.records.map(ticket => \`\${ticket.subject} is \${ticket.status}\`) } }];
   });
   context.commands.add('open', async input => {
     const created = await tickets.create({ subject: String(input.subject), status: 'open' }, own);

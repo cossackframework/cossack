@@ -44,6 +44,8 @@ export interface BlockDeclaration {
     readonly body?: string;
     readonly input?: { readonly kind: InputKind };
     readonly field?: { readonly kind: FieldBlockKind };
+    /** The plugin's server code draws the block, with `context.blocks.add()`. */
+    readonly server?: boolean;
 }
 
 export interface BlockVariation {
@@ -498,6 +500,10 @@ export function blockProblems(declaration: BlockDeclaration, owner?: string): st
         const target = typeof declaration.body === 'string' ? declaration.fields?.[declaration.body] : undefined;
         if (!target || (target.kind !== 'string' && target.kind !== 'text') || target.media) problems.push(`${at}: body names one of its string or text fields.`);
         if (declaration.children !== undefined) problems.push(`${at}: a container takes its body as children; it declares no body field.`);
+    }
+    if (declaration?.server !== undefined) {
+        if (typeof declaration.server !== 'boolean') problems.push(`${at}: server is true or false.`);
+        else if (declaration.server && (declaration.children || declaration.inline || declaration.body || declaration.input || declaration.field)) problems.push(`${at}: a block that server code draws cannot have children, inline, body, input or field.`);
     }
     const children = declaration?.children;
     if (children !== undefined) {

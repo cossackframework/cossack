@@ -29,6 +29,13 @@ export class ExpressionBuilder<T extends object> {
   lte(property: keyof T & string, value: unknown): SQLFragment { return this.compare(property, "<=", value); }
   like(property: keyof T & string, value: string): SQLFragment { return this.compare(property, "LIKE", value); }
 
+  /** Finds the text anywhere in the column, in upper or lower case. */
+  contains(property: keyof T & string, text: string): SQLFragment {
+    this.assertDefined(property, text);
+    const pattern = `%${text.toLowerCase().replace(/[!%_]/g, "!$&")}%`;
+    return this.sql.fragment`LOWER(${this.column(property)}) LIKE ${pattern} ESCAPE '!'`;
+  }
+
   compare(property: keyof T & string, operator: string, value: unknown): SQLFragment {
     this.assertDefined(property, value);
     const column = this.metadata.columnByProperty.get(property);
@@ -94,6 +101,7 @@ function operatorFragment<T extends object>(
     case "lt": return expressions.lt(property, operator.value);
     case "lte": return expressions.lte(property, operator.value);
     case "like": return expressions.like(property, operator.value === undefined ? undefined as never : String(operator.value));
+    case "contains": return expressions.contains(property, operator.value === undefined ? undefined as never : String(operator.value));
     case "in": return expressions.in(property, operator.value as readonly unknown[]);
     case "not-in": return expressions.not(expressions.in(property, operator.value as readonly unknown[]));
     case "is-null": return expressions.isNull(property);

@@ -1,5 +1,6 @@
 import type { DialectName, QueryResult } from "./adapter/types.js";
 import { ScopeError } from "./errors.js";
+import type { EntityMetadata, EntityTarget } from "./metadata/types.js";
 import { currentORM } from "./scope.js";
 import type { SQLFragment } from "./sql/fragment.js";
 
@@ -16,4 +17,9 @@ export function atomic(statements: readonly SQLFragment[]): Promise<readonly Que
 
 export function currentDialect(): DialectName {
   return scopedORM("currentDialect()").driver.dialect;
+}
+
+/** The table, columns and relations of a model, in the ORM of this request. */
+export function modelMetadata(target: EntityTarget<any>): EntityMetadata {
+  return scopedORM("modelMetadata()").model(target).metadata;
 }

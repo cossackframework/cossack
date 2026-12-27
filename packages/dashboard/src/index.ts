@@ -1,3 +1,5 @@
+import type { Schema } from '@cossackframework/core';
+import type { BaseEntity, ColumnKey, EntityShape, EntityTarget, RelationKey } from '@cossackframework/database';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
 
 export type AuthMethod = 'credentials' | 'magic-link' | 'oauth';
@@ -17,6 +19,8 @@ export interface DashboardConfig {
     /** Default: `/dashboard`, or `/` without a dashboard. `AUTH_REDIRECT_AFTER_LOGIN` replaces it. */
     redirectAfterLogin?: string;
     navigation?: DashboardNavigationItem[];
+    /** Screens for your models, from `defineResource()`. */
+    resources?: DashboardResource[];
     registration?: {
         /** Default: true. */
         open?: boolean;
@@ -59,4 +63,66 @@ export interface DashboardNavigationItem {
     parent?: string;
     /** Highlights the link on every page under this path. */
     activeFor?: string;
+}
+
+export type ResourceFieldType = 'text' | 'textarea' | 'email' | 'url' | 'number' | 'boolean' | 'date' | 'datetime' | 'select' | 'json' | 'relation';
+
+export interface ResourceField {
+    /** Default: the property name, such as `Unit price` for `unitPrice`. */
+    label?: string;
+    /** A line under the control. */
+    hint?: string;
+    /** Default: from the column. */
+    type?: ResourceFieldType;
+    /** Default: true if the column is not nullable and has no default. */
+    required?: boolean;
+    /** Shows the value in the form without a way to change it. */
+    readOnly?: boolean;
+    /** The choices of a `select`. Default: the values of an enum column. */
+    options?: readonly (string | { value: string; label: string })[];
+    /** Checks the value after the type of the column, for example `input.string({ pattern })`. */
+    schema?: Schema<any, any>;
+}
+
+/** A column, or a many-to-one relation. */
+export type ResourceKey<T> = ColumnKey<T> | RelationKey<T>;
+type Person = { id: string; email: string; roles: readonly { id?: string; name: string; permissions: readonly string[] }[] };
+/** `true`, `false`, or a function of the signed-in user. */
+export type ResourceRule = boolean | ((user: Person) => boolean);
+
+export interface ResourceOptions<T> {
+    /** The address, `/dashboard/<name>`, and the start of the permissions. Default: the table name, such as `blog-posts`. */
+    name?: string;
+    /** The title of the list and the menu item. Default: from `name`. */
+    label?: string;
+    /** One row, such as `Post`. Default: the name of the model. */
+    singular?: string;
+    icon?: IconEntry;
+    /** The columns of the list. Default: the first five. */
+    columns?: readonly ResourceKey<T>[];
+    /** The fields of the form, in order. Default: every column and many-to-one relation that people can change. */
+    form?: readonly ResourceKey<T>[];
+    /** The columns that the search reads. Default: the title column. `[]` removes the search. */
+    search?: readonly ColumnKey<T>[];
+    /** Menus above the list, for enum and boolean columns and many-to-one relations. */
+    filters?: readonly ResourceKey<T>[];
+    /** Default: the newest row first. */
+    order?: { [K in ColumnKey<T>]?: 'asc' | 'desc' };
+    /** The column that names a row. Default: `name`, `title`, `label`, `email`, `slug`, or the primary key. */
+    title?: ColumnKey<T>;
+    /** Labels, hints and checks by column. */
+    fields?: { [K in ResourceKey<T>]?: ResourceField };
+    /** Replaces the permissions `<name>:read`, `:create`, `:update` and `:delete`. */
+    can?: { read?: ResourceRule; create?: ResourceRule; update?: ResourceRule; delete?: ResourceRule };
+    /** Only the rows with these values are visible, and a new row gets them, such as `user => ({ ownerId: user.id })`. */
+    only?: (user: Person) => Partial<EntityShape<T>>;
+}
+
+export interface DashboardResource extends ResourceOptions<any> {
+    model: EntityTarget<any>;
+}
+
+/** List, create, edit and delete the rows of a model in the dashboard. */
+export function defineResource<T extends BaseEntity>(model: EntityTarget<T>, options: ResourceOptions<T> = {}): DashboardResource {
+    return { ...options, model } as DashboardResource;
 }

@@ -197,7 +197,7 @@ export async function areaViews(cms: CmsHost, declared: readonly { name: string;
     const available = new Set((await cms.blocks.available()).map(block => block.name));
     const blocks = new Map(declared.map(area => [area.name, (drafts?.get(area.name) ?? saved.get(area.name)?.blocks ?? area.defaults).filter(block => available.has(block.type))]));
     const all = [...blocks.values()].flat() as Block[];
-    const patterns = withPatternDrafts(await usedPatterns(cms, blockDocuments(all, cms.blocks.types), all), patternDrafts);
+    const patterns = await usedPatterns(cms, blockDocuments(all, cms.blocks.types), all, patternDrafts);
     const expanded = new Map([...blocks].map(([name, list]) => [name, expandPatterns(list as Block[], patterns)]));
     const ids = new Set<string>();
     for (const list of expanded.values()) for (const block of list) blockMediaIds(cms, block as { type: string; data: Record<string, unknown> }, ids);
@@ -263,10 +263,8 @@ function bodyRenderer(cms: CmsHost, files: ReadonlyMap<string, CmsFile>, pattern
     const parts = (doc: RichTextDoc, scope?: BindingScopes, depth = 0): BodyPart[] => richTextParts(doc, { media, ...(scope ? { text: text(scope) } : {}) }).flatMap((part): BodyPart[] => {
         if (part.kind === 'html') return [part];
         const inner = depth === 0 ? (doc: RichTextDoc) => parts(doc, scope, 1) : undefined;
-        if (part.block.type === 'core/pattern') {
-            return depth === 0 ? expandPatterns([part.block as Block], patterns).map(block => ({ kind: 'block' as const, block: renderedBlock(cms, block, files, inner, scope, { patterns, usage }) })) : [];
-        }
-        return [{ kind: 'block' as const, block: renderedBlock(cms, part.block as RenderedBlock, files, inner, scope, { patterns, usage }) }];
+        if (part.block.type === 'core/pattern' && depth !== 0) return [];
+        return expandPatterns([part.block as Block], patterns).map(block => ({ kind: 'block' as const, block: renderedBlock(cms, block, files, inner, scope, { patterns, usage }) }));
     });
     return parts;
 }
@@ -324,7 +322,7 @@ export async function menuViews(cms: CmsHost, items: readonly ResolvedMenuItem[]
     }
     const metaBlocks = all.flatMap(item => declarations.flatMap(([name, declaration]) => declaration.kind === 'blocks' && Array.isArray(item.meta[name]) ? item.meta[name] as Block[] : []));
     const stored = [...[...panels.values()].flat(), ...metaBlocks];
-    const patterns = withPatternDrafts(await usedPatterns(cms, blockDocuments(stored, cms.blocks.types), stored), options.patternDrafts);
+    const patterns = await usedPatterns(cms, blockDocuments(stored, cms.blocks.types), stored, options.patternDrafts);
     const expanded = new Map([...panels].map(([id, blocks]) => [id, expandPatterns(blocks, patterns)]));
     const ids = new Set<string>();
     for (const list of expanded.values()) for (const block of list) blockMediaIds(cms, block, ids);
@@ -400,7 +398,7 @@ function markFirstImage(image: MediaView | null, content: readonly RenderedBlock
     return image;
 }
 
-function renderedBlock(cms: CmsHost, block: { _id: string; type: string; data: Record<string, unknown>; layout?: RenderedBlock['layout']; style?: RenderedBlock['style']; when?: RenderedBlock['when']; children?: readonly unknown[]; pattern?: string; sourceId?: string },
+function renderedBlock(cms: CmsHost, block: { _id: string; type: string; data: Record<string, unknown>; layout?: RenderedBlock['layout']; style?: RenderedBlock['style']; when?: RenderedBlock['when']; children?: readonly unknown[]; pattern?: string; sourceId?: string; drawnBy?: string; dataOnly?: boolean },
     files: ReadonlyMap<string, CmsFile>, richText?: (doc: RichTextDoc) => BodyPart[], scope?: BindingScopes, refs: { patterns?: ReadonlyMap<string, Block[]>; usage?: { user: boolean }; depth?: number } = {}): RenderedBlock {
     const html: Record<string, string> = {};
     const media: Record<string, MediaView> = {};
@@ -452,8 +450,9 @@ function renderedBlock(cms: CmsHost, block: { _id: string; type: string; data: R
         if (view) media[id as string] = view;
     }
     const children = Array.isArray(block.children) ? (block.children as RenderedBlock[]).map(child => renderedBlock(cms, child, files, richText, scope, refs)) : undefined;
-    return { _id: block._id, type: block.type, data, html, media, ...(Object.keys(icons).length ? { icons } : {}), ...(Object.keys(content).length ? { content } : {}), ...(type && blockIsData(type) ? { dataOnly: true } : {}),
-        ...(block.pattern ? { pattern: block.pattern, sourceId: block.sourceId ?? block._id } : {}),
+    return { _id: block._id, type: block.type, data, html, media, ...(Object.keys(icons).length ? { icons } : {}), ...(Object.keys(content).length ? { content } : {}), ...(block.dataOnly || (type && blockIsData(type)) ? { dataOnly: true } : {}),
+        ...(block.pattern ? { pattern: block.pattern } : {}), ...(block.pattern || block.sourceId ? { sourceId: block.sourceId ?? block._id } : {}),
+        ...(block.drawnBy ? { drawnBy: block.drawnBy } : {}),
         ...(block.layout ? { layout: block.layout } : {}), ...(block.style ? { style: block.style } : {}), ...(block.when ? { when: block.when } : {}), ...(children ? { children } : {}) };
 }
 
@@ -476,7 +475,19 @@ function docMediaIds(cms: CmsHost, doc: RichTextDoc, into: Set<string>): void {
     }
 }
 
-async function usedPatterns(cms: CmsHost, docs: readonly RichTextDoc[], blocks: readonly Block[] = []): Promise<Map<string, Block[]>> {
+/** The patterns that blocks use, by ID or name, and the blocks that server code of plugins draws, by `drawnKey()`. */
+async function usedPatterns(cms: CmsHost, docs: readonly RichTextDoc[], blocks: readonly Block[], drafts?: ReadonlyMap<string, readonly Block[]>): Promise<Map<string, Block[]>> {
+    const patterns = await storedPatterns(cms, docs, blocks);
+    for (const [id, draft] of drafts ?? []) patterns.set(id, [...draft]);
+    const all = [...docs.flatMap(doc => richTextBlocks(doc) as Block[]), ...flattenBlocks([...blocks, ...[...patterns.values()].flat()])];
+    const drawn = new Map(all.filter(block => cms.blocks.types.get(block.type)?.server).map(block => [drawnKey(block), block]));
+    await Promise.all([...drawn].map(async ([key, block]) => { patterns.set(key, await cms.plugins.drawBlock(block.type, block.data)); }));
+    return patterns;
+}
+
+const drawnKey = (block: Block) => `${block.type} ${JSON.stringify(block.data)}`;
+
+async function storedPatterns(cms: CmsHost, docs: readonly RichTextDoc[], blocks: readonly Block[]): Promise<Map<string, Block[]>> {
     const all = [...docs.flatMap(doc => richTextBlocks(doc)), ...flattenBlocks(blocks)];
     const ids = [...new Set(all.filter(block => block.type === 'core/pattern').map(block => String(block.data.pattern ?? '')))].filter(Boolean);
     const names = [...new Set(all.flatMap(block => referencedBlocks(cms, block as { type: string; data: Record<string, unknown> })).filter(block => block.type === PATTERN_REFERENCE).map(block => String(block.data.pattern ?? '')))].filter(Boolean).slice(0, 50);
@@ -505,19 +516,25 @@ function expandPatterns(blocks: readonly Block[], patterns: ReadonlyMap<string, 
     return blocks.flatMap(block => {
         if (block.type === 'core/pattern') {
             const id = String(block.data.pattern ?? '');
-            return (patterns.get(id) ?? []).filter(inner => inner.type !== 'core/pattern').map(inner => prefixIds(fromPattern(inner, id), `${block._id}-`));
+            return drawnBlocks((patterns.get(id) ?? []).filter(inner => inner.type !== 'core/pattern').map(inner => fromPattern(inner, id)), patterns).map(inner => prefixIds(inner, `${block._id}-`));
         }
-        return [block.children ? { ...block, children: expandPatterns(block.children, patterns) } : block];
+        return block.children ? [{ ...block, children: expandPatterns(block.children, patterns) }] : drawnBlocks([block], patterns);
+    });
+}
+
+/** Puts a group with the drawn blocks in the place of each block that server code draws. An empty one stays, so the page keeps its cache tag. */
+function drawnBlocks(blocks: readonly Block[], patterns: ReadonlyMap<string, Block[]>): Block[] {
+    return blocks.map((block: Block & { pattern?: string; sourceId?: string }) => {
+        const drawn = patterns.size && !block.type.startsWith('core/') ? patterns.get(drawnKey(block)) : undefined;
+        if (!drawn) return block.children ? { ...block, children: drawnBlocks(block.children, patterns) } : block;
+        const from = { sourceId: block.sourceId ?? block._id, ...(block.pattern ? { pattern: block.pattern } : {}) };
+        const mark = (inner: Block): Block => ({ ...inner, ...from, ...(inner.children ? { children: inner.children.map(mark) } : {}) });
+        return { ...block, type: 'core/group', data: {}, drawnBy: block.type.split('/')[0], ...(drawn.length ? {} : { dataOnly: true }), children: drawn.map(inner => prefixIds(mark(inner), `${block._id}-`)) };
     });
 }
 
 export function fromPattern(block: Block, pattern: string): Block {
     return { ...block, pattern, sourceId: block._id, ...(block.children ? { children: block.children.map(child => fromPattern(child, pattern)) } : {}) } as Block;
-}
-
-function withPatternDrafts(patterns: Map<string, Block[]>, drafts?: ReadonlyMap<string, readonly Block[]>): Map<string, Block[]> {
-    for (const [id, blocks] of drafts ?? []) patterns.set(id, [...blocks]);
-    return patterns;
 }
 
 function prefixIds(block: Block, prefix: string): Block {
@@ -687,7 +704,7 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
         ...fields.filter(([, declaration]) => declaration.kind === 'blocks').flatMap(([name]) => Array.isArray(record[name]) ? blockDocuments(record[name] as Block[], cms.blocks.types) : []),
     ]) : [];
     const stored = (record: RecordShape) => blocksFields.flatMap(([name]) => Array.isArray(record[name]) ? record[name] as Block[] : []);
-    const patterns = withPatternDrafts(await usedPatterns(cms, docs, options.full ? records.flatMap(stored) : []), options.patternDrafts);
+    const patterns = await usedPatterns(cms, docs, options.full ? records.flatMap(stored) : [], options.patternDrafts);
     const contentPlain = (record: RecordShape): string => {
         let text = '';
         for (const [name, declaration] of contentFields) {

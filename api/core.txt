@@ -47,7 +47,7 @@ abstract class Cossack<Props extends Record<string, any> = Record<string, any>> 
   getPhase(): LifecyclePhase
   getPublicState(): Record<string, unknown>
   head(context: HeadContext): HeadValue
-  init(): Promise<any>
+  init(): any
   invalidate$<Name extends keyof this & string>(name: ServerResourceName<Name>): void
   isActive(path: string, exact?: boolean): boolean
   load$<Name extends keyof this & string>(name: ServerResourceName<Name>): Promise<this[Name]>
@@ -132,14 +132,7 @@ interface FlashHandle
   keep(...keys: (string | readonly string[])[]): void
 interface FlashInputOptions
   fields: readonly string[]
-interface FormAttributes
-  '@reset': (event: Event) => void
-  '@submit': (event: Event & { readonly currentTarget: HTMLFormElement }) => Promise<void>
-  'aria-busy': 'true' | 'false'
-  enctype: 'multipart/form-data'
-  id: string
-  method: 'post'
-  novalidate: true
+type FormAttributes = { id: string; method: 'post'; enctype: 'multipart/form-data'; novalidate: true; 'aria-busy': 'true' | 'false'; '@submit': (event: Event & { readonly currentTarget: HTMLFormElement }) => Promise<void>; '@reset': (event: Event) => void }
 interface FormField<Value = unknown>
   dirty: boolean
   error: string | undefined
@@ -159,19 +152,7 @@ interface FormFieldOptions
   option?: string
 type FormFieldPath<T> = FormPaths<T>
 type FormFieldValue<T, P extends string> = ValueAtPath<T, P>
-interface FormInputAttributes
-  '.checked'?: boolean
-  '.value'?: string
-  '@blur': (event: Event) => void
-  '@change'?: (event: ControlEvent) => void
-  '@input'?: (event: ControlEvent) => void
-  'aria-describedby': string | undefined
-  'aria-invalid': 'true' | undefined
-  id: string
-  multiple?: boolean
-  name: string
-  type?: 'checkbox' | 'radio' | 'file'
-  value?: string
+type FormInputAttributes = { id: string; name: string; type?: 'checkbox' | 'radio' | 'file'; value?: string; multiple?: boolean; '.value'?: string; '.checked'?: boolean; 'aria-invalid': 'true' | undefined; 'aria-describedby': string | undefined; '@input'?: (event: ControlEvent) => void; '@change'?: (event: ControlEvent) => void; '@blur': (event: Event) => void }
 interface FormOptions<S extends Schema, Result = unknown>
   action: (data: InputOf<S>) => Result
   id?: string
@@ -1441,10 +1422,7 @@ type Equal<Left, Right, Yes, No> = (<T>() => T extends Left ? 1 : 2) extends (<T
 type Equal<Left, Right, Yes, No> = (<T>() => T extends Left ? 1 : 2) extends (<T>() => T extends Right ? 1 : 2) ? Yes : No
 interface FailureResult
   readonly issues: ReadonlyArray<Issue>
-interface FormMessageAttributes
-  id: string
-  role: 'alert'
-  tabindex?: -1
+type FormMessageAttributes = { id: string; role: 'alert'; tabindex?: -1 }
 type FormPaths<T, Depth extends unknown[] = [ ]> = Depth['length'] extends 8 ? never : T extends Date | File | Blob ? never : T extends readonly (infer Item)[] ? `${number}` | (FormPaths<Item, [ ...Depth, unknown ]> extends infer Path extends string ? `${number}.${Path}` : never) : T extends object ? { [Key in Extract<keyof T, string>]: Key | (FormPaths<T[Key], [ ...Depth, unknown ]> extends infer Path extends string ? `${Key}.${Path}` : never) }[Extract<keyof T, string>] : never
 interface FormSnapshot
   errors?: FieldErrors

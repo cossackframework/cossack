@@ -1,9 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { generateCommand } from '../src/commands/generate.js';
 import { deleteCommand } from '../src/commands/delete.js';
+import { pluginsCommand } from '../src/commands/plugins.js';
+import { readPluginDirectory } from '@cossackframework/scaffold/plugins';
+import { createServer } from 'node:http';
 
 let tmp;
 let ctx;
@@ -307,5 +310,62 @@ describe('generate model / migration / seeder', () => {
     expect(content).toContain('defineSeeder');
     expect(content).toContain("name: 'users'");
     expect(content).toContain('async run({ orm, sql })');
+  });
+});
+
+/** Runs a command with --json and returns its result. */
+async function result(run) {
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  ctx.flags = { ...ctx.flags, json: true };
+  try { await run(); return JSON.parse(log.mock.calls.at(-1)[0]); }
+  finally { log.mockRestore(); }
+}
+const failure = async run => (await result(run)).diagnostics[0]?.code;
+
+describe('generate plugin and theme', () => {
+  it('writes a package that cossack add plugin accepts', async () => {
+    ctx.flags = { package: true };
+    expect(await generateCommand(['plugin', 'support-desk'], ctx)).toBe(0);
+    ctx.flags = { package: true, standalone: true };
+    expect(await generateCommand(['theme', 'plain-theme'], ctx)).toBe(0);
+    const plugin = await readPluginDirectory(path.join(tmp, 'support-desk'));
+    expect(plugin.manifest).toMatchObject({ name: 'support-desk', resources: [{ name: 'items' }], blocks: [{ name: 'support-desk/notice' }] });
+    expect([...plugin.files.keys()]).toContain('pages/dashboard/support-desk/index.ts');
+    const theme = await readPluginDirectory(path.join(tmp, 'plain-theme'));
+    expect(theme.manifest.theme.extends).toBeUndefined();
+    expect([...theme.files.keys()]).toEqual(expect.arrayContaining(['templates/layout.ts', 'templates/entry.ts', 'templates/archive.ts']));
+    expect(JSON.parse(fs.readFileSync(path.join(tmp, 'plain-theme/package.json'), 'utf8')).keywords).toEqual(['cossack-plugin', 'cossack-theme']);
+  });
+
+  it('refuses a reserved name, an existing folder and a project without the CMS', async () => {
+    expect(await failure(() => generateCommand(['plugin', 'desk'], ctx))).toBe('COSSACK_CMS_NOT_INSTALLED');
+    ctx.flags = { package: true };
+    expect(await failure(() => generateCommand(['plugin', 'cms-desk'], ctx))).toBe('COSSACK_PLUGIN_MANIFEST_INVALID');
+    expect(await generateCommand(['plugin', 'desk'], ctx)).toBe(0);
+    expect(await failure(() => generateCommand(['plugin', 'desk'], ctx))).toBe('COSSACK_FILE_EXISTS');
+  });
+});
+
+describe('plugins search', () => {
+  it('lists the npm packages with the plugin keyword', async () => {
+    const asked = [];
+    const registry = createServer((request, response) => {
+      asked.push(new URL(request.url, 'http://registry').searchParams.get('text'));
+      if (asked.length > 1) { response.statusCode = 500; response.end(); return; }
+      response.setHeader('content-type', 'application/json');
+      response.end(JSON.stringify({ objects: [{ package: { name: '@acme/night', version: '1.2.0', description: 'A dark theme', keywords: ['cossack-plugin', 'cossack-theme'] } }] }));
+    });
+    await new Promise(resolve => registry.listen(0, '127.0.0.1', resolve));
+    const before = process.env.npm_config_registry;
+    process.env.npm_config_registry = `http://127.0.0.1:${registry.address().port}/`;
+    try {
+      const { data } = await result(() => pluginsCommand(['search', 'dark', 'theme'], ctx));
+      expect(asked).toEqual(['keywords:cossack-plugin dark theme']);
+      expect(data.plugins).toEqual([{ package: '@acme/night', version: '1.2.0', description: 'A dark theme', theme: true, added: false }]);
+      expect(await failure(() => pluginsCommand(['search'], ctx))).toBe('COSSACK_PLUGIN_SEARCH_FAILED');
+    } finally {
+      if (before === undefined) delete process.env.npm_config_registry; else process.env.npm_config_registry = before;
+      registry.close();
+    }
   });
 });

@@ -4,7 +4,8 @@ User guide: [tenants](../docs/tenants.md), with the options, where each database
 
 ## Decisions
 
-- A database per tenant, with no `tenant_id` columns. Every database has the project's full schema, so models and pages run unchanged inside a tenant. The main database is also the main tenant's.
+- A database per tenant, with no `tenant_id` columns: one query without the condition would show another tenant's rows. Every database has the project's full schema, so models and pages run unchanged inside a tenant. The main database is also the main tenant's.
+- The application creates the database where it can: a Durable Object on Workers with D1, a schema in PostgreSQL, a file with SQLite and RomeDB. A D1 binding per tenant would need a deploy for each.
 - Off by default. Without `tenants.enabled` there is no extra work per request.
 - Accounts are shared in the main database, with OAuth accounts, second factors, passkeys and application passwords. A tenant's database holds a member row in `users` under the same ID (no password), its roles and its sessions.
 - A tenant can have its own accounts (`users.tenant_account`). Everything about such an account is in the tenant's database, and it signs in on that host only. It has no passkey or OAuth sign-in.

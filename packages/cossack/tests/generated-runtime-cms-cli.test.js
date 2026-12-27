@@ -1,6 +1,7 @@
 import { clientRoot } from './fixtures/cloudflare-project.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
@@ -135,6 +136,42 @@ export async function titles(cms: CmsHost, principal: Principal): Promise<string
       const uploaded = await cli(['media', 'upload', picture]);
       expect(uploaded.data.files).toHaveLength(1);
       expect((await cli(['media', 'list', '--kind', 'image'])).data.items.map(file => file.id)).toContain(uploaded.data.files[0].id);
+
+      const oldSite = http.createServer((request, response) => {
+        if (!request.url.startsWith('/wp-content/uploads/hill')) { response.statusCode = 404; return void response.end(); }
+        response.setHeader('content-type', 'image/png');
+        response.end(PNG);
+      });
+      await new Promise(resolve => oldSite.listen(0, '127.0.0.1', resolve));
+      try {
+        const old = `http://127.0.0.1:${oldSite.address().port}`;
+        const cdata = (name, value) => `<${name}><![CDATA[${value}]]></${name}>`;
+        const comment = (number, parent, text) => `<wp:comment><wp:comment_id>${number}</wp:comment_id>${cdata('wp:comment_author', 'Bo')}${cdata('wp:comment_author_email', 'bo@example.com')}${cdata('wp:comment_date_gmt', '2015-05-02 08:00:00')}${cdata('wp:comment_content', text)}${cdata('wp:comment_approved', '1')}<wp:comment_parent>${parent}</wp:comment_parent></wp:comment>`;
+        const picture = '<!-- wp:image {"id":30} --><figure class="wp-block-image"><img src="' + old + '/wp-content/uploads/hill-300x200.png" class="wp-image-30"/><figcaption>The hill</figcaption></figure><!-- /wp:image -->';
+        await fs.writeFile(path.join(config, 'old.xml'), `<?xml version="1.0"?><rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/"><channel><title>Old</title><link>${old}</link>
+<wp:author>${cdata('wp:author_login', 'ada')}${cdata('wp:author_email', SETUP.email)}${cdata('wp:author_display_name', 'Ada')}</wp:author>
+<item><title>hill</title><wp:post_id>30</wp:post_id>${cdata('wp:post_type', 'attachment')}${cdata('wp:status', 'inherit')}${cdata('wp:attachment_url', `${old}/wp-content/uploads/hill.png`)}<wp:postmeta>${cdata('wp:meta_key', '_wp_attachment_image_alt')}${cdata('wp:meta_value', 'A green hill')}</wp:postmeta></item>
+<item><title>gone</title><wp:post_id>31</wp:post_id>${cdata('wp:post_type', 'attachment')}${cdata('wp:status', 'inherit')}${cdata('wp:attachment_url', `${old}/gone.png`)}</item>
+<item><title>Old hill walk</title><link>${old}/2015/05/hill-walk/</link>${cdata('dc:creator', 'ada')}<wp:post_id>20</wp:post_id>${cdata('wp:post_name', 'hill-walk')}${cdata('wp:post_date_gmt', '2015-05-01 08:00:00')}${cdata('wp:post_type', 'post')}${cdata('wp:status', 'publish')}${cdata('wp:comment_status', 'closed')}${cdata('content:encoded', `<!-- wp:paragraph --><p>We <strong>walked</strong> up.</p><!-- /wp:paragraph -->${picture}`)}<wp:postmeta>${cdata('wp:meta_key', '_thumbnail_id')}${cdata('wp:meta_value', '30')}</wp:postmeta>${comment(1, 0, 'Lovely walk')}${comment(2, 1, 'Agreed')}</item>
+</channel></rss>`);
+        const dry = await cli(['import', 'wxr', 'old.xml', '--dry-run'], { cwd: config });
+        expect(dry.data).toMatchObject({ dryRun: true, entries: 1, media: 2, comments: 2, skipped: [] });
+        const imported = await cli(['import', 'wxr', 'old.xml'], { cwd: config });
+        expect(imported.data).toMatchObject({ entries: 1, media: 1, comments: 2, redirects: 1, skipped: [expect.stringContaining('gone.png: the download answered HTTP 404')] });
+        const [walk] = (await cli(['entries', 'list', 'posts', '--q', 'hill walk'])).data.items;
+        const full = (await cli(['entries', 'get', 'posts', walk.id])).data.item;
+        expect(full).toMatchObject({ status: 'published', commentsOpen: false, authors: [expect.any(String)], content: [{ type: 'core/richtext' }, { type: 'core/image', data: { caption: 'The hill' } }] });
+        expect(full.featuredImage).toBe(full.content[1].data.image);
+        const page = await (await fetch(`${origin}${new URL(full.url, origin).pathname}`)).text();
+        expect(page).toContain('<strong>walked</strong>');
+        expect(page).toContain('A green hill');
+        expect(page.indexOf('Lovely walk')).toBeGreaterThan(-1);
+        expect(page.indexOf('Agreed')).toBeGreaterThan(page.indexOf('Lovely walk'));
+        const moved = await fetch(`${origin}/2015/05/hill-walk`, { redirect: 'manual' });
+        expect(moved.status).toBe(301);
+        const again = await cli(['import', 'wxr', 'old.xml'], { cwd: config });
+        expect(again.data).toMatchObject({ entries: 0, comments: 0, redirects: 0 });
+      } finally { await new Promise(resolve => oldSite.close(resolve)); }
 
       const session = await web.request('/api/cms/me/tokens', { method: 'POST', headers: { 'content-type': 'application/json', origin, 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ name: 'reader', scope: 'read' }) });
       expect(session.status, await session.clone().text()).toBe(201);

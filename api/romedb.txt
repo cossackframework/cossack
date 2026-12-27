@@ -56,7 +56,7 @@ interface PendingWriteStore
 from @romedb/client: PortableValue
 from @romedb/client: PreparedWrite
 from @romedb/client: QueryResult
-const REQUIRED_ENGINE_VERSION: "0.2.21"
+const REQUIRED_ENGINE_VERSION: "0.2.22"
 const RESULT_BYTES: 262144
 interface ReadCallOptions extends RequestOptions
   afterSequence?: number

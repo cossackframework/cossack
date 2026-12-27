@@ -46,12 +46,12 @@ export default class LoginPage extends Cossack {
     }
 
     // post() runs without init().
-    private back(): string | null {
+    private target(): string | null {
         return returnPath(this.returnTo || this.c.req.query('redirect'));
     }
 
     private signedInPath(): string {
-        return this.back() ?? config('auth.redirectAfterLogin');
+        return this.target() ?? config('auth.redirectAfterLogin');
     }
 
     post() {
@@ -67,7 +67,7 @@ export default class LoginPage extends Cossack {
             const pending = await beginTwoFactor(user.id);
             if (pending) {
                 setCookie(this.c, TWO_FACTOR_COOKIE, pending, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure: new URL(this.c.req.url).protocol === 'https:' });
-                const back = this.back();
+                const back = this.target();
                 this.redirect(back ? `/auth/two-factor?redirect=${encodeURIComponent(back)}` : '/auth/two-factor');
                 return;
             }
@@ -93,7 +93,7 @@ export default class LoginPage extends Cossack {
     async sendLink({ email, turnstile }: MagicLinkInput) {
         if (!authOptions.authMethods.includes('magic-link')) throw new ClientVisibleError('Sign-in links are off on this site.');
         if (!(await passesBotCheck(turnstile, 'login'))) throw new ClientVisibleError(BOT_CHECK_FAILED);
-        try { await requestMagicLink(email.trim().toLowerCase(), this.back() ?? ''); } catch { }
+        try { await requestMagicLink(email.trim().toLowerCase(), this.target() ?? ''); } catch { }
     }
 
     @Client()

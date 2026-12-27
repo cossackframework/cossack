@@ -110,4 +110,33 @@ What the component gets in `block`:
 - Tailwind classes in `ui.ts` are built with the application. For your own stylesheet, see [`head` in `ui.ts`](/docs/cms/plugins.md#uits).
 - To replace a core block, a theme sets the `blocks` map in the `theme` export of its `ui.ts`.
 
+### Blocks drawn by server code
+
+A plugin can draw a block in `server.ts` instead of `ui.ts`. It returns other blocks as data, and the site draws those. Such a plugin sends no code to the browser, and on Cloudflare it [runs isolated](/docs/cms/plugins.md#where-server-code-runs).
+
+```json
+"blocks": [{ "name": "support-desk/open-tickets", "label": "Open tickets", "server": true,
+  "fields": { "count": { "kind": "integer", "min": 1, "max": 20, "default": 5 } } }]
+```
+
+```ts
+export function register(context: PluginContext) {
+  const tickets = context.cms.resource('support-desk/tickets');
+  context.blocks.add('open-tickets', async data => {
+    const page = await tickets.list({ where: { status: 'open' }, limit: Number(data.count ?? 5) }, { principal: systemPrincipal('plugin:support-desk') });
+    return [
+      { type: 'core/heading', data: { text: 'Open tickets', level: 'h2' } },
+      { type: 'core/list', data: { items: page.records.map(ticket => ticket.subject) } },
+    ];
+  });
+  context.hooks.addAction(afterCommit, async event => {
+    if (event.resource === 'support-desk/tickets') await context.blocks.refresh();
+  });
+}
+```
+
+- Return at most 200 blocks and 128 KB. Core blocks and form blocks work. `core/html`, `core/pattern` and other blocks drawn by server code are refused.
+- The function has 2 seconds. After an error, the page shows without the block, and the server logs `COSSACK_PLUGIN_BLOCK`.
+- All visitors see the same block, because pages are cached. `context.blocks.refresh()` removes the pages with a block of the plugin from the cache.
+
 To test a block, use `manifestProblems` and `validateBlocks` from `@cossackframework/cms`. See [Testing a plugin](/docs/cms/plugins.md#testing-a-plugin).

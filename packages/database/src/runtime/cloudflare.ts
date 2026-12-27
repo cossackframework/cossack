@@ -304,3 +304,4 @@ export async function hyperdriveMySQL(binding: HyperdriveBinding): Promise<Adapt
 }
 
 export { D1Driver, HyperdrivePostgresDriver, HyperdriveMySQLDriver };
+export { sqliteObject, SQLiteObjectDriver, type SQLiteObjectQuery, type SQLiteObjectResult, type SQLiteObjectStub } from "./sqlite-object.js";

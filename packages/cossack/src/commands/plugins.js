@@ -15,13 +15,14 @@ export async function pluginsCommand(args, ctx) {
     ctx.out = createCommandOutput(ctx);
     const [subcommand, name] = args;
     const root = await findProjectRoot(ctx.cwd);
+    if (subcommand === 'search') return searchCommand(root, args.slice(1), ctx);
     if (subcommand === 'list') return listCommand(root, ctx);
     if (subcommand === 'upgrade') return renderCommand(root, ctx, async consent => upgradePlugin(root, name, {
       ...options(ctx), ...consent, source: flagString(ctx.flags.source), versions: await installedVersions(root),
     }), name);
     if (subcommand === 'remove') return renderCommand(root, ctx, () => removePlugin(root, name, options(ctx)), name);
     if (subcommand === 'check') return checkCommand(root, ctx, name);
-    throw Object.assign(new Error(`Unknown plugins subcommand: ${subcommand}. Use list, check, upgrade or remove.`), { code: 'COSSACK_COMMAND_UNKNOWN' });
+    throw Object.assign(new Error(`Unknown plugins subcommand: ${subcommand}. Use list, search, check, upgrade or remove.`), { code: 'COSSACK_COMMAND_UNKNOWN' });
   });
 }
 
@@ -46,6 +47,29 @@ async function listCommand(root, ctx) {
     ctx.out.line(`  installed ${plugin.package} ${plugin.version}${plugin.problems.length ? ` (invalid: ${plugin.problems.join(' ')})` : ` — render with cossack add plugin ${plugin.package}`}`);
   }
   return ctx.out.data({ rendered, installed });
+}
+
+/** Plugin packages have the npm keyword \`cossack-plugin\`. */
+async function searchCommand(root, words, ctx) {
+  const registry = (process.env.npm_config_registry ?? 'https://registry.npmjs.org').replace(/\/+$/, '');
+  const text = ['keywords:cossack-plugin', ...words].join(' ');
+  let response;
+  try {
+    response = await fetch(`${registry}/-/v1/search?${new URLSearchParams({ text, size: '30' })}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+  } catch (error) {
+    throw Object.assign(new Error(`The npm registry ${registry} did not answer: ${error.message}`), { code: 'COSSACK_PLUGIN_SEARCH_FAILED' });
+  }
+  if (!response.ok) throw Object.assign(new Error(`The npm registry ${registry} answered the search with ${response.status}.`), { code: 'COSSACK_PLUGIN_SEARCH_FAILED' });
+  const { objects = [] } = await response.json();
+  const used = new Set((await listPlugins(root)).rendered.map(plugin => plugin.package));
+  const plugins = objects.map(({ package: found }) => ({
+    package: found.name, version: found.version, description: found.description ?? '',
+    theme: found.keywords?.includes('cossack-theme') === true, added: used.has(found.name),
+  }));
+  if (!plugins.length) ctx.out.line(words.length ? `No plugin on npm matches "${words.join(' ')}".` : 'No plugins found on npm.');
+  for (const plugin of plugins) ctx.out.line(`  ${plugin.package} ${plugin.version}${plugin.theme ? ' [theme]' : ''}${plugin.added ? ' [added]' : ''}${plugin.description ? `  ${plugin.description}` : ''}`);
+  if (plugins.length) ctx.out.line('Add one with cossack add plugin <package>. Review its source first: it becomes part of your application.');
+  return ctx.out.data({ plugins });
 }
 
 async function checkCommand(root, ctx, only) {
@@ -140,7 +164,7 @@ async function installedVersions(root) {
 }
 
 export function pluginsHelp() {
-  return commandSpecs.plugins.help(`cossack plugins <list|check|upgrade|remove> [name]
+  return commandSpecs.plugins.help(`cossack plugins <list|search|check|upgrade|remove> [name]
 
 Manage plugins rendered into src/plugins/<name>/. Render one with
 \`cossack add plugin <directory|tarball.tgz|npm-package>\`. Plugin packages are
@@ -148,6 +172,7 @@ read as data and never executed; npm installs run with --ignore-scripts.
 
   list               Rendered plugins, and installed packages that declare
                      package.json#cossack.plugin but are not rendered yet.
+  search [words]     Plugins on npm: packages with the keyword cossack-plugin.
   check [name]       Policy lints: no raw RomeQL, no undeclared network hosts,
                      permissions, resources or hooks, no host secrets. Builds
                      with the cms feature run the same checks. A plugin with

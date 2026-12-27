@@ -160,6 +160,7 @@ export async function serveIsolatedCall(context: PluginContext, member: string, 
             if (method === 'doAction') return context.hooks.doAction(context.hooks.point(String(point), 'action'), rest[0], rest[1] as never);
             return context.hooks.applyFilters(context.hooks.point(String(point), 'filter'), rest[0], rest[1], rest[2] as never);
         }
+        case 'blocks': return context.blocks.refresh();
         case 'files': case 'mail': case 'jobs': case 'users': case 'cache': case 'secrets': case 'ai': case 'payments':
             return call(context[group as 'files'], method!, args);
     }
