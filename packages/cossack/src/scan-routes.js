@@ -1,6 +1,6 @@
 import { inspectRuntimeMetadata } from './runtime-metadata.js';
 import { resolveDeclarationDispatch } from './member-dispatch.js';
-import { resolveImportedInheritance } from './inheritance.js';
+import { followDefaultExport, resolveImportedInheritance } from './inheritance.js';
 import { inspectScaffoldMetadata } from './project-metadata.js';
 import { inspectServiceOwnership } from './service-ownership.js';
 import fs from 'node:fs';
@@ -79,6 +79,8 @@ export function nearestSpecialPage(pageFilePath, pages, type) {
   return resolveNearestSpecialPage(pageFilePath, pages.map(page => page.filePath), type);
 }
 
+const projectFile = (root, absolute) => '/' + path.relative(root, absolute).split(path.sep).join('/');
+
 async function readSource(projectRoot, manifest, filePath) {
   // Plugin pages have a /src/pages/ key, but the file is in src/plugins/<name>/pages/.
   const absolute = path.join(projectRoot, (manifest.sources?.[filePath] ?? filePath).slice(1));
@@ -115,6 +117,7 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
       continue;
     }
     let options = { transport: null, ssg: null, middlewares: 0, services: [], decoratorLine: null };
+    let file = page.filePath;
     let moduleExport = { status: 'unknown', reason: 'The source could not be read.' };
     let method = 'unknown';
     let reason = null;
@@ -122,7 +125,9 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
     let routeStyle = 'component';
     let apiContracts = null;
     try {
-      const { absolute, source } = await readSource(projectRoot, model.manifest, page.filePath);
+      const own = await readSource(projectRoot, model.manifest, page.filePath);
+      const { absolute, source } = await followDefaultExport(own.source, own.absolute).catch(() => own);
+      if (absolute !== own.absolute) file = projectFile(projectRoot, absolute);
       if (await isHttpHandlerModule(source)) {
         routeStyle = 'http-handlers';
         apiContracts = await inspectApiContractsFromAst(source, page.filePath);
@@ -139,8 +144,8 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
         method = 'unknown';
         reason = ast.reason ?? 'The @Page options could not be resolved statically.';
       }
-      methods = await extractMethodClassificationsFromAst(source, page.filePath, absolute) ?? { methods: [], reason: 'The TypeScript parser is unavailable.' };
-      methods = await resolveImportedInheritance(source, absolute, page.filePath, methods);
+      methods = await extractMethodClassificationsFromAst(source, file, absolute) ?? { methods: [], reason: 'The TypeScript parser is unavailable.' };
+      methods = await resolveImportedInheritance(source, absolute, file, methods);
     } catch {
       method = 'unknown';
       reason = 'The page source could not be read.';
@@ -178,18 +183,21 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
       moduleExport,
       extraction: { method, reason },
       source: options.decoratorLine
-        ? `${page.filePath}:${options.decoratorLine}`
+        ? `${file}:${options.decoratorLine}`
         : page.filePath,
     });
   }
   const layouts = [];
   for (const layout of model.layouts) {
     let options = { transport: null, ssg: null, middlewares: 0, services: [], decoratorLine: null };
+    let file = layout.filePath;
     let moduleExport = { status: 'unknown', reason: 'The source could not be read.' };
     let method = 'unknown';
     let reason = null;
     try {
-      const { source } = await readSource(projectRoot, model.manifest, layout.filePath);
+      const own = await readSource(projectRoot, model.manifest, layout.filePath);
+      const { absolute, source } = await followDefaultExport(own.source, own.absolute).catch(() => own);
+      if (absolute !== own.absolute) file = projectFile(projectRoot, absolute);
       moduleExport = await inspectDefaultClassExport(source);
       const ast = await extractPageOptionsFromAst(source);
       if (ast === null) {
@@ -212,7 +220,7 @@ export async function buildEffectiveRouteModel(projectRoot, options = {}) {
       services: options.services,
       moduleExport,
       extraction: { method, reason },
-      source: options.decoratorLine ? `${layout.filePath}:${options.decoratorLine}` : layout.filePath,
+      source: options.decoratorLine ? `${file}:${options.decoratorLine}` : layout.filePath,
     });
   }
   const serviceOwnership = await inspectServiceOwnership(projectRoot, layouts.map(layout => layout.filePath));
