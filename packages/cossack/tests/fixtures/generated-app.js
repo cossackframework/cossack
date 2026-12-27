@@ -163,12 +163,12 @@ export async function checkStateExample(mode, server) {
       for (const name of ['selected', 'panelOpen', 'draft', 'total']) expect(request.state).not.toHaveProperty(name);
     }
     await page.evaluate(() => {
-      window.__stateExample.profile.extra = new Map();
+      window.__stateExample.profile.extra = new WeakMap();
       window.__stateExample.getPublicState();
     });
     if (mode === 'development') {
       expect(warnings.some(message => message.includes("StateMechanisms at profile.name"))).toBe(true);
-      expect(warnings.some(message => message.includes("StateMechanisms field 'profile' during public state: state.profile.extra (Map)"))).toBe(true);
+      expect(warnings.some(message => message.includes("StateMechanisms field 'profile' during public state: state.profile.extra (WeakMap)"))).toBe(true);
     } else expect(warnings.filter(message => message.startsWith('[Cossack]'))).toEqual([]);
     expect(errors).toEqual([]);
   } finally { await browser?.close(); await server.close(); }

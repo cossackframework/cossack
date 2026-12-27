@@ -76,7 +76,7 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
             }
             return createRpcStreamResponse({
               requestId: crypto.randomUUID(), signal: request.signal,
-              getState: () => url.pathname === '/invalid-state' ? undefined : snapshot,
+              getState: () => url.pathname === '/invalid-state' ? { cache: new WeakMap() } : snapshot,
               cleanup: async () => { closed++; },
               result: (async function* () {
                 await new Promise(resolve => setTimeout(resolve, 10));

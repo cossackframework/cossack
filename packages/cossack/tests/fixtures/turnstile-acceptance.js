@@ -35,7 +35,7 @@ import {contactInput} from '../../turnstile-input';import {audit} from '../../Tu
   @Client() async submit(event:Event){event.preventDefault();this.outcome=(await this.form.submit()).status;this.form.setValue('token','');this.resetKey++;}
   @Client() hide(){this.visible=false;}
   @Client() show(){this.visible=true;}
-  render(){const message=this.form.field('message');return html\`<main><h1>Contact</h1><form ...=\${this.form.attributes} @submit=\${event=>this.submit(event)}>
+  render(){const message=this.form.field('message');return html\`<main><h1>Contact</h1><form ...=\${{...this.form.attributes,'@submit':event=>this.submit(event)}}>
     <label ...=\${message.label}>Message</label><input ...=\${message.input}>
     \${this.visible?component(Turnstile,{id:'contact-verification',siteKey:this.siteKey,action:'contact',resetKey:this.resetKey,onTokenChange:token=>this.form.setValue('token',token),onError:error=>{(window as any).__turnstileError=error.code;}}):''}
     <p id="verification-error" role="alert">\${this.form.field('token').error??''}</p><button type="submit">Send</button><output id="outcome">\${this.outcome}</output></form>

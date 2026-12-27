@@ -166,6 +166,7 @@ class FileModel {
           comment: this.comment(member), location: this.location(member.name) });
       }
     }
+    if (!props && kind !== 'service' && kind !== 'class' && heritage?.typeArguments?.length) props = this.props(heritage.typeArguments[0], heritage.typeArguments[0]);
     const methods = members.filter(member => ts.isMethodDeclaration(member) || ts.isGetAccessorDeclaration(member))
       .filter(member => member.name && !ts.isPrivateIdentifier(member.name))
       .map(member => this.method(member));
@@ -182,9 +183,9 @@ class FileModel {
       .find(expression => ts.isCallExpression(expression) && expression.expression.getText(this.sourceFile) === name);
   }
 
-  props(member) {
-    const type = this.checker.getTypeAtLocation(member.name);
-    const typeText = member.type?.getText(this.sourceFile) ?? this.checker.typeToString(type);
+  props(member, typeNode = member.type) {
+    const type = this.checker.getTypeAtLocation(typeNode ?? member.name);
+    const typeText = typeNode?.getText(this.sourceFile) ?? this.checker.typeToString(type);
     const properties = this.checker.getPropertiesOfType(this.checker.getNonNullableType(type)).filter(property =>
       (property.declarations ?? []).some(declaration => isCheckedFile(this.root, declaration.getSourceFile().fileName)));
     return {

@@ -231,6 +231,19 @@ describe('submit', () => {
     expect(form.error).toBe('Review it.');
   });
 
+  it('keeps the message of the whole form until the next submit', async () => {
+    const refuse = vi.fn().mockRejectedValueOnce(new ClientVisibleError('Card refused.')).mockResolvedValue(undefined);
+    const { form } = makeForm(start(), { action: refuse });
+    await form.submit();
+    form.setValue('name', 'Other');
+    form.field('name').input['@blur'](event(null));
+    await new Promise(resolve => setTimeout(resolve));
+    expect(form.error).toBe('Card refused.');
+    const again = form.submit();
+    expect(form.error).toBeUndefined();
+    expect(await again).toMatchObject({ status: 'submitted' });
+  });
+
   it('shows only messages that are meant for the user', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const failing = async (error: unknown) => { const { form } = makeForm(start(), { action: async () => { throw error; } }); expect(await form.submit()).toEqual({ status: 'failed', error }); return form.error; };

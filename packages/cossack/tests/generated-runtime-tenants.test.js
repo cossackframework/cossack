@@ -98,7 +98,7 @@ async function tenants(database) {
     expect((await on('acme.app.test').action(login, 'login', [frank])).error ?? '').toBe('');
     expect((await on('app.test').action(login, 'login', [frank])).error).toBe('Invalid credentials');
 
-    const added = await acme.action(newUser, 'create', [{ name: '', email: grace.email, password: '', roleIds: [], invite: false }]);
+    const added = await acme.action(newUser, 'create', [{ name: '', email: grace.email, password: 'not-the-account-password', roleIds: [], invite: false }]);
     expect(added.error ?? '').toBe('');
     const member = on('acme.app.test');
     expect((await member.action(login, 'login', [{ email: grace.email, password: grace.password }])).error ?? '').toBe('');

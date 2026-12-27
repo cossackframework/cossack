@@ -15,8 +15,8 @@ function valueType(declaration: FieldDeclaration, used: Set<string>, indent: str
         case 'vector': return 'readonly number[]';
         case 'blocks': used.add('Block'); return 'readonly Block[]';
         case 'richtext': used.add('RichTextDoc'); return 'RichTextDoc';
-        case 'rows': return `readonly ${objectType({ _id: { kind: 'string', required: true }, ...declaration.fields }, used, indent)}[]`;
-        case 'json': return declaration.fields && Object.keys(declaration.fields).length ? objectType(declaration.fields, used, indent) : 'unknown';
+        case 'rows': return `readonly ${objectType({ _id: { kind: 'string' }, ...declaration.fields }, used, indent, 'rows')}[]`;
+        case 'json': return declaration.fields && Object.keys(declaration.fields).length ? objectType(declaration.fields, used, indent, 'json') : 'unknown';
     }
 }
 
@@ -27,8 +27,13 @@ function fieldType(declaration: FieldDeclaration, used: Set<string>, indent: str
     return set || value === 'unknown' ? type : `${type} | null`;
 }
 
-function objectType(fields: Fields, used: Set<string>, indent: string): string {
-    return `{\n${Object.entries(fields).map(([name, declaration]) => `${indent}    readonly ${key(name)}: ${fieldType(declaration, used, `${indent}    `)};\n`).join('')}${indent}}`;
+// A write stores nested values as they come: no defaults, and required fields only in rows.
+function objectType(fields: Fields, used: Set<string>, indent: string, nested?: 'json' | 'rows'): string {
+    return `{\n${Object.entries(fields).map(([name, declaration]) => {
+        const optional = nested && !(nested === 'rows' && declaration.required);
+        const type = fieldType(optional ? { ...declaration, required: false, default: undefined } : declaration, used, `${indent}    `);
+        return `${indent}    readonly ${key(name)}${optional ? '?' : ''}: ${type};\n`;
+    }).join('')}${indent}}`;
 }
 
 /** The declaration file of `cossack cms types`. */

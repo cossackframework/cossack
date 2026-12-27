@@ -67,6 +67,7 @@ const API = [
   { prefix: 'cms/payments/webhook', allow: ALL },
   { prefix: 'cms/recovery', allow: NONE },
   { prefix: 'cms/me/', allow: SIGNED_IN },
+  { prefix: 'cms/types', allow: SIGNED_IN },
   { prefix: 'cms/content/', allow: STAFF, verbs: { GET: PUBLIC } },
   { prefix: 'cms/schema/', verbs: { GET: PUBLIC } },
   { prefix: 'cms/me/recent-blocks', verbs: { GET: PUBLIC, POST: SIGNED_IN } },

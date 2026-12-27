@@ -189,7 +189,7 @@ describe.skipIf(!liveRomeDBTests())('CMS themes', () => {
       expect(footer).toMatchObject({ active: true, revision: 0, blocks: [] });
       const saved = await web.action(widgets, 'save', ['footer'], { state: { ...loaded, areas: loaded.areas.map(area => area.name === 'footer'
         ? { ...area, changed: true, blocks: [{ _id: 'w1', type: 'core/paragraph', data: { text: 'Footer **note**' } }] } : area) } });
-      expect(saved.error).toBe('');
+      expect(saved.error ?? '').toBe('');
       expect(await visitor.page('/projects/rocket')).toContain('<strong>note</strong>');
       const widgetsPage = visible(await web.page('/dashboard/appearance/widgets'));
       expect(widgetsPage).toContain('Footer note');

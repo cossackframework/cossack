@@ -493,6 +493,8 @@ export class FormState<S extends Schema, Result = unknown> {
       const next: FieldErrors = Object.create(null);
       for (const [key, message] of Object.entries(errors)) if (covers(path, key) || this.failures[key] !== undefined) next[key] = message;
       for (const key of this.remote) if (this.failures[key] !== undefined) next[key] = this.failures[key]!;
+      // Removing it here can move the submit button during a click.
+      if (this.failures._ !== undefined) next._ ??= this.failures._;
       this.failures = next;
       this.notify();
     } catch (error) {

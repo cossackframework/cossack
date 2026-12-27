@@ -111,7 +111,7 @@ describe('fields', () => {
         expect(types.indexOf("'app/notes'")).toBeLessThan(types.indexOf("'cms/posts'"));
         for (const line of ['readonly title: string;', "readonly status: 'draft' | 'it\\'s';", 'readonly tags: readonly string[] | null;', 'readonly body: readonly Block[] | null;',
             "readonly 'ghi-chú': RichTextDoc | null;", 'readonly at: number | null;', 'readonly any: unknown;']) expect(types).toContain(line);
-        expect(types).toMatch(/readonly rows: readonly \{\n +readonly _id: string;\n +readonly price: number;\n +\}\[\] \| null;/);
+        expect(types).toMatch(/readonly rows: readonly \{\n +readonly _id\?: string \| null;\n +readonly price: number;\n +\}\[\] \| null;/);
         expect(types).toContain("import type { Block, RecordMeta, RichTextDoc } from '@cossackframework/cms';");
     });
 

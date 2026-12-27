@@ -25,7 +25,7 @@ export async function writeFormControllerAcceptance(root) {
       }
       @Client() async submit(event:Event){event.preventDefault();const value=await this.form.submit();this.outcome=value.status;if(value.status==='submitted')this.uploaded=JSON.stringify(value.result);}
       render(){const name=this.form.field('profile.name',{id:'form-name',describedBy:'name-help'}),age=this.form.field('profile.age',{id:'form-age'}),enabled=this.form.field('enabled',{id:'form-enabled'}),item=this.form.field('items.0.name',{id:'form-item'}),file=this.form.field('attachment',{kind:'file',id:'form-file'});
-        return html\`<main><form ...=\${this.form.attributes} @submit=\${event=>this.submit(event)}>
+        return html\`<main><form ...=\${{...this.form.attributes,'@submit':event=>this.submit(event)}}>
           <label ...=\${name.label}>Name</label><p id="name-help">Choose a profile name</p><input ...=\${name.input}/>\${name.error?html\`<span ...=\${name.message}>\${name.error}</span>\`:''}
           <label ...=\${age.label}>Age</label><input ...=\${age.input}/>\${age.error?html\`<span ...=\${age.message}>\${age.error}</span>\`:''}
           <label ...=\${enabled.label}>Enabled</label><input ...=\${enabled.input}/>

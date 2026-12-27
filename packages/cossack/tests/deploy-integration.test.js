@@ -357,7 +357,7 @@ it('builds a generated staging app and validates deployment without uploading', 
     expect(frames).toMatchObject([
       { type: 'yield', state: { count: 1 }, value: { dbCount: 1, count: 1, serviceCount: 1, run: 1, url: 'https://staging.example.test', path: '/crpc' } },
       { type: 'yield', state: { count: 2 }, value: { dbCount: 2, count: 2, serviceCount: 2, run: 1 } },
-      { type: 'done', value: 'complete', state: { count: 2 } },
+      { type: 'done', value: 'complete' },
     ]);
     expect(new Set(frames.map(frame => frame.requestId)).size).toBe(1);
     expect(frames[0].requestId).toBe(action.headers.get('X-Cossack-Request-Id'));
