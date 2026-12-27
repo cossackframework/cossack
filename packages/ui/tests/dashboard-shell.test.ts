@@ -40,11 +40,19 @@ it('adds the palette and the theme toggle when asked, and takes translated label
     expect(output).toContain('Could not sign out.');
 });
 
+it('puts the button to expand in the place of the brand when the sidebar is collapsed', () => {
+    const header = (collapsed: boolean) => renderToString(component(DashboardShell, { ...base, collapsed, taskbar: false }, html``)).match(/cs-sidebar__header[\s\S]*?<nav/)![0];
+    expect(header(false)).toContain('/logo.svg');
+    expect(header(false)).toContain('cs-sidebar__toggle');
+    expect(header(true)).not.toContain('/logo.svg');
+    expect(header(true)).toContain('aria-label="Expand navigation"');
+});
+
 it('takes a brand mark in markup and a slot at the top of the sidebar footer', () => {
     const output = renderToString(component(DashboardShell, { ...base, brand: { name: 'RomeDB Cloud', mark: html`<span class="brand-mark">R</span>` },
         sidebarFooter: html`<div id="organization-switcher">Acme Inc.</div>` }, html`<p>Body</p>`));
     expect(output).not.toContain('<img');
-    expect(output.match(/class="brand-mark"/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(output.match(/class="brand-mark"/g)?.length).toBe(2);
     expect(output).toContain('RomeDB Cloud');
     const footer = output.indexOf('data-sidebar-footer');
     expect(footer).toBeGreaterThan(-1);

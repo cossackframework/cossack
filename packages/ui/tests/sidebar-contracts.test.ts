@@ -26,6 +26,13 @@ it('keeps group destinations and child links in the icon rail with readable name
  const out=renderToString(component(Sidebar,{...props,collapsed:true}));
  expect(out).toContain('width:72px');expect(out).toContain('is-collapsed');expect(out).toContain('href="/projects/one"');expect(out).toContain('Current project');expect(out).toContain('sr-only');expect(out).not.toContain('cs-sidebar__toggle');
 });
+it('replaces the brand in the icon rail with the button to expand, and keeps the brand when there is no button',()=>{
+ const brand=html`<b>Logo</b>`,onCollapsedChange=()=>{};
+ expect(renderToString(component(Sidebar,{...props,brand,onCollapsedChange}))).toContain('<b>Logo</b>');
+ const rail=renderToString(component(Sidebar,{...props,brand,onCollapsedChange,collapsed:true}));
+ expect(rail).not.toContain('<b>Logo</b>');expect(rail).toContain('cs-sidebar__toggle');
+ expect(renderToString(component(Sidebar,{...props,brand,collapsed:true}))).toContain('<b>Logo</b>');
+});
 it.each([false,true])('propagates icon rail state to the slotted footer (collapsed=%s)',collapsed=>{
  const out=renderToString(component(Sidebar,{...props,collapsed,footer:html`<span class="group-[.is-collapsed]:hidden">Account details</span>`}));
  const footer=out.match(/class="([^"]*cs-sidebar__footer[^"]*)"/)?.[1];

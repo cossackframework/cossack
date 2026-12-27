@@ -113,7 +113,7 @@ export default class RootLayout extends Cossack {
       brand: html`
         <a href="/" class="flex items-center gap-2 text-sm font-semibold text-foreground no-underline">
           <img src="/logo.svg" alt="Cossack logo" class="h-6 w-6" />
-          <span class="group-[.is-collapsed]:hidden">Cossack demos</span>
+          <span>Cossack demos</span>
         </a>
       `,
       items: this.sidebarItems,
