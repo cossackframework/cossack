@@ -18,7 +18,7 @@ it('checks everything in one list', async () => {
     types: 'passed', templates: 'passed', 'browser-code': 'passed', routes: 'passed', providers: 'passed', cloudflare: 'passed' } } });
 
   await fs.mkdir(path.join(root, 'src/pages/broken'), { recursive: true });
-  await fs.writeFile(path.join(root, 'src/pages/broken/index.ts'), `import { Client, Cossack, Page, State } from '@cossackframework/core';
+  await fs.writeFile(path.join(root, 'src/pages/broken/index.ts'), `import { Client, Cossack, Page, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page()
@@ -27,6 +27,7 @@ export default class Broken extends Cossack {
 
   save() { this.count++; }
   @Client() add() { this.count++; }
+  @Server() async remove(id: string) {}
 
   render() {
     return html\`<button @clik=\${() => this.add()}>Add</button><button @click=\${() => this.save()}>Save</button>\`;
@@ -38,8 +39,9 @@ export default class Broken extends Cossack {
   const found = broken.diagnostics.map(({ check: name, code, source, severity }) => `${name} ${severity} ${code} ${source}`);
   expect(found).toEqual(expect.arrayContaining([
     expect.stringMatching(/^types error TS2322 src\/pages\/broken\/index\.ts:6:/),
-    expect.stringMatching(/^templates \w+ COSSACK_TEMPLATE_\w+ src\/pages\/broken\/index\.ts:12:/),
+    expect.stringMatching(/^templates \w+ COSSACK_TEMPLATE_\w+ src\/pages\/broken\/index\.ts:13:/),
     expect.stringMatching(/^browser-code error COSSACK_HANDLER_UNDECORATED src\/pages\/broken\/index\.ts:/),
+    'browser-code warning COSSACK_SERVER_INPUT_MISSING src/pages/broken/index.ts:10',
   ]));
   expect((await check(root, ['routes'])).data.scope).toBe('routes');
 }, 180_000);

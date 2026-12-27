@@ -876,7 +876,8 @@
   ],
   "docs": [
    "api-routes.md#errors",
-   "authorization.md#typed-resource-policies"
+   "authorization.md#typed-resource-policies",
+   "safe-server-methods.md#what-runs-before-your-code"
   ]
  },
  "COSSACK_AUTH_PASSWORD_HASH_FAILED": {
@@ -974,6 +975,7 @@
   "docs": [
    "api-routes.md#errors",
    "authorization.md#typed-resource-policies",
+   "safe-server-methods.md#what-runs-before-your-code",
    "websockets.md#share-real-time-state-across-pages-with-scope"
   ]
  },
@@ -3683,7 +3685,8 @@
   "help": "The visitor called a method more often than its @RateLimit allows. Retry-After says how many seconds to wait.",
   "docs": [
    "rate-limiting.md",
-   "rpc.md#errors"
+   "rpc.md#errors",
+   "safe-server-methods.md#what-runs-before-your-code"
   ]
  },
  "COSSACK_RPC_REQUEST_DUPLICATE": {
@@ -3969,6 +3972,19 @@
   ],
   "messages": [
    "dist/server/index.js not found. Run pnpm run build first."
+  ]
+ },
+ "COSSACK_SERVER_INPUT_MISSING": {
+  "packages": [
+   "framework"
+  ],
+  "messages": [
+   "….… takes arguments without a schema, so it receives whatever a visitor sends. Add one: @Server({ input })."
+  ],
+  "help": "TypeScript types do not exist at runtime, so a visitor can send any value to a server method. Describe the arguments with a schema: @Server({ input: input.object({ ... }) }), or input.args(...) for several arguments. This is a warning, and does not stop the build.",
+  "docs": [
+   "safe-server-methods.md#find-methods-without-a-schema",
+   "upgrading.md#tests-checks-and-agents"
   ]
  },
  "COSSACK_SERVER_RESOURCE_INVALID": {
@@ -5016,6 +5032,8 @@
    "cossack-cli.md#cossack-explain-code",
    "errors-handling.md#errors-in-server-methods",
    "rpc.md#errors",
+   "safe-server-methods.md#what-runs-before-your-code",
+   "safe-server-methods.md#what-this-does-not-do",
    "testing.md#pages",
    "validation.md"
   ]
