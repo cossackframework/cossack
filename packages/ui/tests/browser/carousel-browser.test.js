@@ -70,7 +70,7 @@ hydrate(template(current()),container);window.retained=initial.every(element=>el
     await page.getByLabel('Edit Alpha',{exact:true}).focus();await page.evaluate(()=>window.update({disableInputs:true}));await browserExpect(viewport).toBeFocused();await page.evaluate(()=>window.update({disableInputs:false}));
     await next.focus();await page.keyboard.press('Enter');await aligned('b');await browserExpect(next).toBeFocused();await browserExpect(status).toHaveText('2 / 3: Beta');
     await page.keyboard.press('Enter');await aligned('c');await browserExpect(next).toHaveAttribute('aria-disabled','true');await page.keyboard.press('Enter');await aligned('c');expect(await page.evaluate(()=>window.submits)).toBe(0);
-    expect(await page.evaluate(()=>window.targets)).toContain('DIV#gallery');expect(await page.evaluate(()=>window.targets)).toContain('DIV#gallery-viewport');
+    expect(await page.evaluate(()=>window.targets)).toContain('DIV#gallery');await browserExpect.poll(()=>page.evaluate(()=>window.targets)).toContain('DIV#gallery-viewport');
     await viewport.focus();await page.keyboard.press('Home');await aligned('a');await page.keyboard.press('ArrowRight');await aligned('b');
     await page.getByLabel('Edit Beta',{exact:true}).focus();await page.keyboard.press('ArrowRight');await aligned('b');await browserExpect(page.getByLabel('Edit Beta',{exact:true})).toBeFocused();
     await page.getByRole('button',{name:'Beta action',exact:true}).click();expect(await page.evaluate(()=>window.childClicks)).toBe(1);expect(await page.evaluate(()=>window.targets)).toContain('DIV#gallery-slide-b');

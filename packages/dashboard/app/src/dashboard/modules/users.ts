@@ -1,5 +1,5 @@
 import type { DashboardModule } from '../types';
-import { UsersGroupRoundedIcon as iconSvg } from '@cossackframework/solar-icons/users-group-rounded/line';
+import { UsersGroupRoundedIconLine as iconSvg } from '@cossackframework/solar-icons/users-group-rounded';
 
 const icon = { line: iconSvg };
 

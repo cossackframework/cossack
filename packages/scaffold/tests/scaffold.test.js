@@ -248,11 +248,11 @@ describe('recipe resolution', () => {
     const iconImports = [...files.values()]
       .filter((file) => file.type !== 'binary')
       .flatMap((file) => file.content.toString().match(
-        /from '@cossackframework\/solar-icons\/(?!types)[^']+'/g,
+        /import \{ \w+(?: as \w+)? \} from '@cossackframework\/solar-icons\/(?!types)[^']+'/g,
       ) ?? []);
 
     expect(iconImports.length).toBeGreaterThan(0);
-    expect(iconImports.every((statement) => statement.endsWith("/line'"))).toBe(true);
+    expect(iconImports.every((statement) => /^import \{ \w+IconLine\b.*\/[a-z0-9-]+'$/.test(statement))).toBe(true);
 
   });
 });

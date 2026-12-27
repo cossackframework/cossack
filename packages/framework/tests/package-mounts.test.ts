@@ -251,18 +251,18 @@ describe('mounted packages', () => {
     const { root, kit } = project();
     write(kit, {
       'package.json': JSON.stringify({ name: '@acme/kit', version: '1.4.0', dependencies: { '@tiptap/core': '3.0.0' }, cossack: field }),
-      'app/src/pages/(site)/edit/index.ts': "import { getCookie } from 'hono/cookie';\nimport { Editor } from '@tiptap/core';\nimport type { Node } from '@tiptap/pm/model';\nconst icon = () => import('@cossackframework/solar-icons/outline/pen');\nimport { z } from 'left-alone';\nexport default class Page {}\n",
+      'app/src/pages/(site)/edit/index.ts': "import { getCookie } from 'hono/cookie';\nimport { Editor } from '@tiptap/core';\nimport type { Node } from '@tiptap/pm/model';\nconst icon = () => import('@cossackframework/solar-icons/pen');\nimport { z } from 'left-alone';\nexport default class Page {}\n",
       'app/src/pages/(site)/edit/index.test.ts': "import '@tiptap/starter-kit';\n",
     });
     const config = (cossackPages().config as Function)({ root }, { command: 'serve' });
-    expect(config.environments.client.optimizeDeps.include).toEqual(expect.arrayContaining(['@acme/kit > @tiptap/core', '@cossackframework/solar-icons/outline/pen', 'hono/cookie']));
+    expect(config.environments.client.optimizeDeps.include).toEqual(expect.arrayContaining(['@acme/kit > @tiptap/core', '@cossackframework/solar-icons/pen', 'hono/cookie']));
     expect(config.environments.client.optimizeDeps.include.join(' ')).not.toMatch(/left-alone|starter-kit|pm\/model/);
     const entries: string[] = config.environments.ssr.optimizeDeps.entries;
     expect(entries.some(entry => entry.endsWith('app/src/pages/\\(site\\)/edit/index.ts'))).toBe(true);
     expect(entries.join(' ')).not.toMatch(/index\.test\.ts/);
     expect((cossackPages().config as Function)({ root }, { command: 'build' }).environments.ssr.optimizeDeps.entries).toBeUndefined();
     expect((cossackPages({ deferPages: false }).config as Function)({ root }, { command: 'serve' }).environments.ssr.optimizeDeps.entries).toBeUndefined();
-    expect(config.environments.ssr.optimizeDeps.include).toEqual(expect.arrayContaining(['@acme/kit > @tiptap/core', '@cossackframework/solar-icons/outline/pen']));
+    expect(config.environments.ssr.optimizeDeps.include).toEqual(expect.arrayContaining(['@acme/kit > @tiptap/core', '@cossackframework/solar-icons/pen']));
     expect(config.environments.ssr.optimizeDeps.include).not.toContain('hono/cookie');
     expect(config.ssr.noExternal).toContain('@acme/kit');
     expect(config.environments.ssr.resolve.noExternal).toContain('@acme/kit');
@@ -270,19 +270,19 @@ describe('mounted packages', () => {
 
     const shared = project();
     write(shared.kit, {
-      'package.json': JSON.stringify({ name: '@acme/kit', version: '1.4.0', dependencies: { '@cossackframework/solar-icons': '0.7.1', '@tiptap/core': '3.0.0' }, cossack: field }),
-      'app/src/dashboard/modules/users.ts': "import { Icon } from '@cossackframework/solar-icons/users/line';\nimport { Editor } from '@tiptap/core';\nexport default Icon;\n",
+      'package.json': JSON.stringify({ name: '@acme/kit', version: '1.4.0', dependencies: { '@cossackframework/solar-icons': '0.9.0', '@tiptap/core': '3.0.0' }, cossack: field }),
+      'app/src/dashboard/modules/users.ts': "import { UsersIconLine } from '@cossackframework/solar-icons/users';\nimport { Editor } from '@tiptap/core';\nexport default UsersIconLine;\n",
     });
-    write(shared.root, { 'package.json': JSON.stringify({ name: 'app', dependencies: { '@cossackframework/solar-icons': '0.7.1' }, cossack: { packages: ['@acme/kit'] } }) });
+    write(shared.root, { 'package.json': JSON.stringify({ name: 'app', dependencies: { '@cossackframework/solar-icons': '0.9.0' }, cossack: { packages: ['@acme/kit'] } }) });
     const both = (cossackPages().config as Function)({ root: shared.root }, { command: 'serve' }).environments.ssr.optimizeDeps.include;
-    expect(both).toEqual(expect.arrayContaining(['@acme/kit > @cossackframework/solar-icons/users/line', '@cossackframework/solar-icons/users/line', '@acme/kit > @tiptap/core']));
+    expect(both).toEqual(expect.arrayContaining(['@acme/kit > @cossackframework/solar-icons/users', '@cossackframework/solar-icons/users', '@acme/kit > @tiptap/core']));
     expect(both).not.toContain('@tiptap/core');
 
-    const own = project({ 'src/pages/editor.ts': "import { Editor } from '@tiptap/core';\nimport { Pen } from '@cossackframework/solar-icons/pen/line';\nexport default class Page {}\n",
+    const own = project({ 'src/pages/editor.ts': "import { Editor } from '@tiptap/core';\nimport { PenIconLine } from '@cossackframework/solar-icons/pen';\nexport default class Page {}\n",
       'src/pages/editor.test.ts': "import '@tiptap/starter-kit';\n" });
     const ownConfig = (cossackPages().config as Function)({ root: own.root }, { command: 'serve' });
-    expect(ownConfig.environments.client.optimizeDeps.include).toEqual(expect.arrayContaining(['@tiptap/core', '@cossackframework/solar-icons/pen/line']));
-    expect(ownConfig.environments.ssr.optimizeDeps.include).toEqual(expect.arrayContaining(['@tiptap/core', '@cossackframework/solar-icons/pen/line']));
+    expect(ownConfig.environments.client.optimizeDeps.include).toEqual(expect.arrayContaining(['@tiptap/core', '@cossackframework/solar-icons/pen']));
+    expect(ownConfig.environments.ssr.optimizeDeps.include).toEqual(expect.arrayContaining(['@tiptap/core', '@cossackframework/solar-icons/pen']));
     expect(ownConfig.environments.client.optimizeDeps.include.join(' ')).not.toMatch(/starter-kit/);
     write(own.root, { 'package.json': JSON.stringify({ name: 'app' }) });
     expect((cossackPages().config as Function)({ root: own.root }, { command: 'serve' }).environments.client.optimizeDeps.include).toContain('@tiptap/core');

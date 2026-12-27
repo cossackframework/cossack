@@ -1,5 +1,5 @@
 import type { DashboardModule } from '../types';
-import { UserCircleIcon as iconSvg } from '@cossackframework/solar-icons/user-circle/line';
+import { UserCircleIconLine as iconSvg } from '@cossackframework/solar-icons/user-circle';
 
 const icon = { line: iconSvg };
 

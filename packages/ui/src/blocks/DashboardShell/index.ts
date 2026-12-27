@@ -3,10 +3,10 @@ A page that sets `data-subnav` on its root gets no padding. */
 import { Component, Cossack, Image } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
-import { SunIcon } from '@cossackframework/solar-icons/sun/line';
-import { MoonIcon } from '@cossackframework/solar-icons/moon/line';
-import { AltArrowRightIcon } from '@cossackframework/solar-icons/alt-arrow-right/line';
-import { Logout3Icon } from '@cossackframework/solar-icons/logout-3/line';
+import { SunIconLine } from '@cossackframework/solar-icons/sun';
+import { MoonIconLine } from '@cossackframework/solar-icons/moon';
+import { AltArrowRightIconLine } from '@cossackframework/solar-icons/alt-arrow-right';
+import { Logout3IconLine } from '@cossackframework/solar-icons/logout-3';
 import { Avatar } from '../../components/Avatar.js';
 import { DropdownMenu } from '../../components/DropdownMenu.js';
 import { Sidebar, type SidebarItem } from '../../components/Sidebar.js';
@@ -100,7 +100,7 @@ const LABELS: Required<DashboardShellLabels> = {
     palette: 'Go to', palettePlaceholder: 'Type a screen name or search…', taskbar: 'Dashboard taskbar', screenOptions: 'Screen options', help: 'Help',
 };
 
-const ICONS: Required<DashboardShellIcons> = { light: { line: SunIcon }, dark: { line: MoonIcon }, expand: { line: AltArrowRightIcon }, logout: { line: Logout3Icon } };
+const ICONS: Required<DashboardShellIcons> = { light: { line: SunIconLine }, dark: { line: MoonIconLine }, expand: { line: AltArrowRightIconLine }, logout: { line: Logout3IconLine } };
 
 function logo(brand: DashboardShellBrand, size: number, className: string, alt = ''): TemplateResult | null {
     if (brand.mark) return alt

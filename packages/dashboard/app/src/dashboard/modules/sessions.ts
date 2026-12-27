@@ -1,5 +1,5 @@
 import type { DashboardModule } from '../types';
-import { MonitorSmartphoneIcon as iconSvg } from '@cossackframework/solar-icons/monitor-smartphone/line';
+import { MonitorSmartphoneIconLine as iconSvg } from '@cossackframework/solar-icons/monitor-smartphone';
 
 const icon = { line: iconSvg };
 

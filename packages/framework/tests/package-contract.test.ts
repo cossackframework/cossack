@@ -16,8 +16,8 @@ describe('UI Solar Icons package contract', () => {
       'utf8',
     ));
 
-    expect(uiPackage.peerDependencies['@cossackframework/solar-icons']).toBe('^0.8.0');
-    expect(uiPackage.devDependencies['@cossackframework/solar-icons']).toBe('^0.8.0');
+    expect(uiPackage.peerDependencies['@cossackframework/solar-icons']).toBe('^0.9.0');
+    expect(uiPackage.devDependencies['@cossackframework/solar-icons']).toBe('^0.9.0');
   });
 });
 

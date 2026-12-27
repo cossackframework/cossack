@@ -2,9 +2,9 @@ import { Cossack, Page, State, Client, HeadContext, HeadValue, OnDocument, serve
 import { NavigationMenu, Sheet, Icon, type NavigationMenuSection } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { getCookie } from 'hono/cookie';
-import { SunIcon as sunIconSvg } from '@cossackframework/solar-icons/sun/line';
-import { MoonIcon as moonIconSvg } from '@cossackframework/solar-icons/moon/line';
-import { HamburgerMenuIcon as hamburgerIconSvg } from '@cossackframework/solar-icons/hamburger-menu/line';
+import { SunIconLine as sunIconSvg } from '@cossackframework/solar-icons/sun';
+import { MoonIconLine as moonIconSvg } from '@cossackframework/solar-icons/moon';
+import { HamburgerMenuIconLine as hamburgerIconSvg } from '@cossackframework/solar-icons/hamburger-menu';
 import { themeStore } from '../../stores.client';
 
 const sunIcon = { line: sunIconSvg };

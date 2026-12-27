@@ -48,7 +48,7 @@
     "@cossackframework/auth": "workspace:*",
     "@cossackframework/core": "workspace:*",
     "@cossackframework/renderer": "workspace:*",
-    "@cossackframework/solar-icons": "0.8.0",
+    "@cossackframework/solar-icons": "0.9.0",
     "uqr": "0.1.3"
   },
   "peerDependencies": {
