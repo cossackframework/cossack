@@ -6,7 +6,7 @@ import { refuseCrossSiteForms } from './form-origin.js';
 import { HTTPException } from 'hono/http-exception';
 import { developmentRpcEvidence, developmentRpcInvoked, developmentRpcReturned, developmentRpcStream, developmentRpcNative } from './transports/development-trace.js';
 import { getModuleDefault } from './module-default.js';
-import { __createStateChanges, __lockedStateKeys, __openSealedState, __SEALED_STATE_KEY, __sealState, __WIRE_UNDEFINED, type __SealContext, __parseWire, __snapshotStateRecord, __stringifyWire,  __CLIENT_BUILD_HEADER, __resolveRpcChild, __ServerRenderPass, getForwardedServerMethodClass } from '@cossackframework/core';
+import { __createStateChanges, __lockedStateKeys, __openSealedState, __SEALED_STATE_KEY, __sealState, __WIRE_UNDEFINED, type __SealContext, __parseWire, __snapshotStateRecord, __stringifyWire,  __CLIENT_BUILD_HEADER, __resolveRpcChild, __ServerRenderPass } from '@cossackframework/core';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono, type Context, type Handler, type Next } from 'hono';
 import { matchedRoutes } from './hono-route.js';
@@ -32,13 +32,6 @@ import {
 import { enforceMethodRateLimit } from '@cossackframework/core';
 import { enforceActionInput, enforceActionAuthorization, getAuthorizationFailure, isActionValidationError, isClientVisibleError } from '@cossackframework/core';
 import { RPC_JSON_RESPONSE_MAX_BYTES, RPC_RESPONSE_LIMIT_HEADER, serverMethodResponseLimit, serverMethodUploadLimit, uploadTooLarge, validateRpcByteLimit } from '@cossackframework/core';
-
-/** Methods of an injected @Service have their metadata on the service class, not on the component. */
-function isRpcCallableActionOrService(instance: any, action: unknown): boolean {
-  if (isRpcCallableAction(instance.constructor, action)) return true;
-  const serviceClass = getForwardedServerMethodClass(instance, action);
-  return serviceClass !== undefined && isRpcCallableAction(serviceClass, action);
-}
 
 function withRpcSignal(c: Context, signal: AbortSignal): Context {
   const raw = new Proxy(c.req.raw, {
@@ -1298,7 +1291,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         // The shared state replaces the browser's, so an old tab cannot overwrite it.
         if (authoritativeState !== undefined) await applyReceivedState(componentInstance, authoritativeState, true);
         else await applyReceivedState(componentInstance, targetsChild ? body.targetPath?.[0].state : state);
-        if (!targetsChild && !isRpcCallableActionOrService(componentInstance, action)) {
+        if (!targetsChild && !isRpcCallableAction(componentInstance.constructor, action)) {
           return c.json({ error: `Action '${action}' is not a callable server method`, code: 'COSSACK_RPC_FORBIDDEN', requestId }, 403);
         }
         let targetInstance: any = componentInstance;
@@ -1314,18 +1307,14 @@ Route: ${escapeHtml(context.route)}</pre>`
           ? { ...state, ...(sealed && Object.fromEntries([...__lockedStateKeys(targetInstance)].map(key => [key, sealed[key]]))) } : undefined);
         if (targetInstance !== componentInstance) await applyReceivedState(targetInstance, state);
 
-        if (!isRpcCallableActionOrService(targetInstance, action)) {
+        if (!isRpcCallableAction(targetInstance.constructor, action)) {
           return c.json({ error: `Action '${action}' is not a callable server method`, code: 'COSSACK_RPC_FORBIDDEN', requestId }, 403);
         }
 
-        const rateLimitConstructor = isRpcCallableAction(targetInstance.constructor, action)
-          ? targetInstance.constructor
-          : getForwardedServerMethodClass(targetInstance, action);
-
-        const rateLimited = await enforceMethodRateLimit(componentContext, rateLimitConstructor, action,
-          JSON.stringify(['crpc', componentPath, (rateLimitConstructor as typeof Cossack).name]));
+        const rateLimited = await enforceMethodRateLimit(componentContext, targetInstance.constructor, action,
+          JSON.stringify(['crpc', componentPath, targetInstance.constructor.name]));
         if (rateLimited) return rateLimited;
-        const refused = refuseUpload(getForwardedServerMethodClass(targetInstance, action) ?? targetInstance.constructor, logContext);
+        const refused = refuseUpload(targetInstance.constructor, logContext);
         if (refused) return refused;
 
         if (typeof targetInstance[action] !== 'function') return c.json({ error: `Action '${action}' not found` }, 404);
@@ -1333,9 +1322,9 @@ Route: ${escapeHtml(context.route)}</pre>`
         let validatedPayload: unknown[] = payload as any[];
         try {
           validatedPayload = await enforceActionInput(
-            getForwardedServerMethodClass(targetInstance, action) ?? targetInstance.constructor, action, payload || [],
+            targetInstance.constructor, action, payload || [],
             { signal: componentContext.req.raw.signal });
-          await enforceActionAuthorization(getForwardedServerMethodClass(targetInstance, action) ?? targetInstance.constructor,
+          await enforceActionAuthorization(targetInstance.constructor,
             action, validatedPayload, componentContext, componentContext.req.raw.signal);
         } catch (validation) {
           const denial = getAuthorizationFailure(validation);
@@ -1425,7 +1414,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           }
           return Promise.resolve();
         };
-        const responseLimit = serverMethodResponseLimit(getForwardedServerMethodClass(targetInstance, action) ?? targetInstance.constructor, action)
+        const responseLimit = serverMethodResponseLimit(targetInstance.constructor, action)
           ?? routerContext.rpcResponseLimit!;
         const send = (data: Record<string, unknown>) => rpcJsonResponse(c, data, responseLimit, logContext);
         const redirectResponse = await rpcRedirectResponse(c, actionResult, send);

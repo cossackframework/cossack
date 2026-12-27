@@ -342,7 +342,7 @@ async function harness(transport: Transport, uploadMode = false) {
         }
         if (transport === 'service') {
             scope = new ServiceScope(undefined, [MatrixService], { ownerRouteId: ids.routePathToIdMap.get(layoutPath), scopeKey: 'user:anonymous' });
-            target = scope.resolveDeclared(MatrixService);
+            target = scope.resolve(MatrixService);
             off = scope.subscribe(MatrixService, client);
         } else proxyHttpMethods(client, Object.keys(Reflect.getMetadata('cossack:server-methods', HttpPage)).map(name => ({ name })));
     }

@@ -25,10 +25,10 @@ export class User extends BaseEntity {
   @PrimaryGeneratedColumn()
   declare id: number;
 
-  @Column({ unique: true })
+  @Column({ type: "varchar", unique: true })
   declare email: string;
 
-  @Column()
+  @Column("varchar")
   declare name: string;
 
   @Column({ type: "json", nullable: true })
@@ -65,19 +65,12 @@ or column, set `renamedFrom`. Migrations never guess a rename.
 
 ## Column types
 
-`@Column()` finds the type from the TypeScript type:
-
-| TypeScript type | Column type |
-| --- | --- |
-| `String` | `varchar(255)` |
-| `Number` | `integer` |
-| `Boolean` | `boolean` |
-| `Date` | `datetime` |
-| `Uint8Array` or `ArrayBuffer` | `blob` |
-
-Set other types yourself:
+Each column names its database type. Use the short form when you set nothing else:
 
 ```ts
+@Column("varchar")
+declare name: string;
+
 @Column({ type: "decimal", precision: 12, scale: 2 })
 declare total: string;
 
@@ -122,7 +115,7 @@ change.
 @PrimaryGeneratedColumn("uuid")
 ```
 
-For your own key, use `@PrimaryColumn()`. Use it on several properties for a composite
+For your own key, use `@PrimaryColumn("varchar")`. Use it on several properties for a composite
 key. A composite key cannot contain a generated column.
 
 ## Indexes and unique constraints

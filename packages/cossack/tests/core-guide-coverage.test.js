@@ -14,7 +14,7 @@ const coverage={
  'reactive-field-validation':['storeRules','validateValue','ValidationRule'],
  'server-action-access-policy':['getAuthorizationFailure','ActionValidationError','ClientVisibleError'],
  'reactive-state-and-stores':['State','Store','ClientState','ClientStore','Computed','createStore','connectStore'],
- 'scoped-services-and-injection':['Service','ServiceScope','DIContainer'],
+ 'scoped-services-and-injection':['Service','Inject','ServiceScope'],
  'optimistic-edits-and-uncertain-rpc':['Optimistic','optimistic','isUncertainRpcError'],
  'rpc-streams-and-transport-policy':['rpc$','evaluateTransportCapability'],
  'realtime-layouts-and-components':['Component','isRealtimeComponent','realtimeComponentId','scope: perUser'],
@@ -58,7 +58,7 @@ describe('authored public Core family guides',()=>{
    await fs.writeFile(path.join(scratch,'package.json'),' {"type":"module"}');
    const {guides}=await catalog();const files=[];
    for(const guide of guides.filter(guide=>Object.hasOwn(coverage,guide.id))){const file=path.join(scratch,guide.id+'.ts');await fs.writeFile(file,guide.examples[0].source);files.push(file);}
-   await fs.writeFile(path.join(scratch,'tsconfig.json'),JSON.stringify({compilerOptions:{target:'ES2022',module:'NodeNext',strict:true,noEmitOnError:true,experimentalDecorators:true,emitDecoratorMetadata:true,skipLibCheck:true,types:[],lib:['ES2022','DOM','DOM.Iterable'],outDir:path.join(scratch,'compiled')},files}));
+   await fs.writeFile(path.join(scratch,'tsconfig.json'),JSON.stringify({compilerOptions:{target:'ES2022',module:'NodeNext',strict:true,noEmitOnError:true,experimentalDecorators:true,skipLibCheck:true,types:[],lib:['ES2022','DOM','DOM.Iterable'],outDir:path.join(scratch,'compiled')},files}));
    await execute(process.execPath,[path.join(repository,'node_modules/typescript/bin/tsc'),'-p',path.join(scratch,'tsconfig.json')],{cwd:scratch,timeout:60000}).catch(error=>{throw new Error(String(error.stdout)+String(error.stderr),{cause:error});});
    for(const file of files){const result=await execute(process.execPath,[path.join(scratch,'compiled',path.basename(file,'.ts')+'.js')],{cwd:scratch,timeout:10000});expect(result.stderr).toBe('');}
   }finally{await fs.rm(scratch,{recursive:true,force:true});}

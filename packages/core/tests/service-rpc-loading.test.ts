@@ -25,7 +25,7 @@ function fixture() {
     const pending: Array<(response: Response) => void> = [];
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { pending.push(resolve); })));
     const scope = new ServiceScope(undefined, [Counter, OtherCounter], { ownerRouteId: 'layout' });
-    const service = scope.resolveDeclared(Counter);
+    const service = scope.resolve(Counter);
     return {
         scope, service,
         succeed(index: number, count: number) {
@@ -66,7 +66,7 @@ describe('scoped service invocation loading', () => {
         const siblingScope = new ServiceScope(f.scope);
         const sibling = consumer();
         siblingScope.subscribe(Counter, sibling);
-        expect(siblingScope.resolveDeclared(Counter)).toBe(f.service);
+        expect(siblingScope.resolve(Counter)).toBe(f.service);
         expect(f.service.count).toBe(2);
         expect(sibling.loading.edit).toBe(2);
         f.fail(0); await expect(calls[0]).rejects.toBeDefined();
@@ -118,7 +118,7 @@ describe('scoped service invocation loading', () => {
         f.scope.subscribe(Counter, shared);
         f.scope.subscribe(OtherCounter, shared);
         const first = f.service.edit();
-        const second = f.scope.resolveDeclared(OtherCounter).edit();
+        const second = f.scope.resolve(OtherCounter).edit();
         expect(shared.loading.edit).toBe(2);
         f.succeed(0, 2); await first;
         expect(shared.loading.edit).toBe(1);
@@ -127,7 +127,7 @@ describe('scoped service invocation loading', () => {
         expect(shared.loading).toEqual({});
         expect(hasOptimisticCalls(shared, 'edit')).toBe(false);
         expect(f.service.count).toBe(2);
-        expect(f.scope.resolveDeclared(OtherCounter).count).toBe(4);
+        expect(f.scope.resolve(OtherCounter).count).toBe(4);
         await f.scope.disposeAsync();
     });
 
@@ -164,10 +164,10 @@ describe('scoped service invocation loading', () => {
         const nested = new ServiceScope(f.scope, [Counter], { ownerRouteId: 'nested-layout' });
         const child = consumer();
         nested.subscribe(Counter, child);
-        expect(nested.resolveDeclared(Counter)).not.toBe(f.service);
+        expect(nested.resolve(Counter)).not.toBe(f.service);
         expect(child.loading).toEqual({});
         f.succeed(0, 4); await call;
-        expect(nested.resolveDeclared(Counter).count).toBe(0);
+        expect(nested.resolve(Counter).count).toBe(0);
         expect(child.requestUpdate).not.toHaveBeenCalled();
         await f.scope.disposeAsync();
     });

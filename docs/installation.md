@@ -106,7 +106,6 @@ export default cossackApp();
     "skipLibCheck": true,
     "types": ["vite/client", "node"],
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
     "paths": {
       "@/*": ["./src/*"],
       "virtual:cossack-routes": ["./.cossack/routes.ts"]

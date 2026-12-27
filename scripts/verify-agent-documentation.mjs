@@ -147,7 +147,7 @@ require('node:module').syncBuiltinESMExports();
     const config = path.join(scratch, 'tsconfig.json');
     await fs.writeFile(config, JSON.stringify({ compilerOptions: {
       target: 'ES2022', module: 'NodeNext', strict: true, noEmitOnError: true,
-      experimentalDecorators: true, emitDecoratorMetadata: true,
+      experimentalDecorators: true,
       rootDir: scratch, outDir: path.join(scratch, 'compiled'),
       skipLibCheck: true, types: [], lib: ['ES2022', 'DOM', 'DOM.Iterable'],
     }, files: examples }));

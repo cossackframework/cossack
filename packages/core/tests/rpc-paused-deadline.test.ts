@@ -18,7 +18,7 @@ function target(kind: 'component' | 'service') {
             @Server({ timeout: 50 }) run() { return 'server'; }
         }
         const scope = new ServiceScope(undefined, [Counter], { ownerRouteId: 'layout' }); scopes.push(scope); scope.subscribe(Counter, consumer);
-        return { host: scope.resolveDeclared(Counter) as any, consumer };
+        return { host: scope.resolve(Counter) as any, consumer };
     }
     const host: any = { ...consumer, constructor: class Page {}, __cossack_proxies: new Map(),
         getInitialStateFromWindow: () => ({ componentRouteId: 'page', transport: 'http' }),

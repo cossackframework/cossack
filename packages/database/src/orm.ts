@@ -58,7 +58,7 @@ function serializeMetadata(metadata: EntityMetadata): OrmSchema["entities"][numb
     modelName: metadata.modelName,
     tableName: metadata.tableName,
     ...(metadata.renamedFrom === undefined ? {} : { renamedFrom: metadata.renamedFrom }),
-    columns: metadata.columns.map(({ reflectedType: _reflectedType, ...column }) => column),
+    columns: metadata.columns,
     relations: metadata.relations.map(({ target: _target, ...relation }) => relation),
     indexes: metadata.indexes,
     virtual: metadata.virtual,

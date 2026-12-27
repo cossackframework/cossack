@@ -77,7 +77,6 @@ export type LifecycleEvent =
   | "after-load";
 
 export interface ColumnMetadata extends ColumnSchema {
-  readonly reflectedType?: unknown;
 }
 
 export interface RelationMetadata extends RelationSchema {

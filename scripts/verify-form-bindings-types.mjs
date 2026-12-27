@@ -88,7 +88,7 @@ void formProps; void nestedName; void nativeAge; void uiAge; void uiName; void o
 `);
     const checked = await exec(process.execPath, [compiler, '--ignoreConfig', '--noEmit', '--strict', '--skipLibCheck',
       '--module', 'ESNext', '--moduleResolution', 'Bundler', '--target', 'ESNext', '--lib', 'ESNext,DOM',
-      '--types', 'node', '--experimentalDecorators', '--emitDecoratorMetadata', path.join(fixture, 'consumer.ts'),
+      '--types', 'node', '--experimentalDecorators', path.join(fixture, 'consumer.ts'),
     ], { cwd: fixture, timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
     assert.equal(checked.stdout, ''); assert.equal(checked.stderr, '');
     console.log('Installed Core/UI ESM imports and native/UI binding field, value, submission-result and FormProps types passed.');

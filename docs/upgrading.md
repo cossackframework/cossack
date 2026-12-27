@@ -114,6 +114,11 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 | --- | --- |
 | `Cossack<Env, Options>`, `CossackService<Env>` | `Cossack<Props>` and `CossackService`. The type parameter is the type of `this.props`. The upgrade removes the old types. `declare props` still works. |
 | An event handler without a decorator ran on the server | It needs `@Server()` or `@Client()`. The upgrade adds `@Server()` and lists the methods. |
+| `constructor(private audit: AuditService)` in a component or service | `@Inject(AuditService) private audit!: AuditService`. A layout must declare the service. The upgrade changes simple constructors and lists the others. |
+| `@Service({ scope })`, `DIContainer`, `getContainer()`, `getServiceMetadata()` | Removed. Declare the service in a layout, or export a function from a module. |
+| `scope.resolveDeclared(Service)` | `scope.resolve(Service)` |
+| `emitDecoratorMetadata` in `tsconfig.json` | Not needed. The upgrade removes it. |
+| `@Column()` and `@PrimaryColumn()` take the type from TypeScript | Name the type, `@Column("varchar")` or `@Column({ type: "varchar", unique: true })`. The upgrade adds it. The columns in the database stay the same. |
 | The type of `this.env` in each class | [One type for the project](./environment.md#types) in `src/env.d.ts`. The upgrade writes the file if your code used `Env`. |
 | `Cossack<any, { Resources: 'users' }>` | Nothing to declare. `refresh$('users')` and the other methods check the name against the public fields, so a `private` or `protected` `server$` field is a type error there. The upgrade removes the option. |
 | A prop also set the field with the same name, so `component(Counter, { count: 5 })` changed `this.count` | A prop is only in `this.props`. Read `this.props.count`. To start a field with it, set the field in `onMount()` or read the prop in `render()`. |

@@ -62,7 +62,7 @@ require('node:module').syncBuiltinESMExports();
     const config = path.join(scratch, 'tsconfig.json');
     await fs.writeFile(config, JSON.stringify({compilerOptions: {
       target: 'ES2022', module: 'NodeNext', strict: true, noEmitOnError: true,
-      experimentalDecorators: true, emitDecoratorMetadata: true, skipLibCheck: true,
+      experimentalDecorators: true, skipLibCheck: true,
       types: ['node'], lib: ['ES2022','DOM','DOM.Iterable'], outDir: path.join(scratch, 'compiled'),
     }, files: files.map(item => item.file) }));
     const tsc = path.join(path.dirname(installed.resolve('typescript/package.json')), 'bin/tsc');

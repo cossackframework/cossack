@@ -92,7 +92,7 @@ export function cossackSecurityPlugin(options: CossackSecurityPluginOptions = {}
       return { ...parent, ...config.compilerOptions };
     };
     const all = projectRoot ? read(join(projectRoot, 'tsconfig.json')) : {};
-    const picked: Record<string, unknown> = { experimentalDecorators: true, emitDecoratorMetadata: true };
+    const picked: Record<string, unknown> = { experimentalDecorators: true };
     for (const key of ['experimentalDecorators', 'emitDecoratorMetadata', 'useDefineForClassFields', 'target', 'verbatimModuleSyntax',
       'jsx', 'jsxFactory', 'jsxFragmentFactory', 'jsxImportSource']) if (all[key] !== undefined) picked[key] = all[key];
     return compilerOptions = picked;

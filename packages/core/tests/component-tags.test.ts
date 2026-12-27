@@ -44,7 +44,7 @@ describe('component tags in core components', () => {
     expect(seen).toHaveLength(2);
     expect(seen[0]).toMatchObject({ name: 'Ada', children: 'projected', parent: results[0].parent });
     expect(seen[1]).toMatchObject({ name: 'Ada', children: 'projected', parent: results[1].parent });
-    expect(seen[0].greeting).toBe(scope.resolveDeclared(Greeting));
+    expect(seen[0].greeting).toBe(scope.resolve(Greeting));
     expect(seen[1].greeting).toBe(seen[0].greeting);
   });
 

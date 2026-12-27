@@ -3,7 +3,6 @@ import { heldSealedState, lockedStateKeys, SEALED_STATE_KEY } from './locked-sta
 import { RpcError } from './rpc-error';
 
 const recorders = new WeakMap<object, Set<Set<string>>>();
-const injectedUnsent = new WeakMap<object, Set<string>>();
 
 export function noteStateWrite(target: object, key: string): void {
     const active = recorders.get(target);
@@ -30,17 +29,8 @@ export function recordStateWrites(target: object): StateWriteRecord {
     };
 }
 
-export function noteInjectedUnsentKey(component: object, key: string): void {
-    let keys = injectedUnsent.get(component);
-    if (!keys) injectedUnsent.set(component, keys = new Set());
-    keys.add(key);
-}
-
 export function unsentStateKeys(target: object): ReadonlySet<string> {
-    const declared = collectReactiveMetadata((target as { constructor?: unknown }).constructor).unsent;
-    const injected = injectedUnsent.get(target);
-    if (!injected?.size) return declared;
-    return new Set([...declared, ...injected]);
+    return collectReactiveMetadata((target as { constructor?: unknown }).constructor).unsent;
 }
 
 export function callState(target: object, state: Record<string, unknown>): Record<string, unknown> {

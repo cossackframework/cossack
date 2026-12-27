@@ -68,20 +68,16 @@ describe('router transport guard wiring', () => {
 });
 
 
-it('rejects service-name collisions with internal component methods', async () => {
-  class CollisionService {}
-  Reflect.defineMetadata('cossack:service', { scope: 'transient' }, CollisionService);
-  Reflect.defineMetadata('cossack:server-methods', { bootstrap: {} }, CollisionService);
+it('rejects a call of an internal component method', async () => {
   const bootstrap = vi.fn(async () => {});
-  class CollisionPage {
+  class InternalPage {
     activeComponents = new Map();
     bootstrap = bootstrap;
     __renderRpcTarget() {}
     getPublicState() { return {}; }
     async destroyAsync() {}
   }
-  Reflect.defineMetadata('design:paramtypes', [CollisionService], CollisionPage);
-  registry.pages[pagePath] = { default: CollisionPage };
+  registry.pages[pagePath] = { default: InternalPage };
   try {
     const response = await createApp().request('/crpc', {
       method: 'POST', headers: { origin: 'http://localhost', 'x-test-role': 'admin' },

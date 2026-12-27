@@ -66,15 +66,6 @@ import {
     setValidationError as setValidationErrorFn,
     getValidationErrorProperty as getValidationErrorPropertyFn,
 } from './validation';
-import {
-    bootstrapServices as bootstrapServicesFn,
-    registerServiceState as registerServiceStateFn,
-    forwardServiceMethods as forwardServiceMethodsFn,
-    proxyServiceMethods as proxyServiceMethodsFn,
-    findServiceInstance as findServiceInstanceFn,
-    getConstructorParamNames as getConstructorParamNamesFn,
-    getForwardedServerMethodClass,
-} from './service-bootstrap';
 import { StateContainer } from './state-container';
 import { collectClientMethodMetadata, collectMetadataRecord, collectMethodRegistrations, collectReactiveMetadata, collectTaskRegistrations } from './reactive-metadata';
 import { noteOptimisticWrite } from './optimistic-state';
@@ -99,7 +90,7 @@ import type { User } from './user';
 import type { RedirectStatusCode } from 'hono/utils/http-status';
 import { ServerResourceSerializationError, type ServerResourceOptions, type ServerResourceName, type ServerResourceStatus, type ServerResourceReconciliation } from './server-resource';
 import { toWireValue, WIRE_TAG } from './wire';
-import type { ServiceClass } from './container';
+import { defineInjection, injectedServices } from './container';
 import type { ServiceScope } from './service-scope';
 
 let rpcReconstructionDepth = 0;
@@ -741,10 +732,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         return prototypes;
     }
 
-    private _bootstrapServices(): void {
-        bootstrapServicesFn(this);
-    }
-
     public _setServiceScope(scope: ServiceScope, owns = false): void {
         this._serviceScope = scope;
         this._ownsServiceScope = owns;
@@ -759,23 +746,8 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         this._serviceScopeLifetime = scope;
     }
 
-    public _isExplicitlyScopedService(serviceClass: ServiceClass, instance: unknown): boolean {
-        const owner = this._serviceScope?.getOwnerScope(serviceClass);
-        return !!owner && owner.resolveDeclared(serviceClass) === instance;
-    }
-
-    public _subscribeScopedConstructorService(serviceClass: ServiceClass): void {
-        const key = `constructor:${serviceClass.name}`;
-        if (!this._serviceScope || this._serviceInjectionCleanups.has(key)) return;
-        this._serviceInjectionCleanups.set(key, this._serviceScope.subscribe(serviceClass, this));
-    }
-
     public _prepareInjectedServices(): void {
-        const injections = Reflect.getMetadata('cossack:inject', this.constructor) as
-            | Map<string | symbol, ServiceClass>
-            | undefined;
-        if (!injections) return;
-        for (const [propertyKey, serviceClass] of injections) {
+        for (const [propertyKey, serviceClass] of injectedServices(this)) {
             const descriptor = Object.getOwnPropertyDescriptor(this, propertyKey);
             if (descriptor?.get && (descriptor.get as any).__cossackInject) continue;
             let resolved: unknown;
@@ -792,7 +764,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                             'the component is not attached to an active layout service scope.',
                         );
                     }
-                    resolved = this._serviceScope.resolveDeclared(serviceClass, this);
+                    resolved = this._serviceScope.resolve(serviceClass, this);
                     this._serviceInjectionCleanups.set(
                         propertyKey,
                         this._serviceScope.subscribe(serviceClass, this),
@@ -802,35 +774,8 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 return resolved;
             };
             (getter as any).__cossackInject = true;
-            Object.defineProperty(this, propertyKey, {
-                get: getter,
-                set: () => {
-                    throw new Error(`[Cossack] Injected property ${String(propertyKey)} is read-only.`);
-                },
-                enumerable: false,
-                configurable: true,
-            });
+            defineInjection(this, propertyKey, getter);
         }
-    }
-
-    private _registerServiceState(serviceInstance: any): void {
-        registerServiceStateFn(this, serviceInstance);
-    }
-
-    private _forwardServiceMethods(serviceInstance: any): void {
-        forwardServiceMethodsFn(this, serviceInstance);
-    }
-
-    private _proxyServiceMethods(serviceInstance: any): void {
-        proxyServiceMethodsFn(this, serviceInstance);
-    }
-
-    private _findServiceInstance(serviceClass: new (...args: any[]) => any): any | null {
-        return findServiceInstanceFn(this, serviceClass);
-    }
-
-    private _getConstructorParamNames(): string[] {
-        return getConstructorParamNamesFn(this);
     }
 
     private _transitionToPhase(newPhase: LifecyclePhase, allowedFrom: LifecyclePhase[]): void {
@@ -1003,8 +948,6 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         for (const [name, resource] of Object.entries(initialState?.serverResources ?? {}) as [string, { argsKey: string; value: unknown }][]) {
             this._serverResources.set(name, { argsKey: resource.argsKey, value: resource.value, hasValue: true, resolved: true });
         }
-
-        this._bootstrapServices();
 
         if (initialState?.children) {
             this._childrenStateRegistry = initialState.children;
@@ -1340,7 +1283,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
         if (!isServer) return Promise.reject(new Error('[Cossack] Server actions can only execute on the server.'));
         const send = (frame: RpcStreamFrame) => sendRpcFrame(clientContext, frame, import.meta.env?.DEV ? development?.frame : undefined);
         // Without this check, a WebSocket message could call any inherited method.
-        if (!isRpcCallableAction(getForwardedServerMethodClass(this, action) ?? this.constructor, action)) {
+        if (!isRpcCallableAction(this.constructor, action)) {
             if (requestId !== undefined) send({ v: 1, type: 'error', requestId,
                 code: 'COSSACK_RPC_FORBIDDEN', message: `Action '${action}' is not a callable server method.` });
             return Promise.resolve();
@@ -1411,7 +1354,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
             finally { this._actionIdentity = previous; this._cossack_ws_context = previousSocket; }
         };
         try {
-            const actionClass = getForwardedServerMethodClass(this, action) ?? this.constructor;
+            const actionClass = this.constructor;
             const limit = getRateLimitForAction(actionClass, action);
             if (limit) {
                 // Components of the same class share one budget, whatever socket or request ID the client uses.
@@ -1441,7 +1384,7 @@ export abstract class Cossack<Props extends Record<string, any> = Record<string,
                 throw new RpcError('COSSACK_RPC_REQUEST_INVALID', `'${action}' takes a streamed file: call it over HTTP or SSE.`);
             }
             const validatedPayload = await enforceActionInput(
-                getForwardedServerMethodClass(this, action) ?? this.constructor, action, payload || [],
+                this.constructor, action, payload || [],
                 { signal: cancellation.controller.signal });
             await enforceActionAuthorization(actionClass, action, validatedPayload,
                 this._actionIdentity.context, cancellation.controller.signal);

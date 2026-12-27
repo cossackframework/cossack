@@ -231,13 +231,8 @@ function serverMethodTimeout(constructor: any, name: string): number | undefined
     return validateServerMethodTimeout(metadata[name]?.timeout);
 }
 
-interface ForwardedService {
-    serviceClass: Function;
-    syncState(): void;
-}
-
-export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase[], install: ProxyInstaller = installProxy(component), service?: ForwardedService): void {
-    const owner = service?.serviceClass ?? component.constructor;
+export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase[], install: ProxyInstaller = installProxy(component)): void {
+    const owner = component.constructor;
     // The App and layouts stay across navigations, so read the page state on every call.
     const resolveRouteId = (initialState: any) => {
         const root = rpcRoot(component);
@@ -248,14 +243,13 @@ export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase
         console.error('[Cossack] Cannot create HTTP proxies: componentRouteId not found in initial state.');
         return;
     }
-    const optimisticHandlers = service ? {} : collectOptimisticHandlers(component.constructor);
+    const optimisticHandlers = collectOptimisticHandlers(component.constructor);
     const stateKeys = getAllReactiveStateKeys(component.constructor);
     for (const { name } of serverMethods) {
         if (isSharedMethod(owner, name)) continue;
         const defaultTimeoutMs = serverMethodTimeout(owner, name);
         const streamLimit = serverMethodUploadLimit(owner, name);
         const proxy = (...args: any[]) => {
-            service?.syncState();
             const initialState = component.getInitialStateFromWindow();
             const componentRouteId = resolveRouteId(initialState);
             const optimisticCall = runOptimisticHandler(component, name, args, optimisticHandlers[name], stateKeys);

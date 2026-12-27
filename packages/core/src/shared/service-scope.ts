@@ -12,7 +12,7 @@ import './metadata';
 import type { Context } from 'hono';
 import type { User } from './user';
 import type { CossackInternalState } from './component-types';
-import { getContainer, isService, type ServiceClass } from './container';
+import { construct, defineInjection, injectedServices, isService, type ServiceClass } from './container';
 import {
     bootstrapService,
     getServiceState,
@@ -66,7 +66,6 @@ export class ServiceScope {
     private readonly children = new Set<ServiceScope>();
     private readonly subscribers = new Set<Subscriber>();
     private readonly pendingLoading = new Set<ServiceLoading>();
-    private readonly resolving = new Set<ServiceClass>();
     private requestContext: ServiceScopeRequestContext = {};
     private disposed = false;
     private disposal?: Promise<unknown[]>;
@@ -115,7 +114,7 @@ export class ServiceScope {
                 }
                 // Class names differ between the minified server and client bundles, so use the index.
                 const slot = String(index);
-                // Set it first, so that a constructor cycle gives a clear error.
+                // Set it first, because services can inject each other.
                 this.owned.set(serviceClass, { serviceClass, slot, instance: undefined });
             });
 
@@ -157,7 +156,7 @@ export class ServiceScope {
         return this.parent?.getRequestContext() || {};
     }
 
-    resolveDeclared<T>(serviceClass: ServiceClass<T>, consumer?: object): T {
+    resolve<T>(serviceClass: ServiceClass<T>, consumer?: object): T {
         const entry = this.findDeclaration(serviceClass);
         if (!entry) {
             throw new Error(this.describeResolutionFailure(serviceClass, consumer));
@@ -171,8 +170,7 @@ export class ServiceScope {
         const target = consumerName && consumerName !== 'Object' ? ` into ${consumerName}` : '';
         return `[Cossack] Cannot inject ${name}${target}: no active layout declares it. ` +
             `Add it to @Page({ services: [${name}] }) on the layout that should own its lifetime.\n` +
-            `Active scope chain (innermost first):\n${this.describeScopeChain().join('\n')}\n` +
-            `Services that hold no layout state can stay global singletons through the container instead of a declaration.`;
+            `Active scope chain (innermost first):\n${this.describeScopeChain().join('\n')}`;
     }
 
     describeScopeChain(): string[] {
@@ -189,11 +187,6 @@ export class ServiceScope {
             scope = scope.parent;
         }
         return lines;
-    }
-
-    resolve<T>(serviceClass: ServiceClass<T>): T {
-        const entry = this.findDeclaration(serviceClass);
-        return entry ? entry.instance as T : getContainer().resolve(serviceClass);
     }
 
     getOwnedService(slot: string): { serviceClass: ServiceClass; instance: any } | undefined {
@@ -213,10 +206,10 @@ export class ServiceScope {
     subscribe(serviceClass: ServiceClass, consumer: any): () => void {
         const owner = this.getOwnerScope(serviceClass);
         if (!owner) {
-            this.resolveDeclared(serviceClass, consumer);
+            this.resolve(serviceClass, consumer);
             return () => {};
         }
-        const instance = owner.resolveDeclared(serviceClass);
+        const instance = owner.resolve(serviceClass);
         const unsubscribeState = subscribeToService(instance, (key) => {
             if (typeof consumer.requestUpdate === 'function') {
                 void consumer.requestUpdate(`service:${owner.getSlot(serviceClass)}:${key}`);
@@ -323,34 +316,16 @@ export class ServiceScope {
     }
 
     private instantiateOwned<T>(serviceClass: ServiceClass<T>): T {
-        if (this.resolving.has(serviceClass)) {
-            const chain = [...this.resolving, serviceClass].map(item => item.name).join(' -> ');
-            throw new Error(`[Cossack] Circular dependency detected in layout service scope: ${chain}`);
+        const instance = construct(serviceClass);
+        for (const [key, dependency] of injectedServices(instance as object)) {
+            const declaration = this.findDeclaration(dependency);
+            if (!declaration) throw new Error(this.describeResolutionFailure(dependency, instance as object));
+            defineInjection(instance as object, key, () => declaration.instance);
         }
-        this.resolving.add(serviceClass);
-        try {
-            const paramTypes: ServiceClass[] = Reflect.getMetadata('design:paramtypes', serviceClass) || [];
-            const dependencies = paramTypes.map(dep => {
-                if (!isService(dep)) return undefined;
-                const declaration = this.findDeclaration(dep);
-                if (declaration) {
-                    if (declaration.instance !== undefined) return declaration.instance;
-                    const owner = this.getOwnerScope(dep)!;
-                    declaration.instance = owner.instantiateOwned(dep);
-                    bootstrapService(declaration.instance);
-                    return declaration.instance;
-                }
-                return getContainer().resolve(dep);
-            });
-            const instance = new serviceClass(...dependencies);
-            assertNoLockedState(instance as object);
-            if (typeof (instance as any).__cossackBindServiceScope === 'function') {
-                (instance as any).__cossackBindServiceScope(this);
-            }
-            return instance;
-        } finally {
-            this.resolving.delete(serviceClass);
+        if (typeof (instance as any).__cossackBindServiceScope === 'function') {
+            (instance as any).__cossackBindServiceScope(this);
         }
+        return instance;
     }
 
     private installClientProxy(entry: OwnedService): void {

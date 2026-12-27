@@ -8,7 +8,6 @@
       "@/*": ["./src/*"]
     },
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
     // Let the build script handle output dirs
     "declaration": true
   },

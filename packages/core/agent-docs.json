@@ -242,17 +242,17 @@
     },
     {
       "id": "scoped-services-and-injection",
-      "title": "Services and dependency injection",
+      "title": "Services and injection",
       "summary": "Create services that belong to a request or a layout, and inject them.",
       "imports": [
         "@cossackframework/core"
       ],
-      "markdown": "`@Service` registers a class, and `@Inject` injects it into a property. A constructor can also receive services. A `singleton` is one instance per container. `getContainer` is shared by all requests, so never keep user data there.\n\nDeclare `services: [...]` in `@Page` of a layout to share one instance with its pages. The nearest declaration wins. The instance lives until the user leaves the layout. It is not durable.\n\nA `CossackService` can read `c`, `user` and `env` during a request. Do not keep them after it. Its `@State` and `@Store` fields are sent to the browser, so they are not trusted. When the browser calls a service, the server runs the guards of the layout and page first.\n\nWith a `ServiceScope` of your own, await `disposeAsync()` at the end.",
+      "markdown": "`@Service()` marks a class, `services: [...]` in `@Page` of a layout creates it, and `@Inject(ServiceClass)` on a field reads it. Components and services can inject. There are no constructor parameters: Cossack creates classes without arguments.\n\nThe nearest layout that declares the class wins, and `@Inject` fails when none does. Declare a service for every page in `src/pages/layout.ts`. The instance lives until the user leaves the layout. It is not durable.\n\nA `CossackService` can read `c`, `user` and `env` during a request. Do not keep them after it. Its `@State` and `@Store` fields are sent to the browser, so they are not trusted. When the browser calls a service, the server runs the guards of the layout and page first.\n\nWith a `ServiceScope` of your own, await `disposeAsync()` at the end.",
       "examples": [
         {
           "id": "scoped-services-and-injection",
           "language": "typescript",
-          "source": "import { Service, ServiceScope, DIContainer } from '@cossackframework/core';\n@Service() class DraftService { note = ''; }\nconst first = new ServiceScope(undefined,[DraftService],{ownerRouteId:'first'});\nconst second = new ServiceScope(undefined,[DraftService],{ownerRouteId:'second'});\nfirst.resolve(DraftService).note='private-first';\nif(second.resolve(DraftService).note!=='')throw new Error('Scopes leaked state');\nconst child = new ServiceScope(first);\nif(child.resolve(DraftService)!==first.resolve(DraftService))throw new Error('Parent declaration was not inherited');\nconst shadow = new ServiceScope(first,[DraftService]);\nif(shadow.resolve(DraftService)===first.resolve(DraftService))throw new Error('Nested declaration did not shadow');\nconst container = new DIContainer();\nif(container.resolve(DraftService)!==container.resolve(DraftService))throw new Error('Container singleton failed');\ncontainer.clear();\nawait first.disposeAsync();await second.disposeAsync();\n"
+          "source": "import { Service, Inject, ServiceScope } from '@cossackframework/core';\n@Service() class DraftService { note = ''; }\n@Service() class PreviewService { @Inject(DraftService) draft!: DraftService; }\nconst first = new ServiceScope(undefined, [DraftService, PreviewService], { ownerRouteId: 'first' });\nconst second = new ServiceScope(undefined, [DraftService], { ownerRouteId: 'second' });\nfirst.resolve(DraftService).note = 'private-first';\nif (first.resolve(PreviewService).draft.note !== 'private-first') throw new Error('The service was not injected');\nif (second.resolve(DraftService).note !== '') throw new Error('Scopes leaked state');\nconst child = new ServiceScope(first);\nif (child.resolve(DraftService) !== first.resolve(DraftService)) throw new Error('Parent declaration was not inherited');\nconst shadow = new ServiceScope(first, [DraftService]);\nif (shadow.resolve(DraftService) === first.resolve(DraftService)) throw new Error('Nested declaration did not shadow');\nawait first.disposeAsync(); await second.disposeAsync();\n"
         }
       ]
     },

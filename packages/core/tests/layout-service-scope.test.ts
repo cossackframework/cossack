@@ -46,7 +46,7 @@ describe('layout-scoped services', () => {
     const root = createRootServiceScope();
     const outer = new ServiceScope(root, [DashboardService]);
     const inner = new ServiceScope(outer, [DashboardService]);
-    inner.resolveDeclared(DashboardService).label = 'inner';
+    inner.resolve(DashboardService).label = 'inner';
 
     class Consumer extends Cossack {
       @Inject(DashboardService) private dashboard!: DashboardService;
@@ -75,7 +75,7 @@ describe('layout-scoped services', () => {
     const child = new Child();
     child.__parent = parent;
     child.connectedCallback();
-    expect(child.read()).toBe(declared.resolveDeclared(SharedService));
+    expect(child.read()).toBe(declared.resolve(SharedService));
 
     const missing = createInstance(Child, { serviceScope: root });
     expect(() => missing.read()).toThrow('no active layout declares it');
@@ -108,18 +108,20 @@ describe('layout-scoped services', () => {
     ]);
   });
 
-  it('keeps constructor injection compatible while preferring scoped declarations', () => {
-    @Service()
-    class SharedService {}
-    class Consumer extends Cossack {
-      constructor(public shared: SharedService) { super(); }
-    }
-    Reflect.defineMetadata('design:paramtypes', [SharedService], Consumer);
+  it('injects services into each other, in any order', () => {
+    @Service() class First { other!: object; }
+    @Service() class Second { @Inject(First) other!: object; }
+    Inject(Second)(First.prototype, 'other');
+    const scope = new ServiceScope(createRootServiceScope(), [First, Second]);
+    expect(scope.resolve(First).other).toBe(scope.resolve(Second));
+    expect(scope.resolve(Second).other).toBe(scope.resolve(First));
+    expect(() => { scope.resolve(First).other = {}; }).toThrow('Injected property other is read-only');
+  });
 
-    const root = createRootServiceScope();
-    const scope = new ServiceScope(root, [SharedService]);
-    const consumer = createInstance(Consumer, { serviceScope: scope });
-    expect(consumer.shared).toBe(scope.resolveDeclared(SharedService));
+  it('refuses a service whose dependency no layout declares', () => {
+    @Service() class Missing {}
+    @Service() class Report { @Inject(Missing) missing!: Missing; }
+    expect(() => new ServiceScope(createRootServiceScope(), [Report])).toThrow('Cannot inject Missing into Report: no active layout declares it.');
   });
 
   it('notifies every consumer, serializes stable slots, and hydrates public service state', () => {
@@ -130,7 +132,7 @@ describe('layout-scoped services', () => {
       secret = 'server-only';
     }
     const scope = new ServiceScope(undefined, [CounterService]);
-    const service = scope.resolveDeclared(CounterService);
+    const service = scope.resolve(CounterService);
     const updateA = vi.fn();
     const updateB = vi.fn();
     scope.subscribe(CounterService, { requestUpdate: updateA, loading: {} });
@@ -147,9 +149,9 @@ describe('layout-scoped services', () => {
     const hydrated = new ServiceScope(undefined, [CounterService], {
       initialState: { '0': { count: 7, form: { name: 'Grace' }, secret: 'forged' } },
     });
-    expect(hydrated.resolveDeclared(CounterService).count).toBe(7);
-    expect(hydrated.resolveDeclared(CounterService).form.name).toBe('Grace');
-    expect(hydrated.resolveDeclared(CounterService).secret).toBe('server-only');
+    expect(hydrated.resolve(CounterService).count).toBe(7);
+    expect(hydrated.resolve(CounterService).form.name).toBe('Grace');
+    expect(hydrated.resolve(CounterService).secret).toBe('server-only');
     expect(sanitizeServiceState(CounterService, { count: 3, secret: 'forged' })).toEqual({ count: 3 });
   });
 
@@ -164,7 +166,7 @@ describe('layout-scoped services', () => {
     const child = new ServiceScope(parent, [DisposableService]);
     const update = vi.fn();
     child.subscribe(DisposableService, { requestUpdate: update, loading: {} });
-    const service = child.resolveDeclared(DisposableService);
+    const service = child.resolve(DisposableService);
 
     parent.dispose();
     service.value++;
@@ -188,7 +190,7 @@ describe('layout-scoped services', () => {
         user: { id },
         env: { tenant },
       });
-      return scope.resolveDeclared(RequestService);
+      return scope.resolve(RequestService);
     };
 
     const first = make('u1', 'one', '/one');
@@ -203,7 +205,7 @@ describe('layout-scoped services', () => {
     @Page({ services: [DeclaredService] })
     class Layout extends Cossack {}
     const scope = createLayoutServiceScope(createRootServiceScope(), Layout);
-    expect(scope.resolveDeclared(DeclaredService)).toBeInstanceOf(DeclaredService);
+    expect(scope.resolve(DeclaredService)).toBeInstanceOf(DeclaredService);
   });
 
   it('routes client service actions with an explicit owner and slot', async () => {
@@ -229,7 +231,7 @@ describe('layout-scoped services', () => {
     vi.stubGlobal('fetch', fetchMock);
     try {
       const scope = new ServiceScope(undefined, [ActionService], { ownerRouteId: 'layout-route' });
-      const service = scope.resolveDeclared(ActionService);
+      const service = scope.resolve(ActionService);
       await expect(service.add(4)).resolves.toBe('saved');
       expect(service.count).toBe(5);
       expect(isRpcCallableAction(ActionService, 'add')).toBe(true);
@@ -255,7 +257,7 @@ describe('layout-scoped services', () => {
     const previous = win.__INITIAL_STATE__;
     try {
       const scope = new ServiceScope(undefined, [TeamService], { ownerRouteId: 'team-layout', scopeKey: 'team:alpha' });
-      const service = scope.resolveDeclared(TeamService);
+      const service = scope.resolve(TeamService);
       win.__INITIAL_STATE__ = { public: {}, componentRouteId: 'members-page', scopeKey: 'team:alpha',
         metadata: { componentId: 'Members', params: { team: 'alpha' } } };
       await service.load();

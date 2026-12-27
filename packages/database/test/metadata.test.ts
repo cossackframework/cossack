@@ -41,34 +41,14 @@ describe("metadata", () => {
     await orm.close();
   });
 
-  it("reads design:type metadata when the legacy TypeScript compiler emits it", async () => {
-    class Reflected extends BaseEntity {
-      declare id: number;
-      declare label: string;
-    }
-    Reflect.defineMetadata("design:type", Number, Reflected.prototype, "id");
-    PrimaryGeneratedColumn()(Reflected.prototype, "id");
-    Reflect.defineMetadata("design:type", String, Reflected.prototype, "label");
-    Column()(Reflected.prototype, "label");
-    Entity()(Reflected);
-    const orm = createORM({ adapter: { driver: new MemoryDriver() }, entities: [Reflected] });
-    expect(orm.schema().entities[0]?.columns[1]?.logicalType).toBe("varchar");
-    await orm.close();
-  });
-
-  it("rejects ambiguous reflected types", () => {
-    @Entity()
-    class Invalid extends BaseEntity {
-      @PrimaryGeneratedColumn()
-      declare id: number;
-
-      @Column()
-      declare settings: Record<string, unknown>;
-    }
-    expect(() => createORM({
-      adapter: { driver: new MemoryDriver() },
-      entities: [Invalid],
-    })).toThrow(/ambiguous type/i);
+  it("needs a type for each column", () => {
+    class Invalid extends BaseEntity { declare id: number; declare label: string; }
+    PrimaryGeneratedColumn()(Invalid.prototype, "id");
+    Reflect.defineMetadata("design:type", String, Invalid.prototype, "label");
+    (Column as unknown as (options: object) => PropertyDecorator)({ unique: true })(Invalid.prototype, "label");
+    Entity()(Invalid);
+    expect(() => createORM({ adapter: { driver: new MemoryDriver() }, entities: [Invalid] }))
+      .toThrow('Invalid.label has no column type. Set it, for example @Column("varchar").');
   });
 
   it("requires explicit relation targets in the entity list", () => {

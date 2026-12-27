@@ -31,7 +31,7 @@ export class User extends BaseEntity {
   @PrimaryGeneratedColumn()
   declare id: number;
 
-  @Column()
+  @Column("varchar")
   declare email: string;
 
   @CreateDateColumn()

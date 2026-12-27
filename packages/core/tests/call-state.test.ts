@@ -4,8 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Server, State, Store } from '../src/shared/decorators';
 import { collectReactiveMetadata } from '../src/shared/reactive-metadata';
 import { callState, explainRequestTooLarge, recordStateWrites, replyState, unsentStateKeys } from '../src/shared/call-state';
-import { bootstrapService, forwardServiceMethods, registerServiceState } from '../src/shared/service-bootstrap';
-import { StateContainer } from '../src/shared/state-container';
+import { bootstrapService } from '../src/shared/service-bootstrap';
 import { proxyHttpMethods } from '../src/shared/method-proxy';
 import { RpcError } from '../src/shared/rpc-stream';
 
@@ -46,19 +45,6 @@ describe('state write records', () => {
         outer.stop();
         expect([...inner.keys]).toEqual(['tiles']);
         expect([...outer.keys].sort()).toEqual(['tiles', 'view']);
-    });
-
-    it('carry an injected service: its send: false fields and its method writes belong to the component', async () => {
-        const service = new MapService();
-        bootstrapService(service);
-        const component: any = { _stateContainer: new StateContainer(), isServer: true, hasMethod: () => false,
-            _scheduleStateBroadcast: vi.fn() };
-        registerServiceState(component, service);
-        forwardServiceMethods(component, service);
-        expect([...unsentStateKeys(component)]).toEqual(['tiles']);
-        const writes = recordStateWrites(component);
-        await component.reset();
-        expect([...writes.keys]).toEqual(['tiles']);
     });
 });
 

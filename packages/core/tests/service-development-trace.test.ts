@@ -15,7 +15,7 @@ let session: DevelopmentTraceSession | undefined;
 afterEach(async () => { session?.stop(); session = undefined; await Promise.all(scopes.splice(0).map(scope => scope.disposeAsync())); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function service() {
     const scope = new ServiceScope(undefined, [Counter], { ownerRouteId: 'private-layout', scopeKey: 'private-scope' }); scopes.push(scope);
-    return scope.resolveDeclared(Counter) as any;
+    return scope.resolve(Counter) as any;
 }
 const events = () => session!.snapshot().events.filter((event): event is DevelopmentServiceRpcEvent => event.kind === 'service-rpc');
 function response() {

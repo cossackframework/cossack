@@ -592,16 +592,10 @@ export function createTypedDecorators<T extends CossackOptions>() {
   };
 }
 
-export interface ServiceOptions {
-  scope?: 'singleton' | 'transient';
-}
-
-/** Lets a component or service inject this class. */
-export function Service(options: ServiceOptions = {}): ClassDecorator {
+/** Lets a layout declare this class in `services`. */
+export function Service(): ClassDecorator {
   return (target: object) => {
-    Reflect.defineMetadata('cossack:service', {
-      scope: options.scope || 'singleton',
-    }, target);
+    Reflect.defineMetadata('cossack:service', true, target);
   };
 }
 

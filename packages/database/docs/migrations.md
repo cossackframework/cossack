@@ -122,7 +122,7 @@ The ORM never guesses a rename. Set the old name:
 ```ts
 @Entity({ tableName: "accounts", renamedFrom: "users" })
 class Account extends BaseEntity {
-  @Column({ name: "display_name", renamedFrom: "name" })
+  @Column({ type: "varchar", name: "display_name", renamedFrom: "name" })
   declare displayName: string;
 }
 ```

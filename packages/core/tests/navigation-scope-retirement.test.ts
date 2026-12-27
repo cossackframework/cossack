@@ -31,7 +31,7 @@ it('keeps navigation scopes and ancestors alive through DOM detachment and async
     const completions = [child.destroyAsync(), innerOwner.destroyAsync(), outerOwner.destroyAsync()];
     expect(task.signal.aborted).toBe(true);
     expect(disposed).not.toHaveBeenCalled();
-    expect(inner.resolveDeclared(Resource)).toBeDefined();
+    expect(inner.resolve(Resource)).toBeDefined();
     child._frameworkRendererDetached();
     await Promise.resolve();
     expect(disposed).not.toHaveBeenCalled();

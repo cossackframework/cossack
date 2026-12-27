@@ -4,6 +4,7 @@ import ts from 'typescript-api';
 import { exists } from './fs-utils.js';
 
 const CORE = '@cossackframework/core';
+const DATABASE = '@cossackframework/database';
 /** Projects of this release or an older one have the source forms that this file changes. */
 export const LAST_RELEASE_BEFORE_SOURCE_CHANGES = '1.0.0-rc.4';
 
@@ -113,6 +114,83 @@ function changeTypeArguments(context) {
   });
 }
 
+const decoratorCalls = node => (ts.canHaveDecorators(node) ? ts.getDecorators(node) ?? [] : [])
+  .map(decorator => decorator.expression).filter(expression => ts.isCallExpression(expression) && ts.isIdentifier(expression.expression));
+
+/** Constructor injection is gone. `injected` gets the services that the classes use. */
+function changeInjection({ source, edits, note, injected, declared, imports }) {
+  const names = importedNames(source);
+  walk(source, node => {
+    if (ts.isPropertyAssignment(node) && node.name.getText(source) === 'services' && ts.isArrayLiteralExpression(node.initializer)) {
+      for (const item of node.initializer.elements) declared.add(item.getText(source));
+    }
+    if (!ts.isClassLike(node)) return;
+    const calls = decoratorCalls(node);
+    const service = calls.find(call => names.get(call.expression.text) === 'Service');
+    if (service?.arguments.length) edits.replace(service.arguments[0].getStart(source), service.arguments.at(-1).end, '');
+    const base = node.heritageClauses?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
+    const framework = calls.some(call => ['Service', 'Page', 'Component'].includes(names.get(call.expression.text))) ||
+      (base && ts.isIdentifier(base) && ['Cossack', 'CossackService'].includes(names.get(base.text)));
+    const constructor = node.members.find(member => ts.isConstructorDeclaration(member) && member.body);
+    if (!framework || !constructor?.parameters.length) return;
+    const parameters = constructor.parameters;
+    const rest = constructor.body.statements.filter(statement => !(ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression) &&
+      statement.expression.expression.kind === ts.SyntaxKind.SuperKeyword && !statement.expression.arguments.length));
+    const used = new Set();
+    walk(constructor.body, child => { if (ts.isIdentifier(child)) used.add(child.text); });
+    const simple = parameters.every(parameter => parameter.modifiers?.length && ts.isIdentifier(parameter.name) && !used.has(parameter.name.text) &&
+      !parameter.initializer && !parameter.questionToken && parameter.type && ts.isTypeReferenceNode(parameter.type) && !parameter.type.typeArguments);
+    if (!simple) {
+      note(constructor, `${node.name?.text ?? 'The class'} has constructor parameters, but Cossack creates it without arguments. Use @Inject(ServiceClass) on a field for each service.`);
+      return;
+    }
+    const start = constructor.getStart(source);
+    const indent = source.text.slice(source.text.lastIndexOf('\n', start - 1) + 1, start);
+    const inject = [...names].find(([, name]) => name === 'Inject')?.[0] ?? 'Inject';
+    const fields = parameters.map(parameter => {
+      const type = parameter.type.getText(source);
+      injected.push({ type, node: parameter, note });
+      return `@${inject}(${type}) ${parameter.modifiers.map(modifier => modifier.getText(source)).join(' ')} ${parameter.name.text}!: ${type};`;
+    }).join(`\n${/^\s*$/.test(indent) ? indent : ''}`);
+    imports.push('Inject');
+    if (rest.length) {
+      edits.replace(start, start, `${fields}\n${indent}`);
+      edits.replace(parameters.pos, parameters.end, '');
+    } else edits.replace(start, constructor.end, fields);
+  });
+}
+
+function columnType(type) {
+  if (!type) return null;
+  const kinds = { [ts.SyntaxKind.StringKeyword]: 'varchar', [ts.SyntaxKind.NumberKeyword]: 'integer', [ts.SyntaxKind.BooleanKeyword]: 'boolean' };
+  if (kinds[type.kind]) return kinds[type.kind];
+  if (ts.isUnionTypeNode(type)) {
+    const parts = type.types.filter(part => part.kind !== ts.SyntaxKind.UndefinedKeyword &&
+      !(ts.isLiteralTypeNode(part) && part.literal.kind === ts.SyntaxKind.NullKeyword)).map(columnType);
+    return parts.length && parts.every(part => part === parts[0]) ? parts[0] : null;
+  }
+  if (ts.isLiteralTypeNode(type)) return ts.isStringLiteral(type.literal) ? 'varchar' : ts.isNumericLiteral(type.literal) ? 'integer' : null;
+  return ts.isTypeReferenceNode(type) ? { Date: 'datetime', Uint8Array: 'blob', ArrayBuffer: 'blob' }[type.typeName.getText()] ?? null : null;
+}
+
+/** The ORM took the column type from the type of the property. */
+function changeColumns({ source, edits, note }) {
+  const names = importedNames(source, DATABASE);
+  walk(source, node => {
+    if (!ts.isPropertyDeclaration(node)) return;
+    for (const call of decoratorCalls(node)) {
+      if (!['Column', 'PrimaryColumn'].includes(names.get(call.expression.text))) continue;
+      const [options] = call.arguments;
+      if (options && !ts.isObjectLiteralExpression(options)) continue;
+      if (options?.properties.some(property => property.name?.getText(source).replace(/['"]/g, '') === 'type')) continue;
+      const type = options?.properties.some(ts.isSpreadAssignment) ? null : columnType(node.type);
+      if (!type) note(node, `${node.name.getText(source)} needs a column type, for example @${call.expression.text}({ type: 'text' }).`);
+      else if (options?.properties.length) edits.replace(options.properties[0].getStart(source), options.properties[0].getStart(source), `type: '${type}', `);
+      else edits.replace(options?.getStart(source) ?? call.end - 1, call.end - 1, `'${type}'`);
+    }
+  });
+}
+
 /** An event handler without a decorator was a server method. */
 async function decorateHandlers(root, file, text) {
   if (!text.includes('html')) return { text, handlers: [] };
@@ -134,6 +212,8 @@ export async function planSourceMigration(root, planned = new Map()) {
   const writes = new Map();
   const notes = [];
   const environments = new Set();
+  const injected = [];
+  const declared = new Set();
   const read = async relative => planned.get(relative) ?? await fs.readFile(path.join(root, relative), 'utf8');
   const files = [];
   for (const entry of await fs.readdir(path.join(root, 'src'), { recursive: true, withFileTypes: true }).catch(() => [])) {
@@ -142,13 +222,17 @@ export async function planSourceMigration(root, planned = new Map()) {
   }
   for (const file of files.sort()) {
     const text = await read(file);
-    if (!text.includes(CORE)) continue;
+    if (!text.includes(CORE) && !text.includes(DATABASE)) continue;
     const source = parse(file, text);
     if (source.parseDiagnostics?.length) { notes.push(`${file} has a syntax error, so the upgrade did not change it.`); continue; }
     const edits = new Edits();
     const note = (node, message) => notes.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${message}`);
+    const imports = [];
     changeTypeArguments({ source, edits, note, environments });
+    changeInjection({ source, edits, note, injected, declared, imports });
+    changeColumns({ source, edits, note });
     let next = edits.apply(text);
+    if (imports.length) next = changeCoreImports(file, next, { add: imports });
     try {
       const decorated = await decorateHandlers(root, file, next);
       next = decorated.text;
@@ -160,6 +244,12 @@ export async function planSourceMigration(root, planned = new Map()) {
     }
     if (next !== text) writes.set(file, next);
   }
+  for (const { type, node, note } of injected) {
+    if (!declared.has(type)) note(node, `No layout declares ${type}. Add it to @Page({ services: [${type}] }) of a layout, such as src/pages/layout.ts, or export functions from a module instead.`);
+  }
+  const config = await read('tsconfig.json').catch(() => null);
+  const without = config?.replace(/,(\s*"emitDecoratorMetadata"\s*:\s*(?:true|false))(?=\s*\})|\s*"emitDecoratorMetadata"\s*:\s*(?:true|false)\s*,?/, '');
+  if (config && without !== config) writes.set('tsconfig.json', without);
   if (environments.size && !await exists(path.join(root, 'src/env.d.ts'))) writes.set('src/env.d.ts', ENVIRONMENT_TYPES);
   return { writes, notes };
 }

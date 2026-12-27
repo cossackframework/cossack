@@ -99,3 +99,77 @@ export class Users extends Base { remove() {} render() { return html\`<b @click=
     expect(result.text).toContain('extends Base { @OnServer() remove() {}');
   });
 });
+
+describe('injection', () => {
+  it('moves constructor parameters to injected fields', async () => {
+    await write('src/pages/layout.ts', `import { Cossack, Page } from '@cossackframework/core';
+import { Audit } from '../services/audit';
+@Page({ services: [Audit, Billing] }) export default class Layout extends Cossack {}
+`);
+    const result = await migrate(`import { Service, CossackService } from '@cossackframework/core';
+import { Audit } from './audit';
+import { Clock } from './clock';
+@Service({ scope: 'transient' })
+export class Billing extends CossackService {
+  constructor(private audit: Audit, public readonly clock: Clock) { super(); }
+}
+@Service() class Setup {
+  constructor(private audit: Audit) { start(); }
+}
+`, 'src/services/billing.ts');
+    expect(result.text).toBe(`import { Service, CossackService, Inject } from '@cossackframework/core';
+import { Audit } from './audit';
+import { Clock } from './clock';
+@Service()
+export class Billing extends CossackService {
+  @Inject(Audit) private audit!: Audit;
+  @Inject(Clock) public readonly clock!: Clock;
+}
+@Service() class Setup {
+  @Inject(Audit) private audit!: Audit;
+  constructor() { start(); }
+}
+`);
+    expect(result.notes).toEqual([expect.stringContaining('src/services/billing.ts:6: No layout declares Clock.')]);
+  });
+
+  it('lists a constructor that uses its parameters', async () => {
+    const text = `import { Service } from '@cossackframework/core';
+@Service() export class Report { constructor(private audit: Audit) { audit.start(); } }
+class Other { constructor(private value: Audit) {} }
+`;
+    const result = await migrate(text, 'src/services/report.ts');
+    expect(result.text).toBe(text);
+    expect(result.notes).toEqual([expect.stringContaining('src/services/report.ts:2: Report has constructor parameters')]);
+  });
+});
+
+describe('column types', () => {
+  it('writes the type that the property had', async () => {
+    const result = await migrate(`import { Column, PrimaryColumn, Entity } from '@cossackframework/database';
+@Entity() export class Person {
+  @PrimaryColumn() declare id: string;
+  @Column({ unique: true }) declare age: number | null;
+  @Column({}) declare status: 'draft' | 'live';
+  @Column() declare born: Date;
+  @Column('text') declare bio: string;
+  @Column({ type: 'json' }) declare tags: string[];
+  @Column() declare odd: Record<string, string>;
+}
+`, 'src/models/Person.ts');
+    expect(result.text).toContain("@PrimaryColumn('varchar') declare id");
+    expect(result.text).toContain("@Column({ type: 'integer', unique: true }) declare age");
+    expect(result.text).toContain("@Column('varchar') declare status");
+    expect(result.text).toContain("@Column('datetime') declare born");
+    expect(result.text).toContain("@Column('text') declare bio");
+    expect(result.text).toContain("@Column({ type: 'json' }) declare tags");
+    expect(result.notes).toEqual([expect.stringContaining('src/models/Person.ts:9: odd needs a column type')]);
+  });
+
+  it.each([['first', '{\n  "compilerOptions": {\n    "emitDecoratorMetadata": true,\n    "strict": true\n  }\n}'],
+    ['last', '{\n  "compilerOptions": {\n    "strict": true,\n    "emitDecoratorMetadata": true\n  }\n}']])('removes the compiler option from tsconfig.json (%s)', async (_place, config) => {
+    await write('tsconfig.json', config);
+    await applySourceMigration(root, await planSourceMigration(root));
+    expect(await read('tsconfig.json')).toBe('{\n  "compilerOptions": {\n    "strict": true\n  }\n}');
+  });
+});
