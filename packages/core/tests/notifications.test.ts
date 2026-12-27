@@ -21,8 +21,8 @@ describe('notification rendering and preferences', () => {
     });
     it('rejects array accessors, custom map, holes and hidden keys without side effects or publication', async () => {
         const app = fixture(), getter = vi.fn(() => 'PRIVATE_GETTER_VALUE'), map = vi.fn(() => []);
-        const parse = vi.fn(async (value: unknown) => value);
-        const service = createNotificationRuntime({ namespace: 'validation', templates: { raw: defineNotificationTemplate({ schema: { parse }, render: () => ({ subject: 'Safe', text: 'Safe', html: notificationHtml`<p>Safe</p>` }) }) }, store: app.store, dispatch: app.dispatch, preferences: app.preferences, email: { from: 'sender@example.com', provider: app.provider } });
+        const parse = vi.fn(async (value: unknown) => ({ value }));
+        const service = createNotificationRuntime({ namespace: 'validation', templates: { raw: defineNotificationTemplate({ schema: { '~standard': { version: 1, vendor: 'test', validate: parse } }, render: () => ({ subject: 'Safe', text: 'Safe', html: notificationHtml`<p>Safe</p>` }) }) }, store: app.store, dispatch: app.dispatch, preferences: app.preferences, email: { from: 'sender@example.com', provider: app.provider } });
         const accessor: unknown[] = ['safe']; Object.defineProperty(accessor, '0', { get: getter, enumerable: true });
         const overridden: unknown[] = ['safe']; Object.defineProperty(overridden, 'map', { value: map, enumerable: true });
         const sparse = new Array(1);

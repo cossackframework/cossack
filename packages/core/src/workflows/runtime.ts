@@ -1,4 +1,5 @@
-import { WorkflowError, type WorkflowDefinition, type WorkflowEvents, type WorkflowIdentity, type WorkflowEnvelope, type WorkflowProvider, type WorkflowScope, type WorkflowDriver, type WorkflowInspection, type WorkflowValue } from './contracts';
+import { parseInput } from '../shared/standard-schema';
+import { WorkflowError, type WorkflowDefinition, type WorkflowEvents, type WorkflowIdentity, type WorkflowEnvelope, type WorkflowProvider, type WorkflowScope, type WorkflowDriver, type WorkflowInspection, type WorkflowSchema, type WorkflowValue } from './contracts';
 const identifier = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 function label(value: unknown): asserts value is string { if (typeof value !== 'string' || !identifier.test(value)) throw new WorkflowError('WORKFLOW_IDENTITY_INVALID'); }
 export function workflowData(value: unknown): unknown {
@@ -40,8 +41,8 @@ export async function validateWorkflowIdentity(identity: WorkflowIdentity, defin
     if (await workflowId(safe.namespace, safe.name, safe.version, safe.scope, safe.key) !== safe.id) throw new WorkflowError('WORKFLOW_IDENTITY_INVALID');
     return Object.freeze({ ...safe, scope: Object.freeze({ ...safe.scope }) });
 }
-async function parsed<T>(schema: { parse(value: unknown): Promise<T> }, input: unknown, event = false): Promise<T> {
-    try { return workflowData(await schema.parse(workflowData(input))) as T; } catch { throw new WorkflowError(event ? 'WORKFLOW_EVENT_INVALID' : 'WORKFLOW_INPUT_INVALID'); }
+async function parsed<T>(schema: WorkflowSchema<T>, input: unknown, event = false): Promise<T> {
+    try { return workflowData(await parseInput(schema, workflowData(input))) as T; } catch { throw new WorkflowError(event ? 'WORKFLOW_EVENT_INVALID' : 'WORKFLOW_INPUT_INVALID'); }
 }
 function stepName(name: string) { if (typeof name !== 'string' || !name || name.length > 256 || /[\x00-\x1f]/.test(name)) throw new WorkflowError('WORKFLOW_INPUT_INVALID'); }
 function duration(ms: number, zero = false) { if (!Number.isSafeInteger(ms) || ms < (zero ? 0 : 1)) throw new WorkflowError('WORKFLOW_INPUT_INVALID'); }

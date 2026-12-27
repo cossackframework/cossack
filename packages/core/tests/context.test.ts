@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, expectTypeOf, vi } from 'vitest';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 
@@ -10,11 +10,7 @@ vi.mock('../src/shared/environment', () => ({
 }));
 
 import { createCossackContext, type CossackContext } from '../src/shared/context';
-import {
-  setFlashStoreGetter,
-  __resetFlashForTests,
-  type FlashStore,
-} from '../src/shared/flash';
+import { input } from '../src/shared/input-schema';
 
 function mockContext(pairs: [string, string][]): Context {
   const fd = new FormData();
@@ -47,7 +43,7 @@ describe('createCossackContext — getFormData', () => {
   it('answers 413 for a body over the limit, declared or streamed', async () => {
     const big = mockContext([['note', 'x'.repeat(2048)]]);
     const ctx = createCossackContext(big, true) as unknown as CossackContext;
-    await expect(ctx.getFormData({ maxBytes: 1024 })).rejects.toMatchObject({ status: 413 });
+    await expect(ctx.getFormData(undefined, { maxBytes: 1024 })).rejects.toMatchObject({ status: 413 });
     let sent = 0;
     const stream = new ReadableStream<Uint8Array>({
       pull(controller) {
@@ -57,9 +53,9 @@ describe('createCossackContext — getFormData', () => {
     });
     const raw = { body: stream, headers: new Headers({ 'content-type': 'application/x-www-form-urlencoded' }) };
     const streamed = createCossackContext({ req: { raw } } as unknown as Context, true) as unknown as CossackContext;
-    await expect(streamed.getFormData({ maxBytes: 4096 })).rejects.toMatchObject({ status: 413 });
+    await expect(streamed.getFormData(undefined, { maxBytes: 4096 })).rejects.toMatchObject({ status: 413 });
     const small = createCossackContext(mockContext([['a[b]', '1']]), true) as unknown as CossackContext;
-    expect(await small.getFormData({ maxBytes: 4096 })).toEqual({ a: { b: '1' } });
+    expect(await small.getFormData(undefined, { maxBytes: 4096 })).toEqual({ a: { b: '1' } });
   });
 
   it('shares Hono\'s body cache: parseBody before or after getFormData', async () => {
@@ -92,7 +88,7 @@ describe('createCossackContext — getFormData', () => {
     const stream = new ReadableStream<Uint8Array>({ pull(controller) { if (index < chunks.length) controller.enqueue(chunks[index++]!); else controller.close(); } });
     const raw = { body: stream, headers: new Headers({ 'content-type': 'application/x-www-form-urlencoded', 'content-length': '3' }) };
     const ctx = createCossackContext({ req: { raw } } as unknown as Context, true) as unknown as CossackContext;
-    expect(await ctx.getFormData({ maxBytes: 4096 })).toEqual({ a: '1', b: '2' });
+    expect(await ctx.getFormData(undefined, { maxBytes: 4096 })).toEqual({ a: '1', b: '2' });
   });
 
   it('grows its buffer as bytes arrive, never from the declared length alone', async () => {
@@ -120,7 +116,7 @@ describe('createCossackContext — getFormData', () => {
     const chunked = new ReadableStream<Uint8Array>({ pull(controller) { if (offset < bytes.length) { controller.enqueue(bytes.subarray(offset, offset + 1000)); offset += 1000; } else controller.close(); } });
     const raw = { body: chunked, headers: new Headers({ 'content-type': 'application/x-www-form-urlencoded' }) };
     const ctx = createCossackContext({ req: { raw } } as unknown as Context, true) as unknown as CossackContext;
-    const data = await ctx.getFormData<Record<string, string>>();
+    const data = await ctx.getFormData();
     expect(Object.keys(data)).toHaveLength(2000);
     expect(data.k1999).toBe('v'.repeat(60));
   });
@@ -167,88 +163,13 @@ describe('createCossackContext — getFormData', () => {
     });
   });
 
-  it('returns typed data as T (compile-time contract)', async () => {
-    interface MyForm {
-      name: string;
-      address: { street: string; city: string };
-    }
-    const ctx = createCossackContext(
-      mockContext([
-        ['name', 'Alice'],
-        ['address[street]', '123 Main'],
-        ['address[city]', 'Anytown'],
-      ]),
-      true,
-    );
-    const data = await (ctx as unknown as CossackContext).getFormData<MyForm>();
-    expect(data.name).toBe('Alice');
-    expect(data.address.street).toBe('123 Main');
-  });
-
-  it('runs validation when rules are provided and returns {data, errors, valid}', async () => {
-    interface MyForm {
-      name: string;
-      email: string;
-    }
-    const ctx = createCossackContext(
-      mockContext([
-        ['name', ''],
-        ['email', 'not-an-email'],
-      ]),
-      true,
-    );
-    const result = await (ctx as unknown as CossackContext).getFormData<MyForm>({
-      rules: {
-        name: { required: true, message: 'Name is required' },
-        email: { email: true, message: 'Bad email' },
-      },
-    });
-    expect(result.valid).toBe(false);
-    expect(result.errors).toEqual({
-      name: 'Name is required',
-      email: 'Bad email',
-    });
-    expect(result.flatErrors).toEqual({
-      name: 'Name is required',
-      email: 'Bad email',
-    });
-    expect(result.data.name).toBe('');
-    expect(result.data.email).toBe('not-an-email');
-  });
-
-  it('nests errors by dot-path so errors.address.city works', async () => {
-    interface NestedForm {
-      name: string;
-      address: { city: string };
-    }
-    const ctx = createCossackContext(
-      mockContext([['address[city]', '']]),
-      true,
-    );
-    const result = await (ctx as unknown as CossackContext).getFormData<NestedForm>({
-      rules: {
-        address: { city: { required: true, message: 'City is required' } },
-      },
-    });
-    expect(result.valid).toBe(false);
-    expect((result.errors as any).address.city).toBe('City is required');
-    expect(result.flatErrors['address.city']).toBe('City is required');
-  });
-
-  it('returns valid=true when all rules pass', async () => {
-    interface MyForm {
-      email: string;
-    }
-    const ctx = createCossackContext(
-      mockContext([['email', 'alice@example.com']]),
-      true,
-    );
-    const result = await (ctx as unknown as CossackContext).getFormData<MyForm>({
-      rules: { email: { required: true, email: true } },
-    });
-    expect(result.valid).toBe(true);
-    expect(result.errors).toEqual({});
-    expect(result.data.email).toBe('alice@example.com');
+  it('checks the form with a schema', async () => {
+    const schema = input.object({ name: input.string({ required: true }), address: input.object({ city: input.string({ required: true, message: 'City is required' }) }), age: input.number({ coerce: true }) });
+    const read = (name: string, city: string) => (createCossackContext(mockContext([['name', name], ['address[city]', city], ['age', '3']]), true) as unknown as CossackContext).getFormData(schema);
+    const good = await read('Alice', 'Anytown');
+    expect(good).toEqual({ valid: true, data: { name: 'Alice', address: { city: 'Anytown' }, age: 3 } });
+    if (good.valid) expectTypeOf(good.data.age).toEqualTypeOf<number>();
+    expect(await read('', '')).toEqual({ valid: false, errors: { name: 'This field is required', 'address.city': 'City is required' } });
   });
 
   it('throws on the client (only available on the server)', () => {
@@ -267,121 +188,5 @@ describe('createCossackContext — getFormData', () => {
     const clientCtx = createCossackContext({ req } as unknown as Context, false);
     expect((serverCtx.req as any).path).toBe('/x');
     expect((clientCtx.req as any).path).toBe('/x');
-  });
-});
-
-describe('createCossackContext — getFormData auto-flash', () => {
-  let store: FlashStore;
-
-  beforeEach(() => {
-    store = { outgoing: {}, incoming: {} };
-    setFlashStoreGetter(() => store);
-  });
-
-  afterEach(() => {
-    __resetFlashForTests();
-  });
-
-  it('does not retain submitted input by default (no rules)', async () => {
-    interface MyForm { name: string }
-    const ctx = createCossackContext(mockContext([['name', 'Alice']]), true);
-    await (ctx as unknown as CossackContext).getFormData<MyForm>();
-    expect(store.outgoing.__input).toBeUndefined();
-  });
-
-  it('flashes errors without submitted input by default when invalid', async () => {
-    interface MyForm { name: string }
-    const ctx = createCossackContext(mockContext([['name', '']]), true);
-    await (ctx as unknown as CossackContext).getFormData<MyForm>({
-      rules: { name: { required: true, message: 'Name is required' } },
-    });
-    expect(store.outgoing.__input).toBeUndefined();
-    expect(store.outgoing.errors).toEqual({ name: 'Name is required' });
-  });
-
-  it('does NOT flash errors on a valid form (avoids empty-error-banner bug)', async () => {
-    interface MyForm { name: string }
-    const ctx = createCossackContext(mockContext([['name', 'Alice']]), true);
-    await (ctx as unknown as CossackContext).getFormData<MyForm>({
-      rules: { name: { required: true } },
-    });
-    expect(store.outgoing.__input).toBeUndefined();
-    expect(store.outgoing.errors).toBeUndefined();
-  });
-
-  it('respects flash: false (flashes nothing)', async () => {
-    interface MyForm { name: string }
-    const ctx = createCossackContext(mockContext([['name', '']]), true);
-    await (ctx as unknown as CossackContext).getFormData<MyForm>({
-      rules: { name: { required: true, message: 'Name is required' } },
-      flash: false,
-    });
-    expect(store.outgoing.__input).toBeUndefined();
-    expect(store.outgoing.errors).toBeUndefined();
-  });
-
-  it('respects flash: { input: false } (errors only)', async () => {
-    interface MyForm { name: string }
-    const ctx = createCossackContext(mockContext([['name', '']]), true);
-    await (ctx as unknown as CossackContext).getFormData<MyForm>({
-      rules: { name: { required: true, message: 'Name is required' } },
-      flash: { input: false },
-    });
-    expect(store.outgoing.__input).toBeUndefined();
-    expect(store.outgoing.errors).toEqual({ name: 'Name is required' });
-  });
-
-  it('restores selected input without flashing errors', async () => {
-    interface MyForm { name: string }
-    const ctx = createCossackContext(mockContext([['name', '']]), true);
-    await (ctx as unknown as CossackContext).getFormData<MyForm>({
-      rules: { name: { required: true, message: 'Name is required' } },
-      flash: { input: ['name'], errors: false },
-    });
-    expect(store.outgoing.__input).toEqual({ name: '' });
-    expect(store.outgoing.errors).toBeUndefined();
-  });
-
-  it.each([true, { errors: true }, { input: true }])('has no implicit input selection for %j', async flash => {
-    const ctx = createCossackContext(mockContext([['password', 'PRIVATE'], ['customCredential', 'PRIVATE'], ['name', 'Alice']]), true);
-    await (ctx as any).getFormData({ flash });
-    expect(store.outgoing.__input).toBeUndefined();
-  });
-
-  it('selects public paths without changing parsed credentials or validation', async () => {
-    interface Form { profile: { name: string; password: string }; accessPhrase: string; tags: string[] }
-    const ctx = createCossackContext(mockContext([['profile[name]', 'Alice'], ['profile[password]', 'PRIVATE_PASSWORD'],
-      ['accessPhrase', 'PRIVATE_CUSTOM'], ['tags[]', 'one'], ['tags[]', 'two']]), true);
-    const result = await (ctx as unknown as CossackContext).getFormData<Form>({
-      rules: { accessPhrase: { required: true, minLength: 30, message: 'Use a longer phrase.' } },
-      flash: { input: ['profile.name', 'profile.password', 'tags'] },
-    });
-    expect(result.valid).toBe(false);
-    expect(result.data.profile.password).toBe('PRIVATE_PASSWORD');
-    expect(result.data.accessPhrase).toBe('PRIVATE_CUSTOM');
-    expect(store.outgoing.__input).toEqual({ profile: { name: 'Alice' }, tags: ['one', 'two'] });
-    expect(store.outgoing.errors).toEqual({ accessPhrase: 'Use a longer phrase.' });
-  });
-
-  it('returns the parsed DTO when only a public-field policy is supplied', async () => {
-    const ctx = createCossackContext(mockContext([['name', 'Alice'], ['password', 'PRIVATE']]), true);
-    const data = await (ctx as unknown as CossackContext).getFormData<{ name: string; password: string }>({
-      flash: { input: ['name'] },
-    });
-    const name: string = data.name;
-    expect(name).toBe('Alice');
-    expect(data.password).toBe('PRIVATE');
-    expect(store.outgoing.__input).toEqual({ name: 'Alice' });
-  });
-
-  it('no-ops flashing when no flash store is wired (backward compatible)', async () => {
-    __resetFlashForTests();
-    interface MyForm { name: string }
-    const ctx = createCossackContext(mockContext([['name', '']]), true);
-    const result = await (ctx as unknown as CossackContext).getFormData<MyForm>({
-      rules: { name: { required: true, message: 'Name is required' } },
-    });
-    expect(result.valid).toBe(false);
-    expect(result.errors).toEqual({ name: 'Name is required' });
   });
 });

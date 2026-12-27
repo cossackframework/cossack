@@ -2376,8 +2376,8 @@ class Demo extends Core.Cossack {
   });
 
   it('removes private schema declarations and transitive callbacks while preserving shared form rules', async () => {
-    const code = `import { Cossack, Page, Server, input, storeRules, type InputOf } from '@cossackframework/core';
-const shared = storeRules({name:{required:true}});
+    const code = `import { Cossack, Page, Server, input, type InputOf } from '@cossackframework/core';
+const shared = {name:{required:true}};
 const SECRET = 'PRIVATE_VALIDATOR_TOKEN', visible = 'VIEW';
 function check(value:string) { return value !== SECRET; }
 const contract = input.object({name:input.string(shared.name).refine(check)});
@@ -2389,32 +2389,65 @@ type Data = InputOf<typeof contract>;
     const client = transformCossackClass(code, 'schema.ts', isClientSafeMethod, new Set(['render']), false);
     expect(client).not.toContain('PRIVATE_VALIDATOR_TOKEN'); expect(client).not.toContain('function check');
     expect(client).not.toContain('const contract'); expect(client).not.toContain('input.object');
-    expect(client).toContain('visible'); expect(client).toContain('storeRules'); expect(client).toContain('shared.name.required');
+    expect(client).toContain('visible'); expect(client).toContain('shared.name.required');
     const emitted = await transformWithOxc(client, 'schema.ts', {target:'es2022'});
     expect(emitted.code).not.toContain('PRIVATE_VALIDATOR_TOKEN'); expect(emitted.code).not.toContain('contract');
   });
 
+  const strip = (code: string) => transformCossackClass(code, 'schema.ts', isClientSafeMethod, new Set(['render']), false);
   it.each([
     'export const contract = input.string().refine(() => true);',
     'const contract = input.string().refine(() => true); export {contract};',
-    'const contract = input.string().refine(() => true);',
-  ])('rejects exported or client-reachable schema contracts (%#)', declaration => {
-    const code = `import { input, Page, Server } from '@cossackframework/core';
+    'const contract = input.string().refine(() => true); export default contract;',
+  ])('rejects an exported schema that no browser code uses (%#)', declaration => {
+    expect(() => strip(`import { input, Page, Server } from '@cossackframework/core';
 ${declaration}
-@Page() class Demo { @Server({input:contract}) save(value:string) {return value;} render() {return contract;} }`;
-    expect(() => transformCossackClass(code, 'schema.ts', isClientSafeMethod, new Set(['render']), false))
-      .toThrow(/Server input binding/);
+@Page() class Demo { @Server({input:contract}) save(value:string) {return value;} render() {return 'view';} }`)).toThrow(/Server input binding 'contract'/);
   });
 
-  it('retains shared form rules without reintroducing a private action schema', () => {
-    const code = `import {storeRules, input, Page, Server} from '@cossackframework/core';
-const rules = storeRules({name:{required:true}});
-const contract=input.object({name:input.string(rules.name)});
-@Page() class Demo { @Server({input:contract}) save(value:{name:string}) {return value;} render(){return rules.name.required;} }`;
-    const client = transformCossackClass(code, 'rules.ts', isClientSafeMethod, new Set(['render']), false);
-    expect(client).toContain('storeRules'); expect(client).toContain('rules.name.required');
-    expect(client).not.toContain('input.object');
+  it('keeps a schema that a form of the page uses, and removes the one that only a server method uses', () => {
+    const client = strip(`import { createForm, Page, Server } from '@cossackframework/core';
+import * as z from 'zod';
+import { shared, internal } from './schemas';
+const MESSAGE = 'SHARED_MESSAGE', PRIVATE = 'PRIVATE_MESSAGE';
+const contact = z.object({ email: z.email(MESSAGE) });
+const secret = z.object({ code: z.literal(PRIVATE) });
+@Page() class Demo {
+  form = createForm(this, contact, { values: { email: '' }, action: this.save });
+  other = createForm(this, shared, { id: 'other', values: {}, action: this.saveOther });
+  @Server({ input: contact }) save(value: { email: string }) { return value; }
+  @Server({ input: shared }) saveOther(value: {}) { return value; }
+  @Server({ input: secret }) check(value: { code: string }) { return value; }
+  @Server({ input: internal }) sync(value: {}) { return value; }
+  render() { return this.form.error; }
+}`);
+    expect(client).toContain('const contact = z.object'); expect(client).toContain('SHARED_MESSAGE');
+    expect(client).toContain('action: this.save'); expect(client).toMatch(/import \{ shared \} from ["']\.\/schemas["']/);
+    expect(client).not.toContain('PRIVATE'); expect(client).not.toContain('const secret'); expect(client).not.toContain('internal');
+    expect(client).not.toContain('input: contact');
   });
+
+  it('removes unused named imports of a validator, although the form uses others', () => {
+    const client = strip(`import { createForm, Page, Server } from '@cossackframework/core';
+import { object, string, number } from 'valibot';
+const form = object({ name: string() });
+const id = number();
+@Page() class Demo {
+  form = createForm(this, form, { values: { name: '' }, action: this.save });
+  @Server({ input: form }) save(value: { name: string }) { return value; }
+  @Server({ input: id }) remove(value: number) { return value; }
+  render() { return ''; }
+}`);
+    expect(client).toMatch(/import \{ object, string \} from ["']valibot["']/);
+  });
+
+  it('refuses a binding of authorize that browser code uses', () => {
+    expect(() => strip(`import { input, Page, Server } from '@cossackframework/core';
+const isOwner = (user: { id: string }) => user.id === 'PRIVATE_OWNER';
+@Page() class Demo { @Server({input:input.string(),authorize:isOwner}) save(value:string) {return value;} render() {return isOwner({id:'1'});} }`))
+      .toThrow(/Server input binding 'isOwner'/);
+  });
+
   it('removes wholly private imports and rejects a foreign contract module also retained by the client', () => {
     const privateOnly = `import {contract} from './server-contract';
 @Page() class Demo { @Server({input:contract}) save(value:string) {return value;} render(){return 'view';} }`;

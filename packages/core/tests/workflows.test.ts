@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
+import type { StandardSchemaV1 } from '../src/shared/standard-schema';
 import { createLocalWorkflowProvider, createWorkflowClient, defineWorkflow, workflowData, type WorkflowProvider } from '../src/workflows';
-const number = { async parse(value: unknown) { if (typeof value !== 'number') throw new Error('PRIVATE_SCHEMA_VALUE'); return value; } };
-const boolean = { async parse(value: unknown) { if (typeof value !== 'boolean') throw new Error('PRIVATE_EVENT_VALUE'); return value; } };
+const number: StandardSchemaV1<number> = { '~standard': { version: 1, vendor: 'test', async validate(value) { if (typeof value !== 'number') throw new Error('PRIVATE_SCHEMA_VALUE'); return { value }; } } };
+const boolean: StandardSchemaV1<boolean> = { '~standard': { version: 1, vendor: 'test', async validate(value) { if (typeof value !== 'boolean') throw new Error('PRIVATE_EVENT_VALUE'); return { value }; } } };
 function fixture(run: () => Promise<null> = vi.fn(async () => null)) { const definition = defineWorkflow({ name: 'approval', version: 1, schema: number, events: { approved: boolean }, run }); const provider = createLocalWorkflowProvider(definition, { env: {} }); return { definition, provider, client: createWorkflowClient(definition, provider, { namespace: 'app' }) }; }
 const realSetImmediate=globalThis.setImmediate;
 async function started(){const deadline=process.hrtime.bigint()+5_000_000_000n;while(vi.getTimerCount()===0&&process.hrtime.bigint()<deadline){await new Promise<void>(resolve=>realSetImmediate(resolve));await vi.advanceTimersByTimeAsync(0);}}

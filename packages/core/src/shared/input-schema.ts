@@ -1,43 +1,65 @@
-import { ActionValidationError } from './errors';
-import { validateValue, type ValidationRule } from './validation';
 import { isUploadStream, type UploadStream } from './upload-stream';
+import { isSchema, parseInput, type InputOf, type InputParseOptions, type RawInputOf, type Schema, type StandardSchemaV1 } from './standard-schema';
 
-const BRAND = /* @__PURE__ */ Symbol.for('cossack:input-schema:v1');
 const INVALID = Symbol('invalid-input');
 const FIELD = /^[a-zA-Z_][a-zA-Z0-9_]{0,127}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const WEB_URL = /^https?:\/\/.+/;
 const MAX_ITEMS = 1024;
 const MAX_NODES = 4096;
 const MAX_DEPTH = 32;
 const MAX_ERRORS = 128;
-const RULE_KEYS = ['required', 'minLength', 'maxLength', 'min', 'max', 'pattern', 'email', 'url', 'message'];
+const TEXT_RULES = ['required', 'minLength', 'maxLength', 'pattern', 'email', 'url', 'message'];
+const NUMBER_RULES = ['min', 'max', 'message'];
 
-type Rules = Omit<ValidationRule, 'coerce' | 'custom' | 'customAsync'>;
-export interface InputParseOptions { signal?: AbortSignal; }
-export interface InputSchema<Output = unknown, Raw = Output> {
-    readonly [BRAND]: true;
-    readonly _raw?: Raw;
+export interface TextRules {
+    /** `true` refuses blank text. `false` accepts an empty string without the other rules. */
+    required?: boolean;
+    minLength?: number;
+    maxLength?: number;
+    pattern?: RegExp;
+    email?: boolean;
+    /** An http or https address. */
+    url?: boolean;
+    /** Replaces the message of each rule. */
+    message?: string;
+}
+export interface NumberRules {
+    min?: number;
+    max?: number;
+    message?: string;
+}
+export interface RefineOptions {
+    message?: string;
+    /** The field that shows the error, such as `confirm`. Default: the value itself. */
+    path?: string;
+}
+
+/** A schema from `input`. It works wherever a Standard Schema validator works. */
+export interface InputSchema<Output = unknown, Raw = Output> extends StandardSchemaV1<Raw, Output> {
+    /** Returns the parsed data, or throws an `ActionValidationError`. */
     parse(value: unknown, options?: InputParseOptions): Promise<Output>;
+    /** Allows `undefined`. A number or date with `coerce` then also takes an empty field. */
     optional(): InputSchema<Output | undefined, Raw | undefined>;
     nullable(): InputSchema<Output | null, Raw | null>;
-    refine(check: (value: Output, options: InputParseOptions) => boolean | Promise<boolean>, message?: string): InputSchema<Output, Raw>;
+    /** Your own check. Return `false` for an error. */
+    refine(check: (value: Output, options: InputParseOptions) => boolean | Promise<boolean>, options?: string | RefineOptions): InputSchema<Output, Raw>;
 }
-export type InputOf<S extends InputSchema<any, any>> = S extends InputSchema<infer T, any> ? T : never;
 declare const ARGS_BRAND: unique symbol;
 export interface ArgsSchema<Output extends unknown[] = unknown[], Raw extends unknown[] = Output> extends InputSchema<Output, Raw> {
     readonly [ARGS_BRAND]: true;
 }
-type ArgsOutput<S extends readonly InputSchema<any, any>[]> = { -readonly [K in keyof S]: S[K] extends InputSchema<infer T, any> ? T : never };
-type ArgsRaw<S extends readonly InputSchema<any, any>[]> = { -readonly [K in keyof S]: S[K] extends InputSchema<any, infer T> ? T : never };
-export type RawInputOf<S extends InputSchema<any, any>> = S extends InputSchema<any, infer T> ? T : never;
-type Shape = Record<string, InputSchema<any, any>>;
+type ArgsOutput<S extends readonly Schema[]> = { -readonly [K in keyof S]: InputOf<S[K]> };
+type ArgsRaw<S extends readonly Schema[]> = { -readonly [K in keyof S]: RawInputOf<S[K]> };
+type Shape = Record<string, Schema>;
 type OptionalKeys<S extends Shape> = { [K in keyof S]: undefined extends InputOf<S[K]> ? K : never }[keyof S];
 type ObjectOutput<S extends Shape> = { [K in Exclude<keyof S, OptionalKeys<S>>]: InputOf<S[K]> }
     & { [K in OptionalKeys<S>]?: Exclude<InputOf<S[K]>, undefined> };
 type ObjectRaw<S extends Shape> = { [K in Exclude<keyof S, OptionalKeys<S>>]: RawInputOf<S[K]> }
     & { [K in OptionalKeys<S>]?: Exclude<RawInputOf<S[K]>, undefined> };
-interface State { nodes: number; errors: number; fields: Record<string, unknown>; ancestors: Set<object>; signal?: AbortSignal; }
-type Path = string[];
-type Reader = (value: unknown, state: State, path: Path, depth: number) => Promise<unknown>;
+interface State { nodes: number; issues: StandardSchemaV1.Issue[]; ancestors: Set<object>; signal?: AbortSignal; }
+type Path = readonly string[];
+type Reader = (value: unknown, state: State, path: Path, depth: number) => unknown;
 const readers = new WeakMap<object, Reader>();
 
 function fieldName(value: string): boolean {
@@ -62,111 +84,122 @@ function mediaTypeList(value: unknown): string[] | undefined {
 function cancelled(state: State): void {
     if (state.signal?.aborted) throw new DOMException('Input validation was cancelled.', 'AbortError');
 }
-async function refinement(check: () => boolean | Promise<boolean>, state: State): Promise<boolean> {
-    cancelled(state);
-    if (!state.signal) return await check();
+function then<T>(value: unknown, next: (value: unknown) => T): T | Promise<T> {
+    return value instanceof Promise ? value.then(next) : next(value);
+}
+function all(values: unknown[]): unknown[] | Promise<unknown[]> {
+    return values.some(value => value instanceof Promise) ? Promise.all(values) : values;
+}
+async function refinement(pending: Promise<boolean>, state: State): Promise<boolean> {
     const signal = state.signal;
+    if (!signal) return pending;
     let abort!: () => void;
     const interrupted = new Promise<never>((_resolve, reject) => {
         abort = () => reject(new DOMException('Input validation was cancelled.', 'AbortError'));
         signal.addEventListener('abort', abort, { once: true });
         if (signal.aborted) abort();
     });
-    try { return await Promise.race([Promise.resolve().then(() => { cancelled(state); return check(); }), interrupted]); }
+    try { return await Promise.race([pending, interrupted]); }
     finally { signal.removeEventListener('abort', abort); }
 }
 function error(state: State, path: Path, message: string): typeof INVALID {
-    if (++state.errors <= MAX_ERRORS) {
-        let target = state.fields;
-        for (const part of path) {
-            const existing = target[part];
-            if (!existing || typeof existing !== 'object') target[part] = Object.create(null);
-            target = target[part] as Record<string, unknown>;
-        }
-        target._ = message;
-    }
+    if (state.issues.length < MAX_ERRORS) state.issues.push({ message, path });
     return INVALID;
 }
-/** An error on an object or a list itself goes under `_`. */
-function compactErrors(tree: Record<string, unknown>): Record<string, unknown> {
-    for (const key of Object.keys(tree)) {
-        const value = tree[key];
-        if (value && typeof value === 'object') {
-            const child = compactErrors(value as Record<string, unknown>);
-            tree[key] = Object.keys(child).length === 1 && typeof child._ === 'string' ? child._ : child;
-        }
-    }
-    return tree;
-}
-function schema<T, R = T>(reader: Reader): InputSchema<T, R> {
+function schema<T, R = T>(reader: Reader, blank = false): InputSchema<T, R> {
     const result: InputSchema<T, R> = {
-        [BRAND]: true,
-        async parse(value, options = {}) {
-            const state: State = { nodes: 0, errors: 0, fields: Object.create(null), ancestors: new Set(), signal: options.signal };
-            const output = await visit(result, value, state, [], 0);
-            if (state.errors) throw new ActionValidationError(compactErrors(state.fields));
-            return output as T;
+        '~standard': {
+            version: 1,
+            vendor: 'cossack',
+            validate(value, options) {
+                const signal = options?.libraryOptions?.signal;
+                const state: State = { nodes: 0, issues: [], ancestors: new Set(), signal: signal instanceof AbortSignal ? signal : undefined };
+                return then(visit(result, value, state, [], 0), output =>
+                    state.issues.length ? { issues: state.issues } : { value: output as T });
+            },
         },
+        parse(value, options) { return parseInput(result, value, options) as Promise<T>; },
         optional() { return schema<T | undefined, R | undefined>((value, state, path, depth) =>
-            value === undefined ? Promise.resolve(undefined) : reader(value, state, path, depth)); },
+            value === undefined || blank && value === '' ? undefined : reader(value, state, path, depth), blank); },
         nullable() { return schema<T | null, R | null>((value, state, path, depth) =>
-            value === null ? Promise.resolve(null) : reader(value, state, path, depth)); },
-        refine(check, message = 'Invalid value.') {
-            if (typeof check !== 'function' || typeof message !== 'string' || !message || message.length > 1024) configuration();
-            return schema<T, R>(async (value, state, path, depth) => {
-                const before = state.errors;
-                const output = await reader(value, state, path, depth);
-                if (state.errors !== before) return INVALID;
+            value === null ? null : reader(value, state, path, depth), blank); },
+        refine(check, options = {}) {
+            const { message = 'Invalid value.', path: field } = typeof options === 'string' ? { message: options } : optionsRecord(options, ['message', 'path']) as RefineOptions;
+            if (typeof check !== 'function' || typeof message !== 'string' || !message || message.length > 1024
+                || field !== undefined && (typeof field !== 'string' || !field)) configuration();
+            const target = field?.split('.') ?? [];
+            const failed = (state: State, cause: unknown): never => {
                 cancelled(state);
-                let accepted:boolean;
-                try { accepted = await refinement(() => check(output as T, { signal: state.signal }), state); }
-                catch (cause) {
+                // The error class of a callback must not decide what the client sees.
+                throw new Error('[Cossack] Input refinement failed.', { cause });
+            };
+            return schema<T, R>((value, state, path, depth) => {
+                const before = state.issues.length;
+                return then(reader(value, state, path, depth), output => {
+                    if (output === INVALID || state.issues.length !== before) return INVALID;
                     cancelled(state);
-                    // The error class of a callback must not decide what the client sees.
-                    throw new Error('[Cossack] Input refinement failed.', {cause});
-                }
-                cancelled(state);
-                if (typeof accepted !== 'boolean') throw new Error('[Cossack] Input refinement must return a boolean.');
-                return accepted ? output : error(state, path, message);
-            });
+                    const decide = (accepted: unknown) => {
+                        cancelled(state);
+                        if (typeof accepted !== 'boolean') throw new Error('[Cossack] Input refinement must return a boolean.');
+                        return accepted ? output : error(state, [...path, ...target], message);
+                    };
+                    let accepted: boolean | Promise<boolean>;
+                    try { accepted = check(output as T, { signal: state.signal }); }
+                    catch (cause) { return failed(state, cause); }
+                    return accepted instanceof Promise
+                        ? refinement(accepted, state).catch(cause => failed(state, cause)).then(decide) : decide(accepted);
+                });
+            }, blank);
         },
     };
     readers.set(result, reader);
     return Object.freeze(result);
 }
-async function visit(node: InputSchema<any, any>, value: unknown, state: State, path: Path, depth: number): Promise<unknown> {
+function visit(node: Schema, value: unknown, state: State, path: Path, depth: number): unknown {
     cancelled(state);
-    if (++state.nodes > MAX_NODES || depth > MAX_DEPTH || state.errors >= MAX_ERRORS) return error(state, path, 'Input exceeds validation limits.');
+    if (++state.nodes > MAX_NODES || depth > MAX_DEPTH || state.issues.length >= MAX_ERRORS) return error(state, path, 'Input exceeds validation limits.');
     const reader = readers.get(node);
-    if (!reader) configuration();
-    const output = await reader(value, state, path, depth);
-    cancelled(state);
-    return output;
+    if (reader) return reader(value, state, path, depth);
+    return then(node['~standard'].validate(value, state.signal ? { libraryOptions: { signal: state.signal } } : undefined), outcome => {
+        const { issues, value: output } = outcome as StandardSchemaV1.SuccessResult<unknown> & Partial<StandardSchemaV1.FailureResult>;
+        if (!issues) return output;
+        for (const issue of issues as readonly StandardSchemaV1.Issue[]) {
+            error(state, [...path, ...(issue.path ?? []).map(part => String(typeof part === 'object' && part !== null ? part.key : part))], issue.message);
+        }
+        return INVALID;
+    });
 }
-function rulesSnapshot(value: Rules = {}): Rules {
-    if (!value || typeof value !== 'object' || Array.isArray(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) configuration();
-    const allowed = RULE_KEYS;
-    const copy: Record<string, unknown> = {};
-    for (const key of Reflect.ownKeys(value)) {
-        const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
-        if (typeof key !== 'string' || !allowed.includes(key) || !('value' in descriptor)) configuration();
-        const entry = descriptor.value;
-        if (entry === undefined) continue;
-        if (['minLength', 'maxLength'].includes(key) && (!Number.isSafeInteger(entry) || entry < 0)
+function rulesSnapshot(value: unknown, allowed: readonly string[]): Record<string, unknown> {
+    const copy = optionsRecord(value, allowed);
+    for (const [key, entry] of Object.entries(copy)) {
+        if (entry === undefined) { delete copy[key]; continue; }
+        if (['minLength', 'maxLength'].includes(key) && (!Number.isSafeInteger(entry) || (entry as number) < 0)
             || ['min', 'max'].includes(key) && (typeof entry !== 'number' || !Number.isFinite(entry))
             || ['required', 'email', 'url'].includes(key) && typeof entry !== 'boolean'
             || key === 'pattern' && !(entry instanceof RegExp)
             || key === 'message' && (typeof entry !== 'string' || !entry || entry.length > 1024)) configuration();
-        copy[key] = entry instanceof RegExp ? new RegExp(entry.source, entry.flags) : entry;
+        if (entry instanceof RegExp) copy[key] = new RegExp(entry.source, entry.flags);
     }
-    if (typeof copy.min === 'number' && typeof copy.max === 'number' && copy.min > copy.max
-        || typeof copy.minLength === 'number' && typeof copy.maxLength === 'number' && copy.minLength > copy.maxLength) configuration();
-    return Object.freeze(copy) as Rules;
+    if ((copy.min as number) > (copy.max as number) || (copy.minLength as number) > (copy.maxLength as number)) configuration();
+    return Object.freeze(copy);
 }
-function checked(value: unknown, rules: Rules, state: State, path: Path): unknown {
-    if (rules.pattern) rules.pattern.lastIndex = 0;
-    const result = validateValue(value, rules, { empty: 'validate' });
-    return result.valid ? value : error(state, path, result.message ?? 'Invalid value.');
+function coercible(options: unknown): { coerce: boolean; message?: string } {
+    const { coerce = false, message } = optionsRecord(options, ['coerce', 'message']);
+    if (typeof coerce !== 'boolean' || message !== undefined && (typeof message !== 'string' || !message)) configuration();
+    return { coerce, message: message as string | undefined };
+}
+function textProblem(value: string, rules: TextRules): string | undefined {
+    if (rules.required && !value.trim()) return 'This field is required';
+    if (rules.required === false && value === '') return undefined;
+    if (rules.minLength !== undefined && value.length < rules.minLength) return `Minimum length is ${rules.minLength} characters`;
+    if (rules.maxLength !== undefined && value.length > rules.maxLength) return `Maximum length is ${rules.maxLength} characters`;
+    if (rules.pattern) {
+        rules.pattern.lastIndex = 0;
+        if (!rules.pattern.test(value)) return 'Invalid format';
+    }
+    if (rules.email && !EMAIL.test(value)) return 'Please enter a valid email address';
+    if (rules.url && !WEB_URL.test(value)) return 'Please enter a valid URL';
+    return undefined;
 }
 function enter(value: unknown, state: State, path: Path, array: boolean): boolean {
     if (!value || typeof value !== 'object' || (array ? !Array.isArray(value) : Array.isArray(value)
@@ -180,62 +213,60 @@ const argsSchemas = new WeakSet<object>();
 export function isArgsSchema(value: unknown): value is ArgsSchema<any, any> {
     return !!value && typeof value === 'object' && argsSchemas.has(value);
 }
-export function isInputSchema(value: unknown): value is InputSchema<any, any> {
-    return !!value && typeof value === 'object' && (value as InputSchema)[BRAND] === true && typeof (value as InputSchema).parse === 'function';
-}
-
 export const input = /* @__PURE__ */ Object.freeze({
-    string(options: Rules = {}): InputSchema<string> {
-        const rules = rulesSnapshot(options);
-        return schema(async (value, state, path) => typeof value === 'string' ? checked(value, rules, state, path) : error(state, path, 'Expected a string.'));
-    },
-    number<const C extends boolean = false>(options: Rules & { coerce?: C; integer?: boolean } = {}): InputSchema<number, C extends true ? number | string : number> {
-        const { coerce = false, integer = false, ...rest } = optionsRecord(options, [...RULE_KEYS, 'coerce', 'integer']);
-        if (typeof coerce !== 'boolean' || typeof integer !== 'boolean') configuration();
-        const rules = rulesSnapshot(rest);
-        return schema(async (value, state, path) => {
-            if (coerce && typeof value === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) value = Number(value);
-            if (typeof value !== 'number' || !Number.isFinite(value) || integer && !Number.isSafeInteger(value)) return error(state, path, integer ? 'Expected a safe integer.' : 'Expected a finite number.');
-            return checked(value, rules, state, path);
+    string(options: TextRules = {}): InputSchema<string> {
+        const rules = rulesSnapshot(options, TEXT_RULES) as TextRules;
+        return schema((value, state, path) => {
+            if (typeof value !== 'string') return error(state, path, rules.message ?? 'Expected a string.');
+            const problem = textProblem(value, rules);
+            return problem === undefined ? value : error(state, path, rules.message ?? problem);
         });
     },
-    boolean<const C extends boolean = false>(options: { coerce?: C } = {}): InputSchema<boolean, C extends true ? boolean | string : boolean> {
-        options = optionsRecord(options, ['coerce']) as typeof options;
-        if (Object.keys(options).some(key => key !== 'coerce') || options.coerce !== undefined && typeof options.coerce !== 'boolean') configuration();
-        const coerce = options.coerce ?? false;
-        return schema(async (value, state, path) => {
+    number<const C extends boolean = false>(options: NumberRules & { coerce?: C; integer?: boolean } = {}): InputSchema<number, C extends true ? number | string : number> {
+        const { coerce = false, integer = false, ...rest } = optionsRecord(options, [...NUMBER_RULES, 'coerce', 'integer']);
+        if (typeof coerce !== 'boolean' || typeof integer !== 'boolean') configuration();
+        const { min, max, message } = rulesSnapshot(rest, NUMBER_RULES) as NumberRules;
+        return schema((value, state, path) => {
+            if (coerce && typeof value === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) value = Number(value);
+            if (typeof value !== 'number' || !Number.isFinite(value) || integer && !Number.isSafeInteger(value)) return error(state, path, message ?? (integer ? 'Expected a safe integer.' : 'Expected a finite number.'));
+            if (min !== undefined && value < min) return error(state, path, message ?? `Minimum value is ${min}`);
+            if (max !== undefined && value > max) return error(state, path, message ?? `Maximum value is ${max}`);
+            return value;
+        }, coerce);
+    },
+    boolean<const C extends boolean = false>(options: { coerce?: C; message?: string } = {}): InputSchema<boolean, C extends true ? boolean | string : boolean> {
+        const { coerce, message } = coercible(options);
+        return schema((value, state, path) => {
             if (coerce && typeof value === 'string') {
                 const normalized = value.trim().toLowerCase();
                 if (['true', '1', 'on', 'yes'].includes(normalized)) value = true;
                 else if (['false', '0', 'off', 'no'].includes(normalized)) value = false;
             }
-            return typeof value === 'boolean' ? value : error(state, path, 'Expected a boolean.');
+            return typeof value === 'boolean' ? value : error(state, path, message ?? 'Expected a boolean.');
         });
     },
     literal<const T extends string | number | boolean | null>(value: T): InputSchema<T> {
         if (value !== null && !['string', 'number', 'boolean'].includes(typeof value) || typeof value === 'number' && !Number.isFinite(value)) configuration();
-        return schema(async (candidate, state, path) => candidate === value ? candidate : error(state, path, 'Unexpected value.'));
+        return schema((candidate, state, path) => candidate === value ? candidate : error(state, path, 'Unexpected value.'));
     },
     enum<const Values extends readonly [string, ...string[]]>(values: Values): InputSchema<Values[number]> {
         if (!Array.isArray(values) || !values.length || values.length > 128) configuration();
         const choices = Array.from({length:values.length}, (_, index) => values[index]);
         if (choices.some(value => typeof value !== 'string' || !value || value.length > 1024)) configuration();
-        return schema(async (candidate, state, path) => typeof candidate === 'string' && choices.includes(candidate)
+        return schema((candidate, state, path) => typeof candidate === 'string' && choices.includes(candidate)
             ? candidate : error(state, path, 'Unexpected value.'));
     },
-    date<const C extends boolean = false>(options: { coerce?: C } = {}): InputSchema<Date, C extends true ? Date | string : Date> {
-        options = optionsRecord(options, ['coerce']) as typeof options;
-        if (options.coerce !== undefined && typeof options.coerce !== 'boolean') configuration();
-        const coerce = options.coerce ?? false;
-        return schema(async (value, state, path) => {
+    date<const C extends boolean = false>(options: { coerce?: C; message?: string } = {}): InputSchema<Date, C extends true ? Date | string : Date> {
+        const { coerce, message } = coercible(options);
+        return schema((value, state, path) => {
             if (coerce && typeof value === 'string' && value.length <= 32) {
                 const candidate = new Date(value);
                 // Only UTC ISO strings, so the time zone of the server does not matter.
                 if (Number.isFinite(candidate.getTime()) && candidate.toISOString() === value) value = candidate;
             }
             return value instanceof Date && Number.isFinite(value.getTime()) ? new Date(value.getTime())
-                : error(state, path, 'Expected a valid date.');
-        });
+                : error(state, path, message ?? 'Expected a valid date.');
+        }, coerce);
     },
     object<const S extends Shape>(shape: S, options: { unknownKeys?: 'reject' | 'strip' } = {}): InputSchema<ObjectOutput<S>, ObjectRaw<S>> {
         options = optionsRecord(options, ['unknownKeys']) as typeof options;
@@ -245,12 +276,12 @@ export const input = /* @__PURE__ */ Object.freeze({
         const fields = Reflect.ownKeys(shape).map(key => {
             if (typeof key !== 'string') configuration();
             const descriptor = Object.getOwnPropertyDescriptor(shape, key)!;
-            if (!fieldName(key) || !('value' in descriptor) || !readers.has(descriptor.value)) configuration();
+            if (!fieldName(key) || !('value' in descriptor) || !isSchema(descriptor.value)) configuration();
             return [key, descriptor.value] as const;
         });
         if (fields.length > MAX_ITEMS) configuration();
         const known = new Set(fields.map(([key]) => key));
-        return schema(async (value, state, path, depth) => {
+        return schema((value, state, path, depth) => {
             if (!enter(value, state, path, false)) return INVALID;
             try {
                 const keys = Reflect.ownKeys(value as object);
@@ -263,51 +294,54 @@ export const input = /* @__PURE__ */ Object.freeze({
                     }
                 }
                 const output = Object.create(null);
+                const waiting: Promise<void>[] = [];
                 for (const [key, node] of fields) {
                     const descriptor = Object.getOwnPropertyDescriptor(value, key);
                     if (descriptor && !('value' in descriptor)) continue;
-                    const parsed = await visit(node, descriptor?.value, state, [...path, key], depth + 1);
-                    if (parsed !== undefined && parsed !== INVALID) output[key] = parsed;
+                    const pending = then(visit(node, descriptor?.value, state, [...path, key], depth + 1), parsed => {
+                        if (parsed !== undefined && parsed !== INVALID) output[key] = parsed;
+                    });
+                    if (pending) waiting.push(pending);
                 }
-                return output;
+                return waiting.length ? Promise.all(waiting).then(() => output) : output;
             } finally { state.ancestors.delete(value as object); }
         });
     },
-    array<S extends InputSchema<any, any>>(item: S, options: { minItems?: number; maxItems?: number } = {}): InputSchema<InputOf<S>[], RawInputOf<S>[]> {
-        options = optionsRecord(options, ['minItems', 'maxItems']) as typeof options;
-        const min = options.minItems === undefined ? 0 : options.minItems, max = options.maxItems === undefined ? MAX_ITEMS : options.maxItems;
-        if (!readers.has(item) || Object.keys(options).some(key => !['minItems', 'maxItems'].includes(key))
+    array<S extends Schema>(item: S, options: { minItems?: number; maxItems?: number; message?: string } = {}): InputSchema<InputOf<S>[], RawInputOf<S>[]> {
+        options = optionsRecord(options, ['minItems', 'maxItems', 'message']) as typeof options;
+        const { minItems: min = 0, maxItems: max = MAX_ITEMS, message } = options;
+        if (!isSchema(item) || message !== undefined && (typeof message !== 'string' || !message)
             || !Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 0 || max < min || max > MAX_ITEMS) configuration();
-        return schema(async (value, state, path, depth) => {
+        return schema((value, state, path, depth) => {
             if (!enter(value, state, path, true)) return INVALID;
             try {
                 const values = value as unknown[];
-                if (values.length < min || values.length > max) return error(state, path, 'Array length is outside its limits.');
+                if (values.length < min || values.length > max) return error(state, path, message ?? 'Array length is outside its limits.');
                 if (Reflect.ownKeys(values).some(key => key !== 'length' && (typeof key !== 'string' || !/^(?:0|[1-9]\d*)$/.test(key) || Number(key) >= values.length))) return error(state, path, 'Unexpected array properties.');
-                const output = [];
+                const output: unknown[] = [];
                 for (let index = 0; index < values.length; index++) {
                     const descriptor = Object.getOwnPropertyDescriptor(values, String(index));
                     if (!descriptor || !('value' in descriptor)) { error(state, [...path, String(index)], 'Expected an array item.'); continue; }
-                    output.push(await visit(item, descriptor.value, state, [...path, String(index)], depth + 1));
+                    output.push(visit(item, descriptor.value, state, [...path, String(index)], depth + 1));
                 }
-                return output;
+                return all(output);
             } finally { state.ancestors.delete(value as object); }
         });
     },
     /** A plain object whose values are not checked. */
     record<T extends object = Record<string, unknown>>(): InputSchema<T> {
-        return schema(async (value, state, path) => value && typeof value === 'object' && !Array.isArray(value)
+        return schema((value, state, path) => value && typeof value === 'object' && !Array.isArray(value)
             && [Object.prototype, null].includes(Object.getPrototypeOf(value)) ? value : error(state, path, 'Expected an object.'));
     },
     /** For a method with several arguments: one schema for each. Extra arguments are refused. */
-    args<const S extends readonly InputSchema<any, any>[]>(...items: S): ArgsSchema<ArgsOutput<S>, ArgsRaw<S>> {
-        if (items.length > 32 || items.some(item => !readers.has(item))) configuration();
-        const result = schema<ArgsOutput<S>, ArgsRaw<S>>(async (value, state, path, depth) => {
+    args<const S extends readonly Schema[]>(...items: S): ArgsSchema<ArgsOutput<S>, ArgsRaw<S>> {
+        if (items.length > 32 || items.some(item => !isSchema(item))) configuration();
+        const result = schema<ArgsOutput<S>, ArgsRaw<S>>((value, state, path, depth) => {
             if (!Array.isArray(value)) return error(state, path, 'Expected the arguments as an array.');
             if (value.length > items.length) return error(state, path, `This action accepts at most ${items.length} argument${items.length === 1 ? '' : 's'}.`);
             const output: unknown[] = [];
-            for (let index = 0; index < items.length; index++) output.push(await visit(items[index]!, value[index], state, [...path, String(index)], depth + 1));
-            return output;
+            for (let index = 0; index < items.length; index++) output.push(visit(items[index]!, value[index], state, [...path, String(index)], depth + 1));
+            return all(output);
         });
         argsSchemas.add(result);
         return result as ArgsSchema<ArgsOutput<S>, ArgsRaw<S>>;
@@ -317,7 +351,7 @@ export const input = /* @__PURE__ */ Object.freeze({
         const max = options.maxBytes;
         if (Object.keys(options).some(key => !['maxBytes', 'mediaTypes'].includes(key)) || max !== undefined && (!Number.isSafeInteger(max) || max < 0)) configuration();
         const types = mediaTypeList(options.mediaTypes);
-        return schema(async (value, state, path) => {
+        return schema((value, state, path) => {
             if (typeof File === 'undefined' || !(value instanceof File)) return error(state, path, 'Expected an uploaded file.');
             if (max !== undefined && value.size > max) return error(state, path, 'File exceeds its size limit.');
             if (types && !types.includes(value.type)) return error(state, path, 'File media type is not allowed.');
@@ -327,7 +361,7 @@ export const input = /* @__PURE__ */ Object.freeze({
     /** The file of a method with `@Server({ upload })`. */
     upload(options: { mediaTypes?: readonly string[] } = {}): InputSchema<UploadStream> {
         const types = mediaTypeList(optionsRecord(options, ['mediaTypes']).mediaTypes);
-        return schema(async (value, state, path) => {
+        return schema((value, state, path) => {
             if (!isUploadStream(value)) return error(state, path, 'Expected a streamed file.');
             if (types && !types.includes(value.type)) return error(state, path, 'File media type is not allowed.');
             return value;

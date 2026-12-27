@@ -1,4 +1,7 @@
-export interface NotificationSchema<T> { parse(value: unknown): Promise<T>; }
+import type { StandardSchemaV1 } from '../shared/standard-schema';
+
+/** A Standard Schema validator, such as `input.object()` or a Zod object. */
+export type NotificationSchema<T> = StandardSchemaV1<any, T>;
 declare const notificationHtmlBrand: unique symbol;
 export type NotificationHtml = string & { readonly [notificationHtmlBrand]: true };
 export interface NotificationContent { subject: string; text: string; html: NotificationHtml; }

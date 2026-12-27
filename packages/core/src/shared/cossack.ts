@@ -55,16 +55,7 @@ import {
     applyHeadTags as applyHeadTagsFn,
 } from './head';
 import { createCossackContext, HydratedContext, EnvContext, UserContext, RequestContext, RuntimeContext, CossackContext } from './context';
-import {
-    getError as getErrorFn,
-    hasError as hasErrorFn,
-    validateProperty as validatePropertyFn,
-    validateAll as validateAllFn,
-    clearErrors as clearErrorsFn,
-    clearValidationError as clearValidationErrorFn,
-    setValidationError as setValidationErrorFn,
-    getValidationErrorProperty as getValidationErrorPropertyFn,
-} from './validation';
+import { adoptForms, captureForms, hydrateForms, serializeForms } from './form';
 import {
     bootstrapServices as bootstrapServicesFn,
     registerServiceState as registerServiceStateFn,
@@ -182,7 +173,7 @@ function attachTemplateOwner(value: unknown, owner: CossackElement): void {
 }
 
 // Never serialized. Only the same class can use a draft, and only once.
-const navigationDrafts = new WeakMap<object, { constructor: Function; values: Map<string, unknown> }>();
+const navigationDrafts = new WeakMap<object, { constructor: Function; values: Map<string, unknown>; forms?: ReturnType<typeof captureForms> }>();
 const rendererScopeAttachments = new WeakMap<ServiceScope, Set<Promise<void>>>();
 const retiringNavigationScopes = new WeakSet<ServiceScope>();
 
@@ -1140,7 +1131,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         const draft = navigationDrafts.get(token);
         if (!draft || !Object.is(draft.constructor, this)) return undefined;
         const fork = Object.freeze({});
-        navigationDrafts.set(fork, { constructor: draft.constructor, values: snapshotNavigationDraft(draft.values) });
+        navigationDrafts.set(fork, { constructor: draft.constructor, values: snapshotNavigationDraft(draft.values), forms: draft.forms });
         return fork;
     }
 
@@ -1153,7 +1144,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             if (this._stateContainer.isInitialized(key)) values.set(key, this._stateContainer.getInternal(key));
         }
         const token = Object.freeze({});
-        navigationDrafts.set(token, { constructor: this.constructor, values: snapshotNavigationDraft(values) });
+        navigationDrafts.set(token, { constructor: this.constructor, values: snapshotNavigationDraft(values), forms: captureForms(this) });
         return token;
     }
 
@@ -1178,6 +1169,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             this._stateContainer.setInternal(key, value);
             this._storeProxies.delete(key);
         }
+        adoptForms(this, draft.forms);
         return true;
     }
 
@@ -1845,6 +1837,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     private initializeState(serializedState?: SerializedComponentState) {
         // Browser only, because on the server this state can come from a client.
         if (!this.isServer && serializedState?.serverResources) this._hydrateServerResources(serializedState.serverResources);
+        if (!this.isServer && serializedState?.forms) hydrateForms(this, serializedState.forms);
         const { state: stateProperties, store: storeProperties, clientState: clientStateProperties,
             clientStore: clientStoreProperties, keys: allKeys } = collectReactiveMetadata(this.constructor);
 
@@ -2155,38 +2148,6 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                 throw new Error(`[Cossack] Server method '${method}' uses channel '${channel}', which is not defined in the @Page decorator for ${this.constructor.name}.`);
             }
         }
-    }
-
-    public getError(propertyName: string): string | undefined {
-        return getErrorFn(this, propertyName);
-    }
-
-    public hasError(propertyName: string): boolean {
-        return hasErrorFn(this, propertyName);
-    }
-
-    public async validateProperty(propertyName: string, trigger?: 'input' | 'blur' | 'submit'): Promise<boolean> {
-        return validatePropertyFn(this, propertyName, trigger);
-    }
-
-    public async validateAll(trigger?: 'input' | 'blur' | 'submit'): Promise<boolean> {
-        return validateAllFn(this, trigger);
-    }
-
-    public clearErrors(): void {
-        clearErrorsFn(this);
-    }
-
-    private clearValidationError(propertyName: string): void {
-        clearValidationErrorFn(this, propertyName);
-    }
-
-    private setValidationError(propertyName: string, message: string): void {
-        setValidationErrorFn(this, propertyName, message);
-    }
-
-    private getValidationErrorProperty(): string {
-        return getValidationErrorPropertyFn(this);
     }
 
     public render(): TemplateResult | null { return null; }
@@ -2659,17 +2620,18 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     private _childServerResources(): Record<string, SerializedComponentState> | undefined {
         const states: Record<string, SerializedComponentState> = {};
         for (const [id, child] of this.activeComponents) {
-            const { serverResources } = child._serializeServerResources();
+            const own = child._serializeServerResources();
             const children = child._childServerResources();
-            if (serverResources || children) states[id] = { public: {}, ...(serverResources ? { serverResources } : {}), ...(children ? { children } : {}) };
+            if (Object.keys(own).length || children) states[id] = { public: {}, ...own, ...(children ? { children } : {}) };
         }
         return Object.keys(states).length ? states : undefined;
     }
 
-    private _serializeServerResources(): Pick<SerializedComponentState, 'serverResources'> {
+    private _serializeServerResources(): Pick<SerializedComponentState, 'serverResources' | 'forms'> {
         const resolved = [...this._serverResources].filter(([, entry]) => entry.resolved);
-        return resolved.length ? { serverResources: Object.fromEntries(
-            resolved.map(([name, entry]) => [name, { argsKey: entry.argsKey, value: entry.value }])) } : {};
+        const forms = serializeForms(this);
+        return { ...(forms ? { forms } : {}), ...(resolved.length ? { serverResources: Object.fromEntries(
+            resolved.map(([name, entry]) => [name, { argsKey: entry.argsKey, value: entry.value }])) } : {}) };
     }
 
     public getPublicState(): Record<string, unknown> {

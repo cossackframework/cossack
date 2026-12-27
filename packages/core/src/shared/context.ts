@@ -2,8 +2,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { Context } from 'hono';
 import { createContext } from '@cossackframework/renderer';
 import { parseFormData } from './forms';
-import { flash, flashInput } from './flash';
-import { StoreRuleMap, validateObject, type ObjectValidationResult } from './validation';
+import { validate, type InputOf, type Schema, type ValidationResult } from './standard-schema';
 import type { CossackRuntimeInfo } from './component-types';
 
 export const EnvContext = createContext<any>(undefined);
@@ -20,32 +19,17 @@ export type HydratedContext = {
     }
 }
 
-/** `true` (default) keeps validation errors for the next request. `input` lists fields for `old()`. */
-export type FlashOptions = boolean | { input?: readonly string[] | false; errors?: boolean };
-
-function resolveFlashOptions(flash: FlashOptions | undefined): { input: readonly string[] | false; errors: boolean } {
-    if (flash === false) return { input: false, errors: false };
-    if (flash === true || flash === undefined) return { input: false, errors: true };
-    return {
-        input: Array.isArray(flash.input) ? flash.input : false,
-        errors: flash.errors !== false,
-    };
-}
-
-/** Without `rules`, the data is only cast to `T` and not checked. */
-export type GetFormDataOptions<T> = {
-    rules?: StoreRuleMap<T>;
-    flash?: FlashOptions;
+export interface GetFormDataOptions {
     /** Largest body in bytes, files included. A larger one answers 413. Default: 8 MiB. */
     maxBytes?: number;
-};
+}
 
 export const FORM_DATA_MAX_BYTES = 8 * 1024 * 1024;
 
 type BodyCache = Record<string, Promise<unknown> | undefined>;
 
 /** Do not cancel an oversized body here: that conflicts with the runtime's own body reader on Node. */
-async function boundedFormData(req: Context['req'], limit: number): Promise<FormData> {
+export async function readFormData(req: Context['req'], limit = FORM_DATA_MAX_BYTES): Promise<FormData> {
     const cache = (req as unknown as { bodyCache?: BodyCache }).bodyCache;
     const raw = req.raw;
     if (cache && Object.keys(cache).length > 0) return fromBodyCache(req, cache);
@@ -101,10 +85,9 @@ async function fromBodyCache(req: Context['req'], cache: BodyCache): Promise<For
 }
 
 export interface CossackContext {
-    getFormData<T>(opts?: GetFormDataOptions<T> & { rules?: undefined }): Promise<T>;
-    /** With `rules`, returns `{ valid, data, errors, flatErrors }`. */
-    getFormData<T>(opts: GetFormDataOptions<T> & { rules: StoreRuleMap<T> }): Promise<ObjectValidationResult<T>>;
-    getFormData<T>(opts: GetFormDataOptions<T>): Promise<T | ObjectValidationResult<T>>;
+    /** The form of the request. `address[city]` gives a nested object. With a schema, the data is checked. */
+    getFormData(schema?: undefined, options?: GetFormDataOptions): Promise<Record<string, unknown>>;
+    getFormData<S extends Schema>(schema: S, options?: GetFormDataOptions): Promise<ValidationResult<InputOf<S>>>;
 }
 
 export function createCossackContext(
@@ -117,25 +100,9 @@ export function createCossackContext(
                 if (!isServer) {
                     throw new Error('[Cossack] context.getFormData is only available on the server.');
                 }
-                return async <T = Record<string, unknown>>(opts?: GetFormDataOptions<T>) => {
-                    const req = (target as Context).req;
-                    const data = parseFormData(await boundedFormData(req, opts?.maxBytes ?? FORM_DATA_MAX_BYTES)) as T;
-                    const { input: flashInputOn, errors: flashErrorsOn } = resolveFlashOptions(opts?.flash);
-                    if (!opts?.rules) {
-                        if (flashInputOn) {
-                            flashInput(data as unknown as Record<string, unknown>, { fields: flashInputOn });
-                        }
-                        return data;
-                    }
-                    const result = await validateObject(data, opts.rules);
-                    if (flashInputOn) {
-                        flashInput(result.data as unknown as Record<string, unknown>, { fields: flashInputOn });
-                    }
-                    // An empty object is truthy, so error banners would show after a success.
-                    if (flashErrorsOn && Object.keys(result.flatErrors).length > 0) {
-                        flash('errors', result.errors);
-                    }
-                    return result;
+                return async (schema?: Schema, options?: GetFormDataOptions) => {
+                    const data = parseFormData(await readFormData((target as Context).req, options?.maxBytes));
+                    return schema === undefined ? data : validate(schema, data);
                 };
             }
 
