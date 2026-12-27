@@ -24,7 +24,7 @@ import {
   hashFile,
 } from '../fs-utils.js';
 import { flagString } from '../flags.js';
-import { detectProjectPackageManager, execPackageManager } from '../package-manager.js';
+import { detectProjectPackageManager, execPackageManager, findWorkspaceRoot } from '../package-manager.js';
 
 
 import { runWithSpec, createCommandOutput } from '../command-spec.js';
@@ -139,11 +139,13 @@ async function upgradeCommandInner(args, ctx) {
       diagnostics: unresolvedConflicts.map(relative => ({ code: 'COSSACK_UPGRADE_UNRESOLVED_CONFLICT', severity: 'error', path: relative,
         message: `${relative} still has conflict markers from an earlier upgrade. Resolve them and remove the marker lines, then run upgrade again.` })),
     };
-    const migration = record
+    // pnpm reads its settings only from the root of a workspace.
+    const ownsSettings = !await findWorkspaceRoot(root);
+    const migration = record && ownsSettings
       ? await target.api.migratePnpmBuildSettings(root, recipeFromManifest(record, target.api.resolveRecipe), { dryRun: true })
       : { changed: false, packageChanged: false, workspaceChanged: false };
     let workspace = null;
-    if (record && !migration.workspaceChanged && rendered.has('pnpm-workspace.yaml') && typeof target.api.upgradedPnpmWorkspace === 'function') {
+    if (record && ownsSettings && !migration.workspaceChanged && rendered.has('pnpm-workspace.yaml') && typeof target.api.upgradedPnpmWorkspace === 'function') {
       const next = Buffer.from(await target.api.upgradedPnpmWorkspace(root, rendered.get('pnpm-workspace.yaml').content));
       const current = await fs.readFile(path.join(root, 'pnpm-workspace.yaml')).catch(() => null);
       if (!current || !current.equals(next)) workspace = next;

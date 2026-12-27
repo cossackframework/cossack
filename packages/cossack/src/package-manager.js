@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { exists, readJsonIfExists } from './fs-utils.js';
@@ -62,6 +63,16 @@ export function packageManagerCommands(manager) {
   }
 }
 
+/** The folder of the workspace that `root` is a member of, or null. */
+export async function findWorkspaceRoot(root) {
+  if (await exists(path.join(root, 'pnpm-workspace.yaml'))) return null;
+  for (let folder = path.dirname(path.resolve(root)); folder !== path.dirname(folder); folder = path.dirname(folder)) {
+    const settings = await readFile(path.join(folder, 'pnpm-workspace.yaml'), 'utf8').catch(() => '');
+    if (/^packages\s*:/m.test(settings) || (await readJsonIfExists(path.join(folder, 'package.json')))?.workspaces) return folder;
+  }
+  return null;
+}
+
 export async function detectProjectPackageManager(root) {
   if (await exists(path.join(root, 'pnpm-lock.yaml'))) return 'pnpm';
   if (await exists(path.join(root, 'yarn.lock'))) return 'yarn';
@@ -70,7 +81,10 @@ export async function detectProjectPackageManager(root) {
   if (await exists(path.join(root, 'package-lock.json'))) return 'npm';
 
   const pkg = await readJsonIfExists(path.join(root, 'package.json'));
-  return normalizePackageManager(pkg?.packageManager) ?? 'npm';
+  const declared = normalizePackageManager(pkg?.packageManager);
+  if (declared) return declared;
+  const workspace = await findWorkspaceRoot(root);
+  return workspace ? detectProjectPackageManager(workspace) : 'npm';
 }
 
 const SCRIPT_ENTRY = /\.[cm]?js$/i;

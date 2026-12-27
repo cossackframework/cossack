@@ -195,7 +195,7 @@ const targets: Target[] = [
     skip: postgresUrl ? undefined : "COSSACK_TEST_POSTGRES_URL is not set",
     transactions: true,
     parallelTransactions: true,
-    open: async () => ({ adapter: await postgresSchema(postgresUrl!, "tenant_acme-labs") }),
+    open: async () => ({ adapter: await postgresSchema(postgresUrl!, "tenant_live-dialects") }),
   },
   {
     name: "postgres",

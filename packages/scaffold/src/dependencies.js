@@ -39,10 +39,10 @@ export function planDependencyChanges(current, desired, previous = {}, { force =
     }
   }
   for (const section of SECTIONS) {
-    if (!(section in current) && !(section in desired)) { delete next[section]; continue; }
     next[section] = Object.fromEntries([...new Set([
       ...Object.keys(desired[section] ?? {}), ...Object.keys(current[section] ?? {}),
     ])].filter(name => Object.hasOwn(next[section], name)).map(name => [name, next[section][name]]));
+    if (!(section in current) && !Object.keys(next[section]).length) delete next[section];
   }
   return { next, baseline, updates, additions, removals, preserved, conflicts };
 }
