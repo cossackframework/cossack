@@ -106,6 +106,7 @@ Replace the content of `src/pages/index.ts`:
 
 ```ts
 import { Client, Cossack, Page, Server, State, server$ } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { html, preventDefault } from '@cossackframework/renderer';
 import { Task } from '@/models/Task';
 import { cleanTitle } from '@/tasks';
@@ -120,16 +121,16 @@ export default class HomePage extends Cossack {
     { initial: [] },
   );
 
-  @Server()
+  @Server({ input: input.string() })
   async addTask(value: string) {
     const title = cleanTitle(value);
     this.error = title ? '' : 'Write 1 to 200 characters.';
     if (title) await Task.insert({ title, done: false });
   }
 
-  @Server()
+  @Server({ input: input.number({ integer: true, min: 1 }) })
   async finishTask(id: number) {
-    await Task.update({ id: Number(id) }, { done: true });
+    await Task.update({ id }, { done: true });
   }
 
   @Client()

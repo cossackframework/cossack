@@ -2177,14 +2177,13 @@ ${REGISTER_SERVER_METHODS_CALL}${superCall}    }
   }];
 }
 
-export interface UndecoratedHandler {
+export interface MethodPlace {
   className: string;
   method: string;
-  /** Where a decorator belongs. */
   offset: number;
 }
 
-function undecoratedHandlers({ code, program, imported }: ParsedModule): UndecoratedHandler[] {
+function undecoratedHandlers({ code, program, imported }: ParsedModule): MethodPlace[] {
   if (!program) return [];
   return [...frameworkClasses(program, imported)].flatMap(cls => {
     const { methods, handlers } = analyzeClassMethods(cls, code, program, isClientSafeMethod, BUILTIN_METHODS);
@@ -2196,8 +2195,25 @@ function undecoratedHandlers({ code, program, imported }: ParsedModule): Undecor
 }
 
 /** Methods without a decorator that a template uses as event handlers. */
-export function findUndecoratedHandlers(code: string, id: string, discovery: ClassDiscoveryOptions = { file: id }): UndecoratedHandler[] {
+export function findUndecoratedHandlers(code: string, id: string, discovery: ClassDiscoveryOptions = { file: id }): MethodPlace[] {
   return undecoratedHandlers(new ParsedModule(code).discover(discovery));
+}
+
+/** `@Server` methods that take arguments and have no `input` schema. Options that are not a plain literal are left out. */
+export function findUncheckedServerMethods(code: string, id: string, discovery: ClassDiscoveryOptions = { file: id }): MethodPlace[] {
+  const { program, imported } = new ParsedModule(code).discover(discovery);
+  if (!program) return [];
+  return [...frameworkClasses(program, imported)].flatMap(cls => collectAstMethods(cls, code, program).filter(({ member, decorators }) => {
+    const index = decorators.findIndex(decorator => /^@Server\b/.test(decorator));
+    if (index < 0) return false;
+    const fn = member.type === 'MethodDefinition' ? member.value : unwrapExpression(member.value);
+    if (!(fn?.params ?? []).some((parameter: any) => parameter.name !== 'this')) return false;
+    const options = unwrapExpression(unwrapExpression(member.decorators[index].expression)?.arguments?.[0]);
+    if (!options) return true;
+    if (options.type !== 'ObjectExpression' || options.properties.some((property: any) => property.type !== 'Property' || property.computed)) return false;
+    const names = options.properties.map((property: any) => memberKeyName(property.key));
+    return !names.includes('input') && !names.includes('rpc');
+  }).map(({ name, member }) => ({ className: classNameOf(program, cls) ?? 'Anonymous', method: name, offset: member.key.start })));
 }
 
 function refuseUndecoratedHandlers(module: ParsedModule, id: string): void {

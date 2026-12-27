@@ -1,10 +1,10 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseSync } from 'vite';
-import { cossackSecurityPlugin, findUndecoratedHandlers } from './vite-security-plugin.js';
+import { cossackSecurityPlugin, findUncheckedServerMethods, findUndecoratedHandlers } from './vite-security-plugin.js';
 
 export interface BrowserCodeProblem {
-  code: 'COSSACK_HANDLER_UNDECORATED' | 'COSSACK_SERVER_RESOURCE_INVALID' | 'COSSACK_BROWSER_CODE_UNSAFE';
+  code: 'COSSACK_HANDLER_UNDECORATED' | 'COSSACK_SERVER_INPUT_MISSING' | 'COSSACK_SERVER_RESOURCE_INVALID' | 'COSSACK_BROWSER_CODE_UNSAFE';
   severity: 'error' | 'warning';
   message: string;
   file: string;
@@ -47,7 +47,7 @@ function importedModules(code: string): string[] {
   return [...sources, ...[...code.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)].map(match => match[1])];
 }
 
-/** Compiles the pages, and the project files they import, as the browser build does, and lists what stops that build. */
+/** Compiles the pages, and the project files they import, as the browser build does, and lists what stops that build, and server methods that do not check their arguments. */
 export async function findBrowserCodeProblems(root: string): Promise<{ files: number; diagnostics: BrowserCodeProblem[] }> {
   root = resolve(root);
   const plugin = cossackSecurityPlugin({ devWarning: false }) as unknown as Record<string, (this: unknown, ...args: unknown[]) => unknown>;
@@ -70,10 +70,15 @@ export async function findBrowserCodeProblems(root: string): Promise<{ files: nu
     try {
       const stub = await plugin.load.call(context, file);
       if (stub) continue;
+      const lineOf = (offset: number) => source.slice(0, offset).split('\n').length;
       const handlers = findUndecoratedHandlers(source, file, { file, root });
       for (const handler of handlers) {
-        diagnostics.push({ code: 'COSSACK_HANDLER_UNDECORATED', severity: 'error', file: name, line: source.slice(0, handler.offset).split('\n').length,
+        diagnostics.push({ code: 'COSSACK_HANDLER_UNDECORATED', severity: 'error', file: name, line: lineOf(handler.offset),
           message: `${handler.className}.${handler.method} is an event handler without a decorator. Add @Client() to run it in the browser, or @Server() to run it on the server, where every visitor can call it.` });
+      }
+      for (const { className, method, offset } of findUncheckedServerMethods(source, file, { file, root })) {
+        diagnostics.push({ code: 'COSSACK_SERVER_INPUT_MISSING', severity: 'warning', file: name, line: lineOf(offset),
+          message: `${className}.${method} takes arguments without a schema, so it receives whatever a visitor sends. Add one: @Server({ input }).` });
       }
       if (handlers.length) continue;
       const result = await plugin.transform.call(context, source, file) as { code: string } | undefined;

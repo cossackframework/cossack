@@ -1,4 +1,5 @@
 import { Client, ClientState, Cossack, Page, Server, State } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { component, html } from '@cossackframework/renderer';
 import { Chat, type ChatMessage } from '../../components/Chat';
 
@@ -23,7 +24,7 @@ export default class IndexPage extends Cossack {
         this.sendMessage(text);
     }
 
-    @Server()
+    @Server({ input: input.string({ required: true, maxLength: 2000 }) })
     async *sendMessage(text: string) {
         const message = text.trim();
         if (!message || this.isStreaming) return;

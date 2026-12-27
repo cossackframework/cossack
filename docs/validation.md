@@ -7,7 +7,7 @@ description: "Check the input of server methods, forms, API routes and config fi
 
 A schema describes valid input. The same schema works in `@Server({ input })`, [`createForm()`](./forms.md), [`getFormData()`](./forms.md#your-own-handler), [`defineApi()`](./api-routes.md), [config files](./config.md#checked-values), jobs, notifications and workflows.
 
-Write it with `input`, or with another [Standard Schema](https://standardschema.dev) library, such as Zod or Valibot. Use a schema on every `@Server` method with arguments.
+Write it with `input`, or with another [Standard Schema](https://standardschema.dev) library, such as Zod or Valibot. Use a schema on every `@Server` method with arguments. [`cossack check`](./cossack-cli.md#cossack-check) warns about a method without one. See [Safe Server Methods](./safe-server-methods.md).
 
 ```typescript
 import { Server } from '@cossackframework/core';

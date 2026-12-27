@@ -85,6 +85,7 @@ description: 'Documentation for getting started with Cossack and learning its fe
 
 ## Security
 
+- [Safe Server Methods](/docs/safe-server-methods.md)
 - [Authentication](/docs/authentication.md)
 - [Dashboard](/docs/dashboard.md)
 - [Authorization](/docs/authorization.md)

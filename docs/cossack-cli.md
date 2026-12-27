@@ -461,7 +461,7 @@ Check the whole project. Run it after each change and in CI. It does not run you
 cossack check
 ```
 
-It finds type errors, wrong [templates](./template.md#template-checks), server code that would reach the browser, conflicts between routes, and problems with the cache, translations, schedules, workflows and `cloudflare.config.ts`. An error gives exit code 1. A setting that only a deployment needs is a warning, unless you pass `--mode <name>`. `--verbose` adds hints for templates.
+It finds type errors, wrong [templates](./template.md#template-checks), server code that would reach the browser, server methods that take arguments without a [schema](./validation.md), conflicts between routes, and problems with the cache, translations, schedules, workflows and `cloudflare.config.ts`. An error gives exit code 1. A setting that only a deployment needs is a warning, unless you pass `--mode <name>`. `--verbose` adds hints for templates.
 
 With `--json`, `data.checks` has the result of each part, and each problem is a diagnostic with a `code`, a `severity`, a `message` and a `source`.
 

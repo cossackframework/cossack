@@ -23,7 +23,7 @@ export default class LiveCounter extends Cossack {
         this.count++;
     }
 
-    protected render() {
+    render() {
         return html`
             <p>Count: ${this.count}</p>
             <button @click=${this.increment}>Increment</button>
@@ -118,6 +118,7 @@ On HTTP and SSE pages, a server method can be an `async *` generator. Its state 
 
 ```typescript
 import { Page, State, Server, Client, ClientState, Cossack } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { html } from '@cossackframework/renderer';
 
 interface ChatMessage {
@@ -148,7 +149,7 @@ export default class SseChat extends Cossack {
         this.sendMessage(text);
     }
 
-    @Server()
+    @Server({ input: input.string({ required: true, maxLength: 2000 }) })
     async *sendMessage(text: string) {
         this.messages = [...this.messages, { role: 'user', content: text.trim() }];
         this.isStreaming = true;
@@ -166,7 +167,7 @@ export default class SseChat extends Cossack {
         this.isStreaming = false;
     }
 
-    protected render() {
+    render() {
         return html`
             <div class="messages">
                 ${this.messages.map((m: ChatMessage) => html`

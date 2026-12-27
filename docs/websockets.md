@@ -238,6 +238,7 @@ If users may see different data, do not put it in shared state. Broadcast an eve
 
 ```typescript
 import { Cossack, Page, Server, ClientState, OnEvent } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 
 @Page({ transport: 'websocket' })
 export default class Tasks extends Cossack {
@@ -248,7 +249,7 @@ export default class Tasks extends Cossack {
         return await listTasks(this.user!.id);
     }
 
-    @Server()
+    @Server({ input: input.number({ integer: true, min: 1 }) })
     async deleteTask(taskId: number) {
         await removeTask(this.user!.id, taskId);
         this.broadcastEvent('tasks:changed');
