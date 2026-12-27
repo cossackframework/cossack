@@ -550,4 +550,20 @@ test('browses, queries, mutates, and refreshes SQLite schema', async ({ page }) 
     .getByRole('button', { name: 'Delete row' }).click();
   await deleteDialog.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByTestId('data-grid')).not.toContainText('Delete me');
+
+  const [call] = await Promise.all([
+    page.waitForRequest((request) => new URL(request.url()).pathname === '/crpc' && request.postDataJSON()?.action === 'loadRows'),
+    page.getByTestId('object-people').click(),
+  ]);
+  await expect(page.getByTestId('grid-row').first()).toBeVisible();
+  const rows = await page.getByTestId('grid-row').count();
+  const refused = await page.request.post(call.url(), {
+    headers: { 'content-type': 'application/json', origin: new URL(call.url()).origin },
+    data: { ...call.postDataJSON(), action: 'deleteGridRows', payload: ['people', [{ id: { a: 1 } }], 1, 100, [], []] },
+  });
+  expect(refused.status()).toBe(400);
+  expect(await refused.json()).toMatchObject({ code: 'COSSACK_VALIDATION_FAILED' });
+  await page.getByTestId('object-notes').click();
+  await page.getByTestId('object-people').click();
+  await expect(page.getByTestId('grid-row')).toHaveCount(rows);
 });
