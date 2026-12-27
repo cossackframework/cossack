@@ -1,5 +1,5 @@
 import { getModuleDefault } from '../module-default.js';
-import { Cossack, createInstance, getLocale, isOriginAllowed, sanitizeClientState, type CossackServerRuntime, type PageOptions } from '@cossackframework/core';
+import { __parseWire, __stringifyWire,  Cossack, createInstance, getLocale, isOriginAllowed, sanitizeClientState, type CossackServerRuntime, type PageOptions } from '@cossackframework/core';
 import type { Context } from 'hono';
 import type { RouterContext } from '../route-ids.js';
 import { createServiceScopeChain } from '../service-scope-chain.js';
@@ -170,11 +170,11 @@ class CoordinatorSseRuntime implements CossackServerRuntime {
     }
 
     broadcastEvent(eventName: string, payload: any[]): void {
-        this.enqueue('event', JSON.stringify({ eventName, payload }));
+        this.enqueue('event', __stringifyWire({ eventName, payload }));
     }
 
     sendClientAction(_client: unknown, action: string, payload: any[]): void {
-        this.enqueue('client-action', JSON.stringify({ action, payload }));
+        this.enqueue('client-action', __stringifyWire({ action, payload }));
     }
 
     async persistState(): Promise<void> {
@@ -200,7 +200,7 @@ export function hydrateSseScopeState(instance: any, state: Record<string, unknow
 }
 
 function detachSseState(state: Record<string, unknown>): Record<string, unknown> {
-    return JSON.parse(JSON.stringify(state ?? {}));
+    return __parseWire(__stringifyWire(state ?? {}));
 }
 
 export function registerSseStoreEntry(
@@ -291,7 +291,7 @@ export function handleSseEndpoint(ctx: RouterContext) {
         entry.lastActive = Date.now();
 
         const pending: SseFrame[] = [
-            { event: 'state-update', data: JSON.stringify(entry.state), cursor: entry.stateVersion },
+            { event: 'state-update', data: __stringifyWire(entry.state), cursor: entry.stateVersion },
             { event: 'connected', data: '{}' },
         ];
         let lastVersion = entry.stateVersion;
@@ -299,7 +299,7 @@ export function handleSseEndpoint(ctx: RouterContext) {
             const current = sseStateStore.get(storeKey);
             if (!current || current.stateVersion === lastVersion) return [];
             lastVersion = current.stateVersion;
-            return [{ event: 'state-update', cursor: lastVersion, data: JSON.stringify({ ...current.state,
+            return [{ event: 'state-update', cursor: lastVersion, data: __stringifyWire({ ...current.state,
                 ...(current.requestId === undefined ? {} : { _cossack_request_id: current.requestId }) }) }];
         };
         const poll: SsePoll = async (waitMs, pollSignal) => {
@@ -362,7 +362,7 @@ async function handleCoordinatorSubscription(
     if (!snapshot) {
         const path = ctx.routeIdMap.get(componentRouteId)!;
         const state = await buildColdStartState(c, ctx, path, scopeKey, PageComponent);
-        snapshot = await stub.initialize(JSON.stringify(state));
+        snapshot = await stub.initialize(__stringifyWire(state));
     }
 
     const signal = c.req.raw.signal;
@@ -491,6 +491,11 @@ function authorizedSseStream(
         },
         cancel() { cleanup(); },
     }, { highWaterMark: 0 });
+}
+
+export function readSseState(storeKey: string): Record<string, unknown> | undefined {
+    const entry = sseStateStore.get(storeKey);
+    return entry && detachSseState(entry.state);
 }
 
 export function syncSseState(

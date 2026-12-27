@@ -14,11 +14,14 @@ vi.mock('virtual:cossack-middlewares', () => ({ default: [async (_c: any, next: 
 }] }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
 
+const PRIVATE_TEXT = 'PRIVATE_ONE\n    at PRIVATE_FRAME (/PRIVATE.js:1:1)\nPRIVATE_TWO';
+
 @Page()
 class RenderFailure extends Cossack { render(): never { throw Object.assign(new Error('FORBIDDEN: PRIVATE_RENDER_SENTINEL'), { status: 403 }); } }
 @Page({ transport: 'http' })
 class Actions extends Cossack {
   @Server() save() { throw new TypeError('PRIVATE_ACTION_SENTINEL'); }
+  @Server() hostile() { throw Object.assign(new RangeError(PRIVATE_TEXT, { cause: new TypeError(PRIVATE_TEXT) }), { code: 'STOCK_EMPTY' }); }
   @Server() fine() { return 'saved'; }
   render() { return html`actions`; }
 }
@@ -51,7 +54,8 @@ it('gives the handler the line, the error and the request of a page that fails, 
   expect(seen).toHaveLength(1);
   expect(seen[0].failure).toEqual(log.mock.calls[0][0]);
   expect(seen[0].failure).toMatchObject({ event: 'cossack.ssr.failure', requestId: response.headers.get('X-Cossack-Request-Id'),
-    route: '/items/:id', action: 'render', stage: 'render', code: 'COSSACK_SSR_INTERNAL' });
+    route: '/items/:id', action: 'render', stage: 'render', code: 'COSSACK_SSR_INTERNAL',
+    error: { name: 'Error', stack: expect.stringMatching(/^at .*server-failure-handler\.test\.ts/) } });
   expect((seen[0].error as Error).message).toBe('FORBIDDEN: PRIVATE_RENDER_SENTINEL');
   expect((seen[0].error as { status: number }).status).toBe(403);
   expect(seen[0].path).toBe('/items/PRIVATE_PATH_SENTINEL');
@@ -80,8 +84,20 @@ it('covers a middleware and a server method, and leaves alone a call that works'
   const refused = await app.request('/items/7');
   expect(refused.status).toBe(500);
   expect(seen).toHaveLength(2);
-  expect(seen[1].failure).toMatchObject({ event: 'cossack.request.failure', route: '/items/:id', stage: 'middleware', code: 'COSSACK_REQUEST_INTERNAL' });
+  expect(seen[1].failure).toMatchObject({ event: 'cossack.request.failure', route: '/items/:id', stage: 'middleware', code: 'COSSACK_REQUEST_INTERNAL', error: { name: 'Error', stack: expect.stringMatching(/^at /) } });
   expect((seen[1].error as Error).message).toBe('PRIVATE_MIDDLEWARE_SENTINEL');
+});
+
+it('logs the class, code, frames and causes of a server method failure in one line, and gives the handler that line', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { seen, onServerFailure } = collector();
+  expect((await call(createApp({ onServerFailure }), 'hostile')).status).toBe(500);
+  expect(log).toHaveBeenCalledOnce();
+  expect(log.mock.calls[0][0]).toMatchObject({ event: 'cossack.rpc.failure', action: 'hostile', code: 'COSSACK_RPC_INTERNAL_ERROR',
+    error: { name: 'RangeError', code: 'STOCK_EMPTY', stack: expect.stringMatching(/^at .*server-failure-handler\.test\.ts/) },
+    causes: [{ name: 'TypeError', stack: expect.stringMatching(/^at .*server-failure-handler\.test\.ts/) }] });
+  expect(seen[0].failure).toEqual(log.mock.calls[0][0]);
+  expect(JSON.stringify(log.mock.calls)).not.toContain('PRIVATE_');
 });
 
 it('keeps the answer when the handler throws or rejects, and waits for its promise where the runtime can', async () => {

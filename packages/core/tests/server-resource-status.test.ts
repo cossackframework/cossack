@@ -72,7 +72,8 @@ describe('resourceStatus$ (RT-03)', () => {
         const toJSON = vi.fn(() => 'surprise');
         expect(() => host.__serverResource('hook', (_arg: unknown) => 0, { deps: () => [{ toJSON }] as const })).toThrow(/not transport-safe/);
         expect(toJSON).not.toHaveBeenCalled();
-        expect(() => host.__serverResource('date', (_arg: unknown) => 0, { deps: () => [new Date()] as const })).toThrow(/unsupported dependency Date/);
+        expect(() => host.__serverResource('class', (_arg: unknown) => 0, { deps: () => [new (class Model {})()] as const })).toThrow(/unsupported dependency Model/);
+        expect(() => host.__serverResource('reserved', (_arg: unknown) => 0, { deps: () => [{ $cossack: 'date' }] as const })).toThrow(/reserved field \$cossack/);
         for (const number of [NaN, Infinity, -Infinity]) {
             expect(() => host.__serverResource('number', (_arg: unknown) => 0, { deps: () => [number] as const })).toThrow(/non-finite number/);
         }
@@ -86,6 +87,22 @@ describe('resourceStatus$ (RT-03)', () => {
         expect(host.status('optional')).toMatchObject({ state: 'ready', hasValue: true, value: undefined });
         await host.destroyAsync();
     });
+    it('keeps the type of dates, maps, sets and big integers, and loads again when a date changes', async () => {
+        const value = { at: new Date(5), byId: new Map([[1, new Date(6)]]), tags: new Set(['a']), total: 9n };
+        const loader = vi.fn((_from: Date) => value);
+        const host = new Host();
+        vi.spyOn(host, 'requestUpdate').mockResolvedValue(true);
+        const read = (time: number) => host.__serverResource('report', loader, { deps: () => [new Date(time)] as const });
+        read(1);
+        await Promise.all(host.__serverResourcePending());
+        expect(host.status('report')).toMatchObject({ state: 'ready', value });
+        read(1);
+        read(2);
+        await Promise.all(host.__serverResourcePending());
+        expect(loader.mock.calls).toEqual([[new Date(1)], [new Date(2)]]);
+        await host.destroyAsync();
+    });
+
     it('retries a failed refresh while preserving the last successful data', async () => {
         const host = new Host();
         vi.spyOn(host, 'requestUpdate').mockResolvedValue(true);

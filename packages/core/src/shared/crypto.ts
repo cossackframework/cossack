@@ -22,7 +22,7 @@ export function constantTimeEqual(a: string, b: string): boolean {
     return match === 1;
 }
 
-async function hmac(message: string, secret: string): Promise<string> {
+export async function signText(message: string, secret: string): Promise<string> {
     const key = await crypto.subtle.importKey(
         'raw',
         new TextEncoder().encode(secret),
@@ -37,7 +37,7 @@ async function hmac(message: string, secret: string): Promise<string> {
 export async function signValue<T>(payload: T, secret: string): Promise<string> {
     const json = JSON.stringify(payload);
     const encoded = base64url(new TextEncoder().encode(json));
-    const sig = await hmac(encoded, secret);
+    const sig = await signText(encoded, secret);
     return `${encoded}.${sig}`;
 }
 
@@ -47,7 +47,7 @@ export async function verifyValue<T>(token: string, secret: string): Promise<T |
     const encoded = token.slice(0, dot);
     const sig = token.slice(dot + 1);
 
-    const expected = await hmac(encoded, secret);
+    const expected = await signText(encoded, secret);
     if (!constantTimeEqual(sig, expected)) return null;
 
     try {

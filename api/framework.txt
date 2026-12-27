@@ -25,8 +25,10 @@ type PageModule = { [key: string]: (new () => Cossack) | Handler | Record<string
 from packages/core: RuntimeWebSocketUpgrade
 interface ServerFailure
   action: string
+  causes?: FailureError[]
   code: string
   durationMs: number
+  error?: FailureError
   event: 'cossack.api.failure' | 'cossack.ssr.failure' | 'cossack.request.failure' | 'cossack.rpc.failure'
   requestId: string
   route: string
@@ -339,7 +341,7 @@ type ApiMethods<M> = M extends { default: infer Default } ? Default extends (...
 type ApiOutput<H> = H extends ApiHandler<any, any, infer O> ? O : unknown
 type ApiRawInput<H> = H extends ApiHandler<any, infer R, any> ? R : unknown
 type ApiSchemas = { params?: InputSchema<any, any>; query?: InputSchema<any, any>; body?: InputSchema<any, any> }
-function defineApi<const S extends ApiSchemas = {}, O extends InputSchema<any, any> = never>(definition: Common<S> & { output: O; handler: (context: ApiContext<Parsed<S>>) => InputOf<NoInfer<O>> | Promise<InputOf<NoInfer<O>>> }): ApiHandler<Parsed<S>, Raw<S>, RpcSerialized<InputOf<O>>>
+function defineApi<const S extends ApiSchemas = {}, O extends InputSchema<any, any> = never>(definition: Common<S> & { output: O; handler: (context: ApiContext<Parsed<S>>) => InputOf<NoInfer<O>> | Promise<InputOf<NoInfer<O>>> }): ApiHandler<Parsed<S>, Raw<S>, JsonSerialized<InputOf<O>>>
 function defineApi<const S extends ApiSchemas = {}>(definition: Common<S> & { output?: never; handler: (context: ApiContext<Parsed<S>>) => Response | Promise<Response> }): ApiHandler<Parsed<S>, Raw<S>, Response>
 
 # @cossackframework/framework/plugins

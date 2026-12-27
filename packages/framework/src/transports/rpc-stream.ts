@@ -6,8 +6,10 @@ interface RpcStreamOptions {
     result: AsyncIterable<unknown>;
     requestId: string;
     signal: AbortSignal;
-    getState: () => Record<string, unknown>;
+    getState: () => Record<string, unknown> | Promise<Record<string, unknown>>;
     getScopeState?: () => Record<string, unknown>;
+    /** The call runs on the component that owns the shared state. */
+    scopeTarget?: boolean;
     getStateCursor?: () => number | undefined;
     onState?: (state: Record<string, unknown>) => void | Promise<void>;
     cleanup: () => Promise<void>;
@@ -57,7 +59,7 @@ export async function retainRpcResponseBody(
         if (closed) return;
         closed = true; if (import.meta.env?.DEV) outcome = 'cancelled';
         controller.error(new RpcError('COSSACK_RPC_CANCELLED', 'RPC call was cancelled.'));
-        void cleanup().catch(() => logRpcFailure(logContext, 'response-cleanup', 'COSSACK_RPC_CLEANUP_FAILED'));
+        void cleanup().catch(error => logRpcFailure(logContext, 'response-cleanup', 'COSSACK_RPC_CLEANUP_FAILED', { error }));
     };
     const body = new ReadableStream<Uint8Array>({
         start(streamController) {
@@ -79,7 +81,7 @@ export async function retainRpcResponseBody(
                     closed = true; if (import.meta.env?.DEV) outcome = 'failed';
                     if (!isActionValidationError(error) && !isClientVisibleError(error) &&
                         !(error instanceof RpcError && error.code === 'COSSACK_RPC_CANCELLED')) {
-                        logRpcFailure(logContext, 'response-stream');
+                        logRpcFailure(logContext, 'response-stream', 'COSSACK_RPC_INTERNAL_ERROR', { error });
                     }
                     try { await cleanup(); }
                     finally { streamController.error(error); }
@@ -99,8 +101,11 @@ export function createRpcStreamResponse(options: RpcStreamOptions): Response {
     let closed = false;
     let finished = false;
     let cleanupPromise: Promise<void> | undefined;
-    const snapshot = (frame: RpcStreamFrame) => {
-        try { return snapshotRpcFrame(frame); }
+    const snapshot = (frame: RpcStreamFrame, cursor?: number) => {
+        try {
+            const result = snapshotRpcFrame(frame) as Record<string, any>;
+            return cursor === undefined ? result : { ...result, state: { ...result.state, _cossack_sse_cursor: cursor } };
+        }
         catch (cause) {
             if (cause instanceof RpcError) throw cause;
             throw new RpcError('COSSACK_RPC_SERIALIZATION_FAILED', 'Cannot serialize RPC stream value or state.', { cause });
@@ -133,7 +138,7 @@ export function createRpcStreamResponse(options: RpcStreamOptions): Response {
         if (closed) return;
         closed = true;
         streamController.error(new RpcError('COSSACK_RPC_CANCELLED', 'RPC call was cancelled.', { requestId: options.requestId }));
-        void cleanup().catch(() => logRpcFailure(options.logContext, 'cleanup', 'COSSACK_RPC_CLEANUP_FAILED'));
+        void cleanup().catch(error => logRpcFailure(options.logContext, 'cleanup', 'COSSACK_RPC_CLEANUP_FAILED', { error }));
     };
     const stream = new ReadableStream<Uint8Array>({
         start(controller) {
@@ -148,13 +153,12 @@ export function createRpcStreamResponse(options: RpcStreamOptions): Response {
                     const next = await iterator.next();
                     if (closed) return;
                     finished = next.done === true;
-                    const state = options.getState();
+                    const state = await options.getState();
                     await options.onState?.(state);
                     const cursor = options.getStateCursor?.();
                     const frame = snapshot({ v: 1, type: finished ? 'done' : 'yield',
-                        requestId: options.requestId, value: next.value,
-                        state: cursor === undefined ? state : { ...state, _cossack_sse_cursor: cursor },
-                        ...(options.getScopeState ? { scopeState: options.getScopeState() } : {}) });
+                        requestId: options.requestId, value: next.value, state,
+                        ...(options.getScopeState ? { scopeState: options.getScopeState(), scopeTarget: options.scopeTarget } : {}) }, cursor);
                     let bytes = encode(frame);
                     if (finished) await cleanup();
                     if (closed) return;
@@ -167,11 +171,11 @@ export function createRpcStreamResponse(options: RpcStreamOptions): Response {
                     if (closed) return;
                     if (!isActionValidationError(error) && !isClientVisibleError(error) &&
                         !(error instanceof RpcError && error.code === 'COSSACK_RPC_CANCELLED')) {
-                        logRpcFailure(options.logContext, 'stream');
+                        logRpcFailure(options.logContext, 'stream', 'COSSACK_RPC_INTERNAL_ERROR', { error });
                     }
                     let cleanupFailed = false;
                     try { await cleanup(); }
-                    catch { cleanupFailed = true; logRpcFailure(options.logContext, 'cleanup', 'COSSACK_RPC_CLEANUP_FAILED'); }
+                    catch (error) { cleanupFailed = true; logRpcFailure(options.logContext, 'cleanup', 'COSSACK_RPC_CLEANUP_FAILED', { error }); }
                     if (closed) return;
                     closed = true;
                     controller.enqueue(encode(snapshot({ v: 1, type: 'error', requestId: options.requestId,

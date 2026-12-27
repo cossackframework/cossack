@@ -1,6 +1,10 @@
 /** One JSON frame on each line. */
 import { isLeavingPage } from './page-exit';
 import { validateRpcTimeout } from './server-method-metadata';
+import { RpcError } from './rpc-error';
+import { parseWire, toWireValue, WIRE_TAG, WIRE_UNDEFINED } from './wire';
+
+export { RpcError };
 
 export const RPC_STREAM_CONTENT_TYPE = 'application/x-cossack-rpc+ndjson';
 export const RPC_STREAM_MAX_FRAME_BYTES = 1024 * 1024;
@@ -8,24 +12,8 @@ export const RPC_NATIVE_RESPONSE_HEADER = 'X-Cossack-Rpc-Response';
 export const RPC_NATIVE_RESPONSE_MAX_BYTES = 1024 * 1024;
 
 export type RpcStreamFrame = { developmentTrace?: unknown } & (
-    | { v: 1; type: 'yield' | 'done'; requestId: string; state: Record<string, unknown>; value?: unknown; scopeState?: Record<string, unknown> }
+    | { v: 1; type: 'yield' | 'done'; requestId: string; state: Record<string, unknown>; value?: unknown; scopeState?: Record<string, unknown>; scopeTarget?: boolean }
     | { v: 1; type: 'error'; requestId: string; code: string; message: string; fieldErrors?: Record<string, unknown> });
-
-export class RpcError extends Error {
-    readonly code: string;
-    readonly requestId?: string;
-    readonly status?: number;
-    readonly fieldErrors?: Record<string, unknown>;
-
-    constructor(code: string, message: string, details: { requestId?: string; status?: number; cause?: unknown; fieldErrors?: Record<string, unknown> } = {}) {
-        super(message, details.cause === undefined ? undefined : { cause: details.cause });
-        this.name = 'RpcError';
-        this.code = code;
-        this.requestId = details.requestId;
-        this.status = details.status;
-        this.fieldErrors = details.fieldErrors;
-    }
-}
 
 /** True when the server can have done the work, although the call failed. */
 export function isUncertainRpcError(error: unknown): error is RpcError {
@@ -41,7 +29,7 @@ export function isUncertainRpcError(error: unknown): error is RpcError {
 function parseFrame(bytes: Uint8Array): RpcStreamFrame {
     let frame: any;
     try {
-        frame = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+        frame = parseWire(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     } catch (cause) {
         throw new RpcError('COSSACK_RPC_STREAM_INVALID', 'Invalid RPC stream frame.', { cause });
     }
@@ -182,11 +170,13 @@ export interface RpcCall<Result = unknown, Yield = unknown> extends PromiseLike<
 
 export type RpcSerialized<T> = 0 extends (1 & T) ? any
     : T extends string | number | boolean | null | undefined | void ? T
-    : T extends symbol | bigint ? never
+    : T extends symbol ? never
+    : T extends bigint | Date ? T
+    : T extends Map<infer Key, infer Value> ? Map<RpcSerialized<Key>, RpcSerialized<Value>>
+    : T extends Set<infer Value> ? Set<RpcSerialized<Value>>
     : T extends (...args: any[]) => unknown ? never
-    : T extends Date ? string
     : T extends Response | Request | Headers | Blob | ArrayBuffer | ArrayBufferView |
-        Map<any, any> | Set<any> | WeakMap<any, any> | WeakSet<any> | WeakRef<any> |
+        WeakMap<any, any> | WeakSet<any> | WeakRef<any> |
         RegExp | Error | PromiseLike<any> | Number | String | Boolean ? never
     : T extends { toJSON(...args: any[]): infer Value } ? Value extends T
         ? T extends readonly unknown[] ? RpcSerializedArray<T> : RpcSerializedFields<T>
@@ -204,6 +194,31 @@ type RpcSerializedOptionalHook<T> = 'toJSON' extends keyof T
             : Hook extends (...args: any[]) => infer Result ? RpcSerializedFields<T> | RpcSerialized<Result> : RpcSerializedFields<T>
         : RpcSerializedFields<T>
     : RpcSerializedFields<T>;
+/** The value of an HTTP response, where a Date is a string. */
+export type JsonSerialized<T> = 0 extends (1 & T) ? any
+    : T extends string | number | boolean | null | undefined | void ? T
+    : T extends symbol | bigint ? never
+    : T extends (...args: any[]) => unknown ? never
+    : T extends Date ? string
+    : T extends Response | Request | Headers | Blob | ArrayBuffer | ArrayBufferView |
+        Map<any, any> | Set<any> | WeakMap<any, any> | WeakSet<any> | WeakRef<any> |
+        RegExp | Error | PromiseLike<any> | Number | String | Boolean ? never
+    : T extends { toJSON(...args: any[]): infer Value } ? Value extends T
+        ? T extends readonly unknown[] ? JsonSerializedArray<T> : JsonSerializedFields<T>
+        : JsonSerialized<Value>
+    : T extends readonly unknown[] ? JsonSerializedArray<T>
+    : T extends object ? JsonSerializedOptionalHook<T>
+    : T;
+type JsonSerializedArray<T extends readonly unknown[]> = { [K in keyof T]: JsonSerialized<Exclude<T[K], undefined>> | (undefined extends T[K] ? null : never) };
+type JsonSerializedFields<T> = { [K in keyof T as K extends string | number
+        ? Exclude<T[K], undefined> extends (...args: any[]) => unknown ? never : K
+        : never]: JsonSerialized<T[K]> };
+type JsonSerializedOptionalHook<T> = 'toJSON' extends keyof T
+    ? Extract<T['toJSON' & keyof T], (...args: any[]) => unknown> extends infer Hook
+        ? [Hook] extends [never] ? JsonSerializedFields<T>
+            : Hook extends (...args: any[]) => infer Result ? JsonSerializedFields<T> | JsonSerialized<Result> : JsonSerializedFields<T>
+        : JsonSerializedFields<T>
+    : JsonSerializedFields<T>;
 type RpcClientValue<T> = T extends Response ? Response | undefined : RpcSerialized<T>;
 type RpcTerminal<T> = RpcClientValue<Awaited<T>>;
 
@@ -295,6 +310,8 @@ class UnsupportedRpcValue extends Error {
 }
 
 type SnapshotOptions = {
+    /** JSON for other clients, where a Date is a string. */
+    plain?: boolean;
     handled?: (value: object) => boolean;
     inspection?: { remaining: number };
 };
@@ -309,8 +326,8 @@ function inheritedDescriptor(value: object, key: PropertyKey): PropertyDescripto
     return undefined;
 }
 
-export function snapshotRpcValue(value: unknown, path = '', options: { handled?: (value: object) => boolean } = {}): unknown {
-    try { return snapshotValue(value, path, new WeakSet(), { handled: options.handled }, 0, '', true); }
+export function snapshotRpcValue(value: unknown, path = '', options: { handled?: (value: object) => boolean; plain?: boolean } = {}): unknown {
+    try { return snapshotValue(value, path, new WeakSet(), { handled: options.handled, plain: options.plain }, 0, '', true); }
     catch (cause) {
         if (!(cause instanceof UnsupportedRpcValue)) throw cause;
         throw new RpcError('COSSACK_RPC_SERIALIZATION_FAILED',
@@ -318,11 +335,41 @@ export function snapshotRpcValue(value: unknown, path = '', options: { handled?:
     }
 }
 
+const snapshots = new WeakSet<object>();
+
+/** A field that holds `undefined` keeps its key, because the other side can hold a value. */
+export function snapshotStateRecord(state: Record<string, unknown>, path = 'state'): Record<string, unknown> {
+    if (snapshots.has(state)) return state;
+    const result = Object.create(null) as Record<string, unknown>;
+    for (const key of Object.keys(state)) result[key] = snapshotRpcValue(state[key], `${path}.${key}`) ?? (state[key] === null ? null : WIRE_UNDEFINED);
+    snapshots.add(result);
+    return result;
+}
+
+/** Returns, for each state, only the fields that differ from what the browser holds. */
+export function createStateChanges(sent: Record<string, unknown> = {}): (state: Record<string, unknown>) => Record<string, unknown> {
+    const known = new Map<string, string>();
+    const sentSnapshot = snapshotStateRecord(sent);
+    for (const key of Object.keys(sentSnapshot)) known.set(key, JSON.stringify(sentSnapshot[key]));
+    return state => {
+        const snapshot = snapshotStateRecord(state);
+        const changed = Object.create(null) as Record<string, unknown>;
+        for (const key of Object.keys(snapshot)) {
+            const text = JSON.stringify(snapshot[key]);
+            if (known.get(key) === text) continue;
+            known.set(key, text);
+            changed[key] = snapshot[key];
+        }
+        snapshots.add(changed);
+        return changed;
+    };
+}
+
 export function snapshotRpcFrame(frame: RpcStreamFrame): unknown {
     if (frame.type === 'error') return snapshotRpcValue(frame);
     const metadata = snapshotRpcValue({ ...frame, value: undefined, state: undefined, scopeState: undefined }) as Record<string, unknown>;
-    return { ...metadata, value: snapshotRpcValue(frame.value, 'value'), state: snapshotRpcValue(frame.state, 'state'),
-        ...(frame.scopeState ? { scopeState: snapshotRpcValue(frame.scopeState, 'scopeState') } : {}) };
+    return { ...metadata, value: snapshotRpcValue(frame.value, 'value'), state: snapshotStateRecord(frame.state),
+        ...(frame.scopeState ? { scopeState: snapshotStateRecord(frame.scopeState, 'scopeState') } : {}) };
 }
 
 function snapshotValue(value: unknown, path: string, seen: WeakSet<object>,
@@ -332,20 +379,27 @@ function snapshotValue(value: unknown, path: string, seen: WeakSet<object>,
     if (depth > 256) return fail('maximum depth exceeded');
     if (value === null || value === undefined) return value;
     const type = typeof value;
-    if (type === 'number') return Number.isFinite(value) ? value : fail('non-finite number');
     if (type === 'string' || type === 'boolean') return value;
+    if (type === 'number') return Number.isFinite(value) ? value : fail('non-finite number');
+    if (type === 'bigint' && !options.plain) return toWireValue(value);
     if (type !== 'object') return fail(type);
     const object = value as Record<string, unknown>;
     if (options.handled?.(object)) return value;
     if (seen.has(object)) return fail('cyclic reference');
     if (value instanceof Date) {
         if (!Number.isFinite(Date.prototype.getTime.call(value))) return fail('invalid Date');
-        return Date.prototype.toISOString.call(value);
+        return options.plain ? Date.prototype.toISOString.call(value) : toWireValue(value);
     }
     if (value instanceof Response || value instanceof Request || value instanceof Headers)
         return fail(value instanceof Response ? 'Response' : value instanceof Request ? 'Request' : 'Headers');
     if (value instanceof WeakMap || value instanceof WeakSet || (typeof WeakRef !== 'undefined' && value instanceof WeakRef)) return fail('weak collection');
-    if (value instanceof Map || value instanceof Set) return fail(value instanceof Map ? 'Map' : 'Set');
+    if (value instanceof Map || value instanceof Set) {
+        if (options.plain) return fail(value instanceof Map ? 'Map' : 'Set');
+        seen.add(object);
+        try {
+            return toWireValue(value, (item, position) => snapshotValue(item, `${path}${position}`, seen, options, depth + 1, '', true) ?? null);
+        } finally { seen.delete(object); }
+    }
     if (value instanceof ArrayBuffer || ArrayBuffer.isView(value) || value instanceof Blob) return fail('binary value');
     if (value instanceof RegExp || value instanceof Error || value instanceof Promise ||
         value instanceof Number || value instanceof String || value instanceof Boolean) return fail('native object');
@@ -391,6 +445,7 @@ function snapshotValue(value: unknown, path: string, seen: WeakSet<object>,
         try { tag = Object.prototype.toString.call(value); }
         catch { return fail('object tag access failed'); }
         if (tag !== '[object Object]') return fail('native object');
+        if (!options.plain && Object.hasOwn(object, WIRE_TAG)) return fail(`reserved field '${WIRE_TAG}'`);
         // A null prototype also keeps an own `__proto__` key.
         const result = Object.create(null) as Record<string, unknown>;
         let keys: string[];

@@ -1,3 +1,4 @@
+import { assertNoLockedState } from './locked-state';
 import { collectReactiveMetadata } from './reactive-metadata';
 import { noteOptimisticWrite } from './optimistic-state';
 import { collectServerMethodMetadata } from './server-method-metadata';
@@ -157,6 +158,7 @@ function assertNoSingletonState(serviceClass: any): void {
 export function registerServiceState(component: any, serviceInstance: any): void {
     const serviceStateMeta = getServiceState(serviceInstance);
     const stateContainer = component._stateContainer;
+    assertNoLockedState(serviceInstance);
     const { unsent } = collectReactiveMetadata(serviceInstance.constructor);
 
     for (const key of Object.keys(serviceStateMeta)) {

@@ -66,7 +66,7 @@ user = server$(
 
 The `deps` function runs in the browser, and its values are public. Do not put secrets in it. Validate the arguments in the loader, because the client sends them.
 
-Dependencies and results must be plain data: finite numbers, strings, booleans, null, arrays, and plain objects without cycles. Use ISO strings for dates, and map model instances to plain objects. Dependencies cannot contain `undefined`. Other values fail with `ServerResourceSerializationError`.
+Dependencies and results can hold finite numbers, strings, booleans, null, `Date`, `Map`, `Set`, `bigint`, arrays, and plain objects without cycles. Map model instances to plain objects. Dependencies cannot contain `undefined`. Other values fail with `ServerResourceSerializationError`.
 
 ## Refresh and invalidation
 

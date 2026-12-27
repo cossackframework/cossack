@@ -8,8 +8,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe('public state diagnostics', () => {
     it.each([
-        [() => {}, 'function'], [Symbol('private'), 'symbol'], [1n, 'bigint'],
-        [new Map(), 'Map'], [new Set(), 'Set'], [new WeakMap(), 'weak collection'],
+        [() => {}, 'function'], [Symbol('private'), 'symbol'], [new WeakMap(), 'weak collection'],
         [new Blob(), 'binary value'], [new ArrayBuffer(1), 'binary value'],
         [new Uint8Array(1), 'binary value'], [/private/, 'native object'],
         [new Error('PRIVATE_DIAGNOSTIC_VALUE'), 'native object'], [Promise.resolve(1), 'native object'],

@@ -9,6 +9,18 @@ describe('Cossack Syntax Extensions', () => {
         expect(output).toBe('<div disabled>Content</div>');
     });
 
+    it('omits a boolean attribute for the number 0', () => {
+        const view = (count: number) => html`<button ?disabled=${count}></button>`;
+        expect(renderToString(view(0))).toBe('<button></button>');
+        expect(renderToString(view(2))).toBe('<button disabled></button>');
+
+        const container = document.createElement('div');
+        for (const count of [0, 2, 1, 0]) {
+            render(view(count), container);
+            expect(container.querySelector('button')!.hasAttribute('disabled')).toBe(count > 0);
+        }
+    });
+
     it('renders property bindings as attributes if possible (SSR)', () => {
         const template = html`<input .value=${"test"}>`;
         const output = renderToString(template).replace(/\s+/g, ' ');

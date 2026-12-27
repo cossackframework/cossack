@@ -3,7 +3,7 @@ import { createServerFailureContext, logServerFailure } from './server-logging.j
 import { discardRequestBody, readBoundedBody } from './request-body.js';
 import { HTTPException } from 'hono/http-exception';
 import { getAuthorizationFailure, isActionValidationError, isClientVisibleError, isInputSchema,
-    snapshotRpcValue, type InputOf, type InputSchema, type RawInputOf, type RpcSerialized } from '@cossackframework/core';
+    snapshotRpcValue, type InputOf, type InputSchema, type RawInputOf, type JsonSerialized } from '@cossackframework/core';
 
 export type ApiSchemas = { params?: InputSchema<any, any>; query?: InputSchema<any, any>; body?: InputSchema<any, any> };
 type Parsed<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends InputSchema<any, any> ? InputOf<NonNullable<S[K]>> : never };
@@ -34,7 +34,7 @@ interface Common<S extends ApiSchemas> {
 }
 export function defineApi<const S extends ApiSchemas = {}, O extends InputSchema<any, any> = never>(
     definition: Common<S> & { output: O; handler: (context: ApiContext<Parsed<S>>) => InputOf<NoInfer<O>> | Promise<InputOf<NoInfer<O>>> },
-): ApiHandler<Parsed<S>, Raw<S>, RpcSerialized<InputOf<O>>>;
+): ApiHandler<Parsed<S>, Raw<S>, JsonSerialized<InputOf<O>>>;
 export function defineApi<const S extends ApiSchemas = {}>(
     definition: Common<S> & { output?: never; handler: (context: ApiContext<Parsed<S>>) => Response | Promise<Response> },
 ): ApiHandler<Parsed<S>, Raw<S>, Response>;
@@ -91,7 +91,7 @@ export function defineApi(definition: Common<ApiSchemas> & { output?: InputSchem
             }
             const parsed = await owned(() => config.output!.parse(value, { signal }), signal);
             check();
-            const serialized = JSON.stringify(snapshotRpcValue(parsed));
+            const serialized = JSON.stringify(snapshotRpcValue(parsed, '', { plain: true }));
             if (serialized === undefined) throw new Error('API output must have a JSON representation.');
             check();
             return c.newResponse(serialized, { headers: { 'Content-Type': 'application/json; charset=UTF-8' } });

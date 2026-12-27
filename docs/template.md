@@ -18,7 +18,7 @@ html`<h1>Hello ${name}</h1>`;
 | Syntax | Effect |
 | --- | --- |
 | `name=${value}` | Sets an attribute. `null`, `undefined`, and `nothing` remove it. |
-| `?disabled=${value}` | Adds the attribute if the value is true. |
+| `?disabled=${value}` | Adds the attribute if the value is true. A number adds it if it is not 0. |
 | `.value=${value}` | Sets a DOM property. |
 | `@click=${handler}` | Adds an event listener. |
 | `...=${object}` | Sets every key of the object as an attribute. |

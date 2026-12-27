@@ -272,7 +272,7 @@ describe('single-dispatch RPC calls', () => {
     it('propagates serialization failures without dispatching or leaking loading', async () => {
         vi.stubGlobal('fetch', vi.fn());
         const target = component();
-        await expect(target.run(1n)).rejects.toMatchObject({ code: 'COSSACK_RPC_SERIALIZATION_FAILED' });
+        await expect(target.run(Symbol('x'))).rejects.toMatchObject({ code: 'COSSACK_RPC_SERIALIZATION_FAILED' });
         expect(fetch).not.toHaveBeenCalled();
         expect(target.loading).toEqual({});
     });

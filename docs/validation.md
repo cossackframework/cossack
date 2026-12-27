@@ -52,7 +52,7 @@ async rename(id: string, notify: boolean, draft: Draft) { /* ... */ }
 | `input.number({ coerce, integer, min, max })` | A finite number. With `coerce`, also a decimal string. |
 | `input.boolean({ coerce })` | A boolean. With `coerce`, also `true/1/on/yes` and `false/0/off/no`. |
 | `input.literal(value)`, `input.enum(['draft', 'published'])` | Exactly these values. |
-| `input.date({ coerce })` | A `Date`. Calls send dates as strings, so use `coerce: true`. It accepts UTC ISO strings such as `2026-10-03T00:00:00.000Z`. |
+| `input.date({ coerce })` | A `Date`. With `coerce`, also a UTC ISO string such as `2026-10-03T00:00:00.000Z`, for example from a form. |
 | `input.object(shape, { unknownKeys })` | A plain object. Unknown keys fail, or are removed with `unknownKeys: 'strip'`. |
 | `input.record<T>()` | Any plain object. The method must check its values. |
 | `input.array(item, { minItems, maxItems })` | An array. The default maximum is 1,024 items. |

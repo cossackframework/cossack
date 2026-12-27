@@ -110,7 +110,7 @@ Before an action runs, the dispatcher checks that it is in the class's server-me
 
 ### Values
 
-`core/src/shared/rpc-json.ts`, `rpc-files.ts` and `rpc-stream.ts` own the wire values. All transports take one JSON snapshot: dates become ISO strings, undefined fields disappear, array holes become null, and `toJSON` is honored. Cycles, non-finite numbers, binary values and deep nesting are rejected with a path. `RpcSerialized`, `RpcResult` and `RpcYield` are the matching types.
+`core/src/shared/rpc-json.ts`, `rpc-files.ts` and `rpc-stream.ts` own the wire values. All transports take one JSON snapshot. `wire.ts` writes `Date`, `Map`, `Set`, `bigint` and a cleared state field as `{ "$cossack": kind, "value": ... }`, so an own field named `$cossack` is rejected. Undefined fields inside an object disappear, array holes become null, and `toJSON` is honored. A reply has only the state fields that differ from the state in the call (`createStateChanges`). `locked-state.ts` signs locked fields per component kind, user and route params, and the browser returns the last signed values as `_cossack_sealed`. Cycles, non-finite numbers, binary values and deep nesting are rejected with a path. `RpcSerialized`, `RpcResult` and `RpcYield` are the matching types.
 
 `/crpc` takes JSON. `/upload` takes multipart data, or `application/vnd.cossack.upload` for a `@Server({ upload: { maxBytes } })` method: one line of JSON (the call and the file's name, type and size), a newline, then the bytes. Guards, limits, input and authorization run while that file is unread.
 
@@ -198,7 +198,7 @@ Layouts own services. See [service](service.md). There is no service-provider la
 
 - The CLI and the MCP server share static inspection services (`cossack/src/*-service.js`). They read source and manifests and do not run application modules. MCP requests run in isolated workers. This is not a sandbox for an untrusted repository. See [local agent tools](../docs/local-agent-tools.md).
 - `core/devtools` records RPC and navigation events without payloads, URLs or state. Production builds remove it. `cossackPages({ developmentTraces: true })` stores sessions for the CLI and MCP. See [development traces](../docs/development-traces.md).
-- The router's failure logs hold a fixed code, a request ID and the route template, not the request's data. See [server logging](../docs/server-logging.md).
+- The router's failure logs hold a fixed code, a request ID, the route template and the class, code and stack of the error, not its message or the request's data. See [server logging](../docs/server-logging.md).
 - Build budgets are Node-only. They run `cf workers check` on the build output. See [build budgets](../docs/build-budgets.md).
 
 ## Tests

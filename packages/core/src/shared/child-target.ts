@@ -2,6 +2,7 @@ import { callState } from './call-state';
 import { optimisticRequestState } from './optimistic-state';
 import { collectReactiveMetadata } from './reactive-metadata';
 import { collectServerMethodMetadata } from './server-method-metadata';
+import { componentKind } from './component-kind';
 import { snapshotTransportState } from './rpc-state';
 import { textHash } from './text-hash';
 
@@ -16,33 +17,54 @@ export interface RpcTargetStep {
 const MAX_STEPS = 32;
 const MAX_NODES = 20_000;
 
+interface Walk {
+    nodes: number;
+    instances: boolean;
+    /** Data can share objects, so without this the text can grow without an end. */
+    seen: Map<object, string | undefined>;
+}
+
+const shorten = (text: string): string => text.length > 24 ? `#${textHash(text)}` : text;
+
 /** JSON data in a stable form. Other values give `undefined`, because the two sides cannot compare them. */
-function describe(value: unknown, budget: { nodes: number; instances: boolean }): string | undefined {
+function describe(value: unknown, walk: Walk): string | undefined {
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
     if (typeof value === 'number') return Number.isFinite(value) ? JSON.stringify(value) : undefined;
-    if (typeof value !== 'object' || --budget.nodes < 0) return undefined;
+    if (typeof value !== 'object') return undefined;
+    if (walk.seen.has(value)) return walk.seen.get(value);
+    if (--walk.nodes < 0) return undefined;
+    walk.seen.set(value, undefined);
+    const text = describeObject(value, walk);
+    const short = text === undefined ? undefined : shorten(text);
+    walk.seen.set(value, short);
+    return short;
+}
+
+function describeObject(value: object, walk: Walk): string | undefined {
     if (value instanceof Date) return Number.isNaN(value.getTime()) ? undefined : JSON.stringify(value);
     if (Array.isArray(value)) {
         const items: string[] = [];
         for (const item of value) {
-            const text = describe(item, budget);
-            if (text === undefined) return undefined;
-            items.push(text);
+            const text = describe(item, walk);
+            if (text === undefined && !walk.instances) return undefined;
+            items.push(text ?? '');
         }
         return `[${items.join()}]`;
     }
     const prototype = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) {
-        if (!budget.instances) return undefined;
-        try { return JSON.stringify(value); } catch { return undefined; }
+        if (!walk.instances) return undefined;
+        if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {
+            try { return describe((value as { toJSON(): unknown }).toJSON(), walk); } catch { return undefined; }
+        }
     }
     const fields: string[] = [];
     for (const key of Object.keys(value).sort()) {
         const field = (value as Record<string, unknown>)[key];
         if (field === undefined) continue;
-        const text = describe(field, budget);
-        if (text === undefined) return undefined;
-        fields.push(`${JSON.stringify(key)}:${text}`);
+        const text = describe(field, walk);
+        if (text !== undefined) fields.push(`${JSON.stringify(key)}:${text}`);
+        else if (!walk.instances) return undefined;
     }
     return `{${fields.join()}}`;
 }
@@ -52,23 +74,10 @@ export function describeProps(props: unknown, instances = false): Record<string,
     const described: Record<string, string> = {};
     if (!props || typeof props !== 'object') return described;
     for (const [name, value] of Object.entries(props)) {
-        const text = describe(value, { nodes: MAX_NODES, instances });
-        if (text !== undefined) described[name] = text.length > 24 ? `#${textHash(text)}` : text;
+        const text = describe(value, { nodes: MAX_NODES, instances, seen: new Map() });
+        if (text !== undefined) described[name] = shorten(text);
     }
     return described;
-}
-
-const kinds = new WeakMap<object, string>();
-
-/** The class name differs between a minified browser build and the server, so compare the declared fields. */
-export function componentKind(constructor: object): string {
-    let kind = kinds.get(constructor);
-    if (kind === undefined) {
-        const { keys } = collectReactiveMetadata(constructor);
-        kind = textHash(JSON.stringify([Object.keys(collectServerMethodMetadata(constructor)).sort(), [...keys].map(String).sort()]));
-        kinds.set(constructor, kind);
-    }
-    return kind;
 }
 
 /** The nearest ancestor that keeps a list of its components. */
@@ -149,7 +158,7 @@ export function matchChild<Component extends { _id: string; props: unknown; cons
 /** Renders the parents of the target one after the other, each with the state from the browser. */
 export async function resolveRpcChild(
     root: any, target: string, steps: RpcTargetStep[] = [{}, { id: target }],
-    applyState: (component: any, state: Record<string, unknown> | undefined) => void,
+    applyState: (component: any, state: Record<string, unknown> | undefined) => void | Promise<void>,
 ): Promise<any> {
     let parent = root;
     if (steps[steps.length - 1]!.id !== target) return undefined;
@@ -165,7 +174,7 @@ export async function resolveRpcChild(
             await Promise.all(loads);
         }
         if (!child) return undefined;
-        if (step !== steps[steps.length - 1]) applyState(child, step.state);
+        if (step !== steps[steps.length - 1]) await applyState(child, step.state);
         parent = child;
     }
     return parent;

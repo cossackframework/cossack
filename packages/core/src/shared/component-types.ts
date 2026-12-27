@@ -38,6 +38,8 @@ export function readBoundaryInfo(value: unknown): CossackBoundaryInfo | undefine
 
 export interface SerializedComponentState {
     public: Record<string, unknown>;
+    /** The signature of the locked fields in `public`. */
+    seal?: string;
     services?: Record<string, Record<string, unknown>>;
     internal?: Record<string, unknown>;
     metadata?: {

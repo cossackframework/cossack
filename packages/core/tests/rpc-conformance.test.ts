@@ -703,14 +703,14 @@ describe('serialization diagnostics by value path (RT-01)', () => {
     it('locates unsupported values in nested trees', async () => {
         expect(describeUnsupportedValue({ a: { b: 1 } })).toBeNull();
         expect(describeUnsupportedValue({ items: [1, { onChange: () => {} }] })).toBe('items[1].onChange (function)');
-        expect(describeUnsupportedValue({ meta: { count: 10n } })).toBe('meta.count (bigint)');
+        expect(describeUnsupportedValue({ meta: { count: 10n } })).toBeNull();
         const cyclic: any = { self: null };
         cyclic.self = cyclic;
         expect(describeUnsupportedValue(cyclic)).toBe('self (cyclic reference)');
         expect(describeUnsupportedValue(new WeakMap())).toBe('(root) (weak collection)');
         const shared = { value: 1 };
         expect(describeUnsupportedValue({ left: shared, right: shared })).toBeNull();
-        expect(describeUnsupportedValue({ items: new Map([['a', 1]]) })).toBe('items (Map)');
+        expect(describeUnsupportedValue({ items: new Map([['a', () => 1]]) })).toBe('items[value 0] (function)');
     });
 
     it('names native HTTP objects that JSON would silently turn into empty objects', () => {
@@ -770,7 +770,7 @@ describe('serialization diagnostics by value path (RT-01)', () => {
 });
 
 describe('upload boundary normalization (RT-01 audit)', () => {
-    it('rejects Maps and Sets in raw arguments with the original path', async () => {
+    it('rejects unsupported values inside Maps and Sets with the original path', async () => {
         const component = makeClientComponent();
         (globalThis as any).window = { location: { search: '' } };
         const fetchMock = vi.fn(async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } }));
@@ -780,11 +780,11 @@ describe('upload boundary normalization (RT-01 audit)', () => {
         component.getInitialStateFromWindow = () => ({ componentRouteId: 'cmp_x', scopeKey: 'user:anonymous' });
         proxyHttpMethods(component, [{ name: 'save' }]);
 
-        await expect(Promise.resolve((component as any).save({ lookup: new Map([['a', 1]]) }))).rejects.toMatchObject({
+        await expect(Promise.resolve((component as any).save({ lookup: new Map([['a', () => 1]]) }))).rejects.toMatchObject({
             code: 'COSSACK_RPC_SERIALIZATION_FAILED',
-            message: expect.stringContaining('payload[0].lookup (Map)'),
+            message: expect.stringContaining('payload[0].lookup[value 0] (function)'),
         });
-        await expect(Promise.resolve((component as any).save(new Set([1]))))
+        await expect(Promise.resolve((component as any).save(new Set([Symbol('x')]))))
             .rejects.toMatchObject({ code: 'COSSACK_RPC_SERIALIZATION_FAILED' });
         expect(fetchMock).not.toHaveBeenCalled();
 
@@ -796,8 +796,8 @@ describe('upload boundary normalization (RT-01 audit)', () => {
         class FakeFile { }
         const handled = (value: object) => value instanceof FakeFile;
         expect(describeUnsupportedValue({ attachment: new FakeFile() }, '', new WeakSet(), { handled })).toBeNull();
-        expect(describeUnsupportedValue({ lookup: new Map() }, '', new WeakSet(), { handled }))
-            .toBe('lookup (Map)');
+        expect(describeUnsupportedValue({ lookup: new WeakMap() }, '', new WeakSet(), { handled }))
+            .toBe('lookup (weak collection)');
     });
 });
 

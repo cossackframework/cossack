@@ -1,3 +1,4 @@
+import { parseWire } from '../wire';
 import { logRuntimeFailure } from '../server-diagnostics';
 import type { CossackServerRuntime } from '../runtime';
 import { dispatchSocketRpcMessage } from '../runtime';
@@ -33,9 +34,9 @@ export class DurableObjectRuntime implements CossackServerRuntime {
     async onClientMessage(client: WebSocket, message: string): Promise<void> {
         let data: any;
         try {
-            data = JSON.parse(message);
+            data = parseWire(message);
         } catch (e) {
-            logRuntimeFailure({ runtime: 'cloudflare' }, 'parse', 'COSSACK_WEBSOCKET_MESSAGE_INVALID');
+            logRuntimeFailure({ runtime: 'cloudflare' }, 'parse', 'COSSACK_WEBSOCKET_MESSAGE_INVALID', e);
             return;
         }
         // Read the attachment only for a message that needs it.
@@ -82,7 +83,7 @@ export class DurableObjectRuntime implements CossackServerRuntime {
             ? (socket, operation) => this.authorizePeer!(socket, socket.deserializeAttachment?.() ?? {}, operation)
             : undefined;
         await this.delivery.send(client, message, socket => socket.readyState === 1, authorize,
-            () => logRuntimeFailure({ runtime: 'cloudflare' }, 'delivery'));
+            error => logRuntimeFailure({ runtime: 'cloudflare' }, 'delivery', 'COSSACK_RUNTIME_FAILED', error));
     }
 
     get stateful(): boolean {

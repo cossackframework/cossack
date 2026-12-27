@@ -121,6 +121,7 @@ describe('cms recipe', () => {
     expect(cms(worker)).toEqual(cms(node));
     expect(text(worker, 'src/index.ts')).toContain("export { RomeDBPendingWrites, PluginBridge, PluginTail } from '@cossackframework/cms/app/cms/worker';");
     expect(text(worker, 'src/index.ts')).toContain('    cmsScheduled(env, ctx);');
+    expect(text(node, 'src/index.ts')).not.toContain('cmsFetch');
     expect(text(worker, 'src/cms.config.ts')).toContain("import { cloudflareStorage } from '@cossackframework/cms/storage/cloudflare';");
     expect(text(worker, 'src/cms.config.ts')).toContain('export const storage = cloudflareStorage;');
     const afterStorage = source => source.slice(source.indexOf('export const resources'));
@@ -135,6 +136,22 @@ describe('cms recipe', () => {
     const dependencies = JSON.parse(text(files, 'package.json')).dependencies;
     expect(dependencies).not.toHaveProperty('sharp');
     expect(dependencies).not.toHaveProperty('@romedb/node');
+  });
+
+  it('holds the pages of visitors in Workers Cache, and leaves the default entrypoint uncached', async () => {
+    for (const features of [['cms'], ['cms', 'schedules', 'jobs']]) {
+      const files = await renderRecipe(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features }));
+      const config = readWorker(text(files, 'cloudflare.config.ts'));
+      expect(config.exports.CmsPages).toEqual({ type: 'worker', cache: { enabled: true } });
+      expect(config).not.toHaveProperty('cache');
+      const entry = text(files, 'src/index.ts');
+      expect(entry).toContain('export const CmsPages = cmsPages(app.fetch);');
+      expect(entry).toContain('  fetch: cmsFetch(app.fetch),');
+      expect(entry).not.toContain('fetch: app.fetch');
+    }
+    const plain = await renderRecipe(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: ['dashboard'] }));
+    expect(readWorker(text(plain, 'cloudflare.config.ts')).exports).not.toHaveProperty('CmsPages');
+    expect(text(plain, 'src/index.ts')).toContain('fetch: app.fetch,');
   });
 
   it('binds R2 media on Workers', async () => {

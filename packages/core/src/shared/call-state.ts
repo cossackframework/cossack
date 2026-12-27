@@ -1,5 +1,6 @@
 import { collectReactiveMetadata } from './reactive-metadata';
-import { RpcError } from './rpc-stream';
+import { heldSealedState, lockedStateKeys, SEALED_STATE_KEY } from './locked-state';
+import { RpcError } from './rpc-error';
 
 const recorders = new WeakMap<object, Set<Set<string>>>();
 const injectedUnsent = new WeakMap<object, Set<string>>();
@@ -44,9 +45,12 @@ export function unsentStateKeys(target: object): ReadonlySet<string> {
 
 export function callState(target: object, state: Record<string, unknown>): Record<string, unknown> {
     const unsent = unsentStateKeys(target);
-    if (!unsent.size) return state;
+    const locked = lockedStateKeys(target);
+    if (!unsent.size && !locked.size) return state;
     const sent: Record<string, unknown> = {};
-    for (const key of Object.keys(state)) if (!unsent.has(key)) sent[key] = state[key];
+    for (const key of Object.keys(state)) if (!unsent.has(key) && !locked.has(key)) sent[key] = state[key];
+    const sealed = heldSealedState(target);
+    if (sealed) sent[SEALED_STATE_KEY] = sealed;
     return sent;
 }
 

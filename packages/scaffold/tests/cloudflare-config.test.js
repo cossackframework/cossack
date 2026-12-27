@@ -47,6 +47,16 @@ describe('renderCloudflareConfig', () => {
     ]);
   });
 
+  it('converts the cache of the Worker and of its entrypoints', () => {
+    const { worker, unsupported } = convert({
+      cache: { enabled: true, cross_version_cache: true },
+      exports: { Pages: { type: 'worker', cache: { enabled: false } }, Plain: { type: 'worker' }, Other: { type: 'unknown' } },
+    });
+    expect(worker.cache).toEqual({ enabled: true, crossVersionCache: true });
+    expect(worker.exports).toEqual({ Pages: { type: 'worker', cache: { enabled: false } }, Plain: { type: 'worker' } });
+    expect(unsupported).toEqual(['exports: Other']);
+  });
+
   it('replays Durable Object migrations', () => {
     const { worker } = convert({
       durable_objects: { bindings: [{ name: 'ROOM', class_name: 'Room' }, { name: 'FAR', class_name: 'Far', script_name: 'far-worker' }] },

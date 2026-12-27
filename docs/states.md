@@ -12,6 +12,7 @@ A reactive field updates the UI when its value changes. Choose the decorator by 
 | `@State()` | Assigning a new value | The value, both ways |
 | `@Store()` | Assigning, or changing a nested object or array | The value, both ways |
 | `@State({ send: false })` | Assigning a new value | Server to browser only |
+| `@State({ locked: true })` | Assigning a new value | The value, both ways, but only the server can change it |
 | `@ClientState()` | Assigning a new value in the browser | Nothing |
 | `@ClientStore()` | Assigning, or changing a nested object or array in the browser | Nothing |
 | `@Computed()` | Its inputs change | Nothing |
@@ -32,7 +33,7 @@ get total() {
 
 Use public state (`@State`, `@Store`) for values that server methods read or change. Use client-only state for filters, drafts, selected tabs, and open panels, because a real-time update from the server can replace public state.
 
-The browser can send any public state, and it can read all of it, even if the field is `private` in TypeScript. Validate it in server methods, and never put secrets in it.
+The browser can send any public state, and it can read all of it, even if the field is `private` in TypeScript. Validate it in server methods, or [lock it](#lock-values-that-the-browser-must-not-change). Never put secrets in it.
 
 [StateMechanisms](./examples/state-mechanisms.ts) is a complete page that shows each mechanism.
 
@@ -83,11 +84,32 @@ The server also renders the component during a call, with the initial value. The
 
 For files of several megabytes, fetch an HTTP route instead. In development, SSR warns when a component's state is over half the request limit.
 
+## Lock values that the browser must not change
+
+A server method gets public state from the browser, and a visitor can change it on the way. Lock a value that decides what a method may do:
+
+```typescript
+@State({ locked: true }) orderId = 0;
+
+async init() { this.orderId = (await findOrder(this.c.req.param('id'), this.user)).id; }
+
+@Server() async pay() { await payOrder(this.orderId); }
+```
+
+The server signs the locked fields with `APP_SECRET`, and the browser sends them back without changes. A method then always gets values that the server set for this user, this page and its route params. `@Store({ locked: true })` works too.
+
+- If a value was changed, or if it belongs to another user or page, the call fails with `COSSACK_STATE_LOCKED` and status 400.
+- Only the server can change a locked field. A new value that the browser assigns is visible, but a method does not get it.
+- A visitor can read the value, and can send an earlier signed value again. For something that can happen only once, or for access that can end, check the database.
+- A layout keeps its state on other pages, so its values belong to the user and not to the page.
+- On `sse` and `durable-object` pages the server keeps the state of the page itself, so it uses its own value.
+- Locked state does not work in a service, on a static page (`ssg`), or together with `send: false`.
+
 ## Values that public state can hold
 
-Use strings, finite numbers, booleans, null, arrays, and plain objects. A `Date` arrives as an ISO string, an undefined object field disappears, and an undefined array entry becomes null. Model instances arrive as plain objects without methods.
+Use strings, finite numbers, booleans, null, arrays, plain objects, `Date`, `Map`, `Set` and `bigint`. A field that you set to `undefined` is cleared in the browser too. Inside an object, an undefined field disappears, and an undefined array entry becomes null. Model instances arrive as plain objects without methods.
 
-Functions, symbols, bigints, cycles, non-finite numbers, `Map`, `Set`, binary data, files, and DOM objects fail. In development, Cossack warns about them and names the field. Pass a file as an argument of a server method instead.
+Functions, symbols, cycles, non-finite numbers, binary data, files, and DOM objects fail. In development, Cossack warns about them and names the field. Pass a file as an argument of a server method instead.
 
 ## Bind flash and old input
 

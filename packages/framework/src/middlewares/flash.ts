@@ -99,7 +99,7 @@ export interface FlashMiddlewareOptions {
     maxAge?: number;
 }
 
-function resolveSecret(c: any, envName: string): string | undefined {
+export function resolveSecret(c: any, envName: string): string | undefined {
     return c.env?.[envName] ?? c.env?.COSSACK_SECRET ?? c.env?.SECRET;
 }
 

@@ -1,3 +1,4 @@
+import { stringifyWire } from './wire';
 import type { Cossack } from './cossack';
 import type { User } from './user';
 import type { SerializedComponentState } from './component-types';
@@ -45,7 +46,7 @@ export abstract class CossackDurableObject {
 
     private async disposeComponent(component: Cossack): Promise<void> {
         try { await component.destroyAsync(); }
-        catch { logRuntimeFailure({ runtime: 'cloudflare' }, 'component-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED'); }
+        catch (error) { logRuntimeFailure({ runtime: 'cloudflare' }, 'component-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED', error); }
     }
 
     private publishComponent(component: Cossack): void {
@@ -325,7 +326,7 @@ export abstract class CossackDurableObject {
 
         if (url.pathname === '/state') {
             const currentState = this.componentInstance.getInitialState();
-            return new Response(JSON.stringify(currentState), {
+            return new Response(stringifyWire(currentState), {
                 headers: { 'Content-Type': 'application/json' }
             });
         }
@@ -337,7 +338,7 @@ export abstract class CossackDurableObject {
         await this.ensureComponentInstance();
         if (!this.componentInstance) {
             try { if (!await this.wakeComponent(ws)) return; }
-            catch { logRuntimeFailure({ runtime: 'cloudflare' }, 'initialization'); }
+            catch (error) { logRuntimeFailure({ runtime: 'cloudflare' }, 'initialization', 'COSSACK_RUNTIME_FAILED', error); }
         }
         if (!this.componentInstance || !this.runtime) {
             ws.close(1011, 'Component not available, please reconnect');

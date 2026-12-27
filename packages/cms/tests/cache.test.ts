@@ -34,6 +34,7 @@ describe.skipIf(!live)('cache purges', () => {
     it('is configured by its purgers and tags the site', () => {
         expect(cms.purge.configured).toBe(true);
         expect(cms.purge.heard).toBe(true);
+        expect(cms.purge.shared).toBe(true);
         expect(cms.purge.purgers.map(entry => entry.name)).toEqual(['fake']);
         expect(cms.purge.tag.site()).toBe('cms:main');
         expect(cms.purge.tag.entry('posts', 'p1')).toBe('cms:main:e:posts:p1');
@@ -69,6 +70,22 @@ describe.skipIf(!live)('cache purges', () => {
         await cms.taxonomies.create('categories', { name: 'Cache' }, { principal: admin });
         await dispatch();
         expect(last().reason).toBe('terms');
+    });
+
+    it('purges every page once more after other processes read the new settings', async () => {
+        const waiting = async () => (await cms.db.read([{ rql: "SELECT id, available_at, created_at FROM cms_outbox WHERE delivered_at IS NULL AND topic = 'cache.purge'" }])).results[0]!.rows;
+        const started = Date.now();
+        await cms.purge.everything('manual');
+        await cms.purge.everything('manual');
+        await cms.purge.queue('manual', { tags: ['cms:main:c:posts'] });
+        await dispatch();
+        const later = (await waiting()).filter(([, at]) => Number(at) >= started + 35_000);
+        expect(later.length).toBeGreaterThan(0);
+        expect(new Set(later.map(([, at]) => Number(at))).size).toBe(later.length);
+        for (const [id, at] of later) {
+            expect(id).toBe(`cache.purge:main:${at}`);
+            expect(Number(at) - started).toBeLessThan(5 * 60_000);
+        }
     });
 
     it('purges every page when a menu names the entry, and an entry\'s page when its comments change', async () => {

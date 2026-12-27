@@ -5,7 +5,7 @@ import './config-globals.js';
 import { getModuleDefault } from './module-default.js';
 import * as fs from 'fs';
 import * as path from 'path';
-import { __ServerRenderPass, Cossack, Page, PageOptions, createInstance, createRootServiceScope } from '@cossackframework/core';
+import { __lockedStateKeys, __ServerRenderPass, Cossack, Page, PageOptions, createInstance, createRootServiceScope } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { collectComponentStyles, type ComponentStyle } from '@cossackframework/renderer/server';
 import {
@@ -230,6 +230,11 @@ export async function renderSsgPage(
         headTags.push({ tag: 'link', attributes: { rel: 'canonical', href: canonical } });
       }
 
+      for (const instance of [pageInstance, ...layoutInstances, appInstance]) {
+        const [field] = __lockedStateKeys(instance);
+        if (field) throw new Error(`[Cossack SSG] ${instance.constructor.name}.${field} is locked state, which a static page cannot have. Remove ssg from ${routePath}, or keep the value on the server.`);
+      }
+
       // The client finds the page module by route pattern, so do not send the real URL.
       const pageInitialState = pageInstance.getInitialState();
 
@@ -298,9 +303,9 @@ export async function renderSsgPage(
     } finally {
       const errors: unknown[] = [];
       for (const instance of renderInstances.reverse()) {
-        try { await instance.destroyAsync(); } catch (error) { errors.push(error); logRuntimeFailure({ runtime: 'node', component: 'ssg-renderer' }, 'component-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED'); }
+        try { await instance.destroyAsync(); } catch (error) { errors.push(error); logRuntimeFailure({ runtime: 'node', component: 'ssg-renderer' }, 'component-cleanup', 'COSSACK_COMPONENT_CLEANUP_FAILED', error); }
       }
-      try { await requestServiceScope.disposeAsync(); } catch (error) { errors.push(error); logRuntimeFailure({ runtime: 'node', component: 'ssg-renderer' }, 'service-cleanup', 'COSSACK_SERVICE_CLEANUP_FAILED'); }
+      try { await requestServiceScope.disposeAsync(); } catch (error) { errors.push(error); logRuntimeFailure({ runtime: 'node', component: 'ssg-renderer' }, 'service-cleanup', 'COSSACK_SERVICE_CLEANUP_FAILED', error); }
       if (errors.length) {
         throw new AggregateError(renderFailed ? [renderError, ...errors] : errors,
           `[cossack/ssg] Static rendering failed during ${renderFailed ? 'rendering and cleanup' : 'cleanup'}.`,
@@ -318,7 +323,7 @@ function readManifestFile(): Record<string, any> {
     const manifestContent = fs.readFileSync(manifestPath, 'utf-8');
     return JSON.parse(manifestContent);
   } catch (e) {
-    logRuntimeFailure({ runtime: 'node', component: 'ssg-manifest' }, 'initialization');
+    logRuntimeFailure({ runtime: 'node', component: 'ssg-manifest' }, 'initialization', 'COSSACK_RUNTIME_FAILED', e);
     return {};
   }
 }

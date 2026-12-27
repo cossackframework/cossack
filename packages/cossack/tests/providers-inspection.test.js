@@ -92,6 +92,12 @@ it('dynamic factories and non-Cloudflare request environments stay unknown', asy
   expect(result).toMatchObject({runtime:'node',cache:{default:{status:'unknown'}},rateLimit:{status:'unknown'}});
   expect(JSON.stringify(result)).not.toContain('PRIVATE');
 });
+it('a new Node.js app passes the check with the cache config of the scaffold', async () => {
+  const source = await fs.readFile(new URL('../../scaffold/template/src/config/cache.ts', import.meta.url), 'utf8');
+  const ctx = await fixture(source,{},'node');
+  vi.spyOn(console,'log').mockImplementation(()=>{});
+  expect(await checkCommand(['providers'],ctx)).toBe(0);
+});
 it('uses implicit memory only when configuration is absent; valid store labels and human scope/units are preserved', async () => {
   const ctx = await fixture(undefined);
   const result = await inspectProviders(ctx.cwd); expect(result.cache.stores[0].capabilities.provider).toBe('memory');

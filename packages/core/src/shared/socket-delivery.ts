@@ -1,3 +1,4 @@
+import { stringifyWire } from './wire';
 import type { Context } from 'hono';
 
 export interface AuthorizedSocket {
@@ -46,7 +47,7 @@ function encode(message: SocketFrame): string {
     if (typeof message === 'string') return message;
     let encoded = encodings.get(message);
     if (encoded === undefined) {
-        encoded = JSON.stringify(message);
+        encoded = stringifyWire(message);
         encodings.set(message, encoded);
     }
     return encoded;

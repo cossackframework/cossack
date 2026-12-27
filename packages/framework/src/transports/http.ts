@@ -1,4 +1,4 @@
-import { __readRpcTargetSteps, RPC_UPLOAD_STREAM_CONTENT_TYPE, RpcError } from '@cossackframework/core';
+import { __readRpcTargetSteps, __restoreWire, RPC_UPLOAD_STREAM_CONTENT_TYPE, RpcError } from '@cossackframework/core';
 import { TRANSPORT_ROUTES } from '../transport-routes.js';
 import type { Context } from 'hono';
 import { parseBody } from 'hono/utils/body';
@@ -112,6 +112,7 @@ export async function readRpcRequest(c: Context, limits: RpcBodyLimits = {}): Pr
         if (body[key] !== undefined && (!body[key] || typeof body[key] !== 'object' || Array.isArray(body[key]))) invalid(key);
     }
     if (body.targetPath !== undefined && !(body.targetPath = __readRpcTargetSteps(body.targetPath))) invalid('targetPath');
+    for (const key of ['state', 'payload', 'targetPath']) body[key] = __restoreWire(body[key]);
     c.set(BODY_KEY, body);
     return body;
 }
