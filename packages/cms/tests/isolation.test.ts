@@ -1,5 +1,5 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { afterCommit, beforeWrite, DEFAULT_ROLES, PERMISSIONS, userPrincipal, type CmsPluginManifest } from '../src/internal';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterCommit, beforeWrite, CORE_BLOCKS, DEFAULT_ROLES, PERMISSIONS, userPrincipal, type CmsPluginManifest } from '../src/internal';
 import { createCMS, systemPrincipal, type CmsHost, type PluginContext, memoryPeople } from '../src/server/internal';
 import { live, romedbService } from './helpers';
 import { inProcessRunner, isolatedRegistration } from './isolation-runner';
@@ -12,6 +12,7 @@ const desk: CmsPluginManifest = {
     resources: [{ name: 'tickets', fields: { subject: { kind: 'string', required: true, max: 120 }, status: { kind: 'string', max: 20 } } }],
     hooks: [{ point: 'cms.resource.before-write', version: 1, priority: 5 }, { point: 'cms.resource.after-commit', version: 1 }],
     commands: [{ name: 'close-all', description: 'Close every open ticket.' }],
+    blocks: [{ name: 'desk/board', label: 'Board', server: true, fields: { title: { kind: 'string', max: 80 } } }],
     permissions: { jobs: true },
 } as CmsPluginManifest;
 const audit: CmsPluginManifest = { schemaVersion: 1, name: 'audit', version: '1.0.0', hooks: [{ point: 'cms.resource.before-write', version: 1 }] };
@@ -25,6 +26,13 @@ describe.skipIf(!live)('isolated plugins in the host', () => {
             context.hooks.addFilter(beforeWrite, draft => draft.subject === undefined ? draft : { ...draft, subject: `${String(draft.subject)}!` });
             context.hooks.addAction(afterCommit, async event => {
                 if (event.resource === 'desk/tickets' && event.topic === 'resource.created') await context.jobs.enqueue('notify', { id: event.id });
+            });
+            context.blocks.add('board', async data => {
+                if (data.title === 'script') return [{ type: 'core/html', data: { html: '<script>1</script>' } }];
+                if (data.title === 'wrong') return [{ type: 'core/heading', data: { level: 'h9' } }];
+                if (data.title === 'slow') return new Promise<never>(() => undefined);
+                const page = await context.cms.resource('desk/tickets').list({ limit: 5 } as never, { principal: systemPrincipal('plugin:desk') });
+                return [{ type: 'core/heading', data: { text: String(data.title), level: 'h2' } }, { type: 'core/group', children: [{ type: 'core/list', data: { items: page.records.map(ticket => String(ticket.subject)) } }] }];
             });
             context.jobs.handle('notify', (payload, { principal }) => { ran.push({ payload, principal }); });
             context.commands.add('close-all', async (_input, { principal }) => {
@@ -43,7 +51,7 @@ describe.skipIf(!live)('isolated plugins in the host', () => {
 
     beforeAll(async () => {
         cms = createCMS({ people: memoryPeople(), 
-            db: service.database(), runner,
+            db: service.database(), runner, blocks: CORE_BLOCKS,
             plugins: [isolatedRegistration(desk), { name: 'audit', version: '1.0.0', manifest: audit, module: { register(context: PluginContext) { context.hooks.addFilter(beforeWrite, draft => draft.subject === undefined ? draft : { ...draft, subject: `${String(draft.subject)}?` }); } } }],
         });
         expect((await cms.schema.migrate()).failed).toBeUndefined();
@@ -82,6 +90,21 @@ describe.skipIf(!live)('isolated plugins in the host', () => {
         const closed = await cms.resource('desk/tickets').list({ limit: 10 } as never, { principal: admin });
         expect(closed.records.map(record => (record as { status?: string }).status)).toEqual(['closed', 'closed']);
         expect(calls.find(entry => entry.call.run.kind === 'command')).toMatchObject({ work: 'work', props: { principals: [owner] } });
+    });
+
+    it('draws a block as other blocks, and refuses HTML, wrong fields and slow code', async () => {
+        const drawn = await cms.plugins.drawBlock('desk/board', { title: 'Tickets' });
+        expect(drawn).toMatchObject([{ type: 'core/heading', data: { text: 'Tickets', level: 'h2' } }, { type: 'core/group', children: [{ type: 'core/list', data: { items: expect.arrayContaining(['Printer jam!?']) } }] }]);
+        expect(calls.at(-1)).toMatchObject({ work: 'hook', call: { run: { kind: 'block', name: 'board' } }, props: { principals: [] } });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        for (const [title, reason] of [['script', 'core/html'], ['wrong', 'core/heading'], ['slow', '2 seconds']] as const) {
+            expect(await cms.plugins.drawBlock('desk/board', { title })).toEqual([]);
+            expect(log.mock.lastCall?.[0]).toContain('COSSACK_PLUGIN_BLOCK: desk/board');
+            expect(log.mock.lastCall?.[0]).toContain(reason);
+        }
+        log.mockRestore();
+        expect(await cms.plugins.drawBlock('desk/other', {})).toEqual([]);
+        expect(await cms.plugins.drawBlock('core/heading', {})).toEqual([]);
     });
 
     it('serves only the members isolated plugins have', async () => {

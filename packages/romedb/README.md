@@ -32,7 +32,7 @@ On Workers, pass `url` and `token` instead of `connect`.
 
 ## Rules
 
-- The engine must be RomeDB 0.2.21 or later. `preflight()` checks it.
+- The engine must be RomeDB 0.2.22 or later. `preflight()` checks it.
 - To open files on Node, install `@romedb/node` at the same version as
   `@romedb/client`. Mark both as external in Vite's SSR config.
 - One process owns a file. To share a database between processes, such as the

@@ -7,6 +7,16 @@ description: 'Create, install, grant and upgrade a CMS plugin.'
 
 A plugin is an npm package with a manifest and source files. `cossack add plugin` copies the source into `src/plugins/<name>/`, where it becomes part of your application. The plugin does nothing until an administrator grants what it asks for.
 
+## Start a plugin
+
+```bash
+cossack generate plugin support-desk
+```
+
+This writes `src/plugins/support-desk/` in your project, with records, a dashboard page, a block and a hook. Change it, then apply the change under Tools → Schema and grant the plugin under Plugins.
+
+To share a plugin, add `--package`. The command then writes an npm package in `./support-desk/`. `cossack plugins search [words]` finds published plugins.
+
 ## The package
 
 ```
@@ -32,6 +42,7 @@ support-desk/
   "name": "@acme/support-desk",
   "version": "1.0.0",
   "type": "module",
+  "keywords": ["cossack-plugin"],
   "cossack": { "plugin": "cossack-plugin.json" },
   "files": ["plugin", "cossack-plugin.json"]
 }
@@ -261,7 +272,7 @@ If you disable a plugin, its hooks, pages, blocks and collections stop, and its 
 | In the application | The application | The build checks the source, but malicious code can avoid the checks. Review plugins from others. |
 | Unrestricted | The application | None. |
 
-A plugin is isolated if it has only `server.ts`, `plugin.json`, `lang/`, `translations/` and `assets/`. All other plugins, and every plugin on Node.js, run in the application.
+A plugin is isolated if it has only `server.ts`, `plugin.json`, `lang/`, `translations/` and `assets/`. It can still have UI: [settings](/docs/cms/manifest.md), and [blocks drawn by server code](/docs/cms/blocks.md#blocks-drawn-by-server-code). All other plugins, and every plugin on Node.js, run in the application.
 
 Isolated plugins need the Workers Paid plan and a Worker Loader binding, which `cossack add plugin` adds to `cloudflare.config.ts`. Without the binding, the build fails with `COSSACK_PLUGIN_ISOLATION_BINDING`. To run a plugin in the application instead, add it with `--in-app`.
 

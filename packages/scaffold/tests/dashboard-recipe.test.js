@@ -20,6 +20,10 @@ describe('dashboard recipe', () => {
     expect(text(plain, 'src/orm/factory.ts')).not.toContain('tenantDatabases');
     const worker = await renderRecipe(resolveRecipe({ adapter: 'cloudflare', preset: 'minimal', features: ['dashboard'] }));
     expect(text(worker, 'orm.config.ts')).not.toContain('tenants');
+    expect(text(worker, 'src/orm/factory.ts')).toContain('sqliteObject(env.TENANTS.getByName(tenant.database))');
+    expect(text(worker, 'cloudflare.config.ts')).toContain("exportName: 'TenantDatabase'");
+    expect(text(worker, 'src/index.ts')).toContain("export { SQLiteObject as TenantDatabase } from '@cossackframework/database/durable-object';");
+    expect(text(await render({ features: ['dashboard'], database: 'postgres' }), 'src/orm/factory.ts')).toContain('postgresSchema(required(process.env.DATABASE_URL');
   });
 
   it('mounts the package and holds no sign-in page, dashboard, service or auth module', async () => {

@@ -280,6 +280,31 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(await cms.webhooks.ping(hook.id)).toEqual({ ok: true, status: 200, error: null });
     });
 
+    it('imports comments with their dates, replies and status, also on a closed entry', async () => {
+        const repository = cms.resource('cms/posts');
+        const post = await repository.create({ title: 'Imported', status: 'published', commentsOpen: false }, { principal: editor });
+        const old = { authorName: 'Ann', authorEmail: 'ann@example.com', content: 'First', status: 'approved' as const, createdAt: Date.UTC(2012, 0, 2) };
+        const input = { collection: 'posts', entry: post.id, comments: [
+            { ...old, key: '2', parent: '1', content: 'Reply', createdAt: Date.UTC(2012, 0, 3) },
+            { ...old, key: '1', authorEmail: 'not an address', authorUrl: 'www.example.com' },
+            { ...old, key: '3', content: ' ' },
+            { ...old, key: '4', status: 'pending' as const },
+            { ...old, key: '5', status: 'new' as never },
+        ] };
+        await expect(cms.comments.import(input, author)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await expect(cms.comments.import({ ...input, entry: 'none' }, editor)).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
+        await expect(cms.comments.import({ ...input, comments: [] }, editor)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
+        const result = await cms.comments.import(input, editor);
+        expect(Object.keys(result.ids).sort()).toEqual(['1', '2', '4']);
+        expect(result.errors).toEqual(['3: Write a comment.', expect.stringMatching(/^5: status is one of/)]);
+        const shown = await cms.comments.forEntry('cms/posts', post.id);
+        expect(shown.map(entry => [entry.content, entry.createdAt, entry.parentId])).toEqual([['First', Date.UTC(2012, 0, 2), null], ['Reply', Date.UTC(2012, 0, 3), result.ids['1']]]);
+        expect(await cms.comments.get(result.ids['1']!)).toMatchObject({ authorEmail: '', authorUrl: '', userId: null });
+        const later = await cms.comments.import({ ...input, comments: [{ ...old, key: '9', parent: result.ids['1']!, content: 'Later' }] }, editor);
+        expect((await cms.comments.get(later.ids['9']!))!.parentId).toBe(result.ids['1']);
+        await cms.comments.delete([...Object.values(result.ids), ...Object.values(later.ids)]);
+    });
+
     it('moderates comments by the Discussion settings', async () => {
         const repository = cms.resource('cms/posts');
         const post = await repository.create({ title: 'Discuss', status: 'published' }, { principal: editor });

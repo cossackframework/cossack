@@ -248,7 +248,7 @@ export async function introspectPostgres(execute: Execute): Promise<OrmSchema> {
     LEFT JOIN pg_catalog.pg_attrdef column_default
       ON column_default.adrelid = attribute.attrelid
       AND column_default.adnum = attribute.attnum
-    WHERE namespace.nspname = 'public'
+    WHERE namespace.nspname = current_schema()
       AND table_class.relkind IN ('r', 'p')
       AND table_class.relname <> '_cossack_migrations'
       AND attribute.attnum > 0
@@ -280,7 +280,7 @@ export async function introspectPostgres(execute: Execute): Promise<OrmSchema> {
     LEFT JOIN pg_catalog.pg_constraint constraint_record ON constraint_record.conindid = index_record.indexrelid
       AND constraint_record.conrelid = index_record.indrelid
       AND constraint_record.contype IN ('p', 'u', 'x')
-    WHERE namespace.nspname = 'public'
+    WHERE namespace.nspname = current_schema()
       AND table_class.relname <> '_cossack_migrations'
     ORDER BY table_class.relname, index_class.relname
   `);
@@ -293,7 +293,7 @@ export async function introspectPostgres(execute: Execute): Promise<OrmSchema> {
     FROM pg_catalog.pg_constraint constraint_record
     JOIN pg_catalog.pg_class table_class ON table_class.oid = constraint_record.conrelid
     JOIN pg_catalog.pg_namespace namespace ON namespace.oid = table_class.relnamespace
-    WHERE namespace.nspname = 'public'
+    WHERE namespace.nspname = current_schema()
       AND table_class.relname <> '_cossack_migrations'
       AND constraint_record.contype IN ('c', 'x')
     ORDER BY table_class.relname, constraint_record.conname

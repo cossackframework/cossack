@@ -211,7 +211,8 @@ export function cossackApp(options = {}) {
             sourcemap: true,
             // Both builds need the same CSS target, or each one emits its own stylesheet hash.
             cssTarget: 'esnext',
-            rolldownOptions: { output: { assetFileNames: 'assets/[name].[hash][extname]' } },
+            // The ORM reads the class name of a model for the default table name.
+            rolldownOptions: { output: { assetFileNames: 'assets/[name].[hash][extname]', keepNames: true } },
           },
           // Solar Icons publishes TypeScript, which Node cannot load directly.
           resolve: { noExternal: ['hono', 'css-tree', ...optional.filter(name => /\/(ui|solar-icons)$/.test(name)),

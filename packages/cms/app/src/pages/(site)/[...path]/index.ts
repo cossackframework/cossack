@@ -19,7 +19,7 @@ import type { MenuItemView } from '@cossackframework/cms';
 import { fieldErrors } from '#app/cms/content';
 import { entryAsMarkdown } from '#app/cms/machine';
 import { wantsMarkdown } from '#app/cms/accept';
-import { applyCacheHeaders, cacheHeaders, listedCollections } from '#app/cms/cache';
+import { applyCacheHeaders, blockTags, cacheHeaders } from '#app/cms/cache';
 import { trackCrawler, trackNotFound } from '#app/cms/traffic';
 import { siteOrigin } from '#app/cms/seo';
 import type { EditorBlock, EditorValues } from '#app/cms/editor';
@@ -223,7 +223,7 @@ export default class SitePath extends Cossack {
         const tags = [...(this.c.get('cms.cacheTags') ?? [])];
         const listed = (collections: Iterable<string>) => { for (const name of collections) tags.push(tag.collection(name)); };
         if (shown) tags.push(tag.entry(shown.collection, shown.record.id), tag.collection(shown.collection));
-        if (this.entry) listed(listedCollections(this.entry.content));
+        if (this.entry) tags.push(...blockTags(cms, this.entry.content));
         if (resolved.kind === 'home' || resolved.kind === 'search' || resolved.kind === 'author') listed(cms.collections.all().filter(collection => typeof collection.path === 'string').map(collection => collection.name));
         if (resolved.kind === 'archive') listed([resolved.collection.name]);
         if (this.kind === 'list' && this.view.collection) listed([this.view.collection]);

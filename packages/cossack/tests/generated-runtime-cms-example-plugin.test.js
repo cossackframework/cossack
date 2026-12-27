@@ -1,5 +1,5 @@
 import { clientRoot } from './fixtures/cloudflare-project.js';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,8 +14,8 @@ const SCREEN = 'dashboard/example/index.ts';
 
 describe.skipIf(!liveRomeDBTests())('the example CMS plugin in a generated application', () => {
   let service;
-  beforeAll(async () => { service = await startRomeDBService(); }, 30_000);
-  afterAll(async () => { await service?.stop(); });
+  beforeEach(async () => { service = await startRomeDBService(); }, 30_000);
+  afterEach(async () => { await service?.stop(); });
 
   it('adds its screen, dashboard parts, Markdown page and Markdown note once granted', async () => {
     const root = await project('node', ['cms']);
@@ -69,6 +69,48 @@ describe.skipIf(!liveRomeDBTests())('the example CMS plugin in a generated appli
       const markdown = await (await web.request(`${url}?format=md`)).text();
       expect(markdown).toContain('# Hello');
       expect(markdown.trimEnd().endsWith('Served with a note from the example plugin, through the cms.site.markdown hook.')).toBe(true);
+    } finally { await server.close(); }
+  }, 600_000);
+
+  it('runs the plugin and the themes that cossack generate writes', async () => {
+    const root = await project('node', ['cms']);
+    await cossack(root, ['generate', 'plugin', 'support-desk']);
+    await cossack(root, ['generate', 'theme', 'child-theme']);
+    await cossack(root, ['generate', 'theme', 'plain-theme', '--standalone']);
+    const checked = JSON.parse((await cossack(root, ['plugins', 'check', '--json'])).stdout).data.plugins;
+    expect(checked.map(({ plugin, errors }) => [plugin, errors])).toEqual(expect.arrayContaining([['support-desk', 0], ['child-theme', 0], ['plain-theme', 0]]));
+    await typecheck(root, 'generated plugins application');
+    await vite(root, []);
+    await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
+
+    const environment = { APP_SECRET: 'cms-generate-test-secret-0123456789abcdef', ROMEDB_URL: service.url, ROMEDB_TOKEN: service.token, CMS_SETUP_CODE: 'setup', ROMEDB_PENDING_DIR: path.join(root, '.cossack/romedb-pending') };
+    const routeIds = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8')).filePathToId;
+    const server = await productionServer(root, environment);
+    try {
+      const web = browserless(server.origin, routeIds, () => server.diagnostics());
+      expect((await web.post('/auth/setup', { code: 'setup', siteTitle: 'Generated', name: 'Ada', email: 'ada@example.com', password: 'long password' })).headers.get('location')).toBe('/dashboard');
+      await web.post('/dashboard/plugins', { plugin: 'support-desk', _action: 'grant' });
+      contains(await web.page('/dashboard'), 'href="/dashboard/support-desk"');
+      const screen = 'dashboard/support-desk/index.ts';
+      const added = await web.action(screen, 'add', ['  First ticket  ']);
+      expect(added.items).toMatchObject([{ title: 'First ticket', done: false }]);
+      expect((await web.action(screen, 'setDone', [added.items[0].id, added.items[0].rev, true])).items).toMatchObject([{ done: true }]);
+      contains(await web.page('/dashboard/support-desk'), 'First ticket');
+
+      const block = { _id: 'n1', type: 'support-desk/notice', data: { text: 'We answer within a day' } };
+      const created = await web.request('/api/cms/content/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Hello', slug: 'hello', status: 'published', content: [block] }) });
+      expect(created.status, await created.clone().text()).toBe(201);
+      const { url } = (await created.json()).item;
+      for (const [theme, frame] of [['child-theme', 'default-theme'], ['plain-theme', 'plain-theme']]) {
+        await web.action('dashboard/(cms)/appearance/index.ts', 'activate', [theme]);
+        const post = await web.page(url);
+        contains(post, 'We answer within a day');
+        expect(post).toMatch(new RegExp(`data-theme="?${frame}"?`));
+        const stylesheet = post.match(/href="?([^" >]*theme[^" >]*\.css[^" >]*)/)?.[1];
+        expect(stylesheet, post.slice(0, 3000)).toBeTruthy();
+        expect(await (await web.request(stylesheet)).text()).toContain('--cms-content');
+        contains(await web.page('/'), 'Hello');
+      }
     } finally { await server.close(); }
   }, 600_000);
 });

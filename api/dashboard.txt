@@ -9,6 +9,7 @@ interface DashboardConfig
   oauth?: OAuthProviderName[]
   redirectAfterLogin?: string
   registration?: { open?: boolean; verifyEmail?: boolean; approve?: boolean; defaultRole?: string }
+  resources?: DashboardResource[]
   security?: { requireTwoFactor?: boolean; twoFactorRoles?: string[] }
   tenants?: { enabled?: boolean; signIn?: 'host' | 'shared'; verifyDomains?: boolean }
 type DashboardModuleName = 'users' | 'sessions' | 'settings' | 'roles'
@@ -22,7 +23,35 @@ interface DashboardNavigationItem
   label: string
   parent?: string
   placement?: 'navigation' | 'account'
+interface DashboardResource extends ResourceOptions<any>
+  model: EntityTarget<any>
 type OAuthProviderName = 'github' | 'google' | 'gitlab' | 'facebook' | 'microsoft'
+interface ResourceField
+  hint?: string
+  label?: string
+  options?: readonly (string | { value: string; label: string })[]
+  readOnly?: boolean
+  required?: boolean
+  schema?: Schema<any, any>
+  type?: ResourceFieldType
+type ResourceFieldType = 'text' | 'textarea' | 'email' | 'url' | 'number' | 'boolean' | 'date' | 'datetime' | 'select' | 'json' | 'relation'
+type ResourceKey<T> = ColumnKey<T> | RelationKey<T>
+interface ResourceOptions<T>
+  can?: { read?: ResourceRule; create?: ResourceRule; update?: ResourceRule; delete?: ResourceRule }
+  columns?: readonly ResourceKey<T>[]
+  fields?: { [K in ResourceKey<T>]?: ResourceField }
+  filters?: readonly ResourceKey<T>[]
+  form?: readonly ResourceKey<T>[]
+  icon?: IconEntry
+  label?: string
+  name?: string
+  only?: (user: Person) => Partial<EntityShape<T>>
+  order?: { [K in ColumnKey<T>]?: 'asc' | 'desc' }
+  search?: readonly ColumnKey<T>[]
+  singular?: string
+  title?: ColumnKey<T>
+type ResourceRule = boolean | ((user: Person) => boolean)
+function defineResource<T extends BaseEntity>(model: EntityTarget<T>, options?: ResourceOptions<T>): DashboardResource
 
 # @cossackframework/dashboard/app/tenants
 
@@ -90,6 +119,7 @@ from packages/core: uuidv7
 
 # Used by the exports
 
+type Person = { id: string; email: string; roles: readonly { id?: string; name: string; permissions: readonly string[] }[] }
 interface PublicUser
   approval?: 'pending'
   avatar: string | null

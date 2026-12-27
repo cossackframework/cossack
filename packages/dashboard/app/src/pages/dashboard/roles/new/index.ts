@@ -1,11 +1,12 @@
-import { Cossack, Page, Server, createForm } from '@cossackframework/core';
+import { Cossack, Page, Server, State, createForm } from '@cossackframework/core';
 import { input, type InputOf } from '@cossackframework/core/input';
 import { Card, CardBody, CardHeader, Field, Input, Button, Checkbox, Form } from '@cossackframework/ui';
 import { linkButton, notice, pageHeader } from '@cossackframework/ui/blocks';
 import { html, component } from '@cossackframework/renderer';
 import { requireRoleManager } from '#app/services/rbac';
 import { createRole } from '#app/services/roles';
-import { PERMISSIONS, permissionLabel, type Permission } from '#app/lib/permissions';
+import type { Permission } from '#app/lib/permissions';
+import { rolePermissions } from '#app/dashboard/access';
 
 const roleInput = input.object({
     name: input.string({ required: true, maxLength: 120, message: () => __('Enter a role name of at most 120 characters.') }),
@@ -16,6 +17,13 @@ type RoleInput = InputOf<typeof roleInput>;
 @Page({ transport: 'http', middlewares: [requireRoleManager] })
 export default class NewRolePage extends Cossack {
     form = createForm(this, roleInput, { id: 'role', values: { name: '', permissions: [] }, action: this.create });
+
+    @State() permissions: { key: string; label: string }[] = [];
+
+    @Server()
+    async init() {
+        this.permissions = rolePermissions();
+    }
 
     post() {
         return this.form.post();
@@ -44,9 +52,9 @@ export default class NewRolePage extends Cossack {
                             <div>
                                 <p class="text-sm font-medium text-foreground mb-2">${__('Permissions')}</p>
                                 <div class="space-y-2">
-                                    ${PERMISSIONS.map((perm) => html`
+                                    ${this.permissions.map(({ key: perm, label }) => html`
                                         <div class="[&_.cs-checkbox]:items-start [&_.cs-checkbox>input]:mt-0.5">${component(Checkbox, this.form.field('permissions', { option: perm }).input, html`<span>
-                                            <span class="block text-sm text-foreground">${__(permissionLabel(perm))}</span>
+                                            <span class="block text-sm text-foreground">${__(label)}</span>
                                             <span class="block text-xs text-muted-foreground font-mono">${perm}</span>
                                         </span>`)}</div>
                                     `)}

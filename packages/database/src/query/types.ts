@@ -31,7 +31,7 @@ export type FindWhere<T> = {
 };
 
 export interface FindOperator<T = unknown> {
-  readonly operator: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "like" | "in" | "not-in" | "is-null" | "is-not-null";
+  readonly operator: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "like" | "contains" | "in" | "not-in" | "is-null" | "is-not-null";
   readonly value?: T | readonly T[];
 }
 
@@ -152,6 +152,8 @@ export const MoreThanOrEqual = <T>(value: T): FindOperator<T> => ({ operator: "g
 export const LessThan = <T>(value: T): FindOperator<T> => ({ operator: "lt", value });
 export const LessThanOrEqual = <T>(value: T): FindOperator<T> => ({ operator: "lte", value });
 export const Like = (value: string): FindOperator<string> => ({ operator: "like", value });
+/** Finds the text anywhere in the column, in upper or lower case. `%` and `_` are normal characters. */
+export const Contains = (text: string): FindOperator<string> => ({ operator: "contains", value: text });
 export const In = <T>(value: readonly T[]): FindOperator<T> => ({ operator: "in", value });
 export const NotIn = <T>(value: readonly T[]): FindOperator<T> => ({ operator: "not-in", value });
 export const IsNull = (): FindOperator<any> => ({ operator: "is-null" });

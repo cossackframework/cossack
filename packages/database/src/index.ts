@@ -2,7 +2,8 @@ export { createORM, ORM, type ORMOptions } from "./orm.js";
 export { BaseEntity } from "./entity/base-entity.js";
 export { ModelManager } from "./entity/manager.js";
 export { sql, createSQLTag, type SQLTag, type SQLInterpolation } from "./sql/tag.js";
-export { atomic, currentDialect } from "./atomic.js";
+export { atomic, currentDialect, modelMetadata } from "./atomic.js";
+export { constraintViolation, type ConstraintViolation } from "./constraint-violation.js";
 export { SQL, type SQLClient, type SQLOptions } from "./sql/client.js";
 export {
   SQLFragment,
@@ -62,6 +63,7 @@ export {
   LessThan,
   LessThanOrEqual,
   Like,
+  Contains,
   In,
   NotIn,
   IsNull,

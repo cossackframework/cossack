@@ -58,6 +58,10 @@
       "types": "./dist/runtime/cloudflare.d.ts",
       "import": "./dist/runtime/cloudflare.js"
     },
+    "./durable-object": {
+      "types": "./dist/runtime/durable-object.d.ts",
+      "import": "./dist/runtime/durable-object.js"
+    },
     "./cloudflare-turso": {
       "types": "./dist/runtime/cloudflare-turso.d.ts",
       "import": "./dist/runtime/cloudflare-turso.js"

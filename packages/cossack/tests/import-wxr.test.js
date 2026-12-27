@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentBlocks, importWxr, parseWxr } from '../src/cms/import-wxr.js';
+import { importWxr, parseWxr } from '../src/cms/import-wxr.js';
 
 const WXR = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wp="http://wordpress.org/export/1.2/">
@@ -54,12 +54,6 @@ describe('WordPress import', () => {
     expect(() => parseWxr('<html></html>')).toThrow(/WordPress export/);
   });
 
-  it('turns markup into a Custom HTML block and plain text into paragraphs', () => {
-    expect(contentBlocks('<!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph -->')).toEqual([{ _id: 'html', type: 'core/html', data: { html: '<p>Hi</p>' } }]);
-    expect(contentBlocks('One.\n\nTwo.')).toEqual([{ _id: 'p1', type: 'core/paragraph', data: { text: 'One.' } }, { _id: 'p2', type: 'core/paragraph', data: { text: 'Two.' } }]);
-    expect(contentBlocks('  ')).toEqual([]);
-  });
-
   it('creates terms (parents first), entries and redirects through the API, and reports the rest', async () => {
     const calls = [];
     const request = async (method, path, body) => {
@@ -75,12 +69,12 @@ describe('WordPress import', () => {
     };
     const report = await importWxr(parseWxr(WXR), request);
     expect(report).toMatchObject({ terms: 2, entries: 2, redirects: 1 });
-    expect(report.skipped).toEqual(['1 attachment(s): media is not imported; upload the files and update the links']);
+    expect(report.skipped).toEqual(['1 media file(s): --no-media; the content links to the old site']);
     const posts = calls.filter(([method, path]) => method === 'POST' && path.startsWith('/api/cms/terms/'));
     expect(posts.map(([, path, body]) => [path, body.slug, body.parent])).toEqual([['/api/cms/terms/categories', 'releases', 'cat-news'], ['/api/cms/terms/tags', 'cms', undefined]]);
     const [, , post] = calls.find(([method, path]) => method === 'POST' && path === '/api/cms/content/posts');
     expect(post).toMatchObject({ title: 'Hello again', slug: 'hello-again', status: 'published', publishedAt: Date.UTC(2024, 4, 1, 10), categories: ['categories-releases'], tags: ['tags-cms'], excerpt: 'Short.' });
-    expect(post.content).toEqual([{ _id: 'html', type: 'core/html', data: { html: '<p>Back with <strong>news</strong>.</p>' } }]);
+    expect(post.content).toEqual([{ _id: 'w1', type: 'core/richtext', data: { text: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Back with ' }, { type: 'text', text: 'news', marks: [{ type: 'bold' }] }, { type: 'text', text: '.' }] }] } } }]);
     const [, , page] = calls.find(([method, path]) => method === 'POST' && path === '/api/cms/content/pages');
     expect(page).toMatchObject({ title: 'About', status: 'draft', menuOrder: 2 });
     expect(page.publishedAt).toBeUndefined();
@@ -115,7 +109,7 @@ describe('WordPress import', () => {
     };
     return { calls, request };
   };
-  const field = name => ({ name });
+  function field(name) { return { name }; }
 
   it('keeps a protected entry\'s password, or keeps the entry unpublished where the collection has no password', async () => {
     const xml = document(item({ id: 5, title: 'Secret', slug: 'secret', type: 'post', password: 'open sesame' }));
@@ -138,6 +132,50 @@ describe('WordPress import', () => {
     expect(pages).toEqual([['about', undefined], ['orphan', undefined], ['team', 'new-1']]);
     expect(report.skipped).toContain('parent of page "Orphan": WordPress item 99 was not imported into pages; the entry is at the top level');
     expect(parseWxr(xml).items[0]).toMatchObject({ id: '11', parent: '10' });
+  });
+
+  const comment = (id, text, { parent = 0, approved = 1, type = 'comment' } = {}) => `<wp:comment><wp:comment_id>${id}</wp:comment_id><wp:comment_author><![CDATA[Bo]]></wp:comment_author><wp:comment_author_email><![CDATA[bo@example.com]]></wp:comment_author_email>`
+    + `<wp:comment_date_gmt><![CDATA[2024-05-02 08:00:00]]></wp:comment_date_gmt><wp:comment_content><![CDATA[${text}]]></wp:comment_content><wp:comment_approved><![CDATA[${approved}]]></wp:comment_approved><wp:comment_type><![CDATA[${type}]]></wp:comment_type><wp:comment_parent>${parent}</wp:comment_parent></wp:comment>`;
+  const rich = document(
+    item({ id: 20, title: 'With all', slug: 'with-all', type: 'post' }).replace('Private words.', '<!-- wp:image {"id":30} --><figure class="wp-block-image"><img src="https://old.example.com/wp-content/uploads/a-300x200.jpg" class="wp-image-30"/></figure><!-- /wp:image -->')
+      .replace('</item>', `<dc:creator><![CDATA[ada]]></dc:creator><wp:comment_status>closed</wp:comment_status><wp:postmeta><wp:meta_key>_thumbnail_id</wp:meta_key><wp:meta_value><![CDATA[30]]></wp:meta_value></wp:postmeta><wp:postmeta><wp:meta_key>_yoast_wpseo_metadesc</wp:meta_key><wp:meta_value><![CDATA[Short words]]></wp:meta_value></wp:postmeta><wp:postmeta><wp:meta_key>_yoast_wpseo_title</wp:meta_key><wp:meta_value><![CDATA[%%title%% now]]></wp:meta_value></wp:postmeta>${comment(1, 'Nice &amp; <b>short</b>')}${comment(2, 'Thanks', { parent: 1, approved: 0 })}${comment(3, 'Buy', { approved: 'spam' })}${comment(4, 'Ping', { type: 'pingback' })}</item>`),
+    `<item><title>a</title><wp:post_id>30</wp:post_id><wp:post_type><![CDATA[attachment]]></wp:post_type><wp:status><![CDATA[inherit]]></wp:status><wp:attachment_url><![CDATA[https://old.example.com/wp-content/uploads/a.jpg]]></wp:attachment_url><wp:postmeta><wp:meta_key>_wp_attachment_image_alt</wp:meta_key><wp:meta_value><![CDATA[A hill]]></wp:meta_value></wp:postmeta></item>`);
+  const full = [{ name: 'posts', taxonomies: [], fields: ['title', 'featuredImage', 'commentsOpen', 'authors', 'seo'].map(field) }, { name: 'pages', fields: [] }];
+
+  it('imports media, the featured image, the author, SEO text and comments', async () => {
+    const { calls, request } = api(full);
+    const uploads = [];
+    const upload = async file => { uploads.push(file); return { id: 'm1', url: '/media/m1/a.jpg', contentType: 'image/jpeg' }; };
+    const report = await importWxr(parseWxr(rich), async (method, path, body) => {
+      if (path.startsWith('/api/cms/users?')) return { items: [{ id: 'u1', email: 'Ada@example.com' }] };
+      if (path === '/api/cms/comments/import') { calls.push([path, body]); return { ids: Object.fromEntries(body.comments.map(entry => [entry.key, `c${entry.key}`])), errors: [] }; }
+      return request(method, path, body);
+    }, { upload });
+    expect(uploads).toEqual([{ url: 'https://old.example.com/wp-content/uploads/a.jpg', title: 'a', alt: 'A hill', caption: '' }]);
+    const [, post] = calls.find(([path]) => path === '/api/cms/content/posts');
+    expect(post).toMatchObject({ featuredImage: 'm1', commentsOpen: false, authors: ['u1'], seo: { description: 'Short words' }, content: [{ type: 'core/image', data: { image: 'm1' } }] });
+    expect(post.seo).not.toHaveProperty('title');
+    const [, sent] = calls.find(([path]) => path === '/api/cms/comments/import');
+    expect(sent).toEqual({ collection: 'posts', entry: 'new-1', comments: [
+      { key: '1', parent: null, authorName: 'Bo', authorEmail: 'bo@example.com', authorUrl: '', content: 'Nice & short', status: 'approved', createdAt: Date.UTC(2024, 4, 2, 8) },
+      { key: '2', parent: '1', authorName: 'Bo', authorEmail: 'bo@example.com', authorUrl: '', content: 'Thanks', status: 'pending', createdAt: Date.UTC(2024, 4, 2, 8) },
+    ] });
+    expect(report).toMatchObject({ media: 1, entries: 1, comments: 2, skipped: [] });
+  });
+
+  it('continues after a stop, without a second copy', async () => {
+    const state = { media: {}, entries: {}, comments: {} };
+    let uploads = 0;
+    const upload = async () => ({ id: `m${++uploads}`, url: '/media/m1/a.jpg', contentType: 'image/jpeg' });
+    const first = api(full);
+    await importWxr(parseWxr(rich), async (method, path, body) => { if (path === '/api/cms/comments/import') throw new Error('gone'); return first.request(method, path, body); }, { upload, state });
+    expect(state).toMatchObject({ media: { 30: { id: 'm1' } }, entries: { 20: 'new-1' }, comments: {} });
+    const second = api(full);
+    const report = await importWxr(parseWxr(rich), async (method, path, body) => path === '/api/cms/comments/import' ? (second.calls.push([path, body]), { ids: { 1: 'c1', 2: 'c2' } }) : second.request(method, path, body), { upload, state });
+    expect(uploads).toBe(1);
+    expect(second.calls.map(([path]) => path).filter(path => !path.startsWith('/api/cms/terms/'))).toEqual(['/api/cms/comments/import']);
+    expect(report).toMatchObject({ entries: 0, comments: 2 });
+    expect(state.comments).toEqual({ 20: { done: true } });
   });
 });
 

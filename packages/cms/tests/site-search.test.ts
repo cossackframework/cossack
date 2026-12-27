@@ -51,6 +51,14 @@ describe.skipIf(!live)('site search index', () => {
         expect(await found('zebra')).toEqual([]);
     });
 
+    it('ignores accents, and marks the words as they are written', async () => {
+        const post = await cms.resource('cms/posts').create({ title: 'Đường phố', content: content('Quán cà phê ở Đà Nẵng'), status: 'published' }, { principal: editor });
+        for (const typed of ['ca phe', 'cà phê', 'da nang', 'duong pho', 'CÀ PHE']) expect(await found(typed), typed).toEqual([`posts:${post.id}`]);
+        const { snippet } = (await cms.search.query('ca phe')).hits[0]!;
+        expect(snippet.filter(part => part.match).map(part => part.text)).toEqual(['cà', 'phê']);
+        await cms.resource('cms/posts').delete(post.id, { principal: editor, expectedRevision: post.rev });
+    });
+
     it('ranks every collection together, titles first, pages, marks snippets and falls back to any word', async () => {
         const context = { principal: editor };
         const page = await cms.resource('cms/pages').create({ title: 'Walrus facts', status: 'published' }, context);

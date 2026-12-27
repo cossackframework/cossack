@@ -13,6 +13,7 @@ On Cloudflare, a plugin with server code only runs in its own Dynamic Worker, wi
 ## Decisions
 
 - The files decide, not a flag. Only `server.ts` with data beside it can be isolated. UI code runs in the browser on the site's origin, where a script can act as the signed-in user, so splitting one plugin protects nothing.
+- UI of an isolated plugin is data. A block with `"server": true` is drawn by `context.blocks.add()`, which returns core blocks. The host checks them (`packages/cms/src/server/drawn-blocks.ts`), refuses `core/html`, and puts them in place of the block before it loads media, where patterns are expanded too.
 - Node does not isolate, because it has no Worker Loader. The plugin runs in the application, and its status says so.
 - No fallback. Without the `LOADER` binding a Cloudflare build fails, and at run time the plugin stays inactive.
 - One bundle per plugin version is part of the deploy, as text in the registry. Node built-ins and `cloudflare:` imports fail the build.

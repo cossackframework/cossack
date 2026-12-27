@@ -373,7 +373,11 @@ const EXAMPLE_PATHS = new Set([
   'src/pages/(public)/layout.ts',
 ]);
 
+/** The CMS has its own screens for its content. */
+const RESOURCE_PATHS = ['src/pages/dashboard/[resource]/', 'src/dashboard/record-form.ts', 'src/services/resources.ts'];
+
 function capabilityFor(rel, recipe) {
+  if (RESOURCE_PATHS.some(entry => rel.startsWith(entry))) return recipe.resolvedFeatures.includes('dashboard') && !recipe.resolvedFeatures.includes('cms') ? 'dashboard' : null;
   if (rel === '.github/workflows/preview.yml') return recipe.adapter === 'cloudflare' ? 'base' : null;
   if (rel === '.github/workflows/cossack-update.yml') return recipe.resolvedFeatures.includes('cms') ? 'cms' : null;
   if (rel === 'src/pages/resource/index.ts') return recipe.resolvedFeatures.includes('resource') ? 'resource' : null;
@@ -478,7 +482,8 @@ function cloudflareConfig(recipe, projectName, pagesCache) {
   const cms = has('cms');
   const database = has('database') ? recipe.config.database : '';
   const hyperdrive = database.startsWith('hyperdrive-');
-  const classes = ['SseDurableObject', 'AppDurableObject', ...(cms || ormOnRomeDB(recipe) ? ['RomeDBPendingWrites'] : [])];
+  const classes = ['SseDurableObject', 'AppDurableObject', ...(cms || ormOnRomeDB(recipe) ? ['RomeDBPendingWrites'] : []), ...(database === 'd1' ? ['TenantDatabase'] : [])];
+  const objects = [{ name: 'ROMEDB_PENDING', class_name: 'RomeDBPendingWrites' }, { name: 'TENANTS', class_name: 'TenantDatabase' }].filter(({ class_name: name }) => classes.includes(name));
   const text = addDevelopmentAddress(renderCloudflareConfig({
     name: projectName,
     main: './src/index.ts',
@@ -501,7 +506,7 @@ function cloudflareConfig(recipe, projectName, pagesCache) {
     send_email: has('notifications') || (has('auth') && sendsAuthMail(recipe)) ? [{ name: 'EMAIL' }] : [],
     r2_buckets: cms ? [{ binding: 'MEDIA', bucket_name: `${projectName}-media` }] : [],
     images: cms ? { binding: 'IMAGES' } : undefined,
-    durable_objects: classes.includes('RomeDBPendingWrites') ? { bindings: [{ name: 'ROMEDB_PENDING', class_name: 'RomeDBPendingWrites' }] } : undefined,
+    durable_objects: objects.length ? { bindings: objects } : undefined,
     migrations: [{ tag: 'v1', new_sqlite_classes: classes }],
     exports: cms && pagesCache ? { CmsPages: { type: 'worker', cache: { enabled: true } } } : undefined,
     workflows: has('workflows') ? [{ binding: 'WORKFLOWS', name: `${projectName}-approval`, class_name: 'ApprovalWorkflow' }] : [],
@@ -891,13 +896,17 @@ function ormFactory(recipe) {
     url: tenantUrl(process.env.TENANT_DATABASE_URL, tenant),
     authToken: process.env.TENANT_DATABASE_TOKEN ?? process.env.TURSO_AUTH_TOKEN,
   })`
-        : `(tenant: TenantDatabase) => ${provider}(tenantUrl(process.env.TENANT_DATABASE_URL, tenant))`;
+        : provider === 'postgres'
+          ? `(tenant: TenantDatabase) => process.env.TENANT_DATABASE_URL
+  ? postgres(tenantUrl(process.env.TENANT_DATABASE_URL, tenant))
+  : postgresSchema(required(process.env.DATABASE_URL, 'DATABASE_URL'), \`tenant_\${tenant.database}\`)`
+          : `(tenant: TenantDatabase) => ${provider}(tenantUrl(process.env.TENANT_DATABASE_URL, tenant))`;
     const listTenants = recipe.resolvedFeatures.includes('auth');
     const tenantImports = provider === 'sqlite'
       ? `import { mkdirSync } from 'node:fs';\nimport { dirname, join } from 'node:path';\nimport { createORM, createTenantORMs, ${listTenants ? 'sql, ' : ''}type ORM, type TenantDatabase, type TenantORM } from '@cossackframework/database';`
       : `import { createORM, createTenantORMs, ${listTenants ? 'sql, ' : ''}tenantUrl, type ORM, type TenantDatabase, type TenantORM } from '@cossackframework/database';`;
     return `${tenantImports}
-import { ${adapterImport} } from '@cossackframework/database/node';
+import { ${adapterImport}${provider === 'postgres' ? ', postgresSchema' : ''} } from '@cossackframework/database/node';
 import { migrations } from '../migrations';
 import { models } from '../models';
 
@@ -936,7 +945,7 @@ ${listTenants ? TENANT_LIST : ''}`;
   }
 
   const runtimeImport = provider === 'd1'
-    ? 'd1'
+    ? 'd1, sqliteObject'
     : provider === 'turso'
       ? 'turso'
       : provider === 'hyperdrive-postgres'
@@ -953,7 +962,7 @@ ${listTenants ? TENANT_LIST : ''}`;
         ? 'hyperdrivePostgres(env.HYPERDRIVE)'
         : 'hyperdriveMySQL(env.HYPERDRIVE)';
   const tenantAdapterExpression = provider === 'd1'
-    ? `d1(binding<D1Database>(env, 'DB', tenant))`
+    ? 'sqliteObject(env.TENANTS.getByName(tenant.database))'
     : provider === 'turso'
       ? `turso({
       url: tenantUrl((env as { TENANT_DATABASE_URL?: string }).TENANT_DATABASE_URL, tenant),
@@ -966,12 +975,12 @@ ${listTenants ? TENANT_LIST : ''}`;
     ? '@cossackframework/database/cloudflare-turso'
     : '@cossackframework/database/cloudflare';
   const envShape = provider === 'd1'
-    ? 'DB: D1Database;'
+    ? 'DB: D1Database;\n  /** A Durable Object with a SQLite database for each tenant. */\n  TENANTS: DurableObjectNamespace;'
     : provider === 'turso'
       ? 'TURSO_DATABASE_URL?: string;\n  TURSO_AUTH_TOKEN?: string;'
       : 'HYPERDRIVE: Hyperdrive;';
   return `import { AsyncLocalStorage } from 'node:async_hooks';
-import { createORM, createTenantORMs, tenantUrl, type TenantDatabase, type TenantORM } from '@cossackframework/database';
+import { createORM, createTenantORMs, ${provider === 'turso' ? 'tenantUrl, ' : ''}type TenantDatabase, type TenantORM } from '@cossackframework/database';
 import type { Adapter } from '@cossackframework/database';
 import { createAsyncLocalScope } from '@cossackframework/database/adapter';
 import { ${runtimeImport} } from '${runtimeModule}';
@@ -999,7 +1008,7 @@ export async function createRequestORM(env: ORMEnvironment) {
   });
 }
 
-/** A tenant's own binding, such as DB_ACME for the tenant \`acme\`. */
+${provider.startsWith('hyperdrive-') ? `/** A tenant's own binding, such as HYPERDRIVE_ACME for the tenant \`acme\`. */
 function binding<T>(env: ORMEnvironment, prefix: string, tenant: TenantDatabase): T {
   const name = \`\${prefix}_\${tenant.slug.toUpperCase().replaceAll('-', '_')}\`;
   const value = (env as unknown as Record<string, unknown>)[name];
@@ -1007,11 +1016,11 @@ function binding<T>(env: ORMEnvironment, prefix: string, tenant: TenantDatabase)
   return value as T;
 }
 
+` : ''}
 const tenantEnvironment = new AsyncLocalStorage<ORMEnvironment>();
 const tenants = createTenantORMs({
   adapter: async (tenant) => {
     const env = tenantEnvironment.getStore()!;
-    void tenantUrl; void binding;
     const adapter = await ${tenantAdapterExpression};
     return { ...adapter, scope: createAsyncLocalScope(new AsyncLocalStorage()) };
   },
@@ -1604,6 +1613,12 @@ export async function renderRecipe(recipe, options = {}) {
     const source = entry.content.toString('utf8').replace("import { createJobs } from './jobs';", "import { createJobs } from './jobs';\nimport { createSchedules } from './schedules/index';")
       .replace('fetch: app.fetch,', "fetch: app.fetch,\n  async scheduled(controller: ScheduledController, env: Env) { await createSchedules(env).scheduled(controller); },");
     files.set('src/index.ts', { ...entry, content: text(source) });
+  }
+  if (recipe.adapter === 'cloudflare' && recipe.resolvedFeatures.includes('database') && recipe.config.database === 'd1') {
+    const entry = files.get('src/index.ts');
+    files.set('src/index.ts', { ...entry, content: text(entry.content.toString('utf8').replace('export { SseDurableObject };', `export { SseDurableObject };
+// The Durable Object with the database of a tenant, which cloudflare.config.ts binds as TENANTS.
+export { SQLiteObject as TenantDatabase } from '@cossackframework/database/durable-object';`)) });
   }
   if (ormOnRomeDB(recipe) && recipe.adapter === 'cloudflare' && !recipe.resolvedFeatures.includes('cms')) {
     const entry = files.get('src/index.ts');

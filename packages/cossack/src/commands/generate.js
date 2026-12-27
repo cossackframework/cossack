@@ -36,9 +36,15 @@ const TYPE_ALIASES = {
   model: 'model',
   migration: 'migration',
   seeder: 'seeder',
+  plugin: 'plugin',
+  theme: 'theme',
 };
 
 import { createCommandOutput, runWithSpec } from '../command-spec.js';
+import { flagString } from '../flags.js';
+import { readInstalledPackage } from '../installed-packages.js';
+import { validatePluginManifest } from '@cossackframework/scaffold/plugins';
+import { pluginFiles, pluginFolder, pluginPackage, themeFiles } from '../plugin-templates.js';
 
 const spec = commandSpecs.generate;
 
@@ -59,7 +65,7 @@ async function generateCommandInner(args, ctx) {
 
   if (!type) {
     throw Object.assign(
-      new Error(`Unknown generate type: ${typeArg}. Valid: page(p) component(c) layout(l) middleware(m) service(s) model migration seeder`),
+      new Error(`Unknown generate type: ${typeArg}. Valid: page(p) component(c) layout(l) middleware(m) service(s) model migration seeder plugin theme`),
       { code: 'COSSACK_GENERATE_TYPE_UNKNOWN' },
     );
   }
@@ -89,6 +95,9 @@ async function generateCommandInner(args, ctx) {
       return generateMigration(nameArg, root, ctx);
     case 'seeder':
       return generateSeeder(nameArg, root, ctx);
+    case 'plugin':
+    case 'theme':
+      return generatePlugin(nameArg, root, ctx, type === 'theme');
   }
   return 0;
 }
@@ -206,6 +215,33 @@ async function generateSeeder(raw, root, ctx) {
   return report(target, result, ctx);
 }
 
+async function generatePlugin(raw, root, ctx, theme) {
+  const name = toKebab(raw);
+  const asPackage = ctx.flags.package === true;
+  const cms = asPackage ? null : (await readInstalledPackage(root, '@cossackframework/cms'))?.manifest.version;
+  if (!asPackage && !cms) {
+    throw Object.assign(new Error('Plugins and themes need the CMS. Run cossack add cms, or pass --package to write an npm package.'), { code: 'COSSACK_CMS_NOT_INSTALLED' });
+  }
+  const compatibility = `>=${cms ?? '1.0.0-rc.0'}`;
+  const parent = ctx.flags.standalone === true ? undefined : flagString(ctx.flags.extends) ?? 'default-theme';
+  const files = theme ? themeFiles({ name, compatibility, parent }) : pluginFiles({ name, compatibility });
+  const problems = validatePluginManifest(JSON.parse(files.manifest));
+  if (problems.length) throw Object.assign(new Error(problems.join(' ')), { code: 'COSSACK_PLUGIN_MANIFEST_INVALID' });
+  const folder = asPackage ? path.resolve(ctx.cwd, name) : path.join(root, 'src/plugins', name);
+  const contents = asPackage ? pluginPackage(files, { name, theme }) : pluginFolder(files);
+  if (!ctx.force && await exists(folder)) {
+    throw Object.assign(new Error(`${path.relative(ctx.cwd, folder)} exists. Use --force to overwrite its files.`), { code: 'COSSACK_FILE_EXISTS' });
+  }
+  for (const [file, content] of Object.entries(contents)) {
+    const target = path.join(folder, file);
+    report(target, await writeFile(target, content, ctx), ctx);
+  }
+  ctx.out.line(asPackage ? `Add it to a project with \`cossack add plugin <path to ${path.basename(folder)}>\`.`
+    : theme ? 'Activate it in the dashboard under Appearance → Themes.'
+      : 'In the dashboard, apply the change under Tools → Schema, then grant the plugin under Plugins.');
+  return 0;
+}
+
 function report(target, result, ctx) {
   const out = ctx.out ?? createCommandOutput(ctx);
   switch (result) {
@@ -225,11 +261,17 @@ function report(target, result, ctx) {
 export function generateHelp() {
   return commandSpecs.generate.help(`cossack generate <type> <name>   (alias: g)
 
-Generate a page, component, layout, middleware, service, model, migration, or seeder.
+Generate a page, component, layout, middleware, service, model, migration, seeder,
+CMS plugin or CMS theme.
 
 Types:
   page (p), component (c), layout (l), middleware (m), service (s),
-  model, migration, seeder
+  model, migration, seeder,
+  plugin   src/plugins/<name>/ with records, a dashboard page, a block and a hook
+  theme    src/plugins/<name>/ with a child theme of default-theme. --extends names
+           another parent. --standalone writes a full theme without a parent.
+
+With --package, plugin and theme write an npm package in ./<name>/ instead.
 
 Examples:
   cossack g p my-page
@@ -245,5 +287,8 @@ Examples:
   cossack g s counter
   cossack g model User
   cossack g migration create_posts
-  cossack g seeder posts`);
+  cossack g seeder posts
+  cossack g plugin support-desk
+  cossack g theme my-theme
+  cossack g plugin support-desk --package           # -> ./support-desk/`);
 }

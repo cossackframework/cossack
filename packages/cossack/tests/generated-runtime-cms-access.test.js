@@ -83,6 +83,7 @@ const API = [
   { prefix: 'cms/media', allow: STAFF },
   { prefix: 'cms/uploads/', allow: STAFF },
   { prefix: 'cms/comments/queue', allow: STAFF },
+  { prefix: 'cms/comments/import', allow: STAFF },
   { prefix: 'cms/comments/[id]', allow: STAFF },
   { prefix: 'cms/terms/', allow: STAFF, verbs: { GET: PUBLIC } },
   { prefix: 'cms/taxonomies/', verbs: { GET: PUBLIC } },

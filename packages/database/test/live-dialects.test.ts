@@ -9,6 +9,7 @@ import {
   BaseEntity,
   Column,
   ConfigurationError,
+  Contains,
   CreateDateColumn,
   Entity,
   JoinColumn,
@@ -25,6 +26,7 @@ import {
   UnsupportedCapabilityError,
   UpdateDateColumn,
   VersionColumn,
+  constraintViolation,
   createORM,
   describeOperation,
   diffSchemas,
@@ -32,12 +34,13 @@ import {
 } from "../src/index.js";
 import type { Adapter } from "../src/adapter/types.js";
 import type { ORM } from "../src/orm.js";
-import { mysql, nodeSQLite, postgres } from "../src/runtime/node.js";
+import { mysql, nodeSQLite, postgres, postgresSchema } from "../src/runtime/node.js";
 import { turso } from "../src/runtime/turso.js";
-import { d1, hyperdriveMySQL, hyperdrivePostgres, type HyperdriveBinding } from "../src/runtime/cloudflare.js";
+import { d1, hyperdriveMySQL, hyperdrivePostgres, sqliteObject, type HyperdriveBinding } from "../src/runtime/cloudflare.js";
 import { createAsyncLocalScope } from "../src/adapter/scope.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { liveDatabaseUrls } from "./live-urls.js";
+import { sqliteObjects } from "./sqlite-object.js";
 
 afterAll(() => {
   if (previousTimeZone === undefined) delete process.env.TZ;
@@ -178,6 +181,23 @@ const targets: Target[] = [
     },
   },
   {
+    name: "durable object (miniflare)",
+    skip: miniflare ? undefined : "miniflare is not installed",
+    transactions: false,
+    parallelTransactions: false,
+    open: async () => {
+      const objects = await sqliteObjects();
+      return { adapter: withScope(await sqliteObject(objects.open("acme"))), dispose: () => objects.dispose() };
+    },
+  },
+  {
+    name: "postgres schema",
+    skip: postgresUrl ? undefined : "COSSACK_TEST_POSTGRES_URL is not set",
+    transactions: true,
+    parallelTransactions: true,
+    open: async () => ({ adapter: await postgresSchema(postgresUrl!, "tenant_acme-labs") }),
+  },
+  {
     name: "postgres",
     skip: postgresUrl ? undefined : "COSSACK_TEST_POSTGRES_URL is not set",
     transactions: true,
@@ -254,6 +274,28 @@ for (const target of targets) {
         await resetSchema(orm);
         await callback((note) => context.skip(note));
       }), 60_000);
+
+    live("finds text in upper and lower case, and takes % and _ as characters", async () => {
+      for (const slug of ["Core-Team", "core_docs", "50% off", "it's!", "other"]) await Team.create({ slug }).save();
+      const found = async (text: string) => (await Team.find({ where: { slug: Contains(text) }, order: { slug: "asc" } })).map((team) => team.slug).sort();
+      expect(await found("CORE")).toEqual(["Core-Team", "core_docs"].sort());
+      expect(await found("e_d")).toEqual(["core_docs"]);
+      expect(await found("0%")).toEqual(["50% off"]);
+      expect(await found("'s!")).toEqual(["it's!"]);
+      expect(await Team.query("t").where((where) => where.or(where.contains("slug", "docs"), where.contains("slug", "OTHER"))).getMany()).toHaveLength(2);
+    });
+
+    live("names the rule that a refused write broke", async () => {
+      const core = await Team.create({ slug: "core" }).save();
+      await Member.create({ email: "ada@example.com", externalId: "e1", team: core, roles: [] }).save();
+      const failure = (write: Promise<unknown>) => write.then(() => { throw new Error("The write must fail."); }, constraintViolation);
+      expect(await failure(Team.create({ slug: "core" }).save())).toBe("unique");
+      expect(await failure(orm.executeFragment(orm.sql.fragment`INSERT INTO live_teams (slug) VALUES (${null})`, "insert"))).toBe("not-null");
+      expect(constraintViolation(new QueryError("Failed.", "INSERT INTO t ON DUPLICATE KEY UPDATE a = 1", new Error("connection lost")))).toBeNull();
+      expect(constraintViolation(undefined)).toBeNull();
+      // Embedded Turso does not enforce foreign keys.
+      if (!target.name.startsWith("turso"))       expect(await failure(orm.executeFragment(orm.sql.fragment`DELETE FROM live_teams WHERE id = ${core.id}`, "delete"))).toBe("foreign-key");
+    });
 
     describe("relation loading", () => {
       live("loads many-to-one, one-to-many, many-to-many and one-to-one relations in both directions", async () => {

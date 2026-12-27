@@ -63,6 +63,7 @@ interface BlockDeclaration
   readonly label: string
   readonly name: string
   readonly parent?: readonly string[]
+  readonly server?: boolean
   readonly supports?: BlockSupports
   readonly variations?: readonly BlockVariation[]
 interface BlockLayout
@@ -652,6 +653,7 @@ interface RenderedBlock
   readonly data: { readonly [field: string]: unknown }
   readonly dataOnly?: boolean
   readonly document?: string
+  readonly drawnBy?: string
   readonly entries?: readonly EntryView[]
   readonly field?: string
   readonly form?: FormView
@@ -1156,6 +1158,7 @@ from @cossackframework/cms: Block
 from @cossackframework/cms: BlockCondition
 from @cossackframework/cms: BlockContext
 from @cossackframework/cms: BlockDeclaration
+type BlockDrawer = (data: { readonly [field: string]: unknown }, context: { readonly signal: AbortSignal }) => readonly DrawnBlock[] | Promise<readonly DrawnBlock[]>
 from @cossackframework/cms: BlockLayout
 from @cossackframework/cms: BlockRenderer
 from @cossackframework/cms: BlockStyle
@@ -1373,6 +1376,12 @@ interface Draft
   readonly editors: readonly string[]
   readonly values: Record<string, unknown>
   readonly versions: Record<string, number>
+interface DrawnBlock
+  readonly children?: readonly DrawnBlock[]
+  readonly data?: { readonly [field: string]: unknown }
+  readonly layout?: Block['layout']
+  readonly style?: Block['style']
+  readonly type: string
 from @cossackframework/cms: EditorLayout
 from @cossackframework/cms: EmbeddedBlock
 from @cossackframework/cms: EntryAction
@@ -1561,6 +1570,7 @@ interface PluginCms
 from @cossackframework/cms: PluginCommand
 interface PluginContext
   readonly ai: PluginAi
+  readonly blocks: { add(name: string, draw: BlockDrawer): void; refresh(): Promise<void> }
   readonly cache: PluginCache
   readonly cms: PluginCms
   readonly commands: { add(name: string, handler: CommandHandler): void }
@@ -2184,7 +2194,8 @@ class CmsComments
   forEntry(resource: string, recordId: string, status?: CommentStatus): Promise<CommentShape[]>
   get(id: string): Promise<CommentShape | null>
   hasApproved(email: string): Promise<boolean>
-  insert(row: Omit<CommentRow, 'createdAt' | 'updatedAt'>, guard?: { readonly rql: string; readonly params: { readonly [key: string]: Value } }): Statement
+  import(input: { collection: string; entry: string; comments: readonly CommentImport[] }, principal: Principal): Promise<{ ids: { [key: string]: string }; errors: string[] }>
+  insert(row: Omit<CommentRow, 'createdAt' | 'updatedAt'> & { readonly createdAt?: number }, guard?: { readonly rql: string; readonly params: { readonly [key: string]: Value } }): Statement
   list(options?: CommentListOptions): Promise<{ items: CommentShape[]; total: number }>
   moderate(ids: readonly string[], status: CommentStatus | 'delete', principal: Principal): Promise<void>
   open(collection: CollectionDefinition, record: RecordShape, settings: SiteSettings): boolean
@@ -2313,6 +2324,7 @@ class CmsPlugins
   activeNames(): readonly string[]
   commands(): { plugin: string; command: PluginCommand }[]
   constructor(kernel: HostKernel)
+  drawBlock(type: string, data: { readonly [field: string]: unknown }): Promise<Block[]>
   editorLayouts(collection: string): EditorLayoutAddition[]
   for(name: string): PluginCms
   grant(name: string, principal: Principal, options?: { unrestricted?: boolean }): Promise<PluginStatus>
@@ -2337,7 +2349,7 @@ class CmsPurge
   readonly purgers: readonly CachePurger[]
   readonly recent: PurgeRecord[]
   readonly shared: boolean
-  readonly tag: { readonly site: () => string; readonly collection: (collection: string) => string; readonly entry: (collection: string, id: string) => string; readonly term: (taxonomy: string, slug: string) => string }
+  readonly tag: { readonly site: () => string; readonly collection: (collection: string) => string; readonly entry: (collection: string, id: string) => string; readonly term: (taxonomy: string, slug: string) => string; readonly plugin: (plugin: string) => string }
 interface CmsPurgeOptions
   readonly cache: CmsCache
   readonly hooks: HookRegistry
@@ -2482,6 +2494,15 @@ class CmsWebhooks
 interface CommandContext
   readonly principal: Principal
   readonly signal?: AbortSignal
+interface CommentImport
+  readonly authorEmail?: string
+  readonly authorName?: string
+  readonly authorUrl?: string
+  readonly content: string
+  readonly createdAt: number
+  readonly key?: string
+  readonly parent?: string | null
+  readonly status: CommentStatus
 interface CommentListOptions
   readonly limit?: number
   readonly offset?: number
@@ -2659,6 +2680,7 @@ class HostKernel
   readonly themes: Map<string, ThemeInfo>
   readonly writeLimits: WorkLimits
 interface HostedPlugin
+  readonly blocks: Map<string, BlockDrawer>
   readonly commands: Map<string, CommandHandler>
   readonly manifest: CmsPluginManifest
   readonly problems: readonly string[]
@@ -2705,7 +2727,7 @@ interface IsolatePoint
   readonly name: string
   readonly timeoutMs: number
   readonly version: number
-type IsolateRun = { readonly kind: 'action'; readonly point: string; readonly payload: unknown } | { readonly kind: 'filter'; readonly point: string; readonly value: unknown; readonly input: unknown } | { readonly kind: 'command'; readonly name: string; readonly input: { readonly [name: string]: string | number | boolean }; readonly principal: Principal } | { readonly kind: 'job'; readonly name: string; readonly payload: unknown; readonly scheduledAt: number | null; readonly principal: Principal }
+type IsolateRun = { readonly kind: 'action'; readonly point: string; readonly payload: unknown } | { readonly kind: 'filter'; readonly point: string; readonly value: unknown; readonly input: unknown } | { readonly kind: 'block'; readonly name: string; readonly data: { readonly [field: string]: unknown } } | { readonly kind: 'command'; readonly name: string; readonly input: { readonly [name: string]: string | number | boolean }; readonly principal: Principal } | { readonly kind: 'job'; readonly name: string; readonly payload: unknown; readonly scheduledAt: number | null; readonly principal: Principal }
 interface IsolatedPluginCode
   readonly code: string
   readonly hash: string
@@ -2893,6 +2915,7 @@ interface PluginRunner
 class PluginRuntime
   add(registration: PluginRegistrationLike): void
   constructor(kernel: HostKernel)
+  drawBlock(type: string, data: { readonly [field: string]: unknown }): Promise<Block[]>
   isolatedCall(name: string, member: string, args: readonly unknown[], principals: readonly Principal[]): Promise<unknown>
   readonly plugins: Map<string, HostedPlugin>
   readonly points: Map<string, { readonly point: ExtensionPoint; readonly plugin: string }>

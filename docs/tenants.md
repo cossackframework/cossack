@@ -71,14 +71,40 @@ You can change this setting later.
 | --- | --- | --- |
 | SQLite (Node) | `tenants/<name>.sqlite` beside the main file | The application |
 | RomeDB file (Node) | `tenants/<name>.romedb` beside the main file | The application |
-| RomeDB service or Cloud, PostgreSQL, MySQL | `TENANT_DATABASE_URL`, with `{tenant}` in it | You |
+| PostgreSQL (Node) | The schema `tenant_<name>` in the main database | The application |
+| RomeDB service or Cloud, MySQL | `TENANT_DATABASE_URL`, with `{tenant}` in it | You |
 | Turso | `TENANT_DATABASE_URL` and `TENANT_DATABASE_TOKEN` | You |
-| D1 | The binding `DB_<SLUG>` | You, in `cloudflare.config.ts` |
+| D1 | A Durable Object with a SQLite database, in the binding `TENANTS` | The application |
 | Hyperdrive | The binding `HYPERDRIVE_<SLUG>` | You, in `cloudflare.config.ts` |
 
-`<name>` is the tenant's address with `_` instead of `-`, and `<SLUG>` is the same in capitals: `acme-labs` becomes `acme_labs` and `DB_ACME_LABS`. `tenantORM(env, tenant)` in `src/orm/factory.ts` opens the database.
+`<name>` is the tenant's address with `_` instead of `-`, and `<SLUG>` is the same in capitals: `acme-labs` becomes `acme_labs` and `HYPERDRIVE_ACME_LABS`. `tenantORM(env, tenant)` in `src/orm/factory.ts` opens the database.
 
-### PostgreSQL and MySQL
+### Cloudflare
+
+The main database is D1. Each other tenant gets a Durable Object with its own SQLite database, so a new tenant needs no deploy. A new project has the class and the binding:
+
+```ts
+// src/index.ts
+export { SQLiteObject as TenantDatabase } from '@cossackframework/database/durable-object';
+```
+
+```ts
+// cloudflare.config.ts
+env: { TENANTS: bindings.durableObject({ worker: 'my-app', exportName: 'TenantDatabase' }) },
+exports: { TenantDatabase: exports.durableObject({ storage: 'sqlite' }) },
+```
+
+`sqliteObject(env.TENANTS.getByName(name))` from `@cossackframework/database/cloudflare` opens one. It has the limits of D1: no interactive transactions, and at most 100 parameters in a statement. A batch runs all its statements or none. One database holds up to 10 GB.
+
+To delete a tenant's data, call `await env.TENANTS.getByName(tenant.database).deleteDatabase()`.
+
+### PostgreSQL
+
+The database user must be able to create a schema. A tenant's connection reads only its own schema, so call the functions of an extension by their full name, such as `public.similarity(…)`. Each tenant has its own pool with at most three connections. PgBouncer needs `ignore_startup_parameters = options`.
+
+To use a database per tenant instead, set `TENANT_DATABASE_URL`.
+
+### A database per tenant
 
 Create the database before you create the tenant. The database user must be able to create tables.
 
@@ -104,8 +130,8 @@ cossack migration check --tenants    # fails unless every database is up to date
 If one tenant fails, the others continue, and the command exits with an error that names it.
 
 - With RomeDB files, stop the server first, because one process owns a file.
-- No test runs tenants on the Workers bindings (D1, Hyperdrive, RomeDB Cloud) yet.
-- The command cannot open the bindings of a Workers project (D1, Hyperdrive). There the application migrates each tenant.
+- No test runs tenants on Hyperdrive or RomeDB Cloud yet.
+- The command cannot open the bindings of a Workers project. There the application migrates each tenant.
 
 The command needs `tenants` in `orm.config.ts`, which new Node projects have:
 

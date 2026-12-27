@@ -104,7 +104,7 @@ Collections with URLs, an archive and a dashboard section, such as `projects` fo
 
 ## `blocks`
 
-Block types named `<plugin>/<name>`. The `blocks` export of `ui.ts` draws them. See the [example](/docs/cms/blocks.md#blocks-from-a-theme-or-plugin).
+Block types named `<plugin>/<name>`. The `blocks` export of `ui.ts` draws them ([example](/docs/cms/blocks.md#blocks-from-a-theme-or-plugin)), or server code does ([example](/docs/cms/blocks.md#blocks-drawn-by-server-code)).
 
 | Field | Use |
 | --- | --- |
@@ -120,6 +120,7 @@ Block types named `<plugin>/<name>`. The `blocks` export of `ui.ts` draws them. 
 | `inline`, `body` | Allows [block references](/docs/cms/block-references.md) in text. |
 | `input` | `{ kind }`. The block is a form input. |
 | `field` | `{ kind }`. The block is a field of a field group. |
+| `server` | `true`: `context.blocks.add()` in `server.ts` draws the block. Not with `children`, `inline`, `body`, `input` or `field`. |
 
 ## `fieldGroups`
 

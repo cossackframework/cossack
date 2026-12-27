@@ -289,6 +289,17 @@ export const HOST_STEPS: readonly HostStep[] = [{
         { rql: 'DROP TABLE IF EXISTS cms_memberships' },
         { rql: 'DROP TABLE IF EXISTS cms_registrations' },
     ],
+}, {
+    version: 18,
+    description: 'Site search ignores accents',
+    statements: [
+        { rql: 'DROP INDEX cms_search__text' },
+        { rql: 'DELETE FROM cms_search' },
+        { rql: `CREATE SEARCH INDEX cms_search__text ON cms_search(title, text) USING FULLTEXT WITH (weights='title=3', fold=true)` },
+        { rql: `DELETE FROM cms_outbox WHERE topic = 'search.rebuild' AND delivered_at IS NULL` },
+        { rql: `INSERT INTO cms_outbox (id, topic, payload, created_at, available_at, attempts, lease_until) VALUES ('search:host-18:0', 'search.rebuild',
+            '{"eventId":"search:host-18:0","topic":"search.rebuild","at":0,"run":"host-18","only":null,"collection":null,"after":null,"step":0}', 0, 0, 0, 0)` },
+    ],
 }];
 
 export function unknownHostSteps(applied: Iterable<number>): number[] {

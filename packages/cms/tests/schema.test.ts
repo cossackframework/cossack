@@ -46,7 +46,7 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
         expect(create).toContain(`DEFINE FIELD "status" ON r__app__tickets TYPE string REQUIRED DEFAULT 'open' CHECK("status" IN ('open', 'closed'))`);
         expect(create).toContain('DEFINE FIELD "meta" ON r__app__tickets TYPE object FLEXIBLE');
         expect(create).toContain('DEFINE SCHEMA ON r__app__tickets STRICT');
-        expect(create).toContain('CREATE SEARCH INDEX r__app__tickets__text ON r__app__tickets("subject", "body") USING FULLTEXT');
+        expect(create).toContain('CREATE SEARCH INDEX r__app__tickets__text ON r__app__tickets("subject", "body") USING FULLTEXT WITH (fold=true)');
         const report = await cms.schema.migrate();
         expect(report.failed).toBeUndefined();
         expect(report.applied).toHaveLength(HOST_STEPS.length + 2);
@@ -58,6 +58,29 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
         expect(ledger.results[0]!.rows.map(row => row[0])).toEqual([...HOST_STEPS.map(() => 'host'), 'additive', 'additive']);
         expect(ledger.results[0]!.rows[HOST_STEPS.length]![2]).toMatch(/^0\./);
         expect(ledger.results[0]!.rows[HOST_STEPS.length]![3]).toContain('CREATE TABLE r__app__tickets');
+    });
+
+    it('builds a text index again when its fields or its accent rule change', async () => {
+        const fresh = await service.fresh();
+        try {
+            const declare = (search: boolean) => defineResource({ name: 'notes', fields: { title: field.string({ required: true, max: 120, search: true }), body: field.text({ search }) } });
+            const first = createCMS({ db: fresh.db, resources: [declare(false)] });
+            expect((await first.schema.migrate()).failed).toBeUndefined();
+            const principal = { kind: 'system', reason: 'test' } as const;
+            await first.resource('app/notes').create({ title: 'Phở Hà Nội', body: 'Crème brûlée' }, { principal });
+            await fresh.db.write([{ rql: 'DROP INDEX r__app__notes__text' }, { rql: 'CREATE SEARCH INDEX r__app__notes__text ON r__app__notes("title") USING FULLTEXT' }], { kind: 'test' });
+            const found = async (cms: typeof first, text: string) => (await cms.resource('app/notes').search(text, {}, { principal })).length;
+            expect(await found(first, 'pho ha noi')).toBe(0);
+            expect((await first.schema.migrate()).applied.flatMap(step => step.statements.map(statement => statement.rql)))
+                .toEqual(['DROP INDEX r__app__notes__text', 'CREATE SEARCH INDEX r__app__notes__text ON r__app__notes("title") USING FULLTEXT WITH (fold=true)']);
+            expect([await found(first, 'pho ha noi'), await found(first, 'PHỞ'), await found(first, 'creme')]).toEqual([1, 1, 0]);
+            const second = createCMS({ db: fresh.db, resources: [declare(true)] });
+            expect(await second.schema.migrate()).toMatchObject({ blocked: [] });
+            expect(await found(second, 'creme brulee')).toBe(1);
+            expect((await second.schema.plan()).steps).toEqual([]);
+        } finally {
+            await fresh.stop();
+        }
     });
 
     it('refuses a database made by another build, whose ledger has host steps this build lacks', async () => {

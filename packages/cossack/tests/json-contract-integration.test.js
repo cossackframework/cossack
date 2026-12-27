@@ -40,7 +40,7 @@ const SKIPPED = {
   dev: 'runs until it is stopped', start: 'runs until it is stopped', studio: 'runs until it is stopped',
   eject: 'needs a mounted package', preview: 'needs a Cloudflare account', cms: 'needs a running CMS', upgrade: 'needs the package registry',
   'migration baseline': 'needs a database without a migration history', 'migration rehash': 'needs a changed migration',
-  'plugins upgrade': 'needs an installed plugin', 'plugins remove': 'needs an installed plugin',
+  'plugins search': 'needs the npm registry', 'plugins upgrade': 'needs an installed plugin', 'plugins remove': 'needs an installed plugin',
 };
 
 const applications = {};

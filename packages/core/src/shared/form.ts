@@ -63,8 +63,9 @@ export interface FormFieldOptions {
 }
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 type ControlEvent = Event & { readonly currentTarget: Control };
+// These are types, not interfaces, because an interface does not fit an index signature such as `data-*`.
 /** The attributes of an input, select or textarea. */
-export interface FormInputAttributes {
+export type FormInputAttributes = {
   id: string;
   name: string;
   type?: 'checkbox' | 'radio' | 'file';
@@ -77,8 +78,8 @@ export interface FormInputAttributes {
   '@input'?: (event: ControlEvent) => void;
   '@change'?: (event: ControlEvent) => void;
   '@blur': (event: Event) => void;
-}
-export interface FormAttributes {
+};
+export type FormAttributes = {
   id: string;
   method: 'post';
   enctype: 'multipart/form-data';
@@ -86,8 +87,8 @@ export interface FormAttributes {
   'aria-busy': 'true' | 'false';
   '@submit': (event: Event & { readonly currentTarget: HTMLFormElement }) => Promise<void>;
   '@reset': (event: Event) => void;
-}
-export interface FormMessageAttributes { id: string; role: 'alert'; tabindex?: -1; }
+};
+export type FormMessageAttributes = { id: string; role: 'alert'; tabindex?: -1 };
 export interface FormField<Value = unknown> {
   id: string;
   name: string;
@@ -451,8 +452,9 @@ export class FormState<S extends Schema, Result = unknown> {
   private keep(posted: unknown, errors: FieldErrors): FormSnapshot {
     const kept: FieldErrors = {};
     const fields = new Set(Object.keys(isRecord(this.declared) ? this.declared : {}));
+    const open = isRecord(this.declared) && !fields.size;
     for (const [path, message] of Object.entries(errors)) {
-      const key = fields.has(path.split('.')[0]!) ? path : '_';
+      const key = open || fields.has(path.split('.')[0]!) ? path : '_';
       if (kept[key] === undefined && jsonBytes({ ...kept, [key]: message }) <= KEPT_ERRORS_BYTES) kept[key] = message;
     }
     if (this.options.keep === false) return { errors: kept };

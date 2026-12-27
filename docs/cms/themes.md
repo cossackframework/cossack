@@ -7,6 +7,8 @@ description: 'Build a site theme: templates, helpers, loaders, options, child th
 
 A theme is a [plugin](/docs/cms/plugins.md) with a `theme` field in its manifest. Its templates are functions that turn view data into HTML. The CMS controls the pages, URLs and feeds.
 
+`cossack generate theme my-theme` writes a child theme of the default theme. Add `--standalone` for a full theme without a parent, or `--package` for an npm package.
+
 There are two ways to start:
 
 - A [child theme](#child-themes) changes parts of the default theme and still gets its updates. This is usually the better choice.

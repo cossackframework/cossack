@@ -1,7 +1,7 @@
 /** The names that Cossack packages share. They can change in any release. */
 export { CmsHost, createCMS, type CmsOptions, type CmsProjectOptions, type CmsProjectConfig } from './host';
 export { DEFAULT_RESERVED_PATHS } from './kernel';
-export { PLUGIN_ENABLED, type PluginAuthorView, type PluginContext, type PluginUnrestricted, type PluginCms, type PluginResource, type PluginRegistrationLike, type ActivationStatus, type PluginStatus, type CommandHandler, type CommandContext } from './plugin-types';
+export { PLUGIN_ENABLED, type PluginAuthorView, type PluginContext, type PluginUnrestricted, type PluginCms, type PluginResource, type PluginRegistrationLike, type ActivationStatus, type PluginStatus, type CommandHandler, type CommandContext, type BlockDrawer, type DrawnBlock } from './plugin-types';
 export { CmsThemes, type ThemeInfo, type ThemeLoader, type ThemeLoaders, type ThemeLoaderContext, type ThemeLoaderInput, type LayoutLoaderContext, type EntryLoaderContext, type ArchiveLoaderContext } from './themes';
 export { CmsLanguages, type SiteLanguages } from './languages';
 export type { CmsModule } from '../module';
@@ -50,7 +50,7 @@ export { checkCheckout, type Checkout, type CheckoutInput, type PaymentsProvider
 export { stripePayments, STRIPE_API, STRIPE_TOLERANCE_MS, type StripePaymentsOptions } from './stripe';
 export { cloudflarePurger, zoneCandidates, CLOUDFLARE_API, type CloudflarePurgerOptions } from './cloudflare';
 export { CmsTraffic, type CrawlerVisits, type NotFoundRow, type VisitKind } from './traffic';
-export { CmsComments, type CommentListOptions } from './comments';
+export { CmsComments, type CommentImport, type CommentListOptions } from './comments';
 export { CmsForms, type CmsMail, type LoadedForm, type SubmitContext, type SubmitResult, type SubmissionList } from './forms';
 export { siteMailer, type CmsMailer, type MailTransport, type OutgoingMail, type SiteMailerOptions } from './mail';
 export { sha256Hex, randomToken, base64Url, timingSafeEqual } from './tokens';

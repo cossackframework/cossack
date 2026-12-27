@@ -86,6 +86,7 @@ description: 'Documentation for getting started with Cossack and learning its fe
 ## Security
 
 - [Authentication](/docs/authentication.md)
+- [Dashboard](/docs/dashboard.md)
 - [Authorization](/docs/authorization.md)
 - [Social Login](/docs/oauth.md)
 - [Credential and Session Primitives](/docs/auth-primitives.md)

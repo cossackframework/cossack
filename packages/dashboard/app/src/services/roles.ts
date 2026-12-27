@@ -1,9 +1,10 @@
-import { Like, Not, sql, type RowOf } from '@cossackframework/database';
+import { Contains, Not, sql, type RowOf } from '@cossackframework/database';
 import { ClientVisibleError, getRequestContext } from '@cossackframework/core';
 import { uuidv7 } from '../lib/uuid';
 import { holdsAll, validPermission } from '../lib/permissions';
 import { authOptions } from '../auth-options';
 import { permissionsOf } from './rbac';
+import { rolePermissions } from '../dashboard/access';
 import { Role, UserRole } from '@cossackframework/database/tables';
 
 const ADMIN_ROLE = 'admin';
@@ -46,7 +47,8 @@ function requestActor(): RoleActor | undefined {
 }
 
 function validatePermissions(permissions: string[], actor?: RoleActor): string[] {
-  const invalid = permissions.filter((permission) => !validPermission(permission));
+  const known = rolePermissions().map(({ key }) => key);
+  const invalid = permissions.filter((permission) => !validPermission(permission, known));
   if (invalid.length) {
     throw new ClientVisibleError(`Unknown permission(s): ${invalid.join(', ')}`);
   }
@@ -74,7 +76,7 @@ export async function listRoles(options: ListRolesOptions = {}): Promise<RoleDet
 
   const safePage = Math.max(1, page ?? 1);
   const safeSize = Math.max(1, pageSize ?? 20);
-  const where = search ? { name: Like(`%${search}%`) } : undefined;
+  const where = search ? { name: Contains(search) } : undefined;
   const [roles, total] = await Promise.all([
     Role.find({
       ...(where ? { where } : {}),

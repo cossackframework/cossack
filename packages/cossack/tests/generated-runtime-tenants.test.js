@@ -1,11 +1,12 @@
-import { clientRoot } from './fixtures/cloudflare-project.js';
+import { changeCloudflareConfig, clientRoot } from './fixtures/cloudflare-project.js';
 import http from 'node:http';
 import { afterEach, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { cleanupRoots, project, cossack, vite, productionServer, routeId as servedRouteId } from './fixtures/generated-app.js';
+import { cleanupRoots, project, cossack, typecheck, vite, productionServer, routeId as servedRouteId } from './fixtures/generated-app.js';
 import { browserless } from './fixtures/cms-client.js';
+import { createTestServer, textBindings } from './fixtures/test-server.js';
 
 afterEach(cleanupRoots);
 
@@ -202,6 +203,55 @@ async function tenants(database) {
 
 it('runs tenants with a database each on SQLite', () => tenants('sqlite'), 300000);
 it('runs tenants with a database each on a RomeDB file', () => tenants('romedb'), 300000);
+
+it('gives each tenant of a Cloudflare application a Durable Object with its own database, without a deploy', async () => {
+  const root = await project('cloudflare', ['dashboard'], { database: 'd1' });
+  const configFile = path.join(root, 'src/dashboard.config.ts');
+  await fs.writeFile(configFile, (await fs.readFile(configFile, 'utf8')).replace('export const dashboard: DashboardConfig = {',
+    'export const dashboard: DashboardConfig = {\n  tenants: { enabled: true },'));
+  await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
+  await fs.writeFile(path.join(root, 'src/pages/api/prepare.ts'), `import { defineApi } from '@cossackframework/framework/api';
+import { applyPendingMigrations } from '@cossackframework/database';
+import { createRequestORM, type ORMEnvironment } from '../../orm/factory';
+import { migrations } from '../../migrations';
+
+export const GET = defineApi({ handler: async ({ c }) => {
+  const orm = await createRequestORM(c.env as unknown as ORMEnvironment);
+  await orm.run(() => applyPendingMigrations(orm, migrations));
+  return c.json({ ok: true });
+} });
+`);
+  await changeCloudflareConfig(root, config => { config.vars = { ...config.vars, SETUP_CODE: 'setup-code-for-tests' }; });
+  await typecheck(root, 'Cloudflare tenants');
+  await vite(root, []);
+  const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
+  const routeIds = Object.fromEntries(PAGES.map(page => [`/src/pages/${page}`, servedRouteId(manifest, `/src/pages/${page}`)]));
+  const server = createTestServer({ workers: [{ projectDir: root, envOverrides: textBindings({ APP_SECRET: 'generated-tenants-test-secret', APP_URL: 'http://app.test' }) }] });
+  try {
+    const { port } = new URL((await server.listen()).url);
+    const on = host => browserless(`http://${host}:${port}`, routeIds, () => '', { connect: '127.0.0.1' });
+    const [login, register, setup, screen] = PAGES;
+    const admin = { name: 'Ada', email: 'ada@example.test', password: 'test-password-123' };
+    const owner = on('app.test');
+    expect((await owner.request('/api/prepare')).status).toBe(200);
+    await owner.action(setup, 'setup', [{ code: 'setup-code-for-tests', ...admin }]);
+    expect((await owner.action(screen, 'create', ['Acme', 'acme'])).error).toBe('');
+    expect((await owner.action(screen, 'create', ['Globex Labs', 'globex-labs'])).error).toBe('');
+
+    const eve = { name: 'Eve', email: 'eve@example.test', password: 'test-password-789' };
+    const acme = on('acme.app.test');
+    await acme.action(register, 'register', [eve]);
+    expect((await acme.request('/dashboard')).status).toBe(200);
+    expect((await on('globex-labs.app.test').action(login, 'login', [{ email: eve.email, password: eve.password }])).error).toBe('Invalid credentials');
+    for (const [host, members] of [['acme.app.test', [admin.email, eve.email]], ['globex-labs.app.test', [admin.email]]]) {
+      const browser = on(host);
+      expect((await browser.action(login, 'login', [{ email: admin.email, password: admin.password }])).error ?? '').toBe('');
+      const users = await browser.page('/dashboard/users');
+      for (const email of [admin.email, eve.email]) expect(users.includes(email), `${host} ${email}`).toBe(members.includes(email));
+    }
+    expect(await owner.page('/dashboard/users')).not.toContain(eve.email);
+  } finally { await server.close(); }
+}, 300000);
 
 it('signs in once for every host with shared sign-in', async () => {
   const root = await project('node', ['dashboard'], { database: 'sqlite' });

@@ -45,7 +45,7 @@ for (const entry of ["dist/index.js", "dist/adapter/index.js", "dist/cossack/ind
 }
 
 const workers = new Set();
-for (const entry of ["dist/runtime/cloudflare.js", "dist/runtime/cloudflare-turso.js", "dist/runtime/romedb.js"]) {
+for (const entry of ["dist/runtime/cloudflare.js", "dist/runtime/durable-object.js", "dist/runtime/cloudflare-turso.js", "dist/runtime/romedb.js"]) {
   for (const path of await auditGraph(entry, workersForbidden, `Workers entry ${entry}`)) workers.add(path);
 }
 

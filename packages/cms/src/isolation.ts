@@ -1,3 +1,4 @@
+import type { CmsPluginManifest } from './manifest';
 import type { Principal } from './permissions';
 
 /** Increase it when either side changes what a call means. */
@@ -13,6 +14,7 @@ export interface IsolatePoint {
 export type IsolateRun =
     | { readonly kind: 'action'; readonly point: string; readonly payload: unknown }
     | { readonly kind: 'filter'; readonly point: string; readonly value: unknown; readonly input: unknown }
+    | { readonly kind: 'block'; readonly name: string; readonly data: { readonly [field: string]: unknown } }
     | { readonly kind: 'command'; readonly name: string; readonly input: { readonly [name: string]: string | number | boolean }; readonly principal: Principal }
     | { readonly kind: 'job'; readonly name: string; readonly payload: unknown; readonly scheduledAt: number | null; readonly principal: Principal };
 
@@ -36,6 +38,7 @@ export const ISOLATE_MEMBERS = [
     'files.upload', 'files.get', 'files.list', 'files.open', 'files.update', 'files.delete',
     'mail.send',
     'jobs.enqueue',
+    'blocks.refresh',
     'users.get', 'users.findByEmail', 'users.list', 'users.create', 'users.setMeta',
     'cache.get', 'cache.set', 'cache.delete',
     'secrets.get',
@@ -52,4 +55,9 @@ export interface IsolateBridge {
 
 export interface IsolateEntrypoint {
     run(call: IsolateCall, bridge: IsolateBridge): Promise<unknown>;
+}
+
+/** The names, without the plugin's prefix, of the blocks that server code draws. */
+export function serverBlocks(manifest: CmsPluginManifest): Set<string> {
+    return new Set((manifest.blocks ?? []).filter(block => block.server === true).map(block => block.name.slice(block.name.indexOf('/') + 1)));
 }

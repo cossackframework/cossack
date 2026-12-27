@@ -17,7 +17,7 @@ export const ALL_PERMISSIONS: Permission[] = [...PERMISSIONS];
 
 export function permissionLabel(permission: string): string {
     const [subject, action] = permission.split(':');
-    return subject && action ? `${action.charAt(0).toUpperCase()}${action.slice(1)} ${subject}s` : permission;
+    return action ? `${action.charAt(0).toUpperCase()}${action.slice(1)}${subject ? ` ${subject}s` : ''}` : permission;
 }
 
 export function permissionMatches(pattern: string, permission: string): boolean {

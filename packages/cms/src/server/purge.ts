@@ -68,6 +68,8 @@ export class CmsPurge {
         readonly collection: (collection: string) => string;
         readonly entry: (collection: string, id: string) => string;
         readonly term: (taxonomy: string, slug: string) => string;
+        /** Pages with a block that the plugin draws on the server. */
+        readonly plugin: (plugin: string) => string;
     };
 
     constructor(options: CmsPurgeOptions) {
@@ -84,6 +86,7 @@ export class CmsPurge {
             collection: collection => cacheTags.collection(site, collection),
             entry: (collection, id) => cacheTags.entry(site, collection, id),
             term: (taxonomy, slug) => cacheTags.term(site, taxonomy, slug),
+            plugin: plugin => cacheTags.plugin(site, plugin),
         };
         for (const purger of this.purgers) {
             options.hooks.addAction(cachePurge, async (event, context) => {

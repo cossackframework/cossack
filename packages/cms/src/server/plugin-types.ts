@@ -1,5 +1,6 @@
 import type { ActionHandler, ActionPoint, ActionReport, FilterHandler, FilterPoint, InvokeOptions } from '@cossackframework/core/hooks';
 import type { RomeDB } from '@cossackframework/romedb';
+import type { Block } from '../blocks';
 import type { CmsPluginManifest } from '../manifest';
 import type { Principal } from '../permissions';
 import type { RecordMeta, RecordOf, RecordShape } from '../records';
@@ -33,6 +34,17 @@ export interface CommandContext {
 
 export type CommandHandler = (input: { readonly [name: string]: string | number | boolean }, context: CommandContext) => unknown | Promise<unknown>;
 
+/** A block as server code returns it. The site gives each block its ID. */
+export interface DrawnBlock {
+    readonly type: string;
+    readonly data?: { readonly [field: string]: unknown };
+    readonly layout?: Block['layout'];
+    readonly style?: Block['style'];
+    readonly children?: readonly DrawnBlock[];
+}
+
+export type BlockDrawer = (data: { readonly [field: string]: unknown }, context: { readonly signal: AbortSignal }) => readonly DrawnBlock[] | Promise<readonly DrawnBlock[]>;
+
 export interface PluginContext {
     readonly name: string;
     readonly version: string;
@@ -48,6 +60,12 @@ export interface PluginContext {
     };
     /** Runs with `cossack <plugin>:<command>`. */
     readonly commands: { add(name: string, handler: CommandHandler): void };
+    readonly blocks: {
+        /** Draws a block that the manifest declares with `"server": true`. */
+        add(name: string, draw: BlockDrawer): void;
+        /** Removes the pages that show a block of this plugin from the page cache. */
+        refresh(): Promise<void>;
+    };
     readonly cms: PluginCms;
     readonly settings: {
         get(name: string): Promise<unknown>;
@@ -113,6 +131,7 @@ export interface HostedPlugin {
     readonly resources: readonly string[];
     readonly requested: readonly string[];
     readonly commands: Map<string, CommandHandler>;
+    readonly blocks: Map<string, BlockDrawer>;
 }
 
 export const PLUGIN_ENABLED = 'plugin:enabled';

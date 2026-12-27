@@ -104,7 +104,7 @@ const cms = createCMS({ db, people, modules, resources, plugins, storage, images
 await cms.ready(); // once per request
 ```
 
-- `db` is the RomeDB client. The CMS needs RomeDB 0.2.21 or later.
+- `db` is the RomeDB client. The CMS needs RomeDB 0.2.22 or later.
 - `people` is the `PeoplePort`: accounts, roles and sign-in.
 - `mail` is the `EMAIL` binding of Cloudflare, the SMTP sender of the Node adapter, or any object with `send({ to, from, subject, text, html, replyTo? })`. Send email with `cms.mail.send({ kind, to, subject, text })`.
 
@@ -117,6 +117,6 @@ While `APP_URL` is a local address, the dev server prints every email in the ter
 - Each write saves the record, its revision, an audit row and an event together, or saves nothing.
 - Hooks, webhooks and automations run after the write, and are retried if they fail.
 - Values of field groups on users are in `cms/user_fields`. Values on terms are in `cms/tf_<taxonomy>`.
-- Search requires every word. It supports `"phrases"` and `-word`. The last word matches as a prefix. There is no stemming or accent folding.
+- Search requires every word. It supports `"phrases"` and `-word`. The last word matches as a prefix. Accents do not matter: `cafe` finds `Café`. There is no stemming.
 
 `cossack docs search <words>` finds the guides on resources, repositories and collections.

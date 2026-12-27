@@ -97,6 +97,18 @@ for (const operation of diff.operations) console.log(describeOperation(operation
 | `DestructiveSchemaChangeError` | A schema change that can lose data |
 | `MigrationError`, `SeederError` | A failed migration or seeder |
 
+To find the cause of a refused write, use `constraintViolation(error)`. It returns `"unique"`,
+`"foreign-key"`, `"not-null"` or `null`, on every database:
+
+```ts
+try {
+  await user.save();
+} catch (error) {
+  if (constraintViolation(error) !== "unique") throw error;
+  // Another user has this email address.
+}
+```
+
 ## Custom adapters
 
 ```ts

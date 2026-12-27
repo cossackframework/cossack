@@ -20,7 +20,7 @@ const exists = await User.exists({ email });
 const total = await User.count();
 ```
 
-Use these operators in `where`: `Equal`, `Not`, `MoreThan`, `MoreThanOrEqual`, `LessThan`, `LessThanOrEqual`, `Like`, `In`, `NotIn`, `IsNull` and `IsNotNull`.
+Use these operators in `where`: `Equal`, `Not`, `MoreThan`, `MoreThanOrEqual`, `LessThan`, `LessThanOrEqual`, `Like`, `Contains`, `In`, `NotIn`, `IsNull` and `IsNotNull`.
 
 ### Columns and relations
 
