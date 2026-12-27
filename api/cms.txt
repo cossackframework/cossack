@@ -2349,7 +2349,7 @@ class CmsForms
   load(record: RecordShape): Promise<LoadedForm>
   maintain(): Promise<{ emptied: number }>
   notify(event: FormSubmittedEvent): Promise<void>
-  prefill(form: LoadedForm, query: { readonly [name: string]: string }, principal: Principal): Promise<FormValues>
+  prefill(form: LoadedForm, query: { readonly [name: string]: string | undefined }, principal: Principal): Promise<FormValues>
   resourceById(id: string): Resource | undefined
   saveResult(formId: string, data: unknown): Promise<string>
   setNote(form: LoadedForm, id: string, note: string, principal: Principal): Promise<SubmissionShape>
