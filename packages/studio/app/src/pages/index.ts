@@ -10,6 +10,7 @@ import {
   State,
   server$,
 } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { component, html, repeat } from '@cossackframework/renderer';
 import { CommandPalette } from '@cossackframework/ui/blocks';
 import { AddSquareIcon } from '@cossackframework/solar-icons/add-square';
@@ -49,6 +50,7 @@ import type {
   TransportQueryResult,
 } from '../../../src/lib/query-types';
 import { getStudioDatabase } from '../../../src/server/runtime';
+import * as inputs from '../studio-input';
 import { BrowseTab } from '../components/studio/BrowseTab';
 import { CellEditorSheet } from '../components/studio/CellEditorSheet';
 import { InsertRowSheet } from '../components/studio/InsertRowSheet';
@@ -1301,7 +1303,7 @@ export default class StudioPage extends Cossack {
     }
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text, inputs.number, inputs.number, inputs.filters, inputs.sort) })
   async loadRows(
     name: string,
     page: number,
@@ -1317,7 +1319,7 @@ export default class StudioPage extends Cossack {
     this.messageError = false;
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text, inputs.text, inputs.text) })
   async loadRelationRows(
     table: string,
     column: string,
@@ -1335,7 +1337,7 @@ export default class StudioPage extends Cossack {
     this.schema = await getStudioDatabase().getSchema(true);
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text) })
   async loadDefinition(name: string): Promise<void> {
     const database = getStudioDatabase();
     await database.getDefinition(name);
@@ -1385,7 +1387,7 @@ export default class StudioPage extends Cossack {
     return this.pragmas;
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text, inputs.text) })
   async updatePragmaSetting(name: string, value: string): Promise<StudioPragma[]> {
     this.pragmas = await getStudioDatabase().setPragma(name, value);
     this.message = `PRAGMA ${name} updated.`;
@@ -1393,7 +1395,7 @@ export default class StudioPage extends Cossack {
     return this.pragmas;
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text, inputs.filters, inputs.sort) })
   async executeStatement(
     statement: string,
     filters: BrowseFilter[] = [],
@@ -1420,7 +1422,7 @@ export default class StudioPage extends Cossack {
     return this.sqlResult;
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text) })
   async explainStatement(statement: string): Promise<TransportQueryResult> {
     this.explainResult = await getStudioDatabase().explainSql(statement);
     this.message = this.explainResult.error
@@ -1430,7 +1432,7 @@ export default class StudioPage extends Cossack {
     return this.explainResult;
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text) })
   async executeBrowseStatement(statement: string): Promise<boolean> {
     const result = await getStudioDatabase().executeSql(statement);
     this.schema = await getStudioDatabase().getSchema();
@@ -1462,7 +1464,7 @@ export default class StudioPage extends Cossack {
     return true;
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text, inputs.rowKey, inputs.text, inputs.cellValue, inputs.number, inputs.number, inputs.filters, inputs.sort) })
   async updateGridCell(
     table: string,
     key: Record<string, unknown>,
@@ -1490,7 +1492,7 @@ export default class StudioPage extends Cossack {
     this.messageError = false;
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text, inputs.rowKey, inputs.rowValues, inputs.number, inputs.number, inputs.filters, inputs.sort) })
   async updateGridRow(
     table: string,
     key: Record<string, unknown>,
@@ -1509,7 +1511,7 @@ export default class StudioPage extends Cossack {
     this.messageError = false;
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text, inputs.rowKeys, inputs.number, inputs.number, inputs.filters, inputs.sort) })
   async deleteGridRows(
     table: string,
     keys: Array<Record<string, unknown>>,
@@ -1529,7 +1531,7 @@ export default class StudioPage extends Cossack {
     this.messageError = false;
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text, inputs.rowKeys, inputs.text, inputs.cellValue, inputs.number, inputs.number, inputs.filters, inputs.sort) })
   async updateGridRows(
     table: string,
     keys: Array<Record<string, unknown>>,
@@ -1558,7 +1560,7 @@ export default class StudioPage extends Cossack {
     return localDateTimeDefaults();
   }
 
-  @Server()
+  @Server({ input: input.args(inputs.text, inputs.insertCells, inputs.number, inputs.filters, inputs.sort) })
   async insertGridRow(
     table: string,
     cells: Record<string, InsertCell>,
