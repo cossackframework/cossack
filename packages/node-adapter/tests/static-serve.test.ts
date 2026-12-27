@@ -296,10 +296,16 @@ describe('serveStatic conditional and range requests', () => {
             expect(full.status, value).toBe(200);
             expect((await full.arrayBuffer()).byteLength).toBe(1000);
         }
-        fs.utimesSync(file, new Date(), new Date());
-        const recent = await app.request('/data.bin', { headers: { range: 'bytes=0-9', 'if-range': lastModifiedOf(file) } });
-        expect(recent.status).toBe(200);
-        await recent.arrayBuffer();
+        const written = Math.floor(Date.now() / 1000) * 1000;
+        fs.utimesSync(file, new Date(written), new Date(written));
+        const clock = vi.spyOn(Date, 'now');
+        for (const [age, status] of [[999, 200], [1000, 206]] as const) {
+            clock.mockReturnValue(written + age);
+            const recent = await app.request('/data.bin', { headers: { range: 'bytes=0-9', 'if-range': lastModifiedOf(file) } });
+            expect(recent.status, `${age} ms after the change`).toBe(status);
+            await recent.arrayBuffer();
+        }
+        clock.mockRestore();
     });
 
     it('ignores Range on HEAD and describes the whole file without a body', async () => {
