@@ -263,7 +263,7 @@ it('replaces the contact page of a new project if nobody edited it', async () =>
   const page = await fs.readFile(new URL('../../scaffold/template/src/pages/(public)/contact.ts', import.meta.url), 'utf8');
   expect(await migrate(old)).toMatchObject({ text: page, notes: [] });
   expect(await migrate(old.replaceAll('\n', '\r\n'))).toMatchObject({ text: page, notes: [] });
-  const edited = await migrate(old.replace('Contact', 'Write to us'));
+  const edited = await migrate(`${old}\n// Mine\n`);
   expect(edited.text).not.toBe(page);
   expect(edited.notes).toContainEqual(expect.stringContaining('which this release removes'));
 });
