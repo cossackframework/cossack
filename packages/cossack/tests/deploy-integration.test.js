@@ -530,7 +530,7 @@ it('builds a generated staging app and validates deployment without uploading', 
       const client = await server.fetch(`/${clientFile}`, { method });
       expect(client.status, method).toBe(200);
       expect(client.headers.get('content-type')).toMatch(/^text\/javascript/);
-      expect(client.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+      expect(client.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate');
       expect(client.headers.get('x-worker-pipeline')).toBeNull();
       if (method === 'GET') expect((await client.text()).length).toBeGreaterThan(0);
       else expect(await client.text()).toBe('');
@@ -538,6 +538,7 @@ it('builds a generated staging app and validates deployment without uploading', 
     const missingClient = await server.fetch('/assets/missing.00000000.js');
     expect(missingClient.status).toBe(404);
     expect(missingClient.headers.get('x-worker-pipeline')).toBeNull();
+    expect(missingClient.headers.get('cache-control') ?? '').not.toMatch(/immutable|max-age=[1-9]/);
     expect(await missingClient.text()).toBe('');
   } catch(error) { log.mockRestore(); server.debug(); throw error; }
   finally { await server.close(); }

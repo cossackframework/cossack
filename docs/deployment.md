@@ -158,7 +158,7 @@ Middleware does not run for the files at these paths, so it cannot protect them 
 
 `runWorkerFirst` can also be `true`, and then all files pass through the Worker. Other values are refused, because Cloudflare could then serve protected files without your guards.
 
-To set headers for `/assets/`, edit `public/_headers`. The generated file caches them for one year, and this also applies to a 404 answer. If you use gradual deployments, shorten `max-age`, or a browser can keep a 404 for a file that exists only in the other version.
+To set headers for `/assets/`, edit `public/_headers`. Do not set a long `Cache-Control` there. Cloudflare applies the rule to a 404 answer too, and a new file can be missing for some seconds after a deployment. A browser then keeps the 404, and the page stays broken after a reload. By default, the browser keeps the files and checks them before each use, which is a short answer without the file.
 
 [Static pages](./static-site-generation.md) are public. Do not pre-render a page that needs sign-in.
 
