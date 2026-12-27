@@ -18,4 +18,6 @@ You can add these:
 - [Optimistic updates](./optimistic.md) show the result of an action before the server answers.
 - The [`Image` helper](./images.md) serves smaller images.
 - [Static generation](./static-site-generation.md) renders pages at build time.
+- [`hydrate: false`](./hydration.md#pages-without-javascript) sends a page without JavaScript.
+- [Static paths that skip the Worker](./deployment.md) cost no Worker request.
 - [Build budgets](./build-budgets.md) stop a build that is too large.

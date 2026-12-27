@@ -227,7 +227,7 @@ export async function renderSsgPage(
       }
 
       for (const instance of [pageInstance, ...layoutInstances, appInstance]) {
-        const [field] = __lockedStateKeys(instance);
+        const [field] = pageOptions?.hydrate === false ? [] : __lockedStateKeys(instance);
         if (field) throw new Error(`[Cossack SSG] ${instance.constructor.name}.${field} is locked state, which a static page cannot have. Remove ssg from ${routePath}, or keep the value on the server.`);
       }
 
@@ -278,6 +278,7 @@ export async function renderSsgPage(
 
       const html = renderRoot({
         body: finalHtml,
+        hydrate: pageOptions?.hydrate,
         initialState: {
           ...finalInitialState,
           ...(langHydration ? { __cossackLang: langHydration } : {}),

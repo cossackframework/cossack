@@ -34,6 +34,7 @@ Raw HTML in the file is not sanitized. Do not render Markdown from untrusted use
 | `canonical` | URL or path from the root | Canonical link. Default: the route of the page |
 | `aliases` | Array of paths | More static files with the same content and canonical link |
 | `ssg` | Boolean | Builds the page as a static file. Default: `true` |
+| `hydrate` | Boolean | `false` sends the page [without JavaScript](./hydration.md#pages-without-javascript). Default: `true` |
 
 An unknown field or a wrong value stops the build, and the error names the file and the line. An alias must be a plain path without parameters or a query, and it needs `ssg`.
 

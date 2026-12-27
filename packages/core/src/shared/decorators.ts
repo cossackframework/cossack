@@ -20,6 +20,8 @@ export interface PageOptions {
   services?: ServiceClass[];
   transport?: CossackTransport;
   ssg?: boolean | SsgOptions;
+  /** Set to false to send the page without its JavaScript and state. Links and forms still work. Default: true. */
+  hydrate?: boolean;
   /** Keeps the state of a `websocket` page in storage. */
   stateful?: boolean;
   /** Raise it when saved state no longer fits the component. Default: 1. */
@@ -60,6 +62,11 @@ export function Page(options: PageOptions = {}): ClassDecorator {
       ...existingOptions,
       ...options,
     };
+
+    if (mergedOptions.hydrate === false && mergedOptions.transport !== 'http') {
+      throw Object.assign(new Error(`[Cossack] A page with hydrate: false has no JavaScript and cannot use the ${mergedOptions.transport} transport. Remove one of them.`),
+        { code: 'COSSACK_ROUTE_TRANSPORT_INVALID' });
+    }
 
     if (mergedOptions.channels && !mergedOptions.channels.includes('global')) {
       mergedOptions.channels.unshift('global');

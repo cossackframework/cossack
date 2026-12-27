@@ -30,6 +30,8 @@ export const serializeInitialState = (state: unknown): string =>
 type RenderRootProps = {
     body: string;
     initialState?: Record<string, any>;
+    /** Set to false to leave out the client entry and the state. */
+    hydrate?: boolean;
     manifest: Record<string, any>;
     headTags?: HeadTag[];
     componentStyles?: readonly ComponentStyle[];
@@ -96,7 +98,7 @@ export const renderRoot = (props: RenderRootProps) => {
     const nonce = props.nonce ? ` nonce="${escapeHtml(props.nonce)}"` : '';
 
     // A Content Security Policy does not block a data block, so static pages need no nonce.
-    const initialStateScript = props.initialState
+    const initialStateScript = props.initialState && props.hydrate !== false
         ? `<script type="application/json" ${build ? `data-build="${escapeHtml(build)}" ` : ''}id="${STATE_ELEMENT_ID}">${serializeInitialState(props.initialState)}</script>`
         : '';
 
@@ -123,8 +125,9 @@ export const renderRoot = (props: RenderRootProps) => {
         ? `<link rel="modulepreload" href="${escapeHtml(props.localePreloadHref)}">`
         : '';
 
-    const cossackScripts = () =>
-        `${headTagsHtml}\n${cssHtml}\n${componentStylesHtml}\n${initialStateScript}\n${modulePreloadHtml}\n${localePreloadHtml}\n<script type="module"${nonce} src="${escapeHtml(clientScript)}"></script>`;
+    const cossackScripts = () => props.hydrate === false
+        ? `${headTagsHtml}\n${cssHtml}\n${componentStylesHtml}${isDev ? `\n<script type="module"${nonce} src="/@vite/client"></script>` : ''}`
+        : `${headTagsHtml}\n${cssHtml}\n${componentStylesHtml}\n${initialStateScript}\n${modulePreloadHtml}\n${localePreloadHtml}\n<script type="module"${nonce} src="${escapeHtml(clientScript)}"></script>`;
 
     const cossackBody = () => `<div id="root">${props.body}</div>`;
 

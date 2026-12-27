@@ -733,6 +733,14 @@ export function createApp(options: CreateAppOptions = {}) {
 
         const headTags = Cossack.composeHead(pageInstance, layoutInstances, appInstance);
 
+        c.header('X-Cossack-Request-Id', failureContext.requestId);
+        c.header('Content-Type', 'text/html');
+        if (user) c.header('Cache-Control', 'private, no-store');
+        const manifest = await getManifest(c.env);
+        const document = { body: finalHtml, manifest, headTags, componentStyles, inlineCss,
+          htmlTemplate: options.htmlTemplate, lang: getLocale(), nonce: c.get('secureHeadersNonce') };
+        if (pageOptions?.hydrate === false) return c.body(renderRoot({ ...document, hydrate: false }));
+
         const pageInitialState = await browserState(c, pageInstance, pageOptions, c.req.param() || {});
         if (import.meta.env.DEV) {
           warnLargeCallState([[path, pageInstance], ...layoutPaths.map((layoutPath, index) => [layoutPath, layoutInstances[index]] as const),
@@ -774,10 +782,6 @@ export function createApp(options: CreateAppOptions = {}) {
           ...(Object.keys(realtimeComponentTargets).length ? { realtimeComponents: realtimeComponentTargets } : {}),
         };
 
-        c.header('X-Cossack-Request-Id', failureContext.requestId);
-        c.header('Content-Type', 'text/html');
-        if (user) c.header('Cache-Control', 'private, no-store');
-        const manifest = await getManifest(c.env);
         const modulePreloads = getModulePreloads(manifest, path, layoutPaths, sources);
         if (c.req.header(NAVIGATION_HEADER)) {
           const page: NavigationPage = { state: finalInitialState, build: clientBuild(manifest), lang: getLocale(), modulePreloads };
@@ -787,17 +791,10 @@ export function createApp(options: CreateAppOptions = {}) {
         }
         return c.body(
           renderRoot({
-            body: finalHtml,
+            ...document,
             initialState: finalInitialState,
-            manifest,
-            headTags,
-            componentStyles,
-            inlineCss,
             modulePreloads,
-            htmlTemplate: options.htmlTemplate,
-            lang: getLocale(),
             localePreloadHref: getLocalePreloadHref(manifest),
-            nonce: c.get('secureHeadersNonce'),
           }),
         );
       } catch (err) {
