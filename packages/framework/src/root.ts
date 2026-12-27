@@ -1,5 +1,5 @@
 import { HeadTag } from '@cossackframework/core';
-import { __stringifyWire } from '@cossackframework/core/internal';
+import { __stringifyWire, isStyleTag } from '@cossackframework/core/internal';
 import { escapeHtml } from '@cossackframework/renderer';
 import { minifyHtml, renderComponentStyles, type ComponentStyle } from '@cossackframework/renderer/server';
 
@@ -102,7 +102,8 @@ export const renderRoot = (props: RenderRootProps) => {
         ? `<script type="application/json" ${build ? `data-build="${escapeHtml(build)}" ` : ''}id="${STATE_ELEMENT_ID}">${serializeInitialState(props.initialState)}</script>`
         : '';
 
-    const headTagsHtml = (props.headTags || []).map(tag => renderTag(tag, props.nonce)).join('\n');
+    const renderTags = (tags: HeadTag[]) => tags.map(tag => renderTag(tag, props.nonce)).join('\n');
+    const headTagsHtml = renderTags((props.headTags || []).filter(tag => !isStyleTag(tag)));
 
     let cssHtml = '';
     if (isDev) {
@@ -115,7 +116,8 @@ export const renderRoot = (props: RenderRootProps) => {
     }
 
     // After the application CSS, so component rules win a tie.
-    const componentStylesHtml = renderComponentStyles(props.componentStyles ?? []);
+    const componentStylesHtml = [renderComponentStyles(props.componentStyles ?? []), renderTags((props.headTags || []).filter(isStyleTag))]
+        .filter(Boolean).join('\n');
 
     const modulePreloadHtml = (props.modulePreloads || [])
         .map(href => `<link rel="modulepreload" href="${escapeHtml(href)}">`)
