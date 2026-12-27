@@ -125,6 +125,16 @@ describe('upgrade package manager detection', () => {
     );
     await expect(detectPackageManager(temporaryParent)).resolves.toBe('bun');
   });
+
+  it('uses the package manager of the workspace that the project is in', async () => {
+    const member = path.join(temporaryParent, 'sites/docs');
+    await write(member, 'package.json', '{}');
+    await write(temporaryParent, 'pnpm-lock.yaml', '');
+    await write(temporaryParent, 'pnpm-workspace.yaml', 'allowBuilds:\n  esbuild: true\n');
+    await expect(detectPackageManager(member)).resolves.toBe('npm');
+    await write(temporaryParent, 'pnpm-workspace.yaml', 'packages:\n  - sites/*\n');
+    await expect(detectPackageManager(member)).resolves.toBe('pnpm');
+  });
 });
 
 describe('recipe upgrades', () => {
@@ -156,6 +166,19 @@ describe('recipe upgrades', () => {
     const workspace = await fs.readFile(workspacePath, 'utf8');
     expect(workspace).toContain('sharp: true');
     expect(workspace).toContain('canvas: true');
+  });
+
+  it('writes no pnpm settings and no empty sections in a member of a workspace', async () => {
+    const { projectDir } = await seedProject();
+    await fs.rm(path.join(projectDir, 'pnpm-workspace.yaml'));
+    await write(temporaryParent, 'pnpm-workspace.yaml', 'packages:\n  - app\n');
+
+    const [code, output] = await upgradeJson(projectDir, []);
+    expect(code).toBe(0);
+    expect(output.data.plan.files.writes).toEqual([]);
+    await expect(fs.access(path.join(projectDir, 'pnpm-workspace.yaml'))).rejects.toThrow();
+    const pkg = JSON.parse(await fs.readFile(path.join(projectDir, 'package.json'), 'utf8'));
+    expect(Object.keys(pkg)).not.toContain('optionalDependencies');
   });
 
   it('rejects obsolete manifests instead of taking a legacy template path', async () => {
