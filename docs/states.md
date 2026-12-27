@@ -85,9 +85,9 @@ For files of several megabytes, fetch an HTTP route instead. In development, SSR
 
 ## Values that public state can hold
 
-Use strings, finite numbers, booleans, null, arrays, and plain objects. A `Date` arrives as an ISO string, an undefined object field disappears, and an undefined array entry becomes null. Model instances arrive as plain objects without methods.
+Use strings, finite numbers, booleans, null, arrays, plain objects, `Date`, `Map`, `Set` and `bigint`. An undefined object field disappears, and an undefined array entry becomes null. Model instances arrive as plain objects without methods.
 
-Functions, symbols, bigints, cycles, non-finite numbers, `Map`, `Set`, binary data, files, and DOM objects fail. In development, Cossack warns about them and names the field. Pass a file as an argument of a server method instead.
+Functions, symbols, cycles, non-finite numbers, binary data, files, and DOM objects fail. In development, Cossack warns about them and names the field. Pass a file as an argument of a server method instead.
 
 ## Bind flash and old input
 

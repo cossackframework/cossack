@@ -28,6 +28,8 @@ export { optimistic, OptimisticEditError, type OptimisticEdits } from './shared/
 export * from './shared/request-context';
 export { CLIENT_BUILD_HEADER as __CLIENT_BUILD_HEADER, __isClientOutdated, __reportClientBuild } from './shared/client-build';
 export { readRpcTargetSteps as __readRpcTargetSteps, resolveRpcChild as __resolveRpcChild } from './shared/child-target';
+export { createStateChanges as __createStateChanges, snapshotStateRecord as __snapshotStateRecord } from './shared/rpc-stream';
+export { parseWire as __parseWire, restoreWire as __restoreWire, stringifyWire as __stringifyWire } from './shared/wire';
 export { ServerRenderPass as __ServerRenderPass } from './shared/server-render-pass';
 export { setActionIdentityScope, type ActionIdentity, type ActionIdentityScope } from './shared/action-identity-scope';
 export { cookie } from './shared/cookie';

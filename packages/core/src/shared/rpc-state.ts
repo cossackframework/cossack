@@ -1,5 +1,6 @@
 import { RESERVED_STATE_KEYS } from './component-types';
-import { snapshotRpcValue } from './rpc-stream';
+import { snapshotStateRecord } from './rpc-stream';
+import { parseWire } from './wire';
 import { applyOptimisticState, acceptSettledOptimisticSnapshot, confirmOptimisticFields, ownsOptimisticField, type OptimisticCall } from './optimistic-state';
 import { RpcError } from './rpc-stream';
 
@@ -64,7 +65,7 @@ function recordPublished(call: OptimisticCall, component: any, key: string): voi
 }
 
 export function snapshotTransportState(state: Record<string, any>): Record<string, any> {
-    return snapshotRpcValue(state, 'state') as Record<string, any>;
+    return snapshotStateRecord(state);
 }
 
 const UNSERIALIZABLE = Symbol('unserializable');
@@ -86,7 +87,16 @@ function transportJsonEqual(live: unknown, liveForm: TransportJson, sent: unknow
 export function createStateApplier(component: any, requestState: Record<string, any>, call: OptimisticCall, onReconciled?: () => void) {
     const sent = (key: string) => Object.prototype.hasOwnProperty.call(requestState, key);
     const advance = (key: string) => { requestState[key] = snapshotTransportState({ [key]: component[key] })[key]; };
-    return (state: Record<string, unknown>) => {
+    const sentValues = { ...requestState };
+    const held = new Map<string, () => unknown>(Object.keys(sentValues)
+        .map(key => [key, () => parseWire(JSON.stringify(sentValues[key]))]));
+    return (changes: Record<string, unknown>) => {
+        const state = { ...changes };
+        // The server leaves out unchanged fields, but an optimistic value still needs the server's value.
+        for (const [key, value] of held) {
+            if (!Object.hasOwn(changes, key) && ownsOptimisticField(component, key, call)) state[key] = value();
+        }
+        for (const key of Object.keys(changes)) if (isStateKey(key)) held.set(key, () => changes[key]);
         // The broadcast of this call can arrive before its reply, and is not a user edit.
         let liveForms: Map<string, TransportJson> | undefined;
         if (call.published) {

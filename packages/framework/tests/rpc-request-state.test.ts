@@ -58,7 +58,7 @@ describe('state fields that calls do not send', () => {
         expect(response.status).toBe(200);
         const body = await response.json() as Record<string, unknown>;
         expect(body._cossack_return).toEqual({ stormRowId: 7, page: 2, storm: null });
-        expect(body.note).toBe('n');
+        expect(body).not.toHaveProperty('note');
         expect(body).not.toHaveProperty('storm');
         expect(body).not.toHaveProperty('layers');
     });

@@ -46,7 +46,7 @@ it.each(['cancel', 'timeout'] as const)('records one %s terminal even when the r
 it('records serialization failure before dispatch and rejects private response IDs from evidence', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {}); vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"private-error"}', { status: 500, headers: { 'X-Cossack-Request-Id': 'private-id' } })));
     session = startDevelopmentTrace(); const target = service();
-    await expect(target.edit(new Map())).rejects.toMatchObject({ code: 'COSSACK_RPC_SERIALIZATION_FAILED' });
+    await expect(target.edit(new WeakMap())).rejects.toMatchObject({ code: 'COSSACK_RPC_SERIALIZATION_FAILED' });
     expect(fetch).not.toHaveBeenCalled(); expect(events().at(-1)?.outcome).toBe('failed');
     await expect(target.edit()).rejects.toBeDefined();
     expect(events().at(-1)).toMatchObject({ requestId: null, outcome: 'failed' });

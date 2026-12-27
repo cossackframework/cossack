@@ -1,5 +1,5 @@
 import { DurableObject, type RpcStub } from 'cloudflare:workers';
-import { readRpcStream, RPC_NATIVE_RESPONSE_HEADER, RPC_STREAM_CONTENT_TYPE, RPC_STREAM_MAX_FRAME_BYTES, type RpcStreamFrame } from '@cossackframework/core';
+import { __stringifyWire,  readRpcStream, RPC_NATIVE_RESPONSE_HEADER, RPC_STREAM_CONTENT_TYPE, RPC_STREAM_MAX_FRAME_BYTES, type RpcStreamFrame } from '@cossackframework/core';
 
 const MAX_PENDING = 32;
 const MAX_EVENTS = 128;
@@ -240,10 +240,12 @@ export class SseDurableObject extends DurableObject {
                             throw new Error('COSSACK_RPC_STATE_INVALID: SSE action frame carries no object state.');
                         }
                         if (frame.type === 'yield' || frame.type === 'done') {
-                            const snapshot = this.publish(JSON.stringify(frame.scopeState ?? frame.state), frame.requestId);
-                            if (!frame.scopeState) frame.state = { ...frame.state, _cossack_sse_cursor: snapshot.cursor };
+                            const snapshot = this.publish(__stringifyWire(frame.scopeState ?? frame.state), frame.requestId);
+                            if (!frame.scopeState || frame.scopeTarget) frame.state = { ...frame.state, _cossack_sse_cursor: snapshot.cursor };
+                            delete frame.scopeState;
+                            delete frame.scopeTarget;
                         }
-                        const encoded = encoder.encode(`${JSON.stringify(frame)}\n`);
+                        const encoded = encoder.encode(`${__stringifyWire(frame)}\n`);
                         if (encoded.length - 1 > RPC_STREAM_MAX_FRAME_BYTES) throw new Error('Correlated SSE action frame exceeds the byte limit');
                         controller.enqueue(encoded);
                         if (frame.type !== 'yield') {

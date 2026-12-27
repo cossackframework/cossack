@@ -4,7 +4,7 @@ import { beginDevelopmentServiceRpcTrace } from './development-trace';
 import { registerDevelopmentScope, developmentName } from './development-inspection';
 import { collectReactiveMetadata } from './reactive-metadata';
 import { beginOptimisticCall, optimisticRequestState, finishOptimisticCall, optimisticHandlers, optimisticHandler, optimisticKeys, ownRpcLoading } from './optimistic-state';
-import { createStateApplier } from './rpc-state';
+import { snapshotTransportState, createStateApplier } from './rpc-state';
 import { callState, explainRequestTooLarge } from './call-state';
 import { collectServerMethodMetadata, validateServerMethodTimeout } from './server-method-metadata';
 import './metadata';
@@ -25,7 +25,7 @@ import { awaitRpcResponse } from './rpc-response';
 import { TRANSPORT_ROUTES } from './transport-routes';
 import { invalidateClientPageCache } from './page-cache';
 import { rpcUploadStreamBody, serverMethodUploadLimit } from './upload-stream';
-import { createRpcCall, snapshotRpcValue, readRpcNativeResponse, RPC_NATIVE_RESPONSE_HEADER, readRpcStream, RPC_STREAM_CONTENT_TYPE, RpcError } from './rpc-stream';
+import { createRpcCall, readRpcNativeResponse, RPC_NATIVE_RESPONSE_HEADER, readRpcStream, RPC_STREAM_CONTENT_TYPE, RpcError } from './rpc-stream';
 import { collectClientMethodMetadata } from './reactive-metadata';
 
 export interface ServiceScopeRequestContext {
@@ -395,8 +395,8 @@ export class ServiceScope {
                     finally { trace?.finish(success ? 'succeeded' : timedOut ? 'timeout' : controller.signal.aborted ? 'cancelled' : 'failed'); }
                 };
                 try {
-                    requestState = snapshotRpcValue(callState(entry.instance,
-                        optimisticRequestState(entry.instance, getServiceState(entry.instance))), 'state') as Record<string, unknown>;
+                    requestState = snapshotTransportState(callState(entry.instance,
+                        optimisticRequestState(entry.instance, getServiceState(entry.instance))));
                     const normalized = snapshotRpcPayload(payload);
                     // The scope stays across pages, so send the current page.
                     const page = (window as unknown as CossackInternalState).__INITIAL_STATE__;

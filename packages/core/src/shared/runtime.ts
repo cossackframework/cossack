@@ -1,3 +1,4 @@
+import { parseWire } from './wire';
 import { beginDevelopmentSocketDispatch } from './development-socket-dispatch';
 import { findActiveComponent } from './child-target';
 import { logRuntimeFailure } from './server-diagnostics';
@@ -158,7 +159,7 @@ export class InMemoryWebSocketRuntime<
 
         let data: any;
         try {
-            data = JSON.parse(message);
+            data = parseWire(message);
         } catch (error) {
             this.options.onError?.(error);
             return;

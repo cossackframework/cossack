@@ -5,19 +5,20 @@ describe('RPC JSON value contract', () => {
     it('normalizes valid dates, optional fields, sparse arrays, and top-level void without mutating native data', () => {
         const when = new Date('2026-10-03T00:00:00.000Z');
         const input = { when, absent: undefined, list: [when, undefined, , null] };
-        expect(snapshotRpcValue(input)).toEqual({ when: when.toISOString(), list: [when.toISOString(), null, null, null] });
+        expect(snapshotRpcValue(input)).toEqual({ when: { $cossack: 'date', value: when.toISOString() }, list: [{ $cossack: 'date', value: when.toISOString() }, null, null, null] });
+        expect(snapshotRpcValue(input, '', { plain: true })).toEqual({ when: when.toISOString(), list: [when.toISOString(), null, null, null] });
         expect(snapshotRpcValue(undefined)).toBeUndefined();
         expect(input.when).toBe(when); expect(input.list[1]).toBeUndefined();
     });
     it('snapshots own enumerable model fields without transferring prototype methods', () => {
         class Model { id = 7; createdAt = new Date('2026-10-03'); save() { throw new Error('never invoked'); } }
         const value = snapshotRpcValue(new Model());
-        expect(value).toEqual({ id: 7, createdAt: '2026-10-03T00:00:00.000Z' });
+        expect(value).toEqual({ id: 7, createdAt: { $cossack: 'date', value: '2026-10-03T00:00:00.000Z' } });
         expect(Object.getPrototypeOf(value)).toBeNull();
     });
     it('evaluates custom toJSON once at each location and validates the returned representation', () => {
         const toJSON = vi.fn((key: string) => ({ key, when: new Date('2026-10-03') }));
-        expect(snapshotRpcValue({ row: { toJSON } })).toEqual({ row: { key: 'row', when: '2026-10-03T00:00:00.000Z' } });
+        expect(snapshotRpcValue({ row: { toJSON } })).toEqual({ row: { key: 'row', when: { $cossack: 'date', value: '2026-10-03T00:00:00.000Z' } } });
         expect(toJSON).toHaveBeenCalledExactlyOnceWith('row');
         const bad = vi.fn(() => ({ nested: { value: Infinity } }));
         expect(() => snapshotRpcValue({ row: { toJSON: bad } }, 'value')).toThrow(expect.objectContaining({

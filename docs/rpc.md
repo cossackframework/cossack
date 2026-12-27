@@ -52,17 +52,18 @@ To stop work on the server when the browser disconnects, pass `getRequestContext
 
 ## What you can send and return
 
-Arguments, results, yields and public state travel as JSON. The browser type shows the converted value:
+Arguments, results, yields and public state keep these types: strings, finite numbers, booleans, `null`, arrays, plain objects, `Date`, `Map`, `Set` and `bigint`. Other values change on the way, and the browser type shows the converted value:
 
 | Server value | In the browser |
 | --- | --- |
-| `Date` | ISO string |
 | A field with `undefined` | Missing |
 | `undefined` in an array | `null` |
 | A model or class instance | Plain object with its own fields, without methods |
 | An object with `toJSON()` | The result of `toJSON()` |
 
-`Map`, `Set`, `bigint`, functions, invalid dates, `NaN`, circular objects and binary data fail with `COSSACK_RPC_SERIALIZATION_FAILED`, and the error names the path. A returned model sends all its fields, also `private` ones, so return only the fields that the browser may see.
+An HTTP client of an [API route](./api-routes.md) gets JSON, where a `Date` is a string.
+
+Functions, invalid dates, `NaN`, circular objects, binary data and an object with a field named `$cossack` fail with `COSSACK_RPC_SERIALIZATION_FAILED`, and the error names the path. A returned model sends all its fields, also `private` ones, so return only the fields that the browser may see.
 
 ## Upload files
 

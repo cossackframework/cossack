@@ -4,7 +4,7 @@ import { NavigationOwner } from './navigation-owner.js';
 import { SharedPageRequests } from './shared-page-requests.js';
 import { notifyComponents } from './notify-components.js';
 import { getModuleDefault } from '../module-default.js';
-import {
+import { __parseWire,
   Cossack,
   applyNavigationScroll,
   createNavigationHistoryState,
@@ -122,7 +122,7 @@ function setProgress(percent: number) {
 function readStateElement(doc: Document) {
   const text = doc.getElementById('cossack-state')?.textContent;
   if (!text) return null;
-  try { return JSON.parse(text); }
+  try { return __parseWire(text); }
   catch (e) {
     console.error('Failed to parse state JSON', e);
     return null;

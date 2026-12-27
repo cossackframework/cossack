@@ -25,7 +25,7 @@ import { isServer } from './environment';
 import type { UrlCodec, UrlValue, UrlStateDefinition, UrlStateValues, UrlStatePatch, ExactUrlStatePatch } from './url-state';
 import { Client, PageOptions, Server, ClientState, Shared } from './decorators';
 import { isActionValidationError, isClientVisibleError } from './errors';
-import { RpcError, isUncertainRpcError, rpcCancellations, sendRpcFrame, type RpcStreamFrame, describeUnsupportedStateValue } from './rpc-stream';
+import { createStateChanges, RpcError, isUncertainRpcError, rpcCancellations, sendRpcFrame, type RpcStreamFrame, describeUnsupportedStateValue } from './rpc-stream';
 import { isLeavingPage } from './page-exit';
 import { evaluateRateLimit, getRateLimitForAction } from './rate-limit';
 import { enterRender, exitRender, isRendering as isRenderingFn } from './server-fn';
@@ -1380,6 +1380,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             }),
         };
         const failureContext = this._failureContext(action, requestId, requestContext);
+        const changes = createStateChanges();
         let iterator: AsyncIterator<unknown> | undefined;
         let detached = false;
         const identity = this._actionIdentity;
@@ -1457,11 +1458,11 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                         if (cancellation.cancelled) break;
                         if (next.done) {
                             send({ v: 1, type: 'done', requestId,
-                                value: next.value, state: this.getPublicState() });
+                                value: next.value, state: changes(this.getPublicState()) });
                             break;
                         }
                         send({ v: 1, type: 'yield', requestId,
-                            value: next.value, state: this.getPublicState() });
+                            value: next.value, state: changes(this.getPublicState()) });
                         if (cancellation.cancelled) break;
                         step = withIdentity(() => stream.next());
                     }
@@ -1469,7 +1470,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             } else if (requestId !== undefined && !cancellation.cancelled) {
                 if (import.meta.env?.DEV) development?.returned('value');
                 send({ v: 1, type: 'done', requestId,
-                    value: result, state: this.getPublicState() });
+                    value: result, state: changes(this.getPublicState()) });
             }
         } catch (e) {
             if (requestId !== undefined && !cancellation.cancelled) {

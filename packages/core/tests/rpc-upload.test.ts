@@ -30,7 +30,7 @@ describe('multipart payload values', () => {
         const file = new File(['hello'], 'nested.txt');
         const hook = vi.fn(() => ({ when: new Date('2026-10-03'), files: [file] }));
         const encoded = snapshotRpcPayload([{ toJSON: hook }]);
-        expect(encoded.payload).toEqual([{ when: '2026-10-03T00:00:00.000Z', files: [{ _cossack_file_id: 'file_0' }] }]);
+        expect(encoded.payload).toEqual([{ when: { $cossack: 'date', value: '2026-10-03T00:00:00.000Z' }, files: [{ _cossack_file_id: 'file_0' }] }]);
         expect(encoded.files.get('file_0')).toBe(file); expect(hook).toHaveBeenCalledOnce();
         const body = rpcFormData({ service: { ownerRouteId: 'layout', slot: '0' }, payload: encoded.payload, scopeKey: 'user:test' }, encoded.files);
         expect(body.get('service')).toBe('{"ownerRouteId":"layout","slot":"0"}'); expect(body.get('scopeKey')).toBe('user:test');

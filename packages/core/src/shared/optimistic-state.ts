@@ -90,6 +90,8 @@ export function optimisticHandler(target: any, key: string | symbol | undefined,
 
 function copy(value: any, seen = new WeakMap<object, unknown>(), depth = 0): any {
     if (value === null || typeof value !== 'object') return value;
+    if (value instanceof Map) return new Map([...value].map(([key, item]) => [copy(key, seen, depth + 1), copy(item, seen, depth + 1)]));
+    if (value instanceof Set) return new Set([...value].map(item => copy(item, seen, depth + 1)));
     const prototype = Object.getPrototypeOf(value);
     if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) return value;
     if (seen.has(value)) return seen.get(value);
@@ -109,6 +111,10 @@ function equal(a: any, b: any, seen = new WeakMap<object, object>()): boolean {
     if (Object.is(a, b)) return true;
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
     const prototype = Object.getPrototypeOf(a);
+    if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
+    if ((a instanceof Map && b instanceof Map) || (a instanceof Set && b instanceof Set)) {
+        return a.size === b.size && equal([...a], [...b], seen);
+    }
     if (prototype !== Object.getPrototypeOf(b) || (!Array.isArray(a) && prototype !== Object.prototype && prototype !== null)) return false;
     if (seen.has(a)) return seen.get(a) === b;
     seen.set(a, b);

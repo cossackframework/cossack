@@ -6,7 +6,7 @@ import { refuseCrossSiteForms } from './form-origin.js';
 import { HTTPException } from 'hono/http-exception';
 import { developmentRpcEvidence, developmentRpcInvoked, developmentRpcReturned, developmentRpcStream, developmentRpcNative } from './transports/development-trace.js';
 import { getModuleDefault } from './module-default.js';
-import { __CLIENT_BUILD_HEADER, __resolveRpcChild, __ServerRenderPass, getForwardedServerMethodClass } from '@cossackframework/core';
+import { __createStateChanges, __parseWire, __snapshotStateRecord, __stringifyWire,  __CLIENT_BUILD_HEADER, __resolveRpcChild, __ServerRenderPass, getForwardedServerMethodClass } from '@cossackframework/core';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono, type Context, type Handler, type Next } from 'hono';
 import { matchedRoutes } from './hono-route.js';
@@ -108,8 +108,8 @@ function warnLargeCallState(components: readonly (readonly [string, Cossack])[],
   }
 }
 
-function serializeRpcResult(value: unknown, state: unknown) {
-  return { value: snapshotRpcValue(value, 'value'), state: snapshotRpcValue(state, 'state') };
+function serializeRpcResult(value: unknown, state: Record<string, unknown>) {
+  return { value: snapshotRpcValue(value, 'value'), state: { ...__snapshotStateRecord(state) } };
 }
 
 class ResponseInstead {
@@ -627,7 +627,7 @@ export function createApp(options: CreateAppOptions = {}) {
             });
             const stateResponse = await stub.fetch(stateRequest);
             if (stateResponse.ok) {
-              const responseData = await stateResponse.json();
+              const responseData = __parseWire(await stateResponse.text());
               if (Object.keys(responseData.public ?? {}).length) doInitialState = { public: responseData.public };
             }
           } catch (e) {
@@ -686,9 +686,9 @@ export function createApp(options: CreateAppOptions = {}) {
           const componentRouteId = routePathToIdMap.get(path);
           const sseStub = componentRouteId ? getSseScopeStub(c.env, componentRouteId, scopeKey) : undefined;
           if (sseStub) {
-            const initialized = await sseStub.initialize(JSON.stringify(pageInstance.getPublicState()));
+            const initialized = await sseStub.initialize(__stringifyWire(pageInstance.getPublicState()));
             if (!initialized.fresh) {
-              try { hydrateSseScopeState(pageInstance, JSON.parse(initialized.state)); }
+              try { hydrateSseScopeState(pageInstance, __parseWire(initialized.state)); }
               catch { throw new Error('[Cossack SSE] scope state is not valid JSON.'); }
             }
           } else if (isCloudflareRuntime()) {
@@ -1096,6 +1096,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         const unsent = unsentStateKeys(owned.instance);
         const safeState = Object.fromEntries(Object.entries(sanitizeServiceState(owned.serviceClass, state))
           .filter(([key]) => !unsent.has(key)));
+        const serviceChanges = __createStateChanges(safeState);
         ownerScope.hydrateOwnedService(slot, safeState);
         const serviceWrites = recordStateWrites(owned.instance);
         const serviceReplyState = () => replyState(owned.instance, getServiceState(owned.instance), serviceWrites.keys);
@@ -1136,7 +1137,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           const response = createRpcStreamResponse({
             ...(import.meta.env.DEV ? { developmentTrace: developmentRpcStream(c, requestId) } : {}),
             result: actionResult, requestId, signal: c.req.raw.signal, logContext,
-            getState: serviceReplyState,
+            getState: () => serviceChanges(serviceReplyState()),
             cleanup: async () => {
               try { await requestScope.disposeAsync(); }
               finally {
@@ -1166,7 +1167,7 @@ Route: ${escapeHtml(context.route)}</pre>`
             }
           }, import.meta.env.DEV ? developmentRpcNative(c, requestId) : undefined, logContext);
         }
-        const serialized = serializeRpcResult(actionResult, serviceReplyState());
+        const serialized = serializeRpcResult(actionResult, serviceChanges(serviceReplyState()));
         return send({
           _cossack_service_state: serialized.state,
           ...(serialized.value !== undefined ? { _cossack_return: serialized.value } : {}),
@@ -1269,6 +1270,7 @@ Route: ${escapeHtml(context.route)}</pre>`
           const answered = componentInstance.__cossack_response;
           return await rpcRedirectResponse(c, answered, data => rpcJsonResponse(c, data, routerContext.rpcResponseLimit!, logContext)) ?? answered;
         }
+        const targetChanges = __createStateChanges(state && typeof state === 'object' ? state : undefined);
         const targetsChild = !!target && target !== componentInstance._id;
         if (authoritativeState !== undefined) applyReceivedState(componentInstance, authoritativeState);
         else applyReceivedState(componentInstance, targetsChild ? body.targetPath?.[0].state : state);
@@ -1362,8 +1364,9 @@ Route: ${escapeHtml(context.route)}</pre>`
           const response = createRpcStreamResponse({
             ...(import.meta.env.DEV ? { developmentTrace: developmentRpcStream(c, requestId) } : {}),
             result: actionResult, requestId, signal: componentContext.req.raw.signal, logContext,
-            getState: targetState,
-            getScopeState: sseStub && targetInstance !== componentInstance ? pageState : undefined,
+            getState: () => targetChanges(targetState()),
+            getScopeState: sseStub ? pageState : undefined,
+            scopeTarget: targetInstance === componentInstance,
             getStateCursor: !sseStub && targetPageOptions?.transport === 'sse' && targetInstance === componentInstance
               ? () => localSseCursor : undefined,
             onState: coordinatorRuntime
@@ -1380,7 +1383,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         const publishScopeState = async () => {
           await coordinatorRuntime?.flush();
           if (sseStub) {
-            const snapshot = await sseStub.publish(JSON.stringify(pageState()), requestId);
+            const snapshot = await sseStub.publish(__stringifyWire(pageState()), requestId);
             if (targetInstance === componentInstance) c.header('X-Cossack-SSE-Cursor', String(snapshot.cursor));
             return;
           }
@@ -1407,7 +1410,7 @@ Route: ${escapeHtml(context.route)}</pre>`
             import.meta.env.DEV ? developmentRpcNative(c, requestId) : undefined, logContext);
         }
 
-        const serialized = serializeRpcResult(actionResult, targetState());
+        const serialized = serializeRpcResult(actionResult, targetChanges(targetState()));
         await publishScopeState();
 
         if (serialized.value !== undefined) {
@@ -1451,7 +1454,7 @@ Route: ${escapeHtml(context.route)}</pre>`
         if (signal.aborted) return Response.json({ error: 'RPC call was cancelled.', code: 'COSSACK_RPC_CANCELLED', requestId }, { status: 499 });
         const responsePromise = sseStub.execute(
           snapshot => inRequest(async () => runWithContext(componentContext,
-            () => runComponentAction(JSON.parse(snapshot)))),
+            () => runComponentAction(__parseWire(snapshot)))),
           operationId, async () => { actionCancellation!.abort(); },
         );
         signal.addEventListener('abort', cancel, { once: true });

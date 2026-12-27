@@ -1,3 +1,4 @@
+import { stringifyWire } from './wire';
 import type { Cossack } from './cossack';
 import type { User } from './user';
 import type { SerializedComponentState } from './component-types';
@@ -325,7 +326,7 @@ export abstract class CossackDurableObject {
 
         if (url.pathname === '/state') {
             const currentState = this.componentInstance.getInitialState();
-            return new Response(JSON.stringify(currentState), {
+            return new Response(stringifyWire(currentState), {
                 headers: { 'Content-Type': 'application/json' }
             });
         }
