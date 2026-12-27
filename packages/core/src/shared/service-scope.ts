@@ -134,7 +134,7 @@ export class ServiceScope {
             const failureContext = this.failureContext();
             void this.beginDisposal().then(errors => {
                 for (const cleanupError of errors) {
-                    logRuntimeFailure(failureContext, 'service-setup-cleanup', 'COSSACK_SERVICE_CLEANUP_FAILED');
+                    logRuntimeFailure(failureContext, 'service-setup-cleanup', 'COSSACK_SERVICE_CLEANUP_FAILED', cleanupError);
                 }
             });
             throw error;
@@ -264,7 +264,7 @@ export class ServiceScope {
         if (this.disposed) return;
         const failureContext = this.failureContext();
         void this.beginDisposal().then(errors => {
-            for (const error of errors) logRuntimeFailure(failureContext, 'service-cleanup', 'COSSACK_SERVICE_CLEANUP_FAILED');
+            for (const error of errors) logRuntimeFailure(failureContext, 'service-cleanup', 'COSSACK_SERVICE_CLEANUP_FAILED', error);
         });
     }
 

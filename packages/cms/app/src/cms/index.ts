@@ -66,6 +66,14 @@ export function setPluginRunner(runner: PluginRunner | null): void {
     current = undefined;
 }
 
+let pagesPurger: () => CachePurger | null = () => null;
+
+/** Call this before the first request. */
+export function setPagesPurger(purger: () => CachePurger | null): void {
+    pagesPurger = purger;
+    current = undefined;
+}
+
 export function networkFor(env: CmsBindings): CmsNetwork {
     const store = projectStorage as CmsStorage<unknown>;
     const connection = store.databaseConnection(env);
@@ -124,9 +132,11 @@ export function networkFor(env: CmsBindings): CmsNetwork {
 }
 
 function purgers(env: CmsBindings, site: NetworkSite): CachePurger[] {
+    const pages = pagesPurger();
+    const found = pages ? [pages] : [];
     const token = env.CLOUDFLARE_API_TOKEN?.trim();
-    if (!token) return [];
-    return [cloudflarePurger({
+    if (!token) return found;
+    return [...found, cloudflarePurger({
         token, ...(env.CLOUDFLARE_ZONE_ID ? { zoneId: env.CLOUDFLARE_ZONE_ID } : {}), ...(env.CLOUDFLARE_API_URL ? { api: env.CLOUDFLARE_API_URL } : {}),
         hosts: () => { const host = urlOf(siteUrl(env, site))?.hostname; return host ? [host] : []; },
     })];

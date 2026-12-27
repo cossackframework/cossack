@@ -731,7 +731,8 @@ describe.skipIf(!liveRomeDBTests())('generated CMS application', () => {
     try {
       await vite(root, []);
       await typecheck(root, 'Workers CMS');
-      const { env } = builtWorker(root);
+      const { env, exports } = builtWorker(root);
+      expect(exports.CmsPages).toEqual({ type: 'worker', cache: { enabled: true } });
       expect(env.ROMEDB_PENDING).toMatchObject({ type: 'durable-object', exportName: 'RomeDBPendingWrites' });
       expect(env.MEDIA).toMatchObject({ type: 'r2' });
       const { createTestServer, textBindings } = await import('./fixtures/test-server.js');

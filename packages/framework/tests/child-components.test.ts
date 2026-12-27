@@ -45,17 +45,27 @@ class Loaded extends Cossack {
     @Server() read() { return [{ id: 7, name: 'order 7' }, { id: 8, name: 'order 8' }]; }
     render() { return html`<ul>${this.orders.map(order => component(Row, { order }))}</ul>`; }
 }
+let reads = 0;
+class Plain extends Cossack {
+    declare props: { site: unknown };
+    render() { return html`<i>plain</i>`; }
+}
+@Page({ transport: 'http' })
+class Shared extends Cossack {
+    render() { return html`${component(Plain, { site: { toJSON() { reads++; return 1; }, get name() { reads++; return 'site'; } } })}`; }
+}
 class Shell extends Cossack {
     @State() label = '';
     async init() { this.label = 'shell'; }
     render() { return html`${this.label ? component(Note, { text: this.label }) : ''}${this.children}`; }
 }
 
-const paths = { orders: '/src/pages/orders/index.ts', loaded: '/src/pages/loaded/index.ts', shell: '/src/pages/layout.ts' };
+const paths = { orders: '/src/pages/orders/index.ts', loaded: '/src/pages/loaded/index.ts', shared: '/src/pages/shared/index.ts', shell: '/src/pages/layout.ts' };
 registry.pages[paths.orders] = { default: Orders };
 registry.pages[paths.loaded] = { default: Loaded };
+registry.pages[paths.shared] = { default: Shared };
 registry.layouts[paths.shell] = { default: Shell };
-const routeIds = computeRouteIds([paths.orders, paths.loaded], [paths.shell]).routePathToIdMap;
+const routeIds = computeRouteIds([paths.orders, paths.loaded, paths.shared], [paths.shell]).routePathToIdMap;
 const { createApp } = await import('../src/router');
 const app = createApp();
 const call = async (path: string, action: string, targetPath: any[], state = {}, extra = {}) => {
@@ -137,4 +147,9 @@ describe('server$ fields of child components', () => {
         vi.spyOn(Row.prototype, 'load').mockImplementation(() => { throw new Error('down'); });
         expect((await app.request('/orders', { headers: { accept: 'text/html' } }, {} as any)).status).toBe(500);
     });
+});
+
+it('does not read the props of a component without server$ data', async () => {
+    expect((await pageState('/shared')).text).toContain('plain');
+    expect(reads).toBe(0);
 });

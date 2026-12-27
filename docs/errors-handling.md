@@ -64,7 +64,7 @@ When a page fails, `cossack dev` shows the error in the browser instead of your 
 
 ## Global Error Handler (500)
 
-The response has an `X-Cossack-Request-Id` header, and the server writes a failure record with the same ID to `console.error`. The record does not contain the error message or the stack trace. To log the error itself, use [`onServerFailure`](./server-logging.md#a-function-for-failures).
+The response has an `X-Cossack-Request-Id` header, and the server writes a failure record with the same ID to `console.error`. The record contains the class, the code and the stack of the error, but not its message. To log the message, use [`onServerFailure`](./server-logging.md#a-function-for-failures).
 
 | Code | Cause |
 | :--- | :--- |

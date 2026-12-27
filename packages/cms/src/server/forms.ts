@@ -198,7 +198,7 @@ export class CmsForms {
         return null;
     }
 
-    async prefill(form: LoadedForm, query: { readonly [name: string]: string }, principal: Principal): Promise<FormValues> {
+    async prefill(form: LoadedForm, query: { readonly [name: string]: string | undefined }, principal: Principal): Promise<FormValues> {
         const values: { [name: string]: FormValues[string] } = {};
         for (const input of form.ref.inputs) {
             const fallback = input.data.defaultValue;

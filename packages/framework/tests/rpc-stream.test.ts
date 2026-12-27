@@ -81,6 +81,14 @@ describe('response-local RPC streams', () => {
         expect((await collect(response)).at(-1)).toEqual({ v: 1, type: 'error', requestId: 'request-a', code, message });
         expect(cleanup).toHaveBeenCalledOnce();
     });
+    it('logs the class, frames and causes of a stream failure, without their messages', async () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { response } = create((async function* () { throw new RangeError('PRIVATE_STREAM', { cause: new TypeError('PRIVATE_CAUSE') }); })());
+        await collect(response);
+        expect(logged).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ event: 'cossack.rpc.failure', stage: 'stream',
+            error: { name: 'RangeError', stack: expect.stringMatching(/^at .*rpc-stream\.test\.ts/) }, causes: [expect.objectContaining({ name: 'TypeError' })] }));
+        expect(JSON.stringify(logged.mock.calls)).not.toContain('PRIVATE_');
+    });
     it('reports serialization failures and executes generator finally', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         const closed = vi.fn();

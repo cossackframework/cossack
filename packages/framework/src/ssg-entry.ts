@@ -80,12 +80,12 @@ export async function runSsg(args: RunSsgArgs): Promise<SsgResult> {
     const started = performance.now();
     let paramsList: Record<string, string>[];
     try { paramsList = await getStaticParams(route.pageOptions!); }
-    catch {
+    catch (error) {
       const outcome: SsgRouteOutcome = { routePath: route.routePath, sourceFile: route.filePath,
         durationMs: performance.now() - started, status: 'failed' };
       outcomes.push(outcome);
       reject(outcome, 'COSSACK_RUNTIME_FAILED', 'Static HTML rendering failed.');
-      logRuntimeFailure({ runtime: 'node', component: 'ssg-entry' }, 'dispatch');
+      logRuntimeFailure({ runtime: 'node', component: 'ssg-entry' }, 'dispatch', 'COSSACK_RUNTIME_FAILED', error);
       continue;
     }
     if (!Array.isArray(paramsList)) {
@@ -151,7 +151,7 @@ export async function runSsg(args: RunSsgArgs): Promise<SsgResult> {
       try { publicRouteFailure = error instanceof SsgPublicRouteError; } catch { }
       reject(outcome, publicRouteFailure ? 'COSSACK_SSG_NOT_PUBLIC' : 'COSSACK_RUNTIME_FAILED',
         publicRouteFailure ? 'Static HTML requires a public request-independent route.' : 'Static HTML rendering failed.');
-      logRuntimeFailure({ runtime: 'node', component: 'ssg-entry' }, 'dispatch');
+      logRuntimeFailure({ runtime: 'node', component: 'ssg-entry' }, 'dispatch', 'COSSACK_RUNTIME_FAILED', error);
     } finally { outcome.durationMs = performance.now() - started; }
   }
   if (failed.length) _renderedHtml.length = 0;
@@ -181,7 +181,7 @@ async function loadAppComponent(): Promise<{ new (...args: any[]): any } | undef
     const mod: any = await import(/* @vite-ignore */ pathToFileURL(resolved).href);
     return mod.App || mod.default;
   } catch (e) {
-    logRuntimeFailure({ runtime: 'node', component: 'ssg-App' }, 'initialization');
+    logRuntimeFailure({ runtime: 'node', component: 'ssg-App' }, 'initialization', 'COSSACK_RUNTIME_FAILED', e);
     return undefined;
   }
 }
@@ -198,7 +198,7 @@ async function loadHtmlTemplate(): Promise<HtmlTemplate | undefined> {
     }
     return undefined;
   } catch (e) {
-    logRuntimeFailure({ runtime: 'node', component: 'ssg-template' }, 'initialization');
+    logRuntimeFailure({ runtime: 'node', component: 'ssg-template' }, 'initialization', 'COSSACK_RUNTIME_FAILED', e);
     return undefined;
   }
 }

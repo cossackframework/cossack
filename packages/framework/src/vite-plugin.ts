@@ -579,7 +579,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
             if (response.headersSent) { next(error); return; }
             const requestId = randomUUID();
             server.config.logger.error(error instanceof Error ? error.stack ?? error.message : String(error));
-            logRuntimeFailure({ requestId, runtime: 'cloudflare', startedAt: requestStarts.get(request) }, 'dispatch');
+            logRuntimeFailure({ requestId, runtime: 'cloudflare', startedAt: requestStarts.get(request) }, 'dispatch', 'COSSACK_RUNTIME_FAILED', error);
             response.statusCode = 500;
             response.setHeader('Content-Type', 'application/json; charset=utf-8');
             response.setHeader('Cache-Control', 'no-store');

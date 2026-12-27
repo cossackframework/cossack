@@ -9,6 +9,7 @@ export function explainRoute(effective, route) {
   if (!page) return null;
   const reasons = [];
   if (page.routeStyle === 'http-handlers') reasons.push('Functional HTTP handlers use HTTP routing; component decorators, RPC method classification, and layout scopes do not apply.');
+  else if (page.routeStyle === 'markdown') reasons.push('Markdown page: the framework makes its component from the file and its frontmatter.');
   else reasons.push(`Default export: ${page.moduleExport.status}. ${page.moduleExport.reason}`);
   const capability = effective.runtime.transports.find(item => item.source === page.source);
   if (capability) {
@@ -18,6 +19,7 @@ export function explainRoute(effective, route) {
 
   if (page.routeStyle !== 'http-handlers') reasons.push(page.extraction.method === 'unknown'
     ? `Transport and options are unknown: ${page.extraction.reason} (${page.source})`
+    : page.routeStyle === 'markdown' ? 'Transport "http": Markdown pages always use it.'
     : `Transport "${page.transport ?? 'http'}": set by the @Page decorator at ${page.source}`
       + (page.transport ? '' : ' (no explicit transport; http is the default)'));
   if (page.transport === 'durable-object' && page.stateful === true) {
@@ -32,7 +34,8 @@ export function explainRoute(effective, route) {
   if (page.middlewares > 0) {
     reasons.push(`${page.middlewares} middleware(s) declared on the page's @Page options at ${page.source}`);
   }
-  if (page.ssg !== null) reasons.push(`SSG ${page.ssg ? 'enabled' : 'disabled'} by @Page({ ssg: ${page.ssg} })`);
+  if (page.ssg !== null && page.routeStyle === 'markdown') reasons.push(page.ssg ? 'SSG enabled by default or by the frontmatter field ssg' : 'SSG disabled by the frontmatter field ssg');
+  else if (page.ssg !== null) reasons.push(`SSG ${page.ssg ? 'enabled' : 'disabled'} by @Page({ ssg: ${page.ssg} })`);
   if (page.params.length) {
     reasons.push(`Parameters: ${page.params.map(param => param.name + (param.catchAll ? ' (catch-all)' : param.optional ? ' (optional)' : '')).join(', ')}`);
   }
@@ -70,8 +73,8 @@ export function explainRoute(effective, route) {
   for (const base of page.inheritedDeclarations ?? []) {
     reasons.push(`Base declarations from ${base.className}: ${base.methods.map(method => `${method.name} (${method.reason})`).join('; ')}`);
   }
-  if (page.routeStyle !== 'http-handlers' && page.inheritance?.status === 'unresolved') reasons.push('Base declarations are unresolved; inherited behavior is unknown.');
-  if (page.routeStyle !== 'http-handlers' && page.methodExtraction?.reason) reasons.push(`Method classification: ${page.methodExtraction.reason}`);
+  if (page.routeStyle === 'component' && page.inheritance?.status === 'unresolved') reasons.push('Base declarations are unresolved; inherited behavior is unknown.');
+  if (page.routeStyle === 'component' && page.methodExtraction?.reason) reasons.push(`Method classification: ${page.methodExtraction.reason}`);
   if (page.notFoundBoundary) reasons.push(`Nearest 404 boundary: ${page.notFoundBoundary}`);
   if (page.errorBoundary) reasons.push(`Nearest error boundary: ${page.errorBoundary}`);
   return { route: page.route, routeId: page.routeId, kind: page.kind, source: page.source, reasons };
@@ -93,12 +96,12 @@ export function checkRouteModel(effective, reserved = []) {
       add(item.moduleExport.status === 'missing' ? 'COSSACK_ROUTE_DEFAULT_EXPORT_MISSING' : 'COSSACK_ROUTE_DEFAULT_EXPORT_UNKNOWN',
         item.moduleExport.reason, item.source);
     }
-    if (item.extraction.method !== 'ast') {
-      add('COSSACK_ROUTE_OPTIONS_UNKNOWN', 'Route options could not be resolved statically.', item.source);
+    if (item.extraction.method === 'unknown') {
+      add('COSSACK_ROUTE_OPTIONS_UNKNOWN', item.routeStyle === 'markdown' ? item.extraction.reason : 'Route options could not be resolved statically.', item.source);
     }
   }
   for (const page of effective.pages) {
-    if (page.routeStyle === 'http-handlers') continue;
+    if (page.routeStyle !== 'component') continue;
     if (page.services.length) {
       add('COSSACK_PAGE_SERVICES_UNSUPPORTED', 'Pages do not create service scopes. Move services to an ancestor layout\'s @Page({ services: [...] }).', page.source);
     }

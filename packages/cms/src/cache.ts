@@ -19,6 +19,13 @@ export function cacheControl(hold: CacheHold, options: { purging?: boolean; max?
     return `public, max-age=0, s-maxage=${seconds}, stale-while-revalidate=${Math.min(seconds, 60)}`;
 }
 
+/** For `Cloudflare-CDN-Cache-Control`, which only Workers Cache reads. `s-maxage` would turn off the stale answers. */
+export function pagesCacheControl(hold: CacheHold, options: { max?: number } = {}): string {
+    const seconds = Math.min(cacheHoldSeconds(hold, { purging: true }), options.max ?? Infinity);
+    if (seconds <= 0) return 'no-store';
+    return `public, max-age=${seconds}, stale-while-revalidate=${Math.min(seconds, 60)}, stale-if-error=${Math.min(seconds, 3_600)}`;
+}
+
 const part = (value: string): string => value.replace(/[^A-Za-z0-9_.:@-]+/g, '-').slice(0, 120) || '-';
 
 export const cacheTags = {
@@ -26,6 +33,7 @@ export const cacheTags = {
     collection: (site: string, collection: string): string => `cms:${part(site)}:c:${part(collection)}`,
     entry: (site: string, collection: string, id: string): string => `cms:${part(site)}:e:${part(collection)}:${part(id)}`,
     term: (site: string, taxonomy: string, slug: string): string => `cms:${part(site)}:t:${part(taxonomy)}:${part(slug)}`,
+    path: (site: string, path: string): string => `cms:${part(site)}:p:${part(path)}`,
 };
 
 export function cacheTagHeader(tags: Iterable<string>): string {

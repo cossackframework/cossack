@@ -32,6 +32,8 @@ describe('the CMS part of a project\'s Vite configuration', () => {
         .toEqual({ ...pending, PluginBridge: { type: 'worker' }, PluginTail: { type: 'worker', cache: { enabled: false } } });
       const build = await cossackVite({ root, runtime: 'cloudflare', mode: 'production', command: 'build' });
       expect(exportsIn(build)).toBeUndefined();
+      writeFileSync(join(root, 'src/index.ts'), 'export const CmsPages = cmsPages(app.fetch);\n');
+      expect(exportsIn(serve)).toEqual({ CmsPages: { type: 'worker' } });
       writeFileSync(join(root, 'src/index.ts'), "export { RomeDBPendingWrites } from '@cossackframework/cms/app/cms/worker';\n");
       expect(exportsIn(serve)).toEqual({});
     } finally { rmSync(root, { recursive: true, force: true }); }

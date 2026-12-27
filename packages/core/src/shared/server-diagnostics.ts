@@ -1,3 +1,7 @@
+import { describeFailure } from './failure-details';
+export { describeFailure } from './failure-details';
+export type { FailureDetails, FailureError } from './failure-details';
+
 export interface RuntimeFailureContext {
   requestId?: string;
   /** The route pattern, not the requested path. */
@@ -20,7 +24,7 @@ function field(context: RuntimeFailureContext, name: keyof RuntimeFailureContext
 function label(value: unknown, max: number): string {
   return typeof value === 'string' ? value.replace(/[^a-zA-Z0-9_.$/\[\]:*-]/g, '_').slice(0, max) || 'unknown' : 'unknown';
 }
-export function logRuntimeFailure(context: RuntimeFailureContext, stage: RuntimeFailureStage, code: RuntimeFailureCode = 'COSSACK_RUNTIME_FAILED'): void {
+export function logRuntimeFailure(context: RuntimeFailureContext, stage: RuntimeFailureStage, code: RuntimeFailureCode = 'COSSACK_RUNTIME_FAILED', error?: unknown): void {
   const requestId = field(context, 'requestId');
   const runtime = field(context, 'runtime');
   const startedAt = field(context, 'startedAt');
@@ -32,5 +36,6 @@ export function logRuntimeFailure(context: RuntimeFailureContext, stage: Runtime
     runtime: typeof runtime === 'string' && runtimes.has(runtime) ? runtime : 'unknown',
     durationMs: Number.isFinite(elapsed) ? Math.max(0, Math.round(elapsed)) : 0,
     stage: stages.has(stage) ? stage : 'unknown', code: codes.has(code) ? code : 'COSSACK_RUNTIME_FAILED',
+    ...describeFailure(error),
   });
 }

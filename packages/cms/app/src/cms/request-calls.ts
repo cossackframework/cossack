@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Context } from 'hono';
 import { getRequestContext } from '@cossackframework/core';
 
@@ -8,11 +9,19 @@ declare module 'hono' {
     }
 }
 
+const gateway = new AsyncLocalStorage<AbortSignal>();
+
+/** For database calls that a request makes before the application gets it. */
+export function withSignal<T>(signal: AbortSignal, run: () => T): T {
+    return gateway.run(signal, run);
+}
+
 /** On Workers, a database call never settles after its request ends.
 Without this signal it keeps one of the client's 32 slots. */
 export function requestCallsSignal(): AbortSignal | undefined {
     const c = getRequestContext();
-    return c && c.get('cms.answered') !== true ? c.get('cms.requestCalls')?.signal : undefined;
+    if (!c) return gateway.getStore();
+    return c.get('cms.answered') !== true ? c.get('cms.requestCalls')?.signal : undefined;
 }
 
 /** Call `answered(c)` before you start work that outlives the response. */

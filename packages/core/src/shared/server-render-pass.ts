@@ -28,13 +28,17 @@ export class ServerRenderPass {
     adopt(component: any): void {
         this.children.add(component);
         const root = rpcRoot(component);
-        let kept = this.kept.get(root);
-        if (!kept) this.kept.set(root, kept = new Map());
-        const kind = componentKind(component.constructor);
-        const props = JSON.stringify(describeProps(component.props, true));
-        const earlier = kept.get(component._id);
-        if (earlier?.kind === kind && earlier.props === props) component._frameworkShareServerResources(earlier.resources);
-        else kept.set(component._id, { kind, props, resources: component._frameworkShareServerResources() });
+        const id = component._id;
+        component._frameworkKeepServerResources((own: unknown) => {
+            let kept = this.kept.get(root);
+            if (!kept) this.kept.set(root, kept = new Map());
+            const kind = componentKind(component.constructor);
+            const props = JSON.stringify(describeProps(component.props, true));
+            const earlier = kept.get(id);
+            if (earlier?.kind === kind && earlier.props === props) return earlier.resources;
+            kept.set(id, { kind, props, resources: own });
+            return own;
+        });
     }
 }
 

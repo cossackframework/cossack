@@ -5,7 +5,7 @@ import {
 import { renderMarkdown, type CmsHost, type LoadedForm } from '@cossackframework/cms/server';
 
 export interface FormRequest {
-    readonly query: { readonly [name: string]: string };
+    readonly query: { readonly [name: string]: string | undefined };
     readonly principal: Principal;
     readonly url: string;
 }

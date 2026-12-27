@@ -11,9 +11,15 @@ export interface PurgeContext {
 
 export interface CachePurger {
     readonly name: string;
+    /** The purged cache is inside the Worker, so the headers for other caches keep the hold of a site without a purger. */
+    readonly internal?: boolean;
     /** Throw to retry later. A `PurgeError` with `retry: false` stops. */
     purge(event: CachePurgeEvent, context: PurgeContext): Promise<void>;
 }
+
+/** Longer than the 30 seconds for which another process keeps settings, menus and widget areas. */
+const SETTLE_MS = 35_000;
+const MINUTE_MS = 60_000;
 
 export class PurgeError extends Error {
     readonly retry: boolean;
@@ -97,6 +103,11 @@ export class CmsPurge {
         return this.purgers.length > 0;
     }
 
+    /** A cache outside the application gets purges. */
+    get shared(): boolean {
+        return this.purgers.some(purger => !purger.internal);
+    }
+
     get heard(): boolean {
         return this.#hooks.handlers(cachePurge).length > 0;
     }
@@ -111,8 +122,15 @@ export class CmsPurge {
         };
         if (!this.heard) return event;
         await this.#outbox.enqueue('cache.purge', event);
+        if (event.tags.includes(this.tag.site())) await this.#again(event);
         this.#queued?.();
         return event;
+    }
+
+    /** Another process can store a page that it renders with old settings after the first purge. */
+    async #again(event: CachePurgeEvent): Promise<void> {
+        const at = Math.ceil((event.at + SETTLE_MS) / MINUTE_MS) * MINUTE_MS;
+        await this.#outbox.enqueue('cache.purge', { ...event, eventId: `cache.purge:${this.#site}:${at}`, at }, { availableAt: at, ignoreDuplicate: true });
     }
 
     everything(reason: string): Promise<CachePurgeEvent> {
