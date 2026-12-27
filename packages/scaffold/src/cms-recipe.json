@@ -33,6 +33,7 @@
     "src/auth-input.ts",
     "src/auth-bot-check.ts",
     "src/auth-bot-token.ts",
+    "src/password-link.ts",
     "src/config/auth.ts",
     "src/auth-providers.ts",
     "src/auth.ts",

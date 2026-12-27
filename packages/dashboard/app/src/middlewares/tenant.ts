@@ -8,7 +8,6 @@ import { returnPath } from '../auth-input';
 import { SESSION_COOKIE_NAME } from '../auth';
 
 /** Add this after the ORM middleware and before the session middleware. */
-const TENANT_STATE = 'tenant_state';
 const TENANT_RETURN = 'tenant_return';
 const TENANT_AUTO = 'tenant_auto';
 const WELL_KNOWN = '/.well-known/cossack-tenant';
@@ -55,7 +54,8 @@ export function sharedSignInOnTenantHost(c: Context, host: string, main: string)
     const url = new URL(c.req.url);
     const secure = url.protocol === 'https:';
     const state = crypto.randomUUID().replaceAll('-', '');
-    setCookie(c, TENANT_STATE, state, { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 600, secure });
+    // One cookie for each attempt, so two tabs can sign in at the same time.
+    setCookie(c, `tenant_state_${state}`, '1', { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 600, secure });
     // Once in five minutes, so a visitor without a main session does not loop.
     setCookie(c, TENANT_AUTO, '1', { path: '/', httpOnly: true, sameSite: 'Lax', maxAge: 300, secure });
     const back = returnPath(start ? c.req.query('next') : `${url.pathname}${url.search}`);

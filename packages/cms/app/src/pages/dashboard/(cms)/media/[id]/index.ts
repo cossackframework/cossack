@@ -257,7 +257,7 @@ export default class MediaDetails extends Cossack {
             ${pageHeader(__('Edit media'), { actions: html`<a href="/dashboard/media" class="text-sm text-muted-foreground hover:text-foreground">← ${__('Media library')}</a>` })}
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? notice(this.error, 'error') : null}
-            <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
                 ${component(Card, {}, component(CardBody, { class: this.editable ? 'bg-muted/40 p-4' : 'flex items-center justify-center bg-muted/40 p-4' },
                     file.kind === 'image' && this.editable ? this.imageEditor(file)
                     : file.kind === 'image' ? html`<img src=${file.url} alt=${this.details.alt} class="max-h-[70vh] max-w-full rounded object-contain">`

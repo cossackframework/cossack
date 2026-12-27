@@ -428,7 +428,7 @@ export default class CollectionBuilder extends Cossack {
                 id: 'collection', label: __('Collection'), value: this.tab, variant: 'underline',
                 onValueChange: (tab: string) => this.showTab(tab as (typeof TABS)[number]),
                 items: [
-                    { value: 'general', label: __('General'), content: html`<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                    { value: 'general', label: __('General'), content: html`<div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
                 <div class="space-y-6">
                     ${component(Card, {}, html`
                         ${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${__('Features')}</h2>

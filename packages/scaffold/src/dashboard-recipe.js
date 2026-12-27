@@ -35,6 +35,7 @@ export const SERVED_DASHBOARD_PATHS = [
   'src/auth-input.ts',
   'src/auth-bot-check.ts',
   'src/auth-bot-token.ts',
+  'src/password-link.ts',
   'src/brand.ts',
   'src/passkeys.client.ts',
   'src/config/auth.ts',

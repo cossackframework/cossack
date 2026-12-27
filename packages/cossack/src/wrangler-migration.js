@@ -3,9 +3,25 @@ import path from 'node:path';
 import { createHash, createHmac } from 'node:crypto';
 import { addDevelopmentAddress, renderCloudflareConfig } from '@cossackframework/scaffold';
 import ts from 'typescript-api';
+import { mountedPackages } from '@cossackframework/framework/package-mounts';
 import { exists } from './fs-utils.js';
 
 const read = file => fs.readFile(file, 'utf8').catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+
+/** The secrets that the project and its mounted packages read. */
+async function secretNames(root) {
+  let mounted = [];
+  try { mounted = mountedPackages(root).map(entry => entry.root); } catch { /* The packages are not installed. */ }
+  const names = new Set();
+  for (const directory of [path.join(root, 'src'), ...mounted]) {
+    for (const entry of await fs.readdir(directory, { recursive: true, withFileTypes: true }).catch(() => [])) {
+      if (!entry.isFile() || !/(?<!\.test)\.[cm]?tsx?$/.test(entry.name)) continue;
+      const source = await fs.readFile(path.join(entry.parentPath, entry.name), 'utf8');
+      for (const [, key] of source.matchAll(/(?:\benv(?:\([^()]*\))?\??\.|\benv\(\s*['"]|^\s*(?=[A-Z_0-9]+\??:))([A-Z][A-Z0-9_]*_(?:KEY|SECRET|TOKEN|PASSWORD))\b/gm)) names.add(key);
+    }
+  }
+  return [...names].sort();
+}
 
 /** Plans the switch from `wrangler.jsonc` to `cloudflare.config.ts`. Returns null when there is nothing to convert. */
 export async function planWranglerMigration(root) {
@@ -41,6 +57,8 @@ export async function planWranglerMigration(root) {
   const declared = config.secrets?.required ?? [];
   const undeclared = [...(await read(path.join(root, '.dev.vars')) ?? '').matchAll(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm)]
     .map(([, key]) => key).filter(key => !declared.includes(key));
+  const known = new Set([...declared, ...undeclared, ...Object.keys(config.vars ?? {})]);
+  const secrets = (await secretNames(root)).filter(key => !known.has(key));
   const deletes = [name];
   if (await exists(path.join(root, 'worker-configuration.d.ts'))) deletes.push('worker-configuration.d.ts');
   // Wrangler stored a local database without an ID by its binding name.
@@ -50,6 +68,7 @@ export async function planWranglerMigration(root) {
     ...unsupported.map(setting => `${name}: "${setting}" was not converted. Add it to cloudflare.config.ts.`),
     ...(config.env ? [`The Wrangler environments are Vite modes now: ${Object.keys(config.env).join(', ')}. Use --mode instead of --env.`] : []),
     ...(undeclared.length ? [`These names of .dev.vars no longer reach the Worker: ${undeclared.join(', ')}. In cloudflare.config.ts, declare a secret with bindings.secret(), and choose another value by "mode".`] : []),
+    ...(secrets.length ? [`The code reads secrets that ${name} does not declare: ${secrets.join(', ')}. If you set one with "wrangler secret put", declare it with bindings.secret() in cloudflare.config.ts. Otherwise it no longer reaches the Worker.`] : []),
     ...found.slice(1).map(other => `${other} was not read. Delete it.`),
   ] };
 }

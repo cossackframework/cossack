@@ -61,7 +61,7 @@ export default class CachePage extends Cossack {
             ${pageHeader(__('Cache'), { description: __('What the caches in front of the site are told, and the purges that keep them current.') })}
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? notice(this.error, 'error') : null}
-            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+            <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
                 <div class="space-y-6">
                     ${component(Card, {}, html`${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${__('Recent purges')}</h2>`)}
                     ${component(CardBody, { class: 'p-0' }, this.recent.length ? html`<ul class="divide-y divide-border" data-testid="recent-purges">${this.recent.map(record => html`<li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">

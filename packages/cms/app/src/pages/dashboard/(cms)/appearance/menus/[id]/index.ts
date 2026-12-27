@@ -604,7 +604,7 @@ export default class MenuEditor extends Cossack {
             ${pageHeader(__('Edit menu'), { actions: html`<a href="/dashboard/appearance/menus" class="text-sm text-muted-foreground hover:text-foreground">← ${__('All menus')}</a>` })}
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? html`<div class="space-y-2">${notice(this.error, 'error')}${this.conflict ? html`<a href=${`/dashboard/appearance/menus/${this.id}`} class="text-sm text-primary hover:underline">${__('Reload the menu')}</a>` : null}</div>` : null}
-            <div class="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
                 <aside class="space-y-3" aria-label=${__('Add menu items')}>
                     <h2 class="text-sm font-semibold text-foreground">${__('Add menu items')}</h2>
                     ${this.sources.map(source => this.sourceBox(source))}

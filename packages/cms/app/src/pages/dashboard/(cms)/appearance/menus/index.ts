@@ -93,7 +93,7 @@ export default class MenusPage extends Cossack {
             ${pageHeader(__('Menus'), { description: __('Build menus from pages, posts, categories and links, then choose where the theme shows them.') })}
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? notice(this.error, 'error') : null}
-            <div class="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
                 <div class="space-y-6">
                     ${component(Card, {}, component(CardBody, {}, html`
                         <h2 class="mb-4 text-base font-semibold text-foreground">${__('Create a menu')}</h2>

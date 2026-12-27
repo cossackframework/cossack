@@ -89,7 +89,7 @@ export default class ExampleScreen extends Cossack {
             ${pageHeader('Example', { description: "A plugin's own screen: a reading list kept in the plugin's records, and posts counted through its grant." })}
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? notice(this.error, 'error') : null}
-            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
                 ${component(Card, {}, html`
                     ${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">Reading list</h2>
                         <p class="text-sm text-muted-foreground">Records of the plugin's own resource, <code>example/bookmarks</code>. Everyone signed in sees them; their owners change them.</p>`)}

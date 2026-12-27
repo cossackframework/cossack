@@ -1,7 +1,7 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
 import { input } from '@cossackframework/core/input';
 import { settingsSectionHref } from '#app/cms/settings-search';
-import { Badge, Button, Card, CardBody, CardHeader } from '@cossackframework/ui';
+import { Button, Card, CardBody, CardHeader } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { ANONYMOUS, CmsError, hasPermission, isCmsError, PERMISSIONS, recordTitle, type FieldFilter } from '@cossackframework/cms';
 import { ARTICLE_TYPES, CRAWLER_GROUPS } from '@cossackframework/cms/internal';
@@ -178,7 +178,7 @@ export default class HealthPage extends Cossack {
                         <td class="py-1.5 text-right whitespace-nowrap"><a href=${`/dashboard/tools/redirects?source=${encodeURIComponent(row.path)}`} class="text-primary hover:underline">${__('Redirect')}</a>
                             <button type="button" class="ml-3 text-muted-foreground hover:text-foreground bg-transparent border-none p-0 cursor-pointer" @click=${() => this.forget(row.path)}>${__('Dismiss')}</button></td></tr>`)}</tbody></table></div>`
                     : html`<p class="text-sm text-muted-foreground">${__('Nothing missed yet.')}</p>`}`)}`)}
-            ${component(Badge, { variant: 'secondary' }, `${__('Counted since the upgrade that added this page; older visits are not known.')}`)}
+            <p class="text-sm text-muted-foreground">${__('Counted since the upgrade that added this page; older visits are not known.')}</p>
         </div>`;
     }
 }

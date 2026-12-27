@@ -286,7 +286,8 @@ it('signs in once for every host with shared sign-in', async () => {
     const acme = on('acme.app.test');
     const start = await acme.request('/dashboard/users');
     expect(start.status).toBe(302);
-    expect(acme.jar.has('tenant_state')).toBe(true);
+    const second = await acme.request('/auth/tenant/start?next=/dashboard/roles');
+    expect([...acme.jar.keys()].filter(name => name.startsWith('tenant_state_'))).toHaveLength(2);
     const [mainHost, issue] = pathOf(start);
     expect([mainHost, issue.split('?')[0]]).toEqual(['app.test', '/auth/tenant/redirect']);
     const sessionsOf = (file, write) => { const db = new DatabaseSync(path.join(root, file)); try { if (write) db.exec(write); return db.prepare("SELECT second_factor AS factor FROM sessions WHERE kind = 'auth'").all().map(row => row.factor); } finally { db.close(); } };
@@ -302,6 +303,8 @@ it('signs in once for every host with shared sign-in', async () => {
     expect(await acme.page('/dashboard/users')).toContain(admin.email);
     expect(sessionsOf('tenants/acme.sqlite')).toEqual([1]);
     expect((await acme.request(callback)).status).toBe(400);
+    const other = await acme.request(pathOf(await main.request(pathOf(second)[1]))[1]);
+    expect([other.status, other.headers.get('location')]).toEqual([302, '/dashboard/roles']);
 
     const grace = { name: 'Grace', email: 'grace@example.test', password: 'test-password-456' };
     await on('app.test').action(register, 'register', [grace]);

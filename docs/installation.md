@@ -112,7 +112,7 @@ export default cossackApp();
     },
     "plugins": [{ "name": "@cossackframework/typescript-plugin" }]
   },
-  "include": ["src/**/*.ts", ".cossack/config.d.ts", ".cloudflare/types/index.d.ts"]
+  "include": ["src/**/*.ts", "vite.config.ts", ".cossack/config.d.ts", ".cloudflare/types/index.d.ts"]
 }
 ```
 

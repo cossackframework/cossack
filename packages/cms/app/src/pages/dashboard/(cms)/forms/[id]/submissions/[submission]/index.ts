@@ -245,7 +245,7 @@ export default class SubmissionPage extends Cossack {
             ${pageHeader(`${__('Submission')}: ${this.form.title}`, { actions: html`${view.status === 'spam' ? component(Badge, { variant: 'destructive' }, __('Spam')) : view.status === 'trash' ? component(Badge, { variant: 'secondary' }, __('Trash')) : null}${actions}` })}
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? notice(this.error, 'error') : null}
-            <div class="grid gap-6 lg:grid-cols-3">
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div class="lg:col-span-2">${component(Card, {}, component(CardBody, { class: 'p-0' }, html`<div class="flex min-h-12 items-center justify-between gap-2 border-b border-border px-4 py-2">
                     <h2 class="text-sm font-semibold text-foreground">${__('Answers')}</h2>
                     ${this.editing ? null : component(Button, { type: 'button', size: 'sm', variant: 'outline', '@click': () => this.startEditing() }, __('Edit'))}</div>

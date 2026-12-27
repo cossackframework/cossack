@@ -45,6 +45,19 @@ With `'magic-link'`, the sign-in page can email a link that works once, for 15 m
 
 `authMethods: ['magic-link']` turns passwords off. Registration and password reset then answer 404.
 
+### Your own invitations
+
+To send the email for a new account yourself, make the link with `createPasswordLink()`. The person chooses a password there. The link works once, for seven days, or for `expiresInMs` milliseconds:
+
+```typescript
+import { createPasswordLink } from '@cossackframework/dashboard/app/password-link';
+
+const link = await createPasswordLink(user.id, { expiresInMs: 24 * 60 * 60_000 });
+if (link) await sendWelcome(user.email, `${env('APP_URL')}${link.path}`);
+```
+
+The result is `null` if there is no such account. Who has the link can take the account, so give it only to its owner. In a CMS project, import it from `@cossackframework/cms/app/password-link`.
+
 ### Expired sessions and links
 
 The application deletes expired sessions and links at most once an hour, after a request to `/auth/` or by a signed-in user. You do not need a schedule. To delete them at another time, call `purgeExpired()` from `@cossackframework/dashboard/app/auth` inside an ORM scope.

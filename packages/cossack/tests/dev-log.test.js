@@ -1,9 +1,11 @@
+import { execFileSync } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { compactTable } from '../src/database-schema.js';
-import { readDevLog, readDevServer } from '../src/dev-log.js';
+import { cossackDevLog, readDevLog, readDevServer } from '../src/dev-log.js';
 
 const roots = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true }))); });
@@ -20,6 +22,20 @@ it('reads entries of several lines, and only the problems', async () => {
   expect(readDevLog(root)).toHaveLength(4);
   expect(readDevLog(root, { limit: 1 })).toEqual(['10:00:03.000 out [COSSACK_ROUTE_UNKNOWN] x']);
   expect(readDevLog(root, { errors: true })).toEqual(['10:00:02.000 err Error: no\n    at a.ts:1', '10:00:03.000 out [COSSACK_ROUTE_UNKNOWN] x']);
+});
+
+it('keeps the log out of git in every project', async () => {
+  const root = await project();
+  const stop = Symbol.for('cossack.dev-log');
+  const httpServer = new EventEmitter();
+  cossackDevLog(root).configureServer({ httpServer, config: { server: {} } });
+  process[stop]();
+  delete process[stop];
+  httpServer.emit('close');
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  await fs.writeFile(path.join(root, 'app.ts'), '');
+  expect(await fs.readFile(path.join(root, '.cossack/dev/log'), 'utf8')).toBeDefined();
+  expect(execFileSync('git', ['status', '--short', '-uall'], { cwd: root, encoding: 'utf8' })).toBe('?? app.ts\n');
 });
 
 it('says how to start the server when it does not run', async () => {

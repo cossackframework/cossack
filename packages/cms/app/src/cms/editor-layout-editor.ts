@@ -199,7 +199,7 @@ export class EditorLayoutEditor extends Cossack<EditorLayoutEditorProps> {
                 ? blockFields(option, dialog.values, (name, value) => this.setValue(name, value), `${prefix}-${dialog.id}`, () => ({ previews: {}, choose: () => undefined }), dialog.errors)
                 : html`<p class="text-sm text-muted-foreground">${__('This block has no settings.')}</p>`;
         };
-        return html`<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        return html`<div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="space-y-6">${this.layoutCard()}</div>
             <aside class="space-y-6">
                 ${component(Card, {}, html`

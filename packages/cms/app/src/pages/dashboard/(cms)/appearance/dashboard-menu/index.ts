@@ -185,7 +185,7 @@ export default class DashboardMenuPage extends Cossack {
             ${pageHeader(__('Dashboard menu'), { description: __('Arrange the sidebar for everyone: hide modules, change their order and add links. Each person still sees only what their role allows.') })}
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? notice(this.error, 'error') : null}
-            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+            <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
                 ${component(Card, {}, html`${component(CardHeader, { class: 'flex items-center justify-between gap-2' }, html`<h2 class="text-base font-semibold text-foreground">${__('Menu')}</h2>
                         <span class="flex gap-2">${component(Button, { type: 'button', variant: 'outline', size: 'sm', '@click': () => this.reset() }, __('Reset to default'))}${component(Button, { type: 'button', size: 'sm', disabled: !this.dirty, '@click': () => this.save(this.menu) }, __('Save'))}</span>`)}
                     ${component(CardBody, { class: 'p-0' }, html`<p id="dashboard-menu-help" class="px-4 pt-3 text-xs text-muted-foreground">${__('Drag the handles to reorder. On a handle, the arrow keys move the item.')}</p>

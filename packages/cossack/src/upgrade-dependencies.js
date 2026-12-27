@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { dependencyBaseline, planDependencyChanges } from '@cossackframework/scaffold';
+import { compareVersions } from './upgrade-handoff.js';
 
 export const COSSACK_PACKAGE = /^(@cossackframework\/.+|cossack)$/;
 // Version 1 of the plugin does not read cloudflare.config.ts. Cossack does not support Hono 4.
@@ -43,6 +44,17 @@ export async function planUpgradeDependencies(root, project, desired, prior, { v
     }
     adopt(name);
   }));
+  // A project can declare a package of the release in another form, such as an exact version.
+  for (const name of names) {
+    if (!COSSACK_PACKAGE.test(name) || !sectionsWith(previous, name).length) continue;
+    const sections = sectionsWith(current, name).filter(section => section !== 'peerDependencies');
+    const [wanted, prefix] = PLAIN_RANGE.exec(rangeOf(target, name) ?? '') ?? [];
+    if (!sections.length || !wanted || sections.join() !== sectionsWith(target, name).join()) continue;
+    const next = wanted.slice(prefix.length);
+    if (!sections.every(section => PLAIN_RANGE.test(current[section][name]) && compareVersions(current[section][name].replace(/^[~^]/, ''), next) <= 0)) continue;
+    for (const section of sections) if (current[section][name] !== previous[section]?.[name]) target[section][name] = PLAIN_RANGE.exec(current[section][name])[1] + next;
+    adopt(name);
+  }
   for (const name of REQUIRED_MAJOR) if (majorOf(rangeOf(current, name)) < majorOf(rangeOf(target, name))) adopt(name);
 
   const plan = planDependencyChanges(project, target, previous);

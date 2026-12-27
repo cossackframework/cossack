@@ -2016,6 +2016,10 @@ from packages/romedb: RomeDBPendingWrites
 function cmsFetch(serve: WorkerFetch, options?: PagesCacheOptions): WorkerFetch
 function cmsPages(serve: WorkerFetch): typeof CmsPages
 
+# @cossackframework/cms/app/password-link
+
+function createPasswordLink(userId: string, arg1?: { expiresInMs?: number }): Promise<{ path: string; expiresAt: Date } | null>
+
 # Used by the exports
 
 const AUTOMATION_EVENTS: readonly ["entry.published", "entry.created", "entry.updated", "entry.deleted", "form.submitted", "payment.completed"]

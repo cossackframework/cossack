@@ -1,11 +1,13 @@
 /** The dashboard's frame: sidebar, account menu, theme toggle, command palette and taskbar.
+On a phone, a button in a header opens the sidebar over the page. `--dashboard-header-height` is the height of that header, 0 on wide screens.
 A page that sets `data-subnav` on its root gets no padding. */
-import { Component, Cossack, Image } from '@cossackframework/core';
+import { Client, ClientState, Component, Cossack, Image } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
 import { SunIconLine } from '@cossackframework/solar-icons/sun';
 import { MoonIconLine } from '@cossackframework/solar-icons/moon';
 import { AltArrowRightIconLine } from '@cossackframework/solar-icons/alt-arrow-right';
+import { HamburgerMenuIcon } from '@cossackframework/solar-icons/hamburger-menu';
 import { Logout3IconLine } from '@cossackframework/solar-icons/logout-3';
 import { Avatar } from '../../components/Avatar.js';
 import { DropdownMenu } from '../../components/DropdownMenu.js';
@@ -112,6 +114,32 @@ function logo(brand: DashboardShellBrand, size: number, className: string, alt =
 
 @Component()
 export class DashboardShell extends Cossack<DashboardShellProps> {
+    @ClientState() private menuOpen = false;
+    private menu?: HTMLElement;
+    private wide?: MediaQueryList;
+    private closeMenu = () => this.menu?.hidePopover();
+
+    @Client()
+    private menuToggled(event: ToggleEvent) {
+        if (event.target !== event.currentTarget) return;
+        this.menu = event.currentTarget as HTMLElement;
+        this.menuOpen = event.newState === 'open';
+        this.wide?.removeEventListener('change', this.closeMenu);
+        if (!this.menuOpen) return;
+        this.wide = window.matchMedia('(min-width: 48rem)');
+        this.wide.addEventListener('change', this.closeMenu);
+    }
+
+    @Client()
+    private menuClicked(event: MouseEvent) {
+        if (this.menuOpen && (event.target as Element).closest('a[href]')) this.closeMenu();
+    }
+
+    onCleanup() {
+        this.wide?.removeEventListener('change', this.closeMenu);
+        this.menu = undefined;
+    }
+
     render(): TemplateResult {
         const props = this.props;
         const labels = { ...LABELS, ...props.labels };
@@ -125,7 +153,9 @@ export class DashboardShell extends Cossack<DashboardShellProps> {
         const accountLinks = props.accountLinks ?? [];
         const notices = props.notices ?? [];
         return html`
-            <div class="cs-dashboard-shell group/dashboard flex min-h-screen bg-background">
+            <div class="cs-dashboard-shell group/dashboard flex min-h-screen bg-background [--dashboard-header-height:3.5rem] md:[--dashboard-header-height:0px]">
+                <div id="dashboard-menu" popover @beforetoggle=${(event: ToggleEvent) => this.menuToggled(event)} @click=${(event: MouseEvent) => this.menuClicked(event)}
+                    class="fixed inset-y-0 start-0 end-auto m-0 h-dvh max-h-none max-w-[85vw] overflow-visible border-0 bg-transparent p-0 text-foreground shadow-lg backdrop:bg-black/50 md:contents">
                 ${component(Sidebar, {
                     id: 'dashboard-navigation', label: labels.navigation, expandLabel: labels.expand, collapseLabel: labels.collapse,
                     title: brand.name,
@@ -137,8 +167,8 @@ export class DashboardShell extends Cossack<DashboardShellProps> {
                     </a>`,
                     width: props.width ?? '248px',
                     collapsible: 'icon',
-                    collapsed: props.collapsed,
-                    onCollapsedChange: (next: boolean) => props.onCollapsedChange(next),
+                    collapsed: props.collapsed && !this.menuOpen,
+                    onCollapsedChange: (next: boolean) => this.menuOpen ? this.closeMenu() : props.onCollapsedChange(next),
                     items: props.navigation,
                     // The server does not know the theme, so render both labels and let CSS hide one.
                     footer: html`
@@ -182,10 +212,23 @@ export class DashboardShell extends Cossack<DashboardShellProps> {
                                 ${labels.logOut}
                             </button>`)}`,
                 })}
+                </div>
                 <div class="flex-1 min-w-0 flex flex-col">
+                    <header data-dashboard-header class="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:hidden">
+                        <button type="button" popovertarget="dashboard-menu" aria-label=${labels.expand}
+                            class="inline-flex size-10 cursor-pointer items-center justify-center rounded-md border-none bg-transparent text-foreground hover:bg-muted">
+                            ${component(Icon, { entry: HamburgerMenuIcon, size: 20 })}
+                        </button>
+                        <a href=${home} class="flex min-w-0 items-center gap-2 no-underline" aria-label=${labels.viewSite}>
+                            ${brand.logoOnly
+                                ? logo(brand, 32, 'h-8 w-auto max-w-40 shrink-0 object-contain', brand.name)
+                                : html`${logo(brand, 24, 'h-6 w-auto max-w-24 shrink-0 object-contain')}
+                            <span class="truncate text-sm font-semibold text-foreground">${brand.name}</span>`}
+                        </a>
+                    </header>
                     ${props.commands ? component(CommandPalette, { id: 'dashboard-commands', label: labels.palette, placeholder: labels.palettePlaceholder, shortcut: true,
                         commands: props.commands, onSelect: (id: string) => props.onCommand?.(id), onSearchChange: (text: string) => props.onCommandSearch?.(text) }) : null}
-                    <main class="flex-1 p-6 sm:p-8 overflow-x-hidden has-[[data-settings-toolbar]]:overflow-visible has-[[data-subnav]]:grid has-[[data-subnav]]:grid-cols-1 has-[[data-subnav]]:p-0">
+                    <main class="flex-1 p-4 sm:p-8 overflow-x-hidden has-[[data-settings-toolbar]]:overflow-visible has-[[data-subnav]]:grid has-[[data-subnav]]:grid-cols-1 has-[[data-subnav]]:p-0">
                         ${props.error ? html`<p role="alert" class="mb-4 text-sm text-destructive">${props.error}</p>` : null}
                         ${notices.length ? html`<div data-dashboard-notices class="mb-6 space-y-2 group-has-[[data-subnav]]/dashboard:m-4">${notices.map(item => item.href
                             ? html`<a href=${item.href} data-notice-id=${item.id} class="block no-underline">${notice(item.message, item.tone)}</a>`

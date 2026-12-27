@@ -141,7 +141,7 @@ export default class FieldGroupPage extends Cossack {
             ${this.message ? notice(this.message, 'success') : null}
             ${this.plugin ? notice(`${__('This group comes from the plugin')} ${this.plugin}. ${__('It is changed in the plugin\'s manifest and goes with the plugin.')}`, 'info') : null}
             ${this.error ? notice(describeBlockError(this.error, this.blocks, this.options), 'error') : null}
-            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
                 ${component(Card, {}, html`
                     ${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${__('Fields')}</h2>
                         <p class="text-sm text-muted-foreground">${__('Field blocks between columns, tabs, headings and notes, as the box should show them. A repeater holds rows of fields. Conditional logic shows a field on the values of the others.')}</p>`)}

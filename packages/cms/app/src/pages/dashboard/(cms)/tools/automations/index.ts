@@ -91,7 +91,7 @@ export default class AutomationsPage extends Cossack {
             ${pageHeader(__('Automations'), { description: __('When something happens on the site, send an email. Runs are retried like other background work. To post events to a URL, add a webhook.') })}
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? notice(this.error, 'error') : null}
-            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_28rem]">
+            <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_28rem]">
                 ${component(Card, {}, html`${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${__('Automations')}</h2>`)}
                     ${component(CardBody, { class: 'p-0' }, this.items.length ? html`<ul class="divide-y divide-border" data-testid="automations">${this.items.map(item => html`<li class="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm" data-automation=${item.id}>
                         <span><a href=${`/dashboard/tools/automations?id=${item.id}`} class="font-medium text-foreground hover:underline">${item.name}</a> ${component(Badge, { variant: item.active ? 'success' : 'secondary' }, item.active ? __('On') : __('Off'))}
