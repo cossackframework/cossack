@@ -24,11 +24,11 @@ export default class ContactPage extends Cossack {
   @State() siteKey = '';
   @State() sent = 0;
 
-  init() { this.siteKey = config<string>('turnstile.siteKey'); }
+  async init() { this.siteKey = config('turnstile.siteKey'); }
 
   @Server({ input: contactInput })
   async send({ token }: InputOf<typeof contactInput>) {
-    const verifier = createTurnstileVerifier({ secret: config<string>('turnstile.secret'), expectedHostname: config<string>('turnstile.hostname'), expectedAction: 'contact' });
+    const verifier = createTurnstileVerifier({ secret: config('turnstile.secret'), expectedHostname: config('turnstile.hostname'), expectedAction: 'contact' });
     const result = await verifier.verify({ token });
     if (!result.success) throw new ActionValidationError({ _: 'Complete a fresh verification before sending.' });
     // Store or send the message here.
@@ -47,6 +47,189 @@ export default class ContactPage extends Cossack {
       <button type="submit" ?disabled=\${form.pending}>Send</button>
       \${form.submitted ? html\`<p role="status">Message sent.</p>\` : ''}
     </form></main>\`;
+  }
+}
+`,
+  };
+}
+export function aiRecipeFiles({ auth = false, projectName = 'my-cossack-app' } = {}) {
+  return {
+    'src/config/ai.ts': `import type { EnvFunction } from '@cossackframework/framework/config';
+export const requirements = { variables: {
+  ANTHROPIC_API_KEY: { type: 'string', required: false, secret: true },
+  MCP_TOKEN: { type: 'string', required: false, secret: true },
+} } as const;
+export default ({ env }: { env: EnvFunction }) => ({
+  apiKey: env('ANTHROPIC_API_KEY'),
+  model: 'claude-opus-5-6',
+  mcpToken: env('MCP_TOKEN'),
+});
+`,
+    'src/ai/tools.ts': `import { ClientVisibleError, input } from '@cossackframework/core';
+import { defineTool } from '@cossackframework/framework/mcp';
+
+/** The assistant of this site and the agents at /api/mcp call these functions. */
+export const tools = {
+  current_time: defineTool({
+    description: 'Returns the current date and time. Use it when an answer depends on today.',
+    input: input.object({
+      timeZone: input.string({ maxLength: 64 }).optional().describe('An IANA time zone, such as Asia/Tokyo. Default: UTC.'),
+    }),
+    readOnly: true,
+    run({ input: { timeZone = 'UTC' } }) {
+      try {
+        return { time: new Intl.DateTimeFormat('en', { dateStyle: 'full', timeStyle: 'long', timeZone }).format(new Date()) };
+      } catch {
+        throw new ClientVisibleError(\`\${timeZone} is not a time zone.\`);
+      }
+    },
+  }),
+};
+`,
+    'src/ai/assistant.ts': `import Anthropic from '@anthropic-ai/sdk';
+import { betaTool } from '@anthropic-ai/sdk/helpers/beta/json-schema';
+import { ClientVisibleError } from '@cossackframework/core';
+import { modelTools } from '@cossackframework/framework/mcp';
+import type { Context } from 'hono';
+import { tools } from './tools';
+
+export interface ChatMessage { role: 'user' | 'assistant'; content: string }
+
+const SYSTEM = 'You are the assistant of this site. Answer in plain text without Markdown. If you do not know something, say so.';
+
+/** Answers the last message. It yields the text while the model writes it. */
+export async function* answer(c: Context, messages: ChatMessage[]): AsyncGenerator<string> {
+  const client = new Anthropic({ apiKey: config('ai.apiKey') || undefined });
+  const runner = client.beta.messages.toolRunner({
+    model: config('ai.model'),
+    max_tokens: 16_000,
+    max_iterations: 10,
+    output_config: { effort: 'medium' },
+    cache_control: { type: 'ephemeral' },
+    // If the model declines a request, another Claude model answers. A message thread can skip that.
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    thread: false,
+    system: SYSTEM,
+    messages,
+    tools: (await modelTools(c, tools)).map(tool => betaTool(tool)),
+    stream: true,
+  }, { signal: c.req.raw.signal });
+  try {
+    for await (const turn of runner) {
+      for await (const event of turn) {
+        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') yield event.delta.text;
+      }
+      const { stop_reason } = await turn.finalMessage();
+      if (stop_reason === 'refusal') throw new ClientVisibleError('The assistant cannot help with this.');
+      if (stop_reason === 'max_tokens') throw new ClientVisibleError('The answer is too long. Ask for a shorter one.');
+    }
+  } catch (error) {
+    if (error instanceof Anthropic.RateLimitError || error instanceof Anthropic.InternalServerError) {
+      throw new ClientVisibleError('The assistant is busy. Try again in a minute.', { cause: error });
+    }
+    throw error;
+  }
+}
+`,
+    'src/pages/api/mcp.ts': `import { bearerToken, defineMcp } from '@cossackframework/framework/mcp';
+import { tools } from '../../ai/tools';
+
+export default defineMcp({
+  name: '${projectName}',
+  authorize: bearerToken(() => config('ai.mcpToken')),
+  tools,
+});
+`,
+    'src/pages/assistant/index.ts': `import { Client, ClientState, Cossack, Page, RateLimit, RpcError, Server, input, rpc$, type HeadValue, type RpcCall } from '@cossackframework/core';
+import { component, html } from '@cossackframework/renderer';
+import { Bubble, Button, Message, MessageScroller, Textarea } from '@cossackframework/ui';
+import { answer, type ChatMessage } from '../../ai/assistant';
+
+const conversation = input.array(input.object({
+  role: input.enum(['user', 'assistant']),
+  content: input.string({ minLength: 1, maxLength: 100_000 }),
+}), { minItems: 1, maxItems: 41 });
+
+@Page({ transport: 'http' })
+export default class AssistantPage extends Cossack {
+  @ClientState() messages: ChatMessage[] = [];
+  @ClientState() draft = '';
+  @ClientState() reply = '';
+  @ClientState() busy = false;
+  @ClientState() failure = '';
+  private call?: RpcCall<unknown, string>;
+
+  head(): HeadValue { return { title: 'Assistant' }; }
+
+  @Server({ input: conversation${auth ? ", authorize: (_, { context }) => !!context.get('user')" : ''} })
+  @RateLimit({ window: 60_000, max: 10 })
+  async *ask(messages: ChatMessage[]) { yield* answer(this.c, messages); }
+
+  @Client()
+  async send() {
+    const content = this.draft.trim();
+    if (!content || this.busy) return;
+    const before = this.messages;
+    this.messages = [...before, { role: 'user', content }];
+    this.draft = '';
+    this.reply = '';
+    this.failure = '';
+    this.busy = true;
+    try {
+      // An odd number of messages starts and ends with one of the visitor.
+      const call = this.call = rpc$(this.ask(this.messages.slice(-41)));
+      for await (const text of call) this.reply += text;
+    } catch (error) {
+      const stopped = error instanceof RpcError && error.code === 'COSSACK_RPC_CANCELLED';
+      if (!stopped) this.failure = error instanceof Error ? error.message : 'The assistant did not answer.';
+    }
+    if (this.reply.trim()) {
+      this.messages = [...this.messages, { role: 'assistant', content: this.reply.trim() }];
+    } else {
+      this.messages = before;
+      this.draft ||= content;
+    }
+    this.reply = '';
+    this.busy = false;
+  }
+
+  @Client() stop() { void this.call?.cancel(); }
+
+  @Client()
+  submit(event: Event) {
+    event.preventDefault();
+    void this.send();
+  }
+
+  @Client()
+  onKey(event: KeyboardEvent) {
+    // During text composition, such as in Japanese, Enter accepts a word.
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    this.submit(event);
+  }
+
+  render() {
+    ${auth ? `if (!this.user) return html\`<main class="mx-auto max-w-2xl p-6"><h1 class="text-2xl font-semibold">Assistant</h1><p class="mt-4"><a class="underline" href="/auth/login">Sign in</a> to use the assistant.</p></main>\`;
+    ` : ''}const bubble = (role: ChatMessage['role'], content: unknown) => {
+      const variant = role === 'user' ? 'sent' : 'received';
+      return component(Message, { variant }, component(Bubble, { variant }, html\`<span class="whitespace-pre-wrap">\${content}</span>\`));
+    };
+    return html\`<main class="mx-auto flex h-dvh max-w-2xl flex-col gap-4 p-6">
+      <h1 class="text-2xl font-semibold">Assistant</h1>
+      <div class="min-h-0 flex-1">
+        \${component(MessageScroller, { id: 'assistant-messages', label: 'Conversation', class: 'h-full', viewportProps: { 'aria-busy': this.busy } }, html\`
+          \${this.messages.map(({ role, content }) => bubble(role, content))}
+          \${this.busy ? bubble('assistant', this.reply || 'Thinking…') : ''}
+        \`)}
+      </div>
+      <p role="alert" class="text-sm text-destructive">\${this.failure}</p>
+      <form class="flex items-end gap-2" @submit=\${this.submit}>
+        <div class="flex-1">\${component(Textarea, { name: 'message', rows: 2, 'aria-label': 'Message', '.value': this.draft,
+          '@input': (event: Event) => { this.draft = (event.target as HTMLTextAreaElement).value; }, '@keydown': this.onKey })}</div>
+        \${this.busy ? component(Button, { type: 'button', variant: 'outline', '@click': this.stop }, 'Stop') : component(Button, { type: 'submit' }, 'Send')}
+      </form>
+    </main>\`;
   }
 }
 `,

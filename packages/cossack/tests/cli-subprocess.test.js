@@ -67,11 +67,11 @@ it('provider inspection shares JSON/check contracts and never executes configura
 });
 
 describe('adapter, image, upgrade, and Studio machine contracts', () => {
-  it.each(['build', 'ssg'])('%s isolates project logs and reports tool failure', async command => {
+  it.each(['build', 'ssg'])('%s keeps the output one result and gives the error of the tool', async command => {
     const toolDir = path.join(tmp, 'tools');
     await fs.mkdir(toolDir);
     await fs.writeFile(path.join(toolDir, 'vite'), '#!/usr/bin/env node\n' +
-      'console.log("project-private-value"); console.error("parser-private-value"); process.exit(1);\n', { mode: 0o755 });
+      'console.log("tool-output"); console.error("tool-error"); process.exit(1);\n', { mode: 0o755 });
     const viteRoot = path.join(tmp, 'node_modules/vite');
     await fs.mkdir(viteRoot, { recursive: true });
     await fs.writeFile(path.join(viteRoot, 'package.json'), JSON.stringify({ name: 'vite', version: '7.0.0', bin: { vite: './vite.js' } }));
@@ -80,9 +80,9 @@ describe('adapter, image, upgrade, and Studio machine contracts', () => {
       { env: { ...process.env, PATH: `${toolDir}${path.delimiter}${process.env.PATH}` } });
     expect(result.code).toBe(1);
     expect(result.stderr).toBe('');
-    expect(result.stdout).not.toContain('private-value');
+    expect(result.stdout).not.toContain('https://private-value.test');
     const envelope = parseEnvelope(result.stdout);
-    expect(envelope.diagnostics.some(item => item.code === (command === 'build' ? 'COSSACK_BUILD_FAILED' : 'COSSACK_SSG_BUILD_FAILED'))).toBe(true);
+    expect(envelope.diagnostics).toContainEqual(expect.objectContaining({ code: command === 'build' ? 'COSSACK_BUILD_FAILED' : 'COSSACK_SSG_BUILD_FAILED', message: expect.stringContaining('tool-error') }));
     expect(envelope.data).not.toHaveProperty('output');
   });
 

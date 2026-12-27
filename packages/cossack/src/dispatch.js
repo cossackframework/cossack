@@ -23,6 +23,9 @@ const LOADERS = {
   seeder: [() => import('./commands/seeder.js'), 'seederCommand', 'seederHelp'],
   schema: [() => import('./commands/schema.js'), 'schemaCommand', 'schemaHelp'],
   studio: [() => import('./commands/studio.js'), 'studioCommand', 'studioHelp'],
+  call: [() => import('./commands/call.js'), 'callCommand', 'callHelp'],
+  logs: [() => import('./commands/logs.js'), 'logsCommand', 'logsHelp'],
+  explain: [() => import('./commands/explain.js'), 'explainCommand', 'explainHelp'],
   docs: [() => import('./commands/docs.js'), 'docsCommand', 'docsHelp'],
   traces: [() => import('./commands/traces.js'), 'tracesCommand', 'tracesHelp'],
   'test-results': [() => import('./commands/test-results.js'), 'testResultsCommand', 'testResultsHelp'],
@@ -190,6 +193,11 @@ Every day:
   generate <type> <name> (g)   Create a page, component, layout, middleware, service, model,
                                migration or seeder.
   delete <type> <name>   (d)   Delete a generated file or folder.
+  check                        Check types, templates, routes, browser code and configuration.
+  explain <code>               Say what an error code means and how to fix it.
+  call <path> [method] [args]  Open a page of the running app, or call its server method.
+  logs [--errors]              Read the output of the development server.
+  docs [page|search <words>]   Read the documentation of the installed version.
   typecheck                    Write the generated types, then check the types.
   routes                       List the routes.
 
@@ -223,7 +231,6 @@ Content:
   ssg                          Render the static pages.
 
 Tools:
-  docs                         Read the documentation of the installed version.
   config                       List the configuration types.
   specs                        Print a JSON model of the application.
   traces                       Read development traces.

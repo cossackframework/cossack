@@ -13,7 +13,7 @@ import { runProjectTool, runProjectToolCaptured } from '../src/project-tools.js'
 vi.mock('@cossackframework/framework/build-budgets', async original => ({ ...await original(), checkBuildBudgets: vi.fn() }));
 vi.mock('../src/deployment.js', () => ({ DEFAULT_MODE: 'production', inspectDeployment: vi.fn(), inspectBuiltDeployment: vi.fn(), removeCloudflareOutput: vi.fn() }));
 vi.mock('../src/config-inspection.js', () => ({ inspectConfigurationRequirements: vi.fn() }));
-vi.mock('../src/project-tools.js', () => ({ runProjectTool: vi.fn(), runProjectToolCaptured: vi.fn() }));
+vi.mock('../src/project-tools.js', async original => ({ ...await original(), runProjectTool: vi.fn(), runProjectToolCaptured: vi.fn() }));
 
 const roots = [];
 afterEach(async () => { vi.restoreAllMocks(); vi.resetAllMocks(); await Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true }))); });
@@ -72,7 +72,7 @@ describe('commands', () => {
       return tool === 'vite' ? code : 0;
     };
     runProjectTool.mockImplementation(run);
-    runProjectToolCaptured.mockImplementation(async (...args) => ({ code: await run(...args), stdout: 'PRIVATE_OUTPUT', stderr: '' }));
+    runProjectToolCaptured.mockImplementation(async (...args) => ({ code: await run(...args), stdout: 'transforming...', stderr: 'error during build:\n\u001b[31m[COSSACK_TEMPLATE_UNKNOWN_EVENT] src/pages/index.ts:12:7: @clik is not an event\u001b[39m\n    at build (node.js:1:1)' }));
     inspectDeployment.mockResolvedValue({ config: {}, summary: {}, diagnostics: [] });
     inspectBuiltDeployment.mockResolvedValue('output');
     inspectConfigurationRequirements.mockResolvedValue({ valid: true, diagnostics: [] });
@@ -94,10 +94,11 @@ describe('commands', () => {
     expect(ctx.result()).toMatchObject({ ok: true, diagnostics: [{ severity: 'warning' }] });
   });
 
-  it('build reports a failed Vite build without its output', async () => {
+  it('build reports the error of a failed Vite build', async () => {
     const ctx = await context(undefined, 1);
     expect(await buildCommand([], ctx)).toBe(1);
-    expect(ctx.result().diagnostics).toEqual([expect.objectContaining({ code: 'COSSACK_BUILD_FAILED' })]);
-    expect(JSON.stringify(ctx.result())).not.toContain('PRIVATE_OUTPUT');
+    expect(ctx.result().diagnostics).toEqual([{ code: 'COSSACK_TEMPLATE_UNKNOWN_EVENT', severity: 'error',
+      message: '[COSSACK_TEMPLATE_UNKNOWN_EVENT] src/pages/index.ts:12:7: @clik is not an event',
+      file: 'src/pages/index.ts', line: 12, column: 7, source: 'src/pages/index.ts:12:7' }]);
   });
 });

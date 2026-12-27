@@ -81,7 +81,7 @@ export async function inspectProviders(root, mode) {
       if (!validName(binding)) { store.bindingStatus = 'unknown'; add('COSSACK_CACHE_BINDING_UNKNOWN', 'Cache binding name is dynamic or invalid.', location); }
       else if (runtime === 'cloudflare' && !bindings.some(item => item.name === binding && item.type === (driver === 'kv' ? 'kv_namespaces' : 'durable_objects'))) {
         store.bindingStatus = 'missing';
-        add('COSSACK_CACHE_BINDING_MISSING', `Cache store requires a configured ${driver} binding.`, location, name === selectedName ? 'error' : 'warning');
+        add('COSSACK_CACHE_BINDING_MISSING', `Cache store requires a configured ${driver} binding.`, location, name === selectedName ? 'error' : 'info');
       }
     }
     if (item.requires.status !== 'resolved') add('COSSACK_STORAGE_REQUIREMENTS_UNKNOWN', 'Required storage guarantees are dynamic and cannot be checked statically.', location);

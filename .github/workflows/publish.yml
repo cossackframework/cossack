@@ -116,7 +116,7 @@ jobs:
       # pnpm -r publish publishes every non-private workspace package in
       # topological order (dependencies first) and skips versions that are
       # already on the registry, so a failed run can simply be re-run.
-      # Private packages (root, @cossackframework/test-utils) are skipped.
+      # Private packages are skipped.
       #
       # cossack is published in a second pass: framework devDepends on cossack
       # and cossack depends on framework, so pnpm breaks that cycle arbitrarily

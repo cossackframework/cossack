@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { handleMcp } from '#app/cms/mcp';
+import { handleMcp } from '@cossackframework/framework/mcp';
 import { cmsTools, siteInstructions, toolError } from '#app/cms/mcp-tools';
 
 const UNAUTHENTICATED = { error: 'Send an application password: Authorization: Bearer cms_… (Profile → Application passwords, or cossack cms login).', code: 'CMS_UNAUTHENTICATED' };

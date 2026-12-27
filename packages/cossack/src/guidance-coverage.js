@@ -16,7 +16,7 @@ export const GUIDANCE_FAMILIES = Object.freeze({
   },
   framework: {
     'configuration, capabilities and cache': ['request-scoped-configuration', 'runtime-capability-planning', 'cache-storage-guarantees'],
-    'HTTP, sessions and tooling': ['typed-http-boundaries', 'request-session-store', 'routing-api-render-tooling', 'read-only-project-inspection'],
+    'HTTP, sessions and tooling': ['typed-http-boundaries', 'model-tools-and-mcp', 'request-session-store', 'routing-api-render-tooling', 'read-only-project-inspection'],
     'locale and static generation': ['localized-static-rendering'],
     'cloud storage and workflows': ['authorized-cloud-object-storage', 'workflow-binding-client'],
     'durable jobs and notifications': ['durable-job-ledger', 'notification-providers-durable-store'],

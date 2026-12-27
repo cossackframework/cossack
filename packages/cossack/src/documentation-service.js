@@ -1,3 +1,5 @@
+import { describeGuidanceCoverage } from './guidance-coverage.js';
+import { readPage, readPages, searchPages } from './docs-library.js';
 import { readPackageGuidance } from './package-guidance.js';
 import { discoverExports, describeExport } from './export-discovery.js';
 import fs from 'node:fs/promises';
@@ -86,4 +88,80 @@ export async function readDocumentation(root, { package: selected, symbols = fal
     coverage: { exportTargets: 'installed-manifests', symbols: symbols ? 'installed-declarations-and-typescript-source' : 'not-requested', runtimeSupport: 'not-verified', examples: 'package-owned-when-available', guidance: 'installed-package-files' },
   } };
 }
-import { describeGuidanceCoverage } from './guidance-coverage.js';
+
+const tidyType = type => type?.replace(/import\("[^"]+"\)\./g, '');
+const compactMembers = members => (members ?? []).filter(item => !item.name.startsWith('__')).map(item => ({
+  name: item.name, type: tidyType(item.callSignatures?.length ? item.callSignatures.join(' | ') : item.type), ...(item.optional ? { optional: true } : {}),
+  ...(item.documentation ? { documentation: item.documentation } : {}),
+}));
+
+/** Attributes, ARIA names and events of the HTML element come without a source in the package. */
+function compactProps(contract) {
+  const own = (contract.members ?? []).filter(item => item.source?.file);
+  return {
+    props: compactMembers(own),
+    ...(own.length < (contract.members?.length ?? 0) ? { alsoAccepts: 'the native attributes and events of the element, aria-* and data-*' } : {}),
+    ...(contract.variants?.length ? { variants: contract.variants.map(compactProps) } : {}),
+  };
+}
+
+function compactDeclaration({ name, declarationKind, type, documentation, tags, callSignatures, members, propsContract }) {
+  return {
+    name, kind: declarationKind, ...(documentation ? { documentation } : {}), ...(tags?.length ? { tags } : {}),
+    ...(propsContract ? compactProps(propsContract) : {
+      ...(callSignatures?.length ? { signatures: callSignatures.map(tidyType) } : type !== name ? { type: tidyType(type) } : {}),
+      ...(members?.length ? { members: compactMembers(members) } : {}),
+    }),
+  };
+}
+
+function compactPackage(pkg, { symbols, symbol }) {
+  const entries = pkg.declarations?.entries ?? [];
+  const importsOf = entry => entry.imports ?? [...new Set(pkg.declarations.resolutions.filter(item => item.file === entry.file).map(item => item.import))];
+  const compact = {
+    name: pkg.name, version: pkg.version,
+    exports: [...(pkg.implicitEntry ? [pkg.implicitEntry] : []), ...pkg.exports].filter(entry => entry.targets.some(target => target.status === 'present')).map(entry => entry.import),
+    guides: pkg.guidance.guides.map(guide => ({ page: `${pkg.name.replace('@cossackframework/', '')}/${guide.id}`, title: guide.title, summary: guide.summary })),
+  };
+  if (symbols && symbol === undefined) {
+    compact.symbols = Object.fromEntries(entries.map(entry => [importsOf(entry)[0] ?? entry.file, entry.symbols.map(item => item.name)]));
+  }
+  if (symbol !== undefined) {
+    const found = new Map();
+    for (const entry of entries) for (const item of entry.symbols) {
+      if (item.name !== symbol) continue;
+      const compacted = compactDeclaration(item), key = JSON.stringify(compacted);
+      if (found.has(key)) found.get(key).imports.push(...importsOf(entry));
+      else found.set(key, { imports: importsOf(entry), ...compacted });
+    }
+    delete compact.exports;
+    compact.guides = compact.guides.filter((_, index) => new RegExp(`\\b${symbol.replace(/[^\w$]/g, '')}\\b`).test(JSON.stringify(pkg.guidance.guides[index])));
+    compact.declarations = [...found.values()];
+  }
+  return compact;
+}
+
+/** Documentation in the size that a reader or an agent can use. `full` returns every detail. */
+export async function documentation(root, { page, search, full, ...options } = {}) {
+  if (full) return readDocumentation(root, options);
+  if (search !== undefined) return { ok: true, diagnostics: [], data: { query: search, results: searchPages(await readPages(root), search) } };
+  if (page !== undefined) return { ok: true, diagnostics: [], data: await readPage(root, page) };
+  if (options.package || options.symbols || options.symbol !== undefined) {
+    const { ok, data, diagnostics } = await readDocumentation(root, options);
+    const [pkg] = data.packages;
+    if (!pkg?.installed) {
+      return { ok: false, data: { package: null }, diagnostics: diagnostics.length ? diagnostics : [{ code: 'COSSACK_DOCS_PACKAGE_MISSING', severity: 'error', message: `${options.package} is not installed in this project.` }] };
+    }
+    return { ok, diagnostics, data: { package: compactPackage(pkg, options) } };
+  }
+  const packages = [];
+  for (const name of COSSACK_PACKAGES) {
+    const installed = root && await readInstalledPackage(root, name).catch(() => null);
+    if (installed) packages.push({ name, version: installed.manifest.version });
+  }
+  return { ok: true, diagnostics: [], data: {
+    guide: (await fs.readFile(new URL('./agent-guide.md', import.meta.url), 'utf8')).trim(), packages,
+    pages: (await readPages(root)).map(item => ({ page: item.page, title: item.title, description: item.description })),
+    commands: Object.values(commandSpecs).map(spec => ({ name: spec.name, ...(spec.subcommands ? { subcommands: Object.keys(spec.subcommands) } : {}) })),
+  } };
+}

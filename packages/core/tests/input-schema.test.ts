@@ -44,7 +44,7 @@ it('captures enum choices and rejects values outside the declared literals', asy
     const status = input.enum(choices); choices[0] = 'published' as any;
     expect(await status.parse('draft')).toBe('draft');
     expect(await fields(status.parse('admin'))).toEqual({_: 'Unexpected value.'});
-    expect(() => input.enum([] as any)).toThrow(/configuration/);
+    expect(() => input.enum([] as any)).toThrow(/Wrong input schema/);
 });
 it('copies dates and accepts only canonical UTC strings when coercion is explicit', async () => {
     const original = new Date('2026-10-03T00:00:00.000Z');
@@ -141,7 +141,7 @@ it('snapshots shape, options and stateful regexes', async () => {
 it.each([()=>input.array(input.string(),{maxItems:null as any}),()=>input.object({},{unknownKeys:null as any}),
     ()=>input.number({coerce:'yes' as any}),()=>input.string({typo:1} as any),()=>input.object({'_':input.string()}),
     ()=>input.file({maxBytes:-1}),()=>input.object({x:null as any})])('rejects invalid schema declarations (%#)', create => {
-    expect(create).toThrow(/configuration/);
+    expect(create).toThrow(/Wrong input schema/);
 });
 it('enforces typed single-argument contracts and rejects malformed decorator metadata', async () => {
     const schema=input.object({age:input.number({coerce:true})});
@@ -152,7 +152,7 @@ it('enforces typed single-argument contracts and rejects malformed decorator met
     for(const input of [null,false,undefined]) {
         class Invalid {save() {}}
         Server({input:input as any})(Invalid.prototype,'save', Object.getOwnPropertyDescriptor(Invalid.prototype,'save')!);
-        await expect(enforceActionInput(Invalid,'save',[{}])).rejects.toThrow(/Invalid server action input contract/);
+        await expect(enforceActionInput(Invalid,'save',[{}])).rejects.toThrow(/is not a schema/);
     }
 });
 it('maps cancellation to the RPC contract and skips later validation callbacks', async () => {
@@ -168,7 +168,7 @@ it('rejects an object that is not a schema without running its callbacks', async
     const callback=vi.fn(()=>true);
     class Legacy {save(value:unknown, extra:unknown) {return [value,extra];} }
     (Server as any)({input:{age:{coerce:'number',min:1,custom:callback}}})(Legacy.prototype,'save');
-    await expect(enforceActionInput(Legacy,'save',[{age:'3',unlisted:true},'extra'])).rejects.toThrow(/Invalid server action input contract/);
+    await expect(enforceActionInput(Legacy,'save',[{age:'3',unlisted:true},'extra'])).rejects.toThrow(/is not a schema/);
     expect(callback).not.toHaveBeenCalled();
 });
 
@@ -177,7 +177,7 @@ it('puts a refinement error of an object at the named field', async () => {
         .refine(value => value.password === value.confirm, { path: 'confirm', message: 'The passwords differ.' });
     expect(await fields(schema.parse({ password: 'a', confirm: 'b' }))).toEqual({ confirm: 'The passwords differ.' });
     expect(await fields(input.object({ account: schema }).parse({ account: { password: 'a', confirm: 'b' } }))).toEqual({ 'account.confirm': 'The passwords differ.' });
-    expect(() => input.string().refine(() => true, { path: '' })).toThrow(/configuration/);
+    expect(() => input.string().refine(() => true, { path: '' })).toThrow(/Wrong input schema/);
 });
 it('uses the message of a rule for each failure of the value', async () => {
     const age = input.number({ min: 18, message: 'Use an adult age.' });

@@ -125,12 +125,33 @@ export function inspectCommand(args, ctx) {
 export function checkCommand(args, ctx) {
   if (showCommandHelp(commandSpecs.check, args, ctx, checkHelp)) return 0;
   if (!validateCommand(commandSpecs.check, args, ctx)) return 1;
+  if (!args.length) return checkEverything(ctx);
   if (args[0] === 'workflows') return inspectWorkflowDeclarations(ctx, 'check');
   if (args[0] === 'schedules') return inspectScheduleDeclarations(ctx, 'check');
   if (args[0] === 'providers') return inspectProviderDeclarations(ctx, 'check');
   if (args[0] === 'routes') return checkRoutes(ctx);
   if (args[0] === 'templates') return checkTemplates(ctx);
   return inspectCloudflare(args, ctx, 'check');
+}
+
+async function checkEverything(ctx) {
+  try {
+    const root = await findProjectRoot(ctx.cwd);
+    const { checkProject, formatDiagnostic } = await import('../check-service.js');
+    const result = await checkProject(root, { mode: ctx.flags.mode, hints: ctx.flags.verbose === true });
+    if (ctx.flags.json === true) writeResult('check', result);
+    else {
+      for (const diagnostic of result.diagnostics) console.error(formatDiagnostic(diagnostic));
+      const { errors, warnings, checks } = result.data;
+      console.log(`Checked ${Object.keys(checks).join(', ')}: ${errors} error(s), ${warnings} warning(s).`);
+      const code = result.diagnostics.find(item => item.code.startsWith('COSSACK_'))?.code;
+      if (code) console.log(`For help with a code, run cossack explain, for example: cossack explain ${code}`);
+    }
+    return result.ok ? 0 : 1;
+  } catch (error) {
+    const code = diagnosticCode(error, 'COSSACK_INSPECTION_FAILED');
+    return commandFailure(ctx, 'check', code, ctx.flags.json === true ? diagnosticMessage(error, code) : error.message);
+  }
 }
 
 async function checkTemplates(ctx) {
@@ -177,31 +198,29 @@ Dynamic configuration/overrides remain unknown; modules are never executed.`);
 }
 
 export function checkHelp() {
-  return commandSpecs.check.help(`cossack check <cloudflare|routes|providers|schedules|workflows|templates> [--json]
+  return commandSpecs.check.help(`cossack check [scope] [--json]
 
-Validate local Cloudflare deployment configuration (--mode <name>) or static
-route metadata without writing files. --mode selects Cloudflare configuration
-for either scope. Route checks fail on missing/unresolved default class exports,
-unknown options, ignored page service declarations, routes at reserved paths
-(COSSACK_TRANSPORT_ROUTE_RESERVED for /crpc, /upload, /sse/ and /ws/;
-COSSACK_ASSETS_NAMESPACE_RESERVED for /assets/ and public/assets/, as the
-build and deploy preflight report them),
-unavailable compiler method facts, invalid/unsupported transports, or missing
-required transport bindings. Inherited behavior
-and runtime execution are not yet checked.
-Returns a nonzero exit code for configuration errors. Build artifacts,
-remote resources, permissions, and secret availability are not checked.
---json emits one versioned result with resource names and diagnostics.
-Binding entries distinguish configured references from unresolved setup and mark
-remote existence/access as not checked. A configured name or ID does not prove
-that the resource exists or is available in the selected account.
-Provider checks validate declared cache requirements, binding names and limiter
-selection. They do not verify process/secret overrides or remote readiness.
-Template checks read every html and svg template in the project's TypeScript
-program: markup structure, binding forms, attribute names and values against
-the native attribute map, event handlers, ?boolean and .property bindings, and
-component tag props. Each diagnostic names file:line:column. Errors fail the
-check; warnings and hints do not. --verbose also lists hints.`);
+Without a scope, write the generated types and run every check that applies to
+the project. The result is one list with a code, a place and a message. An
+error gives exit code 1. A warning does not.
+
+  types          The TypeScript compiler.
+  templates      html and svg templates: markup, bindings, attributes, event names, component props.
+  browser-code   Code that the browser build refuses, and event handlers without @Client() or @Server().
+  routes         Page options, default exports, transports and reserved paths.
+  providers      Cache stores and rate limiters.
+  localization   Missing and unused translations, when src/lang exists.
+  schedules      src/schedules.json, when it exists.
+  workflows      src/workflows.json, when it exists.
+  cloudflare     Bindings and settings of cloudflare.config.ts, when it exists.
+
+With the scope routes, templates, providers, schedules, workflows or cloudflare,
+only that check runs, and it writes no files. --mode <name> selects the values of
+cloudflare.config.ts. --verbose also lists template hints.
+
+The checks read local files. They do not build the project, and do not check
+that a resource, a permission or a secret exists in your account.
+cossack explain <code> describes a code.`);
 }
 
 async function inspectScheduleDeclarations(ctx, command) {

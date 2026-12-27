@@ -28,7 +28,10 @@ Run `cossack <command> --help` for the options of a command. The
 | `preview <create\|cleanup>` | Create and clean up isolated Cloudflare previews. |
 | `resources plan` | List the Cloudflare bindings and what each one needs. |
 | `inspect <scope>` | Show static facts: `routes`, `cloudflare`, `providers`, `workflows`, `schedules`. |
-| `check <scope>` | Check the same scopes, or `templates`. Exits nonzero on errors. |
+| `check [scope]` | Check types, templates, browser code, routes and configuration in one list, or only one scope. Exits nonzero on errors. |
+| `call <path> [method] [arguments]` | Open a page of the running development server, or call a server method of it. |
+| `logs` | Read the output of the development server, or only `--errors`. |
+| `explain <code>` | Say what an error code means and how to fix it. |
 | `specs` | Print the app model as JSON (`--output`, `--schema`). |
 | `generate <type> <name>` (`g`) | Generate a page/component/layout/middleware/service/model/migration/seeder. |
 | `delete <type> <name>` (`d`) | Delete a generated file/folder. |
@@ -46,7 +49,7 @@ Run `cossack <command> --help` for the options of a command. The
 | `config` | List the type origins of the configuration. `--generate` writes the types. |
 | `ssg` | Pre-render pages marked `ssg:true` to static HTML. |
 | `image optimize` | Generate image variants from `<Image>` usages (requires ImageMagick). |
-| `docs` | Read the exports, declarations and guides of the installed packages, offline. |
+| `docs [page \| search <words>]` | Read and search the documentation of the installed version, offline. |
 | `traces` | Read recorded development snapshots and timelines. |
 | `test-results` | Read recorded test results. |
 | `cms <command>` | Manage a running CMS site through its API. `--site <id>` selects one site of a network. |
@@ -96,5 +99,5 @@ The presets are `minimal`, `database`, `auth` and `full-stack`. The default is
 
 The features are `ui`, `database`, `studio`, `auth`, `dashboard`, `markdown`,
 `examples`, `resource`, `mutation`, `scoped-service`, `protected-route`, `jobs`,
-`turnstile`, `schedules`, `notifications`, `workflows` and `cms`. `cms` and
+`turnstile`, `ai`, `schedules`, `notifications`, `workflows` and `cms`. `cms` and
 `examples` cannot be combined.

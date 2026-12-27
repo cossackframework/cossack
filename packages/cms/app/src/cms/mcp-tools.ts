@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { CmsError, isCmsError } from '@cossackframework/cms';
 import { ClientVisibleError } from '@cossackframework/core';
-import type { JsonSchema, JsonSchemaProperty, McpTool } from './mcp';
+import type { JsonSchema, JsonSchemaProperty, McpTool } from '@cossackframework/framework/mcp';
 import * as manage from './manage';
 
 export interface ToolContext { readonly c: Context }

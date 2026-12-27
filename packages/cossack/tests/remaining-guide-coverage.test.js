@@ -14,7 +14,7 @@ const added = {
   framework: ['authorized-cloud-object-storage', 'workflow-binding-client', 'request-session-store', 'routing-api-render-tooling', 'typed-http-boundaries', 'localized-static-rendering', 'read-only-project-inspection'],
   'node-adapter': ['authorized-local-storage'],
   scaffold: ['recipe-registry-planning', 'conflict-safe-composition'],
-  'test-utils': ['production-server-fixtures', 'request-scope-async-fixtures', 'browser-component-fixtures'],
+  core: ['application-tests', 'component-tests'],
 };
 async function guides() {
   const result = [];
@@ -64,15 +64,15 @@ it('portable and Node example assertions execute without cloud credentials or Wo
       expect(source).not.toContain('cloudflare:workers');
       const compiled = ts.transpileModule(source, {compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext}}).outputText;
       const file = path.join(directory, example.id + '.mjs'); await fs.writeFile(file, compiled);
-      if (guide.id === 'browser-component-fixtures') {
-        const domRequire = createRequire(path.join(root, 'packages/test-utils/package.json'));
+      if (guide.id === 'component-tests') {
+        const domRequire = createRequire(path.join(root, 'packages/core/package.json'));
         const runner = path.join(directory, 'browser-runner.mjs');
         await fs.writeFile(runner, `import {JSDOM} from ${JSON.stringify(pathToFileURL(domRequire.resolve('jsdom')).href)};
 const dom = new JSDOM('<!doctype html><html><body></body></html>', {url:'https://app.example.test'});
 for (const name of ['window','document','HTMLElement','customElements','Node','NodeFilter','Element','Text','Comment','DocumentFragment','MutationObserver','Event','MouseEvent','HTMLInputElement','HTMLTextAreaElement','ShadowRoot']) Object.defineProperty(globalThis,name,{configurable:true,value:dom.window[name]});
 globalThis.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()),0);
 globalThis.cancelAnimationFrame = clearTimeout;
-try {const module = await import(${JSON.stringify(pathToFileURL(file).href)}); await module.assertGreetingInBrowser();} finally {dom.window.close();}
+try {const module = await import(${JSON.stringify(pathToFileURL(file).href)}); await module.assertGreeting();} finally {dom.window.close();}
 `);
         await promisify(execFile)(process.execPath, [runner], {timeout:15000});
       } else await import(pathToFileURL(file).href);
@@ -85,7 +85,7 @@ it('native and browser guide boundaries preserve explicit unproven guarantees', 
   expect(workflow.markdown).toContain('@cossackframework/framework/workflows');
   expect(workflow.markdown).toContain('Native execution is required');
   expect(workflow.markdown).toContain('waiting-status');
-  expect(all.find(item => item.guide.id === 'browser-component-fixtures').guide.markdown).toContain('actual generated browser acceptance');
+  expect(all.find(item => item.guide.id === 'component-tests').guide.markdown).toContain('Use Playwright for these');
 });
 
 it('owned package catalogs validate through production guidance discovery', async () => {

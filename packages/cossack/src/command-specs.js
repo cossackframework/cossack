@@ -170,8 +170,8 @@ export const commandSpecs = {
       routes: { positionals: ['route'], flags: { mode, verbose: bool('Include route details.') } },
     } }),
   check: new CommandSpec({ name: 'check', globals: readonly, positionals: ['scope'],
-    minPositionals: 1, subcommands: { cloudflare: { flags: { mode } }, routes: { flags: { mode } }, providers: { flags: { mode } }, workflows: { flags: { mode } }, schedules: { flags: { mode } },
-      templates: { flags: { verbose: bool('Also list hints, such as component() calls that can be component tags.') } } } }),
+    flags: { mode, verbose: bool('Also list template hints.') },
+    subcommands: { cloudflare: {}, routes: {}, providers: {}, workflows: {}, schedules: {}, templates: {} } }),
   routes: new CommandSpec({ name: 'routes', globals: ['json', 'help', 'dry-run'], flags: {
     mode, verbose: bool('Include route details.'), generate: bool('Generate .cossack/routes.ts for typed URL imports.'),
     markdown: bool('Include Markdown routes. The Vite plugin must configure markdownProcessor.'),
@@ -182,10 +182,22 @@ export const commandSpecs = {
     generate: bool('Generate .cossack/config.d.ts without evaluating configuration factories.'),
   }, check: (_args, flags) => flags['dry-run'] === true && flags.generate !== true
     ? [{ code: 'COSSACK_OPTION_CONFLICT', severity: 'error', message: '--dry-run requires --generate for config.' }] : [] }),
-  docs: new CommandSpec({ name: 'docs', globals: readonly, flags: {
+  call: new CommandSpec({ name: 'call', globals: readonly, positionals: ['path', 'method', 'arguments'], minPositionals: 1, variadic: true, flags: {
+    visitor: str('Name of the visitor whose cookies the call uses (default: default).'), url: str('Address of the server (default: the running cossack dev).'),
+  } }),
+  logs: new CommandSpec({ name: 'logs', globals: readonly, flags: {
+    errors: bool('Return only errors and warnings.'), limit: str('Number of entries, from the end (default: 50).'),
+  }, check: (args, { limit }) => limit === undefined || /^[1-9]\d{0,3}$/.test(limit) ? [] : [{ code: 'COSSACK_OPTION_INVALID', severity: 'error', message: '--limit takes a number from 1 to 9999.' }] }),
+  explain: new CommandSpec({ name: 'explain', globals: readonly, positionals: ['code'], minPositionals: 1 }),
+  docs: new CommandSpec({ name: 'docs', globals: readonly, positionals: ['page'], variadic: true, flags: {
+    full: bool('Return every detail of the installed packages as JSON.'),
     package: choices('Installed package to inspect.', COSSACK_PACKAGES), symbols: bool('Index declarations for the selected package.'),
     symbol: str('Return one exact public symbol; requires --package and --symbols.'),
-  }, check: (_args, flags) => {
+  }, check: (args, flags) => {
+    const invalid = message => [{ code: 'COSSACK_DOCS_QUERY_INVALID', severity: 'error', message }];
+    if (args[0] === 'search' && !args.slice(1).join('').trim()) return invalid('Name the words to search for, for example: cossack docs search file upload.');
+    if (args[0] !== 'search' && args.length > 1) return invalid(`Name one page, or search: cossack docs search ${args.join(' ')}.`);
+    if (args.length && (flags.package || flags.symbols || flags.symbol || flags.full)) return invalid('A page or a search takes no --package, --symbols, --symbol or --full.');
     if (flags.symbols === true && !flags.package) return [{ code: 'COSSACK_DOCS_PACKAGE_REQUIRED', severity: 'error', message: '--symbols requires --package.' }];
     if (flags.symbol !== undefined && (!flags.symbols || !flags.symbol.trim() || flags.symbol.length > 256)) return [{ code: 'COSSACK_DOCS_SYMBOL_INVALID', severity: 'error', message: '--symbol requires --symbols and a nonempty name of at most 256 characters.' }];
     return [];

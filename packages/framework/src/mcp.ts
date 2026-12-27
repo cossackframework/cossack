@@ -1,4 +1,9 @@
-/** MCP over Streamable HTTP without sessions or server streams, so GET and DELETE answer 405. */
+import type { Context } from 'hono';
+import { getAuthorizationFailure, isClientVisibleError, type InputOf, type Schema } from '@cossackframework/core';
+import { fieldErrorsOf, isSchema, jsonSchema, parseInput } from '@cossackframework/core/internal';
+import { isSameOriginRequest } from './form-origin.js';
+import { discardRequestBody, readBoundedBody } from './request-body.js';
+import { createServerFailureContext, logServerFailure } from './server-logging.js';
 
 export type JsonSchemaType = 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array';
 
@@ -34,6 +39,8 @@ export interface McpTool<C> {
     readonly description: string;
     readonly inputSchema: JsonSchema;
     readonly annotations: McpToolAnnotations;
+    /** Checks the arguments instead of `inputSchema`. */
+    parse?(input: unknown): Promise<any>;
     run(input: { readonly [name: string]: unknown }, context: C): Promise<unknown>;
 }
 
@@ -44,7 +51,9 @@ export interface McpServerOptions<C> {
     readonly tools: readonly McpTool<C>[];
     readonly context: C;
     readonly readOnly?: boolean;
+    /** The answer for an error that the agent can act on. `null` hides the error. */
     readonly toolError?: (error: unknown) => { message: string; data?: unknown } | null;
+    readonly onError?: (error: unknown, tool: string) => void;
 }
 
 export const MCP_PROTOCOL_VERSIONS: readonly string[] = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -69,31 +78,16 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 export const MCP_MAX_BYTES = 1024 * 1024;
 export const MCP_MAX_BATCH = 20;
 
-async function boundedText(request: Request): Promise<string | null> {
-    const declared = Number(request.headers.get('content-length'));
-    if (Number.isFinite(declared) && declared > MCP_MAX_BYTES) return null;
-    if (!request.body) return '';
-    const reader = request.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > MCP_MAX_BYTES) { await reader.cancel().catch(() => undefined); return null; }
-        chunks.push(value);
-    }
-    const body = new Uint8Array(size);
-    let at = 0;
-    for (const chunk of chunks) { body.set(chunk, at); at += chunk.byteLength; }
-    return new TextDecoder().decode(body);
-}
-
+/** Answers one MCP request over HTTP, without sessions or streams. `defineMcp()` uses it. */
 export async function handleMcp<C>(request: Request, options: McpServerOptions<C>): Promise<Response> {
     if (request.method !== 'POST') {
         return json(failure(null, INVALID_REQUEST, request.method === 'GET' ? 'This server opens no streams: send JSON-RPC requests with POST.' : 'This server keeps no sessions.'), 405, { allow: 'POST' });
     }
-    const text = await boundedText(request);
+    const tooLarge = new Error();
+    const declared = Number(request.headers.get('content-length'));
+    const text = declared > MCP_MAX_BYTES ? null
+        : !request.body ? '' : await readBoundedBody(request.body, MCP_MAX_BYTES, () => tooLarge)
+            .then(bytes => new TextDecoder().decode(bytes), error => { if (error === tooLarge) return null; throw error; });
     if (text === null) return json(failure(null, INVALID_REQUEST, `The request is larger than ${MCP_MAX_BYTES / 1024 / 1024} MiB.`), 413);
     let parsed: unknown;
     try { parsed = JSON.parse(text); }
@@ -153,18 +147,19 @@ async function callTool<C>(id: Id, params: { [name: string]: unknown }, options:
     const name = typeof params.name === 'string' ? params.name : '';
     const tool = options.tools.find(entry => entry.name === name);
     if (!tool) return failure(id, INVALID_PARAMS, `Unknown tool ${name || '(none)'}.`);
-    if (options.readOnly && !tool.annotations.readOnlyHint) return failure(id, INVALID_PARAMS, 'This application password can only read.');
+    if (options.readOnly && !tool.annotations.readOnlyHint) return failure(id, INVALID_PARAMS, 'This token can only read.');
     const input = params.arguments === undefined ? {} : params.arguments;
-    const problem = validateInput(tool.inputSchema, input);
+    const problem = tool.parse ? null : validateInput(tool.inputSchema, input);
     if (problem) return failure(id, INVALID_PARAMS, `Invalid arguments for ${name}: ${problem}`);
     try {
-        const result = await tool.run(input as { [name: string]: unknown }, options.context);
+        const result = await tool.run(tool.parse ? await tool.parse(input) : input as { [name: string]: unknown }, options.context);
         const structured = result === undefined ? { ok: true } : result;
         return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(structured) }], ...(structured && typeof structured === 'object' && !Array.isArray(structured) ? { structuredContent: structured } : {}), isError: false } };
     } catch (error) {
         const known = options.toolError?.(error) ?? null;
         if (!known) {
-            console.error('[cms] an MCP tool failed', error);
+            if (options.onError) options.onError(error, name);
+            else console.error(`[cossack] The MCP tool ${name} failed.`, error);
             return failure(id, INTERNAL_ERROR, 'The tool failed.');
         }
         return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: known.message }], ...(known.data === undefined ? {} : { structuredContent: known.data }), isError: true } };
@@ -224,4 +219,151 @@ function matches(type: JsonSchemaType, value: unknown): boolean {
 
 function article(type: JsonSchemaType): string {
     return type === 'integer' || type === 'object' || type === 'array' ? `an ${type}` : `a ${type}`;
+}
+
+export interface ToolContext<Input = {}> { input: Input; c: Context; signal: AbortSignal }
+
+export interface ToolDefinition<S extends Schema<any, any> = Schema<any, any>> {
+    title?: string;
+    /** What the tool does and when to use it. The model chooses a tool by this text. */
+    description: string;
+    /** An object schema. Use `.describe()` on its fields. */
+    input?: S;
+    /** The tool changes nothing. Default: `false`. */
+    readOnly?: boolean;
+    /** The tool can delete or overwrite data, so a client asks first. Default: the opposite of `readOnly`. */
+    destructive?: boolean;
+    /** A second call with the same input changes nothing more. Default: the value of `readOnly`. */
+    idempotent?: boolean;
+    /** Who can see and call this tool. Default: everyone who can use the server or the chat. */
+    authorize?: (context: { c: Context }) => boolean | Promise<boolean>;
+    /** The returned value is the answer, as JSON. */
+    run(context: ToolContext<InputOf<S>>): unknown;
+}
+
+export type Tools = Record<string, ToolDefinition>;
+
+export interface McpDefinition {
+    name: string;
+    version?: string;
+    /** How to use the tools together. The agent reads it once. */
+    instructions?: string;
+    /** Who can use the server, such as `bearerToken(...)`. Write `true` for everyone. */
+    authorize: true | ((context: { c: Context }) => boolean | Promise<boolean>);
+    /** From `defineTool()`, by name. */
+    tools: Tools;
+}
+
+/** A function of the application that a model can call, through `defineMcp()` or `modelTools()`. */
+export function defineTool<S extends Schema<any, any> = Schema<{}, {}>>(definition: ToolDefinition<S>): ToolDefinition<S> { return definition; }
+
+function visibleError(error: unknown): { message: string; data?: unknown } | null {
+    const denial = getAuthorizationFailure(error);
+    if (denial) return { message: denial.message, data: { code: denial.code } };
+    const fields = fieldErrorsOf(error);
+    if (fields) {
+        return { message: `Invalid input. ${Object.entries(fields).map(([field, message]) => field === '_' ? message : `${field}: ${message}`).join(' ')}`, data: { fieldErrors: fields } };
+    }
+    return isClientVisibleError(error) ? { message: error.message } : null;
+}
+
+function reportToolFailure(c: Context, tool: string, error: unknown): void {
+    logServerFailure(createServerFailureContext(c, { action: tool }), 'api', 'handler', 'COSSACK_TOOL_FAILED', error);
+}
+
+function toolSchema(name: string, input: Schema | undefined): JsonSchema {
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(name)) throw new TypeError(`[Cossack] The tool name '${name}' can only have letters, digits, _ and -, and at most 64 of them.`);
+    if (!input) return { type: 'object', properties: {}, additionalProperties: false };
+    if (!isSchema(input)) throw new TypeError(`[Cossack] The input of the tool ${name} is not a schema. Use input.object({ ... }).`);
+    let schema: unknown;
+    try { schema = jsonSchema(input); }
+    catch (cause) { throw new TypeError(`[Cossack] The input of the tool ${name} has no JSON Schema. ${cause instanceof Error ? cause.message : cause}`, { cause }); }
+    if ((schema as JsonSchema).type !== 'object') throw new TypeError(`[Cossack] The input of the tool ${name} must be an object, such as input.object({ id: input.string() }).`);
+    return schema as JsonSchema;
+}
+
+async function allowedTools(c: Context, tools: Tools): Promise<[string, ToolDefinition][]> {
+    const entries = Object.entries(tools);
+    const allowed = await Promise.all(entries.map(([, tool]) => !tool.authorize || tool.authorize({ c })));
+    return entries.filter((_, index) => allowed[index] === true);
+}
+
+export interface ModelTool {
+    name: string;
+    description: string;
+    /** JSON Schema. */
+    inputSchema: { type: 'object' };
+    run(input: unknown, context?: { signal?: AbortSignal | null }): Promise<string>;
+}
+
+/**
+ * The tools that this visitor can use, for a request to a model. Pass each one
+ * to `betaTool()` of the Anthropic SDK, or map it to the tool type of another SDK.
+ */
+export async function modelTools(c: Context, tools: Tools): Promise<ModelTool[]> {
+    return (await allowedTools(c, tools)).map(([name, { description, input, run }]) => ({
+        name, description, inputSchema: { ...toolSchema(name, input) },
+        async run(value, context) {
+            try {
+                const result = await run({ input: input ? await parseInput(input, value) : {}, c, signal: context?.signal ?? c.req.raw.signal });
+                return JSON.stringify(result === undefined ? { ok: true } : result);
+            } catch (error) {
+                const known = visibleError(error);
+                if (!known) reportToolFailure(c, name, error);
+                // The model reads this message, so it must not have the private error.
+                throw new Error(known?.message ?? 'The tool failed.');
+            }
+        },
+    }));
+}
+
+async function digest(value: string): Promise<Uint8Array> {
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
+}
+
+/** Allows a request with `Authorization: Bearer <token>`. Without a token on the server, it refuses every request. */
+export function bearerToken(token: string | undefined | (() => string | undefined)): (context: { c: Context }) => Promise<boolean> {
+    return async ({ c }) => {
+        const expected = typeof token === 'function' ? token() : token;
+        const sent = /^Bearer +(\S+) *$/i.exec(c.req.header('authorization') ?? '')?.[1];
+        if (!expected || !sent) return false;
+        // Equal lengths and no early exit, so the time does not tell how much of the token is right.
+        const [left, right] = await Promise.all([digest(expected), digest(sent)]);
+        return left.reduce((difference, byte, index) => difference | byte ^ right[index]!, 0) === 0;
+    };
+}
+
+/**
+ * A server that offers functions of the application to agents. Export it as
+ * the default of an API route, such as `src/pages/api/mcp.ts`.
+ */
+export function defineMcp(definition: McpDefinition): (c: Context) => Promise<Response> {
+    const { name, version = '1', instructions, authorize, tools } = definition;
+    if (authorize !== true && typeof authorize !== 'function') {
+        throw new TypeError('[Cossack] defineMcp() needs authorize: a function that returns true for the right callers, or true for everyone.');
+    }
+    const listed = Object.fromEntries(Object.entries(tools).map(([tool, { title, description, input, readOnly = false, destructive = !readOnly, idempotent = readOnly, run }]) => [tool, {
+        name: tool, ...(title ? { title } : {}), description, inputSchema: toolSchema(tool, input),
+        annotations: { readOnlyHint: readOnly, destructiveHint: destructive, idempotentHint: idempotent },
+        parse: async value => input ? parseInput(input, value) : {},
+        run: async (value, { c }) => run({ input: value, c, signal: c.req.raw.signal }),
+    } satisfies McpTool<{ c: Context }>]));
+    return async (c: Context) => {
+        // A page of another site can send the cookies of a visitor.
+        if (!isSameOriginRequest(c.req.raw)) {
+            await discardRequestBody(c.req.raw, MCP_MAX_BYTES);
+            return c.json({ error: 'A page on another site cannot use this server.', code: 'COSSACK_CROSS_SITE_REQUEST' }, 403);
+        }
+        if (authorize !== true && await authorize({ c }) !== true) {
+            await discardRequestBody(c.req.raw, MCP_MAX_BYTES);
+            const known = c.req.header('authorization') !== undefined;
+            return c.json({ error: known ? 'Forbidden' : 'Send a token: Authorization: Bearer <token>.', code: known ? 'COSSACK_AUTH_FORBIDDEN' : 'COSSACK_AUTH_UNAUTHENTICATED' },
+                known ? 403 : 401, known ? {} : { 'WWW-Authenticate': `Bearer realm="${name.replace(/[^\w .-]/g, '')}"` });
+        }
+        return handleMcp(c.req.raw, {
+            name, version, ...(instructions ? { instructions } : {}), context: { c }, toolError: visibleError,
+            tools: (await allowedTools(c, tools)).map(([tool]) => listed[tool]!),
+            onError: (error, tool) => reportToolFailure(c, tool, error),
+        });
+    };
 }

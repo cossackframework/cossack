@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { mergeConfig } from 'vite';
+import { cossackDevLog, DEV_FOLDER } from './dev-log.js';
 
 const packageOf = specifier => specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
 
@@ -131,13 +132,13 @@ export function cossackApp(options = {}) {
 
     const plugins = [];
     for (const part of parts) plugins.push(...(part.setup ?? []));
-    if (runtime === 'node') {
+    if (runtime === 'node' && !options.testing) {
       const { cossackNode } = await projectImport(root, '@cossackframework/node-adapter/vite');
       plugins.push(cossackNode({ ...options.node }));
     }
-    const tailwind = await projectImport(root, '@tailwindcss/vite', false);
+    const tailwind = !options.testing && await projectImport(root, '@tailwindcss/vite', false);
     if (tailwind) plugins.push(tailwind.default());
-    if (runtime === 'cloudflare') {
+    if (runtime === 'cloudflare' && !options.testing) {
       const { cloudflare } = await projectImport(root, '@cloudflare/vite-plugin');
       requireCloudflarePlugin(root);
       const customizers = [...parts.map(part => part.cloudflare?.config), options.cloudflare?.config,
@@ -170,6 +171,7 @@ export function cossackApp(options = {}) {
     }
     for (const part of parts) plugins.push(...(part.plugins ?? []));
     if (options.ssg !== false) plugins.push(cossackSsg({ ...options.ssg }));
+    if (!options.testing) plugins.push(cossackDevLog(root));
     plugins.push(...(options.plugins ?? []));
 
     const optional = ['@cossackframework/ui', '@cossackframework/solar-icons', '@cossackframework/auth', '@cossackframework/database'].filter(has);
@@ -178,7 +180,7 @@ export function cossackApp(options = {}) {
       ? ['@cossackframework/core', '@cossackframework/renderer'].flatMap(name => packageEntries(root, name)) : [];
     const base = {
       // Tailwind reloads the page when a file of unknown type changes, such as a database file.
-      server: { watch: { ignored: ['**/.cloudflare/**', '**/storage/**', '**/.cossack/*-pending/**'] } },
+      server: { watch: { ignored: ['**/.cloudflare/**', '**/storage/**', '**/.cossack/*-pending/**', `**/${DEV_FOLDER}/**`] } },
       plugins,
       build: { minify: true },
       resolve: {

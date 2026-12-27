@@ -33,6 +33,8 @@ export default defineConfig({
         'schedules/index': path.resolve(__dirname, 'src/schedules/index.ts'),
         'notifications/index': path.resolve(__dirname, 'src/notifications/index.ts'),
         'hooks/index': path.resolve(__dirname, 'src/hooks/index.ts'),
+        'testing/index': path.resolve(__dirname, 'src/testing/index.ts'),
+        'testing/browser': path.resolve(__dirname, 'src/testing/browser.ts'),
         input: path.resolve(__dirname, 'src/input.ts'),
         'app-model': path.resolve(__dirname, 'src/app-model.ts'),
         devtools: path.resolve(__dirname, 'src/devtools.ts'),
@@ -54,6 +56,7 @@ export default defineConfig({
     rolldownOptions: {
       external: [
         '@cossackframework/renderer',
+        'node:async_hooks',
         /^hono(?:\/|$)/,
         'reflect-metadata',
       ],

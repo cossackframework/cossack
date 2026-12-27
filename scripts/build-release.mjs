@@ -13,7 +13,6 @@ const stages = [
   ['auth', 'build'],
   ['framework', 'build:types'],
   ['node-adapter', 'build'],
-  ['test-utils', 'build'],
   ['studio', 'build'],
 ];
 

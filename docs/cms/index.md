@@ -119,4 +119,4 @@ While `APP_URL` is a local address, the dev server prints every email in the ter
 - Values of field groups on users are in `cms/user_fields`. Values on terms are in `cms/tf_<taxonomy>`.
 - Search requires every word. It supports `"phrases"` and `-word`. The last word matches as a prefix. There is no stemming or accent folding.
 
-`cossack docs --package @cossackframework/cms` prints guides on resources, repositories and collections.
+`cossack docs search <words>` finds the guides on resources, repositories and collections.

@@ -2,7 +2,7 @@ import type { CapabilityDiagnostic } from '@cossackframework/core/runtime-capabi
 
 export type Adapter = 'cloudflare' | 'node';
 export type Preset = 'minimal' | 'database' | 'auth' | 'full-stack';
-export type Feature = 'ui' | 'database' | 'studio' | 'auth' | 'dashboard' | 'markdown' | 'examples' | 'resource' | 'mutation' | 'scoped-service' | 'protected-route' | 'jobs' | 'turnstile' | 'schedules' | 'notifications' | 'workflows' | 'cms';
+export type Feature = 'ui' | 'database' | 'studio' | 'auth' | 'dashboard' | 'markdown' | 'examples' | 'resource' | 'mutation' | 'scoped-service' | 'protected-route' | 'jobs' | 'turnstile' | 'schedules' | 'notifications' | 'workflows' | 'ai' | 'cms';
 export declare const FEATURE_CONFLICTS: readonly { features: readonly Feature[]; reason: string }[];
 export declare function authStore(features: readonly Feature[]): 'cms' | 'database';
 export type AuthMethod = 'credentials' | 'magic-link' | 'oauth';

@@ -68,8 +68,9 @@ it('prints package-owned prose and examples in the human CLI output', async () =
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   try {
     expect(await docsCommand([], { cwd: root, flags: { package: name } })).toBe(0);
+    expect(log.mock.calls.flat().join('\n')).toMatch(new RegExp(`${name} 1\\.2\\.3[^]*core/${guide.id} +${guide.title}`));
+    expect(await docsCommand([`core/${guide.id}`], { cwd: root, flags: {} })).toBe(0);
     const output = log.mock.calls.flat().join('\n');
-    expect(output).toContain(`${name}@1.2.3: Routes`);
     expect(output).toContain(guide.markdown);
     expect(output).toContain(guide.examples[0].source);
   } finally { log.mockRestore(); }
@@ -81,7 +82,7 @@ it('reads the authored core guides and omits input guidance when its installed e
   const exports = {};
   for (const specifier of new Set(authored.guides.flatMap(guide => guide.imports))) {
     const subpath = '.' + specifier.slice(name.length);
-    const target = './' + (subpath === '.' ? 'index' : subpath.slice(2)) + '.js';
+    const target = './' + (subpath === '.' ? 'index' : subpath.slice(2).replaceAll('/', '-')) + '.js';
     exports[subpath] = target;
     await fs.writeFile(path.join(folder, target), 'throw new Error("DO_NOT_IMPORT_GUIDANCE_MODULES")');
   }
@@ -117,7 +118,7 @@ it('reads the authored database guide only through its published runtime exports
   const exports = {};
   for (const specifier of new Set(authored.guides.flatMap(guide => guide.imports))) {
     const subpath = '.' + specifier.slice(name.length);
-    const target = './' + (subpath === '.' ? 'index' : subpath.slice(2)) + '.js';
+    const target = './' + (subpath === '.' ? 'index' : subpath.slice(2).replaceAll('/', '-')) + '.js';
     exports[subpath] = target;
     await fs.writeFile(path.join(folder, target), 'throw new Error("DO_NOT_IMPORT_DATABASE_GUIDANCE_MODULES")');
   }

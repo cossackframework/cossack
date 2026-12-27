@@ -37,7 +37,6 @@ The repository is a pnpm workspace. All packages are in `packages`.
 | `studio` | Local database inspector |
 | `dashboard` | Sign-in pages and dashboard, served from the package |
 | `cms` | CMS on RomeDB, served from the package |
-| `test-utils` | Test helpers |
 | `typescript-plugin` | Diagnostics and completions for `html` templates |
 
 ### Dashboard and CMS

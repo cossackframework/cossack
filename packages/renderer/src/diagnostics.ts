@@ -208,6 +208,16 @@ export const checkTemplates = (ts: TypeScript, program: TS.Program, sourceFile: 
   return diagnostics.sort((a, b) => a.start - b.start || a.code.localeCompare(b.code));
 };
 
+/** One letter is wrong, missing, extra or swapped. A longer name, such as `changed`, can be a custom event. */
+function misspelled(name: string, event: string): boolean {
+  if (Math.abs(name.length - event.length) > 1 || name.length < 5 || name.startsWith(event)) return false;
+  let start = 0;
+  while (start < name.length && name[start] === event[start]) start++;
+  const rest = (text: string, skip: number) => text.slice(start + skip);
+  return rest(name, 1) === rest(event, 1) || rest(name, 1) === rest(event, 0) || rest(name, 0) === rest(event, 1)
+    || name[start] === event[start + 1] && name[start + 1] === event[start] && rest(name, 2) === rest(event, 2);
+}
+
 type ReportNode = (code: string, severity: TemplateDiagnosticSeverity, message: string, node: TS.Node) => void;
 
 const unwrap = (ts: TypeScript, expression: TS.Expression): TS.Expression => {
@@ -453,6 +463,8 @@ class TypeRules {
     }
     if (prefix === '@') {
       const declared = this.propertyType(attributes, name);
+      const meant = declared || !known ? undefined : this.checker.getPropertiesOfType(attributes).find(property => property.name[0] === '@' && misspelled(name, property.name));
+      if (meant) this.report('COSSACK_TEMPLATE_UNKNOWN_EVENT', 'warning', `${tag} has no ${name} event. Did you mean ${meant.name}?`, ...this.range(attribute));
       this.value(expression!, declared ?? this.types.listener, [this.types.omitted, this.types.preventDefault], 'COSSACK_TEMPLATE_EVENT_HANDLER',
         declared ? `The ${name} handler of ${tag}` : `The ${name} handler`);
       return;

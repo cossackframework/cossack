@@ -485,6 +485,40 @@
           "source": "import { getAuthorizationFailure,ClientVisibleError,ActionValidationError,isActionValidationError } from '@cossackframework/core';\nlet reads=0;\nconst denied={authorizationCode:'COSSACK_AUTH_FORBIDDEN',message:'PRIVATE_PROVIDER_VALUE'};\nconst denial=getAuthorizationFailure(denied);\nif(denial?.status!==403||denial.message!=='Forbidden'||JSON.stringify(denial).includes('PRIVATE_PROVIDER_VALUE'))throw new Error('Authorization denial leaked');\nconst hostile={};Object.defineProperty(hostile,'authorizationCode',{get(){reads++;throw new Error('PRIVATE_GETTER');}});\nif(getAuthorizationFailure(hostile)!==undefined||reads!==0)throw new Error('Denial getter was invoked');\nconst expected=new ActionValidationError({email:'Use a valid email'});\nif(!(expected instanceof ClientVisibleError)||!isActionValidationError(expected))throw new Error('Expected field error lost its public contract');\n"
         }
       ]
+    },
+    {
+      "id": "application-tests",
+      "title": "Test an application",
+      "summary": "Open pages and call server methods in Vitest, as one visitor with cookies.",
+      "imports": [
+        "@cossackframework/core/testing"
+      ],
+      "markdown": "In a project, use `testApp()` of `cossack/testing`. It starts the project with an empty database and returns the same visitor as `createTestApp()`. Read `cossack docs testing`.\n\n`createTestApp()` takes any object with a `fetch` method. Requests go through your real routes, middleware and authorization. `open()` follows redirects and returns the page with `status`, `url`, `html`, `text` and `state`. `call()` runs a server method with the state of the page, updates `state`, and throws an `RpcError` when the server refuses. The visitor keeps cookies, so a page that you open after signing in is signed in.\n\nTest one allowed and one denied visitor, and assert the effect, not only the status.",
+      "examples": [
+        {
+          "id": "application-visitor",
+          "language": "typescript",
+          "source": "import { createTestApp, type TestWorker } from '@cossackframework/core/testing';\n\nexport async function assertProtected(worker: TestWorker) {\n  const anonymous = createTestApp(worker);\n  if (!(await anonymous.open('/account')).url.includes('/auth/login')) throw new Error('The page is open to everyone');\n\n  const ada = createTestApp(worker, { cookies: { session_id: 'a-valid-session' } });\n  const page = await ada.open<{ name: string }>('/account');\n  await page.call('rename', 'Ada');\n  if (page.state.name !== 'Ada') throw new Error('The name did not change');\n}\n"
+        }
+      ]
+    },
+    {
+      "id": "component-tests",
+      "title": "Test a component in a DOM",
+      "summary": "Render a component in jsdom, click and type, and test code that needs a request.",
+      "imports": [
+        "@cossackframework/core",
+        "@cossackframework/core/testing/browser",
+        "@cossackframework/core/testing"
+      ],
+      "markdown": "`render()` mounts a component in jsdom or happy-dom. Add `// @vitest-environment jsdom` to the top of the test file. It takes `props` and `state: { public }`. `click()` and `type()` wait until the component has updated. `unmount()` runs the cleanup and removes the element. A service scope that you pass stays yours, unless you set `ownsServiceScope`.\n\njsdom has no layout, no navigation and no WebSockets. Use Playwright for these.\n\n`withRequestScope()` runs a function with a request context and its own services, for code that calls `getRequestContext()`. It has no configuration. For code that reads `config()`, send a request to the application.",
+      "examples": [
+        {
+          "id": "component-in-jsdom",
+          "language": "typescript",
+          "source": "import { render } from '@cossackframework/core/testing/browser';\nimport { Cossack } from '@cossackframework/core';\nimport { html } from '@cossackframework/renderer';\n\nclass Greeting extends Cossack {\n  render() { return html`<p>hello</p>`; }\n}\n\nexport async function assertGreeting() {\n  const view = await render(Greeting);\n  if (view.container.textContent !== 'hello') throw new Error('Missing greeting');\n  await view.unmount();\n}\n"
+        }
+      ]
     }
   ]
 }

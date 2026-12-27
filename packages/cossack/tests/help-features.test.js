@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { FEATURE_REGISTRY, FEATURES } from '@cossackframework/scaffold/registry';
 import { COMMANDS, printHelp } from '../src/dispatch.js';
-import { COSSACK_PACKAGES } from '../src/installed-packages.js';
 import { addHelp } from '../src/commands/add.js';
 import { removeHelp } from '../src/commands/remove.js';
 import { langHelp } from '../src/commands/lang.js';
@@ -44,12 +43,6 @@ describe('help lists features from the scaffold registry', () => {
     const readme = fs.readFileSync(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
     for (const feature of FEATURES) expect(readme, feature).toContain(`\`${feature}\``);
     for (const command of Object.keys(COMMANDS)) expect(readme, command).toMatch(new RegExp(`^\\| \`${command}[ \`]`, 'm'));
-  });
-
-  it('lists every documentation package in docs/local-agent-tools.md', () => {
-    const docs = fs.readFileSync(fileURLToPath(new URL('../../../docs/local-agent-tools.md', import.meta.url)), 'utf8');
-    const section = docs.slice(docs.indexOf('The allowed names are'), docs.indexOf('Without `package`'));
-    expect([...section.matchAll(/`([^`]+)`/g)].map(match => match[1])).toEqual([...COSSACK_PACKAGES]);
   });
 
   it('lists every lang subcommand in the top-level help', () => {

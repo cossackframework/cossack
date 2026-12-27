@@ -27,6 +27,8 @@
   },
   "files": [
     "bin",
+    "docs",
+    "error-codes.json",
     "src"
   ],
   "publishConfig": {
@@ -34,6 +36,7 @@
   },
   "scripts": {
     "start": "node ./bin/cossack.js",
+    "prepack": "node ../../scripts/copy-docs.mjs",
     "test": "vitest --run --project unit",
     "test:integration": "pnpm --filter @cossackframework/cms run sync && vitest --run --project integration"
   },
@@ -50,6 +53,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@cloudflare/test-server": "0.3.2",
     "@jridgewell/trace-mapping": "0.3.31",
     "@modelcontextprotocol/client": "^2.3.0",
@@ -57,10 +61,30 @@
     "vitest": "^4.1.12",
     "yaml": "^2.9.0"
   },
+  "peerDependencies": {
+    "@cossackframework/database": "workspace:*",
+    "vitest": "^4.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@cossackframework/database": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
+  },
   "exports": {
     "./vitest-reporter": {
       "types": "./src/vitest-reporter.d.ts",
       "import": "./src/vitest-reporter.js"
+    },
+    "./testing": {
+      "types": "./src/testing/index.d.ts",
+      "import": "./src/testing/index.js"
+    },
+    "./vitest": {
+      "types": "./src/vitest.d.ts",
+      "import": "./src/vitest.js"
     },
     "./vite": {
       "types": "./src/vite.d.ts",

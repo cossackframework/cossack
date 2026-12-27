@@ -13,7 +13,7 @@ const INTERNAL = {
   framework: ['storage-capabilities', 'runtime-capabilities', 'vite-plugin', 'vite-security-plugin', 'vite-ssg-plugin', 'api-handler',
     'ssg-renderer', 'ssg-config', 'route-ids', 'page-inspection', 'route-codegen', 'package-mounts', 'plugin-sources', 'plugin-isolation',
     'development-traces', 'config-codegen', 'config-inspection', 'config-preflight', 'build-budgets', 'deployment-artifact',
-    'vite-build-budgets', 'schedules-inspection', 'workflows-inspection'],
+    'vite-build-budgets', 'schedules-inspection', 'workflows-inspection', 'security-check'],
   renderer: ['attributes', 'template', 'diagnostics'],
   'node-adapter': ['vite'],
   database: ['romedb', 'cli'],
@@ -52,7 +52,7 @@ it('uses only public imports in the documentation and in new projects', async ()
   const wrong = [];
   for (const file of files) {
     for (const [, name] of (await fs.readFile(file, 'utf8')).matchAll(IMPORT)) {
-      if (!/^@cossackframework\/(solar-icons|test-utils)\//.test(name) && !name.includes('<') && !documented.has(name)) wrong.push(`${path.relative(root, file)}: ${name}`);
+      if (!/^@cossackframework\/solar-icons\//.test(name) && !name.includes('<') && !documented.has(name)) wrong.push(`${path.relative(root, file)}: ${name}`);
     }
   }
   expect(wrong).toEqual([]);

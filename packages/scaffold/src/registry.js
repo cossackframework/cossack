@@ -2,7 +2,7 @@ import { builtinModules } from 'node:module';
 import { checkCapabilityRequirements } from '@cossackframework/core/runtime-capabilities';
 
 export const ADAPTERS = ['cloudflare', 'node'];
-export const FEATURES = ['ui', 'database', 'studio', 'auth', 'dashboard', 'markdown', 'examples', 'resource', 'mutation', 'scoped-service', 'protected-route', 'jobs', 'turnstile', 'schedules', 'notifications', 'workflows', 'cms'];
+export const FEATURES = ['ui', 'database', 'studio', 'auth', 'dashboard', 'markdown', 'examples', 'resource', 'mutation', 'scoped-service', 'protected-route', 'jobs', 'turnstile', 'schedules', 'notifications', 'workflows', 'ai', 'cms'];
 export const AUTH_METHODS = ['credentials', 'magic-link', 'oauth'];
 export const OAUTH_PROVIDERS = ['github', 'google', 'gitlab', 'facebook', 'microsoft'];
 export const UI_THEMES = ['default', 'neutral', 'zinc', 'stone', 'gray', 'slate', 'blue', 'green', 'red'];
@@ -38,6 +38,7 @@ export const FEATURE_REGISTRY = {
   schedules: { requires: ['jobs'] },
   notifications: { requires: ['jobs'] },
   workflows: { requires: [] },
+  ai: { requires: ['ui'] },
   cms: { requires: ['ui', 'auth', 'dashboard', 'markdown'] },
 };
 
@@ -227,6 +228,7 @@ export function recipeCapabilityRequirements(recipe) {
   if (recipe.resolvedFeatures.includes('schedules')) add('schedules/cloudflare-cron', { cloudflareBindings: ['JOBS', ...ledger] });
   if (recipe.resolvedFeatures.includes('notifications')) add('notifications/cloudflare-email', { cloudflareBindings: ['EMAIL', ...ledger] });
   if (recipe.resolvedFeatures.includes('cms')) add('cms', { transports: ['http'], ...(recipe.adapter === 'cloudflare' ? { cloudflareBindings: ['ROMEDB_PENDING', 'MEDIA'] } : { filesystem: true }) });
+  if (recipe.resolvedFeatures.includes('ai')) add('ai', { transports: ['http'] });
   if (recipe.resolvedFeatures.includes('resource')) add('resource', { transports: ['http'] });
   if (recipe.resolvedFeatures.includes('mutation')) add('mutation', { transports: ['http'] });
   if (recipe.resolvedFeatures.includes('scoped-service')) add('scoped-service', { transports: ['http'] });

@@ -347,6 +347,81 @@ type ApiSchemas = { params?: Schema; query?: Schema; body?: Schema }
 function defineApi<const S extends ApiSchemas = {}, O extends Schema = never>(definition: Common<S> & { output: O; handler: (context: ApiContext<Parsed<S>>) => InputOf<NoInfer<O>> | Promise<InputOf<NoInfer<O>>> }): ApiHandler<Parsed<S>, Raw<S>, JsonSerialized<InputOf<O>>>
 function defineApi<const S extends ApiSchemas = {}>(definition: Common<S> & { output?: never; handler: (context: ApiContext<Parsed<S>>) => Response | Promise<Response> }): ApiHandler<Parsed<S>, Raw<S>, Response>
 
+# @cossackframework/framework/mcp
+
+interface JsonSchema extends JsonSchemaProperty
+  readonly properties: { readonly [name: string]: JsonSchemaProperty }
+  readonly required?: readonly string[]
+  readonly type: 'object'
+interface JsonSchemaProperty
+  readonly additionalProperties?: boolean | JsonSchemaProperty
+  readonly default?: unknown
+  readonly description?: string
+  readonly enum?: readonly string[]
+  readonly items?: JsonSchemaProperty
+  readonly maximum?: number
+  readonly minimum?: number
+  readonly properties?: { readonly [name: string]: JsonSchemaProperty }
+  readonly type?: JsonSchemaType | readonly JsonSchemaType[]
+type JsonSchemaType = 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array'
+const MCP_MAX_BATCH: 20
+const MCP_MAX_BYTES: number
+const MCP_PROTOCOL_VERSIONS: readonly string[]
+interface McpDefinition
+  authorize: true | ((context: { c: Context }) => boolean | Promise<boolean>)
+  instructions?: string
+  name: string
+  tools: Tools
+  version?: string
+interface McpServerOptions<C>
+  readonly context: C
+  readonly instructions?: string
+  readonly name: string
+  readonly onError?: (error: unknown, tool: string) => void
+  readonly readOnly?: boolean
+  readonly toolError?: (error: unknown) => { message: string; data?: unknown } | null
+  readonly tools: readonly McpTool<C>[]
+  readonly version: string
+interface McpTool<C>
+  parse?(input: unknown): Promise<any>
+  readonly annotations: McpToolAnnotations
+  readonly description: string
+  readonly inputSchema: JsonSchema
+  readonly name: string
+  readonly title?: string
+  run(input: { readonly [name: string]: unknown }, context: C): Promise<unknown>
+interface McpToolAnnotations
+  readonly destructiveHint: boolean
+  readonly idempotentHint: boolean
+  readonly openWorldHint?: boolean
+  readonly readOnlyHint: boolean
+  readonly title?: string
+interface ModelTool
+  description: string
+  inputSchema: { type: 'object' }
+  name: string
+  run(input: unknown, context?: { signal?: AbortSignal | null }): Promise<string>
+interface ToolContext<Input = {}>
+  c: Context
+  input: Input
+  signal: AbortSignal
+interface ToolDefinition<S extends Schema<any, any> = Schema<any, any>>
+  authorize?: (context: { c: Context }) => boolean | Promise<boolean>
+  description: string
+  destructive?: boolean
+  idempotent?: boolean
+  input?: S
+  readOnly?: boolean
+  run(context: ToolContext<InputOf<S>>): unknown
+  title?: string
+type Tools = Record<string, ToolDefinition>
+function bearerToken(token: string | undefined | (() => string | undefined)): (context: { c: Context }) => Promise<boolean>
+function defineMcp(definition: McpDefinition): (c: Context) => Promise<Response>
+function defineTool<S extends Schema<any, any> = Schema<{}, {}>>(definition: ToolDefinition<S>): ToolDefinition<S>
+function handleMcp<C>(request: Request, options: McpServerOptions<C>): Promise<Response>
+function modelTools(c: Context, tools: Tools): Promise<ModelTool[]>
+function validateInput(schema: JsonSchemaProperty, input: unknown, path?: string): string | null
+
 # @cossackframework/framework/plugins
 
 type PluginIsolation = { readonly mode: 'isolated'; readonly code?: string; readonly hash?: string; readonly bytes?: number } | { readonly mode: 'app'; readonly reason: string }

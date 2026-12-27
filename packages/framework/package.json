@@ -130,6 +130,10 @@
       "types": "./dist/esm/api.d.ts",
       "import": "./dist/esm/api.js"
     },
+    "./mcp": {
+      "types": "./dist/esm/mcp.d.ts",
+      "import": "./dist/esm/mcp.js"
+    },
     "./plugins": {
       "types": "./dist/esm/plugin-registry.d.ts",
       "import": "./dist/esm/plugin-registry.js"
@@ -185,6 +189,10 @@
     "./notifications": {
       "types": "./dist/esm/notifications/index.d.ts",
       "import": "./dist/esm/notifications/index.js"
+    },
+    "./security-check": {
+      "types": "./dist/esm/security-check.d.ts",
+      "import": "./dist/esm/security-check.js"
     },
     "./schedules-inspection": {
       "types": "./dist/esm/schedules-inspection.d.ts",

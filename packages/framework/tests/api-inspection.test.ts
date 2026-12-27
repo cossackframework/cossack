@@ -51,6 +51,9 @@ it.each([
 
 it('keeps named handlers with exported helper classes and ignores type-only HTTP names', async () => {
     expect(await isHttpHandlerModule('export class Helper {} export const GET = (c) => c.text("ok");')).toBe(true);
+    expect(await isHttpHandlerModule('import { defineMcp } from "@cossackframework/framework/mcp"; export default defineMcp({ name: "x", authorize: true, tools: {} });')).toBe(true);
+    expect(await isHttpHandlerModule('import * as core from "@cossackframework/core"; const all = core.RateLimit((c) => c.text("ok")); export { all as default };')).toBe(true);
+    expect(await isHttpHandlerModule('import { defineMcp } from "./mine"; export default defineMcp({});')).toBe(false);
     expect(await isHttpHandlerModule('export type GET = string; export interface POST {}')).toBe(false);
 });
 

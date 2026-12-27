@@ -43,8 +43,8 @@ it('serves the same route facts and diagnostics as CLI with versions and read-on
   const root = await fixture();
   const { client, stderr } = await connect(root);
   const tools = await client.listTools();
-  expect(tools.tools.map(tool => tool.name).sort()).toEqual(['inspect_project', 'read_development_traces', 'read_documentation', 'read_test_results']);
-  expect(tools.tools[0]).toMatchObject({ name: 'inspect_project', annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } });
+  expect(tools.tools.map(tool => tool.name).sort()).toEqual(['call_app', 'check_project', 'explain_code', 'inspect_project', 'read_app_log', 'read_database_schema', 'read_development_traces', 'read_documentation', 'read_test_results']);
+  for (const tool of tools.tools) expect(tool).toMatchObject({ annotations: { readOnlyHint: !['check_project', 'call_app'].includes(tool.name), destructiveHint: tool.name === 'call_app', openWorldHint: false } });
   const result = await client.callTool({ name: 'inspect_project', arguments: { scope: 'routes' } });
   expect(result.structuredContent).toMatchObject({ schemaVersion: 1, versions: { cli: readPackageVersion(), framework: null }, ok: true });
   const ctx = { cwd: root, flags: { json: true } };
@@ -212,17 +212,16 @@ it('bounds concurrent worker calls and large results', async () => {
 });
 it('shares the installed documentation catalog with the CLI service', async () => {
   const root = await fixture(); const {client}=await connect(root);
-  const {readDocumentation}=await import('../src/documentation-service.js');
+  const {documentation}=await import('../src/documentation-service.js');
   const result=await client.callTool({name:'read_documentation',arguments:{package:'@cossackframework/core'}});
-  const direct=await readDocumentation(root,{package:'@cossackframework/core'});
+  const direct=await documentation(root,{package:'@cossackframework/core'});
   expect(result.structuredContent).toMatchObject(direct);
-  expect(result.structuredContent.data.guide.version).toBe(readPackageVersion());
   const folder = path.join(root, 'node_modules/@cossackframework/framework');
   await fs.mkdir(folder, { recursive: true });
   await fs.writeFile(path.join(folder, 'package.json'), JSON.stringify({ name: '@cossackframework/framework', version: '9.9.9', exports: { '.': './missing.js' } }));
   const refreshed = await client.callTool({ name: 'read_documentation', arguments: { package: '@cossackframework/framework' } });
   expect(refreshed.structuredContent.versions.framework).toBe('9.9.9');
-  expect(refreshed.structuredContent.data.packages[0].version).toBe('9.9.9');
+  expect(refreshed.structuredContent.data.package.version).toBe('9.9.9');
   await fs.writeFile(path.join(folder, 'package.json'), '{"private-fixture-value":');
   const broken = await connect(root);
   const diagnostic = await broken.client.callTool({ name: 'read_documentation', arguments: { package: '@cossackframework/framework' } });
@@ -231,6 +230,16 @@ it('shares the installed documentation catalog with the CLI service', async () =
   const invalid=await client.callTool({name:'read_documentation',arguments:{package:'../../private'}});
   expect(invalid.isError).toBe(true);
 },30000);
+it('searches and reads the docs, explains a code and checks a project',async () => {
+  const root = await fixture(); const { client } = await connect(root);
+  const call = async (name, args) => (await client.callTool({ name, arguments: args })).structuredContent;
+  const found = await call('read_documentation', { search: 'validate a form' });
+  expect(found.data.results.length).toBeGreaterThan(0);
+  expect((await call('read_documentation', { page: 'forms' })).data.markdown).toContain('createForm()');
+  expect((await call('explain_code', { code: 'COSSACK_ROUTE_UNKNOWN' })).data.docs.length).toBeGreaterThan(0);
+  expect(await call('explain_code', { code: 'NOT_A_CODE_AT_ALL' })).toMatchObject({ ok: false, diagnostics: [{ code: 'COSSACK_CODE_UNKNOWN' }] });
+  expect((await call('check_project', {})).data.scope).toBe('all');
+}, 60000);
 it('indexes installed signatures through the cancellable MCP worker', async () => {
   const root = await fixture();
   const folder = path.join(root,'node_modules/@cossackframework/core');
@@ -240,12 +249,12 @@ it('indexes installed signatures through the cancellable MCP worker', async () =
   await fs.writeFile(path.join(folder,'index.js'),'throw new Error("must not execute")');
   const {client}=await connect(root);
   const result=await client.callTool({name:'read_documentation',arguments:{package:'@cossackframework/core',symbols:true}});
-  expect(result.structuredContent.data.packages[0].declarations).toMatchObject({status:'indexed',entries:[{symbols:[{name:'find',callSignatures:['<T>(value: T): Promise<T>']}]}]});
+  expect(result.structuredContent.data.package.symbols).toEqual({'@cossackframework/core':['find']});
   const filtered=await client.callTool({name:'read_documentation',arguments:{package:'@cossackframework/core',symbols:true,symbol:'find'}});
   expect(filtered.isError).toBe(false);
-  expect(filtered.structuredContent.data.packages[0].declarations.selection).toEqual({name:'find',matched:true});
-  const invalidFilter=await client.callTool({name:'read_documentation',arguments:{package:'@cossackframework/core',symbol:'find'}});
-  expect(invalidFilter.isError).toBe(true);
+  expect(filtered.structuredContent.data.package.declarations).toMatchObject([{name:'find',signatures:['<T>(value: T): Promise<T>']}]);
+  const withoutList=await client.callTool({name:'read_documentation',arguments:{package:'@cossackframework/core',symbol:'find'}});
+  expect(withoutList.structuredContent.data.package.declarations).toEqual(filtered.structuredContent.data.package.declarations);
   const invalid=await client.callTool({name:'read_documentation',arguments:{symbols:true}});
   expect(invalid.isError).toBe(true);
 },30000);

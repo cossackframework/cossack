@@ -22,7 +22,6 @@ Libraries never import `framework` or an application. Core and renderer code use
 | `typescript-plugin` | Diagnostics and completions for `html` templates. |
 | `scaffold` | Node-only recipe engine. Runtime packages must not import it. |
 | `cossack` | The CLI, the MCP server and the Vite preset. |
-| `test-utils` | Test helpers of this repository. |
 
 Structure that crosses packages:
 

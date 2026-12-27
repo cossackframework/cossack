@@ -60,6 +60,14 @@ async rename(id: string, notify: boolean, draft: Draft) { /* ... */ }
 
 Add `.optional()` to allow `undefined`, and `.nullable()` to allow `null`. Input can have up to 32 levels and 4,096 values.
 
+### Descriptions
+
+`.describe(text)` explains a field to a model that calls a [tool](./ai.md#tools). It does not change the check:
+
+```typescript
+input.string({ maxLength: 20 }).describe('The number on the invoice, such as A-1042.');
+```
+
 ### Messages
 
 `message` replaces the message of a rule. To translate it, pass a function. It runs at each check:

@@ -37,6 +37,7 @@ description: 'Documentation for getting started with Cossack and learning its fe
 - [Refs](/docs/refs.md)
 - [Backend Context](/docs/context.md)
 - [API Routes](/docs/api-routes.md)
+- [Assistants and MCP](/docs/ai.md)
 - [Images](/docs/images.md)
 - [Links](/docs/links.md)
 
@@ -97,7 +98,6 @@ description: 'Documentation for getting started with Cossack and learning its fe
 - [Configuration](/docs/config.md)
 - [Environment Variables](/docs/environment.md)
 - [Testing](/docs/testing.md)
-- [Test Utilities](/docs/test-utils.md)
 - [Stored Test Results](/docs/test-results.md)
 - [Sitemap](/docs/sitemap.md)
 - [Websockets](/docs/websockets.md)

@@ -27,7 +27,7 @@ function ClientState(): PropertyDecorator
 function ClientStore(): PropertyDecorator
 function ClientTask<Host = any>(options?: TaskOptions<Host>): MethodDecorator
 class ClientVisibleError extends Error
-  constructor(message: string)
+  constructor(message: string, options?: ErrorOptions)
 function Component(options?: PageOptions): ClassDecorator
 type CookieOptions = Parameters<typeof setCookie>[3]
 abstract class Cossack<Props extends Record<string, any> = Record<string, any>> extends CossackElement<Props>
@@ -256,6 +256,7 @@ type InputOf<S extends Schema> = NonNullable<S['~standard']['types']>['output']
 interface InputParseOptions
   signal?: AbortSignal
 interface InputSchema<Output = unknown, Raw = Output> extends StandardSchemaV1<Raw, Output>
+  describe(description: string): InputSchema<Output, Raw>
   nullable(): InputSchema<Output | null, Raw | null>
   optional(): InputSchema<Output | undefined, Raw | undefined>
   parse(value: unknown, options?: InputParseOptions): Promise<Output>
@@ -1312,6 +1313,49 @@ interface StorageTransferOptions extends StorageReadOptions
   onProgress?: (progress: StorageProgress) => void
 interface StorageUploadOptions extends StoragePutOptions, StorageTransferOptions
 function validateStorageKey(key: string): void
+
+# @cossackframework/core/testing
+
+interface RequestScopeOptions extends ServiceScopeRequestContext
+interface TestApp
+  open<State = Record<string, any>>(path: string, init?: RequestInit): Promise<TestPage<State>>
+  readonly cookies: Map<string, string>
+  request(path: string, init?: RequestInit): Promise<Response>
+  settled(): Promise<void>
+interface TestAppOptions
+  cookies?: Record<string, string>
+  env?: unknown
+  headers?: HeadersInit
+  url?: string
+interface TestPage<State = Record<string, any>>
+  call<Result = any>(method: string, ...args: unknown[]): Promise<Result>
+  readonly html: string
+  readonly redirect: string | undefined
+  readonly state: State
+  readonly status: number
+  readonly text: string
+  readonly url: string
+interface TestWorker
+  fetch(request: Request, env?: any, context?: any): Response | Promise<Response>
+function createTestApp(worker: TestWorker, options?: TestAppOptions): TestApp
+function withRequestScope<T>(options: RequestScopeOptions, fn: (scope: { serviceScope: ServiceScope }) => Promise<T> | T): Promise<T>
+
+# @cossackframework/core/testing/browser
+
+interface RenderOptions<T extends Cossack> extends Omit<NonNullable<Parameters<Cossack['bootstrap']>[0]>, 'container' | 'initialState'>
+  ownsServiceScope?: boolean
+  props?: Partial<T['props']>
+  serviceScope?: ServiceScope
+  state?: { public?: Partial<T>; [key: string]: unknown }
+interface RenderResult<T extends Cossack>
+  click: (selector: string) => Promise<void>
+  container: HTMLElement
+  html: () => string
+  instance: T
+  type: (selector: string, text: string) => Promise<void>
+  unmount: () => Promise<void>
+  waitForUpdate: () => Promise<void>
+function render<T extends Cossack>(Component: new (...args: any[]) => T, options?: RenderOptions<T>): Promise<RenderResult<T>>
 
 # @cossackframework/core/workflows
 

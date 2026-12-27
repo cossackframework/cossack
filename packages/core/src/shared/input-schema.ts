@@ -44,9 +44,13 @@ export interface InputSchema<Output = unknown, Raw = Output> extends StandardSch
     /** Allows `undefined`. A number or date with `coerce` then also takes an empty field. */
     optional(): InputSchema<Output | undefined, Raw | undefined>;
     nullable(): InputSchema<Output | null, Raw | null>;
+    /** Says what the value is. An agent that calls an MCP tool reads it. */
+    describe(description: string): InputSchema<Output, Raw>;
     /** Your own check. Return `false` for an error. */
     refine(check: (value: Output, options: InputParseOptions) => boolean | Promise<boolean>, options?: RuleMessage | RefineOptions): InputSchema<Output, Raw>;
 }
+/** The JSON Schema of a value, as `defineMcp()` sends it to an agent. */
+export type JsonSchemaObject = { [keyword: string]: unknown };
 declare const ARGS_BRAND: unique symbol;
 export interface ArgsSchema<Output extends unknown[] = unknown[], Raw extends unknown[] = Output> extends InputSchema<Output, Raw> {
     readonly [ARGS_BRAND]: true;
@@ -63,24 +67,27 @@ interface State { nodes: number; issues: StandardSchemaV1.Issue[]; ancestors: Se
 type Path = readonly string[];
 type Reader = (value: unknown, state: State, path: Path, depth: number) => unknown;
 const readers = new WeakMap<object, Reader>();
+interface JsonShape { json?: () => JsonSchemaObject; optional?: boolean }
+const shapes = new WeakMap<object, JsonShape>();
 
 function fieldName(value: string): boolean {
     return FIELD.test(value) && !['_', '__proto__', 'prototype', 'constructor'].includes(value);
 }
-function configuration(): never { throw new Error('[Cossack] Invalid input schema configuration.'); }
+function configuration(problem: string): never { throw new TypeError(`[Cossack] Wrong input schema: ${problem}`); }
+const shown = (value: unknown) => { try { return JSON.stringify(value) ?? String(value); } catch { return typeof value; } };
 function optionsRecord(raw: unknown, keys: readonly string[]): Record<string, unknown> {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || ![Object.prototype, null].includes(Object.getPrototypeOf(raw))) configuration();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || ![Object.prototype, null].includes(Object.getPrototypeOf(raw))) configuration('the options must be a plain object.');
     const result: Record<string, unknown> = Object.create(null);
     for (const key of Reflect.ownKeys(raw)) {
         const descriptor = Object.getOwnPropertyDescriptor(raw, key)!;
-        if (typeof key !== 'string' || !keys.includes(key) || !('value' in descriptor)) configuration();
+        if (typeof key !== 'string' || !keys.includes(key) || !('value' in descriptor)) configuration(`the option ${String(key)} does not exist. Options: ${keys.join(', ')}.`);
         result[key] = descriptor.value;
     }
     return result;
 }
 function mediaTypeList(value: unknown): string[] | undefined {
     if (value === undefined) return undefined;
-    if (!Array.isArray(value) || value.length > 128 || value.some(type => typeof type !== 'string' || !type || type.length > 128)) configuration();
+    if (!Array.isArray(value) || value.length > 128 || value.some(type => typeof type !== 'string' || !type || type.length > 128)) configuration('mediaTypes must be a list of types such as image/png.');
     return [...value as string[]];
 }
 function cancelled(state: State): void {
@@ -111,7 +118,7 @@ function error(state: State, path: Path, message: RuleMessage): typeof INVALID {
     if (state.issues.length < MAX_ERRORS) state.issues.push({ message: typeof message === 'function' ? message() : message, path });
     return INVALID;
 }
-function schema<T, R = T>(reader: Reader, blank = false): InputSchema<T, R> {
+function schema<T, R = T>(reader: Reader, shape: JsonShape = {}, blank = false): InputSchema<T, R> {
     const result: InputSchema<T, R> = {
         '~standard': {
             version: 1,
@@ -125,13 +132,14 @@ function schema<T, R = T>(reader: Reader, blank = false): InputSchema<T, R> {
         },
         parse(value, options) { return parseInput(result, value, options) as Promise<T>; },
         optional() { return schema<T | undefined, R | undefined>((value, state, path, depth) =>
-            value === undefined || blank && value === '' ? undefined : reader(value, state, path, depth), blank); },
+            value === undefined || blank && value === '' ? undefined : reader(value, state, path, depth), { ...shape, optional: true }, blank); },
         nullable() { return schema<T | null, R | null>((value, state, path, depth) =>
-            value === null ? null : reader(value, state, path, depth), blank); },
+            value === null ? null : reader(value, state, path, depth), { ...shape, ...(shape.json ? { json: () => ({ anyOf: [shape.json!(), { type: 'null' }] }) } : {}) }, blank); },
+        describe(description) { return schema<T, R>(reader, { ...shape, ...(shape.json ? { json: () => ({ ...shape.json!(), description }) } : {}) }, blank); },
         refine(check, options = {}) {
             const { message = 'Invalid value.', path: field } = typeof options === 'string' || typeof options === 'function' ? { message: options } : optionsRecord(options, ['message', 'path']) as RefineOptions;
             if (typeof check !== 'function' || !validMessage(message)
-                || field !== undefined && (typeof field !== 'string' || !field)) configuration();
+                || field !== undefined && (typeof field !== 'string' || !field)) configuration('refine() takes a function, and an object with a message and a field.');
             const target = field?.split('.') ?? [];
             const failed = (state: State, cause: unknown): never => {
                 cancelled(state);
@@ -154,10 +162,11 @@ function schema<T, R = T>(reader: Reader, blank = false): InputSchema<T, R> {
                     return accepted instanceof Promise
                         ? refinement(accepted, state).catch(cause => failed(state, cause)).then(decide) : decide(accepted);
                 });
-            }, blank);
+            }, shape, blank);
         },
     };
     readers.set(result, reader);
+    shapes.set(result, shape);
     return Object.freeze(result);
 }
 function visit(node: Schema, value: unknown, state: State, path: Path, depth: number): unknown {
@@ -182,15 +191,15 @@ function rulesSnapshot(value: unknown, allowed: readonly string[]): Record<strin
             || ['min', 'max'].includes(key) && (typeof entry !== 'number' || !Number.isFinite(entry))
             || ['required', 'email', 'url'].includes(key) && typeof entry !== 'boolean'
             || key === 'pattern' && !(entry instanceof RegExp)
-            || key === 'message' && !validMessage(entry)) configuration();
+            || key === 'message' && !validMessage(entry)) configuration(`the option ${key} has the wrong value ${shown(entry)}.`);
         if (entry instanceof RegExp) copy[key] = new RegExp(entry.source, entry.flags);
     }
-    if ((copy.min as number) > (copy.max as number) || (copy.minLength as number) > (copy.maxLength as number)) configuration();
+    if ((copy.min as number) > (copy.max as number) || (copy.minLength as number) > (copy.maxLength as number)) configuration('the smallest value is larger than the largest one.');
     return Object.freeze(copy);
 }
 function coercible(options: unknown): { coerce: boolean; message?: RuleMessage } {
     const { coerce = false, message } = optionsRecord(options, ['coerce', 'message']);
-    if (typeof coerce !== 'boolean' || message !== undefined && !validMessage(message)) configuration();
+    if (typeof coerce !== 'boolean' || message !== undefined && !validMessage(message)) configuration('coerce must be true or false, and message a text or a function.');
     return { coerce, message: message as RuleMessage | undefined };
 }
 function textProblem(value: string, rules: TextRules): string | undefined {
@@ -214,6 +223,31 @@ function enter(value: unknown, state: State, path: Path, array: boolean): boolea
     if (state.ancestors.has(value)) { error(state, path, 'Cyclic input is not supported.'); return false; }
     state.ancestors.add(value); return true;
 }
+function compact(value: JsonSchemaObject): JsonSchemaObject {
+    return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined));
+}
+function acceptsUndefined(node: Schema): boolean {
+    const shape = shapes.get(node);
+    if (shape) return !!shape.optional;
+    const result = node['~standard'].validate(undefined);
+    return !(result instanceof Promise) && !result.issues;
+}
+function nestedJson(node: Schema, name: string): JsonSchemaObject {
+    try { return jsonSchema(node); }
+    catch (cause) { throw new TypeError(`${name}: ${cause instanceof Error ? cause.message : cause}`, { cause }); }
+}
+/** The JSON Schema of an `input` schema, or of a validator with `~standard.jsonSchema` such as Zod 4.2. */
+export function jsonSchema(node: Schema): JsonSchemaObject {
+    const shape = shapes.get(node);
+    if (shape?.json) return shape.json();
+    const standard = (node['~standard'] as { jsonSchema?: { input(options: { target: string }): JsonSchemaObject } }).jsonSchema;
+    if (!shape && standard) {
+        const { $schema: _dialect, ...result } = standard.input({ target: 'draft-2020-12' });
+        return result;
+    }
+    throw new TypeError(shape ? '[Cossack] JSON has no value for this input. Use input.date({ coerce: true }) for a date, and text for a file.'
+        : `[Cossack] The ${node['~standard'].vendor} validator cannot describe itself as JSON Schema. Use input from @cossackframework/core.`);
+}
 const argsSchemas = new WeakSet<object>();
 export function isArgsSchema(value: unknown): value is ArgsSchema<any, any> {
     return !!value && typeof value === 'object' && argsSchemas.has(value);
@@ -225,11 +259,12 @@ export const input = /* @__PURE__ */ Object.freeze({
             if (typeof value !== 'string') return error(state, path, rules.message ?? 'Expected a string.');
             const problem = textProblem(value, rules);
             return problem === undefined ? value : error(state, path, rules.message ?? problem);
-        });
+        }, { json: () => compact({ type: 'string', minLength: rules.minLength ?? (rules.required ? 1 : undefined), maxLength: rules.maxLength,
+            pattern: rules.pattern?.source, format: rules.email ? 'email' : rules.url ? 'uri' : undefined }) });
     },
     number<const C extends boolean = false>(options: NumberRules & { coerce?: C; integer?: boolean } = {}): InputSchema<number, C extends true ? number | string : number> {
         const { coerce = false, integer = false, ...rest } = optionsRecord(options, [...NUMBER_RULES, 'coerce', 'integer']);
-        if (typeof coerce !== 'boolean' || typeof integer !== 'boolean') configuration();
+        if (typeof coerce !== 'boolean' || typeof integer !== 'boolean') configuration('coerce and integer must be true or false.');
         const { min, max, message } = rulesSnapshot(rest, NUMBER_RULES) as NumberRules;
         return schema((value, state, path) => {
             if (coerce && typeof value === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) value = Number(value);
@@ -237,7 +272,7 @@ export const input = /* @__PURE__ */ Object.freeze({
             if (min !== undefined && value < min) return error(state, path, message ?? `Minimum value is ${min}`);
             if (max !== undefined && value > max) return error(state, path, message ?? `Maximum value is ${max}`);
             return value;
-        }, coerce);
+        }, { json: () => compact({ type: integer ? 'integer' : 'number', minimum: min, maximum: max }) }, coerce);
     },
     boolean<const C extends boolean = false>(options: { coerce?: C; message?: RuleMessage } = {}): InputSchema<boolean, C extends true ? boolean | string : boolean> {
         const { coerce, message } = coercible(options);
@@ -248,18 +283,18 @@ export const input = /* @__PURE__ */ Object.freeze({
                 else if (['false', '0', 'off', 'no'].includes(normalized)) value = false;
             }
             return typeof value === 'boolean' ? value : error(state, path, message ?? 'Expected a boolean.');
-        });
+        }, { json: () => ({ type: 'boolean' }) });
     },
     literal<const T extends string | number | boolean | null>(value: T): InputSchema<T> {
-        if (value !== null && !['string', 'number', 'boolean'].includes(typeof value) || typeof value === 'number' && !Number.isFinite(value)) configuration();
-        return schema((candidate, state, path) => candidate === value ? candidate : error(state, path, 'Unexpected value.'));
+        if (value !== null && !['string', 'number', 'boolean'].includes(typeof value) || typeof value === 'number' && !Number.isFinite(value)) configuration(`literal() takes a text, a number, a boolean or null, not ${shown(value)}.`);
+        return schema((candidate, state, path) => candidate === value ? candidate : error(state, path, 'Unexpected value.'), { json: () => ({ const: value }) });
     },
     enum<const Values extends readonly [string, ...string[]]>(values: Values): InputSchema<Values[number]> {
-        if (!Array.isArray(values) || !values.length || values.length > 128) configuration();
+        if (!Array.isArray(values) || !values.length || values.length > 128) configuration('enum() takes a list of 1 to 128 texts.');
         const choices = Array.from({length:values.length}, (_, index) => values[index]);
-        if (choices.some(value => typeof value !== 'string' || !value || value.length > 1024)) configuration();
+        if (choices.some(value => typeof value !== 'string' || !value || value.length > 1024)) configuration('enum() takes a list of texts.');
         return schema((candidate, state, path) => typeof candidate === 'string' && choices.includes(candidate)
-            ? candidate : error(state, path, 'Unexpected value.'));
+            ? candidate : error(state, path, 'Unexpected value.'), { json: () => ({ type: 'string', enum: choices }) });
     },
     date<const C extends boolean = false>(options: { coerce?: C; message?: RuleMessage } = {}): InputSchema<Date, C extends true ? Date | string : Date> {
         const { coerce, message } = coercible(options);
@@ -271,20 +306,20 @@ export const input = /* @__PURE__ */ Object.freeze({
             }
             return value instanceof Date && Number.isFinite(value.getTime()) ? new Date(value.getTime())
                 : error(state, path, message ?? 'Expected a valid date.');
-        }, coerce);
+        }, coerce ? { json: () => ({ type: 'string', format: 'date-time' }) } : {}, coerce);
     },
     object<const S extends Shape>(shape: S, options: { unknownKeys?: 'reject' | 'strip' } = {}): InputSchema<ObjectOutput<S>, ObjectRaw<S>> {
         options = optionsRecord(options, ['unknownKeys']) as typeof options;
         if (!shape || typeof shape !== 'object' || Array.isArray(shape) || ![Object.prototype, null].includes(Object.getPrototypeOf(shape))
-            || Object.keys(options).some(key => key !== 'unknownKeys') || !['reject', 'strip'].includes(options.unknownKeys === undefined ? 'reject' : options.unknownKeys)) configuration();
+            || Object.keys(options).some(key => key !== 'unknownKeys') || !['reject', 'strip'].includes(options.unknownKeys === undefined ? 'reject' : options.unknownKeys)) configuration('object() has one option, unknownKeys, which is "reject" or "strip".');
         const policy = options.unknownKeys === undefined ? 'reject' : options.unknownKeys;
         const fields = Reflect.ownKeys(shape).map(key => {
-            if (typeof key !== 'string') configuration();
+            if (typeof key !== 'string') configuration('a field name must be a text.');
             const descriptor = Object.getOwnPropertyDescriptor(shape, key)!;
-            if (!fieldName(key) || !('value' in descriptor) || !isSchema(descriptor.value)) configuration();
+            if (!fieldName(key) || !('value' in descriptor) || !isSchema(descriptor.value)) configuration(`the field ${key} needs a schema, and a name that is not reserved.`);
             return [key, descriptor.value] as const;
         });
-        if (fields.length > MAX_ITEMS) configuration();
+        if (fields.length > MAX_ITEMS) configuration(`an object can have at most ${MAX_ITEMS} fields.`);
         const known = new Set(fields.map(([key]) => key));
         return schema((value, state, path, depth) => {
             if (!enter(value, state, path, false)) return INVALID;
@@ -310,13 +345,17 @@ export const input = /* @__PURE__ */ Object.freeze({
                 }
                 return waiting.length ? Promise.all(waiting).then(() => output) : output;
             } finally { state.ancestors.delete(value as object); }
-        });
+        }, { json: () => {
+            const required = fields.filter(([, node]) => !acceptsUndefined(node)).map(([key]) => key);
+            return { type: 'object', properties: Object.fromEntries(fields.map(([key, node]) => [key, nestedJson(node, key)])),
+                ...(required.length ? { required } : {}), ...(policy === 'reject' ? { additionalProperties: false } : {}) };
+        } });
     },
     array<S extends Schema>(item: S, options: { minItems?: number; maxItems?: number; message?: RuleMessage } = {}): InputSchema<InputOf<S>[], RawInputOf<S>[]> {
         options = optionsRecord(options, ['minItems', 'maxItems', 'message']) as typeof options;
         const { minItems: min = 0, maxItems: max = MAX_ITEMS, message } = options;
         if (!isSchema(item) || message !== undefined && !validMessage(message)
-            || !Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 0 || max < min || max > MAX_ITEMS) configuration();
+            || !Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 0 || max < min || max > MAX_ITEMS) configuration(`array() takes a schema, and min and max from 0 to ${MAX_ITEMS}.`);
         return schema((value, state, path, depth) => {
             if (!enter(value, state, path, true)) return INVALID;
             try {
@@ -331,16 +370,16 @@ export const input = /* @__PURE__ */ Object.freeze({
                 }
                 return all(output);
             } finally { state.ancestors.delete(value as object); }
-        });
+        }, { json: () => compact({ type: 'array', items: nestedJson(item, 'items'), minItems: min || undefined, maxItems: options.maxItems }) });
     },
     /** A plain object whose values are not checked. */
     record<T extends object = Record<string, unknown>>(): InputSchema<T> {
         return schema((value, state, path) => value && typeof value === 'object' && !Array.isArray(value)
-            && [Object.prototype, null].includes(Object.getPrototypeOf(value)) ? value : error(state, path, 'Expected an object.'));
+            && [Object.prototype, null].includes(Object.getPrototypeOf(value)) ? value : error(state, path, 'Expected an object.'), { json: () => ({ type: 'object' }) });
     },
     /** For a method with several arguments: one schema for each. Extra arguments are refused. */
     args<const S extends readonly Schema[]>(...items: S): ArgsSchema<ArgsOutput<S>, ArgsRaw<S>> {
-        if (items.length > 32 || items.some(item => !isSchema(item))) configuration();
+        if (items.length > 32 || items.some(item => !isSchema(item))) configuration('args() takes 1 to 32 schemas.');
         const result = schema<ArgsOutput<S>, ArgsRaw<S>>((value, state, path, depth) => {
             if (!Array.isArray(value)) return error(state, path, 'Expected the arguments as an array.');
             if (value.length > items.length) return error(state, path, `This action accepts at most ${items.length} argument${items.length === 1 ? '' : 's'}.`);
@@ -354,7 +393,7 @@ export const input = /* @__PURE__ */ Object.freeze({
     file(options: { maxBytes?: number; mediaTypes?: readonly string[] } = {}): InputSchema<File> {
         options = optionsRecord(options, ['maxBytes', 'mediaTypes']) as typeof options;
         const max = options.maxBytes;
-        if (Object.keys(options).some(key => !['maxBytes', 'mediaTypes'].includes(key)) || max !== undefined && (!Number.isSafeInteger(max) || max < 0)) configuration();
+        if (Object.keys(options).some(key => !['maxBytes', 'mediaTypes'].includes(key)) || max !== undefined && (!Number.isSafeInteger(max) || max < 0)) configuration('file() has the options maxBytes, a whole number, and mediaTypes.');
         const types = mediaTypeList(options.mediaTypes);
         return schema((value, state, path) => {
             if (typeof File === 'undefined' || !(value instanceof File)) return error(state, path, 'Expected an uploaded file.');

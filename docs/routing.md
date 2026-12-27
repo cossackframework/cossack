@@ -125,7 +125,7 @@ A click on a link fetches the page and replaces the content without a reload. La
 
 ## Inspect routes
 
-`cossack routes` lists the routes, and `cossack check routes` finds conflicts. `cossack inspect routes <source path>` explains one file.
+`cossack routes` lists the routes, and `cossack check` finds conflicts. `cossack inspect routes <source path>` explains one file.
 
 ## Routes from a package
 

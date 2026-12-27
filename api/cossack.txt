@@ -15,6 +15,22 @@ interface CossackAppOptions
 function cossackApp(options?: CossackAppOptions): (env: ConfigEnv) => Promise<UserConfig>
 function projectModule(root: string, specifier: string): string | null
 
+# cossack/vitest
+
+interface CossackTestOptions extends Omit<CossackAppOptions, 'config' | 'ssg' | 'cloudflare' | 'node'>
+  config?: ViteUserConfig | ((env: ConfigEnv) => ViteUserConfig | Promise<ViteUserConfig>)
+function cossackTest(options?: CossackTestOptions): (env: ConfigEnv) => Promise<ViteUserConfig>
+
+# cossack/testing
+
+interface ProjectTestAppOptions extends TestAppOptions
+  env?: Record<string, unknown>
+  migrate?: boolean
+from packages/core: TestApp
+from packages/core: TestAppOptions
+from packages/core: TestPage
+function testApp(options?: ProjectTestAppOptions): Promise<TestApp & { readonly env: Record<string, any> }>
+
 # cossack/vitest-reporter
 
 class default implements Reporter

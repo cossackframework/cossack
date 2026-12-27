@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handleMcp, MCP_MAX_BATCH, MCP_MAX_BYTES, MCP_PROTOCOL_VERSIONS, validateInput, type McpTool } from '../src/cms/mcp';
+import { handleMcp, MCP_MAX_BATCH, MCP_MAX_BYTES, MCP_PROTOCOL_VERSIONS, validateInput, type McpTool } from '../src/mcp';
 
 type Ctx = { calls: string[] };
 const tools: McpTool<Ctx>[] = [
@@ -16,9 +16,9 @@ const rpc = (method: string, params?: unknown, id: number | string = 1) => ({ js
 
 describe('MCP over stateless Streamable HTTP', () => {
     it('initializes with the client\'s known protocol revision, or the newest', async () => {
-        const known = await (await post(rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1' } }))).json();
+        const known = await (await post(rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1' } }))).json() as any;
         expect(known).toEqual({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-03-26', capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'cossack-cms', version: '1' }, instructions: 'Be nice.' } });
-        const unknown = await (await post(rpc('initialize', { protocolVersion: '2031-01-01' }))).json();
+        const unknown = await (await post(rpc('initialize', { protocolVersion: '2031-01-01' }))).json() as any;
         expect(unknown.result.protocolVersion).toBe(MCP_PROTOCOL_VERSIONS[0]);
     });
 
@@ -26,7 +26,7 @@ describe('MCP over stateless Streamable HTTP', () => {
         const ctx: Ctx = { calls: [] };
         const big = await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'x'.repeat(MCP_MAX_BYTES) } }), {}, ctx);
         expect(big.status).toBe(413);
-        expect((await big.json()).error.code).toBe(-32600);
+        expect((await big.json() as any).error.code).toBe(-32600);
         const stream = new ReadableStream<Uint8Array>({ start(controller) {
             const chunk = new TextEncoder().encode(' '.repeat(64 * 1024));
             for (let i = 0; i < 20; i++) controller.enqueue(chunk);
@@ -37,7 +37,7 @@ describe('MCP over stateless Streamable HTTP', () => {
         const many = Array.from({ length: MCP_MAX_BATCH + 1 }, (_, i) => rpc('tools/call', { name: 'write_thing', arguments: { id: `w${i}` } }, i));
         const batch = await post(many, {}, ctx);
         expect(batch.status).toBe(400);
-        expect((await batch.json()).error.message).toContain(String(MCP_MAX_BATCH));
+        expect((await batch.json() as any).error.message).toContain(String(MCP_MAX_BATCH));
         expect(ctx.calls).toEqual([]);
         expect((await (await post(many.slice(0, MCP_MAX_BATCH), {}, ctx)).json())).toHaveLength(MCP_MAX_BATCH);
     });
@@ -50,22 +50,22 @@ describe('MCP over stateless Streamable HTTP', () => {
     });
 
     it('lists tools with their schemas and annotations, reading tools only for a read-only caller', async () => {
-        const all = await (await post(rpc('tools/list'))).json();
+        const all = await (await post(rpc('tools/list'))).json() as any;
         expect(all.result.tools.map((tool: { name: string }) => tool.name)).toEqual(['read_thing', 'write_thing']);
         expect(all.result.tools[0]).toMatchObject({ description: 'Reads.', inputSchema: { type: 'object', required: ['id'] }, annotations: { readOnlyHint: true } });
-        const reading = await (await post(rpc('tools/list'), { readOnly: true })).json();
+        const reading = await (await post(rpc('tools/list'), { readOnly: true })).json() as any;
         expect(reading.result.tools.map((tool: { name: string }) => tool.name)).toEqual(['read_thing']);
-        const refused = await (await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'x' } }), { readOnly: true })).json();
-        expect(refused.error).toMatchObject({ code: -32602, message: 'This application password can only read.' });
+        const refused = await (await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'x' } }), { readOnly: true })).json() as any;
+        expect(refused.error).toMatchObject({ code: -32602, message: 'This token can only read.' });
     });
 
     it('runs a tool and returns its result as text and structured content', async () => {
         const ctx: Ctx = { calls: [] };
         const response = await post(rpc('tools/call', { name: 'read_thing', arguments: { id: 'p1', count: 2 } }, 'abc'), {}, ctx);
         expect(response.headers.get('content-type')).toBe('application/json');
-        expect(await response.json()).toEqual({ jsonrpc: '2.0', id: 'abc', result: { content: [{ type: 'text', text: '{"id":"p1","found":true}' }], structuredContent: { id: 'p1', found: true }, isError: false } });
+        expect(await response.json() as any).toEqual({ jsonrpc: '2.0', id: 'abc', result: { content: [{ type: 'text', text: '{"id":"p1","found":true}' }], structuredContent: { id: 'p1', found: true }, isError: false } });
         expect(ctx.calls).toEqual(['read p1']);
-        const empty = await (await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'w1' } }))).json();
+        const empty = await (await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'w1' } }))).json() as any;
         expect(empty.result).toEqual({ content: [{ type: 'text', text: '{"ok":true}' }], structuredContent: { ok: true }, isError: false });
     });
 
@@ -76,20 +76,20 @@ describe('MCP over stateless Streamable HTTP', () => {
             [{ id: 'a', count: 1.5 }, 'count is an integer.'], [{ id: 'a', extra: true }, 'extra is not an argument.'], ['no', 'arguments is an object.'],
         ];
         for (const [args, problem] of cases) {
-            const answer = await (await post(rpc('tools/call', { name: 'read_thing', arguments: args }), {}, ctx)).json();
+            const answer = await (await post(rpc('tools/call', { name: 'read_thing', arguments: args }), {}, ctx)).json() as any;
             expect(answer.error, JSON.stringify(args)).toEqual({ code: -32602, message: `Invalid arguments for read_thing: ${problem}` });
         }
-        const enumerated = await (await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'a', kind: 'c' } }), {}, ctx)).json();
+        const enumerated = await (await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'a', kind: 'c' } }), {}, ctx)).json() as any;
         expect(enumerated.error.message).toBe('Invalid arguments for write_thing: kind is one of a, b.');
         expect(ctx.calls).toEqual([]);
-        const unknown = await (await post(rpc('tools/call', { name: 'nope', arguments: {} }))).json();
+        const unknown = await (await post(rpc('tools/call', { name: 'nope', arguments: {} }))).json() as any;
         expect(unknown.error).toEqual({ code: -32602, message: 'Unknown tool nope.' });
     });
 
     it('turns a known refusal into an error result and hides other failures', async () => {
-        const refused = await (await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'refused' } }))).json();
+        const refused = await (await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'refused' } }))).json() as any;
         expect(refused.result).toEqual({ content: [{ type: 'text', text: 'Not allowed to write this.' }], structuredContent: { code: 'REFUSED' }, isError: true });
-        const crashed = await (await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'crash' } }))).json();
+        const crashed = await (await post(rpc('tools/call', { name: 'write_thing', arguments: { id: 'crash' } }))).json() as any;
         expect(crashed.error).toEqual({ code: -32603, message: 'The tool failed.' });
         expect(JSON.stringify(crashed)).not.toContain('secret detail');
     });
@@ -99,7 +99,7 @@ describe('MCP over stateless Streamable HTTP', () => {
         expect((await post({ id: 1, method: 'ping' })).status).toBe(200);
         expect(await (await post({ id: 1, method: 'ping' })).json()).toMatchObject({ error: { code: -32600 } });
         expect(await (await post(rpc('resources/list'))).json()).toEqual({ jsonrpc: '2.0', id: 1, error: { code: -32601, message: 'Unknown method resources/list.' } });
-        const batch = await (await post([rpc('ping', undefined, 1), { jsonrpc: '2.0', method: 'notifications/initialized' }, rpc('ping', undefined, 2)])).json();
+        const batch = await (await post([rpc('ping', undefined, 1), { jsonrpc: '2.0', method: 'notifications/initialized' }, rpc('ping', undefined, 2)])).json() as any;
         expect(batch).toEqual([{ jsonrpc: '2.0', id: 1, result: {} }, { jsonrpc: '2.0', id: 2, result: {} }]);
         expect((await post([])).status).toBe(400);
         for (const method of ['GET', 'DELETE']) {

@@ -1,39 +1,44 @@
 ---
 title: "Local agent tools"
-description: "Inspect a Cossack project through a local MCP server."
+description: "Let a coding agent check a project, read its docs and call the running app."
 ---
 
 # Local agent tools
 
-`cossack-mcp` is a Model Context Protocol (MCP) server that lets a coding agent inspect your project. It is part of the `cossack` package and works through stdin and stdout. It only reads: it does not build, test, change or deploy the app.
+`cossack-mcp` is a Model Context Protocol (MCP) server for coding agents. It checks your project, reads the documentation of the installed version, and calls the running development server. It is part of the `cossack` package and works through stdin and stdout.
 
-Add it to the configuration of your MCP host:
+A new project has it in `.mcp.json`. In an older project, add it there or in the configuration of your agent:
 
 ```json
 {
-  "command": "node",
-  "args": [
-    "/absolute/path/to/app/node_modules/cossack/bin/cossack-mcp.js",
-    "--project",
-    "/absolute/path/to/app"
-  ]
+  "mcpServers": {
+    "cossack": {
+      "command": "node",
+      "args": ["node_modules/cossack/bin/cossack-mcp.js", "--project", "."]
+    }
+  }
 }
 ```
 
-To start it by hand, run `pnpm exec cossack-mcp --project /absolute/path/to/app`.
-
-To manage the content of a running CMS site, use the MCP server of the site instead. See [Management API, CLI and MCP](./cms/api.md).
+To manage the content of a running CMS site, use the MCP server of the site instead. See [Management API, CLI and MCP](./cms/api.md). To offer functions of your own application, see [Assistants and MCP](./ai.md).
 
 ## Tools
 
-| Tool | Input | Reads |
+| Tool | Input | Result |
 | --- | --- | --- |
-| `inspect_project` | `scope` (required), `environment`, `route`, `locale`, `check` | Facts about routes, bindings, providers, translations, schedules and workflows |
-| `read_documentation` | `package`, `symbols`, `symbol` | Exports, types, CLI commands and guides of the installed packages |
+| `check_project` | `mode` | Every problem that [`cossack check`](./cossack-cli.md#cossack-check) finds. It also writes the generated types. |
+| `explain_code` | `code` | What an error code means, and how to fix it |
+| `read_documentation` | `search`, `page` or `package`; with `package` also `symbols`, `symbol` | The documentation of the installed version, as in [`cossack docs`](./cossack-cli.md#cossack-docs) |
+| `call_app` | `path`, `method`, `args`, `visitor` | A page of the running development server, or the result of a server method, as in [`cossack call`](./cossack-cli.md#cossack-call-path-method-arguments) |
+| `read_app_log` | `errors`, `limit` | The last output of the development server |
+| `read_database_schema` | `table` | Tables, columns, types and indexes of the database, without rows |
+| `inspect_project` | `scope`, `mode`, `route`, `locale`, `check` | Facts about routes, bindings, providers, translations, schedules and workflows |
 | `read_test_results` | `run` | Recorded Vitest runs ([setup](./test-results.md)) |
 | `read_development_traces` | `session` | Recorded browser traces ([setup](./development-traces.md#read-captures-from-cli-and-mcp)) |
 
 Every tool returns `{ schemaVersion: 1, versions, ok, data, diagnostics }`. Each diagnostic has a `code`, a `severity` and a `message`. An unknown input field is an error.
+
+`call_app` can change data, because it calls your server methods. The other tools only read. No tool builds, tests or deploys the app.
 
 A call stops after 30 seconds, and at most four calls run at once. A result over 4 MiB fails with `COSSACK_MCP_RESULT_TOO_LARGE`.
 
@@ -52,23 +57,6 @@ A call stops after 30 seconds, and at most four calls run at once. A result over
 | `check` | With `true`, validation errors set `ok` to `false`. Default: `false` |
 
 The server reads your source files as text and does not run them. The exception is `cloudflare.config.ts`, which it runs to read the bindings. Results contain the names of bindings and secrets, but no secret values.
-
-## Read the installed documentation
-
-The CLI returns the same data as `read_documentation`:
-
-```sh
-pnpm exec cossack docs --package @cossackframework/core --json
-pnpm exec cossack docs --package @cossackframework/core --symbols --json
-pnpm exec cossack docs --package @cossackframework/ui --symbols --symbol Textarea --json
-```
-
-- The allowed names are `cossack`, `@cossackframework/core`, `@cossackframework/renderer`, `@cossackframework/framework`, `@cossackframework/node-adapter`, `@cossackframework/solar-icons`, `@cossackframework/database`, `@cossackframework/auth`, `@cossackframework/scaffold`, `@cossackframework/ui`, `@cossackframework/studio`, `@cossackframework/typescript-plugin`, `@cossackframework/romedb`, `@cossackframework/cms`, `@cossackframework/dashboard`.
-- Without `package`, the result covers all Cossack packages.
-- `symbols` adds the exported types with their signatures. It needs a `package`.
-- `symbol` returns one export only. Use it when the full result is too large. An unknown name gives `COSSACK_DOCS_SYMBOL_NOT_FOUND`.
-
-For a UI component, `propsContract` lists its props. If its status is `partial`, the props depend on each other, so read `variants` before you combine them.
 
 ## Add guides to a package
 

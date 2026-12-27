@@ -26,37 +26,45 @@ function compilerDiagnostics(output) {
   return diagnostics;
 }
 
+/** Writes the generated types. Returns diagnostics when the project cannot be checked. */
+export async function prepareTypes(root, { stdio = 'ignore', say = () => {} } = {}) {
+  let problems;
+  try { problems = hostContractProblems(root); }
+  catch (error) { problems = [error]; }
+  if (problems.length) return problems.map(error => problem(diagnosticCode(error), stdio === 'ignore' ? diagnosticMessage(error) : error.message));
+
+  if (await fs.access(path.join(root, 'cloudflare.config.ts')).then(() => true, () => false)) {
+    const code = await runProjectTool(root, 'cf', ['workers', 'types', '--quiet'], { stdio });
+    if (code !== 0) return [problem('COSSACK_CLOUDFLARE_TYPES_FAILED', 'cf workers types failed. Check cloudflare.config.ts, or run pnpm exec cf workers types for its output.')];
+  }
+  const effective = await buildEffectiveRouteModel(root);
+  if (generateRoutes(root, { ...effective.discovery, write: true }).changed) say('Generated .cossack/routes.ts');
+  if (generateConfigTypes(root, { write: true }).changed) say('Generated .cossack/config.d.ts');
+  return [];
+}
+
+/** Runs the project's TypeScript compiler, and returns its errors as diagnostics. */
+export async function compileTypes(root) {
+  const { code, stdout } = await runProjectToolCaptured(root, 'typescript', ['--noEmit', '--pretty', 'false'], { bin: 'tsc' });
+  if (code === 0) return [];
+  const diagnostics = compilerDiagnostics(stdout);
+  return diagnostics.length ? diagnostics
+    : [problem('COSSACK_TYPECHECK_FAILED', 'The TypeScript compiler failed without an error. Run cossack typecheck without --json for its output.')];
+}
+
 export function typecheckCommand(args, ctx) {
   return runWithSpec(commandSpecs.typecheck, args, ctx, async () => {
     const root = await findProjectRoot(ctx.cwd);
     const json = ctx.flags.json === true;
-    const exists = file => fs.access(path.join(root, file)).then(() => true, () => false);
-    const say = message => { if (!json) console.log(message); };
-
-    let problems;
-    try { problems = hostContractProblems(root); }
-    catch (error) { problems = [error]; }
+    const problems = await prepareTypes(root, json ? {} : { stdio: 'inherit', say: message => console.log(message) });
     if (problems.length) {
-      if (json) return failed(problems.map(error => problem(diagnosticCode(error), diagnosticMessage(error))));
-      for (const error of problems) console.error(error.message);
+      if (json) return failed(problems);
+      for (const { message } of problems) console.error(message);
       return 1;
     }
-
-    if (await exists('cloudflare.config.ts')) {
-      const code = await runProjectTool(root, 'cf', ['workers', 'types', '--quiet'], { stdio: json ? 'ignore' : 'inherit' });
-      if (code !== 0) return json ? failed([problem('COSSACK_CLOUDFLARE_TYPES_FAILED',
-        'cf workers types failed. Check cloudflare.config.ts; run without --json for diagnostics.')]) : 1;
-    }
-    const effective = await buildEffectiveRouteModel(root);
-    if (generateRoutes(root, { ...effective.discovery, write: true }).changed) say('Generated .cossack/routes.ts');
-    if (generateConfigTypes(root, { write: true }).changed) say('Generated .cossack/config.d.ts');
-
     if (!json) return await runProjectTool(root, 'typescript', ['--noEmit'], { bin: 'tsc', stdio: 'inherit' }) === 0 ? 0 : 1;
-    const { code, stdout } = await runProjectToolCaptured(root, 'typescript', ['--noEmit', '--pretty', 'false'], { bin: 'tsc' });
-    if (code === 0) return { exitCode: 0, data: { errors: 0 } };
-    const diagnostics = compilerDiagnostics(stdout);
-    return failed(diagnostics.length ? diagnostics
-      : [problem('COSSACK_TYPECHECK_FAILED', 'The TypeScript compiler failed without an error. Run without --json for its output.')]);
+    const diagnostics = await compileTypes(root);
+    return diagnostics.length ? failed(diagnostics) : { exitCode: 0, data: { errors: 0 } };
   }, typecheckHelp);
 }
 

@@ -70,6 +70,7 @@ The response has an `X-Cossack-Request-Id` header, and the server writes a failu
 | :--- | :--- |
 | `COSSACK_SSR_INTERNAL` | The page failed while it rendered, for example in `init()` |
 | `COSSACK_REQUEST_INTERNAL` | Application middleware failed before the page rendered |
+| `COSSACK_TOOL_FAILED` | A [tool](./ai.md#tools) that a model called failed. The answer has status 200. |
 
 When middleware fails, it does not run again for the `error` page. That page must work without the values that the middleware sets, such as the user.
 
