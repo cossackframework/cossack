@@ -62,8 +62,8 @@ it('takes the ID, the value and the error from a form field', () => {
     expect(email).toContain('id="form-email-error"');
     expect(email).toContain('aria-describedby="form-email-error"');
     expect(email).toContain('Already in use.');
-    for (const Control of [Checkbox, Switch]) {
-        const box = renderToString(component(Control, form.field('terms').input));
+    const terms = form.field('terms').input;
+    for (const box of [renderToString(component(Checkbox, terms)), renderToString(component(Switch, terms))]) {
         expect(box).toMatch(/<input[^>]* checked/);
         expect(box.match(/ checked/g)).toHaveLength(1);
     }

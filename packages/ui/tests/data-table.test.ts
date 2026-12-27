@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
 import { renderToString } from '@cossackframework/renderer';
 import { DataTable, type DataTableProps } from '../src/components/DataTable';

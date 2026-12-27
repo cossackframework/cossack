@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import { transformSync } from 'esbuild';
 import { renderRecipe, resolveRecipe } from '../src/index.js';
-import { html, component, renderToString, bind } from '../../renderer/dist/index.js';
+import { Cossack, createForm } from '../../core/dist/index.js';
+import { input } from '../../core/dist/input.js';
+import { html, component, renderToString } from '../../renderer/dist/index.js';
 import { Field, Input, PasswordInput, Alert, Button } from '../../ui/dist/index.js';
 
 it('renders generated login labels and validation descriptions onto the actual inputs', async () => {
@@ -11,22 +13,24 @@ it('renders generated login labels and validation descriptions onto the actual i
   expect(start).toBeGreaterThan(0);
   const method = source.slice(start, source.lastIndexOf('}'));
   const { code } = transformSync(`const page = { ${method} };`, { loader: 'ts', target: 'es2022' });
-  const page = new Function('html', 'component', 'Field', 'Input', 'PasswordInput', 'Alert', 'Button', '__', 'bind', code + '\nreturn page;')(
-    html, component, Field, Input, PasswordInput, Alert, Button, value => value, bind,
+  const page = new Function('html', 'component', 'Field', 'Input', 'PasswordInput', 'Alert', 'Button', '__', code + '\nreturn page;')(
+    html, component, Field, Input, PasswordInput, Alert, Button, value => value,
   );
-  const errors = {'form.email':'Invalid email', 'form.password':'Password is required'};
-  Object.assign(page, {form:{email:'person@example.com',password:''}, error:null, oauth:[], credentials:true,
-    getError:key=>errors[key], hasError:key=>!!errors[key], handleSubmit:()=>{}});
+  const owner = new Cossack();
+  const form = createForm(owner, input.object({ email: input.string(), password: input.string() }), { id: 'login', values: { email: 'person@example.com', password: '' }, action: () => {} });
+  const link = createForm(owner, input.object({ email: input.string() }), { id: 'link', values: { email: '' }, action: () => {} });
+  Object.assign(page, { form, link, error: '', oauth: [], credentials: true });
+  form.setError('email', 'Invalid email'); form.setError('password', 'Password is required');
   const output = renderToString(page.render());
-  for (const id of ['email','password']) {
+  for (const id of ['login-email', 'login-password']) {
     expect(output).toContain(`for="${id}"`);
-    const input = output.match(new RegExp(`<input\\b[^>]*id="${id}"[^>]*>`))?.[0];
-    expect(input).toBeDefined();
-    expect(input).toContain(`aria-describedby="${id}-error"`);
-    expect(input).toContain('aria-invalid="true"');
+    const control = output.match(new RegExp(`<input\\b[^>]*id="${id}"[^>]*>`))?.[0];
+    expect(control).toBeDefined();
+    expect(control).toContain(`aria-describedby="${id}-error"`);
+    expect(control).toContain('aria-invalid="true"');
     expect(output).toContain(`id="${id}-error"`);
   }
-  delete errors['form.email']; delete errors['form.password'];
+  form.clearErrors();
   const cleared = renderToString(page.render());
   expect(cleared).not.toContain('aria-describedby');
   expect(cleared).not.toContain('aria-invalid="true"');

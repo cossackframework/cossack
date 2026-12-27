@@ -123,6 +123,14 @@ describe('checks while the user types', () => {
     await vi.waitFor(() => expect(form.errors).toEqual({}));
   });
 
+  it('checks a field that the user filled and emptied again', async () => {
+    const { form } = makeForm({ ...start(), name: '' });
+    const { input } = form.field('name');
+    input['@input']!(type('B')); input['@input']!(type(''));
+    input['@blur'](event(null));
+    await vi.waitFor(() => expect(form.errors.name).toBeTruthy());
+  });
+
   it('follows validateOn', async () => {
     const early = makeForm(start(), { validateOn: 'input' }).form;
     early.setValue('name', '');

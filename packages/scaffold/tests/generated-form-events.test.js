@@ -12,7 +12,7 @@ async function renderedControls(file, state) {
   const controls = [];
   const component = (name, props) => { controls.push({ name, props }); return ''; };
   const html = () => '';
-  const names = ['Card','CardBody','CardHeader','Avatar','Button','Badge','Input','NativeSelect','Pagination','Icon','AlertDialog','Field','Textarea'];
+  const names = ['Card','CardBody','CardHeader','Avatar','Button','Badge','Input','NativeSelect','Pagination','Icon','AlertDialog','Field','Textarea','Form','Alert'];
   const bulk = { bulkBar: () => '', selectAllBox: () => '', selectBox: () => '', listFilters: () => '', listTable: () => '', listFooter: () => '', rowActions: () => '', pageHeader: () => '', linkButton: () => '', notice: () => '', timeAgo: () => '' };
   const page = new Function('html','component','__','searchIcon','editIcon','deleteIcon','PAGE_SIZE', ...names, ...Object.keys(bulk), code + '\nreturn page;')(
     html,component,value=>value,{},{},{},20,...names,...Object.values(bulk),
@@ -21,13 +21,12 @@ async function renderedControls(file, state) {
   return controls;
 }
 
-it('generated contact button uses a boolean loading count and becomes usable after settlement', async () => {
-  for (const [loading, disabled] of [[0,false],[1,true],[2,true]]) {
+it('generated contact button is disabled while the form is sent', async () => {
+  for (const pending of [false, true]) {
     const controls=await renderedControls('src/pages/(public)/contact.ts', {
-      form:{name:'',email:'',message:''},success:'',error:'',loading:{submitContact:loading},
-      getError:()=>undefined,hasError:()=>false,handleSubmit:()=>{},
+      form:{pending,attributes:{},error:undefined,submitted:false,field:()=>({})},
     });
-    expect(controls.find(control=>control.name==='Button' && control.props.type==='submit').props.disabled).toBe(disabled);
+    expect(controls.find(control=>control.name==='Button' && control.props.type==='submit').props.disabled).toBe(pending);
   }
 });
 

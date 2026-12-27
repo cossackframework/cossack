@@ -130,8 +130,8 @@ describe.skipIf(!live)('resource repositories', () => {
             })));
         }
         await cms.drafts.save('app/articles', 'long', { baseRev: 1, values: { title: 'Draft' }, versions: {}, editors: [] });
-        await cms.autosaves.save('app/articles', 'long', alice, { title: 'Autosaved' });
-        await cms.previews.create('app/articles', 'long', alice);
+        await cms.autosaves.save('app/articles', 'long', editor, { title: 'Autosaved' });
+        await cms.previews.create('app/articles', 'long', editor);
         await repository.delete('long', { principal: editor, expectedRevision: 1 });
         await cms.outbox.dispatch({ limit: 100 });
         expect(await count("SELECT count(*) FROM cms_revisions WHERE record_id = 'long'")).toBe(0);

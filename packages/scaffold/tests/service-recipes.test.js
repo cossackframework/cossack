@@ -15,10 +15,10 @@ async function read(root, file) { return fs.readFile(path.join(root, file), 'utf
 async function ownedSnapshot(root) {
   return Object.fromEntries(await Promise.all((await recipeFiles(root)).map(async file => [file, await read(root, file)])));
 }
-async function moduleFrom(source, modules) {
+async function moduleFrom(source, modules, globals = {}) {
   const output = await transform(source, { loader: 'ts', format: 'cjs', tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } });
   const module = { exports: {} };
-  vm.runInNewContext(output.code, { module, exports: module.exports, require(name) {
+  vm.runInNewContext(output.code, { ...globals, module, exports: module.exports, require(name) {
     if (!Object.hasOwn(modules, name)) throw Error(`Unexpected generated dependency ${name}`);
     return modules[name];
   } });
@@ -146,9 +146,8 @@ it('renders private Turnstile config, public hydration, and protected mutation w
       expect(settings).toEqual({ secret: 'PRIVATE_SECRET', expectedHostname: 'forms.test', expectedAction: 'contact' });
       return { async verify(input) { verificationCalls++; expect(input).toEqual({ token: 'provided-token' }); return verification; } };
     } },
-    '@cossackframework/framework/config': { config(name) { requestedConfig.push(name); return { 'turnstile.siteKey': 'public-key', 'turnstile.secret': 'PRIVATE_SECRET', 'turnstile.hostname': 'forms.test' }[name]; } },
     '../../turnstile-input': { contactInput: {} },
-  });
+  }, { config(name) { requestedConfig.push(name); return { 'turnstile.siteKey': 'public-key', 'turnstile.secret': 'PRIVATE_SECRET', 'turnstile.hostname': 'forms.test' }[name]; } });
   const page = new pageModule.default();
   await page.init(); expect(page.siteKey).toBe('public-key');
   requestedConfig.length = 0; page.render(); expect(requestedConfig).toEqual([]);

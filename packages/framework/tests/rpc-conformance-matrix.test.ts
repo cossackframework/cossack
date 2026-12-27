@@ -691,7 +691,7 @@ describe.each(['http', 'sse', 'websocket', 'service'] as const)('%s shared RPC c
     });
     it('validates typed function fields before invocation and keeps parsed input',async()=>{
         await expect(rpc$(wire.target.normalizedField({profile:{age:'bad'},enabled:true,tags:[]})))
-            .rejects.toMatchObject({code:'COSSACK_VALIDATION_FAILED',fieldErrors:{profile:{age:expect.any(String)}},requestId:expect.any(String)});
+            .rejects.toMatchObject({code:'COSSACK_VALIDATION_FAILED',fieldErrors:{'profile.age':expect.any(String)},requestId:expect.any(String)});
         expect(effects.current.runs).toBe(0);
         expect(await rpc$(wire.target.normalizedField({profile:{age:'3'},enabled:'false',tags:['draft']})))
             .toEqual({profile:{age:3},enabled:false,tags:['draft']});
@@ -703,9 +703,9 @@ describe.each(['http', 'sse', 'websocket', 'service'] as const)('%s shared RPC c
         expect(effects.current.runs).toBe(0);settled();
     });
     it.each([
-        [{profile:{age:'0'},enabled:true,tags:[]}, {profile:{age:'Minimum value is 1'}}],
-        [{profile:{age:'bad'},enabled:true,tags:['admin']}, {profile:{age:'Expected a safe integer.'},tags:{0:'Unexpected value.'}}],
-        [{profile:{age:2,canEdit:true},enabled:true,tags:[]}, {profile:{canEdit:'Unknown field.'}}],
+        [{profile:{age:'0'},enabled:true,tags:[]}, {'profile.age':'Minimum value is 1'}],
+        [{profile:{age:'bad'},enabled:true,tags:['admin']}, {'profile.age':'Expected a safe integer.','tags.0':'Unexpected value.'}],
+        [{profile:{age:2,canEdit:true},enabled:true,tags:[]}, {'profile.canEdit':'Unknown field.'}],
         [{profile:{age:2},enabled:'maybe',tags:[]}, {enabled:'Expected a boolean.'}],
         [{profile:{age:2},enabled:true,tags:'draft'}, {tags:'Expected an array.'}],
         [{profile:{age:2},enabled:true,tags:[],note:null}, {note:'Expected a string.'}],
@@ -1009,7 +1009,7 @@ describe.each(['http', 'sse', 'service'] as const)('%s multipart client/router c
     it('rejects forged file metadata and oversize uploads before mutation', async () => {
         for(const files of [[{name:'forged',size:1}], [new File(['x'.repeat(17)],'large.txt')]]) {
             await expect(rpc$(wire.target.fileInfo({title:'valid',nested:{files}})))
-                .rejects.toMatchObject({code:'COSSACK_VALIDATION_FAILED',fieldErrors:{nested:{files:{0:expect.any(String)}}},requestId:expect.any(String)});
+                .rejects.toMatchObject({code:'COSSACK_VALIDATION_FAILED',fieldErrors:{'nested.files.0':expect.any(String)},requestId:expect.any(String)});
         }
         expect(effects.current.runs).toBe(0); expect(wire.client.loading).toEqual({});
     });

@@ -46,7 +46,7 @@ describe('maintenance outside a request', () => {
         const network = networkFor(env as never);
         const shop = network.hostOf(networkSite((await (await getORM(env)).run(() => network.sites.get('shop')))!));
         const tenants: (string | null)[] = [];
-        for (const host of [network.main, shop]) vi.spyOn(host, 'runSchedule').mockImplementation(async () => { tenants.push(currentTenant()?.id ?? null); return undefined as never; });
+        for (const host of [network.main, shop]) vi.spyOn(host.entries, 'runSchedule').mockImplementation(async () => { tenants.push(currentTenant()?.id ?? null); return { published: 0, unpublished: 0 }; });
         await runNetworkMaintenance(env as never);
         expect(errors.mock.calls).toEqual([]);
         expect(tenants).toEqual([null, 'shop']);

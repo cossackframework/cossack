@@ -242,6 +242,7 @@ export class FormState<S extends Schema, Result = unknown> {
   /** Errors that only the server knows. They stay until the field changes. */
   private readonly remote = new Set<string>();
   private readonly visited = new Set<string>();
+  private readonly edited = new Set<string>();
   private readonly bound = new Map<string, { id: string; name: string; kind: FormFieldKind }>();
   private readonly handlers = new Map<string, Pick<FormInputAttributes, '@change' | '@blur'>>();
   private checking?: AbortController;
@@ -355,6 +356,7 @@ export class FormState<S extends Schema, Result = unknown> {
     if (values !== undefined) this.initial = pick(this.declared, values);
     this.current = this.initial;
     this.visited.clear();
+    this.edited.clear();
     this.checking?.abort();
     this.failures = Object.create(null);
     this.remote.clear();
@@ -503,11 +505,12 @@ export class FormState<S extends Schema, Result = unknown> {
     let handlers = this.handlers.get(key);
     if (!handlers) this.handlers.set(key, handlers = {
       '@change': ({ currentTarget: control }) => {
+        this.edited.add(path);
         this.setValue(path as FormFieldPath<RawInputOf<S>>, this.valueOf(control, path, option) as never);
       },
       '@blur': () => {
         this.visited.add(path);
-        const changed = !same(read(this.initial, pathParts(path)), read(this.current, pathParts(path)));
+        const changed = this.edited.has(path) || !same(read(this.initial, pathParts(path)), read(this.current, pathParts(path)));
         if (changed && !this.busy && !this.remote.has(path) && this.options.validateOn !== 'submit') void this.check(path);
         this.notify();
       },

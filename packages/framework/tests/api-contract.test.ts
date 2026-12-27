@@ -45,7 +45,7 @@ describe('declared native API contracts', () => {
         const schemas: ApiSchemas = { [location]: schema };
         const endpoint = defineApi({ input: schemas, authorize, handler });
         const data = await failure(await app(endpoint).fetch(request({ count: 'bad' }, '?count=bad')), 400, 'COSSACK_VALIDATION_FAILED');
-        expect(data.fieldErrors[location]).toBeTruthy(); expect(authorize).not.toHaveBeenCalled(); expect(handler).not.toHaveBeenCalled();
+        expect(data.fieldErrors).toEqual({ [`${location}.count`]: expect.any(String) }); expect(authorize).not.toHaveBeenCalled(); expect(handler).not.toHaveBeenCalled();
     });
 
     it('rejects unknown nested body keys and repeated scalar queries', async () => {
@@ -53,7 +53,7 @@ describe('declared native API contracts', () => {
         const endpoint = defineApi({ input: { body: input.object({ profile: input.object({ name: input.string() }) }),
             query: input.object({ tag: input.string() }) }, handler });
         const data = await failure(await app(endpoint).fetch(request({ profile: { name: 'x', admin: true } }, '?tag=x')), 400, 'COSSACK_VALIDATION_FAILED');
-        expect(data.fieldErrors).toEqual({ body: { profile: { admin: 'Unknown field.' } } });
+        expect(data.fieldErrors).toEqual({ 'body.profile.admin': 'Unknown field.' });
         await failure(await app(endpoint).fetch(request({ profile: { name: 'ok' } }, '?tag=x&tag=y')), 400, 'COSSACK_API_QUERY_REPEATED');
         expect(handler).not.toHaveBeenCalled();
     });

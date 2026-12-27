@@ -259,6 +259,7 @@ describe('generated auth security', () => {
   });
 
   it('describes valid credentials for the browser and the server', async () => {
+    vi.stubGlobal('__', text => text);
     const { files } = await generatedAuth();
     const page = generatedFormPage(files, 'login', {});
     for (const [name, value, path] of [
@@ -738,16 +739,14 @@ describe('sign-in links (magic-link)', () => {
     const requestMagicLink = vi.fn(async () => {});
     const page = generatedFormPage(files, 'login', { requestMagicLink });
     page.returnTo = '/members/report';
-    await page.sendLink('Member@Example.test');
+    await page.sendLink({ email: 'Member@Example.test', turnstile: '' });
     expect(requestMagicLink).toHaveBeenLastCalledWith('member@example.test', '/members/report');
-    expect(page.linkSent).toBe(true);
     page.returnTo = '//attacker.example/';
-    await page.sendLink('member@example.test');
+    await page.sendLink({ email: 'member@example.test', turnstile: '' });
     expect(requestMagicLink).toHaveBeenLastCalledWith('member@example.test', '');
     const off = generatedFormPage(files, 'login', { requestMagicLink }, { passes: true }, ['credentials']);
-    await off.sendLink('member@example.test');
+    await expect(off.sendLink({ email: 'member@example.test', turnstile: '' })).rejects.toThrow('Sign-in links are off on this site.');
     expect(requestMagicLink).toHaveBeenCalledTimes(2);
-    expect(off.linkSent).not.toBe(true);
   });
 
   it('signs in from the link and goes to the path it carries, through the second step when there is one', async () => {
@@ -782,6 +781,6 @@ describe('sign-in links (magic-link)', () => {
     const files = await served();
     const login = files.get('src/pages/auth/login/index.ts').content.toString();
     expect(login).toContain("this.magicLink = authOptions.authMethods.includes('magic-link');");
-    expect(login).toMatch(/if \(!this\.credentials\) return html`[\s\S]*this\.magicLink \? html`<form @submit="\$\{\(e: Event\) => this\.emailLink\(e\)\}"/);
+    expect(login).toMatch(/if \(!this\.credentials\) return html`[\s\S]*this\.magicLink \? html`<form \.\.\.=\$\{this\.link\.attributes\}/);
   });
 });

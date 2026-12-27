@@ -12,12 +12,12 @@ const PLUGIN = ${JSON.stringify(plugin)};
 const served = [];
 const host = {
     async ready() {},
-    async isolatedCall(plugin, member, args, principals) {
+    plugins: { async isolatedCall(plugin, member, args, principals) {
         served.push({ plugin, member, principals });
         if (member === 'settings.get') return args[0] === 'site' ? 'main' : 'Hello';
         if (member === 'fetch') return new Response('pong', { status: 202 });
         throw Object.assign(new Error('Plugin desk has no grant for desk/tickets.'), { code: 'CMS_FORBIDDEN' });
-    },
+    } },
 };
 export const PluginBridge = createPluginBridge((env, site) => site === 'main' ? host : null);
 export { PluginTail };
