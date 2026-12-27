@@ -1,6 +1,6 @@
 import { logConfigRequirementFailure } from './config-diagnostics.js';
 import { logRuntimeFailure } from '@cossackframework/core/server-diagnostics';
-import { createServerFailureContext, logServerFailure, reportServerFailure, setServerFailureHandler, type ServerFailureHandler } from './server-logging.js';
+import { createServerFailureContext, preparedHeader, logServerFailure, reportServerFailure, setServerFailureHandler, type ServerFailureHandler } from './server-logging.js';
 export type { ServerFailure, ServerFailureHandler } from './server-logging.js';
 import { refuseCrossSiteForms } from './form-origin.js';
 import { HTTPException } from 'hono/http-exception';
@@ -124,7 +124,7 @@ class ResponseInstead {
 
 /** `init()` can answer with a response, or redirect without returning it. */
 function stopForResponse(c: Context, instance: Cossack): void {
-  const location = instance.__cossack_response ? undefined : c.res.headers.get('Location');
+  const location = instance.__cossack_response ? undefined : preparedHeader(c, 'Location');
   const response = instance.__cossack_response ?? (location ? c.redirect(location) : undefined);
   if (response) throw new ResponseInstead(response);
 }
@@ -515,6 +515,8 @@ export function createApp(options: CreateAppOptions = {}) {
     const upload = getRequestUpload(c);
     if (upload?.retained) return;
     upload?.close();
+    // Outside Workers, a GET request has no body, and reading it makes the Node.js server build a full Request.
+    if (options.runtimeAdapter && (c.req.method === 'GET' || c.req.method === 'HEAD')) return;
     await discardRequestBody(c.req.raw, unreadBodyLimit);
   });
 
@@ -606,8 +608,10 @@ export function createApp(options: CreateAppOptions = {}) {
   };
 
   const createPageRenderer = (PageComponent: new () => Cossack, path: string, pageOptions?: PageOptions) => {
+    const route = filePathToHttpRoute(path);
+    const kind = classifyRoute(route);
     return async (c: Context): Promise<Response> => {
-      const failureContext = createServerFailureContext(c, { route: filePathToHttpRoute(path),
+      const failureContext = createServerFailureContext(c, { route,
         action: 'render', runtime: options.runtimeAdapter?.name ?? 'cloudflare' });
       const inlineCss = await getInlineCss(c.env);
       const runtimeInfo = await resolveRuntimeInfo();
@@ -768,7 +772,6 @@ export function createApp(options: CreateAppOptions = {}) {
           if (pageInitialState.metadata) pageInitialState.metadata.routePath = filePathToRoutePath(path);
         }
 
-        const kind = classifyRoute(filePathToHttpRoute(path));
         const boundary = kind === '404' || kind === 'error';
         if (boundary && pageInitialState.metadata) pageInitialState.metadata.routePath = path;
         const finalInitialState = {

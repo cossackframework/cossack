@@ -21,11 +21,7 @@ export function clientBuild(manifest: Record<string, any> | undefined): string |
 /** JSON.stringify does not escape `</script>`, which ends the script element. */
 export const serializeInitialState = (state: unknown): string =>
     __stringifyWire(state)
-        .replace(/</g, '\\u003c')
-        .replace(/>/g, '\\u003e')
-        .replace(/&/g, '\\u0026')
-        .replace(/\u2028/g, '\\u2028')
-        .replace(/\u2029/g, '\\u2029');
+        .replace(/[<>&\u2028\u2029]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
 type RenderRootProps = {
     body: string;
