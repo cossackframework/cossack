@@ -103,10 +103,36 @@ describe('client files of earlier builds', () => {
   });
 
   it.each([
+    ['a connection timeout', () => { throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } }); }],
+    ['status 503', () => new Response('', { status: 503 })],
+    ['status 429', () => new Response('', { status: 429 })],
+    ['a connection that ends early', () => new Response(new ReadableStream({ start: stream => stream.error(new TypeError('terminated')) }))],
+  ])('are asked for again after %s', async (_name, fail) => {
+    await deploy({ 'assets/a.js': 'a' });
+    const answer = fetch.getMockImplementation();
+    const attempts = new Map();
+    fetch.mockImplementation(async (address, options) => {
+      const name = new URL(address).pathname;
+      attempts.set(name, (attempts.get(name) ?? 0) + 1);
+      return attempts.get(name) < 2 ? fail() : answer(address, options);
+    });
+    expect(await deploy({ 'assets/b.js': 'b' })).toEqual({ kept: 1, diagnostics: [] });
+    expect(await read('assets/a.js')).toBe('a');
+    expect(Object.fromEntries(attempts)).toEqual({ '/assets/cossack-files.json': 2, '/assets/a.js': 2 });
+  });
+
+  it.each([[403, 1], [503, 3]])('with status %i are asked for %i times', async (status, count) => {
+    fetch.mockResolvedValue(new Response('', { status }));
+    await build({ 'assets/b.js': 'b' });
+    const { diagnostics } = await keepPreviousClientFiles(root, config);
+    expect(diagnostics[0].message).toContain(`answered ${status}`);
+    expect(fetch).toHaveBeenCalledTimes(count);
+  });
+
+  it.each([
     ['another Worker', () => live.set(`/${CLIENT_FILES_LIST}`, JSON.stringify({ worker: 'other', files: {} })), 'is not the Worker app'],
     ['a page instead of the list', () => live.set(`/${CLIENT_FILES_LIST}`, '<html>'), 'could not be read'],
     ['no connection', () => fetch.mockRejectedValue(new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } })), 'ENOTFOUND'],
-    ['an error', () => fetch.mockResolvedValue(new Response('', { status: 503 })), 'answered 503'],
   ])('only warn about %s', async (_name, prepare, message) => {
     prepare();
     await build({ 'assets/b.js': 'b' });
