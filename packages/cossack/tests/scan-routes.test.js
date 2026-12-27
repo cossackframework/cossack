@@ -339,6 +339,30 @@ describe('AST-backed option extraction (CLI-04/RT-07/RT-12)', () => {
     expect(reasons['/src/pages/package/index.ts']).toBe('Non-relative base');
   });
 
+  it('accepts a base class from a package, and still refuses one that it cannot find', async () => {
+    mk('src/pages/package/index.ts', "import Base from '@scope/pages/workspace'; @Page() export default class P extends Base {}");
+    mk('src/pages/missing/index.ts', "import Base from './nowhere'; @Page() export default class P extends Base {}");
+    const { diagnostics } = checkRouteModel(await buildEffectiveRouteModel(tmp));
+    expect(diagnostics.filter(item => item.code.startsWith('COSSACK_ROUTE_')).map(item => item.source.split(':')[0]))
+      .toEqual(['/src/pages/missing/index.ts', '/src/pages/missing/index.ts']);
+  });
+
+  it('reads the page that another page exports again', async () => {
+    mk('src/pages/dashboard/files/index.ts', `
+      @Page({ transport: 'sse', middlewares: [guard] })
+      export default class Files extends Cossack { @Server() load() { return 1; } }
+    `);
+    mk('src/pages/app/files/index.ts', "export { default } from '../../dashboard/files/index';");
+    mk('src/pages/app/loop/index.ts', "export { default } from './index';");
+    const model = await buildEffectiveRouteModel(tmp);
+    const page = model.pages.find(entry => entry.filePath === '/src/pages/app/files/index.ts');
+    expect(page).toMatchObject({ route: '/app/files', transport: 'sse', middlewares: 1, source: '/src/pages/dashboard/files/index.ts:2',
+      moduleExport: { status: 'resolved' }, inheritance: { status: 'resolved' } });
+    expect(page.serverMethods.map(method => method.name)).toEqual(['load']);
+    const { diagnostics } = checkRouteModel(model);
+    expect(new Set(diagnostics.filter(item => item.code.startsWith('COSSACK_ROUTE_')).map(item => item.source))).toEqual(new Set(['/src/pages/app/loop/index.ts']));
+  });
+
   it('includes local base declarations with their declaring class and source', async () => {
     mk('src/pages/inherited/index.ts', `
       class Parent extends Cossack { @Server() load() { return 1; } }

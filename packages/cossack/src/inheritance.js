@@ -1,37 +1,55 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+async function parseModule(source) {
+  const { parseSync } = await import('vite');
+  const result = parseSync('inheritance.ts', source);
+  if (result.errors?.length) throw new Error('Unparseable base');
+  return result.program;
+}
+
+async function moduleFile(from, specifier) {
+  if (typeof specifier !== 'string' || !specifier.startsWith('.')) {
+    throw Object.assign(new Error('Non-relative base'), { package: /^(?:@[\w-][\w.-]*\/)?[\w-][\w.-]*/.exec(specifier)?.[0] });
+  }
+  const target = path.resolve(path.dirname(from), specifier);
+  const candidates = /\.(?:mts|ts)$/.test(target) ? [target]
+    : target.endsWith('.mjs') ? [target.slice(0, -4) + '.mts']
+      : target.endsWith('.js') ? [target.slice(0, -3) + '.ts']
+        : path.extname(target) ? []
+          : [target + '.ts', target + '.mts', path.join(target, 'index.ts'), path.join(target, 'index.mts')];
+  const matches = [];
+  for (const candidate of candidates) {
+    try { if ((await fs.stat(candidate)).isFile()) matches.push(candidate); } catch { }
+  }
+  if (matches.length === 1) return matches[0];
+  throw new Error('Missing or ambiguous base source');
+}
+
+/** The module that a page such as `export { default } from '../other'` stands for. */
+export async function followDefaultExport(source, absolute) {
+  const visited = new Set([absolute]);
+  for (;;) {
+    const statement = (await parseModule(source)).body.find(item => item.type === 'ExportNamedDeclaration' && item.source
+      && item.specifiers.some(entry => (entry.exported?.name ?? entry.exported?.value) === 'default' && (entry.local?.name ?? entry.local?.value) === 'default'));
+    if (!statement) return { source, absolute };
+    absolute = await moduleFile(absolute, statement.source.value);
+    if (visited.has(absolute)) throw new Error('Cyclic exports');
+    visited.add(absolute);
+    source = await fs.readFile(absolute, 'utf8');
+  }
+}
+
 export async function resolveImportedInheritance(code, compilerId, displayFile, facts) {
   if (facts.inheritance?.status !== 'unresolved' || !facts.inheritance.bases.length) return facts;
-  const { parseSync } = await import('vite');
   const { inspectCompilerMethods } = await import('@cossackframework/framework/vite-security-plugin');
   const visited = new Set();
   const declarations = [...facts.inheritedDeclarations];
   const names = facts.inheritance.bases.slice(0, -1);
   const root = compilerId.endsWith(displayFile) ? compilerId.slice(0, -displayFile.length) : path.dirname(compilerId);
   const display = file => '/' + path.relative(root, file).split(path.sep).join('/');
-  const parse = source => {
-    const result = parseSync('inheritance.ts', source);
-    if (result.errors?.length) throw new Error('Unparseable base');
-    return result.program;
-  };
-  async function moduleFile(from, specifier) {
-    if (typeof specifier !== 'string' || !specifier.startsWith('.')) throw new Error('Non-relative base');
-    const target = path.resolve(path.dirname(from), specifier);
-    const candidates = /\.(?:mts|ts)$/.test(target) ? [target]
-      : target.endsWith('.mjs') ? [target.slice(0, -4) + '.mts']
-        : target.endsWith('.js') ? [target.slice(0, -3) + '.ts']
-          : path.extname(target) ? []
-            : [target + '.ts', target + '.mts', path.join(target, 'index.ts'), path.join(target, 'index.mts')];
-    const matches = [];
-    for (const candidate of candidates) {
-      try { if ((await fs.stat(candidate)).isFile()) matches.push(candidate); } catch { }
-    }
-    if (matches.length === 1) return matches[0];
-    throw new Error('Missing or ambiguous base source');
-  }
   async function imported(source, file, local) {
-    const statement = parse(source).body.find(s => s.type === 'ImportDeclaration' && s.specifiers.some(p => p.local?.name === local));
+    const statement = (await parseModule(source)).body.find(s => s.type === 'ImportDeclaration' && s.specifiers.some(p => p.local?.name === local));
     if (!statement) throw new Error('Unresolved base name');
     const specifier = statement.specifiers.find(p => p.local?.name === local);
     const exported = specifier.type === 'ImportDefaultSpecifier' ? 'default' : specifier.imported?.name ?? specifier.imported?.value;
@@ -43,7 +61,7 @@ export async function resolveImportedInheritance(code, compilerId, displayFile, 
     if (visited.has(key)) throw new Error('Cyclic inheritance or exports');
     visited.add(key);
     const source = await fs.readFile(file, 'utf8');
-    const program = parse(source);
+    const program = await parseModule(source);
     let local;
     for (const statement of program.body) {
       if (statement.type === 'ExportDefaultDeclaration' && exported === 'default') {
@@ -82,6 +100,6 @@ export async function resolveImportedInheritance(code, compilerId, displayFile, 
     return { ...facts, inheritance: { status: 'resolved', bases: names }, inheritedDeclarations: declarations };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    return { ...facts, inheritance: { ...facts.inheritance, reason }, inheritedDeclarations: declarations };
+    return { ...facts, inheritance: { ...facts.inheritance, reason, ...(error?.package ? { package: error.package } : {}) }, inheritedDeclarations: declarations };
   }
 }

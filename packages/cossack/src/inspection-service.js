@@ -105,10 +105,12 @@ export function checkRouteModel(effective, reserved = []) {
     if (page.services.length) {
       add('COSSACK_PAGE_SERVICES_UNSUPPORTED', 'Pages do not create service scopes. Move services to an ancestor layout\'s @Page({ services: [...] }).', page.source);
     }
-    if (page.declarationDispatch.status === 'unknown') {
+    // The build checks a base class that comes from a package.
+    const packaged = page.inheritance.package !== undefined;
+    if (page.declarationDispatch.status === 'unknown' && !packaged) {
       add('COSSACK_ROUTE_DISPATCH_UNKNOWN', 'Declared member precedence could not be resolved statically.', page.source);
     }
-    if (page.inheritance.status === 'unresolved') {
+    if (page.inheritance.status === 'unresolved' && !packaged) {
       add('COSSACK_ROUTE_INHERITANCE_UNKNOWN', `Base declarations could not be resolved statically${page.inheritance.reason ? `: ${page.inheritance.reason}` : ''}.`, page.source);
     }
     if (page.methodExtraction.method !== 'compiler') {
