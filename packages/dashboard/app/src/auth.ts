@@ -1429,6 +1429,16 @@ export async function sendInvitation(userId: string): Promise<boolean> {
   });
 }
 
+/** Makes a link that works once, for an email of your own. The person chooses a password there. Returns null when there is no such account. */
+export async function createPasswordLink(userId: string, { expiresInMs = INVITATION_TTL_MS }: { expiresInMs?: number } = {}): Promise<{ path: string; expiresAt: Date } | null> {
+  if (!Number.isFinite(expiresInMs) || expiresInMs <= 0) throw new RangeError('expiresInMs must be a positive number of milliseconds.');
+  return accountOf(userId, async () => {
+  if (!await User.exists({ id: userId })) return null;
+  const expiresAt = new Date(Date.now() + expiresInMs);
+  return { path: `/auth/reset-password?token=${await createLink('password_reset', userId, expiresInMs)}`, expiresAt };
+  });
+}
+
 export const RECOVERY_CODE_MIN_LENGTH = 24;
 const RECOVERY_ATTEMPTS = Object.freeze({ max: 5, windowMs: 15 * 60_000 });
 

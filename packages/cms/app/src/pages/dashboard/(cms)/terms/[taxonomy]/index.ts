@@ -91,7 +91,7 @@ export default class TermsPage extends Cossack {
             ${pageHeader(this.taxonomy.label, { description: this.taxonomy.hierarchical ? __('Nest terms to organize them; archives include the terms below.') : undefined })}
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? notice(this.error, 'error') : null}
-            <div class="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
                 ${component(Card, {}, html`${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${__('New')} ${this.taxonomy.singular.toLowerCase()}</h2>`)}
                     ${component(CardBody, {}, html`<form class="space-y-4" @submit=${(event: Event) => this.submit(event)}>
                         ${component(Field, { label: __('Name'), for: 'term-name', error: this.errors.name, hint: __('The name is how it appears on your site.'),

@@ -534,6 +534,7 @@ class CommandPalette extends Cossack<CommandPaletteProps>
   toggle(): void
 type CommandPaletteProps = SharedProps & ({ open: boolean; defaultOpen?: never; onOpenChange: (open: boolean) => unknown } | { open?: never; defaultOpen?: boolean; onOpenChange?: (open: boolean) => unknown })
 class DashboardShell extends Cossack<DashboardShellProps>
+  onCleanup(): void
   render(): TemplateResult
 type DashboardShellIcons = Partial<Record<'light' | 'dark' | 'expand' | 'logout', IconEntry>>
 interface DashboardShellLabels

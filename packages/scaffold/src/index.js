@@ -288,6 +288,7 @@ const AUTH_PATHS = new Set([
   'src/pages/auth/[provider]/callback.ts',
   'src/auth-bot-check.ts',
   'src/auth-bot-token.ts',
+  'src/password-link.ts',
   'src/auth.ts',
   'src/config/auth.ts',
   'src/middlewares/auth.ts',
@@ -1515,6 +1516,7 @@ export async function renderRecipe(recipe, options = {}) {
       },
       include: [
         'src/**/*.ts',
+        'vite.config.ts',
         '.cossack/config.d.ts',
         ...(recipe.adapter === 'cloudflare' ? ['.cloudflare/types/index.d.ts'] : []),
       ],

@@ -41,7 +41,7 @@ export default class SettingsLayout extends Cossack {
         const preview = json ? this.draft.preview : null;
         const blocked = !!this.draft.jsonError || Object.keys(this.draft.errors).length > 0 || (!json && !!this.draft.preview?.imported);
         return html`<div data-subnav class="flex min-h-screen min-w-0 flex-col" style=${`--settings-toolbar-height:${this.draft.toolbarHeight}px`}>
-            <header ref=${this.connectToolbar} data-settings-toolbar class="sticky top-0 z-20 flex min-h-14 flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3 md:flex-nowrap md:gap-0 md:px-0 md:py-0">
+            <header ref=${this.connectToolbar} data-settings-toolbar class="sticky top-[var(--dashboard-header-height,0px)] z-20 flex min-h-14 flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3 md:flex-nowrap md:gap-0 md:px-0 md:py-0">
                 <h1 class="w-full shrink-0 text-sm font-semibold md:w-52 md:px-4">${__('Settings')}</h1>
                 <div class="flex min-w-0 basis-full flex-wrap items-center gap-2 py-1 md:flex-1 md:basis-auto md:px-6">
                     <div class="min-w-36 flex-1" @keydown=${this.searchKey}>

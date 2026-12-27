@@ -2215,7 +2215,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
                 <span class="flex gap-2">${component(Button, { type: 'button', size: 'sm', '@click': () => this.restore() }, __('Restore the autosave'))}
                     ${component(Button, { type: 'button', size: 'sm', variant: 'ghost', '@click': () => this.dismissAutosave() }, __('Dismiss'))}</span>
             </div>` : null}
-            <div class=${`grid gap-x-6 ${this.mode === 'json' ? '' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}`}>
+            <div class=${`grid grid-cols-1 gap-x-6 ${this.mode === 'json' ? '' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'}`}>
                 ${component(Tabs, {
                     id: 'entry', label: __('Editor view'), value: this.mode, variant: 'underline', class: 'contents [&>.cs-tabs__panel]:min-w-0',
                     listProps: { class: `col-span-full w-full flex-wrap [&>[data-value=json]]:ms-auto ${tabs.length > 1 ? '' : 'hidden'}` },

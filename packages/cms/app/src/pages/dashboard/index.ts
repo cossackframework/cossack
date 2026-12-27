@@ -177,7 +177,7 @@ export default class DashboardPage extends Cossack {
                 </div>
             </div>
             ${this.attention.map(item => html`<a href=${item.href} class="block no-underline">${notice(item.text, 'error')}</a>`)}
-            <div class="grid gap-6 xl:grid-cols-3">
+            <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
                 <div class="space-y-6 xl:col-span-2">
                     ${box(__('At a glance'), html`<dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
                         ${glance.map(entry => html`<a href=${entry.href} class="group rounded-lg border border-border p-3 no-underline transition-colors hover:border-primary/50 hover:bg-muted/40">

@@ -75,6 +75,20 @@ it('names the values of .dev.vars that need a declaration', async () => {
   expect(notes[0]).not.toContain('private');
 });
 
+it('names the secrets that only the code reads', async () => {
+  await write('wrangler.jsonc', '{ "name": "shop", "vars": { "SITE_KEY": "public" }, "secrets": { "required": ["APP_SECRET"] } }');
+  await write('src/pay.ts', `const { API_KEY } = {}; export const pay = (c: any) => [env('PAY_TOKEN', ''), c.env.HOOK_SECRET, env(c).BOT_KEY, env.SITE_KEY, env.APP_SECRET, env('APP_URL')];
+export interface Bindings {
+  MAIL_PASSWORD?: string;
+}`);
+  await write('src/pay.test.ts', "env('TEST_TOKEN')");
+  await write('package.json', '{ "type": "module", "cossack": { "packages": ["shop-pages"] } }');
+  await write('node_modules/shop-pages/package.json', '{ "name": "shop-pages", "version": "1.0.0", "cossack": { "root": "app" } }');
+  await write('node_modules/shop-pages/app/config.ts', "export const schema = {\n  SITES_TOKEN: { type: 'string', secret: true },\n};");
+  const { notes } = await planWranglerMigration(root);
+  expect(notes).toEqual([expect.stringContaining('does not declare: BOT_KEY, HOOK_SECRET, MAIL_PASSWORD, PAY_TOKEN, SITES_TOKEN.')]);
+});
+
 it('names what it cannot convert', async () => {
   expect(await planWranglerMigration(root)).toBeNull();
   await write('wrangler.toml', 'name = "shop"');

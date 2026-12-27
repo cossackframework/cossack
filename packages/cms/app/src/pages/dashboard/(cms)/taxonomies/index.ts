@@ -64,7 +64,7 @@ export default class TaxonomiesPage extends Cossack {
         return html`<div class="space-y-6">
             ${pageHeader(__('Taxonomies'), { description: __('Group entries by terms. Choose which collections use a taxonomy on the collection.') })}
             ${this.error ? notice(this.error, 'error') : null}
-            <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
                 ${component(Card, {}, component(CardBody, { class: 'p-0' }, html`<div class="overflow-x-auto"><table class="w-full text-sm">
                     <thead><tr class="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                         <th class="px-3 py-2 font-medium">${__('Taxonomy')}</th><th class="px-3 py-2 font-medium">${__('Used by')}</th>

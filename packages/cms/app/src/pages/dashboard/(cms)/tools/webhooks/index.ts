@@ -121,7 +121,7 @@ export default class WebhooksPage extends Cossack {
                 actions: this.selected ? html`<a href="/dashboard/tools/webhooks" class="text-sm text-primary hover:underline">+ ${__('Add webhook')}</a>` : null })}
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? notice(this.error, 'error') : null}
-            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+            <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
                 <div class="space-y-6">
                     ${component(Card, {}, html`${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${this.selected ? `${__('Edit')} ${hook?.name ?? ''}` : __('Add webhook')}</h2>`)}
                     ${component(CardBody, {}, html`<form class="space-y-4" @submit=${(event: Event) => this.submit(event)}>

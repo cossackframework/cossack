@@ -26,6 +26,12 @@ vi.mock('../src/upgrade-scaffold.js', async (importOriginal) => {
   return { ...actual, loadUpgradeScaffold: tag => tag === releases.older?.version ? releases.older : actual.loadUpgradeScaffold(tag) };
 });
 
+const installs = vi.hoisted(() => ({ recorded: null }));
+vi.mock('../src/package-manager.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, execPackageManager: (...args) => installs.recorded ? void installs.recorded.push(args.slice(0, 2)) : actual.execPackageManager(...args) };
+});
+
 let temporaryParent;
 const installedVersion = JSON.parse(await fs.readFile(new URL('../../scaffold/package.json', import.meta.url), 'utf8')).version;
 
@@ -82,6 +88,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   releases.older = null;
+  installs.recorded = null;
   vi.restoreAllMocks();
   await fs.rm(temporaryParent, { recursive: true, force: true });
 });
@@ -306,8 +313,11 @@ describe('a project\'s own files', () => {
     await declare('0.9.8');
     expect((await upgradeJson(root, ['--dry-run']))[1].data.plan.files.writes).toEqual(expect.arrayContaining([{ path: 'src/pages/own/index.ts' }, { path: 'src/env.d.ts' }]));
     expect(await fs.readFile(path.join(root, 'src/pages/own/index.ts'), 'utf8')).toBe(page);
+    installs.recorded = [];
     const [code, output] = await upgradeJson(root, []);
     expect(code).toBe(0);
+    expect(installs.recorded).toHaveLength(1);
+    expect(JSON.parse(await fs.readFile(file, 'utf8')).dependencies['@cossackframework/framework']).toBe(installedVersion);
     expect(output.data.applied.files).toEqual(expect.arrayContaining(['src/pages/own/index.ts', 'src/env.d.ts']));
     expect(await fs.readFile(path.join(root, 'src/pages/own/index.ts'), 'utf8')).toContain('class Page extends Cossack {}');
   });

@@ -16,6 +16,18 @@ const account = { email: 'ada@example.test', password: 'test-password-123' };
 async function accountSecurity(database) {
   const root = await project('node', ['dashboard'], { database });
   if (database === 'sqlite') await cossack(root, ['migration', 'up', '--json']);
+  await fs.mkdir(path.join(root, 'src/pages/api'), { recursive: true });
+  await fs.writeFile(path.join(root, 'src/pages/api/password-link.ts'), `import type { Context } from 'hono';
+import { User } from '@cossackframework/database/tables';
+import { createPasswordLink } from '@cossackframework/dashboard/app/password-link';
+
+export async function GET(c: Context) {
+  const user = await User.findOne({ where: { email: c.req.query('email') ?? '' } });
+  const short = await createPasswordLink(user!.id, { expiresInMs: 1 });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  return c.json({ link: await createPasswordLink(user!.id), short, missing: await createPasswordLink('nobody') });
+}
+`);
   await vite(root, []);
   await vite(root, ['--ssr', 'src/index.ts', '--outDir', 'dist/server']);
   const manifest = JSON.parse(await fs.readFile(path.join(clientRoot(root), 'cossack-routes.json'), 'utf8'));
@@ -69,6 +81,17 @@ async function accountSecurity(database) {
     }
     expect((await guesser.action(login, 'login', [{ email: 'grace@example.test', password: 'wrong-password-123' }])).error).toMatch(/^Too many sign-in attempts\. Try again in \d+ minutes\.$/);
     expect((await client().action(login, 'login', [account])).error ?? '').not.toContain('Too many');
+
+    const { link, short, missing } = await fetch(`${origin}/api/password-link?email=${account.email}`).then(response => response.json());
+    expect(missing).toBeNull();
+    expect(new Date(link.expiresAt).getTime() - Date.now()).toBeGreaterThan(6 * 24 * 60 * 60_000);
+    expect(await client().page(link.path)).toContain('Confirm New Password');
+    const choose = (path, password) => client().action('auth/reset-password/index.ts', 'doReset', [{ token: new URL(path, origin).searchParams.get('token'), password, confirm: password }]);
+    const changed = { ...account, password: 'another-password-123' };
+    expect((await choose(short.path, changed.password)).error).toBe('Invalid or expired reset link');
+    expect((await choose(link.path, changed.password)).error ?? '').toBe('');
+    expect((await choose(link.path, changed.password)).error).toBe('Invalid or expired reset link');
+    expect((await client().action(login, 'login', [changed])).error ?? '').toBe('');
   } finally { await server.close(); }
 }
 

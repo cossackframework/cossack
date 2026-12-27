@@ -117,6 +117,10 @@ function validPermission(permission: string, known?: readonly string[]): boolean
 
 from packages/core: uuidv7
 
+# @cossackframework/dashboard/app/password-link
+
+function createPasswordLink(userId: string, arg1?: { expiresInMs?: number }): Promise<{ path: string; expiresAt: Date } | null>
+
 # Used by the exports
 
 type Person = { id: string; email: string; roles: readonly { id?: string; name: string; permissions: readonly string[] }[] }

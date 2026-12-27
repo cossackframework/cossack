@@ -25,7 +25,7 @@ You can also start a CMS upgrade in the dashboard. See [CMS updates](/docs/cms/u
 
 ## What the upgrade changes
 
-- It sets the versions of the Cossack dependencies and the release's keys in `pnpm-workspace.yaml`, and then installs. Dependencies that you added or pinned stay, except [`hono` and `@cloudflare/vite-plugin`](/docs/cossack-cli.md#cossack-upgrade-dir), which move to the major version that Cossack needs.
+- It sets the versions of the Cossack dependencies and the release's keys in `pnpm-workspace.yaml`, and then installs. Cossack packages keep the form of their range: `1.0.0` stays exact, `^1.0.0` stays a range. Other dependencies that you added or pinned stay, except [`hono` and `@cloudflare/vite-plugin`](/docs/cossack-cli.md#cossack-upgrade-dir), which move to the major version that Cossack needs.
 - It adds files that a package needs and your project does not have, such as `src/cms.config.ts`. It never replaces a file, except a [Wrangler configuration](#cloudflare-configuration).
 - From 1.0.0-rc.4 or older, it changes the code in `src` to the [new forms of components](#components-and-pages). Review these changes with `git diff`. It lists the places that you must change yourself.
 - It merges the new version into ejected pages and into plugins from npm. For a plugin from a folder or tarball, run `cossack plugins upgrade <name> --source <new source>`.
@@ -254,6 +254,7 @@ New: [`cossack check`, `explain`, `call` and `logs`](./cossack-cli.md#cossack-ch
 - `cossack generate model` also adds the model to `src/models/index.ts`.
 - Cloudflare: in `public/_headers`, delete the rule for `/assets/*` that sets `Cache-Control` with `immutable`. It also applies to a 404, so a browser that asks for a new script during a deployment can keep the 404 for a year. See [Static assets](./deployment.md#static-assets-and-authentication).
 - Optional: add `"test": "vitest run"` to the scripts in `package.json`. New projects have it, with an example in `src/tests`.
+- Optional: add `"vite.config.ts"` to `include` in `tsconfig.json`, so that `cossack typecheck` also checks the Vite configuration. New projects have it.
 - Optional: delete `vite.config.dev.ts`. It was only for work on the framework itself. In `scripts/dev.js`, then also remove the lines that use `COSSACK_LOCAL`.
 - Optional: copy the shorter theme script from `src/root.ts` of a new project.
 - Optional: add `nonce="{{ cossackNonce }}"` to your own inline scripts in `src/root.ts`. See [Content Security Policy](./content-security-policy.md).

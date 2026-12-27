@@ -65,7 +65,7 @@ export default class UpdatesPage extends Cossack {
             ${pageHeader(__('Updates'), { description: __('The version this site runs, and the latest one.') })}
             ${this.message ? notice(this.message, 'success') : null}
             ${this.error ? notice(this.error, 'error') : null}
-            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+            <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
                 <div class="space-y-6">
                     ${component(Card, {}, html`${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${__('Versions')}</h2>`)}
                     ${component(CardBody, { class: 'space-y-3 text-sm' }, html`

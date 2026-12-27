@@ -39,6 +39,23 @@ describe('Cossack packages that the project added', () => {
   });
 });
 
+describe('Cossack packages of the template', () => {
+  const both = (range, cms) => ({ ...range, dependencies: { ...range.dependencies, '@cossackframework/cms': cms } });
+  const withCms = range => plan(both(prior, range), { wanted: both(desired, '^1.0.0'), before: both(prior, '^0.9.8') });
+
+  it.each([['0.9.8', '1.0.0'], ['~0.9.8', '~1.0.0'], ['^0.9.8', '^1.0.0'], ['0.9.2', '1.0.0']])('move from %s to %s', async (range, expected) => {
+    const { next, conflicts } = await withCms(range);
+    expect(next.dependencies['@cossackframework/cms']).toBe(expected);
+    expect(conflicts).toEqual([]);
+  });
+
+  it.each(['1.0.1', 'workspace:*', 'file:../cms'])('stay at %s', async range => {
+    const { next, conflicts } = await withCms(range);
+    expect(next.dependencies['@cossackframework/cms']).toBe(range);
+    expect(conflicts).toContainEqual({ name: '@cossackframework/cms', reason: 'locally-modified', resolution: 'preserve' });
+  });
+});
+
 describe('the Cloudflare Vite plugin', () => {
   const withPlugin = range => ({ devDependencies: { ...prior.devDependencies, '@cloudflare/vite-plugin': range } });
 
