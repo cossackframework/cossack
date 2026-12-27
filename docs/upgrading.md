@@ -171,6 +171,27 @@ Read about the cost there first. Then make these changes yourself, because `coss
 2. In `cloudflare.config.ts`, add `CmsPages: exports.worker({ cache: { enabled: true } })` to `exports`.
 3. Delete the cache rule of the zone. Remove `CLOUDFLARE_API_TOKEN` too, if only the CMS used it.
 
+#### CMS in code
+
+The methods of `cms` are now in groups. Run `cossack typecheck` to find the old names in your code and plugins. `cms.resource()`, `cms.batch()`, `cms.status()` and `cms.ready()` stay.
+
+| Before | Now |
+| --- | --- |
+| `cms.collections()`, `collection(name)`, `saveCollection()`, `deleteCollection()`, `archiveUrl()` | `cms.collections.all()`, `.get(name)`, `.save()`, `.delete()`, `.archiveUrl()` |
+| `cms.entryUrls()`, `translations()`, `translationsOf()`, `translateEntry()`, `sitemapEntries()`, `runSchedule()` | `cms.entries.urls()`, `.translations()`, `.translationsOf()`, `.translate()`, `.sitemap()`, `.runSchedule()` |
+| `cms.languages()`, `saveLanguages()`, `localePrefix()` | `cms.languages.get()`, `.save()`, `.prefix()` |
+| `cms.themes()`, `availableThemes()`, `activeTheme()`, `activateTheme()`, `menuLocations()`, `areaLocations()` | `cms.themes.all()`, `.available()`, `.active()`, `.activate()`, `.menuLocations()`, `.areas()` |
+| `cms.grantPlugin()`, `revokePlugin()`, `commands()`, `runCommand()` | `cms.plugins.grant()`, `.revoke()`, `.commands()`, `.run()` |
+| `cms.saveTaxonomy()`, `deleteTaxonomy()` | `cms.taxonomies.saveDeclaration()`, `.deleteDeclaration()` |
+| `cms.fieldGroupsFor()`, `saveFieldGroup()`, `deleteFieldGroup()` | `cms.fieldGroups.for()`, `.save()`, `.delete()` |
+| `cms.postComment()`, `moderateComments()`, `commentsOpen()` | `cms.comments.post()`, `.moderate()`, `.open()` |
+| `cms.createPreviewLink()`, `previewByToken()`, `revokePreviewLinks()` | `cms.previews.create()`, `.open()`, `.revoke()` |
+| `cms.autosave()`, `latestAutosave()`, `discardAutosave()` | `cms.autosaves.save()`, `.latest()`, `.discard()` |
+| `cms.resources`, `readable()`, `plan()`, `migrate()` | `cms.schema.resources`, `.readable()`, `.plan()`, `.migrate()` |
+| `cms.uploadAvatar()`, `receivePayment()` | `cms.users.uploadAvatar()`, `cms.payments.receive()` |
+
+New: [`cossack cms types`](./cms/api.md#typed-records) writes the types of your own fields.
+
 #### ORM query types
 
 The type of a row now has only what the query loads. Run `cossack typecheck` and change these:
