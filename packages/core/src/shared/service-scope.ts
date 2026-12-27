@@ -4,6 +4,7 @@ import { beginDevelopmentServiceRpcTrace } from './development-trace';
 import { registerDevelopmentScope, developmentName } from './development-inspection';
 import { collectReactiveMetadata } from './reactive-metadata';
 import { beginOptimisticCall, optimisticRequestState, finishOptimisticCall, optimisticHandlers, optimisticHandler, optimisticKeys, ownRpcLoading } from './optimistic-state';
+import { assertNoLockedState } from './locked-state';
 import { snapshotTransportState, createStateApplier } from './rpc-state';
 import { callState, explainRequestTooLarge } from './call-state';
 import { collectServerMethodMetadata, validateServerMethodTimeout } from './server-method-metadata';
@@ -342,6 +343,7 @@ export class ServiceScope {
                 return getContainer().resolve(dep);
             });
             const instance = new serviceClass(...dependencies);
+            assertNoLockedState(instance as object);
             if (typeof (instance as any).__cossackBindServiceScope === 'function') {
                 (instance as any).__cossackBindServiceScope(this);
             }

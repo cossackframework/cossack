@@ -6,7 +6,7 @@ interface RpcStreamOptions {
     result: AsyncIterable<unknown>;
     requestId: string;
     signal: AbortSignal;
-    getState: () => Record<string, unknown>;
+    getState: () => Record<string, unknown> | Promise<Record<string, unknown>>;
     getScopeState?: () => Record<string, unknown>;
     /** The call runs on the component that owns the shared state. */
     scopeTarget?: boolean;
@@ -153,7 +153,7 @@ export function createRpcStreamResponse(options: RpcStreamOptions): Response {
                     const next = await iterator.next();
                     if (closed) return;
                     finished = next.done === true;
-                    const state = options.getState();
+                    const state = await options.getState();
                     await options.onState?.(state);
                     const cursor = options.getStateCursor?.();
                     const frame = snapshot({ v: 1, type: finished ? 'done' : 'yield',

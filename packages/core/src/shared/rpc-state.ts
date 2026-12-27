@@ -1,6 +1,7 @@
 import { RESERVED_STATE_KEYS } from './component-types';
 import { snapshotStateRecord } from './rpc-stream';
-import { parseWire } from './wire';
+import { parseWire, WIRE_UNDEFINED } from './wire';
+import { holdSealedState, lockedStateKeys, SEALED_STATE_KEY } from './locked-state';
 import { applyOptimisticState, acceptSettledOptimisticSnapshot, confirmOptimisticFields, ownsOptimisticField, type OptimisticCall } from './optimistic-state';
 import { RpcError } from './rpc-stream';
 
@@ -87,10 +88,17 @@ function transportJsonEqual(live: unknown, liveForm: TransportJson, sent: unknow
 export function createStateApplier(component: any, requestState: Record<string, any>, call: OptimisticCall, onReconciled?: () => void) {
     const sent = (key: string) => Object.prototype.hasOwnProperty.call(requestState, key);
     const advance = (key: string) => { requestState[key] = snapshotTransportState({ [key]: component[key] })[key]; };
-    const sentValues = { ...requestState };
+    const sealedValues = requestState[SEALED_STATE_KEY]?.values;
+    const sentValues = { ...requestState,
+        ...(sealedValues && Object.fromEntries([...lockedStateKeys(component)].map(key => [key, sealedValues[key] === undefined ? WIRE_UNDEFINED : sealedValues[key]]))) };
     const held = new Map<string, () => unknown>(Object.keys(sentValues)
         .map(key => [key, () => parseWire(JSON.stringify(sentValues[key]))]));
-    return (changes: Record<string, unknown>) => {
+    return (reply: Record<string, unknown>) => {
+        const { [SEALED_STATE_KEY]: sealed, ...changes } = reply as Record<string, any>;
+        if (sealed) {
+            holdSealedState(component, sealed);
+            Object.assign(changes, sealed.values);
+        }
         const state = { ...changes };
         // The server leaves out unchanged fields, but an optimistic value still needs the server's value.
         for (const [key, value] of held) {

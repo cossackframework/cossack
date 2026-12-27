@@ -2,6 +2,7 @@ import { callState } from './call-state';
 import { optimisticRequestState } from './optimistic-state';
 import { collectReactiveMetadata } from './reactive-metadata';
 import { collectServerMethodMetadata } from './server-method-metadata';
+import { componentKind } from './component-kind';
 import { snapshotTransportState } from './rpc-state';
 import { textHash } from './text-hash';
 
@@ -56,19 +57,6 @@ export function describeProps(props: unknown, instances = false): Record<string,
         if (text !== undefined) described[name] = text.length > 24 ? `#${textHash(text)}` : text;
     }
     return described;
-}
-
-const kinds = new WeakMap<object, string>();
-
-/** The class name differs between a minified browser build and the server, so compare the declared fields. */
-export function componentKind(constructor: object): string {
-    let kind = kinds.get(constructor);
-    if (kind === undefined) {
-        const { keys } = collectReactiveMetadata(constructor);
-        kind = textHash(JSON.stringify([Object.keys(collectServerMethodMetadata(constructor)).sort(), [...keys].map(String).sort()]));
-        kinds.set(constructor, kind);
-    }
-    return kind;
 }
 
 /** The nearest ancestor that keeps a list of its components. */
@@ -149,7 +137,7 @@ export function matchChild<Component extends { _id: string; props: unknown; cons
 /** Renders the parents of the target one after the other, each with the state from the browser. */
 export async function resolveRpcChild(
     root: any, target: string, steps: RpcTargetStep[] = [{}, { id: target }],
-    applyState: (component: any, state: Record<string, unknown> | undefined) => void,
+    applyState: (component: any, state: Record<string, unknown> | undefined) => void | Promise<void>,
 ): Promise<any> {
     let parent = root;
     if (steps[steps.length - 1]!.id !== target) return undefined;
@@ -165,7 +153,7 @@ export async function resolveRpcChild(
             await Promise.all(loads);
         }
         if (!child) return undefined;
-        if (step !== steps[steps.length - 1]) applyState(child, step.state);
+        if (step !== steps[steps.length - 1]) await applyState(child, step.state);
         parent = child;
     }
     return parent;

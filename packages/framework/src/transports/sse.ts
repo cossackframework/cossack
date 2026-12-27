@@ -493,6 +493,11 @@ function authorizedSseStream(
     }, { highWaterMark: 0 });
 }
 
+export function readSseState(storeKey: string): Record<string, unknown> | undefined {
+    const entry = sseStateStore.get(storeKey);
+    return entry && detachSseState(entry.state);
+}
+
 export function syncSseState(
     storeKey: string,
     responseData: Record<string, any>,

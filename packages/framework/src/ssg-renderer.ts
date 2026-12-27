@@ -5,7 +5,7 @@ import './config-globals.js';
 import { getModuleDefault } from './module-default.js';
 import * as fs from 'fs';
 import * as path from 'path';
-import { __ServerRenderPass, Cossack, Page, PageOptions, createInstance, createRootServiceScope } from '@cossackframework/core';
+import { __lockedStateKeys, __ServerRenderPass, Cossack, Page, PageOptions, createInstance, createRootServiceScope } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { collectComponentStyles, type ComponentStyle } from '@cossackframework/renderer/server';
 import {
@@ -228,6 +228,11 @@ export async function renderSsgPage(
         const canonical = new URL(contentMetadata.canonical ?? filePathToRoutePath(sourcePath), baseUrl).href;
         headTags = headTags.filter(tag => !(tag.tag === 'link' && tag.attributes?.rel === 'canonical'));
         headTags.push({ tag: 'link', attributes: { rel: 'canonical', href: canonical } });
+      }
+
+      for (const instance of [pageInstance, ...layoutInstances, appInstance]) {
+        const [field] = __lockedStateKeys(instance);
+        if (field) throw new Error(`[Cossack SSG] ${instance.constructor.name}.${field} is locked state, which a static page cannot have. Remove ssg from ${routePath}, or keep the value on the server.`);
       }
 
       // The client finds the page module by route pattern, so do not send the real URL.

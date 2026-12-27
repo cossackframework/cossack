@@ -2,7 +2,8 @@ import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClientState, Cossack, Page, Server, State } from '@cossackframework/core';
 import { component, html } from '@cossackframework/renderer';
-import { componentKind, describeProps } from '../../core/src/shared/child-target';
+import { describeProps } from '../../core/src/shared/child-target';
+import { componentKind } from '../../core/src/shared/component-kind';
 import { computeRouteIds } from '../src/route-ids';
 
 const { registry } = vi.hoisted(() => ({ registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} } }));

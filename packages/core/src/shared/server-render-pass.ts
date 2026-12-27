@@ -1,4 +1,5 @@
-import { componentKind, describeProps, owningComponent, rpcRoot } from './child-target';
+import { componentKind } from "./component-kind";
+import { describeProps, owningComponent, rpcRoot } from "./child-target";
 
 interface KeptChild { kind: string; props: string; resources: unknown }
 

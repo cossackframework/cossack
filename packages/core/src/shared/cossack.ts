@@ -25,6 +25,7 @@ import { isServer } from './environment';
 import type { UrlCodec, UrlValue, UrlStateDefinition, UrlStateValues, UrlStatePatch, ExactUrlStatePatch } from './url-state';
 import { Client, PageOptions, Server, ClientState, Shared } from './decorators';
 import { isActionValidationError, isClientVisibleError } from './errors';
+import { holdSealedState, lockedStateKeys } from './locked-state';
 import { createStateChanges, RpcError, isUncertainRpcError, rpcCancellations, sendRpcFrame, type RpcStreamFrame, describeUnsupportedStateValue } from './rpc-stream';
 import { isLeavingPage } from './page-exit';
 import { evaluateRateLimit, getRateLimitForAction } from './rate-limit';
@@ -1854,6 +1855,12 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             ? (serializedState?.public || {})
             : (serializedState?.public || (this._id === 'root' ? this.getInitialStateFromWindow()?.public : undefined) || {});
 
+        if (!this.isServer) {
+            const seal = serializedState?.seal;
+            const locked = seal ? [...lockedStateKeys(this)] : [];
+            if (seal) holdSealedState(this, { seal, values: Object.fromEntries(locked.map(key => [key, stateSource()[key]])) });
+        }
+
         for (const key of allKeys) {
             if (this._stateContainer.isInitialized(key)) {
                 continue;
@@ -1879,7 +1886,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             }
 
             const hydrated = isClientOnly ? undefined : stateSource()[key];
-            if (hydrated !== undefined) {
+            if (hydrated !== undefined || (!isClientOnly && Object.hasOwn(stateSource(), key))) {
                 if (import.meta.env?.DEV && !this.isServer) {
                     diagnoseHydrationState(value, hydrated, String(key), this.hydrationMetadata);
                 }

@@ -247,10 +247,10 @@ async function harness(transport: Transport, uploadMode = false) {
         await peerApp.fetch(new Request('http://localhost/peer'),environment);
         const runtime = new InMemoryWebSocketRuntime(server,{getUser:()=>environment.TEST_POLICY_USER,getContext:()=>peerContext});
         const peer = { readyState: 1, send(data: string) {
-            if (!disconnected) routeSocketFrame(socket, rewrite(JSON.parse(data)));
+            if (!disconnected) routeSocketFrame(socket, rewrite(__parseWire(data)));
         } };
         socket = { readyState: 1, send(data: string) {
-            const frame = JSON.parse(data);
+            const frame = __parseWire(data);
             if (frame.type === 'action') requests.push(frame);
             const job = runtime.onClientMessage(peer, data);
             serverJobs.push(job);

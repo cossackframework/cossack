@@ -191,6 +191,13 @@ export interface StateOptions {
   old?: boolean | string;
   /** `false` keeps the field out of server calls. The method then sees its initial value. */
   send?: boolean;
+  /** The browser can read the field, but it cannot change the value that server methods get. */
+  locked?: boolean;
+}
+
+function callOptions(options: { send?: boolean; locked?: boolean }, field: string): { send?: false; locked?: true } {
+  if (options.locked && options.send === false) throw new Error(`[Cossack] '${field}' cannot have both locked: true and send: false.`);
+  return { ...(options.send === false ? { send: false } : {}), ...(options.locked ? { locked: true } : {}) };
 }
 
 export function State(options: StateOptions = {}): PropertyDecorator {
@@ -203,7 +210,7 @@ export function State(options: StateOptions = {}): PropertyDecorator {
       channel: options.channel || 'global',
       flash: options.flash,
       old: options.old,
-      ...(options.send === false ? { send: false } : {}),
+      ...callOptions(options, `${target.constructor.name}.${String(propertyKey)}`),
     };
     Reflect.defineMetadata('cossack:state', stateProperties, target.constructor);
   };
@@ -226,6 +233,7 @@ export interface StoreOptions {
   flash?: boolean | string;
   old?: boolean | string;
   send?: boolean;
+  locked?: boolean;
 }
 
 /** State that also reacts to nested changes, such as `this.form.address.zip = x`. */
@@ -239,7 +247,7 @@ export function Store(options: StoreOptions = {}): PropertyDecorator {
       channel: options.channel || 'global',
       flash: options.flash,
       old: options.old,
-      ...(options.send === false ? { send: false } : {}),
+      ...callOptions(options, `${target.constructor.name}.${String(propertyKey)}`),
     };
     Reflect.defineMetadata('cossack:store', storeProperties, target.constructor);
   };

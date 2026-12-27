@@ -24,13 +24,11 @@ export function lockedStateKeys(target: object): ReadonlySet<string> {
     return collectReactiveMetadata((target as { constructor?: unknown }).constructor).locked;
 }
 
-const detached = (values: Record<string, unknown>): Record<string, unknown> => parseWire(stringifyWire(Object.fromEntries(
-    Object.entries(values).map(([key, value]) => [key, value === undefined ? WIRE_UNDEFINED : value]))));
+const detached = (values: Record<string, unknown>): Record<string, unknown> => parseWire(stringifyWire(values));
 
-function pick(target: object, state: Record<string, unknown>): Record<string, unknown> {
-    const values: Record<string, unknown> = {};
-    for (const key of [...lockedStateKeys(target)].sort()) if (Object.hasOwn(state, key)) values[key] = state[key];
-    return values;
+/** JSON leaves out an undefined value, so a missing field means `undefined`. */
+export function lockedValues(target: object, values: Record<string, unknown>): Record<string, unknown> {
+    return Object.fromEntries([...lockedStateKeys(target)].sort().map(key => [key, values[key]]));
 }
 
 export function holdSealedState(target: object, sealed: SealedState | undefined): void {
@@ -45,7 +43,7 @@ async function sign(target: object, values: Record<string, unknown>, context: Se
     if (!context.secret) {
         throw new Error(`[Cossack] ${target.constructor.name} has locked state, which needs a signing secret. Set APP_SECRET (min 16 chars).`);
     }
-    const fields = Object.keys(values).sort().map(key => [key, values[key] === undefined ? WIRE_UNDEFINED : values[key]]);
+    const fields = Object.entries(lockedValues(target, values)).map(([key, value]) => [key, value === undefined ? WIRE_UNDEFINED : value]);
     const params = context.params && Object.entries(context.params).sort(([a], [b]) => a < b ? -1 : 1);
     return signText(stringifyWire(['cossack.locked.v1', componentKind(target.constructor), String(context.userId ?? ''), params ?? null, fields]), context.secret);
 }
@@ -53,8 +51,8 @@ async function sign(target: object, values: Record<string, unknown>, context: Se
 export async function sealState(target: object, state: Record<string, unknown>, context: SealContext): Promise<SealedState | undefined> {
     if (!lockedStateKeys(target).size) return undefined;
     // Sign the values as the browser returns them, after `toJSON()`.
-    const values = detached(pick(target, state));
-    return { values, seal: await sign(target, values, context) };
+    const values = detached(lockedValues(target, state));
+    return { values: lockedValues(target, values), seal: await sign(target, values, context) };
 }
 
 /** Returns the locked values of a call. Without a seal, the fields keep their initial values. */
@@ -64,7 +62,12 @@ export async function openSealedState(target: object, state: Record<string, unkn
     const { values, seal } = sealed ?? {};
     if (typeof seal === 'string' && values && typeof values === 'object' &&
         Object.keys(values).every(key => lockedStateKeys(target).has(key)) &&
-        constantTimeEqual(seal, await sign(target, values, context))) return values;
+        constantTimeEqual(seal, await sign(target, values, context))) return lockedValues(target, values);
     throw new RpcError('COSSACK_STATE_LOCKED',
         'The locked state of this call was changed, or it belongs to another user or page. Reload the page.');
+}
+
+export function assertNoLockedState(service: object): void {
+    const [field] = lockedStateKeys(service);
+    if (field) throw new Error(`[Cossack] Locked state works only in components, not in a service: ${service.constructor.name}.${field}. Read the value from the database, or keep it in a component.`);
 }
