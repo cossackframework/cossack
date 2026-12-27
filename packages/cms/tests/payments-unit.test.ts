@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { checkCheckout } from '../src/server/payments';
 import { stripePayments } from '../src/server/stripe';
-import { paymentCompleted } from '../src/server/host';
+import { paymentCompleted } from '../src/server/payments';
 
 const sign = async (secret: string, timestamp: number, body: string) => {
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);

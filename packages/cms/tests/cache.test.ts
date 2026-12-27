@@ -24,7 +24,7 @@ describe.skipIf(!live)('cache purges', () => {
         const hooks = createHookRegistry();
         cms = createCMS({ db: service.database(), modules: [contentModule], hooks, siteUrl: 'https://cache.example', purgers: [purger] });
         hooks.addAction(cachePurge, event => { seenByPlugin.push(event.reason); }, { plugin: 'acme' });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
     });
 

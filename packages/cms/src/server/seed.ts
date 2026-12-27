@@ -11,7 +11,7 @@ const input = (id: string, kind: string, data: { [key: string]: unknown }): Bloc
 
 export async function seedStarterContent(cms: CmsHost, context: { principal: Principal }): Promise<SeedReport> {
     const { principal } = context;
-    const has = async (resource: string) => cms.resourceById(resource) ? (await cms.resource(resource).list({ limit: 1 }, { principal })).records.length > 0 : true;
+    const has = async (resource: string) => cms.schema.resource(resource) ? (await cms.resource(resource).list({ limit: 1 }, { principal })).records.length > 0 : true;
     if (await has('cms/posts') || await has('cms/pages') || await has('cms/forms')) return { seeded: false };
 
     const category = await cms.taxonomies.create('categories', { name: 'Uncategorized', slug: 'uncategorized' }, { principal });

@@ -36,7 +36,7 @@ describe.skipIf(!native)('a network on database files', () => {
         directory = await mkdtemp(path.join(os.tmpdir(), 'cossack-multisite-'));
         network = fileNetwork(directory, sites, people);
         main = network.main;
-        expect((await main.migrate()).failed).toBeUndefined();
+        expect((await main.schema.migrate()).failed).toBeUndefined();
         for (const role of DEFAULT_ROLES) await main.users.defineRole({ ...role, permissions: [...role.permissions] });
         owner = await people.admin(main, { email: 'owner@example.com', name: 'Owner', roles: ['admin'] });
         await network.setEnabled(true, { principal: systemPrincipal('tests') });
@@ -77,9 +77,9 @@ describe.skipIf(!native)('a network on database files', () => {
         network = fileNetwork(directory, sites, people);
         main = network.main;
         await main.ready();
-        expect(await main.installed()).toBe(true);
+        expect(await main.schema.installed()).toBe(true);
         const blog = await siteOf('blog.example.com');
-        expect(await blog.installed()).toBe(true);
+        expect(await blog.schema.installed()).toBe(true);
         expect((await blog.users.list()).items.map(user => user.email).sort()).toEqual(['owner@example.com', 'writer@example.com']);
         expect((await network.memberSites(owner)).map(site => site.id)).toEqual(['main', 'blog', 'shop']);
     }, 60_000);

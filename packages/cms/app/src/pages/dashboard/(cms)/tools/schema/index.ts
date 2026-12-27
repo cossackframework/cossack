@@ -20,7 +20,7 @@ export default class SchemaPage extends Cossack {
     }
 
     async init() {
-        const plan = await this.c.get('cms').plan();
+        const plan = await this.c.get('cms').schema.plan();
         this.engine = plan.engineVersion;
         this.steps = plan.steps.map(step => ({ id: step.id, description: step.description, rql: step.statements.map(statement => statement.rql) }));
         this.blocked = plan.blocked.map(problem => `${problem.resource}: ${problem.message}`);
@@ -30,7 +30,7 @@ export default class SchemaPage extends Cossack {
 
     async post() {
         if (!isSameOriginPost(this.c.req.raw)) return this.c.text('Forbidden', 403);
-        const report = await this.c.get('cms').migrate();
+        const report = await this.c.get('cms').schema.migrate();
         flash('cms.message', report.failed
             ? `Step "${report.failed.step.description}" failed and was rolled back: ${report.failed.message}`
             : `Applied ${report.applied.length} step(s).`);

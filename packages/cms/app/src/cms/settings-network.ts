@@ -33,7 +33,7 @@ export async function loadNetworkSettings(network: CmsNetwork): Promise<NetworkS
     return {
         enabled, name: settings.name, subdomainSuffix: settings.subdomainSuffix, defaultTheme: settings.defaultTheme,
         defaultPlugins: [...settings.defaultPlugins], defaultLanguage: settings.defaultLanguage, siteExports: settings.siteExports, siteRegistration: settings.siteRegistration, fallbackSuffix: network.subdomainSuffix,
-        themes: network.main.themes().filter(theme => !theme.problems.length && !policy.hiddenThemes.has(theme.name)).map(theme => ({ name: theme.name, label: theme.label })),
+        themes: network.main.themes.all().filter(theme => !theme.problems.length && !policy.hiddenThemes.has(theme.name)).map(theme => ({ name: theme.name, label: theme.label })),
         plugins: status.plugins.filter(plugin => !plugin.themeOnly && !plugin.unrestricted && plugin.network === 'available').map(plugin => plugin.name),
         canAddSites: network.canAddSites, sites: active.total + archived.total,
     };

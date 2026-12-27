@@ -38,7 +38,7 @@ describe.skipIf(!live)('forms', () => {
         });
         hooks.addFilter(formValidate, (errors, { input: { values } }) => typeof values.email === 'string' && values.email.endsWith('@blocked.example') ? { ...errors, email: 'We cannot take this address.' } : errors, { plugin: 'acme' });
         hooks.addAction(formSubmitted, event => { events.push(event); }, { plugin: 'acme' });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
         for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
         editor = (await cms.users.principal((await cms.users.create({ email: 'editor@example.com', name: 'Editor', roles: ['editor'] })).id))!;
@@ -53,9 +53,9 @@ describe.skipIf(!live)('forms', () => {
     }, 60_000);
 
     it('is managed by its module: the dashboard cannot save it and no group attaches to it', async () => {
-        expect(cms.collection('forms').managed).toBe(true);
-        await expect(cms.saveCollection({ ...cms.collection('forms'), label: 'Enquiries' }, admin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN', message: expect.stringContaining('managed') });
-        await expect(cms.saveFieldGroup({ id: 'extra', title: 'Extra', targets: [{ kind: 'collection', name: 'forms' }], blocks: [] }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('managed') });
+        expect(cms.collections.get('forms').managed).toBe(true);
+        await expect(cms.collections.save({ ...cms.collections.get('forms'), label: 'Enquiries' }, admin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN', message: expect.stringContaining('managed') });
+        await expect(cms.fieldGroups.save({ id: 'extra', title: 'Extra', targets: [{ kind: 'collection', name: 'forms' }], blocks: [] }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION', message: expect.stringContaining('managed') });
     });
 
     it('keeps each form in its own table', async () => {
@@ -219,7 +219,7 @@ describe.skipIf(!live)('forms', () => {
 
     it('sends without keeping, queues webhooks and drops the table with the form', async () => {
         const forms = cms.resource('cms/forms');
-        const hook = await cms.webhooks.save({ name: 'Leads', url: 'https://crm.example.com/hook', events: ['form.submitted'] }, { collections: cms.collections().map(entry => entry.name) });
+        const hook = await cms.webhooks.save({ name: 'Leads', url: 'https://crm.example.com/hook', events: ['form.submitted'] }, { collections: cms.collections.all().map(entry => entry.name) });
         const ping = await forms.create({
             title: 'Ping', status: 'published', body: [input('e', 'email', { name: 'email', required: true })], settings: { store: false },
             notifications: { rules: [{ id: 'admin', label: 'Admin', to: 'team@example.com', subject: 'Ping {field:email}', body: '{all_fields}' }] },

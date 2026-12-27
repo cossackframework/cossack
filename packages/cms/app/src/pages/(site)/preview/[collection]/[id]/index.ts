@@ -37,12 +37,12 @@ export default class PreviewPage extends Cossack {
         this.c.header('x-robots-tag', 'noindex');
         try {
             this.theme = await themeState(cms);
-            const collection = cms.collection(name);
+            const collection = cms.collections.get(name);
             const resourceId = `cms/${collection.name}`;
             let record: RecordShape | null = null;
             let stored: RecordShape | null = null;
             if (token) {
-                const found = await cms.previewByToken(token);
+                const found = await cms.previews.open(token);
                 if (found?.resource.id === resourceId && found.record.id === id) record = stored = found.record;
             } else {
                 const repository = cms.resource(resourceId);
@@ -50,7 +50,7 @@ export default class PreviewPage extends Cossack {
                 if (saved && await repository.canUpdate(saved, { principal })) {
                     record = stored = saved;
                     this.editUrl = `/dashboard/content/${collection.name}/${id}`;
-                    const autosave = await cms.latestAutosave(resourceId, id, principal);
+                    const autosave = await cms.autosaves.latest(resourceId, id, principal);
                     if (autosave && autosave.at > saved.updatedAt && autosave.data && typeof autosave.data === 'object') {
                         const input = await entryInput(cms, collection.name, autosave.data as Record<string, unknown>).catch(() => null);
                         if (input) { record = { ...saved, ...input }; this.autosaved = true; }

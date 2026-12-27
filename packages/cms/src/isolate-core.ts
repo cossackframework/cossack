@@ -3,7 +3,7 @@ import type { CmsPluginManifest } from './manifest';
 import { mediaUrl } from './media';
 import type { Principal } from './permissions';
 import { ISOLATE_PROTOCOL, type IsolateBridge, type IsolateCall, type IsolateMember, type IsolatePoint } from './isolation';
-import type { CommandHandler, PluginContext } from './server/host';
+import type { CommandHandler, PluginContext } from './server/plugin-types';
 import type { PluginJobHandler } from './server/capabilities';
 
 export interface CallScope<T> {

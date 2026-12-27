@@ -558,7 +558,7 @@ export class EntryRoom extends Cossack<EntryRoomProps> {
         switch (input.kind) {
             case 'create': {
                 const note = await cms.notes.create({ resource: this.resourceId, recordId: this.entryId, userId: principal.id, target: input.target, range: input.range ?? null, quote: input.quote ?? '', body: input.body, parentId: input.parentId ?? null }, { announce: announcement });
-                cms.outboxWritten();
+                cms.outbox.written();
                 await this.know(cms, [principal.id]);
                 this.notes = [...this.notes.map(entry => entry.id === note.parentId ? { ...entry, updatedAt: note.createdAt } : entry), note];
                 tell({ kind: 'created', note, author: this.people.get(principal.id)! });
@@ -579,7 +579,7 @@ export class EntryRoom extends Cossack<EntryRoomProps> {
                 if (!note) throw new CmsError('CMS_NOT_FOUND', 'The note no longer exists.');
                 this.notes = this.notes.map(entry => entry.id === note.id ? note : entry);
                 tell({ kind: 'status', note });
-                if (note.status === 'resolved') cms.outboxWritten();
+                if (note.status === 'resolved') cms.outbox.written();
                 return note;
             }
             case 'remove': {

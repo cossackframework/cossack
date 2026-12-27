@@ -1,6 +1,6 @@
 # Theme Contract
 
-User guide: [themes](../docs/cms/themes.md), with the files, contexts, views, helpers and loaders. Code: `packages/cms/src/theme.ts`, the theme functions in `packages/cms/src/server/host.ts`, and `site.ts` and `site-view.ts` in the application. Why a theme is a plugin: [appearance](cms-appearance.md#themes).
+User guide: [themes](../docs/cms/themes.md), with the files, contexts, views, helpers and loaders. Code: `packages/cms/src/theme.ts`, the theme functions in `packages/cms/src/server/themes.ts`, and `site.ts` and `site-view.ts` in the application. Why a theme is a plugin: [appearance](cms-appearance.md#themes).
 
 - Templates are pure functions over view data. They run on the server and again in the browser, and never read the database.
 - One context object. A template destructures what it uses, so a new value is a new key and breaks nothing. Injection by parameter name is not possible, because minifiers rename parameters.

@@ -27,7 +27,7 @@ export default class SeoEditorPage extends Cossack {
 
     async init() {
         const cms = this.c.get('cms');
-        this.collections = cms.collections().filter(collection => typeof collection.path === 'string' && !collection.managed).map(collection => ({ name: collection.name, label: collection.label, summary: Boolean(cms.resourceById(`cms/${collection.name}`).fields.summary) }));
+        this.collections = cms.collections.all().filter(collection => typeof collection.path === 'string' && !collection.managed).map(collection => ({ name: collection.name, label: collection.label, summary: Boolean(cms.schema.resource(`cms/${collection.name}`).fields.summary) }));
         this.collection = this.collections.find(entry => entry.name === this.c.req.query('collection'))?.name ?? this.collections[0]?.name ?? '';
         this.filter = this.c.req.query('filter') === 'missing' ? 'missing' : 'all';
         const page = Number(this.c.req.query('page'));
@@ -39,7 +39,7 @@ export default class SeoEditorPage extends Cossack {
     async load() {
         const cms = this.c.get('cms');
         if (!this.collection) return;
-        const collection = cms.collection(this.collection);
+        const collection = cms.collections.get(this.collection);
         const settings = await cms.settings.all();
         this.template = { title: collection.seoTemplates?.title || settings['seo.entryTitle'], sep: TITLE_SEPARATORS[settings['seo.titleSeparator']] ?? '–', site: settings['general.siteTitle'] };
         const where: { [field: string]: FieldFilter } = collection.publishable === false ? {} : { status: 'published' };
@@ -61,7 +61,7 @@ export default class SeoEditorPage extends Cossack {
             total = await repository.count({ where }, { principal });
         }
         const slice = this.filter === 'missing' ? records.slice((this.page - 1) * PAGE_SIZE, this.page * PAGE_SIZE) : records;
-        const urls = await cms.entryUrls(collection, slice);
+        const urls = await cms.entries.urls(collection, slice);
         this.total = total;
         this.rows = (await repository.readerViews(slice, { principal })).map(record => {
             const seo = (record.seo ?? {}) as { title?: string; description?: string };
@@ -88,13 +88,13 @@ export default class SeoEditorPage extends Cossack {
         this.error = '';
         const cms = this.c.get('cms');
         try {
-            const collection = cms.collections().find(entry => entry.name === this.collection && typeof entry.path === 'string' && !entry.managed);
+            const collection = cms.collections.all().find(entry => entry.name === this.collection && typeof entry.path === 'string' && !entry.managed);
             if (!collection) { this.error = __('The entry no longer exists.'); return; }
             const repository = cms.resource(`cms/${collection.name}`);
             const current = await repository.get(row.id, { principal: this.c.get('principal') });
             if (!current) { this.error = __('The entry no longer exists.'); return; }
             const seo = { ...((current.seo as Record<string, unknown> | null) ?? {}), title: row.seoTitle.trim(), description: row.description.trim() };
-            const summary = Boolean(cms.resourceById(`cms/${collection.name}`).fields.summary);
+            const summary = Boolean(cms.schema.resource(`cms/${collection.name}`).fields.summary);
             const saved = await repository.update(row.id, { seo, ...(summary ? { summary: row.summary.trim() } : {}) }, { principal: this.c.get('principal'), expectedRevision: row.rev });
             this.rows = this.rows.map(entry => entry.id === row.id ? { ...entry, rev: saved.rev, saved: true } : entry);
         } catch (error) {

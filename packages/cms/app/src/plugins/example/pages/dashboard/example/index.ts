@@ -11,7 +11,7 @@ const STATUSES = ['draft', 'pending', 'scheduled', 'published'] as const;
 const EMPTY: Draft = { title: '', url: '', note: '' };
 
 /** `ui.slots['dashboard.nav']` in the manifest links to this screen.
-`pluginCms('example')` gives the plugin's own records and the records it is granted. */
+`plugins.for('example')` gives the plugin's own records and the records it is granted. */
 @Page({ transport: 'http' })
 export default class ExampleScreen extends Cossack {
     @State() bookmarks: Bookmark[] = [];
@@ -32,7 +32,7 @@ export default class ExampleScreen extends Cossack {
 
     @Server()
     async load() {
-        const cms = this.c.get('cms').pluginCms('example');
+        const cms = this.c.get('cms').plugins.for('example');
         const principal = this.c.get('principal');
         const page = await cms.resource('example/bookmarks').list({ order: { field: 'createdAt', direction: 'desc' }, limit: 50 }, { principal });
         this.bookmarks = page.records.map(bookmarkOf);
@@ -54,19 +54,19 @@ export default class ExampleScreen extends Cossack {
     @Server()
     async add(draft: Draft) {
         await this.attempt('Added to the reading list.', async principal => {
-            await this.c.get('cms').pluginCms('example').resource('example/bookmarks').create({ title: draft.title, url: draft.url, note: draft.note }, { principal });
+            await this.c.get('cms').plugins.for('example').resource('example/bookmarks').create({ title: draft.title, url: draft.url, note: draft.note }, { principal });
             this.draft = { ...EMPTY };
         });
     }
 
     @Server()
     async setDone(id: string, rev: number, done: boolean) {
-        await this.attempt('', principal => this.c.get('cms').pluginCms('example').resource('example/bookmarks').update(id, { done }, { principal, expectedRevision: rev }));
+        await this.attempt('', principal => this.c.get('cms').plugins.for('example').resource('example/bookmarks').update(id, { done }, { principal, expectedRevision: rev }));
     }
 
     @Server()
     async remove(id: string, rev: number) {
-        await this.attempt('Removed from the reading list.', principal => this.c.get('cms').pluginCms('example').resource('example/bookmarks').delete(id, { principal, expectedRevision: rev }));
+        await this.attempt('Removed from the reading list.', principal => this.c.get('cms').plugins.for('example').resource('example/bookmarks').delete(id, { principal, expectedRevision: rev }));
     }
 
     private async attempt(success: string, write: (principal: ReturnType<typeof this.c.get<'principal'>>) => Promise<unknown>): Promise<void> {

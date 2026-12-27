@@ -49,7 +49,7 @@ describe.skipIf(!live)('portable settings on RomeDB', () => {
 
     beforeAll(async () => {
         db = service.database();
-        await createCMS({ db }).migrate();
+        await createCMS({ db }).schema.migrate();
         settings = new CmsSettings(db, groups);
     });
 

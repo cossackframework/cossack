@@ -8,7 +8,7 @@ Under Plugins, grant `example`. Then:
 | --- | --- | --- |
 | A menu link with an icon | Dashboard navigation: Example | `ui.slots['dashboard.nav']` in `plugin.json` |
 | A dashboard page | `/dashboard/example` | `pages/dashboard/example/index.ts` |
-| Its own records | The reading list on that page | `resources` in `plugin.json`, `pluginCms('example')` |
+| Its own records | The reading list on that page | `resources` in `plugin.json`, `plugins.for('example')` |
 | A query on posts, through a grant | The posts by status on that page | `permissions.resources`, `resource('cms/posts').count()` |
 | A data rule | An address that is not `https://`, `http://` or `/…` fails | `beforeWrite` in `server.ts` |
 | A notice | Above each dashboard page. Settings → Plugins turns it off. | `cms.dashboard.notices` in `server.ts` |

@@ -24,7 +24,7 @@ export function inProcessRunner(plugins: Record<string, { readonly module: Reado
             const bridge = {
                 async call(member: string, args: readonly unknown[]) {
                     if (Date.now() > props.deadline) throw Object.assign(new Error(`This call to plugin ${props.plugin} has ended.`), { code: 'CMS_UNAVAILABLE' });
-                    return copy(await hostFor(props.site).isolatedCall(props.plugin, member, args.map(copy), copy(props.principals)));
+                    return copy(await hostFor(props.site).plugins.isolatedCall(props.plugin, member, args.map(copy), copy(props.principals)));
                 },
             };
             return copy(await runtime.run(copy(call), bridge as never));

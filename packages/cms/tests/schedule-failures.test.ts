@@ -17,7 +17,7 @@ describe.skipIf(!live)('scheduled entries that fail', () => {
             if (String(input.previous?.title ?? '').startsWith('Refused') && draft.status === 'published') throw new CmsError('CMS_VALIDATION', 'Not this one.');
             return draft;
         }, { plugin: 'acme' });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
     }, 30_000);
 
@@ -29,7 +29,7 @@ describe.skipIf(!live)('scheduled entries that fail', () => {
         clock = at + 1;
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
-            expect(await cms.runSchedule({ limit: 2 })).toEqual({ published: 1, unpublished: 0 });
+            expect(await cms.entries.runSchedule({ limit: 2 })).toEqual({ published: 1, unpublished: 0 });
             expect(error).toHaveBeenCalledTimes(3);
         } finally { error.mockRestore(); }
         expect(await posts.get(kept.id, { principal: admin })).toMatchObject({ status: 'published' });

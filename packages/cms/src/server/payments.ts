@@ -1,4 +1,6 @@
 import type { PaymentEvent } from '../hooks';
+import type { HostKernel } from './kernel';
+import { CmsError } from '../errors';
 
 export interface CheckoutInput {
     /** In the currency's minor unit, such as cents. Leave it out with `priceId`. */
@@ -44,4 +46,27 @@ export function checkCheckout(input: CheckoutInput): CheckoutInput {
     const metadata = input.metadata ?? {};
     if (Object.keys(metadata).length > 20 || Object.entries(metadata).some(([key, value]) => !/^[A-Za-z0-9_.-]{1,40}$/.test(key) || typeof value !== 'string' || value.length > 500)) throw new Error('metadata is up to 20 short string entries.');
     return { ...input, mode, metadata };
+}
+
+export class CmsPayments {
+    readonly #kernel: HostKernel;
+    readonly provider: PaymentsProvider | null;
+
+    constructor(kernel: HostKernel, provider: PaymentsProvider | null) {
+        this.#kernel = kernel;
+        this.provider = provider;
+    }
+
+    /** Returns null for an event that the CMS does not relay. */
+    async receive(request: Request): Promise<PaymentEvent | null> {
+        if (!this.provider) throw new CmsError('CMS_UNAVAILABLE', 'The application has no payments provider.');
+        const event = await this.provider.webhook(request);
+        if (!event) return null;
+        if (await this.#kernel.host.outbox.enqueue('payment.event', event, { ignoreDuplicate: true })) this.#kernel.host.outbox.written();
+        return event;
+    }
+}
+
+export function paymentCompleted(event: PaymentEvent): boolean {
+    return event.completes;
 }

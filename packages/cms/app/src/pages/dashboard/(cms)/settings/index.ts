@@ -50,7 +50,7 @@ export default class SettingsPage extends Cossack {
             cms.status(), settingsEditorSnapshot(cms, principal), loadLanguageSettings(cms, origin), network ? loadNetworkSettings(this.c.get('network')) : Promise.resolve(null),
             Promise.all(cms.settings.groups.filter(group => group.id !== 'languages' && (group.permission ?? PERMISSIONS.manageSettings) === PERMISSIONS.manageSettings).map(async group => ({
                 id: group.id, label: group.label, description: group.description ?? '', plugin: group.plugin ?? '',
-                theme: cms.themes().some(theme => theme.name === group.plugin), portable: portable.has(group.id),
+                theme: cms.themes.all().some(theme => theme.name === group.plugin), portable: portable.has(group.id),
                 sections: group.sections ?? [], ...await settingRows(cms, group, principal, choices),
             }))),
         ]);

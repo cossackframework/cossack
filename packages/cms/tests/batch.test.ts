@@ -32,9 +32,9 @@ describe.skipIf(!live)('write batches', () => {
                 return draft;
             });
         } } }] });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
-        await cms.grantPlugin('roster', system);
+        await cms.plugins.grant('roster', system);
         await cms.resource('roster/shifts').create({ title: 'Morning', capacity: 2 }, { principal: system, id: 'm' });
         for (const id of ['r1', 'r2', 'r3']) await cms.resource('roster/registrations').create({ shift: 'm' }, { principal: system, id });
     }, 30_000);

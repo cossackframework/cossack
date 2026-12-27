@@ -15,7 +15,7 @@ A form is an entry of the built-in `forms` collection. Its `body` is blocks: inp
 
 - Each form has its own table, `r__cms__form_<form id>`, so a large form has its own indexes. The table is named by ID, so a new slug moves no data. Names that start with `form_` are reserved.
 - The host compares the declaration's hash at submit time and migrates that one table. A new input is a new field. A removed input keeps its stored values.
-- Submission resources are not in `cms.resources`. Only the host writes them. Reading needs `cms:submissions`.
+- Submission resources are not in `cms.schema.resources`. Only the host writes them. Reading needs `cms:submissions`.
 - Uploaded files are private (`cms/private/forms/<form>/<submission>/`) and never appear in the media library.
 
 ## Submitting

@@ -141,10 +141,17 @@ describe('plugin policy', () => {
   });
 
   it('confines request-context access to the plugin-scoped host', () => {
-    expect(codes(`export const ok = (c: any) => c.get('cms').pluginCms('support-desk').resource('support-desk/tickets');`)).toEqual([]);
+    expect(codes(`export const ok = (c: any) => c.get('cms').plugins.for('support-desk').resource('support-desk/tickets');`)).toEqual([]);
     expect(codes(`export const whole = (c: any) => c.get('cms').resource('cms/posts');`)).toEqual(['COSSACK_PLUGIN_RAW_QUERY']);
-    expect(codes(`export const other = (c: any) => c.get('cms').pluginCms('billing');`)).toEqual(['COSSACK_PLUGIN_PERMISSION']);
+    expect(codes(`export const other = (c: any) => c.get('cms').plugins.for('billing');`)).toEqual(['COSSACK_PLUGIN_PERMISSION']);
     expect(codes(`export const auth = (c: any) => c.get('cmsAuth');`)).toEqual(['COSSACK_PLUGIN_RAW_QUERY']);
+    expect(codes(`export const grant = (c: any) => c.get('cms').plugins.grant('support-desk', c.get('principal'));`)).toEqual(['COSSACK_PLUGIN_RAW_QUERY']);
+    expect(codes(`export const kept = (c: any) => { const { plugins } = c.get('cms'); return plugins.for('support-desk'); };`)).toEqual(['COSSACK_PLUGIN_RAW_QUERY']);
+  });
+
+  it('refuses the internal entries of the CMS', () => {
+    expect(codes(`import { bakeryPalette } from '@cossackframework/cms/internal'; export const value = bakeryPalette;`)).toEqual(['COSSACK_PLUGIN_RAW_QUERY']);
+    expect(codes(`export const load = () => import('@cossackframework/cms/server/internal');`)).toEqual(['COSSACK_PLUGIN_RAW_QUERY']);
   });
 
   it('reports a file that does not parse', () => {

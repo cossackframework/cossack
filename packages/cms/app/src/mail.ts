@@ -7,5 +7,5 @@ export function mailer(): { send(mail: Mail): Promise<void> } | null {
   try { cms = currentCms(); } catch { return null; }
   const mail = cms.mail;
   if (!mail) return null;
-  return { async send(message) { await mail.send({ ...(message.kind ? { kind: message.kind } : {}), to: message.to, from: cms.mailFrom, subject: message.subject, text: message.text }); } };
+  return { async send(message) { await mail.send({ ...(message.kind ? { kind: message.kind } : {}), to: message.to, from: mail.from, subject: message.subject, text: message.text }); } };
 }

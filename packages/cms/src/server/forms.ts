@@ -18,10 +18,10 @@ import { declarationHash, resolveResource, storageName, type Resource } from '..
 import { migrate, nextGenerationStatement } from './schema';
 import { sha256Hex } from './tokens';
 import { bound, type ResourceRepository } from './repository';
-import type { CmsHost } from './host';
 import type { CmsFile } from './files';
 import { uuidv7 } from '@cossackframework/core';
 import { readBatches, requestBatches } from './budget';
+import type { HostKernel } from './kernel';
 
 export interface CmsMail {
     send(message: { readonly to: string; readonly from: string; readonly subject: string; readonly text: string; readonly replyTo?: string }): Promise<unknown>;
@@ -80,7 +80,7 @@ function writeActor(principal: Principal): WriteActor {
 }
 
 export class CmsForms {
-    readonly #host: CmsHost;
+    readonly #kernel: HostKernel;
     readonly #mail: CmsMail | undefined;
     readonly #from: string;
     readonly #resources = new Map<string, Resource>();
@@ -88,8 +88,8 @@ export class CmsForms {
     readonly #loaded = new Map<string, { key: string; form: LoadedForm }>();
     #warned = false;
 
-    constructor(host: CmsHost, options: { mail?: CmsMail; mailFrom?: string } = {}) {
-        this.#host = host;
+    constructor(kernel: HostKernel, options: { mail?: CmsMail; mailFrom?: string } = {}) {
+        this.#kernel = kernel;
         this.#mail = options.mail;
         this.#from = options.mailFrom ?? 'no-reply@example.com';
     }
@@ -99,7 +99,7 @@ export class CmsForms {
     }
 
     async get(key: string, options: { signal?: AbortSignal } = {}): Promise<LoadedForm | null> {
-        const forms = this.#host.resource('cms/forms');
+        const forms = this.#kernel.definitions.repository('cms/forms');
         const context = { principal: SYSTEM, ...(options.signal ? { signal: options.signal } : {}) };
         let record = SLUG.test(key) ? (await forms.list({ where: { slug: key }, limit: 1 }, context)).records[0] ?? null : null;
         if (!record && ID.test(key)) record = await forms.get(key, context);
@@ -109,7 +109,7 @@ export class CmsForms {
     async all(): Promise<LoadedForm[]> {
         const records: RecordShape[] = [];
         for (let offset = 0, more = true; more && offset <= 10_000; offset += 100) {
-            const page = await this.#host.resource('cms/forms').list({ order: { field: 'title', direction: 'asc' }, limit: 100, offset }, { principal: SYSTEM });
+            const page = await this.#kernel.definitions.repository('cms/forms').list({ order: { field: 'title', direction: 'asc' }, limit: 100, offset }, { principal: SYSTEM });
             records.push(...page.records);
             more = page.more === true;
         }
@@ -117,7 +117,7 @@ export class CmsForms {
     }
 
     async load(record: RecordShape): Promise<LoadedForm> {
-        const key = `${record.rev}:${record.updatedAt}:${this.#host.blockTypes.size}`;
+        const key = `${record.rev}:${record.updatedAt}:${this.#kernel.definitions.blocks.size}`;
         const cached = this.#loaded.get(record.id);
         if (cached?.key === key && this.#synced.has(cached.form.resource.id)) {
             this.#resources.set(cached.form.resource.id, cached.form.resource);
@@ -130,7 +130,7 @@ export class CmsForms {
 
     async #build(record: RecordShape): Promise<LoadedForm> {
         const blocks = Array.isArray(record.body) ? record.body as Block[] : [];
-        const inputs = formInputs(blocks, this.#host.blockTypes);
+        const inputs = formInputs(blocks, this.#kernel.definitions.blocks);
         const settings = formSettings(record.settings);
         const title = typeof record.title === 'string' ? record.title : '';
         const resource = resolveResource(submissionResource({ id: record.id, title }, inputs, { indexed: settings.oncePerEmail ? [settings.oncePerEmail] : [] }), 'cms');
@@ -160,39 +160,39 @@ export class CmsForms {
     async #migrate(resource: Resource, hash: string): Promise<void> {
         // Another isolate can migrate the same table, so read the hash again before a second try.
         for (let attempt = 0; ; attempt++) {
-            const state = await this.#host.db.read([{ rql: 'SELECT declaration_hash FROM cms_schema_state WHERE resource = $id', params: { $id: resource.id } }]);
+            const state = await this.#kernel.db.read([{ rql: 'SELECT declaration_hash FROM cms_schema_state WHERE resource = $id', params: { $id: resource.id } }]);
             if (state.results[0]!.rows[0]?.[0] === hash) break;
-            const report = await migrate(this.#host.db, [resource], { now: () => this.#host.now(), only: [resource.id] });
+            const report = await migrate(this.#kernel.db, [resource], { now: () => this.#kernel.now(), only: [resource.id] });
             const blocked = report.blocked.filter(problem => problem.resource === resource.id);
             if (!report.failed && !blocked.length) break;
             if (attempt >= 2) throw new CmsError('CMS_UNAVAILABLE', `The form's submissions table could not be updated: ${report.failed?.message ?? blocked.map(problem => problem.message).join(' ')}`);
         }
         this.#synced.set(resource.id, hash);
-        this.#host.refreshActivation();
+        this.#kernel.activation.expire();
     }
 
     async dropTable(formId: string): Promise<void> {
         const name = submissionResourceName(formId);
         // Delete the files first, so a retry can find the rest.
-        await this.#host.files?.deletePrivate(filesScope(formId));
+        await this.#kernel.host.files?.deletePrivate(filesScope(formId));
         const id = `cms/${name}`;
         const storage = storageName('cms', name);
-        const info = await this.#host.db.read([{ rql: 'INFO FOR DB' }]);
+        const info = await this.#kernel.db.read([{ rql: 'INFO FOR DB' }]);
         const exists = ((info.results[0]!.rows[0]![0] as { tables?: { name: string }[] }).tables ?? []).some(table => table.name === storage);
-        await this.#host.db.write([
+        await this.#kernel.db.write([
             ...(exists ? [{ rql: `DROP TABLE ${storage}` }] : []),
             { rql: 'DELETE FROM cms_schema_state WHERE resource = $id', params: { $id: id } },
-            nextGenerationStatement(this.#host.now()),
+            nextGenerationStatement(this.#kernel.now()),
         ], { kind: 'cms.migration' });
         this.#resources.delete(id);
         this.#synced.delete(id);
         this.#loaded.delete(formId);
-        this.#host.refreshActivation();
+        this.#kernel.activation.expire();
     }
 
     async closed(form: LoadedForm): Promise<string | null> {
         const { settings } = form;
-        const now = this.#host.now();
+        const now = this.#kernel.now();
         if (!form.enabled || (settings.opensAt !== null && now < settings.opensAt) || (settings.closesAt !== null && now >= settings.closesAt)) return settings.closedMessage;
         if (settings.limit !== null && settings.store && await this.#kept(form) >= settings.limit) return settings.closedMessage;
         return null;
@@ -206,7 +206,7 @@ export class CmsForms {
             else if (fallback !== undefined && fallback !== null && fallback !== '') values[input.name] = fallback as FormValues[string];
         }
         try {
-            return await this.#host.hooks.applyFilters(formPrefill, Object.freeze(values), { form: form.ref, actor: writeActor(principal), query: Object.freeze({ ...query }) });
+            return await this.#kernel.hooks.applyFilters(formPrefill, Object.freeze(values), { form: form.ref, actor: writeActor(principal), query: Object.freeze({ ...query }) });
         } catch { return Object.freeze(values); }
     }
 
@@ -215,13 +215,13 @@ export class CmsForms {
         const form = await this.get(key, context.signal ? { signal: context.signal } : {});
         if (!form?.published) throw new CmsError('CMS_NOT_FOUND', 'This form does not exist.');
         const { settings } = form;
-        const types = this.#host.blockTypes;
+        const types = this.#kernel.definitions.blocks;
         const closed = await this.closed(form);
         if (closed !== null) throw new CmsError('CMS_FORBIDDEN', closed);
         const user = context.principal.kind === 'user' ? context.principal.id : null;
         if ((settings.requireSignIn || settings.oncePerUser) && !user) throw new CmsError('CMS_UNAUTHENTICATED', 'Sign in to send this form.');
         if (settings.turnstile && context.botCheck && !(await context.botCheck())) throw new CmsError('CMS_FORBIDDEN', 'The check against bots failed. Try again.');
-        const now = this.#host.now();
+        const now = this.#kernel.now();
         const ipHash = context.ip ? await sha256Hex(`cms-form:${form.ref.id}:${context.ip}`) : null;
         const spam = Boolean(context.trap) || (typeof context.startedAt === 'number' && Number.isFinite(context.startedAt) && now - context.startedAt < MIN_FILL_MS);
         const actor = writeActor(context.principal);
@@ -249,13 +249,13 @@ export class CmsForms {
                 values = withFiles(again.values);
             }
         }
-        if (ipHash && !(await this.#host.attempts.attempt('form', ipHash, 1, THROTTLE_MS))) throw new CmsError('CMS_LIMIT', 'You sent this form a moment ago. Wait a few seconds and try again.');
+        if (ipHash && !(await this.#kernel.host.attempts.attempt('form', ipHash, 1, THROTTLE_MS))) throw new CmsError('CMS_LIMIT', 'You sent this form a moment ago. Wait a few seconds and try again.');
         // A claim stops parallel sends until the first one is stored.
         const claims: string[] = [];
-        const release = () => Promise.all(claims.splice(0).map(key => this.#host.attempts.release('form-once', key).catch(() => undefined)));
+        const release = () => Promise.all(claims.splice(0).map(key => this.#kernel.host.attempts.release('form-once', key).catch(() => undefined)));
         const claim = async (key: string) => {
             const scoped = `${form.ref.id}:${key}`;
-            if (!(await this.#host.attempts.attempt('form-once', scoped, 1, ONCE_CLAIM_MS))) return false;
+            if (!(await this.#kernel.host.attempts.attempt('form-once', scoped, 1, ONCE_CLAIM_MS))) return false;
             claims.push(scoped);
             return true;
         };
@@ -291,7 +291,7 @@ export class CmsForms {
         if (settings.store) {
             const limited = settings.limit !== null && !spam;
             try {
-                await releasing(() => this.#host.resource(form.resource.id).insert({ ...values, status, ...(Object.keys(meta).length ? { meta } : {}) }, {
+                await releasing(() => this.#kernel.definitions.repository(form.resource.id).insert({ ...values, status, ...(Object.keys(meta).length ? { meta } : {}) }, {
                     principal: SYSTEM, id, op, owner: user, kind: 'cms.forms.submit', ...(context.signal ? { signal: context.signal } : {}),
                     attach: written => {
                         // Writes to one database run one at a time, so parallel sends cannot pass the limit.
@@ -300,7 +300,7 @@ export class CmsForms {
                         bound(`INSERT INTO cms_form_sends (id, form_id, ip_hash, at) SELECT $op, $form, $ip, $at WHERE ${guard.rql}`, { ...guard.params, ...sendParams }),
                         ...(spam ? [] : [bound(`INSERT INTO cms_outbox (id, topic, payload, created_at, available_at, attempts, lease_until) SELECT $op, 'form.submitted', $payload, $at, $at, 0, 0 WHERE ${guard.rql}`, { ...guard.params, ...eventParams })]),
                         // RomeQL's UPDATE takes a relational row as its condition, so the receipt is the guard.
-                        ...(stashed.length ? [this.#host.files!.privateReady(stashed, { rql: 'EXISTS (SELECT 1 FROM cms_form_sends WHERE id = $op)', params: { $op: op } })] : []),
+                        ...(stashed.length ? [this.#kernel.host.files!.privateReady(stashed, { rql: 'EXISTS (SELECT 1 FROM cms_form_sends WHERE id = $op)', params: { $op: op } })] : []),
                         ...(limited ? [{ rql: `DELETE FROM ${form.resource.storage} WHERE id = type::record('${form.resource.storage}', $id) AND NOT EXISTS (SELECT 1 FROM cms_form_sends WHERE id = $op)`, params: { $id: id, $op: op } }] : []),
                         ];
                     },
@@ -309,28 +309,28 @@ export class CmsForms {
             } catch (error) {
                 if (isCmsError(error, 'CMS_UNCERTAIN')) throw error;
                 await release();
-                if (stashed.length) await this.#host.files?.discardPrivate(stashed).catch(() => undefined);
+                if (stashed.length) await this.#kernel.host.files?.discardPrivate(stashed).catch(() => undefined);
                 throw error;
             }
         } else {
             const statements: Statement[] = [{ rql: 'INSERT INTO cms_form_sends (id, form_id, ip_hash, at) VALUES ($op, $form, $ip, $at)', params: sendParams }];
             if (!spam) statements.push({ rql: "INSERT INTO cms_outbox (id, topic, payload, created_at, available_at, attempts, lease_until) VALUES ($op, 'form.submitted', $payload, $at, $at, 0, 0)", params: eventParams });
-            await releasing(() => this.#host.db.write(statements, { requestId: op, kind: 'cms.forms.submit', ...(context.signal ? { signal: context.signal } : {}) }));
-            this.#host.outboxWritten();
+            await releasing(() => this.#kernel.db.write(statements, { requestId: op, kind: 'cms.forms.submit', ...(context.signal ? { signal: context.signal } : {}) }));
+            this.#kernel.host.outbox.written();
         }
         const merge = await this.#mergeContext(form.ref, submission, context.origin ?? '');
         let confirmation: FormConfirmation = settings.confirmation === 'redirect' && settings.redirectUrl
             ? { kind: 'redirect', url: settings.redirectUrl }
             : { kind: 'message', message: renderMergeTags(settings.message, merge, { escape: escapeMarkdown }) };
         if (!spam) {
-            try { confirmation = await this.#host.hooks.applyFilters(formConfirmation, confirmation, { form: form.ref, submission }); }
+            try { confirmation = await this.#kernel.hooks.applyFilters(formConfirmation, confirmation, { form: form.ref, submission }); }
             catch (error) { console.error('[cms] a cms.form.confirmation handler failed; the form\'s own confirmation is shown', error); }
         }
         return { form, submission, confirmation };
     }
 
     async #stash(form: LoadedForm, submission: string, uploads: ReadonlyMap<string, readonly FormFile[]>, values: FormValues, owner: string | null, signal?: AbortSignal): Promise<{ values: FormValues; ids: string[] }> {
-        const files = this.#host.files;
+        const files = this.#kernel.host.files;
         const refuse = (name: string, message: string) => new CmsError('CMS_VALIDATION', 'Check the fields marked below.', { fields: { [name]: message } });
         if (!files) throw refuse(uploads.keys().next().value!, 'This site cannot take files: it has no file storage.');
         const total = [...uploads.values()].flat().reduce((sum, file) => sum + file.size, 0);
@@ -367,7 +367,7 @@ export class CmsForms {
     }
 
     async #filter<V, I>(point: FilterPoint<V, I>, value: V, input: I): Promise<V> {
-        const apply = this.#host.hooks.applyFilters.bind(this.#host.hooks) as unknown as (point: FilterPoint<V, I>, value: V, input: I) => Promise<V>;
+        const apply = this.#kernel.hooks.applyFilters.bind(this.#kernel.hooks) as unknown as (point: FilterPoint<V, I>, value: V, input: I) => Promise<V>;
         try {
             return await apply(point, value, input);
         } catch (error) {
@@ -377,23 +377,23 @@ export class CmsForms {
     }
 
     async #received(op: string): Promise<boolean> {
-        const result = await this.#host.db.read([{ rql: 'SELECT 1 FROM cms_form_sends WHERE id = $op', params: { $op: op } }]);
+        const result = await this.#kernel.db.read([{ rql: 'SELECT 1 FROM cms_form_sends WHERE id = $op', params: { $op: op } }]);
         return result.results[0]!.rows.length > 0;
     }
 
     async #kept(form: LoadedForm): Promise<number> {
-        const result = await this.#host.db.read([{ rql: `SELECT count(*) FROM ${form.resource.storage} WHERE status IN ('new', 'read')` }]);
+        const result = await this.#kernel.db.read([{ rql: `SELECT count(*) FROM ${form.resource.storage} WHERE status IN ('new', 'read')` }]);
         return Number(result.results[0]!.rows[0]![0] as bigint);
     }
 
     async #exists(form: LoadedForm, condition: string, value: Value): Promise<boolean> {
-        const result = await this.#host.db.read([{ rql: `SELECT 1 FROM ${form.resource.storage} WHERE ${condition} AND status != 'trash' LIMIT 1`, params: { $value: value } }]);
+        const result = await this.#kernel.db.read([{ rql: `SELECT 1 FROM ${form.resource.storage} WHERE ${condition} AND status != 'trash' LIMIT 1`, params: { $value: value } }]);
         return result.results[0]!.rows.length > 0;
     }
 
     async #mergeContext(form: FormRef, submission: SubmissionShape, origin: string): Promise<MergeContext> {
-        const settings = await this.#host.settings.all();
-        const user = submission.user ? await this.#host.users.get(submission.user) : null;
+        const settings = await this.#kernel.host.settings.all();
+        const user = submission.user ? await this.#kernel.host.users.get(submission.user) : null;
         return {
             form: { id: form.id, title: form.title }, inputs: form.inputs, values: submission.values,
             submission: { id: submission.id, url: `${origin}/dashboard/forms/${form.id}/submissions/${submission.id}`, date: new Date(submission.createdAt).toISOString() },
@@ -420,15 +420,15 @@ export class CmsForms {
                 text: renderMergeTags(rule.body, context),
                 ...(replyTo ? { replyTo } : {}),
             };
-            const email = await this.#host.hooks.applyFilters(formNotification, drafted, { form: event.form, submission: event.submission, rule });
+            const email = await this.#kernel.hooks.applyFilters(formNotification, drafted, { form: event.form, submission: event.submission, rule });
             if (!email) continue;
             for (const to of emailAddresses(email.to.join(','))) {
                 const key = `${event.eventId}:${rule.id}:${to.toLowerCase()}`;
-                const sent = await this.#host.db.read([{ rql: 'SELECT 1 FROM cms_form_mail WHERE id = $id', params: { $id: key } }]);
+                const sent = await this.#kernel.db.read([{ rql: 'SELECT 1 FROM cms_form_mail WHERE id = $id', params: { $id: key } }]);
                 if (sent.results[0]!.rows.length) continue;
                 const reply = email.replyTo ? emailAddresses(email.replyTo)[0] : undefined;
                 await this.#mail.send({ to, from: this.#from, subject: email.subject.replace(/[\r\n]+/g, ' ').slice(0, 300), text: email.text, ...(reply ? { replyTo: reply } : {}) });
-                await this.#host.db.write([{ rql: 'INSERT INTO cms_form_mail (id, sent_at) VALUES ($id, $now) ON CONFLICT (id) DO NOTHING', params: { $id: key, $now: this.#host.now() } }], WRITE);
+                await this.#kernel.db.write([{ rql: 'INSERT INTO cms_form_mail (id, sent_at) VALUES ($id, $now) ON CONFLICT (id) DO NOTHING', params: { $id: key, $now: this.#kernel.now() } }], WRITE);
             }
         }
     }
@@ -438,7 +438,7 @@ export class CmsForms {
     }
 
     #repository(form: LoadedForm): ResourceRepository {
-        return this.#host.resource(form.resource.id);
+        return this.#kernel.definitions.repository(form.resource.id);
     }
 
     async list(form: LoadedForm, options: { status?: SubmissionStatus; search?: string; after?: string; limit?: number }, principal: Principal): Promise<SubmissionList> {
@@ -465,7 +465,7 @@ export class CmsForms {
         const counts = new Map<string, { fresh: number; kept: number }>();
         for (const chunk of readBatches(forms, MAX_STATEMENTS / 2)) {
             try {
-                const result = await this.#host.db.read(chunk.flatMap(form => [
+                const result = await this.#kernel.db.read(chunk.flatMap(form => [
                     { rql: `SELECT count(*) FROM ${form.resource.storage} WHERE status = 'new'` },
                     { rql: `SELECT count(*) FROM ${form.resource.storage} WHERE status IN ('new', 'read')` },
                 ]));
@@ -483,17 +483,17 @@ export class CmsForms {
 
     async file(form: LoadedForm, submission: string, fileId: string, principal: Principal, options: { signal?: AbortSignal } = {}): Promise<{ file: CmsFile; body: ReadableStream<Uint8Array> } | null> {
         this.#authorize(principal);
-        if (!this.#host.files || !ID.test(submission)) return null;
+        if (!this.#kernel.host.files || !ID.test(submission)) return null;
         if (!(await this.#repository(form).get(submission, { principal }))) return null;
-        return this.#host.files.openPrivate(`${filesScope(form.ref.id)}/${submission}`, fileId, options);
+        return this.#kernel.host.files.openPrivate(`${filesScope(form.ref.id)}/${submission}`, fileId, options);
     }
 
     async setStatus(form: LoadedForm, ids: readonly string[], status: SubmissionStatus, principal: Principal): Promise<number> {
         this.#authorize(principal);
         if (!STATUSES.has(status)) throw new CmsError('CMS_VALIDATION', 'Unknown submission status.');
-        await this.#host.assertActive(form.resource, { fresh: true });
+        await this.#kernel.activation.assertActive(form.resource, { fresh: true });
         const storage = form.resource.storage;
-        const now = this.#host.now();
+        const now = this.#kernel.now();
         return this.#each(ids, (key, index) => bound(
             `UPDATE ${storage} SET status = $status, "_updatedAt" = $now, "_rev" = "_rev" + 1 WHERE id = type::record('${storage}', $k${index}) AND status != $status`,
             { $status: status, $now: now, [`$k${index}`]: key },
@@ -502,17 +502,17 @@ export class CmsForms {
 
     async delete(form: LoadedForm, ids: readonly string[], principal: Principal): Promise<number> {
         this.#authorize(principal);
-        await this.#host.assertActive(form.resource, { fresh: true });
+        await this.#kernel.activation.assertActive(form.resource, { fresh: true });
         const storage = form.resource.storage;
-        if (this.#host.files) for (const key of submissionKeys(ids)) await this.#host.files.deletePrivate(`${filesScope(form.ref.id)}/${key}`);
+        if (this.#kernel.host.files) for (const key of submissionKeys(ids)) await this.#kernel.host.files.deletePrivate(`${filesScope(form.ref.id)}/${key}`);
         return this.#each(ids, (key, index) => ({ rql: `DELETE FROM ${storage} WHERE id = type::record('${storage}', $k${index})`, params: { [`$k${index}`]: key } }));
     }
 
     async #each(ids: readonly string[], statement: (key: string, index: number) => Statement): Promise<number> {
         const keys = submissionKeys(ids);
         let changed = 0;
-        for (const batch of await requestBatches(this.#host.db, keys.map((key, index) => statement(key, index)))) {
-            const result = await this.#host.db.write(batch, WRITE);
+        for (const batch of await requestBatches(this.#kernel.db, keys.map((key, index) => statement(key, index)))) {
+            const result = await this.#kernel.db.write(batch, WRITE);
             changed += result.results.reduce((sum, entry) => sum + Number(entry.affected), 0);
         }
         return changed;
@@ -534,7 +534,7 @@ export class CmsForms {
         if (!record) throw new CmsError('CMS_NOT_FOUND', 'The submission is gone.');
         const files = form.ref.inputs.filter(field => field.kind === 'file').map(field => field.name);
         const kept = submissionOf(form.ref.id, record, form.ref.inputs).values;
-        const check = validateSubmission(form.blocks, this.#host.blockTypes, { ...raw, ...Object.fromEntries(files.map(name => [name, kept[name] ?? []])) });
+        const check = validateSubmission(form.blocks, this.#kernel.definitions.blocks, { ...raw, ...Object.fromEntries(files.map(name => [name, kept[name] ?? []])) });
         const errors = Object.fromEntries(Object.entries(check.errors).filter(([key]) => !files.includes(key)));
         if (Object.keys(errors).length) throw new CmsError('CMS_VALIDATION', 'Check the fields marked below.', { fields: errors });
         const input: { [name: string]: unknown } = {};
@@ -564,8 +564,8 @@ export class CmsForms {
     }
 
     async maintain(): Promise<{ emptied: number }> {
-        const now = this.#host.now();
-        const old = await this.#host.db.read([
+        const now = this.#kernel.now();
+        const old = await this.#kernel.db.read([
             { rql: 'SELECT 1 FROM cms_form_sends WHERE at < $before LIMIT 1', params: { $before: now - DAY } },
             { rql: 'SELECT 1 FROM cms_form_mail WHERE sent_at < $before LIMIT 1', params: { $before: now - 30 * DAY } },
             { rql: 'SELECT 1 FROM cms_form_results WHERE expires_at < $now LIMIT 1', params: { $now: now } },
@@ -574,10 +574,10 @@ export class CmsForms {
         if (old.results[0]!.rows.length) statements.push({ rql: 'DELETE FROM cms_form_sends WHERE at < $before', params: { $before: now - DAY } });
         if (old.results[1]!.rows.length) statements.push({ rql: 'DELETE FROM cms_form_mail WHERE sent_at < $before', params: { $before: now - 30 * DAY } });
         if (old.results[2]!.rows.length) statements.push({ rql: 'DELETE FROM cms_form_results WHERE expires_at < $now', params: { $now: now } });
-        if (statements.length) await this.#host.db.write(statements, WRITE);
+        if (statements.length) await this.#kernel.db.write(statements, WRITE);
         let emptied = 0;
         for (const form of await this.all()) {
-            const trashed = await this.#host.db.read([{ rql: `SELECT record::id(id) FROM ${form.resource.storage} WHERE status = 'trash' AND "_updatedAt" < $before LIMIT 500`, params: { $before: now - 30 * DAY } }]);
+            const trashed = await this.#kernel.db.read([{ rql: `SELECT record::id(id) FROM ${form.resource.storage} WHERE status = 'trash' AND "_updatedAt" < $before LIMIT 500`, params: { $before: now - 30 * DAY } }]);
             const ids = trashed.results[0]!.rows.map(row => row[0] as string);
             for (let at = 0; at < ids.length; at += KEYS_AT_ONCE) emptied += await this.delete(form, ids.slice(at, at + KEYS_AT_ONCE), SYSTEM);
         }
@@ -586,16 +586,16 @@ export class CmsForms {
 
     async saveResult(formId: string, data: unknown): Promise<string> {
         const id = uuidv7();
-        await this.#host.db.write([{ rql: 'INSERT INTO cms_form_results (id, form_id, data, expires_at) VALUES ($id, $form, $data, $expires)', params: { $id: id, $form: formId, $data: JSON.stringify(data), $expires: this.#host.now() + 10 * 60_000 } }], WRITE);
+        await this.#kernel.db.write([{ rql: 'INSERT INTO cms_form_results (id, form_id, data, expires_at) VALUES ($id, $form, $data, $expires)', params: { $id: id, $form: formId, $data: JSON.stringify(data), $expires: this.#kernel.now() + 10 * 60_000 } }], WRITE);
         return id;
     }
 
     async takeResult(formId: string, id: string): Promise<unknown> {
         if (!/^[0-9a-f-]{36}$/.test(id)) return null;
-        const result = await this.#host.db.read([{ rql: 'SELECT data FROM cms_form_results WHERE id = $id AND form_id = $form AND expires_at >= $now', params: { $id: id, $form: formId, $now: this.#host.now() } }]);
+        const result = await this.#kernel.db.read([{ rql: 'SELECT data FROM cms_form_results WHERE id = $id AND form_id = $form AND expires_at >= $now', params: { $id: id, $form: formId, $now: this.#kernel.now() } }]);
         const data = result.results[0]!.rows[0]?.[0];
         if (typeof data !== 'string') return null;
-        const taken = await this.#host.db.write([{ rql: 'DELETE FROM cms_form_results WHERE id = $id', params: { $id: id } }], WRITE);
+        const taken = await this.#kernel.db.write([{ rql: 'DELETE FROM cms_form_results WHERE id = $id', params: { $id: id } }], WRITE);
         if (taken.results[0]!.affected !== 1n) return null;
         try { return JSON.parse(data); } catch { return null; }
     }

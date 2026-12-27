@@ -23,7 +23,7 @@ describe.skipIf(!live)('site mail', () => {
             db: service.database(), modules: [contentModule, formsModule], hooks, mailFrom: 'site@example.com', siteUrl: 'https://mail.example',
             mail: { send: async message => { sent.push(message); } }, fetch: async () => new Response('ok'),
         });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
         await cms.settings.update('general', { siteTitle: 'Mail Test', logo: '/media/logo.png', adminEmail: 'admin@example.com' }, { principal: admin });
     }, 60_000);

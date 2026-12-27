@@ -23,6 +23,7 @@ export interface OutboxOptions {
     maxAttempts?: number;
     baseDelayMs?: number;
     maxDelayMs?: number;
+    written?: () => void;
 }
 
 export class Outbox {
@@ -33,6 +34,9 @@ export class Outbox {
     readonly #maxAttempts: number;
     readonly #baseDelay: number;
     readonly #maxDelay: number;
+    readonly #written: (() => void) | undefined;
+    /** How often this process added to the outbox. */
+    writes = 0;
 
     constructor(db: RomeDB, hooks: HookRegistry, options: OutboxOptions = {}) {
         this.#db = db;
@@ -42,6 +46,13 @@ export class Outbox {
         this.#maxAttempts = options.maxAttempts ?? 10;
         this.#baseDelay = options.baseDelayMs ?? 1_000;
         this.#maxDelay = options.maxDelayMs ?? 15 * 60_000;
+        this.#written = options.written;
+    }
+
+    /** Call it after a batch that contains `statement()`. */
+    written(): void {
+        this.writes++;
+        this.#written?.();
     }
 
     #enqueued = 0;

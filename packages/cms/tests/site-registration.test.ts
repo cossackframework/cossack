@@ -63,7 +63,7 @@ describe.skipIf(!live)('site registration and new sites', () => {
             },
             host: (site, siteDb) => createCMS({ db: siteDb, network: db, site: site.id, modules: [contentModule, formsModule], plugins: [crew], people: people.of(site.id) }),
         });
-        expect((await network.main.migrate()).failed).toBeUndefined();
+        expect((await network.main.schema.migrate()).failed).toBeUndefined();
         await network.setEnabled(true, { principal: system });
         await network.setPluginState('crew', 'network', { principal: networkAdmin });
         ada = (await network.main.users.create({ email: 'ada@example.com', name: 'Ada' })).id;
@@ -123,7 +123,7 @@ describe.skipIf(!live)('site registration and new sites', () => {
         await network.setPluginState('crew', 'available', { principal: networkAdmin });
         const site = network.hostOf(networkSite((await network.sites.get('two'))!));
         await site.users.defineRole({ id: 'crew-staff', name: 'Crew', permissions: ['cms:dashboard'] });
-        await site.grantPlugin('crew', system);
+        await site.plugins.grant('crew', system);
         expect(await site.users.role('crew-staff')).toMatchObject({ name: 'Crew', permissions: ['cms:dashboard'] });
         expect(await site.users.role('crew-manager')).toMatchObject({ name: 'Manager' });
     }, 60_000);

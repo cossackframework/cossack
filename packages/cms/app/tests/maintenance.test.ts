@@ -23,7 +23,7 @@ const site = (id: string, database: string, deletedDaysAgo: number | null) => ({
 
 describe('maintenance outside a request', () => {
     beforeAll(async () => {
-        await networkFor(env as never).main.migrate();
+        await networkFor(env as never).main.schema.migrate();
         await (await getORM(env)).run(async () => {
             await Tenant.insert(site('old', 'pending-old', 31));
             await Tenant.insert(site('recent', 'pending-recent', 5));
@@ -32,7 +32,7 @@ describe('maintenance outside a request', () => {
         });
         const network = networkFor(env as never);
         await network.setEnabled(true, { principal: systemPrincipal('test') });
-        await network.hostOf(networkSite((await (await getORM(env)).run(() => network.sites.get('shop')))!)).migrate();
+        await network.hostOf(networkSite((await (await getORM(env)).run(() => network.sites.get('shop')))!)).schema.migrate();
     });
     afterAll(async () => {
         const network = networkFor(env as never);

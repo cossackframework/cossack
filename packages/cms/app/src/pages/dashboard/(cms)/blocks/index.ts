@@ -21,7 +21,7 @@ export default class BlocksPage extends Cossack {
     }
 
     async init() {
-        this.blocks = (await this.c.get('cms').blocks()).map(block => ({
+        this.blocks = (await this.c.get('cms').blocks.available()).map(block => ({
             name: block.name, label: block.label, description: block.description ?? '', keywords: [...(block.keywords ?? [])], icon: block.icon ?? '', category: blockCategory(block), plugin: block.plugin ?? '',
             fields: Object.entries(block.fields).map(([name, declaration]) => ({ name, label: declaration.label ?? name, required: declaration.required === true,
                 type: FIELD_TYPES.find(option => option.type === typeOf(declaration))?.label ?? declaration.kind })),

@@ -36,7 +36,7 @@ describe.skipIf(!live)('unrestricted plugins', () => {
 
     beforeAll(async () => {
         cms = host([raw, plain]);
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
     }, 30_000);
 
@@ -44,11 +44,11 @@ describe.skipIf(!live)('unrestricted plugins', () => {
         expect(await status('raw')).toMatchObject({ unrestricted: true, active: false, themeOnly: false });
         expect((await status('raw')).missing).toContain(UNRESTRICTED_GRANT);
         await expect(context('raw').unrestricted()).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
-        await expect(cms.grantPlugin('raw', owner)).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
-        await expect(cms.grantPlugin('raw', siteAdmin, { unrestricted: true })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        await expect(cms.grantPlugin('raw', system, { unrestricted: true })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        expect(await cms.pluginActive('raw')).toBe(false);
-        expect(await cms.grantPlugin('raw', owner, { unrestricted: true })).toMatchObject({ active: true, missing: [] });
+        await expect(cms.plugins.grant('raw', owner)).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
+        await expect(cms.plugins.grant('raw', siteAdmin, { unrestricted: true })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await expect(cms.plugins.grant('raw', system, { unrestricted: true })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        expect(await cms.plugins.active('raw')).toBe(false);
+        expect(await cms.plugins.grant('raw', owner, { unrestricted: true })).toMatchObject({ active: true, missing: [] });
     });
 
     it('gives the database with no rules, the whole host and every binding', async () => {
@@ -73,8 +73,8 @@ describe.skipIf(!live)('unrestricted plugins', () => {
 
     it('leaves a limited plugin limited', async () => {
         expect(await status('plain')).toMatchObject({ unrestricted: false });
-        await cms.grantPlugin('plain', siteAdmin);
-        expect(await cms.pluginActive('plain')).toBe(true);
+        await cms.plugins.grant('plain', siteAdmin);
+        expect(await cms.plugins.active('plain')).toBe(true);
         const plugin = context('plain');
         await expect(plugin.unrestricted()).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         await expect(plugin.secrets.get('ROMEDB_TOKEN')).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
@@ -92,19 +92,19 @@ describe.skipIf(!live)('unrestricted plugins', () => {
         await upgraded.ready();
         expect(await status('plain', upgraded)).toMatchObject({ unrestricted: true, active: false });
         expect((await status('plain', upgraded)).missing).toEqual([UNRESTRICTED_GRANT]);
-        await expect(upgraded.grantPlugin('plain', owner)).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
+        await expect(upgraded.plugins.grant('plain', owner)).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
     });
 
     it('asks a new grant of everything when an unrestricted plugin requests more', async () => {
         const more = host([{ ...raw, version: '2.0.0', permissions: { unrestricted: true, cache: true } }, plain]);
         await more.ready();
         expect((await status('raw', more)).missing).toEqual(['capability:cache']);
-        await expect(more.grantPlugin('raw', owner)).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
-        expect(await more.grantPlugin('raw', owner, { unrestricted: true })).toMatchObject({ active: true });
+        await expect(more.plugins.grant('raw', owner)).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
+        expect(await more.plugins.grant('raw', owner, { unrestricted: true })).toMatchObject({ active: true });
     });
 
     it('stops when any plugin manager disables it', async () => {
-        await cms.revokePlugin('raw', siteAdmin);
+        await cms.plugins.revoke('raw', siteAdmin);
         await expect(context('raw').unrestricted()).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
     });
 

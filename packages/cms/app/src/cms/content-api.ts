@@ -9,12 +9,12 @@ import { entryLock } from './site';
 export interface ApiEntry { [field: string]: unknown; id: string; url: string | null }
 
 export function withheldFields(cms: CmsHost, collection: CollectionDefinition): Set<string> {
-    return withheldFieldNames(cms.resourceById(`cms/${collection.name}`).fields);
+    return withheldFieldNames(cms.schema.resource(`cms/${collection.name}`).fields);
 }
 
 export async function apiEntries(cms: CmsHost, collection: CollectionDefinition, records: readonly RecordShape[], html: boolean, principal?: Principal): Promise<ApiEntry[]> {
     const repository = cms.resource(`cms/${collection.name}`);
-    const fields = Object.entries(cms.resourceById(`cms/${collection.name}`).fields);
+    const fields = Object.entries(cms.schema.resource(`cms/${collection.name}`).fields);
     const withheld = withheldFields(cms, collection);
     const editable = principal === undefined ? new Set<string>() : await repository.editable(records, { principal });
     records = records.map(record => {
@@ -25,7 +25,7 @@ export async function apiEntries(cms: CmsHost, collection: CollectionDefinition,
         const bare = Object.fromEntries(Object.entries(rest).filter(([name]) => !withheld.has(name))) as unknown as RecordShape;
         return { ...bare, ...(lock === 'password' ? { protected: true } : { membersOnly: true }), locked: lock };
     });
-    const urls = await cms.entryUrls(collection, records);
+    const urls = await cms.entries.urls(collection, records);
     const rich = fields.filter(([, field]) => field.kind === 'richtext').map(([name]) => name);
     const blocks = fields.filter(([, field]) => field.kind === 'blocks' && !field.form).map(([name]) => name);
     const files = html && blocks.length && cms.files ? await cms.files.getMany([...new Set(records.flatMap(record => blocks.flatMap(name => Array.isArray(record[name]) ? flattenBlocks(record[name] as Block[]).flatMap(block => Object.values(block.data).filter((value): value is string => typeof value === 'string')) : [])))].slice(0, 200)).catch(() => new Map()) : new Map();
@@ -39,7 +39,7 @@ export async function apiEntries(cms: CmsHost, collection: CollectionDefinition,
 }
 
 export async function apiPatterns(cms: CmsHost, collection: CollectionDefinition, records: readonly { readonly [field: string]: unknown }[]): Promise<Record<string, { title: string; content: readonly Block[] }>> {
-    const fields = Object.entries(cms.resourceById(`cms/${collection.name}`).fields);
+    const fields = Object.entries(cms.schema.resource(`cms/${collection.name}`).fields);
     const rich = fields.filter(([, field]) => field.kind === 'richtext').map(([name]) => name);
     const blocks = fields.filter(([, field]) => field.kind === 'blocks').map(([name]) => name);
     const ids = [...new Set(records.flatMap(record => [

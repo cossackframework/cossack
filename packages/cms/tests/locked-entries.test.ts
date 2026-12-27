@@ -53,7 +53,7 @@ describe.skipIf(!live)('locked entries in events', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), resources: [diary], hooks });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
     });
 
     it('sends webhooks, plugins and automations the reader\'s view, and gives only editors the record whole', async () => {

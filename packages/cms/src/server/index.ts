@@ -1,7 +1,12 @@
-export { CmsHost, createCMS, DEFAULT_RESERVED_PATHS, lockedCopy, PLUGIN_ENABLED, type SiteLanguages, type ThemeInfo, type PluginAuthorView, type CmsOptions, type CmsProjectOptions, type CmsProjectConfig, type CmsModule, type PluginContext, type PluginUnrestricted, type PluginCms, type PluginResource, type PluginRegistrationLike, type ActivationStatus, type PluginStatus, type CommandHandler, type CommandContext, type ThemeLoader, type ThemeLoaders, type ThemeLoaderContext, type ThemeLoaderInput, type LayoutLoaderContext, type EntryLoaderContext, type ArchiveLoaderContext } from './host';
-export { isLockedRecord, lockedView, withheldFieldNames } from './locked';
+export { CmsHost, createCMS, type CmsOptions, type CmsProjectOptions, type CmsProjectConfig } from './host';
+export { DEFAULT_RESERVED_PATHS } from './kernel';
+export { PLUGIN_ENABLED, type PluginAuthorView, type PluginContext, type PluginUnrestricted, type PluginCms, type PluginResource, type PluginRegistrationLike, type ActivationStatus, type PluginStatus, type CommandHandler, type CommandContext } from './plugin-types';
+export { CmsThemes, type ThemeInfo, type ThemeLoader, type ThemeLoaders, type ThemeLoaderContext, type ThemeLoaderInput, type LayoutLoaderContext, type EntryLoaderContext, type ArchiveLoaderContext } from './themes';
+export { CmsLanguages, type SiteLanguages } from './languages';
+export type { CmsModule } from '../module';
+export { isLockedRecord, lockedCopy, lockedView, withheldFieldNames } from './locked';
 export { ResourceRepository, type OperationContext, type ListOptions, type ListFilter, type FieldFilter, type BatchWrite, type BatchGuard, type PreparedWrite } from './repository';
-export { writeBatch, BATCH_LIMITS } from './batch';
+export { BATCH_LIMITS } from './batch';
 export { CmsMenus, type MenuSummary } from './menus';
 export { CmsAreas, type AreaShape } from './areas';
 export { CmsFieldGroups } from './field-groups';

@@ -8,8 +8,8 @@ const record = (fields: Record<string, unknown>): RecordShape => ({ id: 'p1', re
 const resource = collectionResource({ ...posts, fields: { ...posts.fields, subtitle: { kind: 'string', label: 'Subtitle' } } });
 const host = (editor: boolean) => ({
     resource: () => ({ canUpdate: async () => editor, editable: async (records: { id: string }[]) => new Set(editor ? records.map(entry => entry.id) : []) }),
-    resourceById: () => resource,
-    entryUrls: async (_collection: unknown, records: readonly RecordShape[]) => new Map(records.map(entry => [entry.id, `/posts/${String(entry.slug)}`])),
+    schema: { resource: () => resource },
+    entries: { urls: async (_collection: unknown, records: readonly RecordShape[]) => new Map(records.map(entry => [entry.id, `/posts/${String(entry.slug)}`])) },
 }) as unknown as CmsHost;
 const visitor = { kind: 'anonymous' } as const;
 const member = { kind: 'user', id: 'reader-1', roles: ['subscriber'], permissions: [] } as const;
@@ -61,7 +61,7 @@ describe('locked entries', () => {
 describe('the cms.site.entry-view hook', () => {
     const view = { title: 'Hello', excerpt: 'An entry.', url: '/posts/hello' } as never;
     const types = new Map(CORE_BLOCKS.map(block => [block.name, block]));
-    const filtered = (value: unknown) => ({ hooks: { applyFilters: async () => value }, blockTypes: types }) as unknown as CmsHost;
+    const filtered = (value: unknown) => ({ hooks: { applyFilters: async () => value }, blocks: { types } }) as unknown as CmsHost;
     const paragraph = (id: string, text: string) => ({ _id: id, type: 'core/paragraph', data: { text } });
 
     it('takes a filter\'s title, excerpt and blocks around the content', async () => {

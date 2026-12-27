@@ -23,7 +23,7 @@ describe.skipIf(!live)('edge cases', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), modules: [contentModule, formsModule], resources: [plans], people: memoryPeople(), storage, images });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
         for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
     });
@@ -70,7 +70,7 @@ describe.skipIf(!live)('edge cases', () => {
     it('shows every page of a search that falls back to any word', async () => {
         const posts = cms.resource('cms/posts');
         for (let index = 0; index < 7; index++) await posts.create({ title: `${index % 2 ? 'Quagga' : 'Ibex'} story ${index}`, status: 'published' }, { principal: admin });
-        const page = (number: number, text = 'quagga ibex') => cms.siteSearch.search(text, { perPage: 4, page: number });
+        const page = (number: number, text = 'quagga ibex') => cms.search.query(text, { perPage: 4, page: number });
         const [first, second, third] = [await page(1), await page(2), await page(3)];
         expect([first.loose, first.hits.length, first.next, second.loose, second.hits.length, second.next, third.hits.length]).toEqual([true, 4, true, true, 3, false, 0]);
         expect(new Set([...first.hits, ...second.hits].map(hit => hit.id)).size).toBe(7);
@@ -80,7 +80,7 @@ describe.skipIf(!live)('edge cases', () => {
 
     it('gives entries with the longest slug a free suffix', async () => {
         const posts = cms.resource('cms/posts');
-        const slug = 'a'.repeat(cms.resourceById('cms/posts').fields.slug!.max ?? 200);
+        const slug = 'a'.repeat(cms.schema.resource('cms/posts').fields.slug!.max ?? 200);
         const slugs: unknown[] = [];
         for (let index = 0; index < 4; index++) slugs.push((await posts.create({ title: 'Long', slug }, { principal: admin })).slug);
         expect(slugs[0]).toBe(slug);
@@ -88,11 +88,11 @@ describe.skipIf(!live)('edge cases', () => {
     });
 
     it('redirects nested entries when a collection leaves the site root', async () => {
-        await cms.saveCollection({ name: 'guides', label: 'Guides', singular: 'Guide', icon: 'book', path: '', hierarchical: true, features: {}, fields: {} }, admin);
+        await cms.collections.save({ name: 'guides', label: 'Guides', singular: 'Guide', icon: 'book', path: '', hierarchical: true, features: {}, fields: {} }, admin);
         const guides = cms.resource('cms/guides');
         const parent = await guides.create({ title: 'Start here', status: 'published' }, { principal: admin });
         for (let index = 0; index < 101; index++) await guides.create({ title: `Step ${index}`, parent: parent.id, status: 'published' }, { principal: admin });
-        await cms.saveCollection({ ...cms.collection('guides'), path: 'help' }, admin);
+        await cms.collections.save({ ...cms.collections.get('guides'), path: 'help' }, admin);
         for (let round = 0; round < 50 && (await cms.outbox.dispatch({ limit: 100 })).delivered.length; round++) { /* next */ }
         for (const step of [0, 100]) expect(await cms.redirects.match(`/start-here/step-${step}`)).toMatchObject({ location: `/help/start-here/step-${step}` });
     }, 60_000);
@@ -150,7 +150,7 @@ describe.skipIf(!live)('edge cases', () => {
     it('reports a problem in a form row instead of dropping the row', () => {
         const input = (id: string, type: string, data: Record<string, unknown>, children?: Block[]): Block => ({ _id: id, type: `form/${type}`, data: { label: id, name: id, ...data }, ...(children ? { children } : {}) });
         const rows = [input('people', 'repeater', {}, [input('tags', 'text', { multiple: true }), input('age', 'number', {})])];
-        const check = (row: Record<string, unknown>) => validateSubmission(rows, cms.blockTypes, { people: [row] });
+        const check = (row: Record<string, unknown>) => validateSubmission(rows, cms.blocks.types, { people: [row] });
         expect(check({ tags: ['', 'b'] }).values.people).toMatchObject([{ tags: ['b'] }]);
         expect(Object.values(check({ age: 'abc' }).errors)).toEqual(['Enter a number.']);
         expect(check({ tags: [''], age: '' }).values.people).toEqual([]);

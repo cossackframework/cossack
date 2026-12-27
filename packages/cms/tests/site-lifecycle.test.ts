@@ -38,7 +38,7 @@ describe.skipIf(!live)('adding, archiving and deleting sites', () => {
             host: (site, siteDb) => createCMS({ db: siteDb, network: db, site: site.id, people: people.of(site.id) }),
         });
         main = network.main;
-        expect((await main.migrate()).failed).toBeUndefined();
+        expect((await main.schema.migrate()).failed).toBeUndefined();
         owner = await people.admin(main, { email: 'owner@example.com', name: 'Owner' });
         admin = (await main.users.principal(owner))!;
     }, 60_000);
@@ -71,7 +71,7 @@ describe.skipIf(!live)('adding, archiving and deleting sites', () => {
         const resolved = await network.resolve('blog.example.com');
         expect(resolved).toMatchObject({ kind: 'site', site: { id: 'the-blog' } });
         const blog = network.hostOf((resolved as { site: Parameters<CmsNetwork['hostOf']>[0] }).site);
-        expect(await blog.installed()).toBe(true);
+        expect(await blog.schema.installed()).toBe(true);
         expect(await blog.users.get(owner)).toMatchObject({ roles: ['admin'], email: 'owner@example.com' });
         expect((await blog.users.roles()).map(role => role.id)).toEqual(expect.arrayContaining(['admin', 'editor', 'author', 'subscriber']));
         expect(await blog.settings.get('general.siteTitle')).toBe('The Blog');

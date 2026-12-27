@@ -18,7 +18,7 @@ describe('sitemaps', () => {
     const authorsCms = (countMany: (name: string, owners: string[]) => Promise<number[]>) => ({
         settings: { get: async () => true },
         users: { authors: async () => Array.from({ length: 70 }, (_, index) => ({ id: `u${index}`, slug: `author-${index}` })) },
-        collections: () => collections,
+        collections: { all: () => collections },
         resource: (id: string) => ({ countMany: (filters: { owner: string }[]) => countMany(id, filters.map(filter => filter.owner)) }),
     }) as unknown as CmsHost;
 
@@ -38,8 +38,8 @@ describe('sitemaps', () => {
 
     it('pages through the news of the last two days', async () => {
         const list = vi.fn(async ({ offset }: { offset: number }) => ({ records: Array.from({ length: offset === 200 ? 50 : 100 }, (_, index) => ({ id: `n${offset + index}`, title: 'News', updatedAt: 1, publishedAt: 5000 - offset - index })), ...(offset < 200 ? { more: true } : {}) }));
-        const cms = { collections: () => collections, languages: async () => ({ default: 'en' }), resource: () => ({ list }),
-            entryUrls: async (_collection: unknown, records: { id: string }[]) => new Map(records.map(record => [record.id, `/stories/${record.id}`])) } as unknown as CmsHost;
+        const cms = { collections: { all: () => collections }, languages: { get: async () => ({ default: 'en' }) }, resource: () => ({ list }),
+            entries: { urls: async (_collection: unknown, records: { id: string }[]) => new Map(records.map(record => [record.id, `/stories/${record.id}`])) } } as unknown as CmsHost;
         expect(await sitemapUrls(cms, 'news.xml')).toHaveLength(250);
         expect(list).toHaveBeenCalledTimes(3);
     });

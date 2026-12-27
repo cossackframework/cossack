@@ -75,7 +75,7 @@ describe.skipIf(!live)('membership access on the database', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), resources: [branches, assignments, shifts] });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         for (const id of ['north', 'south']) await cms.resource('app/branches').create({ name: id }, { principal: system, id });
         await cms.resource('app/assignments').create({ user: 'ada', branch: 'north' }, { principal: system, id: 'ada-north' });
         await cms.resource('app/assignments').create({ user: 'bob', branch: 'south' }, { principal: system, id: 'bob-south' });

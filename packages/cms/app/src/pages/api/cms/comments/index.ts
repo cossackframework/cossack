@@ -11,7 +11,7 @@ import { isMembersOnly, isProtected, requestLock, unlockCookie } from '#app/cms/
 export const GET = async (c: Context) => {
     const cms = c.get('cms');
     try {
-        const collection = cms.collection(c.req.query('collection') ?? '');
+        const collection = cms.collections.get(c.req.query('collection') ?? '');
         const entry = await cms.resource(`cms/${collection.name}`).get(c.req.query('entry') ?? '', { principal: { kind: 'anonymous' } });
         const lock = entry ? await lockedFor(c, cms, collection.name, entry) : null;
         if (!collection.comments || !entry || !lock || lock.locked) return c.json({ error: 'Entry not found.', code: 'CMS_NOT_FOUND' }, 404);
@@ -48,7 +48,7 @@ export const POST = async (c: Context) => {
     try {
         const target = await commentTarget(cms, input);
         if (target && (await lockedFor(c, cms, target.collection, target.entry)).locked) return json ? c.json({ error: 'Entry not found.', code: 'CMS_NOT_FOUND' }, 404) : back('closed', await entryUrl(cms, input));
-        const posted = await cms.postComment({
+        const posted = await cms.comments.post({
             collection: input.collection ?? '', entry: input.entry ?? '', parent: input.parent || null, content: input.content ?? '',
             authorName: input.authorName ?? '', authorEmail: input.authorEmail ?? '', authorUrl: input.authorUrl ?? '', trap: input.website ?? '',
         }, { principal: c.get('principal'), ...(ip ? { ip } : {}), userAgent: c.req.header('user-agent') ?? '' });
@@ -72,7 +72,7 @@ async function lockedFor(c: Context, cms: CmsHost, collection: string, entry: { 
 
 async function commentTarget(cms: CmsHost, input: Record<string, string>): Promise<{ collection: string; entry: Record<string, unknown> & { id: string } } | null> {
     try {
-        const collection = cms.collection(input.collection ?? '');
+        const collection = cms.collections.get(input.collection ?? '');
         const entry = await cms.resource(`cms/${collection.name}`).get(input.entry ?? '', { principal: { kind: 'anonymous' } });
         return entry ? { collection: collection.name, entry } : null;
     } catch { return null; }
@@ -80,9 +80,9 @@ async function commentTarget(cms: CmsHost, input: Record<string, string>): Promi
 
 async function entryUrl(cms: CmsHost, input: Record<string, string>): Promise<string | null> {
     try {
-        const collection = cms.collection(input.collection ?? '');
+        const collection = cms.collections.get(input.collection ?? '');
         const entry = await cms.resource(`cms/${collection.name}`).get(input.entry ?? '', { principal: { kind: 'anonymous' } });
-        return entry ? (await cms.entryUrls(collection, [entry])).get(entry.id) ?? null : null;
+        return entry ? (await cms.entries.urls(collection, [entry])).get(entry.id) ?? null : null;
     } catch { return null; }
 }
 
@@ -103,7 +103,7 @@ function notify(c: Context, cms: CmsHost, comment: CommentShape, title: string, 
         const subject = `${held ? 'Please moderate' : 'New comment'}: “${title}”`;
         const links = origin ? `${url ? `${origin}${url}\n` : ''}Moderate: ${origin}/dashboard/comments?status=${comment.status}` : 'Moderate it under Comments in the dashboard.';
         const text = `${comment.authorName} <${comment.authorEmail}> wrote on “${title}”:\n\n${comment.content}\n\n${links}`;
-        for (const to of recipients) await mail.send({ kind: 'comment', to, from: cms.mailFrom, subject, text });
+        for (const to of recipients) await mail.send({ kind: 'comment', to, from: mail.from, subject, text });
     })().catch(error => console.error('[cms] could not send comment notifications', error));
     try { c.executionCtx.waitUntil(work); } catch { }
 }

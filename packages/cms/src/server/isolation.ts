@@ -2,7 +2,7 @@ import { getRequestContext } from '@cossackframework/core';
 import { CmsError } from '../errors';
 import { ISOLATE_MEMBERS, type IsolateCall, type IsolateEntrypoint } from '../isolation';
 import { systemPrincipal, type Principal } from '../permissions';
-import type { PluginContext } from './host';
+import type { PluginContext } from './plugin-types';
 
 export interface IsolatedPluginCode {
     readonly name: string;

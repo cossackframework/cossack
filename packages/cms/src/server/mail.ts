@@ -17,6 +17,7 @@ export interface OutgoingMail {
 }
 
 export interface CmsMailer {
+    readonly from: string;
     /** Returns false when a filter cancels the message. Transport errors are thrown. */
     send(message: OutgoingMail): Promise<boolean>;
 }
@@ -36,6 +37,7 @@ const ACTIONS: Partial<Record<MailKind, string>> = {
 
 export function siteMailer(options: SiteMailerOptions): CmsMailer {
     return {
+        from: options.from,
         async send(message) {
             const kind: MailKind = (MAIL_KINDS as readonly string[]).includes(message.kind ?? '') ? message.kind! : 'other';
             const subject = message.subject.replace(/[\r\n]+/g, ' ').trim().slice(0, 300);

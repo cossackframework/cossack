@@ -43,7 +43,7 @@ export default class FormsPage extends Cossack {
     async init() {
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');
-        const access = cms.resourceById('cms/forms').access;
+        const access = cms.schema.resource('cms/forms').access;
         this.canCreate = evaluateRule(access.create, principal) !== 'deny';
         this.canEdit = evaluateRule(access.update, principal) !== 'deny';
         this.canDelete = evaluateRule(access.delete, principal) !== 'deny';

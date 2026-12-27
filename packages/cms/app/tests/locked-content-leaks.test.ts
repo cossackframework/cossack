@@ -21,18 +21,16 @@ const pattern = record('pat1', { title: 'Private pattern', content: [{ _id: 'pb'
 function host(records: RecordShape[]): CmsHost {
     return {
         settings: { all: async () => settings },
-        collection: () => posts,
-        collections: () => [posts],
+        collections: { get: () => posts, all: () => [posts], archiveUrl: async () => '/posts' },
         resource: (name: string) => name === 'cms/patterns'
             ? { getMany: async () => new Map([[pattern.id, pattern]]) }
             : { list: async () => ({ records }), get: async (id: string) => records.find(entry => entry.id === id) ?? null, canUpdate: async () => false, editable: async () => new Set<string>() },
-        resourceById: () => resource,
-        entryUrls: async (_collection: unknown, entries: readonly RecordShape[]) => new Map(entries.map(entry => [entry.id, `/posts/${String(entry.slug)}`])),
+        schema: { resource: () => resource },
+        entries: { urls: async (_collection: unknown, entries: readonly RecordShape[]) => new Map(entries.map(entry => [entry.id, `/posts/${String(entry.slug)}`])) },
         users: { getMany: async () => new Map() },
-        languages: async () => ({ multilingual: false, all: ['en'], default: 'en' }),
-        archiveUrl: async () => '/posts',
+        languages: { get: async () => ({ multilingual: false, all: ['en'], default: 'en' }) },
         taxonomies: { getMany: async () => new Map() },
-        blockTypes: new Map(),
+        blocks: { types: new Map() },
     } as unknown as CmsHost;
 }
 
@@ -67,7 +65,7 @@ describe('locked entries stay locked outside their page', () => {
         const calls: Record<string, unknown>[] = [];
         const listed = [record('a', { price: 49 }), record('m', { price: 49, membersOnly: true, memberRoles: ['vip'] })];
         const fields = { ...resource.fields, price: { kind: 'number', index: true } };
-        const shop = { ...host(listed), resourceById: () => ({ ...resource, fields }),
+        const shop = { ...host(listed), schema: { resource: () => ({ ...resource, fields }) },
             resource: () => ({ list: async (options: { where: Record<string, unknown> }) => { calls.push(options.where); return { records: listed }; }, count: async () => 2, canUpdate: async () => false, editable: async () => new Set<string>() }) } as unknown as CmsHost;
         const list = (principal: unknown, query: Record<string, string>) => entriesList({ get: (key: string) => key === 'cms' ? shop : principal } as unknown as Context, 'posts', query);
         await list({ kind: 'anonymous' }, { 'filter[price]': '49' });
@@ -117,7 +115,7 @@ describe('locked entries stay locked outside their page', () => {
 
     it('answers an editor\'s own write with the entry whole', async () => {
         const written = record('w1', { password: 'hunter2', body: 'editor body' });
-        const editorHost = { ...host([written]), collection: () => posts,
+        const editorHost = { ...host([written]),
             resource: () => ({ create: async () => written, canUpdate: async () => true, editable: async (records: { id: string }[]) => new Set(records.map(entry => entry.id)), getMany: async () => new Map() }) } as unknown as CmsHost;
         const editor = { kind: 'user', id: 'e1', roles: ['editor'], permissions: ['cms/*'] };
         const created = await entryCreate({ get: (key: string) => key === 'cms' ? editorHost : editor } as unknown as Context, 'posts', { title: 'x' });
@@ -127,7 +125,7 @@ describe('locked entries stay locked outside their page', () => {
     it('says when a filter on withheld fields read only the first 1,000 matches', async () => {
         const offsets: number[] = [];
         const fields = { ...resource.fields, price: { kind: 'number', index: true } };
-        const shop = { ...host([]), resourceById: () => ({ ...resource, fields }),
+        const shop = { ...host([]), schema: { resource: () => ({ ...resource, fields }) },
             resource: () => ({ list: async (options: { offset: number; limit: number }) => {
                 offsets.push(options.offset);
                 return { records: Array.from({ length: options.limit }, (_, index) => record(`r${options.offset + index}`, { price: 49 })), more: true };

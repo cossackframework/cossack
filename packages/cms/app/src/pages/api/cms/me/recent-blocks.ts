@@ -23,7 +23,7 @@ export const POST = async (c: Context) => {
     if (body instanceof Response) return body;
     const cms = c.get('cms');
     const type = typeof body.type === 'string' ? body.type : '';
-    if (!cms.blockTypes.has(type)) return c.json({ error: 'Not a block type.', code: 'CMS_VALIDATION' }, 422);
+    if (!cms.blocks.types.has(type)) return c.json({ error: 'Not a block type.', code: 'CMS_VALIDATION' }, 422);
     const principal = c.get('principal');
     if (principal.kind !== 'user') return c.json({ error: 'Sign in first.', code: 'CMS_UNAUTHENTICATED' }, 401);
     const id = principal.id;

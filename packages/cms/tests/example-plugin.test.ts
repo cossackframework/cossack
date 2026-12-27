@@ -39,13 +39,13 @@ describe.skipIf(!live)('the example plugin on a host', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), modules: [contentModule], plugins: [{ name: manifest.name, version: manifest.version, manifest, module: { register } }] });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
-        expect(await cms.grantPlugin('example', admin)).toMatchObject({ active: true });
+        expect(await cms.plugins.grant('example', admin)).toMatchObject({ active: true });
     }, 60_000);
 
     it('keeps its own records under its data rule', async () => {
-        const bookmarks = cms.pluginCms('example').resource('example/bookmarks');
+        const bookmarks = cms.plugins.for('example').resource('example/bookmarks');
         await expect(bookmarks.create({ title: 'Bad', url: 'javascript:alert(1)' }, { principal: admin })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         const saved = await bookmarks.create({ title: '  Read later  ', url: '/dashboard/content/posts' }, { principal: admin });
         expect(saved).toMatchObject({ title: 'Read later', url: '/dashboard/content/posts', done: false });
@@ -63,6 +63,6 @@ describe.skipIf(!live)('the example plugin on a host', () => {
         const markdown = await cms.hooks.applyFilters(siteMarkdown, '# Hello\n', { collection: 'posts', id: 'p1', url: 'https://example.com/hello', record: { id: 'p1' } as never });
         expect(markdown).toBe('# Hello\n\n---\n\nServed with a note from the example plugin, through the cms.site.markdown hook.\n');
         await cms.resource('cms/posts').create({ title: 'Draft one', slug: 'draft-one', status: 'draft' }, { principal: admin });
-        expect(await cms.runCommand('example', 'stats', {}, { principal: admin })).toEqual({ posts: { draft: 1, pending: 0, scheduled: 0, published: 0 }, unread: 1 });
+        expect(await cms.plugins.run('example', 'stats', {}, { principal: admin })).toEqual({ posts: { draft: 1, pending: 0, scheduled: 0, published: 0 }, unread: 1 });
     });
 });

@@ -111,7 +111,7 @@ describe('plugin settings registration', () => {
                 manifest: { schemaVersion: 1, name, version: '1.0.0', theme: { label: 'Reserved', options: { accent: { kind: 'string', default: 'blue' } } } },
                 ui: { theme: { layout: () => null, entry: () => null, archive: () => null } },
             }] });
-            expect(cms.themes()[0]!.problems).toContain(`Its options need a settings group named ${name}, which is taken, reserved or too long.`);
+            expect(cms.themes.all()[0]!.problems).toContain(`Its options need a settings group named ${name}, which is taken, reserved or too long.`);
             expect(cms.settings.groups.some(group => group.id === name)).toBe(false);
         }
     });
@@ -122,7 +122,7 @@ describe('plugin settings registration', () => {
                 manifest: { schemaVersion: 1, name: 'paper', version: '1.0.0', theme: { label: 'Paper', options: Object.fromEntries([[name, { kind: 'string', default: 'blue' }]]) } },
                 ui: { theme: { layout: () => null, entry: () => null, archive: () => null } },
             }] });
-            expect(cms.themes()[0]!.problems).toContain(`theme.options.${name} is not a safe option name.`);
+            expect(cms.themes.all()[0]!.problems).toContain(`theme.options.${name} is not a safe option name.`);
             expect(cms.settings.groups.some(group => group.id === 'paper')).toBe(false);
         }
     });
@@ -130,7 +130,7 @@ describe('plugin settings registration', () => {
     it('guards plugin reads, restricts them to own fields and detaches snapshots', async () => {
         let context!: PluginContext;
         const cms = createCMS({ db: database(), plugins: [{ name: 'newsletter', version: '1.0.0', manifest: manifest(), module: { register(value: PluginContext) { context = value; } } }] });
-        const active = vi.spyOn(cms, 'pluginActive').mockResolvedValue(false);
+        const active = vi.spyOn(cms.plugins, 'active').mockResolvedValue(false);
         await expect(context.settings.get('enabled')).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
         await expect(context.settings.all()).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
         active.mockResolvedValue(true);

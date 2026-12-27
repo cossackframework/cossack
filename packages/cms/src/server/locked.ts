@@ -26,3 +26,8 @@ export function lockedView<T extends RecordShape>(record: T, fields: { readonly 
     withheld.add('password');
     return Object.fromEntries(Object.entries(record).filter(([name]) => !withheld.has(name))) as unknown as T;
 }
+
+/** A copy keeps the password and outlives the reader's access, so only editors may copy. */
+export function lockedCopy(record: RecordShape, editor: boolean): boolean {
+    return !editor && isLockedRecord(record);
+}

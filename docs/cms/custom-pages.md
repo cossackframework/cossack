@@ -73,11 +73,11 @@ In an API route, use `c.get(…)` instead of `this.c.get(…)`.
 | CMS member | Use |
 | --- | --- |
 | `cms.resource(id)` | Entries and records. See below. |
-| `cms.collections()` | The collection definitions. |
+| `cms.collections.all()` | The collection definitions. |
 | `cms.settings.get('general.siteTitle')`, `cms.settings.all()` | [Settings](/docs/cms/settings.md). |
 | `cms.menus`, `cms.taxonomies`, `cms.areas` | Menus, terms, widget areas. |
 | `cms.files` | Media, or `null` without file storage. |
-| `cms.siteSearch`, `cms.comments`, `cms.forms` | Search, comments, forms. |
+| `cms.search`, `cms.comments`, `cms.forms` | Search, comments, forms. |
 | `cms.mail` | The mail sender, or `null`. |
 | `cms.db` | The RomeDB database. It checks no permissions and runs no hooks. Use it only for your own tables. |
 

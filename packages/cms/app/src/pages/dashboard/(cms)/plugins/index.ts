@@ -64,10 +64,10 @@ export default class PluginsPage extends Cossack {
         for (const name of names.slice(0, 100)) {
             try {
                 if (action === 'disable') {
-                    await cms.revokePlugin(name, principal);
+                    await cms.plugins.revoke(name, principal);
                     messages.push(`Disabled ${name}.`);
                 } else {
-                    const status = await cms.grantPlugin(name, principal, { unrestricted: accepted.has(name) });
+                    const status = await cms.plugins.grant(name, principal, { unrestricted: accepted.has(name) });
                     messages.push(status.active ? `Enabled ${name}.` : `Granted ${name}. ${status.reason ?? ''}`.trim());
                 }
             } catch (error) {

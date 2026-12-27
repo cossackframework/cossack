@@ -31,7 +31,7 @@ export function xmlEscape(text: string): string {
 export async function sitemapFiles(cms: CmsHost, options: { readonly pages?: readonly string[] } = {}): Promise<string[]> {
     const files: string[] = [];
     if (options.pages?.length) files.push('site.xml');
-    for (const collection of cms.collections()) {
+    for (const collection of cms.collections.all()) {
         if (collection.path === null || collection.path === undefined || collection.slug === false || collection.sitemap === false || collection.robots?.noindex || (collection.publishable === false && collection.visibility !== 'public')) continue;
         const count = await cms.resource(`cms/${collection.name}`).count(collection.publishable === false ? {} : { where: { status: 'published' } }, { principal: { kind: 'anonymous' } });
         for (let page = 1; page <= Math.max(1, Math.ceil(count / PER_FILE)); page++) if (count) files.push(`${collection.name}-${page}.xml`);
@@ -43,9 +43,9 @@ export async function sitemapFiles(cms: CmsHost, options: { readonly pages?: rea
 }
 
 async function newsUrls(cms: CmsHost): Promise<SitemapUrl[]> {
-    const collections = cms.collections().filter(collection => collection.schema?.type === 'NewsArticle' && typeof collection.path === 'string' && collection.publishable !== false && collection.sitemap !== false && !collection.robots?.noindex);
+    const collections = cms.collections.all().filter(collection => collection.schema?.type === 'NewsArticle' && typeof collection.path === 'string' && collection.publishable !== false && collection.sitemap !== false && !collection.robots?.noindex);
     if (!collections.length) return [];
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const since = Date.now() - NEWS_WINDOW;
     const urls: SitemapUrl[] = [];
     for (const collection of collections) {
@@ -57,7 +57,7 @@ async function newsUrls(cms: CmsHost): Promise<SitemapUrl[]> {
             if (!next?.more) break;
         }
         const records = page.records.filter(record => !(record.seo as { noindex?: boolean } | null)?.noindex && !isProtected(record) && !isMembersOnly(record));
-        const found = await cms.entryUrls(collection, records);
+        const found = await cms.entries.urls(collection, records);
         for (const record of records) {
             const url = found.get(record.id);
             if (url) urls.push({ url, updatedAt: record.updatedAt, news: { title: String(record.title ?? ''), language: typeof record.locale === 'string' ? record.locale : languages.default, publishedAt: Number(record.publishedAt) } });
@@ -89,7 +89,7 @@ function notPublic(error: unknown): null {
 }
 
 async function authorUrls(cms: CmsHost): Promise<SitemapUrl[]> {
-    const collections = cms.collections().filter(collection => typeof collection.path === 'string' && collection.publishable !== false && ARTICLE_TYPES.has(collection.schema?.type ?? 'WebPage'));
+    const collections = cms.collections.all().filter(collection => typeof collection.path === 'string' && collection.publishable !== false && ARTICLE_TYPES.has(collection.schema?.type ?? 'WebPage'));
     const authors = await cms.users.authors({ limit: 1000 });
     const published = new Set<string>();
     for (const collection of collections) {
@@ -127,9 +127,9 @@ export async function sitemapUrls(cms: CmsHost, file: string, options: { readonl
     if (!entries) return null;
     const page = Number(entries[2]);
     if (page < 1) return null;
-    try { cms.collection(entries[1]!); } catch { return null; }
-    const urls = await cms.sitemapEntries(entries[1]!, { offset: (page - 1) * PER_FILE, limit: PER_FILE });
+    try { cms.collections.get(entries[1]!); } catch { return null; }
+    const urls = await cms.entries.sitemap(entries[1]!, { offset: (page - 1) * PER_FILE, limit: PER_FILE });
     if (page !== 1 && !urls.length) return null;
-    const alternates = withAlternates(urls, await cms.languages());
+    const alternates = withAlternates(urls, await cms.languages.get());
     return urls.map(entry => ({ url: entry.url, updatedAt: entry.updatedAt, ...(entry.image ? { image: entry.image } : {}), ...(alternates.has(entry.id) ? { alternates: alternates.get(entry.id)! } : {}) }));
 }

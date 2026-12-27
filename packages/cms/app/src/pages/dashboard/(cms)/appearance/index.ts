@@ -24,9 +24,9 @@ export default class ThemesPage extends Cossack {
     @Server()
     async load() {
         const cms = this.c.get('cms');
-        const active = await cms.activeTheme();
-        const labels = new Map(cms.themes().map(theme => [theme.name, theme.label]));
-        this.themes = (await cms.availableThemes()).map(theme => ({
+        const active = await cms.themes.active();
+        const labels = new Map(cms.themes.all().map(theme => [theme.name, theme.label]));
+        this.themes = (await cms.themes.available()).map(theme => ({
             name: theme.name, label: theme.label, description: theme.description, version: theme.version, author: theme.author, locations: theme.locations.map(location => location.label),
             parent: theme.parent ? labels.get(theme.parent) ?? theme.parent : '',
             options: Boolean(theme.options), problems: [...theme.problems], active: theme.name === active, logo: theme.logo, cover: theme.cover,
@@ -36,7 +36,7 @@ export default class ThemesPage extends Cossack {
     @Server()
     async activate(name: string) {
         this.error = '';
-        try { await this.c.get('cms').activateTheme(name, this.c.get('principal')); }
+        try { await this.c.get('cms').themes.activate(name, this.c.get('principal')); }
         catch (error) { this.error = isCmsError(error) ? error.message : __('The theme could not be activated.'); }
         await this.load();
     }
