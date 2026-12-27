@@ -19,7 +19,7 @@ export default class MyLayout extends Cossack {
 }
 ```
 
-A layout can have state, middleware and [services](./services.md), like a page. Its `init()` runs on the server before the `init()` of the page.
+A layout can have state, middleware and [services](./services.md), like a page. Its `init()` runs on the server before the `init()` of the page. `server$` data of the page and its layouts loads at the same time, so use it for data that the page does not need first.
 
 When the user moves between pages of the same layout, the browser keeps the layout and its `@State` values. Only its `server$` resources, route params and user are refreshed. To show data of the current page in a layout, set it in the page with `this.c.set()` and read it in a `server$` field of the layout.
 

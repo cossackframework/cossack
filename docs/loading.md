@@ -9,6 +9,7 @@ description: "Show a skeleton or a spinner during navigation, first load and ser
 | :--- | :--- |
 | The user navigates to a page | A `loading.ts` file |
 | The first load must not wait for `init()` | `loadingTemplate()` with `clientInit()` |
+| The page must not wait for some of its data | [`server$` with `defer: true`](./server-functions.md#slow-data) |
 | A `@Server()` method runs | `this.loading.<method>` |
 
 ## During navigation: `loading.ts`

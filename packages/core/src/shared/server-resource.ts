@@ -24,6 +24,8 @@ export type ServerResourceReconciliation<Name extends string = string> = {
 
 export interface ServerResourceOptions<T, Args extends readonly unknown[] = readonly unknown[]> {
     initial?: T;
+    /** Send the page without waiting for this data. The browser loads it after the first render. */
+    defer?: boolean;
     deps?: () => Args | Readonly<Args>;
 }
 

@@ -20,4 +20,25 @@ You can add these:
 - [Static generation](./static-site-generation.md) renders pages at build time.
 - [`hydrate: false`](./hydration.md#pages-without-javascript) sends a page without JavaScript.
 - [Static paths that skip the Worker](./deployment.md) cost no Worker request.
+- [`defer: true`](./server-functions.md#slow-data) sends a page before its slow data is loaded.
 - [Build budgets](./build-budgets.md) stop a build that is too large.
+
+## Keep a page
+
+If a page is the same for every visitor, keep it instead of rendering it for each request:
+
+```ts
+@Page({ cache: { seconds: 60, staleSeconds: 600 } })
+export default class Pricing extends Cossack {
+  // ...
+}
+```
+
+- On Cloudflare, the page is kept in the [Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/) of each location. This does not work on `workers.dev` addresses.
+- The page also gets a `Cache-Control` header with `s-maxage`, so a CDN in front of a Node.js server can keep it.
+- Middleware still runs. `init()` and `render()` do not.
+- A visitor who is signed in or has a cookie gets a new page. Cookies of common analytics tools do not count.
+- A page is not kept if its response sets a cookie, has its own `Cache-Control`, or uses a Content Security Policy with a nonce.
+- A new deployment starts with an empty cache. There is no way to remove a page earlier.
+
+For data that differs per visitor, use [`server$` with `defer: true`](./server-functions.md#slow-data).

@@ -22,6 +22,8 @@ export interface PageOptions {
   ssg?: boolean | SsgOptions;
   /** Set to false to send the page without its JavaScript and state. Links and forms still work. Default: true. */
   hydrate?: boolean;
+  /** Keeps the page for visitors without cookies. Use it only for a page that is the same for everyone. */
+  cache?: PageCacheOptions;
   /** Keeps the state of a `websocket` page in storage. */
   stateful?: boolean;
   /** Raise it when saved state no longer fits the component. Default: 1. */
@@ -32,6 +34,13 @@ export interface PageOptions {
   allowCrossSiteForms?: boolean;
   /** The key of the shared state a request connects to. The server computes it for each connection. */
   scope?: (c: Context) => string | Promise<string>;
+}
+
+export interface PageCacheOptions {
+  /** How long the page is kept. */
+  seconds: number;
+  /** How long a CDN can still send the old page while it loads a new one. */
+  staleSeconds?: number;
 }
 
 export interface SsgOptions {
@@ -66,6 +75,10 @@ export function Page(options: PageOptions = {}): ClassDecorator {
     if (mergedOptions.hydrate === false && mergedOptions.transport !== 'http') {
       throw Object.assign(new Error(`[Cossack] A page with hydrate: false has no JavaScript and cannot use the ${mergedOptions.transport} transport. Remove one of them.`),
         { code: 'COSSACK_ROUTE_TRANSPORT_INVALID' });
+    }
+
+    if (mergedOptions.cache && !(Number.isInteger(mergedOptions.cache.seconds) && mergedOptions.cache.seconds > 0 && mergedOptions.transport === 'http')) {
+      throw new Error("[Cossack] The cache option of a page needs whole seconds above 0 and the http transport.");
     }
 
     if (mergedOptions.channels && !mergedOptions.channels.includes('global')) {

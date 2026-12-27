@@ -31,6 +31,7 @@ export default class MyPage extends Cossack {
 | `middlewares` | | Hono [middleware](./middlewares.md) for this page |
 | `services` | | [Services](./services.md) that a layout shares with its pages |
 | `ssg` | | Builds the page as a static file. See [Static Site Generation](./static-site-generation.md) |
+| `cache` | | Keeps the page for visitors without cookies. See [Keep a page](./optimizations.md#keep-a-page) |
 | `hydrate` | `true` | `false` sends the page [without JavaScript](./hydration.md#pages-without-javascript) |
 | `allowCrossSiteForms` | `false` | Lets other sites post to `post()`. See [Forms](./forms.md#forms-from-other-sites) |
 

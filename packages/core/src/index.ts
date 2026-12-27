@@ -21,7 +21,7 @@ export {
     Client, ClientState, ClientStore, ClientTask, Component, createTypedDecorators, Debounce, Inject, On, OnDocument, OnEvent, OnWindow, Optimistic,
     Page, PreventNavigation, Ref, Server, ServerTask, Service, Shared, State, Store, Task, Throttle, VisibleTask, type ClientOptions,
     type CossackTransport, type DocumentEventName, type EventListenerOptions, type HTMLElementEventName, type Middleware, type PageOptions,
-    type ServerArgsDecorator, type ServerInputDecorator, type ServerOptions, type SsgOptions, type StateOptions, type StoreOptions, type TaskOptions,
+    type ServerArgsDecorator, type ServerInputDecorator, type ServerOptions, type PageCacheOptions, type SsgOptions, type StateOptions, type StoreOptions, type TaskOptions,
     type VisibleTaskOptions, type WindowEventName,
 } from './shared/decorators';
 export { isServer } from './shared/environment';

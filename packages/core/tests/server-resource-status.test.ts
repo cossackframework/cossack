@@ -37,6 +37,27 @@ class Host extends Cossack {
 }
 
 describe('resourceStatus$ (RT-03)', () => {
+    it('leaves deferred data to the browser, and still loads it when server code asks for it', async () => {
+        const loader = vi.fn(async () => ['one']);
+        class Page extends Cossack {
+            static readonly __cossackResourceFields = ['reviews'];
+            get reviews() { return this.__serverResource('reviews', loader, { initial: [] as string[], defer: true })!; }
+        }
+        const server = new Page();
+        Object.defineProperty(server, 'isServer', { value: true });
+        expect(server.reviews).toEqual([]);
+        expect(server.__serverResourcePending()).toEqual([]);
+        expect(server.resourceStatus$('reviews')).toMatchObject({ state: 'pending', value: [] });
+        expect(server.getInitialState()).not.toHaveProperty('serverResources');
+        expect(await server.load$('reviews')).toEqual(['one']);
+
+        const browser = new Page();
+        vi.spyOn(browser, 'requestUpdate').mockResolvedValue(true);
+        expect(browser.reviews).toEqual([]);
+        await Promise.all(browser.__serverResourcePending());
+        expect(browser.reviews).toEqual(['one']);
+    });
+
     it('starts declared fields through status or refresh before the first render, including inherited fields', async () => {
         const loader = vi.fn(() => 7);
         class Fields extends Cossack {
