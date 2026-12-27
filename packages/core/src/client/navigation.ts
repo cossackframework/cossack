@@ -218,7 +218,7 @@ export function enableClientNavigation(
     document.addEventListener('click', handleClick);
 
     let prefetchTimeout: any;
-    const handleMouseOver = (e: MouseEvent) => {
+    const handlePrefetch = (e: Event) => {
         const target = (e.target as Element).closest('a');
         const href = target && onPreFetch ? localHref(target) : undefined;
         if (href === undefined || !onPreFetch) return;
@@ -228,7 +228,11 @@ export function enableClientNavigation(
             onPreFetch(href);
         }, 50);
     };
-    document.addEventListener('mouseover', handleMouseOver);
+    document.addEventListener('mouseover', handlePrefetch);
+    document.addEventListener('touchstart', handlePrefetch, { passive: true });
+    // The visitor scrolls and does not tap.
+    const cancelPrefetch = () => clearTimeout(prefetchTimeout);
+    document.addEventListener('touchmove', cancelPrefetch, { passive: true });
 
     const handlePopState = async () => {
         await onNavigate(
@@ -241,7 +245,9 @@ export function enableClientNavigation(
     return () => {
         clearTimeout(prefetchTimeout);
         document.removeEventListener('click', handleClick);
-        document.removeEventListener('mouseover', handleMouseOver);
+        document.removeEventListener('mouseover', handlePrefetch);
+        document.removeEventListener('touchstart', handlePrefetch);
+        document.removeEventListener('touchmove', cancelPrefetch);
         window.removeEventListener('popstate', handlePopState);
     };
 }

@@ -169,7 +169,7 @@ Layouts own services. See [service](service.md). There is no service-provider la
 - Session rotation must replace the record atomically, with one winner. Cookies are set after the storage write succeeds.
 - A session has a random public reference that survives rotation. Only that reference, timestamps and origin information reach the dashboard.
 - OAuth state is stored before the cookie is issued and consumed by one conditional delete before the token exchange. Reading and then deleting is not enough.
-- Flash cookies are signed, not encrypted. On Cloudflare each is claimed once in the `COSSACK_SSE` object. Node has no replay store. `flashInput()` copies only the listed scalar fields and never credentials.
+- Flash cookies are signed, not encrypted, and live 30 seconds. A page read deletes the cookie. Nothing stores them, so a copied cookie shows its message again until it expires. `flashInput()` copies only the listed scalar fields and never credentials.
 
 ## Cache, jobs, schedules, notifications, storage
 

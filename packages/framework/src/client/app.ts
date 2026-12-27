@@ -14,6 +14,7 @@ import { registerLocale, getDefaultLocale, getLocale } from '@cossackframework/c
 import { setSupportedLocales, setDefaultLocale, setLocaleLoader, __hydrateLocale } from '@cossackframework/core/internal';
 import { CossackElement, captureRenderDrafts } from '@cossackframework/renderer';
 import { classifyRoute, computeRouteIds, createRouteMatcher, filePathToHttpRoute, filePathToRoutePath, resolvePageRouteFiles } from '../route-ids.js';
+import { NAVIGATION_CONTENT_TYPE, NAVIGATION_HEADER, type NavigationPage } from '../navigation-page.js';
 import registry from 'virtual:cossack-pages';
 import { supportedLocales, defaultLocale, loadCatalog } from 'virtual:cossack-lang';
 import '../i18n-globals.js';
@@ -112,7 +113,6 @@ function parseStateFromHTML(html: string) {
   if (state) return {
     state,
     build: doc.getElementById('cossack-state')?.dataset.build,
-    title: doc.title,
     lang: doc.documentElement.getAttribute('lang') ?? '',
     modulePreloads: Array.from(
       doc.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"][href]')
@@ -172,11 +172,13 @@ async function fetchPage(url: string, signal?: AbortSignal, trace: NavigationTra
   trace({ phase: 'cache', decision: inFlightPages.has(key) ? 'shared' : 'miss' });
   const requestEpoch = pageCacheEpoch;
   return inFlightPages.read(key, async requestSignal => {
-    const response = await fetch(key, { signal: requestSignal });
+    const response = await fetch(key, { signal: requestSignal, headers: { [NAVIGATION_HEADER]: '1' } });
     requestSignal.throwIfAborted();
-    const html = await response.text();
+    const text = await response.text();
     requestSignal.throwIfAborted();
-    const parsed = parseStateFromHTML(html);
+    // Static files and caches answer with the whole document.
+    const parsed = response.headers.get('Content-Type')?.startsWith(NAVIGATION_CONTENT_TYPE)
+      ? __parseWire(text) as NavigationPage : parseStateFromHTML(text);
     __reportClientBuild(parsed?.build);
     const boundary = parsed?.state?._cossackBoundary;
     const source = routeIdMap.get(parsed?.state?.componentRouteId);
@@ -941,7 +943,8 @@ export async function createClientApp({
       if (!handled) {
         return settle({ outcome: 'failed', url, error });
       }
-      window.location.reload();
+      if (navigationType === 'traverse' || navigationCommitted) window.location.reload();
+      else window.location.assign(url);
       return settle({ outcome: 'failed', url, error });
     } finally {
       prepared?.dispose();
@@ -993,6 +996,7 @@ export async function createClientApp({
     return navigate(url, false, options);
   };
   Cossack._onNavigate = dispatchNavigate;
+  (globalThis as { __cossack_navigate?: typeof dispatchNavigate }).__cossack_navigate = dispatchNavigate;
   Cossack._onUpdateUrlState = async (sourceUrl, build, isCurrent, options) => {
     if (historyMove) await historyMove.promise;
     const source = new URL(sourceUrl, window.location.href);

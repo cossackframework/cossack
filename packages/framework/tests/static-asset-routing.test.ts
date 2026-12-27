@@ -29,10 +29,10 @@ describe('framework asset routing pattern', () => {
     expect(ASSETS_RUN_WORKER_FIRST).toEqual(['/*', '!/assets/*']);
     expect(Object.isFrozen(ASSETS_RUN_WORKER_FIRST)).toBe(true);
   });
-  it.each([true, ['/*', '!/assets/*']])('accepts %j', value => {
+  it.each([true, ['/*', '!/assets/*'], ['/*', '!/assets/*', '!/about', '!/docs/*']])('accepts %j', value => {
     expect(isPolicyPreservingRunWorkerFirst(value)).toBe(true);
   });
-  it.each([false, undefined, 'true', [], ['/*'], ['!/assets/*', '/*'], ['/*', '!/assets/*', '!/private/*'], ['/private/*'], ['/*', '!/assets/**']])(
+  it.each([false, undefined, 'true', [], ['/*'], ['!/assets/*', '/*'], ['/*', '!/assets/*', '/private/*'], ['/*', '!/assets/*', '!/*'], ['/*', '!/assets/*', '!/a*b'], ['/*', '!/about'], ['/private/*'], ['/*', '!/assets/**']])(
     'rejects %j', value => {
       expect(isPolicyPreservingRunWorkerFirst(value)).toBe(false);
     });

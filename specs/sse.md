@@ -28,7 +28,6 @@ There is one object per scope, named `JSON.stringify([componentRouteId, scopeKey
 | `broadcast(event, data)` | Appends an event and leaves the snapshot. |
 | `execute(action, operationId, abort)` | Runs one action at a time for the scope. |
 | `cancel(operationId)` | Removes a queued action, or aborts the running one. |
-| `claimFlash(nonce, expiresAt)` | One-time claim of a flash cookie, in its own object `cossack.flash.v1:<nonce>`. |
 
 ### Actions
 

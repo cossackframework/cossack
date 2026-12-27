@@ -80,7 +80,6 @@ class FakeSseScope {
   async broadcast(event: string, data: string) { return this.append(event, data, false); }
   async execute(action: (state: string) => Promise<Response>) { return action(this.snapshot!.state); }
   async cancel() {}
-  async claimFlash() { return true; }
   private append(event: string, data: string, replacesState: boolean) {
     const cursor = this.events.length + 1;
     this.events.push({ cursor, event, data });

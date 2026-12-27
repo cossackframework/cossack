@@ -114,7 +114,6 @@ export interface SseCoordinatorStub {
     broadcast(event: string, data: string): Promise<unknown>;
     execute(action: (state: string) => Promise<Response>, operationId?: string, abort?: () => Promise<void>): Promise<Response>;
     cancel(operationId: string): Promise<void>;
-    claimFlash(nonce: string, expiresAt: number): Promise<boolean>;
 }
 
 export function isCloudflareRuntime(): boolean {

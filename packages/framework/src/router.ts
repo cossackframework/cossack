@@ -14,6 +14,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono, type Context, type Handler, type Next } from 'hono';
 import { matchedRoutes } from './hono-route.js';
 import { clientBuild, renderRoot, TemplateHelpers } from './root.js';
+import { NAVIGATION_CONTENT_TYPE, NAVIGATION_HEADER, type NavigationPage } from './navigation-page.js';
 import {
     Page, PageOptions, Cossack, User, setPublicUserProjection, toPublicUser, type CossackBoundaryInfo, type CossackRuntimeInfo, type Middleware,
     type PublicUserProjection,
@@ -778,6 +779,12 @@ export function createApp(options: CreateAppOptions = {}) {
         if (user) c.header('Cache-Control', 'private, no-store');
         const manifest = await getManifest(c.env);
         const modulePreloads = getModulePreloads(manifest, path, layoutPaths, sources);
+        if (c.req.header(NAVIGATION_HEADER)) {
+          const page: NavigationPage = { state: finalInitialState, build: clientBuild(manifest), lang: getLocale(), modulePreloads };
+          c.header('Content-Type', NAVIGATION_CONTENT_TYPE);
+          c.header('Cache-Control', 'private, no-store');
+          return c.body(__stringifyWire(page));
+        }
         return c.body(
           renderRoot({
             body: finalHtml,

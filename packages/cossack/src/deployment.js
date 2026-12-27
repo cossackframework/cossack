@@ -54,7 +54,7 @@ export async function inspectDeployment(root, mode = DEFAULT_MODE, { isPreview =
   }
   if (config.assets && !isPolicyPreservingRunWorkerFirst(config.assets.run_worker_first)) {
     error('COSSACK_ASSETS_WORKER_FIRST_REQUIRED',
-      `Set assets.runWorkerFirst to true or to ${JSON.stringify(ASSETS_RUN_WORKER_FIRST)}. Any other value lets Cloudflare serve public files before authentication and route policies run.`);
+      `Set assets.runWorkerFirst to true or to ${JSON.stringify(ASSETS_RUN_WORKER_FIRST)}. To serve static pages without the Worker, add their paths after it, such as "!/docs/*". Any other value lets Cloudflare serve public files before authentication and route policies run.`);
   }
   for (const diagnostic of checkReservedPaths(root)) error(diagnostic.code, diagnostic.message);
   if (config.assets && config.assets.binding !== 'ASSETS') {

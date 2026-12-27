@@ -110,8 +110,6 @@ return this.c.redirect('/form');
 | `old(path)` | Reads a stored field, such as `old('address.city')`. |
 | `reflash()`, `flash().keep(...keys)` | [Keeps flash data for one more request](./http.md#keep-flash-data-for-one-more-request). |
 
-On Cloudflare, flash needs the [`SseDurableObject`](./sse.md#cloudflare-setup) Durable Object, which generated projects have. Without it, flash reads and writes fail.
-
 A form with [`createForm()`](./forms.md) keeps its errors and values by itself. Use these functions for your own `post()` handler.
 
 Select each field by its full path, such as `contacts.0.label`. Whole objects, files, and dates are left out. Fields whose names contain words such as `password`, `secret`, `token`, or `apikey`, and the fields `pin`, `otp`, `cvv`, and `cvc`, are always left out. Do not list other secret fields, and do not put secrets in messages.

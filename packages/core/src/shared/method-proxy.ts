@@ -18,7 +18,7 @@ import { sendRpcUpload } from './rpc-upload';
 import { rpcFormData } from './rpc-files';
 import { rpcUploadStreamBody, serverMethodUploadLimit } from './upload-stream';
 import { TRANSPORT_ROUTES } from './transport-routes';
-import { invalidateClientPageCache } from './page-cache';
+import { followServerRedirect, invalidateClientPageCache } from './page-cache';
 import { isSocketPending, whenSocketOpen, wsPendingCalls } from './transport-connections';
 import { isRealtimeComponent, isRealtimeHost, RealtimeHostContext } from './realtime-owner';
 import { collectClientMethodMetadata, collectMethodRegistrations, collectTaskRegistrations } from './reactive-metadata';
@@ -385,7 +385,7 @@ export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase
                         invalidateClientPageCache();
                         if (typeof data._cossack_redirect === 'string') {
                             succeed();
-                            window.location.href = data._cossack_redirect;
+                            followServerRedirect(data._cossack_redirect);
                             return data._cossack_return;
                         }
                         const cursor = rpcSseCursor(response);

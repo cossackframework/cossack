@@ -148,6 +148,14 @@ assets: { runWorkerFirst: ['/*', '!/assets/*'], htmlHandling: 'drop-trailing-sla
 
 `/assets/` is reserved. The build fails with `COSSACK_ASSETS_NAMESPACE_RESERVED` if you have `public/assets/` or a route below `/assets`. If you change the output file names in Vite, keep them in `assets/`.
 
+Requests for static pages run the Worker too, and Cloudflare bills them. To serve them directly, add their paths:
+
+```ts
+assets: { runWorkerFirst: ['/*', '!/assets/*', '!/about', '!/docs/*'], htmlHandling: 'drop-trailing-slash' },
+```
+
+Middleware does not run for the files at these paths, so it cannot protect them or add headers. Set headers in `public/_headers`. A path without a file still runs the Worker.
+
 `runWorkerFirst` can also be `true`, and then all files pass through the Worker. Other values are refused, because Cloudflare could then serve protected files without your guards.
 
 To set headers for `/assets/`, edit `public/_headers`. The generated file caches them for one year, and this also applies to a 404 answer. If you use gradual deployments, shorten `max-age`, or a browser can keep a 404 for a file that exists only in the other version.

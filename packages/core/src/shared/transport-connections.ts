@@ -338,8 +338,38 @@ export function connectWebSocket(component: any): void {
     connect(0);
 }
 
-/** `EventSource.close()` sends no event, so update the state first. */
+// An open SSE connection keeps its Durable Object running, and that costs money.
+const SSE_HIDDEN_LIMIT_MS = 5 * 60_000;
+const sseVisibility = new WeakMap<object, () => void>();
+
+function watchSseVisibility(component: any): void {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let paused = false;
+    const change = () => {
+        clearTimeout(timer);
+        if (document.visibilityState === 'hidden') {
+            timer = setTimeout(() => { paused = true; closeSSE(component); component.requestUpdate(); }, SSE_HIDDEN_LIMIT_MS);
+        } else if (paused) {
+            paused = false;
+            openSSE(component, realtimeStatus(component).sse.lastEventId);
+        }
+    };
+    document.addEventListener('visibilitychange', change);
+    sseVisibility.set(component, () => {
+        clearTimeout(timer);
+        document.removeEventListener('visibilitychange', change);
+        sseVisibility.delete(component);
+    });
+    if (document.visibilityState === 'hidden') change();
+}
+
 export function disconnectSSE(component: any): void {
+    sseVisibility.get(component)?.();
+    closeSSE(component);
+}
+
+/** `EventSource.close()` sends no event, so update the state first. */
+function closeSSE(component: any): void {
     const source: EventSource | undefined = component._sseConnection;
     if (!source) return;
     component._sseConnection = undefined;
@@ -352,23 +382,29 @@ export function disconnectSSE(component: any): void {
 export function connectSSE(component: any): void {
     if (component._phase === 'Destroyed') return;
     disconnectSSE(component);
+    if (openSSE(component)) watchSseVisibility(component);
+}
+
+function openSSE(component: any, cursor?: string | number): boolean {
+    if (component._phase === 'Destroyed') return false;
     const initialState = component.getInitialStateFromWindow();
     const componentRouteId = initialState?.componentRouteId;
     const scopeKey = initialState?.scopeKey;
 
     if (!componentRouteId) {
         console.error('[Cossack] Cannot connect SSE: componentRouteId not found in initial state.');
-        return;
+        return false;
     }
 
     if (!scopeKey) {
         console.error('[Cossack] Cannot connect SSE: scopeKey not found in initial state.');
-        return;
+        return false;
     }
 
     const params = new URLSearchParams(window.location.search);
     params.set('scopeKey', scopeKey);
     params.set('params', JSON.stringify(initialState?.metadata?.params || {}));
+    if (cursor !== undefined) params.set('cursor', String(cursor));
     const es = new EventSource(`${transportPath('sse', componentRouteId)}?${params.toString()}`);
     component._sseConnection = es;
     const isCurrent = () => component._sseConnection === es && component._phase !== 'Destroyed';
@@ -473,7 +509,5 @@ export function connectSSE(component: any): void {
         }
     });
 
-    es.addEventListener('connected', () => {
-    });
-
+    return true;
 }

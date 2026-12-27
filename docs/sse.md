@@ -57,6 +57,8 @@ export { SseDurableObject };
 
 Keep your other compatibility flags.
 
+An open subscription keeps its Durable Object running, and Cloudflare bills this time. A tab that is hidden for five minutes disconnects. When the visitor returns, it connects again and gets the current state and the events it missed. If a page must react while it is hidden, or many visitors keep it open, use [WebSockets](./websockets.md): an idle WebSocket costs no running time.
+
 | Error | Cause |
 | --- | --- |
 | `COSSACK_SSE_BINDING_MISSING` (HTTP 500) | `SseDurableObject` is not in `exports`, or `src/index.ts` does not export it. |
