@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect, vi } from 'vitest';
 import { chromium, expect as browserExpect } from '@playwright/test';
-import { readRpcStream } from '../../../core/dist/index.js';
+import { readRpcStream } from '../../../core/dist/internal.js';
 import { writeCounterCancellation, checkCounterCancellation } from './worker-counter-cancellation.js';
 import { writeWorkerPolicyAcceptance, checkWorkerPolicyAcceptance } from './worker-policy-acceptance.js';
 import { writeWorkerSchemaAcceptance, checkWorkerSchemaAcceptance } from './worker-schema-acceptance.js';

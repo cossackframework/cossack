@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { transformSync } from 'esbuild';
 import { renderRecipe, resolveRecipe } from '../src/index.js';
 import { OAuthError, createCredentialVerifier, createSessionManager, hashPassword, verifyPassword } from '../../auth/src/index.ts';
-import { input, validate, isClientVisibleError, ClientVisibleError, missingTableHint } from '../../core/dist/index.js';
+import { input, validate, isClientVisibleError, ClientVisibleError, missingTableHint } from '../../core/dist/internal.js';
 
 afterEach(() => vi.unstubAllGlobals());
 

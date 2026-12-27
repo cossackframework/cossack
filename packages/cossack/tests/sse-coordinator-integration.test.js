@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { bundleWorker, createTestServer, durableObject, sqliteObject, textBindings } from './fixtures/test-server.js';
-import { readRpcStream } from '../../core/dist/index.js';
+import { readRpcStream } from '../../core/dist/internal.js';
 
 let directory;
 let server;

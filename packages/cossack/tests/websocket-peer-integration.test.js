@@ -17,7 +17,7 @@ afterEach(async ({ task }) => {
 
 it('keeps Cloudflare socket peer context and shared limits across reconnects and Workers', async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-ws-peer-'));
-  const core = fileURLToPath(new URL('../../core/dist/index.js', import.meta.url));
+  const core = fileURLToPath(new URL('../../core/dist/internal.js', import.meta.url));
   const proxy = fileURLToPath(new URL('../../framework/src/transports/websocket.ts', import.meta.url));
   const hono = fileURLToPath(new URL('../../../node_modules/hono/dist/index.js', import.meta.url));
   const auth = fileURLToPath(new URL('../../auth/src/index.ts', import.meta.url));

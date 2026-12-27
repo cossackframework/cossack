@@ -17,7 +17,7 @@ afterEach(async ({ task }) => {
 
 it('shares one Durable Object per user across the URLs of a user-scoped page, keeps other pages apart and rejects other targets', async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-ws-scope-'));
-  const core = fileURLToPath(new URL('../../core/dist/index.js', import.meta.url));
+  const core = fileURLToPath(new URL('../../core/dist/internal.js', import.meta.url));
   const proxy = fileURLToPath(new URL('../../framework/src/transports/websocket.ts', import.meta.url));
   const hono = fileURLToPath(new URL('../../../node_modules/hono/dist/index.js', import.meta.url));
   const main = path.join(directory, 'worker.ts');

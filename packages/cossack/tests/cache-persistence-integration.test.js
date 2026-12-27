@@ -19,7 +19,7 @@ it('uses compiled cache contracts with native KV, cross-Worker DO storage, evict
   await fs.writeFile(main, `
     import { AsyncLocalStorage } from 'node:async_hooks';
     import { Hono } from ${JSON.stringify(modulePath('../../../node_modules/hono/dist/index.js'))};
-    import { setRequestContextGetter } from ${JSON.stringify(modulePath('../../core/dist/index.js'))};
+    import { setRequestContextGetter } from ${JSON.stringify(modulePath('../../core/dist/internal.js'))};
     import { cache, CacheDurableObject } from ${JSON.stringify(modulePath('../../framework/dist/esm/cache.js'))};
     import { runWithConfig } from ${JSON.stringify(modulePath('../../framework/dist/esm/config.js'))};
     export { CacheDurableObject };

@@ -8,7 +8,7 @@ import { scaffoldLinkedApp } from './fixtures/linked-app.js';
 import { useAppDurableObject } from './fixtures/generated-app.js';
 import { deployCommand } from '../src/commands/deploy.js';
 import { createTestServer } from './fixtures/test-server.js';
-import { readRpcStream } from '../../core/dist/index.js';
+import { readRpcStream } from '../../core/dist/internal.js';
 import { writeWorkerRpcAcceptance, checkWorkerRpcAcceptance } from './fixtures/worker-rpc-acceptance.js';
 import { writeWorkerOptimisticSocket, checkWorkerOptimisticSocket } from './fixtures/worker-optimistic-socket.js';
 import { writeWorkerOptimisticSse, checkWorkerOptimisticSse } from './fixtures/worker-optimistic-sse.js';

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { chromium, expect as browserExpect } from '@playwright/test';
-import { readRpcStream } from '../../../core/dist/index.js';
+import { readRpcStream } from '../../../core/dist/internal.js';
 
 export async function writeWorkerSchemaAcceptance(root) {
   const write = async (name, source) => {

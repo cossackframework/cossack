@@ -15,7 +15,7 @@ afterEach(async ({ task }) => {
 
 it('persists exact fixed-window counters across concurrent Workers and actual DO eviction', async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-rate-persistence-'));
-  const core = fileURLToPath(new URL('../../core/dist/index.js', import.meta.url));
+  const core = fileURLToPath(new URL('../../core/dist/internal.js', import.meta.url));
   const hono = fileURLToPath(new URL('../../../node_modules/hono/dist/index.js', import.meta.url));
   const main = path.join(directory, 'worker.ts');
   await fs.writeFile(main, `
@@ -116,7 +116,7 @@ it('persists exact fixed-window counters across concurrent Workers and actual DO
 
 it('bounds native counter response bodies and cancels decisions before handler mutation', async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-rate-io-'));
-  const core = fileURLToPath(new URL('../../core/dist/index.js', import.meta.url));
+  const core = fileURLToPath(new URL('../../core/dist/internal.js', import.meta.url));
   const hono = fileURLToPath(new URL('../../../node_modules/hono/dist/index.js', import.meta.url));
   const main = path.join(directory, 'worker.ts');
   await fs.writeFile(main, `
