@@ -63,7 +63,7 @@ it('pins the runner, installs only Chromium and uploads existing reports after t
   const prepare = parse(readFileSync(path.join(root, '.github/actions/prepare/action.yml'), 'utf8'));
   const browserInstall = prepare.runs.steps.find(step => step.run?.includes('playwright install'));
   expect(browserInstall.run).toContain('playwright install chromium --with-deps');
-  for (const current of Object.values(workflow.jobs)) expect(current['runs-on']).toBe('ubuntu-24.04');
+  for (const [name, current] of Object.entries(workflow.jobs)) expect(current['runs-on'], name).toBe(name === 'windows' ? 'windows-2025' : 'ubuntu-24.04');
   const uploads = Object.values(workflow.jobs).flatMap(({ steps }) => steps).filter(step => step.uses?.startsWith('actions/upload-artifact@'));
   expect(uploads.length).toBeGreaterThan(0);
   for (const upload of uploads) {
