@@ -25,17 +25,23 @@ export class HoverController {
     private overTrigger = false;
     private overPanel = false;
     private dismissed = false;
+    private covered = false;
     private returnTo?: HTMLElement;
     constructor(private read: () => HoverSettings) {}
     private focused() { return !!this.wrapper?.contains(this.wrapper.ownerDocument.activeElement); }
+    private underModal() {
+        const modal = this.wrapper?.ownerDocument.activeElement?.closest('dialog:modal');
+        return !!modal && !modal.contains(this.wrapper!) && !this.panel?.contains(modal);
+    }
     private clear() { if (this.timer !== undefined) clearTimeout(this.timer); this.timer = undefined; this.opening = false; }
     private interested() { return this.overTrigger || this.overPanel || this.focused(); }
     private reconcile(immediate = false) {
         this.clear();
         if (this.read().disabled) { this.hide(); return; }
-        if (!this.interested()) {
-            this.dismissed = false;
-            if (this.panel?.matches(':popover-open')) this.timer = setTimeout(() => { this.timer = undefined; if (!this.interested()) this.hide(false); }, this.read().closeDelay ?? 150);
+        if (this.underModal()) this.covered = this.dismissed = true;
+        if (!this.interested() || this.underModal()) {
+            if (!this.covered) this.dismissed = false;
+            if (this.panel?.matches(':popover-open')) this.timer = setTimeout(() => { this.timer = undefined; if (!this.interested() || this.underModal()) this.hide(false); }, this.read().closeDelay ?? 150);
         } else if (!this.dismissed) {
             if (immediate || this.focused() || this.othersOpen()) this.show();
             else { this.opening = true; this.timer = setTimeout(() => { this.timer = undefined; this.opening = false; if (this.interested() && !this.dismissed) this.show(); }, this.read().openDelay ?? 300); }
@@ -64,11 +70,16 @@ export class HoverController {
                 event.preventDefault(); this.hide();
             };
             const outside = (event: PointerEvent) => { if (!wrapper.contains(event.target as Node) && !panel.contains(event.target as Node)) this.hide(); };
+            // The trigger gets the pointer and the focus back when a modal closes. That does not open the content.
+            const elsewhere = (event: Event) => {
+                if (this.covered && !wrapper.contains(event.target as Node) && !this.underModal()) this.covered = this.dismissed = false;
+            };
             const position = () => this.position();
             wrapper.addEventListener('pointerenter', enter); wrapper.addEventListener('pointerleave', leave);
             wrapper.addEventListener('focusin', focus); wrapper.addEventListener('focusout', blur);
             panel.addEventListener('pointerenter', enterPanel); panel.addEventListener('pointerleave', leavePanel);
             document.addEventListener('keydown', escape); document.addEventListener('pointerdown', outside);
+            document.addEventListener('pointerover', elsewhere); document.addEventListener('focusin', elsewhere);
             document.addEventListener('scroll', position, true); window?.addEventListener('resize', position);
             window?.visualViewport?.addEventListener('resize', position); window?.visualViewport?.addEventListener('scroll', position);
             const resize = new ResizeObserver(position); resize.observe(panel); resize.observe(wrapper);
@@ -77,6 +88,7 @@ export class HoverController {
                 wrapper.removeEventListener('focusin', focus); wrapper.removeEventListener('focusout', blur);
                 panel.removeEventListener('pointerenter', enterPanel); panel.removeEventListener('pointerleave', leavePanel);
                 document.removeEventListener('keydown', escape); document.removeEventListener('pointerdown', outside);
+                document.removeEventListener('pointerover', elsewhere); document.removeEventListener('focusin', elsewhere);
                 document.removeEventListener('scroll', position, true); window?.removeEventListener('resize', position);
                 window?.visualViewport?.removeEventListener('resize', position); window?.visualViewport?.removeEventListener('scroll', position);
                 resize.disconnect();
@@ -91,7 +103,7 @@ export class HoverController {
         });
     }
     show(force = false) {
-        if (force) this.dismissed = false;
+        if (force) this.covered = this.dismissed = false;
         const panel = this.panel, wrapper = this.wrapper;
         if (!panel?.isConnected || !wrapper?.isConnected || this.read().disabled || this.dismissed) return;
         this.clear();
@@ -152,6 +164,6 @@ export class HoverController {
     }
     disconnect() {
         this.generation++; this.clear(); openControllers.delete(this); this.cleanup?.(); this.cleanup = undefined;
-        this.panel = undefined; this.wrapper = undefined; this.overTrigger = false; this.overPanel = false; this.dismissed = false; this.returnTo = undefined;
+        this.panel = undefined; this.wrapper = undefined; this.overTrigger = false; this.overPanel = false; this.covered = this.dismissed = false; this.returnTo = undefined;
     }
 }
