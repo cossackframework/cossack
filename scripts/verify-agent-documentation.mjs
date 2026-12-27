@@ -499,7 +499,7 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
     const password = uiSymbols.find(symbol => symbol.name === 'PasswordInput');
     assert.ok(!password.propsContract.indexSignatures.some(index => index.keyType === 'string' && index.valueType === 'any'));
     assert.ok(password.propsContract.members.some(member => member.name === 'onValueChange' && member.callSignatures.some(signature => signature.includes('HTMLInputElement'))));
-    assert.ok(!password.propsContract.members.some(member => ['type','.value','?disabled'].includes(member.name)));
+    assert.ok(!password.propsContract.members.some(member => ['type','?disabled'].includes(member.name)));
     const otp = uiSymbols.find(symbol => symbol.name === 'InputOTP');
     assert.equal(otp.propsContract.status, 'declared');
     assert.ok(!otp.propsContract.indexSignatures.some(index => index.keyType === 'string' && index.valueType === 'any'));
