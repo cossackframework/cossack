@@ -27,10 +27,9 @@ Import them from `@cossackframework/core`.
 | `@State()` | Synced from the server to the browser. Replace the value to change it |
 | `@Store()` | The same for objects and arrays. Nested changes also update: `this.form.tags.push('new')` |
 | `@ClientState()`, `@ClientStore()` | The same, but never sent to the server |
-| `@Validate({ rules, config })` | Rules for one of the fields above. See `validation.md` |
 | `@Ref()` | A DOM element |
 
-`@State` and `@Store` options: `channel`, `flash` and `old` (see `forms.md`). `@State({ send: false })` keeps a large field out of server calls.
+`@State` and `@Store` options: `channel`, `flash` and `old` (values of the previous request). `@State({ send: false })` keeps a large field out of server calls.
 
 The browser receives every `@State` and `@Store` field, also `private` ones. Do not put secrets in them.
 

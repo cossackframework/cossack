@@ -141,6 +141,22 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 
 New: [`@State({ locked: true })`](./states.md#lock-values-that-the-browser-must-not-change) keeps a visitor from changing a value that your methods trust, such as a record ID.
 
+#### Forms and validation
+
+[`createForm()`](./forms.md) replaces the old form tools, and one [schema](./validation.md) replaces the rule objects. `cossack upgrade` lists the files that you must change.
+
+| Before | Now |
+| --- | --- |
+| `@Validate({ rules })`, `storeRules()`, `validateProperty()`, `validateAll()`, `getError()`, `hasError()`, `clearErrors()` | `form = createForm(this, schema, { values, action: this.save })`, then `form.field('email')` |
+| `createFormController()`, `createFormBindings()`, `createUiFormBindings()`, the `bindings` prop of `Form` | `createForm()`. With UI components, pass `form.field('email')` to the `field` prop of `Field`. |
+| `getFormData({ rules, flash })` | `getFormData(schema)`. It writes no flash data. Return `this.form.post()` from `post()`, or call `flash()` and `flashInput()` yourself. |
+| `validateObject()`, `validateValue()`, `validateValueAsync()` | `validate(schema, value)` |
+| `customAsync` rules | `.refine()` in the schema of the server method, or `throw new ActionValidationError({ code: 'Invalid code' })` in the method |
+| `error.fieldErrors` as nested objects, `{ address: { city: '…' } }` | One level with paths, `{ 'address.city': '…' }`. The same is true for `ActionValidationError` and `defineApi()`. |
+| `schema: { parse }` in jobs, notifications and workflows | A schema from `input`, or another [Standard Schema](https://standardschema.dev) |
+
+The sign-in and dashboard pages of the package use `createForm()` too. A refused sign-in now answers status 400 with the message in `error`. This matters only to code that calls these pages itself.
+
 #### Workers Cache for CMS pages
 
 On Cloudflare Workers, new CMS projects hold the pages of visitors in [Workers Cache](/docs/cms/cache.md#cloudflare-workers). A cache rule of the zone does nothing for a Worker. Your project works without this change, but then each page view runs the Worker and reads the database.

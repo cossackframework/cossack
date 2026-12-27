@@ -283,6 +283,22 @@ async function decorateHandlers(root, file, text) {
   return { text: changeCoreImports(file, edits.apply(text), { add: ['Server'] }), handlers };
 }
 
+const FORM_NAMES = new Set(['Validate', 'storeRules', 'validateObject', 'validateValue', 'validateValueAsync', 'setValidationError', 'clearValidationError',
+  'createFormController', 'createFormBindings', 'createUiFormBindings', 'ValidationRule', 'NestedErrors']);
+
+function removedFormNames(source) {
+  const found = new Set();
+  const visit = node => {
+    if (ts.isImportDeclaration(node) && [CORE, '@cossackframework/ui'].includes(node.moduleSpecifier.text)) {
+      for (const { name, propertyName } of node.importClause?.namedBindings?.elements ?? []) if (FORM_NAMES.has((propertyName ?? name).text)) found.add((propertyName ?? name).text);
+    } else if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'getFormData'
+      && node.arguments[0] && ts.isObjectLiteralExpression(node.arguments[0])) found.add('getFormData({ … })');
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return [...found];
+}
+
 /** Plans the changes of `src` for this release. It writes nothing. */
 export async function planSourceMigration(root, planned = new Map()) {
   const writes = new Map();
@@ -305,6 +321,8 @@ export async function planSourceMigration(root, planned = new Map()) {
     const note = (node, message) => notes.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${message}`);
     const imports = [];
     const removed = [];
+    const forms = removedFormNames(source);
+    if (forms.length) notes.push(`${file} uses ${forms.join(', ')}, which this release removes. Use createForm() and a schema. See "Forms and validation" in docs/upgrading.md.`);
     changeTypeArguments({ source, edits, note, environments });
     changeInjection({ source, edits, note, injected, declared, imports });
     changeColumns({ source, edits, note });

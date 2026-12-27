@@ -1,4 +1,8 @@
 import { expect, it, vi } from 'vitest';
+import { Cossack, createForm } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
+import { Checkbox } from '../src/components/Checkbox';
+import { Switch } from '../src/components/Switch';
 import { component, html, renderToString } from '@cossackframework/renderer';
 import { Field } from '../src/components/Field';
 import { Empty } from '../src/components/Empty';
@@ -42,4 +46,25 @@ it('forwards native Empty attributes and preserves caller-owned actions and cont
     expect(output).toContain('<a href="/help">Help</a>');
     expect(output).not.toMatch(/\s(?:title|description|icon)=/);
     expect(output).not.toContain('role="button"');
+});
+it('takes the ID, the value and the error from a form field', () => {
+    class Owner extends Cossack {
+        form = createForm(this, input.object({ email: input.string({ email: true }), terms: input.boolean() }), {
+            values: { email: 'ada@example.test', terms: true }, action: () => {},
+        });
+    }
+    const { form } = new Owner();
+    form.setError('email', 'Already in use.');
+    const email = renderToString(component(Field, { label: 'Email', field: form.field('email'), control: attributes => component(Input, { ...attributes, type: 'email' }) }));
+    expect(email).toContain('for="form-email"');
+    expect(email).toContain('value="ada@example.test"');
+    expect(email).toContain('name="email"');
+    expect(email).toContain('id="form-email-error"');
+    expect(email).toContain('aria-describedby="form-email-error"');
+    expect(email).toContain('Already in use.');
+    for (const Control of [Checkbox, Switch]) {
+        const box = renderToString(component(Control, form.field('terms').input));
+        expect(box).toMatch(/<input[^>]* checked/);
+        expect(box.match(/ checked/g)).toHaveLength(1);
+    }
 });

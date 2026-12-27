@@ -1,8 +1,8 @@
 export const GUIDANCE_FAMILIES = Object.freeze({
   core: {
-    'state and validation': ['reactive-state-and-stores', 'reactive-field-validation', 'typed-url-state'],
+    'state and validation': ['reactive-state-and-stores', 'schema-validation', 'typed-url-state'],
     'component actions and authorization': ['component-actions', 'validated-input', 'server-action-access-policy'],
-    'forms and resources': ['nested-form-input', 'safe-old-input', 'accessible-form-controller', 'server-resources'],
+    'forms and resources': ['nested-form-input', 'safe-old-input', 'form-state-and-fields', 'server-resources'],
     'lifecycle and browser ownership': ['lifecycle-tasks', 'template-head-and-browser-ownership', 'navigation-result-ownership'],
     'services and optimism': ['scoped-services-and-injection', 'optimistic-edits-and-uncertain-rpc'],
     'transport and diagnostics': ['rpc-streams-and-transport-policy', 'realtime-layouts-and-components', 'development-rpc-traces', 'fixed-server-failure-diagnostics'],

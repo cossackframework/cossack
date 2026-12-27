@@ -47,8 +47,6 @@ component(Input, {'.value':{arbitrary:true}});
 const invalidSize:InputProps = {size:10};
 // @ts-expect-error Checkbox semantics cannot be changed through a type override.
 component(Checkbox, {type:'text'});
-// @ts-expect-error Controlled checked state has one owner.
-component(Switch, {'.checked':true});
 void invalidSize;
 // @ts-expect-error ARIA reflection element properties are not HTML attributes.
 component(Input, {'aria-controlselements':'other'});

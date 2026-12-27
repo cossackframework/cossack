@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { config, env, runWithConfig, buildConfig, requireBinding, requireEnv, ConfigBindingError, type ConfigStore, type EnvFunction } from '../src/config';
+import { input } from '@cossackframework/core/input';
+import { config, defineConfig, env, runWithConfig, buildConfig, requireBinding, requireEnv, ConfigBindingError, type ConfigStore, type EnvFunction } from '../src/config';
 
 const sampleStore: ConfigStore = {
     env: { DB_HOST: 'db.example.com', DB_PORT: 5432, EMPTY: '' },
@@ -220,5 +221,26 @@ describe('required bindings and variables (RT-24)', () => {
     it('fails outside a request scope with the binding name', () => {
         expect(() => requireBinding('DB')).toThrow(/"DB"/);
         expect(() => requireEnv('APP_URL')).toThrow(/"APP_URL"/);
+    });
+});
+
+describe('defineConfig()', () => {
+    const search = defineConfig(input.object({ url: input.string({ url: true }), perPage: input.number({ coerce: true, max: 100 }) }),
+        ({ env }) => ({ url: env('SEARCH_URL'), perPage: env('SEARCH_PER_PAGE', '20') }));
+    const from = (values: Record<string, string>): EnvFunction => (key, fallback) => values[key] ?? fallback ?? '';
+
+    it('returns the converted values', () => {
+        expect(buildConfig({ search }, from({ SEARCH_URL: 'https://search.example' }))).toEqual({ search: { url: 'https://search.example', perPage: 20 } });
+    });
+    it('names the file and the fields of invalid values', () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            expect(() => buildConfig({ search }, from({ SEARCH_URL: 'x', SEARCH_PER_PAGE: '500' }))).toThrow(expect.objectContaining({ code: 'COSSACK_CONFIG_INVALID' }));
+            expect(log).toHaveBeenCalledWith({ event: 'cossack.config.invalid', code: 'COSSACK_CONFIG_INVALID', file: 'src/config/search.ts', errors: { url: expect.any(String), perPage: expect.any(String) } });
+        } finally { log.mockRestore(); }
+    });
+    it('rejects a schema that is async', () => {
+        const file = defineConfig(input.object({}).refine(async () => true), () => ({}));
+        expect(() => buildConfig({ file }, from({}))).toThrow('cannot be async');
     });
 });

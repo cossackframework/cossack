@@ -8,7 +8,7 @@ html`<${Turnstile}
   siteKey="1x00000000000000000000AA"
   action="contact"
   resetKey=${this.challengeVersion}
-  onTokenChange=${(token: string) => this.form.setFieldValue('turnstileToken', token)}
+  onTokenChange=${(token: string) => this.form.setValue('turnstile', token)}
 />`
 ```
 

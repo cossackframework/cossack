@@ -47,17 +47,17 @@ test.describe('Blocks Pages', () => {
     await expect(page.getByText('5 transactions')).toBeVisible({ timeout: 10000 });
   });
 
-  test('login form validates and submits (bind + preventDefault + @Validate)', async ({ page }) => {
+  test('login form validates and submits (createForm)', async ({ page }) => {
     await page.goto('/blocks/login');
     await waitForHydration(page);
     await page.getByRole('button', { name: 'Login', exact: true }).click();
     await expect(page.getByText('Enter a valid email')).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('At least 8 characters')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Login', exact: true })).toBeEnabled({ timeout: 10000 });
-    await page.locator('#email').fill('admin@acme.dev');
-    await page.locator('#email').blur();
-    await page.locator('#password').fill('password123');
-    await page.locator('#password').blur();
+    await page.locator('#login-email').fill('admin@acme.dev');
+    await page.locator('#login-email').blur();
+    await page.locator('#login-password').fill('password123');
+    await page.locator('#login-password').blur();
     await expect(page.getByText('Enter a valid email')).toBeHidden({ timeout: 10000 });
     await page.getByRole('button', { name: 'Login', exact: true }).click();
     await expect(page.getByText('Logged in as')).toBeVisible({ timeout: 15000 });

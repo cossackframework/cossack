@@ -47,7 +47,7 @@ async post() {
 
 ### Nested Form Data (PHP-style brackets)
 
-`this.c.getFormData<T>()` turns bracket names into a nested object. With `rules`, it also validates and returns `{ data, errors, valid }`. See [Server-Side Validation](./forms.md#server-side-validation) for its options and limits.
+`this.c.getFormData()` turns bracket names into a nested object. With a schema, it also checks the values. See [Your own handler](./forms.md#your-own-handler).
 
 | HTML `name` | Result |
 |---|---|

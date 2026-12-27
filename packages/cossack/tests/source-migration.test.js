@@ -257,3 +257,15 @@ class Third extends First {
 `);
   });
 });
+
+it('lists the files that use a removed form name', async () => {
+  const text = `import { Cossack, Validate as Check, storeRules } from '@cossackframework/core';
+export default class Contact extends Cossack {
+  async post() { return this.c.getFormData({ rules: {} }); }
+}
+`;
+  const { text: after, notes } = await migrate(text);
+  expect(after).toBe(text);
+  expect(notes).toEqual([expect.stringMatching(/^src\/pages\/index\.ts uses Validate, storeRules, getFormData\(\{ … \}\), which this release removes\./)]);
+  expect((await migrate(`import { Cossack } from '@cossackframework/core';\nexport default class A extends Cossack { post() { return this.c.getFormData(schema); } }\n`)).notes).toEqual([]);
+});

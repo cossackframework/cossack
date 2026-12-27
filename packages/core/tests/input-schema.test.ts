@@ -187,6 +187,14 @@ it('uses the message of a rule for each failure of the value', async () => {
     expect(await fields(input.date({ message: 'When?' }).parse('x'))).toEqual({ _: 'When?' });
     expect(await fields(input.array(input.string(), { minItems: 1, message: 'Pick one.' }).parse([]))).toEqual({ _: 'Pick one.' });
 });
+it('reads a message function at each check', async () => {
+    let language = 'en';
+    const name = input.string({ required: true, message: () => language === 'en' ? 'Enter a name.' : 'Nhập tên.' }).refine(value => value !== 'x', () => language);
+    expect(await fields(name.parse(''))).toEqual({ _: 'Enter a name.' });
+    language = 'vi';
+    expect(await fields(name.parse(''))).toEqual({ _: 'Nhập tên.' });
+    expect(await fields(name.parse('x'))).toEqual({ _: 'vi' });
+});
 it.each([
     [{ email: true }, 'a@b.c', 'a@b', 'Please enter a valid email address'],
     [{ url: true }, 'https://a.b', 'ftp://a.b', 'Please enter a valid URL'],

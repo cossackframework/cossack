@@ -61,8 +61,8 @@ Do not add an API route for your own pages. For read-only data that `render()` s
 | Read-only data for `render()` | `server$(() => query(), { initial })` | `server-functions.md` |
 | Database | Models from `@cossackframework/database`, in server code | `database.md` |
 | Cache | `cache.remember(key, ttlMs, fn)` in server code | `cache.md` |
-| Validation | `@Server({ input })` for arguments, `@Validate` for form fields | `validation.md` |
-| Forms | `<form method="post">` with `post()`, or `@Store` with a `@Server` submit, or `createFormController` | `forms.md` |
+| Validation | One schema for `@Server({ input })`, forms and API routes | `validation.md` |
+| Forms | `createForm(this, schema, { values, action: this.save })` | `forms.md` |
 | Loading state | `this.loading.method`, `loading.ts`, `loadingTemplate()` | `loading.md` |
 | Images | `Image({ src, width, height, alt })` from core | |
 | DOM element | `@Ref()`, not `querySelector` | `directives.md` |
@@ -133,7 +133,7 @@ html`
 
 - `init()` with `@State` for read-only data. Use `server$`.
 - Models or `cache` in `@Client()`, `@Shared()` or `render()`. Use them in `@Server()` methods and `server$` loaders.
-- `@Validate` without a state decorator, or without a declared `errors` field. Without the field, no error shows.
+- A form without `post() { return this.form.post(); }`. It then needs JavaScript.
 - `window` or `document` in `@Task`. It also runs during SSR. Use `@ClientTask` or `onMount()`.
 - Arrow-function fields or `.bind(this)` for handlers. Methods are bound already.
 - `addEventListener`. Use `@On`, `@OnWindow` or `@OnDocument`, which clean up themselves.
