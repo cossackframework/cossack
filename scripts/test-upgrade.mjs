@@ -100,7 +100,6 @@ async function registry(published, state) {
         document.versions[version] = { ...manifest, dist: { tarball: `${origin}/${name}/-/${version}.tgz`, integrity } };
       }
       if (versions.size) document['dist-tags'].next = [...versions.keys()].at(-1);
-      // A release of today is younger than pnpm's minimum age.
       document.time = Object.fromEntries(Object.keys(document.versions).map(version => [version, '2020-01-01T00:00:00.000Z']));
       response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       response.end(JSON.stringify(document));
@@ -314,7 +313,8 @@ async function verifyProject(name, { directory, base, releases, published }) {
   const state = { released: 0 };
   const npm = await registry(published, state);
   const env = { pnpm_config_registry: npm.origin, npm_config_registry: npm.origin, pnpm_config_cache_dir: path.join(directory, `cache-${name}`),
-    COSSACK_DISABLE_UPDATE_CHECK: '1', CI: 'true' };
+    // The last release can be younger than pnpm's minimum age.
+    pnpm_config_minimum_release_age: '0', COSSACK_DISABLE_UPDATE_CHECK: '1', CI: 'true' };
   const started = Date.now();
   try {
     const say = message => console.log(`[${name}] ${message} (${Math.round((Date.now() - started) / 1000)} s)`);
