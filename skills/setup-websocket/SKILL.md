@@ -9,6 +9,8 @@ user-invocable: true
 
 Read `realtime.md` in `cossack-best-practices` for the rules and more examples.
 
+This skill changes code and configuration in the project folder only. Do not deploy. If `cloudflare.config.ts` must change, show the user the change first, because it takes effect when they deploy.
+
 ## 1. Choose a transport
 
 | Transport | Use |
@@ -82,7 +84,7 @@ export default class Tasks extends Cossack {
 
 ## 5. Check the Durable Objects
 
-Generated apps have them. On Cloudflare, `exports` in `cloudflare.config.ts` declares `SseDurableObject` for `sse`, or `AppDurableObject` for `durable-object`, and `src/index.ts` exports the class. See "Cloudflare Durable Objects" in `realtime.md`. On Node, the state is in the memory of one process.
+Generated apps have them, so usually there is nothing to change. On Cloudflare, `exports` in `cloudflare.config.ts` declares `SseDurableObject` for `sse`, or `AppDurableObject` for `durable-object`, and `src/index.ts` exports the class. See "Cloudflare Durable Objects" in `realtime.md`. On Node, the state is in the memory of one process.
 
 ## 6. Verify
 
