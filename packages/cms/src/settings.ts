@@ -250,7 +250,7 @@ export const cache: SettingsGroup = {
     json: true,
     icon: 'bolt',
     label: 'Cache',
-    description: 'How long a cache in front of the site, such as Cloudflare with a cache-everything rule, may hold a page. Changes purge the pages they touch once a purger is set up (CLOUDFLARE_API_TOKEN); Tools → Cache shows purges and purges everything.',
+    description: 'How long a cache, such as Workers Cache or a CDN in front of the site, may hold a page. Changes purge the pages they touch once a purger is set up; Tools → Cache shows purges and purges everything.',
     fields: {
         hold: { ...field.enum(CACHE_HOLDS, { default: 'auto', label: 'Hold pages' }),
             choices: { auto: 'Automatic: five minutes, or a day once a purger is set up', none: 'Do not hold pages', minute: 'A minute', hour: 'An hour', day: 'A day', week: 'A week' } },

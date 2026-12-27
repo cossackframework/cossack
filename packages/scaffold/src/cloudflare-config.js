@@ -100,6 +100,10 @@ function workerObject(config, unsupported) {
     bind(key, 'workflow', { name: workflow, worker: script ?? name, exportName });
     if (!script) exported[exportName] = raw(call('exports', 'workflow', { name: workflow }));
   });
+  for (const [entrypoint, { type, ...options }] of Object.entries(take('exports') ?? {})) {
+    if (type === 'worker') exported[entrypoint] = raw(call('exports', 'worker', ...(isEmpty(options) ? [] : [camelKeys(options)])));
+    else unsupported.push(`exports: ${entrypoint}`);
+  }
   const queues = take('queues');
   for (const { binding, queue, delivery_delay: deliveryDelay } of queues?.producers ?? []) bind(binding, 'queue', { name: queue, deliveryDelay });
   for (const { queue, ...options } of queues?.consumers ?? []) triggers.push(raw(call('triggers', 'queue', { name: queue, ...camelKeys(options) })));
@@ -116,7 +120,7 @@ function workerObject(config, unsupported) {
     entrypoint: raw('entrypoint'),
     compatibilityDate: take('compatibility_date'),
     compatibilityFlags: take('compatibility_flags'),
-    ...Object.fromEntries(['workers_dev', 'preview_urls', 'logpush', 'observability', 'placement', 'limits']
+    ...Object.fromEntries(['workers_dev', 'preview_urls', 'logpush', 'observability', 'placement', 'limits', 'cache']
       .map(key => [camel(key), camelKeys(take(key))]).filter(([, value]) => !isEmpty(value))),
     ...(isEmpty(assetOptions) ? {} : { assets: camelKeys(assetOptions) }),
     ...(domains.length ? { domains } : {}),

@@ -4,7 +4,7 @@ import type { CmsHost } from '@cossackframework/cms/server';
 import { cacheHeaders, listedCollections } from '../src/cms/cache';
 
 const block = (type: string, data: Record<string, unknown> = {}, children?: RenderedBlock[]): RenderedBlock => ({ _id: type, type, data, html: {}, media: {}, ...(children ? { children } : {}) });
-const host = (hold: string, configured: boolean) => ({ settings: { get: async () => hold }, purge: { configured, tag: { site: () => 'cms:main' } } }) as unknown as CmsHost;
+const host = (hold: string, configured: boolean) => ({ settings: { get: async () => hold }, purge: { shared: configured, tag: { site: () => 'cms:main' } } }) as unknown as CmsHost;
 
 describe('cache headers of the site', () => {
     it('lists the collections of Latest entries blocks, nested ones too', () => {

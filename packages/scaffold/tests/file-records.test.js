@@ -78,9 +78,24 @@ describe('projects that record no files', () => {
   it('refuses a change to a file the project edited on the same lines', async () => {
     const root = await project({ adapter: 'cloudflare', features: ['cms'] });
     const entry = path.join(root, 'src/index.ts');
-    await fs.writeFile(entry, (await fs.readFile(entry, 'utf8')).replace('  fetch: app.fetch,', '  fetch: (request, env, ctx) => app.fetch(request, env, ctx),'));
+    await fs.writeFile(entry, (await fs.readFile(entry, 'utf8')).replace('  fetch: cmsFetch(app.fetch),', '  fetch: (request, env, ctx) => app.fetch(request, env, ctx),'));
     await expect(addFeature(root, 'schedules', { interactive: false })).rejects.toThrow(/Scaffold conflicts: .*src\/index\.ts/);
     expect(await exists(path.join(root, 'src/schedules/index.ts'))).toBe(false);
+  });
+
+  it('adds and removes features in a CMS project that does not use Workers Cache', async () => {
+    const root = await project({ adapter: 'cloudflare', features: ['cms'] });
+    const entry = path.join(root, 'src/index.ts');
+    const config = path.join(root, 'cloudflare.config.ts');
+    await fs.writeFile(entry, (await fs.readFile(entry, 'utf8')).replace(/^.*\bcmsPages\b.*\n/gm, '').replace(/^\/\/ Workers Cache.*\n/m, '').replace('cmsFetch(app.fetch)', 'app.fetch'));
+    await fs.writeFile(config, (await fs.readFile(config, 'utf8')).replace(/^ *CmsPages:.*\n/m, ''));
+    for (const change of [addFeature, (...args) => removeFeatureFromProject(args[0], args[1], { interactive: false, yes: true })]) {
+      await change(root, 'schedules', { interactive: false });
+      expect(await fs.readFile(entry, 'utf8')).toContain('  fetch: app.fetch,');
+      expect(await fs.readFile(entry, 'utf8')).not.toContain('CmsPages');
+      expect(await fs.readFile(config, 'utf8')).not.toContain('CmsPages');
+    }
+    expect((await addFeature(root, 'workflows', { interactive: false })).status).toBe('added');
   });
 
   it('keeps the copies cossack eject recorded, and nothing else, in the manifest', async () => {

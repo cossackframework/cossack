@@ -5,7 +5,7 @@ import { setRequestContextGetter } from '@cossackframework/core';
 import { CmsNetwork, MAIN, memorySites, type CmsHost, type NetworkSite } from '../src/server/index';
 import { CmsSettings } from '../src/server/site-settings';
 import { readPagedTogether } from '../src/server/budget';
-import { answered, requestCallsSignal, withRequestCalls } from '../app/src/cms/request-calls';
+import { answered, requestCallsSignal, withRequestCalls, withSignal } from '../app/src/cms/request-calls';
 
 type Reply = (statements: Statement[]) => unknown;
 const empty = { results: [{ columns: [], rows: [], affected: 0n }], sequence: 1 };
@@ -129,4 +129,11 @@ describe('a request\'s database calls', () => {
         await hono.request('/');
         expect(after).toBeUndefined();
     });
+});
+
+it('gives the signal of the request to database calls before the application runs', async () => {
+    const { signal } = new AbortController();
+    expect(requestCallsSignal()).toBeUndefined();
+    expect(await withSignal(signal, async () => { await Promise.resolve(); return requestCallsSignal(); })).toBe(signal);
+    expect(requestCallsSignal()).toBeUndefined();
 });

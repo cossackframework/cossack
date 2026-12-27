@@ -471,7 +471,7 @@ function middlewareRegistry(recipe) {
   return `${imports.join('\n')}\n\nconst middlewares: MiddlewareHandler[] = [\n${entries.join('\n')}\n];\n\nexport default middlewares;\n`;
 }
 
-function cloudflareConfig(recipe, projectName) {
+function cloudflareConfig(recipe, projectName, pagesCache) {
   const has = feature => recipe.resolvedFeatures.includes(feature);
   const cms = has('cms');
   const database = has('database') ? recipe.config.database : '';
@@ -501,6 +501,7 @@ function cloudflareConfig(recipe, projectName) {
     images: cms ? { binding: 'IMAGES' } : undefined,
     durable_objects: classes.includes('RomeDBPendingWrites') ? { bindings: [{ name: 'ROMEDB_PENDING', class_name: 'RomeDBPendingWrites' }] } : undefined,
     migrations: [{ tag: 'v1', new_sqlite_classes: classes }],
+    exports: cms && pagesCache ? { CmsPages: { type: 'worker', cache: { enabled: true } } } : undefined,
     workflows: has('workflows') ? [{ binding: 'WORKFLOWS', name: `${projectName}-approval`, class_name: 'ApprovalWorkflow' }] : [],
     queues: has('jobs') ? {
       producers: [{ binding: 'JOBS', queue: `${projectName}-jobs` }],
@@ -1414,6 +1415,13 @@ function applyStyles(content, recipe) {
   return served ? styled.replace(source, `${source}\n@source "../node_modules/${served}/app/src";`) : styled;
 }
 
+/** Older CMS projects do not use Workers Cache, and their entry must merge like that of a new project. */
+async function pagesCacheOf(root, recipe) {
+  if (recipe.adapter !== 'cloudflare' || !recipe.resolvedFeatures.includes('cms')) return true;
+  const entry = await fs.readFile(path.join(root, 'src/index.ts'), 'utf8').catch(() => 'cmsPages');
+  return entry.includes('cmsPages');
+}
+
 export async function renderRecipe(recipe, options = {}) {
   const diagnostics = recipeCapabilityDiagnostics(recipe);
   if (diagnostics.length) {
@@ -1545,7 +1553,7 @@ export async function renderRecipe(recipe, options = {}) {
   }
   if (recipe.adapter === 'cloudflare') {
     files.set('cloudflare.config.ts', {
-      content: text(cloudflareConfig(recipe, options.projectName ?? 'my-cossack-app')),
+      content: text(cloudflareConfig(recipe, options.projectName ?? 'my-cossack-app', options.pagesCache !== false)),
       capability: 'base',
     });
   }
@@ -1579,7 +1587,7 @@ export { RomeDBPendingWrites } from '@cossackframework/romedb/cloudflare';`)) })
     for (const [file, source] of Object.entries(cmsRecipeFiles({ adapter: recipe.adapter, oauth: recipe.config.authMethods.includes('oauth') ? recipe.config.oauth : [] }))) files.set(file, { content: text(source), capability: 'cms' });
     if (recipe.adapter === 'cloudflare') {
       const entry = files.get('src/index.ts');
-      files.set('src/index.ts', { ...entry, content: text(patchCmsWorkerEntry(entry.content.toString('utf8'), { schedules: recipe.resolvedFeatures.includes('schedules') })) });
+      files.set('src/index.ts', { ...entry, content: text(patchCmsWorkerEntry(entry.content.toString('utf8'), { schedules: recipe.resolvedFeatures.includes('schedules'), pagesCache: options.pagesCache !== false })) });
     }
   }
   if (recipe.adapter === 'node') {
@@ -2585,6 +2593,7 @@ export async function switchAdapter(projectDir, target, options = {}) {
     const previousRendered = await renderRecipe(current, {
       projectName: path.basename(root),
       environmentContent: sourceEnvironment,
+      pagesCache: await pagesCacheOf(root, current),
     });
     const rendered = await renderRecipe(recipe, {
       projectName: path.basename(root),
@@ -2854,14 +2863,16 @@ export async function addFeature(projectDir, feature, options = {}) {
     const addedDashboardModules = recipe.dashboardModules.filter(
       (module) => !current.dashboardModules.includes(module),
     );
+    const pagesCache = await pagesCacheOf(root, current);
     const rendered = await renderRecipe(recipe, {
       projectName: path.basename(root),
       authSecret: recipe.config.authSecret,
       environmentContent: environment.content,
+      pagesCache,
     });
     await mergePackage(root, rendered);
     const recorded = withRenderedFiles(manifest, manifest
-      ? await renderRecipe(current, { projectName: path.basename(root), environmentContent: environment.content }) : undefined);
+      ? await renderRecipe(current, { projectName: path.basename(root), environmentContent: environment.content, pagesCache }) : undefined);
     const plan = await buildPlan(root, rendered, recorded, prompted.force);
     if (plan.conflicts.length) {
       throw new Error(`Scaffold conflicts: ${plan.conflicts.join(', ')}. Re-run with --force to overwrite.`);
@@ -2951,13 +2962,16 @@ export async function removeFeatureFromProject(projectDir, feature, options = {}
     theme: current.config.theme,
     dashboardModules: current.dashboardModules,
   });
+  const pagesCache = await pagesCacheOf(root, current);
   const previousRendered = await renderRecipe(current, {
     projectName: path.basename(root),
     environmentContent: environment.content,
+    pagesCache,
   });
   const rendered = await renderRecipe(recipe, {
     projectName: path.basename(root),
     environmentContent: environment.content,
+    pagesCache,
   });
   await mergePackage(root, rendered, previousRendered);
   const recorded = withRenderedFiles(manifest, previousRendered);

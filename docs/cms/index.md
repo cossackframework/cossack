@@ -49,7 +49,7 @@ These environment variables turn on services:
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Payments. The webhook is `POST /api/cms/payments/webhook`. |
 | `ANTHROPIC_API_KEY`, or a Workers AI binding `AI` | The writing assistant and `context.ai` in plugins. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Bot checks on sign-in, registration, comments and forms. |
-| `CLOUDFLARE_API_TOKEN` | [Cache](/docs/cms/cache.md) purges. |
+| `CLOUDFLARE_API_TOKEN` | [Cache](/docs/cms/cache.md#node-behind-cloudflare) purges for Node behind Cloudflare. Workers needs no token. |
 | `CMS_UPDATE_HOOK_URL`, `CMS_UPDATE_HOOK_TOKEN` | The [Update button](/docs/cms/updates.md). |
 
 ## Changing the CMS
