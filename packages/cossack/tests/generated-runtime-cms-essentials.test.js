@@ -282,7 +282,7 @@ async function essentials(origin, routeIds, diagnostics, { runtime, cloudflare =
   expect(cachedPage.headers.get('cache-control')).toBe(`public, max-age=0, s-maxage=${hold}, stale-while-revalidate=60`);
   expect(cachedPage.headers.get('cache-tag')).toMatch(/^cms:main,cms:main:e:posts:[0-9a-f-]{36},cms:main:c:posts/);
   expect((await fetch(`${origin}/`)).headers.get('cache-tag')).toContain('cms:main:c:posts');
-  expect((await fetch(`${origin}/feed`)).headers.get('cache-tag')).toBe(`cms:main,cms:main:c:posts${cloudflare ? ',cms:main:p:-feed' : ''}`);
+  expect((await fetch(`${origin}/feed`)).headers.get('cache-tag')).toBe(`cms:main,cms:main:c:posts${runtime === 'node' ? '' : ',cms:main:p:-feed'}`);
   expect((await fetch(`${origin}/nowhere-at-all`)).headers.get('cache-control')).toBe('public, max-age=0, s-maxage=60, stale-while-revalidate=60');
   const anonymousApi = await fetch(`${origin}/api/cms/content/posts`);
   expect(anonymousApi.headers.get('cache-control')).toBe('public, max-age=60');
