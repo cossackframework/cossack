@@ -42,6 +42,11 @@ export class ServerRenderPass {
     }
 }
 
+/** A child component of a page render. The server destroys it after the response, and it takes no calls. */
+export function isServerRenderChild(component: any): boolean {
+    return !!active && !component._frameworkBootstrapped && !!owningComponent(component);
+}
+
 export function joinServerRenderPass(component: any): void {
     if (active && owningComponent(component)) active.adopt(component);
 }
