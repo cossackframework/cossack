@@ -83,7 +83,7 @@ Core imports the private `#cossack-environment` entry. Its browser condition set
 
 ## Routes
 
-- `core/routes` builds URLs. `framework/route-ids` owns route identity, layout ancestry and 404 selection. The Node-only `route-codegen` scans files for Vite and the CLI and writes `.cossack/routes.ts`.
+- `core/routes` builds URLs. The ID of a page or layout is a hash of its path, so it stays the same between builds. `framework/route-ids` owns route identity, layout ancestry and 404 selection. The Node-only `route-codegen` scans files for Vite and the CLI and writes `.cossack/routes.ts`.
 - Every module under `/api` is an endpoint. Elsewhere, a module is an endpoint when it exports a handler function or HTTP method functions and no component.
 - Only authored methods become HTTP handlers. Lookup stops before the Cossack base prototype, so a framework default never exposes a verb.
 - 404 and error components are found by source path and have no public URL.
@@ -137,6 +137,10 @@ HTTP and WebSocket calls share one counter per route owner, action class, method
 ### Reactive fields and optimistic updates
 
 Field metadata is collected from parent to child, and a child declaration replaces the parent's whole contract. Request state can set only public `@State` and `@Store` fields.
+
+A call to a child component sends a `targetPath`: the state of each parent, and a kind and prop hashes for each child (`core/src/shared/child-target.ts`). The server renders the parents one after the other and selects the child by kind and props, not by its position. When two children could be meant, it answers `COSSACK_RPC_NOT_FOUND`. It loads the `server$` fields of a parent only when the child is not found without them.
+
+SSR renders in passes until no `server$` field is pending. `ServerRenderPass` keeps the data of child components between the passes.
 
 `core/src/shared/optimistic-state.ts` keeps a ledger per target. Each pending call owns only the fields it changed, so a failure removes that call's preview and nothing else. `optimistic(target)` operations are replayed over the confirmed base in call order. Handlers are never run again. A direct assignment owns the whole field, and one handler cannot mix both on a field. See [optimistic updates](../docs/optimistic.md).
 

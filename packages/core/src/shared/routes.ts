@@ -115,3 +115,5 @@ export function createRouteBuilder<const Registry extends Readonly<Record<string
     };
     return build as RouteBuilder<Registry>;
 }
+
+export { textHash as __textHash } from './text-hash';

@@ -160,6 +160,7 @@ A failed call rejects with an `RpcError`. It has a `code`, and usually a `reques
 | `COSSACK_RPC_INTERNAL_ERROR` | The method threw another error. The server log has the request ID |
 | `COSSACK_RPC_RATE_LIMITED` | [Rate limit](./rate-limiting.md) |
 | `COSSACK_RPC_FORBIDDEN`, `COSSACK_RPC_NOT_FOUND` | The method or the component cannot be called |
+| `COSSACK_CLIENT_OUTDATED` | The tab is from an earlier build, and the new build does not have this page, component or method. Ask the user to load the page again |
 | `COSSACK_RPC_REQUEST_INVALID` | The request is malformed |
 | `COSSACK_RPC_REQUEST_TOO_LARGE`, `COSSACK_RPC_UPLOAD_TOO_LARGE`, `COSSACK_RPC_RESPONSE_TOO_LARGE` | Over a size limit |
 | `COSSACK_RPC_SERIALIZATION_FAILED` | A value cannot be sent as JSON |

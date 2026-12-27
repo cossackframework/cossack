@@ -1,3 +1,5 @@
+import { owningComponent } from './child-target';
+import { joinServerRenderPass } from './server-render-pass';
 import { diagnoseHydrationState, hydrationBoundaryMetadata } from './hydration-diagnostics';
 import { enterHydration, hydrationWait, leaveHydration } from './hydration-schedule';
 import type { HydrationDiagnosticMetadata } from '@cossackframework/renderer';
@@ -403,6 +405,10 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         if (!this.isServer) void this.requestUpdate();
     }
 
+    public _frameworkShareServerResources(resources = this._serverResources): Map<string, ServerResourceEntry> {
+        return this._serverResources = resources;
+    }
+
     public __serverResourcePending(): Promise<unknown>[] {
         return [...this._serverResources.values()].flatMap((entry) => entry.pending ? [entry.pending] : []);
     }
@@ -613,6 +619,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         const realtime = !this._frameworkBootstrapped && isRealtimeComponent(this);
         if (realtime) this.provide(RealtimeHostContext, this);
         this.registerSelf();
+        if (this.isServer) joinServerRenderPass(this);
         this.initializeState();
         this._navigationClientDraft = undefined;
         super.connectedCallback();
@@ -645,32 +652,12 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
 
     private registerSelf() {
-        const parent = this.getParentComponent();
-        if (parent && parent !== this && this._id && typeof (parent as any).registerComponent === 'function') {
-            (parent as any).registerComponent(this);
-        } else {
-            const root = this.consume(RootContext);
-            if (root && root !== this && this._id) {
-                root.registerComponent(this);
-            }
-        }
+        if (!this._id) return;
+        const parent = owningComponent(this) as Cossack | undefined ?? this.consume(RootContext);
+        if (parent && parent !== this) parent.registerComponent(this);
     }
 
     public registerComponent(component: Cossack) {
-        if (!this._childrenStateRegistry[component._id] && this._id === 'root') {
-            if (this._currentPage && this._currentPage._childrenStateRegistry && this._currentPage._childrenStateRegistry[component._id]) {
-                this._currentPage.registerComponent(component);
-                return;
-            }
-
-            for (const [id, comp] of this.activeComponents) {
-                if (comp._childrenStateRegistry && comp._childrenStateRegistry[component._id]) {
-                    comp.registerComponent(component);
-                    return;
-                }
-            }
-        }
-
         if (component._id) {
             const previous = this.activeComponents.get(component._id);
             if (this.isServer && previous && previous !== component) {
@@ -681,6 +668,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             if (childState) {
                 // A later child can reuse this ID and must not get the old state.
                 if (!this.isServer) delete this._childrenStateRegistry[component._id];
+                component._childrenStateRegistry = childState.children ?? {};
                 component.initializeState(childState);
             }
         }
@@ -1018,11 +1006,11 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         // The build removes `get()` and `init()` from the browser bundle.
         if (this.isServer) {
             if (!skipGet) {
-                await this.get();
+                if (this._stopsForResponse(await this.get())) return;
                 if (this.isInPhase(LifecyclePhase.Destroyed)) return;
             }
             if (!skipInit) {
-                await this.init();
+                if (this._stopsForResponse(await this.init())) return;
                 if (this.isInPhase(LifecyclePhase.Destroyed)) return;
             }
         }
@@ -1049,6 +1037,15 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             this._restorePhase();
             if (bootstrapped) this._settlePhase(LifecyclePhase.Mounted, [LifecyclePhase.Creating]);
         }
+    }
+
+    /** `get()` or `init()` answered the request with this response, so the server renders no page. */
+    public __cossack_response?: Response;
+    private _redirectResponse?: Response;
+
+    private _stopsForResponse(result: unknown): boolean {
+        this.__cossack_response = result instanceof Response ? result : this._redirectResponse;
+        return this.__cossack_response !== undefined;
     }
 
     private _frameworkConnectClientTransport(): void {
@@ -2288,6 +2285,17 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         }
     }
 
+    public _frameworkRetireChildren(): void {
+        for (const child of this.activeComponents.values()) this._retiredServerComponents.add(child);
+        this.activeComponents.clear();
+    }
+
+    /** A call renders the parents without their `server$` data. This starts the loads that were left out. */
+    public _frameworkUnloadedResources(): Promise<unknown>[] {
+        return [...this._serverResources].filter(([, entry]) => entry.loader && !entry.resolved && !entry.failed)
+            .map(([name, entry]) => entry.pending ?? this._loadServerResource(name, entry));
+    }
+
     public __renderRpcTarget(): string {
         rpcReconstructionDepth++;
         try { return this._render(); }
@@ -2557,7 +2565,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             return;
         }
         const status = typeof statusOrOptions === 'object' ? (statusOrOptions.status ?? 302) : statusOrOptions;
-        return this.c.redirect(url, status);
+        return this._redirectResponse = this.c.redirect(url, status);
     }
 
     /** Go to the previous page of this site, or to `fallback`. On the server, return the result. */
@@ -2575,7 +2583,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             try { if (new URL(referer).origin === new URL(this.c.req.url).origin) target = referer; }
             catch { }
         }
-        return this.c.redirect(target, 302);
+        return this._redirectResponse = this.c.redirect(target, 302);
     }
 
     /** Run a change in a View Transition, or directly when the browser has none. */
@@ -2630,14 +2638,12 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         if (this._ownsServiceScope) {
             serializedState.services = this._serviceScope?.serializeOwnedState();
         }
-        if (this._serverResources.size) {
-            serializedState.serverResources = Object.fromEntries(
-                [...this._serverResources].filter(([, entry]) => entry.resolved).map(([name, entry]) => [name, { argsKey: entry.argsKey, value: entry.value }]),
-            );
-        }
+        Object.assign(serializedState, this._serializeServerResources());
 
         const pageOptions: PageOptions | undefined = Reflect.getMetadata('page:options', this.constructor);
         if (pageOptions?.transport === 'http' || pageOptions?.transport === 'sse') {
+            const children = this._childServerResources();
+            if (children) serializedState.children = children;
             return serializedState;
         }
 
@@ -2648,6 +2654,22 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         serializedState.children = childrenState;
 
         return serializedState;
+    }
+
+    private _childServerResources(): Record<string, SerializedComponentState> | undefined {
+        const states: Record<string, SerializedComponentState> = {};
+        for (const [id, child] of this.activeComponents) {
+            const { serverResources } = child._serializeServerResources();
+            const children = child._childServerResources();
+            if (serverResources || children) states[id] = { public: {}, ...(serverResources ? { serverResources } : {}), ...(children ? { children } : {}) };
+        }
+        return Object.keys(states).length ? states : undefined;
+    }
+
+    private _serializeServerResources(): Pick<SerializedComponentState, 'serverResources'> {
+        const resolved = [...this._serverResources].filter(([, entry]) => entry.resolved);
+        return resolved.length ? { serverResources: Object.fromEntries(
+            resolved.map(([name, entry]) => [name, { argsKey: entry.argsKey, value: entry.value }])) } : {};
     }
 
     public getPublicState(): Record<string, unknown> {

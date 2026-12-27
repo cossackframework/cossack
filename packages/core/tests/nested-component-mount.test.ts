@@ -5,7 +5,7 @@ import { component, html, render } from '@cossackframework/renderer';
 import { Cossack } from '../src/shared/cossack';
 
 describe('nested component mount inputs', () => {
-  it('makes passed props, direct properties, and children available to onMount()', () => {
+  it('makes props and children available to onMount(), and leaves the fields of the component alone', () => {
     const mounted: Array<Record<string, unknown>> = [];
 
     class Child extends Cossack {
@@ -33,7 +33,7 @@ describe('nested component mount inputs', () => {
 
     expect(mounted).toEqual([{
       propsValue: 'passed',
-      directValue: 'passed',
+      directValue: 'default',
       children: 'projected',
     }]);
   });

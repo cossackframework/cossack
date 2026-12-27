@@ -1,4 +1,5 @@
-import { CLIENT_BUILD_HEADER, __reportClientBuild } from './client-build';
+import { describeRpcTarget, rpcRoot } from './child-target';
+import { CLIENT_BUILD_HEADER, __reportClientBuild, explainOutdatedClient } from './client-build';
 import { beginDevelopmentRpcTrace, type DevelopmentRpcTrace, type DevelopmentRpcOutcome } from './development-trace';
 import { collectReactiveMetadata } from './reactive-metadata';
 import { createStateApplier, snapshotTransportState, rpcSseCursor } from './rpc-state';
@@ -238,9 +239,11 @@ interface ForwardedService {
 export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase[], install: ProxyInstaller = installProxy(component), service?: ForwardedService): void {
     const owner = service?.serviceClass ?? component.constructor;
     // The App and layouts stay across navigations, so read the page state on every call.
-    const resolveRouteId = (initialState: any) => component.constructor.name === 'App'
-        ? initialState?.appRouteId
-        : component.__cossack_componentRouteId || initialState?.componentRouteId;
+    const resolveRouteId = (initialState: any) => {
+        const root = rpcRoot(component);
+        return root.constructor.name === 'App' ? initialState?.appRouteId
+            : root.__cossack_componentRouteId || initialState?.componentRouteId;
+    };
     if (!resolveRouteId(component.getInitialStateFromWindow())) {
         console.error('[Cossack] Cannot create HTTP proxies: componentRouteId not found in initial state.');
         return;
@@ -296,7 +299,7 @@ export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase
                 requestState = liveState;
                 requestState = snapshotTransportState(liveState);
                 const call = {
-                    componentRouteId, target: component._id, action: name,
+                    componentRouteId, target: component._id, action: name, targetPath: describeRpcTarget(component),
                     state: requestState, payload, scopeKey: initialState?.scopeKey,
                     // A layout action runs under the guards and params of the current page.
                     pageRouteId: initialState?.componentRouteId,
@@ -358,8 +361,8 @@ export function proxyHttpMethods(component: any, serverMethods: ServerMethodBase
                     trace?.response(requestId);
                     trace?.server(response);
                     if (!response.ok) {
-                        throw explainRequestTooLarge(await readRpcHttpError(response, controller.signal),
-                            { action: name, state: requestState, bytes: requestBytes, upload });
+                        throw explainOutdatedClient(explainRequestTooLarge(await readRpcHttpError(response, controller.signal),
+                            { action: name, state: requestState, bytes: requestBytes, upload }));
                     }
                     if (response.headers?.get(RPC_NATIVE_RESPONSE_HEADER) === 'native') {
                         const result = await readRpcNativeResponse(response, controller.signal);

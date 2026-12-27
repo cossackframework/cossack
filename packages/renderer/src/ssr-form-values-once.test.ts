@@ -17,16 +17,16 @@ import { CossackElement } from './cossack-element';
 import { bind } from './directives';
 
 class Field extends CossackElement {
-  declare value: string;
-  render() { return html`<label><input .value=${this.value}></label>`; }
+  declare props: { value: string };
+  render() { return html`<label><input .value=${this.props.value}></label>`; }
 }
 class Notes extends CossackElement {
-  declare value: string;
-  render() { return html`<textarea .value=${this.value}></textarea>`; }
+  declare props: { value: string };
+  render() { return html`<textarea .value=${this.props.value}></textarea>`; }
 }
 class Choice extends CossackElement {
-  declare value: string;
-  render() { return html`<select .value=${this.value}><option>a</option><option>b</option></select>`; }
+  declare props: { value: string };
+  render() { return html`<select .value=${this.props.value}><option>a</option><option>b</option></select>`; }
 }
 class SpreadInput extends CossackElement {
   declare props: Record<string, unknown>;

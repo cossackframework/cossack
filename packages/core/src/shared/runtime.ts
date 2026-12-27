@@ -1,4 +1,5 @@
 import { beginDevelopmentSocketDispatch } from './development-socket-dispatch';
+import { findActiveComponent } from './child-target';
 import { logRuntimeFailure } from './server-diagnostics';
 import { rpcCancellations, sendRpcFrame, type RpcStreamFrame } from './rpc-stream';
 import { closeUnauthorizedSocket, SocketDeliveryQueue, type SocketOperationAuthorizer } from './socket-delivery';
@@ -43,7 +44,7 @@ export async function dispatchSocketRpcMessage(
     let targetInstance = root;
     const target = message.target;
     if (typeof target === 'string' && target !== targetInstance._id) {
-        targetInstance = root.activeComponents?.get?.(target);
+        targetInstance = findActiveComponent(root, target);
         if (!targetInstance) {
             logRuntimeFailure({ requestId }, 'dispatch');
             if (requestId !== undefined) send({ v: 1, type: 'error', requestId,

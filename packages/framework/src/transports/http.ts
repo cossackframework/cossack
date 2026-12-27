@@ -1,4 +1,4 @@
-import { RPC_UPLOAD_STREAM_CONTENT_TYPE, RpcError } from '@cossackframework/core';
+import { __readRpcTargetSteps, RPC_UPLOAD_STREAM_CONTENT_TYPE, RpcError } from '@cossackframework/core';
 import { TRANSPORT_ROUTES } from '../transport-routes.js';
 import type { Context } from 'hono';
 import { parseBody } from 'hono/utils/body';
@@ -91,7 +91,7 @@ export async function readRpcRequest(c: Context, limits: RpcBodyLimits = {}): Pr
                 body[key] = fields[key];
             }
         }
-        for (const key of ['state', 'payload', 'service', 'pageParams']) {
+        for (const key of ['state', 'payload', 'service', 'pageParams', 'targetPath']) {
             if (fields[key] !== undefined) {
                 if (typeof fields[key] !== 'string') invalid(key);
                 try { body[key] = JSON.parse(fields[key] as string); } catch { invalid(key); }
@@ -111,6 +111,7 @@ export async function readRpcRequest(c: Context, limits: RpcBodyLimits = {}): Pr
     for (const key of ['state', 'service', 'pageParams']) {
         if (body[key] !== undefined && (!body[key] || typeof body[key] !== 'object' || Array.isArray(body[key]))) invalid(key);
     }
+    if (body.targetPath !== undefined && !(body.targetPath = __readRpcTargetSteps(body.targetPath))) invalid('targetPath');
     c.set(BODY_KEY, body);
     return body;
 }

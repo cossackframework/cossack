@@ -5,7 +5,7 @@ import './config-globals.js';
 import { getModuleDefault } from './module-default.js';
 import * as fs from 'fs';
 import * as path from 'path';
-import { Cossack, Page, PageOptions, createInstance, createRootServiceScope } from '@cossackframework/core';
+import { __ServerRenderPass, Cossack, Page, PageOptions, createInstance, createRootServiceScope } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { collectComponentStyles, type ComponentStyle } from '@cossackframework/renderer/server';
 import {
@@ -44,6 +44,11 @@ class SsgFallbackApp extends Cossack {
   render() {
     return html`${this.children}`;
   }
+}
+
+function requirePage(instance: Cossack, routePath: string): void {
+  if (!instance.__cossack_response) return;
+  throw new Error(`[Cossack SSG] ${instance.constructor.name} answers ${routePath} with a redirect or a response. A static page needs HTML. Remove ssg from the page, or do not redirect in init().`);
 }
 
 export { filePathToRoutePath, getModulePreloads } from './route-ids.js';
@@ -161,6 +166,7 @@ export async function renderSsgPage(
       const appInstance = createInstance(AppComponent ?? SsgFallbackApp, { serviceScope: requestServiceScope }) as Cossack;
       renderInstances.push(appInstance);
       await appInstance.bootstrap({ context, env: envBindings, page: context.req.path });
+      requirePage(appInstance, routePath);
 
       const layoutInstances: Cossack[] = [];
       const layoutStates: Record<string, any> = {};
@@ -171,6 +177,7 @@ export async function renderSsgPage(
           const lInst = createInstance(LComp, { serviceScope: layoutServiceScope, ownsServiceScope: true });
           renderInstances.push(lInst);
           await lInst.bootstrap({ context, env: envBindings, page: context.req.path });
+          requirePage(lInst, routePath);
           layoutInstances.push(lInst);
           layoutStates[layoutPath] = lInst.getInitialState();
         },
@@ -190,20 +197,23 @@ export async function renderSsgPage(
         page: context.req.path,
         initialState,
       });
+      requirePage(pageInstance, routePath);
 
       let body: any;
       let finalHtml = '';
       let componentStyles: ComponentStyle[] = [];
-      const resourceOwners = [pageInstance, ...layoutInstances, appInstance];
+      const renderPass = new __ServerRenderPass([pageInstance, ...layoutInstances, appInstance]);
       for (let pass = 0; pass < 10; pass++) {
-        body = (pageInstance as any)._getWrappedTemplate();
-        for (let i = layoutInstances.length - 1; i >= 0; i--) {
-          layoutInstances[i].children = body;
-          body = layoutInstances[i]._getWrappedTemplate();
-        }
-        appInstance.children = body;
-        ({ result: finalHtml, styles: componentStyles } = collectComponentStyles(() => appInstance._render()));
-        const pending = resourceOwners.flatMap((owner) => owner.__serverResourcePending());
+        renderPass.run(() => {
+          body = (pageInstance as any)._getWrappedTemplate();
+          for (let i = layoutInstances.length - 1; i >= 0; i--) {
+            layoutInstances[i].children = body;
+            body = layoutInstances[i]._getWrappedTemplate();
+          }
+          appInstance.children = body;
+          ({ result: finalHtml, styles: componentStyles } = collectComponentStyles(() => appInstance._render()));
+        });
+        const pending = renderPass.pending();
         if (!pending.length) break;
         if (pass === 9) throw new Error('[Cossack server$] SSG resources did not stabilize after 10 render passes.');
         await Promise.all(pending);

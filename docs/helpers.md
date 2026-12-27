@@ -39,6 +39,8 @@ post() {
 }
 ```
 
+`redirect()` in `init()` stops the page: the visitor goes to the new address and the page does not render. In a layout or the App, it also stops the pages inside. `init()` does not run again for a call to a server method, so protect the methods too. See [Authorization](./authorization.md).
+
 `back()` follows the `Referer` header on the server only when it has the same origin as the request. Otherwise it uses the fallback. In the browser it calls `history.back()`, or goes to the fallback when there is no earlier entry.
 
 The second argument of `redirect()` can also be `{ status, types, scroll }`. `types` and `scroll` set the [view transition](./view-transitions.md) and the scroll behavior in the browser.

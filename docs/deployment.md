@@ -197,7 +197,7 @@ document.addEventListener('cossack:new-version', () => {
 });
 ```
 
-Until that page change, an old tab can call the new server. Keep a server method that you remove or change for one more release, or make its new arguments optional.
+Until that page change, an old tab can call the new server. A call always goes to the page with the same path. If the new build does not have the page or the method, the call fails with `COSSACK_CLIENT_OUTDATED`. Keep a server method that you remove or change for one more release, or make its new arguments optional.
 
 ## Security headers and limits
 
