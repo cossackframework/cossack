@@ -19,6 +19,8 @@ public head(context: HeadContext): HeadValue {
 
 `head()` runs during server rendering, in static generation, and in the browser after navigation or a state change. It is synchronous, so do not call server methods in it.
 
+A tag that is the same after a navigation or a state change stays in the document, so its script runs once and its stylesheet does not load again. Stylesheets and `<style>` tags come after the CSS of the application.
+
 ## `HeadValue`
 
 All fields are optional.

@@ -10,6 +10,16 @@ const props = {
 };
 
 describe('renderRoot', () => {
+    it('writes the stylesheets of head() after the application CSS, as the browser places them', () => {
+        const out = renderRoot({ ...props, headTags: [
+            { tag: 'link', attributes: { rel: 'stylesheet', href: '/theme.css' } },
+            { tag: 'meta', attributes: { name: 'description', content: 'about' } },
+        ] });
+        const at = ['content="about"', '/src/style.css', '/theme.css'].map(text => out.indexOf(text));
+        expect(at.every(index => index > 0)).toBe(true);
+        expect(at).toEqual([...at].sort((a, b) => a - b));
+    });
+
     it('emits head() script and style children as raw text, neutralising only closing sequences', () => {
         const out = renderRoot({ ...props, headTags: [
             { tag: 'script', children: 'if (a && b < c) { x("</script><img src=x>"); y("<!--"); }' },

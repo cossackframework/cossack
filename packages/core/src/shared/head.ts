@@ -152,26 +152,59 @@ function runHead(instance: Headed, ctx: HeadContext): HeadValue {
   }
 }
 
+function createHeadElement(tag: HeadTag): Element {
+  const el = document.createElement(tag.tag);
+  el.setAttribute('data-cossack', '');
+  for (const [key, value] of Object.entries(tag.attributes ?? {})) {
+    if (value !== undefined && value !== false) el.setAttribute(key, value === true ? '' : String(value));
+  }
+  if (tag.children) el.textContent = tag.children;
+  return el;
+}
+
+/** The browser hides the value of `nonce`, so it cannot be compared. */
+const headElementKey = (el: Element): string => JSON.stringify([
+  el.tagName, el.textContent, ...[...el.attributes].filter(({ name }) => name !== 'nonce').map(({ name, value }) => `${name}=${value}`).sort(),
+]);
+
+/** Puts the elements in the order of the list. Elements that are already in order stay where they are. */
+function placeInOrder(elements: Element[]): void {
+  let previous: Element | undefined;
+  for (const el of elements) {
+    if (previous) {
+      if (!el.isConnected || !(previous.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) previous.parentNode!.insertBefore(el, previous.nextSibling);
+    } else if (!el.isConnected) {
+      const next = elements.find(other => other.isConnected);
+      (next?.parentNode ?? document.head).insertBefore(el, next ?? null);
+    }
+    previous = el;
+  }
+}
+
+/** Whether the order of this tag decides which style wins. The server puts these after the application CSS. */
+export const isStyleTag = (tag: HeadTag): boolean =>
+  tag.tag === 'style' || (tag.tag === 'link' && String(tag.attributes?.rel ?? '').toLowerCase().split(/\s+/).includes('stylesheet'));
+
+/** Adds a stylesheet or a script again only when it changed: a new element loads or runs again. */
 export function applyHeadTags(tags: HeadTag[]): void {
-  const headElement = document.head;
-
-  headElement.querySelectorAll('[data-cossack]').forEach((el) => el.remove());
-
+  const current = new Map<string, Element[]>();
+  for (const el of document.head.querySelectorAll('[data-cossack]')) {
+    const key = headElementKey(el);
+    current.set(key, [...current.get(key) ?? [], el]);
+  }
+  const styles: Element[] = [];
+  const others: Element[] = [];
+  let title: string | undefined;
   for (const tag of tags) {
     if (tag.tag === 'title') {
-      if (tag.children) document.title = tag.children;
+      title = tag.children || title;
       continue;
     }
-    const el = document.createElement(tag.tag);
-    el.setAttribute('data-cossack', '');
-    if (tag.attributes) {
-      for (const [key, value] of Object.entries(tag.attributes)) {
-        el.setAttribute(key, String(value));
-      }
-    }
-    if (tag.children) {
-      el.textContent = tag.children;
-    }
-    headElement.appendChild(el);
+    const created = createHeadElement(tag);
+    (isStyleTag(tag) ? styles : others).push(current.get(headElementKey(created))?.shift() ?? created);
   }
+  for (const el of [...current.values()].flat()) el.remove();
+  if (title) document.title = title;
+  placeInOrder(others);
+  placeInOrder(styles);
 }
