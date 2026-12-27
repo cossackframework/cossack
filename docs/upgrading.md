@@ -147,7 +147,7 @@ New: [`@State({ locked: true })`](./states.md#lock-values-that-the-browser-must-
 
 #### Forms and validation
 
-[`createForm()`](./forms.md) replaces the old form tools, and one [schema](./validation.md) replaces the rule objects. `cossack upgrade` lists the files that you must change.
+[`createForm()`](./forms.md) replaces the old form tools, and one [schema](./validation.md) replaces the rule objects. `cossack upgrade` lists the files that you must change. It replaces `src/pages/(public)/contact.ts` of a new project if you did not edit it.
 
 | Before | Now |
 | --- | --- |

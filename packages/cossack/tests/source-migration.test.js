@@ -258,6 +258,16 @@ class Third extends First {
   });
 });
 
+it('replaces the contact page of a new project if nobody edited it', async () => {
+  const old = await fs.readFile(new URL('./fixtures/contact-page-1.0.0-rc.4.txt', import.meta.url), 'utf8');
+  const page = await fs.readFile(new URL('../../scaffold/template/src/pages/(public)/contact.ts', import.meta.url), 'utf8');
+  expect(await migrate(old)).toMatchObject({ text: page, notes: [] });
+  expect(await migrate(old.replaceAll('\n', '\r\n'))).toMatchObject({ text: page, notes: [] });
+  const edited = await migrate(old.replace('Contact', 'Write to us'));
+  expect(edited.text).not.toBe(page);
+  expect(edited.notes).toContainEqual(expect.stringContaining('which this release removes'));
+});
+
 it('lists the files that use a removed form name', async () => {
   const text = `import { Cossack, Validate as Check, storeRules } from '@cossackframework/core';
 export default class Contact extends Cossack {

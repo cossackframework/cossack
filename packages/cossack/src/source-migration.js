@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import ts from 'typescript-api';
@@ -7,6 +8,14 @@ const CORE = '@cossackframework/core';
 const DATABASE = '@cossackframework/database';
 /** Projects of this release or an older one have the source forms that this file changes. */
 export const LAST_RELEASE_BEFORE_SOURCE_CHANGES = '1.0.0-rc.4';
+
+/** Pages of new projects that nobody edited, by the hash of their old text. */
+const TEMPLATE_PAGES = new Map([['77ae0a0465964adad623b172800d573d8c3a3e3f581cf9b2b79d2411dbbec6d0', 'src/pages/(public)/contact.ts']]);
+
+async function newTemplatePage(text) {
+  const page = TEMPLATE_PAGES.get(createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex'));
+  return page && fs.readFile(new URL(`../template/${page}`, import.meta.resolve('@cossackframework/scaffold')), 'utf8');
+}
 
 const ENVIRONMENT_TYPES = `import '${CORE}';
 
@@ -315,6 +324,8 @@ export async function planSourceMigration(root, planned = new Map()) {
   for (const file of files.sort()) {
     const text = await read(file);
     if (!text.includes(CORE) && !text.includes(DATABASE) && !/\b(?:with|relations)\s*:\s*\[/.test(text)) continue;
+    const template = await newTemplatePage(text);
+    if (template) { writes.set(file, template); continue; }
     const source = parse(file, text);
     if (source.parseDiagnostics?.length) { notes.push(`${file} has a syntax error, so the upgrade did not change it.`); continue; }
     const edits = new Edits();
