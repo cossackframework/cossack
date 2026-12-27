@@ -157,7 +157,7 @@ The type of a row now has only what the query loads. Run `cossack typecheck` and
 
 | Before | Now |
 | --- | --- |
-| `find({ relations: ['posts'] })`, `find({ with: ['posts'] })` | `find({ with: { posts: true } })`. The old form throws. |
+| `find({ relations: ['posts'] })`, `find({ with: ['posts'] })` | `find({ with: { posts: true } })`. The old form throws. The upgrade changes it. |
 | `function show(user: User)` for a row of a model with relations | `function show(user: RowOf<User>)`, with `RowOf` from `@cossackframework/database` |
 | `user.email` without `email` in `select` | Add it to `select`. Before, it was `undefined`. |
 | `user.posts` without `posts` in `with` | Load it with `with` |

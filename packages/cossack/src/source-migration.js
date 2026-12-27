@@ -191,6 +191,22 @@ function changeColumns({ source, edits, note }) {
   });
 }
 
+/** `find()` takes the relations as an object. */
+function changeRelations({ source, edits, note }) {
+  walk(source, node => {
+    if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression) || !['find', 'findOne'].includes(node.expression.name.text)) return;
+    const options = node.arguments[0];
+    if (!options || !ts.isObjectLiteralExpression(options)) return;
+    for (const property of options.properties) {
+      if (!ts.isPropertyAssignment(property) || !['with', 'relations'].includes(property.name.getText(source)) || !ts.isArrayLiteralExpression(property.initializer)) continue;
+      const names = property.initializer.elements;
+      if (names.every(name => ts.isStringLiteral(name) && /^[A-Za-z_$][\w$]*$/.test(name.text))) {
+        edits.replace(property.getStart(source), property.end, `with: { ${names.map(name => `${name.text}: true`).join(', ')} }`);
+      } else note(property, 'Write the relations as an object, such as with: { posts: true }.');
+    }
+  });
+}
+
 /** `@Computed()` did nothing at run time, and `websocket` is the only name of its transport. */
 function changeNames({ source, edits, removed }) {
   const names = importedNames(source);
@@ -282,7 +298,7 @@ export async function planSourceMigration(root, planned = new Map()) {
   }
   for (const file of files.sort()) {
     const text = await read(file);
-    if (!text.includes(CORE) && !text.includes(DATABASE)) continue;
+    if (!text.includes(CORE) && !text.includes(DATABASE) && !/\b(?:with|relations)\s*:\s*\[/.test(text)) continue;
     const source = parse(file, text);
     if (source.parseDiagnostics?.length) { notes.push(`${file} has a syntax error, so the upgrade did not change it.`); continue; }
     const edits = new Edits();
@@ -292,6 +308,7 @@ export async function planSourceMigration(root, planned = new Map()) {
     changeTypeArguments({ source, edits, note, environments });
     changeInjection({ source, edits, note, injected, declared, imports });
     changeColumns({ source, edits, note });
+    changeRelations({ source, edits, note });
     changeNames({ source, edits, removed });
     let next = edits.apply(text);
     if (imports.length || removed.length) next = changeCoreImports(file, next, { add: imports, removeUnused: removed });

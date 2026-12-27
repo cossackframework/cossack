@@ -10,15 +10,15 @@ declare function same<A, B>(result: Equal<A, B>): void;
 @Entity()
 class Country extends BaseEntity {
   @PrimaryColumn({ type: "varchar" }) declare code: string;
-  @Column() declare name: string;
+  @Column("varchar") declare name: string;
 }
 
 @Entity()
 class User extends BaseEntity {
   @PrimaryGeneratedColumn() declare id: number;
-  @Column() declare name: string;
-  @Column() declare email: string;
-  @Column({ select: false }) declare passwordHash?: string;
+  @Column("varchar") declare name: string;
+  @Column("varchar") declare email: string;
+  @Column({ type: "varchar", select: false }) declare passwordHash?: string;
   @Column({ type: "json", nullable: true }) declare settings: { theme: string } | null;
   @Column({ type: "json" }) declare anything: any;
   @Column({ type: "json" }) declare unknownJson: unknown;
@@ -34,14 +34,14 @@ class User extends BaseEntity {
 @Entity()
 class Profile extends BaseEntity {
   @PrimaryGeneratedColumn() declare id: number;
-  @Column() declare bio: string;
+  @Column("varchar") declare bio: string;
   @OneToOne(() => User, (user) => user.profile) declare user: Relation<User>;
 }
 
 @Entity()
 class Post extends BaseEntity {
   @PrimaryGeneratedColumn() declare id: number;
-  @Column() declare title: string;
+  @Column("varchar") declare title: string;
   @Column({ type: "enum", enum: ["draft", "published"] }) declare status: "draft" | "published";
   @DeleteDateColumn() declare deletedAt: Date | null;
   declare authorId: number;
@@ -52,7 +52,7 @@ class Post extends BaseEntity {
 @Entity()
 class Comment extends BaseEntity {
   @PrimaryGeneratedColumn() declare id: number;
-  @Column() declare body: string;
+  @Column("varchar") declare body: string;
   @ManyToOne(() => Post, (post) => post.comments) declare post: Relation<Post>;
   @ManyToOne(() => User) declare writer: Relation<User> | null;
 }
@@ -60,7 +60,7 @@ class Comment extends BaseEntity {
 @Entity()
 class Tag extends BaseEntity {
   @PrimaryGeneratedColumn() declare id: number;
-  @Column() declare label: string;
+  @Column("varchar") declare label: string;
 }
 
 export async function columns() {

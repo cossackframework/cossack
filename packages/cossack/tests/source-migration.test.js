@@ -144,6 +144,16 @@ class Other { constructor(private value: Audit) {} }
   });
 });
 
+it('writes the relations of a query as an object', async () => {
+  const result = await migrate(`import { User } from '@/models/User';
+export const one = () => User.findOne({ where: { id: 1 }, relations: ['posts', 'team'] });
+export const many = (names: string[]) => User.find({ with: [...names] });
+export const other = list.find({ with: true });
+`, 'src/services/users.ts');
+  expect(result.text).toContain("User.findOne({ where: { id: 1 }, with: { posts: true, team: true } })");
+  expect(result.notes).toEqual([expect.stringContaining('src/services/users.ts:3: Write the relations as an object')]);
+});
+
 describe('column types', () => {
   it('writes the type that the property had', async () => {
     const result = await migrate(`import { Column, PrimaryColumn, Entity } from '@cossackframework/database';
