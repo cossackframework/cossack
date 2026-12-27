@@ -1,7 +1,8 @@
 import { Cossack, Page, State, ClientState, Server, Client, type HeadValue } from '@cossackframework/core';
 import { AlertDialog, Button, Card, CardBody, Field, Input, Tabs, Textarea } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { formatBytes, imageUrl, isCmsError, mediaKind, mediaUrl, PERMISSIONS, transformable, type ImageEdits, type ImageRect, type MediaKind } from '@cossackframework/cms';
+import { imageUrl, isCmsError, mediaKind, mediaUrl, PERMISSIONS, type MediaKind } from '@cossackframework/cms';
+import { formatBytes, transformable, type ImageEdits, type ImageRect } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { mediaUsage, type MediaUse } from '#app/cms/media-usage';
 import { notice, pageHeader, shortDate, statusBadge } from '#app/cms/ui';

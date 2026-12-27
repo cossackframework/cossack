@@ -61,6 +61,20 @@ describe.skipIf(!liveRomeDBTests())('generated CMS management', () => {
       expect(collections.data.items.find(entry => entry.name === 'posts').fields.map(field => field.name)).toEqual(expect.arrayContaining(['title', 'slug', 'status', 'publishedAt', 'content']));
       expect((await cli(['collections', 'schema', 'posts'])).data).toMatchObject({ $id: 'urn:cossack:cms:cms/posts', properties: { title: expect.anything() } });
 
+      expect((await cli(['types'])).data).toEqual({ file: 'src/cms-types.d.ts' });
+      expect(await fs.readFile(path.join(root, 'src/cms-types.d.ts'), 'utf8')).toMatch(/'cms\/posts': RecordMeta & \{\n +readonly title: string;/);
+      await fs.writeFile(path.join(root, 'src/typed-records.ts'), `import type { Principal } from '@cossackframework/cms';
+import type { CmsHost } from '@cossackframework/cms/server';
+
+export async function titles(cms: CmsHost, principal: Principal): Promise<string[]> {
+    const { records } = await cms.resource('cms/posts').list({ where: { status: 'published' } }, { principal });
+    // @ts-expect-error No such field.
+    records[0]?.titel;
+    return records.map(record => record.title);
+}
+`);
+      await run(process.execPath, [bin, 'typecheck'], { cwd: root, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 }).catch(error => { throw new Error(`typecheck failed:\n${error.stdout}\n${error.stderr}`); });
+
       const created = await cli(['entries', 'create', 'posts', '--set', 'title=From the CLI', '--data', JSON.stringify({ excerpt: 'A first draft.', content: [{ _id: 'b1', type: 'core/paragraph', data: { text: 'Hello from the command line.' } }] })]);
       const id = created.data.item.id;
       expect(created.data.item).toMatchObject({ title: 'From the CLI', status: 'draft', rev: 1, slug: 'from-the-cli' });

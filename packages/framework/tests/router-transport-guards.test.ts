@@ -15,7 +15,7 @@ const pagePath = '/src/pages/private/index.ts';
 const layoutPath = '/src/pages/layout.ts';
 class PrivatePage extends Cossack { constructor() { super(); constructed(); } }
 class RootLayout {}
-Reflect.defineMetadata('page:options', { transport: 'durable-object', middlewares: [async (c: any, next: any) => {
+Reflect.defineMetadata('page:options', { transport: 'websocket', middlewares: [async (c: any, next: any) => {
   if (c.req.header('x-test-role') !== 'admin') return c.text('page guard', 403);
   await next();
 }] }, PrivatePage);
@@ -68,20 +68,16 @@ describe('router transport guard wiring', () => {
 });
 
 
-it('rejects service-name collisions with internal component methods', async () => {
-  class CollisionService {}
-  Reflect.defineMetadata('cossack:service', { scope: 'transient' }, CollisionService);
-  Reflect.defineMetadata('cossack:server-methods', { bootstrap: {} }, CollisionService);
+it('rejects a call of an internal component method', async () => {
   const bootstrap = vi.fn(async () => {});
-  class CollisionPage {
+  class InternalPage {
     activeComponents = new Map();
     bootstrap = bootstrap;
     __renderRpcTarget() {}
     getPublicState() { return {}; }
     async destroyAsync() {}
   }
-  Reflect.defineMetadata('design:paramtypes', [CollisionService], CollisionPage);
-  registry.pages[pagePath] = { default: CollisionPage };
+  registry.pages[pagePath] = { default: InternalPage };
   try {
     const response = await createApp().request('/crpc', {
       method: 'POST', headers: { origin: 'http://localhost', 'x-test-role': 'admin' },

@@ -45,8 +45,7 @@ function calendarFormats(locale: string): CalendarFormats {
 }
 
 @Component()
-export class Calendar extends Cossack {
-    declare props: CalendarProps;
+export class Calendar extends Cossack<CalendarProps> {
     @ClientState() private draft: string | undefined;
     @ClientState() private cursor: string | undefined;
     @ClientState() private clientToday: string | undefined;

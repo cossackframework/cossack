@@ -3,14 +3,13 @@ import 'reflect-metadata';
 import type { Context } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Cossack } from '../src/shared/cossack';
-import { ClientState, ClientStore, Computed, Service, State, Store, Task } from '../src/shared/decorators';
+import { ClientState, ClientStore, Service, State, Store, Task } from '../src/shared/decorators';
 import { sanitizeClientState } from '../src/shared/method-proxy';
-import { getServiceState, hydrateServiceState, registerServiceState } from '../src/shared/service-bootstrap';
+import { getServiceState, hydrateServiceState } from '../src/shared/service-bootstrap';
 import { sanitizeServiceState } from '../src/shared/service-scope';
 import { createStore, connectStore } from '../src/shared/reactive-store';
 
 afterEach(() => { vi.restoreAllMocks(); });
-class CossackSubclass extends Cossack {}
 
 describe('component state mechanisms', () => {
     it.each([true, false])('initializes local state quietly during bootstrap (server: %s)', async (server) => {
@@ -43,7 +42,7 @@ describe('component state mechanisms', () => {
             @Store() deep = { nested: { count: 1 }, rows: [1] };
             @ClientState() local = 1;
             @ClientStore() draft = { rows: [1] };
-            @Computed() get total() { return this.shallow.count + this.deep.nested.count + this.deep.rows.length + this.local + this.draft.rows.length; }
+            get total() { return this.shallow.count + this.deep.nested.count + this.deep.rows.length + this.local + this.draft.rows.length; }
         }
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const page = new Choices();
@@ -112,11 +111,6 @@ describe('component state mechanisms', () => {
         hydrateServiceState(service, incoming);
         expect(service.inherited).toBe(3);
         expect(service.hidden).toBe('child');
-        const consumer = new CossackSubclass();
-        consumer.connectedCallback();
-        registerServiceState(consumer, service);
-        expect(consumer.getPublicState()).toEqual({ inherited: 3, nested: { count: 4 } });
-        expect(consumer.getPublicState()).not.toHaveProperty('hidden');
     });
 
     it('external stores publish replacement values and stop notifying after disconnection', () => {

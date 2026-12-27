@@ -77,7 +77,7 @@ export interface AppModelState {
   location: AppModelLocation;
 }
 
-export type AppModelMethodKind = 'server' | 'client' | 'shared' | 'computed' | 'task' | 'lifecycle' | 'method';
+export type AppModelMethodKind = 'server' | 'client' | 'shared' | 'getter' | 'task' | 'lifecycle' | 'method';
 
 export interface AppModelMethod {
   name: string;
@@ -192,7 +192,7 @@ export const appModelSchema = {
       props: nullable(object({ type: string, members: array(ref('member')) })),
       state: array(object({ name: string, decorator: string, type: string, initial: nullable(string), comment: nullable(string), location: ref('location') })),
       methods: array(object({
-        name: string, kind: { enum: ['server', 'client', 'shared', 'computed', 'task', 'lifecycle', 'method'] }, decorators: array(ref('decorator')),
+        name: string, kind: { enum: ['server', 'client', 'shared', 'getter', 'task', 'lifecycle', 'method'] }, decorators: array(ref('decorator')),
         parameters: array(object({ name: string, type: string, optional: { type: 'boolean' } })), returnType: string,
         async: { type: 'boolean' }, static: { type: 'boolean' }, comment: nullable(string), location: ref('location'),
       })),

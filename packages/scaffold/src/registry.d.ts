@@ -63,7 +63,7 @@ export declare function resolveRecipe(options?: CreateAppOptions): ScaffoldRecip
 export interface RecipeCapabilityUse {
   feature: string;
   source: { file: string };
-  requires: { transports?: readonly ('http' | 'sse' | 'durable-object')[]; filesystem?: boolean; cloudflareBindings?: readonly string[] };
+  requires: { transports?: readonly ('http' | 'sse' | 'websocket')[]; filesystem?: boolean; cloudflareBindings?: readonly string[] };
 }
 export declare function recipeCapabilityRequirements(recipe: ScaffoldRecipe): RecipeCapabilityUse[];
 export declare function jobLedger(recipe: ScaffoldRecipe): 'romedb' | 'd1';

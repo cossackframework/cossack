@@ -2,7 +2,8 @@ import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackfr
 import { input } from '@cossackframework/core/input';
 import { Badge, Button, Card, CardBody, CardHeader, Checkbox, Field, Input, NativeSelect, Textarea } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { AUTOMATION_EVENT_LABELS, AUTOMATION_EVENTS, isCmsError, PERMISSIONS, type Automation, type AutomationEvent } from '@cossackframework/cms';
+import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
+import { AUTOMATION_EVENT_LABELS, AUTOMATION_EVENTS, type Automation, type AutomationEvent } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { linkButton, notice, pageHeader, shortDate } from '#app/cms/ui';
 
@@ -25,7 +26,7 @@ export default class AutomationsPage extends Cossack {
 
     async init() {
         const cms = this.c.get('cms');
-        this.collections = cms.collections().filter(collection => !collection.managed && collection.name !== 'forms').map(collection => ({ name: collection.name, label: collection.label }));
+        this.collections = cms.collections.all().filter(collection => !collection.managed && collection.name !== 'forms').map(collection => ({ name: collection.name, label: collection.label }));
         this.forms = (await cms.forms.all().catch(() => [])).map(form => ({ slug: String(form.record.slug ?? ''), title: String(form.record.title ?? form.record.slug ?? '') })).filter(form => form.slug);
         await this.load(this.c.req.query('id') ?? '');
     }

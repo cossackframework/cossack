@@ -4,6 +4,14 @@ import { containsPattern, inList } from './users';
 import { checkComment, COMMENT_STATUSES, type CommentRow, type CommentShape, type CommentStatus } from '../comments';
 import { defineAction } from '@cossackframework/core/hooks';
 import { readPaged, requestBatches } from './budget';
+import type { HostKernel } from './kernel';
+import type { SiteSettings } from '../settings';
+import type { CollectionDefinition } from '../collections';
+import type { RecordShape } from '../records';
+import { type Principal, ANONYMOUS, hasPermission, PERMISSIONS, principalId } from '../permissions';
+import { sha256Hex } from './tokens';
+import { commentBeforeSave, type WriteActor } from '../hooks';
+import { uuidv7 } from '@cossackframework/core/internal';
 
 export interface CollectionDeletedEvent {
     readonly eventId: string;
@@ -36,14 +44,15 @@ const COLUMNS = 'id, resource, record_id, parent_id, user_id, author_name, autho
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 
 export class CmsComments {
+    readonly #kernel: HostKernel;
     readonly #db: RomeDB;
     readonly #now: () => number;
-
     readonly #changed: ((entries: readonly { resource: string; recordId: string }[]) => void | Promise<void>) | undefined;
 
-    constructor(db: RomeDB, options: { now?: () => number; changed?: (entries: readonly { resource: string; recordId: string }[]) => void | Promise<void> } = {}) {
-        this.#db = db;
-        this.#now = options.now ?? Date.now;
+    constructor(kernel: HostKernel, options: { changed?: (entries: readonly { resource: string; recordId: string }[]) => void | Promise<void> } = {}) {
+        this.#kernel = kernel;
+        this.#db = kernel.db;
+        this.#now = kernel.now;
         this.#changed = options.changed;
     }
 
@@ -183,6 +192,63 @@ export class CmsComments {
             if (Number(result.results[0]!.affected) < DELETE_BATCH) return;
         }
     }
+
+    enabled(settings: SiteSettings): boolean {
+        return settings['discussion.enabled'] !== false;
+    }
+
+    open(collection: CollectionDefinition, record: RecordShape, settings: SiteSettings): boolean {
+        if (!this.enabled(settings) || !collection.comments || record.commentsOpen === false) return false;
+        const days = settings['discussion.closeAfterDays'];
+        const since = typeof record.publishedAt === 'number' ? record.publishedAt : record.createdAt;
+        return !days || this.#kernel.now() - since < days * 24 * 60 * 60 * 1000;
+    }
+
+    async post(input: { collection: string; entry: string; parent?: string | null; content?: string; authorName?: string; authorEmail?: string; authorUrl?: string; trap?: string },
+        context: { principal: Principal; ip?: string; userAgent?: string }): Promise<{ comment: CommentShape; collection: CollectionDefinition; entry: RecordShape; url: string | null }> {
+        const collection = this.#kernel.definitions.collections.get(input.collection);
+        if (!collection?.comments) throw new CmsError('CMS_NOT_FOUND', 'This entry does not take comments.');
+        const resource = `cms/${collection.name}`;
+        const record = await this.#kernel.definitions.repository(resource).get(input.entry, { principal: ANONYMOUS });
+        if (!record || (collection.publishable !== false && record.status !== 'published')) throw new CmsError('CMS_NOT_FOUND', 'This entry does not take comments.');
+        const settings = await this.#kernel.host.settings.all();
+        if (!this.enabled(settings)) throw new CmsError('CMS_FORBIDDEN', 'Discussions are turned off on this site.');
+        if (!this.open(collection, record, settings)) throw new CmsError('CMS_FORBIDDEN', 'Comments are closed.');
+        const user = context.principal.kind === 'user' ? await this.#kernel.host.users.get(context.principal.id) : null;
+        if (settings['discussion.requireSignIn'] && !user) throw new CmsError('CMS_UNAUTHENTICATED', 'Sign in to comment.');
+        const fields = checkComment(user ? { content: input.content, authorName: user.name, authorEmail: user.email, authorUrl: input.authorUrl } : input, !user && settings['discussion.requireNameEmail']);
+        let parentId: string | null = null;
+        if (input.parent) {
+            const parent = await this.get(input.parent);
+            if (!parent || parent.resource !== resource || parent.recordId !== record.id || parent.status !== 'approved') throw new CmsError('CMS_VALIDATION', 'The comment you reply to is gone.');
+            let depth = 1;
+            for (let current: CommentShape | null = parent; current?.parentId && depth <= 10; depth++) current = await this.get(current.parentId);
+            if (depth >= settings['discussion.threadDepth']) throw new CmsError('CMS_VALIDATION', 'Replies cannot nest deeper here.');
+            parentId = parent.id;
+        }
+        const ipHash = context.ip ? await sha256Hex(`cms-comment:${context.ip}`) : null;
+        if (ipHash && !(await this.#kernel.host.attempts.attempt('comment', ipHash, 1, 15_000))) throw new CmsError('CMS_LIMIT', 'You are posting comments too quickly. Wait a moment and try again.');
+        // An anonymous commenter can type any email, so only signed-in users count.
+        const status: CommentStatus = input.trap ? 'spam' : hasPermission(context.principal, PERMISSIONS.moderateComments) ? 'approved'
+            : await commentStatus(fields, settings, async () => user !== null && await this.hasApproved(fields.authorEmail));
+        const filtered = await this.#kernel.hooks.applyFilters(commentBeforeSave, Object.freeze({ ...fields, status }), Object.freeze({
+            collection: collection.name, entry: record.id, parent: parentId, actor: writeActorOf(context.principal), ...(context.ip ? { ip: context.ip } : {}), ...(context.userAgent ? { userAgent: context.userAgent } : {}),
+        }));
+        if (!filtered || typeof filtered !== 'object' || !(COMMENT_STATUSES as readonly string[]).includes(filtered.status)) throw new CmsError('CMS_VALIDATION', 'A plugin returned an invalid comment.');
+        const checked = checkComment(filtered, !user && settings['discussion.requireNameEmail']);
+        const storage = this.#kernel.definitions.resourceById(resource).storage;
+        const comment = await this.create({ id: uuidv7(), resource, recordId: record.id, parentId, userId: user?.id ?? null, ...checked,
+            status: filtered.status, ipHash, userAgent: context.userAgent?.slice(0, 300) ?? null },
+            { rql: `EXISTS (SELECT 1 FROM ${storage} WHERE id = type::record('${storage}', $commentEntry))`, params: { $commentEntry: record.id } });
+        const url = (await this.#kernel.host.entries.urls(collection, [record])).get(record.id) ?? null;
+        return { comment, collection, entry: record, url };
+    }
+
+    async moderate(ids: readonly string[], status: CommentStatus | 'delete', principal: Principal): Promise<void> {
+        if (!hasPermission(principal, PERMISSIONS.moderateComments)) throw new CmsError(principal.kind === 'anonymous' ? 'CMS_UNAUTHENTICATED' : 'CMS_FORBIDDEN', 'Not allowed to moderate comments.');
+        if (status === 'delete') await this.delete(ids);
+        else await this.setStatus(ids, status);
+    }
 }
 
 const DELETE_BATCH = 1000;
@@ -207,4 +273,19 @@ function commentOf(row: readonly Value[]): CommentShape {
         authorName: row[5] as string, authorEmail: row[6] as string, authorUrl: row[7] as string, content: row[8] as string, status: row[9] as CommentStatus,
         createdAt: Number(row[10] as bigint), updatedAt: Number(row[11] as bigint),
     });
+}
+
+async function commentStatus(fields: { content: string; authorName: string; authorEmail: string; authorUrl: string }, settings: SiteSettings, approvedBefore: () => Promise<boolean>): Promise<CommentStatus> {
+    const text = `${fields.content}\n${fields.authorName}\n${fields.authorEmail}\n${fields.authorUrl}`.toLowerCase();
+    const blocked = settings['discussion.blockedWords'].split('\n').map(word => word.trim().toLowerCase()).filter(Boolean);
+    if (blocked.some(word => text.includes(word))) return 'spam';
+    const links = (fields.content.match(/https?:\/\//gi) ?? []).length;
+    if (settings['discussion.maxLinks'] > 0 && links >= settings['discussion.maxLinks']) return 'pending';
+    const moderation = settings['discussion.moderation'];
+    if (moderation === 'all') return 'pending';
+    if (moderation === 'first') return await approvedBefore() ? 'approved' : 'pending';
+    return 'approved';
+}
+function writeActorOf(principal: Principal): WriteActor {
+    return { kind: principal.kind, id: principalId(principal) };
 }

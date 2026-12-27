@@ -11,7 +11,7 @@ description: "Read Cloudflare bindings and secrets through this.env."
 import { Cossack, Page, State, html } from '@cossackframework/core';
 
 @Page()
-export default class DataPage extends Cossack<Env> {
+export default class DataPage extends Cossack {
     @State()
     data: string | null = null;
 
@@ -35,7 +35,32 @@ env: {
 }
 ```
 
-`pnpm dev` and `pnpm run typecheck` write it to `.cloudflare/types/index.d.ts`. Without a type parameter, `this.env` is `any`.
+`pnpm dev` and `pnpm run typecheck` write it to `.cloudflare/types/index.d.ts`.
+
+`src/env.d.ts` gives this type to `this.env` in every component and service:
+
+```ts
+import '@cossackframework/core';
+
+declare module '@cossackframework/core' {
+  interface CossackRegister {
+    env: Env;
+  }
+}
+```
+
+On Node.js, there are no bindings to read the names from. List the variables in the `Env` interface of the same file:
+
+```ts
+declare global {
+  interface Env {
+    APP_URL: string;
+    SMTP_HOST?: string;
+  }
+}
+```
+
+Without this file, `this.env` is `any`.
 
 ## Local values
 

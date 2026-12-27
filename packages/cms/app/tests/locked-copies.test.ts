@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectionResource, posts, type Note, type Principal, type RecordShape } from '@cossackframework/cms';
+import { posts, type Principal, type RecordShape } from '@cossackframework/cms';
+import { collectionResource, type Note } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
@@ -16,8 +17,8 @@ const reader: Principal = { kind: 'user', id: 'reader-1', roles: ['subscriber'],
 
 function host(records: RecordShape[], editors: readonly string[], created: Record<string, unknown>[] = []): CmsHost {
     return {
-        collection: () => posts,
-        resourceById: () => resource,
+        collections: { get: () => posts },
+        schema: { resource: () => resource },
         resource: () => ({
             get: async (id: string) => records.find(entry => entry.id === id) ?? null,
             canUpdate: async (_record: RecordShape, { principal }: { principal: Principal }) => principal.kind === 'user' && editors.includes(principal.id),
@@ -50,8 +51,7 @@ describe('copies and searches of locked entries', () => {
         const people = new Map([['ed', { id: 'ed', status: 'active', email: 'ed@example.com' }], ['rita', { id: 'rita', status: 'active', email: 'rita@example.com' }]]);
         const cms = {
             ...host([record('p1')], ['ed']),
-            mail: { send: async (message: { to: string }) => { sent.push(message.to); } },
-            mailFrom: 'site@example.com',
+            mail: { from: 'site@example.com', send: async (message: { to: string }) => { sent.push(message.to); } },
             settings: { get: async (key: string) => key === 'writing.notesEmail' ? true : 'Site' },
             notes: { mentioned: async () => ['ed', 'rita'] },
             users: { getMany: async () => people, principal: async (id: string) => ({ kind: 'user', id, roles: [], permissions: ['cms/posts:read'] }) },

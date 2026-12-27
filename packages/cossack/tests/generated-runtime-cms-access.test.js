@@ -67,6 +67,7 @@ const API = [
   { prefix: 'cms/payments/webhook', allow: ALL },
   { prefix: 'cms/recovery', allow: NONE },
   { prefix: 'cms/me/', allow: SIGNED_IN },
+  { prefix: 'cms/types', allow: SIGNED_IN },
   { prefix: 'cms/content/', allow: STAFF, verbs: { GET: PUBLIC } },
   { prefix: 'cms/schema/', verbs: { GET: PUBLIC } },
   { prefix: 'cms/me/recent-blocks', verbs: { GET: PUBLIC, POST: SIGNED_IN } },
@@ -273,7 +274,7 @@ describe.skipIf(!liveRomeDBTests())('generated CMS access matrix', () => {
       const admin = browserless(origin, routeIds, diagnostics);
       expect((await admin.post('/auth/setup', { code: 'setup-code-for-tests', siteTitle: 'Access', name: 'Ada', email: 'ada@example.com', password: 'long password', starter: 'on' })).headers.get('location')).toBe('/dashboard');
       for (const [name, email, role] of [['Eve', 'eve@example.com', 'editor'], ['Sam', 'sam@example.com', 'subscriber'], ['Gus', 'gus@example.com', 'editor']]) {
-        await admin.action('dashboard/users/new/index.ts', 'create', [name, email, `${name} password 1`, [role]]);
+        await admin.action('dashboard/users/new/index.ts', 'create', [{ name: name, email: email, password: `${name} password 1`, roleIds: [role], invite: false }]);
       }
       const fixtures = {
         publishedId: await savePost(admin, post('Open post', 'An open body')),

@@ -2,7 +2,8 @@ import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackfr
 import { input } from '@cossackframework/core/input';
 import { AlertDialog, Button, Card, CardBody, CardHeader, Checkbox, Field, Input, NativeSelect, Textarea } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { CORE_FIELDS, isCmsError, PERMISSIONS, type Block, type FieldGroup, type FieldGroupTarget } from '@cossackframework/cms';
+import { isCmsError, PERMISSIONS, type Block, type FieldGroup, type FieldGroupTarget } from '@cossackframework/cms';
+import { CORE_FIELDS } from '@cossackframework/cms/internal';
 import { collectionName } from '#app/cms/builder';
 import { blockOptions } from '#app/cms/content';
 import { blocksInput, editorBlocks, type BlockOption, type EditorBlock } from '#app/cms/editor';
@@ -44,14 +45,14 @@ export default class FieldGroupPage extends Cossack {
         const collection = this.fresh ? this.c.req.query('collection') ?? '' : '';
         const group = this.fresh
             ? { id: '', title: '', description: '', placement: 'main' as const, order: undefined, blocks: [] as Block[],
-                targets: collection && cms.collections().some(entry => entry.name === collection && !entry.managed) ? [{ kind: 'collection' as const, name: collection }] : [] }
+                targets: collection && cms.collections.all().some(entry => entry.name === collection && !entry.managed) ? [{ kind: 'collection' as const, name: collection }] : [] }
             : await cms.fieldGroups.get(id);
         if (!group) { this.error = __('This field group does not exist.'); this.c.status(404); return; }
         this.draft = { id: group.id, title: group.title, description: group.description ?? '', placement: group.placement ?? 'main', order: group.order === undefined ? '' : String(group.order) };
         this.plugin = group.plugin ?? '';
         this.targets = [...group.targets];
         this.choices = [
-            ...cms.collections().filter(collection => !collection.managed).map(collection => ({ kind: 'collection' as const, name: collection.name, label: collection.label })),
+            ...cms.collections.all().filter(collection => !collection.managed).map(collection => ({ kind: 'collection' as const, name: collection.name, label: collection.label })),
             ...cms.taxonomies.declarations.map(taxonomy => ({ kind: 'taxonomy' as const, name: taxonomy.name, label: taxonomy.label })),
             { kind: 'users', name: '', label: __('Users') }, { kind: 'menus', name: '', label: __('Menu items') },
         ];
@@ -103,7 +104,7 @@ export default class FieldGroupPage extends Cossack {
             ...(order !== undefined && Number.isSafeInteger(order) ? { order } : {}), targets, blocks: converted.value as Block[],
         };
         try {
-            const saved = await this.c.get('cms').saveFieldGroup(group, this.c.get('principal'));
+            const saved = await this.c.get('cms').fieldGroups.save(group, this.c.get('principal'));
             if (fresh) return this.redirect(`/dashboard/field-groups/${saved.id}?created=1`);
             await this.load(saved.id);
             this.message = __('Field group saved.');
@@ -115,7 +116,7 @@ export default class FieldGroupPage extends Cossack {
     @Server()
     async remove() {
         try {
-            await this.c.get('cms').deleteFieldGroup(this.c.req.param('id') ?? '', this.c.get('principal'));
+            await this.c.get('cms').fieldGroups.delete(this.c.req.param('id') ?? '', this.c.get('principal'));
             return this.redirect('/dashboard/field-groups');
         } catch (error) {
             this.error = isCmsError(error) ? error.message : __('The field group could not be deleted.');

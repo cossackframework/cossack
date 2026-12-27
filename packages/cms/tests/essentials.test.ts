@@ -3,7 +3,7 @@ import type { StorageProvider } from '@cossackframework/core/storage';
 import {
     ANONYMOUS, contentModule, createCMS, DEFAULT_ROLES, field, imageSrcset, MAX_FILE_VARIANTS, VARIANT_ASPECTS, posts, verifyWebhookSignature,
     type CmsHost, type CmsModule, type ImageTransformer, type Principal,
-} from '../src/server/index';
+} from '../src/server/internal';
 import { romedbService, live, smallRequests } from './helpers';
 import { RecordId } from '@cossackframework/romedb';
 
@@ -55,7 +55,7 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
                 return new Response('ok', { status: answer });
             },
         });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
         for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
         const principal = async (email: string, role: string) => (await cms.users.principal((await cms.users.create({ email, name: email.split('@')[0]!, roles: [role] })).id))!;
@@ -66,19 +66,19 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
     }, 30_000);
 
     it('keeps the field order of built-in collections and adds new fields last', async () => {
-        const current = cms.collection('posts');
+        const current = cms.collections.get('posts');
         clock += 1000;
-        await cms.saveCollection({ ...current, fields: { ...current.fields, subtitle: field.string({ label: 'Subtitle' }) } }, admin);
-        expect(Object.keys(cms.collection('posts').fields)).toEqual(['sticky', 'subtitle']);
+        await cms.collections.save({ ...current, fields: { ...current.fields, subtitle: field.string({ label: 'Subtitle' }) } }, admin);
+        expect(Object.keys(cms.collections.get('posts').fields)).toEqual(['sticky', 'subtitle']);
         const reordered = ['subtitle', 'sticky'];
-        await cms.saveCollection({ ...cms.collection('posts'), fields: Object.fromEntries(reordered.map(name => [name, cms.collection('posts').fields[name]!])) }, admin);
-        expect(Object.keys(cms.collection('posts').fields)).toEqual(reordered);
-        expect(Object.keys(cms.resourceById('cms/posts').fields).filter(name => reordered.includes(name))).toEqual(reordered);
+        await cms.collections.save({ ...cms.collections.get('posts'), fields: Object.fromEntries(reordered.map(name => [name, cms.collections.get('posts').fields[name]!])) }, admin);
+        expect(Object.keys(cms.collections.get('posts').fields)).toEqual(reordered);
+        expect(Object.keys(cms.schema.resource('cms/posts').fields).filter(name => reordered.includes(name))).toEqual(reordered);
         const other = createCMS({ db: service.database(), modules: [contentModule] });
         await other.ready();
-        expect(Object.keys(other.collection('posts').fields)).toEqual(reordered);
+        expect(Object.keys(other.collections.get('posts').fields)).toEqual(reordered);
         clock += 1000;
-        await cms.saveCollection({ ...posts, fields: { ...posts.fields } }, admin);
+        await cms.collections.save({ ...posts, fields: { ...posts.fields } }, admin);
     });
 
     it('schedules entries with a future time and publishes them when it comes', async () => {
@@ -87,11 +87,11 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         const post = await repository.create({ title: 'Launch', status: 'published', publishedAt: later }, { principal: author });
         expect(post).toMatchObject({ status: 'scheduled', publishedAt: later });
         expect(await repository.get(post.id, { principal: ANONYMOUS })).toBeNull();
-        expect(await cms.runSchedule()).toEqual({ published: 0, unpublished: 0 });
+        expect(await cms.entries.runSchedule()).toEqual({ published: 0, unpublished: 0 });
         const now = await repository.create({ title: 'Now', status: 'scheduled' }, { principal: author });
         expect(now).toMatchObject({ status: 'published', publishedAt: clock });
         clock = later + 1;
-        expect(await cms.runSchedule()).toEqual({ published: 1, unpublished: 0 });
+        expect(await cms.entries.runSchedule()).toEqual({ published: 1, unpublished: 0 });
         expect(await repository.get(post.id, { principal: ANONYMOUS })).toMatchObject({ status: 'published', rev: 2 });
         const pending = await repository.create({ title: 'Review me', status: 'pending' }, { principal: author });
         expect(pending.status).toBe('pending');
@@ -123,39 +123,39 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(offer).toMatchObject({ status: 'published', unpublishAt: until });
         await expect(repository.update(offer.id, { unpublishAt: clock - 1 }, { principal: author, expectedRevision: offer.rev })).rejects.toMatchObject({ code: 'CMS_VALIDATION', fields: { unpublishAt: expect.any(String) } });
         await expect(repository.create({ title: 'Backwards', status: 'published', publishedAt: clock + 10_000, unpublishAt: clock + 5_000 }, { principal: author })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        expect(await cms.runSchedule()).toEqual({ published: 0, unpublished: 0 });
+        expect(await cms.entries.runSchedule()).toEqual({ published: 0, unpublished: 0 });
         clock = until;
-        expect(await cms.runSchedule()).toEqual({ published: 0, unpublished: 1 });
+        expect(await cms.entries.runSchedule()).toEqual({ published: 0, unpublished: 1 });
         expect(await repository.get(offer.id, { principal: ANONYMOUS })).toBeNull();
         expect(await repository.get(offer.id, { principal: author })).toMatchObject({ status: 'draft', unpublishAt: null });
     });
 
     it('shares previews of drafts through revocable links', async () => {
         const draft = await cms.resource('cms/posts').create({ title: 'Secret draft' }, { principal: author });
-        await expect(cms.createPreviewLink('cms/posts', draft.id, other)).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
-        const link = await cms.createPreviewLink('cms/posts', draft.id, author);
+        await expect(cms.previews.create('cms/posts', draft.id, other)).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
+        const link = await cms.previews.create('cms/posts', draft.id, author);
         expect(link.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-        expect(await cms.previewByToken(link.token)).toMatchObject({ record: { id: draft.id, status: 'draft' } });
-        expect(await cms.previewByToken(`${link.token.slice(0, -1)}x`)).toBeNull();
+        expect(await cms.previews.open(link.token)).toMatchObject({ record: { id: draft.id, status: 'draft' } });
+        expect(await cms.previews.open(`${link.token.slice(0, -1)}x`)).toBeNull();
         expect(await cms.previews.count('cms/posts', draft.id)).toBe(1);
-        await cms.revokePreviewLinks('cms/posts', draft.id, editor);
-        expect(await cms.previewByToken(link.token)).toBeNull();
-        const expiring = await cms.createPreviewLink('cms/posts', draft.id, author, 1000);
+        await cms.previews.revoke('cms/posts', draft.id, editor);
+        expect(await cms.previews.open(link.token)).toBeNull();
+        const expiring = await cms.previews.create('cms/posts', draft.id, author, 1000);
         clock += 2000;
-        expect(await cms.previewByToken(expiring.token)).toBeNull();
+        expect(await cms.previews.open(expiring.token)).toBeNull();
     });
 
     it('keeps autosaves per user and entry', async () => {
         const draft = await cms.resource('cms/posts').create({ title: 'Autosaved' }, { principal: author });
-        await cms.autosave('cms/posts', draft.id, author, { title: 'Autosaved, longer' });
-        await cms.autosave('cms/posts', 'new', author, { title: 'Not saved yet' });
-        expect(await cms.latestAutosave('cms/posts', draft.id, author)).toMatchObject({ data: { title: 'Autosaved, longer' }, at: clock });
-        expect(await cms.latestAutosave('cms/posts', draft.id, editor)).toBeNull();
-        expect(await cms.latestAutosave('cms/posts', 'new', author)).toMatchObject({ data: { title: 'Not saved yet' } });
-        await expect(cms.autosave('cms/posts', draft.id, other, {})).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
-        await expect(cms.autosave('cms/posts', draft.id, ANONYMOUS, {})).rejects.toMatchObject({ code: 'CMS_UNAUTHENTICATED' });
-        await cms.discardAutosave('cms/posts', draft.id, author);
-        expect(await cms.latestAutosave('cms/posts', draft.id, author)).toBeNull();
+        await cms.autosaves.save('cms/posts', draft.id, author, { title: 'Autosaved, longer' });
+        await cms.autosaves.save('cms/posts', 'new', author, { title: 'Not saved yet' });
+        expect(await cms.autosaves.latest('cms/posts', draft.id, author)).toMatchObject({ data: { title: 'Autosaved, longer' }, at: clock });
+        expect(await cms.autosaves.latest('cms/posts', draft.id, editor)).toBeNull();
+        expect(await cms.autosaves.latest('cms/posts', 'new', author)).toMatchObject({ data: { title: 'Not saved yet' } });
+        await expect(cms.autosaves.save('cms/posts', draft.id, other, {})).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
+        await expect(cms.autosaves.save('cms/posts', draft.id, ANONYMOUS, {})).rejects.toMatchObject({ code: 'CMS_UNAUTHENTICATED' });
+        await cms.autosaves.discard('cms/posts', draft.id, author);
+        expect(await cms.autosaves.latest('cms/posts', draft.id, author)).toBeNull();
     });
 
     it('restores a revision without unpublishing or moving the entry', async () => {
@@ -183,47 +183,47 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(await cms.redirects.match('/posts/quiet-draft')).toBeNull();
 
         clock += 1000;
-        await cms.saveCollection({ ...cms.collection('posts'), path: 'blog' }, admin);
+        await cms.collections.save({ ...cms.collections.get('posts'), path: 'blog' }, admin);
         expect(await cms.redirects.match('/posts/anything/else')).toBeNull();
         await cms.outbox.dispatch({ limit: 100 });
         expect(await cms.redirects.match('/posts/moving-post')).toMatchObject({ location: '/blog/moving-post' });
         expect(await cms.redirects.match('/posts/anything/else')).toMatchObject({ location: '/blog/anything/else' });
         expect(await cms.redirects.match('/posts')).toMatchObject({ location: '/blog' });
         clock += 1000;
-        await cms.saveCollection({ ...cms.collection('posts'), path: 'posts' }, admin);
+        await cms.collections.save({ ...cms.collections.get('posts'), path: 'posts' }, admin);
         await cms.outbox.dispatch({ limit: 100 });
         clock += 1000;
-        await cms.saveCollection({ ...cms.collection('posts'), path: 'journal' }, admin);
+        await cms.collections.save({ ...cms.collections.get('posts'), path: 'journal' }, admin);
         clock += 1000;
-        await cms.saveCollection({ ...cms.collection('posts'), path: 'diary' }, admin);
+        await cms.collections.save({ ...cms.collections.get('posts'), path: 'diary' }, admin);
         await cms.outbox.dispatch({ limit: 100 });
         expect(await cms.redirects.match('/posts/moving-post')).toMatchObject({ location: '/diary/moving-post' });
         expect(await cms.redirects.match('/journal/moving-post')).toMatchObject({ location: '/diary/moving-post' });
         clock += 1000;
-        await cms.saveCollection({ ...cms.collection('posts'), path: 'posts' }, admin);
+        await cms.collections.save({ ...cms.collections.get('posts'), path: 'posts' }, admin);
         await cms.outbox.dispatch({ limit: 100 });
         expect(await cms.redirects.match('/posts/moving-post')).toBeNull();
 
         const [sports, culture] = (await Promise.all([cms.taxonomies.create('categories', { name: 'Sports' }, { principal: editor }), cms.taxonomies.create('categories', { name: 'Culture' }, { principal: editor })])).map(term => term.id);
-        await expect(cms.saveCollection({ ...cms.collection('pages'), permalink: 'category' }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        await cms.saveCollection({ ...cms.collection('posts'), permalink: 'category' }, admin);
+        await expect(cms.collections.save({ ...cms.collections.get('pages'), permalink: 'category' }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
+        await cms.collections.save({ ...cms.collections.get('posts'), permalink: 'category' }, admin);
         const filed = await repository.update(post.id, { categories: [sports!] }, { principal: editor, expectedRevision: (await repository.get(post.id, { principal: editor }))!.rev });
-        expect((await cms.entryUrls(cms.collection('posts'), [filed])).get(post.id)).toBe('/posts/sports/moving-post');
+        expect((await cms.entries.urls(cms.collections.get('posts'), [filed])).get(post.id)).toBe('/posts/sports/moving-post');
         expect(await cms.redirects.match('/posts/moving-post')).toMatchObject({ location: '/posts/sports/moving-post' });
         await repository.update(post.id, { categories: [culture!, sports!] }, { principal: editor, expectedRevision: filed.rev });
         expect(await cms.redirects.match('/posts/sports/moving-post')).toMatchObject({ location: '/posts/culture/moving-post' });
-        expect((await cms.sitemapEntries('posts')).map(entry => entry.url)).toContain('/posts/culture/moving-post');
+        expect((await cms.entries.sitemap('posts')).map(entry => entry.url)).toContain('/posts/culture/moving-post');
         clock += 1000;
-        await cms.saveCollection({ ...cms.collection('posts'), permalink: 'slug' }, admin);
+        await cms.collections.save({ ...cms.collections.get('posts'), permalink: 'slug' }, admin);
 
         const [news] = await cms.taxonomies.ensure('tags', ['Old news'], { principal: editor });
         await cms.taxonomies.update(news!, { slug: 'news' }, { principal: editor });
         expect(await cms.redirects.match('/tag/old-news')).toMatchObject({ location: '/tag/news' });
         clock += 1000;
-        await cms.saveTaxonomy({ ...cms.taxonomies.declaration('tags'), path: 'topic' }, admin);
+        await cms.taxonomies.saveDeclaration({ ...cms.taxonomies.declaration('tags'), path: 'topic' }, admin);
         await cms.outbox.dispatch({ limit: 100 });
         expect(await cms.redirects.match('/tag/news')).toMatchObject({ location: '/topic/news' });
-        await cms.saveTaxonomy({ ...cms.taxonomies.declaration('tags'), path: 'tag' }, admin);
+        await cms.taxonomies.saveDeclaration({ ...cms.taxonomies.declaration('tags'), path: 'tag' }, admin);
         await cms.outbox.dispatch({ limit: 100 });
         expect(await cms.redirects.match('/tag/missing-term')).toBeNull();
         expect(await cms.redirects.match('/topic/news')).toMatchObject({ location: '/tag/news' });
@@ -246,7 +246,7 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
 
     it('signs webhook deliveries and retries failures', async () => {
         await expect(cms.webhooks.save({ name: 'Plain', url: 'http://example.com/hook', events: ['entry.published'] })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        const hook = await cms.webhooks.save({ name: 'Rebuild', url: 'https://build.example.com/hook', events: ['entry.published', 'entry.deleted'], collections: ['posts'] }, { collections: cms.collections().map(entry => entry.name) });
+        const hook = await cms.webhooks.save({ name: 'Rebuild', url: 'https://build.example.com/hook', events: ['entry.published', 'entry.deleted'], collections: ['posts'] }, { collections: cms.collections.all().map(entry => entry.name) });
         expect(hook.secret).toMatch(/^whsec_/);
         expect((await cms.webhooks.list()).find(entry => entry.id === hook.id)?.secretHint).toBe('whsec_');
         await cms.outbox.dispatch({ limit: 100 });
@@ -287,13 +287,13 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         let address = 0;
         const comment = (input: Record<string, string>, ip = `10.0.1.${++address}`) => {
             clock += 1000;
-            return cms.postComment({ collection: 'posts', entry: post.id, authorName: 'Ann', authorEmail: 'ann@example.com', content: 'Nice post', ...input }, { principal: ANONYMOUS, ip });
+            return cms.comments.post({ collection: 'posts', entry: post.id, authorName: 'Ann', authorEmail: 'ann@example.com', content: 'Nice post', ...input }, { principal: ANONYMOUS, ip });
         };
         const first = await comment({});
         expect(first.comment).toMatchObject({ status: 'pending', authorEmail: 'ann@example.com' });
         await expect(comment({}, '10.0.0.1').then(() => comment({}, '10.0.0.1'))).rejects.toMatchObject({ code: 'CMS_LIMIT' });
-        await cms.moderateComments([first.comment.id], 'approved', editor);
-        await expect(cms.moderateComments([first.comment.id], 'spam', author)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await cms.comments.moderate([first.comment.id], 'approved', editor);
+        await expect(cms.comments.moderate([first.comment.id], 'spam', author)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         expect((await comment({ content: 'Again' })).comment.status).toBe('pending');
         expect((await comment({ content: 'See https://a.example and https://b.example' })).comment.status).toBe('pending');
         await cms.settings.update('discussion', { blockedWords: 'casino' }, { principal: admin });
@@ -303,14 +303,14 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(reply.comment.parentId).toBe(first.comment.id);
         await expect(comment({ authorName: '', authorEmail: '' })).rejects.toMatchObject({ code: 'CMS_VALIDATION', fields: { authorName: expect.any(String), authorEmail: expect.any(String) } });
         clock += 1000;
-        expect((await cms.postComment({ collection: 'posts', entry: post.id, content: 'From the editor' }, { principal: editor })).comment).toMatchObject({ status: 'approved', authorName: 'editor' });
+        expect((await cms.comments.post({ collection: 'posts', entry: post.id, content: 'From the editor' }, { principal: editor })).comment).toMatchObject({ status: 'approved', authorName: 'editor' });
         expect((await cms.comments.forEntry('cms/posts', post.id)).map(entry => entry.content)).toEqual(['Nice post', 'From the editor']);
         expect((await cms.comments.approvedCounts('cms/posts', [post.id])).get(post.id)).toBe(2);
         expect(await cms.comments.counts()).toEqual({ pending: 4, approved: 2, spam: 2, trash: 0 });
 
         await repository.update(post.id, { commentsOpen: false }, { principal: editor, expectedRevision: post.rev });
         await expect(comment({})).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        await expect(cms.postComment({ collection: 'pages', entry: post.id, content: 'x' }, { principal: ANONYMOUS })).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
+        await expect(cms.comments.post({ collection: 'pages', entry: post.id, content: 'x' }, { principal: ANONYMOUS })).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
         await cms.settings.update('discussion', { defaultOpen: false }, { principal: admin });
         expect((await repository.create({ title: 'Closed by default' }, { principal: editor })).commentsOpen).toBe(false);
         await cms.settings.update('discussion', { defaultOpen: true, blockedWords: '' }, { principal: admin });
@@ -324,15 +324,15 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
 
     it('copies fields that are the same in every language to the translations', async () => {
         clock += 1000;
-        await cms.saveCollection({ name: 'products', label: 'Products', singular: 'Product', icon: 'box', path: 'products', features: {},
+        await cms.collections.save({ name: 'products', label: 'Products', singular: 'Product', icon: 'box', path: 'products', features: {},
             fields: { price: field.integer({ nullable: true, translatable: false, label: 'Price' }), tagline: field.string({ nullable: true, label: 'Tagline' }) } }, admin);
-        expect((await cms.migrate()).failed).toBeUndefined();
-        await cms.saveLanguages({ default: 'en', others: ['fr'] }, admin);
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
+        await cms.languages.save({ default: 'en', others: ['fr'] }, admin);
         const maker = (id: string): Principal => ({ kind: 'user', id, roles: [], permissions: ['cms/products:create', 'cms/products:read'] });
         const [ann, bob] = [maker('ann'), maker('bob')];
         const products = cms.resource('cms/products');
         const widget = await products.create({ title: 'Widget', price: 10, tagline: 'Handy' }, { principal: ann });
-        const french = await cms.translateEntry('products', widget.id, 'fr', ann);
+        const french = await cms.entries.translate('products', widget.id, 'fr', ann);
         expect(french).toMatchObject({ price: 10, tagline: 'Handy' });
         const cheaper = await products.update(french.id, { price: 12, tagline: 'Pratique' }, { principal: ann, expectedRevision: french.rev });
         expect(await products.get(widget.id, { principal: ann })).toMatchObject({ price: 12, tagline: 'Handy', rev: widget.rev + 1 });
@@ -351,13 +351,13 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect((await products.get(widget.id, { principal: ann }))!.rev).toBe(widget.rev + 1);
         const gadget = await products.create({ title: 'Gadget', price: 5 }, { principal: ann });
         const theirs = await products.create({ title: 'Gadget FR', price: 5, locale: 'fr' }, { principal: bob });
-        await cms.db.write([{ rql: `UPDATE ${cms.resourceById('cms/products').storage} SET "translationGroup" = $group WHERE id = type::record('${cms.resourceById('cms/products').storage}', $key)`, params: { $group: gadget.id, $key: theirs.id } }]);
+        await cms.db.write([{ rql: `UPDATE ${cms.schema.resource('cms/products').storage} SET "translationGroup" = $group WHERE id = type::record('${cms.schema.resource('cms/products').storage}', $key)`, params: { $group: gadget.id, $key: theirs.id } }]);
         await expect(products.update(gadget.id, { price: 6 }, { principal: ann, expectedRevision: gadget.rev })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN', fields: { price: expect.any(String) } });
         expect(await products.update(gadget.id, { title: 'Gadget 2' }, { principal: ann, expectedRevision: gadget.rev })).toMatchObject({ title: 'Gadget 2', price: 5 });
         expect((await products.get(theirs.id, { principal: bob }))!.price).toBe(5);
         expect(await products.updatable([gadget.id, theirs.id], { principal: bob })).toEqual(new Set([theirs.id]));
         const crowded = await products.create({ title: 'Crowded', price: 1 }, { principal: admin });
-        const storage = cms.resourceById('cms/products').storage;
+        const storage = cms.schema.resource('cms/products').storage;
         for (let start = 0; start < 101; start += 25) {
             await cms.db.write(Array.from({ length: Math.min(25, 101 - start) }, (_, i) => ({
                 rql: `INSERT INTO ${storage} DOCUMENT $document`,
@@ -366,21 +366,21 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         }
         await expect(products.update(crowded.id, { price: 2 }, { principal: admin, expectedRevision: crowded.rev })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
         expect((await products.get('crowd-100', { principal: admin }))!.price).toBe(1);
-        await cms.saveLanguages({ default: 'en', others: [] }, admin);
+        await cms.languages.save({ default: 'en', others: [] }, admin);
     });
 
     it('copies a shared field to many long translations within the request limits, and refuses an entry too large to save', async () => {
         clock += 1000;
-        await cms.saveCollection({ name: 'gizmos', label: 'Gizmos', singular: 'Gizmo', icon: 'box', path: 'gizmos', features: {},
+        await cms.collections.save({ name: 'gizmos', label: 'Gizmos', singular: 'Gizmo', icon: 'box', path: 'gizmos', features: {},
             fields: { price: field.integer({ nullable: true, translatable: false, label: 'Price' }), notes: field.text({ nullable: true, label: 'Notes' }) } }, admin);
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         const languages = ['fr', 'de', 'es', 'it', 'nl', 'pt', 'pl', 'sv'];
-        await cms.saveLanguages({ default: 'en', others: languages }, admin);
+        await cms.languages.save({ default: 'en', others: languages }, admin);
         const gizmos = cms.resource('cms/gizmos');
         const notes = 'A long note about the gizmo. '.repeat(250);
         const gizmo = await gizmos.create({ title: 'Gizmo', price: 10, notes }, { principal: admin });
         const translations = [];
-        for (const locale of languages) translations.push(await cms.translateEntry('gizmos', gizmo.id, locale, admin));
+        for (const locale of languages) translations.push(await cms.entries.translate('gizmos', gizmo.id, locale, admin));
         const saved = await gizmos.update(gizmo.id, { price: 12 }, { principal: admin, expectedRevision: gizmo.rev });
         expect(saved.price).toBe(12);
         for (const translation of translations) expect(await gizmos.get(translation.id, { principal: admin })).toMatchObject({ price: 12, rev: translation.rev + 1, notes });
@@ -396,7 +396,7 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await gizmos.sharedSideEffects(event);
         expect(await updates()).toEqual(expected);
         await expect(gizmos.update(gizmo.id, { notes: 'x'.repeat(70_000) }, { principal: admin, expectedRevision: saved.rev })).rejects.toMatchObject({ code: 'CMS_LIMIT', message: expect.stringContaining('too large to save') });
-        await cms.saveLanguages({ default: 'en', others: [] }, admin);
+        await cms.languages.save({ default: 'en', others: [] }, admin);
     });
 
     it('keeps passwords and protected snapshots out of revisions for readers who cannot edit', async () => {
@@ -413,12 +413,12 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
     it('serves translations under language prefixes', async () => {
         const pages = cms.resource('cms/pages');
         const about = await pages.create({ title: 'About', status: 'published' }, { principal: editor });
-        await cms.saveLanguages({ default: 'en', others: ['fr'] }, admin);
-        expect(await cms.languages()).toEqual({ default: 'en', others: ['fr'], all: ['en', 'fr'], multilingual: true, prefixDefault: false });
+        await cms.languages.save({ default: 'en', others: ['fr'] }, admin);
+        expect(await cms.languages.get()).toEqual({ default: 'en', others: ['fr'], all: ['en', 'fr'], multilingual: true, prefixDefault: false });
         expect((await pages.get(about.id, { principal: editor }))?.locale).toBe('en');
-        const french = await cms.translateEntry('pages', about.id, 'fr', editor);
+        const french = await cms.entries.translate('pages', about.id, 'fr', editor);
         expect(french).toMatchObject({ locale: 'fr', translationGroup: about.id, status: 'draft', title: 'About', slug: 'about' });
-        expect((await cms.translateEntry('pages', about.id, 'fr', editor)).id).toBe(french.id);
+        expect((await cms.entries.translate('pages', about.id, 'fr', editor)).id).toBe(french.id);
         await expect(pages.create({ title: 'Mine', locale: 'fr', translationGroup: about.id }, { principal: editor })).rejects.toMatchObject({ code: 'CMS_VALIDATION', fields: { translationGroup: expect.any(String) } });
         const loose = await pages.create({ title: 'Loose' }, { principal: editor });
         await expect(pages.update(loose.id, { translationGroup: about.id }, { principal: editor, expectedRevision: loose.rev })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
@@ -426,8 +426,8 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await pages.delete(loose.id, { principal: editor, expectedRevision: loose.rev });
         const reader: Principal = { kind: 'user', id: 'reader-1', roles: [], permissions: ['cms/pages:read', 'cms/pages:create'] };
         const secret = await pages.create({ title: 'Secret', password: 'open sesame', status: 'published' }, { principal: editor });
-        await expect(cms.translateEntry('pages', secret.id, 'fr', reader)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        expect(await cms.translateEntry('pages', secret.id, 'fr', editor)).toMatchObject({ password: 'open sesame', locale: 'fr' });
+        await expect(cms.entries.translate('pages', secret.id, 'fr', reader)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        expect(await cms.entries.translate('pages', secret.id, 'fr', editor)).toMatchObject({ password: 'open sesame', locale: 'fr' });
         const second = await pages.create({ title: 'About' }, { principal: editor });
         expect(second).toMatchObject({ locale: 'en', slug: 'about-2' });
         const moved = await pages.update(second.id, { locale: 'fr' }, { principal: editor, expectedRevision: second.rev });
@@ -437,32 +437,32 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await pages.delete(second.id, { principal: editor, expectedRevision: moved.rev });
         await pages.delete(third.id, { principal: editor, expectedRevision: third.rev });
         const published = await pages.update(french.id, { title: 'À propos', slug: 'a-propos', status: 'published' }, { principal: editor, expectedRevision: french.rev + 1 });
-        expect((await cms.entryUrls(cms.collection('pages'), [about, published]))).toEqual(new Map([[about.id, '/about'], [french.id, '/fr/a-propos']]));
-        await cms.saveLanguages({ default: 'en', others: ['fr'], urls: 'all' }, admin);
-        expect((await cms.languages()).prefixDefault).toBe(true);
-        expect((await cms.entryUrls(cms.collection('pages'), [about, published]))).toEqual(new Map([[about.id, '/en/about'], [french.id, '/fr/a-propos']]));
+        expect((await cms.entries.urls(cms.collections.get('pages'), [about, published]))).toEqual(new Map([[about.id, '/about'], [french.id, '/fr/a-propos']]));
+        await cms.languages.save({ default: 'en', others: ['fr'], urls: 'all' }, admin);
+        expect((await cms.languages.get()).prefixDefault).toBe(true);
+        expect((await cms.entries.urls(cms.collections.get('pages'), [about, published]))).toEqual(new Map([[about.id, '/en/about'], [french.id, '/fr/a-propos']]));
         await cms.settings.update('reading', { showOnFront: 'page', pageOnFront: about.id }, { principal: admin });
         const home = (await pages.get(about.id, { principal: editor }))!;
-        expect((await cms.entryUrls(cms.collection('pages'), [home, published]))).toEqual(new Map([[about.id, '/en'], [french.id, '/fr']]));
-        expect((await cms.entryUrls(cms.collection('pages'), [published]))).toEqual(new Map([[french.id, '/fr']]));
+        expect((await cms.entries.urls(cms.collections.get('pages'), [home, published]))).toEqual(new Map([[about.id, '/en'], [french.id, '/fr']]));
+        expect((await cms.entries.urls(cms.collections.get('pages'), [published]))).toEqual(new Map([[french.id, '/fr']]));
         await cms.settings.update('reading', { showOnFront: 'posts' }, { principal: admin });
-        expect((await cms.entryUrls(cms.collection('pages'), [about]))).toEqual(new Map([[about.id, '/en/about']]));
-        expect(await cms.archiveUrl(cms.collection('posts'), 'en')).toBe('/en/posts');
-        await expect(cms.saveLanguages({ default: 'en', others: ['fr'], urls: 'some' as 'all' }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        await cms.saveLanguages({ default: 'en', others: ['fr'] }, admin);
-        expect((await cms.languages()).prefixDefault).toBe(true);
-        await cms.saveLanguages({ default: 'en', others: ['fr'], urls: 'hide-default' }, admin);
-        expect([...(await cms.translations(cms.collection('pages'), about)).keys()]).toEqual(['en', 'fr']);
-        expect([...(await cms.translations(cms.collection('pages'), published)).keys()]).toEqual(['fr', 'en']);
+        expect((await cms.entries.urls(cms.collections.get('pages'), [about]))).toEqual(new Map([[about.id, '/en/about']]));
+        expect(await cms.collections.archiveUrl(cms.collections.get('posts'), 'en')).toBe('/en/posts');
+        await expect(cms.languages.save({ default: 'en', others: ['fr'], urls: 'some' as 'all' }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
+        await cms.languages.save({ default: 'en', others: ['fr'] }, admin);
+        expect((await cms.languages.get()).prefixDefault).toBe(true);
+        await cms.languages.save({ default: 'en', others: ['fr'], urls: 'hide-default' }, admin);
+        expect([...(await cms.entries.translations(cms.collections.get('pages'), about)).keys()]).toEqual(['en', 'fr']);
+        expect([...(await cms.entries.translations(cms.collections.get('pages'), published)).keys()]).toEqual(['fr', 'en']);
         expect((await pages.create({ title: 'fr', status: 'published' }, { principal: editor })).slug).toBe('fr-2');
-        expect(await cms.archiveUrl(cms.collection('posts'), 'fr')).toBe('/fr/posts');
+        expect(await cms.collections.archiveUrl(cms.collections.get('posts'), 'fr')).toBe('/fr/posts');
         const menu = await cms.menus.create({ name: 'Main', items: [{ id: 'about', kind: 'entry', label: '', collection: 'pages', entry: about.id, children: [] }] }, { principal: admin });
         await cms.menus.place(menu.id, ['primary'], { principal: admin, known: ['primary'] });
         expect((await cms.menus.forLocation('primary', 'fr'))?.[0]).toMatchObject({ label: 'À propos', url: '/fr/a-propos' });
         expect((await cms.menus.forLocation('primary', 'en'))?.[0]).toMatchObject({ label: 'About', url: '/about' });
-        await expect(cms.saveLanguages({ default: 'en', others: ['EN!'] }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        await cms.saveLanguages({ default: 'en', others: [] }, admin);
-        expect((await cms.entryUrls(cms.collection('pages'), [published])).get(french.id)).toBe('/a-propos');
+        await expect(cms.languages.save({ default: 'en', others: ['EN!'] }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
+        await cms.languages.save({ default: 'en', others: [] }, admin);
+        expect((await cms.entries.urls(cms.collections.get('pages'), [published])).get(french.id)).toBe('/a-propos');
     });
 
     it('validates SEO groups and their media', async () => {
@@ -475,15 +475,15 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         await expect(repository.create({ title: 'SEO', seo: { maxSnippet: -5 } }, { principal: editor })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         expect((await repository.create({ title: 'Summed', summary: 'In short.' }, { principal: editor })).summary).toBe('In short.');
         await expect(repository.create({ title: 'Summed', summary: 'x'.repeat(601) }, { principal: editor })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        expect(cms.resourceById('cms/patterns').fields.summary).toBeUndefined();
+        expect(cms.schema.resource('cms/patterns').fields.summary).toBeUndefined();
 
-        await expect(cms.saveCollection({ ...cms.collection('posts'), schema: { type: 'Product', map: { price: 'nope' } } }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        await cms.saveCollection({ ...cms.collection('posts'), schema: { type: 'NewsArticle' }, robots: { archiveNoindex: true }, seoTemplates: { title: '%title% %sep% %site% News' } }, admin);
-        expect(cms.collection('posts')).toMatchObject({ schema: { type: 'NewsArticle' }, robots: { archiveNoindex: true }, seoTemplates: { title: '%title% %sep% %site% News' }, builtin: true });
-        await cms.saveCollection({ ...cms.collection('posts'), robots: { noindex: true } }, admin);
-        expect(await cms.sitemapEntries('posts')).toEqual([]);
-        await cms.saveCollection({ ...cms.collection('posts'), schema: { type: 'BlogPosting' }, robots: {}, seoTemplates: {} }, admin);
-        await cms.saveTaxonomy({ ...cms.taxonomies.declaration('tags'), noindex: true }, admin);
+        await expect(cms.collections.save({ ...cms.collections.get('posts'), schema: { type: 'Product', map: { price: 'nope' } } }, admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
+        await cms.collections.save({ ...cms.collections.get('posts'), schema: { type: 'NewsArticle' }, robots: { archiveNoindex: true }, seoTemplates: { title: '%title% %sep% %site% News' } }, admin);
+        expect(cms.collections.get('posts')).toMatchObject({ schema: { type: 'NewsArticle' }, robots: { archiveNoindex: true }, seoTemplates: { title: '%title% %sep% %site% News' }, builtin: true });
+        await cms.collections.save({ ...cms.collections.get('posts'), robots: { noindex: true } }, admin);
+        expect(await cms.entries.sitemap('posts')).toEqual([]);
+        await cms.collections.save({ ...cms.collections.get('posts'), schema: { type: 'BlogPosting' }, robots: {}, seoTemplates: {} }, admin);
+        await cms.taxonomies.saveDeclaration({ ...cms.taxonomies.declaration('tags'), noindex: true }, admin);
         expect(cms.taxonomies.declaration('tags').noindex).toBe(true);
     });
 
@@ -518,10 +518,10 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         expect(sent.filter(call => call.url.includes('indexnow'))).toHaveLength(2);
         expect(cms.indexnow.recent[0]).toMatchObject({ status: 200, urls: ['https://essentials.example/posts/quiet'] });
         await cms.settings.update('indexnow', { enabled: false }, { principal: admin });
-        expect((await cms.sitemapEntries('posts')).find(entry => entry.url === '/posts/ping-me')).toMatchObject({ id: draft.id, title: 'Ping me', translationGroup: null, publishedAt: expect.any(Number) });
+        expect((await cms.entries.sitemap('posts')).find(entry => entry.url === '/posts/ping-me')).toMatchObject({ id: draft.id, title: 'Ping me', translationGroup: null, publishedAt: expect.any(Number) });
         await cms.resource('cms/posts').create({ title: 'Locked', slug: 'locked-story', status: 'published', password: 'secret' }, { principal: admin });
         await cms.resource('cms/posts').create({ title: 'Members', slug: 'members-story', status: 'published', membersOnly: true }, { principal: admin });
-        const listed = (await cms.sitemapEntries('posts')).map(entry => entry.url);
+        const listed = (await cms.entries.sitemap('posts')).map(entry => entry.url);
         expect(listed).toContain('/posts/ping-me');
         expect(listed.filter(url => url.endsWith('locked-story') || url.endsWith('members-story'))).toEqual([]);
     });
@@ -742,7 +742,7 @@ describe.skipIf(!live)('scheduling, previews, revisions, redirects, tokens, webh
         ]);
         const upgraded = createCMS({ db: service.database(), modules: [extended] });
         await upgraded.ready();
-        expect(await upgraded.installed()).toBe(true);
+        expect(await upgraded.schema.installed()).toBe(true);
         const page = await upgraded.resource('cms/pages').create({ title: 'Upgraded', summary2: 'Teaser text' }, { principal: editor });
         expect(page.summary2).toBe('Teaser text');
     });

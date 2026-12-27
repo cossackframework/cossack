@@ -62,7 +62,7 @@ Files named `*.client.ts` or `*.client.mts` run only in the browser. Use them fo
 
 ## Runtime capability checks
 
-The build fails if a page needs something that the selected runtime does not have. For example, an SSE page on Cloudflare needs `SseDurableObject`, a `durable-object` page needs `COSSACK_OBJECT`, and Node does not support `stateful: true`. The preset turns this check on in generated projects.
+The build fails if a page needs something that the selected runtime does not have. For example, an SSE page on Cloudflare needs `SseDurableObject`, a `websocket` page needs `COSSACK_OBJECT`, and Node does not support `stateful: true`. The preset turns this check on in generated projects.
 
 | Code | Cause |
 | --- | --- |

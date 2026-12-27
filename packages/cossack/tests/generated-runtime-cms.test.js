@@ -175,16 +175,16 @@ async function exercise(origin, routeIds, diagnostics) {
 
   const newUser = 'dashboard/users/new/index.ts';
   contains(await web.page('/dashboard/users/new'), '<legend');
-  expect((await web.action(newUser, 'create', ['Eve', 'eve@example.com', 'eve password 1', ['editor']]))._cossack_redirect).toBe('/dashboard/users');
+  expect((await web.action(newUser, 'create', [{ name: 'Eve', email: 'eve@example.com', password: 'eve password 1', roleIds: ['editor'], invite: false }]))._cossack_redirect).toBe('/dashboard/users');
   contains(await web.page('/dashboard/users?role=Editor'), 'eve@example.com');
-  await web.action('dashboard/roles/new/index.ts', 'create', ['User manager', ['cms:dashboard', 'cms:users']]);
-  await web.action(newUser, 'create', ['Max', 'max@example.com', 'max password 1', ['user-manager']]);
+  await web.action('dashboard/roles/new/index.ts', 'create', [{ name: 'User manager', permissions: ['cms:dashboard', 'cms:users'] }]);
+  await web.action(newUser, 'create', [{ name: 'Max', email: 'max@example.com', password: 'max password 1', roleIds: ['user-manager'], invite: false }]);
   const manager = browserless(origin, routeIds, diagnostics);
   expect((await manager.request('/api/auth/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'max@example.com', password: 'max password 1' }) })).status).toBe(200);
   const managerForm = await manager.page('/dashboard/users/new');
   lacks(managerForm, '<legend');
   contains(managerForm, 'The new user gets the default role');
-  await manager.action(newUser, 'create', ['Mallory', 'mallory@example.com', 'mallory password', ['admin']]);
+  await manager.action(newUser, 'create', [{ name: 'Mallory', email: 'mallory@example.com', password: 'mallory password', roleIds: ['admin'], invite: false }]);
   lacks(await web.page('/dashboard/users?role=Administrator'), 'mallory@example.com');
   contains(await web.page('/dashboard/users?role=Subscriber'), 'mallory@example.com');
   expect((await manager.request('/dashboard/roles')).headers.get('location')).toBe('/dashboard');
@@ -192,7 +192,7 @@ async function exercise(origin, routeIds, diagnostics) {
   const adaId = /href="\/dashboard\/users\/([0-9a-f-]{36})"/.exec(await web.page('/dashboard/users?search=ada%40example.com'))?.[1];
   expect(adaId).toBeTruthy();
   contains(await manager.page(`/dashboard/users/${adaId}`), 'Only an administrator can change this account.');
-  const takeover = await manager.action('dashboard/users/[id]/index.ts', 'applyPasswordChange', ['taken over!', '', 'taken over!'], { params: { id: adaId }, state: { userDetail: { id: adaId, name: 'Ada', email: 'ada@example.com', avatar: null, createdAt: new Date().toISOString(), roles: [] } } }).catch(error => error);
+  const takeover = await manager.action('dashboard/users/[id]/index.ts', 'applyPasswordChange', [{ password: 'taken over!', current: '', confirm: 'taken over!' }], { params: { id: adaId }, state: { userDetail: { id: adaId, name: 'Ada', email: 'ada@example.com', avatar: null, createdAt: new Date().toISOString(), roles: [] } } }).catch(error => error);
   expect(String(takeover?.message ?? JSON.stringify(takeover))).toContain('Only an administrator');
 
   const home = await web.action(editor, 'save', [{ title: 'Home', slug: '', status: 'draft', publishedAt: '', content: [{ _id: 'rt', type: 'core/richtext', data: { text: doc(paragraph(text('Welcome home'))) } }], excerpt: '', featuredImage: '', parent: '', menuOrder: '0' }, 'publish', 0],
@@ -346,7 +346,7 @@ async function exercise(origin, routeIds, diagnostics) {
   expect(bytes.includes('ada@example.com')).toBe(true);
   expect(web.jar.get('session_id')).toMatch(/^[0-9a-f]{64}$/);
   expect(bytes.includes(web.jar.get('session_id'))).toBe(false);
-  await web.action('dashboard/users/new/index.ts', 'create', ['Bea', 'bea@example.com', 'long password', ['admin']]);
+  await web.action('dashboard/users/new/index.ts', 'create', [{ name: 'Bea', email: 'bea@example.com', password: 'long password', roleIds: ['admin'], invite: false }]);
   const admin = browserless(origin, routeIds, diagnostics);
   await admin.action('auth/login/index.ts', 'login', [{ email: 'bea@example.com', password: 'long password' }]);
   lacks(await admin.page('/dashboard/tools/export'), 'data-database-file');
@@ -830,7 +830,7 @@ describe.skipIf(!liveRomeDBTests())('generated CMS application', () => {
         const elsewhere = browserless(blogOrigin, routeIds, () => output, { connect: '127.0.0.1' });
         expect((await elsewhere.request(back.pathname + back.search)).status).toBe(400);
         expect((await blogAdmin.request(back.pathname + back.search)).headers.get('location')).toBe('/dashboard');
-        await blogAdmin.action('dashboard/users/new/index.ts', 'create', ['Thanh', 'thanh@example.com', 'long password', ['author']]);
+        await blogAdmin.action('dashboard/users/new/index.ts', 'create', [{ name: 'Thanh', email: 'thanh@example.com', password: 'long password', roleIds: ['author'], invite: false }]);
         const blogUsers = await blogAdmin.page('/dashboard/users');
         contains(blogUsers, 'thanh@example.com');
         contains(blogUsers, 'Network account');
@@ -842,12 +842,12 @@ describe.skipIf(!liveRomeDBTests())('generated CMS application', () => {
         const outsider = browserless(blogOrigin, routeIds, () => output, { connect: '127.0.0.1' });
         expect(JSON.stringify(await outsider.action('auth/login/index.ts', 'login', [{ email: 'grace@example.com', password: 'long password' }]))).toContain('Invalid credentials');
         expect((await outsider.request('/dashboard')).status).toBe(302);
-        await blogAdmin.action('dashboard/users/new/index.ts', 'create', ['Lan', 'lan@example.com', 'long password', ['admin']]);
+        await blogAdmin.action('dashboard/users/new/index.ts', 'create', [{ name: 'Lan', email: 'lan@example.com', password: 'long password', roleIds: ['admin'], invite: false }]);
         const siteAdmin = browserless(blogOrigin, routeIds, () => output, { connect: '127.0.0.1' });
         await siteAdmin.action('auth/login/index.ts', 'login', [{ email: 'lan@example.com', password: 'long password' }]);
         const grace = accountPage.split('/').pop();
         contains(await siteAdmin.page(`/dashboard/users/${grace}`), 'data-locked-profile');
-        await expect(siteAdmin.action('dashboard/users/[id]/index.ts', 'applyPasswordChange', ['taken over', '', 'taken over'], { params: { id: grace } })).rejects.toThrow(/network account/i);
+        await expect(siteAdmin.action('dashboard/users/[id]/index.ts', 'applyPasswordChange', [{ password: 'taken over', current: '', confirm: 'taken over' }], { params: { id: grace } })).rejects.toThrow(/network account/i);
         const security = await blogAdmin.page('/dashboard/profile/security');
         contains(security, 'data-passkeys-elsewhere');
         contains(security, `${origin}/dashboard/profile/security`);

@@ -2,9 +2,18 @@ import { component, html, ifDefined, unsafeHTML, type TemplateResult } from '@co
 import type { HeadValue } from '@cossackframework/core';
 import { plugins } from '@cossackframework/framework/plugins';
 import { formBlock, inputBlock } from './form-view';
-import { iconHref, safeLinkUrl } from '@cossackframework/cms';
+import { safeLinkUrl } from '@cossackframework/cms';
+import { iconHref } from '@cossackframework/cms/internal';
 import { iconStyle } from './icons';
-import { archiveTemplate, assembleSiteTheme, blockStyleAttributes, entryTemplate, withContentFields, MAP_EMBED_URL, SHARE_NETWORKS, type BreadcrumbView, type PluginHead, type SiteBasics, type ThemeContext, type ShareNetwork, type SiteView, placeholderStyle, presetStyle, resolvePresets, siteThemeProblems, type ArchiveView, type EntryView, type LanguageLink, type LanguageSwitcherOptions, type MediaView, type MenuItemView, type MenuOptions, type RenderedBlock, type SearchOptions, type SiteTheme, type ThemeData, type ThemeHelpers, type ThemePresets, highlightCode, formatBytes } from '@cossackframework/cms';
+import {
+    type BreadcrumbView, type PluginHead, type SiteBasics, type ThemeContext, type SiteView, presetStyle, type ArchiveView, type EntryView, type LanguageLink,
+    type LanguageSwitcherOptions, type MediaView, type MenuItemView, type MenuOptions, type RenderedBlock, type SearchOptions, type SiteTheme, type ThemeData,
+    type ThemeHelpers, type ThemePresets,
+} from '@cossackframework/cms';
+import {
+    archiveTemplate, assembleSiteTheme, blockStyleAttributes, entryTemplate, withContentFields, MAP_EMBED_URL, SHARE_NETWORKS, type ShareNetwork,
+    placeholderStyle, resolvePresets, siteThemeProblems, highlightCode, formatBytes,
+} from '@cossackframework/cms/internal';
 
 export { archiveTemplate, entryTemplate, withContentFields };
 export type { ArchiveView, EntryView, MediaView, Paging, RenderedBlock, SiteView } from '@cossackframework/cms';

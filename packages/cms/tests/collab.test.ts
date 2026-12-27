@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { contentModule, createCMS, saveBytes, type CmsHost, type Principal } from '../src/server/index';
+import { contentModule, createCMS, saveBytes, type CmsHost, type Principal } from '../src/server/internal';
 import { live, romedbService, smallRequests } from './helpers';
 
 describe.skipIf(!live)('shared drafts', () => {
@@ -9,7 +9,7 @@ describe.skipIf(!live)('shared drafts', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: smallRequests(service.database()), modules: [contentModule], now: () => clock });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
     }, 30_000);
 
@@ -29,7 +29,7 @@ describe.skipIf(!live)('shared drafts', () => {
     it('refuses drafts a RomeDB request cannot carry, and bad entry IDs', async () => {
         await expect(cms.drafts.save('cms/posts', 'p2', { baseRev: 1, values: { body: 'x'.repeat(65_536) }, versions: {}, editors: [] })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
         await expect(cms.drafts.save('cms/posts', 'p2', { baseRev: 1, values: { body: '€'.repeat(6_000) }, versions: {}, editors: [] })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
-        await expect(cms.autosaves.save('cms/posts', 'p2', 'alice', { body: '€'.repeat(6_000) })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
+        await expect(cms.autosaves.save('cms/posts', 'new', { kind: 'user', id: 'alice', roles: ['admin'], permissions: ['*'] }, { body: '€'.repeat(6_000) })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
         await cms.drafts.save('cms/posts', 'p2', { baseRev: 1, values: { body: '€'.repeat(3_000) }, versions: {}, editors: [] });
         await expect(cms.drafts.save('cms/posts', 'p 2', { baseRev: 1, values: {}, versions: {}, editors: [] })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         await expect(cms.drafts.save('cms/posts', 'p2', { baseRev: -1, values: {}, versions: {}, editors: [] })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });

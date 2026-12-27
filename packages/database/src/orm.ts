@@ -23,7 +23,7 @@ import type {
   EntityTarget,
   LifecycleEvent,
 } from "./metadata/types.js";
-import { In, type DeleteOptions, type EntityShape } from "./query/types.js";
+import type { DeleteOptions } from "./query/types.js";
 import { dialectFor } from "./dialect/dialects.js";
 import { currentORM, nextScopeSequence, registerORM, unregisterORM } from "./scope.js";
 import type { OrmSchema } from "./schema/types.js";
@@ -39,10 +39,18 @@ interface ScopeContext {
   readonly transactionDepth: number;
 }
 
+interface LoadedRelation {
+  readonly value: unknown;
+  readonly items?: readonly unknown[];
+  /** The query had a `where` or `limit`, so rows can be missing. */
+  readonly partial: boolean;
+}
+
 interface EntityState {
   readonly metadata: EntityMetadata;
   readonly original: Record<string, unknown>;
   readonly raw: Record<string, unknown>;
+  readonly loaded: Map<string, LoadedRelation>;
   isNew: boolean;
 }
 
@@ -58,7 +66,7 @@ function serializeMetadata(metadata: EntityMetadata): OrmSchema["entities"][numb
     modelName: metadata.modelName,
     tableName: metadata.tableName,
     ...(metadata.renamedFrom === undefined ? {} : { renamedFrom: metadata.renamedFrom }),
-    columns: metadata.columns.map(({ reflectedType: _reflectedType, ...column }) => column),
+    columns: metadata.columns,
     relations: metadata.relations.map(({ target: _target, ...relation }) => relation),
     indexes: metadata.indexes,
     virtual: metadata.virtual,
@@ -216,12 +224,12 @@ export class ORM {
           : "Add it to createORM({ entities: [...] })."),
       );
     }
-    let manager = this.managers.get(target);
+    let manager = this.managers.get(target) as ModelManager<T> | undefined;
     if (!manager) {
       manager = new ModelManager(this, target, metadata);
-      this.managers.set(target, manager);
+      this.managers.set(target, manager as unknown as ModelManager<BaseEntity>);
     }
-    return manager as ModelManager<T>;
+    return manager;
   }
 
   schema(): OrmSchema {
@@ -281,11 +289,16 @@ export class ORM {
     return encodeValue(column, value, this.driver.dialect);
   }
 
-  async hydrate<T extends BaseEntity>(metadata: EntityMetadata, row: Record<string, unknown>): Promise<T> {
+  /** Makes an entity from a database row. A property in `hidden` stays undefined, also when the row has its column. */
+  async hydrate<T extends BaseEntity>(
+    metadata: EntityMetadata,
+    row: Record<string, unknown>,
+    hidden?: ReadonlySet<string>,
+  ): Promise<T> {
     const entity = new metadata.target() as T;
     const snapshot: Record<string, unknown> = {};
     for (const column of metadata.columns) {
-      if (!(column.columnName in row)) {
+      if (!(column.columnName in row) || hidden?.has(column.propertyName)) {
         // Set unloaded columns to undefined, or save() writes a class field default to the database.
         (entity as unknown as Record<string, unknown>)[column.propertyName] = undefined;
         continue;
@@ -302,6 +315,7 @@ export class ORM {
       metadata,
       original: snapshot,
       raw,
+      loaded: new Map(),
       isNew: false,
     });
     await this.invokeHooks(entity, metadata, "after-load");
@@ -309,7 +323,7 @@ export class ORM {
   }
 
   markNew(entity: BaseEntity, metadata: EntityMetadata): void {
-    this.states.set(entity, { metadata, original: {}, raw: {}, isNew: true });
+    this.states.set(entity, { metadata, original: {}, raw: {}, loaded: new Map(), isNew: true });
   }
 
   async save<T extends BaseEntity>(entity: T): Promise<T> {
@@ -348,8 +362,9 @@ export class ORM {
     }
 
     await this.invokeHooks(entity, metadata, "before-update");
+    this.assertCompleteRelations(entity, state);
     await this.saveCascades(entity, metadata, "update");
-    this.syncRelationColumns(entity, metadata, state.original);
+    this.syncRelationColumns(entity, metadata, state);
     const changes: Record<string, unknown> = {};
     for (const column of metadata.columns) {
       if (!column.update || column.primary || column.updateDate || column.version) continue;
@@ -379,6 +394,10 @@ export class ORM {
     }
     // Runs after the row update: a save that loses the optimistic lock keeps the winner's relations.
     const relationChanged = await this.syncJoinTables(entity, metadata, "update");
+    for (const [property, { partial }] of [...state.loaded]) {
+      const value = (entity as unknown as Record<string, unknown>)[property];
+      this.rememberRelation(state, property, value, partial && !this.relationChanged(entity, state, property));
+    }
     if (Object.keys(changes).length || relationChanged) {
       await this.invokeHooks(entity, metadata, "after-update");
     }
@@ -434,120 +453,46 @@ export class ORM {
     return entity;
   }
 
-  async loadRelations<T extends BaseEntity>(
-    entities: readonly T[],
-    metadata: EntityMetadata,
-    relations: readonly string[],
-  ): Promise<void> {
-    if (!entities.length) return;
-    for (const property of relations) {
-      const relation = metadata.relations.find((candidate) => candidate.propertyName === property);
-      if (!relation) throw new ConfigurationError(`Unknown relation ${metadata.modelName}.${property}.`);
-      const targetMetadata = this.metadataByTarget.get(relation.target);
-      if (!targetMetadata) throw new ConfigurationError(`Unregistered relation target ${relation.targetEntity}.`);
-      if (relation.kind === "many-to-one" || relation.kind === "one-to-one" && relation.owner) {
-        if (!relation.joinColumn || !relation.referencedProperty) continue;
-        const targetColumn = targetMetadata.columnByProperty.get(relation.referencedProperty);
-        if (!targetColumn) continue;
-        const keys = [...new Set(entities.map((entity) => this.states.get(entity)?.raw[relation.joinColumn!]).filter((v) => v != null))];
-        const loaded = await this.chunkedFind(targetMetadata, targetColumn.propertyName, keys);
-        const byKey = new Map(loaded.map((entity) => [
-          String((entity as unknown as Record<string, unknown>)[targetColumn.propertyName]),
-          entity,
-        ]));
-        for (const entity of entities) {
-          const key = this.states.get(entity)?.raw[relation.joinColumn];
-          (entity as unknown as Record<string, unknown>)[property] = key == null ? null : (byKey.get(String(key)) ?? null);
-        }
-      } else if (relation.kind === "one-to-many" || relation.kind === "one-to-one") {
-        const single = relation.kind === "one-to-one";
-        const inverse = targetMetadata.relations.find((candidate) => candidate.propertyName === relation.inverseProperty);
-        const ownerColumn = inverse?.referencedProperty
-          ? metadata.columnByProperty.get(inverse.referencedProperty)
-          : metadata.primaryColumns[0];
-        if (!inverse?.joinColumn || !ownerColumn) continue;
-        const keys = [...new Set(entities.map((entity) => (entity as unknown as Record<string, unknown>)[ownerColumn.propertyName])
-          .filter((value) => value != null))];
-        const loaded = await this.chunkedFindPhysical(targetMetadata, inverse.joinColumn, keys);
-        const groups = new Map<string, BaseEntity[]>();
-        for (const child of loaded) {
-          const key = this.states.get(child)?.raw[inverse.joinColumn];
-          const group = groups.get(String(key)) ?? [];
-          group.push(child);
-          groups.set(String(key), group);
-        }
-        for (const entity of entities) {
-          const key = (entity as unknown as Record<string, unknown>)[ownerColumn.propertyName];
-          const group = groups.get(String(key));
-          (entity as unknown as Record<string, unknown>)[property] = single ? (group?.[0] ?? null) : (group ?? []);
-        }
-      } else if (relation.kind === "many-to-many") {
-        const ownerRelation = relation.joinTable
-          ? relation
-          : targetMetadata.relations.find(
-              (candidate) =>
-                candidate.kind === "many-to-many" &&
-                candidate.joinTable &&
-                candidate.inverseProperty === relation.propertyName,
-            );
-        const join = ownerRelation?.joinTable;
-        if (!ownerRelation || !join) {
-          throw new ConfigurationError(
-            `Many-to-many relation ${metadata.modelName}.${property} requires @JoinTable() on one side.`,
-          );
-        }
-        const currentIsOwner = ownerRelation === relation;
-        const currentProperty = currentIsOwner
-          ? join.referencedProperty
-          : join.inverseReferencedProperty;
-        const targetProperty = currentIsOwner
-          ? join.inverseReferencedProperty
-          : join.referencedProperty;
-        const currentJoinColumn = currentIsOwner
-          ? join.joinColumn
-          : join.inverseJoinColumn;
-        const targetJoinColumn = currentIsOwner
-          ? join.inverseJoinColumn
-          : join.joinColumn;
-        const keys = entities.map(
-          (entity) => (entity as unknown as Record<string, unknown>)[currentProperty],
-        );
-        const junctionRows: Record<string, unknown>[] = [];
-        const limit = Math.max(1, this.driver.capabilities.parameterLimit);
-        for (let index = 0; index < keys.length; index += limit) {
-          const chunk = keys.slice(index, index + limit);
-          const result = await this.executeFragment<Record<string, unknown>>(this.sql.fragment`
-            SELECT ${this.sql.id(currentJoinColumn)}, ${this.sql.id(targetJoinColumn)}
-            FROM ${this.sql.id(join.name)}
-            WHERE ${this.sql.id(currentJoinColumn)} IN (${this.sql.join(chunk as never[])})
-          `, "select");
-          junctionRows.push(...result.rows);
-        }
-        const targetKeys = [...new Set(junctionRows.map((row) => row[targetJoinColumn]))];
-        const loaded = await this.chunkedFind(targetMetadata, targetProperty, targetKeys);
-        const targetMap = new Map(loaded.map((entity) => [
-          String((entity as unknown as Record<string, unknown>)[targetProperty]),
-          entity,
-        ]));
-        const groups = new Map<string, BaseEntity[]>();
-        for (const row of junctionRows) {
-          const target = targetMap.get(String(row[targetJoinColumn]));
-          if (!target) continue;
-          const key = String(row[currentJoinColumn]);
-          const group = groups.get(key) ?? [];
-          group.push(target);
-          groups.set(key, group);
-        }
-        for (const entity of entities) {
-          const key = String((entity as unknown as Record<string, unknown>)[currentProperty]);
-          (entity as unknown as Record<string, unknown>)[property] = groups.get(key) ?? [];
-        }
-      } else {
-        throw new UnsupportedCapabilityError(
-          `automatic loading for ${relation.kind} ${metadata.modelName}.${property}`,
-          this.driver.dialect,
-        );
-      }
+  metadataFor(target: EntityTarget): EntityMetadata {
+    const metadata = this.metadataByTarget.get(target);
+    if (!metadata) throw new ConfigurationError(`${target.name} is not registered. Add it to createORM({ entities: [...] }).`);
+    return metadata;
+  }
+
+  /** The value of a column, also when the query loaded it only for a relation. */
+  columnValue(entity: BaseEntity, column: ColumnMetadata): unknown {
+    const value = (entity as unknown as Record<string, unknown>)[column.propertyName];
+    if (value !== undefined) return value;
+    const raw = this.states.get(entity)?.raw[column.columnName];
+    return raw === undefined ? undefined : decodeValue(column, raw);
+  }
+
+  setRelation(entity: BaseEntity, property: string, value: unknown, partial: boolean): void {
+    (entity as unknown as Record<string, unknown>)[property] = value;
+    const state = this.states.get(entity);
+    if (state) this.rememberRelation(state, property, value, partial);
+  }
+
+  private rememberRelation(state: EntityState, property: string, value: unknown, partial: boolean): void {
+    state.loaded.set(property, { value, partial, ...(Array.isArray(value) ? { items: [...value] } : {}) });
+  }
+
+  private relationChanged(entity: BaseEntity, state: EntityState, property: string): boolean {
+    const value = (entity as unknown as Record<string, unknown>)[property];
+    const loaded = state.loaded.get(property);
+    if (!loaded || value !== loaded.value) return true;
+    return loaded.items !== undefined &&
+      (loaded.items.length !== (value as unknown[]).length || loaded.items.some((item, index) => item !== (value as unknown[])[index]));
+  }
+
+  private assertCompleteRelations(entity: BaseEntity, state: EntityState): void {
+    for (const relation of state.metadata.relations) {
+      if (!relation.joinTable || !relation.cascade.includes("update") || !state.loaded.get(relation.propertyName)?.partial) continue;
+      if (!this.relationChanged(entity, state, relation.propertyName)) continue;
+      throw new ConfigurationError(
+        `${state.metadata.modelName}.${relation.propertyName} was loaded with where or limit, so save() would delete the rows that are not in it. ` +
+        "Load the whole relation to change it.",
+      );
     }
   }
 
@@ -610,7 +555,7 @@ export class ORM {
     if (!state) {
       const metadata = this.metadataByTarget.get(entity.constructor as EntityTarget);
       if (!metadata) throw new ConfigurationError(`${entity.constructor.name} is not a registered entity.`);
-      state = { metadata, original: {}, raw: {}, isNew: true };
+      state = { metadata, original: {}, raw: {}, loaded: new Map(), isNew: true };
       this.states.set(entity, state);
     }
     return state;
@@ -688,11 +633,13 @@ export class ORM {
   private syncRelationColumns(
     entity: BaseEntity,
     metadata: EntityMetadata,
-    original?: Record<string, unknown>,
+    state?: EntityState,
   ): void {
+    const original = state?.original;
     const record = entity as unknown as Record<string, unknown>;
     for (const relation of metadata.relations) {
       if (!relation.owner || !relation.joinProperty || !relation.referencedProperty) continue;
+      if (state?.loaded.has(relation.propertyName) && !this.relationChanged(entity, state, relation.propertyName)) continue;
       const related = record[relation.propertyName];
       if (related !== null && (!related || typeof related !== "object")) continue;
       const key = related === null ? null : (related as Record<string, unknown>)[relation.referencedProperty];
@@ -718,6 +665,8 @@ export class ORM {
       if (!join || !relation.cascade.includes(operation)) continue;
       const related = record[relation.propertyName];
       if (!Array.isArray(related)) continue;
+      const state = this.states.get(entity);
+      if (operation === "update" && state?.loaded.has(relation.propertyName) && !this.relationChanged(entity, state, relation.propertyName)) continue;
       const ownerKey = record[join.referencedProperty];
       if (ownerKey === null || ownerKey === undefined) continue;
       const statements: { fragment: SQLFragment; operation: QueryOperation }[] = [{
@@ -784,37 +733,6 @@ Use it for a check and a write that belong together, such as a counter with a li
       }
     }
     return sequential();
-  }
-
-  private async chunkedFind(
-    metadata: EntityMetadata,
-    property: string,
-    values: readonly unknown[],
-  ): Promise<BaseEntity[]> {
-    const result: BaseEntity[] = [];
-    const limit = Math.max(1, this.driver.capabilities.parameterLimit);
-    for (let index = 0; index < values.length; index += limit) {
-      const chunk = values.slice(index, index + limit);
-      result.push(...await this.model(metadata.target).query().addSelect(property as never)
-        .where({ [property]: In(chunk) } as never).getMany());
-    }
-    return result;
-  }
-
-  private async chunkedFindPhysical(
-    metadata: EntityMetadata,
-    physicalColumn: string,
-    values: readonly unknown[],
-  ): Promise<BaseEntity[]> {
-    const result: BaseEntity[] = [];
-    const limit = Math.max(1, this.driver.capabilities.parameterLimit);
-    for (let index = 0; index < values.length; index += limit) {
-      const column = metadata.columns.find((candidate) => candidate.columnName === physicalColumn);
-      const chunk = values.slice(index, index + limit).map((value) => column?.recordTable ? this.encode(column, value) : value);
-      const fragment = this.sql.fragment`${this.sql.id(physicalColumn)} IN (${this.sql.join(chunk as never[])})`;
-      result.push(...await this.model(metadata.target).query().where(fragment).getMany());
-    }
-    return result;
   }
 
   private log(build: () => import("./adapter/types.js").LoggerEvent): void {

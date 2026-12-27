@@ -44,12 +44,12 @@ describe("tables of the framework", () => {
     await orm.run(async () => {
       expect(await new MigrationRunner(orm, [addPhone, ...migrations]).up()).toEqual([...migrations.map(item => item.name).sort(), "0001_add_phone"]);
       await Member.insert({ id: "u1", email: "a@example.com", phone: "123", createdAt: new Date(0) });
-      const found = await User.findOne({ where: { id: "u1" }, relations: ["sessions"] });
+      const found = await User.findOne({ where: { id: "u1" }, with: { sessions: true } });
       expect(found).toBeInstanceOf(Member);
       expect((found as Member).phone).toBe("123");
       expect(found!.sessions).toEqual([]);
       await Session.insert({ id: "s1", userId: "u1", kind: "auth", expiresAt: new Date(0), createdAt: new Date(0) });
-      const session = await Session.findOne({ where: { id: "s1" }, relations: ["user"] });
+      const session = await Session.findOne({ where: { id: "s1" }, with: { user: true } });
       expect(session!.user).toBeInstanceOf(Member);
       const created = User.create({ id: "u2", email: "b@example.com" });
       expect(created).toBeInstanceOf(Member);

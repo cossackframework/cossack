@@ -25,8 +25,7 @@ export type AvatarGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | '
 };
 
 @Component()
-export class AvatarGroup extends Cossack {
-    declare props: AvatarGroupProps;
+export class AvatarGroup extends Cossack<AvatarGroupProps> {
     render() {
         const { label, items, max = 5, size = 36, shape = 'circle', direction = 'row', overlap = size / 4, ring = true,
             overflowLabel = count => `${count} more people`, ...rest } = this.props;

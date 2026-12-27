@@ -3,11 +3,37 @@ export { ConfigRequirementError } from './config-requirements.js';
 export type { ConfigRequirements, VariableRequirement, BindingRequirement } from './config-requirements.js';
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { InputOf, Schema } from '@cossackframework/core/input';
 
 export type EnvFunction = (key: string, defaultValue?: string) => string;
 
 /** The default export of a file in src/config. It runs for each request. */
 export type ConfigFactory = (ctx: { env: EnvFunction }) => Record<string, unknown>;
+
+export class ConfigValueError extends Error {
+    readonly code = 'COSSACK_CONFIG_INVALID';
+    /** The first message of each path. */
+    readonly errors: Readonly<Record<string, string>>;
+    constructor(errors: Readonly<Record<string, string>>) {
+        super(`[Cossack] A config file returned invalid values. ${Object.entries(errors).map(([path, message]) => `${path}: ${message}`).join(' ')}`);
+        this.name = 'ConfigValueError';
+        this.errors = errors;
+    }
+}
+
+/** A config file whose values must match the schema. The check runs for each request and cannot be async. */
+export function defineConfig<S extends Schema>(schema: S, factory: (ctx: { env: EnvFunction }) => Record<string, unknown>): (ctx: { env: EnvFunction }) => InputOf<S> {
+    return ctx => {
+        const result = schema['~standard'].validate(factory(ctx));
+        if (result instanceof Promise) throw new TypeError('[Cossack] The schema of a config file cannot be async.');
+        if (!result.issues) return result.value as InputOf<S>;
+        const errors: Record<string, string> = {};
+        for (const { path = [], message } of result.issues) {
+            errors[path.map(part => String(typeof part === 'object' ? part.key : part)).join('.') || '_'] ??= message;
+        }
+        throw new ConfigValueError(errors);
+    };
+}
 
 export interface ConfigStore {
     env: Record<string, unknown>;
@@ -30,7 +56,12 @@ export function buildConfig(
             );
             continue;
         }
-        built[name] = (factory as ConfigFactory)({ env: envFn });
+        try {
+            built[name] = (factory as ConfigFactory)({ env: envFn });
+        } catch (error) {
+            if (error instanceof ConfigValueError) console.error({ event: 'cossack.config.invalid', code: error.code, file: `src/config/${name}.ts`, errors: error.errors });
+            throw error;
+        }
     }
     return built;
 }

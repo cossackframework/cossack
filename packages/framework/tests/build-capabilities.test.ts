@@ -13,7 +13,7 @@ afterEach(async () => { await Promise.all(roots.splice(0).map(root => fs.rm(root
 it('returns all selected feature failures with their source and no binding values', () => {
   const source = { file: 'src/pages/chat/index.ts', line: 4, column: 2 };
   expect(checkCapabilityRequirements('cloudflare', [
-    { feature: 'chat', source, requires: { transports: ['sse', 'durable-object'] } },
+    { feature: 'chat', source, requires: { transports: ['sse', 'websocket'] } },
     { feature: 'local files', source, requires: { filesystem: true } },
     { feature: 'unused filesystem', source, requires: { filesystem: false } },
   ])).toEqual([
@@ -94,7 +94,7 @@ it('accepts discovered named HTTP handler modules without component decorators',
 });
 
 it.each(['node'] as const)('rejects durable state before bundling on %s but allows process-local pages', async runtime => {
-  const page = (stateful: string) => `@Page({ transport: 'durable-object', stateful: ${stateful} }) export default class Chat {}`;
+  const page = (stateful: string) => `@Page({ transport: 'websocket', stateful: ${stateful} }) export default class Chat {}`;
   await expect(buildFixture(runtime, 'http', [], {}, page('true')))
     .rejects.toMatchObject({ message: expect.stringMatching(/chat\/index.ts:1: page transport requires durableState/) });
   await expect(buildFixture(runtime, 'http', [], {}, page('false'))).resolves.toBeDefined();
@@ -102,7 +102,7 @@ it.each(['node'] as const)('rejects durable state before bundling on %s but allo
     .rejects.toMatchObject({ message: expect.stringContaining('requirements are unknown') });
 });
 it('allows durable Cloudflare pages only with their binding', async () => {
-  const page = "@Page({ transport: 'durable-object', stateful: true }) export default class Chat {}";
+  const page = "@Page({ transport: 'websocket', stateful: true }) export default class Chat {}";
   await expect(buildFixture('cloudflare', 'http', [], {}, page)).rejects.toThrow('COSSACK_OBJECT');
   await expect(buildFixture('cloudflare', 'http', ['COSSACK_OBJECT'], {}, page)).resolves.toBeDefined();
 });
@@ -157,8 +157,8 @@ it('requires the Durable Object binding for realtime layouts and realtime compon
   roots.push(root);
   const files: Record<string, string> = {
     'entry.js': 'export const portable = true;',
-    'src/pages/layout.ts': "import { Page, Cossack } from '@cossackframework/core';\n@Page({ transport: 'durable-object', scope: () => 'user:a' }) export default class Root extends Cossack {}",
-    'src/components/Cart.ts': "import { Component, Cossack } from '@cossackframework/core';\n@Component({ transport: 'durable-object', scope: () => 'user:a' }) export class Cart extends Cossack {}",
+    'src/pages/layout.ts': "import { Page, Cossack } from '@cossackframework/core';\n@Page({ transport: 'websocket', scope: () => 'user:a' }) export default class Root extends Cossack {}",
+    'src/components/Cart.ts': "import { Component, Cossack } from '@cossackframework/core';\n@Component({ transport: 'websocket', scope: () => 'user:a' }) export class Cart extends Cossack {}",
   };
   for (const [file, source] of Object.entries(files)) {
     await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });

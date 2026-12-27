@@ -265,6 +265,30 @@ describe('a project\'s own files', () => {
     expect(await fs.readFile(path.join(root, 'cloudflare.config.ts'), 'utf8')).toContain("name: 'shop'");
   });
 
+  it('changes the source forms of an older project once, and only shows that in a dry run', async () => {
+    const root = await cmsProject();
+    await installCms(root, {});
+    const page = "import { Cossack } from '@cossackframework/core';\nexport class Page extends Cossack<Env> {}\n";
+    await write(root, 'src/pages/own/index.ts', page);
+    await fs.rm(path.join(root, 'src/env.d.ts'));
+    const file = path.join(root, 'package.json');
+    const declare = async version => {
+      releases.older = { version, close: async () => {}, api: scaffold };
+      const pkg = JSON.parse(await fs.readFile(file, 'utf8'));
+      pkg.dependencies['@cossackframework/framework'] = version;
+      await fs.writeFile(file, JSON.stringify(pkg));
+    };
+    await declare('1.0.0-rc.4.1');
+    expect((await upgradeJson(root, ['--dry-run']))[1].data.plan.files.writes).not.toContainEqual({ path: 'src/pages/own/index.ts' });
+    await declare('0.9.8');
+    expect((await upgradeJson(root, ['--dry-run']))[1].data.plan.files.writes).toEqual(expect.arrayContaining([{ path: 'src/pages/own/index.ts' }, { path: 'src/env.d.ts' }]));
+    expect(await fs.readFile(path.join(root, 'src/pages/own/index.ts'), 'utf8')).toBe(page);
+    const [code, output] = await upgradeJson(root, []);
+    expect(code).toBe(0);
+    expect(output.data.applied.files).toEqual(expect.arrayContaining(['src/pages/own/index.ts', 'src/env.d.ts']));
+    expect(await fs.readFile(path.join(root, 'src/pages/own/index.ts'), 'utf8')).toContain('class Page extends Cossack {}');
+  });
+
   it('keeps wrangler for a script of the project, but not for the script that the conversion removes', async () => {
     const root = await cmsProject();
     await fs.rm(path.join(root, 'cloudflare.config.ts'));

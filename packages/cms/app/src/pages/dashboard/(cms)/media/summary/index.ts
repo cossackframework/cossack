@@ -1,8 +1,9 @@
 import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
 import { Button, Card, CardBody, CardHeader, SegmentBar } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { formatBytes, PERMISSIONS, type MediaKind } from '@cossackframework/cms';
-import type { FileSummary } from '@cossackframework/cms/server';
+import { PERMISSIONS, type MediaKind } from '@cossackframework/cms';
+import { formatBytes } from '@cossackframework/cms/internal';
+import type { FileSummary } from '@cossackframework/cms/server/internal';
 import { requireAny } from '#app/cms/guards';
 import { notice, pageHeader } from '#app/cms/ui';
 import { timeAgo } from '#app/dashboard/time-ago';

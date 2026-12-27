@@ -88,7 +88,7 @@ export async function checkAuthFormsAcceptance(request, manifest, browser, brows
       origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
       body: JSON.stringify({ componentRouteId: ids[page], ...(page === 'layout' ? { pageRouteId: ids.sessions } : {}), action, payload,
         state: { public: { form: { email: 'forged@example.invalid', password }, error: 'forged' }, user: { id: 'forged' } } }) });
-    expect(response.status, await response.clone().text()).toBe(status);
+    if (status !== null) expect(response.status, await response.clone().text()).toBe(status);
     const body = JSON.parse(await safeText(response));
     expect(body).not.toHaveProperty('form');
     return { response, body };
@@ -105,7 +105,7 @@ export async function checkAuthFormsAcceptance(request, manifest, browser, brows
   for (const route of ['login', 'register', 'forgot-password', 'reset-password']) await ssr('/auth/' + route);
   const email = 'forms-owner@example.invalid';
   for (const args of [[], [null], ['bad'], [{ name: 'Owner', email, password: 'short' }],
-    [{ name: 'Owner', email: 'a'.repeat(180) + '@example.test', password }],
+    [{ name: 'Owner', email: 'a'.repeat(250) + '@example.test', password }],
     [{ name: 'Owner', email, password, admin: true }], [{ name: 'Owner', email, password }, 'extra'],
     [{ name: 'Owner', email, password: '🙂'.repeat(257) }]]) {
     const rejected = await rpc('register', 'register', args, '', 400);
@@ -116,9 +116,9 @@ export async function checkAuthFormsAcceptance(request, manifest, browser, brows
   expect(registered.body).toMatchObject({ _cossack_redirect: '/dashboard' });
   let cookie = cookieOf(registered.response);
   expect(await fixture('inspect', email, cookie)).toMatchObject({ exists: true, accepted: true, sessions: 1 });
-  expect((await rpc('register', 'register', [{ name: 'Owner', email, password }])).body.error)
+  expect((await rpc('register', 'register', [{ name: 'Owner', email, password }], '', 400)).body.error)
     .toBe('An account with this email already exists.');
-  const invalid = await rpc('login', 'login', [{ email, password: 'wrong-password' }]);
+  const invalid = await rpc('login', 'login', [{ email, password: 'wrong-password' }], '', 400);
   expect(invalid.body.error).toBe('Invalid credentials'); noCookie(invalid.response);
   for (const [route, action, submitted] of [
     ['login', 'login', { email: 'invalid', password }],
@@ -131,15 +131,15 @@ export async function checkAuthFormsAcceptance(request, manifest, browser, brows
     try { await work(); } finally { await fixture('fault-off'); }
   };
   await fault('user', async () => {
-    const rejected = await rpc('register', 'register', [{ name: '', email: 'forms-no-user@example.invalid', password }]);
+    const rejected = await rpc('register', 'register', [{ name: '', email: 'forms-no-user@example.invalid', password }], '', 400);
     expect(rejected.body.error).toBe('Could not create the account. Try again or sign in.'); noCookie(rejected.response);
     expect(await fixture('inspect', 'forms-no-user@example.invalid')).toMatchObject({ exists: false });
   });
   const partialEmail = 'forms-partial@example.invalid';
   await fault('insert', async () => {
-    const failed = await rpc('login', 'login', [{ email, password }]);
+    const failed = await rpc('login', 'login', [{ email, password }], '', 400);
     expect(failed.body.error).toBe('Could not sign in. Try again.'); noCookie(failed.response);
-    const partial = await rpc('register', 'register', [{ name: 'Partial', email: partialEmail, password }]);
+    const partial = await rpc('register', 'register', [{ name: 'Partial', email: partialEmail, password }], '', 400);
     expect(partial.body.error).toBe('Could not create the account. Try again or sign in.'); noCookie(partial.response);
     expect(await fixture('inspect', partialEmail)).toMatchObject({ exists: true, sessions: 0 });
     await rpc('forgot-password', 'requestReset', [{ email }], '', 400);
@@ -175,17 +175,33 @@ export async function checkAuthFormsAcceptance(request, manifest, browser, brows
   const { token: expired } = await fixture('expired-reset', email);
   secrets.push(expired);
   for (const token of ['invalid-token', expired]) {
-    expect((await rpc('reset-password', 'doReset', [{ token, password, confirm: password }])).body.error).toBe('Invalid or expired reset link');
+    expect((await rpc('reset-password', 'doReset', [{ token, password, confirm: password }], '', 400)).body.error).toBe('Invalid or expired reset link');
   }
   const { token } = await fixture('reset', email); secrets.push(token);
   await fault('delete', async () => {
-    expect((await rpc('reset-password', 'doReset', [{ token, password, confirm: password }])).body.error)
+    expect((await rpc('reset-password', 'doReset', [{ token, password, confirm: password }], '', 400)).body.error)
       .toBe('Could not reset the password. Request a new reset link.');
   });
-  const races = await Promise.all([rpc('reset-password', 'doReset', [{ token, password, confirm: password }]),
-    rpc('reset-password', 'doReset', [{ token, password, confirm: password }])]);
+  const race = () => rpc('reset-password', 'doReset', [{ token, password, confirm: password }], '', null);
+  const races = await Promise.all([race(), race()]);
   expect(races.filter(result => result.body._cossack_redirect === '/auth/login')).toHaveLength(1);
   expect(races.filter(result => result.body.error === 'Invalid or expired reset link')).toHaveLength(1);
+
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await plain.newPage();
+    page.setDefaultTimeout(15000);
+    await page.goto(browserOrigin + '/auth/login');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Password', { exact: true }).fill('wrong-password');
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await browserExpect(page.getByRole('alert')).toContainText('Invalid credentials');
+    await browserExpect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
+    await browserExpect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await browserExpect(page).toHaveURL(browserOrigin + '/dashboard');
+  } finally { await plain.close(); }
 
   const context = await browser.newContext();
   try {

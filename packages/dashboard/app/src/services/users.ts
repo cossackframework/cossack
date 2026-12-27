@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { In, sql } from '@cossackframework/database';
+import { In, sql, type RowOf } from '@cossackframework/database';
 import { ClientVisibleError } from '@cossackframework/core';
 import { uuidv7 } from '../lib/uuid';
 import { canInvite, endUserSessions, hashPassword, removeAccount, sendInvitation, type PublicUser } from '../auth';
@@ -253,7 +253,7 @@ async function requireAnotherAdmin(userId: string, change: string, keeps = false
 
 const CHANGED_MEANWHILE = 'The administrators changed at the same time. Try again.';
 
-async function leaveActive(id: string, change: string, write: (network: boolean) => Promise<boolean>, done: (user: User) => boolean = () => false): Promise<void> {
+async function leaveActive(id: string, change: string, write: (network: boolean) => Promise<boolean>, done: (user: RowOf<User>) => boolean = () => false): Promise<void> {
   const network = !currentTenant();
   const refuse = async () => {
     await requireAnotherAdmin(id, change);

@@ -16,8 +16,7 @@ export type PopoverProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 'popo
 };
 
 @Component()
-export class Popover extends Cossack {
-    declare props: PopoverProps;
+export class Popover extends Cossack<PopoverProps> {
     popoverRef: RefObject<HTMLDivElement> = createRef<HTMLDivElement>();
     private button?: HTMLButtonElement;
     private cleanup?: () => void;

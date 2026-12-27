@@ -1,3 +1,4 @@
+import { parseWire } from '../wire';
 import { logRuntimeFailure } from '../server-diagnostics';
 import type { CossackServerRuntime } from '../runtime';
 import { dispatchSocketRpcMessage } from '../runtime';
@@ -33,7 +34,7 @@ export class DurableObjectRuntime implements CossackServerRuntime {
     async onClientMessage(client: WebSocket, message: string): Promise<void> {
         let data: any;
         try {
-            data = JSON.parse(message);
+            data = parseWire(message);
         } catch (e) {
             logRuntimeFailure({ runtime: 'cloudflare' }, 'parse', 'COSSACK_WEBSOCKET_MESSAGE_INVALID', e);
             return;

@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { getClientIp } from '@cossackframework/core';
-import type { MailTransport } from '@cossackframework/cms/server';
+import type { MailTransport } from '@cossackframework/cms/server/internal';
 
 export interface DevMail {
     readonly site: string;

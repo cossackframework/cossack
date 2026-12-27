@@ -8,7 +8,7 @@ import type { RouterContext } from '../src/route-ids';
 
 const path = '/src/pages/private/index.ts';
 class PrivatePage extends Cossack {}
-Reflect.defineMetadata('page:options', { transport: 'durable-object' }, PrivatePage);
+Reflect.defineMetadata('page:options', { transport: 'websocket' }, PrivatePage);
 const ctx: RouterContext = {
     routeIdMap: new Map([['private', path]]),
     routePathToIdMap: new Map([[path, 'private']]),
@@ -235,7 +235,7 @@ describe('transport security boundary', () => {
 
     it('forwards a terminal rejection when a custom-scope socket targets another Durable Object', async () => {
         class TeamPage extends Cossack {}
-        Reflect.defineMetadata('page:options', { transport: 'durable-object', scope: (c: any) => `team:${c.req.param('team')}` }, TeamPage);
+        Reflect.defineMetadata('page:options', { transport: 'websocket', scope: (c: any) => `team:${c.req.param('team')}` }, TeamPage);
         const teamPath = '/src/pages/teams/[team]/index.ts';
         const teamContext: RouterContext = {
             ...ctx,

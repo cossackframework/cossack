@@ -106,7 +106,7 @@ it('persists actual explicit service calls with distinct service identities thro
     const scope = new ServiceScope(undefined, [Counter], { ownerRouteId: 'private-route' });
     const capture = startDevelopmentTrace();
     try {
-        const counter = scope.resolveDeclared(Counter); await counter.edit(); expect(counter.count).toBe(4);
+        const counter = scope.resolve(Counter); await counter.edit(); expect(counter.count).toBe(4);
         const snapshot = capture.snapshot();
         expect(snapshot.events.map(event => event.kind)).toEqual(['service-rpc', 'service-rpc', 'server-rpc', 'service-rpc', 'service-rpc']);
         expect(snapshot.components.entries).toEqual([]);
@@ -142,7 +142,7 @@ it('records and stores a real service proxy stream terminal alongside its dispat
     @Service() class Counter { @State() count=0; @Server() edit(){return 0;} }
     const scope=new ServiceScope(undefined,[Counter],{ownerRouteId:'private'}),capture=startDevelopmentTrace();
     try {
-        expect(await scope.resolveDeclared(Counter).edit()).toBe(4);
+        expect(await scope.resolve(Counter).edit()).toBe(4);
         const snapshot=capture.snapshot();
         expect(snapshot.events.map(e=>e.kind)).toEqual(['service-rpc','service-rpc','server-rpc','server-stream','service-rpc','service-rpc']);
         const dir=await root();await writeDevelopmentTrace(dir,randomUUID(),JSON.stringify(snapshot));

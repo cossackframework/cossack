@@ -32,9 +32,8 @@ describe('restored child state registry', () => {
 
     it('does not restore one sibling state into a conditionally inserted child', async () => {
         const rendered: Record<string, Cossack> = {};
-        class Child extends Cossack {
+        class Child extends Cossack<{ name: string }> {
             @State() label = 'default';
-            declare props: { name: string };
             render() {
                 rendered[this.props.name] = this;
                 return html`<span>${this.props.name}=${this.label}</span>`;

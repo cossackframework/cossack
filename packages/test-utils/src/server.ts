@@ -1,12 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Context } from 'hono';
 import { TRANSPORT_ROUTES } from '@cossackframework/core/transport-routes';
-import {
-    createRootServiceScope,
-    setRequestContextGetter,
-    type ServiceScope,
-    type ServiceScopeRequestContext,
-} from '@cossackframework/core';
+import { type ServiceScope, type ServiceScopeRequestContext } from '@cossackframework/core';
+import { createRootServiceScope, setRequestContextGetter } from '@cossackframework/core/internal';
 
 const requestAls = new AsyncLocalStorage<RequestScopeOptions>();
 let activeScopes = 0;

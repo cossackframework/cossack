@@ -1,12 +1,8 @@
 // Order: `cossack_locale` cookie, Accept-Language if turned on, config('app.locale'), first catalog.
 
 import type { Context, MiddlewareHandler } from 'hono';
-import {
-    detectBrowserLocale,
-    type TranslationCatalog,
-    LOCALE_COOKIE_NAME,
-    DEFAULT_LOCALE,
-} from '@cossackframework/core';
+import { detectBrowserLocale, type TranslationCatalog } from '@cossackframework/core';
+import { LOCALE_COOKIE_NAME, DEFAULT_LOCALE } from '@cossackframework/core/internal';
 import {
     supportedLocales,
     defaultLocale as buildDefaultLocale,

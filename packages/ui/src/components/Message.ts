@@ -15,9 +15,7 @@ export type MessageProps = GlobalAttributes<HTMLDivElement> & {
 };
 
 @Component()
-export class Message extends Cossack {
-    declare props: MessageProps;
-
+export class Message extends Cossack<MessageProps> {
     render() {
         const { name, time, datetime, variant = "received", avatar, ...rest } = this.props;
         if (!['sent', 'received'].includes(variant)) throw new Error('Message variant must be sent or received.');

@@ -22,7 +22,7 @@ export function explainRoute(effective, route) {
     : page.routeStyle === 'markdown' ? 'Transport "http": Markdown pages always use it.'
     : `Transport "${page.transport ?? 'http'}": set by the @Page decorator at ${page.source}`
       + (page.transport ? '' : ' (no explicit transport; http is the default)'));
-  if (page.transport === 'durable-object' && page.stateful === true) {
+  if (page.transport === 'websocket' && page.stateful === true) {
     reasons.push(`Durable page state: ${effective.runtime.capabilities?.durableState?.status ?? 'unknown'} on ${effective.runtime.name}. Process-local WebSockets alone do not persist state across restarts.`);
   }
   if (page.layouts.length) {
@@ -114,8 +114,8 @@ export function checkRouteModel(effective, reserved = []) {
     if (page.methodExtraction.method !== 'compiler') {
       add('COSSACK_ROUTE_METHODS_UNKNOWN', 'Own-method compiler classification is unavailable.', page.source);
     }
-    if (page.transport !== null && !['http', 'sse', 'websocket', 'durable-object'].includes(page.transport)) {
-      add('COSSACK_ROUTE_TRANSPORT_INVALID', 'Route transport must be http, sse, websocket, or durable-object.', page.source);
+    if (page.transport !== null && !['http', 'sse', 'websocket'].includes(page.transport)) {
+      add('COSSACK_ROUTE_TRANSPORT_INVALID', 'Route transport must be http, sse, or websocket.', page.source);
     }
   }
   const ok = diagnostics.length === 0;

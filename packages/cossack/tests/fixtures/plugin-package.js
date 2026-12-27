@@ -91,9 +91,7 @@ export default class SupportDesk extends Cossack {
 import { html } from '@cossackframework/renderer';
 
 @Component()
-export class DeskBadge extends Cossack {
-  declare props: { label: string };
-
+export class DeskBadge extends Cossack<{ label: string }> {
   render() {
     return html\`<span data-testid="badge">\${this.props.label}</span>\`;
   }

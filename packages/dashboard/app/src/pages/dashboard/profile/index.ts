@@ -1,8 +1,8 @@
-import { Cossack, Page, State, ClientState, Store, Validate, Client, Server, storeRules, getLocale, getSupportedLocales, setLocale } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { Cossack, Page, State, ClientState, Client, Server, createForm, getLocale, getSupportedLocales, setLocale } from '@cossackframework/core';
+import { input, type InputOf } from '@cossackframework/core/input';
 import { Card, CardBody, CardHeader, Field, Input, Button, Avatar, Form, NativeSelect } from '@cossackframework/ui';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
-import { html, component, bind } from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/renderer';
 import { avatarUploads, deleteOwnAccount, updateUserProfile, uploadAvatar } from '#app/auth';
 import { avatarField } from '#app/dashboard/avatar-field';
 
@@ -10,23 +10,16 @@ function languageLabel(code: string): string {
     try { return new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code; } catch { return code; }
 }
 
-interface ProfileForm {
-    name: string;
-    avatar: string;
-}
+const profileInput = input.object({
+    name: input.string({ required: true, maxLength: 191, message: () => __('Name is required') }),
+    avatar: input.string({ maxLength: 2048 }),
+});
+type ProfileInput = InputOf<typeof profileInput>;
 
 @Page({ transport: 'http' })
 export default class ProfilePage extends Cossack {
-    @Store()
-    @Validate({
-        rules: storeRules<ProfileForm>({
-            name: { required: true, message: 'Name is required' },
-        }),
-        config: { trigger: 'all', runOn: 'both' }
-    })
-    form: ProfileForm = { name: '', avatar: '' };
+    form = createForm(this, profileInput, { id: 'profile', values: { name: '', avatar: '' }, action: this.save, onSuccess: () => { this.message = ''; } });
 
-    @State() saved = false;
     @State() error = '';
     @State() message = '';
     @State() userEmail = '';
@@ -40,8 +33,7 @@ export default class ProfilePage extends Cossack {
     async init() {
         const user = this.user;
         if (user) {
-            this.form.name = user.name;
-            this.form.avatar = user.avatar ?? '';
+            this.form.reset({ name: user.name, avatar: user.avatar ?? '' });
             this.userEmail = user.email;
         }
         this.avatarUploads = avatarUploads;
@@ -68,7 +60,7 @@ export default class ProfilePage extends Cossack {
         const preview = URL.createObjectURL(file);
         this.avatarPreview = preview;
         try {
-            await this.storeAvatar(file);
+            this.form.setValue('avatar', await this.storeAvatar(file));
             this.message = __('Picture updated.');
         } catch (e: any) {
             this.avatarError = e?.message || __('The picture could not be uploaded.');
@@ -81,12 +73,12 @@ export default class ProfilePage extends Cossack {
 
     @Server({ input: input.args(input.file()) })
     async storeAvatar(file: File) {
-        this.form.avatar = await uploadAvatar(this.user!.id, file);
+        return uploadAvatar(this.user!.id, file);
     }
 
     @Client()
     async removeAvatar() {
-        this.form.avatar = '';
+        this.form.setValue('avatar', '');
         this.message = '';
         await this.clearAvatar();
         this.message = __('Picture removed.');
@@ -95,28 +87,14 @@ export default class ProfilePage extends Cossack {
     @Server()
     async clearAvatar() {
         await updateUserProfile(this.user!.id, { avatar: null });
-        this.form.avatar = '';
     }
 
-    @Client()
-    async handleSubmit(event: Event) {
-        event.preventDefault();
-        this.error = '';
-        this.message = '';
-        this.saved = false;
-        const ok = await this.validateAll();
-        if (!ok) return;
-        try {
-            await this.save(this.form.name, this.form.avatar);
-            this.saved = true;
-            this.message = __('Profile updated.');
-        } catch (e: any) {
-            this.error = e?.message || 'Could not save profile';
-        }
+    post() {
+        return this.form.post();
     }
 
-    @Server()
-    async save(name: string, avatar: string) {
+    @Server({ input: profileInput })
+    async save({ name, avatar }: ProfileInput) {
         await updateUserProfile(this.user!.id, { name, avatar: avatar || null });
     }
 
@@ -143,16 +121,19 @@ export default class ProfilePage extends Cossack {
     }
 
     render() {
+        const { values } = this.form;
+        const error = this.form.error ?? this.error;
+        const message = this.message || (this.form.submitted ? __('Profile updated.') : '');
         return html`
             <div class="max-w-2xl space-y-6">
                 ${pageHeader(__('Profile'), { description: __('Update your display name and avatar.'),
                     actions: html`<a href="/dashboard/profile/security" class="text-sm text-primary hover:underline">${__('Security and application passwords')} →</a>` })}
-                ${this.message && !this.error ? notice(this.message, 'success') : null}
-                ${this.error ? notice(this.error, 'error') : null}
+                ${message && !error ? notice(message, 'success') : null}
+                ${error ? notice(error, 'error') : null}
 
                 ${component(Card, {}, component(CardBody, {}, html`
                     <div class="flex items-center gap-4">
-                        ${component(Avatar, { src: this.form.avatar || undefined, alt: this.form.name, size: 56 })}
+                        ${component(Avatar, { src: values.avatar || undefined, alt: values.name, size: 56 })}
                         <div>
                             <div class="text-sm text-muted-foreground">${__('Email')}</div>
                             <div class="text-foreground font-medium">${this.userEmail}</div>
@@ -163,14 +144,12 @@ export default class ProfilePage extends Cossack {
                 ${component(Card, {}, html`
                     ${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${__('Edit profile')}</h2>`)}
                     ${component(CardBody, {}, html`
-                        ${component(Form, {
-                            submit: (e: Event) => this.handleSubmit(e),
-                        }, html`
+                        ${component(Form, this.form.attributes, html`
                             <div class="flex flex-col space-y-4">
-                            ${component(Field, { label: __('Name'), for: 'name', error: this.getError('form.name'),
-                                control: attributes => component(Input, { ...attributes, type: 'text', '.value': bind(this.form, 'name') }) })}
-                            ${avatarField({ id: 'avatar', value: this.avatarPreview || this.form.avatar, name: this.form.name, uploads: this.avatarUploads, uploading: this.uploading, error: this.avatarError,
-                                onFile: file => this.chooseAvatar(file), onUrl: url => { this.form.avatar = url; }, onRemove: () => this.removeAvatar() })}
+                            ${component(Field, { label: __('Name'), field: this.form.field('name'),
+                                control: attributes => component(Input, { ...attributes, type: 'text' }) })}
+                            ${avatarField({ id: 'avatar', value: this.avatarPreview || values.avatar, name: values.name, uploads: this.avatarUploads, uploading: this.uploading, error: this.avatarError || this.form.errors.avatar,
+                                onFile: file => this.chooseAvatar(file), onUrl: url => this.form.setValue('avatar', url), onRemove: () => this.removeAvatar() })}
                             <div>${component(Button, { type: 'submit' }, __('Save changes'))}</div>
                             </div>
                         `)}

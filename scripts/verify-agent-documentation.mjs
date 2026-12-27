@@ -147,7 +147,7 @@ require('node:module').syncBuiltinESMExports();
     const config = path.join(scratch, 'tsconfig.json');
     await fs.writeFile(config, JSON.stringify({ compilerOptions: {
       target: 'ES2022', module: 'NodeNext', strict: true, noEmitOnError: true,
-      experimentalDecorators: true, emitDecoratorMetadata: true,
+      experimentalDecorators: true,
       rootDir: scratch, outDir: path.join(scratch, 'compiled'),
       skipLibCheck: true, types: [], lib: ['ES2022', 'DOM', 'DOM.Iterable'],
     }, files: examples }));
@@ -435,7 +435,7 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
     assert.equal(staleEvidence.structuredContent.data.freshness.status, 'changed');
     console.log('Installed Vitest reporter, public types and offline CLI/MCP evidence parity passed.');
 
-    for(const transport of ['http','sse','durable-object'])await verifyDevelopmentTraceApplication(projectDir,{
+    for(const transport of ['http','sse','websocket'])await verifyDevelopmentTraceApplication(projectDir,{
       transport,runtime,
       async onRecorded({snapshot,recorded}) {
         const trace=await invoke(['traces','--json','--session',snapshot.sessionId]);
@@ -499,7 +499,7 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
     const password = uiSymbols.find(symbol => symbol.name === 'PasswordInput');
     assert.ok(!password.propsContract.indexSignatures.some(index => index.keyType === 'string' && index.valueType === 'any'));
     assert.ok(password.propsContract.members.some(member => member.name === 'onValueChange' && member.callSignatures.some(signature => signature.includes('HTMLInputElement'))));
-    assert.ok(!password.propsContract.members.some(member => ['type','.value','?disabled'].includes(member.name)));
+    assert.ok(!password.propsContract.members.some(member => ['type','?disabled'].includes(member.name)));
     const otp = uiSymbols.find(symbol => symbol.name === 'InputOTP');
     assert.equal(otp.propsContract.status, 'declared');
     assert.ok(!otp.propsContract.indexSignatures.some(index => index.keyType === 'string' && index.valueType === 'any'));
@@ -670,14 +670,15 @@ it('installed reporter records the actual outcome', () => expect(2 + 2).toBe(4))
     assert.ok(uiSymbols.find(symbol => symbol.name === 'Progress').propsContract.members.some(member => member.name === 'label' && !member.optional));
     assert.ok(uiSymbols.some(symbol => symbol.name === 'SvgAttributes'));
     assert.ok(uiPackage.guidance.guides.some(guide => guide.id === 'native-status'));
-    for (const name of ['Field', 'Empty']) {
+    for (const [name, status] of [['Field', 'partial'], ['Empty', 'declared']]) {
       const control = uiSymbols.find(symbol => symbol.name === name);
-      assert.equal(control.propsContract.status, 'declared');
+      assert.equal(control.propsContract.status, status);
       assert.ok(!control.propsContract.indexSignatures.some(index => index.keyType === 'string' && index.valueType === 'any'));
       assert.ok(control.propsContract.members.some(member => member.name === '@click' && member.type.includes('HTMLDivElement')));
     }
     const field = uiSymbols.find(symbol => symbol.name === 'Field');
-    for (const name of ['label', 'for', 'control']) assert.ok(field.propsContract.members.some(member => member.name === name && !member.optional));
+    for (const name of ['label', 'control']) assert.ok(field.propsContract.members.some(member => member.name === name && !member.optional));
+    for (const name of ['for', 'field']) assert.ok(field.propsContract.variants.some(variant => variant.members.some(member => member.name === name && !member.optional)));
     assert.ok(field.propsContract.members.find(member => member.name === 'control').callSignatures.length);
     assert.ok(uiSymbols.some(symbol => symbol.name === 'FieldControlAttributes'));
     assert.ok(uiPackage.guidance.guides.some(guide => guide.id === 'native-field-empty'));

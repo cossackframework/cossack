@@ -10,7 +10,8 @@ A layout declares services in `@Page({ services: [...] })` and owns their lifeti
 
 - An inner declaration of the same class hides the outer one.
 - A service that no layout declares is an error for `@Inject`, with the scope chain in the message. A duplicate entry, or one without `@Service()`, is an error too.
-- Constructor injection first looks for a layout declaration, then falls back to the global `DIContainer`. A global singleton lives for the whole isolate and is shared by all requests, so it must not hold request or user state. An undeclared singleton with `@State` or `@Store` throws.
+- `@Inject` works the same in components and services. A service resolves its dependencies when its layout is created, so a missing one fails at once. Two services can inject each other.
+- There is no container outside the layouts. `createInstance()` creates a class without arguments and refuses constructor parameters.
 
 ## Disposal
 
@@ -46,6 +47,6 @@ The server requires a layout that encloses that page and params that fit the pag
 | `service-scope.ts` | Scope tree, slots, disposal, client proxy |
 | `service-bootstrap.ts` | State setup, hydration, subscriptions |
 | `cossack-service.ts` | Base class: `c`, `user`, `env`, `redirect()` |
-| `container.ts` | Global container and constructor injection |
+| `container.ts` | `createInstance()` and the injected fields |
 
 `packages/framework/src/router.ts` dispatches, and `client/app.ts` keeps or disposes scopes during navigation.

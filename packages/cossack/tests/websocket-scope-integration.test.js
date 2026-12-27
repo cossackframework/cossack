@@ -17,7 +17,7 @@ afterEach(async ({ task }) => {
 
 it('shares one Durable Object per user across the URLs of a user-scoped page, keeps other pages apart and rejects other targets', async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-ws-scope-'));
-  const core = fileURLToPath(new URL('../../core/dist/index.js', import.meta.url));
+  const core = fileURLToPath(new URL('../../core/dist/internal.js', import.meta.url));
   const proxy = fileURLToPath(new URL('../../framework/src/transports/websocket.ts', import.meta.url));
   const hono = fileURLToPath(new URL('../../../node_modules/hono/dist/index.js', import.meta.url));
   const main = path.join(directory, 'worker.ts');
@@ -40,7 +40,7 @@ it('shares one Durable Object per user across the URLs of a user-scoped page, ke
       whoami() { return { user: this.user?.id ?? null, folder: this.c.req.param('folder'), count: this.count }; }
     }
     class Notes extends Inbox {}
-    for (const Component of [Inbox, Notes]) Page({ transport: 'durable-object', scope: perUser })(Component);
+    for (const Component of [Inbox, Notes]) Page({ transport: 'websocket', scope: perUser })(Component);
     State()(Inbox.prototype, 'count');
     for (const name of ['increment', 'whoami'])
       Server()(Inbox.prototype, name, Object.getOwnPropertyDescriptor(Inbox.prototype, name));

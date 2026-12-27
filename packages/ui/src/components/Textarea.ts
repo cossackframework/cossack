@@ -24,9 +24,7 @@ const SIZES: Record<NonNullable<TextareaProps["size"]>, string> = {
 };
 
 @Component()
-export class Textarea extends Cossack {
-    declare props: TextareaProps;
-
+export class Textarea extends Cossack<TextareaProps> {
     render() {
         const {
             variant = "default",

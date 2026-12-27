@@ -1,4 +1,7 @@
-export interface JobSchema<T> { parse(value: unknown): Promise<T>; }
+import type { StandardSchemaV1 } from '../shared/standard-schema';
+
+/** A Standard Schema validator, such as `input.object()` or a Zod object. */
+export type JobSchema<T> = StandardSchemaV1<any, T>;
 export interface JobScope { tenantId?: string; actorId?: string; }
 export interface JobContext {
     readonly id: string;

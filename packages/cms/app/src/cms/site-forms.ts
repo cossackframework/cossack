@@ -1,8 +1,10 @@
+import { escapeHtml, type Block, type FormValues, type FormView, type Principal, type RenderedBlock, type RepeaterView } from '@cossackframework/cms';
 import {
-    escapeHtml, flatFormInputs, formVisibility, isRows, rowValues, TEMPLATE_ROW, validateSubmission,
-    type Block, type FormField, type FormRow, type FormValue, type FormValues, type FormView, type InputKind, type ItemsView, type PostedValue, type Principal, type RenderedBlock, type RepeaterView,
-} from '@cossackframework/cms';
-import { renderMarkdown, type CmsHost, type LoadedForm } from '@cossackframework/cms/server';
+    flatFormInputs, formVisibility, isRows, rowValues, TEMPLATE_ROW, validateSubmission, type FormField, type FormRow, type FormValue, type InputKind,
+    type ItemsView, type PostedValue,
+} from '@cossackframework/cms/internal';
+import { renderMarkdown, type CmsHost } from '@cossackframework/cms/server';
+import { type LoadedForm } from '@cossackframework/cms/server/internal';
 
 export interface FormRequest {
     readonly query: { readonly [name: string]: string | undefined };
@@ -47,7 +49,7 @@ function rowDefaults(input: FormField): FormValues {
 
 export async function formView(cms: CmsHost, form: LoadedForm, request: FormRequest, render: (block: Block) => RenderedBlock): Promise<FormView> {
     const { slug } = form.ref;
-    const types = cms.blockTypes;
+    const types = cms.blocks.types;
     const kinds: { [type: string]: InputKind } = {};
     for (const input of flatFormInputs(form.ref.inputs)) kinds[input.type] = input.kind;
     const base = { id: form.ref.id, slug, title: form.ref.title, action: `/api/cms/forms/${slug}`, page: request.url, submitLabel: form.settings.submitLabel || 'Submit', startedAt: cms.now(), kinds };

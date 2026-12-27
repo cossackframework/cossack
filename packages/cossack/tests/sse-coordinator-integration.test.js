@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { bundleWorker, createTestServer, durableObject, sqliteObject, textBindings } from './fixtures/test-server.js';
-import { readRpcStream } from '../../core/dist/index.js';
+import { readRpcStream } from '../../core/dist/internal.js';
 
 let directory;
 let server;
@@ -76,7 +76,7 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
             }
             return createRpcStreamResponse({
               requestId: crypto.randomUUID(), signal: request.signal,
-              getState: () => url.pathname === '/invalid-state' ? undefined : snapshot,
+              getState: () => url.pathname === '/invalid-state' ? { cache: new WeakMap() } : snapshot,
               cleanup: async () => { closed++; },
               result: (async function* () {
                 await new Promise(resolve => setTimeout(resolve, 10));
@@ -150,8 +150,9 @@ it('coordinates native RPC callbacks across Workers and keeps SQLite state after
 
   const invalid = await server.getWorker('first').fetch(new URL('/invalid-state', url));
   expect(invalid.status).toBe(200);
-  await expect((async () => { for await (const frame of readRpcStream(invalid)) void frame; })())
-    .rejects.toThrow();
+  const invalidFrames = [];
+  for await (const frame of readRpcStream(invalid)) invalidFrames.push(frame);
+  expect(invalidFrames).toMatchObject([{ type: 'error', code: 'COSSACK_RPC_SERIALIZATION_FAILED' }]);
   expect((await invoke('first')).at(-1).value).toBeGreaterThan(103);
 
   await server.update(options({ RELOAD: 'true' }));

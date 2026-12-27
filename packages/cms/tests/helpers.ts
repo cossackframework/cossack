@@ -1,7 +1,7 @@
 import { afterAll, beforeAll } from 'vitest';
 import { ClientError, createRomeDB, LOCAL_REQUEST_BYTES, MemoryPendingWriteStore, RequestTooLargeError, RESULT_BYTES, statementBytes, type RomeDB, type RomeDBOptions } from '@cossackframework/romedb';
 import { liveRomeDBTests, startRomeDBService, type RomeDBTestService } from '@cossackframework/romedb/testing';
-import { cmsReconcilers, memoryPeople, type CmsHost } from '../src/server/index';
+import { cmsReconcilers, memoryPeople, type CmsHost } from '../src/server/internal';
 import type { StorageProvider } from '@cossackframework/core/storage';
 
 export const live = liveRomeDBTests();

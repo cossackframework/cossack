@@ -38,7 +38,7 @@ export async function writeRealtimeSharedAcceptance(root) {
     import { Component, Cossack, Server, State } from '@cossackframework/core';
     import { html } from '@cossackframework/renderer';
     import { perUser } from '../realtime-fixture';
-    @Component({ transport: 'durable-object', scope: perUser })
+    @Component({ transport: 'websocket', scope: perUser })
     export class CartBadge extends Cossack {
       @State() count = 0;
       @Server() add() { return ++this.count; }
@@ -51,8 +51,8 @@ export async function writeRealtimeSharedAcceptance(root) {
   `);
   await write('src/components/BrokenScopes.ts', `
     import { Component, Cossack } from '@cossackframework/core';
-    @Component({ transport: 'durable-object', scope: () => '' }) export class EmptyScope extends Cossack {}
-    @Component({ transport: 'durable-object', scope: () => { throw new Error('scope failed'); } }) export class ThrowingScope extends Cossack {}
+    @Component({ transport: 'websocket', scope: () => '' }) export class EmptyScope extends Cossack {}
+    @Component({ transport: 'websocket', scope: () => { throw new Error('scope failed'); } }) export class ThrowingScope extends Cossack {}
   `);
   await write('src/components/Echo.ts', `
     import { Client, ClientState, Component, Cossack, Server } from '@cossackframework/core';
@@ -68,7 +68,7 @@ export async function writeRealtimeSharedAcceptance(root) {
     import { Cossack, Page, Server, State } from '@cossackframework/core';
     import { html } from '@cossackframework/renderer';
     import { perUser } from '../../realtime-fixture';
-    @Page({ transport: 'durable-object', scope: perUser })
+    @Page({ transport: 'websocket', scope: perUser })
     export default class LiveLayout extends Cossack {
       @State() notifications = 0;
       @Server() notify() { return ++this.notifications; }
@@ -113,7 +113,7 @@ export async function writeRealtimeSharedAcceptance(root) {
     import { Cossack, Page } from '@cossackframework/core';
     import { component, html } from '@cossackframework/renderer';
     import { Echo } from '../../components/Echo';
-    @Page({ transport: 'durable-object' })
+    @Page({ transport: 'websocket' })
     export default class EchoRoom extends Cossack { render() { return html\`<h1>Echo room</h1>\${component(Echo)}\`; } }
   `);
   await useAppDurableObject(root);

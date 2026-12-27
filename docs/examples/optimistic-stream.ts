@@ -7,7 +7,7 @@ import { readCounter, incrementCounter } from '@/private/optimistic-stream.serve
 
 /** Copy this page and its server store into a database app with sign-in. */
 @Page({ transport: 'sse' })
-export default class OptimisticStream extends Cossack<{}, { Resources: 'counter' }> {
+export default class OptimisticStream extends Cossack {
     @State() count = 0;
     @ClientState() pendingPreview = 0;
     @ClientState() draft = '';

@@ -2,7 +2,7 @@ import type { RomeDB, Value } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import { randomToken } from './tokens';
 import { WEBHOOK_EVENTS, webhookUrlProblem, type Webhook, type WebhookDelivery, type WebhookEvent, type WebhookInput, type WebhookPayload } from '../webhooks';
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
 import { readPaged } from './budget';
 
 const WRITE = { kind: 'cms.webhooks', retryConflicts: 5 } as const;

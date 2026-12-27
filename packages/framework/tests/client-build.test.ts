@@ -14,7 +14,7 @@ it('writes the client build into a production page', () => {
 });
 
 it('reports a new version once, and only for another known build', async () => {
-  const { __isClientOutdated, __reportClientBuild } = await import('@cossackframework/core');
+  const { __isClientOutdated, __reportClientBuild } = await import('@cossackframework/core/internal');
   const listener = vi.fn();
   document.addEventListener('cossack:new-version', listener);
   __reportClientBuild('two');

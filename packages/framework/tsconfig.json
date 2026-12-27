@@ -13,7 +13,6 @@
        "./.cloudflare/types/index.d.ts"
     ],
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
     "resolveJsonModule": true,
     "paths": {
       "@/*": [

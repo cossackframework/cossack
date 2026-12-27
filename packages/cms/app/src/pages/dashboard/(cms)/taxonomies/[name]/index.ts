@@ -40,7 +40,7 @@ export default class EditTaxonomy extends Cossack {
         this.error = '';
         try {
             const cms = this.c.get('cms');
-            await cms.saveTaxonomy({ name: draft.name, label: draft.label, singular: draft.singular, hierarchical: draft.hierarchical,
+            await cms.taxonomies.saveDeclaration({ name: draft.name, label: draft.label, singular: draft.singular, hierarchical: draft.hierarchical,
                 path: draft.path.trim() || null, noindex: draft.noindex, ...(draft.description.trim() ? { description: draft.description.trim() } : {}) }, this.c.get('principal'));
         } catch (error) {
             this.error = isCmsError(error) ? error.message : __('The taxonomy could not be saved.');
@@ -51,7 +51,7 @@ export default class EditTaxonomy extends Cossack {
     async remove() {
         this.message = '';
         try {
-            await this.c.get('cms').deleteTaxonomy(this.draft.name, this.c.get('principal'));
+            await this.c.get('cms').taxonomies.deleteDeclaration(this.draft.name, this.c.get('principal'));
             return this.redirect('/dashboard/taxonomies');
         } catch (error) {
             this.error = isCmsError(error) ? error.message : __('The taxonomy could not be deleted.');

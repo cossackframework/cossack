@@ -28,7 +28,7 @@ async function application(mode: 'linked' | 'packed', files: Record<string, stri
   else await cp(fixturePackage, installed, { recursive: true });
   const all: Record<string, string> = {
     'package.json': JSON.stringify({ type: 'module', cossack: { packages: ['@fixture/page-package'] } }),
-    'tsconfig.json': JSON.stringify({ compilerOptions: { experimentalDecorators: true, emitDecoratorMetadata: true, target: 'ESNext', module: 'ESNext', moduleResolution: 'bundler' } }),
+    'tsconfig.json': JSON.stringify({ compilerOptions: { experimentalDecorators: true, target: 'ESNext', module: 'ESNext', moduleResolution: 'bundler' } }),
     'src/kit/host.ts': "export const hostName = 'HOST_MODULE';\n",
     'src/pages/layout.ts': "import { Cossack, html } from '@cossackframework/core';\nexport default class Layout extends Cossack { render() { return html`<main data-app-layout>${this.children}</main>`; } }\n",
     'entry.ts': `

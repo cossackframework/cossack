@@ -12,9 +12,7 @@ export type EmptyProps = Omit<GlobalAttributes<HTMLDivElement>, 'title'> & {
 }
 
 @Component()
-export class Empty extends Cossack {
-    declare props: EmptyProps;
-
+export class Empty extends Cossack<EmptyProps> {
     render() {
         const { icon, title, description, ...rest } = this.props;
 

@@ -1,13 +1,21 @@
-import { blockCategory, blockMedia, entryAuthors, blockSupports, bulkActions, cloneBlocks, editorBoxes, escapeHtml, fieldGroupDeclarations, type FieldGroupTarget, CmsError, CORE_FIELDS, hasPermission, entryActions, entryColumns, flattenBlocks, isCmsError, mediaUrl, principalId, recordTitle, resolveEditorLayout, richTextHtml, richTextMedia, type Block, type BlockDeclaration, type CollectionDefinition, type EntryAction, type EntryColumn, type ListOptions, type MediaKind, type Principal, type RecordShape, type Resource, type RichTextDoc, type WriteActor } from '@cossackframework/cms';
-import { lockedCopy, renderMarkdown, type CmsHost } from '@cossackframework/cms/server';
+import {
+    bulkActions, escapeHtml, fieldGroupDeclarations, type FieldGroupTarget, CmsError, hasPermission, entryActions, entryColumns, isCmsError, mediaUrl,
+    recordTitle, richTextHtml, type Block, type BlockDeclaration, type CollectionDefinition, type EntryAction, type EntryColumn, type ListOptions, type MediaKind,
+    type Principal, type RecordShape, type Resource, type RichTextDoc, type WriteActor,
+} from '@cossackframework/cms';
+import {
+    blockCategory, blockMedia, entryAuthors, blockSupports, cloneBlocks, editorBoxes, CORE_FIELDS, flattenBlocks, principalId, resolveEditorLayout, richTextMedia,
+} from '@cossackframework/cms/internal';
+import { renderMarkdown, type CmsHost } from '@cossackframework/cms/server';
+import { lockedCopy } from '@cossackframework/cms/server/internal';
 import { activePresets, entryLock } from './site';
 import { controlValue, editorBlocks, editorField, editorFields, editorInput, type BlockOption, type EditorBlock, type EditorField, type EditorGroup, type EditorTaxonomy, type EditorValues, type EditorView, type SourceChoice, type SourceChoices, type TermOption } from './editor';
 
 export function routeResource(cms: CmsHost, route: string): { resource: Resource; collection: CollectionDefinition | null } {
     const [owner, name] = route.includes('.') ? route.split('.', 2) : ['cms', route];
     if (owner === 'cms' && route.includes('.')) throw new CmsError('CMS_NOT_FOUND', 'Unknown content type.');
-    const resource = cms.resourceById(`${owner}/${name}`);
-    return { resource, collection: owner === 'cms' ? cms.collection(name!) : null };
+    const resource = cms.schema.resource(`${owner}/${name}`);
+    return { resource, collection: owner === 'cms' ? cms.collections.get(name!) : null };
 }
 
 export async function sourceChoices(cms: CmsHost): Promise<SourceChoices> {
@@ -19,10 +27,10 @@ export async function sourceChoices(cms: CmsHost): Promise<SourceChoices> {
     const forms = await cms.forms.all().catch(() => []);
     return {
         forms: forms.map(form => ({ value: String(form.record.slug ?? ''), label: `${recordTitle(form.record, 'title')} (${String(form.record.slug ?? '')})` })).filter(choice => choice.value),
-        collections: cms.collections().filter(entry => entry.publishable !== false && !entry.managed).map(entry => ({ value: entry.name, label: entry.label })),
+        collections: cms.collections.all().filter(entry => entry.publishable !== false && !entry.managed).map(entry => ({ value: entry.name, label: entry.label })),
         terms,
         authors: (await cms.users.authors({ limit: 200 }).catch(() => [])).map(user => ({ value: user.id, label: user.name || user.email })),
-        locations: (await cms.menuLocations()).map(location => ({ value: location.name, label: location.active ? location.label : `${location.label} (${location.theme})` })),
+        locations: (await cms.themes.menuLocations()).map(location => ({ value: location.name, label: location.active ? location.label : `${location.label} (${location.theme})` })),
         roles: (await cms.users.roles({ limit: 100 }).catch(() => [])).map(role => ({ value: role.id, label: role.name })),
     };
 }
@@ -43,9 +51,9 @@ export async function editorView(cms: CmsHost, route: string, principal?: Princi
     }
     const blocks = await blockOptions(cms);
     const titleField = collection ? 'title' : resource.titleField ?? '';
-    const groups = collection ? cms.fieldGroupsFor({ kind: 'collection', name: collection.name }) : [];
+    const groups = collection ? cms.fieldGroups.for({ kind: 'collection', name: collection.name }) : [];
     const boxes = editorBoxes({ collection: collection ?? { path: null }, fields: resource.fields, groups, taxonomies: taxonomies.map(taxonomy => ({ name: taxonomy.name, label: taxonomy.label })), special });
-    const resolved = resolveEditorLayout(collection?.editor, boxes, collection ? cms.editorLayoutAdditions(collection.name) : []);
+    const resolved = resolveEditorLayout(collection?.editor, boxes, collection ? cms.plugins.editorLayouts(collection.name) : []);
     return {
         resource: resource.id, route, label: resource.label ?? resource.id, singular: collection?.singular ?? 'Entry',
         titleField, titleRequired: Boolean(titleField && resource.fields[titleField]?.required),
@@ -55,7 +63,7 @@ export async function editorView(cms: CmsHost, route: string, principal?: Princi
         restricted: [...restrictedFields(cms, resource.id)],
         taxonomies, blocks, presets: await activePresets(cms),
         template: editorBlocks(cloneBlocks(collection?.template ?? []) as EditorBlock[], blocks), ...(collection?.templateLock ? { templateLock: collection.templateLock } : {}),
-        collections: cms.collections().filter(entry => entry.publishable !== false && !entry.managed).map(entry => ({ name: entry.name, label: entry.label })),
+        collections: cms.collections.all().filter(entry => entry.publishable !== false && !entry.managed).map(entry => ({ name: entry.name, label: entry.label })),
         sources: await sourceChoices(cms),
         groups: groups.map(group => ({
             id: group.id, title: group.title, description: group.description ?? '', placement: group.placement ?? 'main', blocks: editorBlocks(group.blocks as EditorBlock[], blocks),
@@ -75,8 +83,8 @@ export interface GroupsView {
 
 export async function groupsView(cms: CmsHost, target: FieldGroupTarget): Promise<GroupsView> {
     const options = await blockOptions(cms);
-    const groups = cms.fieldGroupsFor(target);
-    const fields = editorFields(fieldGroupDeclarations(groups.flatMap(group => group.blocks), cms.blockTypes), []);
+    const groups = cms.fieldGroups.for(target);
+    const fields = editorFields(fieldGroupDeclarations(groups.flatMap(group => group.blocks), cms.blocks.types), []);
     return {
         groups: groups.map(group => ({ id: group.id, title: group.title, description: group.description ?? '', placement: group.placement ?? 'main', blocks: editorBlocks(group.blocks as EditorBlock[], options) })),
         fields, options,
@@ -102,7 +110,7 @@ export async function patternBlocks(cms: CmsHost, id: string, principal: Princip
 export function blocksHtml(cms: CmsHost, blocks: readonly Block[], files: ReadonlyMap<string, { id: string; name: string; alt: string }> = new Map()): string {
     const parts: string[] = [];
     for (const block of blocks) {
-        const type = cms.blockTypes.get(block.type);
+        const type = cms.blocks.types.get(block.type);
         if (!type || blockCategory(type) === 'data') continue;
         for (const [name, declaration] of Object.entries(type.fields)) {
             const value = block.data[name];
@@ -142,7 +150,7 @@ export async function entryValues(cms: CmsHost, view: EditorView, record: Record
         values.parent = (record?.parent as string | null | undefined) ?? '';
         values.menuOrder = String(record?.menuOrder ?? 0);
     }
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     values.locale = typeof record?.locale === 'string' ? record.locale : languages.default;
     if (resource.fields.commentsOpen) values.commentsOpen = record ? record.commentsOpen !== false : await cms.settings.get('discussion.defaultOpen');
     if (resource.fields.authors) values.authors = record ? entryAuthors(record) : [];
@@ -153,7 +161,7 @@ export type { MediaPreview } from './field-controls';
 import type { MediaPreview } from './field-controls';
 
 export async function blockOptions(cms: CmsHost): Promise<BlockOption[]> {
-    return (await cms.blocks()).map(blockOption);
+    return (await cms.blocks.available()).map(blockOption);
 }
 
 export function optionsOf(types: ReadonlyMap<string, BlockDeclaration>): BlockOption[] {
@@ -186,7 +194,7 @@ export function metaFilePreviews(cms: CmsHost, meta: { readonly [field: string]:
 }
 
 export function blockFilePreviews(cms: CmsHost, blocks: readonly Block[]): Promise<Record<string, MediaPreview>> {
-    return filePreviews(cms, blockMedia(blocks, cms.blockTypes));
+    return filePreviews(cms, blockMedia(blocks, cms.blocks.types));
 }
 
 export async function findMedia(cms: CmsHost, search: string, kind = ''): Promise<MediaPreview[]> {
@@ -261,7 +269,7 @@ export async function entryInput(cms: CmsHost, route: string, values: EditorValu
 }
 
 export function restrictedFields(cms: CmsHost, resourceId: string): Set<string> {
-    return new Set(Object.entries(cms.resourceById(resourceId).fields).filter(([, declaration]) => declaration.access?.read || declaration.access?.write).map(([name]) => name));
+    return new Set(Object.entries(cms.schema.resource(resourceId).fields).filter(([, declaration]) => declaration.access?.read || declaration.access?.write).map(([name]) => name));
 }
 
 function fieldAllowed(declaration: Resource['fields'][string] | undefined, principal: Principal): boolean {
@@ -270,7 +278,7 @@ function fieldAllowed(declaration: Resource['fields'][string] | undefined, princ
 }
 
 export function writableInput(cms: CmsHost, resourceId: string, input: Record<string, unknown>, principal: Principal): Record<string, unknown> {
-    const fields = cms.resourceById(resourceId).fields;
+    const fields = cms.schema.resource(resourceId).fields;
     for (const name of Object.keys(input)) if (!fieldAllowed(fields[name], principal)) delete input[name];
     return input;
 }
@@ -292,7 +300,7 @@ export async function saveEntry(cms: CmsHost, route: string, id: string | null, 
         input.status = intent === 'publish' ? 'published' : intent === 'draft' ? 'draft' : intent === 'trash' ? 'trash' : intent === 'restore' ? 'draft' : current;
     }
     const record = id ? await repository.update(id, input, { principal, expectedRevision: revision }) : await repository.create(input, { principal });
-    await cms.discardAutosave(resource.id, id ?? 'new', principal).catch(() => undefined);
+    await cms.autosaves.discard(resource.id, id ?? 'new', principal).catch(() => undefined);
     return record;
 }
 
@@ -336,7 +344,7 @@ export async function listExtras(cms: CmsHost, resource: string, records: readon
 
 export async function runEntryCommand(cms: CmsHost, action: EntryAction, input: { resource: string; id?: string; ids?: readonly string[] }, principal: Principal, signal?: AbortSignal): Promise<void> {
     if (!action.command) return;
-    await cms.runCommand(action.command.plugin, action.command.name, { resource: input.resource, ...(input.id ? { id: input.id } : {}), ...(input.ids ? { ids: input.ids.join(',') } : {}) }, { principal, ...(signal ? { signal } : {}) });
+    await cms.plugins.run(action.command.plugin, action.command.name, { resource: input.resource, ...(input.id ? { id: input.id } : {}), ...(input.ids ? { ids: input.ids.join(',') } : {}) }, { principal, ...(signal ? { signal } : {}) });
 }
 
 export function fieldErrors(error: unknown): Record<string, string> {
@@ -349,7 +357,7 @@ export function writableEntryFields(fields: { readonly [name: string]: unknown }
 
 export async function entryJson(cms: CmsHost, route: string, record: RecordShape): Promise<string> {
     const { collection } = routeResource(cms, route);
-    const url = collection ? (await cms.entryUrls(collection, [record])).get(record.id) ?? null : null;
+    const url = collection ? (await cms.entries.urls(collection, [record])).get(record.id) ?? null : null;
     return JSON.stringify({ ...record, ...(collection ? { url } : {}) }, null, 2);
 }
 
@@ -380,7 +388,7 @@ export async function importEntries(cms: CmsHost, route: string, items: readonly
             let existing = id ? await repository.get(id, { principal }) : null;
             if (!existing && resource.fields.slug && typeof fields.slug === 'string' && fields.slug) {
                 // A slug is unique only within a language.
-                const locale = resource.fields.locale ? typeof fields.locale === 'string' ? fields.locale : (await cms.languages()).default : null;
+                const locale = resource.fields.locale ? typeof fields.locale === 'string' ? fields.locale : (await cms.languages.get()).default : null;
                 existing = (await repository.list({ where: { slug: fields.slug, ...(locale ? { locale } : {}) }, limit: 1 }, { principal })).records[0] ?? null;
             }
             if (existing) {
@@ -422,7 +430,7 @@ export async function* exportEntries(cms: CmsHost, route: string, principal: Pri
             const { password: _password, ...rest } = record;
             return [rest as RecordShape];
         });
-        const urls = collection ? await cms.entryUrls(collection, records) : new Map<string, string | null>();
+        const urls = collection ? await cms.entries.urls(collection, records) : new Map<string, string | null>();
         yield records.map(record => ({ ...record, ...(collection ? { url: urls.get(record.id) ?? null } : {}) }));
         if (!page.next) return;
         after = page.next;

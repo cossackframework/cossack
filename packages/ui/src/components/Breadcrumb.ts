@@ -20,8 +20,7 @@ export type BreadcrumbProps = Omit<GlobalAttributes<HTMLElement>, 'role' | 'tabi
 };
 
 @Component()
-export class Breadcrumb extends Cossack {
-    declare props: BreadcrumbProps;
+export class Breadcrumb extends Cossack<BreadcrumbProps> {
     private root?: HTMLElement;
     private links = new Map<string, HTMLAnchorElement>();
     private generation = 0;

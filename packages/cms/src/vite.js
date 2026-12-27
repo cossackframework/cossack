@@ -111,7 +111,7 @@ function developmentExports(root, { worker, ...config }) {
 }
 
 const SERVER_ENTRIES = [
-    '@cossackframework/cms', '@cossackframework/cms/server', '@cossackframework/cms/cloudflare',
+    '@cossackframework/cms', '@cossackframework/cms/internal', '@cossackframework/cms/server', '@cossackframework/cms/server/internal', '@cossackframework/cms/cloudflare',
     '@cossackframework/cms/storage', '@cossackframework/cms/storage/cloudflare',
     '@cossackframework/romedb', '@cossackframework/romedb/cloudflare',
 ];

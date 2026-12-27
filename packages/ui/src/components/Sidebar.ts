@@ -47,8 +47,7 @@ function sidebarListener(supplied: unknown, own: (event: Event) => void) {
 }
 
 @Component()
-export class Sidebar extends Cossack {
-    declare props: SidebarProps;
+export class Sidebar extends Cossack<SidebarProps> {
     @ClientState() private expandedGroups: Record<string, boolean> = {};
     private rootElement?: HTMLElement;
     private focusRepair?: { element: HTMLElement; value?: string };

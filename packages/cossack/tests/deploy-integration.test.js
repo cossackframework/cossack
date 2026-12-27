@@ -8,7 +8,7 @@ import { scaffoldLinkedApp } from './fixtures/linked-app.js';
 import { useAppDurableObject } from './fixtures/generated-app.js';
 import { deployCommand } from '../src/commands/deploy.js';
 import { createTestServer } from './fixtures/test-server.js';
-import { readRpcStream } from '../../core/dist/index.js';
+import { readRpcStream } from '../../core/dist/internal.js';
 import { writeWorkerRpcAcceptance, checkWorkerRpcAcceptance } from './fixtures/worker-rpc-acceptance.js';
 import { writeWorkerOptimisticSocket, checkWorkerOptimisticSocket } from './fixtures/worker-optimistic-socket.js';
 import { writeWorkerOptimisticSse, checkWorkerOptimisticSse } from './fixtures/worker-optimistic-sse.js';
@@ -30,7 +30,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   await fs.writeFile(path.join(projectDir, 'src/services/RenderCounter.ts'), `
     import { CossackService, Service, State } from '@cossackframework/core';
     @Service()
-    export class RenderCounter extends CossackService<{ APP_URL: string }> {
+    export class RenderCounter extends CossackService {
       @State() count = 0;
       @State() target = '';
       record() { this.count++; this.target = this.env.APP_URL + this.c.req.path; }
@@ -357,7 +357,7 @@ it('builds a generated staging app and validates deployment without uploading', 
     expect(frames).toMatchObject([
       { type: 'yield', state: { count: 1 }, value: { dbCount: 1, count: 1, serviceCount: 1, run: 1, url: 'https://staging.example.test', path: '/crpc' } },
       { type: 'yield', state: { count: 2 }, value: { dbCount: 2, count: 2, serviceCount: 2, run: 1 } },
-      { type: 'done', value: 'complete', state: { count: 2 } },
+      { type: 'done', value: 'complete' },
     ]);
     expect(new Set(frames.map(frame => frame.requestId)).size).toBe(1);
     expect(frames[0].requestId).toBe(action.headers.get('X-Cossack-Request-Id'));

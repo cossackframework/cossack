@@ -43,5 +43,5 @@ A plugin is active only when its code, schema and grants agree.
 | Render or upgrade a plugin | `addPlugin`, `upgradePlugin` from `@cossackframework/scaffold/plugins` |
 | Validate | `manifestProblems`, `cossack plugins check --json`, type check, build, tests |
 | Describe the application | `cossack specs --json` |
-| Migrate and activate | `cms.plan()`, `cms.migrate()`, `cms.grantPlugin()`, `cms.status()` |
-| Content types and design | `cms.saveCollection()`, `cms.saveTaxonomy()`, `cms.activateTheme()`, `cms.menus` |
+| Migrate and activate | `cms.schema.plan()`, `cms.schema.migrate()`, `cms.plugins.grant()`, `cms.status()` |
+| Content types and design | `cms.collections.save()`, `cms.taxonomies.saveDeclaration()`, `cms.themes.activate()`, `cms.menus` |

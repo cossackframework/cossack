@@ -50,8 +50,7 @@ const LABELS: AuthFormLabels = {
 };
 
 @Component()
-export class AuthForm extends Cossack {
-    declare props: AuthFormProps;
+export class AuthForm extends Cossack<AuthFormProps> {
     @ClientState() private localMode: AuthFormMode | undefined;
     @ClientState() private hydrated = false;
     @ClientState() private pending = false;

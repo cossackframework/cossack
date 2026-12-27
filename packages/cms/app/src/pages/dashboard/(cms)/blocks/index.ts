@@ -1,7 +1,8 @@
 import { Client, ClientState, Cossack, Page, State, type HeadValue } from '@cossackframework/core';
 import { Badge, Card, CardBody, Icon, Input } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { BLOCK_CATEGORIES, blockCategory, blockSupports, PERMISSIONS, type BlockCategory } from '@cossackframework/cms';
+import { PERMISSIONS } from '@cossackframework/cms';
+import { BLOCK_CATEGORIES, blockCategory, blockSupports, type BlockCategory } from '@cossackframework/cms/internal';
 import { FIELD_TYPES, typeOf } from '#app/cms/builder';
 import { requireAny } from '#app/cms/guards';
 import { blockIcon, blockIconColor, icon } from '#app/cms/icons';
@@ -21,7 +22,7 @@ export default class BlocksPage extends Cossack {
     }
 
     async init() {
-        this.blocks = (await this.c.get('cms').blocks()).map(block => ({
+        this.blocks = (await this.c.get('cms').blocks.available()).map(block => ({
             name: block.name, label: block.label, description: block.description ?? '', keywords: [...(block.keywords ?? [])], icon: block.icon ?? '', category: blockCategory(block), plugin: block.plugin ?? '',
             fields: Object.entries(block.fields).map(([name, declaration]) => ({ name, label: declaration.label ?? name, required: declaration.required === true,
                 type: FIELD_TYPES.find(option => option.type === typeOf(declaration))?.label ?? declaration.kind })),

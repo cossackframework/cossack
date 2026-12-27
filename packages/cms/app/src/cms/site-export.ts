@@ -1,5 +1,6 @@
 import { ClientError, type DatabaseFile } from '@cossackframework/romedb';
-import { siteExport, siteFile, type CmsHost, type NetworkSite } from '@cossackframework/cms/server';
+import { siteExport, type CmsHost, type NetworkSite } from '@cossackframework/cms/server';
+import { siteFile } from '@cossackframework/cms/server/internal';
 
 /** Reads the first chunk before the response starts, so a failed read is an error and not a cut-off file. */
 export async function exportResponse(host: CmsHost, site: Pick<NetworkSite, 'id' | 'host'>, name: string): Promise<Response> {

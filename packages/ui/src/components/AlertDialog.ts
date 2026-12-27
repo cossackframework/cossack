@@ -18,8 +18,7 @@ export type AlertDialogProps = Omit<DialogControlProps, 'id' | 'title' | 'aria-l
 };
 
 @Component()
-export class AlertDialog extends Cossack {
-    declare props: AlertDialogProps;
+export class AlertDialog extends Cossack<AlertDialogProps> {
     dialogRef: RefObject<HTMLDialogElement> = createRef<HTMLDialogElement>();
     private dialog = new DialogController(() => ({ ...this.props, closeOnBackdrop: false }), () => this.requestUpdate());
 

@@ -60,14 +60,14 @@ it('copies dates and accepts only canonical UTC strings when coercion is explici
 it('rejects unknown keys recursively unless the object explicitly strips them', async () => {
     const schema = input.object({profile:input.object({name:input.string()})});
     expect(await fields(schema.parse({profile:{name:'name',canEdit:true},tenant:'other'})))
-        .toEqual({tenant:'Unknown field.',profile:{canEdit:'Unknown field.'}});
+        .toEqual({tenant:'Unknown field.','profile.canEdit':'Unknown field.'});
     const source = {name:'name',canEdit:true};
     expect(await input.object({name:input.string()},{unknownKeys:'strip'}).parse(source)).toEqual({name:'name'});
     expect(source.canEdit).toBe(true);
 });
 it('maps array failures to stable nested form fields and preserves valid array values', async () => {
     const schema = input.object({items:input.array(input.object({count:input.number({coerce:true,min:1})}),{minItems:1,maxItems:3})});
-    expect(await fields(schema.parse({items:[{count:'0'},{count:'bad'}]}))).toEqual({items:{0:{count:'Minimum value is 1'},1:{count:'Expected a finite number.'}}});
+    expect(await fields(schema.parse({items:[{count:'0'},{count:'bad'}]}))).toEqual({'items.0.count':'Minimum value is 1','items.1.count':'Expected a finite number.'});
     expect(await schema.parse({items:[{count:'2'}]})).toEqual({items:[{count:2}]});
     expect(await fields(schema.parse({items:[]}))).toEqual({items:'Array length is outside its limits.'});
 });
@@ -88,7 +88,7 @@ it('rejects prototype keys/accessors without executing getters or polluting erro
 });
 it('bounds deep, cyclic, oversized and numerous invalid input', async () => {
     const leaf = input.object({name:input.string()}); const cyclic:any={}; cyclic.name=cyclic;
-    expect(await fields(input.object({child:leaf}).parse({child:cyclic}))).toEqual({child:{name:'Expected a string.'}});
+    expect(await fields(input.object({child:leaf}).parse({child:cyclic}))).toEqual({'child.name':'Expected a string.'});
     const source:any={}; source.child=source;
     expect(await fields(input.object({child:input.object({})}).parse(source))).toEqual({child:'Cyclic input is not supported.'});
     expect(await fields(input.array(input.string()).parse(Array(1025).fill('x')))).toEqual({_: 'Array length is outside its limits.'});
@@ -152,7 +152,7 @@ it('enforces typed single-argument contracts and rejects malformed decorator met
     for(const input of [null,false,undefined]) {
         class Invalid {save() {}}
         Server({input:input as any})(Invalid.prototype,'save', Object.getOwnPropertyDescriptor(Invalid.prototype,'save')!);
-        await expect(enforceActionInput(Invalid,'save',[{}])).rejects.toThrow(/contract/);
+        await expect(enforceActionInput(Invalid,'save',[{}])).rejects.toThrow(/Invalid server action input contract/);
     }
 });
 it('maps cancellation to the RPC contract and skips later validation callbacks', async () => {
@@ -164,12 +164,52 @@ it('maps cancellation to the RPC contract and skips later validation callbacks',
     await vi.waitFor(() => expect(release).toBeTypeOf('function')); controller.abort(); await rejection;
     release(true); await Promise.resolve(); await Promise.resolve(); expect(after).not.toHaveBeenCalled();
 });
-it('rejects unmigrated rule maps without running legacy coercion or callbacks', async () => {
+it('rejects an object that is not a schema without running its callbacks', async () => {
     const callback=vi.fn(()=>true);
     class Legacy {save(value:unknown, extra:unknown) {return [value,extra];} }
     (Server as any)({input:{age:{coerce:'number',min:1,custom:callback}}})(Legacy.prototype,'save');
-    await expect(enforceActionInput(Legacy,'save',[{age:'3',unlisted:true},'extra'])).rejects.toThrow(/rule maps must migrate/);
+    await expect(enforceActionInput(Legacy,'save',[{age:'3',unlisted:true},'extra'])).rejects.toThrow(/Invalid server action input contract/);
     expect(callback).not.toHaveBeenCalled();
+});
+
+it('puts a refinement error of an object at the named field', async () => {
+    const schema = input.object({ password: input.string(), confirm: input.string() })
+        .refine(value => value.password === value.confirm, { path: 'confirm', message: 'The passwords differ.' });
+    expect(await fields(schema.parse({ password: 'a', confirm: 'b' }))).toEqual({ confirm: 'The passwords differ.' });
+    expect(await fields(input.object({ account: schema }).parse({ account: { password: 'a', confirm: 'b' } }))).toEqual({ 'account.confirm': 'The passwords differ.' });
+    expect(() => input.string().refine(() => true, { path: '' })).toThrow(/configuration/);
+});
+it('uses the message of a rule for each failure of the value', async () => {
+    const age = input.number({ min: 18, message: 'Use an adult age.' });
+    for (const value of ['x', 17]) expect(await fields(age.parse(value))).toEqual({ _: 'Use an adult age.' });
+    expect(await fields(input.string({ email: true, message: 'Bad email.' }).parse(3))).toEqual({ _: 'Bad email.' });
+    expect(await fields(input.boolean({ message: 'Choose.' }).parse('x'))).toEqual({ _: 'Choose.' });
+    expect(await fields(input.date({ message: 'When?' }).parse('x'))).toEqual({ _: 'When?' });
+    expect(await fields(input.array(input.string(), { minItems: 1, message: 'Pick one.' }).parse([]))).toEqual({ _: 'Pick one.' });
+});
+it('reads a message function at each check', async () => {
+    let language = 'en';
+    const name = input.string({ required: true, message: () => language === 'en' ? 'Enter a name.' : 'Nhập tên.' }).refine(value => value !== 'x', () => language);
+    expect(await fields(name.parse(''))).toEqual({ _: 'Enter a name.' });
+    language = 'vi';
+    expect(await fields(name.parse(''))).toEqual({ _: 'Nhập tên.' });
+    expect(await fields(name.parse('x'))).toEqual({ _: 'vi' });
+});
+it.each([
+    [{ email: true }, 'a@b.c', 'a@b', 'Please enter a valid email address'],
+    [{ url: true }, 'https://a.b', 'ftp://a.b', 'Please enter a valid URL'],
+    [{ pattern: /^a+$/ }, 'aa', 'b', 'Invalid format'],
+    [{ maxLength: 2 }, 'ab', 'abc', 'Maximum length is 2 characters'],
+] as const)('checks text with %j', async (rules, good, bad, message) => {
+    expect(await input.string(rules).parse(good)).toBe(good);
+    expect(await fields(input.string(rules).parse(bad))).toEqual({ _: message });
+    expect(await input.string({ ...rules, required: false }).parse('')).toBe('');
+});
+it('reads an empty form field as a missing value of an optional number or date', async () => {
+    expect(await input.number({ coerce: true }).optional().parse('')).toBeUndefined();
+    expect(await input.date({ coerce: true }).optional().parse('')).toBeUndefined();
+    expect(await fields(input.number().optional().parse(''))).toEqual({ _: 'Expected a finite number.' });
+    expect(await input.string().optional().parse('')).toBe('');
 });
 
 describe('argument lists (input.args)', () => {

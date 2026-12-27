@@ -22,7 +22,7 @@ it('strictly checks every public named snippet import and executes portable owne
  const reference=await fs.readFile(path.join(repository,'skills/cossack-best-practices/references/services-storage-workflows.md'),'utf8');
  const sources=[...reference.matchAll(/```typescript\n([\s\S]*?)\n```/g)].map(match=>match[1]);expect(sources).toHaveLength(2);
  const filesToCheck=[path.join(scratch,'imports.ts')];for(const [index,source]of sources.entries()){const file=path.join(scratch,`example${index}.ts`);await fs.writeFile(file,source);filesToCheck.push(file);}
- await fs.writeFile(path.join(scratch,'tsconfig.json'),JSON.stringify({compilerOptions:{target:'ES2022',module:'ESNext',moduleResolution:'Bundler',strict:true,noEmitOnError:true,experimentalDecorators:true,emitDecoratorMetadata:true,skipLibCheck:true,types:[],lib:['ES2022','DOM','DOM.Iterable'],outDir:path.join(scratch,'compiled')},files:filesToCheck}));
+ await fs.writeFile(path.join(scratch,'tsconfig.json'),JSON.stringify({compilerOptions:{target:'ES2022',module:'ESNext',moduleResolution:'Bundler',strict:true,noEmitOnError:true,experimentalDecorators:true,skipLibCheck:true,types:[],lib:['ES2022','DOM','DOM.Iterable'],outDir:path.join(scratch,'compiled')},files:filesToCheck}));
  await execute(process.execPath,[path.join(repository,'node_modules/typescript/bin/tsc'),'-p',path.join(scratch,'tsconfig.json')],{cwd:scratch,timeout:60000}).catch(error=>{throw new Error(String(error.stdout)+String(error.stderr),{cause:error});});
  for(let index=0;index<sources.length;index++){const result=await execute(process.execPath,[path.join(scratch,'compiled',`example${index}.js`)],{cwd:scratch,timeout:10000});expect(result.stderr).toBe('');}
  }finally{await fs.rm(scratch,{recursive:true,force:true});}

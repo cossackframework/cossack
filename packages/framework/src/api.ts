@@ -2,12 +2,12 @@ import type { Context } from 'hono';
 import { createServerFailureContext, logServerFailure } from './server-logging.js';
 import { discardRequestBody, readBoundedBody } from './request-body.js';
 import { HTTPException } from 'hono/http-exception';
-import { getAuthorizationFailure, isActionValidationError, isClientVisibleError, isInputSchema,
-    snapshotRpcValue, type InputOf, type InputSchema, type RawInputOf, type RpcSerialized } from '@cossackframework/core';
+import { getAuthorizationFailure, isClientVisibleError, validate, type FieldErrors, type InputOf, type JsonSerialized, type RawInputOf, type Schema } from '@cossackframework/core';
+import { isSchema, parseInput, snapshotRpcValue } from '@cossackframework/core/internal';
 
-export type ApiSchemas = { params?: InputSchema<any, any>; query?: InputSchema<any, any>; body?: InputSchema<any, any> };
-type Parsed<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends InputSchema<any, any> ? InputOf<NonNullable<S[K]>> : never };
-type Raw<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends InputSchema<any, any> ? RawInputOf<NonNullable<S[K]>> : never };
+export type ApiSchemas = { params?: Schema; query?: Schema; body?: Schema };
+type Parsed<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends Schema ? InputOf<NonNullable<S[K]>> : never };
+type Raw<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends Schema ? RawInputOf<NonNullable<S[K]>> : never };
 type ArrayKeys<S extends ApiSchemas> = 'query' extends keyof S ? {
     [K in keyof RawInputOf<NonNullable<S['query']>>]: NonNullable<RawInputOf<NonNullable<S['query']>>[K]> extends readonly unknown[] ? K : never
 }[keyof RawInputOf<NonNullable<S['query']>>] & string : never;
@@ -32,13 +32,13 @@ interface Common<S extends ApiSchemas> {
     /** Default 1 MiB, maximum 16 MiB. */
     maxBodyBytes?: number;
 }
-export function defineApi<const S extends ApiSchemas = {}, O extends InputSchema<any, any> = never>(
+export function defineApi<const S extends ApiSchemas = {}, O extends Schema = never>(
     definition: Common<S> & { output: O; handler: (context: ApiContext<Parsed<S>>) => InputOf<NoInfer<O>> | Promise<InputOf<NoInfer<O>>> },
-): ApiHandler<Parsed<S>, Raw<S>, RpcSerialized<InputOf<O>>>;
+): ApiHandler<Parsed<S>, Raw<S>, JsonSerialized<InputOf<O>>>;
 export function defineApi<const S extends ApiSchemas = {}>(
     definition: Common<S> & { output?: never; handler: (context: ApiContext<Parsed<S>>) => Response | Promise<Response> },
 ): ApiHandler<Parsed<S>, Raw<S>, Response>;
-export function defineApi(definition: Common<ApiSchemas> & { output?: InputSchema<any, any>; handler: (context: ApiContext<any>) => unknown }): ApiHandler<any, any, any> {
+export function defineApi(definition: Common<ApiSchemas> & { output?: Schema; handler: (context: ApiContext<any>) => unknown }): ApiHandler<any, any, any> {
     const config = configuration(definition);
     return (async (c: Context) => {
         const action = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(c.req.method) ? c.req.method : 'unknown';
@@ -64,11 +64,12 @@ export function defineApi(definition: Common<ApiSchemas> & { output?: InputSchem
                 check();
                 const raw = location === 'body' ? await readJsonBody(c.req.raw, config.maxBodyBytes, signal)
                     : location === 'params' ? c.req.param() : readQuery(c.req.url, config.queryArrays);
-                try { input[location] = await owned(() => schema.parse(raw, { signal }), signal); }
-                catch (error) {
-                    if (isActionValidationError(error)) throw new ApiFailure(400, 'COSSACK_VALIDATION_FAILED', 'Validation failed.', { [location]: error.fieldErrors });
-                    throw error;
+                const result = await owned(() => validate(schema, raw, { signal }), signal);
+                if (!result.valid) {
+                    throw new ApiFailure(400, 'COSSACK_VALIDATION_FAILED', 'Validation failed.', Object.fromEntries(
+                        Object.entries(result.errors).map(([path, message]) => [path === '_' ? location : `${location}.${path}`, message])));
                 }
+                input[location] = result.data;
             }
             const context = { input, c, signal };
             check();
@@ -89,9 +90,9 @@ export function defineApi(definition: Common<ApiSchemas> & { output?: InputSchem
                 cancelBody(value);
                 throw new Error('A JSON API contract cannot return a native Response.');
             }
-            const parsed = await owned(() => config.output!.parse(value, { signal }), signal);
+            const parsed = await owned(() => parseInput(config.output!, value, { signal }), signal);
             check();
-            const serialized = JSON.stringify(snapshotRpcValue(parsed));
+            const serialized = JSON.stringify(snapshotRpcValue(parsed, '', { plain: true }));
             if (serialized === undefined) throw new Error('API output must have a JSON representation.');
             check();
             return c.newResponse(serialized, { headers: { 'Content-Type': 'application/json; charset=UTF-8' } });
@@ -127,7 +128,7 @@ export function defineApi(definition: Common<ApiSchemas> & { output?: InputSchem
 
 class ApiFailure extends Error {
     constructor(readonly status: 400 | 401 | 403 | 413 | 415 | 499 | 500 | 504,
-        readonly code: string, message: string, readonly fieldErrors?: Record<string, unknown>) { super(message); }
+        readonly code: string, message: string, readonly fieldErrors?: FieldErrors) { super(message); }
 }
 function configuration(definition: any) {
     const fail = (): never => { throw new Error('[Cossack] Invalid API contract configuration.'); };
@@ -142,8 +143,8 @@ function configuration(definition: any) {
         return copy;
     };
     const copy = record(definition, ['input', 'output', 'handler', 'authorize', 'timeoutMs', 'maxBodyBytes', 'queryArrays']);
-    const input = record(copy.input === undefined ? {} : copy.input, ['params', 'query', 'body']) as Record<string, InputSchema<any, any>>;
-    if (Object.values(input).some(schema => !isInputSchema(schema)) || copy.output !== undefined && !isInputSchema(copy.output)
+    const input = record(copy.input === undefined ? {} : copy.input, ['params', 'query', 'body']) as Record<string, Schema>;
+    if (Object.values(input).some(schema => !isSchema(schema)) || copy.output !== undefined && !isSchema(copy.output)
         || typeof copy.handler !== 'function' || copy.authorize !== undefined && typeof copy.authorize !== 'function') fail();
     const bounded = (value: unknown, fallback: number, max: number) => {
         const result = value === undefined ? fallback : value;
@@ -153,7 +154,7 @@ function configuration(definition: any) {
     const queryArrays = copy.queryArrays === undefined ? [] : copy.queryArrays;
     if (!Array.isArray(queryArrays) || queryArrays.length > 1024 || queryArrays.some(key => typeof key !== 'string' || !key)
         || new Set(queryArrays).size !== queryArrays.length || queryArrays.length && !input.query) fail();
-    return Object.freeze({ input: Object.freeze(input), output: copy.output as InputSchema<any, any> | undefined,
+    return Object.freeze({ input: Object.freeze(input), output: copy.output as Schema | undefined,
         handler: copy.handler as (context: ApiContext<any>) => unknown,
         authorize: copy.authorize as Common<ApiSchemas>['authorize'], queryArrays: new Set<string>(queryArrays),
         timeoutMs: bounded(copy.timeoutMs, 10_000, 300_000), maxBodyBytes: bounded(copy.maxBodyBytes, 1024 * 1024, 16 * 1024 * 1024) });

@@ -99,8 +99,8 @@ it.each(['node', 'cloudflare'])('integrates the DataTable with URL state and ser
 },120000);
 
 const traceRuntimeCases = [
-  ['cloudflare', 'http'], ['cloudflare', 'sse'], ['cloudflare', 'durable-object'],
-  ['node', 'http'], ['node', 'durable-object'],
+  ['cloudflare', 'http'], ['cloudflare', 'sse'], ['cloudflare', 'websocket'],
+  ['node', 'http'], ['node', 'websocket'],
 ];
 it.each(traceRuntimeCases)('shares a generated %s development browser RPC trace over %s with the CLI and MCP', async (runtime, transport) => {
   const {Client}=await import('@modelcontextprotocol/client');

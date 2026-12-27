@@ -1,10 +1,11 @@
 import { Client, Component, Cossack, OnEvent, OnWindow, Server, State, defineServerMiddleware } from '@cossackframework/core';
 import { html, type TemplateResult } from '@cossackframework/renderer';
 import type { Context, MiddlewareHandler } from 'hono';
+import { applyTreeOp, CmsError, hasPermission, isCmsError, PERMISSIONS, systemPrincipal, treeHash, type Block, type Principal, type RichTextDoc, type TreeOp } from '@cossackframework/cms';
 import {
-    applyTreeOp, checkNoteAction, checkPresence, CmsError, expiredPeers, findBlock, groupPeers, hasPermission, htmlBlocksChanged, isCmsError, livePeers, mergeValue, parseRichTextPath, participantColor, PERMISSIONS, richTextProblem, stableJson, StepLog, systemPrincipal, treeHash, updateBlock,
-    type Block, type Note, type NoteAction, type NoteRange, type Participant, type PeerPresence, type PeerState, type Principal, type RichTextDoc, type TreeOp,
-} from '@cossackframework/cms';
+    checkNoteAction, checkPresence, expiredPeers, findBlock, groupPeers, htmlBlocksChanged, livePeers, mergeValue, parseRichTextPath, participantColor,
+    richTextProblem, stableJson, StepLog, updateBlock, type Note, type NoteAction, type NoteRange, type Participant, type PeerPresence, type PeerState,
+} from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { editorView, entryValues, routeResource } from '../content';
 import type { EditorValues, EditorView } from '../editor';
@@ -123,9 +124,8 @@ export type EntryRoomProps = {
 
 type ServerBlocksResult = { blocks: Block[]; hash: string };
 
-@Component({ transport: 'durable-object', scope: entryScope, middlewares: [requireEntryEditor] })
-export class EntryRoom extends Cossack {
-    declare props: EntryRoomProps;
+@Component({ transport: 'websocket', scope: entryScope, middlewares: [requireEntryEditor] })
+export class EntryRoom extends Cossack<EntryRoomProps> {
     @State() rev = 0;
     @State() dirty = false;
     @State() diverged = false;
@@ -559,7 +559,7 @@ export class EntryRoom extends Cossack {
         switch (input.kind) {
             case 'create': {
                 const note = await cms.notes.create({ resource: this.resourceId, recordId: this.entryId, userId: principal.id, target: input.target, range: input.range ?? null, quote: input.quote ?? '', body: input.body, parentId: input.parentId ?? null }, { announce: announcement });
-                cms.outboxWritten();
+                cms.outbox.written();
                 await this.know(cms, [principal.id]);
                 this.notes = [...this.notes.map(entry => entry.id === note.parentId ? { ...entry, updatedAt: note.createdAt } : entry), note];
                 tell({ kind: 'created', note, author: this.people.get(principal.id)! });
@@ -580,7 +580,7 @@ export class EntryRoom extends Cossack {
                 if (!note) throw new CmsError('CMS_NOT_FOUND', 'The note no longer exists.');
                 this.notes = this.notes.map(entry => entry.id === note.id ? note : entry);
                 tell({ kind: 'status', note });
-                if (note.status === 'resolved') cms.outboxWritten();
+                if (note.status === 'resolved') cms.outbox.written();
                 return note;
             }
             case 'remove': {

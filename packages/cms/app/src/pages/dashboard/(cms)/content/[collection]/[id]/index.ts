@@ -2,7 +2,17 @@ import { Cossack, Page, State, ClientState, Server, Client, On, OnWindow, Preven
 import { input } from '@cossackframework/core/input';
 import { Avatar, Button, Checkbox, Combobox, Icon, Input, Modal, NativeSelect, Textarea, CodeEditor, Tabs } from '@cossackframework/ui';
 import { html, component, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
-import { applyTreeOp, ARTICLE_TYPES, blockId, CORE_BLOCKS, entryAuthors, groupPeers, livePeers, mergeText, parsePatchKey, patchKey, PendingKeys, SharedTexts, richTextPath, parseRichTextPath, scalarKey, treeHash, treeOps, systemPrincipal, entryChecks, evaluateRule, fieldVisibility, findBlock, flattenBlocks, flattenGroupFields, formatBytes, hasPermission, isCmsError, languageName, mediaKind, recordSchema, recordTitle, renderSeoTemplate, richTextBlocks, TITLE_SEPARATORS, updateBlock, PERMISSIONS, participantColor, formatNoteTarget, noteBlock, noteField, noteThreads, parseNoteTarget, type Block, type BlockCondition, type Check, type EmbeddedBlock, type JsonSchema, type MediaKind, type Note, type NoteAction, type NoteRange, type NoteStatus, type NoteThread, type RecordShape, type RichTextDoc, type Participant, type PeerPresence, type PeerState, type TextChange, type TreeOp, blocksPlain, richTextPlain, principalId } from '@cossackframework/cms';
+import {
+    applyTreeOp, blockId, CORE_BLOCKS, treeHash, treeOps, systemPrincipal, fieldVisibility, hasPermission, isCmsError, mediaKind, recordTitle, PERMISSIONS,
+    type Block, type BlockCondition, type Check, type EmbeddedBlock, type MediaKind, type RecordShape, type RichTextDoc, type TreeOp, richTextPlain,
+} from '@cossackframework/cms';
+import {
+    ARTICLE_TYPES, entryAuthors, groupPeers, livePeers, mergeText, parsePatchKey, patchKey, PendingKeys, SharedTexts, richTextPath, parseRichTextPath, scalarKey,
+    entryChecks, evaluateRule, findBlock, flattenBlocks, flattenGroupFields, formatBytes, languageName, recordSchema, renderSeoTemplate, richTextBlocks,
+    TITLE_SEPARATORS, updateBlock, participantColor, formatNoteTarget, noteBlock, noteField, noteThreads, parseNoteTarget, type JsonSchema, type Note,
+    type NoteAction, type NoteRange, type NoteStatus, type NoteThread, type Participant, type PeerPresence, type PeerState, type TextChange, blocksPlain,
+    principalId,
+} from '@cossackframework/cms/internal';
 import { blockPanel } from '#app/cms/block-panel';
 import { describeBlockError } from '#app/cms/block-errors';
 import { blockIdOf, styleValues, withStyle, type BlockTab, type StyleValues } from '#app/cms/style-controls';
@@ -24,7 +34,7 @@ import { FieldGroupView, plainBlocks, visibilityTypes, type RowPath } from '#app
 import { box, CONTROL, countBadge, iconButton, linkButton, notice, rememberTab, shortDate, STATUS_LABELS, statusBadge, tabFromQuery } from '#app/cms/ui';
 import { editorLayoutView } from '#app/cms/editor-layout-view';
 import { hasIcon, icon } from '#app/cms/icons';
-import { boxFields, layoutBoxes } from '@cossackframework/cms';
+import { boxFields, layoutBoxes } from '@cossackframework/cms/internal';
 import { conditionControl, conditionFields } from '#app/cms/condition-control';
 import { notificationRulesControl } from '#app/cms/notification-rules';
 import { siteOrigin } from '#app/cms/seo';
@@ -168,12 +178,12 @@ export default class EntryEditor extends Cossack {
             if (view.hierarchical) this.parents = await parentOptions(cms, resource.id, record?.id ?? null, principal);
             for (const field of view.fields.filter(entry => entry.kind === 'reference' && entry.target !== resource.id)) {
                 const records = await listUpTo(cms, field.target, { order: { field: 'updatedAt', direction: 'desc' } }, principal, 200).catch(() => []);
-                const target = cms.resourceById(field.target);
+                const target = cms.schema.resource(field.target);
                 this.references = { ...this.references, [field.name]: records.map(entry => ({ id: entry.id, title: recordTitle(entry, target.titleField) })) };
             }
-            const collection = resource.owner === 'cms' ? cms.collection(resource.name) : null;
+            const collection = resource.owner === 'cms' ? cms.collections.get(resource.name) : null;
             this.comments = Boolean(collection?.comments) && await cms.settings.get('discussion.enabled');
-            if (resource.fields.template) this.templates = await cms.entryTemplates();
+            if (resource.fields.template) this.templates = await cms.themes.entryTemplates();
             if (resource.fields.authors) {
                 this.chooseAuthors = evaluateRule(resource.access.update, principal) === 'allow';
                 const current = record ? entryAuthors(record) : principal.kind === 'user' ? [principal.id] : [];
@@ -186,7 +196,7 @@ export default class EntryEditor extends Cossack {
                 this.rev = record.rev;
                 this.savedStatus = String(record.status ?? '');
                 const authors = entryAuthors(record).map(id => this.people.find(person => person.id === id)?.name).filter(Boolean).join(', ');
-                this.meta = { createdAt: record.createdAt, updatedAt: record.updatedAt, author: authors, url: collection ? (await cms.entryUrls(collection, [record])).get(record.id) ?? null : null };
+                this.meta = { createdAt: record.createdAt, updatedAt: record.updatedAt, author: authors, url: collection ? (await cms.entries.urls(collection, [record])).get(record.id) ?? null : null };
                 if (this.meta.url && view.publishable && record.status !== 'published') this.meta = { ...this.meta, url: null };
                 await this.loadRevisions(record.id);
                 if (view.path !== null || view.route === 'forms') this.previewLinks = await cms.previews.count(resource.id, record.id).catch(() => 0);
@@ -209,17 +219,17 @@ export default class EntryEditor extends Cossack {
                 article: ARTICLE_TYPES.has(collection?.schema?.type ?? 'WebPage'), summary: Boolean(resource.fields.summary),
             };
             if (collection && typeof collection.path === 'string' && record) await this.loadLinkSuggestions(String(record.title ?? ''), record.id);
-            const languages = await cms.languages();
+            const languages = await cms.languages.get();
             this.languages = { multilingual: languages.multilingual, options: languages.all.map(code => ({ code, label: languageName(code) })) };
             if (collection && languages.multilingual) {
                 const locale = this.c.req.query('locale');
                 if (!record && locale && languages.all.includes(locale)) this.values = { ...this.values, locale };
                 if (record) await this.loadTranslations(collection.name, record.id);
             }
-            const autosave = await cms.latestAutosave(resource.id, this.id, principal).catch(() => null);
+            const autosave = await cms.autosaves.latest(resource.id, this.id, principal).catch(() => null);
             if (autosave && !record) this.autosaveOffer = { at: autosave.at };
             if (!record && collection && collection.name !== 'patterns') await this.loadPatterns(collection.name, true);
-            if (collection?.name === 'patterns') this.collectionChoices = cms.collections().filter(entry => entry.name !== 'patterns').map(entry => ({ name: entry.name, label: entry.label }));
+            if (collection?.name === 'patterns') this.collectionChoices = cms.collections.all().filter(entry => entry.name !== 'patterns').map(entry => ({ name: entry.name, label: entry.label }));
             await this.loadPatternTitles();
             const saved = this.c.req.query('saved');
             this.message = saved === 'published' ? __('Published.') : saved === 'scheduled' ? __('Scheduled.') : saved === 'pending' ? __('Submitted for review.') : saved === '1' ? __('Saved.') : '';
@@ -233,7 +243,7 @@ export default class EntryEditor extends Cossack {
 
     private async loadRevisions(id: string) {
         const cms = this.c.get('cms');
-        const resource = cms.resourceById(this.resourceId());
+        const resource = cms.schema.resource(this.resourceId());
         const revisions = resource.revisions ? await cms.resource(resource.id).revisions(id, { principal: this.c.get('principal') }, { limit: 10 }).catch(() => []) : [];
         const actors = await cms.users.getMany(revisions.map(entry => entry.actor ?? '').filter(Boolean));
         this.revisions = revisions.map(entry => ({ revision: entry.revision, at: entry.at, actor: actors.get(entry.actor ?? '')?.name ?? entry.actor ?? '' }));
@@ -244,9 +254,9 @@ export default class EntryEditor extends Cossack {
         const principal = this.c.get('principal');
         const record = await cms.resource(`cms/${collectionName}`).get(id, { principal });
         if (!record) return;
-        const found = await cms.translations(cms.collection(collectionName), record, { principal });
-        if (Object.values(cms.resourceById(`cms/${collectionName}`).fields).some(field => field.translatable === false)) {
-            const others = [...(await cms.translations(cms.collection(collectionName), record, { principal: systemPrincipal('translations') })).values()].filter(entry => entry.id !== record.id).map(entry => entry.id);
+        const found = await cms.entries.translations(cms.collections.get(collectionName), record, { principal });
+        if (Object.values(cms.schema.resource(`cms/${collectionName}`).fields).some(field => field.translatable === false)) {
+            const others = [...(await cms.entries.translations(cms.collections.get(collectionName), record, { principal: systemPrincipal('translations') })).values()].filter(entry => entry.id !== record.id).map(entry => entry.id);
             this.sharedLocked = others.length > 0 && (await cms.resource(`cms/${collectionName}`).updatable(others, { principal })).size < others.length;
         }
         this.translations = this.languages.options.map(option => {
@@ -955,14 +965,14 @@ export default class EntryEditor extends Cossack {
         const query = title.replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(word => word.length > 2).slice(0, 8).join(' ');
         if (!query) { this.linkSuggestions = []; return; }
         const found: { title: string; url: string; collection: string }[] = [];
-        for (const collection of cms.collections()) {
+        for (const collection of cms.collections.all()) {
             if (typeof collection.path !== 'string' || found.length >= 8) continue;
-            const resource = cms.resourceById(`cms/${collection.name}`);
+            const resource = cms.schema.resource(`cms/${collection.name}`);
             if (!Object.values(resource.fields).some(field => field.search)) continue;
             try {
                 const principal = this.c.get('principal');
                 const records = (await openMatches(cms, resource.id, await cms.resource(resource.id).search(query, { limit: 6, ...(collection.publishable === false ? {} : { where: { status: 'published' } }) }, { principal }), principal)).filter(record => record.id !== exclude);
-                const urls = await cms.entryUrls(collection, records);
+                const urls = await cms.entries.urls(collection, records);
                 for (const record of records) if (urls.get(record.id)) found.push({ title: recordTitle(record, 'title'), url: urls.get(record.id)!, collection: collection.singular });
             } catch (error) { if (!isCmsError(error)) throw error; }
         }
@@ -1032,7 +1042,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
 
     @Server()
     async storeAutosave(values: EditorValues) {
-        this.autosavedAt = await this.c.get('cms').autosave(this.resourceId(), this.id, this.c.get('principal'), values);
+        this.autosavedAt = await this.c.get('cms').autosaves.save(this.resourceId(), this.id, this.c.get('principal'), values);
     }
 
     @Client()
@@ -1045,7 +1055,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
     @Server()
     async restoreAutosave() {
         const cms = this.c.get('cms');
-        const autosave = await cms.latestAutosave(this.resourceId(), this.id, this.c.get('principal'));
+        const autosave = await cms.autosaves.latest(this.resourceId(), this.id, this.c.get('principal'));
         if (autosave?.data && typeof autosave.data === 'object' && !Array.isArray(autosave.data)) {
             this.values = { ...this.values, ...(autosave.data as EditorValues) };
             this.previews = await mediaPreviews(cms, this.values, await this.serverView());
@@ -1056,7 +1066,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
 
     @Server()
     async dismissAutosave() {
-        await this.c.get('cms').discardAutosave(this.resourceId(), this.id, this.c.get('principal'));
+        await this.c.get('cms').autosaves.discard(this.resourceId(), this.id, this.c.get('principal'));
         this.autosaveOffer = null;
     }
 
@@ -1082,7 +1092,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
     async createPreviewLink() {
         const cms = this.c.get('cms');
         try {
-            const link = await cms.createPreviewLink(this.resourceId(), this.id, this.c.get('principal'));
+            const link = await cms.previews.create(this.resourceId(), this.id, this.c.get('principal'));
             this.previewLink = `${siteOrigin(this.c)}/preview/${this.route}/${this.id}?token=${link.token}`;
             this.previewLinks = await cms.previews.count(this.resourceId(), this.id);
         } catch (error) { this.error = isCmsError(error) ? error.message : __('The link could not be created.'); }
@@ -1091,7 +1101,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
     @Server()
     async revokePreviewLinks() {
         const cms = this.c.get('cms');
-        await cms.revokePreviewLinks(this.resourceId(), this.id, this.c.get('principal'));
+        await cms.previews.revoke(this.resourceId(), this.id, this.c.get('principal'));
         this.previewLink = '';
         this.previewLinks = 0;
     }
@@ -1109,7 +1119,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
         const cms = this.c.get('cms');
         this.fromRoute();
         try {
-            const translation = await cms.translateEntry(this.route, this.id, locale, this.c.get('principal'));
+            const translation = await cms.entries.translate(this.route, this.id, locale, this.c.get('principal'));
             return this.redirect(`/dashboard/content/${this.route}/${translation.id}`);
         } catch (error) { this.error = isCmsError(error) ? error.message : __('The translation could not be started.'); }
     }
@@ -1444,8 +1454,8 @@ After the first save, `/new` keeps the saved ID until the address changes. */
         this.savedStatus = String(record.status ?? '');
         this.values = await entryValues(cms, view, record);
         this.previews = await mediaPreviews(cms, this.values, view);
-        const collection = cms.resourceById(view.resource).owner === 'cms' ? cms.collection(cms.resourceById(view.resource).name) : null;
-        const url = collection ? (await cms.entryUrls(collection, [record])).get(record.id) ?? null : null;
+        const collection = cms.schema.resource(view.resource).owner === 'cms' ? cms.collections.get(cms.schema.resource(view.resource).name) : null;
+        const url = collection ? (await cms.entries.urls(collection, [record])).get(record.id) ?? null : null;
         this.meta = { ...this.meta, updatedAt: record.updatedAt, url: view.publishable && record.status !== 'published' ? null : url };
         this.autosaveOffer = null;
         this.message = intent === 'trash' ? __('Moved to the trash.') : intent === 'restore' ? __('Restored as a draft.')
@@ -1826,7 +1836,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
         for (const [name, value] of Object.entries(values)) {
             if (name === kind || parts.join(' ').length > 12_000) continue;
             if (typeof value === 'string' && ['title', 'excerpt', 'summary'].includes(name) && value.trim()) parts.push(`${name}: ${value.trim()}`);
-            else if (Array.isArray(value) && value.length && typeof value[0] === 'object' && value[0] && 'type' in (value[0] as object)) parts.push(blocksPlain(value as Block[], cms.blockTypes, doc => richTextPlain(doc), 12_000));
+            else if (Array.isArray(value) && value.length && typeof value[0] === 'object' && value[0] && 'type' in (value[0] as object)) parts.push(blocksPlain(value as Block[], cms.blocks.types, doc => richTextPlain(doc), 12_000));
             else if (value && typeof value === 'object' && (value as { type?: string }).type === 'doc') parts.push(richTextPlain(value as RichTextDoc, 12_000));
         }
         const content = parts.join('\n\n').trim().slice(0, 12_000);

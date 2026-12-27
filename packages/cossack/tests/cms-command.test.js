@@ -48,6 +48,7 @@ function fakeCms() {
     if (!bearer) return json(401, { error: 'The application password is not valid.', code: 'CMS_UNAUTHENTICATED' });
     if (url.pathname === '/api/cms/me') return json(200, { ...ME, site: { id: site, name: site === 'main' ? 'Main' : 'Blog', host: 'cms.test', url: 'http://cms.test', status: 'active' } });
     if (url.pathname === '/api/cms/me/tokens/0123456789abcdef' && request.method === 'DELETE') return json(204, undefined);
+    if (url.pathname === '/api/cms/types') return json(200, { types: '// record types\n' });
     if (url.pathname === '/api/cms/collections') return json(200, { items: [{ name: 'posts', label: 'Posts', publishable: true, fields: [{ name: 'title' }, { name: 'content' }] }] });
     if (url.pathname === '/api/cms/search' && request.method === 'GET') return json(200, { items: [{ collection: 'posts', id: 'p1', title: 'Hello', url: '/posts/hello', snippet: [{ text: 'Say ', match: false }, { text: 'hello', match: true }] }], page: 1, next: false, loose: false });
     if (url.pathname === '/api/cms/content/posts' && request.method === 'GET') return json(200, { items: Object.values(entries), page: 1, pages: 1, total: 1 });
@@ -205,6 +206,17 @@ describe('cossack cms password reset', () => {
 
 describe('cossack cms commands', () => {
   beforeEach(() => login());
+
+  it('writes the record types to a file', async () => {
+    const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-cms-types-'));
+    try {
+      const file = path.join(folder, 'types/cms.d.ts');
+      const written = await run(['types', '--out', file, '--json']);
+      expect(written.result).toMatchObject({ ok: true, data: { file } });
+      expect(await fs.readFile(file, 'utf8')).toBe('// record types\n');
+      expect(findCommand('types').file.path).toBe('src/cms-types.d.ts');
+    } finally { await fs.rm(folder, { recursive: true, force: true }); }
+  });
 
   it('reads collections and entries as tables or JSON, passing the filters through', async () => {
     const human = await run(['collections', 'list']);

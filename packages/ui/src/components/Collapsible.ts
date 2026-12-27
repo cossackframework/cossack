@@ -10,9 +10,7 @@ export type CollapsibleProps = DisclosureProps & {
 };
 
 @Component()
-export class Collapsible extends Cossack {
-    declare props: CollapsibleProps;
-
+export class Collapsible extends Cossack<CollapsibleProps> {
     @ClientState() private internalOpen = false;
     @ClientState() private userInteracted = false;
     private initialOpen?: boolean;

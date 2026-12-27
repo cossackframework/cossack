@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_ROLES, nextCronTime, SYSTEM_META } from '../src/index';
-import { createCMS, systemPrincipal, type CmsHost, type PluginContext, memoryPeople } from '../src/server/index';
+import { DEFAULT_ROLES, nextCronTime, SYSTEM_META } from '../src/internal';
+import { createCMS, systemPrincipal, type CmsHost, type PluginContext, memoryPeople } from '../src/server/internal';
 import { live, memoryStorage, pngBytes, romedbService } from './helpers';
 
 const admin = systemPrincipal('capability tests');
@@ -39,13 +39,13 @@ describe.skipIf(!live)('plugin capabilities', () => {
 
     beforeAll(async () => {
         cms = host();
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
         for (const role of DEFAULT_ROLES) await cms.users.defineRole(role);
     }, 30_000);
 
     it('refuses every capability before the grant', async () => {
-        expect(await cms.pluginActive('desk')).toBe(false);
+        expect(await cms.plugins.active('desk')).toBe(false);
         await expect(context.mail.send({ to: 'a@b.co', subject: 'x', text: 'y' })).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
         await expect(context.cache.get('k')).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
         await expect(context.secrets.get('STRIPE_SECRET_KEY')).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
@@ -54,7 +54,7 @@ describe.skipIf(!live)('plugin capabilities', () => {
     });
 
     it('serves them after the grant, each in its namespace', async () => {
-        const status = await cms.grantPlugin('desk', admin);
+        const status = await cms.plugins.grant('desk', admin);
         expect(status.active).toBe(true);
         expect(status.requests).toEqual(expect.arrayContaining(['capability:files', 'capability:mail', 'capability:jobs', 'capability:cache', 'users:read', 'users:write', 'secret:STRIPE_SECRET_KEY']));
 
@@ -168,7 +168,7 @@ describe.skipIf(!live)('plugin capabilities', () => {
 
     it('refuses everything again after revocation and retries a job the plugin cannot run', async () => {
         expect(await context.jobs.enqueue('notify', { ticket: 9 })).toBe(true);
-        await cms.revokePlugin('desk', admin);
+        await cms.plugins.revoke('desk', admin);
         await expect(context.cache.get('k')).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
         await expect(context.mail.send({ to: 'a@b.co', subject: 'x', text: 'y' })).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
         const report = await cms.outbox.dispatch({ limit: 10 });

@@ -1,6 +1,6 @@
 import type { HeadValue } from '@cossackframework/core';
 import { getRequestContext } from '@cossackframework/core';
-import { DASHBOARD_ACCENTS, DASHBOARD_PALETTES } from '@cossackframework/cms';
+import { DASHBOARD_ACCENTS, DASHBOARD_PALETTES } from '@cossackframework/cms/internal';
 import { UI_PALETTE_META } from '@cossackframework/ui';
 import { ICON_STYLE_META, iconStyle } from '../cms/icons';
 

@@ -4,38 +4,14 @@ import { NavigationOwner } from './navigation-owner.js';
 import { SharedPageRequests } from './shared-page-requests.js';
 import { notifyComponents } from './notify-components.js';
 import { getModuleDefault } from '../module-default.js';
+import { Cossack, supportsViewTransitions, supportsViewTransitionTypes, type NavigateOptions, type NavigateResult, type NavigationScrollBehavior } from '@cossackframework/core';
 import {
-  Cossack,
-  applyNavigationScroll,
-  createNavigationHistoryState,
-  createInstance,
-  createLayoutServiceScope,
-  createRootServiceScope,
-  getNavigationHistoryLocation,
-  navigationHistoryStateAt,
-  enableClientNavigation,
-  finishHydration,
-  LifecyclePhase,
-  saveCurrentScrollPosition,
-  startHydration,
-  supportsViewTransitions,
-  supportsViewTransitionTypes,
-  type NavigateOptions,
-  type NavigateResult,
-  type NavigationScrollBehavior,
-  type NavigationHistoryLocation,
-  __isClientOutdated,
-  __reportClientBuild,
-} from '@cossackframework/core';
-import {
-    setSupportedLocales,
-    setDefaultLocale,
-    setLocaleLoader,
-    registerLocale,
-    __hydrateLocale,
-    getDefaultLocale,
-    getLocale,
-} from '@cossackframework/core';
+    __parseWire, applyNavigationScroll, createNavigationHistoryState, createInstance, createLayoutServiceScope, createRootServiceScope,
+    getNavigationHistoryLocation, navigationHistoryStateAt, enableClientNavigation, finishHydration, LifecyclePhase, saveCurrentScrollPosition, startHydration,
+    type NavigationHistoryLocation, __isClientOutdated, __reportClientBuild,
+} from '@cossackframework/core/internal';
+import { registerLocale, getDefaultLocale, getLocale } from '@cossackframework/core';
+import { setSupportedLocales, setDefaultLocale, setLocaleLoader, __hydrateLocale } from '@cossackframework/core/internal';
 import { CossackElement, captureRenderDrafts } from '@cossackframework/renderer';
 import { classifyRoute, computeRouteIds, createRouteMatcher, filePathToHttpRoute, filePathToRoutePath, resolvePageRouteFiles } from '../route-ids.js';
 import registry from 'virtual:cossack-pages';
@@ -122,7 +98,7 @@ function setProgress(percent: number) {
 function readStateElement(doc: Document) {
   const text = doc.getElementById('cossack-state')?.textContent;
   if (!text) return null;
-  try { return JSON.parse(text); }
+  try { return __parseWire(text); }
   catch (e) {
     console.error('Failed to parse state JSON', e);
     return null;
@@ -781,10 +757,10 @@ export async function createClientApp({
           if (seq !== navigationSequence) return settle({ outcome: 'superseded', url });
           if (intent && !intent.isCurrent()) return settle({ outcome: 'canceled', url });
           if (prevented) {
-              currentPage._pendingNavigation = async () => {
+              currentPage._frameworkHoldNavigation(async () => {
                   if (navigationType === 'traverse' && requestedHistory) await moveHistory(requestedHistory, url, true);
                   else await navigate(url, true, options);
-              };
+              });
               if (navigationType === 'traverse') {
                 restorationAttempted = true;
                 const restored = await moveHistory(committedHistory, committedUrl);

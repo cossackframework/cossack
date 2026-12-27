@@ -1,7 +1,8 @@
 import type { Context } from 'hono';
 import { settingsSectionHref } from './settings-search';
 import type { User } from '@cossackframework/core';
-import { ANONYMOUS, evaluateRule, hasPermission, PERMISSIONS, type Principal } from '@cossackframework/cms';
+import { ANONYMOUS, hasPermission, PERMISSIONS, type Principal } from '@cossackframework/cms';
+import { evaluateRule } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { siteHasLogo, siteLogo, siteName } from '../brand';
 import { navigation } from '../dashboard/access';
@@ -22,13 +23,13 @@ export async function siteTaskbar(c: Context, user: User | undefined): Promise<T
         ];
         const account = modules.filter(module => module.placement === 'account').map(module => ({ label: module.label, href: module.href, icon: module.icon }));
         const create: TaskbarLink[] = [];
-        for (const collection of cms.collections()) {
-            if (evaluateRule(cms.resourceById(`cms/${collection.name}`).access.create, principal) === 'deny') continue;
+        for (const collection of cms.collections.all()) {
+            if (evaluateRule(cms.schema.resource(`cms/${collection.name}`).access.create, principal) === 'deny') continue;
             create.push({ label: `New ${collection.singular.toLowerCase()}`, href: `/dashboard/content/${collection.name}/new`, icon: icon(collection.icon) });
         }
         if (hasPermission(principal, PERMISSIONS.upload) || hasPermission(principal, PERMISSIONS.manageMedia)) create.push({ label: 'Upload file', href: '/dashboard/media/new', icon: icon('folder-with-files') });
         const page = c.get('cms.taskbar');
-        const plugins = (await cms.slotLinks('site.taskbar', principal).catch(() => [])).map(link => ({ label: link.label, href: link.href }));
+        const plugins = (await cms.plugins.slotLinks('site.taskbar', principal).catch(() => [])).map(link => ({ label: link.label, href: link.href }));
         return {
             site: { title: await siteName(), logo: await siteLogo(), logoOnly: await siteHasLogo() },
             start,
@@ -55,7 +56,7 @@ function pageContext(cms: CmsHost, principal: Principal, resolved: Resolved | { 
     const kind = resolved?.kind ?? (path === '/' ? 'home' : 'other');
     if (resolved?.kind === 'archive') {
         const collection = resolved.collection;
-        const readable = evaluateRule(cms.resourceById(`cms/${collection.name}`).access.create, principal) !== 'deny' || can(`cms/${collection.name}:update`) || can(`cms/${collection.name}:read`);
+        const readable = evaluateRule(cms.schema.resource(`cms/${collection.name}`).access.create, principal) !== 'deny' || can(`cms/${collection.name}:update`) || can(`cms/${collection.name}:read`);
         if (readable) links.push({ label: `All ${collection.label.toLowerCase()}`, href: `/dashboard/content/${collection.name}`, icon: icon(collection.icon) });
     } else if (resolved?.kind === 'term' && can(PERMISSIONS.manageTerms)) {
         const taxonomy = cms.taxonomies.declaration(resolved.term.taxonomy);

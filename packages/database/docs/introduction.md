@@ -24,10 +24,10 @@ class User extends BaseEntity {
   @PrimaryGeneratedColumn()
   declare id: number;
 
-  @Column({ unique: true })
+  @Column({ type: "varchar", unique: true })
   declare email: string;
 
-  @Column()
+  @Column("varchar")
   declare name: string;
 }
 

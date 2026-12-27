@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createCMS, systemPrincipal, userPrincipal, type CmsHost, type PluginContext } from '../src/server/index';
-import { beforeWrite, field } from '../src/index';
+import { createCMS, systemPrincipal, userPrincipal, type CmsHost, type PluginContext } from '../src/server/internal';
+import { beforeWrite, field } from '../src/internal';
 import { live, romedbService } from './helpers';
 
 const system = systemPrincipal('batch tests');
@@ -32,9 +32,9 @@ describe.skipIf(!live)('write batches', () => {
                 return draft;
             });
         } } }] });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
-        await cms.grantPlugin('roster', system);
+        await cms.plugins.grant('roster', system);
         await cms.resource('roster/shifts').create({ title: 'Morning', capacity: 2 }, { principal: system, id: 'm' });
         for (const id of ['r1', 'r2', 'r3']) await cms.resource('roster/registrations').create({ shift: 'm' }, { principal: system, id });
     }, 30_000);

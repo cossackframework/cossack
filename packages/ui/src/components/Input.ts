@@ -22,9 +22,7 @@ const SIZES: Record<NonNullable<InputProps["size"]>, string> = {
 };
 
 @Component()
-export class Input extends Cossack {
-    declare props: InputProps;
-
+export class Input extends Cossack<InputProps> {
     render() {
         const { variant = "default", size = "default", ...rest } = this.props;
 

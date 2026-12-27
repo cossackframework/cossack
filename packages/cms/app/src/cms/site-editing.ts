@@ -1,4 +1,5 @@
-import { CmsError, flattenBlocks, hasPermission, participantColor, PERMISSIONS, recordTitle, richTextBlocks, type Block, type CollectionDefinition, type EntryView, type Principal, type RecordShape, type RichTextDoc } from '@cossackframework/cms';
+import { CmsError, hasPermission, PERMISSIONS, recordTitle, type Block, type CollectionDefinition, type EntryView, type Principal, type RecordShape, type RichTextDoc } from '@cossackframework/cms';
+import { flattenBlocks, participantColor, richTextBlocks } from '@cossackframework/cms/internal';
 import type { FormRequest } from './site-forms';
 import type { CmsHost } from '@cossackframework/cms/server';
 import { blockOptions, editorView, entryInput, entryValues, findMedia, mediaPreviews, saveEntry, sourceChoices } from './content';
@@ -10,7 +11,7 @@ import type { DraftBlock, SiteDocument, SiteDraft, SiteEditable } from './site-e
 export async function editableRecord(cms: CmsHost, collection: string, id: string, principal: Principal): Promise<{ collection: CollectionDefinition; record: RecordShape } | null> {
     if (principal.kind !== 'user') return null;
     try {
-        const definition = cms.collection(collection);
+        const definition = cms.collections.get(collection);
         const repository = cms.resource(`cms/${definition.name}`);
         const record = await repository.get(id, { principal });
         return record && await repository.canUpdate(record, { principal }) ? { collection: definition, record } : null;
@@ -42,7 +43,7 @@ export async function siteDraft(cms: CmsHost, collection: CollectionDefinition, 
     const references: SiteDraft['references'] = {};
     for (const field of view.fields.filter(entry => entry.kind === 'reference')) {
         const page = await cms.resource(field.target).list({ limit: 100 }, { principal }).catch(() => ({ records: [] as RecordShape[] }));
-        const target = cms.resourceById(field.target);
+        const target = cms.schema.resource(field.target);
         references[field.name] = page.records.filter(entry => entry.id !== record.id).map(entry => ({ id: entry.id, title: recordTitle(entry, target.titleField) }));
     }
     const me = principal.kind === 'user' ? principal.id : '';
@@ -80,7 +81,7 @@ export async function pageDocuments(cms: CmsHost, view: EditorView, values: Edit
         if (field.kind === 'richtext') for (const doc of Array.isArray(value) ? value : [value]) if (doc && typeof doc === 'object') collect(richTextBlocks(doc as RichTextDoc));
     }
     for (const area of areas) collect(area.blocks as Block[]);
-    const locations = (await cms.menuLocations()).filter(location => location.active).map(location => location.name);
+    const locations = (await cms.themes.menuLocations()).filter(location => location.active).map(location => location.name);
     for (const location of locations) {
         const items = await cms.menus.forLocation(location).catch(() => null);
         const visit = (list: readonly { panel: string | null; children: readonly unknown[] }[]) => { for (const item of list) { if (item.panel) ids.add(item.panel); visit(item.children as never); } };
@@ -106,7 +107,7 @@ async function patternDocuments(cms: CmsHost, ids: readonly string[], options: r
 export async function siteDocuments(cms: CmsHost, options: readonly BlockOption[], principal: Principal): Promise<SiteDocument[]> {
     const editable = principal.kind === 'user' && hasPermission(principal, PERMISSIONS.manageAppearance);
     const saved = await cms.areas.all().catch(() => new Map<string, { readonly blocks: readonly Block[]; readonly revision: number }>());
-    return (await cms.areaLocations()).filter(area => area.active).map(area => {
+    return (await cms.themes.areas()).filter(area => area.active).map(area => {
         const stored = saved.get(area.name);
         return { key: `area:${area.name}`, kind: 'area' as const, name: area.name, label: area.label, revision: stored?.revision ?? 0, blocks: editorBlocks((stored?.blocks ?? area.defaults) as EditorBlock[], options), editable, changed: false, error: '', conflict: false };
     });
@@ -114,7 +115,7 @@ export async function siteDocuments(cms: CmsHost, options: readonly BlockOption[
 
 export async function saveDocuments(cms: CmsHost, documents: readonly SiteDocument[], options: readonly BlockOption[], principal: Principal): Promise<SiteDocument[]> {
     const types = new Map(options.map(option => [option.name, option]));
-    const known = (await cms.areaLocations()).map(area => area.name);
+    const known = (await cms.themes.areas()).map(area => area.name);
     const result: SiteDocument[] = [];
     for (const document of documents) {
         if (!document.changed || !document.editable) { result.push(document); continue; }
@@ -153,7 +154,7 @@ export function patternDraftBlocks(patterns: readonly { id: string; blocks: Edit
 export async function draftEntry(cms: CmsHost, collection: CollectionDefinition, record: RecordShape, values: EditorValues, forms?: FormRequest, documents: readonly SiteDocument[] = [], options: readonly BlockOption[] = []): Promise<EntryView> {
     const input = await entryInput(cms, collection.name, values);
     // New tags have no terms before the save, so the preview shows the saved tags.
-    for (const name of Object.keys(input)) if (cms.resourceById(`cms/${collection.name}`).fields[name]?.taxonomy) delete input[name];
+    for (const name of Object.keys(input)) if (cms.schema.resource(`cms/${collection.name}`).fields[name]?.taxonomy) delete input[name];
     const patterns = documents.filter(document => document.kind === 'pattern' && document.changed);
     return (await entryViews(cms, collection, [{ ...record, ...input }], { full: true, editable: new Set([record.id]), ...(forms ? { forms } : {}), ...(patterns.length ? { patternDrafts: patternDraftBlocks(patterns.map(pattern => ({ id: pattern.name, blocks: pattern.blocks })), options) } : {}) }))[0]!;
 }

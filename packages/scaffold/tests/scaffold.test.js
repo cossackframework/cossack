@@ -1072,11 +1072,10 @@ it.each(['resource', 'mutation', 'scoped-service', 'protected-route'])('composes
     expect(original).toContain("this.resourceStatus$('products')");
     expect(original).toContain("this.refresh$('products')");
   } else if (feature === 'mutation') {
-    expect(original).toContain('@Server({ input: submissionInput })');
+    expect(original).toContain('@Server({ input: submission })');
     expect(original).toContain('input.object');
-    expect(original).toContain('InputOf<typeof submissionInput>');
-    expect(original).toContain('await this.validateAll()');
-    expect(original).toContain('error.fieldErrors?.[field]');
+    expect(original).toContain('InputOf<typeof submission>');
+    expect(original).toContain('createForm(this, submission');
   } else if (feature === 'scoped-service') {
     expect(original).toContain('@Inject(ScopedCounterService)');
     expect(await fs.readFile(path.join(projectDir, 'src/pages/scoped-service/layout.ts'), 'utf8')).toContain('services: [ScopedCounterService]');

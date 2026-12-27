@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createRomeDB, MemoryPendingWriteStore, type RomeDB } from '@cossackframework/romedb';
 import { connectNode } from '@cossackframework/romedb/node';
 import { servesDirectories, startRomeDBDirectory, startRomeDBService } from '@cossackframework/romedb/testing';
-import { CmsNetwork, contentModule, createCMS, DEFAULT_ROLES, FILE_EXPORT_EMPTIED_TABLES, formsModule, memorySites, seedStarterContent, siteFile, systemPrincipal, type CmsHost, type NetworkSite } from '../src/server/index';
+import { CmsNetwork, contentModule, createCMS, DEFAULT_ROLES, FILE_EXPORT_EMPTIED_TABLES, formsModule, memorySites, seedStarterContent, siteFile, systemPrincipal, type CmsHost, type NetworkSite } from '../src/server/internal';
 import { networkPeople, romedbService, live } from './helpers';
 
 const modules = [contentModule, formsModule];
@@ -37,13 +37,13 @@ describe.skipIf(!live)('a site as a .romedb file', () => {
             db, open: () => site.db, networkHost: () => 'example.com', sites: memorySites(), memberSites: people.memberSites,
             host: (record, siteDb) => createCMS({ db: siteDb, network: db, site: record.id, modules, people: people.of(record.id) }),
         });
-        expect((await network.main.migrate()).failed).toBeUndefined();
+        expect((await network.main.schema.migrate()).failed).toBeUndefined();
         await network.setEnabled(true, { principal: systemPrincipal('tests') });
         for (const role of DEFAULT_ROLES) await network.main.users.defineRole({ ...role, permissions: [...role.permissions] });
         owner = await people.admin(network.main, { email: 'owner@example.com', name: 'Owner', roles: ['admin'] });
         await network.sites.create({ id: 'blog', name: 'Blog', database: 'blog-db', domains: [{ host: 'blog.example.com' }] });
         blog = network.hostOf((await network.resolve('blog.example.com') as { site: NetworkSite }).site);
-        expect((await blog.migrate()).failed).toBeUndefined();
+        expect((await blog.schema.migrate()).failed).toBeUndefined();
         for (const role of DEFAULT_ROLES) await blog.users.defineRole({ ...role, permissions: [...role.permissions] });
         await blog.users.addMember(owner, { roles: ['admin'] });
         await seedStarterContent(blog, { principal: (await blog.users.principal(owner))! });

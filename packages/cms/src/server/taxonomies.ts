@@ -5,10 +5,17 @@ import { hasPermission, PERMISSIONS, principalId, type Principal } from '../perm
 import type { TermDraft, TermWriteInput, WriteActor } from '../hooks';
 import type { TaxonomyDeclaration, TermShape } from '../taxonomy';
 import { containsPattern, inList } from './users';
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
 import { readBatches, readByIds, readPaged } from './budget';
 import { uniqueFieldOf, type FieldValues } from './field-values';
 import { sha256Hex } from './tokens';
+import type { HostKernel } from './kernel';
+import { authorizeBuilder, termFieldsId } from './definitions';
+import { taxonomyProblems } from '../taxonomy';
+import { RESERVED_FIELDS } from '../collections';
+import { pathsMovedStatement } from './path-moves';
+import { storageName } from '../resource';
+import { nextGenerationStatement } from './schema';
 
 const HASHED_SLUG = 'term-x';
 
@@ -39,6 +46,7 @@ const ICON = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_TERMS = 1000;
 
 export class CmsTaxonomies {
+    readonly #kernel: HostKernel;
     readonly #db: RomeDB;
     readonly #now: () => number;
     readonly #taxonomies: () => ReadonlyMap<string, TaxonomyDeclaration>;
@@ -50,7 +58,7 @@ export class CmsTaxonomies {
     readonly #fields: ((taxonomy: string) => FieldValues | null) | undefined;
     readonly #changed: (() => void | Promise<void>) | undefined;
 
-    constructor(db: RomeDB, options: {
+    constructor(kernel: HostKernel, options: {
         taxonomies: () => ReadonlyMap<string, TaxonomyDeclaration>;
         usage: (taxonomy: string) => readonly TermUsage[];
         canAssign: (principal: Principal, taxonomy: TaxonomyDeclaration) => boolean;
@@ -59,10 +67,10 @@ export class CmsTaxonomies {
         checkMeta?: (taxonomy: string) => MetaCheck;
         fields?: (taxonomy: string) => FieldValues | null;
         changed?: () => void | Promise<void>;
-        now?: () => number;
     }) {
-        this.#db = db;
-        this.#now = options.now ?? Date.now;
+        this.#kernel = kernel;
+        this.#db = kernel.db;
+        this.#now = kernel.now;
         this.#taxonomies = options.taxonomies;
         this.#usage = options.usage;
         this.#canAssign = options.canAssign;
@@ -378,6 +386,53 @@ export class CmsTaxonomies {
             if (error instanceof ClientError && error.outcome === 'rolled-back' && /UNIQUE|constraint/i.test(error.message)) throw new CmsError('CMS_CONFLICT', 'A term with this slug already exists.', { fields: { slug: 'is taken.' } });
             throw error;
         }
+    }
+
+    async saveDeclaration(input: TaxonomyDeclaration, principal: Principal): Promise<TaxonomyDeclaration> {
+        authorizeBuilder(principal);
+        await this.#kernel.activation.ready({ force: true });
+        const builtin = this.#kernel.definitions.builtinTaxonomies.get(input.name);
+        const extras = { ...(input.description !== undefined ? { description: input.description } : {}), ...(input.noindex !== undefined ? { noindex: input.noindex } : {}) };
+        const declaration: TaxonomyDeclaration = builtin ? { ...builtin, label: input.label, singular: input.singular, path: input.path ?? null, ...extras }
+            : { name: input.name, label: input.label, singular: input.singular, hierarchical: input.hierarchical, path: input.path ?? null, ...extras };
+        const problems = taxonomyProblems(declaration);
+        if (!builtin && (RESERVED_FIELDS.includes(declaration.name) || [...this.#kernel.definitions.collections.values()].some(collection => Object.hasOwn(collection.fields, declaration.name)))) problems.push(`${declaration.name} is already a field name.`);
+        if (problems.length) throw new CmsError('CMS_VALIDATION', problems.join(' '));
+        const current = this.#kernel.definitions.taxonomies.get(declaration.name);
+        if (current?.hierarchical && !declaration.hierarchical) {
+            const nested = await this.#kernel.db.read([{ rql: 'SELECT count(*) FROM cms_terms WHERE taxonomy = $taxonomy AND parent_id IS NOT NULL', params: { $taxonomy: declaration.name } }]);
+            if (Number(nested.results[0]!.rows[0]![0] as bigint)) throw new CmsError('CMS_CONFLICT', `Some ${declaration.label.toLowerCase()} have parents. Move them to the top level first.`);
+        }
+        const moved = current?.path && declaration.path && current.path !== declaration.path
+            ? pathsMovedStatement({ at: this.#kernel.now(), kind: 'taxonomy', name: declaration.name, from: current.path, to: declaration.path, by: principalId(principal) }) : null;
+        await this.#kernel.db.write([{
+            rql: 'INSERT INTO cms_taxonomies (name, definition, updated_at, updated_by) VALUES ($name, $definition, $now, $by) ON CONFLICT (name) DO UPDATE SET definition = excluded.definition, updated_at = excluded.updated_at, updated_by = excluded.updated_by',
+            params: { $name: declaration.name, $definition: JSON.stringify(declaration), $now: this.#kernel.now(), $by: principalId(principal) },
+        }, ...(moved ? [moved] : [])], { kind: 'cms.collections', retryConflicts: 5 });
+        if (moved) this.#kernel.host.outbox.written();
+        await this.#kernel.activation.ready({ force: true });
+        return this.declaration(declaration.name);
+    }
+
+    async deleteDeclaration(name: string, principal: Principal): Promise<void> {
+        authorizeBuilder(principal);
+        await this.#kernel.activation.ready({ force: true });
+        if (this.#kernel.definitions.builtinTaxonomies.has(name)) throw new CmsError('CMS_FORBIDDEN', 'Built-in taxonomies cannot be deleted.');
+        this.declaration(name);
+        const users = this.#kernel.host.collections.all().filter(collection => collection.taxonomies?.includes(name));
+        if (users.length) throw new CmsError('CMS_CONFLICT', `${users.map(collection => collection.label).join(', ')} use this taxonomy.`);
+        const fields = termFieldsId(name);
+        const storage = storageName('cms', fields.slice(4));
+        const info = await this.#kernel.db.read([{ rql: 'INFO FOR DB' }]);
+        const exists = ((info.results[0]!.rows[0]![0] as { tables?: { name: string }[] }).tables ?? []).some(table => table.name === storage);
+        const at = this.#kernel.now();
+        await this.#kernel.db.write([
+            { rql: 'DELETE FROM cms_terms WHERE taxonomy = $name', params: { $name: name } },
+            { rql: 'DELETE FROM cms_taxonomies WHERE name = $name', params: { $name: name } },
+            ...(exists ? [{ rql: `DROP TABLE ${storage}` }, { rql: 'DELETE FROM cms_schema_state WHERE resource = $id', params: { $id: fields } }, nextGenerationStatement(at)] : []),
+        ], { kind: 'cms.collections' });
+        this.#kernel.definitions.termFields.delete(name);
+        await this.#kernel.activation.ready({ force: true });
     }
 }
 

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHookRegistry } from '@cossackframework/core/hooks';
-import { cachePurge, contentModule, createCMS, PurgeError, type CachePurgeEvent, type CachePurger, type CmsHost, type Principal } from '../src/server/index';
+import { cachePurge, contentModule, createCMS, PurgeError, type CachePurgeEvent, type CachePurger, type CmsHost, type Principal } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 const admin: Principal = { kind: 'user', id: 'admin-1', roles: ['admin'], permissions: ['*'] };
@@ -24,7 +24,7 @@ describe.skipIf(!live)('cache purges', () => {
         const hooks = createHookRegistry();
         cms = createCMS({ db: service.database(), modules: [contentModule], hooks, siteUrl: 'https://cache.example', purgers: [purger] });
         hooks.addAction(cachePurge, event => { seenByPlugin.push(event.reason); }, { plugin: 'acme' });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
     });
 

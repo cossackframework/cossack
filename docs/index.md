@@ -43,8 +43,7 @@ description: 'Documentation for getting started with Cossack and learning its fe
 ## Forms
 
 - [Standard Form](/docs/forms.md)
-- [Advanced Form](/docs/forms-advanced.md)
-- [Form Validation](/docs/validation.md)
+- [Validation](/docs/validation.md)
 
 ## Database
 

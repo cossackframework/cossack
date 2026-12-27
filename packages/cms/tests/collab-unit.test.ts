@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     applyTreeOp, checkPresence, COLLAB_COLORS, expiredPeers, groupPeers, livePeers, parseRichTextPath, participantColor, patchKey, PendingKeys, richTextPath, scalarKey, StepLog, treeHash, treeOps,
     type Block, type PeerState, type TreeOp,
-} from '../src/index';
+} from '../src/internal';
 
 const block = (id: string, type = 'core/paragraph', data: Record<string, unknown> = { text: id }, children?: Block[]): Block => ({ _id: id, type, data, ...(children ? { children } : {}) });
 const ids = (blocks: readonly Block[]): unknown => blocks.map(entry => entry.children ? { [entry._id]: ids(entry.children) } : entry._id);

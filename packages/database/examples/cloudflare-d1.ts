@@ -16,7 +16,7 @@ class Message extends BaseEntity {
   @PrimaryGeneratedColumn()
   declare id: number;
 
-  @Column()
+  @Column("varchar")
   declare body: string;
 }
 

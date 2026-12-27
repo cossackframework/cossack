@@ -13,7 +13,7 @@ import { User } from '@/models';
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'http' })
-export default class UsersPage extends Cossack<any, { Resources: 'users' }> {
+export default class UsersPage extends Cossack {
     users = server$(
         async () => (await User.find({ order: { createdAt: 'desc' } })).map(user => ({ id: user.id, name: user.name })),
         { initial: [] },
@@ -66,11 +66,11 @@ user = server$(
 
 The `deps` function runs in the browser, and its values are public. Do not put secrets in it. Validate the arguments in the loader, because the client sends them.
 
-Dependencies and results must be plain data: finite numbers, strings, booleans, null, arrays, and plain objects without cycles. Use ISO strings for dates, and map model instances to plain objects. Dependencies cannot contain `undefined`. Other values fail with `ServerResourceSerializationError`.
+Dependencies and results can hold finite numbers, strings, booleans, null, `Date`, `Map`, `Set`, `bigint`, arrays, and plain objects without cycles. Map model instances to plain objects. Dependencies cannot contain `undefined`. Other values fail with `ServerResourceSerializationError`.
 
 ## Refresh and invalidation
 
-List the field names in the component's `Resources` option, as in the first example, to get type checks for these methods:
+These methods take the name of a public `server$` field. TypeScript checks the name and the type of the value:
 
 | Method | Behavior |
 | --- | --- |
@@ -83,7 +83,7 @@ List the field names in the component's `Resources` option, as in the first exam
 If a refresh fails in the browser, the field keeps its last value and the status holds the error. It does not retry until `deps` change or you call `refresh$` or `invalidate$`. During SSR, a failed loader shows the [error page](./errors-handling.md).
 
 ```ts
-class Users extends Cossack<Env, { Resources: 'users' }> {
+class Users extends Cossack {
     users = server$(async (): Promise<User[]> => loadUsers(), { initial: [] });
 
     render() {

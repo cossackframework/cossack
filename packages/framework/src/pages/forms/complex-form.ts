@@ -1,99 +1,48 @@
-import {
-  Cossack,
-  Page,
-  storeRules,
-  flash,
-  State,
-  Store,
-  type NestedErrors,
-} from '@cossackframework/core';
+import { ActionValidationError, Cossack, createForm, Page, Server } from '@cossackframework/core';
+import { input, type InputOf } from '@cossackframework/core/input';
 import { component, html } from '@cossackframework/renderer';
-import { Button, Input } from '@cossackframework/ui';
+import { Alert, Button, Field, Form, Input } from '@cossackframework/ui';
 
-interface AddressForm {
-  street: string;
-  city: string;
-  state: string;
-}
+const contact = input.object({
+  name: input.string({ required: true, message: 'Name is required' }),
+  address: input.object({
+    street: input.string({ required: true, message: 'Street is required' }),
+    city: input.string({ required: true, message: 'City is required' }),
+    state: input.string({ required: true, minLength: 2, message: 'State is required (min 2 chars)' }),
+  }),
+});
 
-interface ComplexFormShape {
-  name: string;
-  address: AddressForm;
-}
-
+/** This form also works without JavaScript, because the page has post(). */
 @Page({ transport: 'http' })
 export default class ComplexForm extends Cossack {
-  @State({ flash: true })
-  success: string | undefined;
+  form = createForm(this, contact, { values: { name: '', address: { street: '', city: '', state: '' } }, action: this.save });
 
-  @State({ flash: true })
-  errors: NestedErrors<ComplexFormShape> | undefined;
+  post() {
+    return this.form.post();
+  }
 
-  @State({ old: true })
-  name: string = '';
-
-  @Store({ old: true })
-  address: AddressForm = { street: '', city: '', state: '' };
-
-  async post() {
-    const { data, valid } = await this.c.getFormData<ComplexFormShape>({
-      flash: { input: ['name', 'address.street', 'address.city', 'address.state'] },
-      rules: storeRules<ComplexFormShape>({
-        name: { required: true, message: 'Name is required' },
-        address: {
-          street: { required: true, message: 'Street is required' },
-          city: { required: true, message: 'City is required' },
-          state: { required: true, minLength: 2, message: 'State is required (min 2 chars)' },
-        },
-      }),
-    });
-
-    if (!valid) {
-      return this.back();
-    }
-
-    console.log('Validated form data:', data.name, data.address.street);
-    flash('success', 'Form submitted successfully!');
-    return this.c.redirect('/forms/complex');
+  @Server({ input: contact })
+  async save({ address }: InputOf<typeof contact>) {
+    if (address.city.toLowerCase() === 'atlantis') throw new ActionValidationError({ 'address.city': 'We do not deliver to this city' });
   }
 
   render() {
+    const { form } = this;
     return html`
-      <div>
+      <div class="max-w-150 mx-auto p-8 space-y-4">
         <h1>Complex Form</h1>
-        ${this.success ? html`<p style="color: green;">${this.success}</p>` : ''}
-        ${this.errors ? html`<p style="color: red;">Please fix the errors below.</p>` : ''}
-
-        <form method="post" novalidate>
-          <div>
-            <label for="name">Name:</label>
-            ${component(Input, { name: 'name', value: this.name })}
-            ${this.hasError('name') ? html`<span class="text-red-500 text-sm">${this.getError('name')}</span>` : ''}
-          </div>
-
-          <fieldset>
+        ${form.submitted ? component(Alert, { variant: 'success' }, 'Form submitted successfully!') : null}
+        ${form.error ? component(Alert, { variant: 'destructive' }, form.error) : null}
+        ${component(Form, { ...form.attributes, class: 'space-y-4' }, html`
+          ${component(Field, { label: 'Name', field: form.field('name'), control: attributes => component(Input, attributes) })}
+          <fieldset class="space-y-4">
             <legend>Address</legend>
-            <div>
-              <label for="street">Street:</label>
-              ${component(Input, { name: 'address[street]', value: this.address.street })}
-              ${this.hasError('address.street') ? html`<span class="text-red-500 text-sm">${this.getError('address.street')}</span>` : ''}
-            </div>
-
-            <div>
-              <label for="city">City:</label>
-              ${component(Input, { name: 'address[city]', value: this.address.city })}
-              ${this.hasError('address.city') ? html`<span class="text-red-500 text-sm">${this.getError('address.city')}</span>` : ''}
-            </div>
-
-            <div>
-              <label for="state">State:</label>
-              ${component(Input, { name: 'address[state]', value: this.address.state })}
-              ${this.hasError('address.state') ? html`<span class="text-red-500 text-sm">${this.getError('address.state')}</span>` : ''}
-            </div>
+            ${component(Field, { label: 'Street', field: form.field('address.street'), control: attributes => component(Input, attributes) })}
+            ${component(Field, { label: 'City', field: form.field('address.city'), control: attributes => component(Input, attributes) })}
+            ${component(Field, { label: 'State', field: form.field('address.state'), control: attributes => component(Input, attributes) })}
           </fieldset>
-
-          ${component(Button, { type: 'submit', variant: 'default'}, 'Submit')}
-        </form>
+          ${component(Button, { type: 'submit' }, 'Submit')}
+        `)}
       </div>
     `;
   }

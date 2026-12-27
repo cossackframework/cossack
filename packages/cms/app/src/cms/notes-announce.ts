@@ -1,5 +1,6 @@
-import { noteMail, type Note } from '@cossackframework/cms';
-import type { CmsHost, NoteAnnouncedEvent } from '@cossackframework/cms/server';
+import { noteMail, type Note } from '@cossackframework/cms/internal';
+import type { CmsHost } from '@cossackframework/cms/server';
+import type { NoteAnnouncedEvent } from '@cossackframework/cms/server/internal';
 
 export async function announceNoteEvent(cms: CmsHost, event: NoteAnnouncedEvent): Promise<void> {
     const note = await cms.notes.get(event.noteId);
@@ -34,7 +35,7 @@ export async function announceNote(cms: CmsHost, change: { readonly kind: 'creat
     const message = noteMail({ author: context.author, title: context.title, body: note.body, quote: note.quote, url: context.origin ? url : '', reply: note.parentId !== null, site });
     for (const person of people.values()) {
         if (person.status !== 'active' || !person.email || !(await mayReadNotes(cms, note, person.id))) continue;
-        await cms.mail.send({ kind: 'note', to: person.email, from: cms.mailFrom, subject: message.subject, text: message.text }).catch(error => console.warn(`[cms] the note email to ${person.email} failed`, error));
+        await cms.mail.send({ kind: 'note', to: person.email, from: cms.mail.from, subject: message.subject, text: message.text }).catch(error => console.warn(`[cms] the note email to ${person.email} failed`, error));
     }
 }
 

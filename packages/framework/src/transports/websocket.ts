@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
-import { getLocale, isOriginAllowed } from '@cossackframework/core';
+import { getLocale } from '@cossackframework/core';
+import { isOriginAllowed } from '@cossackframework/core/internal';
 import type { RouterContext } from '../route-ids.js';
 import { withRuntimeRouteParams } from '../runtime-websocket.js';
 import { realtimeConnectionScopeKey, realtimeInstanceName } from '../realtime-scope.js';

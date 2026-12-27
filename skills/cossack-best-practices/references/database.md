@@ -10,10 +10,16 @@ const users = await User.find({
   where: { email: Like('%@example.com') },
   order: { createdAt: 'desc' },
 });
+const authors = await Author.find({
+  select: ['id', 'name'],
+  with: { posts: { order: { createdAt: 'desc' }, limit: 3, with: { comments: true } } }, // limit is per author
+});
 await User.update({ id }, { name: 'Ada' });
 
 const result = await sql`SELECT * FROM users WHERE id = ${id}`; // values are parameters
 ```
+
+The type of a row has only the columns in `select` and the relations in `with`. For a parameter that takes a row, use `RowOf<User>`.
 
 Use models only in server code: `server$` loaders, `@Server()` methods, middleware, migrations, seeders, and jobs inside `orm.run()`.
 

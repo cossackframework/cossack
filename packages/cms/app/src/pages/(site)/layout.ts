@@ -2,7 +2,8 @@ import { Client, ClientState, Cossack, Page, Server, State, server$, setRequestL
 import { analyticsTags, NO_ANALYTICS, type AnalyticsServices } from '#app/cms/analytics';
 import { listedCollections } from '#app/cms/cache';
 import { html } from '@cossackframework/renderer';
-import { hasPermission, PERMISSIONS, PLACEHOLDER_SCRIPT, usesUserBinding, type RenderedBlock, type SiteView, type ThemeData } from '@cossackframework/cms';
+import { hasPermission, PERMISSIONS, type RenderedBlock, type SiteView, type ThemeData } from '@cossackframework/cms';
+import { PLACEHOLDER_SCRIPT, usesUserBinding } from '@cossackframework/cms/internal';
 import { areaViews, bindableEntry, bindingScopes, languageLinks, resolvedOptions, siteMenus, siteView, themeData, themeState, unlockCookie, type Resolved, type ThemeState } from '#app/cms/site';
 import { getCookie } from 'hono/cookie';
 import { blockOptions } from '#app/cms/content';
@@ -75,7 +76,7 @@ export default class SiteLayout extends Cossack {
         const principal = this.c.get('principal');
         if (principal.kind !== 'user') return;
         const settings = await cms.settings.all();
-        const info = cms.themes().find(entry => entry.name === this.theme.name);
+        const info = cms.themes.all().find(entry => entry.name === this.theme.name);
         const options = session ? await blockOptions(cms) : [];
         const user = this.user ? { name: this.user.name } : null;
         const drafts = session && hasPermission(principal, PERMISSIONS.manageAppearance) ? areaDraftBlocks(session.areas, options) : undefined;
@@ -141,7 +142,7 @@ export default class SiteLayout extends Cossack {
             this.theme = await themeState(cms);
             const settings = await cms.settings.all();
             this.icons = { favicon: settings['general.favicon'], appIcon: settings['general.appIcon'] };
-            const languages = await cms.languages();
+            const languages = await cms.languages.get();
             // Only the catch-all route sets this.
             const resolved = this.c.get('cms.site');
             const path = this.c.req.path;

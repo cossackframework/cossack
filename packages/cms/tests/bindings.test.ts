@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bindingPaths, bindingProblem, bindingRefs, bindingText, bindingValue, hasBinding, resolveBindings, resolveBlockBindings, richTextHtml, usesUserBinding, withBinding, type RichTextDoc } from '../src/index';
+import { bindingPaths, bindingProblem, bindingRefs, bindingText, bindingValue, hasBinding, resolveBindings, resolveBlockBindings, richTextHtml, usesUserBinding, withBinding, type RichTextDoc } from '../src/internal';
 
 const entry = { title: 'Rocket skates', price: 19.5, onSale: true, tags: ['fast', 'wheels'], specs: [{ name: 'Weight', value: '1.2 kg' }], image: 'file-1' };
 const scope = { entry };

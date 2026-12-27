@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Hono, type Context } from 'hono';
 import { ClientError, type RomeDB, type Statement } from '@cossackframework/romedb';
-import { setRequestContextGetter } from '@cossackframework/core';
-import { CmsNetwork, MAIN, memorySites, type CmsHost, type NetworkSite } from '../src/server/index';
+import { setRequestContextGetter } from '@cossackframework/core/internal';
+import { CmsNetwork, MAIN, memorySites, type CmsHost, type NetworkSite } from '../src/server/internal';
 import { CmsSettings } from '../src/server/site-settings';
 import { readPagedTogether } from '../src/server/budget';
 import { answered, requestCallsSignal, withRequestCalls, withSignal } from '../app/src/cms/request-calls';

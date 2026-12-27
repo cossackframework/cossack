@@ -33,8 +33,7 @@ function carouselListener(supplied: unknown, own: (event: Event) => void) {
 }
 
 @Component()
-export class Carousel extends Cossack {
-    declare props: CarouselProps;
+export class Carousel extends Cossack<CarouselProps> {
     @ClientState() private activeValue?: string;
     @ClientState() private requestedValue?: string;
     @ClientState() private announcement = '';

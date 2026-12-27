@@ -16,9 +16,7 @@ export interface StructureTabProps {
 }
 
 @Component()
-export class StructureTab extends Cossack {
-  declare props: StructureTabProps;
-
+export class StructureTab extends Cossack<StructureTabProps> {
   render() {
     const { object, active } = this.props;
     if (!object) {

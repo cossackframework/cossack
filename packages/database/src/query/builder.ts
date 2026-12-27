@@ -5,7 +5,7 @@ import type { ColumnMetadata, EntityMetadata } from "../metadata/types.js";
 import type { ORM } from "../orm.js";
 import { SQLFragment, type SQLNode } from "../sql/fragment.js";
 import { compileWhere, ExpressionBuilder } from "./expression.js";
-import type { EntityShape, FindWhere, OrderDirection } from "./types.js";
+import type { ColumnKey, EntityShape, FindWhere, LoadedRow, OrderDirection, RowOf } from "./types.js";
 
 type Predicate<T extends object> =
   | FindWhere<T>
@@ -42,7 +42,7 @@ export function defaultSelectColumns(metadata: EntityMetadata): readonly ColumnM
     column.select !== false || column.primary || column.version || required.has(column.columnName));
 }
 
-export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
+export class SelectQueryBuilder<T extends BaseEntity, Row = T, Loaded = RowOf<T>> {
   private selections: SQLFragment[] = [];
   private selectedProperties: string[] | undefined;
   private predicate?: SQLFragment;
@@ -61,31 +61,34 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
     protected readonly alias = metadata.tableName,
   ) {}
 
-  select<K extends keyof EntityShape<T> & string>(
-    ...properties: readonly K[]
-  ): SelectQueryBuilder<T, Pick<EntityShape<T>, K>> {
+  select<const Select extends readonly ColumnKey<T>[]>(
+    ...properties: Select
+  ): SelectQueryBuilder<T, Pick<T, Select[number]>, LoadedRow<T, Select, {}>> {
     this.selections = properties.map((property) => this.expression().column(property));
     this.selectedProperties = [...properties];
-    return this as unknown as SelectQueryBuilder<T, Pick<EntityShape<T>, K>>;
+    return this as unknown as SelectQueryBuilder<T, Pick<T, Select[number]>, LoadedRow<T, Select, {}>>;
   }
 
   /** Adds to the default columns. Use it to load `select: false` columns. */
-  addSelect(...properties: readonly (keyof EntityShape<T> & string)[]): this {
+  addSelect<const Select extends readonly ColumnKey<T>[]>(
+    ...properties: Select
+  ): SelectQueryBuilder<T, Row, Loaded & LoadedRow<T, Select, {}>> {
+    const result = this as unknown as SelectQueryBuilder<T, Row, Loaded & LoadedRow<T, Select, {}>>;
     if (this.selections.length && !this.selectedProperties) {
       this.selections = [...this.selections, ...properties.map((property) => this.expression().column(property))];
-      return this;
+      return result;
     }
     const base = this.selectedProperties ?? defaultSelectColumns(this.metadata).map((column) => column.propertyName);
     const merged = [...new Set([...base, ...properties])];
-    this.selections = merged.map((property) => this.expression().column(property as keyof EntityShape<T> & string));
+    this.selections = merged.map((property) => this.expression().column(property as ColumnKey<T>));
     this.selectedProperties = merged;
-    return this;
+    return result;
   }
 
-  selectRaw<R>(fragment: SQLFragment<R>): SelectQueryBuilder<T, R> {
+  selectRaw<R>(fragment: SQLFragment<R>): SelectQueryBuilder<T, R, Loaded> {
     this.selections = [fragment];
     this.selectedProperties = undefined;
-    return this as unknown as SelectQueryBuilder<T, R>;
+    return this as unknown as SelectQueryBuilder<T, R, Loaded>;
   }
 
   distinct(value = true): this { this.distinctValue = value; return this; }
@@ -123,12 +126,12 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
     return this;
   }
 
-  groupBy(...properties: readonly (keyof EntityShape<T> & string)[]): this {
+  groupBy(...properties: readonly ColumnKey<T>[]): this {
     this.groups.push(...properties.map((property) => this.expression().column(property)));
     return this;
   }
 
-  orderBy(property: keyof EntityShape<T> & string | SQLFragment, direction: OrderDirection = "asc"): this {
+  orderBy(property: ColumnKey<T> | SQLFragment, direction: OrderDirection = "asc"): this {
     if (direction !== "asc" && direction !== "desc") throw new ConfigurationError("orderBy() direction must be asc or desc.");
     this.orders.push({
       ...(typeof property === "string" ? { property } : {}),
@@ -187,7 +190,7 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
       if (!this.metadata.primaryColumns.length) throw new ConfigurationError(`${this.metadata.modelName} pagination requires a primary key or explicit unique ordering.`);
       for (const primary of this.metadata.primaryColumns) {
         if (!orders.some(order => order.property === primary.propertyName)) orders.push({
-          fragment: this.expression().column(primary.propertyName as keyof EntityShape<T> & string), direction: "asc", property: primary.propertyName,
+          fragment: this.expression().column(primary.propertyName as ColumnKey<T>), direction: "asc", property: primary.propertyName,
         });
       }
     }
@@ -220,14 +223,14 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
     return (await this.orm.executeFragment<Row>(this.toSQL(), "select")).rows;
   }
 
-  async getMany(): Promise<readonly T[]> {
+  async getMany(): Promise<readonly Loaded[]> {
     const rows = await this.getRawMany() as readonly Record<string, unknown>[];
-    const entities: T[] = [];
-    for (const row of rows) entities.push(await this.orm.hydrate<T>(this.metadata, row));
+    const entities: Loaded[] = [];
+    for (const row of rows) entities.push(await this.orm.hydrate<T>(this.metadata, row) as unknown as Loaded);
     return entities;
   }
 
-  async getOne(): Promise<T | null> {
+  async getOne(): Promise<Loaded | null> {
     this.limit(1);
     return (await this.getMany())[0] ?? null;
   }
@@ -242,19 +245,19 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
     } finally { this.selections = previous; this.limitValue = limit; this.offsetValue = offset; this.aggregateMode = false; }
   }
 
-  sum(property: keyof EntityShape<T> & string): Promise<number | null> {
+  sum(property: ColumnKey<T>): Promise<number | null> {
     return this.aggregate("SUM", property);
   }
 
-  average(property: keyof EntityShape<T> & string): Promise<number | null> {
+  average(property: ColumnKey<T>): Promise<number | null> {
     return this.aggregate("AVG", property);
   }
 
-  minimum(property: keyof EntityShape<T> & string): Promise<number | null> {
+  minimum(property: ColumnKey<T>): Promise<number | null> {
     return this.aggregate("MIN", property);
   }
 
-  maximum(property: keyof EntityShape<T> & string): Promise<number | null> {
+  maximum(property: ColumnKey<T>): Promise<number | null> {
     return this.aggregate("MAX", property);
   }
 
@@ -296,7 +299,7 @@ export class SelectQueryBuilder<T extends BaseEntity, Row = T> {
 
   private async aggregate(
     fn: "SUM" | "AVG" | "MIN" | "MAX",
-    property: keyof EntityShape<T> & string,
+    property: ColumnKey<T>,
   ): Promise<number | null> {
     const previous = this.selections;
     const limit = this.limitValue, offset = this.offsetValue;
@@ -323,11 +326,11 @@ export class MutationQueryBuilder<T extends BaseEntity> {
     private readonly kind: "insert" | "update" | "delete" | "upsert",
     private readonly values?: readonly Partial<EntityShape<T>>[],
     private readonly predicate?: FindWhere<T> | SQLFragment,
-    private readonly conflict?: readonly (keyof EntityShape<T> & string)[],
+    private readonly conflict?: readonly ColumnKey<T>[],
     private readonly options: { readonly all?: boolean } = {},
   ) {}
 
-  returning(...properties: readonly (keyof EntityShape<T> & string)[]): this {
+  returning(...properties: readonly ColumnKey<T>[]): this {
     if (!this.orm.driver.capabilities.returning) {
       throw new UnsupportedCapabilityError("returning", this.orm.driver.dialect);
     }

@@ -313,6 +313,7 @@ Manage a running CMS site through its API, as a signed-in user:
 ```bash
 cossack cms login --url https://example.com
 cossack cms entries list posts --status draft --json
+cossack cms types                     # src/cms-types.d.ts with your record types
 cossack cms entries create posts --set title="Hello" --data @body.json
 cossack cms entries publish posts <id> --at 2026-12-01T09:00:00Z
 cossack cms password reset --email you@example.com   # needs CMS_RECOVERY_CODE, no sign-in
@@ -498,7 +499,7 @@ cossack specs --schema   # the JSON Schema of the model
 
 ### `cossack upgrade [dir]`
 
-Update the Cossack dependencies and install them. The command keeps your own files. Only a Wrangler configuration file is replaced, with `cloudflare.config.ts`. See [Upgrading](./upgrading.md).
+Update the Cossack dependencies and install them. The command keeps your own files, with two exceptions: it replaces a Wrangler configuration file with `cloudflare.config.ts`, and it changes the code of a project of 1.0.0-rc.4 or older to the new forms. See [Upgrading](./upgrading.md).
 
 ```bash
 cossack upgrade --dry-run

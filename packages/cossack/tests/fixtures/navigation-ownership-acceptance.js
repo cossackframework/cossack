@@ -35,13 +35,13 @@ export async function writeNavigationOwnershipAcceptance(root) {
     }
   `);
   await write('src/OwnershipProbe.ts', `
-    import {CossackService,Service,Server,getServiceMetadata} from '@cossackframework/core';
+    import {CossackService,Service,Server} from '@cossackframework/core';
     export const disposalAudit:Array<{trace:string,marker:string,viewer:string|undefined,request:string,kind:string}>=[];
-    @Service({scope:'transient'}) export class ProbeService extends CossackService {
+    @Service() export class ProbeService extends CossackService {
       marker=crypto.randomUUID();
       @Server() async snapshot(){
         const before={marker:this.marker,viewer:this.user?.id,request:this.c.get('ownership.request' as any),
-          envMatches:this.env===this.c.env,scope:getServiceMetadata(ProbeService)?.scope};
+          envMatches:this.env===this.c.env};
         await new Promise(resolve=>setTimeout(resolve,30));
         return {before,after:{marker:this.marker,viewer:this.user?.id,request:this.c.get('ownership.request' as any),envMatches:this.env===this.c.env}};
       }
@@ -76,14 +76,14 @@ export async function writeNavigationOwnershipAcceptance(root) {
     @Page({transport:'http',services:[ProbeService]}) export default class NestedProbeLayout extends ProbeLayout {}
   `);
   await write('src/pages/probe/nested/index.ts', `
-    import {Cossack,Page,Inject,State,getServiceMetadata} from '@cossackframework/core';
+    import {Cossack,Page,Inject,State} from '@cossackframework/core';
     import {html} from '@cossackframework/renderer';import NestedProbeLayout from './layout';
     import {ProbeService,ProbeSibling} from '../../../OwnershipProbe';
     @Page({transport:'http'}) export default class ProbePage extends Cossack {
       @Inject(ProbeService) service!:ProbeService; @Inject(ProbeSibling) sibling!:ProbeSibling; @State() result:any;
       async init(){this.result={snapshot:await this.service.snapshot(),sibling:this.sibling.marker,
         declared:Reflect.getMetadata('page:options',NestedProbeLayout).services.map((token:any)=>
-          ({token:token===ProbeService?'ProbeService':'unexpected',scope:getServiceMetadata(token)?.scope}))};}
+          ({token:token===ProbeService?'ProbeService':'unexpected'}))};}
       render(){return html\`<pre id="ownership-probe">\${JSON.stringify(this.result)}</pre>\`;}
     }
   `);
@@ -148,7 +148,7 @@ export async function writeNavigationOwnershipAcceptance(root) {
   `);
   await write('src/pages/owner/socket/[space]/index.ts', `
     import {Page} from '@cossackframework/core';import Owner from '../../index';
-    @Page({transport:'durable-object',stateful:false,scope:c=>'space:'+c.req.param('space')}) export default class SocketOwner extends Owner {}
+    @Page({transport:'websocket',stateful:false,scope:c=>'space:'+c.req.param('space')}) export default class SocketOwner extends Owner {}
   `);
   if(await useAppDurableObject(root,'NavigationObject')) {
     await fs.appendFile(path.join(root,'src/index.ts'), "\nexport { AppDurableObject as NavigationObject } from '@cossackframework/framework';\n");
@@ -206,9 +206,9 @@ export async function checkNavigationOwnershipBrowser(browser, origin, root) {
     const audit=await auditResponse.json();
     for(let index=0;index<probes.length;index++){
       const {result,owners}=probes[index]; const {before,after}=result.snapshot;
-      expect(before).toMatchObject({viewer:traces[index].viewer,envMatches:true,scope:'transient'});
+      expect(before).toMatchObject({viewer:traces[index].viewer,envMatches:true});
       expect(after).toEqual({marker:before.marker,viewer:before.viewer,request:before.request,envMatches:true});
-      expect(result.declared).toEqual([{token:'ProbeService',scope:'transient'}]);
+      expect(result.declared).toEqual([{token:'ProbeService'}]);
       expect(owners).toHaveLength(2); expect(owners[0]).not.toBe(owners[1]); expect(before.marker).toBe(owners[1]);
       const completed=audit.filter(entry=>entry.trace===traces[index].trace);
       expect(completed).toHaveLength(3);
@@ -232,7 +232,7 @@ export async function checkNavigationOwnershipBrowser(browser, origin, root) {
     const rpcAudit=await (await page.request.get(origin+'/api/ownership-audit?'+new URLSearchParams({traces:rpcTraces.map(x=>x.trace).join(',')}))).json();
     for(let index=0;index<rpcSnapshots.length;index++){
       const {before,after}=rpcSnapshots[index];
-      expect(before).toMatchObject({viewer:rpcTraces[index].viewer,envMatches:true,scope:'transient'});
+      expect(before).toMatchObject({viewer:rpcTraces[index].viewer,envMatches:true});
       expect(after).toEqual({marker:before.marker,viewer:before.viewer,request:before.request,envMatches:true});
       const completed=rpcAudit.filter(entry=>entry.trace===rpcTraces[index].trace);
       expect(completed).toHaveLength(3);

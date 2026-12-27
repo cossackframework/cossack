@@ -26,7 +26,7 @@ export function createPluginBridge<Env = unknown>(open: (env: Env, site: string)
             const host = await open(this.env, props.site);
             if (!host) throw new CmsError('CMS_NOT_FOUND', `Site ${props.site} is not available.`);
             await host.ready();
-            return host.isolatedCall(props.plugin, member, args, props.principals);
+            return host.plugins.isolatedCall(props.plugin, member, args, props.principals);
         }
     };
 }

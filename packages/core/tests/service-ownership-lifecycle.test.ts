@@ -8,7 +8,7 @@ import { Inject, Page, Service, State } from '../src/shared/decorators';
 import { createLayoutServiceScope, createRootServiceScope } from '../src/shared/service-scope';
 
 describe('runtime service ownership acceptance', () => {
-  it('uses inherited layout declarations, stable slots, and the nearest owner for both injection forms', async () => {
+  it('uses inherited layout declarations, stable slots, and the nearest owner', async () => {
     @Service()
     class Counter { @State() value = 0; }
     @Service()
@@ -20,9 +20,7 @@ describe('runtime service ownership acceptance', () => {
     class NestedLayout extends Cossack {}
     class Consumer extends Cossack {
       @Inject(Counter) property!: Counter;
-      constructor(public dependency: Counter) { super(); }
     }
-    Reflect.defineMetadata('design:paramtypes', [Counter], Consumer);
     const root = createRootServiceScope();
     const outer = createLayoutServiceScope(root, InheritedLayout, { ownerRoutePath: '/layout.ts' });
     const inner = createLayoutServiceScope(outer, NestedLayout, { ownerRoutePath: '/nested/layout.ts' });
@@ -32,8 +30,8 @@ describe('runtime service ownership acceptance', () => {
     expect(inner.getSlot(Counter)).toBe('0');
     expect(outer.getOwnerScope(Counter)).toBe(outer);
     expect(inner.getOwnerScope(Counter)).toBe(inner);
-    expect(a.property).toBe(a.dependency);
-    expect(b.property).toBe(b.dependency);
+    expect(a.property).toBe(outer.resolve(Counter));
+    expect(b.property).toBe(inner.resolve(Counter));
     expect(a.property).not.toBe(b.property);
     expect(inner.describeScopeChain()).toEqual([
       '  - /nested/layout.ts declares [Counter]',
@@ -43,19 +41,18 @@ describe('runtime service ownership acceptance', () => {
     await root.disposeAsync();
   });
 
-  it('keeps constructor dependency facilities with their declaring ancestor during overlapping async work', async () => {
+  it('keeps the request of an injected service with the layout that declares it during overlapping async work', async () => {
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
     const disposed: string[] = [];
     @Service()
-    class RequestFacility extends CossackService<{ tenant: string }> {
+    class RequestFacility extends CossackService {
       snapshot() { return { user: this.user?.id, tenant: this.env.tenant, path: this.c.req.path }; }
       async run() { const before = this.snapshot(); await gate; return [before, this.snapshot()]; }
       onDispose() { disposed.push(this.env.tenant); }
     }
     @Service()
-    class ConsumerService { constructor(public facility: RequestFacility) {} }
-    Reflect.defineMetadata('design:paramtypes', [RequestFacility], ConsumerService);
+    class ConsumerService { @Inject(RequestFacility) facility!: RequestFacility; }
     @Page({ services: [RequestFacility] })
     class Outer extends Cossack {}
     @Page({ services: [ConsumerService] })
@@ -65,8 +62,8 @@ describe('runtime service ownership acceptance', () => {
       root.bindRequest({ context: { req: { path: `/${id}` } } as unknown as Context, user: { id }, env: { tenant: id } });
       const outer = createLayoutServiceScope(root, Outer);
       const inner = createLayoutServiceScope(outer, Inner);
-      const consumer = inner.resolveDeclared(ConsumerService);
-      expect(consumer.facility).toBe(outer.resolveDeclared(RequestFacility));
+      const consumer = inner.resolve(ConsumerService);
+      expect(consumer.facility).toBe(outer.resolve(RequestFacility));
       expect(inner.getOwnerScope(RequestFacility)).toBe(outer);
       return { root, consumer };
     };

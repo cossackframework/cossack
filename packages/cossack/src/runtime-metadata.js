@@ -29,7 +29,7 @@ export async function inspectRuntimeMetadata(root, pages, mode, requirements = [
   diagnostics.push(...checkCapabilityRequirements(name, requirements, bindings)
     .map(result => ({ ...result, severity: 'error', source: result.source.file })));
   diagnostics.push(...checkCapabilityRequirements(name, pages
-    .filter(page => page.extraction.method !== 'unknown' && page.transport === 'durable-object' && page.stateful === true)
+    .filter(page => page.extraction.method !== 'unknown' && page.transport === 'websocket' && page.stateful === true)
     .map(page => ({ feature: 'stateful page', source: { file: page.source }, requires: { durableState: true } })), bindings)
     .map(result => ({ ...result, severity: 'error', source: result.source.file })));
   return { name, status: 'inspected', mode: mode ?? null, scope: 'Configuration presence only; remote resources and runtime setup are not verified.', bindings, capabilities: describeRuntimeCapabilities(name, env), transports, diagnostics };

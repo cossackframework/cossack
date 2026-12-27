@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { contentModule, createCMS, type CmsHost, type NoteAnnouncedEvent } from '../src/server/index';
+import { contentModule, createCMS, type CmsHost, type NoteAnnouncedEvent } from '../src/server/internal';
 import { mentionToken, NOTE_LIMITS } from '../src/notes';
 import { live, romedbService } from './helpers';
 
@@ -11,7 +11,7 @@ describe.skipIf(!live)('notes', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), modules: [contentModule], now: () => clock, announceNote: async (_host, event) => { announced.push(event); } });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
     }, 30_000);
 

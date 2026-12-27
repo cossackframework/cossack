@@ -4,9 +4,10 @@ import {HTTPException} from 'hono/http-exception';
 import { createResourcePolicy } from '../../auth/src/index';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    Cossack, CossackService, ClientVisibleError, ActionValidationError, createInstance, InMemoryWebSocketRuntime,
-    Page, rpc$, Server, Service, ServiceScope, State, RateLimit, input, type InputOf, setRateLimitStore, __resetRateLimitForTests, RPC_NATIVE_RESPONSE_MAX_BYTES, getRequestContext,
+    Cossack, CossackService, ClientVisibleError, ActionValidationError, Page, rpc$, Server, Service, ServiceScope, State, RateLimit, input, type InputOf,
+    setRateLimitStore, getRequestContext,
 } from '@cossackframework/core';
+import { __parseWire, __restoreWire, createInstance, InMemoryWebSocketRuntime, __resetRateLimitForTests, RPC_NATIVE_RESPONSE_MAX_BYTES } from '@cossackframework/core/internal';
 import { proxyHttpMethods, proxyServerMethods } from '../../core/dist/shared/method-proxy.js';
 import { failPendingSocketCalls, routeSocketFrame, wsPendingCalls } from '../../core/dist/shared/transport-connections.js';
 import { computeRouteIds } from '../src/route-ids';
@@ -33,7 +34,8 @@ const pause = () => new Promise<void>(resolve => setTimeout(resolve, 160));
 class DataModel { id = 7; when = new Date('2026-10-03'); save() { throw new Error('never called'); } }
 class JsonRecord { private readonly owner = effects.current; toJSON() { this.owner.jsonCalls++; return { when: new Date('2026-10-03'), title: 'serialized' }; } }
 const wireData = () => ({ when: new Date('2026-10-03'), model: new DataModel(), custom: new JsonRecord(), absent: undefined, list: [undefined, null] });
-const expectedWireData = { when: '2026-10-03T00:00:00.000Z', model: { id: 7, when: '2026-10-03T00:00:00.000Z' }, custom: { when: '2026-10-03T00:00:00.000Z', title: 'serialized' }, list: [null, null] };
+const day = new Date('2026-10-03');
+const expectedWireData = { when: day, model: { id: 7, when: day }, custom: { when: day, title: 'serialized' }, list: [null, null] };
 const lossyValues = [NaN, new Date('invalid'), new Uint8Array([1]), { toJSON() { return { callback() {} }; } }];
 function actions<T extends abstract new (...args: any[]) => object>(Base: T) {
     abstract class Actions extends Base {
@@ -246,10 +248,10 @@ async function harness(transport: Transport, uploadMode = false) {
         await peerApp.fetch(new Request('http://localhost/peer'),environment);
         const runtime = new InMemoryWebSocketRuntime(server,{getUser:()=>environment.TEST_POLICY_USER,getContext:()=>peerContext});
         const peer = { readyState: 1, send(data: string) {
-            if (!disconnected) routeSocketFrame(socket, rewrite(JSON.parse(data)));
+            if (!disconnected) routeSocketFrame(socket, rewrite(__parseWire(data)));
         } };
         socket = { readyState: 1, send(data: string) {
-            const frame = JSON.parse(data);
+            const frame = __parseWire(data);
             if (frame.type === 'action') requests.push(frame);
             const job = runtime.onClientMessage(peer, data);
             serverJobs.push(job);
@@ -341,7 +343,7 @@ async function harness(transport: Transport, uploadMode = false) {
         }
         if (transport === 'service') {
             scope = new ServiceScope(undefined, [MatrixService], { ownerRouteId: ids.routePathToIdMap.get(layoutPath), scopeKey: 'user:anonymous' });
-            target = scope.resolveDeclared(MatrixService);
+            target = scope.resolve(MatrixService);
             off = scope.subscribe(MatrixService, client);
         } else proxyHttpMethods(client, Object.keys(Reflect.getMetadata('cossack:server-methods', HttpPage)).map(name => ({ name })));
     }
@@ -596,7 +598,7 @@ describe.each(['http', 'sse', 'websocket', 'service'] as const)('%s shared RPC c
     });
     it('normalizes client payloads before dispatch without invoking hooks twice', async () => {
         expect(await wire.target.echo(wireData())).toEqual(expectedWireData);
-        expect(effects.current.jsonCalls).toBe(1); expect(wire.requests[0].payload).toEqual([expectedWireData]); settled();
+        expect(effects.current.jsonCalls).toBe(1); expect(__restoreWire(structuredClone(wire.requests[0].payload))).toEqual([expectedWireData]); settled();
     });
     it('preserves an own __proto__ field as payload data through upload extraction and JSON encoding', async () => {
         const value = JSON.parse('{"__proto__":{"label":"data"}}');
@@ -690,7 +692,7 @@ describe.each(['http', 'sse', 'websocket', 'service'] as const)('%s shared RPC c
     });
     it('validates typed function fields before invocation and keeps parsed input',async()=>{
         await expect(rpc$(wire.target.normalizedField({profile:{age:'bad'},enabled:true,tags:[]})))
-            .rejects.toMatchObject({code:'COSSACK_VALIDATION_FAILED',fieldErrors:{profile:{age:expect.any(String)}},requestId:expect.any(String)});
+            .rejects.toMatchObject({code:'COSSACK_VALIDATION_FAILED',fieldErrors:{'profile.age':expect.any(String)},requestId:expect.any(String)});
         expect(effects.current.runs).toBe(0);
         expect(await rpc$(wire.target.normalizedField({profile:{age:'3'},enabled:'false',tags:['draft']})))
             .toEqual({profile:{age:3},enabled:false,tags:['draft']});
@@ -702,9 +704,9 @@ describe.each(['http', 'sse', 'websocket', 'service'] as const)('%s shared RPC c
         expect(effects.current.runs).toBe(0);settled();
     });
     it.each([
-        [{profile:{age:'0'},enabled:true,tags:[]}, {profile:{age:'Minimum value is 1'}}],
-        [{profile:{age:'bad'},enabled:true,tags:['admin']}, {profile:{age:'Expected a safe integer.'},tags:{0:'Unexpected value.'}}],
-        [{profile:{age:2,canEdit:true},enabled:true,tags:[]}, {profile:{canEdit:'Unknown field.'}}],
+        [{profile:{age:'0'},enabled:true,tags:[]}, {'profile.age':'Minimum value is 1'}],
+        [{profile:{age:'bad'},enabled:true,tags:['admin']}, {'profile.age':'Expected a safe integer.','tags.0':'Unexpected value.'}],
+        [{profile:{age:2,canEdit:true},enabled:true,tags:[]}, {'profile.canEdit':'Unknown field.'}],
         [{profile:{age:2},enabled:'maybe',tags:[]}, {enabled:'Expected a boolean.'}],
         [{profile:{age:2},enabled:true,tags:'draft'}, {tags:'Expected an array.'}],
         [{profile:{age:2},enabled:true,tags:[],note:null}, {note:'Expected a string.'}],
@@ -831,11 +833,11 @@ describe.each(['http', 'sse', 'websocket', 'service'] as const)('%s shared RPC c
         expect(wire.requests).toHaveLength(1); settled();
     });
     it('rejects unsupported input before dispatching a mutation', async () => {
-        await expect(Promise.resolve(wire.target.ordinary({ nested: new Map() }))).rejects.toMatchObject({ code: 'COSSACK_RPC_SERIALIZATION_FAILED', message: expect.stringContaining('payload[0].nested') });
+        await expect(Promise.resolve(wire.target.ordinary({ nested: () => {} }))).rejects.toMatchObject({ code: 'COSSACK_RPC_SERIALIZATION_FAILED', message: expect.stringContaining('payload[0].nested') });
         expect(wire.requests).toHaveLength(0); expect(effects.current.runs).toBe(0); settled();
     });
     it('rejects unsupported public state before dispatching a mutation', async () => {
-        wire.target.count = new Map();
+        wire.target.count = () => {};
         await expect(Promise.resolve(wire.target.ordinary(1))).rejects.toMatchObject({ code: 'COSSACK_RPC_SERIALIZATION_FAILED', message: expect.stringContaining('state.count') });
         expect(wire.requests).toHaveLength(0); expect(effects.current.runs).toBe(0); settled();
     });
@@ -957,7 +959,7 @@ describe('multipart upload JSON values', () => {
         effects.current.jsonCalls = 0;
         const response = await upload('structured');
         expect(response.status).toBe(200); expect(response.headers.get('X-Cossack-Request-Id')).toBeTruthy();
-        expect(await response.json()).toMatchObject({ _cossack_return: expectedWireData });
+        expect(__parseWire(await response.text())).toMatchObject({ _cossack_return: expectedWireData });
         expect(effects.current.jsonCalls).toBe(1);
     });
     it.each([0, 1, 2, 3])('rejects lossy upload result %s with a correlated path', async index => {
@@ -1008,7 +1010,7 @@ describe.each(['http', 'sse', 'service'] as const)('%s multipart client/router c
     it('rejects forged file metadata and oversize uploads before mutation', async () => {
         for(const files of [[{name:'forged',size:1}], [new File(['x'.repeat(17)],'large.txt')]]) {
             await expect(rpc$(wire.target.fileInfo({title:'valid',nested:{files}})))
-                .rejects.toMatchObject({code:'COSSACK_VALIDATION_FAILED',fieldErrors:{nested:{files:{0:expect.any(String)}}},requestId:expect.any(String)});
+                .rejects.toMatchObject({code:'COSSACK_VALIDATION_FAILED',fieldErrors:{'nested.files.0':expect.any(String)},requestId:expect.any(String)});
         }
         expect(effects.current.runs).toBe(0); expect(wire.client.loading).toEqual({});
     });

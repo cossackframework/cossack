@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
-import { __resetRequestContextForTests } from '@cossackframework/core';
+import { __resetRequestContextForTests } from '@cossackframework/core/internal';
 import { createRequestContextMiddleware } from '../src/middlewares/request-context';
 import {
   createSessionMiddleware,

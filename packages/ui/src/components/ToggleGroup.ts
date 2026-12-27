@@ -17,8 +17,7 @@ export type ToggleGroupProps = ToggleGroupBase & (
 );
 
 @Component()
-export class ToggleGroup extends Cossack {
-    declare props: ToggleGroupProps;
+export class ToggleGroup extends Cossack<ToggleGroupProps> {
     @ClientState() private localSelected: readonly string[] | undefined;
     @ClientState() private focusedValue: string | undefined;
     private initialSelected?: readonly string[];

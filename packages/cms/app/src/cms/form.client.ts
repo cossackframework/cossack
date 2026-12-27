@@ -1,4 +1,5 @@
-import { formDataValues, formInputs, inputHtmlName, inputKey, TEMPLATE_ROW, validateSubmission, type Block, type BlockDeclaration, type InputKind } from '@cossackframework/cms';
+import { type Block, type BlockDeclaration } from '@cossackframework/cms';
+import { formDataValues, formInputs, inputHtmlName, inputKey, TEMPLATE_ROW, validateSubmission, type InputKind } from '@cossackframework/cms/internal';
 
 const enhanced = new WeakSet<HTMLFormElement>();
 

@@ -5,7 +5,11 @@ import type { ORM } from "../orm.js";
 import { matchesEveryRow, MutationQueryBuilder, SelectQueryBuilder } from "../query/builder.js";
 import { ConfigurationError } from "../errors.js";
 import { SQLFragment } from "../sql/fragment.js";
-import { IsNotNull, IsNull, type DeleteOptions, type FindOperator, type EntityShape, type FindOptions, type FindWhere, type OrderDirection, type ReadOptions } from "../query/types.js";
+import { loadRelations, planFind } from "../query/relations.js";
+import {
+  IsNotNull, IsNull, type ColumnKey, type CreateValues, type DeleteOptions, type EntityShape, type FindOperator, type FindQuery,
+  type FindWhere, type LoadedRow, type NewRow, type OrderDirection, type ReadOptions, type RowOf, type WithRelations,
+} from "../query/types.js";
 
 export class ModelManager<T extends BaseEntity> {
   constructor(
@@ -14,43 +18,49 @@ export class ModelManager<T extends BaseEntity> {
     readonly metadata: EntityMetadata,
   ) {}
 
-  create(values: Partial<EntityShape<T>> = {}): T {
+  create(values: CreateValues<T> = {}): NewRow<T> {
     const entity = new this.target() as T;
     Object.assign(entity, values);
     this.orm.markNew(entity, this.metadata);
-    return entity;
+    return entity as unknown as NewRow<T>;
   }
 
   query(alias?: string): SelectQueryBuilder<T> {
     return new SelectQueryBuilder<T>(this.orm, this.metadata, alias);
   }
 
-  async find(options: FindOptions<T> = {}): Promise<readonly T[]> {
+  async find<
+    const Select extends readonly ColumnKey<T>[] | undefined = undefined,
+    const With extends WithRelations<T> = {},
+  >(options: FindQuery<T, Select, With> = {}): Promise<readonly LoadedRow<T, Select, With>[]> {
+    const plan = planFind(this.orm, this.metadata, options);
     const builder = this.query();
-    if (options.select) builder.select(...options.select);
+    if (plan.select) builder.select(...plan.select as readonly ColumnKey<T>[]);
     if (options.where) builder.where(options.where);
     if (options.withDeleted) builder.withDeleted();
     for (const [property, direction] of Object.entries(options.order ?? {})) {
-      if (direction) builder.orderBy(
-        property as keyof EntityShape<T> & string,
-        direction as OrderDirection,
-      );
+      if (direction) builder.orderBy(property as ColumnKey<T>, direction as OrderDirection);
     }
     if (options.take !== undefined) builder.limit(options.take);
     if (options.skip !== undefined) builder.offset(options.skip);
-    const entities = await builder.getMany();
-    const relations = options.relations ?? options.with;
-    if (relations?.length) await this.orm.loadRelations(entities, this.metadata, relations);
-    return entities;
+    const entities: T[] = [];
+    for (const row of await builder.getRawMany()) {
+      entities.push(await this.orm.hydrate<T>(this.metadata, row as Record<string, unknown>, plan.hidden));
+    }
+    await loadRelations(this.orm, entities, plan.relations);
+    return entities as unknown as readonly LoadedRow<T, Select, With>[];
   }
 
-  async findOne(options: FindOptions<T>): Promise<T | null> {
-    const values = await this.find({ ...options, take: 1 });
+  async findOne<
+    const Select extends readonly ColumnKey<T>[] | undefined = undefined,
+    const With extends WithRelations<T> = {},
+  >(options: FindQuery<T, Select, With>): Promise<LoadedRow<T, Select, With> | null> {
+    const values = await this.find<Select, With>({ ...options, take: 1 });
     return values[0] ?? null;
   }
 
-  findBy(where: FindWhere<T>): Promise<readonly T[]> {
-    return this.find({ where });
+  findBy(where: FindWhere<T>): Promise<readonly RowOf<T>[]> {
+    return this.find({ where }) as Promise<readonly RowOf<T>[]>;
   }
 
   count(where?: FindWhere<T>, options: ReadOptions = {}): Promise<number> {
@@ -77,7 +87,7 @@ export class ModelManager<T extends BaseEntity> {
 
   upsert(
     values: Partial<EntityShape<T>> | readonly Partial<EntityShape<T>>[],
-    conflict: readonly (keyof EntityShape<T> & string)[],
+    conflict: readonly ColumnKey<T>[],
   ): Promise<QueryResult> {
     return new MutationQueryBuilder(
       this.orm,

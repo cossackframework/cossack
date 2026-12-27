@@ -9,7 +9,7 @@ description: 'Update a Cossack project, and the changes that each version needs.
 pnpm cossack upgrade
 ```
 
-This updates the Cossack packages. The CMS, the sign-in pages, and the dashboard are part of the packages, so they update with them. Your own files stay as they are. See [`cossack upgrade`](/docs/cossack-cli.md#cossack-upgrade-dir) for the options.
+This updates the Cossack packages. The CMS, the sign-in pages, and the dashboard are part of the packages, so they update with them. See [`cossack upgrade`](/docs/cossack-cli.md#cossack-upgrade-dir) for the options.
 
 ## The workflow
 
@@ -27,6 +27,7 @@ You can also start a CMS upgrade in the dashboard. See [CMS updates](/docs/cms/u
 
 - It sets the versions of the Cossack dependencies and the release's keys in `pnpm-workspace.yaml`, and then installs. Dependencies that you added or pinned stay, except [`hono` and `@cloudflare/vite-plugin`](/docs/cossack-cli.md#cossack-upgrade-dir), which move to the major version that Cossack needs.
 - It adds files that a package needs and your project does not have, such as `src/cms.config.ts`. It never replaces a file, except a [Wrangler configuration](#cloudflare-configuration).
+- From 1.0.0-rc.4 or older, it changes the code in `src` to the [new forms of components](#components-and-pages). Review these changes with `git diff`. It lists the places that you must change yourself.
 - It merges the new version into ejected pages and into plugins from npm. For a plugin from a folder or tarball, run `cossack plugins upgrade <name> --source <new source>`.
 
 Sometimes a release needs a change in your own files. Then the upgrade lists the steps, and the build and `cossack typecheck` fail with `COSSACK_PACKAGE_HOST_OUTDATED` until you make them and set `cossack.template` in `package.json` to the version in the message.
@@ -63,7 +64,7 @@ Cossack now reads `cloudflare.config.ts` and uses the `cf` CLI. It does not read
 pnpm dlx cossack@1.0.0-rc.4 upgrade --tag next
 ```
 
-Use the exact version. For a day after a release, pnpm can run an older version for `cossack@next`, which leaves `wrangler.jsonc` in the project. With `pnpm cossack upgrade --tag next`, run the command twice. The first run only installs the new CLI.
+Use this command and the exact version. For a day after a release, pnpm can run an older version for `cossack@next`. In a project of 1.0.0-rc.2 or older, `pnpm cossack upgrade` installs the packages but leaves `wrangler.jsonc` and your code as they are.
 
 The upgrade writes `cloudflare.config.ts` and deletes `wrangler.jsonc`. In development, `APP_URL` is then `http://localhost:5173`, unless the Wrangler file has environments. It also copies the local data from `.wrangler` to `.cloudflare`, and lists the settings that it could not convert. For `wrangler.toml`, run `npx cf migrate` first.
 
@@ -107,12 +108,58 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 
 #### Components and pages
 
+`cossack upgrade` makes the changes in this table that say "The upgrade".
+
 | Before | Now |
 | --- | --- |
+| `Cossack<Env, Options>`, `CossackService<Env>` | `Cossack<Props>` and `CossackService`. The type parameter is the type of `this.props`. The upgrade removes the old types. `declare props` still works. |
+| An event handler without a decorator ran on the server | It needs `@Server()` or `@Client()`. The upgrade adds `@Server()` and lists the methods. |
+| `constructor(private audit: AuditService)` in a component or service | `@Inject(AuditService) private audit!: AuditService`. A layout must declare the service. The upgrade changes simple constructors and lists the others. |
+| `@Service({ scope })`, `DIContainer`, `getContainer()`, `getServiceMetadata()` | Removed. Declare the service in a layout, or export a function from a module. |
+| `scope.resolveDeclared(Service)` | `scope.resolve(Service)` |
+| `emitDecoratorMetadata` in `tsconfig.json` | Not needed. The upgrade removes it. |
+| `@Column()` and `@PrimaryColumn()` take the type from TypeScript | Name the type, `@Column("varchar")` or `@Column({ type: "varchar", unique: true })`. The upgrade adds it. The columns in the database stay the same. |
+| `transport: 'durable-object'` | `transport: 'websocket'`, for pages, layouts and components, on every runtime. The upgrade changes it. The cache and rate limit drivers keep the name `durable-object`. |
+| `@Computed()` | Removed. It did not cache. A plain getter does the same. The upgrade removes it. |
+| `@On('mount')`, `@On('navigate-complete')` | `onMount()` and `onNavigateComplete(pathname)`. The upgrade calls the old methods from the hook. If a class and its base class both had such methods, call `super.onMount()`. |
+| `this._pendingNavigation` | `this.navigationPending`, a boolean. The upgrade changes it. |
+| The type of `this.env` in each class | [One type for the project](./environment.md#types) in `src/env.d.ts`. The upgrade writes the file if your code used `Env`. |
+| `Cossack<any, { Resources: 'users' }>` | Nothing to declare. `refresh$('users')` and the other methods check the name against the public fields, so a `private` or `protected` `server$` field is a type error there. The upgrade removes the option. |
 | A prop also set the field with the same name, so `component(Counter, { count: 5 })` changed `this.count` | A prop is only in `this.props`. Read `this.props.count`. To start a field with it, set the field in `onMount()` or read the prop in `render()`. |
 | `this.redirect()` in `init()` or `get()` sent the page with status 200 | It redirects, and the page does not render. A `Response` that `init()` returns is sent too. |
 | `init()` of a static page (`ssg`) could redirect without an effect | The build fails. Remove `ssg` or the redirect. |
 | A `server$` field in a child component was empty in the HTML, and the browser loaded it again | The server waits for it. If it fails, the server shows the error page. |
+
+#### Calls and state
+
+| Before | Now |
+| --- | --- |
+| A `Date` in state, arguments, results and `server$` data arrived as a string | It arrives as a `Date`. `Map`, `Set` and `bigint` also work. Remove `new Date(value)` around strings that are now dates, and change types from `string` to `Date`. API routes (`c.json()`) still send strings. |
+| A state field that a method set to `undefined` kept its old value in the browser | It is cleared. |
+| The reply of a call had all public state | It has only the fields that changed. This matters only to code that reads `/crpc` replies itself. |
+| An object could have a field named `$cossack` | The name is reserved, and the call fails. |
+
+New: [`@State({ locked: true })`](./states.md#lock-values-that-the-browser-must-not-change) keeps a visitor from changing a value that your methods trust, such as a record ID.
+
+#### Smaller public API
+
+`@cossackframework/core`, `@cossackframework/cms` and `@cossackframework/cms/server` export only the names that projects use. The other names moved to `@cossackframework/core/internal`, `@cossackframework/cms/internal` and `@cossackframework/cms/server/internal`. An import from there works, but it can break in any release. `cossack typecheck` shows each name that is missing.
+
+#### Forms and validation
+
+[`createForm()`](./forms.md) replaces the old form tools, and one [schema](./validation.md) replaces the rule objects. `cossack upgrade` lists the files that you must change. It replaces `src/pages/(public)/contact.ts` of a new project if you did not edit it.
+
+| Before | Now |
+| --- | --- |
+| `@Validate({ rules })`, `storeRules()`, `validateProperty()`, `validateAll()`, `getError()`, `hasError()`, `clearErrors()` | `form = createForm(this, schema, { values, action: this.save })`, then `form.field('email')` |
+| `createFormController()`, `createFormBindings()`, `createUiFormBindings()`, the `bindings` prop of `Form` | `createForm()`. With UI components, pass `form.field('email')` to the `field` prop of `Field`. |
+| `getFormData({ rules, flash })` | `getFormData(schema)`. It writes no flash data. Return `this.form.post()` from `post()`, or call `flash()` and `flashInput()` yourself. |
+| `validateObject()`, `validateValue()`, `validateValueAsync()` | `validate(schema, value)` |
+| `customAsync` rules | `.refine()` in the schema of the server method, or `throw new ActionValidationError({ code: 'Invalid code' })` in the method |
+| `error.fieldErrors` as nested objects, `{ address: { city: '…' } }` | One level with paths, `{ 'address.city': '…' }`. The same is true for `ActionValidationError` and `defineApi()`. |
+| `schema: { parse }` in jobs, notifications and workflows | A schema from `input`, or another [Standard Schema](https://standardschema.dev) |
+
+The sign-in and dashboard pages of the package use `createForm()` too. A refused sign-in now answers status 400 with the message in `error`. This matters only to code that calls these pages itself.
 
 #### Workers Cache for CMS pages
 
@@ -123,6 +170,43 @@ Read about the cost there first. Then make these changes yourself, because `coss
 1. In `src/index.ts`, import `cmsFetch` and `cmsPages` from `@cossackframework/cms/app/cms/worker`. Add `export const CmsPages = cmsPages(app.fetch);` and change `fetch: app.fetch` to `fetch: cmsFetch(app.fetch)`.
 2. In `cloudflare.config.ts`, add `CmsPages: exports.worker({ cache: { enabled: true } })` to `exports`.
 3. Delete the cache rule of the zone. Remove `CLOUDFLARE_API_TOKEN` too, if only the CMS used it.
+
+#### CMS in code
+
+The methods of `cms` are now in groups. Run `cossack typecheck` to find the old names in your code and plugins. `cms.resource()`, `cms.batch()`, `cms.status()` and `cms.ready()` stay.
+
+| Before | Now |
+| --- | --- |
+| `cms.collections()`, `collection(name)`, `saveCollection()`, `deleteCollection()`, `archiveUrl()` | `cms.collections.all()`, `.get(name)`, `.save()`, `.delete()`, `.archiveUrl()` |
+| `cms.entryUrls()`, `translations()`, `translationsOf()`, `translateEntry()`, `sitemapEntries()`, `runSchedule()` | `cms.entries.urls()`, `.translations()`, `.translationsOf()`, `.translate()`, `.sitemap()`, `.runSchedule()` |
+| `cms.languages()`, `saveLanguages()`, `localePrefix()` | `cms.languages.get()`, `.save()`, `.prefix()` |
+| `cms.themes()`, `availableThemes()`, `activeTheme()`, `activateTheme()`, `menuLocations()`, `areaLocations()` | `cms.themes.all()`, `.available()`, `.active()`, `.activate()`, `.menuLocations()`, `.areas()` |
+| `cms.grantPlugin()`, `revokePlugin()`, `commands()`, `runCommand()` | `cms.plugins.grant()`, `.revoke()`, `.commands()`, `.run()` |
+| `cms.saveTaxonomy()`, `deleteTaxonomy()` | `cms.taxonomies.saveDeclaration()`, `.deleteDeclaration()` |
+| `cms.fieldGroupsFor()`, `saveFieldGroup()`, `deleteFieldGroup()` | `cms.fieldGroups.for()`, `.save()`, `.delete()` |
+| `cms.postComment()`, `moderateComments()`, `commentsOpen()` | `cms.comments.post()`, `.moderate()`, `.open()` |
+| `cms.createPreviewLink()`, `previewByToken()`, `revokePreviewLinks()` | `cms.previews.create()`, `.open()`, `.revoke()` |
+| `cms.autosave()`, `latestAutosave()`, `discardAutosave()` | `cms.autosaves.save()`, `.latest()`, `.discard()` |
+| `cms.resources`, `readable()`, `plan()`, `migrate()` | `cms.schema.resources`, `.readable()`, `.plan()`, `.migrate()` |
+| `cms.uploadAvatar()`, `receivePayment()` | `cms.users.uploadAvatar()`, `cms.payments.receive()` |
+
+New: [`cossack cms types`](./cms/api.md#typed-records) writes the types of your own fields.
+
+#### ORM query types
+
+The type of a row now has only what the query loads. Run `cossack typecheck` and change these:
+
+| Before | Now |
+| --- | --- |
+| `find({ relations: ['posts'] })`, `find({ with: ['posts'] })` | `find({ with: { posts: true } })`. The old form throws. The upgrade changes it. |
+| `function show(user: User)` for a row of a model with relations | `function show(user: RowOf<User>)`, with `RowOf` from `@cossackframework/database` |
+| `user.email` without `email` in `select` | Add it to `select`. Before, it was `undefined`. |
+| `user.posts` without `posts` in `with` | Load it with `with` |
+| `post.author = user` on a row without its author | Set `post.authorId`, or load `author` first |
+| A relation in `where`, `order`, `insert()` or `update()` | Use its key column. Before, it threw. |
+| `orm.loadRelations()` | Removed. Use `with`. |
+
+`save()` now writes a relation only if you changed it. Before, it cleared the key of a row whose related row was soft-deleted. See [Relationships](../packages/database/docs/relationships.md#loading-relations).
 
 #### Other changes
 

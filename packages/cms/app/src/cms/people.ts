@@ -1,4 +1,4 @@
-import { In, MoreThan, sql } from '@cossackframework/database';
+import { In, MoreThan, sql, type RowOf } from '@cossackframework/database';
 import { CmsError, type PeoplePort, type Person, type PersonRole } from '@cossackframework/cms/server';
 import { hashPassword } from '@cossackframework/auth';
 import { uuidv7 } from '#app/lib/uuid';
@@ -9,8 +9,8 @@ import { User, Role, UserRole, TenantMember } from '@cossackframework/database/t
 const STATEMENT_IDS = 500;
 
 /** Reads in pages because one RomeDB statement returns at most 1,000 rows. */
-async function everyUser(): Promise<User[]> {
-    const users: User[] = [];
+async function everyUser(): Promise<RowOf<User>[]> {
+    const users: RowOf<User>[] = [];
     for (;;) {
         const last = users.at(-1);
         const page = await User.find({ ...(last ? { where: { id: MoreThan(last.id) } } : {}), order: { id: 'asc' }, take: STATEMENT_IDS });
@@ -21,11 +21,11 @@ async function everyUser(): Promise<User[]> {
 
 const ROLE_ID = /^[a-z][a-z0-9_-]{0,63}$/;
 
-function personRole(role: Role): PersonRole {
+function personRole(role: RowOf<Role>): PersonRole {
     return Object.freeze({ id: role.id, name: role.name, permissions: Object.freeze([...(role.permissions ?? [])].sort()) });
 }
 
-async function people(users: readonly User[]): Promise<Person[]> {
+async function people(users: readonly RowOf<User>[]): Promise<Person[]> {
     if (!users.length) return [];
     const ids = users.map(user => user.id);
     const [assignments, roles, signIns, admins] = await Promise.all([

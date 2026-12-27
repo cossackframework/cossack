@@ -23,9 +23,7 @@ const VARIANTS: Record<NonNullable<BadgeProps["variant"]>, string> = {
 };
 
 @Component()
-export class Badge extends Cossack {
-    declare props: BadgeProps;
-
+export class Badge extends Cossack<BadgeProps> {
     render() {
         const { variant = "default", ...rest } = this.props;
         if (!Object.hasOwn(VARIANTS, variant)) throw new Error("Badge requires a supported variant.");

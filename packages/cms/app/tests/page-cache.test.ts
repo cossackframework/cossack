@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setRequestContextGetter } from '@cossackframework/core';
+import { setRequestContextGetter } from '@cossackframework/core/internal';
 import type { CachePurgeEvent, CmsHost } from '@cossackframework/cms/server';
 
 const workers = vi.hoisted(() => ({

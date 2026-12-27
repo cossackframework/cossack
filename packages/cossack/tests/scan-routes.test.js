@@ -366,12 +366,12 @@ describe('AST-backed option extraction (CLI-04/RT-07/RT-12)', () => {
     expect(page.clientMethods.map(m => m.name)).toEqual(['local']);
   });
 
-  it('uses compiler facts for helpers, automatic RPC, retained fields, and stripped methods', async () => {
+  it('uses compiler facts for helpers, server methods, retained fields, and stripped methods', async () => {
     mk('src/pages/compiler/index.ts', `
       @Page() export default class P {
         render() { this.helper(); return html\`<button @click=\"\${this.save}\">Save</button>\`; }
         helper() { return 1; }
-        save() { return 2; }
+        @Server() save() { return 2; }
         unused() { return 3; }
         field = () => 4;
       }`);
@@ -380,7 +380,7 @@ describe('AST-backed option extraction (CLI-04/RT-07/RT-12)', () => {
     expect(page.serverMethods.map(m => m.name)).toEqual(['save']);
     expect(page.clientMethods.map(m => m.name)).toEqual(['render', 'helper', 'field']);
     expect(page.strippedMethods.map(m => m.name)).toEqual(['unused']);
-    expect(page.serverMethods[0]).toMatchObject({ rpc: 'automatic', source: { file: page.filePath } });
+    expect(page.serverMethods[0]).toMatchObject({ rpc: 'explicit', source: { file: page.filePath } });
   });
 
   it.each(['export default Actual;', 'export { Actual as default };'])('selects an indirect default export: %s', async exportStatement => {
@@ -425,7 +425,7 @@ describe('AST-backed option extraction (CLI-04/RT-07/RT-12)', () => {
   it('ignores comments, strings, nested objects, and trailing commas', async () => {
     write('package.json', '{}');
     write('src/pages/tricky/index.ts', [
-      "// transport: 'durable-object' inside a comment",
+      "// transport: 'websocket' inside a comment",
       "const note = \"text with transport: 'no' inside a string\";",
       "@Page({ transport: 'sse', ssg: true, cache: { transport: 'not-this' }, middlewares: [async (c, next) => { await next(); }], })",
       'export default class Tricky {}',
@@ -469,8 +469,8 @@ it('reports static stateful options and leaves dynamic durability unknown', asyn
   const directory = path.join(tmp, 'src/pages/live');
   fs.mkdirSync(directory, { recursive: true });
   const file = path.join(directory, 'index.ts');
-  fs.writeFileSync(file, "@Page({ transport: 'durable-object', stateful: true }) export default class Live {}");
+  fs.writeFileSync(file, "@Page({ transport: 'websocket', stateful: true }) export default class Live {}");
   expect((await buildEffectiveRouteModel(tmp)).pages[0]).toMatchObject({ stateful: true, extraction: { method: 'ast' } });
-  fs.writeFileSync(file, "@Page({ transport: 'durable-object', stateful: computeDurability() }) export default class Live {}");
+  fs.writeFileSync(file, "@Page({ transport: 'websocket', stateful: computeDurability() }) export default class Live {}");
   expect((await buildEffectiveRouteModel(tmp)).pages[0]).toMatchObject({ stateful: null, extraction: { method: 'unknown' } });
 });

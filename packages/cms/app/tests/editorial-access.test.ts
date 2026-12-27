@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 vi.stubGlobal('env', (_name: string, fallback: string) => fallback);
 vi.stubGlobal('__', (text: string) => text);
 import { Hono } from 'hono';
-import { ANONYMOUS, contentModule, createCMS, defineResource, field, systemPrincipal, userPrincipal, type CmsHost } from '../../src/server/index';
+import { ANONYMOUS, contentModule, createCMS, defineResource, field, systemPrincipal, userPrincipal, type CmsHost } from '../../src/server/internal';
 import { live, romedbService } from '../../tests/helpers';
 import { editorView, entryValues, saveEntry } from '../src/cms/content';
 import { draftEntry, draftMedia } from '../src/cms/site-editing';
@@ -26,7 +26,7 @@ describe.skipIf(!live)('editorial access', () => {
     let cms: CmsHost;
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), modules: [contentModule], resources: [article], now: () => clock });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
         await cms.resource('app/articles').create({ title: 'Visible', internal: 'STAFF-SECRET' }, { id: 'one', principal: system });
     });
@@ -60,7 +60,7 @@ describe.skipIf(!live)('editorial access', () => {
         app.onError((error, c) => c.text((error as Error).message, 422));
         expect((await app.request('/')).status).toBe(422);
         await expect(cms.resource('cms/posts').update(record.id, { status: 'published' }, { principal: system, expectedRevision: 1 })).rejects.toMatchObject({ fields: { status: 'Open notes hold publishing.' } });
-        clock += 61_000; await cms.runSchedule();
+        clock += 61_000; await cms.entries.runSchedule();
         expect(await cms.resource('cms/posts').get(record.id, { principal: system })).toMatchObject({ status: 'draft' });
         await cms.settings.update('writing', { requireResolvedNotes: false }, { principal: system });
     });
@@ -68,7 +68,7 @@ describe.skipIf(!live)('editorial access', () => {
     it('shows a members-only entry\'s content to its editor in Live Edit', async () => {
         const record = await cms.resource('cms/posts').create({ title: 'Member story', status: 'published', membersOnly: true, content: [{ _id: 'paragraph', type: 'core/paragraph', data: { text: 'Members body' } }] }, { principal: system, id: 'member' });
         const values = await entryValues(cms, await editorView(cms, 'posts'), record);
-        const preview = await draftEntry(cms, cms.collection('posts'), record, values);
+        const preview = await draftEntry(cms, cms.collections.get('posts'), record, values);
         expect(preview.locked).toBeNull();
         expect(JSON.stringify(preview.content)).toContain('Members body');
     });
@@ -234,14 +234,14 @@ describe.skipIf(!live)('editorial access', () => {
             expect(response.status).toBe(status);
             if (status === 200) expect(response.headers.get('cache-control')).toBe('private, no-store');
         }
-        await expect(cms.postComment({ collection: 'posts', entry: 'noted', content: 'Hello', authorName: 'A', authorEmail: 'a@example.com' }, { principal: ANONYMOUS })).resolves.toBeDefined();
+        await expect(cms.comments.post({ collection: 'posts', entry: 'noted', content: 'Hello', authorName: 'A', authorEmail: 'a@example.com' }, { principal: ANONYMOUS })).resolves.toBeDefined();
     });
 
     it('holds anonymous comments that only claim an approved email, and lets one through per address at once', async () => {
         await cms.settings.update('discussion', { moderation: 'first', requireNameEmail: true }, { principal: system });
-        const posted = await cms.postComment({ collection: 'posts', entry: 'noted', content: 'Spam claiming to be Ann', authorName: 'Ann', authorEmail: 'ann@example.com' }, { principal: ANONYMOUS, ip: '203.0.113.9' });
+        const posted = await cms.comments.post({ collection: 'posts', entry: 'noted', content: 'Spam claiming to be Ann', authorName: 'Ann', authorEmail: 'ann@example.com' }, { principal: ANONYMOUS, ip: '203.0.113.9' });
         expect(posted.comment.status).toBe('pending');
-        const burst = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => cms.postComment({ collection: 'posts', entry: 'noted', content: `Burst ${i}`, authorName: 'B', authorEmail: 'b@example.com' }, { principal: ANONYMOUS, ip: '203.0.113.10' })));
+        const burst = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => cms.comments.post({ collection: 'posts', entry: 'noted', content: `Burst ${i}`, authorName: 'B', authorEmail: 'b@example.com' }, { principal: ANONYMOUS, ip: '203.0.113.10' })));
         expect(burst.filter(result => result.status === 'fulfilled')).toHaveLength(1);
     });
     it('keeps an editor in the room through a failed access check, and closes it on a definite refusal', async () => {

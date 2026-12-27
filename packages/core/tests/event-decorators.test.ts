@@ -6,7 +6,7 @@ vi.mock('../src/shared/environment', () => ({
 }));
 
 import { Cossack } from '../src/shared/cossack';
-import { On, OnDocument, OnWindow } from '../src/shared/decorators';
+import { Component, On, OnDocument, OnWindow, Page } from '../src/shared/decorators';
 import type { TemplateResult } from '@cossackframework/renderer';
 
 vi.mock('@cossackframework/renderer', () => {
@@ -39,7 +39,7 @@ vi.mock('@cossackframework/renderer', () => {
     };
 });
 
-class EventComponent extends Cossack<{}> {
+class EventComponent extends Cossack {
     public domClickCount = 0;
     public docKeyCount = 0;
     public windowResizeCount = 0;
@@ -57,36 +57,6 @@ class EventComponent extends Cossack<{}> {
     @OnWindow('resize')
     handleResize() {
         this.windowResizeCount++;
-    }
-
-    render(): TemplateResult {
-        return { strings: [], values: [], getHTML: () => '' } as unknown as TemplateResult;
-    }
-}
-
-class LifecycleEventComponent extends Cossack<{}> {
-    public mountCalls: string[] = [];
-    public navigateCalls: string[] = [];
-    public domClickCount = 0;
-
-    @On('mount')
-    firstMount() {
-        this.mountCalls.push('first');
-    }
-
-    @On('mount')
-    secondMount() {
-        this.mountCalls.push('second');
-    }
-
-    @On('navigate-complete')
-    onNavigate(pathname: string) {
-        this.navigateCalls.push(pathname);
-    }
-
-    @On('click')
-    handleClick() {
-        this.domClickCount++;
     }
 
     render(): TemplateResult {
@@ -186,97 +156,10 @@ describe('Event Decorators', () => {
     });
 });
 
-describe('Lifecycle Event Decorators (@On mount / navigate-complete)', () => {
-    let component: LifecycleEventComponent;
-    let container: any;
-    let domListeners: Record<string, Function> = {};
+it.each([['mount', 'onMount()'], ['navigate-complete', 'onNavigateComplete(pathname)']])('names the hook to use instead of @On(%s)', (event, hook) => {
+    expect(() => On(event)).toThrow(`Define ${hook} instead`);
+});
 
-    beforeEach(() => {
-        vi.clearAllMocks();
-        domListeners = {};
-
-        container = {
-            addEventListener: vi.fn((event, handler) => {
-                domListeners[event] = handler;
-            }),
-            removeEventListener: vi.fn((event, handler) => {
-                delete domListeners[event];
-            }),
-        };
-
-        global.document = {
-            addEventListener: vi.fn(),
-            removeEventListener: vi.fn(),
-            head: { querySelectorAll: vi.fn(() => []), appendChild: vi.fn() },
-            createElement: vi.fn(() => ({ setAttribute: vi.fn() })),
-        } as any;
-
-        global.window = {
-            __INITIAL_STATE__: {},
-            addEventListener: vi.fn(),
-            removeEventListener: vi.fn(),
-            location: { host: 'localhost', href: 'http://localhost/', pathname: '/' },
-        } as any;
-
-        component = new LifecycleEventComponent();
-    });
-
-    afterEach(() => {
-        // @ts-ignore
-        delete global.document;
-        // @ts-ignore
-        delete global.window;
-    });
-
-    it('should fire all @On("mount") handlers during bootstrap', async () => {
-        await component.bootstrap({ container: container as any });
-
-        expect(component.mountCalls).toEqual(['first', 'second']);
-    });
-
-    it('should NOT attach @On("mount") handlers to the container as DOM listeners', async () => {
-        await component.bootstrap({ container: container as any });
-
-        expect(container.addEventListener).not.toHaveBeenCalledWith('mount', expect.any(Function));
-    });
-
-    it('should NOT attach @On("navigate-complete") handlers to the container', async () => {
-        await component.bootstrap({ container: container as any });
-
-        expect(container.addEventListener).not.toHaveBeenCalledWith('navigate-complete', expect.any(Function));
-    });
-
-    it('should fire @On("navigate-complete") handler with pathname when onNavigateComplete is called', async () => {
-        await component.bootstrap({ container: container as any });
-
-        component._frameworkNavigateComplete('/about');
-
-        expect(component.navigateCalls).toEqual(['/about']);
-    });
-
-    it('should fire @On("navigate-complete") handler on every navigation', async () => {
-        await component.bootstrap({ container: container as any });
-
-        component._frameworkNavigateComplete('/about');
-        component._frameworkNavigateComplete('/contact');
-
-        expect(component.navigateCalls).toEqual(['/about', '/contact']);
-    });
-
-    it('should NOT register cleanup functions for lifecycle event handlers (no double-remove)', async () => {
-        await component.bootstrap({ container: container as any });
-
-        expect(() => component.destroy()).not.toThrow();
-        expect(container.removeEventListener).not.toHaveBeenCalledWith('mount', expect.any(Function));
-        expect(container.removeEventListener).not.toHaveBeenCalledWith('navigate-complete', expect.any(Function));
-    });
-
-    it('should still attach regular @On("click") alongside lifecycle events', async () => {
-        await component.bootstrap({ container: container as any });
-
-        expect(container.addEventListener).toHaveBeenCalledWith('click', expect.any(Function));
-
-        domListeners['click']();
-        expect(component.domClickCount).toBe(1);
-    });
+it.each([Page, Component])('refuses an unknown transport', decorator => {
+    expect(() => decorator({ transport: 'durable-object' as never })).toThrow(/Unknown transport "durable-object"/);
 });

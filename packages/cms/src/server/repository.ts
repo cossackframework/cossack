@@ -1,11 +1,10 @@
-import { ClientError, Float64, MAX_STATEMENTS, RecordId, RequestTooLargeError, statementBytes, UncertainWriteError, Vector, type Statement, type Value } from '@cossackframework/romedb';
+import { ClientError, MAX_STATEMENTS, RecordId, RequestTooLargeError, statementBytes, UncertainWriteError, type Statement, type Value } from '@cossackframework/romedb';
 import { LIBRARY_KEYS } from './files';
-import type { HookRegistry } from '@cossackframework/core/hooks';
 import { CmsError, isCmsError } from '../errors';
 import { translationGroupOf } from '../collections';
 import { FIELD_NAME, slugify, validateValue, type FieldDeclaration } from '../fields';
 import { blockId, blockMedia, blocksPlain, flattenBlocks, htmlBlocksChanged, textFieldProblem, validateBlocks, type Block, type BlockDeclaration } from '../blocks';
-import { fieldVisibility, indexedRowField, rowIndexPath, rowsPlain, rowsSearchable, rowUniqueProblem, withRowIds } from '../field-groups';
+import { fieldVisibility, indexedRowField, rowIndexPath, rowsPlain, rowUniqueProblem, withRowIds } from '../field-groups';
 import { normalizeRichText, richTextBlocks, richTextMedia, richTextPlain, withRichTextBlocks, type RichTextDoc } from '../richtext';
 import { searchedAsText, searchTextPath } from './schema';
 import { publicValue, storedJson, storedValue } from './field-values';
@@ -15,12 +14,13 @@ import { sharedOp, type SharedFieldsEvent } from './shared-fields';
 import { readByIds, readPaged } from './budget';
 import { isLockedRecord, lockedView } from './locked';
 import { ANONYMOUS, evaluateRule, hasPermission, PERMISSIONS, principalId, ruleScope, systemPrincipal, type Principal, type RecordScope } from '../permissions';
-import type { FieldFilter, ListFilter, ListOptions, RecordPage, RecordShape, RevisionShape } from '../records';
+import type { FieldFilter, ListFilter, ListOptions, RecordInput, RecordMeta, RecordPage, RecordShape, RevisionShape } from '../records';
 
 export type { FieldFilter, ListFilter, ListOptions };
 import type { AccessRule, MemberRule, Resource, ResourceAction } from '../resource';
-import type { CmsHost } from './host';
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
+import type { HostKernel } from './kernel';
+import { redirectStatements, rootSlugConflicts } from './entries';
 
 export interface OperationContext {
     readonly principal: Principal;
@@ -87,46 +87,46 @@ const ORDERED = new Set(['string', 'enum', 'integer', 'number', 'boolean', 'date
 type Access = 'allow' | RecordScope;
 const quote = (name: string) => `"${name}"`;
 
-export class ResourceRepository {
-    readonly #host: CmsHost;
+export class ResourceRepository<R extends RecordMeta = RecordShape> {
+    readonly #kernel: HostKernel;
     readonly #id: string;
 
-    constructor(host: CmsHost, id: string) {
-        this.#host = host;
+    constructor(kernel: HostKernel, id: string) {
+        this.#kernel = kernel;
         this.#id = id;
     }
 
-    get resource(): Resource { return this.#host.resourceById(this.#id); }
+    get resource(): Resource { return this.#kernel.definitions.resourceById(this.#id); }
 
-    async get(id: string, context: OperationContext): Promise<RecordShape | null> {
+    async get(id: string, context: OperationContext): Promise<R | null> {
         const access = await this.#authorize('read', context.principal);
         if (typeof id !== 'string' || !KEY.test(id)) return null;
-        const result = await this.#host.db.read([this.#one(id, access, context.principal)], this.#readOptions(context));
+        const result = await this.#kernel.db.read([this.#one(id, access, context.principal)], this.#readOptions(context));
         const document = result.results[0]!.rows[0]?.[0] as Document | undefined;
-        return document ? this.#public(document, context.principal) : null;
+        return document ? this.#public(document, context.principal) as RecordMeta as R : null;
     }
 
-    async getMany(ids: readonly string[], context: OperationContext): Promise<Map<string, RecordShape>> {
+    async getMany(ids: readonly string[], context: OperationContext): Promise<Map<string, R>> {
         const access = await this.#authorize('read', context.principal);
         const wanted = [...new Set(ids.filter(id => typeof id === 'string' && KEY.test(id)))].slice(0, 200);
         if (!wanted.length) return new Map();
-        const rows = await readByIds(this.#host.db, wanted, slice => {
+        const rows = await readByIds(this.#kernel.db, wanted, slice => {
             const params: { [key: string]: Value } = {};
             const list = slice.map((id, index) => { params[`$k${index}`] = id; return `type::record('${this.resource.storage}', $k${index})`; }).join(', ');
             const { rql, params: bound } = this.#conditions(access, context.principal, [`id IN (${list})`], params);
             return { rql: `SELECT * FROM ${this.resource.storage} WHERE ${rql} LIMIT ${slice.length}`, params: bound };
         }, this.#readOptions(context));
-        return new Map(rows.map(row => { const record = this.#public(row[0] as Document, context.principal); return [record.id, record]; }));
+        return new Map(rows.map(row => { const record = this.#public(row[0] as Document, context.principal) as RecordMeta as R; return [record.id, record]; }));
     }
 
-    async list(options: ListOptions, context: OperationContext): Promise<RecordPage> {
+    async list(options: ListOptions<R>, context: OperationContext): Promise<RecordPage<R>> {
         const access = await this.#authorize('read', context.principal);
         const limit = options.limit ?? 20;
         if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new CmsError('CMS_VALIDATION', 'limit must be 1..100.');
         const offset = options.offset ?? 0;
         if (!Number.isInteger(offset) || offset < 0 || offset > 10_000) throw new CmsError('CMS_VALIDATION', 'offset must be 0..10000.');
         const params: { [key: string]: Value } = { $limit: limit + 1 };
-        const conditions = this.#filters(options, context.principal, params);
+        const conditions = this.#filters(options as unknown as ListFilter, context.principal, params);
         const order = this.#order(options.order);
         const timed = !options.order ? '_updatedAt' : options.order.field === 'createdAt' ? '_createdAt' : options.order.field === 'updatedAt' ? '_updatedAt' : undefined;
         const ascending = options.order?.direction === 'asc';
@@ -139,35 +139,35 @@ export class ResourceRepository {
             conditions.push(`("${timed}" ${past} $afterAt OR ("${timed}" = $afterAt AND record::id(id) ${past} $afterKey))`);
         }
         const where = this.#conditions(access, context.principal, conditions, params);
-        const rows = await readPaged(this.#host.db, (size, at) => bound(
+        const rows = await readPaged(this.#kernel.db, (size, at) => bound(
             `SELECT * FROM ${this.resource.storage}${where.rql ? ` WHERE ${where.rql}` : ''} ORDER BY ${order} LIMIT $limit OFFSET $offset`,
             { ...where.params, $limit: size, $offset: at },
         ), limit + 1, offset, this.#readOptions(context));
         const documents = rows.map(row => row[0] as Document);
-        const page = documents.slice(0, limit).map(document => this.#public(document, context.principal));
+        const page = documents.slice(0, limit).map(document => this.#public(document, context.principal) as RecordMeta as R);
         const last = documents.length > limit && timed && !offset ? documents[limit - 1]! : undefined;
         if (!last) return { records: page, ...(documents.length > limit ? { more: true } : {}) };
         const next = encodeCursor(Number(last[timed!]), (last.id as RecordId).key as string);
         return options.order ? { records: page, next, more: true } : { records: page, next };
     }
 
-    async count(filter: ListFilter, context: OperationContext): Promise<number> {
+    async count(filter: ListFilter<R>, context: OperationContext): Promise<number> {
         return (await this.countMany([filter], context))[0]!;
     }
 
-    async countMany(filters: readonly ListFilter[], context: OperationContext): Promise<number[]> {
+    async countMany(filters: readonly ListFilter<R>[], context: OperationContext): Promise<number[]> {
         const access = await this.#authorize('read', context.principal);
         if (filters.length < 1 || filters.length > 30) throw new CmsError('CMS_VALIDATION', 'Count 1-30 filters at a time.');
         const statements = filters.map(filter => {
             const params: { [key: string]: Value } = {};
-            const where = this.#conditions(access, context.principal, this.#filters(filter, context.principal, params), params);
+            const where = this.#conditions(access, context.principal, this.#filters(filter as unknown as ListFilter, context.principal, params), params);
             return bound(`SELECT count(*) FROM ${this.resource.storage}${where.rql ? ` WHERE ${where.rql}` : ''}`, where.params);
         });
-        const result = await this.#host.db.read(statements, this.#readOptions(context));
+        const result = await this.#kernel.db.read(statements, this.#readOptions(context));
         return result.results.map(entry => Number(entry.rows[0]![0] as bigint));
     }
 
-    async search(query: string, options: ListFilter & { limit?: number; offset?: number; match?: 'all' | 'any' }, context: OperationContext): Promise<RecordShape[]> {
+    async search(query: string, options: ListFilter<R> & { limit?: number; offset?: number; match?: 'all' | 'any' }, context: OperationContext): Promise<R[]> {
         const access = await this.#authorize('read', context.principal);
         if (!Object.values(this.resource.fields).some(field => field.search)) throw new CmsError('CMS_VALIDATION', `${this.resource.id} has no searchable fields.`);
         if (typeof query !== 'string') throw new CmsError('CMS_VALIDATION', 'Search needs text.');
@@ -183,25 +183,25 @@ export class ResourceRepository {
         let source = `search::text('${this.resource.storage}__text', $query, $hits)`;
         if (access !== 'allow' && access.owner && !access.where.length && !access.members.length) {
             const co = this.resource.coOwners;
-            const owned = await this.#host.db.read([{ rql: `SELECT id FROM ${this.resource.storage} WHERE ${co ? `("_owner" = $owner OR array::contains(${quote(co)}, $owner))` : '"_owner" = $owner'} LIMIT 4097`, params: { $owner: principalId(context.principal) } }], this.#readOptions(context));
+            const owned = await this.#kernel.db.read([{ rql: `SELECT id FROM ${this.resource.storage} WHERE ${co ? `("_owner" = $owner OR array::contains(${quote(co)}, $owner))` : '"_owner" = $owner'} LIMIT 4097`, params: { $owner: principalId(context.principal) } }], this.#readOptions(context));
             if (owned.results[0]!.rows.length > 4096) throw new CmsError('CMS_LIMIT', 'Search over more than 4096 owned records needs a separate collection per owner.');
             params.$allowed = owned.results[0]!.rows.map(row => row[0]!);
             source = `search::text('${this.resource.storage}__text', $query, $hits, $allowed)`;
         }
-        const where = this.#conditions(access, context.principal, this.#filters(options, context.principal, params, 'd.'), params, 'd.');
-        const rows = await readPaged(this.#host.db, (size, at) => bound(
+        const where = this.#conditions(access, context.principal, this.#filters(options as unknown as ListFilter, context.principal, params, 'd.'), params, 'd.');
+        const rows = await readPaged(this.#kernel.db, (size, at) => bound(
             `SELECT d FROM ${source} h JOIN ${this.resource.storage} d ON d.id = h.id${where.rql ? ` WHERE ${where.rql}` : ''} ORDER BY h.score DESC, h.id LIMIT $limit OFFSET $offset`,
             { ...where.params, $limit: size, $offset: at },
         ), limit, offset, this.#readOptions(context)).catch(error => {
             if (isSearchSyntaxError(error)) throw new CmsError('CMS_VALIDATION', 'That search could not be read.');
             throw error;
         });
-        return rows.map(row => this.#public(row[0] as Document, context.principal));
+        return rows.map(row => this.#public(row[0] as Document, context.principal) as RecordMeta as R);
     }
 
     async revisions(id: string, context: OperationContext, options: { limit?: number } = {}): Promise<RevisionShape[]> {
         const { editor, since } = await this.#historyOf(id, context);
-        const rows = await readPaged(this.#host.db, (size, at) => ({
+        const rows = await readPaged(this.#kernel.db, (size, at) => ({
             rql: 'SELECT revision, at, actor, data FROM cms_revisions WHERE resource = $resource AND record_id = $key AND at >= $since ORDER BY revision DESC LIMIT $limit OFFSET $offset',
             params: { $resource: this.resource.id, $key: id, $since: since, $limit: size, $offset: at },
         }), options.limit ?? 50, 0, this.#readOptions(context));
@@ -230,7 +230,7 @@ export class ResourceRepository {
     async revision(id: string, revision: number, context: OperationContext): Promise<RevisionShape | null> {
         const { editor, since } = await this.#historyOf(id, context);
         if (!Number.isSafeInteger(revision) || revision < 1) return null;
-        const result = await this.#host.db.read([{
+        const result = await this.#kernel.db.read([{
             rql: 'SELECT revision, at, actor, data FROM cms_revisions WHERE resource = $resource AND record_id = $key AND revision = $revision AND at >= $since',
             params: { $resource: this.resource.id, $key: id, $revision: revision, $since: since },
         }], this.#readOptions(context));
@@ -238,7 +238,7 @@ export class ResourceRepository {
         return row ? this.#historyRow(row[0], row[1], row[2], row[3], editor, context.principal) : null;
     }
 
-    async restore(id: string, revision: number, context: OperationContext & { readonly expectedRevision: number }): Promise<RecordShape> {
+    async restore(id: string, revision: number, context: OperationContext & { readonly expectedRevision: number }): Promise<R> {
         const snapshot = await this.revision(id, revision, context);
         if (!snapshot) throw new CmsError('CMS_NOT_FOUND', 'Revision not found.');
         const patch: { [field: string]: unknown } = {};
@@ -255,11 +255,11 @@ export class ResourceRepository {
             for (let at = 0; at < files.length; at += 100) for (const file of await this.#readyFiles(files.slice(at, at + 100))) kept.add(file);
             const missing = new Set(files.filter(file => !kept.has(file)));
             if (missing.size) for (const [name, value] of Object.entries(patch)) {
-                const left = withoutFiles(value, missing, this.#host.blockTypes) ?? null;
+                const left = withoutFiles(value, missing, this.#kernel.definitions.blocks) ?? null;
                 if (validateValue(name, this.resource.fields[name]!, left) === undefined) patch[name] = left;
             }
         }
-        return this.update(id, patch, context);
+        return this.update(id, patch as RecordInput<R>, context);
     }
 
     async readerViews(records: readonly RecordShape[], context: OperationContext): Promise<RecordShape[]> {
@@ -293,7 +293,7 @@ export class ResourceRepository {
         const rest = [...new Set(records.map(record => record.id).filter(id => !allowed.has(id) && typeof id === 'string' && KEY.test(id)))];
         if (!rest.length) return allowed;
         const members: Access = { owner: false, where: [], members: scope.members };
-        const rows = await readByIds(this.#host.db, rest, slice => {
+        const rows = await readByIds(this.#kernel.db, rest, slice => {
             const keys: { [key: string]: Value } = {};
             const list = slice.map((id, index) => { keys[`$k${index}`] = id; return `type::record('${this.resource.storage}', $k${index})`; }).join(', ');
             const { rql, params } = this.#conditions(members, principal, [`id IN (${list})`], keys);
@@ -340,7 +340,7 @@ export class ResourceRepository {
         const params: { [key: string]: Value } = {};
         const list = wanted.map((id, index) => { params[`$k${index}`] = id; return `type::record('${this.resource.storage}', $k${index})`; }).join(', ');
         const levels = Array.from({ length: Math.min(Math.max(depth, 1), 8) }, (_, index) => Array.from({ length: index + 1 }, () => `${field}.*`).join('.'));
-        const result = await this.#host.db.read([{
+        const result = await this.#kernel.db.read([{
             rql: `SELECT id, ${levels.map((path, index) => `${path} AS l${index}`).join(', ')} FROM ${this.resource.storage} WHERE id IN (${list}) LIMIT ${wanted.length}`, params,
         }], this.#readOptions(context));
         const found: [string, RecordShape[]][] = [];
@@ -361,10 +361,10 @@ export class ResourceRepository {
         return chains;
     }
 
-    async create(input: { readonly [field: string]: unknown }, context: OperationContext & { readonly id?: string }): Promise<RecordShape> {
+    async create(input: RecordInput<R>, context: OperationContext & { readonly id?: string }): Promise<R> {
         const prepared = await this.prepare({ create: this.#id, input, ...(context.id !== undefined ? { id: context.id } : {}) }, context);
         await this.#send(prepared, context);
-        return prepared.record!;
+        return prepared.record! as RecordMeta as R;
     }
 
     async prepare(write: BatchWrite, context: OperationContext): Promise<PreparedWrite> {
@@ -402,7 +402,7 @@ export class ResourceRepository {
         checkKey(key);
         const draft = await this.#prepareDraft('create', null, input, null, context);
         const assertions = access !== 'allow' && !(access.owner && user) ? [this.#memberAssertion(members, draft, context.principal, true)!] : [];
-        const now = this.#host.now();
+        const now = this.#kernel.now();
         const op = uuidv7();
         const owner = this.resource.ownership && user ? (context.principal as { id: string }).id : null;
         const record = this.#shape(key, 1, now, now, owner, draft);
@@ -423,7 +423,7 @@ export class ResourceRepository {
         if (access !== 'allow') throw new CmsError(context.principal.kind === 'user' ? 'CMS_FORBIDDEN' : 'CMS_UNAUTHENTICATED', `Not allowed to create ${this.resource.id}.`);
         checkKey(context.id);
         const draft = this.#validate('create', input, null, context.principal);
-        const now = this.#host.now();
+        const now = this.#kernel.now();
         const owner = this.resource.ownership ? context.owner : null;
         const record = this.#shape(context.id, 1, now, now, owner, draft);
         const document: { [field: string]: Value } = { id: new RecordId(this.resource.storage, context.id), _rev: 1, _op: context.op, _createdAt: now, _updatedAt: now, _owner: owner };
@@ -437,11 +437,11 @@ export class ResourceRepository {
         return record;
     }
 
-    async update(id: string, patch: { readonly [field: string]: unknown }, context: OperationContext & { readonly expectedRevision: number }): Promise<RecordShape> {
+    async update(id: string, patch: RecordInput<R>, context: OperationContext & { readonly expectedRevision: number }): Promise<R> {
         const prepared = await this.#prepareUpdate(id, patch, context);
         const result = await this.#send(prepared, context);
         if (result.affected !== 1) throw new CmsError('CMS_CONFLICT', 'The record changed since it was read. Reload and try again.');
-        return prepared.record!;
+        return prepared.record! as RecordMeta as R;
     }
 
     async #prepareUpdate(id: string, patch: { readonly [field: string]: unknown }, context: OperationContext & { readonly expectedRevision: number }): Promise<PreparedWrite> {
@@ -453,7 +453,7 @@ export class ResourceRepository {
         if (previous.rev !== context.expectedRevision) throw new CmsError('CMS_CONFLICT', 'The record changed since it was read. Reload and try again.');
         const draft = await this.#prepareDraft('update', id, patch, previous, context);
         const changed = Object.keys(draft).filter(name => draft[name] !== undefined);
-        const now = this.#host.now();
+        const now = this.#kernel.now();
         const op = uuidv7();
         const revision = previous.rev + 1;
         const record = this.#shape(id, revision, previous.createdAt, now, previous.owner, { ...this.#fieldsOf(previous), ...draft });
@@ -482,7 +482,7 @@ export class ResourceRepository {
             ));
         }
         statements.push(...this.#sideEffects(guard, op, id, revision, 'update', record, actor(context.principal), now, {}, previous));
-        statements.push(...await this.#host.redirectStatements(this.resource, previous, record, { rql: 'EXISTS (SELECT 1 FROM cms_audit WHERE id = $rOp)', params: { $rOp: op } }, principalId(context.principal)));
+        statements.push(...await redirectStatements(this.#kernel, this.resource, previous, record, { rql: 'EXISTS (SELECT 1 FROM cms_audit WHERE id = $rOp)', params: { $rOp: op } }, principalId(context.principal)));
         const moved = access === 'allow' ? null : this.#memberAssertion(access.members, draft, context.principal, false);
         const current = bound(`EXISTS (SELECT 1 FROM ${this.resource.storage} WHERE ${condition.rql})`, condition.params);
         return { resource: this.resource.id, id, op, action: 'update', assertions: moved ? [moved] : [], precondition: current, statements, statement: 0, record: this.#redact(record, context.principal) };
@@ -494,7 +494,7 @@ export class ResourceRepository {
             && JSON.stringify(draft[name] ?? null) !== JSON.stringify(previous[name] ?? null)).map(([name]) => name);
         if (!changed.length) return null;
         const group = translationGroupOf(previous);
-        const members = await this.#host.db.read([{
+        const members = await this.#kernel.db.read([{
             rql: `SELECT record::id(id) FROM ${this.resource.storage} WHERE ${this.#membersOf()} ORDER BY record::id(id) LIMIT ${SHARED_MEMBERS + 1}`,
             params: { $group: group, $key: id },
         }], this.#readOptions(context));
@@ -528,8 +528,8 @@ export class ResourceRepository {
     }
 
     async sharedSideEffects(event: SharedFieldsEvent, options: { signal?: AbortSignal } = {}): Promise<void> {
-        const call = { ...(options.signal ? { signal: options.signal } : {}), workLimits: this.#host.readLimits };
-        const listed = await this.#host.db.read([{
+        const call = { ...(options.signal ? { signal: options.signal } : {}), workLimits: this.#kernel.readLimits };
+        const listed = await this.#kernel.db.read([{
             rql: `SELECT record::id(id) FROM ${this.resource.storage} WHERE ${this.#membersOf()} AND "_op" = $op LIMIT ${SHARED_MEMBERS}`,
             params: { $group: event.group, $key: event.id, $op: event.op },
         }], call);
@@ -538,22 +538,22 @@ export class ResourceRepository {
         const ops = new Map(await Promise.all(ids.map(async id => [id, await sharedOp(event.op, id)] as const)));
         const params: { [key: string]: Value } = {};
         const list = ids.map((id, index) => { params[`$a${index}`] = ops.get(id)!; return `$a${index}`; }).join(', ');
-        const written = await this.#host.db.read([{ rql: `SELECT id FROM cms_audit WHERE id IN (${list})`, params }], call);
+        const written = await this.#kernel.db.read([{ rql: `SELECT id FROM cms_audit WHERE id IN (${list})`, params }], call);
         const done = new Set(written.results[0]!.rows.map(row => row[0] as string));
-        const limit = await this.#host.db.maxRequestBytes() - REQUEST_MARGIN;
+        const limit = await this.#kernel.db.maxRequestBytes() - REQUEST_MARGIN;
         const guard = `EXISTS (SELECT 1 FROM ${this.resource.storage} WHERE id = type::record('${this.resource.storage}', $key) AND "_op" = $sharedOp AND "_rev" = $sharedRev)`;
         let batch: Statement[] = [];
         let bytes = 0;
         const flush = async () => {
             if (!batch.length) return;
-            await this.#host.db.write(batch, { kind: 'cms.resource.shared', ...(options.signal ? { signal: options.signal } : {}), workLimits: this.#host.writeLimits });
+            await this.#kernel.db.write(batch, { kind: 'cms.resource.shared', ...(options.signal ? { signal: options.signal } : {}), workLimits: this.#kernel.writeLimits });
             batch = []; bytes = 0;
-            this.#host.outboxWritten();
+            this.#kernel.host.outbox.written();
         };
         for (const id of ids) {
             const op = ops.get(id)!;
             if (done.has(op)) continue;
-            const row = await this.#host.db.read([{
+            const row = await this.#kernel.db.read([{
                 rql: `SELECT * FROM ${this.resource.storage} WHERE id = type::record('${this.resource.storage}', $key) AND "_op" = $op`,
                 params: { $key: id, $op: event.op },
             }], call);
@@ -576,7 +576,7 @@ export class ResourceRepository {
         const params: { [key: string]: Value } = {};
         const list = wanted.map((key, index) => { params[`$k${index}`] = key; return `type::record('${this.resource.storage}', $k${index})`; }).join(', ');
         const { rql, params: bound } = this.#conditions(access, context.principal, [`id IN (${list})`], params);
-        const result = await this.#host.db.read([{ rql: `SELECT record::id(id) FROM ${this.resource.storage} WHERE ${rql} LIMIT ${wanted.length}`, params: bound }], this.#readOptions(context));
+        const result = await this.#kernel.db.read([{ rql: `SELECT record::id(id) FROM ${this.resource.storage} WHERE ${rql} LIMIT ${wanted.length}`, params: bound }], this.#readOptions(context));
         return new Set(result.results[0]!.rows.map(row => row[0] as string));
     }
 
@@ -590,7 +590,7 @@ export class ResourceRepository {
         const access = await this.#authorize('delete', context.principal);
         checkKey(id);
         if (!Number.isSafeInteger(context.expectedRevision) || context.expectedRevision < 1) throw new CmsError('CMS_VALIDATION', 'expectedRevision must be a positive integer.');
-        const now = this.#host.now();
+        const now = this.#kernel.now();
         const op = uuidv7();
         const condition = this.#conditions(access, context.principal, [`id = type::record('${this.resource.storage}', $key)`, '"_rev" = $expected'], { $key: id, $expected: context.expectedRevision });
         const guard = `EXISTS (SELECT 1 FROM ${this.resource.storage} WHERE ${condition.rql})`;
@@ -608,7 +608,7 @@ export class ResourceRepository {
             const value = draft[rule.match!];
             if (value === null || value === undefined) return [];
             params[`$mv${index}`] = this.#store(rule.match!, this.resource.fields[rule.match!]!, value);
-            return [`EXISTS (SELECT 1 FROM ${this.#host.resourceById(rule.resource).storage} WHERE ${quote(rule.user)} = $member AND ${quote(rule.field)} = $mv${index})`];
+            return [`EXISTS (SELECT 1 FROM ${this.#kernel.definitions.resourceById(rule.resource).storage} WHERE ${quote(rule.user)} = $member AND ${quote(rule.field)} = $mv${index})`];
         });
         return bound(parts.length ? parts.join(' OR ') : '1 = 0', params);
     }
@@ -622,7 +622,7 @@ export class ResourceRepository {
     }
 
     async #authorize(action: ResourceAction, principal: Principal): Promise<Access> {
-        await this.#host.assertActive(this.resource, { fresh: action !== 'read' });
+        await this.#kernel.activation.assertActive(this.resource, { fresh: action !== 'read' });
         const outcome = ruleScope(this.resource.access[action], principal);
         if (outcome === 'deny') throw new CmsError(principal.kind === 'anonymous' ? 'CMS_UNAUTHENTICATED' : 'CMS_FORBIDDEN', `Not allowed to ${action} ${this.resource.id}.`);
         return outcome;
@@ -652,7 +652,7 @@ export class ResourceRepository {
             if (access.members.length && principal.kind === 'user') {
                 params.$member = principalId(principal);
                 for (const rule of access.members) {
-                    const storage = this.#host.resourceById(rule.resource).storage;
+                    const storage = this.#kernel.definitions.resourceById(rule.resource).storage;
                     scope.push(`${prefix}${rule.match ? quote(rule.match) : 'id'} IN (SELECT ${quote(rule.field)} FROM ${storage} WHERE ${quote(rule.user)} = $member)`);
                 }
             }
@@ -745,7 +745,7 @@ export class ResourceRepository {
     }
 
     async #current(id: string, access: Access, context: OperationContext): Promise<RecordShape | null> {
-        const result = await this.#host.db.read([this.#one(id, access, context.principal)], this.#readOptions(context));
+        const result = await this.#kernel.db.read([this.#one(id, access, context.principal)], this.#readOptions(context));
         const document = result.results[0]!.rows[0]?.[0] as Document | undefined;
         return document ? this.#shapeOf(document) : null;
     }
@@ -754,7 +754,7 @@ export class ResourceRepository {
         const draft = this.#validate(action, input, previous, context.principal);
         let filtered: Draft;
         try {
-            filtered = await this.#host.hooks.applyFilters(beforeWrite, draft, { resource: this.resource.id, action, id, previous, actor: actor(context.principal) }, context.signal ? { signal: context.signal } : {});
+            filtered = await this.#kernel.hooks.applyFilters(beforeWrite, draft, { resource: this.resource.id, action, id, previous, actor: actor(context.principal) }, context.signal ? { signal: context.signal } : {});
         } catch (error) {
             const cause = (error as { cause?: unknown }).cause;
             const fields = isCmsError(cause) ? cause.fields : undefined;
@@ -779,20 +779,20 @@ export class ResourceRepository {
 
     async #withLocale(action: 'create' | 'update', draft: Draft): Promise<Draft> {
         if (action !== 'create' || !this.resource.id.startsWith('cms/') || !this.resource.fields.locale || !this.resource.fields.translationGroup || typeof draft.locale === 'string') return draft;
-        return Object.freeze({ ...draft, locale: (await this.#host.languages()).default });
+        return Object.freeze({ ...draft, locale: (await this.#kernel.host.languages.get()).default });
     }
 
     #filesOf(declaration: FieldDeclaration, value: unknown): string[] {
         if (value === null || value === undefined) return [];
         return declaration.media ? (Array.isArray(value) ? value as string[] : [value as string])
-            : declaration.kind === 'blocks' ? blockMedia(value as Block[], this.#host.blockTypes)
-            : declaration.kind === 'richtext' ? [...richTextMedia(value as RichTextDoc), ...blockMedia(richTextBlocks(value as RichTextDoc), this.#host.blockTypes)]
+            : declaration.kind === 'blocks' ? blockMedia(value as Block[], this.#kernel.definitions.blocks)
+            : declaration.kind === 'richtext' ? [...richTextMedia(value as RichTextDoc), ...blockMedia(richTextBlocks(value as RichTextDoc), this.#kernel.definitions.blocks)]
             : declaration.fields ? groupMedia(declaration, value as { [key: string]: unknown }) : [];
     }
 
     async #readyFiles(ids: readonly string[]): Promise<string[]> {
         const list = ids.map((_, index) => `$m${index}`).join(', ');
-        const found = await this.#host.db.read([{ rql: `SELECT id FROM cms_files WHERE status = 'ready' AND ${LIBRARY_KEYS} AND id IN (${list})`, params: Object.fromEntries(ids.map((file, index) => [`$m${index}`, file])) }]);
+        const found = await this.#kernel.db.read([{ rql: `SELECT id FROM cms_files WHERE status = 'ready' AND ${LIBRARY_KEYS} AND id IN (${list})`, params: Object.fromEntries(ids.map((file, index) => [`$m${index}`, file])) }]);
         return found.results[0]!.rows.map(row => row[0] as string);
     }
 
@@ -800,7 +800,7 @@ export class ResourceRepository {
         for (const [name, value] of Object.entries(draft)) {
             const declaration = this.resource.fields[name]!;
             if (value === null || value === undefined) continue;
-            if (declaration.taxonomy) await this.#host.taxonomies.assertTerms(declaration.taxonomy, value as string[], name);
+            if (declaration.taxonomy) await this.#kernel.host.taxonomies.assertTerms(declaration.taxonomy, value as string[], name);
             const files = this.#filesOf(declaration, value);
             if (files.length) {
                 const unique = [...new Set(files)];
@@ -813,7 +813,7 @@ export class ResourceRepository {
                 for (let depth = 0; current; depth++) {
                     if (current === id) throw new CmsError('CMS_VALIDATION', `${declaration.label ?? name} cannot be this record or one below it.`, { fields: { [name]: 'would make a cycle.' } });
                     if (depth >= 32) throw new CmsError('CMS_LIMIT', 'Records nest at most 32 levels deep.');
-                    const row: Value | undefined = (await this.#host.db.read([{ rql: `SELECT ${quote(name)} FROM type::record('${this.resource.storage}', $key)`, params: { $key: current } }])).results[0]!.rows[0]?.[0];
+                    const row: Value | undefined = (await this.#kernel.db.read([{ rql: `SELECT ${quote(name)} FROM type::record('${this.resource.storage}', $key)`, params: { $key: current } }])).results[0]!.rows[0]?.[0];
                     if (row === undefined) throw new CmsError('CMS_VALIDATION', `${declaration.label ?? name} names a missing record.`, { fields: { [name]: 'names a missing record.' } });
                     current = row instanceof RecordId ? String(row.key) : null;
                 }
@@ -825,15 +825,15 @@ export class ResourceRepository {
         const status = draft.status;
         if (this.resource.owner !== 'cms' || !previous || (status !== 'published' && status !== 'scheduled')) return;
         if (previous.status === 'published' || previous.status === 'scheduled') return;
-        if (!(await this.#host.settings.get('writing.requireResolvedNotes'))) return;
-        const open = (await this.#host.notes.counts(this.resource.id, [previous.id])).get(previous.id) ?? 0;
+        if (!(await this.#kernel.host.settings.get('writing.requireResolvedNotes'))) return;
+        const open = (await this.#kernel.host.notes.counts(this.resource.id, [previous.id])).get(previous.id) ?? 0;
         if (open) throw new CmsError('CMS_VALIDATION', open === 1 ? 'Resolve the open note before publishing.' : `Resolve the ${open} open notes before publishing.`, { fields: { status: 'Open notes hold publishing.' } });
     }
 
     async #checkTemplate(draft: Draft, previous: RecordShape | null): Promise<void> {
         const value = draft.template;
         if (this.resource.owner !== 'cms' || !this.resource.fields.template || typeof value !== 'string' || !value || value === previous?.template) return;
-        if (!(await this.#host.entryTemplates()).includes(value)) {
+        if (!(await this.#kernel.host.themes.entryTemplates()).includes(value)) {
             throw new CmsError('CMS_VALIDATION', `${value} is not a template of the active theme.`, { fields: { template: 'is not a template of the active theme.' } });
         }
     }
@@ -858,12 +858,12 @@ export class ResourceRepository {
                 params[`$u${index}`] = current as Value;
                 return ` AND ${quote(other)} = $u${index}`;
             }).join('');
-            const result = await this.#host.db.read([{
+            const result = await this.#kernel.db.read([{
                 rql: `SELECT ${quote(name)} FROM ${this.resource.storage} WHERE (${quote(name)} = $slug OR ${quote(name)} LIKE $prefix)${within}${id ? ' AND record::id(id) != $key' : ''} LIMIT 1000`, params,
             }], this.#readOptions(context));
             const taken = new Set(result.results[0]!.rows.map(row => row[0] as string));
             const locale = draft.locale !== undefined ? draft.locale : previous?.locale;
-            for (const slug of await this.#host.rootSlugConflicts(this.resource.id, value, typeof locale === 'string' ? locale : null, stem)) taken.add(slug);
+            for (const slug of await rootSlugConflicts(this.#kernel, this.resource.id, value, typeof locale === 'string' ? locale : null, stem)) taken.add(slug);
             if (!taken.has(value)) continue;
             let suffix = 2;
             while (taken.has(suffixed(suffix))) suffix++;
@@ -885,14 +885,14 @@ export class ResourceRepository {
             if (value === null && hiddenBefore.has(name)) { draft[name] = null; continue; }
             if (declaration.slugFrom && (value === '' || value === null)) { generate.add(name); continue; }
             if (declaration.access?.write && !hasPermission(principal, declaration.access.write)) { errors[name] = 'cannot be changed by you.'; continue; }
-            const error = validateValue(name, declaration, value) ?? textFieldProblem(declaration, value, this.#host.blockTypes);
+            const error = validateValue(name, declaration, value) ?? textFieldProblem(declaration, value, this.#kernel.definitions.blocks);
             if (error) { errors[name] = error; continue; }
             if ((declaration.kind === 'blocks' || declaration.kind === 'richtext') && !hasPermission(principal, PERMISSIONS.unfilteredHtml) && htmlBlocksChanged(value, previous?.[name])) {
                 errors[name] = 'has a Custom HTML block, which only people allowed to post HTML can add or change.';
                 continue;
             }
             if (declaration.kind === 'blocks') {
-                const checked = validateBlocks(value as Block[], this.#host.blockTypes, { ...(declaration.blocks ? { allowed: declaration.blocks } : {}), form: declaration.form === true });
+                const checked = validateBlocks(value as Block[], this.#kernel.definitions.blocks, { ...(declaration.blocks ? { allowed: declaration.blocks } : {}), form: declaration.form === true });
                 const [path, message] = Object.entries(checked.errors)[0] ?? [];
                 if (path) { errors[name] = `block ${path} ${message}`; continue; }
                 draft[name] = checked.blocks;
@@ -907,7 +907,7 @@ export class ResourceRepository {
             }
             if (declaration.kind === 'richtext') {
                 const doc = normalizeRichText(value);
-                const checked = validateBlocks(richTextBlocks(doc), this.#host.blockTypes, declaration.blocks ? { allowed: declaration.blocks } : {});
+                const checked = validateBlocks(richTextBlocks(doc), this.#kernel.definitions.blocks, declaration.blocks ? { allowed: declaration.blocks } : {});
                 const [path, message] = Object.entries(checked.errors)[0] ?? [];
                 if (path) { errors[name] = `block ${path} ${message}`; continue; }
                 draft[name] = withRichTextBlocks(doc, checked.blocks);
@@ -941,7 +941,7 @@ export class ResourceRepository {
         const layout = this.resource.layout;
         if (!layout?.length) return new Set();
         const values: { [field: string]: unknown } = { ...(previous ? this.#fieldsOf(previous) : {}), ...draft };
-        const { hidden, values: cleared } = fieldVisibility(layout, this.#host.blockTypes, values);
+        const { hidden, values: cleared } = fieldVisibility(layout, this.#kernel.definitions.blocks, values);
         const names = new Map(flattenBlocks(layout).map(block => [block._id, typeof block.data.name === 'string' ? block.data.name : '']));
         const top = new Set<string>();
         for (const key of hidden) {
@@ -968,7 +968,7 @@ export class ResourceRepository {
             `INSERT INTO cms_audit (id, actor, action, resource, record_id, revision, at) SELECT $op, $actor, $action, $resource, $key, $revision, $at WHERE ${guard}`,
             { ...params, $action: action },
         ));
-        statements.push(...this.#host.siteSearch.statements(this.resource, key, op, record && this.#readByAnyone(record) ? record : null));
+        statements.push(...this.#kernel.host.search.statements(this.resource, key, op, record && this.#readByAnyone(record) ? record : null));
         const event: ResourceEvent = {
             eventId: op, topic: action === 'create' ? 'resource.created' : action === 'update' ? 'resource.updated' : 'resource.deleted',
             // Webhooks, plugins and automations must not see the password or the locked content.
@@ -984,8 +984,8 @@ export class ResourceRepository {
 
     async #write(statements: Statement[], op: string, context: OperationContext, onRolledBack?: (error: ClientError) => void, statement = 0, kind = 'cms.resource.write'): Promise<{ affected: number; sequence: number }> {
         try {
-            const result = await this.#host.db.write(statements, { requestId: op, kind, ...(context.signal ? { signal: context.signal } : {}), workLimits: this.#host.writeLimits });
-            this.#host.outboxWritten();
+            const result = await this.#kernel.db.write(statements, { requestId: op, kind, ...(context.signal ? { signal: context.signal } : {}), workLimits: this.#kernel.writeLimits });
+            this.#kernel.host.outbox.written();
             return { affected: Number(result.results[statement]!.affected), sequence: result.sequence };
         } catch (error) {
             if (error instanceof RequestTooLargeError) throw new CmsError('CMS_LIMIT', 'This entry is too large to save. Shorten it, or split it into several entries.', { cause: error });
@@ -1001,16 +1001,16 @@ export class ResourceRepository {
     }
 
     #readOptions(context: OperationContext) {
-        return { ...(context.signal ? { signal: context.signal } : {}), workLimits: this.#host.readLimits };
+        return { ...(context.signal ? { signal: context.signal } : {}), workLimits: this.#kernel.readLimits };
     }
 
     #store(_name: string, declaration: FieldDeclaration, value: unknown): Value {
-        return storedValue(declaration, value, id => this.#host.resourceById(id).storage);
+        return storedValue(declaration, value, id => this.#kernel.definitions.resourceById(id).storage);
     }
 
     #searchText(draft: Draft): [string, string | null][] {
         const plain = (declaration: FieldDeclaration, value: unknown): string => declaration.multiple && Array.isArray(value) ? value.map(item => plain({ ...declaration, multiple: false }, item)).filter(Boolean).join('\n')
-            : declaration.kind === 'blocks' ? blocksPlain(value as Block[], this.#host.blockTypes, doc => richTextPlain(doc))
+            : declaration.kind === 'blocks' ? blocksPlain(value as Block[], this.#kernel.definitions.blocks, doc => richTextPlain(doc))
             : declaration.kind === 'rows' ? rowsPlain(declaration, value)
             : declaration.kind === 'richtext' ? richTextPlain(value as RichTextDoc) : typeof value === 'string' ? value : '';
         return Object.entries(this.resource.fields)

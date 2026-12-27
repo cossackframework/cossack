@@ -1,5 +1,6 @@
 import { isCmsError, systemPrincipal } from '@cossackframework/cms';
-import { networkSite, type CmsHost, type CmsNetwork } from '@cossackframework/cms/server';
+import { type CmsHost, type CmsNetwork } from '@cossackframework/cms/server';
+import { networkSite } from '@cossackframework/cms/server/internal';
 import type { ORM } from '@cossackframework/database';
 import * as ormFactory from '@/orm/factory';
 import { withMainORM } from '#app/tenants';
@@ -22,7 +23,7 @@ async function withMainDatabase(env: CmsBindings, work: () => Promise<void>): Pr
 export async function runNetworkMaintenance(env: CmsBindings, options: { warm?: boolean; budgetMs?: number } = {}): Promise<void> {
     const network = networkFor(env);
     if (options.warm) await network.main.db.warm().catch(() => undefined);
-    if (!(await network.main.installed())) return;
+    if (!(await network.main.schema.installed())) return;
     await withMainDatabase(env, () => maintainNetwork(network, options));
 }
 
@@ -46,14 +47,14 @@ async function maintainNetwork(network: CmsNetwork, options: { warm?: boolean; b
 /** `warm` starts a sleeping RomeDB Cloud database. Use it only from a schedule. */
 export async function runMaintenance(cms: CmsHost, options: { warm?: boolean } = {}): Promise<void> {
     if (options.warm) await cms.db.warm().catch(() => undefined);
-    if (!(await cms.installed())) return;
+    if (!(await cms.schema.installed())) return;
     const recovery = await cms.db.recoverPending({ limit: 50 }).catch(error => {
         console.error('[cms] recovering unconfirmed writes failed', error);
         return null;
     });
     if (recovery?.unreadable.length) console.warn(`[cms] ${recovery.unreadable.length} unconfirmed write(s) could not be read: ${recovery.unreadable.join(', ')}`);
     for (const step of [
-        () => cms.runSchedule(),
+        () => cms.entries.runSchedule(),
         () => cms.schedules.tick(),
         () => cms.outbox.dispatch({ limit: 50 }),
         () => cms.webhooks.dispatch({ limit: 20 }),

@@ -1,7 +1,8 @@
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { Button, Checkbox, NativeSelect, Input } from '@cossackframework/ui';
 import { component, html } from '@cossackframework/renderer';
-import { isCmsError, languageName, LOCALE, type Principal } from '@cossackframework/cms';
+import { isCmsError, type Principal } from '@cossackframework/cms';
+import { languageName, LOCALE } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 import type { SettingsDraft } from './settings-draft';
 import { notice } from './ui';
@@ -16,7 +17,7 @@ export interface LanguageSettingsResult { data: LanguageSettingsData | null; err
 interface LanguageDraft extends LanguageSettingsInput { custom: string; added: string[] }
 
 export async function loadLanguageSettings(cms: CmsHost, origin: string): Promise<LanguageSettingsData> {
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     return { main: languages.default, others: [...languages.others], urls: await cms.settings.get('languages.urls') === 'all' ? 'all' : 'hide-default', origin,
         options: [...new Set([...COMMON, ...languages.all])].map(code => ({ code, label: `${languageName(code)} (${code})` })).sort((a, b) => a.label.localeCompare(b.label)) };
 }
@@ -25,7 +26,7 @@ export async function saveLanguageSettings(cms: CmsHost, principal: Principal, i
     try {
         if (!input || typeof input.main !== 'string' || !Array.isArray(input.others) || input.others.some(code => typeof code !== 'string')) return { data: null, error: __('Use language codes such as en, fr or pt-br.') };
         if (input.urls !== undefined && input.urls !== 'hide-default' && input.urls !== 'all') return { data: null, error: __('Choose how URLs show the language.') };
-        await cms.saveLanguages({ default: input.main, others: input.others, ...(input.urls ? { urls: input.urls } : {}) }, principal);
+        await cms.languages.save({ default: input.main, others: input.others, ...(input.urls ? { urls: input.urls } : {}) }, principal);
         return { data: await loadLanguageSettings(cms, origin), error: '' };
     } catch (error) { return { data: null, error: isCmsError(error) ? error.message : __('The languages could not be saved.') }; }
 }
@@ -44,8 +45,7 @@ export function languageInput(draft: SettingsDraft, initial: LanguageSettingsDat
 }
 
 @Component()
-export class LanguagesSettings extends Cossack {
-    declare props: LanguagesSettingsProps;
+export class LanguagesSettings extends Cossack<LanguagesSettingsProps> {
     @ClientState() private revision = 0;
     @ClientState() private error = '';
     private unsubscribe?: () => void;

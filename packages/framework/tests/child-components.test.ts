@@ -2,7 +2,8 @@ import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClientState, Cossack, Page, Server, State } from '@cossackframework/core';
 import { component, html } from '@cossackframework/renderer';
-import { componentKind, describeProps } from '../../core/src/shared/child-target';
+import { describeProps } from '../../core/src/shared/child-target';
+import { componentKind } from '../../core/src/shared/component-kind';
 import { computeRouteIds } from '../src/route-ids';
 
 const { registry } = vi.hoisted(() => ({ registry: { pages: {} as Record<string, any>, layouts: {} as Record<string, any>, loadings: {} } }));
@@ -13,15 +14,13 @@ vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, 
 interface Order { id: number; name: string }
 const loads: string[] = [];
 
-class Note extends Cossack {
-    declare props: { text: string };
+class Note extends Cossack<{ text: string }> {
     @State() saved = false;
     @Server() save() { this.saved = true; return this.props.text; }
     render() { return html`<i>${this.props.text}</i>`; }
 }
-class Row extends Cossack {
+class Row extends Cossack<{ order: Order; selected?: boolean; onPick?: () => void }> {
     static readonly __cossackResourceFields = ['detail'];
-    declare props: { order: Order; selected?: boolean; onPick?: () => void };
     @State() quantity = 1;
     get detail() { return this.__serverResource('detail', () => this.load(), { initial: 'empty' })!; }
     @Server() load() { loads.push(this.props.order.name); return `detail of ${this.props.order.name}`; }

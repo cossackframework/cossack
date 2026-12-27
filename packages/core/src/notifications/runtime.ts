@@ -1,3 +1,4 @@
+import { isSchema, parseInput } from '../shared/standard-schema';
 import { PermanentJobError, TransientJobError } from '../jobs/contracts';
 import { isNotificationDeliveryError, type EmailDeliveryProvider, type InAppNotification, type NotificationChannel, type NotificationContent, type NotificationData, type NotificationFailureCode, type NotificationHtml, type NotificationInspection, type NotificationRecipient, type NotificationRecord, type NotificationRegistry, type NotificationStatus, type NotificationStore } from './contracts';
 const IDENTIFIER = /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/;
@@ -100,7 +101,7 @@ export function createNotificationRuntime<T extends NotificationRegistry>(option
     if (!IDENTIFIER.test(options.namespace) || !options.store || !['process', 'durable'].includes(options.store.durability)
         || typeof options.dispatch !== 'function' || typeof options.preferences !== 'function') invalid();
     const templates = Object.assign(Object.create(null), options.templates) as T;
-    for (const [name, template] of Object.entries(templates)) if (!IDENTIFIER.test(name) || typeof template.schema?.parse !== 'function' || typeof template.render !== 'function') invalid();
+    for (const [name, template] of Object.entries(templates)) if (!IDENTIFIER.test(name) || !isSchema(template.schema) || typeof template.render !== 'function') invalid();
     if (!Object.keys(templates).length) invalid();
     if (options.email && (!['none', 'provider'].includes(options.email.provider.idempotency) || typeof options.email.provider.send !== 'function' || !bounded(options.email.from, 320) || !/^[^\s@]+@[^\s@]+$/.test(options.email.from))) invalid();
     const now = options.now ?? Date.now, leaseMs = options.leaseMs ?? 60000, maxAttempts = options.maxAttempts ?? 3;
@@ -108,7 +109,7 @@ export function createNotificationRuntime<T extends NotificationRegistry>(option
     async function render<K extends keyof T & string>(name: K, data: NotificationData<T[K]>): Promise<{ data: unknown; content: NotificationContent }> {
         const template = templates[name]; if (!template) invalid();
         let parsed: unknown;
-        try { parsed = await template.schema.parse(jsonData(data)); } catch { invalid(); }
+        try { parsed = await parseInput(template.schema, jsonData(data)); } catch { invalid(); }
         let snapshot: unknown;
         let content: NotificationContent;
         try { snapshot = jsonData(parsed); content = contentValue(await template.render(parsed)); } catch { invalid(); }

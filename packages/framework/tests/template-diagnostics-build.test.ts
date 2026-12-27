@@ -93,8 +93,7 @@ export const view = () => html\`<div class="red"></div>\`;
 
 it('fails the build on a wrong component prop and on a mismatched closing tag', async () => {
   const component = `import { CossackElement, html } from '@cossackframework/renderer';
-export class Card extends CossackElement {
-  declare props: { padding?: 'sm' | 'lg' };
+export class Card extends CossackElement<{ padding?: 'sm' | 'lg' }> {
   render() { return html\`<div>\${this.children}</div>\`; }
 }
 export class Note extends Card {}

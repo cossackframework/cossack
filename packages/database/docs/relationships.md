@@ -42,19 +42,62 @@ The `authorId` property is optional. Add it to query or set the key directly. Wh
 assign the relation, `save()` also sets the key:
 
 ```ts
-const post = Post.create({ title: "Poetical Science" });
-post.author = user;
+const post = Post.create({ title: "Poetical Science", author: user });
 await post.save();
 ```
+
+Add `| null` to a relation to one row that can be missing, such as
+`Relation<User | null>`. A key can be empty, and queries leave out a soft-deleted row.
 
 ## Loading relations
 
 ```ts
-const users = await User.find({ relations: ["posts"] });
+const users = await User.find({ with: { posts: true } });
+users[0].posts; // Post rows
 ```
 
-`with` is an alias of `relations`. The ORM loads related rows in batches, not one query
-for each parent. It does not load relations of relations.
+`with` names the relations. A relation that you do not load is not in the type of the row.
+To load relations of relations, use an object:
+
+```ts
+const users = await User.find({
+  select: ["id", "name"],
+  with: {
+    posts: {
+      select: ["id", "title"],
+      where: { published: true },
+      order: { createdAt: "desc" },
+      limit: 3,
+      with: { comments: { with: { author: true } } },
+    },
+  },
+});
+```
+
+| Option | Use |
+| --- | --- |
+| `select` | Only these columns. You do not need the key columns |
+| `where` | A filter, as in `find()`. A relation to one row is `null` when the filter leaves it out |
+| `order` | The order of a list |
+| `limit` | The most rows for each parent. Only for a list |
+| `with` | Relations of the related model |
+| `withDeleted` | Includes soft-deleted rows of this relation |
+
+- Each relation is one query for all parents, not one for each parent. Many keys need more
+  than one query, for example more than 100 on D1.
+- `limit` uses `ROW_NUMBER()`, so MySQL must be version 8 or later. Rows with the same
+  order are sorted by their primary key.
+- `with` can be 8 levels deep. More throws a `RelationDepthError` before the first query.
+- Columns with `select: false` stay hidden on each level, unless `select` names them.
+
+### Saving a row with relations
+
+`save()` writes only relations that you changed. If you loaded a many-to-many relation
+with `where` or `limit`, `save()` throws when you change the list, because it would delete
+the other rows.
+
+To set a relation that the query did not load, set its key column (`post.authorId`) or
+load it with `with`.
 
 ## One-to-one
 
@@ -77,7 +120,7 @@ class User extends BaseEntity {
   declare id: number;
 
   @OneToOne(() => UserProfile, (profile) => profile.user)
-  declare profile: Relation<UserProfile>;
+  declare profile: Relation<UserProfile | null>;
 }
 ```
 

@@ -25,7 +25,8 @@ import { isServer } from './environment';
 import type { UrlCodec, UrlValue, UrlStateDefinition, UrlStateValues, UrlStatePatch, ExactUrlStatePatch } from './url-state';
 import { Client, PageOptions, Server, ClientState, Shared } from './decorators';
 import { isActionValidationError, isClientVisibleError } from './errors';
-import { RpcError, isUncertainRpcError, rpcCancellations, sendRpcFrame, type RpcStreamFrame, describeUnsupportedStateValue } from './rpc-stream';
+import { holdSealedState, lockedStateKeys } from './locked-state';
+import { createStateChanges, RpcError, isUncertainRpcError, rpcCancellations, sendRpcFrame, type RpcStreamFrame, describeUnsupportedStateValue } from './rpc-stream';
 import { isLeavingPage } from './page-exit';
 import { evaluateRateLimit, getRateLimitForAction } from './rate-limit';
 import { enterRender, exitRender, isRendering as isRenderingFn } from './server-fn';
@@ -55,25 +56,7 @@ import {
     applyHeadTags as applyHeadTagsFn,
 } from './head';
 import { createCossackContext, HydratedContext, EnvContext, UserContext, RequestContext, RuntimeContext, CossackContext } from './context';
-import {
-    getError as getErrorFn,
-    hasError as hasErrorFn,
-    validateProperty as validatePropertyFn,
-    validateAll as validateAllFn,
-    clearErrors as clearErrorsFn,
-    clearValidationError as clearValidationErrorFn,
-    setValidationError as setValidationErrorFn,
-    getValidationErrorProperty as getValidationErrorPropertyFn,
-} from './validation';
-import {
-    bootstrapServices as bootstrapServicesFn,
-    registerServiceState as registerServiceStateFn,
-    forwardServiceMethods as forwardServiceMethodsFn,
-    proxyServiceMethods as proxyServiceMethodsFn,
-    findServiceInstance as findServiceInstanceFn,
-    getConstructorParamNames as getConstructorParamNamesFn,
-    getForwardedServerMethodClass,
-} from './service-bootstrap';
+import { adoptForms, captureForms, hydrateForms, serializeForms } from './form';
 import { StateContainer } from './state-container';
 import { collectClientMethodMetadata, collectMetadataRecord, collectMethodRegistrations, collectReactiveMetadata, collectTaskRegistrations } from './reactive-metadata';
 import { noteOptimisticWrite } from './optimistic-state';
@@ -93,10 +76,12 @@ import type {
     CossackRuntimeInfo,
     CossackBoundaryInfo,
 } from './component-types';
+import type { RegisteredEnv } from './register';
 import type { User } from './user';
 import type { RedirectStatusCode } from 'hono/utils/http-status';
-import { ServerResourceSerializationError, type ServerResourceOptions, type ServerResourceName, type ServerResourceValue, type ServerResourceStatus, type ServerResourceReconciliation } from './server-resource';
-import type { ServiceClass } from './container';
+import { ServerResourceSerializationError, type ServerResourceOptions, type ServerResourceName, type ServerResourceStatus, type ServerResourceReconciliation } from './server-resource';
+import { toWireValue, WIRE_TAG } from './wire';
+import { defineInjection, injectedServices } from './container';
 import type { ServiceScope } from './service-scope';
 
 let rpcReconstructionDepth = 0;
@@ -182,11 +167,11 @@ function attachTemplateOwner(value: unknown, owner: CossackElement): void {
 }
 
 // Never serialized. Only the same class can use a draft, and only once.
-const navigationDrafts = new WeakMap<object, { constructor: Function; values: Map<string, unknown> }>();
+const navigationDrafts = new WeakMap<object, { constructor: Function; values: Map<string, unknown>; forms?: ReturnType<typeof captureForms> }>();
 const rendererScopeAttachments = new WeakMap<ServiceScope, Set<Promise<void>>>();
 const retiringNavigationScopes = new WeakSet<ServiceScope>();
 
-export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends CossackElement {
+export abstract class Cossack<Props extends Record<string, any> = Record<string, any>> extends CossackElement<Props> {
     private _serviceScope?: ServiceScope;
     private _ownsServiceScope = false;
     private _serviceScopeLifetime?: ServiceScope;
@@ -208,7 +193,8 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             if (value === undefined && subject === 'dependencies') {
                 throw new TypeError('undefined dependency; use null for an absent value');
             }
-            if (typeof value === 'bigint' || typeof value === 'function' || typeof value === 'symbol') {
+            if (typeof value === 'bigint') return toWireValue(value);
+            if (typeof value === 'function' || typeof value === 'symbol') {
                 throw new TypeError(`unsupported dependency type ${typeof value}`);
             }
             if (typeof value === 'number' && !Number.isFinite(value)) {
@@ -216,14 +202,17 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             }
             if (!value || typeof value !== 'object') return value;
             if (ancestors.has(value)) throw new TypeError('circular dependency');
-            if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) {
-                throw new TypeError(`unsupported dependency ${value.constructor?.name || 'object'}`);
-            }
-            if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {
-                throw new TypeError('custom toJSON hook');
-            }
             ancestors.add(value);
             try {
+                const tagged = toWireValue(value, normalize);
+                if (tagged) return tagged;
+                if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) {
+                    throw new TypeError(`unsupported dependency ${value.constructor?.name || 'object'}`);
+                }
+                if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {
+                    throw new TypeError('custom toJSON hook');
+                }
+                if (Object.hasOwn(value, WIRE_TAG)) throw new TypeError(`reserved field ${WIRE_TAG}`);
                 return Array.isArray(value)
                     ? Array.from(value, normalize)
                     : Object.fromEntries(Object.keys(value).sort().map(key => [key, normalize((value as Record<string, unknown>)[key])]));
@@ -293,20 +282,20 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
 
     /** The loading state, value and error of a `server$` field. */
-    public resourceStatus$<Name extends ServerResourceName<T, this>>(name: Name): ServerResourceStatus<ServerResourceValue<T, this, Name>> {
+    public resourceStatus$<Name extends keyof this & string>(name: ServerResourceName<Name>): ServerResourceStatus<this[Name]> {
         this._bindServerResourceField(name);
         const entry = this._serverResources.get(name);
         if (!entry) {
             throw new Error(`[Cossack] Unknown server$ resource "${name}". Declare it with server$() first.`);
         }
         if (entry.pending) {
-            return { state: 'pending', hasValue: entry.hasValue, value: entry.value, stale: entry.hasValue } as ServerResourceStatus<ServerResourceValue<T, this, Name>>;
+            return { state: 'pending', hasValue: entry.hasValue, value: entry.value, stale: entry.hasValue } as ServerResourceStatus<this[Name]>;
         }
         if (entry.failed) {
-            return { state: 'error', hasValue: entry.hasValue, value: entry.value, error: entry.error, stale: false } as ServerResourceStatus<ServerResourceValue<T, this, Name>>;
+            return { state: 'error', hasValue: entry.hasValue, value: entry.value, error: entry.error, stale: false } as ServerResourceStatus<this[Name]>;
         }
         return { state: entry.resolved ? 'ready' : 'pending', hasValue: entry.hasValue, value: entry.value,
-            stale: entry.hasValue && !entry.resolved } as ServerResourceStatus<ServerResourceValue<T, this, Name>>;
+            stale: entry.hasValue && !entry.resolved } as ServerResourceStatus<this[Name]>;
     }
 
     private _bindServerResourceField(name: string, suppressLoad = false): void {
@@ -322,7 +311,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         }
     }
 
-    public async refresh$<Name extends ServerResourceName<T, this>>(name: Name): Promise<void> {
+    public async refresh$<Name extends keyof this & string>(name: ServerResourceName<Name>): Promise<void> {
         this._bindServerResourceField(name, true);
         const previous = this._serverResources.get(name);
         if (!previous) throw new Error(`[Cossack] Unknown server$ resource "${name}".`);
@@ -336,13 +325,13 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
 
     /** Load a `server$` field that `render()` does not read. Rejects when the load fails. */
-    public async load$<Name extends ServerResourceName<T, this>>(name: Name): Promise<ServerResourceValue<T, this, Name>> {
+    public async load$<Name extends keyof this & string>(name: ServerResourceName<Name>): Promise<this[Name]> {
         for (;;) {
             this._bindServerResourceField(name);
             const entry = this._serverResources.get(name);
             if (!entry) throw new Error(`[Cossack] Unknown server$ resource "${name}". Declare it with server$() first.`);
             if (entry.failed) throw entry.error;
-            if (entry.resolved) return entry.value as ServerResourceValue<T, this, Name>;
+            if (entry.resolved) return entry.value as this[Name];
             if (!entry.pending) throw new Error(`[Cossack] Cannot load server$ resource "${name}" now.`);
             await entry.pending.catch(() => undefined);
             if (this._phase === LifecyclePhase.Destroyed) {
@@ -353,8 +342,8 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
 
     /** After an RPC failure with an unknown result, reload these `server$` fields. */
-    public reconcile$<Name extends ServerResourceName<T, this>>(
-        failure: unknown, name: Name, ...otherNames: Name[]
+    public reconcile$<Name extends keyof this & string>(
+        failure: unknown, name: ServerResourceName<Name>, ...otherNames: ServerResourceName<Name>[]
     ): Promise<ServerResourceReconciliation<Name>> {
         const names = [...new Set([name, ...otherNames])];
         const result = (state: 'not-needed' | 'recovered' | 'disposed' | 'superseded') =>
@@ -400,7 +389,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         return pending;
     }
 
-    public invalidate$<Name extends ServerResourceName<T, this>>(name: Name): void {
+    public invalidate$<Name extends keyof this & string>(name: ServerResourceName<Name>): void {
         this._bindServerResourceField(name, true);
         if (!this._serverResources.delete(name)) throw new Error(`[Cossack] Unknown server$ resource "${name}".`);
         if (!this.isServer) void this.requestUpdate();
@@ -431,7 +420,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     private _c!: Context;
     private _user?: User;
     private _actionIdentity?: { user: User | undefined; context?: Context };
-    private _env!: Env;
+    private _env!: RegisteredEnv;
     private _runtimeInfo?: CossackRuntimeInfo;
 
     protected get c(): Context & CossackContext {
@@ -478,8 +467,8 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
     protected set user(val: User | undefined) { this._user = val; }
 
-    protected get env(): Env { return this._env || this.consume(EnvContext) as Env; }
-    protected set env(val: Env) { this._env = val; }
+    protected get env(): RegisteredEnv { return this._env || this.consume(EnvContext) as RegisteredEnv; }
+    protected set env(val: RegisteredEnv) { this._env = val; }
 
     protected get runtime(): CossackRuntimeInfo {
         return this._runtimeInfo || this.consume(RuntimeContext) || { platform: 'web' };
@@ -496,8 +485,6 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         const root = this.consume(RootContext) as Cossack | undefined;
         return root && root !== this ? root.boundary : undefined;
     }
-
-    public props: Record<string, any> = {};
 
     public activeComponents: Map<string, Cossack> = new Map();
     private _retiredServerComponents: Set<Cossack> = new Set();
@@ -564,12 +551,11 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     private eventCleanupFns: (() => void)[] = [];
     private _dirtyPaths: Set<string> = new Set();
     private _taskCleanups: Map<string | symbol, () => unknown> = new Map();
-    private _navigateCompleteHandlers: (string | symbol)[] = [];
 
     protected _phase: LifecyclePhase = LifecyclePhase.Creating;
     private _phaseTransitionStack: LifecyclePhase[] = [];
 
-    public _pendingNavigation: (() => void) | null = null;
+    private _heldNavigation: (() => void) | null = null;
 
     public declare static __source?: { file: string; line?: number; column?: number };
 
@@ -736,10 +722,6 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         return prototypes;
     }
 
-    private _bootstrapServices(): void {
-        bootstrapServicesFn(this);
-    }
-
     public _setServiceScope(scope: ServiceScope, owns = false): void {
         this._serviceScope = scope;
         this._ownsServiceScope = owns;
@@ -754,23 +736,8 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         this._serviceScopeLifetime = scope;
     }
 
-    public _isExplicitlyScopedService(serviceClass: ServiceClass, instance: unknown): boolean {
-        const owner = this._serviceScope?.getOwnerScope(serviceClass);
-        return !!owner && owner.resolveDeclared(serviceClass) === instance;
-    }
-
-    public _subscribeScopedConstructorService(serviceClass: ServiceClass): void {
-        const key = `constructor:${serviceClass.name}`;
-        if (!this._serviceScope || this._serviceInjectionCleanups.has(key)) return;
-        this._serviceInjectionCleanups.set(key, this._serviceScope.subscribe(serviceClass, this));
-    }
-
     public _prepareInjectedServices(): void {
-        const injections = Reflect.getMetadata('cossack:inject', this.constructor) as
-            | Map<string | symbol, ServiceClass>
-            | undefined;
-        if (!injections) return;
-        for (const [propertyKey, serviceClass] of injections) {
+        for (const [propertyKey, serviceClass] of injectedServices(this)) {
             const descriptor = Object.getOwnPropertyDescriptor(this, propertyKey);
             if (descriptor?.get && (descriptor.get as any).__cossackInject) continue;
             let resolved: unknown;
@@ -787,7 +754,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                             'the component is not attached to an active layout service scope.',
                         );
                     }
-                    resolved = this._serviceScope.resolveDeclared(serviceClass, this);
+                    resolved = this._serviceScope.resolve(serviceClass, this);
                     this._serviceInjectionCleanups.set(
                         propertyKey,
                         this._serviceScope.subscribe(serviceClass, this),
@@ -797,35 +764,8 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                 return resolved;
             };
             (getter as any).__cossackInject = true;
-            Object.defineProperty(this, propertyKey, {
-                get: getter,
-                set: () => {
-                    throw new Error(`[Cossack] Injected property ${String(propertyKey)} is read-only.`);
-                },
-                enumerable: false,
-                configurable: true,
-            });
+            defineInjection(this, propertyKey, getter);
         }
-    }
-
-    private _registerServiceState(serviceInstance: any): void {
-        registerServiceStateFn(this, serviceInstance);
-    }
-
-    private _forwardServiceMethods(serviceInstance: any): void {
-        forwardServiceMethodsFn(this, serviceInstance);
-    }
-
-    private _proxyServiceMethods(serviceInstance: any): void {
-        proxyServiceMethodsFn(this, serviceInstance);
-    }
-
-    private _findServiceInstance(serviceClass: new (...args: any[]) => any): any | null {
-        return findServiceInstanceFn(this, serviceClass);
-    }
-
-    private _getConstructorParamNames(): string[] {
-        return getConstructorParamNamesFn(this);
     }
 
     private _transitionToPhase(newPhase: LifecyclePhase, allowedFrom: LifecyclePhase[]): void {
@@ -939,7 +879,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         }
         
         this.user = user;
-        this.props = { page };
+        this.props = { page } as unknown as Props;
 
         this._wrapLifecycleMethods();
 
@@ -998,8 +938,6 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         for (const [name, resource] of Object.entries(initialState?.serverResources ?? {}) as [string, { argsKey: string; value: unknown }][]) {
             this._serverResources.set(name, { argsKey: resource.argsKey, value: resource.value, hasValue: true, resolved: true });
         }
-
-        this._bootstrapServices();
 
         if (initialState?.children) {
             this._childrenStateRegistry = initialState.children;
@@ -1151,7 +1089,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         const draft = navigationDrafts.get(token);
         if (!draft || !Object.is(draft.constructor, this)) return undefined;
         const fork = Object.freeze({});
-        navigationDrafts.set(fork, { constructor: draft.constructor, values: snapshotNavigationDraft(draft.values) });
+        navigationDrafts.set(fork, { constructor: draft.constructor, values: snapshotNavigationDraft(draft.values), forms: draft.forms });
         return fork;
     }
 
@@ -1164,7 +1102,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             if (this._stateContainer.isInitialized(key)) values.set(key, this._stateContainer.getInternal(key));
         }
         const token = Object.freeze({});
-        navigationDrafts.set(token, { constructor: this.constructor, values: snapshotNavigationDraft(values) });
+        navigationDrafts.set(token, { constructor: this.constructor, values: snapshotNavigationDraft(values), forms: captureForms(this) });
         return token;
     }
 
@@ -1189,6 +1127,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             this._stateContainer.setInternal(key, value);
             this._storeProxies.delete(key);
         }
+        adoptForms(this, draft.forms);
         return true;
     }
 
@@ -1335,7 +1274,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         if (!isServer) return Promise.reject(new Error('[Cossack] Server actions can only execute on the server.'));
         const send = (frame: RpcStreamFrame) => sendRpcFrame(clientContext, frame, import.meta.env?.DEV ? development?.frame : undefined);
         // Without this check, a WebSocket message could call any inherited method.
-        if (!isRpcCallableAction(getForwardedServerMethodClass(this, action) ?? this.constructor, action)) {
+        if (!isRpcCallableAction(this.constructor, action)) {
             if (requestId !== undefined) send({ v: 1, type: 'error', requestId,
                 code: 'COSSACK_RPC_FORBIDDEN', message: `Action '${action}' is not a callable server method.` });
             return Promise.resolve();
@@ -1391,6 +1330,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             }),
         };
         const failureContext = this._failureContext(action, requestId, requestContext);
+        const changes = createStateChanges();
         let iterator: AsyncIterator<unknown> | undefined;
         let detached = false;
         const identity = this._actionIdentity;
@@ -1405,7 +1345,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             finally { this._actionIdentity = previous; this._cossack_ws_context = previousSocket; }
         };
         try {
-            const actionClass = getForwardedServerMethodClass(this, action) ?? this.constructor;
+            const actionClass = this.constructor;
             const limit = getRateLimitForAction(actionClass, action);
             if (limit) {
                 // Components of the same class share one budget, whatever socket or request ID the client uses.
@@ -1435,7 +1375,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                 throw new RpcError('COSSACK_RPC_REQUEST_INVALID', `'${action}' takes a streamed file: call it over HTTP or SSE.`);
             }
             const validatedPayload = await enforceActionInput(
-                getForwardedServerMethodClass(this, action) ?? this.constructor, action, payload || [],
+                this.constructor, action, payload || [],
                 { signal: cancellation.controller.signal });
             await enforceActionAuthorization(actionClass, action, validatedPayload,
                 this._actionIdentity.context, cancellation.controller.signal);
@@ -1468,11 +1408,11 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                         if (cancellation.cancelled) break;
                         if (next.done) {
                             send({ v: 1, type: 'done', requestId,
-                                value: next.value, state: this.getPublicState() });
+                                value: next.value, state: changes(this.getPublicState()) });
                             break;
                         }
                         send({ v: 1, type: 'yield', requestId,
-                            value: next.value, state: this.getPublicState() });
+                            value: next.value, state: changes(this.getPublicState()) });
                         if (cancellation.cancelled) break;
                         step = withIdentity(() => stream.next());
                     }
@@ -1480,7 +1420,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             } else if (requestId !== undefined && !cancellation.cancelled) {
                 if (import.meta.env?.DEV) development?.returned('value');
                 send({ v: 1, type: 'done', requestId,
-                    value: result, state: this.getPublicState() });
+                    value: result, state: changes(this.getPublicState()) });
             }
         } catch (e) {
             if (requestId !== undefined && !cancellation.cancelled) {
@@ -1660,25 +1600,6 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         return pending;
     }
 
-    private setupLifecycleEventHandlers() {
-        if (this.isServer) return;
-
-        const domEvents = collectMethodRegistrations(this.constructor, 'cossack:dom-events');
-        for (const { eventName, propertyKey } of domEvents) {
-            if (eventName === 'mount') {
-                if (this.hasMethod(propertyKey)) {
-                    try {
-                        (this.getMethod(propertyKey) as any).call(this);
-                    } catch (e) {
-                        console.error(`[Cossack] Error in @On('mount') handler '${String(propertyKey)}':`, e);
-                    }
-                }
-            } else if (eventName === 'navigate-complete') {
-                this._navigateCompleteHandlers.push(propertyKey);
-            }
-        }
-    }
-
     private setupEventListeners() {
         if (this.isServer) return;
 
@@ -1712,7 +1633,6 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                 const parent = range.start.parentNode;
                 const target: EventTarget = parent && parent.nodeType !== Node.DOCUMENT_FRAGMENT_NODE ? parent : document;
                 for (const { eventName, propertyKey } of domEvents) {
-                    if (eventName === 'mount' || eventName === 'navigate-complete') continue;
                     if (!this.hasMethod(propertyKey)) continue;
                     const method = this.getMethod(propertyKey) as Function;
                     attach(target, eventName, function (this: unknown, event: Event) {
@@ -1726,14 +1646,12 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         const domEvents = collectMethodRegistrations(this.constructor, 'cossack:dom-events');
         if (!onTarget && !range) {
             for (const { eventName } of domEvents) {
-                if (eventName === 'mount' || eventName === 'navigate-complete') continue;
                 if (import.meta.env?.DEV) {
                     console.warn(`[Cossack] @On('${eventName}') on ${this.constructor.name} was not attached: this component has no container or rendered range. Use a template event binding (e.g. @${eventName}=\${...}) on the element instead.`);
                 }
             }
         } else if (onTarget) {
             for (const { eventName, propertyKey } of domEvents) {
-                if (eventName === 'mount' || eventName === 'navigate-complete') continue;
                 if (this.hasMethod(propertyKey)) {
                     const method = this.getMethod(propertyKey);
                     attach(onTarget, eventName, method as any);
@@ -1856,6 +1774,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     private initializeState(serializedState?: SerializedComponentState) {
         // Browser only, because on the server this state can come from a client.
         if (!this.isServer && serializedState?.serverResources) this._hydrateServerResources(serializedState.serverResources);
+        if (!this.isServer && serializedState?.forms) hydrateForms(this, serializedState.forms);
         const { state: stateProperties, store: storeProperties, clientState: clientStateProperties,
             clientStore: clientStoreProperties, keys: allKeys } = collectReactiveMetadata(this.constructor);
 
@@ -1863,6 +1782,12 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         const stateSource = (): Record<string, unknown> => source ??= this.isServer
             ? (serializedState?.public || {})
             : (serializedState?.public || (this._id === 'root' ? this.getInitialStateFromWindow()?.public : undefined) || {});
+
+        if (!this.isServer) {
+            const seal = serializedState?.seal;
+            const locked = seal ? [...lockedStateKeys(this)] : [];
+            if (seal) holdSealedState(this, { seal, values: Object.fromEntries(locked.map(key => [key, stateSource()[key]])) });
+        }
 
         for (const key of allKeys) {
             if (this._stateContainer.isInitialized(key)) {
@@ -1889,7 +1814,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
             }
 
             const hydrated = isClientOnly ? undefined : stateSource()[key];
-            if (hydrated !== undefined) {
+            if (hydrated !== undefined || (!isClientOnly && Object.hasOwn(stateSource(), key))) {
                 if (import.meta.env?.DEV && !this.isServer) {
                     diagnoseHydrationState(value, hydrated, String(key), this.hydrationMetadata);
                 }
@@ -2168,38 +2093,6 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         }
     }
 
-    public getError(propertyName: string): string | undefined {
-        return getErrorFn(this, propertyName);
-    }
-
-    public hasError(propertyName: string): boolean {
-        return hasErrorFn(this, propertyName);
-    }
-
-    public async validateProperty(propertyName: string, trigger?: 'input' | 'blur' | 'submit'): Promise<boolean> {
-        return validatePropertyFn(this, propertyName, trigger);
-    }
-
-    public async validateAll(trigger?: 'input' | 'blur' | 'submit'): Promise<boolean> {
-        return validateAllFn(this, trigger);
-    }
-
-    public clearErrors(): void {
-        clearErrorsFn(this);
-    }
-
-    private clearValidationError(propertyName: string): void {
-        clearValidationErrorFn(this, propertyName);
-    }
-
-    private setValidationError(propertyName: string, message: string): void {
-        setValidationErrorFn(this, propertyName, message);
-    }
-
-    private getValidationErrorProperty(): string {
-        return getValidationErrorPropertyFn(this);
-    }
-
     public render(): TemplateResult | null { return null; }
     public async get(): Promise<any> {}
     public async init(): Promise<any> {}
@@ -2284,14 +2177,22 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         return false;
     }
 
+    /** True while a navigation waits for `confirmNavigation()`. */
+    public get navigationPending(): boolean {
+        return this._heldNavigation !== null;
+    }
+
+    public _frameworkHoldNavigation(navigate: () => void): void {
+        this._heldNavigation = navigate;
+    }
+
     @Client()
     public confirmNavigation(allow: boolean) {
-        if (allow && this._pendingNavigation) {
-            const nav = this._pendingNavigation;
-            this._pendingNavigation = null;
-            nav();
+        const navigation = this._heldNavigation;
+        this._heldNavigation = null;
+        if (allow && navigation) {
+            navigation();
         } else {
-            this._pendingNavigation = null;
             this.requestUpdate();
         }
     }
@@ -2471,7 +2372,6 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
 
     public _frameworkMount(): void {
         this.setupVisibleTasks();
-        this.setupLifecycleEventHandlers();
         this.setupRateLimitedMethods();
         this.setupEventListeners();
         this.onMount();
@@ -2480,16 +2380,6 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     public _frameworkNavigateComplete(pathname: string): void {
         if (this.isInPhase(LifecyclePhase.Destroyed)) return;
         this.refreshVisibleTasks();
-        for (const propertyKey of this._navigateCompleteHandlers) {
-            const key = String(propertyKey);
-            if (this.hasMethod(key)) {
-                try {
-                    (this.getMethod(key) as any).call(this, pathname);
-                } catch (e) {
-                    console.error(`[Cossack] Error in @On('navigate-complete') handler '${String(propertyKey)}':`, e);
-                }
-            }
-        }
         this.onNavigateComplete(pathname);
     }
 
@@ -2670,17 +2560,18 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     private _childServerResources(): Record<string, SerializedComponentState> | undefined {
         const states: Record<string, SerializedComponentState> = {};
         for (const [id, child] of this.activeComponents) {
-            const { serverResources } = child._serializeServerResources();
+            const own = child._serializeServerResources();
             const children = child._childServerResources();
-            if (serverResources || children) states[id] = { public: {}, ...(serverResources ? { serverResources } : {}), ...(children ? { children } : {}) };
+            if (Object.keys(own).length || children) states[id] = { public: {}, ...own, ...(children ? { children } : {}) };
         }
         return Object.keys(states).length ? states : undefined;
     }
 
-    private _serializeServerResources(): Pick<SerializedComponentState, 'serverResources'> {
+    private _serializeServerResources(): Pick<SerializedComponentState, 'serverResources' | 'forms'> {
         const resolved = [...this._ownServerResources ?? []].filter(([, entry]) => entry.resolved);
-        return resolved.length ? { serverResources: Object.fromEntries(
-            resolved.map(([name, entry]) => [name, { argsKey: entry.argsKey, value: entry.value }])) } : {};
+        const forms = serializeForms(this);
+        return { ...(forms ? { forms } : {}), ...(resolved.length ? { serverResources: Object.fromEntries(
+            resolved.map(([name, entry]) => [name, { argsKey: entry.argsKey, value: entry.value }])) } : {}) };
     }
 
     public getPublicState(): Record<string, unknown> {
@@ -2697,7 +2588,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
                 if (this._stateSerializationWarned.get(field) === issue) continue;
                 this._stateSerializationWarned.set(field, issue);
                 console.warn(`[Cossack] Unsupported public state on ${this.constructor.name} field '${field}' ` +
-                    `during ${boundary}: ${issue}. Use JSON-compatible data, or keep browser-owned values in @ClientState/@ClientStore.`);
+                    `during ${boundary}: ${issue}. Use plain data, Date, Map, Set or bigint, or keep browser-owned values in @ClientState/@ClientStore.`);
             }
         }
         return state;

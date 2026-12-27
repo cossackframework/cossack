@@ -3,8 +3,7 @@ import { html, type TemplateResult } from '@cossackframework/renderer';
 import { settingsSectionId } from './settings-search';
 
 @Component()
-export class SettingsSection extends Cossack {
-    declare props: { id: string; heading: TemplateResult; content: () => TemplateResult; onConnect?: (id: string, element: Element | undefined) => void };
+export class SettingsSection extends Cossack<{ id: string; heading: TemplateResult; content: () => TemplateResult; onConnect?: (id: string, element: Element | undefined) => void }> {
     private element?: Element;
 
     @Client()

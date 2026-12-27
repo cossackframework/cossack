@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RomeDB, Statement } from '@cossackframework/romedb';
-import { CmsSettings, createCMS, field, parseSettingsDocument, type SettingsGroup } from '../src/server/index';
+import { CmsSettings, createCMS, field, parseSettingsDocument, type SettingsGroup } from '../src/server/internal';
 import { live, romedbService } from './helpers';
 
 describe.skipIf(!live)('atomic settings storage', () => {
@@ -49,7 +49,7 @@ describe.skipIf(!live)('portable settings on RomeDB', () => {
 
     beforeAll(async () => {
         db = service.database();
-        await createCMS({ db }).migrate();
+        await createCMS({ db }).schema.migrate();
         settings = new CmsSettings(db, groups);
     });
 

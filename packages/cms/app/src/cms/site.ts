@@ -1,12 +1,18 @@
 import {
-    ENTRY_VIEW_REFUSED_BLOCKS, siteEntryView, validateBlocks, type EntryViewParts,
-    ANONYMOUS, ARTICLE_TYPES, slugify, withContentFields, authorUrl, entryAuthors, blockDocuments, SHARE_BRAND_URLS, blockIsData, blocksPlain, editedSize, fieldGroupDeclarations, hasBlockReference, parseBlockText, PATTERN_REFERENCE, resolveBindings, resolveBlockBindings, siteBindingScope, textBlocks, usesUserBinding, type BindingScopes, type ParsedText, flattenBlocks, escapeHtml, formatSiteDate, formInputs, formSettings, imageSrcset, imageUrl, imageWidths, IMAGE_WIDTHS, isCmsError, languageFlag, languageName, mediaUrl, notificationRules, recordTitle, resolvePresets, richTextBlocks, richTextParts, richTextPlain, systemPrincipal, templateCandidates, transformable, urlList,
-    type AuthorView, type Block,
-    type Principal, type TemplatePage, type ThemeData, type ThemePresets,
-    type ArchiveView, type BodyPart, type BrandIcon, type CollectionDefinition, type CommentShape, type CommentView, type CommentsView, type EntryReference, type EntryView, type FieldDeclaration, type FieldFilter,
-    type BreadcrumbView, type FieldView, type LanguageLink, type MediaView, type MenuItemView, type Paging, type RecordShape, type RenderedBlock, type ResolvedMenuItem, type RichTextDoc, type SiteSettings, type SiteView, type TermLink, type TermShape,
+    siteEntryView, validateBlocks, type EntryViewParts, ANONYMOUS, slugify, authorUrl, fieldGroupDeclarations, hasBlockReference, parseBlockText, resolveBindings,
+    type BindingScopes, type ParsedText, escapeHtml, formatSiteDate, imageSrcset, imageUrl, isCmsError, mediaUrl, recordTitle, richTextPlain, systemPrincipal,
+    type AuthorView, type Block, type Principal, type ThemeData, type ThemePresets, type ArchiveView, type BodyPart, type BrandIcon, type CollectionDefinition,
+    type CommentsView, type EntryView, type FieldDeclaration, type FieldFilter, type BreadcrumbView, type FieldView, type LanguageLink, type MediaView,
+    type MenuItemView, type Paging, type RecordShape, type RenderedBlock, type RichTextDoc, type SiteSettings, type SiteView, type TermLink,
 } from '@cossackframework/cms';
-import { brandIcon, excerptOf, lockedView, renderMarkdown, type CmsFile, type CmsHost, type CmsUser, type LoadedForm, type SiteLanguages } from '@cossackframework/cms/server';
+import {
+    ENTRY_VIEW_REFUSED_BLOCKS, ARTICLE_TYPES, withContentFields, entryAuthors, blockDocuments, SHARE_BRAND_URLS, blockIsData, blocksPlain, editedSize,
+    PATTERN_REFERENCE, resolveBlockBindings, siteBindingScope, textBlocks, usesUserBinding, flattenBlocks, formInputs, formSettings, imageWidths, IMAGE_WIDTHS,
+    languageFlag, languageName, notificationRules, resolvePresets, richTextBlocks, richTextParts, templateCandidates, transformable, urlList, type TemplatePage,
+    type CommentShape, type CommentView, type EntryReference, type ResolvedMenuItem, type TermShape,
+} from '@cossackframework/cms/internal';
+import { excerptOf, renderMarkdown, type CmsHost, type CmsUser } from '@cossackframework/cms/server';
+import { brandIcon, lockedView, type CmsFile, type LoadedForm, type SiteLanguages } from '@cossackframework/cms/server/internal';
 import type { FormView } from '@cossackframework/cms';
 import { formView, type FormRequest } from './site-forms';
 import { withHeadingAnchors } from './headings';
@@ -30,7 +36,7 @@ function parsedText(cms: CmsHost, text: string): ParsedText {
     if (!texts) PARSED.set(cms, texts = new Map());
     let parsed = texts.get(text);
     if (!parsed) {
-        parsed = parseBlockText(text, cms.blockTypes);
+        parsed = parseBlockText(text, cms.blocks.types);
         if (texts.size >= 500) texts.delete(texts.keys().next().value!);
         texts.set(text, parsed);
     }
@@ -39,7 +45,7 @@ function parsedText(cms: CmsHost, text: string): ParsedText {
 
 function referencedBlocks(cms: CmsHost, block: { type: string; data: Record<string, unknown> }): Block[] {
     const found: Block[] = [];
-    for (const [key, declaration] of Object.entries(cms.blockTypes.get(block.type)?.fields ?? {})) {
+    for (const [key, declaration] of Object.entries(cms.blocks.types.get(block.type)?.fields ?? {})) {
         const value = block.data[key];
         if (declaration.kind === 'text' && declaration.format === 'markdown' && hasBlockReference(value)) found.push(...flattenBlocks(textBlocks(parsedText(cms, value))));
     }
@@ -59,24 +65,24 @@ export function resolvedOptions(options: Readonly<Record<string, unknown>>, scop
 }
 
 export async function themeState(cms: CmsHost): Promise<ThemeState> {
-    const name = await cms.activeTheme();
-    const theme = cms.themes().find(entry => entry.name === name);
+    const name = await cms.themes.active();
+    const theme = cms.themes.all().find(entry => entry.name === name);
     const settings = await cms.settings.all();
     const options = Object.fromEntries(Object.keys(theme?.options?.fields ?? {}).map(option => [option, settings[`${name}.${option}`]]));
     return { name, parent: theme?.parent ?? null, options, presets: resolvePresets(theme?.presets, name ? settings['appearance.presets']?.[name] : null), customCss: settings['appearance.customCss'] ?? '',
-        plugins: cms.activePluginNames().filter(entry => entry !== name && entry !== theme?.parent) };
+        plugins: cms.plugins.activeNames().filter(entry => entry !== name && entry !== theme?.parent) };
 }
 
 export async function activePresets(cms: CmsHost): Promise<Required<ThemePresets>> {
-    const name = await cms.activeTheme();
-    const theme = cms.themes().find(entry => entry.name === name);
+    const name = await cms.themes.active();
+    const theme = cms.themes.all().find(entry => entry.name === name);
     const settings = await cms.settings.all();
     return resolvePresets(theme?.presets, name ? settings['appearance.presets']?.[name] : null);
 }
 
 export function themeData(cms: CmsHost, theme: ThemeState, page: TemplatePage | 'layout', view: SiteView | EntryView | ArchiveView, principal: Principal, locale?: string): Promise<ThemeData> {
     const input = page === 'layout' ? { site: view as SiteView } : page.kind === 'entry' ? { entry: view as EntryView } : { view: view as ArchiveView };
-    return cms.themeData(theme.name, page === 'layout' ? ['layout'] : templateCandidates(page), input, { principal, options: theme.options, ...(locale ? { locale } : {}) });
+    return cms.themes.data(theme.name, page === 'layout' ? ['layout'] : templateCandidates(page), input, { principal, options: theme.options, ...(locale ? { locale } : {}) });
 }
 
 export function localePrefix(languages: SiteLanguages, locale: string): string {
@@ -93,12 +99,12 @@ export async function siteView(cms: CmsHost, theme: ThemeState, options: { local
     url?: string; page?: Resolved | { kind: string; locale: string } } = {}): Promise<SiteView & { noindex: boolean }> {
     const settings = await cms.settings.all();
     useImageSettings(cms, settings);
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const locale = options.locale ?? languages.default;
-    const info = cms.themes().find(entry => entry.name === theme.name);
+    const info = cms.themes.all().find(entry => entry.name === theme.name);
     const menus = await siteMenus(cms, theme, { locale, user: options.user, forms: options.forms, usage: options.usage });
     let blog: string | null = null;
-    try { blog = await cms.archiveUrl(cms.collection('posts'), locale); } catch { }
+    try { blog = await cms.collections.archiveUrl(cms.collections.get('posts'), locale); } catch { }
     return {
         title: settings['general.siteTitle'], tagline: settings['general.tagline'], logo: settings['general.logo'] || null, blog, menus, noindex: settings['reading.discourageSearchEngines'],
         locale, languages: options.languages ?? [], searchUrl: `${localePrefix(languages, locale)}/search`, homeUrl: localePrefix(languages, locale) || '/',
@@ -117,7 +123,7 @@ async function breadcrumbTrail(cms: CmsHost, page: Resolved | { kind: string; lo
     const resolved = page as Resolved;
     switch (resolved.kind) {
         case 'entry': {
-            const archive = resolved.collection.hierarchical ? null : await cms.archiveUrl(resolved.collection, locale).catch(() => null);
+            const archive = resolved.collection.hierarchical ? null : await cms.collections.archiveUrl(resolved.collection, locale).catch(() => null);
             if (archive && archive !== home.url) crumbs.push({ label: resolved.collection.label, url: archive });
             if (resolved.collection.hierarchical) for (const ancestor of await entryAncestors(cms, resolved.collection, resolved.record)) crumbs.push({ label: ancestor.name, url: ancestor.url });
             crumbs.push({ label: recordTitle(resolved.record, 'title'), url: null });
@@ -146,7 +152,7 @@ export async function entryAncestors(cms: CmsHost, collection: CollectionDefinit
         chain.unshift(found);
         parent = typeof found.parent === 'string' ? found.parent : null;
     }
-    const urls = await cms.entryUrls(collection, chain);
+    const urls = await cms.entries.urls(collection, chain);
     return chain.flatMap(entry => urls.get(entry.id) ? [{ name: String(entry.title ?? ''), url: urls.get(entry.id)! }] : []);
 }
 
@@ -154,7 +160,7 @@ export interface SiteInfo { readonly title: string; readonly tagline: string; re
 
 export async function siteInfo(cms: CmsHost, locale?: string, page: { url?: string; page?: Resolved | { kind: string; locale: string } } = {}): Promise<SiteInfo> {
     const settings = await cms.settings.all();
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const prefix = localePrefix(languages, locale ?? languages.default);
     return { title: settings['general.siteTitle'], tagline: settings['general.tagline'], logo: settings['general.logo'] || null, homeUrl: prefix || '/', searchUrl: `${prefix}/search`,
         locale: locale ?? languages.default, url: page.url ?? '', breadcrumbs: await breadcrumbTrail(cms, page.page, languages, locale ?? languages.default) };
@@ -162,9 +168,9 @@ export async function siteInfo(cms: CmsHost, locale?: string, page: { url?: stri
 
 export async function siteMenus(cms: CmsHost, theme: ThemeState, options: { locale?: string; user?: { name: string } | null; forms?: FormRequest; usage?: { user: boolean }; patternDrafts?: ReadonlyMap<string, readonly Block[]> } = {}): Promise<Record<string, readonly MenuItemView[]>> {
     const settings = await cms.settings.all();
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const locale = options.locale ?? languages.default;
-    const info = cms.themes().find(entry => entry.name === theme.name);
+    const info = cms.themes.all().find(entry => entry.name === theme.name);
     const declared = info?.locations.map(location => location.name) ?? [];
     const locations = declared.length ? declared : ['primary'];
     const menus: Record<string, readonly MenuItemView[]> = {};
@@ -187,10 +193,10 @@ export async function contentMenus(cms: CmsHost, theme: ThemeState, blocks: read
 export async function areaViews(cms: CmsHost, declared: readonly { name: string; defaults: readonly Block[] }[], forms?: FormRequest, scopes?: BindingScopes, usage?: { user: boolean }, drafts?: ReadonlyMap<string, readonly Block[]>, patternDrafts?: ReadonlyMap<string, readonly Block[]>): Promise<Record<string, RenderedBlock[]>> {
     if (!declared.length) return {};
     const saved = await cms.areas.all().catch(() => new Map<string, { blocks: readonly Block[] }>());
-    const available = new Set((await cms.blocks()).map(block => block.name));
+    const available = new Set((await cms.blocks.available()).map(block => block.name));
     const blocks = new Map(declared.map(area => [area.name, (drafts?.get(area.name) ?? saved.get(area.name)?.blocks ?? area.defaults).filter(block => available.has(block.type))]));
     const all = [...blocks.values()].flat() as Block[];
-    const patterns = withPatternDrafts(await usedPatterns(cms, blockDocuments(all, cms.blockTypes), all), patternDrafts);
+    const patterns = withPatternDrafts(await usedPatterns(cms, blockDocuments(all, cms.blocks.types), all), patternDrafts);
     const expanded = new Map([...blocks].map(([name, list]) => [name, expandPatterns(list as Block[], patterns)]));
     const ids = new Set<string>();
     for (const list of expanded.values()) for (const block of list) blockMediaIds(cms, block as { type: string; data: Record<string, unknown> }, ids);
@@ -205,10 +211,10 @@ export async function areaViews(cms: CmsHost, declared: readonly { name: string;
 async function withLatest(cms: CmsHost, blocks: readonly RenderedBlock[], locale?: string, options: { exclude?: string } = {}): Promise<void> {
     const found: RenderedBlock[] = [];
     walkBlocks(blocks, block => { if (block.type === 'core/latest-entries') found.push(block); });
-    const languages = found.length ? await cms.languages() : null;
+    const languages = found.length ? await cms.languages.get() : null;
     for (const block of found) {
         const name = typeof block.data.collection === 'string' ? block.data.collection : '';
-        const collection = cms.collections().find(entry => entry.name === name);
+        const collection = cms.collections.all().find(entry => entry.name === name);
         if (!collection || collection.publishable === false) continue;
         const term = typeof block.data.term === 'string' && block.data.term ? block.data.term : '';
         const count = Math.min(Math.max(Number(block.data.count) || 5, 1), 24);
@@ -221,7 +227,7 @@ async function withLatest(cms: CmsHost, blocks: readonly RenderedBlock[], locale
                 if (!field) { (block as { entries?: readonly EntryView[] }).entries = []; continue; }
                 where[field] = { containsAny: (await cms.taxonomies.subtree(term)).slice(0, 50) };
             }
-            const resource = cms.resourceById(`cms/${collection.name}`);
+            const resource = cms.schema.resource(`cms/${collection.name}`);
             const author = typeof block.data.author === 'string' && block.data.author && 'authors' in resource.fields ? block.data.author : '';
             if (author) where.authors = { contains: author };
             const offset = Math.min(Math.max(Math.trunc(Number(block.data.offset) || 0), 0), 100);
@@ -286,11 +292,11 @@ async function withForms(cms: CmsHost, blocks: readonly RenderedBlock[], request
 
 async function pageMenu(cms: CmsHost, languages: SiteLanguages, locale: string): Promise<MenuItemView[]> {
     try {
-        const pages = cms.collection('pages');
+        const pages = cms.collections.get('pages');
         const where = { status: 'published', parent: null, ...localeWhere(languages, locale) };
         const repository = cms.resource('cms/pages');
         const top = await repository.list({ where, order: { field: 'menuOrder', direction: 'asc' }, limit: 12 }, visitor);
-        const urls = await cms.entryUrls(pages, top.records);
+        const urls = await cms.entries.urls(pages, top.records);
         return top.records.flatMap(record => {
             const url = urls.get(record.id);
             return url ? [{ id: record.id, label: recordTitle(record, 'title'), url, newTab: false, kind: 'entry' as const, description: '', className: '', attributes: {}, fields: {}, panel: null, children: [] }] : [];
@@ -304,8 +310,8 @@ export async function menuViews(cms: CmsHost, items: readonly ResolvedMenuItem[]
     const settings = await cms.settings.all();
     useImageSettings(cms, settings);
     const scopes = options.scopes ?? bindingScopes(settings);
-    const locale = options.locale ?? (await cms.languages()).default;
-    const declarations = Object.entries(fieldGroupDeclarations(cms.fieldGroupsFor({ kind: 'menus' }).flatMap(group => group.blocks), cms.blockTypes));
+    const locale = options.locale ?? (await cms.languages.get()).default;
+    const declarations = Object.entries(fieldGroupDeclarations(cms.fieldGroups.for({ kind: 'menus' }).flatMap(group => group.blocks), cms.blocks.types));
     const panelIds = [...new Set(all.map(item => item.panel).filter((id): id is string => !!id))];
     const panels = new Map<string, Block[]>();
     if (panelIds.length) {
@@ -317,7 +323,7 @@ export async function menuViews(cms: CmsHost, items: readonly ResolvedMenuItem[]
     }
     const metaBlocks = all.flatMap(item => declarations.flatMap(([name, declaration]) => declaration.kind === 'blocks' && Array.isArray(item.meta[name]) ? item.meta[name] as Block[] : []));
     const stored = [...[...panels.values()].flat(), ...metaBlocks];
-    const patterns = withPatternDrafts(await usedPatterns(cms, blockDocuments(stored, cms.blockTypes), stored), options.patternDrafts);
+    const patterns = withPatternDrafts(await usedPatterns(cms, blockDocuments(stored, cms.blocks.types), stored), options.patternDrafts);
     const expanded = new Map([...panels].map(([id, blocks]) => [id, expandPatterns(blocks, patterns)]));
     const ids = new Set<string>();
     for (const list of expanded.values()) for (const block of list) blockMediaIds(cms, block, ids);
@@ -400,7 +406,7 @@ function renderedBlock(cms: CmsHost, block: { _id: string; type: string; data: R
     const icons: Record<string, BrandIcon> = {};
     const content: Record<string, BodyPart[]> = {};
     const resizes = imageOptions(cms);
-    const type = cms.blockTypes.get(block.type);
+    const type = cms.blocks.types.get(block.type);
     // Do not resolve bindings in code. A value in a Custom HTML block would run as markup.
     const bound = Object.entries(type?.fields ?? {}).filter(([, declaration]) => (declaration.kind === 'string' && !declaration.media) || (declaration.kind === 'text' && declaration.format !== 'code')).map(([key]) => key);
     const data = scope && bound.length ? resolveBlockBindings(block.data, bound, scope) : block.data;
@@ -452,7 +458,7 @@ function renderedBlock(cms: CmsHost, block: { _id: string; type: string; data: R
 
 function blockMediaIds(cms: CmsHost, block: { type: string; data: Record<string, unknown>; style?: RenderedBlock['style']; children?: readonly unknown[] }, into: Set<string>): void {
     for (const id of [block.style?.image, block.style?.video]) if (typeof id === 'string' && id) into.add(id);
-    for (const [key, declaration] of Object.entries(cms.blockTypes.get(block.type)?.fields ?? {})) {
+    for (const [key, declaration] of Object.entries(cms.blocks.types.get(block.type)?.fields ?? {})) {
         const entry = block.data[key];
         if (declaration.media && typeof entry === 'string') into.add(entry);
         if (declaration.media && Array.isArray(entry)) for (const id of entry) into.add(id as string);
@@ -548,10 +554,10 @@ async function referencedRecords(cms: CmsHost, fields: readonly (readonly [strin
     const found = new Map<string, EntryReference>();
     for (const [target, ids] of byTarget) {
         try {
-            const resource = cms.resourceById(target);
+            const resource = cms.schema.resource(target);
             const rows = await cms.resource(target).getMany([...ids].slice(0, 100), visitor);
-            const collection = target.startsWith('cms/') ? cms.collections().find(entry => entry.name === target.slice(4)) : undefined;
-            const urls = collection ? await cms.entryUrls(collection, [...rows.values()]) : new Map<string, string | null>();
+            const collection = target.startsWith('cms/') ? cms.collections.all().find(entry => entry.name === target.slice(4)) : undefined;
+            const urls = collection ? await cms.entries.urls(collection, [...rows.values()]) : new Map<string, string | null>();
             for (const row of rows.values()) found.set(`${target}:${row.id}`, { id: row.id, title: recordTitle(row, resource.titleField ?? 'title'), url: urls.get(row.id) ?? null });
         } catch (error) { if (!isCmsError(error)) throw error; }
     }
@@ -609,7 +615,7 @@ export async function requestLock(cms: CmsHost, record: RecordShape, resourceId:
 
 export async function bindableEntry(cms: CmsHost, collection: string, record: RecordShape, principal: Principal, cookie: string | undefined): Promise<RecordShape> {
     const resource = `cms/${collection}`;
-    if (await requestLock(cms, record, resource, principal, cookie)) return lockedView(record, cms.resourceById(resource).fields);
+    if (await requestLock(cms, record, resource, principal, cookie)) return lockedView(record, cms.schema.resource(resource).fields);
     const { password: _password, ...open } = record;
     return open as RecordShape;
 }
@@ -665,10 +671,10 @@ export function readingTime(text: string): number {
 }
 
 export async function entryViews(cms: CmsHost, collection: CollectionDefinition, records: readonly RecordShape[], options: EntryViewOptions = {}): Promise<EntryView[]> {
-    const resource = cms.resourceById(`cms/${collection.name}`);
+    const resource = cms.schema.resource(`cms/${collection.name}`);
     const settings = await cms.settings.all();
     useImageSettings(cms, settings);
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const resizes = imageOptions(cms);
     const fields = Object.entries(resource.fields);
     const contentFields = fields.filter(([, declaration]) => (declaration.kind === 'blocks' && !declaration.form) || isTextField(declaration));
@@ -677,7 +683,7 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
     const excerptField = fields.find(([name, declaration]) => name === 'excerpt' && declaration.kind === 'text');
     const docs = options.full ? records.flatMap(record => [
         ...fields.filter(([, declaration]) => declaration.kind === 'richtext').map(([name]) => record[name]).filter((value): value is RichTextDoc => !!value && typeof value === 'object'),
-        ...fields.filter(([, declaration]) => declaration.kind === 'blocks').flatMap(([name]) => Array.isArray(record[name]) ? blockDocuments(record[name] as Block[], cms.blockTypes) : []),
+        ...fields.filter(([, declaration]) => declaration.kind === 'blocks').flatMap(([name]) => Array.isArray(record[name]) ? blockDocuments(record[name] as Block[], cms.blocks.types) : []),
     ]) : [];
     const stored = (record: RecordShape) => blocksFields.flatMap(([name]) => Array.isArray(record[name]) ? record[name] as Block[] : []);
     const patterns = withPatternDrafts(await usedPatterns(cms, docs, options.full ? records.flatMap(stored) : []), options.patternDrafts);
@@ -686,7 +692,7 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
         for (const [name, declaration] of contentFields) {
             const value = record[name];
             if (text.length >= 4000) break;
-            if (declaration.kind === 'blocks' && Array.isArray(value)) text += ` ${blocksPlain(value as Block[], cms.blockTypes, doc => richTextPlain(doc), 4000 - text.length)}`;
+            if (declaration.kind === 'blocks' && Array.isArray(value)) text += ` ${blocksPlain(value as Block[], cms.blocks.types, doc => richTextPlain(doc), 4000 - text.length)}`;
             else if (declaration.kind === 'richtext' && value && typeof value === 'object') text += ` ${richTextPlain(value as RichTextDoc)}`;
             else if (declaration.kind === 'text' && typeof value === 'string') text += ` ${value}`;
         }
@@ -709,7 +715,7 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
     const references = await referencedRecords(cms, fields, records);
     const taxonomyFields = fields.filter(([, declaration]) => declaration.taxonomy);
     const terms = await cms.taxonomies.getMany(records.flatMap(record => taxonomyFields.flatMap(([name]) => (record[name] as string[] | undefined) ?? [])));
-    const urls = await cms.entryUrls(collection, records);
+    const urls = await cms.entries.urls(collection, records);
     const termUrl = (term: TermShape, locale: string) => {
         const taxonomy = cms.taxonomies.declaration(term.taxonomy);
         return taxonomy.path ? `${localePrefix(languages, locale)}/${taxonomy.path}/${term.slug}` : null;
@@ -764,7 +770,7 @@ export async function entryViews(cms: CmsHost, collection: CollectionDefinition,
             details,
             template: typeof record.template === 'string' && record.template ? record.template : null,
             locale,
-            comments: options.full && collection.comments && !locked && cms.discussions(settings) ? await commentsView(cms, collection, record, urls.get(record.id) ?? '/', settings, options) : null,
+            comments: options.full && collection.comments && !locked && cms.comments.enabled(settings) ? await commentsView(cms, collection, record, urls.get(record.id) ?? '/', settings, options) : null,
             locked: lock,
         }));
         if (options.full && !locked) {
@@ -792,7 +798,7 @@ export async function entryViewParts(cms: CmsHost, collection: CollectionDefinit
     if (changed === original || !changed || typeof changed !== 'object') return null;
     const blocks = (value: unknown): Block[] => {
         if (!Array.isArray(value) || !value.length || value.length > 10 || JSON.stringify(value).length > 64_000) return [];
-        const { blocks: valid, errors } = validateBlocks(value as Block[], cms.blockTypes);
+        const { blocks: valid, errors } = validateBlocks(value as Block[], cms.blocks.types);
         return Object.keys(errors).length || flattenBlocks(valid).some(block => ENTRY_VIEW_REFUSED_BLOCKS.has(block.type)) ? [] : valid;
     };
     const text = (value: unknown, fallback: string, max: number) => typeof value === 'string' ? value.slice(0, max) : fallback;
@@ -804,7 +810,7 @@ function commentHtml(text: string): string {
 }
 
 async function commentsView(cms: CmsHost, collection: CollectionDefinition, record: RecordShape, url: string, settings: SiteSettings, options: EntryViewOptions): Promise<CommentsView> {
-    const open = cms.commentsOpen(collection, record, settings);
+    const open = cms.comments.open(collection, record, settings);
     let comments: CommentShape[] = [];
     let users = new Map<string, CmsUser>();
     try {
@@ -861,7 +867,7 @@ function pagesOf(total: number, perPage: number, reach: number): number {
 
 export async function archive(cms: CmsHost, collection: CollectionDefinition, page: number, options: { where?: { [field: string]: FieldFilter }; base: string; perPage?: number; locale?: string }): Promise<Pick<ArchiveView, 'entries' | 'paging'>> {
     const perPage = options.perPage ?? await cms.settings.get('reading.postsPerPage');
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const repository = cms.resource(`cms/${collection.name}`);
     const publishable = collection.publishable !== false;
     const where = { ...(publishable ? { status: 'published' } : {}), ...localeWhere(languages, options.locale ?? languages.default), ...(options.where ?? {}) };
@@ -888,7 +894,7 @@ export type Resolved =
     | { kind: 'none'; locale: string };
 
 export async function resolvePath(cms: CmsHost, segments: readonly string[]): Promise<Resolved> {
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const prefixed = languages.multilingual && segments.length > 0 && languages.all.includes(segments[0]!);
     const locale = prefixed ? segments[0]! : languages.default;
     const rest = prefixed ? segments.slice(1) : segments;
@@ -908,7 +914,7 @@ async function resolveIn(cms: CmsHost, languages: SiteLanguages, locale: string,
     if (rest.some(segment => !/^[a-z0-9-]{1,200}$/.test(segment))) return { kind: 'none', locale };
     const path = rest.join('/');
     // `/<path>` is the archive and `/<path>/<slug>` is an entry.
-    for (const collection of cms.collections()) {
+    for (const collection of cms.collections.all()) {
         if (!collection.path) continue;
         if (path === collection.path) return { kind: 'archive', collection, locale };
         if (!path.startsWith(`${collection.path}/`)) continue;
@@ -927,7 +933,7 @@ async function resolveIn(cms: CmsHost, languages: SiteLanguages, locale: string,
         if (!term) return { kind: 'none', locale };
         return { kind: 'term', term, ancestors: await cms.taxonomies.ancestors(term), locale };
     }
-    const roots = cms.collections().filter(collection => collection.path === '').sort((a, b) => Number(!a.hierarchical) - Number(!b.hierarchical) || a.name.localeCompare(b.name));
+    const roots = cms.collections.all().filter(collection => collection.path === '').sort((a, b) => Number(!a.hierarchical) - Number(!b.hierarchical) || a.name.localeCompare(b.name));
     const candidates = roots.filter(root => root.hierarchical || rest.length <= (root.permalink === 'category' ? 2 : 1));
     const found = await Promise.all(candidates.map(root => bySlug(cms, root, rest.at(-1)!, languages, locale)));
     const index = found.findIndex(record => record !== null);
@@ -941,7 +947,7 @@ export async function redirectFor(cms: CmsHost, path: string, query: string, lat
         match = await cms.redirects.match(path);
         // Redirects of a moved collection have no language prefix, so try again without it.
         if (!match) {
-            const languages = await cms.languages();
+            const languages = await cms.languages.get();
             const code = path.split('/')[1] ?? '';
             if (languages.multilingual && languages.all.includes(code)) {
                 const rest = path.slice(code.length + 1) || '/';
@@ -969,9 +975,9 @@ async function bySlug(cms: CmsHost, collection: CollectionDefinition, slug: stri
 }
 
 async function canonical(cms: CmsHost, collection: CollectionDefinition, record: RecordShape, segments: readonly string[]): Promise<Resolved> {
-    const url = (await cms.entryUrls(collection, [record])).get(record.id);
-    if (!url) return { kind: 'none', locale: (await cms.languages()).default };
-    const languages = await cms.languages();
+    const url = (await cms.entries.urls(collection, [record])).get(record.id);
+    if (!url) return { kind: 'none', locale: (await cms.languages.get()).default };
+    const languages = await cms.languages.get();
     const locale = typeof record.locale === 'string' && languages.all.includes(record.locale) ? record.locale : languages.default;
     if (url === `/${segments.join('/')}`) return { kind: 'entry', collection, record, locale };
     // Language settings can change, so a browser must not store this redirect.
@@ -982,7 +988,7 @@ async function canonical(cms: CmsHost, collection: CollectionDefinition, record:
 export async function termArchive(cms: CmsHost, term: TermShape, page: number, base: string, locale?: string): Promise<Pick<ArchiveView, 'entries' | 'paging' | 'collection' | 'taxonomy'>> {
     const subtree = (await cms.taxonomies.subtree(term.id)).slice(0, 50);
     const usage = cms.taxonomies.usage(term.taxonomy).filter(entry => entry.resource.startsWith('cms/'));
-    const collection = usage.length ? cms.collection(usage[0]!.resource.slice(4)) : null;
+    const collection = usage.length ? cms.collections.get(usage[0]!.resource.slice(4)) : null;
     if (!collection) return { entries: [], paging: { page: 1, pages: 1, base }, collection: null, taxonomy: term.taxonomy };
     return { ...await archive(cms, collection, page, { where: { [usage[0]!.field]: { containsAny: subtree } }, base, ...(locale ? { locale } : {}) }), collection: collection.name, taxonomy: term.taxonomy };
 }
@@ -997,12 +1003,12 @@ export function authorView(user: CmsUser, prefix = ''): AuthorView {
 }
 
 export function authorCollections(cms: CmsHost): CollectionDefinition[] {
-    return cms.collections().filter(collection => typeof collection.path === 'string' && collection.publishable !== false && ARTICLE_TYPES.has(collection.schema?.type ?? 'WebPage'));
+    return cms.collections.all().filter(collection => typeof collection.path === 'string' && collection.publishable !== false && ARTICLE_TYPES.has(collection.schema?.type ?? 'WebPage'));
 }
 
 export async function authorArchive(cms: CmsHost, user: CmsUser, page: number, base: string, locale?: string): Promise<Pick<ArchiveView, 'entries' | 'paging' | 'collection'>> {
     const perPage = await cms.settings.get('reading.postsPerPage');
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const collections = authorCollections(cms);
     const where = { status: 'published', ...localeWhere(languages, locale ?? languages.default) };
     // The entries of several collections are merged, so read each from the start.
@@ -1035,18 +1041,18 @@ export async function authorArchive(cms: CmsHost, user: CmsUser, page: number, b
 }
 
 export async function searchEntries(cms: CmsHost, query: string, options: { locale?: string; page?: number; base: string }): Promise<{ entries: EntryView[]; paging: Paging; loose: boolean }> {
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const page = options.page ?? 1;
     const none = { entries: [], paging: { page, pages: page, base: options.base }, loose: false };
     const perPage = Math.min(await cms.settings.get('reading.postsPerPage'), 50);
-    const found = await cms.siteSearch.search(query, { page, perPage, ...(languages.multilingual ? { locale: options.locale ?? languages.default } : {}) })
+    const found = await cms.search.query(query, { page, perPage, ...(languages.multilingual ? { locale: options.locale ?? languages.default } : {}) })
         .catch(error => { if (isCmsError(error)) return null; throw error; });
     if (!found) return none;
     const byCollection = new Map<string, string[]>();
     for (const hit of found.hits) byCollection.set(hit.collection, [...byCollection.get(hit.collection) ?? [], hit.id]);
     const views = new Map<string, EntryView>();
     for (const [name, ids] of byCollection) {
-        const collection = cms.collections().find(entry => entry.name === name);
+        const collection = cms.collections.all().find(entry => entry.name === name);
         if (!collection) continue;
         const records = await cms.resource(`cms/${name}`).getMany(ids, visitor);
         const readable = ids.map(id => records.get(id)).filter((record): record is RecordShape => record !== undefined && !isProtected(record) && !isMembersOnly(record));
@@ -1061,21 +1067,21 @@ export function searchBase(path: string, query: string): string {
 }
 
 export async function languageLinks(cms: CmsHost, resolved: Resolved | { kind: 'other'; locale: string }): Promise<LanguageLink[]> {
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     if (!languages.multilingual) return [];
     const current = 'locale' in resolved ? resolved.locale : languages.default;
     const home = (code: string) => localePrefix(languages, code) || '/';
     let urls = new Map<string, string>();
     if (resolved.kind === 'entry') {
-        const translations = await cms.translations(resolved.collection, resolved.record);
-        const entryUrls = await cms.entryUrls(resolved.collection, [...translations.values()]);
+        const translations = await cms.entries.translations(resolved.collection, resolved.record);
+        const entryUrls = await cms.entries.urls(resolved.collection, [...translations.values()]);
         urls = new Map([...translations].flatMap(([code, record]) => {
             const url = entryUrls.get(record.id);
             return url && (resolved.collection.publishable === false || record.status === 'published') ? [[code, url]] : [];
         }));
     } else if (resolved.kind === 'archive') {
         for (const code of languages.all) {
-            const url = await cms.archiveUrl(resolved.collection, code);
+            const url = await cms.collections.archiveUrl(resolved.collection, code);
             if (url) urls.set(code, url);
         }
     } else if (resolved.kind === 'term') {
@@ -1089,27 +1095,27 @@ export async function languageLinks(cms: CmsHost, resolved: Resolved | { kind: '
 
 export async function homeView(cms: CmsHost, locale: string, page: number, options: EntryViewOptions = {}): Promise<{ page: EntryView | null; record: RecordShape | null; view: Pick<ArchiveView, 'entries' | 'paging' | 'title' | 'description' | 'collection'> }> {
     const settings = await cms.settings.all();
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const front = settings['reading.showOnFront'] === 'page' ? settings['reading.pageOnFront'] : '';
     if (front) {
         let record = await cms.resource('cms/pages').get(front, visitor);
-        if (record && languages.multilingual && (record.locale ?? languages.default) !== locale) record = (await cms.translations(cms.collection('pages'), record)).get(locale) ?? null;
+        if (record && languages.multilingual && (record.locale ?? languages.default) !== locale) record = (await cms.entries.translations(cms.collections.get('pages'), record)).get(locale) ?? null;
         if (record && record.status === 'published') {
-            return { page: (await entryViews(cms, cms.collection('pages'), [record], { ...options, full: true }))[0]!, record, view: { title: '', description: '', entries: [], paging: { page: 1, pages: 1, base: '/' }, collection: null } };
+            return { page: (await entryViews(cms, cms.collections.get('pages'), [record], { ...options, full: true }))[0]!, record, view: { title: '', description: '', entries: [], paging: { page: 1, pages: 1, base: '/' }, collection: null } };
         }
     }
-    const result = await archive(cms, cms.collection('posts'), page, { base: localePrefix(languages, locale) || '/', locale });
+    const result = await archive(cms, cms.collections.get('posts'), page, { base: localePrefix(languages, locale) || '/', locale });
     return { page: null, record: null, view: { title: settings['general.siteTitle'], description: settings['general.tagline'], collection: 'posts', ...result } };
 }
 
 export async function notFoundPage(cms: CmsHost, locale: string): Promise<EntryView | null> {
     const id = String((await cms.settings.get('reading.notFoundPage').catch(() => '')) ?? '');
-    if (!id || !cms.collections().some(collection => collection.name === 'pages')) return null;
-    const languages = await cms.languages();
+    if (!id || !cms.collections.all().some(collection => collection.name === 'pages')) return null;
+    const languages = await cms.languages.get();
     let record = await cms.resource('cms/pages').get(id, visitor).catch(() => null);
-    if (record && languages.multilingual && (record.locale ?? languages.default) !== locale) record = (await cms.translations(cms.collection('pages'), record)).get(locale) ?? null;
+    if (record && languages.multilingual && (record.locale ?? languages.default) !== locale) record = (await cms.entries.translations(cms.collections.get('pages'), record)).get(locale) ?? null;
     if (!record || record.status !== 'published') return null;
-    return (await entryViews(cms, cms.collection('pages'), [record], { full: true }))[0] ?? null;
+    return (await entryViews(cms, cms.collections.get('pages'), [record], { full: true }))[0] ?? null;
 }
 
 export function pageNumber(value: string | undefined): number {
@@ -1128,7 +1134,7 @@ export async function formPreviewBlock(cms: CmsHost, saved: LoadedForm, record: 
     const title = typeof record.title === 'string' ? record.title : '';
     const form: LoadedForm = Object.freeze({
         ...saved, record, blocks, settings: formSettings(record.settings), enabled: record.enabled !== false, published: true,
-        ref: Object.freeze({ id: record.id, slug: typeof record.slug === 'string' ? record.slug : record.id, title, inputs: formInputs(blocks, cms.blockTypes) }),
+        ref: Object.freeze({ id: record.id, slug: typeof record.slug === 'string' ? record.slug : record.id, title, inputs: formInputs(blocks, cms.blocks.types) }),
         rules: Object.freeze(notificationRules(record.notifications).filter(rule => rule.enabled !== false)),
     });
     const ids = new Set<string>();

@@ -79,22 +79,6 @@ export function createStoreProxy(
     return proxy;
 }
 
-export function resolveStatePath(component: any, path: string): unknown {
-    const hasGetProperty = typeof component.getProperty === 'function';
-    if (!path.includes('.')) {
-        return hasGetProperty ? component.getProperty(path) : component[path];
-    }
-    const parts = path.split('.');
-    let current: any = hasGetProperty
-        ? component.getProperty(parts[0])
-        : component[parts[0]];
-    for (let i = 1; i < parts.length; i++) {
-        if (current == null) return undefined;
-        current = current[parts[i]];
-    }
-    return current;
-}
-
 /** `form.email` matches a change to `form`, but not to `form.password`. */
 export function matchesTrackedPath(
     dep: string | symbol,

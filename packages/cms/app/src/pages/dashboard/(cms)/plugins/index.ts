@@ -1,7 +1,8 @@
 import { Client, ClientState, Cossack, Page, State, flash, flashed, type HeadValue } from '@cossackframework/core';
 import { Badge, Card, CardBody, Input, NativeSelect, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { hasPermission, isCmsError, isNetworkAdmin, isSameOriginPost, PERMISSIONS } from '@cossackframework/cms';
+import { hasPermission, isCmsError, PERMISSIONS } from '@cossackframework/cms';
+import { isNetworkAdmin, isSameOriginPost } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { artwork, authorLine, notice, pageHeader, unrestrictedConfirm, unrestrictedNotice } from '#app/cms/ui';
 import { settingsSectionHref } from '#app/cms/settings-search';
@@ -64,10 +65,10 @@ export default class PluginsPage extends Cossack {
         for (const name of names.slice(0, 100)) {
             try {
                 if (action === 'disable') {
-                    await cms.revokePlugin(name, principal);
+                    await cms.plugins.revoke(name, principal);
                     messages.push(`Disabled ${name}.`);
                 } else {
-                    const status = await cms.grantPlugin(name, principal, { unrestricted: accepted.has(name) });
+                    const status = await cms.plugins.grant(name, principal, { unrestricted: accepted.has(name) });
                     messages.push(status.active ? `Enabled ${name}.` : `Granted ${name}. ${status.reason ?? ''}`.trim());
                 }
             } catch (error) {

@@ -59,7 +59,7 @@ The page carries its state in `<script type="application/json" id="cossack-state
 
 ### Calls and state
 
-A call goes through the page's transport: HTTP for `http` and `sse` pages, a WebSocket for `durable-object` pages. The server rebuilds the component tree, restores the target's public state, runs the action and returns the new state ([state isolation](state-isolations.md)).
+A call goes through the page's transport: HTTP for `http` and `sse` pages, a WebSocket for `websocket` pages. The server rebuilds the component tree, restores the target's public state, runs the action and returns the new state ([state isolation](state-isolations.md)).
 
 On a WebSocket page, a `@State` change queues a microtask that broadcasts the properties of the changed channels to connected clients. When clients must query again with their own permissions, `broadcastEvent()` and `@OnEvent` send only a signal.
 
@@ -69,9 +69,9 @@ On a WebSocket page, a `@State` change queues a microtask that broadcasts the pr
 
 `framework/src/vite-security-plugin.ts` changes the client build only.
 
-- Methods are server-only unless marked. A method without a decorator, `@Server` methods, `init()` and `get()` become RPC stubs.
-- Kept: `@Client`, `@Optimistic`, `@Computed`, `@Shared` and `@OnEvent` methods, accessors, and the lifecycle methods in `BUILTIN_METHODS`.
-- Undecorated methods are registered as server methods through an injected `__registerServerOnlyMethods()`. Stubs look up `this.__cossack_proxies`.
+- Methods are server-only unless marked. `@Server` methods, `init()` and `get()` become RPC stubs. An event handler without a decorator stops the build, so every endpoint is visible in the source.
+- Kept: `@Client`, `@Optimistic`, `@Shared` and `@OnEvent` methods, accessors, and the lifecycle methods in `BUILTIN_METHODS`.
+- The client build registers the server methods through an injected `__registerServerOnlyMethods()`. Stubs look up `this.__cossack_proxies`.
 - `@Shared` methods run on both sides and are never RPC actions.
 - Whole modules become stubs: `src/middlewares/`, `src/server/`, `*.server.ts`, `src/config/`, `src/auth.ts`, HTTP handler modules, and modules that import server-only packages or `node:` builtins.
 - Input schemas, authorization callbacks and private policy imports of `@Server` are removed, with the imports that become unused.
@@ -110,7 +110,7 @@ Before an action runs, the dispatcher checks that it is in the class's server-me
 
 ### Values
 
-`core/src/shared/rpc-json.ts`, `rpc-files.ts` and `rpc-stream.ts` own the wire values. All transports take one JSON snapshot: dates become ISO strings, undefined fields disappear, array holes become null, and `toJSON` is honored. Cycles, non-finite numbers, binary values and deep nesting are rejected with a path. `RpcSerialized`, `RpcResult` and `RpcYield` are the matching types.
+`core/src/shared/rpc-json.ts`, `rpc-files.ts` and `rpc-stream.ts` own the wire values. All transports take one JSON snapshot. `wire.ts` writes `Date`, `Map`, `Set`, `bigint` and a cleared state field as `{ "$cossack": kind, "value": ... }`, so an own field named `$cossack` is rejected. Undefined fields inside an object disappear, array holes become null, and `toJSON` is honored. A reply has only the state fields that differ from the state in the call (`createStateChanges`). `locked-state.ts` signs locked fields per component kind, user and route params, and the browser returns the last signed values as `_cossack_sealed`. Cycles, non-finite numbers, binary values and deep nesting are rejected with a path. `RpcSerialized`, `RpcResult` and `RpcYield` are the matching types.
 
 `/crpc` takes JSON. `/upload` takes multipart data, or `application/vnd.cossack.upload` for a `@Server({ upload: { maxBytes } })` method: one line of JSON (the call and the file's name, type and size), a newline, then the bytes. Guards, limits, input and authorization run while that file is unread.
 

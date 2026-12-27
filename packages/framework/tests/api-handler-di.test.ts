@@ -23,7 +23,7 @@ class Clock extends CossackService {
     now() { return 42; }
 }
 
-@Page({ services: [Greeting] })
+@Page({ services: [Greeting, Clock] })
 class Layout extends Cossack {
     render() { return html`${this.children}`; }
 }
@@ -31,12 +31,11 @@ class Layout extends Cossack {
 @Page({ transport: 'http' })
 class GreetApi extends Cossack {
     @Inject(Greeting) greeting!: Greeting;
-    constructor(public clock: Clock) { super(); }
+    @Inject(Clock) clock!: Clock;
     async get() { return this.c.json({ text: this.greeting.text, now: this.clock.now(), user: this.user?.id ?? null }); }
     @Server({ authorize: (_input: unknown, { context }: { context: any }) => context.get('user')?.role === 'admin' })
     async post() { return this.c.json({ saved: true }); }
 }
-Reflect.defineMetadata('design:paramtypes', [Clock], GreetApi);
 
 @Page({ transport: 'http' })
 class PlainPage extends Cossack {
@@ -59,7 +58,7 @@ const { createApp } = await import('../src/router');
 afterEach(() => { disposed = 0; verbCalls.length = 0; });
 
 describe('class-based HTTP handlers', () => {
-    it('constructs handlers through DI with layout service scopes and request facilities', async () => {
+    it('injects the services of the layout into a handler, with and request facilities', async () => {
         const response = await createApp().request('/api/greet', {}, { TEST_USER: { id: 'u1' } } as any);
         expect(response.status, await response.clone().text()).toBe(200);
         expect(await response.json()).toEqual({ text: 'hello from layout', now: 42, user: 'u1' });

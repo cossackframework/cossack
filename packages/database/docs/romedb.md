@@ -54,7 +54,7 @@ The model methods are the same. These things differ:
 
 - Booleans and `json` columns keep their type in the database.
 - There is one primary column, `id`: `@PrimaryGeneratedColumn("uuid")` or
-  `@PrimaryColumn()`. The value `"ada"` is the record `people:ada`.
+  `@PrimaryColumn("varchar")`. The value `"ada"` is the record `people:ada`.
 - New or removed columns need no migration. Indexes and unique columns do.
 - A field that you do not set is not stored, and reads as `null`.
 - An index can name a nested field, such as `profile.city`. An update cannot set the

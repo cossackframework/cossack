@@ -25,7 +25,7 @@ export default class MyPage extends Cossack {
 | :--- | :--- | :--- |
 | `transport` | `'http'` | How the page talks to the server. See below |
 | `scope` | See below | A function that names the shared state of a realtime page |
-| `stateful` | `false` | Keeps the state of a `durable-object` page in storage |
+| `stateful` | `false` | Keeps the state of a `websocket` page in storage |
 | `stateVersion`, `migrateState` | `1` | For saved state that no longer fits the page. See [WebSockets](./websockets.md#change-saved-state) |
 | `channels` | `['global']` | Channels for state updates. `global` is always included. See [WebSockets](./websockets.md) |
 | `middlewares` | | Hono [middleware](./middlewares.md) for this page |
@@ -41,8 +41,7 @@ There is no `route` option.
 | :--- | :--- |
 | `http` | Requests and responses. No live updates |
 | `sse` | Live updates from the server over Server-Sent Events. See [SSE](./sse.md) |
-| `durable-object` | Live updates and actions over WebSockets. See [WebSockets](./websockets.md) |
-| `websocket` | Like `durable-object`, but only for pages, not for layouts or components |
+| `websocket` | Live updates and actions over WebSockets. See [WebSockets](./websockets.md) |
 
 A Durable Object without `stateful: true` can lose its state when Cloudflare stops it. Set `stateful: true` if the state is not in a database.
 
@@ -63,7 +62,7 @@ The function receives the Hono context, so it can also use the user, for example
 | Transport | Default scope |
 | :--- | :--- |
 | `sse` | One state per user. All anonymous visitors share one |
-| `durable-object` | One state per page and route params |
+| `websocket` | One state per page and route params |
 
 A scope is not access control. If the key uses a query parameter, a visitor can change it and join another scope. Check permissions in middleware.
 

@@ -181,7 +181,7 @@ it('does not partially hand off URL or resources if SSR values are invalid', asy
     const component = new Draft();
     await component.bootstrap({ initialState: state(), skipInit: true, deferMount: true });
     expect(() => component._frameworkHydrateNavigationResources({ public: {}, serverResources: {
-        invalid: { argsKey: '[]', value: new Map() },
+        invalid: { argsKey: '[]', value: new (class Model {})() },
     } }, '/list', '/list?page=2', undefined)).toThrow();
     expect(component.urlState(filters).page).toBe(1); component.destroy();
 });

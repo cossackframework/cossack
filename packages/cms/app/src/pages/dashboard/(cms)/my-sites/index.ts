@@ -1,7 +1,8 @@
 import { Cossack, Page, State, type HeadValue } from '@cossackframework/core';
 import { Card, CardBody } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { MAIN_SITE, type SiteStatus } from '@cossackframework/cms/server';
+import { type SiteStatus } from '@cossackframework/cms/server';
+import { MAIN_SITE } from '@cossackframework/cms/server/internal';
 import { pageHeader } from '#app/cms/ui';
 import { network, siteLinks } from '#app/cms/network-ui';
 import { siteStatus } from '#app/cms/network-view';

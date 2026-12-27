@@ -3,8 +3,9 @@ import { User } from '@cossackframework/database/tables';
 import { Client, Cossack, Page, RateLimit, State, flash, flashed, type HeadValue } from '@cossackframework/core';
 import { Alert } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { DEFAULT_ROLES, MAIN_SITE, NETWORK_ADMIN, isCmsError, isSameOriginPost, systemPrincipal } from '@cossackframework/cms';
-import { normalizeEmail, seedStarterContent } from '@cossackframework/cms/server';
+import { DEFAULT_ROLES, isCmsError, systemPrincipal } from '@cossackframework/cms';
+import { MAIN_SITE, NETWORK_ADMIN, isSameOriginPost } from '@cossackframework/cms/internal';
+import { normalizeEmail, seedStarterContent } from '@cossackframework/cms/server/internal';
 import { authSessions, setupRequired } from '#app/auth';
 import { CONTROL } from '#app/cms/ui';
 import { importRequest, importSummary, sendsExport } from '#app/cms/site-import';
@@ -59,7 +60,7 @@ export default class SetupPage extends Cossack {
         }
         if (raw || value('action') === 'import') return this.importSite(raw);
         const cms = this.c.get('cms');
-        const report = await cms.migrate();
+        const report = await cms.schema.migrate();
         if (report.failed) {
             flash('cms.setup', `The schema could not be applied: ${report.failed.message}`);
             return this.redirect('/auth/setup');

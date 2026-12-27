@@ -1,8 +1,8 @@
-import { ClientVisibleError, Cossack, Page, State, ClientState, Validate, Client, Server, Store, storeRules } from '@cossackframework/core';
-import { input } from '@cossackframework/core/input';
+import { ActionValidationError, ClientVisibleError, Cossack, Page, State, ClientState, Client, Server, createForm } from '@cossackframework/core';
+import { input, type InputOf } from '@cossackframework/core/input';
 import { Alert, Card, CardBody, CardHeader, Field, Input, PasswordInput, Button, Checkbox, Form, Tabs } from '@cossackframework/ui';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
-import { html, component, bind } from '@cossackframework/renderer';
+import { html, component } from '@cossackframework/renderer';
 import { canAssignRoles, canManageUser, canManageAccess, guard, canGrantRoles } from '#app/services/rbac';
 import { getUser, updateUser, syncUserRoles, changeUserPassword, type UserDetail } from '#app/services/users';
 import { listRoles, type RoleDetail } from '#app/services/roles';
@@ -10,25 +10,39 @@ import {
     apiTokensAvailable, avatarUploads, createApiToken, listApiTokens, resetSecondFactors, revokeApiToken, revokeSessionOf, revokeSessionsOf, securityStatus, sessionsOf,
     passwordMatches, twoFactorAvailable, uploadAvatar, type ApiToken, type PublicUser, type SessionInfo,
 } from '#app/auth';
+import { email, password } from '#app/auth-input';
 import { AppPasswords } from '#app/dashboard/app-passwords';
 import { avatarField } from '#app/dashboard/avatar-field';
 import { sessionTable } from '#app/dashboard/session-list';
 import { countBadge, rememberTab, tabFromQuery } from '#app/dashboard/tabs';
 import { userFields, UserFields, type UserFieldsData } from '#app/dashboard/user-sections';
 
+const userInput = input.object({
+    name: input.string({ required: true, maxLength: 191, message: () => __('Name is required') }),
+    email,
+    avatar: input.string({ maxLength: 2048 }),
+    currentPassword: input.string({ maxLength: 1024 }),
+    roleIds: input.array(input.string({ maxLength: 200 })),
+});
+type UserInput = InputOf<typeof userInput>;
+
+const passwordInput = input.object({ password, confirm: input.string(), current: input.string({ maxLength: 1024 }) })
+    .refine(value => value.password === value.confirm, { path: 'confirm', message: () => __('The passwords do not match.') });
+type PasswordInputData = InputOf<typeof passwordInput>;
+
 @Page({ transport: 'http', middlewares: [guard.requireRole('admin')] })
 export default class EditUserPage extends Cossack {
-    @Store()
-    @Validate({
-        rules: storeRules<UserDetail>({
-            name: { required: true, message: 'Name is required' },
-            email: { required: true, email: true, message: 'Enter a valid email' },
-        }),
-        config: { trigger: 'all', runOn: 'both' }
-    })
-    userDetail: UserDetail | null = null;
+    form = createForm(this, userInput, {
+        id: 'user', action: this.save,
+        values: { name: '', email: '', avatar: '', currentPassword: '', roleIds: [] },
+        onSuccess: (_result, form) => { this.message = ''; form.reset({ ...form.values, currentPassword: '' }); },
+    });
+    passwordForm = createForm(this, passwordInput, {
+        id: 'password', action: this.applyPasswordChange, values: { password: '', confirm: '', current: '' },
+        onSuccess: (_result, form) => form.clear(),
+    });
 
-    @State() assignedRoleIds: string[] = [];
+    @State() userDetail: UserDetail | null = null;
     @State() allRoles: RoleDetail[] = [];
     @State() canAssignRoles = false;
     @State() readOnly = false;
@@ -39,17 +53,7 @@ export default class EditUserPage extends Cossack {
     @ClientState() avatarPreview = '';
     // Do not name a field `user`, because it hides `this.user`, the signed-in user.
 
-    @State() newPassword = '';
-    @State() currentPassword = '';
-    @State() emailPassword = '';
-    @State() savedEmail = '';
-
     @State() message = '';
-    @State() failed = '';
-    @State() confirmPassword = '';
-    @State() passwordMessage = '';
-    @State() passwordFailed = false;
-    @State() passwordErrors: Record<string, string> = {};
     @State() error = '';
     @State() security: { available: boolean; totp: boolean; passkeys: number } = { available: false, totp: false, passkeys: 0 };
     @State() canSeeAccess = false;
@@ -76,8 +80,7 @@ export default class EditUserPage extends Cossack {
         }
 
         this.userDetail = user;
-        this.savedEmail = user.email;
-        this.assignedRoleIds = user.roles.map((r) => r.id);
+        this.form.reset({ name: user.name, email: user.email, avatar: user.avatar ?? '', currentPassword: '', roleIds: user.roles.map(role => role.id) });
         this.readOnly = !canManageUser(this.user as PublicUser | undefined, user);
         this.locked = !!user.lockedProfile && user.id !== this.user?.id;
         if (twoFactorAvailable) {
@@ -160,86 +163,35 @@ export default class EditUserPage extends Cossack {
         return id;
     }
 
-    @Client()
-    toggleRole(roleId: string, checked: boolean) {
-        this.assignedRoleIds = checked
-            ? [...this.assignedRoleIds, roleId]
-            : this.assignedRoleIds.filter((id) => id !== roleId);
-    }
-
-    @Client()
-    async handleSubmit(event: Event) {
-        event.preventDefault();
-        this.message = '';
-        this.failed = '';
-        const ok = await this.validateAll();
-        if (!ok) return;
-
-        try {
-            await this.save(this.emailPassword);
-            this.emailPassword = '';
-            this.message = __('Saved.');
-        } catch (e: any) {
-            this.failed = e?.message || __('Could not save user');
-        }
-    }
-
-    @Client()
-    async handleChangePassword(event: Event) {
-        event.preventDefault();
-        this.passwordMessage = '';
-        this.passwordErrors = {};
-        if (this.newPassword.length < 8) { this.passwordErrors = { password: __('Password must be at least 8 characters.') }; return; }
-        if (this.confirmPassword !== this.newPassword) { this.passwordErrors = { confirm: __('The passwords do not match.') }; return; }
-        try {
-            await this.applyPasswordChange(this.newPassword, this.currentPassword, this.confirmPassword);
-            this.newPassword = '';
-            this.confirmPassword = '';
-            this.currentPassword = '';
-            this.passwordFailed = false;
-            this.passwordMessage = __('Password updated.');
-        } catch (e: any) {
-            this.passwordFailed = true;
-            this.passwordMessage = e?.message || __('Could not change password');
-        }
-    }
-
-    @Server({ input: input.args(input.string({ maxLength: 1024 }).optional()) })
-    async save(emailPassword = '') {
-        const user = this.userDetail;
-        if (!user) {
-            this.error = __('User not found');
-            throw new ClientVisibleError(__('User not found'));
-        }
-        if (user.id !== await this.editable()) throw new ClientVisibleError(__('User not found'));
+    @Server({ input: userInput })
+    async save({ name, email, avatar, currentPassword, roleIds }: UserInput) {
+        const id = await this.editable();
+        const saved = await getUser(id);
+        if (!saved) throw new ClientVisibleError(__('User not found'));
         // Password resets go to this address, so a change needs the current password.
-        if (user.id === this.user?.id) {
-            const saved = await getUser(user.id);
-            if (saved && saved.email.trim().toLowerCase() !== String(user.email ?? '').trim().toLowerCase()
-                && !(emailPassword && await passwordMatches(user.id, String(emailPassword)))) {
-                throw new ClientVisibleError(__('Enter your current password to change your email.'));
-            }
+        if (id === this.user?.id && saved.email.trim().toLowerCase() !== email.trim().toLowerCase()
+            && !(currentPassword && await passwordMatches(id, currentPassword))) {
+            throw new ActionValidationError({ currentPassword: __('Enter your current password to change your email.') });
         }
 
-        await updateUser(user.id, { name: user.name, email: user.email, avatar: user.avatar || null });
-        this.savedEmail = user.email;
+        await updateUser(id, { name, email, avatar: avatar || null });
         if (canAssignRoles(this.user as PublicUser | undefined)) {
-            const chosen = (await listRoles()).filter(role => this.assignedRoleIds.includes(role.id));
+            const chosen = (await listRoles()).filter(role => roleIds.includes(role.id));
             if (!canGrantRoles(this.user as PublicUser | undefined, chosen)) throw new ClientVisibleError(__('You cannot give a role with permissions you do not have.'));
-            await syncUserRoles(user.id, chosen.map(role => role.id));
+            await syncUserRoles(id, chosen.map(role => role.id));
         }
+        this.userDetail = { ...saved, name, email, avatar: avatar || null };
     }
 
     @Client()
     async chooseAvatar(file: File) {
-        if (!this.userDetail) return;
         this.avatarError = '';
         this.message = '';
         this.uploading = true;
         const preview = URL.createObjectURL(file);
         this.avatarPreview = preview;
         try {
-            await this.storeAvatar(file);
+            this.form.setValue('avatar', await this.storeAvatar(file));
             this.message = __('Picture updated.');
         } catch (e: any) {
             this.avatarError = e?.message || __('The picture could not be uploaded.');
@@ -252,14 +204,12 @@ export default class EditUserPage extends Cossack {
 
     @Server()
     async storeAvatar(file: File) {
-        const url = await uploadAvatar(await this.editable(), file);
-        if (this.userDetail) this.userDetail.avatar = url;
+        return uploadAvatar(await this.editable(), file);
     }
 
     @Client()
     async removeAvatar() {
-        if (!this.userDetail) return;
-        this.userDetail.avatar = null;
+        this.form.setValue('avatar', '');
         this.message = '';
         await this.clearAvatar();
         this.message = __('Picture removed.');
@@ -268,16 +218,14 @@ export default class EditUserPage extends Cossack {
     @Server()
     async clearAvatar() {
         await updateUser(await this.editable(), { avatar: null });
-        if (this.userDetail) this.userDetail.avatar = null;
     }
 
-    @Server()
-    async applyPasswordChange(password: string, current: string, confirm: string) {
+    @Server({ input: passwordInput })
+    async applyPasswordChange({ password, current }: PasswordInputData) {
         const id = await this.editable();
-        if (password !== confirm) throw new ClientVisibleError(__('The passwords do not match.'));
         if (id === this.user?.id) {
             const target = await getUser(id);
-            if (!target || !current || !(await passwordMatches(id, current))) throw new ClientVisibleError(__('The current password is incorrect.'));
+            if (!target || !current || !(await passwordMatches(id, current))) throw new ActionValidationError({ current: __('The current password is incorrect.') });
         }
         await changeUserPassword(id, password, id === this.user?.id ? this.c : undefined);
     }
@@ -293,6 +241,7 @@ export default class EditUserPage extends Cossack {
 
         const own = this.userDetail.id === this.user?.id;
         const lockedNote = html`<p role="status" data-locked-profile class="rounded-md border border-border px-3 py-2 text-sm text-foreground">${this.userDetail.lockedProfile}</p>`;
+        const { values } = this.form;
         const profile = html`<div class="max-w-2xl space-y-6">
             ${component(Card, {}, html`
                 ${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${__('Profile')}</h2>`)}
@@ -300,19 +249,17 @@ export default class EditUserPage extends Cossack {
                     ${lockedNote}
                     <p class="text-sm text-foreground">${this.userDetail.name}<span class="block text-muted-foreground">${this.userDetail.email}</span></p>
                 </div>` : html`
-                    ${component(Form, {
-                        submit: (e: Event) => this.handleSubmit(e),
-                    }, html`
+                    ${component(Form, this.form.attributes, html`
                         <div class="flex flex-col space-y-4">
-                        ${component(Field, { label: __('Name'), for: 'name', error: this.getError('name'),
-                            control: attributes => component(Input, { ...attributes, type: 'text', '.value': bind(this.userDetail, 'name') }) })}
-                        ${component(Field, { label: __('Email'), for: 'email', error: this.getError('email'),
-                            control: attributes => component(Input, { ...attributes, type: 'email', '.value': bind(this.userDetail, 'email') }) })}
-                        ${own && this.userDetail.email !== this.savedEmail ? component(Field, { label: __('Current password'), for: 'email-password', hint: __('Needed to change your own email.'),
-                            control: attributes => component(PasswordInput, { ...attributes, autocomplete: 'current-password', value: this.emailPassword, onValueChange: (v: string) => this.emailPassword = v }) }) : null}
-                        ${avatarField({ id: 'avatar', value: this.avatarPreview || this.userDetail.avatar || '', name: this.userDetail.name || this.userDetail.email, uploads: this.avatarUploads,
+                        ${component(Field, { label: __('Name'), field: this.form.field('name'),
+                            control: attributes => component(Input, { ...attributes, type: 'text' }) })}
+                        ${component(Field, { label: __('Email'), field: this.form.field('email'),
+                            control: attributes => component(Input, { ...attributes, type: 'email' }) })}
+                        ${own && values.email !== this.userDetail.email ? component(Field, { label: __('Current password'), field: this.form.field('currentPassword'), hint: __('Needed to change your own email.'),
+                            control: attributes => component(PasswordInput, { ...attributes, autocomplete: 'current-password' }) }) : null}
+                        ${avatarField({ id: 'avatar', value: this.avatarPreview || values.avatar, name: this.userDetail.name || this.userDetail.email, uploads: this.avatarUploads,
                             uploading: this.uploading, error: this.avatarError, onFile: file => this.chooseAvatar(file),
-                            onUrl: url => { if (this.userDetail) this.userDetail.avatar = url; }, onRemove: () => this.removeAvatar() })}
+                            onUrl: url => this.form.setValue('avatar', url), onRemove: () => this.removeAvatar() })}
                         <div>
                             ${component(Button, { type: 'submit' }, __('Save changes'))}
                         </div>
@@ -328,15 +275,11 @@ export default class EditUserPage extends Cossack {
                         ${this.allRoles.length === 0
                             ? html`<p class="text-sm text-muted-foreground">${__('No roles defined yet.')}</p>`
                             : this.allRoles.map((role) => html`
-                                <div>${component(Checkbox, {
-                                    label: role.name,
-                                    checked: this.assignedRoleIds.includes(role.id),
-                                    '@change': (e: any) => this.toggleRole(role.id, e.target.checked),
-                                })}</div>
+                                <div>${component(Checkbox, { ...this.form.field('roleIds', { option: role.id }).input, label: role.name, form: this.form.id })}</div>
                             `)}
                     </div>
                     <div class="mt-6">
-                        ${component(Button, { variant: 'outline', '@click': () => this.handleSubmit({ preventDefault: () => {} } as any) }, __('Save roles'))}
+                        ${component(Button, { type: 'submit', variant: 'outline', form: this.form.id }, __('Save roles'))}
                     </div>
                 `)}
             `) : null}
@@ -347,33 +290,15 @@ export default class EditUserPage extends Cossack {
             ${component(Card, {}, html`
                 ${component(CardHeader, {}, html`<h2 class="text-base font-semibold text-foreground">${__('Change password')}</h2>`)}
                 ${component(CardBody, {}, this.locked ? lockedNote : html`
-                    ${component(Form, {
-                        submit: (e: Event) => this.handleChangePassword(e),
-                    }, html`
+                    ${component(Form, this.passwordForm.attributes, html`
                         <div class="flex flex-col space-y-4">
-                            ${this.passwordMessage ? component(Alert, { variant: this.passwordFailed ? 'destructive' : 'success', announcement: 'polite' }, this.passwordMessage) : null}
-                            ${own ? component(Field, { label: __('Current password'), for: 'current-password',
-                                control: attributes => component(PasswordInput, {
-                                    ...attributes,
-                                    autocomplete: 'current-password',
-                                    value: this.currentPassword,
-                                    onValueChange: (v: string) => this.currentPassword = v,
-                                }) }) : null}
-                            ${component(Field, { label: __('New password'), for: 'new-password', hint: own ? __('You will sign in with it from now on.') : __('Leave the user a way back in — they\'ll need the new password to sign in.'),
-                                error: this.passwordErrors.password,
-                                control: attributes => component(PasswordInput, {
-                                    ...attributes,
-                                    autocomplete: 'new-password',
-                                    value: this.newPassword,
-                                    onValueChange: (v: string) => this.newPassword = v,
-                                }) })}
-                            ${component(Field, { label: __('Confirm new password'), for: 'confirm-password', error: this.passwordErrors.confirm,
-                                control: attributes => component(PasswordInput, {
-                                    ...attributes,
-                                    autocomplete: 'new-password',
-                                    value: this.confirmPassword,
-                                    onValueChange: (v: string) => this.confirmPassword = v,
-                                }) })}
+                            ${this.passwordForm.error || this.passwordForm.submitted ? component(Alert, { variant: this.passwordForm.error ? 'destructive' : 'success', announcement: 'polite' }, this.passwordForm.error ?? __('Password updated.')) : null}
+                            ${own ? component(Field, { label: __('Current password'), field: this.passwordForm.field('current'),
+                                control: attributes => component(PasswordInput, { ...attributes, autocomplete: 'current-password' }) }) : null}
+                            ${component(Field, { label: __('New password'), field: this.passwordForm.field('password'), hint: own ? __('You will sign in with it from now on.') : __('Leave the user a way back in — they\'ll need the new password to sign in.'),
+                                control: attributes => component(PasswordInput, { ...attributes, autocomplete: 'new-password' }) })}
+                            ${component(Field, { label: __('Confirm new password'), field: this.passwordForm.field('confirm'),
+                                control: attributes => component(PasswordInput, { ...attributes, autocomplete: 'new-password' }) })}
                             <div>
                                 ${component(Button, { type: 'submit', variant: 'outline' }, __('Update password'))}
                             </div>
@@ -422,8 +347,7 @@ export default class EditUserPage extends Cossack {
         return html`
             <div class=${`space-y-6 ${this.canSeeAccess ? 'max-w-4xl' : 'max-w-2xl'}`}>
                 ${pageHeader(this.userDetail.name || this.userDetail.email, { description: this.canAssignRoles ? __('Edit user details and roles.') : __('Edit user details.') })}
-                ${this.message && !this.failed ? notice(this.message, 'success') : null}
-                ${this.failed ? notice(this.failed, 'error') : null}
+                ${this.form.error ? notice(this.form.error, 'error') : this.message ? notice(this.message, 'success') : this.form.submitted ? notice(__('Saved.'), 'success') : null}
 
                 ${component(Tabs, {
                           id: 'user-tabs', label: __('User'), value: this.tab, variant: 'underline',

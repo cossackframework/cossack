@@ -47,8 +47,6 @@ component(Input, {'.value':{arbitrary:true}});
 const invalidSize:InputProps = {size:10};
 // @ts-expect-error Checkbox semantics cannot be changed through a type override.
 component(Checkbox, {type:'text'});
-// @ts-expect-error Controlled checked state has one owner.
-component(Switch, {'.checked':true});
 void invalidSize;
 // @ts-expect-error ARIA reflection element properties are not HTML attributes.
 component(Input, {'aria-controlselements':'other'});
@@ -119,8 +117,6 @@ component(PasswordInput, {'@input':preventDefault(()=>{}, {novalidate:false})});
 component(InputGroup, {placehoder:'Amount'});
 // @ts-expect-error PasswordInput owns the native type.
 component(PasswordInput, {type:'text'});
-// @ts-expect-error PasswordInput owns value through one prop.
-component(PasswordInput, {'.value':'secret'});
 // @ts-expect-error Disabled state belongs to both controls through the disabled prop.
 component(PasswordInput, {'?disabled':true});
 // @ts-expect-error Password fields do not support file inputs.
@@ -474,7 +470,7 @@ component(Field, { label: 'Email', for: 'email', control: attributes => {
     return component(Input, { ...shared, type: 'email', '@input': event => { const input: HTMLInputElement = event.currentTarget; void input; } });
 }, '@click': event => { const root: HTMLDivElement = event.currentTarget; void root; } });
 component(Empty, { title: 'No results', '@click': event => { const root: HTMLDivElement = event.currentTarget; void root; } });
-// @ts-expect-error Field requires a target ID.
+// @ts-expect-error Field requires a target ID or a form field.
 component(Field, { label: 'Email', control: () => '' });
 // @ts-expect-error Field requires a visible label.
 component(Field, { for: 'email', control: () => '' });

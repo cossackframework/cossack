@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { StorageProvider } from '@cossackframework/core/storage';
-import { contentModule, createCMS, DEFAULT_ROLES, type CmsHost, type Principal } from '../src/server/index';
-import type { Block } from '../src/index';
+import { contentModule, createCMS, DEFAULT_ROLES, type CmsHost, type Principal } from '../src/server/internal';
+import type { Block } from '../src/internal';
 import type { RomeDB } from '@cossackframework/romedb';
 import { romedbService, live } from './helpers';
 
@@ -30,7 +30,7 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
     beforeAll(async () => {
         db = service.database();
         cms = createCMS({ db, modules: [contentModule], storage });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
         const principal = async (email: string, role: string) => (await cms.users.principal((await cms.users.create({ email, name: email.split('@')[0]!, roles: [role] })).id))!;
         editor = await principal('editor@example.com', 'editor');
@@ -102,8 +102,8 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         expect((await pages.ancestors([grandchild.id, parent.id], 'parent', { principal: editor })).get(grandchild.id)!.map(entry => entry.id)).toEqual([child.id, parent.id]);
         expect((await pages.ancestors([parent.id], 'parent', { principal: editor })).get(parent.id)).toEqual([]);
         expect((await pages.ancestors([grandchild.id], 'parent', { principal: { kind: 'anonymous' } })).get(grandchild.id)).toEqual([]);
-        expect((await cms.entryUrls(cms.collection('pages'), [grandchild], { principal: editor })).get(grandchild.id)).toBe('/about/team/leads');
-        expect((await cms.entryUrls(cms.collection('pages'), [grandchild])).get(grandchild.id)).toBeNull();
+        expect((await cms.entries.urls(cms.collections.get('pages'), [grandchild], { principal: editor })).get(grandchild.id)).toBe('/about/team/leads');
+        expect((await cms.entries.urls(cms.collections.get('pages'), [grandchild])).get(grandchild.id)).toBeNull();
         await expect(pages.create({ title: 'Mine' }, { principal: author })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
     });
 
@@ -216,15 +216,15 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         const body = (bytes: Uint8Array) => ({ name: 'me.gif', contentType: 'image/gif', size: bytes.length, body: new Response(bytes.slice().buffer as ArrayBuffer).body! });
         const subscriber = (await cms.users.principal((await cms.users.create({ email: 'reader@example.com', name: 'Reader', roles: ['subscriber'] })).id))!;
         const id = subscriber.kind === 'user' ? subscriber.id : '';
-        const url = await cms.uploadAvatar(id, body(gif), { principal: subscriber });
+        const url = await cms.users.uploadAvatar(id, body(gif), { principal: subscriber });
         expect(url).toMatch(/^\/media\/[0-9a-f-]{36}\/me\.gif$/);
         expect((await cms.users.get(id))!.avatar).toBe(url);
         const file = await cms.files!.get(url.split('/')[2]!);
         expect(file).toMatchObject({ owner: id, title: 'Avatar of Reader', contentType: 'image/gif' });
-        await expect(cms.uploadAvatar(id, body(gif), { principal: author })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        await expect(cms.uploadAvatar(id, { ...body(new TextEncoder().encode('plain')), name: 'a.txt', contentType: 'text/plain' }, { principal: subscriber })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
+        await expect(cms.users.uploadAvatar(id, body(gif), { principal: author })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await expect(cms.users.uploadAvatar(id, { ...body(new TextEncoder().encode('plain')), name: 'a.txt', contentType: 'text/plain' }, { principal: subscriber })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
         const admin = { kind: 'user' as const, id: 'admin-1', roles: ['admin'], permissions: ['*'] };
-        expect(await cms.uploadAvatar(id, body(gif), { principal: admin })).toMatch(/^\/media\//);
+        expect(await cms.users.uploadAvatar(id, body(gif), { principal: admin })).toMatch(/^\/media\//);
     });
 
     it('counts a file as used by the user whose picture it is, and by users and terms whose fields name it', async () => {
@@ -243,8 +243,8 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         await cms.users.update(pictured.id, { avatar: `/media/${portrait}/portrait.png` });
 
         const image = (id: string): Block => ({ _id: id, type: 'field/media', data: { name: id, label: id } });
-        await cms.saveFieldGroup({ id: 'usage-users', title: 'Portrait', targets: [{ kind: 'users' }], blocks: [image('portrait')] }, admin);
-        await cms.saveFieldGroup({ id: 'usage-terms', title: 'Cover', targets: [{ kind: 'taxonomy', name: 'categories' }, { kind: 'taxonomy', name: 'tags' }], blocks: [image('cover')] }, admin);
+        await cms.fieldGroups.save({ id: 'usage-users', title: 'Portrait', targets: [{ kind: 'users' }], blocks: [image('portrait')] }, admin);
+        await cms.fieldGroups.save({ id: 'usage-terms', title: 'Cover', targets: [{ kind: 'taxonomy', name: 'categories' }, { kind: 'taxonomy', name: 'tags' }], blocks: [image('cover')] }, admin);
         const fielded = await cms.users.create({ email: 'fielded@example.com', name: 'Fielded', meta: { portrait } });
         const category = await cms.taxonomies.create('categories', { name: 'Travel', meta: { cover } }, { principal: admin });
         const tag = await cms.taxonomies.create('tags', { name: 'Beach', meta: { cover } }, { principal: admin });
@@ -260,7 +260,7 @@ describe.skipIf(!live)('content, taxonomies, settings, users and media', () => {
         await cms.taxonomies.delete(category.id, { principal: admin });
         await cms.users.delete(fielded.id);
         await cms.users.delete(pictured.id);
-        await cms.deleteFieldGroup('usage-users', admin);
-        await cms.deleteFieldGroup('usage-terms', admin);
+        await cms.fieldGroups.delete('usage-users', admin);
+        await cms.fieldGroups.delete('usage-terms', admin);
     });
 });

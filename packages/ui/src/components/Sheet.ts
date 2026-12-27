@@ -24,8 +24,7 @@ const SIDE_DIMENSIONS: Record<string, { dim: string; val: string }> = {
 };
 
 @Component()
-export class Sheet extends Cossack {
-    declare props: SheetProps;
+export class Sheet extends Cossack<SheetProps> {
     dialogRef: RefObject<HTMLDialogElement> = createRef<HTMLDialogElement>();
     private dialog = new DialogController(() => this.props, () => this.requestUpdate());
 

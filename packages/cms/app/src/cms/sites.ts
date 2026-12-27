@@ -1,6 +1,7 @@
 // Every call here runs on the main database, whichever site the request is for.
 import { In } from '@cossackframework/database';
-import { CmsError, MAIN_SITE, siteHost, type SiteDomain, type SiteRecord, type SitesStore, type SiteStatus } from '@cossackframework/cms/server';
+import { CmsError, type SiteRecord, type SitesStore, type SiteStatus } from '@cossackframework/cms/server';
+import { MAIN_SITE, siteHost, type SiteDomain } from '@cossackframework/cms/server/internal';
 import { accounts, asMainAccount, forgetTenantHosts } from '#app/tenants';
 import { Tenant, TenantDomain, TenantMember, TenantNetwork, TenantSession } from '@cossackframework/database/tables';
 

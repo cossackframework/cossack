@@ -3,7 +3,7 @@ import {
     CORE_BLOCKS, FIELD_BLOCKS, FIELD_BLOCK_TYPES, FIELD_BLOCK_KINDS, blockProblems, blockSupports, clearHidden, field, fieldBlockDeclaration, fieldBlockOf, fieldGroupDeclarations,
     fieldGroupProblems, fieldProblems, fieldVisibility, groupsForTarget, hiddenKey, indexedRowField, indexedRowPaths, layoutOf, rowIndexPath, rowsPlain, rowUniqueProblem, storageType, targetOrder, validateBlocks, validateValue, withRowIds, withTarget,
     type Block, type BlockDeclaration, type FieldGroup,
-} from '../src/index';
+} from '../src/internal';
 
 const types: ReadonlyMap<string, BlockDeclaration> = new Map([...CORE_BLOCKS, ...FIELD_BLOCKS].map(block => [block.name, block]));
 const fieldBlock = (id: string, kind: string, data: { [key: string]: unknown }, extra: Partial<Block> = {}): Block => ({ _id: id, type: `field/${kind}`, data: { label: id, ...data }, ...extra });

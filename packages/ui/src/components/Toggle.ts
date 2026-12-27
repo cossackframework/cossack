@@ -19,9 +19,7 @@ const SIZES: Record<string, string> = {
 };
 
 @Component()
-export class Toggle extends Cossack {
-    declare props: ToggleProps;
-
+export class Toggle extends Cossack<ToggleProps> {
     @ClientState() private localPressed: boolean | undefined;
     private initialPressed?: boolean;
     private controlled = new ControlledValue<boolean>();

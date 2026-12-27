@@ -29,8 +29,7 @@ function scrollerListener(supplied: unknown, own: (event: Event) => void) {
 }
 
 @Component()
-export class MessageScroller extends Cossack {
-    declare props: MessageScrollerProps;
+export class MessageScroller extends Cossack<MessageScrollerProps> {
     @ClientState() private showJump = false;
     private viewport?: HTMLDivElement;
     private content?: HTMLDivElement;
@@ -167,7 +166,7 @@ export class MessageScroller extends Cossack {
         if (!visible && this.jumpButton === this.viewport.ownerDocument.activeElement) this.viewport.focus({ preventScroll: true });
         this.showJump = visible;
     }
-    private readScroll() {
+    @Client() private readScroll() {
         const vp = this.viewport;
         if (!this.disposeObservers || !vp?.isConnected || Math.abs(vp.scrollTop - this.lastTop) < 0.5) return;
         // The browser can change scrollTop when the content gets smaller, so this is not a user's scroll.

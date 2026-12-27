@@ -50,7 +50,7 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       const diagnostics = () => app.server.diagnostics();
       const ada = browserless(origin, app.routeIds, diagnostics);
       expect((await ada.post('/auth/setup', SETUP)).headers.get('location')).toBe('/dashboard');
-      await ada.action('dashboard/users/new/index.ts', 'create', ['Eve', 'eve@example.com', 'eve password 1', ['editor']]);
+      await ada.action('dashboard/users/new/index.ts', 'create', [{ name: 'Eve', email: 'eve@example.com', password: 'eve password 1', roleIds: ['editor'], invite: false }]);
       const eve = browserless(origin, app.routeIds, diagnostics);
       await eve.action('auth/login/index.ts', 'login', [{ email: 'eve@example.com', password: 'eve password 1' }]);
       const values = { title: 'Shared post', slug: '', status: 'draft', publishedAt: '', content: [{ _id: 'rt', type: 'core/richtext', data: { text: doc('Hello world') } }] };
@@ -96,7 +96,7 @@ describe.skipIf(!liveRomeDBTests())('generated CMS notes', () => {
       await evePage.locator('[data-note-composer] button[type="submit"]').click();
       await browserExpect(adaPage.locator('[data-notes-rail] [data-note-thread] [data-note]')).toHaveCount(2, { timeout: 10_000 });
       await browserExpect(adaPage.locator('[data-notes-rail] [data-mention]')).toHaveText('@Ada');
-      await ada.action('dashboard/users/new/index.ts', 'create', ['Sam', 'sam@example.com', 'sam password 1', ['subscriber']]);
+      await ada.action('dashboard/users/new/index.ts', 'create', [{ name: 'Sam', email: 'sam@example.com', password: 'sam password 1', roleIds: ['subscriber'], invite: false }]);
       const sam = browserless(origin, app.routeIds, diagnostics);
       await sam.action('auth/login/index.ts', 'login', [{ email: 'sam@example.com', password: 'sam password 1' }]);
       const refused = await sam.request(`/dashboard/content/posts/${id}`);

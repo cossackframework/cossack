@@ -1,3 +1,4 @@
+import { input } from '@cossackframework/core/input';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -119,7 +120,7 @@ it('integrates safe rejected retries and unknown no-resend behavior with the dur
   await fixture(async store => {
     let sends = 0; let uncertain = false;
     const runtime = createNotificationRuntime({ namespace: 'integration', store, dispatch: async () => {}, preferences: () => true, now: () => 1000,
-      templates: { receipt: defineNotificationTemplate({ schema: { async parse(value: unknown) { return value as { value: string }; } },
+      templates: { receipt: defineNotificationTemplate({ schema: input.object({ value: input.string() }),
         render(data) { return { subject: 'Receipt', text: data.value, html: data.value as NotificationRecord['content']['html'] }; } }) },
       email: { from: 'sender@example.test', provider: { idempotency: 'none', async send() {
         sends++; if (uncertain) throw Error('PRIVATE_TRANSPORT_ERROR');
@@ -147,7 +148,7 @@ it('keeps previous send uncertainty truthful when preferences disable delivery a
     await store.beginSend('notification-one', claim.token, { now: 1001, idempotency: 'provider' });
     let sends = 0;
     const runtime = createNotificationRuntime({ namespace: 'integration', store, dispatch: async () => {}, preferences: () => false, now: () => 2001,
-      templates: { receipt: { schema: { async parse(value: unknown) { return value; } }, render() { return initial().content; } } },
+      templates: { receipt: { schema: input.record(), render() { return initial().content; } } },
       email: { from: 'sender@example.test', provider: { idempotency: 'provider', async send() { sends++; return { status: 'provider-accepted', messageId: 'id' }; } } },
     });
     expect(await runtime.deliver('notification-one')).toMatchObject({ status: 'unknown', code: 'NOTIFICATION_DELIVERY_UNKNOWN' });
@@ -162,7 +163,7 @@ it.each([false, true])('does not erase earlier provider uncertainty after a curr
     const first = await store.claim('notification-one', { now: 1000, leaseMs: 1000 }); if (first.status !== 'acquired') throw Error('Missing first claim');
     await store.beginSend('notification-one', first.token, { now: 1001, idempotency: 'provider' });
     const runtime = createNotificationRuntime({ namespace: 'integration', store, dispatch: async () => {}, preferences: () => true, now: () => 2001,
-      templates: { receipt: { schema: { async parse(value: unknown) { return value; } }, render() { return initial().content; } } },
+      templates: { receipt: { schema: input.record(), render() { return initial().content; } } },
       email: { from: 'sender@example.test', provider: { idempotency: 'provider', async send() { throw new NotificationDeliveryError('rejected', { retryable }); } } },
     });
     if (retryable) await expect(runtime.deliver('notification-one')).rejects.toThrow('another attempt');

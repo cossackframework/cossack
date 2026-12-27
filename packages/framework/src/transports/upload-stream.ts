@@ -1,4 +1,5 @@
-import { RpcError, UPLOAD_STREAM_BRAND, type UploadStream } from '@cossackframework/core';
+import { RpcError, type UploadStream } from '@cossackframework/core';
+import { UPLOAD_STREAM_BRAND } from '@cossackframework/core/internal';
 import type { Context } from 'hono';
 import { discardRequestBody } from '../request-body.js';
 

@@ -3,7 +3,6 @@
   "compilerOptions": {
     "types": ["node", "vite/client"],
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
     "paths": {},
     "noEmit": true
   },

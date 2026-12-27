@@ -1,7 +1,8 @@
 import { Cossack, Page, State, type HeadValue } from '@cossackframework/core';
 import { Badge, Card, CardBody } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { flattenGroupFields, PERMISSIONS, type FieldGroupTarget } from '@cossackframework/cms';
+import { PERMISSIONS, type FieldGroupTarget } from '@cossackframework/cms';
+import { flattenGroupFields } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { linkButton, pageHeader } from '#app/cms/ui';
 
@@ -18,7 +19,7 @@ export default class FieldGroupsPage extends Cossack {
     async init() {
         const cms = this.c.get('cms');
         const labels = new Map<string, string>([
-            ...cms.collections().map(collection => [`collection:${collection.name}`, collection.label] as const),
+            ...cms.collections.all().map(collection => [`collection:${collection.name}`, collection.label] as const),
             ...cms.taxonomies.declarations.map(taxonomy => [`taxonomy:${taxonomy.name}`, taxonomy.label] as const),
         ]);
         const label = (target: FieldGroupTarget) => target.kind === 'users' ? __('Users') : target.kind === 'menus' ? __('Menu items') : 'name' in target ? labels.get(`${target.kind}:${target.name}`) ?? target.name : target.kind;

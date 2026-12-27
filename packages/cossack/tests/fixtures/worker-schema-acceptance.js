@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { chromium, expect as browserExpect } from '@playwright/test';
-import { readRpcStream } from '../../../core/dist/index.js';
+import { readRpcStream } from '../../../core/dist/internal.js';
 
 export async function writeWorkerSchemaAcceptance(root) {
   const write = async (name, source) => {
@@ -130,11 +130,11 @@ export async function checkWorkerSchemaAcceptance(server,serverUrl,cookie,readHy
         return server.fetch('/crpc',{method:'POST',headers:{...headers,...cancellation,'Content-Type':'application/json'},body:JSON.stringify(envelope)});
       };
       const cases=[
-        [value=>value.profile.count='NaN',{profile:{count:'Expected a safe integer.'}}],
-        [value=>value.profile.count='1.5',{profile:{count:'Expected a safe integer.'}}],
-        [value=>value.profile.enabled='maybe',{profile:{enabled:'Expected a boolean.'}}],
-        [value=>value.profile.strictNumber='2',{profile:{strictNumber:'Expected a finite number.'}}],
-        [value=>value.profile.strictBoolean='true',{profile:{strictBoolean:'Expected a boolean.'}}],
+        [value=>value.profile.count='NaN',{'profile.count':'Expected a safe integer.'}],
+        [value=>value.profile.count='1.5',{'profile.count':'Expected a safe integer.'}],
+        [value=>value.profile.enabled='maybe',{'profile.enabled':'Expected a boolean.'}],
+        [value=>value.profile.strictNumber='2',{'profile.strictNumber':'Expected a finite number.'}],
+        [value=>value.profile.strictBoolean='true',{'profile.strictBoolean':'Expected a boolean.'}],
         [value=>value.when='2026-02-30T00:00:00.000Z',{when:'Expected a valid date.'}],
         [value=>value.when='2026-10-03',{when:'Expected a valid date.'}],
         [value=>value.strictDate=when,{strictDate:'Expected a valid date.'}],
@@ -142,8 +142,8 @@ export async function checkWorkerSchemaAcceptance(server,serverUrl,cookie,readHy
         [value=>value.kind='owner',{kind:'Unexpected value.'}],
         [value=>value.note=null,{note:'Expected a string.'}],
         [value=>delete value.nullable,{nullable:'Expected a string.'}],
-        [value=>value.tags=['small','invalid'],{tags:{1:'Unexpected value.'}}],
-        [value=>value.profile.canEdit=true,{profile:{canEdit:'Unknown field.'}}],
+        [value=>value.tags=['small','invalid'],{'tags.1':'Unexpected value.'}],
+        [value=>value.profile.canEdit=true,{'profile.canEdit':'Unknown field.'}],
         [value=>value.canEdit=true,{canEdit:'Unknown field.'}],
         [value=>value.profile.count='13',{profile:'Disallowed count.'}],
       ];
@@ -171,12 +171,12 @@ export async function checkWorkerSchemaAcceptance(server,serverUrl,cookie,readHy
       const key=`schema-valid-${transport}-${service}-${upload}`;
       const response=await invoke(valid(key));expect(response.status,key).toBe(200);
       expect((await response.json())._cossack_return).toEqual({id:1,count:3,enabled:false,strictNumber:2,strictBoolean:true,
-        whenIsDate:true,when,nullable:null,status:'draft',kind:'record',tags:['small'],...(upload?{fileName:'schema.txt'}:{})});
+        whenIsDate:true,when:{$cossack:'date',value:when},nullable:null,status:'draft',kind:'record',tags:['small'],...(upload?{fileName:'schema.txt'}:{})});
       expect(await audit(key)).toEqual([{kind:'policy',path:upload?'/upload':'/crpc',user:'u1'}]);
       const streamKey=key+'-stream';const stream=await invoke(valid(streamKey),{stream:true});expect(stream.status).toBe(200);
       const frames=[];for await(const frame of readRpcStream(stream))frames.push(frame);
       expect(frames[0]).toMatchObject({type:'yield',value:{count:3}});
-      expect(frames.at(-1)).toMatchObject({type:'done',value:{id:1,count:3,enabled:false,whenIsDate:true,when}});
+      expect(frames.at(-1)).toMatchObject({type:'done',value:{id:1,count:3,enabled:false,whenIsDate:true,when:new Date(when)}});
       expect(await audit(streamKey)).toEqual([{kind:'policy',path:upload?'/upload':'/crpc',user:'u1'}]);
       const cancelledKey=key+'-cancelled',waiting=valid(cancelledKey);waiting.profile.count='16';
       const before=await rows();const cancelled=await invoke(waiting,{cancel:true});expect(cancelled.status).toBe(499);

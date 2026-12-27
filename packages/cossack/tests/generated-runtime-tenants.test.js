@@ -94,11 +94,11 @@ async function tenants(database) {
       expect(own('database.sqlite').map(row => row[0])).toEqual([admin.email, grace.email]);
     }
     const frank = { email: 'frank@example.test', password: 'test-password-321' };
-    expect((await acme.action(newUser, 'create', ['Frank', frank.email, frank.password, [], false])).error ?? '').toBe('');
+    expect((await acme.action(newUser, 'create', [{ name: 'Frank', email: frank.email, password: frank.password, roleIds: [], invite: false }])).error ?? '').toBe('');
     expect((await on('acme.app.test').action(login, 'login', [frank])).error ?? '').toBe('');
     expect((await on('app.test').action(login, 'login', [frank])).error).toBe('Invalid credentials');
 
-    const added = await acme.action(newUser, 'create', ['', grace.email, '', [], false]);
+    const added = await acme.action(newUser, 'create', [{ name: '', email: grace.email, password: 'not-the-account-password', roleIds: [], invite: false }]);
     expect(added.error ?? '').toBe('');
     const member = on('acme.app.test');
     expect((await member.action(login, 'login', [{ email: grace.email, password: grace.password }])).error ?? '').toBe('');
@@ -192,9 +192,9 @@ async function tenants(database) {
     expect((await second.request('/dashboard/tenants')).status).toBe(302);
 
     const fresh = 'test-password-new';
-    await owner.action(userPage, 'applyPasswordChange', [fresh, admin.password, fresh], { params: { id: idOf(admin.email) } });
+    await owner.action(userPage, 'applyPasswordChange', [{ password: fresh, current: admin.password, confirm: fresh }], { params: { id: idOf(admin.email) } });
     expect((await owner.request('/dashboard')).status).toBe(200);
-    await owner.action(userPage, 'applyPasswordChange', [fresh, '', fresh], { params: { id: idOf(grace.email) } });
+    await owner.action(userPage, 'applyPasswordChange', [{ password: fresh, current: '', confirm: fresh }], { params: { id: idOf(grace.email) } });
     expect([(await second.request('/dashboard')).status, (await globex.request('/dashboard')).status]).toEqual([302, 302]);
     expect((await on('app.test').action(login, 'login', [{ email: grace.email, password: fresh }])).error ?? '').toBe('');
   } finally { await server.close(); }

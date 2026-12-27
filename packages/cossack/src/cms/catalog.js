@@ -51,7 +51,7 @@ export const CMS_FLAGS = {
   language: str('A language code, such as en (sites create).'),
   id: str('An ID to give a new site (sites create).'),
   limit: str('How many items.'),
-  out: str('Write the result to this file instead of stdout.'),
+  out: str('Write the result to this file instead of stdout (types: default src/cms-types.d.ts).'),
   slug: str('A term\'s slug.'),
   parent: str('A term\'s parent ID; empty for the top level.'),
   description: str('A term\'s or a file\'s description.'),
@@ -79,6 +79,9 @@ export const CMS_COMMANDS = [
     request: () => ({ method: 'GET', path: '/api/cms/collections' }), table: { rows: data => data.items, columns: ['name', 'label', 'publishable', { name: 'fields', value: row => row.fields.map(field => field.name).join(' ') }] } },
   { noun: 'collections', verb: 'schema', summary: 'The JSON Schema of a collection\'s entries.', positionals: ['collection'], flags: [],
     request: ([collection]) => ({ method: 'GET', path: `/api/cms/schema/${seg(collection)}` }) },
+
+  { noun: 'types', verb: null, summary: 'Write the TypeScript types of the site\'s records to src/cms-types.d.ts.', positionals: [], flags: ['out'],
+    request: () => ({ method: 'GET', path: '/api/cms/types' }), file: { path: 'src/cms-types.d.ts', content: data => data.types } },
 
   { noun: 'taxonomies', verb: 'list', summary: 'The taxonomies, such as categories and tags.', positionals: [], flags: [],
     request: () => ({ method: 'GET', path: '/api/cms/taxonomies' }), table: { rows: data => data.items, columns: ['name', 'label', 'hierarchical'] } },

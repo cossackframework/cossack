@@ -78,7 +78,7 @@ export async function checkApiContractAcceptance(send) {
   };
   expect(await json(await send(url))).toEqual({ runs: 0 });
   const invalid = await error(await call({ amount: '3' }), 400, 'COSSACK_VALIDATION_FAILED');
-  expect(invalid.fieldErrors.body.amount).toBeTruthy();
+  expect(invalid.fieldErrors['body.amount']).toBeTruthy();
   await error(await call({ amount: 3 }, { headers: { 'Content-Type': 'application/json' } }), 403, 'COSSACK_AUTH_FORBIDDEN');
   await error(await call({ amount: 3 }, { body: '{broken' }), 400, 'COSSACK_API_JSON_INVALID');
   await error(await call({ amount: 3 }, { headers: { 'Content-Type': 'text/plain' } }), 415, 'COSSACK_API_MEDIA_TYPE');

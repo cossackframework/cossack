@@ -31,7 +31,7 @@ export default class MenusPage extends Cossack {
         const cms = this.c.get('cms');
         const assigned = await cms.menus.locations();
         this.menus = (await cms.menus.list()).map(menu => ({ ...menu, locations: [...menu.locations] }));
-        this.locations = (await cms.menuLocations()).map(location => ({ ...location, menu: assigned.get(location.name) ?? '' }));
+        this.locations = (await cms.themes.menuLocations()).map(location => ({ ...location, menu: assigned.get(location.name) ?? '' }));
     }
 
     @Client()
@@ -70,7 +70,7 @@ export default class MenusPage extends Cossack {
     async assign(locations: { name: string; menu: string }[]) {
         this.error = '';
         const cms = this.c.get('cms');
-        const known = (await cms.menuLocations()).map(location => location.name);
+        const known = (await cms.themes.menuLocations()).map(location => location.name);
         try {
             for (const location of locations) await cms.menus.assign(location.name, location.menu || null, { principal: this.c.get('principal'), known });
         } catch (error) { this.error = isCmsError(error) ? error.message : __('The locations could not be saved.'); }

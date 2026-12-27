@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from 'vitest';
 import { component, html, render } from '@cossackframework/renderer';
-import { ClientState, Component, Cossack, On } from '@cossackframework/core';
+import { ClientState, Component, Cossack } from '@cossackframework/core';
 import { notifyComponents } from '../src/client/notify-components';
 
 const calls: string[] = [];
 
 @Component()
 class Leaf extends Cossack {
-  @On('navigate-complete') track(path: string) { calls.push(`leaf:${path}`); }
+  onNavigateComplete(path: string) { calls.push(`leaf:${path}`); }
   render() { return html`<i>leaf</i>`; }
 }
 

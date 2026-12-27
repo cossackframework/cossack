@@ -17,9 +17,9 @@ vi.mock('virtual:cossack-middlewares', () => ({ default: [async (c: any, next: (
 }] }));
 vi.mock('virtual:cossack-config', () => ({ requirements: {}, environment: null, default: {} }));
 
-@Page({ transport: 'durable-object' })
+@Page({ transport: 'websocket' })
 class Room extends Cossack { render() { return html`<main>room</main>`; } }
-@Page({ transport: 'durable-object', scope: c => `team:${c.req.param('id')}` })
+@Page({ transport: 'websocket', scope: c => `team:${c.req.param('id')}` })
 class Team extends Cossack { render() { return html`<main>team</main>`; } }
 const roomPath = '/src/pages/room/[id]/index.ts';
 const teamPath = '/src/pages/team/[id]/index.ts';

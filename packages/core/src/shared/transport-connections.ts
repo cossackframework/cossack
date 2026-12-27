@@ -1,3 +1,4 @@
+import { parseWire } from './wire';
 import { applyStateToComponent } from './method-proxy';
 import { hasOptimisticCalls, resetOptimisticSnapshotHistory, optimisticCallForRequest } from './optimistic-state';
 import { resetSseSnapshotCursor } from './rpc-state';
@@ -228,7 +229,7 @@ export function connectWebSocket(component: any): void {
             }
             let data: any;
             try {
-                data = JSON.parse(event.data);
+                data = parseWire(event.data);
             } catch (e) {
                 console.error('[Cossack] Ignoring malformed WebSocket message:', e);
                 return;
@@ -392,7 +393,7 @@ export function connectSSE(component: any): void {
         resetOptimisticSnapshotHistory(component);
         updateStatus(component, 'sse', { resynced: true });
         try {
-            const marker = JSON.parse((event as any).data);
+            const marker = parseWire((event as any).data);
             if (marker && typeof marker.cursor === 'number') {
                 updateStatus(component, 'sse', { lastEventId: marker.cursor });
             }
@@ -410,7 +411,7 @@ export function connectSSE(component: any): void {
     es.addEventListener('state-update', (event: MessageEvent) => {
         if (!isCurrent()) return;
         try {
-            const stateUpdate = JSON.parse((event as any).data);
+            const stateUpdate = parseWire((event as any).data);
             const id = (event as any).lastEventId;
             if (id !== undefined && id !== '') {
                 updateStatus(component, 'sse', { lastEventId: id });
@@ -427,7 +428,7 @@ export function connectSSE(component: any): void {
     es.addEventListener('action-complete', (event: MessageEvent) => {
         if (!isCurrent()) return;
         try {
-            const { action } = JSON.parse((event as any).data);
+            const { action } = parseWire((event as any).data);
             if (hasOptimisticCalls(component, action)) return;
             if (component.loading[action]) {
                 component.loading[action]--;
@@ -442,7 +443,7 @@ export function connectSSE(component: any): void {
     es.addEventListener('event', (event: MessageEvent) => {
         if (!isCurrent()) return;
         try {
-            const { eventName, payload } = JSON.parse((event as any).data);
+            const { eventName, payload } = parseWire((event as any).data);
             const eventHandlers = collectEventHandlers(component.constructor);
             if (eventHandlers[eventName]) {
                 for (const handlerMethod of eventHandlers[eventName]) {
@@ -461,7 +462,7 @@ export function connectSSE(component: any): void {
     es.addEventListener('client-action', (event: MessageEvent) => {
         if (!isCurrent()) return;
         try {
-            const { action, payload } = JSON.parse((event as any).data);
+            const { action, payload } = parseWire((event as any).data);
             const clientMethods = collectClientMethodMetadata(component.constructor);
             if (clientMethods[action] && !isSharedMethod(component.constructor, action) && component.hasMethod(action)) {
                 const method = component.getMethod(action);

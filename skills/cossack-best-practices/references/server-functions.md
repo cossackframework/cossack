@@ -7,7 +7,7 @@ import { ClientState, Cossack, Page, server$ } from '@cossackframework/core';
 import { User } from '@/models';
 
 @Page()
-export default class UsersPage extends Cossack<any, { Resources: 'users' | 'user' }> {
+export default class UsersPage extends Cossack {
     @ClientState() userId = '42';
 
     users = server$(
@@ -35,7 +35,7 @@ When `deps` change, the data loads again and the last value stays visible until 
 - Pass an inline function, not a reference to one.
 - List inputs in `deps`. The loader does not track what it reads.
 - The visitor controls the `deps` values. Validate them, and check access in the loader.
-- `deps` and results must be plain data. Map models to plain objects and dates to ISO strings.
+- `deps` and results hold plain data, `Date`, `Map`, `Set` and `bigint`. Map models to plain objects.
 - The loader can use models, `config()`, `session()` and `this.user`. There is no `this.orm`, `session$` or `env$`.
 
 ## Refresh

@@ -1,6 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MAX_STATEMENTS, statementBytes, type BatchResult, type RomeDB, type Statement } from '@cossackframework/romedb';
-import { contentModule, createCMS, field, readCatalog, saveBytes, type CmsHost, type Principal } from '../src/server/index';
+import { contentModule, createCMS, field, readCatalog, saveBytes, type CmsHost, type Principal } from '../src/server/internal';
+import { FieldValues } from '../src/server/field-values';
+import { USER_FIELDS } from '../src/server/definitions';
 import { live, romedbService, smallRequests } from './helpers';
 
 interface Recorded { readonly kind: 'read' | 'write'; readonly statements: number; readonly requestBytes: number; readonly resultBytes: number }
@@ -55,7 +57,7 @@ describe.skipIf(!live)('RomeDB limits', () => {
         const recorded = recording(smallRequests(service.database()));
         log = recorded.log;
         cms = createCMS({ db: recorded.db, modules: [contentModule], now: () => clock });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
         requestLimit = await cms.db.maxRequestBytes();
         resultLimit = await cms.db.maxResultBytes();
@@ -90,16 +92,16 @@ describe.skipIf(!live)('RomeDB limits', () => {
 
     it('gives eight translations a changed shared field with their own revision, audit, search and event rows', async () => {
         clock += 1000;
-        await cms.saveCollection({ name: 'manuals', label: 'Manuals', singular: 'Manual', icon: 'book', path: 'manuals', features: {},
+        await cms.collections.save({ name: 'manuals', label: 'Manuals', singular: 'Manual', icon: 'book', path: 'manuals', features: {},
             fields: { specs: field.string({ nullable: true, max: 8000, translatable: false, search: true, label: 'Specifications' }), notes: field.text({ nullable: true, search: true, label: 'Notes' }) } }, admin);
         const languages = ['fr', 'de', 'es', 'it', 'nl', 'pt', 'pl', 'sv'];
-        await cms.saveLanguages({ default: 'en', others: languages }, admin);
+        await cms.languages.save({ default: 'en', others: languages }, admin);
         const manuals = cms.resource('cms/manuals');
         const specs = 'Steel frame, 240 V, 3 kg. '.repeat(160);
         const original = await manuals.create({ title: 'Manual', specs, notes: 'English notes. '.repeat(100), status: 'published' }, { principal: admin });
         const translations = [];
         for (const locale of languages) {
-            const draft = await cms.translateEntry('manuals', original.id, locale, admin);
+            const draft = await cms.entries.translate('manuals', original.id, locale, admin);
             translations.push(await manuals.update(draft.id, { notes: `${locale} notes. `.repeat(100), status: 'published' }, { principal: admin, expectedRevision: draft.rev }));
         }
         await cms.outbox.dispatch({ limit: 100 });
@@ -126,29 +128,29 @@ describe.skipIf(!live)('RomeDB limits', () => {
             expect(event?.record.specs).toBe(changed);
         }
         expect(saved.specs).toBe(changed);
-        await cms.saveLanguages({ default: 'en', others: [] }, admin);
+        await cms.languages.save({ default: 'en', others: [] }, admin);
     }, 180_000);
 
     it('caps a draft of a shared field at what still saves to every translation', async () => {
         clock += 1000;
-        await cms.saveCollection({ name: 'kits', label: 'Kits', singular: 'Kit', icon: 'box', path: 'kits', features: {},
+        await cms.collections.save({ name: 'kits', label: 'Kits', singular: 'Kit', icon: 'box', path: 'kits', features: {},
             fields: { parts: field.json({ nullable: true, translatable: false, label: 'Parts' }) } }, admin);
-        await cms.saveLanguages({ default: 'en', others: ['fr'] }, admin);
+        await cms.languages.save({ default: 'en', others: ['fr'] }, admin);
         const kits = cms.resource('cms/kits');
         const original = await kits.create({ title: 'Kit' }, { principal: admin });
-        await cms.translateEntry('kits', original.id, 'fr', admin);
+        await cms.entries.translate('kits', original.id, 'fr', admin);
         const parts = (n: number) => ({ items: Array.from({ length: n }, (_, i) => ({ id: i, name: `Part "${i}"`, size: [i, i + 1, i + 2] })) });
         const limit = await cms.db.maxRequestBytes();
         let n = 1;
         while (saveBytes({ parts: parts(n + 1) }, ['parts']) <= limit && n < 10_000) n++;
         expect(saveBytes({ parts: parts(n + 1) })).toBeLessThanOrEqual(limit);
         await expect(cms.drafts.save('cms/kits', original.id, { baseRev: 1, values: { parts: parts(n + 1) }, versions: {}, editors: [] })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
-        await expect(cms.autosaves.save('cms/kits', original.id, 'admin-1', { parts: parts(n + 1) })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
+        await expect(cms.autosaves.save('cms/kits', original.id, admin, { parts: parts(n + 1) })).rejects.toMatchObject({ code: 'CMS_LIMIT' });
         await cms.drafts.save('cms/kits', original.id, { baseRev: 1, values: { parts: parts(n) }, versions: {}, editors: [] });
         const current = (await kits.get(original.id, { principal: admin }))!;
         const saved = await kits.update(original.id, { parts: parts(n) }, { principal: admin, expectedRevision: current.rev });
         expect((saved.parts as { items: unknown[] }).items).toHaveLength(n);
-        await cms.saveLanguages({ default: 'en', others: [] }, admin);
+        await cms.languages.save({ default: 'en', others: [] }, admin);
     }, 120_000);
 
     it('reads an entry\'s revisions, notes and comments past the result budget in pages', async () => {
@@ -189,8 +191,9 @@ describe.skipIf(!live)('RomeDB limits', () => {
         expect(await posts.search('Budgetword', { limit: 2 * count }, { principal: admin })).toHaveLength(2 * count);
         expect((await posts.getMany(ids, { principal: admin })).size).toBe(2 * count);
         const wide: string[] = [];
+        const values = new FieldValues(cms.db, { resource: () => cms.schema.resource(USER_FIELDS), storageOf: id => cms.schema.resource(id).storage, media: () => [] });
         for (let i = 0; i < count; i++) wide.push((await cms.users.create({ email: `wide${i}@example.com`, name: 'Wide' })).id);
-        for (const [i, id] of wide.entries()) await cms.db.write(cms.userFields.save(id, { bio: text(i) }, null, crypto.randomUUID()) as never);
+        for (const [i, id] of wide.entries()) await cms.db.write(values.save(id, { bio: text(i) }, null, crypto.randomUUID()) as never);
         expect((await cms.users.getMany(wide)).size).toBe(count);
         await insert(i => ({ rql: "INSERT INTO cms_comments (id, resource, record_id, parent_id, user_id, author_name, author_email, author_url, content, status, created_at, updated_at) VALUES ($id, 'cms/posts', $record, NULL, NULL, 'Spammer', 'spam@example.com', '', $content, 'pending', $at, $at)",
             params: { $id: `pending-${i}`, $record: ids[0]!, $content: text(i), $at: clock + i } }));
@@ -218,13 +221,13 @@ describe.skipIf(!live)('RomeDB limits', () => {
         try {
             for (let i = 0; i < 40; i++) {
                 clock += 1000;
-                await cms.saveCollection({ name: `catalog${i}`, label: `Catalog ${i}`, singular: `Item ${i}`, icon: 'box', path: `catalog-${i}`, features: { excerpt: true },
+                await cms.collections.save({ name: `catalog${i}`, label: `Catalog ${i}`, singular: `Item ${i}`, icon: 'box', path: `catalog-${i}`, features: { excerpt: true },
                     fields: { price: field.integer({ nullable: true, label: 'Price' }), sku: field.string({ nullable: true, label: 'SKU' }), notes: field.text({ nullable: true, label: 'Notes' }), weight: field.number({ nullable: true, label: 'Weight' }) } }, admin);
             }
-            const catalog = await readCatalog(cms.db, Array.from({ length: 40 }, (_, i) => cms.resourceById(`cms/catalog${i}`).storage));
+            const catalog = await readCatalog(cms.db, Array.from({ length: 40 }, (_, i) => cms.schema.resource(`cms/catalog${i}`).storage));
             expect(catalog.tables.size).toBeGreaterThanOrEqual(40);
             const other = createCMS({ db: service.database(), modules: [contentModule], now: () => clock });
-            const report = await other.migrate();
+            const report = await other.schema.migrate();
             expect(report.failed).toBeUndefined();
             expect(report.applied).toEqual([]);
         } finally {
@@ -269,7 +272,7 @@ describe.skipIf(!live)('RomeDB limits', () => {
             if (!page.more) break;
         }
         expect([...seen].length).toBeGreaterThanOrEqual(100);
-        const mapped = await cms.sitemapEntries('posts', { limit: 1000 });
+        const mapped = await cms.entries.sitemap('posts', { limit: 1000 });
         expect(mapped.filter(entry => entry.title.startsWith('Bulk ')).length).toBe(100);
         expect(log.filter(entry => entry.kind === 'read').every(entry => entry.resultBytes <= resultLimit)).toBe(true);
     }, 300_000);

@@ -149,8 +149,7 @@ const icons: Record<ToastVariant, { entry: IconEntry; tone: string }> = {
 };
 
 @Component()
-export class Toaster extends Cossack {
-    declare props: ToasterProps;
+export class Toaster extends Cossack<ToasterProps> {
     @ClientState() private toasts: readonly ToastItem[] = [];
     private rootElement?: HTMLDivElement;
     private connectedStore?: ToastStore;

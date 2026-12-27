@@ -2,6 +2,7 @@ import type { TemplateResult, CossackElement } from '@cossackframework/renderer'
 import type { Context } from 'hono';
 import type { User } from './user';
 import type { HydratedContext } from './context';
+import type { FormSnapshot } from './form';
 
 export enum LifecyclePhase {
     /** Built, but not bootstrapped or connected yet. */
@@ -38,6 +39,8 @@ export function readBoundaryInfo(value: unknown): CossackBoundaryInfo | undefine
 
 export interface SerializedComponentState {
     public: Record<string, unknown>;
+    /** The signature of the locked fields in `public`. */
+    seal?: string;
     services?: Record<string, Record<string, unknown>>;
     internal?: Record<string, unknown>;
     metadata?: {
@@ -63,12 +66,12 @@ export interface SerializedComponentState {
     transport?: string;
     scopeKey?: string;
     serverResources?: Record<string, { argsKey: string; value: unknown }>;
+    forms?: Record<string, FormSnapshot>;
     runtime?: Record<string, unknown>;
 }
 
 export interface CossackOptions {
   Channels?: string;
-  Resources?: string;
 }
 
 export interface CossackRuntimeInfo extends Record<string, unknown> {

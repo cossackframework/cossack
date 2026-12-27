@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { manifestProblems, ISOLATE_PROTOCOL, type CmsPluginManifest, type IsolateCall } from '../src/index';
-import { inFlightLimiter, ISOLATE_LIMITS, serveIsolatedCall, systemPrincipal, workerLoaderRunner, type PluginContext, type WorkerCodeLike } from '../src/server/index';
+import { manifestProblems, ISOLATE_PROTOCOL, type CmsPluginManifest, type IsolateCall } from '../src/internal';
+import { inFlightLimiter, ISOLATE_LIMITS, serveIsolatedCall, systemPrincipal, workerLoaderRunner, type PluginContext, type WorkerCodeLike } from '../src/server/internal';
 
 const call: IsolateCall = { protocol: ISOLATE_PROTOCOL, site: 'main', deadline: Date.now() + 1_000, resources: [], points: [], payments: null, run: { kind: 'action', point: 'cms.resource.after-commit', payload: {} } };
 const plugin = { name: 'desk', version: '1.2.0', code: 'export default class {}', hash: 'a'.repeat(64) };

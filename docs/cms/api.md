@@ -81,6 +81,7 @@ cossack cms <command> [args] [--url …] [--site …] [--json]
 | `password reset --email <email> [--second-factors]` | [Recovery mode](#recovery-mode). |
 | `import wxr <file> [--posts <collection>] [--pages <collection>] [--dry-run]` | [Import from WordPress](#import-from-wordpress). |
 | `collections list`, `collections schema <collection>` | List content types, or get the JSON Schema of one. |
+| `types [--out <file>]` | Write the [types of your records](#typed-records) to `src/cms-types.d.ts`. |
 | `entries list <collection>` | List entries. Options: `--status` (`draft`, `pending`, `scheduled`, `published`, `trash`, `any`), `--q`, `--term categories:news`, `--filter field=value`, `--locale`, `--page`, `--per-page`, `--format html`. The default is published entries. |
 | `entries search <words…>` | Search published entries. Options: `--collection`, `--locale`, `--page`, `--per-page`. |
 | `entries get <collection> <id\|slug>` | Get one entry. |
@@ -119,6 +120,20 @@ cossack cms menus create "Main" --location primary --data @menu.json
 ```
 
 With `--json`, `data` holds the answer of the API, and errors have a code: `COSSACK_CMS_UNAUTHENTICATED`, `COSSACK_CMS_FORBIDDEN`, `COSSACK_CMS_NOT_FOUND`, `COSSACK_CMS_CONFLICT` (an old `--rev`), `COSSACK_CMS_INVALID` or `COSSACK_CMS_LOGIN_REQUIRED`.
+
+### Typed records
+
+`cossack cms types` writes `src/cms-types.d.ts` with the fields of every content type that you can read, also the ones that you made in the dashboard. Run it again after a change, and commit the file.
+
+```typescript
+const posts = this.c.get('cms').resource('cms/posts');
+const post = await posts.get(id, { principal });
+post?.title;    // string
+post?.titel;    // error: no such field
+await posts.create({ title: 'Hello' }, { principal });
+```
+
+`RecordOf<'cms/posts'>` from `@cossackframework/cms` is the type of one record. Without the file, a field has the type `unknown`. A field that the principal cannot read is missing from the record.
 
 ### Import from WordPress
 

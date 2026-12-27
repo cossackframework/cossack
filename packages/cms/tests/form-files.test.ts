@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createHookRegistry } from '@cossackframework/core/hooks';
 import {
     ANONYMOUS, contentModule, createCMS, DEFAULT_ROLES, formsModule, formSubmitted, formValidate,
-    type Block, type CmsHost, type FormFile, type FormSubmittedEvent, type FormValues, type Principal, memoryPeople } from '../src/server/index';
+    type Block, type CmsHost, type FormFile, type FormSubmittedEvent, type FormValues, type Principal, memoryPeople } from '../src/server/internal';
 import { live, memoryStorage, pngBytes, romedbService } from './helpers';
 
 const admin: Principal = { kind: 'user', id: 'admin-1', roles: ['admin'], permissions: ['*'] };
@@ -43,7 +43,7 @@ describe.skipIf(!live)('form file uploads', () => {
         });
         hooks.addFilter(formValidate, (errors, { input: { values } }) => { validated.push(values); return errors; }, { plugin: 'acme' });
         hooks.addAction(formSubmitted, event => { events.push(event); }, { plugin: 'acme' });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
         for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
         editor = (await cms.users.principal((await cms.users.create({ email: 'editor@example.com', name: 'Editor', roles: ['editor'] })).id))!;
@@ -117,7 +117,7 @@ describe.skipIf(!live)('form file uploads', () => {
     });
 
     it('lists file names, never contents, in emails, exports, webhooks and plugin actions', async () => {
-        const hook = await cms.webhooks.save({ name: 'HR', url: 'https://hr.example.com/hook', events: ['form.submitted'] }, { collections: cms.collections().map(entry => entry.name) });
+        const hook = await cms.webhooks.save({ name: 'HR', url: 'https://hr.example.com/hook', events: ['form.submitted'] }, { collections: cms.collections.all().map(entry => entry.name) });
         const { submission } = await submit({ name: 'Di', files: [pdf('di.pdf')] });
         await cms.outbox.dispatch();
         expect(sent.find(mail => mail.subject === 'Application from Di')?.text).toBe('Name: Di\nAttachments: di.pdf (64 B)');

@@ -28,7 +28,7 @@ interface ComponentStyle
 interface Context<T>
   defaultValue?: T
   id: string
-class CossackElement implements ReactiveControllerHost
+class CossackElement<Props extends Record<string, any> = Record<string, any>> implements ReactiveControllerHost
   addController(controller: ReactiveController): void
   addEventListener(type: string, callback: EventListenerOrEventListenerObject | null, _options?: boolean | AddEventListenerOptions): void
   addRenderListener(listener: (template: TemplateResult | unknown | null) => void): void
@@ -39,7 +39,7 @@ class CossackElement implements ReactiveControllerHost
   disconnectedCallback(): void
   dispatchEvent(event: Event): boolean
   mount(container: HTMLElement, hydrateFirst?: boolean): void
-  props: Record<string, unknown>
+  props: Props
   protected performUpdate(): Promise<boolean>
   provide<T>(context: Context<T>, value: T): void
   readonly hydrationMetadata: HydrationDiagnosticMetadata | undefined
@@ -150,7 +150,7 @@ const key: (value: unknown, template: unknown) => KeyResult
 const live: (value: unknown) => LiveResult
 const map: <T>(iterable: Iterable<T> | ArrayLike<T>, identityFn: (item: T, index: number) => unknown) => unknown[]
 const nothing: unique symbol
-const popCurrentInstance: () => CossackElement | undefined
+const popCurrentInstance: () => CossackElement<Record<string, any>> | undefined
 const preventDefault: (handler: EventListener, options?: { novalidate?: boolean }) => PreventDefaultResult
 const pushCurrentInstance: (instance: CossackElement) => number
 const range: (startOrEnd: number, end?: number, step?: number) => number[]

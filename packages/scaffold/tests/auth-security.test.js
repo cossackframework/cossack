@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { transformSync } from 'esbuild';
 import { renderRecipe, resolveRecipe } from '../src/index.js';
 import { OAuthError, createCredentialVerifier, createSessionManager, hashPassword, verifyPassword } from '../../auth/src/index.ts';
-import { input, isClientVisibleError, ClientVisibleError, missingTableHint } from '../../core/dist/index.js';
+import { input, validate, isClientVisibleError, ClientVisibleError, missingTableHint } from '../../core/dist/internal.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -35,7 +35,8 @@ async function generatedAuth() {
       createCredentialVerifier, createSessionManager, hashPassword, verifyPassword, totpUri: vi.fn() },
     '@cossackframework/auth/passkeys': {},
     '@cossackframework/database': { MoreThan: (value) => value, LessThan: (value) => value, In: (values) => values, sql },
-    '@cossackframework/core': { ClientVisibleError: Error, missingTableHint, getClientIp: () => '203.0.113.7', getRequestContext: () => request.context },
+    '@cossackframework/core/internal': { missingTableHint },
+    '@cossackframework/core': { ClientVisibleError: Error, getClientIp: () => '203.0.113.7', getRequestContext: () => request.context },
     uqr: { renderSVG: vi.fn() },
     './brand': { siteName: async () => 'Test', mainSiteName: async () => 'Test' },
     './mail': { mailer: () => mail.sender },
@@ -106,13 +107,13 @@ function generatedFormPage(files, name, api, bot = { passes: true }, authMethods
     tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } }).code;
   const decorator = () => () => {};
   new Function('require', 'module', 'exports', code)(name => {
-    if (name === '@cossackframework/core') return { Cossack: class {}, isClientVisibleError, ClientVisibleError, storeRules: v => v,
+    if (name === '@cossackframework/core') return { Cossack: class {}, isClientVisibleError, ClientVisibleError, createForm: () => ({}), flash: vi.fn(),
       Page: decorator, State: decorator, ClientState: decorator, ClientStore: decorator,
-      Validate: decorator, Client: decorator, Server: decorator };
+      Client: decorator, Server: decorator };
     if (name === '#app/auth') return { beginTwoFactor: async () => null, twoFactorAvailable: false, TWO_FACTOR_COOKIE: 'two_factor', ...api };
     if (name === '#app/auth-input') return schemaModule.exports;
     if (name === '#app/auth-bot-check') return { botCheckKey: () => null, passesBotCheck: async () => bot.passes };
-    if (name === '#app/auth-bot-token') return { botCheckToken: () => '', BOT_CHECK_FAILED: 'The check against bots failed. Try again.' };
+    if (name === '#app/auth-bot-token') return { BOT_CHECK_FAILED: 'The check against bots failed. Try again.' };
     if (name === '#app/passkeys.client') return { usePasskey: vi.fn() };
     if (name === '#app/auth-options') return { authOptions: { authMethods, oauth: ['github'] } };
     if (name === '#app/auth-providers') return { OAUTH_PROVIDER_ICONS: {}, OAUTH_PROVIDER_LABELS: {} };
@@ -121,6 +122,7 @@ function generatedFormPage(files, name, api, bot = { passes: true }, authMethods
     throw new Error(`Unexpected form dependency: ${name}`);
   }, module, module.exports);
   const page = new module.exports.default();
+  page.schemas = schemaModule.exports;
   page.c = { header: vi.fn(), req: { url: 'https://fixture.test/auth/login', query: () => 'fixture-token' } };
   page.redirect = vi.fn();
   return page;
@@ -257,18 +259,18 @@ describe('generated auth security', () => {
     expect(page.c.header.mock.invocationCallOrder[0]).toBeLessThan(page.redirect.mock.invocationCallOrder[0]);
   });
 
-  it.each([
-    ['login', 'login', { email: 'invalid', password: 'short' }, 'loginUser'],
-    ['login', 'login', { email: 'a'.repeat(180) + '@example.test', password: 'valid-password' }, 'loginUser'],
-    ['register', 'register', { name: '', email: 'valid@example.test', password: '🙂'.repeat(257) }, 'registerUser'],
-    ['forgot-password', 'requestReset', { email: ['invalid'] }, 'requestPasswordReset'],
-    ['reset-password', 'doReset', { token: '', password: 'valid-password' }, 'resetPassword'],
-  ])('validates native generated %s calls before touching credentials or storage', async (name, method, submitted, helper) => {
+  it('describes valid credentials for the browser and the server', async () => {
+    vi.stubGlobal('__', text => text);
     const { files } = await generatedAuth();
-    const api = { [helper]: vi.fn() };
-    const page = generatedFormPage(files, name, api);
-    await expect(page[method](submitted)).rejects.toThrow();
-    expect(api[helper]).not.toHaveBeenCalled(); expect(page.c.header).not.toHaveBeenCalled();
+    const page = generatedFormPage(files, 'login', {});
+    for (const [name, value, path] of [
+      ['loginInput', { email: 'invalid', password: 'valid-password', turnstile: '' }, 'email'],
+      ['loginInput', { email: 'a'.repeat(250) + '@example.test', password: 'valid-password', turnstile: '' }, 'email'],
+      ['registerInput', { name: '', email: 'valid@example.test', password: '🙂'.repeat(257), turnstile: '' }, 'password'],
+      ['resetRequestInput', { email: ['invalid'], turnstile: '' }, 'email'],
+      ['resetPasswordInput', { token: '', password: 'valid-password', confirm: 'valid-password' }, 'token'],
+      ['resetPasswordInput', { token: 'token', password: 'valid-password', confirm: 'valid-passwort' }, 'confirm'],
+    ]) expect(Object.keys((await validate(page.schemas[name], value)).errors ?? {}), name).toEqual([path]);
   });
 
   it.each([
@@ -278,8 +280,8 @@ describe('generated auth security', () => {
   ])('redacts storage failures in the actual generated %s method', async (name, method, submitted, helper, message) => {
     const { files } = await generatedAuth();
     const page = generatedFormPage(files, name, { [helper]: vi.fn().mockRejectedValue(new Error('PRIVATE_DATABASE')) });
-    await page[method](submitted);
-    expect(page.error).toBe(message); expect(page.c.header).not.toHaveBeenCalled(); expect(page.redirect).not.toHaveBeenCalled();
+    await expect(page[method](submitted)).rejects.toThrow(new ClientVisibleError(message));
+    expect(page.c.header).not.toHaveBeenCalled(); expect(page.redirect).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -289,8 +291,7 @@ describe('generated auth security', () => {
     const { files } = await generatedAuth();
     const api = { [helper]: vi.fn() };
     const page = generatedFormPage(files, name, api, { passes: false });
-    await page[method](submitted);
-    expect(page.error).toBe('The check against bots failed. Try again.');
+    await expect(page[method](submitted)).rejects.toThrow('The check against bots failed. Try again.');
     expect(api[helper]).not.toHaveBeenCalled(); expect(page.c.header).not.toHaveBeenCalled(); expect(page.redirect).not.toHaveBeenCalled();
   });
 
@@ -302,22 +303,14 @@ describe('generated auth security', () => {
     expect(requestPasswordReset).not.toHaveBeenCalled();
   });
 
-  it('refuses a reset whose confirmation differs before touching credentials', async () => {
-    const { files } = await generatedAuth();
-    const resetPassword = vi.fn();
-    const page = generatedFormPage(files, 'reset-password', { resetPassword });
-    await page.doReset({ token: 'token', password: 'valid-password', confirm: 'valid-passwort' });
-    expect(page.error).toBe('The passwords do not match'); expect(resetPassword).not.toHaveBeenCalled(); expect(page.redirect).not.toHaveBeenCalled();
-  });
-
   it('only preserves the known duplicate account error and does not copy arbitrary visible errors', async () => {
     const { files } = await generatedAuth();
     const registerUser = vi.fn().mockRejectedValueOnce(new ClientVisibleError('An account with this email already exists.'))
       .mockRejectedValueOnce(new ClientVisibleError('PRIVATE_VISIBLE_ERROR'));
     const page = generatedFormPage(files, 'register', { registerUser });
     const data = { name: '', email: 'valid@example.test', password: 'valid-password' };
-    await page.register(data); expect(page.error).toBe('An account with this email already exists.');
-    await page.register(data); expect(page.error).toBe('Could not create the account. Try again or sign in.');
+    await expect(page.register(data)).rejects.toThrow('An account with this email already exists.');
+    await expect(page.register(data)).rejects.toThrow('Could not create the account. Try again or sign in.');
   });
 
   it('discards reset-request storage exceptions at the server boundary', async () => {
@@ -327,18 +320,6 @@ describe('generated auth security', () => {
     });
     await expect(page.requestReset({ email: 'valid@example.test' }))
       .rejects.toThrow('Could not send the reset link. Try again.');
-  });
-
-  it.each(['login', 'register', 'forgot-password', 'reset-password'])('retains a browser draft and fixed feedback after a failed %s request', async name => {
-    const { files } = await generatedAuth();
-    const page = generatedFormPage(files, name, {});
-    page.form = { name: 'Draft', email: 'draft@example.test', password: 'PRIVATE_DRAFT' };
-    page.validateAll = vi.fn().mockResolvedValue(true);
-    for (const method of ['login', 'register', 'requestReset', 'doReset']) page[method] = vi.fn().mockRejectedValue(new Error('PRIVATE_TRANSPORT'));
-    await page.handleSubmit({ preventDefault() {} });
-    expect(page.error).not.toContain('PRIVATE_TRANSPORT'); expect(page.error).toMatch(/^Could not /);
-    expect(page.form.password).toBe('PRIVATE_DRAFT');
-    if (name === 'forgot-password') expect(page.submitted).toBe(false);
   });
 
   it('protects the current stable reference during bulk revocation and rejects an already-rotated caller', async () => {
@@ -759,16 +740,14 @@ describe('sign-in links (magic-link)', () => {
     const requestMagicLink = vi.fn(async () => {});
     const page = generatedFormPage(files, 'login', { requestMagicLink });
     page.returnTo = '/members/report';
-    await page.sendLink('Member@Example.test');
+    await page.sendLink({ email: 'Member@Example.test', turnstile: '' });
     expect(requestMagicLink).toHaveBeenLastCalledWith('member@example.test', '/members/report');
-    expect(page.linkSent).toBe(true);
     page.returnTo = '//attacker.example/';
-    await page.sendLink('member@example.test');
+    await page.sendLink({ email: 'member@example.test', turnstile: '' });
     expect(requestMagicLink).toHaveBeenLastCalledWith('member@example.test', '');
     const off = generatedFormPage(files, 'login', { requestMagicLink }, { passes: true }, ['credentials']);
-    await off.sendLink('member@example.test');
+    await expect(off.sendLink({ email: 'member@example.test', turnstile: '' })).rejects.toThrow('Sign-in links are off on this site.');
     expect(requestMagicLink).toHaveBeenCalledTimes(2);
-    expect(off.linkSent).not.toBe(true);
   });
 
   it('signs in from the link and goes to the path it carries, through the second step when there is one', async () => {
@@ -803,6 +782,6 @@ describe('sign-in links (magic-link)', () => {
     const files = await served();
     const login = files.get('src/pages/auth/login/index.ts').content.toString();
     expect(login).toContain("this.magicLink = authOptions.authMethods.includes('magic-link');");
-    expect(login).toMatch(/if \(!this\.credentials\) return html`[\s\S]*this\.magicLink \? html`<form @submit="\$\{\(e: Event\) => this\.emailLink\(e\)\}"/);
+    expect(login).toMatch(/if \(!this\.credentials\) return html`[\s\S]*this\.magicLink \? html`<form \.\.\.=\$\{this\.link\.attributes\}/);
   });
 });

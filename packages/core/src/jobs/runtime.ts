@@ -1,3 +1,4 @@
+import { isSchema, parseInput } from '../shared/standard-schema';
 import { PermanentJobError, type JobAdapter, type JobContext, type JobDelivery, type JobEnvelope, type JobFailureCode, type JobInspection, type JobOutbox, type JobOutboxEntry, type JobPayload, type JobRegistry, type JobResult, type JobScope, type JobStore, type PreparedJob } from './contracts';
 
 function configuration(): never { throw new Error('[Cossack] Invalid job configuration. Check the registry, adapter, atomic store, and namespace.'); }
@@ -51,7 +52,7 @@ export function createJobRuntime<J extends JobRegistry>(options: JobRuntimeOptio
     const jobs = Object.assign(Object.create(null), options.jobs) as J;
     if (!Object.keys(jobs).length) configuration();
     for (const [name, job] of Object.entries(jobs)) {
-        if (!NAME.test(name) || typeof job.schema?.parse !== 'function' || typeof job.handle !== 'function') configuration();
+        if (!NAME.test(name) || !isSchema(job.schema) || typeof job.handle !== 'function') configuration();
         integer(job.maxAttempts ?? 3, 1, 100); integer(job.retryDelaySeconds ?? 5, 1, 86400);
     }
     const now = options.now ?? Date.now;
@@ -66,7 +67,7 @@ export function createJobRuntime<J extends JobRegistry>(options: JobRuntimeOptio
         const key = await digest([options.namespace, name, scope.tenantId ?? null, scope.actorId ?? null, config.idempotencyKey ?? id]);
         const input = serializable(payload);
         let parsed: unknown;
-        try { parsed = await job.schema.parse(input); } catch { throw new Error('[Cossack] Job payload validation failed. Check the registered payload schema.'); }
+        try { parsed = await parseInput(job.schema, input); } catch { throw new Error('[Cossack] Job payload validation failed. Check the registered payload schema.'); }
         return { envelope: { version: 1, namespace: options.namespace, id, job: name, key, scope, payload: serializable(parsed), createdAt: now() }, delaySeconds };
     }
     async function dispatch<K extends keyof J & string>(name: K, payload: JobPayload<J[K]>, config: JobDispatchOptions): Promise<string> {
@@ -146,7 +147,7 @@ export function createJobRuntime<J extends JobRegistry>(options: JobRuntimeOptio
             if (attempt > (job.maxAttempts ?? 3)) { failure = 'JOB_RETRY_EXHAUSTED'; permanent = true; }
             else {
                 let payload: unknown;
-                try { payload = serializable(await job.schema.parse(envelope.payload)); } catch { failure = 'JOB_PAYLOAD_INVALID'; permanent = true; }
+                try { payload = serializable(await parseInput(job.schema, envelope.payload)); } catch { failure = 'JOB_PAYLOAD_INVALID'; permanent = true; }
                 if (!failure) {
                     try { await job.handle(payload, context); handlerCompleted = true; }
                     catch (error) { permanent = error instanceof PermanentJobError; failure = permanent ? 'JOB_PERMANENT_FAILURE' : 'JOB_TRANSIENT_FAILURE'; }

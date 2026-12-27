@@ -23,8 +23,7 @@ export type SegmentBarProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'a
 const COLORS = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3', 'bg-chart-4', 'bg-chart-5'];
 
 @Component()
-export class SegmentBar extends Cossack {
-    declare props: SegmentBarProps;
+export class SegmentBar extends Cossack<SegmentBarProps> {
     render() {
         const { label, items, legend = true, ...rest } = this.props;
         if (typeof label !== 'string' || !label.trim()) throw new Error('SegmentBar requires a nonempty label.');

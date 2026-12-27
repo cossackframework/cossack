@@ -21,9 +21,7 @@ interface ChatProps {
 }
 
 @Component()
-export class Chat extends Cossack {
-    declare props: ChatProps;
-
+export class Chat extends Cossack<ChatProps> {
     render() {
         const { messages, streamingText, isStreaming, inputValue, onInput, onSubmit } = this.props;
         return component(Card, { class: 'mx-auto max-w-2xl overflow-hidden' }, html`

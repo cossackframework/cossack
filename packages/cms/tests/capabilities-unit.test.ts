@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAPABILITIES, manifestProblems, requestedGrants, SYSTEM_META, UNRESTRICTED_GRANT, type CmsPluginManifest } from '../src/index';
+import { CAPABILITIES, manifestProblems, requestedGrants, SYSTEM_META, UNRESTRICTED_GRANT, type CmsPluginManifest } from '../src/internal';
 import { pluginCapabilities, pluginMetaKey, type CapabilityHost } from '../src/server/capabilities';
 
 const base: CmsPluginManifest = { schemaVersion: 1, name: 'desk', version: '1.0.0' };
@@ -67,7 +67,7 @@ describe('capabilities without a database', () => {
     const host = (overrides: Partial<CapabilityHost> = {}): CapabilityHost => ({
         name: 'desk', manifest: full,
         allowed: async (grant, what) => { if (!allow) throw Object.assign(new Error(`not granted ${what}`), { code: 'CMS_FORBIDDEN', grant }); },
-        files: null, mail: { send: async message => { sent.push(message); return true; } }, mailFrom: 'site@example.com',
+        files: null, mail: { from: 'site@example.com', send: async message => { sent.push(message); return true; } }, mailFrom: 'site@example.com',
         users: {} as never, cache: {} as never, ai: null, payments: null,
         outbox: { enqueue: async (topic: string, event: { eventId: string }, options: unknown) => { queued.push({ topic, event, options }); return true; } } as never,
         secrets: name => ({ STRIPE_SECRET_KEY: 'sk_test' })[name], now: () => 1_000_000, queued: () => undefined,

@@ -51,7 +51,7 @@ async function application() {
   }
   const files: Record<string, string | Buffer> = {
     'package.json': JSON.stringify({ type: 'module' }),
-    'tsconfig.json': JSON.stringify({ compilerOptions: { experimentalDecorators: true, emitDecoratorMetadata: true, target: 'ESNext', module: 'ESNext', moduleResolution: 'bundler' } }),
+    'tsconfig.json': JSON.stringify({ compilerOptions: { experimentalDecorators: true, target: 'ESNext', module: 'ESNext', moduleResolution: 'bundler' } }),
     'public/plain.png': Buffer.alloc(8192, 6),
     // Larger than Vite's inline limit, so each becomes a file. `dot` stays a data URL.
     'src/fonts/text.woff2': Buffer.alloc(8192, 1),

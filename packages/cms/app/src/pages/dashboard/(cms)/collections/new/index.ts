@@ -33,7 +33,7 @@ export default class NewCollectionPage extends Cossack {
         this.error = '';
         const name = collectionName(label);
         try {
-            await this.c.get('cms').saveCollection({
+            await this.c.get('cms').collections.save({
                 name, label, singular: singular.trim() || label.trim().replace(/s$/i, ''), icon: iconName,
                 path: name.replaceAll('_', '-'), slug: true, publishable: true, features: { content: true }, fields: {},
             }, this.c.get('principal'));

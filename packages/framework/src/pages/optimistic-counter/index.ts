@@ -3,7 +3,7 @@ import { html, type TemplateResult, component } from '@cossackframework/renderer
 import { Button } from '@cossackframework/ui';
 
 @Page({
-    transport: 'durable-object',
+    transport: 'websocket',
     stateful: true,
 })
 export class OptimisticCounter extends Cossack {

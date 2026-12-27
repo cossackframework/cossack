@@ -2,7 +2,8 @@ import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackfr
 import { input } from '@cossackframework/core/input';
 import { AlertDialog, Badge, Button, Card, CardBody, Field, Input, NativeSelect, Pagination } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { isCmsError, PERMISSIONS, principalId, REDIRECT_STATUSES, type Redirect, type RedirectStatus } from '@cossackframework/cms';
+import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
+import { principalId, REDIRECT_STATUSES, type Redirect, type RedirectStatus } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { notice, pageHeader, shortDate } from '#app/cms/ui';
 

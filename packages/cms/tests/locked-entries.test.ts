@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHookRegistry } from '@cossackframework/core/hooks';
-import { afterCommit, createCMS, defineResource, field, isLockedRecord, lockedView, systemPrincipal, userPrincipal, withheldFieldNames, type CmsHost, type RecordShape, type ResourceEvent } from '../src/server/index';
+import { afterCommit, createCMS, defineResource, field, isLockedRecord, lockedView, systemPrincipal, userPrincipal, withheldFieldNames, type CmsHost, type RecordShape, type ResourceEvent } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 const notes = defineResource({
@@ -53,7 +53,7 @@ describe.skipIf(!live)('locked entries in events', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), resources: [diary], hooks });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
     });
 
     it('sends webhooks, plugins and automations the reader\'s view, and gives only editors the record whole', async () => {

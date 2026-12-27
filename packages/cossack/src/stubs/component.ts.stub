@@ -6,9 +6,7 @@ interface {{propsName}} {
 }
 
 @Component()
-export class {{className}} extends Cossack {
-  declare props: {{propsName}};
-
+export class {{className}} extends Cossack<{{propsName}}> {
   render() {
     return html`
       <div>

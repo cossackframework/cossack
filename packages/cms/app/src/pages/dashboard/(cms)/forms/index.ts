@@ -1,7 +1,8 @@
 import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
 import { AlertDialog, Badge } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { evaluateRule, hasPermission, isCmsError, PERMISSIONS } from '@cossackframework/cms';
+import { hasPermission, isCmsError, PERMISSIONS } from '@cossackframework/cms';
+import { evaluateRule } from '@cossackframework/cms/internal';
 import { bulkBar, type BulkChoice } from '#app/dashboard/bulk';
 import { listTable, rowActions } from '#app/dashboard/list-table';
 import { requireAny } from '#app/cms/guards';
@@ -43,7 +44,7 @@ export default class FormsPage extends Cossack {
     async init() {
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');
-        const access = cms.resourceById('cms/forms').access;
+        const access = cms.schema.resource('cms/forms').access;
         this.canCreate = evaluateRule(access.create, principal) !== 'deny';
         this.canEdit = evaluateRule(access.update, principal) !== 'deny';
         this.canDelete = evaluateRule(access.delete, principal) !== 'deny';

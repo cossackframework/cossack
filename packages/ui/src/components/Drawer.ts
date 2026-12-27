@@ -27,8 +27,7 @@ const SIDE_POS: Record<string, string> = {
 };
 
 @Component()
-export class Drawer extends Cossack {
-    declare props: DrawerProps;
+export class Drawer extends Cossack<DrawerProps> {
     dialogRef: RefObject<HTMLDialogElement> = createRef<HTMLDialogElement>();
     private dialog = new DialogController(() => this.props, () => this.requestUpdate());
 

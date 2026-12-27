@@ -22,12 +22,8 @@ import {
     Server,
 } from '@cossackframework/core';
 
-interface Env {
-    API_URL: string;
-}
-
 @Service()
-export class DashboardService extends CossackService<Env> {
+export class DashboardService extends CossackService {
     @State() count = 0;
     @Store() filters = { query: '', archived: false };
 
@@ -97,7 +93,7 @@ If no layout above the consumer declares the service, the framework throws an er
 
 Each declaration creates one instance per layout. All consumers render again when a `@State` field or a `@Store` value of the service changes.
 
-- On the server, every request and every SSG page gets a new instance, so requests do not share state. On a `durable-object` page, the instance lives as long as the page's Durable Object or Node instance.
+- On the server, every request and every SSG page gets a new instance, so requests do not share state. On a `websocket` page, the instance lives as long as the page's Durable Object or Node instance.
 - In the browser, the instance stays while the user navigates between pages below the layout. It is disposed when the user leaves that layout.
 - While a service action runs, `this.loading.<action>` is set on every consumer of that service.
 
@@ -132,20 +128,20 @@ export default class AdminLayout extends Cossack {}
 
 ## Request-Aware Services
 
-`CossackService<Env>` gives server methods:
+`CossackService` gives server methods:
 
 | Member | Purpose |
 | :--- | :--- |
 | `this.c` | The Hono request context with the Cossack helpers. |
 | `this.user` | The signed-in `User`, or `undefined`. |
-| `this.env` | The runtime bindings, typed by `Env`. |
+| `this.env` | The runtime bindings. See [Environment Bindings](./environment.md#types). |
 | `this.redirect(url, status?)` | Returns a redirect response. |
 
 Do not keep these values in a module-level variable or a singleton, because they belong to one request.
 
 ## Reactive State and Hydration
 
-Services support `@State()`, `@Store()`, `@Server()`, `@Shared()`, `@Client()`, and `@Computed()`, as components do. See [State Management](./states.md) for the types of values that state can hold. A service and its consumer can use the same member names.
+Services support `@State()`, `@Store()`, `@Server()`, `@Shared()`, and `@Client()`, as components do. See [State Management](./states.md) for the types of values that state can hold. A service and its consumer can use the same member names.
 
 ## Server Actions
 
@@ -157,7 +153,7 @@ To iterate or cancel a streaming service method, use `rpc$(this.service.action(.
 
 ## Service Dependencies
 
-A service can inject other services through its constructor. Declare them in the same layout or in a layout above it. Circular dependencies fail.
+A service injects other services with `@Inject()`, as a component does. Declare them in the same layout or in a layout above it. The injected field has no value yet in the constructor and in other fields.
 
 ```typescript
 @Service()
@@ -170,7 +166,7 @@ export class AuditService {
 
 @Service()
 export class BillingService {
-    constructor(private audit: AuditService) {}
+    @Inject(AuditService) private audit!: AuditService;
 
     @Server()
     async charge(amount: number) {
@@ -183,11 +179,11 @@ export class BillingService {
 export default class BillingLayout extends Cossack {}
 ```
 
-## Constructor injection in components
+## Services without a layout
 
-A component can also inject a service through its constructor: `constructor(private logger: LoggerService) { super(); }`. If a layout declares the service, the component gets that instance. Otherwise a global container creates it and follows `@Service({ scope: 'singleton' | 'transient' })`. The default is `'singleton'`.
+`@Inject()` fails when no layout declares the service. For a service that every page needs, declare it in `src/pages/layout.ts`. Code without state or request data needs no service. Export a function from a module instead.
 
-Every request in the process shares an undeclared singleton, so do not keep request or user data in it. A component that injects an undeclared singleton with `@State` or `@Store` fields fails at startup. Declare the service in a layout, or use `scope: 'transient'`.
+Cossack creates components and services without arguments, so a constructor with parameters fails.
 
 ## `services` Is Not `scope`
 

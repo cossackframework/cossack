@@ -24,9 +24,7 @@ export type RadioGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'a
 }
 
 @Component()
-export class RadioGroup extends Cossack {
-    declare props: RadioGroupProps;
-
+export class RadioGroup extends Cossack<RadioGroupProps> {
     render() {
         const { name, value, orientation = "vertical", items = [], disabled = false, required = false, form, onValueChange, ...rest } = this.props;
 

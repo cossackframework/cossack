@@ -1,6 +1,6 @@
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Button, Combobox, Icon, Textarea } from '@cossackframework/ui';
-import { mentionToken, noteParts, type Note, type NoteRange, type NoteStatus, type NoteThread } from '@cossackframework/cms';
+import { mentionToken, noteParts, type Note, type NoteRange, type NoteStatus, type NoteThread } from '@cossackframework/cms/internal';
 import { avatar, type Someone } from './collab/presence';
 import { icon } from './icons';
 import { iconButton, shortDate } from './ui';

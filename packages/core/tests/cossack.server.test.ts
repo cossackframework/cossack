@@ -42,7 +42,7 @@ vi.mock('@cossackframework/renderer', () => {
 import { Page } from '../src/shared/decorators';
 
 @Page({ channels: ['private'] })
-class TestComponent extends Cossack<{}> {
+class TestComponent extends Cossack {
   @State() count = 0;
   @State({ channel: 'private' }) message = 'initial';
 
@@ -189,7 +189,7 @@ describe('Cossack Core: Server-Side', () => {
       await Promise.all(component.__serverResourcePending());
       reject(new Error('obsolete failure'));
       await expect(Promise.all(oldPending)).resolves.toEqual([undefined]);
-      expect(component.resourceStatus$('item')).toMatchObject({ state: 'ready', value: 2 });
+      expect(component.resourceStatus$('item' as never)).toMatchObject({ state: 'ready', value: 2 });
 
       let fail!: (error: unknown) => void;
       component.__serverResource('disposed', () => new Promise<number>((_, no) => { fail = no; }));

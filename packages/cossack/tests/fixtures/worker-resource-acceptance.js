@@ -17,7 +17,7 @@ export async function writeWorkerResourceAcceptance(root) {
     export async function readResource(id: number) {
       if (id === -1) throw new Error('PRIVATE_RESOURCE_FAILURE_SENTINEL');
       // Return intentionally invalid values behind normal JSON method types.
-      if (id === 4) return new Date() as unknown as {id:number;actor:string};
+      if (id === 4) return new WeakMap() as unknown as {id:number;actor:string};
       if (id === 5) return {toJSON:()=>({id:5,actor:'unsafe'})} as unknown as {id:number;actor:string};
       const query = await sql<{id:number}>\`SELECT \${id} AS id\`;
       return {id:query.rows[0].id, actor:(getRequestContext()!.get('user') as {id:string}|undefined)?.id ?? 'anonymous'};
@@ -25,10 +25,10 @@ export async function writeWorkerResourceAcceptance(root) {
   `);
   for (const transport of ['http', 'sse']) {
     await write(`src/pages/resource-check/${transport}/index.ts`, `
-      import { Client, ClientState, ClientStore, Computed, Cossack, Page, Server, State, Optimistic, optimistic, input, server$ } from '@cossackframework/core';
+      import { Client, ClientState, ClientStore, Cossack, Page, Server, State, Optimistic, optimistic, input, server$ } from '@cossackframework/core';
       import { html } from '@cossackframework/renderer';
       import { readResource } from '../../../private-resource';
-      class ResourceBase extends Cossack<{}, {Resources:'record'}> {
+      class ResourceBase extends Cossack {
         @State() inherited = 7;
         @State() id = 1;
       }
@@ -51,7 +51,7 @@ export async function writeWorkerResourceAcceptance(root) {
         @Client() editCount(value:number) { this.optimisticCount = value; }
         @ClientState() override id = 1;
         @ClientStore() local = {labels:['first']};
-        @Computed() get localLabel() { return this.local.labels.join(',') + '/' + this.id; }
+        get localLabel() { return this.local.labels.join(',') + '/' + this.id; }
         @Client() editLocal() { this.local.labels.push('next'); }
         @Server() readLocalState() { return {ownId:this.id,labels:this.local.labels,inherited:this.inherited}; }
         record = server$(async (id:number) => readResource(id), {deps:()=>[this.id] as const, initial:{id:0,actor:''}});

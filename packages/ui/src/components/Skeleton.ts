@@ -14,8 +14,7 @@ function skeletonDimension(value: SkeletonDimension, name: string) {
 }
 
 @Component()
-export class Skeleton extends Cossack {
-    declare props: SkeletonProps;
+export class Skeleton extends Cossack<SkeletonProps> {
     render() {
         const { circle = false, width, height, size, style, ...rest } = this.props;
         if (typeof circle !== 'boolean' || (circle ? width !== undefined || height !== undefined : size !== undefined)) throw new Error('Skeleton uses size for circles and width/height for rectangles.');

@@ -9,8 +9,8 @@ const FILE = '018f2f6e-0000-7000-8000-000000000001';
 function site() {
     const asked = { terms: 0, users: 0 };
     const cms = {
-        collections: () => [],
-        blockTypes: new Map(),
+        collections: { all: () => [] },
+        blocks: { types: new Map() },
         areas: { all: async () => new Map() },
         taxonomies: {
             usingFile: async (id: string) => { asked.terms++; return id === FILE ? [{ id: 't1', taxonomy: 'categories', name: 'Travel' }] : []; },
@@ -52,8 +52,8 @@ describe('where a media file is used', () => {
         const all = Array.from({ length: 150 }, (_, index) => ({ id: `p${index}`, title: `Post ${index}`, status: 'published', image: index === 140 ? FILE : null }));
         const limits: number[] = [];
         Object.assign(cms, {
-            collections: () => [{ name: 'posts', singular: 'Post' }],
-            resourceById: () => ({ id: 'cms/posts', titleField: 'title', fields: { title: { kind: 'string' }, image: { kind: 'string', media: true } } }),
+            collections: { all: () => [{ name: 'posts', singular: 'Post' }] },
+            schema: { resource: () => ({ id: 'cms/posts', titleField: 'title', fields: { title: { kind: 'string' }, image: { kind: 'string', media: true } } }) },
             resource: () => ({ list: async ({ limit, offset }: { limit: number; offset: number }) => {
                 limits.push(limit);
                 return { records: all.slice(offset, offset + limit), more: offset + limit < all.length };

@@ -1,7 +1,8 @@
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { DropdownMenu, Icon } from '@cossackframework/ui';
-import type { EmbeddedBlock, NoteRange, RichTextDoc } from '@cossackframework/cms';
+import type { EmbeddedBlock, RichTextDoc } from '@cossackframework/cms';
+import type { NoteRange } from '@cossackframework/cms/internal';
 import type { CollabTransport, NoteMark, NoteMarkInput, RichTextCommand, RichTextHandle } from './rich-text.client';
 import { BlockInserter, type BlockInserterProps } from './block-inserter';
 import type { BindingChoice } from './field-controls';
@@ -64,8 +65,7 @@ function canonicalDoc(value: unknown): unknown {
 }
 
 @Component()
-export class RichTextField extends Cossack {
-    declare props: RichTextFieldProps;
+export class RichTextField extends Cossack<RichTextFieldProps> {
     @ClientState() private ready = false;
     @ClientState() private failed = '';
     @ClientState() private active: string[] = [];

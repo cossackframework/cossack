@@ -3,8 +3,9 @@ import { input } from '@cossackframework/core/input';
 import { settingsSectionHref } from '#app/cms/settings-search';
 import { Badge, Button, Card, CardBody, CardHeader } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
-import { ANONYMOUS, ARTICLE_TYPES, CmsError, CRAWLER_GROUPS, hasPermission, isCmsError, PERMISSIONS, recordTitle, type FieldFilter } from '@cossackframework/cms';
-import type { CrawlerVisits, NotFoundRow } from '@cossackframework/cms/server';
+import { ANONYMOUS, CmsError, hasPermission, isCmsError, PERMISSIONS, recordTitle, type FieldFilter } from '@cossackframework/cms';
+import { ARTICLE_TYPES, CRAWLER_GROUPS } from '@cossackframework/cms/internal';
+import type { CrawlerVisits, NotFoundRow } from '@cossackframework/cms/server/internal';
 import { requireAny } from '#app/cms/guards';
 import { siteOrigin } from '#app/cms/seo';
 import { mailKeptOnly } from '#app/cms/dev-mail';
@@ -39,7 +40,7 @@ export default class HealthPage extends Cossack {
     async load() {
         const cms = this.c.get('cms');
         try {
-            this.search = await cms.siteSearch.status();
+            this.search = await cms.search.status();
             this.canRebuild = hasPermission(this.c.get('principal'), PERMISSIONS.manageSettings);
             this.visits = await cms.traffic.visits(this.days);
             this.missing = await cms.traffic.notFound({ limit: 50 });
@@ -59,7 +60,7 @@ export default class HealthPage extends Cossack {
         // Development keeps the mail without a sender, so report what a deployment lacks.
         if (mailKeptOnly(cms)) findings.push({ id: 'mail', tone: 'warn', title: __('No email sender'), detail: __('Emails are kept for development only (GET /api/cms/dev/mail and the terminal) and reach nobody. Bind EMAIL (Cloudflare Email Service), or set SMTP_HOST, SMTP_USER and SMTP_PASS on Node, and MAIL_FROM for the sender.') });
         else if (!cms.mail) findings.push({ id: 'mail', tone: 'warn', title: __('No email sender'), detail: __('Password resets, form notifications, comment and note emails are not sent. Bind EMAIL (Cloudflare Email Service), or set SMTP_HOST, SMTP_USER and SMTP_PASS on Node, and MAIL_FROM for the sender.') });
-        else if (cms.mailFrom === 'no-reply@example.com') findings.push({ id: 'mail-from', tone: 'info', title: __('MAIL_FROM is not set'), detail: __('Emails go out from no-reply@example.com, which receivers may refuse. Set MAIL_FROM to an address on a domain you send from.') });
+        else if (cms.mail.from === 'no-reply@example.com') findings.push({ id: 'mail-from', tone: 'info', title: __('MAIL_FROM is not set'), detail: __('Emails go out from no-reply@example.com, which receivers may refuse. Set MAIL_FROM to an address on a domain you send from.') });
         if (!cms.ai) findings.push({ id: 'ai', tone: 'info', title: __('No AI provider'), detail: __('Set ANTHROPIC_API_KEY (and ANTHROPIC_MODEL), or bind Workers AI as AI, for the editor\'s Assistant and for plugins that ask for ai.') });
         if (!env('APP_URL', '')) findings.push({ id: 'app-url', tone: 'warn', title: __('APP_URL is not set'), detail: `${__('Canonical URLs, structured data and IndexNow pings use the request\'s origin instead; set APP_URL to the public address')} (${origin}).` });
         if (!settings['seo.logo']) findings.push({ id: 'logo', tone: 'info', title: __('No publisher logo'), detail: __('Settings → SEO → Logo gives the Organization node an image; engines show it next to the site in results and answers.'), href: settingsSectionHref('seo') });
@@ -70,7 +71,7 @@ export default class HealthPage extends Cossack {
         if (!settings['crawlers.allowAiSearch']) findings.push({ id: 'ai-search-blocked', tone: 'info', title: __('AI search crawlers are blocked'), detail: __('ChatGPT search, Claude and Perplexity cannot cite the site. Intended? Then this is fine.'), href: settingsSectionHref('crawlers') });
         findings.push({ id: 'cdn', tone: 'info', title: __('Behind Cloudflare? Check its AI bot settings'), detail: __('New Cloudflare zones block AI crawlers by default. The block covers AI search crawlers too, and some rules catch search engines; robots.txt cannot override it. Review Security → Bots in the Cloudflare dashboard.') });
 
-        const collections = cms.collections().filter(collection => typeof collection.path === 'string' && collection.publishable !== false && !collection.managed);
+        const collections = cms.collections.all().filter(collection => typeof collection.path === 'string' && collection.publishable !== false && !collection.managed);
         const noSummary: { title: string; href: string }[] = [];
         const hiddenLinked: { title: string; href: string }[] = [];
         const noDescription: { title: string; href: string }[] = [];
@@ -111,8 +112,8 @@ export default class HealthPage extends Cossack {
     async rebuildSearch() {
         if (!hasPermission(this.c.get('principal'), PERMISSIONS.manageSettings)) throw new CmsError('CMS_FORBIDDEN', 'Rebuilding the search index needs the Manage settings permission.');
         const cms = this.c.get('cms');
-        await cms.siteSearch.rebuild();
-        this.search = await cms.siteSearch.status();
+        await cms.search.rebuild();
+        this.search = await cms.search.status();
     }
 
     @Client()

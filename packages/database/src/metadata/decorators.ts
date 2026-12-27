@@ -5,6 +5,7 @@ import {
   stage3Draft,
   type Stage3DecoratorContext,
 } from "./stage3.js";
+import type { LogicalType } from "../schema/types.js";
 import type {
   ColumnOptions,
   EntityOptions,
@@ -15,14 +16,6 @@ import type {
   LifecycleEvent,
   RelationOptions,
 } from "./types.js";
-
-type ReflectWithMetadata = typeof Reflect & {
-  getMetadata?(key: string, target: object, propertyKey: string | symbol): unknown;
-};
-
-function reflectedType(target: object, propertyKey: string | symbol): unknown {
-  return (Reflect as ReflectWithMetadata).getMetadata?.("design:type", target, propertyKey);
-}
 
 export function Entity(options: EntityOptions | string = {}): ClassDecorator {
   return ((target: Function, context?: Stage3DecoratorContext) => {
@@ -69,10 +62,8 @@ function columnDecorator(options: ColumnOptions, flags?: import("./store.js").Dr
     const draft = draftFor(target.constructor);
     const propertyName = String(propertyKey);
     const existing = draft.columns.findIndex((column) => column.propertyName === propertyName);
-    const reflected = reflectedType(target, propertyKey as string | symbol);
     const column = {
       propertyName,
-      ...(reflected === undefined ? {} : { reflectedType: reflected }),
       options,
       ...(flags === undefined ? {} : { flags }),
     };
@@ -81,12 +72,18 @@ function columnDecorator(options: ColumnOptions, flags?: import("./store.js").Dr
   }) as PropertyDecorator;
 }
 
-export function Column(options: ColumnOptions | import("../schema/types.js").LogicalType = {}): PropertyDecorator {
-  return columnDecorator(typeof options === "string" ? { type: options } : options);
+type TypedColumn = LogicalType | (ColumnOptions & { type: LogicalType });
+
+function typed(column: TypedColumn): ColumnOptions {
+  return typeof column === "string" ? { type: column } : column;
 }
 
-export function PrimaryColumn(options: ColumnOptions = {}): PropertyDecorator {
-  return columnDecorator({ ...options, primary: true });
+export function Column(column: TypedColumn): PropertyDecorator {
+  return columnDecorator(typed(column));
+}
+
+export function PrimaryColumn(column: TypedColumn): PropertyDecorator {
+  return columnDecorator({ ...typed(column), primary: true });
 }
 
 export function PrimaryGeneratedColumn(

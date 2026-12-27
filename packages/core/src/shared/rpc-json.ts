@@ -1,3 +1,4 @@
+import { parseWire } from './wire';
 import { RpcError, RPC_NATIVE_RESPONSE_HEADER } from './rpc-stream';
 import { isLeavingPage } from './page-exit';
 import { leavingPageCancellation } from './rpc-response';
@@ -63,7 +64,7 @@ async function readBody(response: Response, signal?: AbortSignal): Promise<Uint8
 }
 function parseObject(response: Response, bytes: Uint8Array): JsonObject {
     try {
-        const data: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+        const data: unknown = parseWire(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
         if (!isObject(data)) throw new TypeError('Expected an RPC object envelope.');
         return data;
     } catch (cause) { throw invalid(response, cause); }

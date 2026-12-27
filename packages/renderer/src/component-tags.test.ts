@@ -13,16 +13,14 @@ const componentOf = (value: unknown): ComponentResult => {
   return inner;
 };
 
-class Card extends CossackElement {
-  declare props: { hoverable?: boolean; padding?: string; title?: string; [key: string]: unknown };
+class Card extends CossackElement<{ hoverable?: boolean; padding?: string; title?: string; [key: string]: unknown }> {
   render() {
     const { hoverable, padding = 'default', title } = this.props;
     return html`<section class="card ${padding}" ?data-hover=${!!hoverable}>${title ? html`<h3>${title}</h3>` : nothing}${this.children}</section>`;
   }
 }
 
-class Button extends CossackElement {
-  declare props: { variant?: string; '@click'?: (event: Event) => void };
+class Button extends CossackElement<{ variant?: string; '@click'?: (event: Event) => void }> {
   render() {
     const { variant = 'default', ...rest } = this.props;
     return html`<button class=${`btn ${variant}`} ...=${rest}>${this.children}</button>`;

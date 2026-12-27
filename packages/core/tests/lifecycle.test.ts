@@ -52,7 +52,7 @@ vi.mock('@cossackframework/renderer', () => {
     };
 });
 
-class LifecycleComponent extends Cossack<{}> {
+class LifecycleComponent extends Cossack {
     public taskRunCount = 0;
     public visibleTaskRunCount = 0;
     public renderCount = 0;
@@ -339,7 +339,7 @@ describe('Lifecycle Hooks', () => {
 
     describe('@ServerTask', () => {
         it('should NOT run on client (skipped by runTasks)', async () => {
-            class ClientEnvComponent extends Cossack<{}> {
+            class ClientEnvComponent extends Cossack {
                 public serverTaskRan = false;
                 shouldUpdate() { return true; }
                 @ServerTask()
@@ -352,7 +352,7 @@ describe('Lifecycle Hooks', () => {
         });
 
         it('should run on server (when isServer is true)', async () => {
-            class ServerEnvComponent extends Cossack<{}> {
+            class ServerEnvComponent extends Cossack {
                 public serverTaskRan = false;
                 shouldUpdate() { return true; }
                 @ServerTask()
@@ -374,7 +374,7 @@ describe('Lifecycle Hooks', () => {
 
     describe('@ClientTask', () => {
         it('should run on client (when isServer is false)', async () => {
-            class ClientTaskComponent extends Cossack<{}> {
+            class ClientTaskComponent extends Cossack {
                 public clientTaskRan = false;
                 shouldUpdate() { return true; }
                 @ClientTask()
@@ -387,7 +387,7 @@ describe('Lifecycle Hooks', () => {
         });
 
         it('should NOT run on server (skipped by runTasks)', async () => {
-            class ServerEnvComponent extends Cossack<{}> {
+            class ServerEnvComponent extends Cossack {
                 public clientTaskRan = false;
                 shouldUpdate() { return true; }
                 @ClientTask()
@@ -409,7 +409,7 @@ describe('Lifecycle Hooks', () => {
 
     describe('@Task({ track }) filtering', () => {
         it('runs a tracked task when a tracked dep changes', async () => {
-            class TrackedComponent extends Cossack<{}> {
+            class TrackedComponent extends Cossack {
                 public runCount = 0;
                 shouldUpdate() { return true; }
                 @Task({ track: ['a'] })
@@ -429,7 +429,7 @@ describe('Lifecycle Hooks', () => {
         });
 
         it('does NOT run a tracked task when a non-tracked dep changes', async () => {
-            class TrackedComponent extends Cossack<{}> {
+            class TrackedComponent extends Cossack {
                 public runCount = 0;
                 shouldUpdate() { return true; }
                 @Task({ track: ['a'] })
@@ -448,7 +448,7 @@ describe('Lifecycle Hooks', () => {
         });
 
         it('runs a tracked task when a tracked NESTED store path changes', async () => {
-            class NestedTrackComponent extends Cossack<{}> {
+            class NestedTrackComponent extends Cossack {
                 public runCount = 0;
                 shouldUpdate() { return true; }
                 @Task({ track: ['store.user.zip'] })
@@ -472,7 +472,7 @@ describe('Lifecycle Hooks', () => {
         });
 
         it('track on the whole store fires on ANY nested mutation (prefix-descendant)', async () => {
-            class StoreTrackComponent extends Cossack<{}> {
+            class StoreTrackComponent extends Cossack {
                 public runCount = 0;
                 shouldUpdate() { return true; }
                 @Task({ track: ['store'] })
@@ -491,7 +491,7 @@ describe('Lifecycle Hooks', () => {
         });
 
         it('an UNtracked task still runs on every change (legacy behavior)', async () => {
-            class LegacyComponent extends Cossack<{}> {
+            class LegacyComponent extends Cossack {
                 public runCount = 0;
                 shouldUpdate() { return true; }
                 @Task()
@@ -510,7 +510,7 @@ describe('Lifecycle Hooks', () => {
         });
 
         it('preserves dirty paths when runTasks is re-entered (race guard)', async () => {
-            class RaceComponent extends Cossack<{}> {
+            class RaceComponent extends Cossack {
                 public runCount = 0;
                 shouldUpdate() { return true; }
                 @Task({ track: ['a'] })
@@ -533,7 +533,7 @@ describe('Lifecycle Hooks', () => {
     describe('@Task cleanup (React useEffect style)', () => {
         it('runs the previous cleanup before re-running a tracked task', async () => {
             const cleanups: string[] = [];
-            class CleanupComponent extends Cossack<{}> {
+            class CleanupComponent extends Cossack {
                 public runCount = 0;
                 shouldUpdate() { return true; }
                 @Task({ track: ['a'] })
@@ -558,7 +558,7 @@ describe('Lifecycle Hooks', () => {
 
         it('runs cleanup on destroy()', async () => {
             const cleanups: string[] = [];
-            class DestroyComponent extends Cossack<{}> {
+            class DestroyComponent extends Cossack {
                 shouldUpdate() { return true; }
                 @Task()
                 withCleanup() {

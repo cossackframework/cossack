@@ -135,9 +135,7 @@ const SQL_KEYWORDS = [
 ] as const;
 
 @Component()
-export class CodeEditor extends Cossack {
-  declare props: CodeEditorProps;
-
+export class CodeEditor extends Cossack<CodeEditorProps> {
   containerRef: RefObject<HTMLDivElement> = createRef<HTMLDivElement>();
   private editor?: Monaco.editor.IStandaloneCodeEditor;
   private monaco?: MonacoRuntime;

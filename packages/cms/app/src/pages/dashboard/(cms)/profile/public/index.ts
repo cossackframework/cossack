@@ -2,7 +2,8 @@ import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackfr
 import { input } from '@cossackframework/core/input';
 import { Button, Card, CardBody, CardHeader, Field, Input, Textarea } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { AUTHOR_FIELDS, authorUrl, isCmsError } from '@cossackframework/cms';
+import { authorUrl, isCmsError } from '@cossackframework/cms';
+import { AUTHOR_FIELDS } from '@cossackframework/cms/internal';
 import { siteOrigin } from '#app/cms/seo';
 import { notice, pageHeader } from '#app/cms/ui';
 

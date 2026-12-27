@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeRichText, richTextHtml, richTextMarkdown, richTextPlain, type RichTextDoc } from '../src/index';
+import { normalizeRichText, richTextHtml, richTextMarkdown, richTextPlain, type RichTextDoc } from '../src/internal';
 
 const cell = (text: string, type: 'tableCell' | 'tableHeader' = 'tableCell', attrs?: Record<string, unknown>) => ({ type, ...(attrs ? { attrs } : {}), content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
 const table: RichTextDoc = { type: 'doc', content: [{ type: 'table', content: [

@@ -1,5 +1,5 @@
 import { html, component, repeat, PreventDefaultResult, preventDefault, type nothing } from '@cossackframework/renderer';
-import { Cossack, Component } from '@cossackframework/core';
+import { Client, Cossack, Component } from '@cossackframework/core';
 import type { GlobalAttributes, ButtonAttributes, AnchorAttributes, ControlEvent } from '../native-attributes';
 import { Icon } from '../icons/Icon';
 import { AltArrowDownIcon as altArrowDownIcon } from '@cossackframework/solar-icons/alt-arrow-down';
@@ -49,8 +49,7 @@ function navigationEvent<E extends Event>(supplied: NavigationListener<E>, own: 
 }
 
 @Component()
-export class NavigationMenu extends Cossack {
-    declare props: NavigationMenuProps;
+export class NavigationMenu extends Cossack<NavigationMenuProps> {
     private root?: HTMLElement;
     private connectedRoot?: HTMLElement;
     private entries = new Map<string, NavigationEntry>();
@@ -116,7 +115,7 @@ export class NavigationMenu extends Cossack {
         } finally { this.changingFocus = false; }
         this.position();
     }
-    private enter(value: string, panel: boolean, event: PointerEvent) {
+    @Client() private enter(value: string, panel: boolean, event: PointerEvent) {
         if (event.pointerType === 'touch') return;
         const entry = this.entry(value);
         if (panel) entry.overPanel = true; else entry.overButton = true;
@@ -125,7 +124,7 @@ export class NavigationMenu extends Cossack {
         this.cancelOpening();
         this.opening = { value, timer: setTimeout(() => { this.opening = undefined; if (entry.overButton && this.props.trigger !== 'click') this.show(value, true); }, this.props.openDelay ?? 100) };
     }
-    private leave(value: string, panel: boolean) {
+    @Client() private leave(value: string, panel: boolean) {
         const entry = this.entries.get(value); if (!entry) return;
         if (panel) entry.overPanel = false; else entry.overButton = false;
         if (entry.overButton || entry.overPanel) return;

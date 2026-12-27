@@ -14,8 +14,7 @@ export type ContextMenuProps = Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'ar
     menuProps?: MenuPanelProps;
 };
 @Component()
-export class ContextMenu extends Cossack {
-    declare props: ContextMenuProps;
+export class ContextMenu extends Cossack<ContextMenuProps> {
     private contextElement?: HTMLDivElement;
     private menu = new MenuController(() => ({ context: true, disabled: this.props.disabled }));
     render() {

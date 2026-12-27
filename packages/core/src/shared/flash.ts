@@ -35,7 +35,7 @@ function inputScalar(value: unknown): boolean {
         || (typeof value === 'number' && Number.isFinite(value));
 }
 
-function selectInput(data: Record<string, unknown>, options: FlashInputOptions): Record<string, unknown> {
+export function selectInput(data: Record<string, unknown>, options: FlashInputOptions): Record<string, unknown> {
     const selected: Record<string, unknown> = Object.create(null);
     if (!Array.isArray(options?.fields)) return selected;
     for (const path of options.fields) {

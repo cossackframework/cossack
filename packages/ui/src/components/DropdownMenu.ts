@@ -16,8 +16,7 @@ export type DropdownMenuProps = Omit<ButtonAttributes, 'id' | 'type' | 'role' | 
 };
 /** Your own children need role=menuitem and tabindex=-1. */
 @Component()
-export class DropdownMenu extends Cossack {
-    declare props: DropdownMenuProps;
+export class DropdownMenu extends Cossack<DropdownMenuProps> {
     menuRef: RefObject<HTMLDivElement> = createRef<HTMLDivElement>();
     private triggerElement?: HTMLButtonElement;
     private menu = new MenuController(() => ({ side: this.props.side, align: this.props.align }));

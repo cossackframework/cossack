@@ -31,9 +31,9 @@ Statements at the top level of a page file reach the browser too, and so does ev
 
 A method is kept in the browser if one of these is true:
 
-- It is a built-in method: `render`, `head`, `onMount`, `onCleanup`, `onNavigateComplete`, `clientInit`, `loadingTemplate`, `startViewTransition`, `escapeHtml`, or the validation methods `getError`, `hasError`, `validateProperty`, `validateAll` and `clearErrors`.
-- It has a client decorator: `@Client()`, `@Optimistic()`, `@Computed()`, `@Shared()`, `@On()`, `@OnDocument()`, `@OnWindow()`, `@OnEvent()`, `@Task()`, `@ClientTask()`, `@VisibleTask()`, `@PreventNavigation()` or `@Validate()`.
-- A kept method of the same class calls it with `this.method()`. An accessor counts as kept if it has `@Computed()` or a kept method reads it.
+- It is a built-in method: `render`, `head`, `onMount`, `onCleanup`, `onNavigateComplete`, `clientInit`, `loadingTemplate`, `startViewTransition` or `escapeHtml`.
+- It has a client decorator: `@Client()`, `@Optimistic()`, `@Shared()`, `@On()`, `@OnDocument()`, `@OnWindow()`, `@OnEvent()`, `@Task()`, `@ClientTask()`, `@VisibleTask()` or `@PreventNavigation()`.
+- A kept method of the same class calls it with `this.method()`. An accessor counts as kept if it has `@Shared()` or a kept method reads it.
 
 `init()` and `get()` are always removed, because they load data on the server. A method with `@Server()` is always removed too, also if it has a built-in name or a client decorator.
 
@@ -51,24 +51,24 @@ private setupReveal() { /* ... */ }
 
 The build follows only direct calls. If you pass a removed method instead of calling it, as in `items.map(this.row)` or `this.row.bind(this)`, the build fails. Call it (`items.map(item => this.row(item))`) or mark it with `@Client()`.
 
-### Event handlers call the server
+### Event handlers need a decorator
 
-A method without a decorator that you use as an event handler runs on the server. Both of these buttons call the server:
+A method that a template uses as an event handler needs `@Server()` or `@Client()`. Without one, the build stops with `COSSACK_HANDLER_UNDECORATED`:
 
 ```typescript
+@Server() async remove(id: string) { /* runs on the server */ }
+
+@Client() toggle() { /* runs in the browser */ }
+
 render() {
     return html`
-        <button @click=${this.remove}>Remove</button>
         <button @click=${() => this.remove(item.id)}>Remove</button>
+        <button @click=${this.toggle}>Show</button>
     `;
 }
 ```
 
-The same applies to a function field, such as `remove = async () => {}`.
-
-To run the handler in the browser, mark the method with `@Client()`.
-
-`vite dev` lists the methods that became callable this way. To turn the list off, set `cossackApp({ security: { logRpcEndpoints: false } })` in `vite.config.ts`.
+The same applies to a function field, such as `@Server() remove = async () => {}`. A method that a `@Client()` method calls needs no decorator.
 
 ## Calling a removed method
 

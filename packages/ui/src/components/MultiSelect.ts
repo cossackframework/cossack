@@ -49,8 +49,7 @@ function compose<E extends Event>(own: (event: E) => void, supplied: Listener<E>
 }
 
 @Component()
-export class MultiSelect extends Cossack {
-    declare props: MultiSelectProps;
+export class MultiSelect extends Cossack<MultiSelectProps> {
     @ClientState() private draft: string[] | undefined;
     @ClientState() private query = '';
     @ClientState() private open = false;

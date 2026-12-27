@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { StorageProvider } from '@cossackframework/core/storage';
-import { beforeWrite, createCMS, FileService, systemPrincipal, userPrincipal, type CmsHost, type PluginContext } from '../src/server/index';
+import { beforeWrite, createCMS, createJobStore, createNotificationStore, FileService, systemPrincipal, userPrincipal, type CmsHost, type PluginContext } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 const context = {} as never;
@@ -11,7 +11,7 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database() });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
     });
 
     it('takes a single-use cache value once, however many requests take it at the same time', async () => {
@@ -24,7 +24,7 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
     });
 
     it('fences job claims with lease tokens like the D1 ledger', async () => {
-        const jobs = cms.jobs();
+        const jobs = createJobStore(cms.db);
         const key = 'c'.repeat(64);
         const claim = { now: 1000, leaseMs: 2000, job: 'send-report', attempt: 1 };
         const claims = await Promise.all([jobs.claim(key, claim), jobs.claim(key, claim)]);
@@ -40,7 +40,7 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
     });
 
     it('stores notifications idempotently by key and fences claims', async () => {
-        const notifications = cms.notifications();
+        const notifications = createNotificationStore(cms.db);
         const record = {
             id: 'n1', key: 'd'.repeat(64), channel: 'in-app' as const, status: 'queued' as const, attempt: 0, read: false, createdAt: 1, updatedAt: 1,
             recipient: { tenantId: 't', userId: 'u' }, template: 'welcome', data: {},
@@ -194,33 +194,33 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
             (globalThis as { __deskFetch?: typeof globalThis.fetch }).__deskFetch = context.fetch;
         } } };
         const host = createCMS({ db, modules: [contentModule], plugins: [v1], fetch });
-        expect(host.resources.map(resource => resource.id).sort()).toEqual(['cms/pages', 'cms/patterns', 'cms/posts', 'support-desk/tickets']);
+        expect(host.schema.resources.map(resource => resource.id).sort()).toEqual(['cms/pages', 'cms/patterns', 'cms/posts', 'support-desk/tickets']);
         expect((await host.status()).plugins[0]).toMatchObject({ active: false, reason: expect.stringContaining('migration') });
-        expect((await host.migrate()).failed).toBeUndefined();
+        expect((await host.schema.migrate()).failed).toBeUndefined();
         expect((await host.status()).plugins[0]).toMatchObject({ active: false, reason: 'Not enabled.' });
         const admin = systemPrincipal('test');
         await expect(host.resource('support-desk/tickets').create({ subject: 'Too early' }, { principal: admin })).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
-        await expect(host.runCommand('support-desk', 'count', {}, { principal: admin })).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
-        expect(await host.slotLinks('dashboard.nav', admin)).toEqual([]);
+        await expect(host.plugins.run('support-desk', 'count', {}, { principal: admin })).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
+        expect(await host.plugins.slotLinks('dashboard.nav', admin)).toEqual([]);
 
-        const status = await host.grantPlugin('support-desk', admin);
+        const status = await host.plugins.grant('support-desk', admin);
         expect(status).toMatchObject({ active: true, missing: [] });
         await host.resource('support-desk/tickets').create({ subject: 'Printer jam' }, { principal: admin });
         await host.resource('cms/posts').create({ title: 'Hello', slug: 'hello' }, { principal: admin });
         expect(seen).toEqual(['fetch:function', 'Printer jam', 'Hello']);
-        expect(await host.runCommand('support-desk', 'count', {}, { principal: admin })).toBe(1);
-        await expect(host.runCommand('support-desk', 'count', {}, { principal: { kind: 'anonymous' } })).rejects.toMatchObject({ code: 'CMS_UNAUTHENTICATED' });
-        expect(await host.slotLinks('dashboard.nav', admin)).toEqual([{ label: 'Tickets', href: '/cms/r/support-desk/tickets', plugin: 'support-desk' }]);
+        expect(await host.plugins.run('support-desk', 'count', {}, { principal: admin })).toBe(1);
+        await expect(host.plugins.run('support-desk', 'count', {}, { principal: { kind: 'anonymous' } })).rejects.toMatchObject({ code: 'CMS_UNAUTHENTICATED' });
+        expect(await host.plugins.slotLinks('dashboard.nav', admin)).toEqual([{ label: 'Tickets', href: '/cms/r/support-desk/tickets', plugin: 'support-desk' }]);
         const deskFetch = (globalThis as { __deskFetch?: typeof globalThis.fetch }).__deskFetch!;
         expect(await (await deskFetch('https://api.example.com/ping')).text()).toBe('pong');
         await expect(deskFetch('https://evil.example/steal')).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         await expect(deskFetch('https://api.example.com/moved')).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         expect(fetched).toEqual(['https://api.example.com/ping', 'https://api.example.com/moved']);
 
-        const scoped = host.pluginCms('support-desk');
+        const scoped = host.plugins.for('support-desk');
         expect((await scoped.resource('cms/posts').list({}, { principal: admin })).records).toHaveLength(1);
         expect(() => scoped.resource('cms/posts').create({ title: 'x', slug: 'x' }, { principal: admin })).toThrow(/may not create/);
-        expect(() => host.pluginCms('other').resource('cms/posts')).toThrow(/no grant/);
+        expect(() => host.plugins.for('other').resource('cms/posts')).toThrow(/no grant/);
 
         const v2 = { ...v1, version: '1.1.0', manifest: manifest('1.1.0', { 'cms/posts': ['read', 'update'] }) };
         const upgraded = createCMS({ db, modules: [contentModule], plugins: [v2], fetch });
@@ -228,11 +228,11 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         seen.length = 0;
         await upgraded.resource('cms/posts').create({ title: 'Unfiltered', slug: 'unfiltered' }, { principal: admin });
         expect(seen).toEqual([]);
-        await upgraded.grantPlugin('support-desk', admin);
-        expect(await upgraded.pluginActive('support-desk')).toBe(true);
-        await upgraded.revokePlugin('support-desk', admin);
-        expect(await upgraded.pluginActive('support-desk')).toBe(false);
-        await expect(upgraded.grantPlugin('support-desk', userPrincipal('u', [], ['cms:dashboard']))).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await upgraded.plugins.grant('support-desk', admin);
+        expect(await upgraded.plugins.active('support-desk')).toBe(true);
+        await upgraded.plugins.revoke('support-desk', admin);
+        expect(await upgraded.plugins.active('support-desk')).toBe(false);
+        await expect(upgraded.plugins.grant('support-desk', userPrincipal('u', [], ['cms:dashboard']))).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
 
         const invalid = createCMS({ db, plugins: [{ name: 'bad', version: '1.0.0', manifest: { schemaVersion: 1, name: 'bad', version: '1.0.0', hooks: [{ point: 'cms.nope', version: 1 }] } }] });
         expect((await invalid.status()).plugins[0]).toMatchObject({ active: false, reason: expect.stringContaining('not a CMS extension point') });
@@ -277,13 +277,13 @@ describe.skipIf(!live)('CMS stores on RomeDB', () => {
         const admin = systemPrincipal('test');
         expect((await host.status()).plugins.map(plugin => plugin.active)).toEqual([false, false]);
         expect((await host.status()).plugins[0]).toMatchObject({ name: 'loyalty', missing: ['plugin:enabled', 'hook:shop.order-placed', 'hook:shop.price'] });
-        await host.grantPlugin('shop', admin);
-        expect(await host.runCommand('shop', 'order', { price: 10 }, { principal: admin })).toEqual({ total: 10, handlers: ['loyalty:ok'] });
-        await host.grantPlugin('loyalty', admin);
-        expect(await host.runCommand('shop', 'order', { price: 10 }, { principal: admin })).toEqual({ total: 9, handlers: ['loyalty:ok'] });
+        await host.plugins.grant('shop', admin);
+        expect(await host.plugins.run('shop', 'order', { price: 10 }, { principal: admin })).toEqual({ total: 10, handlers: ['loyalty:ok'] });
+        await host.plugins.grant('loyalty', admin);
+        expect(await host.plugins.run('shop', 'order', { price: 10 }, { principal: admin })).toEqual({ total: 9, handlers: ['loyalty:ok'] });
         expect(seen).toEqual(['price:mug', 'placed:9']);
-        await host.revokePlugin('loyalty', admin);
-        expect(await host.runCommand('shop', 'order', { price: 10 }, { principal: admin })).toEqual({ total: 10, handlers: ['loyalty:ok'] });
+        await host.plugins.revoke('loyalty', admin);
+        expect(await host.plugins.run('shop', 'order', { price: 10 }, { principal: admin })).toEqual({ total: 10, handlers: ['loyalty:ok'] });
 
         const alone = createCMS({ db, plugins: [loyalty] });
         expect((await alone.status()).plugins[0]).toMatchObject({ name: 'loyalty', active: false, reason: expect.stringContaining('shop.order-placed is provided by no installed plugin') });

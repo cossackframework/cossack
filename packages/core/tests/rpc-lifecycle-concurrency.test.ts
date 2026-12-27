@@ -27,7 +27,7 @@ function objectFixture(Component: new () => Cossack, restored = false) {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 it('coalesces overlapping restored actions into one fully restored component owner', async () => {
     const bootstrap = gate(); let instances = 0, gets = 0, inits = 0;
-    @Page({ transport: 'durable-object', stateful: true })
+    @Page({ transport: 'websocket', stateful: true })
     class Live extends Cossack { @State() count = 0; constructor() { super(); instances++; } async get() { gets++; await bootstrap.wait; } async init() { inits++; } @Server() increment() { return ++this.count; } }
     const f = objectFixture(Live, true), first = socket(), second = socket();
     const a = f.object.webSocketMessage(first as unknown as WebSocket, JSON.stringify({ type: 'action', requestId: 'first', action: 'increment', payload: [] }));
@@ -43,7 +43,7 @@ it('coalesces overlapping restored actions into one fully restored component own
 });
 it('waits for fresh initialization before accepting any concurrent peer or state snapshot', async () => {
     const initialization = gate(); let inits = 0;
-    @Page({ transport: 'durable-object', stateful: true })
+    @Page({ transport: 'websocket', stateful: true })
     class Live extends Cossack { @State() count = 0; async init() { inits++; await initialization.wait; this.count = 91; } }
     const f = objectFixture(Live);
     const request = () => new Request('https://fixture.test/global?pathname=/live&params={}', { headers: { 'X-Component-Path': '/src/pages/live/index.ts' } });
@@ -57,7 +57,7 @@ it('waits for fresh initialization before accepting any concurrent peer or state
 });
 it('restores persisted state quietly, without a redundant broadcast or storage write', async () => {
     const seen: number[] = [];
-    @Page({ transport: 'durable-object', stateful: true })
+    @Page({ transport: 'websocket', stateful: true })
     class Live extends Cossack {
         @State() count = 0;
         @Server() read() { seen.push(this.count); return this.count; }
@@ -73,7 +73,7 @@ it('restores persisted state quietly, without a redundant broadcast or storage w
 });
 it('cleans one failed shared restoration and permits a subsequent complete retry', async () => {
     const restore = gate(); let fail = true, gets = 0, cleanup = 0;
-    @Page({ transport: 'durable-object', stateful: true })
+    @Page({ transport: 'websocket', stateful: true })
     class Live extends Cossack { @State() count = 0; async get() { gets++; await restore.wait; if (fail) throw new Error('Private bootstrap failure'); } onCleanup() { cleanup++; } @Server() read() { return this.count; } }
     const f = objectFixture(Live, true);
     const send = (id: string) => f.object.webSocketMessage(socket() as unknown as WebSocket, JSON.stringify({ type: 'action', requestId: id, action: 'read', payload: [] }));
@@ -83,7 +83,7 @@ it('cleans one failed shared restoration and permits a subsequent complete retry
 });
 it.each(['init', 'persistence'] as const)('keeps failed fresh %s unpublished, cleans once, and retries', async phase => {
     const blocked = gate(); let inits = 0, cleanup = 0, fail = true;
-    @Page({ transport: 'durable-object', stateful: true })
+    @Page({ transport: 'websocket', stateful: true })
     class Live extends Cossack {
         @State() count = 0;
         async init() { inits++; if (phase === 'init' && fail) { await blocked.wait; throw new Error('Private initialization failure'); } this.count = 91; }
@@ -110,7 +110,7 @@ it.each(['init', 'persistence'] as const)('keeps failed fresh %s unpublished, cl
 });
 it('coalesces stateless first joins and disposes one idle owner before overlapping replacements', async () => {
     const firstInit = gate(), replacementInit = gate(); let inits = 0, cleanup = 0;
-    @Page({ transport: 'durable-object', stateful: false })
+    @Page({ transport: 'websocket', stateful: false })
     class Live extends Cossack {
         @State() count = 0;
         async init() { const attempt = ++inits; await (attempt === 1 ? firstInit : replacementInit).wait; this.count = attempt; }
@@ -152,7 +152,7 @@ it.each([
     { code: 1006, clean: false, expected: 1011, reason: '' },
     { code: 1015, clean: false, expected: 1011, reason: '' },
 ])('acknowledges close code $code with wire code $expected and retires RPC ownership', async ({ code, clean, expected, reason }) => {
-    @Page({ transport: 'durable-object', stateful: true }) class Live extends Cossack {}
+    @Page({ transport: 'websocket', stateful: true }) class Live extends Cossack {}
     const f = objectFixture(Live);
     await f.object.fetch(new Request('https://fixture.test/global?pathname=/live&params={}', { headers: { 'X-Component-Path': '/src/pages/live/index.ts' } }));
     const peer = f.peers[0] as ReturnType<typeof socket>, ws = peer as unknown as WebSocket;
@@ -164,7 +164,7 @@ it.each([
     expect(retire).toHaveBeenCalledExactlyOnceWith(ws);
 });
 it('retires a terminal socket and cancels its owned RPC even when reciprocal close throws', async () => {
-    @Page({ transport: 'durable-object', stateful: true }) class Live extends Cossack {}
+    @Page({ transport: 'websocket', stateful: true }) class Live extends Cossack {}
     const f = objectFixture(Live);
     await f.object.fetch(new Request('https://fixture.test/global?pathname=/live&params={}', { headers: { 'X-Component-Path': '/src/pages/live/index.ts' } }));
     const peer = f.peers[0] as ReturnType<typeof socket>, ws = peer as unknown as WebSocket;
@@ -177,7 +177,7 @@ it('retires a terminal socket and cancels its owned RPC even when reciprocal clo
 });
 it('runs a fresh create after a concurrent restore instead of adopting the restore promise', async () => {
     const restore = gate(); let inits = 0, gets = 0, parked = false;
-    @Page({ transport: 'durable-object', stateful: true })
+    @Page({ transport: 'websocket', stateful: true })
     class Live extends Cossack { @State() count = 0; async init() { inits++; } }
     const f = objectFixture(Live);
     const originalGet = f.state.storage.get.getMockImplementation()!;
@@ -206,7 +206,7 @@ const action = (requestId: string, name = 'increment') => JSON.stringify({ type:
 const framesOf = (peer: Pick<ReturnType<typeof socket>, 'send'>) => peer.send.mock.calls.map(([data]) => JSON.parse(data));
 it('runs the calls that wake an object without stored state, on one new component', async () => {
     const initialization = gate(); let inits = 0; const rooms: unknown[] = [];
-    @Page({ transport: 'durable-object' })
+    @Page({ transport: 'websocket' })
     class Live extends Cossack { @State() count = 0; async init() { inits++; rooms.push(this.c.req.param('room')); await initialization.wait; this.count = 5; } @Server() increment() { return ++this.count; } }
     const f = objectFixture(Live), first = sleepingPeer(), second = sleepingPeer();
     f.peers.push(first, second);
@@ -221,7 +221,7 @@ it('runs the calls that wake an object without stored state, on one new componen
     expect(f.state.storage.put).not.toHaveBeenCalled();
 });
 it('sends the restarted state of a layout to every peer that stayed connected', async () => {
-    @Page({ transport: 'durable-object' })
+    @Page({ transport: 'websocket' })
     class Live extends Cossack { @State() count = 0; async init() { this.count = 5; } @Server() read() { return this.count; } }
     const f = objectFixture(Live), caller = sleepingPeer('layout'), other = sleepingPeer('layout');
     f.peers.push(caller, other);
@@ -230,7 +230,7 @@ it('sends the restarted state of a layout to every peer that stayed connected', 
 });
 it('does not wake a component for a peer that lost its access', async () => {
     let instances = 0;
-    @Page({ transport: 'durable-object' })
+    @Page({ transport: 'websocket' })
     class Live extends Cossack { constructor() { super(); instances++; } @Server() increment() { return 1; } }
     const f = objectFixture(Live), peer = sleepingPeer();
     vi.spyOn(f.object as any, 'authorizeWebSocketPeer').mockResolvedValue(false);
@@ -239,7 +239,7 @@ it('does not wake a component for a peer that lost its access', async () => {
 });
 it('asks the peer to reconnect when the component cannot start again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    @Page({ transport: 'durable-object' })
+    @Page({ transport: 'websocket' })
     class Live extends Cossack { async init() { throw new Error('private'); } @Server() increment() { return 1; } }
     const f = objectFixture(Live), peer = sleepingPeer();
     await f.object.webSocketMessage(peer as unknown as WebSocket, action('failed'));

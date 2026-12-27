@@ -14,8 +14,7 @@ export default defineConfig({
     },
     rolldownOptions: {
       external: [
-        '@cossackframework/core',
-        '@cossackframework/renderer',
+        /^@cossackframework\/(?:core|renderer)(?:\/|$)/,
         'vitest',
         'node:async_hooks',
         'hono'

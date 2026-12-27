@@ -82,7 +82,7 @@ export async function writeWorkerOptimisticRecovery(root) {
       import { html } from '@cossackframework/renderer';
       import { readCounter, incrementCounter } from '../../../../private-optimistic-recovery';
       import RecoveryCounter from '../../../../services/RecoveryCounter';
-      @Page({transport:'${transport}'}) export default class RecoveryPage extends Cossack<{}, {Resources:'counter'}> {
+      @Page({transport:'${transport}'}) export default class RecoveryPage extends Cossack {
         @ClientState() scope = '${transport}' as 'http'|'sse';
         @ClientState() previewCount = 0;
         @ClientState() failure = '';

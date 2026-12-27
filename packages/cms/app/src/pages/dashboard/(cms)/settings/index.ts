@@ -2,7 +2,8 @@ import { Client, ClientState, Cossack, Inject, OnDocument, OnWindow, Page, Preve
 import { input } from '@cossackframework/core/input';
 import { Badge, Card, CardBody } from '@cossackframework/ui';
 import { component, html, repeat, type TemplateResult } from '@cossackframework/renderer';
-import { hasPermission, isCmsError, isNetworkAdmin, MAIN_SITE, PERMISSIONS, type SettingsDocument, type SettingsSection as SectionDeclaration } from '@cossackframework/cms';
+import { hasPermission, isCmsError, PERMISSIONS, type SettingsDocument, type SettingsSection as SectionDeclaration } from '@cossackframework/cms';
+import { isNetworkAdmin, MAIN_SITE } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { SettingsDraft, settingsNavigation } from '#app/cms/settings-draft';
 import { findSettingsMedia, settingControl, settingInput, settingRows, settingsEditorSnapshot, type ChoiceCache, type SettingRow, type SettingValue, type SettingValues } from '#app/cms/settings-form';
@@ -50,7 +51,7 @@ export default class SettingsPage extends Cossack {
             cms.status(), settingsEditorSnapshot(cms, principal), loadLanguageSettings(cms, origin), network ? loadNetworkSettings(this.c.get('network')) : Promise.resolve(null),
             Promise.all(cms.settings.groups.filter(group => group.id !== 'languages' && (group.permission ?? PERMISSIONS.manageSettings) === PERMISSIONS.manageSettings).map(async group => ({
                 id: group.id, label: group.label, description: group.description ?? '', plugin: group.plugin ?? '',
-                theme: cms.themes().some(theme => theme.name === group.plugin), portable: portable.has(group.id),
+                theme: cms.themes.all().some(theme => theme.name === group.plugin), portable: portable.has(group.id),
                 sections: group.sections ?? [], ...await settingRows(cms, group, principal, choices),
             }))),
         ]);

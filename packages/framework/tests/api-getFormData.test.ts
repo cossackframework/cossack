@@ -1,28 +1,24 @@
 import 'reflect-metadata';
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
-import { Cossack, Page, storeRules } from '@cossackframework/core';
+import { Cossack, Page } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { createApiHandler } from '../src/api-handler';
 
-interface MyForm {
-  name: string;
-  email: string;
-}
+const contact = input.object({
+  name: input.string({ required: true, message: 'Name is required' }),
+  email: input.string({ email: true, message: 'Bad email' }),
+});
 
 @Page({ transport: 'http' })
 class FormDataApi extends Cossack {
   async post() {
-    const { data, errors, valid } = await this.c.getFormData<MyForm>({
-      rules: storeRules<MyForm>({
-        name: { required: true, message: 'Name is required' },
-        email: { email: true, message: 'Bad email' },
-      }),
-    });
+    const { data, errors, valid } = await this.c.getFormData(contact);
     return this.c.json({ data, errors, valid }, valid ? 200 : 400);
   }
 }
 
-describe('createApiHandler — getFormData<T>()', () => {
+describe('createApiHandler — getFormData(schema)', () => {
   const app = new Hono();
   app.post('/form', createApiHandler(FormDataApi, 'post'));
 
@@ -35,11 +31,11 @@ describe('createApiHandler — getFormData<T>()', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
     expect(body.valid).toBe(true);
-    expect(body.errors).toEqual({});
+    expect(body.errors).toBeUndefined();
     expect(body.data).toEqual({ name: 'Alice', email: 'alice@example.com' });
   });
 
-  it('returns validation errors when rules fail', async () => {
+  it('returns validation errors when the data does not match', async () => {
     const form = new FormData();
     form.append('name', '');
     form.append('email', 'not-an-email');

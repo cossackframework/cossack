@@ -111,9 +111,7 @@ function iconButton(
 }
 
 @Component()
-export class BrowseTab extends Cossack {
-  declare props: BrowseTabProps;
-
+export class BrowseTab extends Cossack<BrowseTabProps> {
   render() {
     const { object } = this.props;
     if (!object) return html`

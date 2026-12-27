@@ -1,6 +1,7 @@
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
-import { findBlock, updateBlock, type BlockCondition } from '@cossackframework/cms';
+import { type BlockCondition } from '@cossackframework/cms';
+import { findBlock, updateBlock } from '@cossackframework/cms/internal';
 import { blockPanel } from './block-panel';
 import { BlockTree } from './block-tree';
 import { fieldName } from './builder';
@@ -22,8 +23,7 @@ interface Dialog { id: string; values: Record<string, unknown>; errors: Record<s
 
 
 @Component()
-export class FieldGroupEditor extends Cossack {
-    declare props: FieldGroupEditorProps;
+export class FieldGroupEditor extends Cossack<FieldGroupEditorProps> {
     @ClientState() private dialog: Dialog | null = null;
 
     @Client()

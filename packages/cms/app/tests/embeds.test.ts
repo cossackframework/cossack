@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMBED_URL } from '@cossackframework/cms';
+import { EMBED_URL } from '@cossackframework/cms/internal';
 import { embedUrl } from '../src/cms/site-view';
 
 describe('embeds', () => {

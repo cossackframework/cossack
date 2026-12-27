@@ -1,7 +1,7 @@
-import { In, sql } from '@cossackframework/database';
+import { In, sql, type RowOf } from '@cossackframework/database';
 import { hashPassword } from '@cossackframework/auth';
 import { ClientVisibleError } from '@cossackframework/core';
-import { MAIN_SITE, NETWORK_ADMIN } from '@cossackframework/cms';
+import { MAIN_SITE, NETWORK_ADMIN } from '@cossackframework/cms/internal';
 import { accounts, asMainAccount } from '#app/tenants';
 import { uuidv7 } from '#app/lib/uuid';
 import { changeUserPassword, deleteUser, setUserStatus } from '#app/services/users';
@@ -36,7 +36,7 @@ export interface NetworkAccount {
 }
 
 
-async function shaped(users: readonly User[]): Promise<NetworkAccount[]> {
+async function shaped(users: readonly RowOf<User>[]): Promise<NetworkAccount[]> {
     if (!users.length) return [];
     const ids = users.map(user => user.id);
     const signIns = await sql<{ userId: string; at: string | null }>`SELECT user_id AS userId, MAX(created_at) AS at FROM sessions WHERE user_id IN (${ids}) AND kind = 'auth' GROUP BY user_id`;

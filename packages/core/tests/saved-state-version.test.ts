@@ -13,7 +13,7 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 function live(options: Partial<PageOptions>) {
-    @Page({ transport: 'durable-object', stateful: true, ...options })
+    @Page({ transport: 'websocket', stateful: true, ...options })
     class Live extends Cossack {
         @State() count = 0;
         @State() title = 'new field';

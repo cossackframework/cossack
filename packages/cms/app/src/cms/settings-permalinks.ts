@@ -13,7 +13,7 @@ export interface PermalinkSettingsResult { data: PermalinkSettingsData | null; e
 const SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 
 export function loadPermalinkSettings(cms: CmsHost, origin: string): PermalinkSettingsData {
-    const posts = cms.collections().find(collection => collection.name === 'posts');
+    const posts = cms.collections.all().find(collection => collection.name === 'posts');
     const taxonomies = cms.taxonomies.declarations.filter(taxonomy => taxonomy.path).map(taxonomy => ({ name: taxonomy.name, label: taxonomy.label, singular: taxonomy.singular, path: taxonomy.path! }));
     return { postsAtRoot: posts?.path === '', postsBase: posts?.path || 'posts', withCategory: posts?.permalink === 'category', taxonomies, origin,
         bases: taxonomies.map(({ name, path }) => ({ name, path })) };
@@ -28,13 +28,13 @@ export async function savePermalinkSettings(cms: CmsHost, principal: Principal, 
         if (!input.postsAtRoot && !SEGMENT.test(base)) fields.posts = __('Use lowercase letters, digits, hyphens and slashes.');
         for (const entry of input.bases) if (!SEGMENT.test(entry.path.trim()) || entry.path.includes('/')) fields[entry.name] = __('Use lowercase letters, digits and hyphens.');
         if (Object.keys(fields).length) return { data: null, error: __('Some permalinks are invalid.'), fields };
-        const posts = cms.collection('posts');
+        const posts = cms.collections.get('posts');
         const path = input.postsAtRoot ? '' : base;
         const permalink = input.withCategory && posts.taxonomies?.length ? 'category' as const : 'slug' as const;
-        if (posts.path !== path || (posts.permalink ?? 'slug') !== permalink) await cms.saveCollection({ ...posts, path, permalink }, principal);
+        if (posts.path !== path || (posts.permalink ?? 'slug') !== permalink) await cms.collections.save({ ...posts, path, permalink }, principal);
         for (const entry of input.bases) {
             const taxonomy = cms.taxonomies.declaration(entry.name);
-            if (taxonomy.path !== entry.path.trim()) await cms.saveTaxonomy({ ...taxonomy, path: entry.path.trim() }, principal);
+            if (taxonomy.path !== entry.path.trim()) await cms.taxonomies.saveDeclaration({ ...taxonomy, path: entry.path.trim() }, principal);
         }
         return { data: loadPermalinkSettings(cms, origin), error: '', fields };
     } catch (error) { return { data: null, error: isCmsError(error) ? error.message : __('The permalinks could not be saved.'), fields }; }
@@ -50,8 +50,7 @@ export type PermalinksSettingsProps = {
 export const permalinkDraft = (data: PermalinkSettingsData): PermalinkSettingsInput => ({ postsAtRoot: data.postsAtRoot, postsBase: data.postsBase, withCategory: data.withCategory, bases: data.bases.map(base => ({ ...base })) });
 
 @Component()
-export class PermalinksSettings extends Cossack {
-    declare props: PermalinksSettingsProps;
+export class PermalinksSettings extends Cossack<PermalinksSettingsProps> {
     @ClientState() private revision = 0;
     private unsubscribe?: () => void;
 

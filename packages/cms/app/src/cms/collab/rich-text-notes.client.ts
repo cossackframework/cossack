@@ -1,7 +1,7 @@
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Node } from '@tiptap/pm/model';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { findQuote, type NoteRange } from '@cossackframework/cms';
+import { findQuote, type NoteRange } from '@cossackframework/cms/internal';
 
 export interface NoteMarkInput {
     readonly id: string;

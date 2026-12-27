@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ClientError } from '@cossackframework/romedb';
-import { FILE_EXPORT_EMPTIED_TABLES, type CmsHost } from '@cossackframework/cms/server';
+import { type CmsHost } from '@cossackframework/cms/server';
+import { FILE_EXPORT_EMPTIED_TABLES } from '@cossackframework/cms/server/internal';
 import { fileExportResponse } from '../src/cms/site-export';
 
 const host = (exportFile: (options: { emptyTables: string[] }) => Promise<unknown>) => ({ now: () => Date.UTC(2026, 10, 4),

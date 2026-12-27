@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { __resetRequestContextForTests, setRequestContextGetter } from '@cossackframework/core';
+import { __resetRequestContextForTests, setRequestContextGetter } from '@cossackframework/core/internal';
 import { renderToString } from '@cossackframework/renderer';
-import { iconSpriteUrl } from '@cossackframework/cms';
+import { iconSpriteUrl } from '@cossackframework/cms/internal';
 
 vi.stubGlobal('__', (value: string) => value);
 const { icon, ICON_CATALOG, ICON_STYLE_META, iconStyle, hasIcon, resetIconStyle } = await import('../src/cms/icons');

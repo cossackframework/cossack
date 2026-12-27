@@ -31,9 +31,7 @@ interface RowEditorSheetProps {
 }
 
 @Component()
-export class RowEditorSheet extends Cossack {
-  declare props: RowEditorSheetProps;
-
+export class RowEditorSheet extends Cossack<RowEditorSheetProps> {
   render() {
     const { editor, object } = this.props;
     return component(Sheet, {
@@ -105,9 +103,7 @@ interface ExportSheetProps {
 }
 
 @Component()
-export class ExportSheet extends Cossack {
-  declare props: ExportSheetProps;
-
+export class ExportSheet extends Cossack<ExportSheetProps> {
   render() {
     const { state, object } = this.props;
     const columns = this.props.browseColumns.length
@@ -184,9 +180,7 @@ interface BatchUpdateSheetProps {
 }
 
 @Component()
-export class BatchUpdateSheet extends Cossack {
-  declare props: BatchUpdateSheetProps;
-
+export class BatchUpdateSheet extends Cossack<BatchUpdateSheetProps> {
   render() {
     const { state, object } = this.props;
     const column = object?.columns.find((candidate) => candidate.name === state?.column);

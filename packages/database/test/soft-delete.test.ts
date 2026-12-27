@@ -15,6 +15,7 @@ import {
   SchemaBuilder,
   createORM,
   type FindWhere,
+  type RowOf,
 } from "../src/index.js";
 import { nodeSQLite } from "../src/runtime/node.js";
 import type { ORM } from "../src/orm.js";
@@ -56,7 +57,7 @@ async function setup(run: (orm: ORM) => Promise<void>): Promise<void> {
   }
 }
 
-const titles = (documents: readonly Document[]) => documents.map((document) => document.title).sort();
+const titles = (documents: readonly RowOf<Document>[]) => documents.map((document) => document.title).sort();
 
 describe("soft delete", () => {
   it("IsNull() and IsNotNull() type-check against nullable columns without a cast", () => {
@@ -144,7 +145,7 @@ describe("soft delete", () => {
 
   it("relation loading skips soft-deleted children", () => setup(async () => {
     await Document.softDelete({ title: "two" });
-    const [folder] = await Folder.find({ relations: ["documents"] });
+    const [folder] = await Folder.find({ with: { documents: true } });
     expect(titles(folder!.documents)).toEqual(["one", "three"]);
   }));
 

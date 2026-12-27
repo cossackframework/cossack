@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { ANONYMOUS, contentModule, createCMS, field, manifestProblems, type CmsHost, type PluginRegistrationLike, type Principal, type ThemeLoaders, type EntryLoaderContext, type LayoutLoaderContext } from '../src/server/index';
+import { ANONYMOUS, contentModule, createCMS, field, manifestProblems, type CmsHost, type PluginRegistrationLike, type Principal, type ThemeLoaders, type EntryLoaderContext, type LayoutLoaderContext } from '../src/server/internal';
 import { romedbService, live } from './helpers';
 
 const admin: Principal = { kind: 'user', id: 'admin-1', roles: ['admin'], permissions: ['*'] };
@@ -59,41 +59,36 @@ describe.skipIf(!live)('themes: loaders', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), modules: [contentModule], plugins, themeLoaderTimeoutMs: 200, themeDataLimit: 100 });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
         await cms.resource('cms/posts').create({ title: 'First', status: 'published' }, { principal: admin });
         await cms.resource('cms/posts').create({ title: 'Second', status: 'published' }, { principal: admin });
     }, 30_000);
 
-    it('lists a theme\'s loaders', () => {
-        expect(cms.themeLoaders('folio').sort()).toEqual(['archive', 'entry', 'entry-posts', 'home', 'layout', 'search']);
-        expect(cms.themeLoaders('missing')).toEqual([]);
-    });
-
     it('runs nothing for a theme that requests grants until an administrator grants them', async () => {
         const site = { title: 'Site' } as never;
-        expect(cms.themes().find(theme => theme.name === 'folio')?.problems).toEqual([]);
+        expect(cms.themes.all().find(theme => theme.name === 'folio')?.problems).toEqual([]);
         expect((await cms.status()).plugins.find(plugin => plugin.name === 'folio')).toMatchObject({ themeOnly: false, active: false });
-        expect(await cms.themeData('folio', ['layout'], { site }, { principal: ANONYMOUS })).toEqual({});
-        await cms.grantPlugin('folio', admin);
-        expect(await cms.themeData('folio', ['layout'], { site }, { principal: ANONYMOUS })).toEqual({ title: 'Site' });
+        expect(await cms.themes.data('folio', ['layout'], { site }, { principal: ANONYMOUS })).toEqual({});
+        await cms.plugins.grant('folio', admin);
+        expect(await cms.themes.data('folio', ['layout'], { site }, { principal: ANONYMOUS })).toEqual({ title: 'Site' });
     });
 
     it('runs the first candidate it has a loader for, with the granted read as the visitor', async () => {
         const [first] = (await cms.resource('cms/posts').list({ where: { title: 'First' } }, { principal: admin })).records;
         const entry = { id: first!.id, collection: 'posts', locale: 'en' } as never;
-        expect(await cms.themeData('folio', ['entry-wide', 'entry-posts', 'entry'], { entry }, { principal: ANONYMOUS })).toEqual({ related: ['Second'] });
-        expect(await cms.themeData('folio', ['not-found'], { entry }, { principal: ANONYMOUS })).toEqual({});
-        expect(await cms.themeData(null, ['entry'], { entry }, { principal: ANONYMOUS })).toEqual({});
+        expect(await cms.themes.data('folio', ['entry-wide', 'entry-posts', 'entry'], { entry }, { principal: ANONYMOUS })).toEqual({ related: ['Second'] });
+        expect(await cms.themes.data('folio', ['not-found'], { entry }, { principal: ANONYMOUS })).toEqual({});
+        expect(await cms.themes.data(null, ['entry'], { entry }, { principal: ANONYMOUS })).toEqual({});
     });
 
     it('renders without data when a loader fails, runs out of time or returns too much', async () => {
         const view = { kind: 'archive' } as never;
         warn.mockClear();
-        expect(await cms.themeData('folio', ['entry'], { view }, { principal: ANONYMOUS })).toEqual({});
-        expect(await cms.themeData('folio', ['archive'], { view }, { principal: ANONYMOUS })).toEqual({});
-        expect(await cms.themeData('folio', ['home'], { view }, { principal: ANONYMOUS })).toEqual({});
-        expect(await cms.themeData('folio', ['search'], { view }, { principal: ANONYMOUS })).toEqual({});
+        expect(await cms.themes.data('folio', ['entry'], { view }, { principal: ANONYMOUS })).toEqual({});
+        expect(await cms.themes.data('folio', ['archive'], { view }, { principal: ANONYMOUS })).toEqual({});
+        expect(await cms.themes.data('folio', ['home'], { view }, { principal: ANONYMOUS })).toEqual({});
+        expect(await cms.themes.data('folio', ['search'], { view }, { principal: ANONYMOUS })).toEqual({});
         expect(warn.mock.calls.map(call => String(call[0]))).toEqual([
             expect.stringMatching(/folio\.entry failed: broken/), expect.stringMatching(/folio\.archive failed: timed out/),
             expect.stringMatching(/folio\.home failed: it returned \d+ characters/), expect.stringMatching(/folio\.search failed: it must return an object/),
@@ -102,29 +97,29 @@ describe.skipIf(!live)('themes: loaders', () => {
 
     it('keeps a theme without grants to reads it may make', async () => {
         warn.mockClear();
-        expect(await cms.themeData('plain', ['layout'], { site: { title: 'Site' } } as never, { principal: ANONYMOUS })).toEqual({ ok: true });
-        expect(await cms.themeData('plain', ['entry'], { entry: {} } as never, { principal: ANONYMOUS })).toEqual({});
+        expect(await cms.themes.data('plain', ['layout'], { site: { title: 'Site' } } as never, { principal: ANONYMOUS })).toEqual({ ok: true });
+        expect(await cms.themes.data('plain', ['entry'], { entry: {} } as never, { principal: ANONYMOUS })).toEqual({});
         expect(String(warn.mock.calls[0]?.[0])).toMatch(/plain\.entry failed: Plugin plain has no grant for cms\/posts/);
     });
 
     it('hosts a plugin\'s collections only while the plugin is active', async () => {
         expect((await cms.status()).plugins.find(plugin => plugin.name === 'portfolio')).toMatchObject({ themeOnly: false, active: false, missing: ['plugin:enabled'] });
-        expect(cms.collections().map(collection => collection.name)).not.toContain('projects');
-        expect(() => cms.collection('projects')).toThrow(/Unknown collection/);
+        expect(cms.collections.all().map(collection => collection.name)).not.toContain('projects');
+        expect(() => cms.collections.get('projects')).toThrow(/Unknown collection/);
         await expect(cms.resource('cms/projects').list({}, { principal: admin })).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
-        await cms.grantPlugin('portfolio', admin);
-        expect(cms.collection('projects')).toMatchObject({ plugin: 'portfolio', builtin: true, path: 'projects', label: 'Projects' });
-        expect(cms.collections().map(collection => collection.name)).toContain('projects');
+        await cms.plugins.grant('portfolio', admin);
+        expect(cms.collections.get('projects')).toMatchObject({ plugin: 'portfolio', builtin: true, path: 'projects', label: 'Projects' });
+        expect(cms.collections.all().map(collection => collection.name)).toContain('projects');
         const editor: Principal = { kind: 'user', id: 'editor-1', roles: ['editor'], permissions: ['cms:dashboard', 'cms/*'] };
         const rocket = await cms.resource('cms/projects').create({ title: 'Rocket', client: 'ACME', status: 'published' }, { principal: editor });
         await cms.resource('cms/projects').create({ title: 'Skates', client: 'Road Runner', status: 'published' }, { principal: editor });
-        expect((await cms.entryUrls(cms.collection('projects'), [rocket])).get(rocket.id)).toBe('/projects/rocket');
-        expect(await cms.archiveUrl(cms.collection('projects'))).toBe('/projects');
-        expect(await cms.themeData('portfolio', ['entry-projects', 'entry'], { entry: { id: rocket.id } } as never, { principal: ANONYMOUS })).toEqual({ related: [{ title: 'Skates', client: 'Road Runner' }] });
-        await cms.revokePlugin('portfolio', admin);
-        expect(cms.collections().map(collection => collection.name)).not.toContain('projects');
+        expect((await cms.entries.urls(cms.collections.get('projects'), [rocket])).get(rocket.id)).toBe('/projects/rocket');
+        expect(await cms.collections.archiveUrl(cms.collections.get('projects'))).toBe('/projects');
+        expect(await cms.themes.data('portfolio', ['entry-projects', 'entry'], { entry: { id: rocket.id } } as never, { principal: ANONYMOUS })).toEqual({ related: [{ title: 'Skates', client: 'Road Runner' }] });
+        await cms.plugins.revoke('portfolio', admin);
+        expect(cms.collections.all().map(collection => collection.name)).not.toContain('projects');
         await expect(cms.resource('cms/projects').get(rocket.id, { principal: admin })).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
-        await cms.grantPlugin('portfolio', admin);
+        await cms.plugins.grant('portfolio', admin);
     });
 
     it('rejects a plugin whose collection names are taken', async () => {
@@ -134,17 +129,17 @@ describe.skipIf(!live)('themes: loaders', () => {
     });
 
     it('lets an editor choose one of the active theme\'s templates for an entry', async () => {
-        await cms.activateTheme('plain', admin);
-        expect(await cms.entryTemplates()).toEqual(['entry-wide']);
-        expect(cms.resourceById('cms/pages').fields.template).toMatchObject({ kind: 'string', nullable: true });
-        expect(cms.resourceById('cms/patterns').fields.template).toBeUndefined();
+        await cms.themes.activate('plain', admin);
+        expect(await cms.themes.entryTemplates()).toEqual(['entry-wide']);
+        expect(cms.schema.resource('cms/pages').fields.template).toMatchObject({ kind: 'string', nullable: true });
+        expect(cms.schema.resource('cms/patterns').fields.template).toBeUndefined();
         const pages = cms.resource('cms/pages');
         const page = await pages.create({ title: 'About', template: 'entry-wide' }, { principal: admin });
         expect(page.template).toBe('entry-wide');
         await expect(pages.create({ title: 'Other', template: 'entry-nope' }, { principal: admin })).rejects.toMatchObject({ code: 'CMS_VALIDATION', fields: { template: 'is not a template of the active theme.' } });
         await expect(pages.create({ title: 'Other', template: 'Wide' }, { principal: admin })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
-        await cms.activateTheme('folio', admin);
-        expect(await cms.entryTemplates()).toEqual([]);
+        await cms.themes.activate('folio', admin);
+        expect(await cms.themes.entryTemplates()).toEqual([]);
         const edited = await pages.update(page.id, { title: 'About us' }, { principal: admin, expectedRevision: page.rev });
         expect(edited.template).toBe('entry-wide');
         const cleared = await pages.update(page.id, { template: '' }, { principal: admin, expectedRevision: edited.rev });
@@ -152,7 +147,7 @@ describe.skipIf(!live)('themes: loaders', () => {
     });
 
     it('layers a child theme over its parent', async () => {
-        const themes = new Map(cms.themes().map(theme => [theme.name, theme]));
+        const themes = new Map(cms.themes.all().map(theme => [theme.name, theme]));
         const child = themes.get('folio-dark')!;
         expect(child).toMatchObject({ parent: 'folio', problems: [], locations: [{ name: 'primary', label: 'Primary menu' }, { name: 'footer', label: 'Footer menu' }],
             areas: [{ name: 'footer', label: 'Footer widgets', defaults: [] }, { name: 'header', label: 'Header', defaults: [{ _id: 'hi', type: 'core/paragraph' }] }, { name: 'sidebar', label: 'Sidebar', defaults: [] }] });
@@ -161,30 +156,29 @@ describe.skipIf(!live)('themes: loaders', () => {
         expect(themes.get('plain')!.presets).toEqual({});
         expect(themes.get('orphan')!.problems).toEqual(['It extends missing, which is not an installed theme.']);
         expect(themes.get('grandchild')!.problems).toEqual(['Its parent theme folio-dark extends another theme; themes extend one level.']);
-        expect(cms.themeLoaders('folio-dark').sort()).toEqual(['archive', 'entry', 'entry-posts', 'home', 'layout', 'search']);
-        expect(await cms.themeData('folio-dark', ['entry-posts', 'entry'], { entry: {} } as never, { principal: ANONYMOUS })).toEqual({ child: true });
-        expect(await cms.themeData('folio-dark', ['layout'], { site: { title: 'Site' } } as never, { principal: ANONYMOUS })).toEqual({ title: 'Site' });
-        await cms.activateTheme('folio-dark', admin);
-        expect(await cms.entryTemplates()).toEqual(['entry-dark']);
-        await expect(cms.activateTheme('orphan', admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
+        expect(await cms.themes.data('folio-dark', ['entry-posts', 'entry'], { entry: {} } as never, { principal: ANONYMOUS })).toEqual({ child: true });
+        expect(await cms.themes.data('folio-dark', ['layout'], { site: { title: 'Site' } } as never, { principal: ANONYMOUS })).toEqual({ title: 'Site' });
+        await cms.themes.activate('folio-dark', admin);
+        expect(await cms.themes.entryTemplates()).toEqual(['entry-dark']);
+        await expect(cms.themes.activate('orphan', admin)).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
     });
 
     it('stores the field groups the active theme ships, without a grant', async () => {
-        expect(cms.fieldGroupsFor({ kind: 'menus' }).map(group => group.id)).toEqual(['folio-menu']);
+        expect(cms.fieldGroups.for({ kind: 'menus' }).map(group => group.id)).toEqual(['folio-menu']);
         expect((await cms.fieldGroups.all()).find(group => group.id === 'folio-menu')).toMatchObject({ plugin: 'folio', title: 'Menu item details' });
         const fresh = await service.fresh();
         try {
             const other = createCMS({ db: fresh.db, modules: [contentModule], plugins });
             await other.ready();
-            expect(other.fieldGroupsFor({ kind: 'menus' })).toEqual([]);
-            expect((await other.migrate()).failed).toBeUndefined();
+            expect(other.fieldGroups.for({ kind: 'menus' })).toEqual([]);
+            expect((await other.schema.migrate()).failed).toBeUndefined();
             await other.ready({ force: true });
-            expect(other.fieldGroupsFor({ kind: 'menus' }).map(group => group.id)).toEqual(['folio-menu']);
+            expect(other.fieldGroups.for({ kind: 'menus' }).map(group => group.id)).toEqual(['folio-menu']);
         } finally { await fresh.stop(); }
     });
 
     it('saves widget areas with a revision check', async () => {
-        const areas = await cms.areaLocations();
+        const areas = await cms.themes.areas();
         expect(areas.filter(area => area.active).map(area => area.name)).toEqual(['footer', 'header', 'sidebar']);
         expect(areas.find(area => area.name === 'header')).toMatchObject({ defaults: [{ _id: 'hi' }], theme: 'folio-dark', active: true });
         const known = areas.map(area => area.name);
@@ -208,7 +202,7 @@ describe.skipIf(!live)('themes: loaders', () => {
     });
 
     it('saves layout blocks with their children', async () => {
-        const known = (await cms.areaLocations()).map(area => area.name);
+        const known = (await cms.themes.areas()).map(area => area.name);
         const blocks = [{ _id: 'cols', type: 'core/columns', data: { gap: 'small' }, children: [
             { _id: 'left', type: 'core/column', data: { span: 4 }, children: [{ _id: 'h', type: 'core/heading', data: { text: 'Left' } }] },
             { _id: 'right', type: 'core/column', data: {}, layout: { hide: ['sm'] }, children: [] },
@@ -225,7 +219,7 @@ describe.skipIf(!live)('themes: loaders', () => {
     });
 
     it('saves a block\'s style and keeps what its type supports', async () => {
-        const known = (await cms.areaLocations()).map(area => area.name);
+        const known = (await cms.themes.areas()).map(area => area.name);
         const blocks = [
             { _id: 'p', type: 'core/paragraph', data: { text: 'Styled' }, style: { background: 'brand', align: 'center' }, layout: { anchor: 'intro', className: 'hero' } },
             { _id: 'd', type: 'core/divider', data: {}, style: { background: 'brand', padding: 'large' } },

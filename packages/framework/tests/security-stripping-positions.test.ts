@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
 import {
   BUILTIN_METHODS,
-  injectAutomaticServerMethodMetadata,
+  findUndecoratedHandlers,
   isClientSafeMethod,
   stripSsgGenerateStaticParams,
   transformCossackClass,
@@ -10,7 +10,6 @@ import {
 } from '../src/vite-security-plugin';
 
 const client = (code: string) => transformCossackClass(code, '/src/pages/x/index.ts', isClientSafeMethod, BUILTIN_METHODS, true);
-const server = (code: string) => injectAutomaticServerMethodMetadata(code, '/src/pages/x/index.ts', isClientSafeMethod, BUILTIN_METHODS);
 const imports = `import { Cossack, Page, Server, Client } from '@cossackframework/core';\n`;
 
 describe('framework classes are stripped wherever they are written', () => {
@@ -55,7 +54,7 @@ describe('framework classes are stripped wherever they are written', () => {
       export class FixtureDO extends CossackDurableObject {
         async getComponentRegistry() { class RegisteredLive extends Live { constructor() { super(); } } return new Map([['/live.ts', RegisteredLive]]); }
       }`;
-    expect(() => server(source)).not.toThrow();
+    expect(() => findUndecoratedHandlers(source, '/src/pages/x/index.ts')).not.toThrow();
   });
 
   it('refuses a framework class nested inside another class member', () => {
@@ -78,9 +77,8 @@ describe('event handler closures are RPC boundaries', () => {
     expect(client(source)).not.toContain('SECRET_M');
   });
 
-  it('registers that method as an automatic RPC endpoint on both builds', () => {
-    expect(client(source)).toContain('"remove"');
-    expect(server(source)).toContain('"remove"');
+  it('reports that method', () => {
+    expect(findUndecoratedHandlers(source, '/src/pages/x/index.ts').map(handler => handler.method)).toEqual(['remove']);
   });
 
   it('treats object handler properties the same way', () => {
@@ -295,10 +293,10 @@ describe('server$ placement', () => {
 });
 
 describe('helpers of accessors', () => {
-  const page = (body: string) => client(`${imports}import { Computed } from '@cossackframework/core';\nexport class P extends Cossack { ${body} }`);
+  const page = (body: string) => client(`${imports}import { Shared } from '@cossackframework/core';\nexport class P extends Cossack { ${body} }`);
 
-  it('keeps a helper that a computed or rendered accessor calls', () => {
-    const out = page(`@Computed() get total() { return this.sum(); }
+  it('keeps a helper that a @Shared() or rendered accessor calls', () => {
+    const out = page(`@Shared() get total() { return this.sum(); }
       get label() { return this.format(); }
       sum() { return 'KEPT_SUM'; }
       format() { return this.deep(); }
@@ -311,9 +309,9 @@ describe('helpers of accessors', () => {
   it('strips the helper of an accessor that no kept code reads, and what an accessor only binds to an event', () => {
     const out = page(`get connection() { return this.connect(); }
       connect() { return 'SECRET_CONNECT'; }
-      @Computed() get button() { return html\`<button @click=\${() => this.remove()}></button>\`; }
+      @Shared() get button() { return html\`<button @click=\${() => this.remove()}></button>\`; }
       remove() { return 'SECRET_REMOVE'; }
-      @Computed() get safe() { return this.load(); }
+      @Shared() get safe() { return this.load(); }
       @Server() load() { return 'SECRET_LOAD'; }
       render() { return ''; }`);
     expect(out).not.toMatch(/SECRET_/);

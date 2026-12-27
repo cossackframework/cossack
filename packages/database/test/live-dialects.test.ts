@@ -269,7 +269,7 @@ for (const target of targets) {
         await Note.create({ body: "second", teamBySlug: docs }).save();
         await Note.create({ body: "orphan", teamBySlug: null }).save();
 
-        const members = await Member.find({ relations: ["team", "roles", "badge"], order: { id: "asc" } });
+        const members = await Member.find({ with: { team: true, roles: true, badge: true }, order: { id: "asc" } });
         expect(members.map((member) => member.email)).toEqual(["ada@example.com", "grace@example.com", "linus@example.com"]);
         expect(members.map((member) => member.team?.slug ?? null)).toEqual(["core", "core", null]);
         expect(members.map((member) => member.roles.map((role) => role.name).sort())).toEqual([["admin", "editor"], ["editor"], []]);
@@ -277,23 +277,23 @@ for (const target of targets) {
         expect(members[0]!.team).toBeInstanceOf(Team);
         expect(members[0]!.team!.id).toBe(core.id);
 
-        const teams = await Team.find({ with: ["members", "notes"], order: { slug: "asc" } });
+        const teams = await Team.find({ with: { members: true, notes: true }, order: { slug: "asc" } });
         expect(teams.map((team) => team.slug)).toEqual(["core", "docs"]);
         expect(teams[0]!.members.map((member) => member.email).sort()).toEqual(["ada@example.com", "grace@example.com"]);
         expect(teams[1]!.members).toEqual([]);
         expect(teams[0]!.notes).toEqual([]);
         expect(teams[1]!.notes.map((note) => note.body).sort()).toEqual(["first", "second"]);
 
-        const roles = await Role.find({ relations: ["members"], order: { name: "asc" } });
+        const roles = await Role.find({ with: { members: true }, order: { name: "asc" } });
         expect(roles.map((role) => role.members.map((member) => member.email).sort()))
           .toEqual([["ada@example.com"], ["ada@example.com", "grace@example.com"]]);
 
-        const badge = await Badge.findOne({ where: { label: "founder" }, relations: ["member"] });
+        const badge = await Badge.findOne({ where: { label: "founder" }, with: { member: true } });
         expect(badge?.member.email).toBe("ada@example.com");
 
-        const orphan = await Note.findOne({ where: { body: "orphan" }, relations: ["teamBySlug"] });
+        const orphan = await Note.findOne({ where: { body: "orphan" }, with: { teamBySlug: true } });
         expect(orphan?.teamBySlug).toBeNull();
-        expect((await Note.findOne({ where: { body: "first" }, relations: ["teamBySlug"] }))?.teamBySlug?.slug).toBe("docs");
+        expect((await Note.findOne({ where: { body: "first" }, with: { teamBySlug: true } }))?.teamBySlug?.slug).toBe("docs");
         expect(linus.id).toBeGreaterThan(grace.id);
       });
 
@@ -307,14 +307,14 @@ for (const target of targets) {
         member.team = docs;
         member.roles = [editor];
         await member.save();
-        let reloaded = await Member.findOne({ where: { id: member.id }, relations: ["team", "roles"] });
+        let reloaded = await Member.findOne({ where: { id: member.id }, with: { team: true, roles: true } });
         expect(reloaded?.team?.slug).toBe("docs");
         expect(reloaded?.roles.map((role) => role.name)).toEqual(["editor"]);
 
         reloaded!.team = null;
         reloaded!.roles = [];
         await reloaded!.save();
-        reloaded = await Member.findOne({ where: { id: member.id }, relations: ["team", "roles"] });
+        reloaded = await Member.findOne({ where: { id: member.id }, with: { team: true, roles: true } });
         expect(reloaded?.team).toBeNull();
         expect(reloaded?.roles).toEqual([]);
       });
@@ -325,9 +325,62 @@ for (const target of targets) {
         for (const [index, team] of teams.entries()) {
           await Member.insert({ email: `m${index}@example.com`, passwordHash: "h", externalId: `e${index}`, teamId: team.id, version: 1 } as never);
         }
-        const loaded = await Team.find({ relations: ["members"], order: { id: "asc" } });
+        const loaded = await Team.find({ with: { members: true }, order: { id: "asc" } });
         expect(loaded).toHaveLength(30);
         expect(loaded.every((team, index) => team.members.length === 1 && team.members[0]!.email === `m${index}@example.com`)).toBe(true);
+      });
+    });
+
+    describe("nested relations", () => {
+      live("loads each level with a filter, an order and a limit for each parent", async () => {
+        const core = await Team.create({ slug: "core" }).save();
+        const docs = await Team.create({ slug: "docs" }).save();
+        await Team.create({ slug: "empty" }).save();
+        const roles = [];
+        for (const name of ["a", "b", "c"]) roles.push(await Role.create({ name }).save());
+        for (const [index, team] of [core, core, core, docs, docs].entries()) {
+          const member = await Member.create({ email: `m${index}@example.com`, passwordHash: "SECRET", externalId: `e${index}`, team, roles: roles.slice(index % 3) }).save();
+          await Badge.create({ label: `badge ${index}`, member }).save();
+        }
+        const teams = await Team.find({
+          select: ["slug"],
+          order: { slug: "asc" },
+          with: {
+            members: {
+              select: ["email"],
+              order: { email: "desc" },
+              limit: 2,
+              with: { roles: { select: ["name"], order: { name: "desc" }, limit: 1 }, badge: { with: { member: { select: ["email"] } } } },
+            },
+          },
+        });
+        expect(teams.map((team) => [team.slug, team.members.map((member) => [member.email, member.roles.map((role) => role.name), member.badge?.label, member.badge?.member.email])])).toEqual([
+          ["core", [["m2@example.com", ["c"], "badge 2", "m2@example.com"], ["m1@example.com", ["c"], "badge 1", "m1@example.com"]]],
+          ["docs", [["m4@example.com", ["c"], "badge 4", "m4@example.com"], ["m3@example.com", ["c"], "badge 3", "m3@example.com"]]],
+          ["empty", []],
+        ]);
+        expect(JSON.stringify(teams)).not.toContain("SECRET");
+        expect(Object.keys(JSON.parse(JSON.stringify(teams[0])))).toEqual(["slug", "members"]);
+
+        const filtered = await Role.find({
+          order: { name: "asc" },
+          with: { members: { where: [{ email: "m0@example.com" }, { email: "m4@example.com" }], order: { email: "asc" }, with: { team: true } } },
+        });
+        expect(filtered.map((role) => role.members.map((member) => `${member.email} ${member.team?.slug}`))).toEqual([
+          ["m0@example.com core"], ["m0@example.com core", "m4@example.com docs"], ["m0@example.com core", "m4@example.com docs"],
+        ]);
+        const notes = await Team.find({ order: { slug: "asc" }, with: { notes: { limit: 3 } } });
+        expect(notes.map((team) => team.notes)).toEqual([[], [], []]);
+      });
+
+      live("keeps the limit of each parent when the keys need more than one statement", async () => {
+        const rows = Array.from({ length: 230 }, (_, index) => index + 1);
+        for (let at = 0; at < rows.length; at += 45) await Team.insert(rows.slice(at, at + 45).map((id) => ({ id, slug: `team-${String(id).padStart(3, "0")}` })));
+        const members = rows.flatMap((id) => [0, 1, 2].map((n) => ({ email: `${id}-${n}@example.com`, passwordHash: "h", externalId: `${id}-${n}`, teamId: id, version: 1 })));
+        for (let at = 0; at < members.length; at += 18) await Member.insert(members.slice(at, at + 18) as never);
+        const teams = await Team.find({ order: { slug: "asc" }, with: { members: { where: { passwordHash: "h" }, order: { email: "desc" }, limit: 2 } } });
+        expect(teams).toHaveLength(230);
+        expect(teams.every((team) => team.members.map((member) => member.email).join() === `${team.id}-2@example.com,${team.id}-1@example.com`)).toBe(true);
       });
     });
 
@@ -515,10 +568,10 @@ for (const target of targets) {
         await extended!.reload();
         expect(extended!.passwordHash).toBe("SECRET_HASH");
 
-        const withTeam = await Member.findOne({ where: { id: found!.id }, relations: ["team"] });
+        const withTeam = await Member.findOne({ where: { id: found!.id }, with: { team: true } });
         expect(withTeam?.team?.slug).toBe("core");
         expect(withTeam?.passwordHash).toBeUndefined();
-        const withMembers = await Team.findOne({ where: { id: team.id }, relations: ["members"] });
+        const withMembers = await Team.findOne({ where: { id: team.id }, with: { members: true } });
         expect(withMembers?.members.map((member) => member.email)).toEqual(["grace@example.com"]);
         expect(JSON.stringify(withMembers)).not.toContain("SECRET_HASH");
       });

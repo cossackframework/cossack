@@ -33,7 +33,7 @@ test.describe('Events Page', () => {
     await expect(page.locator('strong.text-orange-800')).toHaveText('800x600');
   });
 
-  test('should fire @On("mount") handler on component bootstrap', async ({ page }) => {
+  test('runs onMount() on the first load', async ({ page }) => {
     await expect(page.getByText('yes', { exact: true })).toBeVisible();
   });
 
@@ -57,14 +57,14 @@ test('a component in a layout gets onNavigateComplete on load and on each naviga
   await expect(path).toHaveText('/');
 });
 
-test.describe('App @On("navigate-complete")', () => {
-  test('should fire navigate-complete handler after SPA navigation', async ({ page }) => {
+test.describe('App onNavigateComplete()', () => {
+  test('runs after a client navigation', async ({ page }) => {
     await page.goto('/');
     await waitForHydration(page);
 
     const navMessagePromise = page.waitForEvent('console', {
       predicate: (msg) =>
-        msg.text().includes('@On("navigate-complete")') &&
+        msg.text().includes('[App] onNavigateComplete') &&
         msg.text().includes('/contact'),
       timeout: 5000,
     });

@@ -18,8 +18,7 @@ export type ProgressProps = Omit<GlobalAttributes<HTMLDivElement>,
 const SIZES = { sm: 'h-1', md: 'h-2', lg: 'h-3' };
 
 @Component()
-export class Progress extends Cossack {
-    declare props: ProgressProps;
+export class Progress extends Cossack<ProgressProps> {
     render() {
         const { label, value, max = 100, valueText, size = 'md', ...rest } = this.props;
         if (typeof label !== 'string' || !label.trim()) throw new Error('Progress requires a nonempty label.');

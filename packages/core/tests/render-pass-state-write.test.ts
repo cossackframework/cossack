@@ -73,8 +73,7 @@ describe('state writes during a render pass', () => {
     });
 
     it('re-renders the parent when a nested child onMount() calls a parent callback during the parent commit', async () => {
-        class Child extends Cossack {
-            declare props: { onReady: () => void };
+        class Child extends Cossack<{ onReady: () => void }> {
             override onMount() { this.props.onReady(); }
             render() { return html`<span>child</span>`; }
         }

@@ -1,9 +1,11 @@
 import type { Context } from 'hono';
+import { authorUrl, mediaUrl, type Block, type CollectionDefinition, type EntryView, type LanguageLink, type RecordShape, type SiteSettings } from '@cossackframework/cms';
 import {
-    ARTICLE_TYPES, authorUrl, entryAuthors, mediaUrl, renderSeoTemplate, robotsDirectives, schemaGraph, schemaProperties, SCHEMA_PROPERTIES, TITLE_SEPARATORS, urlList,
-    type Block, type CollectionDefinition, type EntryView, type LanguageLink, type RecordShape, type SchemaAuthor, type SchemaBreadcrumb, type SchemaImage, type SchemaPage, type SchemaSite, type SiteSettings, type TermShape,
-} from '@cossackframework/cms';
-import { MAIN_SITE, type CmsFile, type CmsHost, type CmsUser, type NetworkSite } from '@cossackframework/cms/server';
+    ARTICLE_TYPES, entryAuthors, renderSeoTemplate, robotsDirectives, schemaGraph, schemaProperties, SCHEMA_PROPERTIES, TITLE_SEPARATORS, urlList,
+    type SchemaAuthor, type SchemaBreadcrumb, type SchemaImage, type SchemaPage, type SchemaSite, type TermShape,
+} from '@cossackframework/cms/internal';
+import { type CmsHost, type CmsUser, type NetworkSite } from '@cossackframework/cms/server';
+import { MAIN_SITE, type CmsFile } from '@cossackframework/cms/server/internal';
 import { siteUrl, type CmsBindings } from './index';
 import type { SeoView } from './seo-head';
 import { entryAncestors as ancestors, isMembersOnly, isProtected, localePrefix } from './site';
@@ -111,7 +113,7 @@ function siteRobots(settings: SiteSettings) {
 
 async function breadcrumbs(cms: CmsHost, origin: string, collection: CollectionDefinition, record: RecordShape, locale: string, prefix: string): Promise<SchemaBreadcrumb[]> {
     const crumbs: SchemaBreadcrumb[] = [{ name: __('Home'), url: absolute(origin, prefix || '/') }];
-    const archive = collection.hierarchical ? null : await cms.archiveUrl(collection, locale).catch(() => null);
+    const archive = collection.hierarchical ? null : await cms.collections.archiveUrl(collection, locale).catch(() => null);
     if (archive && archive !== (prefix || '/')) crumbs.push({ name: collection.label, url: absolute(origin, archive) });
     if (collection.hierarchical) for (const ancestor of await ancestors(cms, collection, record)) crumbs.push({ name: ancestor.name, url: absolute(origin, ancestor.url) });
     return crumbs;
@@ -120,7 +122,7 @@ async function breadcrumbs(cms: CmsHost, origin: string, collection: CollectionD
 async function mappedProperties(cms: CmsHost, origin: string, collection: CollectionDefinition, record: RecordShape): Promise<{ [property: string]: unknown }> {
     const schema = collection.schema;
     if (!schema || !schema.map || !SCHEMA_PROPERTIES[schema.type].length) return {};
-    const fields = cms.resourceById(`cms/${collection.name}`).fields;
+    const fields = cms.schema.resource(`cms/${collection.name}`).fields;
     const mediaIds = Object.values(schema.map).flatMap(name => fields[name]?.media ? (Array.isArray(record[name]) ? record[name] as string[] : typeof record[name] === 'string' ? [record[name] as string] : []) : []);
     const files = cms.files && mediaIds.length ? await cms.files.getMany(mediaIds) : new Map<string, CmsFile>();
     return schemaProperties(schema, record, fields, { mediaUrl: id => { const file = files.get(id); return file ? absolute(origin, mediaUrl(file)) : null; } });
@@ -136,7 +138,7 @@ async function aboutTerms(cms: CmsHost, collection: CollectionDefinition, record
 export async function entrySeo(cms: CmsHost, c: Context, collection: CollectionDefinition, record: RecordShape, view: EntryView, links: readonly LanguageLink[]): Promise<SeoView> {
     const settings = await cms.settings.all();
     const origin = siteOrigin(c);
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const prefix = localePrefix(languages, view.locale);
     const sep = separator(settings);
     const seo = (record.seo ?? {}) as { title?: string; description?: string; image?: string | null; canonical?: string; noindex?: boolean; nosnippet?: boolean; maxSnippet?: number | null; noarchive?: boolean; socialTitle?: string; socialDescription?: string };
@@ -183,7 +185,7 @@ export async function listSeo(cms: CmsHost, c: Context, input: { kind: 'archive'
 export async function authorSeo(cms: CmsHost, c: Context, input: { user: CmsUser; url: string; locale: string; links: readonly LanguageLink[]; page?: number }): Promise<SeoView> {
     const settings = await cms.settings.all();
     const origin = siteOrigin(c);
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const page = input.page ?? 1;
     const url = absolute(origin, page > 1 ? `${input.url}?page=${page}` : input.url);
     const profile = schemaAuthor(origin, input.user, settings, localePrefix(languages, input.locale))!;

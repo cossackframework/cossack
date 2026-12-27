@@ -76,8 +76,7 @@ import { html } from '@cossackframework/renderer';
 import type { RenderedBlock, ThemeHelpers } from '@cossackframework/cms';
 
 @Component()
-export class TeamMember extends Cossack {
-  declare props: { block: RenderedBlock; helpers: ThemeHelpers };
+export class TeamMember extends Cossack<{ block: RenderedBlock; helpers: ThemeHelpers }> {
   render() {
     const { block, helpers } = this.props;
     const photo = block.media[String(block.data.photo ?? '')];

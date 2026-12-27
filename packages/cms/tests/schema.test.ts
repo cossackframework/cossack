@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCMS, defineResource, field, HOST_STEPS, planSchema, readCatalog, resolveResource, type ResourceDeclaration } from '../src/server/index';
+import { createCMS, defineResource, field, HOST_STEPS, planSchema, readCatalog, resolveResource, type ResourceDeclaration } from '../src/server/internal';
 import { createRomeDB, MemoryPendingWriteStore } from '@cossackframework/romedb';
 import { romedbService, live } from './helpers';
 
@@ -25,7 +25,7 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
         const fresh = await service.fresh();
         try {
             const cms = createCMS({ db: fresh.db, resources: [tickets] });
-            expect(await cms.installed()).toBe(false);
+            expect(await cms.schema.installed()).toBe(false);
             expect((await cms.status()).resources).toEqual([{ id: 'app/tickets', active: false }]);
             await expect(cms.resource('app/tickets').list({}, { principal: { kind: 'anonymous' } })).rejects.toMatchObject({ code: 'CMS_UNAVAILABLE' });
         } finally {
@@ -36,7 +36,7 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
     it('creates host tables and resources, then reports them current', async () => {
         const db = service.database();
         const cms = createCMS({ db, resources: [tickets] });
-        const plan = await cms.plan();
+        const plan = await cms.schema.plan();
         expect(plan.steps.map(step => [step.kind, step.resource])).toEqual([...HOST_STEPS.map(() => ['host', null]), ['additive', 'app/tickets'], ['additive', 'cms/user_fields']]);
         expect(plan.steps.every(step => step.statements.length <= 30)).toBe(true);
         expect(plan.blocked).toEqual([]);
@@ -47,10 +47,10 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
         expect(create).toContain('DEFINE FIELD "meta" ON r__app__tickets TYPE object FLEXIBLE');
         expect(create).toContain('DEFINE SCHEMA ON r__app__tickets STRICT');
         expect(create).toContain('CREATE SEARCH INDEX r__app__tickets__text ON r__app__tickets("subject", "body") USING FULLTEXT');
-        const report = await cms.migrate();
+        const report = await cms.schema.migrate();
         expect(report.failed).toBeUndefined();
         expect(report.applied).toHaveLength(HOST_STEPS.length + 2);
-        const again = await cms.plan();
+        const again = await cms.schema.plan();
         expect(again.steps).toEqual([]);
         expect(again.current).toEqual(['app/tickets', 'cms/user_fields']);
         expect((await cms.status()).resources).toEqual([{ id: 'app/tickets', active: true }]);
@@ -63,11 +63,11 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
     it('refuses a database made by another build, whose ledger has host steps this build lacks', async () => {
         const fresh = await service.fresh();
         try {
-            expect((await createCMS({ db: fresh.db }).migrate()).failed).toBeUndefined();
+            expect((await createCMS({ db: fresh.db }).schema.migrate()).failed).toBeUndefined();
             await fresh.db.write([{ rql: `INSERT INTO cms_migrations (id, kind, owner, resource, version, declaration_hash, rql, engine_version, applied_at)
                 VALUES ('cms#host-99', 'host', 'cms', NULL, 99, NULL, 'SELECT 1', '0', 1)` }], { kind: 'test' });
             const other = createCMS({ db: fresh.db });
-            await expect(other.migrate()).rejects.toMatchObject({ code: 'CMS_SCHEMA_MISMATCH', message: expect.stringContaining('host steps 99') });
+            await expect(other.schema.migrate()).rejects.toMatchObject({ code: 'CMS_SCHEMA_MISMATCH', message: expect.stringContaining('host steps 99') });
             await expect(other.status()).rejects.toMatchObject({ code: 'CMS_SCHEMA_MISMATCH' });
         } finally {
             await fresh.stop();
@@ -86,7 +86,7 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
     it('reads the catalog while other rows are written between its reads, and starts over for a schema change', async () => {
         const fresh = await service.fresh();
         try {
-            expect((await createCMS({ db: fresh.db, resources: [tickets] }).migrate()).failed).toBeUndefined();
+            expect((await createCMS({ db: fresh.db, resources: [tickets] }).schema.migrate()).failed).toBeUndefined();
             const writer = fresh.db;
             let noise = 0;
             let ledgerChanges = 0;
@@ -118,7 +118,7 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
     it('requires one sequence across reads on a database without the generation table', async () => {
         const fresh = await service.fresh();
         try {
-            expect((await createCMS({ db: fresh.db, resources: [tickets] }).migrate()).failed).toBeUndefined();
+            expect((await createCMS({ db: fresh.db, resources: [tickets] }).schema.migrate()).failed).toBeUndefined();
             await fresh.db.write([{ rql: 'DROP TABLE cms_schema_generations' }]);
             const writer = fresh.db;
             let noise = 0;
@@ -167,13 +167,13 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
                 return fetch(input, init);
             },
         });
-        const busy = await createCMS({ db: interfering('rows'), resources: [tickets, notes] }).migrate();
+        const busy = await createCMS({ db: interfering('rows'), resources: [tickets, notes] }).schema.migrate();
         expect(noise).toBeGreaterThan(0);
         expect(busy.replans).toBe(0);
         expect(busy.failed).toBeUndefined();
         expect(busy.applied.map(step => step.resource)).toEqual(['app/notes']);
 
-        const report = await createCMS({ db: interfering('schema'), resources: [tickets, notes, comments] }).migrate();
+        const report = await createCMS({ db: interfering('schema'), resources: [tickets, notes, comments] }).schema.migrate();
         expect(interfered).toBe(true);
         expect(report.replans).toBe(1);
         expect(report.failed).toBeUndefined();
@@ -183,23 +183,23 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
     it('adds optional fields additively and blocks changes that need explicit steps', async () => {
         const db = service.database();
         const extended: ResourceDeclaration = { ...tickets, fields: { ...tickets.fields, assignee: field.string({ nullable: true }) } };
-        const plan = await createCMS({ db, resources: [extended] }).plan();
+        const plan = await createCMS({ db, resources: [extended] }).schema.plan();
         expect(plan.steps.map(step => step.statements.map(statement => statement.rql))).toEqual([['DEFINE FIELD "assignee" ON r__app__tickets TYPE string NULLABLE CHECK(length("assignee") <= 255)']]);
 
         const changedType: ResourceDeclaration = { ...tickets, fields: { ...tickets.fields, priority: field.string() } };
-        const blocked = await createCMS({ db, resources: [changedType] }).plan();
+        const blocked = await createCMS({ db, resources: [changedType] }).schema.plan();
         expect(blocked.steps).toEqual([]);
         expect(blocked.blocked).toEqual([expect.objectContaining({ resource: 'app/tickets', field: 'priority', message: expect.stringContaining('type') })]);
 
         const required: ResourceDeclaration = { ...tickets, fields: { ...tickets.fields, team: field.string({ required: true }) } };
-        const needsStep = await createCMS({ db, resources: [required] }).plan();
+        const needsStep = await createCMS({ db, resources: [required] }).schema.plan();
         expect(needsStep.blocked[0]).toMatchObject({ field: 'team', message: expect.stringContaining('tighten') });
     });
 
     it('runs backfill, tighten, rename and drop steps once, in version order', async () => {
         const db = service.database();
         const v1 = defineResource({ name: 'contacts', fields: { name: field.string(), email: field.string() } });
-        await createCMS({ db, resources: [v1] }).migrate();
+        await createCMS({ db, resources: [v1] }).schema.migrate();
         const cms1 = createCMS({ db, resources: [v1] });
         await cms1.resource('app/contacts').create({ name: 'Ada', email: 'ada@example.com' }, { principal: { kind: 'system', reason: 'test' } });
         await cms1.resource('app/contacts').create({ email: 'nameless@example.com' }, { principal: { kind: 'system', reason: 'test' } });
@@ -213,19 +213,19 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
                 { version: 3, kind: 'rename', from: 'name', to: 'fullName' },
             ],
         });
-        const report = await createCMS({ db, resources: [v2] }).migrate();
+        const report = await createCMS({ db, resources: [v2] }).schema.migrate();
         expect(report.failed).toBeUndefined();
         expect(report.applied.map(step => step.kind)).toEqual(['additive', 'explicit', 'explicit', 'explicit']);
         const rows = await db.read([{ rql: 'SELECT "name", "fullName" FROM r__app__contacts ORDER BY "email"' }]);
         expect(rows.results[0]!.rows).toEqual([['Ada', 'Ada'], ['Unknown', 'Unknown']]);
-        expect((await createCMS({ db, resources: [v2] }).plan()).steps).toEqual([]);
+        expect((await createCMS({ db, resources: [v2] }).schema.plan()).steps).toEqual([]);
 
         const v3 = defineResource({
             name: 'contacts',
             fields: { email: field.string(), fullName: field.string() },
             migrations: [...v2.migrations!, { version: 4, kind: 'drop', field: 'name' }],
         });
-        const dropped = await createCMS({ db, resources: [v3] }).migrate();
+        const dropped = await createCMS({ db, resources: [v3] }).schema.migrate();
         expect(dropped.applied.map(step => step.description), JSON.stringify(dropped)).toEqual(['drop name on app/contacts']);
         const info = await db.read([{ rql: 'INFO FOR TABLE r__app__contacts' }]);
         expect((info.results[0]!.rows[0]![0] as { fields: { path: string[] }[] }).fields.map(entry => entry.path[0])).not.toContain('name');
@@ -235,12 +235,12 @@ describe.skipIf(!live)('schema planner and migration ledger', () => {
         const db = service.database();
         const v1 = defineResource({ name: 'codes', fields: { code: field.string() } });
         const cms = createCMS({ db, resources: [v1] });
-        await cms.migrate();
+        await cms.schema.migrate();
         await cms.resource('app/codes').create({ code: 'same' }, { principal: { kind: 'system', reason: 'test' } });
         await cms.resource('app/codes').create({ code: 'same' }, { principal: { kind: 'system', reason: 'test' } });
         const v2 = defineResource({ name: 'codes', fields: { code: field.string({ unique: true }), label: field.string() } });
         const next = createCMS({ db, resources: [v2] });
-        const report = await next.migrate();
+        const report = await next.schema.migrate();
         expect(report.failed).toMatchObject({ code: 'RDB_CONSTRAINT', step: expect.objectContaining({ resource: 'app/codes' }) });
         const info = await db.read([{ rql: 'INFO FOR TABLE r__app__codes' }]);
         expect((info.results[0]!.rows[0]![0] as { fields: { path: string[] }[] }).fields.map(entry => entry.path[0])).not.toContain('label');

@@ -1,5 +1,6 @@
-import type { CossackRuntimeAdapter, PageOptions } from '@cossackframework/core';
-export type { CossackRuntimeAdapter, RuntimeWebSocketUpgrade } from '@cossackframework/core';
+import type { PageOptions } from '@cossackframework/core';
+import type { CossackRuntimeAdapter } from '@cossackframework/core/internal';
+export type { CossackRuntimeAdapter, RuntimeWebSocketUpgrade } from '@cossackframework/core/internal';
 
 export function assertRuntimeTransportSupport(
   adapter: CossackRuntimeAdapter | undefined,
@@ -12,7 +13,7 @@ export function assertRuntimeTransportSupport(
       `Supported transports: ${adapter.supportedTransports.join(', ')}.`,
     );
   }
-  if (adapter && pageOptions?.transport === 'durable-object' && pageOptions.stateful === true) {
+  if (adapter && pageOptions?.transport === 'websocket' && pageOptions.stateful === true) {
     throw new Error(
       `[Cossack] ${adapter.name} WebSockets are process-local and do not support stateful: true. ` +
       'Persist durable state through a database or deploy with Cloudflare Durable Objects.',

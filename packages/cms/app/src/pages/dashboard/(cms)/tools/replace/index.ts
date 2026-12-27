@@ -27,7 +27,7 @@ export default class ReplacePage extends Cossack {
     }
 
     async init() {
-        this.collections = this.c.get('cms').collections().filter(collection => !collection.managed).map(collection => ({ name: collection.name, label: collection.label }));
+        this.collections = this.c.get('cms').collections.all().filter(collection => !collection.managed).map(collection => ({ name: collection.name, label: collection.label }));
         if (!this.collections.some(collection => collection.name === this.collection)) this.collection = this.collections[0]?.name ?? '';
     }
 
@@ -52,10 +52,10 @@ export default class ReplacePage extends Cossack {
         if (!this.find) { this.error = __('Enter the text to find.'); return; }
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');
-        const definition = cms.collections().find(entry => entry.name === collection);
+        const definition = cms.collections.all().find(entry => entry.name === collection);
         if (!definition) { this.error = __('Choose a collection.'); return; }
         const resource = cms.resource(`cms/${collection}`);
-        const fields = replaceableFields(cms.resourceById(`cms/${collection}`).fields);
+        const fields = replaceableFields(cms.schema.resource(`cms/${collection}`).fields);
         const pattern = new RegExp(this.find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), matchCase ? 'g' : 'gi');
         try {
             for (let offset = 0; offset < 1000; offset += 100) {
@@ -71,7 +71,7 @@ export default class ReplacePage extends Cossack {
                     for (const [name, declaration] of fields) {
                         const value = record[name];
                         const result = declaration.kind === 'richtext' ? replaceInDoc(value as RichTextDoc | null, pattern, this.replace)
-                            : declaration.kind === 'blocks' ? replaceInBlocks(value as Block[] | null, cms.blockTypes, pattern, this.replace)
+                            : declaration.kind === 'blocks' ? replaceInBlocks(value as Block[] | null, cms.blocks.types, pattern, this.replace)
                             : typeof value === 'string' ? replaceInText(value, pattern, this.replace) : null;
                         if (!result || !result.count) continue;
                         changed[name] = result.value;

@@ -28,16 +28,16 @@ export default class TaskPage extends Cossack {
 ## Security
 
 - Any visitor can call every `@Server()` method with any arguments. Validate with `input`, take the user from `this.user`, and check access to the record.
-- A method without a decorator also becomes callable when a template uses it as an event handler (`@click=${this.remove}`). It then runs on the server. Always write `@Client()` or `@Server()` on handlers.
+- A method that a template uses as an event handler (`@click=${this.remove}`) needs `@Client()` or `@Server()`. Without one, the build stops with `COSSACK_HANDLER_UNDECORATED`.
 - A helper without a decorator is included in the browser bundle when a client method calls it. Keep secrets in `@Server()` methods.
-- State that the browser sends back is not proof of anything. Read important values from the database.
+- State that the browser sends back is not proof of anything. Read important values from the database, or lock an ID that the server set: `@State({ locked: true }) orderId = 0`. `this.orderId` then always has the value of the server.
 
 ## Arguments and results
 
-They travel as JSON:
+`Date`, `Map`, `Set` and `bigint` arrive as they are. The rest travels as JSON:
 
-- Dates become ISO strings, and models become plain objects with all their fields. Return only the fields that the browser may see.
-- `Map`, `Set`, functions, DOM nodes and events fail. Pass `event.target.value`, not the event.
+- Models become plain objects with all their fields. Return only the fields that the browser may see.
+- Functions, DOM nodes and events fail. Pass `event.target.value`, not the event.
 - `File` works on HTTP and SSE pages, up to 32 MiB in total. For larger files, use `@Server({ upload: { maxBytes } })`. The method then gets an `UploadStream` (`name`, `type`, `size`, `stream()`).
 
 ## Streams, timeouts and errors

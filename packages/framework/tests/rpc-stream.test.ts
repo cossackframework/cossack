@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ClientVisibleError, readRpcStream, RPC_STREAM_MAX_FRAME_BYTES } from '@cossackframework/core';
+import { ClientVisibleError } from '@cossackframework/core';
+import { readRpcStream, RPC_STREAM_MAX_FRAME_BYTES } from '@cossackframework/core/internal';
 import { createRpcStreamResponse } from '../src/transports/rpc-stream';
 
 const local = new AsyncLocalStorage<string>();
@@ -92,8 +93,8 @@ describe('response-local RPC streams', () => {
     it('reports serialization failures and executes generator finally', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         const closed = vi.fn();
-        const { response, cleanup } = create((async function* () { try { yield 1n; } finally { closed(); } })());
-        expect(await collect(response)).toEqual([{ v: 1, type: 'error', requestId: 'request-a', code: 'COSSACK_RPC_SERIALIZATION_FAILED', message: 'Cannot serialize RPC data: unsupported value at value (bigint).' }]);
+        const { response, cleanup } = create((async function* () { try { yield () => {}; } finally { closed(); } })());
+        expect(await collect(response)).toEqual([{ v: 1, type: 'error', requestId: 'request-a', code: 'COSSACK_RPC_SERIALIZATION_FAILED', message: 'Cannot serialize RPC data: unsupported value at value (function).' }]);
         expect(cleanup).toHaveBeenCalledOnce();
         expect(closed).toHaveBeenCalledOnce();
     });

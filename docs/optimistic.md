@@ -89,13 +89,7 @@ Do not repeat the action automatically. Read the data again with `reconcile$(err
 ```ts
 import { Cossack, Client, ClientState, Optimistic, Server, server$ } from '@cossackframework/core';
 
-interface CounterStore {
-    read(): Promise<{ count: number }>;
-    increment(): Promise<void>;
-}
-interface Env { COUNTER: CounterStore }
-
-export class DurableCounter extends Cossack<Env, { Resources: 'counter' }> {
+export class DurableCounter extends Cossack {
     counter = server$(async () => this.env.COUNTER.read(), { initial: { count: 0 } });
     @ClientState() previewCount = 0;
     @ClientState() error = '';

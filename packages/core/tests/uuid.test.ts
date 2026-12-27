@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { uuidv7 } from '../src/index';
+import { uuidv7 } from '../src/internal';
 
 it('makes version 7 UUIDs that start with their time and sort by it', () => {
     const id = uuidv7(Date.UTC(2026, 9, 31, 12));

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RomeDB } from '@cossackframework/romedb';
-import { CmsNetwork, contentModule, createCMS, DEFAULT_ROLES, formsModule, memorySites, seedStarterContent, siteExport, siteImport, systemPrincipal, type CmsHost, type NetworkSite } from '../src/server/index';
+import { CmsNetwork, contentModule, createCMS, DEFAULT_ROLES, formsModule, memorySites, seedStarterContent, siteExport, siteImport, systemPrincipal, type CmsHost, type NetworkSite } from '../src/server/internal';
 import { networkPeople, romedbService, live } from './helpers';
 
 async function exported(host: CmsHost, site: string): Promise<string[]> {
@@ -39,21 +39,21 @@ describe.skipIf(!live)('importing a site export into a new site', () => {
             host: (site, siteDb) => createCMS({ db: siteDb, network: db, site: site.id, modules, people: people.of(site.id) }),
         });
         main = network.main;
-        expect((await main.migrate()).failed).toBeUndefined();
+        expect((await main.schema.migrate()).failed).toBeUndefined();
         await network.setEnabled(true, { principal: systemPrincipal('tests') });
         for (const role of DEFAULT_ROLES) await main.users.defineRole({ ...role, permissions: [...role.permissions] });
         owner = await people.admin(main, { email: 'owner@example.com', name: 'Owner', roles: ['admin'] });
         for (const [id, database] of [['blog', 'blog-db'], ['copy', 'copy-db'], ['full', 'full-db']] as const) {
             await network.sites.create({ id, name: id, database, domains: [{ host: `${id}.example.com` }] });
             const host = await hostOf(`${id}.example.com`);
-            expect((await host.migrate()).failed).toBeUndefined();
+            expect((await host.schema.migrate()).failed).toBeUndefined();
             for (const role of DEFAULT_ROLES) await host.users.defineRole({ ...role, permissions: [...role.permissions] });
             await host.users.addMember(owner, { roles: ['admin'] });
         }
         blog = await hostOf('blog.example.com');
         const admin = (await blog.users.principal(owner))!;
         await seedStarterContent(blog, { principal: admin });
-        await blog.saveCollection({ name: 'articles', label: 'Articles', singular: 'Article', icon: 'notebook', path: 'articles', fields: {}, features: { content: true } }, admin);
+        await blog.collections.save({ name: 'articles', label: 'Articles', singular: 'Article', icon: 'notebook', path: 'articles', fields: {}, features: { content: true } }, admin);
         await blog.resource('cms/articles').create({ title: 'Ünïcödé 🎉 title' }, { principal: admin });
         await blog.settings.update('general', { tagline: 'Notes from far away' }, { principal: admin });
         await blog.db.write([{ rql: "INSERT INTO cms_webhooks (id, name, url, events, collections, secret, active, created_at, updated_at) VALUES ('hook', 'Hook', 'https://hooks.example.com', '[]', '[]', 'old secret', 1, 1, 1)" }]);
@@ -111,7 +111,7 @@ describe.skipIf(!live)('importing a site export into a new site', () => {
         expect(await copy.settings.get('general.tagline')).toBe('Notes from far away');
         expect((await copy.db.read([{ rql: 'SELECT count(*), sum(length(referrer)) FROM cms_not_found' }])).results[0]!.rows[0]).toEqual([260n, 260n * 2048n]);
         const admin = (await copy.users.principal(owner))!;
-        expect(copy.collection('articles').label).toBe('Articles');
+        expect(copy.collections.get('articles').label).toBe('Articles');
         expect((await copy.resource('cms/articles').list({}, { principal: admin })).records.map(record => record.title)).toEqual(['Ünïcödé 🎉 title']);
         const titles = async (host: CmsHost) => (await host.resource('cms/posts').list({}, { principal: admin })).records.map(record => [record.id, record.title]);
         expect(await titles(copy)).toEqual(await titles(blog));
@@ -124,12 +124,12 @@ describe.skipIf(!live)('importing a site export into a new site', () => {
         expect(hook[0]).toMatch(/^[0-9a-f]{64}$/);
         expect(hook[1]).toBe(0n);
         expect((await copy.db.read([{ rql: "SELECT count(*) FROM cms_outbox WHERE topic != 'search.rebuild'" }])).results[0]!.rows[0]![0]).toBe(0n);
-        expect((await copy.siteSearch.status()).rebuilding).toBe(true);
+        expect((await copy.search.status()).rebuilding).toBe(true);
         const deadline = Date.now() + 20_000;
         while ((await copy.outbox.dispatch({ limit: 100 })).delivered.length && Date.now() < deadline) { }
-        const indexed = await blog.siteSearch.status();
+        const indexed = await blog.search.status();
         expect(indexed.entries).toBeGreaterThan(0);
-        expect(await copy.siteSearch.status()).toEqual({ entries: indexed.entries, rebuilding: false });
+        expect(await copy.search.status()).toEqual({ entries: indexed.entries, rebuilding: false });
         expect((await copy.db.read([{ rql: "SELECT permission FROM cms_grants WHERE subject = 'plugin:raw'" }])).results[0]!.rows).toEqual([['plugin:enabled']]);
     }, 60_000);
 

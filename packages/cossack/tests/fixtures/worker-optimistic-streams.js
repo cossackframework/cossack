@@ -101,7 +101,7 @@ export async function writeWorkerOptimisticStreams(root) {
     import {readCounter} from '@/private/optimistic-stream.server';
     export const GET=async(c:Context)=>c.json(await readCounter());
   `);
-  for(const transport of ['http','sse','durable-object']) await write(`src/pages/resource-check/optimistic-streams/${transport}/index.ts`, `
+  for(const transport of ['http','sse','websocket']) await write(`src/pages/resource-check/optimistic-streams/${transport}/index.ts`, `
     import { Cossack,Page,Component,Inject,State,ClientState,Client,Server,Optimistic,optimistic,input,rpc$,ClientVisibleError } from '@cossackframework/core';
     import {html,component} from '@cossackframework/renderer';
     import StreamCounter from '../../../../services/OptimisticStreams';
@@ -112,7 +112,7 @@ export async function writeWorkerOptimisticStreams(root) {
         <span id="stream-nested-loading">\${(this.loading.streamService??0)+(this.loading.timedStreamService??0)}</span>
         <span id="stream-nested-preview">\${this.service.previewCount}</span>\`;}
     }
-    @Page({transport:'${transport}'}) export default class StreamPage extends Cossack<Env> {
+    @Page({transport:'${transport}'}) export default class StreamPage extends Cossack {
       @Inject(StreamCounter) service!:StreamCounter;
       @State() count=0;
       @ClientState() previewCount=0;
@@ -159,7 +159,7 @@ export async function checkWorkerOptimisticStreams(server,serverUrl,cookie) {
     expect(response.status, response.status===200?'':await response.clone().text()).toBe(200);return response.json();
   };
   try {
-    for(const transport of ['http','sse','durable-object']) {
+    for(const transport of ['http','sse','websocket']) {
       const context=await browser.newContext();
       await context.addCookies([{name:'session_id',value:cookie.split(';')[0].slice('session_id='.length),url:origin,httpOnly:true}]);
       const page=await context.newPage(),errors=[],requests=[],socketRequests=[];
@@ -171,8 +171,8 @@ export async function checkWorkerOptimisticStreams(server,serverUrl,cookie) {
       await page.goto(origin+'/resource-check/optimistic-streams/'+transport);
       await page.waitForFunction(()=>!!window.__optimisticStreams);
       if(transport==='sse')await page.waitForFunction(()=>window.__optimisticStreams.realtime.sse.state==='open');
-      if(transport==='durable-object')await page.waitForFunction(()=>window.__optimisticStreams.realtime.websocket?.state==='open');
-      for(const useService of transport==='durable-object'?[true]:[false,true]) for(const failure of ['error','cancel','malformed','truncated','after-terminal']) {
+      if(transport==='websocket')await page.waitForFunction(()=>window.__optimisticStreams.realtime.websocket?.state==='open');
+      for(const useService of transport==='websocket'?[true]:[false,true]) for(const failure of ['error','cancel','malformed','truncated','after-terminal']) {
         const scope=transport+':'+(useService?'service':'component')+':'+failure;
         const before=requests.length;let requestId;
         if(['malformed','truncated','after-terminal'].includes(failure)) {
@@ -227,7 +227,7 @@ export async function checkWorkerOptimisticStreams(server,serverUrl,cookie) {
         expect(await audit(scope)).toMatchObject({count:1,mutations:1});expect(errors).toEqual([]);
         await page.unroute('**/crpc**');
       }
-      if(transport==='durable-object')await page.waitForTimeout(12000);
+      if(transport==='websocket')await page.waitForTimeout(12000);
       for (const useService of [false,true]) {
         const scope=transport+':'+(useService?'service':'component')+':paused-deadline';
         const first=await page.evaluate(async({scope,useService})=>{
@@ -254,7 +254,7 @@ export async function checkWorkerOptimisticStreams(server,serverUrl,cookie) {
         })).toBe('COSSACK_RPC_TIMEOUT');
         await page.evaluate(()=>window.__pausedCall.cancel());
         expect(await audit(scope)).toMatchObject({count:1,mutations:1});
-        const requestsForCall=(transport==='durable-object'&&!useService?socketRequests:requests).filter(body=>body.payload?.[0]?.scope===scope);
+        const requestsForCall=(transport==='websocket'&&!useService?socketRequests:requests).filter(body=>body.payload?.[0]?.scope===scope);
         expect(requestsForCall).toHaveLength(1);
         const released=await server.fetch('/api/rpc-check/optimistic-streams?scope='+encodeURIComponent(scope),{method:'POST',headers:{cookie}});
         expect(released.status,await released.text()).toBe(200); expect(errors).toEqual([]);

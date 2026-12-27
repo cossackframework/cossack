@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
-import { ANONYMOUS, contentModule, createCMS, DEFAULT_ROLES, memoryPeople, type CmsHost, type CmsUser, type Principal } from '../../src/server/index';
+import { ANONYMOUS, contentModule, createCMS, DEFAULT_ROLES, memoryPeople, type CmsHost, type CmsUser, type Principal } from '../../src/server/internal';
 import { live, romedbService } from '../../tests/helpers';
 
 vi.stubGlobal('env', (_name: string, fallback: string) => fallback);
@@ -19,7 +19,7 @@ describe.skipIf(!live)('lists with many entries', () => {
 
     beforeAll(async () => {
         cms = createCMS({ db: service.database(), modules: [contentModule], people: memoryPeople() });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
         for (const role of DEFAULT_ROLES) await cms.users.defineRole({ ...role, permissions: [...role.permissions] });
         author = await cms.users.create({ email: 'ada@example.com', name: 'Ada', roles: ['editor'] });
@@ -42,7 +42,7 @@ describe.skipIf(!live)('lists with many entries', () => {
     });
 
     it('shows nothing, not the last page, on an archive page past the reach', async () => {
-        const posts = cms.collection('posts');
+        const posts = cms.collections.get('posts');
         expect((await archive(cms, posts, 12, { base: '/posts', perPage: 10 })).entries).toHaveLength(10);
         expect((await archive(cms, posts, 2000, { base: '/posts', perPage: 10 })).entries).toEqual([]);
     });
@@ -52,13 +52,13 @@ describe.skipIf(!live)('lists with many entries', () => {
         const titles = async (page: number) => (await authorArchive(cms, author, page, '/author/ada')).entries.map(entry => entry.title);
         expect((await titles(1))[0]).toBe('Post 119');
         expect(await titles(12)).toEqual(Array.from({ length: 10 }, (_, index) => `Post ${9 - index}`));
-        await cms.saveCollection({ name: 'essays', label: 'Essays', singular: 'Essay', icon: 'book', path: 'essays', schema: { type: 'Article' }, features: {}, fields: {} }, admin);
+        await cms.collections.save({ name: 'essays', label: 'Essays', singular: 'Essay', icon: 'book', path: 'essays', schema: { type: 'Article' }, features: {}, fields: {} }, admin);
         expect(await titles(12)).toEqual(Array.from({ length: 10 }, (_, index) => `Post ${9 - index}`));
     });
 
     it('removes the notes of missing entries on each site, past the first 50 entries', async () => {
         const other = createCMS({ db: (await service.fresh()).db, modules: [contentModule], people: memoryPeople(), site: 'other' });
-        expect((await other.migrate()).failed).toBeUndefined();
+        expect((await other.schema.migrate()).failed).toBeUndefined();
         const posts = (await cms.resource('cms/posts').list({ limit: 60 }, { principal: admin })).records;
         for (const post of posts) await cms.notes.create({ resource: 'cms/posts', recordId: post.id, userId: 'ada', target: 'entry', body: 'Check' });
         await cms.notes.create({ resource: 'cms/posts', recordId: 'zz-gone', userId: 'ada', target: 'entry', body: 'Orphan' });

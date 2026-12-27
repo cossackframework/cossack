@@ -15,7 +15,6 @@ import { InMemoryWebSocketRuntime } from '../src/shared/runtime';
 import { createInstance } from '../src/shared/container';
 import { ServiceScope } from '../src/shared/service-scope';
 import { Service } from '../src/shared/decorators';
-import { forwardServiceMethods } from '../src/shared/service-bootstrap';
 import { describeUnsupportedValue, rpc$, readRpcStream, RPC_STREAM_CONTENT_TYPE, RpcError } from '../src/shared/rpc-stream';
 import { RateLimit, InMemoryRateLimitStore, setRateLimitStore, __resetRateLimitForTests } from '../src/shared/rate-limit';
 
@@ -228,18 +227,6 @@ describe('realtime (WebSocket) RPC conformance', () => {
         await invoke('alice', true); await invoke('alice', false); await invoke('bob', true);
         expect(limited.count).toBe(2); await limited.destroyAsync();
     });
-    it('enforces forwarded service rate metadata before mutation', async () => {
-        @Service() class LimitedService {
-            calls = 0;
-            @Server() @RateLimit({ max: 1, window: 60_000 })
-            limitedService() { return ++this.calls; }
-        }
-        const service = new LimitedService(); forwardServiceMethods(server, service);
-        proxyServerMethods(client, [{ name: 'limitedService', channel: 'global' }]);
-        expect(await client.limitedService()).toBe(1);
-        await expect(client.limitedService()).rejects.toMatchObject({ code: 'COSSACK_RPC_RATE_LIMITED', requestId: expect.any(String) });
-        expect(service.calls).toBe(1); expect(client.loading).toEqual({});
-    });
     it('finds a limited child route owner through a renderer parent without Cossack methods', async () => {
         class LimitedChild extends ServerComponent {
             @Server() @RateLimit({ max: 1, window: 60_000 })
@@ -315,42 +302,25 @@ describe('realtime (WebSocket) RPC conformance', () => {
         await expect(Promise.resolve(client.ordinary(3))).resolves.toBe(3);
     });
 
-    it('authorizes forwarded services with their declaring metadata and socket actor',async()=>{
+    it('authorizes an action with the user of the socket',async()=>{
         let context!:Context;const app=new Hono<{Variables:{user:{id:string}}}>();
         app.get('/',c=>{context=c;c.set('user',{id:'stale-context'});return new Response(null);});await app.request('/');
         let actor={id:'owner'};
         const checks=vi.fn((value:{id:number},options:any)=>options.context.get('user')?.id==='owner' && value.id===1);
-        class ProtectedService {
+        class Protected extends ServerComponent {
             calls=0;
             @Server({input:input.object({id:input.number({coerce:true})}),authorize:checks})
-            forwarded(value:{id:number}){this.calls++;return value.id;}
+            open(value:{id:number}){this.calls++;return value.id;}
         }
-        const service=new ProtectedService();forwardServiceMethods(server,service);
-        runtime=new InMemoryWebSocketRuntime(server,{getUser:()=>actor,getContext:()=>context});
+        const service=createInstance(Protected) as Protected;service.connectedCallback();
+        runtime=new InMemoryWebSocketRuntime(service,{getUser:()=>actor,getContext:()=>context});
         sockets=makeLoopback(runtime);client.websocket = sockets.clientSocket;
-        proxyServerMethods(client,[{name:'forwarded',channel:'global'}]);
-        await expect(client.forwarded({id:'1'})).resolves.toBe(1);expect(service.calls).toBe(1);
+        proxyServerMethods(client,[{name:'open',channel:'global'}]);
+        await expect(client.open({id:'1'})).resolves.toBe(1);expect(service.calls).toBe(1);
         actor={id:'other'};
-        await expect(client.forwarded({id:1})).rejects.toMatchObject({code:'COSSACK_AUTH_FORBIDDEN',requestId:expect.any(String)});
+        await expect(client.open({id:1})).rejects.toMatchObject({code:'COSSACK_AUTH_FORBIDDEN',requestId:expect.any(String)});
         expect(service.calls).toBe(1);expect(checks).toHaveBeenCalledTimes(2);
         expect(client.loading).toEqual({});
-    });
-
-    it('validates forwarded service actions with their declaring class metadata', async () => {
-        @Service()
-        class ValidatedService {
-            @Server({ input: input.object({title:input.string({required:true,minLength:2})}) })
-            async forwarded(input: { title: string }) { return input.title; }
-        }
-        forwardServiceMethods(server, new ValidatedService());
-        proxyServerMethods(client, [{ name: 'forwarded', channel: 'global' }]);
-        await expect(Promise.resolve(client.forwarded({ title: '' }))).rejects.toMatchObject({
-            code: 'COSSACK_VALIDATION_FAILED', fieldErrors: { title: expect.any(String) },
-        });
-        await expect(Promise.resolve(client.forwarded({title:'valid',canEdit:true}))).rejects.toMatchObject({
-            code:'COSSACK_VALIDATION_FAILED',fieldErrors:{canEdit:'Unknown field.'},
-        });
-        await expect(Promise.resolve(client.forwarded({ title: 'valid' }))).resolves.toBe('valid');
     });
 
     it('rejects client-visible failures with stable codes', async () => {
@@ -552,7 +522,7 @@ describe('service RPC conformance (client proxy over /crpc)', () => {
             increment: {}, stream: {}, fail: {}, cancelable: {},
         }, CounterService);
         scope = new ServiceScope(undefined, [CounterService], { ownerRouteId: 'layout_1' });
-        instance = scope.resolveDeclared(CounterService) as CounterService;
+        instance = scope.resolve(CounterService) as CounterService;
     });
     afterEach(() => {
         delete (globalThis as any).window;
@@ -703,14 +673,14 @@ describe('serialization diagnostics by value path (RT-01)', () => {
     it('locates unsupported values in nested trees', async () => {
         expect(describeUnsupportedValue({ a: { b: 1 } })).toBeNull();
         expect(describeUnsupportedValue({ items: [1, { onChange: () => {} }] })).toBe('items[1].onChange (function)');
-        expect(describeUnsupportedValue({ meta: { count: 10n } })).toBe('meta.count (bigint)');
+        expect(describeUnsupportedValue({ meta: { count: 10n } })).toBeNull();
         const cyclic: any = { self: null };
         cyclic.self = cyclic;
         expect(describeUnsupportedValue(cyclic)).toBe('self (cyclic reference)');
         expect(describeUnsupportedValue(new WeakMap())).toBe('(root) (weak collection)');
         const shared = { value: 1 };
         expect(describeUnsupportedValue({ left: shared, right: shared })).toBeNull();
-        expect(describeUnsupportedValue({ items: new Map([['a', 1]]) })).toBe('items (Map)');
+        expect(describeUnsupportedValue({ items: new Map([['a', () => 1]]) })).toBe('items[value 0] (function)');
     });
 
     it('names native HTTP objects that JSON would silently turn into empty objects', () => {
@@ -770,7 +740,7 @@ describe('serialization diagnostics by value path (RT-01)', () => {
 });
 
 describe('upload boundary normalization (RT-01 audit)', () => {
-    it('rejects Maps and Sets in raw arguments with the original path', async () => {
+    it('rejects unsupported values inside Maps and Sets with the original path', async () => {
         const component = makeClientComponent();
         (globalThis as any).window = { location: { search: '' } };
         const fetchMock = vi.fn(async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } }));
@@ -780,11 +750,11 @@ describe('upload boundary normalization (RT-01 audit)', () => {
         component.getInitialStateFromWindow = () => ({ componentRouteId: 'cmp_x', scopeKey: 'user:anonymous' });
         proxyHttpMethods(component, [{ name: 'save' }]);
 
-        await expect(Promise.resolve((component as any).save({ lookup: new Map([['a', 1]]) }))).rejects.toMatchObject({
+        await expect(Promise.resolve((component as any).save({ lookup: new Map([['a', () => 1]]) }))).rejects.toMatchObject({
             code: 'COSSACK_RPC_SERIALIZATION_FAILED',
-            message: expect.stringContaining('payload[0].lookup (Map)'),
+            message: expect.stringContaining('payload[0].lookup[value 0] (function)'),
         });
-        await expect(Promise.resolve((component as any).save(new Set([1]))))
+        await expect(Promise.resolve((component as any).save(new Set([Symbol('x')]))))
             .rejects.toMatchObject({ code: 'COSSACK_RPC_SERIALIZATION_FAILED' });
         expect(fetchMock).not.toHaveBeenCalled();
 
@@ -796,8 +766,8 @@ describe('upload boundary normalization (RT-01 audit)', () => {
         class FakeFile { }
         const handled = (value: object) => value instanceof FakeFile;
         expect(describeUnsupportedValue({ attachment: new FakeFile() }, '', new WeakSet(), { handled })).toBeNull();
-        expect(describeUnsupportedValue({ lookup: new Map() }, '', new WeakSet(), { handled }))
-            .toBe('lookup (Map)');
+        expect(describeUnsupportedValue({ lookup: new WeakMap() }, '', new WeakSet(), { handled }))
+            .toBe('lookup (weak collection)');
     });
 });
 

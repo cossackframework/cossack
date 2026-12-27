@@ -16,9 +16,7 @@ export type ItemProps = GlobalAttributes<HTMLDivElement> & {
 }
 
 @Component()
-export class Item extends Cossack {
-    declare props: ItemProps;
-
+export class Item extends Cossack<ItemProps> {
     render() {
         const {
             media,

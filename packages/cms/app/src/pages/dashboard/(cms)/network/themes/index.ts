@@ -1,7 +1,8 @@
 import { Cossack, Page, State, flash, flashed, type HeadValue } from '@cossackframework/core';
 import { Badge, Card, CardBody } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { isCmsError, isSameOriginPost } from '@cossackframework/cms';
+import { isCmsError } from '@cossackframework/cms';
+import { isSameOriginPost } from '@cossackframework/cms/internal';
 import { artwork, notice, pageHeader } from '#app/cms/ui';
 import { requireNetworkAdmin } from '#app/cms/guards';
 import { network } from '#app/cms/network-ui';
@@ -30,7 +31,7 @@ export default class NetworkThemes extends Cossack {
     async init() {
         const net = network(this.c);
         const hidden = (await net.policy()).hiddenThemes;
-        this.themes = net.main.themes().map(theme => ({
+        this.themes = net.main.themes.all().map(theme => ({
             name: theme.name, label: theme.label, version: theme.version, description: theme.description, logo: theme.logo, hidden: hidden.has(theme.name), problems: [...theme.problems],
         }));
         this.message = flashed<string>('network.message') ?? '';

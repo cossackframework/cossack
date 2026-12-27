@@ -32,8 +32,7 @@ export type DatePickerProps = Omit<GlobalAttributes<HTMLInputElement>, 'id' | 'r
 type InputListener = ((event: ControlEvent<HTMLInputElement, InputEvent>) => unknown) | PreventDefaultResult | null | typeof nothing | undefined;
 
 @Component()
-export class DatePicker extends Cossack {
-    declare props: DatePickerProps;
+export class DatePicker extends Cossack<DatePickerProps> {
     @ClientState() private draft: string | undefined;
     @ClientState() private open = false;
     private initialValue?: string;

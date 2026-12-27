@@ -1,4 +1,5 @@
-import { isOriginAllowed, RpcError } from '@cossackframework/core';
+import { RpcError } from '@cossackframework/core';
+import { isOriginAllowed } from '@cossackframework/core/internal';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { RouterContext } from '../route-ids.js';
 import { readRpcRequest, RPC_JSON_REQUEST_MAX_BYTES, RpcRequestTooLarge } from './http.js';

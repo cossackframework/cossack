@@ -42,7 +42,7 @@ export function extractPageOptions(source) {
   const decorator = source.match(/@Page\(\s*\{([\s\S]*?)\}\s*\)/);
   if (!decorator) return { transport: null, ssg: null, middlewares: 0, services: [], decoratorLine: null };
   const body = decorator[1];
-  const transport = body.match(/transport\s*:\s*['"](http|sse|durable-object)['"]/);
+  const transport = body.match(/transport\s*:\s*['"](http|sse|websocket)['"]/);
   const ssg = body.match(/ssg\s*:\s*(true|false)/);
   const middlewares = body.match(/middlewares\s*:\s*\[([\s\S]*?)\]/);
   const services = body.match(/services\s*:\s*\[([^\]]*)\]/);

@@ -19,9 +19,7 @@ interface ButtonProps {
 }
 
 @Component()
-export class Button extends Cossack {
-    declare props: ButtonProps; // Types only
-
+export class Button extends Cossack<ButtonProps> {
     render() {
         const { variant = 'primary', disabled = false, ...rest } = this.props;
 
@@ -33,6 +31,8 @@ export class Button extends Cossack {
     }
 }
 ```
+
+`this.props` has the type in `Cossack<...>`. Without one, every prop is `any`. A generic base class passes the type on: `abstract class Field<Props extends FieldProps> extends Cossack<Props>`.
 
 Use it as a tag. Attributes become props, and the content becomes `this.children`:
 
@@ -50,9 +50,7 @@ A component receives values from its parent in `this.props`. It keeps its own va
 
 ```typescript
 @Component()
-export class FileUploader extends Cossack {
-    declare props: { uploading?: boolean; onUpload?: (file: File) => void };
-
+export class FileUploader extends Cossack<{ uploading?: boolean; onUpload?: (file: File) => void }> {
     @ClientState() selectedFile: File | null = null;
 
     render() {
@@ -114,7 +112,7 @@ Check permissions in the method. A row that comes from `@State` has values from 
 | :--- | :--- |
 | Not set | Where the parent runs: in its live instance if it is a realtime page, layout or component, and over HTTP elsewhere. |
 | `'http'` or `'sse'` | Over HTTP. |
-| `'durable-object'` (with `scope`) | In the component's own live instance, over its own connection. |
+| `'websocket'` (with `scope`) | In the component's own live instance, over its own connection. |
 
 ### Realtime components
 
@@ -126,7 +124,7 @@ import { Component, Cossack, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 import { perUser } from '../realtime'; // throws for anonymous users
 
-@Component({ transport: 'durable-object', scope: perUser })
+@Component({ transport: 'websocket', scope: perUser })
 export class CartBadge extends Cossack {
     @State() count = 0;
 

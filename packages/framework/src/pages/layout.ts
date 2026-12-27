@@ -2,7 +2,6 @@ import {
   Client,
   ClientState,
   Cossack,
-  On,
   Page,
   Shared,
 } from '@cossackframework/core';
@@ -68,9 +67,7 @@ export default class RootLayout extends Cossack {
     }));
   }
 
-  @On('navigate-complete')
-  @Client()
-  handleNavigateComplete(pathname: string) {
+  onNavigateComplete(pathname: string) {
     this.currentPath = pathname;
     this.mobileNavigationOpen = false;
   }

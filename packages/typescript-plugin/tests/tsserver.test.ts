@@ -10,8 +10,7 @@ const tsserver = path.join(path.dirname(createRequire(import.meta.url).resolve('
 
 const VIEW = `import { CossackElement, html } from '@cossackframework/renderer';
 
-class Card extends CossackElement {
-  declare props: { padding?: 'sm' | 'lg'; title: string };
+class Card extends CossackElement<{ padding?: 'sm' | 'lg'; title: string }> {
   render() { return html\`<section>\${this.children}</section>\`; }
 }
 

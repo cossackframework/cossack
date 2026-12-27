@@ -9,9 +9,7 @@ export async function userFields(_c: Context, _userId: string): Promise<UserFiel
 }
 
 @Component()
-export class UserFields extends Cossack {
-    declare props: { userId: string; data: UserFieldsData };
-
+export class UserFields extends Cossack<{ userId: string; data: UserFieldsData }> {
     render() {
         return null;
     }

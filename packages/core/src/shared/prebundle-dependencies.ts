@@ -1,5 +1,5 @@
 /** A dependency that Vite finds late reloads the page or loads a second copy of ProseMirror. */
-export const CLIENT_DEPENDENCY = /^(?:@cossackframework\/solar-icons\/.+|hono\/[^/]+|@tiptap\/[^/]+(?:\/[^/]+)?|prosemirror-collab|@simplewebauthn\/browser|@cossackframework\/(?:ui(?:\/blocks)?|auth|cms|framework\/plugins|core\/transport-routes))$/;
+export const CLIENT_DEPENDENCY = /^(?:@cossackframework\/solar-icons\/.+|hono\/[^/]+|@tiptap\/[^/]+(?:\/[^/]+)?|prosemirror-collab|@simplewebauthn\/browser|@cossackframework\/(?:ui(?:\/blocks)?|auth|cms(?:\/internal)?|framework\/plugins|core\/transport-routes))$/;
 
 /** The framework's own packages must keep one copy, so they are not here. */
 export const SERVER_DEPENDENCY = /^(?:@cossackframework\/solar-icons\/.+|@tiptap\/[^/]+(?:\/[^/]+)?|prosemirror-collab)$/;

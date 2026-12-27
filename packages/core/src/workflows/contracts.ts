@@ -1,4 +1,7 @@
-export interface WorkflowSchema<T> { parse(value: unknown): Promise<T>; }
+import type { StandardSchemaV1 } from '../shared/standard-schema';
+
+/** A Standard Schema validator, such as `input.object()` or a Zod object. */
+export type WorkflowSchema<T> = StandardSchemaV1<any, T>;
 export type WorkflowEvents = Record<string, WorkflowSchema<any>>;
 export type WorkflowValue<S> = S extends WorkflowSchema<infer T> ? T : never;
 export type WorkflowData = null | boolean | number | string | WorkflowData[] | { [key: string]: WorkflowData };

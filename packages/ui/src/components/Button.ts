@@ -37,9 +37,7 @@ const SIZES: Record<NonNullable<ButtonProps["size"]>, string> = {
 };
 
 @Component()
-export class Button extends Cossack {
-    declare props: ButtonProps;
-
+export class Button extends Cossack<ButtonProps> {
     render() {
         const { variant = "default", size = "default", block = false, ...rest } =
             this.props;

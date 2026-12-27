@@ -40,8 +40,7 @@ function compose<E extends Event>(own: (event: E) => void, supplied: Listener<E>
 
 /** Typing only filters. The form sends the value of the selected option. */
 @Component()
-export class Combobox extends Cossack {
-    declare props: ComboboxProps;
+export class Combobox extends Cossack<ComboboxProps> {
     @ClientState() private draft: string | undefined;
     @ClientState() private query: string | undefined;
     @ClientState() private open = false;

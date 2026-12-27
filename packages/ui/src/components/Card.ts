@@ -17,9 +17,7 @@ const PADDINGS: Record<NonNullable<CardProps["padding"]>, string> = {
 };
 
 @Component()
-export class Card extends Cossack {
-    declare props: CardProps;
-
+export class Card extends Cossack<CardProps> {
     render() {
         const { hoverable = false, padding = "none", ...rest } = this.props;
         if (!Object.hasOwn(PADDINGS, padding)) throw new Error("Card padding must be none, sm, default or lg.");
@@ -44,9 +42,7 @@ export type CardBodyProps = GlobalAttributes<HTMLDivElement>;
 export type CardFooterProps = GlobalAttributes<HTMLDivElement>;
 
 @Component()
-export class CardHeader extends Cossack {
-    declare props: CardHeaderProps;
-
+export class CardHeader extends Cossack<CardHeaderProps> {
     render() {
         return html`
             <div class="cs-card-header flex flex-col gap-1.5 p-6" ...=${this.props}>
@@ -57,9 +53,7 @@ export class CardHeader extends Cossack {
 }
 
 @Component()
-export class CardBody extends Cossack {
-    declare props: CardBodyProps;
-
+export class CardBody extends Cossack<CardBodyProps> {
     render() {
         return html`
             <div class="cs-card-body p-6 [.cs-card-header+&]:pt-0" ...=${this.props}>
@@ -70,9 +64,7 @@ export class CardBody extends Cossack {
 }
 
 @Component()
-export class CardFooter extends Cossack {
-    declare props: CardFooterProps;
-
+export class CardFooter extends Cossack<CardFooterProps> {
     render() {
         return html`
             <div class="cs-card-footer flex items-center p-6 [.cs-card-header+&]:pt-0 [.cs-card-body+&]:pt-0" ...=${this.props}>

@@ -1,5 +1,5 @@
 import { Cossack, Page } from '@cossackframework/core';
-import { robotsTxtLines } from '@cossackframework/cms';
+import { robotsTxtLines } from '@cossackframework/cms/internal';
 import { siteOrigin } from '#app/cms/seo';
 import { trackCrawler } from '#app/cms/traffic';
 import { cacheHeaders } from '#app/cms/cache';

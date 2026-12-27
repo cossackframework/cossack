@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
-import { hasPermission, holdsAll, isNetworkAdmin, MAIN_SITE, PERMISSIONS } from '@cossackframework/cms';
+import { hasPermission, PERMISSIONS } from '@cossackframework/cms';
+import { holdsAll, isNetworkAdmin, MAIN_SITE } from '@cossackframework/cms/internal';
 import { exportResponse, fileExportResponse } from '#app/cms/site-export';
 
 export const GET = async (c: Context) => {

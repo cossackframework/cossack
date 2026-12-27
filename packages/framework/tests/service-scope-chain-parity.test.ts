@@ -83,7 +83,7 @@ class TeamPage extends Cossack {
   @Server() async describe() { return describeChain(this); }
 }
 
-@Page({ transport: 'durable-object', scope: c => `team:${c.req.param('team')}` })
+@Page({ transport: 'websocket', scope: c => `team:${c.req.param('team')}` })
 class LivePage extends Cossack {
   @Inject(TeamService) team!: TeamService;
   @State() chain: ScopeLink[] = [];

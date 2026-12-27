@@ -1,97 +1,78 @@
 # Forms
 
-| Form | Use |
-|---|---|
-| Public pages, or it must work without JavaScript | `<form method="post">` with a `post()` method |
-| No page reload, simple fields | `@Store` with `@Validate` and a `@Server` submit. See `validation.md` |
-| No page reload, with typed values, accessible errors or files | `createFormController` |
-
-## Post to the page
+`createForm()` checks the values in the browser and on the server, shows the errors, and also works without JavaScript.
 
 ```typescript
-import { Cossack, Page, State, flash, storeRules, type NestedErrors } from '@cossackframework/core';
+import { Cossack, createForm, Page, Server } from '@cossackframework/core';
+import { input, type InputOf } from '@cossackframework/core/input';
 import { html } from '@cossackframework/renderer';
 
-interface ContactFields { name: string; email: string }
+const contact = input.object({
+    email: input.string({ required: true, email: true, message: 'Enter a valid email.' }),
+    message: input.string({ required: true, maxLength: 2000 }),
+});
 
 @Page({ transport: 'http' })
-export default class ContactForm extends Cossack {
-    @State({ flash: true }) success: string | undefined;
-    @State({ flash: true }) errors: NestedErrors<ContactFields> | undefined;
-    @State({ old: true }) name = '';
-    @State({ old: true }) email = '';
+export default class ContactPage extends Cossack {
+    form = createForm(this, contact, { values: { email: '', message: '' }, action: this.send });
 
-    async post() {
-        const { data, valid } = await this.c.getFormData<ContactFields>({
-            flash: { input: ['name', 'email'] }, // never passwords or tokens
-            rules: storeRules<ContactFields>({
-                name: { required: true, message: 'Name is required' },
-                email: { required: true, email: true, message: 'Enter a valid email' },
-            }),
-        });
-        if (!valid) return this.back();
+    @Server({ input: contact })
+    async send(data: InputOf<typeof contact>) { await saveContact(data); }
 
-        await saveContact(data);
-        flash('success', 'Thanks! We will be in touch.');
-        return this.c.redirect('/contact');
-    }
+    post() { return this.form.post(); } // without JavaScript
 
     render() {
+        const { form } = this;
+        const email = form.field('email');
+        const message = form.field('message');
         return html`
-            ${this.success ? html`<p>${this.success}</p>` : ''}
-            <form method="post" novalidate>
-                <input name="name" value=${this.name ?? ''} />
-                ${this.hasError('name') ? html`<span>${this.getError('name')}</span>` : ''}
-                <input name="email" type="email" value=${this.email ?? ''} />
-                ${this.hasError('email') ? html`<span>${this.getError('email')}</span>` : ''}
-                <button>Send</button>
+            <form ...=${form.attributes}>
+                <label ...=${email.label}>Email</label>
+                <input type="email" ...=${email.input} />
+                ${email.error ? html`<p ...=${email.message}>${email.error}</p>` : ''}
+                <label ...=${message.label}>Message</label>
+                <textarea ...=${message.input}></textarea>
+                ${message.error ? html`<p ...=${message.message}>${message.error}</p>` : ''}
+                <button ?disabled=${form.pending}>Send</button>
+                ${form.error ? html`<p ...=${form.message}>${form.error}</p>` : ''}
+                ${form.submitted ? html`<p role="status">Thank you.</p>` : ''}
             </form>
         `;
     }
 }
 ```
 
-- `getFormData` keeps the errors for the next request. It keeps old input only for the fields in `flash.input`. `flash: false` keeps nothing.
-- `@State({ flash: true })` and `@State({ old: true })` read them. A string sets another key, such as `old: 'address.street'`.
-- `flash(key, value)` and `flashInput(data, { fields })` only write. To read, use `flashed(key)` and `old(key)`.
-- For nested fields, write `name="address[city]"` in HTML and `address.city` in code.
-- The body limit is 8 MiB. Change it with `maxBytes`.
-- `put()`, `patch()` and `delete()` handle the other HTTP methods.
-- Posts from other sites get 403, unless the page sets `allowCrossSiteForms: true`.
-
-## Submit without a reload
-
-`preventDefault(this.save)` from the renderer stops the page reload. Without it, `<form @submit>` reloads the page. The `Form` component of the UI package does the same with `submit=${this.save}`.
-
-## Form controller
+With UI components, `Field` shows the label and the error:
 
 ```typescript
-import { createFormController, createFormBindings, input } from '@cossackframework/core';
-
-const form = createFormController(
-    input.object({ name: input.string({ required: true }), age: input.number({ coerce: true, min: 18 }) }),
-    { name: '', age: '' },
-);
-const fields = createFormBindings(form, { id: 'profile' });
-const unsubscribe = form.subscribe(() => { void owner.requestUpdate(); }); // owner: the component
-
-function renderProfile() {
-    const name = fields.field('name');
-    return html`
-        <form ...=${fields.form(data => owner.save(data))}>
-            <label ...=${name.label}>Name</label>
-            <input ref=${name.ref} ...=${name.input} />
-            <p ...=${name.error}>${name.errorMessage ?? ''}</p>
-            <button>Save</button>
-        </form>
-    `;
-}
-// In onCleanup(): unsubscribe(); fields.dispose();
+component(Field, { label: 'Email', field: form.field('email'),
+    control: attributes => component(Input, { ...attributes, type: 'email' }) })
 ```
 
-- Always set `ref`. For other controls, pass `kind`: `checkbox`, `file`, `files` or `select-multiple`.
-- An invalid submit focuses the first invalid field. A second submit during the first one is ignored.
-- For UI components, use `createUiFormBindings` from `@cossackframework/ui`.
-- The server must still validate with `@Server({ input })`.
+- The action must be a method with `@Server({ input })`, or a function that runs in the browser.
+- Two forms on a page need different `id` options.
+- A number field starts with `''`, and its schema needs `coerce: true`.
+- Nested fields: `form.field('address.city')`, `form.field('items.0.name')`. A boolean is a checkbox. Files need `{ kind: 'file' }`.
+- Edit form: call `this.form.reset(record)` in `init()`.
+- Change a value: `form.setValue(path, value)`. Empty the form: `form.clear()`.
+- Error at a field: `throw new ActionValidationError({ email: 'Already in use.' })`. Error for the form: `throw new ClientVisibleError('…')`.
+- `post()` runs without `init()`.
+- Posts from other sites get 403, unless the page sets `allowCrossSiteForms: true`.
 
-See `docs/forms.md` and `docs/forms-advanced.md`.
+## Your own handler
+
+```typescript
+async post() {
+    const { valid, data, errors } = await this.c.getFormData(contact);
+    if (!valid) return this.c.json({ errors }, 400);
+    await saveContact(data);
+    flash('success', 'Thanks!'); // read it on the next page with flashed('success')
+    return this.c.redirect('/contact');
+}
+```
+
+- Without a schema, `getFormData()` returns strings and files. `name="address[city]"` gives a nested object.
+- The body limit is 8 MiB. Change it with `getFormData(schema, { maxBytes })`.
+- `put()`, `patch()` and `delete()` handle the other HTTP methods.
+
+See `docs/forms.md`.

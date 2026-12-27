@@ -1,6 +1,6 @@
 // A Workers project exports these classes from `src/index.ts` and names them in `cloudflare.config.ts`.
 import { cloudflarePluginRunner, createPagesEntrypoint, createPluginBridge, PluginTail, workersCachePurger, type CmsPagesProps, type WorkerFetch } from '@cossackframework/cms/cloudflare';
-import { DEFAULT_RESERVED_PATHS } from '@cossackframework/cms/server';
+import { DEFAULT_RESERVED_PATHS } from '@cossackframework/cms/server/internal';
 import pageFiles from 'virtual:cossack-page-files';
 import { networkFor, setPagesPurger, setPluginRunner } from './index';
 import { isPageRequest, markPagesRun, pageRequest, storedPage, visitorResponse, type PagesCacheOptions } from './page-cache';

@@ -1,4 +1,5 @@
-import { NETWORK_ADMIN, type Principal } from '@cossackframework/cms';
+import { type Principal } from '@cossackframework/cms';
+import { NETWORK_ADMIN } from '@cossackframework/cms/internal';
 import type { PublicUser } from '#app/auth';
 
 export function userOfPrincipal(principal: Extract<Principal, { kind: 'user' }>): PublicUser {

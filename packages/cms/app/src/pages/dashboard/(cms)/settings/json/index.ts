@@ -1,7 +1,8 @@
 import { Client, ClientState, Cossack, Inject, Page, PreventNavigation, Server, server$, type HeadValue } from '@cossackframework/core';
 import { Button, Card, CardBody, CodeEditor } from '@cossackframework/ui';
 import { component, html, key } from '@cossackframework/renderer';
-import { isCmsError, isNetworkAdmin, MAIN_SITE, parseSettingsDocument, PERMISSIONS, SETTINGS_DOCUMENT_MAX_BYTES, SETTINGS_DOCUMENT_MAX_FIELDS, settingsJsonSchema, stringifySettingsDocument, type SettingsDocument } from '@cossackframework/cms';
+import { isCmsError, parseSettingsDocument, PERMISSIONS, settingsJsonSchema, type SettingsDocument } from '@cossackframework/cms';
+import { isNetworkAdmin, MAIN_SITE, SETTINGS_DOCUMENT_MAX_BYTES, SETTINGS_DOCUMENT_MAX_FIELDS, stringifySettingsDocument } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { formatSettingsDraft, mergeSettings, settingsChanges, SettingsDraft, settingsNavigation } from '#app/cms/settings-draft';
 import { settingsEditorSnapshot } from '#app/cms/settings-form';

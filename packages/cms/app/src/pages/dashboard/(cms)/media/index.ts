@@ -1,7 +1,8 @@
 import { Cossack, Page, State, Server, Client, flash, flashed, type HeadValue } from '@cossackframework/core';
 import { Button, Card, CardBody, Icon, Input, NativeSelect, Pagination } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
-import { formatBytes, isSameOriginPost, mediaKind, mediaUrl, PERMISSIONS, type MediaKind } from '@cossackframework/cms';
+import { mediaKind, mediaUrl, PERMISSIONS, type MediaKind } from '@cossackframework/cms';
+import { formatBytes, isSameOriginPost } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { icon } from '#app/cms/icons';
 import { formFiles, uploadFiles } from '#app/cms/uploads';

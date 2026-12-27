@@ -17,8 +17,7 @@ export type AvatarProps = Omit<GlobalAttributes<HTMLSpanElement>,
 };
 
 @Component()
-export class Avatar extends Cossack {
-    declare props: AvatarProps;
+export class Avatar extends Cossack<AvatarProps> {
     @ClientState() private failedRequest = -1;
     private requestVersion = 0;
     private renderedSource?: string;

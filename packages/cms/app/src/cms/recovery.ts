@@ -1,7 +1,8 @@
 import { recoverAccount as recoverByCode } from '#app/auth';
 import type { Context } from 'hono';
 import { getClientIp } from '@cossackframework/core';
-import { sha256Hex, timingSafeEqual, type CmsHost } from '@cossackframework/cms/server';
+import { type CmsHost } from '@cossackframework/cms/server';
+import { sha256Hex, timingSafeEqual } from '@cossackframework/cms/server/internal';
 import type { CmsBindings } from './index';
 import { siteOrigin } from './seo';
 

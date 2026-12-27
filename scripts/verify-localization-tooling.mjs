@@ -85,7 +85,7 @@ translate('welcome', { person: 'Sam' });
 // @ts-expect-error Plural count must be a number.
 __('apples', { count: '1', name: 'Sam' });
 `);
-    await write('tsconfig.json', { compilerOptions: { noEmit: true, strict: true, skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler', target: 'ESNext', lib: ['ESNext', 'DOM'], types: ['node', '@cossackframework/framework/vite-env'], experimentalDecorators: true, emitDecoratorMetadata: true }, files: ['consumer.ts', '.cossack/translations.d.ts'] });
+    await write('tsconfig.json', { compilerOptions: { noEmit: true, strict: true, skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler', target: 'ESNext', lib: ['ESNext', 'DOM'], types: ['node', '@cossackframework/framework/vite-env'], experimentalDecorators: true }, files: ['consumer.ts', '.cossack/translations.d.ts'] });
     try { await exec(process.execPath, [compiler, '-p', path.join(fixture, 'tsconfig.json')], options); }
     catch (error) { throw new Error(`Installed translation types failed:\n${error.stdout ?? ''}\n${error.stderr ?? ''}`); }
     console.log('Installed localization extraction/checks, safe JSON, dry-run generation and imported/global catalog types passed.');

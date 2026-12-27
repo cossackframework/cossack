@@ -1,5 +1,7 @@
-import { ANONYMOUS, blocksPlain, entryUrl, isCmsError, recordTitle, richTextExcerpt, richTextHtml, richTextPlain, type Block, type CollectionDefinition, type RichTextDoc } from '@cossackframework/cms';
-import { renderMarkdown, excerptOf, type CmsHost, type CmsFile } from '@cossackframework/cms/server';
+import { ANONYMOUS, entryUrl, isCmsError, recordTitle, richTextExcerpt, richTextHtml, richTextPlain, type Block, type CollectionDefinition, type RichTextDoc } from '@cossackframework/cms';
+import { blocksPlain } from '@cossackframework/cms/internal';
+import { renderMarkdown, excerptOf, type CmsHost } from '@cossackframework/cms/server';
+import { type CmsFile } from '@cossackframework/cms/server/internal';
 import { blocksHtml } from './content';
 import { isMembersOnly, isProtected } from './site';
 import { cacheHeaders } from './cache';
@@ -35,7 +37,7 @@ export function feedTarget(cms: CmsHost, segments: readonly string[]): { collect
     if (rest.length && ['rss', 'atom', 'json'].includes(rest[rest.length - 1]!)) format = rest.pop() as FeedFormat;
     if (rest.length > 1) return null;
     const name = rest[0] ?? 'posts';
-    const collection = cms.collections().find(entry => entry.name === name && entry.publishable !== false && !entry.managed && typeof entry.path === 'string');
+    const collection = cms.collections.all().find(entry => entry.name === name && entry.publishable !== false && !entry.managed && typeof entry.path === 'string');
     return collection ? { collection, format } : null;
 }
 
@@ -74,7 +76,7 @@ export async function buildFeed(cms: CmsHost, options: { collection: CollectionD
         const doc = !blocks.length && record.body && typeof record.body === 'object' ? record.body as RichTextDoc : null;
         const markdown = typeof record.body === 'string' ? record.body : '';
         const full = blocks.length ? blocksHtml(cms, blocks, files) : doc ? richTextHtml(doc, { block: () => '' }) : renderMarkdown(markdown);
-        const summary = String(record.excerpt || record.summary || (blocks.length ? excerptOf(blocksPlain(blocks, cms.blockTypes, entry => richTextPlain(entry), 4000), 55) : doc ? richTextExcerpt(doc) : excerptOf(markdown, 55)));
+        const summary = String(record.excerpt || record.summary || (blocks.length ? excerptOf(blocksPlain(blocks, cms.blocks.types, entry => richTextPlain(entry), 4000), 55) : doc ? richTextExcerpt(doc) : excerptOf(markdown, 55)));
         const audio = flat(blocks).find(block => block.type === 'core/audio');
         const file = audio && typeof audio.data.audio === 'string' ? files.get(audio.data.audio) : undefined;
         return {

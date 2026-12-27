@@ -111,7 +111,7 @@ import { Task } from '@/models/Task';
 import { cleanTitle } from '@/tasks';
 
 @Page({ transport: 'http' })
-export default class HomePage extends Cossack<{}, { Resources: 'tasks' }> {
+export default class HomePage extends Cossack {
   @State() error = '';
 
   tasks = server$(

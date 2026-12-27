@@ -16,6 +16,7 @@ const SECRET = /^(?:ROMEDB_TOKEN|ROMEDB_URL|APP_SECRET|CMS_SETUP_CODE|OAUTH_SECR
 // Upper case only, so prose such as "Select a role from" does not match.
 const SQL = /^\s*(?:SELECT|INSERT|UPDATE|DELETE|UPSERT|CREATE|DEFINE|REMOVE|DROP|ALTER|RELATE|INFO|BEGIN|COMMIT|WITH)\s[\s\S]*\b(?:FROM|INTO|SET|TABLE|FIELD|INDEX|SCHEMA|FOR|WHERE|AS)\b/;
 const NETWORK_MODULES = new Set(['node:http', 'node:https', 'node:net', 'node:tls', 'node:dgram', 'http', 'https', 'net', 'tls', 'dgram', 'cloudflare:sockets', 'undici', 'ws']);
+const CMS_HOST_MODULES = new Set(['@cossackframework/cms/server', '@cossackframework/cms/internal', '@cossackframework/cms/server/internal']);
 const DB_METHODS = new Set(['read', 'write', 'prepareWrite', 'submit', 'recover', 'writeAtomic', 'warm']);
 
 export function lintPlugin({ manifest, files, parse }) {
@@ -58,6 +59,7 @@ export function lintPlugin({ manifest, files, parse }) {
     if (parsed.errors?.length) { report(file.path, 'COSSACK_PLUGIN_PARSE', `The file could not be parsed: ${parsed.errors[0].message}`); continue; }
     const fail = (code, message, node) => report(file.path, code, message, node?.start ?? 0, file.source);
     const points = new Map();
+    const scoped = new Set();
     walk(parsed.program, (node, parent) => {
       switch (node.type) {
         case 'ImportDeclaration': case 'ExportNamedDeclaration': case 'ExportAllDeclaration': {
@@ -68,7 +70,7 @@ export function lintPlugin({ manifest, files, parse }) {
           if (!typeOnly && (source === '@cossackframework/romedb' || (source.startsWith('@cossackframework/romedb/') && source !== '@cossackframework/romedb/values'))) {
             fail('COSSACK_PLUGIN_RAW_QUERY', `Plugins do not use the RomeDB client (${source}). Use context.cms repositories.`, node);
           }
-          if (!typeOnly && source === '@cossackframework/cms/server') fail('COSSACK_PLUGIN_RAW_QUERY', 'Plugins do not import the CMS host. Use the context passed to register().', node);
+          if (!typeOnly && CMS_HOST_MODULES.has(source)) fail('COSSACK_PLUGIN_RAW_QUERY', `Plugins do not import ${source}. Use the context passed to register().`, node);
           if (NETWORK_MODULES.has(source)) fail('COSSACK_PLUGIN_NETWORK', `Plugins do not open connections with ${source}. Use context.fetch with a granted host.`, node);
           if (node.type === 'ImportDeclaration' && source === '@cossackframework/cms') {
             for (const specifier of node.specifiers ?? []) {
@@ -80,7 +82,7 @@ export function lintPlugin({ manifest, files, parse }) {
         }
         case 'ImportExpression': {
           const source = node.source?.value;
-          if (typeof source === 'string' && (source.startsWith('@cossackframework/romedb') || source === '@cossackframework/cms/server')) fail('COSSACK_PLUGIN_RAW_QUERY', `Plugins do not load ${source}.`, node);
+          if (typeof source === 'string' && (source.startsWith('@cossackframework/romedb') || CMS_HOST_MODULES.has(source))) fail('COSSACK_PLUGIN_RAW_QUERY', `Plugins do not load ${source}.`, node);
           if (typeof source === 'string' && NETWORK_MODULES.has(source)) fail('COSSACK_PLUGIN_NETWORK', `Plugins do not open connections with ${source}.`, node);
           break;
         }
@@ -152,11 +154,13 @@ export function lintPlugin({ manifest, files, parse }) {
             if (!hooks.has(point)) fail('COSSACK_PLUGIN_HOOK', `${point} is not declared in the manifest hooks.`, node);
           }
           if (callee === 'env' && typeof stringValue(first) === 'string' && SECRET.test(stringValue(first))) fail('COSSACK_PLUGIN_SECRET', `Plugins do not read host secrets (${stringValue(first)}).`, node);
-          if (method === 'get' && (stringValue(first) === 'cms' || stringValue(first) === 'cmsAuth')) {
-            const scoped = stringValue(first) === 'cms' && parent && (parent.type === 'MemberExpression' || parent.type === 'StaticMemberExpression') && propertyName(parent) === 'pluginCms';
-            if (!scoped) fail('COSSACK_PLUGIN_RAW_QUERY', `Plugins use c.get('cms').pluginCms('${name}'), not the whole host.`, node);
+          if (method === 'for' && propertyName(node.callee.object) === 'plugins' && isCmsLookup(node.callee.object.object)) {
+            scoped.add(node.callee.object.object);
+            if (stringValue(first) !== name) fail('COSSACK_PLUGIN_PERMISSION', `plugins.for() takes the plugin's own name, ${name}.`, node);
           }
-          if (method === 'pluginCms' && stringValue(first) !== name) fail('COSSACK_PLUGIN_PERMISSION', `pluginCms() takes the plugin's own name, ${name}.`, node);
+          if (method === 'get' && (stringValue(first) === 'cms' || stringValue(first) === 'cmsAuth') && !scoped.has(node)) {
+            fail('COSSACK_PLUGIN_RAW_QUERY', `Plugins use c.get('cms').plugins.for('${name}'), not the whole host.`, node);
+          }
           break;
         }
         case 'Property': case 'ObjectProperty': {
@@ -239,6 +243,10 @@ function walk(node, visit, parent = null) {
     if (key === 'parent' || key === 'loc' || key === 'range') continue;
     if (value && typeof value === 'object') walk(value, visit, typeof node.type === 'string' ? node : parent);
   }
+}
+
+function isCmsLookup(node) {
+  return node?.type === 'CallExpression' && propertyName(node.callee) === 'get' && stringValue(node.arguments?.[0]) === 'cms';
 }
 
 function isCapabilityOf(node, name) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CACHE_HOLDS, cacheControl, cacheHoldSeconds, cachePurge, cacheTagHeader, cacheTags, EXTENSION_POINTS, type CachePurgeEvent } from '../src/index';
-import { cloudflarePurger, PurgeError, zoneCandidates, type PurgeContext } from '../src/server/index';
+import { CACHE_HOLDS, cacheControl, cacheHoldSeconds, cachePurge, cacheTagHeader, cacheTags, EXTENSION_POINTS, type CachePurgeEvent } from '../src/internal';
+import { cloudflarePurger, PurgeError, zoneCandidates, type PurgeContext } from '../src/server/internal';
 
 describe('cache headers', () => {
     it('holds pages five minutes by default, a day once a purger is configured, and as chosen otherwise', () => {

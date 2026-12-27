@@ -1,5 +1,7 @@
-import { ANONYMOUS, ARTICLE_TYPES, blocksMarkdown, entryAuthors, entryMarkdown, mediaUrl, recordTitle, resolveBindings, richTextMarkdown, siteMarkdown, type CollectionDefinition, type RecordShape, type RichTextDoc, type Block } from '@cossackframework/cms';
-import { excerptOf, type CmsFile, type CmsHost } from '@cossackframework/cms/server';
+import { ANONYMOUS, mediaUrl, recordTitle, resolveBindings, siteMarkdown, type CollectionDefinition, type RecordShape, type RichTextDoc, type Block } from '@cossackframework/cms';
+import { ARTICLE_TYPES, blocksMarkdown, entryAuthors, entryMarkdown, richTextMarkdown } from '@cossackframework/cms/internal';
+import { excerptOf, type CmsHost } from '@cossackframework/cms/server';
+import { type CmsFile } from '@cossackframework/cms/server/internal';
 import { bindingScopes, isMembersOnly, isProtected } from './site';
 
 const PER_COLLECTION = 50;
@@ -11,18 +13,18 @@ function summaryOf(record: RecordShape): string {
 }
 
 export function machineCollections(cms: CmsHost): CollectionDefinition[] {
-    return cms.collections()
+    return cms.collections.all()
         .filter(collection => typeof collection.path === 'string' && collection.slug !== false && collection.sitemap !== false && !collection.robots?.noindex && (collection.publishable !== false || collection.visibility === 'public'))
         .sort((a, b) => (a.name === 'posts' ? -1 : b.name === 'posts' ? 1 : a.label.localeCompare(b.label)));
 }
 
 export async function llmsTxt(cms: CmsHost, origin: string): Promise<string> {
     const settings = await cms.settings.all();
-    const languages = await cms.languages();
+    const languages = await cms.languages.get();
     const lines: string[] = [`# ${settings['general.siteTitle']}`, ''];
     if (settings['general.tagline']) lines.push(`> ${settings['general.tagline']}`, '');
     const publisher = settings['seo.publisherName'] || settings['general.siteTitle'];
-    lines.push(`Published by ${publisher}. Pages are also available as Markdown: request any entry URL with \`Accept: text/markdown\` or \`?format=md\`. Changes are listed at ${origin}/sitemap.xml${cms.collections().some(collection => collection.name === 'posts' && typeof collection.path === 'string') ? ` and ${origin}/feed` : ''}.`, '');
+    lines.push(`Published by ${publisher}. Pages are also available as Markdown: request any entry URL with \`Accept: text/markdown\` or \`?format=md\`. Changes are listed at ${origin}/sitemap.xml${cms.collections.all().some(collection => collection.name === 'posts' && typeof collection.path === 'string') ? ` and ${origin}/feed` : ''}.`, '');
     for (const collection of machineCollections(cms)) {
         const repository = cms.resource(`cms/${collection.name}`);
         const where = { ...(collection.publishable === false ? {} : { status: 'published' }), ...(languages.multilingual ? { locale: languages.default } : {}) };
@@ -32,8 +34,8 @@ export async function llmsTxt(cms: CmsHost, origin: string): Promise<string> {
         catch { continue; }
         if (!records.length) continue;
         records.sort((a, b) => Number((b.seo as { cornerstone?: boolean } | null)?.cornerstone === true) - Number((a.seo as { cornerstone?: boolean } | null)?.cornerstone === true));
-        const urls = await cms.entryUrls(collection, records);
-        const archive = await cms.archiveUrl(collection, languages.default).catch(() => null);
+        const urls = await cms.entries.urls(collection, records);
+        const archive = await cms.collections.archiveUrl(collection, languages.default).catch(() => null);
         lines.push(`## ${collection.label}${archive ? ` (${origin}${archive})` : ''}`, '');
         if (collection.description) lines.push(collection.description, '');
         for (const record of records) {
@@ -51,7 +53,7 @@ export async function llmsTxt(cms: CmsHost, origin: string): Promise<string> {
 
 export async function entryAsMarkdown(cms: CmsHost, collection: CollectionDefinition, record: RecordShape, url: string, origin: string): Promise<string> {
     const settings = await cms.settings.all();
-    const resource = cms.resourceById(`cms/${collection.name}`);
+    const resource = cms.schema.resource(`cms/${collection.name}`);
     const fields = Object.entries(resource.fields);
     const ids = new Set<string>();
     const blocksOf = (value: unknown) => Array.isArray(value) ? value as Block[] : [];
@@ -68,7 +70,7 @@ export async function entryAsMarkdown(cms: CmsHost, collection: CollectionDefini
     for (const [name, declaration] of fields) {
         const value = record[name];
         if (name === 'password' || value === undefined || value === null) continue;
-        if (declaration.kind === 'blocks' && !declaration.form) parts.push(blocksMarkdown(blocksOf(value), cms.blockTypes, { media, mediaAlt, text }));
+        if (declaration.kind === 'blocks' && !declaration.form) parts.push(blocksMarkdown(blocksOf(value), cms.blocks.types, { media, mediaAlt, text }));
         else if (declaration.kind === 'richtext' && typeof value === 'object') parts.push(richTextMarkdown(value as RichTextDoc, { media, text }));
         else if (declaration.kind === 'text' && declaration.format === 'markdown' && typeof value === 'string') parts.push(text(value));
     }

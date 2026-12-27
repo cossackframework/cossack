@@ -3,16 +3,14 @@ import 'reflect-metadata';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { html } from '@cossackframework/renderer';
 import { Cossack } from '../src/shared/cossack';
-import { Client, Debounce, On, OnEvent, OnDocument, OnWindow, Server, Validate } from '../src/shared/decorators';
+import { Client, Debounce, On, OnEvent, OnDocument, OnWindow, Server } from '../src/shared/decorators';
 import { collectClientMethodMetadata, collectEventHandlers } from '../src/shared/reactive-metadata';
-import { getValidationRules } from '../src/shared/validation';
 
 const emptyState = { public: {}, private: {}, metadata: {} } as any;
 const calls: string[] = [];
 
 class Base extends Cossack {
     protected override isServer = false;
-    @Validate({ rules: { required: true } }) name = '';
     @On('click') baseClick() { calls.push('base-click'); }
     @OnDocument('keydown') baseKey() { calls.push('base-key'); }
     @OnWindow('resize') baseResize() { calls.push('base-resize'); }
@@ -23,7 +21,6 @@ class Base extends Cossack {
     render() { return html`<p></p>`; }
 }
 class Derived extends Base {
-    @Validate({ rules: { email: true } }) email = '';
     @On('click') ownClick() { calls.push('own-click'); }
     @OnDocument('keydown') ownKey() { calls.push('own-key'); }
     @OnWindow('resize') override baseResize() { calls.push('own-resize'); }
@@ -50,7 +47,6 @@ it('keeps the decorators of the base class when a subclass adds its own', async 
     expect(calls).toEqual(['base-search', 'own-search']);
     await page.destroy();
 
-    expect(Object.keys(getValidationRules(page)).sort()).toEqual(['email', 'name']);
     expect(collectEventHandlers(Derived).saved).toEqual(['baseSaved', 'ownSaved']);
     expect(collectClientMethodMetadata(Derived)).toHaveProperty('local');
     expect(collectClientMethodMetadata(Derived)).not.toHaveProperty('moved');

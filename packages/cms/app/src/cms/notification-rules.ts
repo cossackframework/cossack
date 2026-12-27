@@ -1,6 +1,7 @@
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Button, Checkbox, Input, Textarea } from '@cossackframework/ui';
-import { blockId, MERGE_TAGS, NOTIFICATION_LIMIT, notificationRules, type NotificationRule } from '@cossackframework/cms';
+import { blockId, type NotificationRule } from '@cossackframework/cms';
+import { MERGE_TAGS, NOTIFICATION_LIMIT, notificationRules } from '@cossackframework/cms/internal';
 import { conditionControl, conditionInput, type ConditionField } from './condition-control';
 
 function rulesOf(text: string): NotificationRule[] {

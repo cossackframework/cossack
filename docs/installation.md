@@ -106,7 +106,6 @@ export default cossackApp();
     "skipLibCheck": true,
     "types": ["vite/client", "node"],
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
     "paths": {
       "@/*": ["./src/*"],
       "virtual:cossack-routes": ["./.cossack/routes.ts"]
@@ -208,14 +207,14 @@ createClientApp({ container: '#root', AppComponent: App });
 `src/pages/index.ts` is the first page:
 
 ```ts
-import { Cossack, Page, State } from '@cossackframework/core';
+import { Cossack, Page, Server, State } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'http' })
 export default class HomePage extends Cossack {
   @State() count = 0;
 
-  increment() {
+  @Server() increment() {
     this.count++;
   }
 

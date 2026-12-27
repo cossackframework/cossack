@@ -1,218 +1,98 @@
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
-import { Cossack, Page, State, Validate, Client, Server, HeadContext, HeadValue } from '@cossackframework/core';
-import { Alert, Button, Input, Label, Typography } from '@cossackframework/ui';
+import { ActionValidationError, Cossack, createForm, Page, Server, State, Client, type HeadValue } from '@cossackframework/core';
+import { input, type InputOf } from '@cossackframework/core/input';
+import { Alert, Badge, Button, Field, Form, Input, PasswordInput, Typography } from '@cossackframework/ui';
 
-@Page({
-    transport: 'http',
-})
-export class ValidationDemo extends Cossack {
-    @State()
-    @Validate({
-        rules: { required: true, email: true, message: 'Please enter a valid email address' },
-        config: { trigger: 'all', runOn: 'both' }
-    })
-    email: string = '';
+const signUp = input.object({
+    email: input.string({ required: true, email: true, message: 'Please enter a valid email address' }),
+    password: input.string({ required: true, minLength: 8, message: 'Password must be at least 8 characters' }),
+    username: input.string({ required: true, pattern: /^\w+$/, message: 'Username can only contain letters, numbers, and underscores' }),
+    age: input.number({ coerce: true, min: 18, max: 120, message: 'Please enter a valid age (18-120)' }),
+    website: input.string({ required: false, url: true, message: 'Please enter a valid URL' }),
+    discountCode: input.string({ maxLength: 40 }),
+    address: input.object({
+        zip: input.string({ pattern: /^\d{4,10}$/, message: 'Please enter a valid ZIP code (4-10 digits)' }),
+        country: input.string({ required: true, message: 'Please enter your country' }),
+    }),
+    tags: input.array(input.string({ required: true }), { minItems: 1, maxItems: 10, message: 'Add at least one tag' }),
+});
 
-    @State()
-    @Validate({
-        rules: { required: true, minLength: 8, message: 'Password must be at least 8 characters' },
-        config: { trigger: 'all', runOn: 'both' }
-    })
-    password: string = '';
+const CODES = ['SAVE10', 'SAVE20', 'WELCOME', 'VIP50', 'FREESHIP'];
 
-    @State()
-    @Validate({
-        rules: { required: true, min: 18, max: 120, message: 'Please enter a valid age (18-120)' },
-        config: { trigger: 'all', runOn: 'both' }
-    })
-    age: string = '';
+@Page({ transport: 'http' })
+export default class ValidationDemo extends Cossack {
+    form = createForm(this, signUp, {
+        id: 'sign-up', action: this.signUp,
+        values: { email: '', password: '', username: '', age: '', website: '', discountCode: '', address: { zip: '', country: '' }, tags: [] },
+    });
 
-    @State()
-    @Validate({
-        rules: { required: true, pattern: /^[a-zA-Z0-9_]+$/, message: 'Username can only contain letters, numbers, and underscores' },
-        config: { trigger: 'all', runOn: 'both' }
-    })
-    username: string = '';
+    @State() newTag = '';
 
-    @State()
-    @Validate({
-        rules: { url: true, message: 'Please enter a valid URL' },
-        config: { trigger: 'all', runOn: 'both' }
-    })
-    website: string = '';
-
-    @State()
-    @Validate({
-        rules: {
-            required: false,
-            customAsync: async (value: string, component: any) => {
-                if (!value || value.trim() === '') return true;
-                try {
-                    return await component.validateDiscountCode(value);
-                } catch (e) {
-                    console.error('Validation error:', e);
-                    return false;
-                }
-            },
-            message: 'Invalid discount code'
-        },
-        config: { trigger: 'blur', runOn: 'both' }
-    })
-    discountCode: string = '';
-
-    @State()
-    errors: Record<string, string> = {};
-
-    @State()
-    submitted: boolean = false;
-
-    @State()
-    formData: Record<string, string> = {};
-
-    @Server()
-    async validateDiscountCode(code: string): Promise<boolean> {
-        await new Promise(resolve => setTimeout(resolve, 100));
-        const validCodes = ['SAVE10', 'SAVE20', 'WELCOME', 'VIP50', 'FREESHIP'];
-        return validCodes.includes(code.toUpperCase());
-    }
-
-    public head(context: HeadContext): HeadValue {
-        return {
-            title: 'Validation Demo'
-        };
-    }
-
-    @Client()
-    handleInput(field: string, event: Event) {
-        (this as any)[field] = (event.target as HTMLInputElement).value;
-        this.validateProperty(field, 'input');
-    }
-
-    @Client()
-    handleBlur(field: string, event: Event) {
-        this.validateProperty(field, 'blur');
-    }
-
-    @Client()
-    async handleSubmit(event: Event) {
-        event.preventDefault();
-        this.submitted = false;
-
-        const isValid = await this.validateAll();
-
-        if (isValid) {
-            this.submitted = true;
-            this.formData = {
-                email: this.email,
-                username: this.username,
-                age: this.age,
-                website: this.website,
-                discountCode: this.discountCode || '(none)'
-            };
-            this.clearErrors();
-            this.requestUpdate();
+    @Server({ input: signUp })
+    async signUp({ password: _password, ...data }: InputOf<typeof signUp>) {
+        if (data.discountCode && !CODES.includes(data.discountCode.toUpperCase())) {
+            throw new ActionValidationError({ discountCode: 'Invalid discount code' });
         }
+        return data;
+    }
+
+    head(): HeadValue {
+        return { title: 'Validation Demo' };
+    }
+
+    @Client()
+    addTag() {
+        const tag = this.newTag.trim();
+        if (!tag) return;
+        this.form.setValue('tags', [...this.form.values.tags, tag]);
+        this.newTag = '';
     }
 
     render(): TemplateResult {
+        const { form } = this;
+        const tags = form.field('tags', { kind: 'text' });
         return html`
             <div class="max-w-150 mx-auto p-8">
                 ${component(Typography, { variant: 'h1' }, 'Validation Demo')}
-                <p>This page demonstrates the @Validate decorator with various validation rules.</p>
+                <p>One schema checks the form in the browser and on the server.</p>
 
-                <form @submit="${(e: Event) => this.handleSubmit(e)}">
-                    <!-- Email Field -->
-                    <div class="mb-4">
-                        ${component(Label, { for: 'email' }, 'Email (required, email)')}
-                        ${component(Input, {
-                            type: 'email', id: 'email', '.value': this.email,
-                            variant: this.hasError('email') ? 'error' : 'default',
-                            'aria-invalid': this.hasError('email'),
-                            '@input': (e: Event) => this.handleInput('email', e),
-                            '@blur': (e: Event) => this.handleBlur('email', e),
-                        })}
-                        ${this.hasError('email') ? html`<span class="text-red-500 text-sm">${this.getError('email')}</span>` : ''}
-                    </div>
+                ${component(Form, { ...form.attributes, class: 'space-y-4' }, html`
+                    ${component(Field, { label: 'Email', field: form.field('email'), control: attributes => component(Input, { ...attributes, type: 'email' }) })}
+                    ${component(Field, { label: 'Password', field: form.field('password'), control: attributes => component(PasswordInput, { ...attributes, autocomplete: 'new-password' }) })}
+                    ${component(Field, { label: 'Username', field: form.field('username'), control: attributes => component(Input, attributes) })}
+                    ${component(Field, { label: 'Age', field: form.field('age'), control: attributes => component(Input, { ...attributes, type: 'number' }) })}
+                    ${component(Field, { label: 'Website', field: form.field('website'), control: attributes => component(Input, { ...attributes, type: 'url' }) })}
+                    ${component(Field, { label: 'Discount code', hint: `Only the server knows the codes: ${CODES.slice(0, 2).join(', ')}, …`, field: form.field('discountCode'), control: attributes => component(Input, attributes) })}
 
-                    <!-- Password Field -->
-                    <div class="mb-4">
-                        ${component(Label, { for: 'password' }, 'Password (required, minLength: 8)')}
-                        ${component(Input, {
-                            type: 'password', id: 'password', '.value': this.password,
-                            variant: this.hasError('password') ? 'error' : 'default',
-                            'aria-invalid': this.hasError('password'),
-                            '@input': (e: Event) => this.handleInput('password', e),
-                            '@blur': (e: Event) => this.handleBlur('password', e),
-                        })}
-                        ${this.hasError('password') ? html`<span class="text-red-500 text-sm">${this.getError('password')}</span>` : ''}
-                    </div>
+                    <fieldset class="border p-4 rounded space-y-4">
+                        <legend class="px-2 font-bold">Address</legend>
+                        ${component(Field, { label: 'ZIP', field: form.field('address.zip'), control: attributes => component(Input, attributes) })}
+                        ${component(Field, { label: 'Country', field: form.field('address.country'), control: attributes => component(Input, attributes) })}
+                    </fieldset>
 
-                    <!-- Username Field -->
-                    <div class="mb-4">
-                        ${component(Label, { for: 'username' }, 'Username (required, pattern: alphanumeric + underscore)')}
-                        ${component(Input, {
-                            type: 'text', id: 'username', '.value': this.username,
-                            variant: this.hasError('username') ? 'error' : 'default',
-                            'aria-invalid': this.hasError('username'),
-                            '@input': (e: Event) => this.handleInput('username', e),
-                            '@blur': (e: Event) => this.handleBlur('username', e),
-                        })}
-                        ${this.hasError('username') ? html`<span class="text-red-500 text-sm">${this.getError('username')}</span>` : ''}
-                    </div>
+                    <fieldset class="border p-4 rounded space-y-2">
+                        <legend class="px-2 font-bold">Tags</legend>
+                        <div class="flex gap-2">
+                            ${component(Input, {
+                                type: 'text', 'aria-label': 'New tag', placeholder: 'Add a tag', '.value': this.newTag,
+                                '@input': (event: Event) => { this.newTag = (event.target as HTMLInputElement).value; },
+                            })}
+                            ${component(Button, { type: 'button', variant: 'secondary', '@click': () => this.addTag() }, 'Add')}
+                        </div>
+                        ${form.values.tags.map(tag => component(Badge, { variant: 'secondary' }, html`${tag}
+                            ${component(Button, { type: 'button', variant: 'ghost', size: 'icon', 'aria-label': `Remove ${tag}`,
+                                '@click': () => tags.set(tags.value.filter(item => item !== tag)) }, '×')}`))}
+                        ${tags.error ? html`<p ...=${tags.message} class="text-xs text-destructive">${tags.error}</p>` : null}
+                    </fieldset>
 
-                    <!-- Age Field -->
-                    <div class="mb-4">
-                        ${component(Label, { for: 'age' }, 'Age (required, min: 18, max: 120)')}
-                        ${component(Input, {
-                            type: 'number', id: 'age', '.value': this.age,
-                            variant: this.hasError('age') ? 'error' : 'default',
-                            'aria-invalid': this.hasError('age'),
-                            '@input': (e: Event) => this.handleInput('age', e),
-                            '@blur': (e: Event) => this.handleBlur('age', e),
-                        })}
-                        ${this.hasError('age') ? html`<span class="text-red-500 text-sm">${this.getError('age')}</span>` : ''}
-                    </div>
+                    ${form.error ? component(Alert, { variant: 'destructive' }, form.error) : null}
+                    ${component(Button, { type: 'submit', disabled: form.pending }, 'Submit')}
+                `)}
 
-                    <!-- Website Field -->
-                    <div class="mb-4">
-                        ${component(Label, { for: 'website' }, 'Website (url)')}
-                        ${component(Input, {
-                            type: 'url', id: 'website', '.value': this.website,
-                            variant: this.hasError('website') ? 'error' : 'default',
-                            'aria-invalid': this.hasError('website'),
-                            '@input': (e: Event) => this.handleInput('website', e),
-                            '@blur': (e: Event) => this.handleBlur('website', e),
-                        })}
-                        ${this.hasError('website') ? html`<span class="text-red-500 text-sm">${this.getError('website')}</span>` : ''}
-                    </div>
-
-                    <!-- Discount Code Field (customAsync validation) -->
-                    <div class="mb-4">
-                        ${component(Label, { for: 'discountCode' }, 'Discount Code (optional, async server validation)')}
-                        ${component(Input, {
-                            type: 'text', id: 'discountCode', placeholder: 'Try: SAVE10, SAVE20, WELCOME, VIP50',
-                            '.value': this.discountCode,
-                            variant: this.hasError('discountCode') ? 'error' : 'default',
-                            'aria-invalid': this.hasError('discountCode'),
-                            '@input': (e: Event) => this.handleInput('discountCode', e),
-                            '@blur': (e: Event) => this.handleBlur('discountCode', e),
-                        })}
-                        ${this.hasError('discountCode') ? html`<span class="text-red-500 text-sm">${this.getError('discountCode')}</span>` : ''}
-                        <small class="text-gray-500 text-xs">Valid codes: SAVE10, SAVE20, WELCOME, VIP50</small>
-                    </div>
-
-                    ${component(Button, { type: 'submit' }, 'Submit')}
-                </form>
-
-                ${this.submitted ? html`
-                    ${component(Alert, { variant: 'success', class: 'mt-8' }, html`
-                        <h3 class="font-semibold">Form submitted successfully!</h3>
-                        <pre class="bg-white p-4 rounded overflow-x-auto">${JSON.stringify(this.formData, null, 2)}</pre>
-                    `)}
-                ` : ''}
+                ${form.submitted ? component(Alert, { variant: 'success', class: 'mt-8' }, html`
+                    <h3 class="font-semibold">Form submitted successfully!</h3>
+                    <pre class="p-4 overflow-x-auto">${JSON.stringify(form.result, null, 2)}</pre>`) : null}
             </div>
         `;
     }
 }
-
-export default ValidationDemo;

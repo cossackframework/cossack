@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Context } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setRequestContextGetter } from '@cossackframework/core';
+import { setRequestContextGetter } from '@cossackframework/core/internal';
 import { runWithConfig } from '../src/config';
 import { __resetCacheForTests, cache, extendCacheDriver, InMemoryCacheStore } from '../src/cache';
 

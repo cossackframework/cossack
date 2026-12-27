@@ -1,4 +1,4 @@
-import type { Note } from '@cossackframework/cms';
+import type { Note } from '@cossackframework/cms/internal';
 import type { Someone } from './collab/presence';
 import type { EditorBlock, EditorValues, EditorView } from './editor';
 import type { MediaPreview } from './field-controls';

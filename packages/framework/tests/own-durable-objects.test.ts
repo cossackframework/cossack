@@ -8,7 +8,7 @@ vi.mock('virtual:cossack-pages', () => ({ default: registry }));
 vi.mock('virtual:cossack-middlewares', () => ({ default: [] }));
 vi.mock('virtual:cossack-config', () => ({ default: {}, requirements: {}, environment: undefined }));
 
-@Page({ transport: 'durable-object', stateful: true })
+@Page({ transport: 'websocket', stateful: true })
 class CounterPage extends Cossack {
   @State() count = 0;
   @State() started = false;

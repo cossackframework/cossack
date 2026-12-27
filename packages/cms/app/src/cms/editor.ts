@@ -1,4 +1,5 @@
-import { fieldPlacement, slugify, validateValue, type BlockCategory, type BlockCondition, type BlockStyle, type Breakpoint, type FieldDeclaration, type FieldKind, type ChoiceSource, type StyleProperty, type ThemePresets } from '@cossackframework/cms';
+import { slugify, type BlockCondition, type BlockStyle, type FieldDeclaration, type ThemePresets } from '@cossackframework/cms';
+import { fieldPlacement, validateValue, type BlockCategory, type Breakpoint, type FieldKind, type ChoiceSource, type StyleProperty } from '@cossackframework/cms/internal';
 import { conditionInput } from './condition-control';
 
 export interface EditorField {

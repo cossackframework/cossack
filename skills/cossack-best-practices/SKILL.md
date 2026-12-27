@@ -61,8 +61,8 @@ Do not add an API route for your own pages. For read-only data that `render()` s
 | Read-only data for `render()` | `server$(() => query(), { initial })` | `server-functions.md` |
 | Database | Models from `@cossackframework/database`, in server code | `database.md` |
 | Cache | `cache.remember(key, ttlMs, fn)` in server code | `cache.md` |
-| Validation | `@Server({ input })` for arguments, `@Validate` for form fields | `validation.md` |
-| Forms | `<form method="post">` with `post()`, or `@Store` with a `@Server` submit, or `createFormController` | `forms.md` |
+| Validation | One schema for `@Server({ input })`, forms and API routes | `validation.md` |
+| Forms | `createForm(this, schema, { values, action: this.save })` | `forms.md` |
 | Loading state | `this.loading.method`, `loading.ts`, `loadingTemplate()` | `loading.md` |
 | Images | `Image({ src, width, height, alt })` from core | |
 | DOM element | `@Ref()`, not `querySelector` | `directives.md` |
@@ -70,7 +70,7 @@ Do not add an API route for your own pages. For read-only data that `render()` s
 | Run on state changes | `@Task`, `@ClientTask`, `@ServerTask`, with `track` | `tasks.md` |
 | Run when visible | `@VisibleTask` | `tasks.md` |
 | Window and document events | `@OnWindow('resize', { debounce: 150 })`, `@OnDocument` | `decorators.md` |
-| Derived value | `@Computed()` getter | `decorators.md` |
+| Derived value | A plain getter | `decorators.md` |
 | Nested objects and arrays | `@Store()`, `@ClientStore()` | `decorators.md` |
 | Browser state shared by unrelated components | `createStore()`, `connectStore()` | `reactive-store.md` |
 | Logic shared below a layout | `@Page({ services: [...] })`, `@Service()`, `@Inject()` | `services-storage-workflows.md` |
@@ -83,7 +83,7 @@ Do not add an API route for your own pages. For read-only data that `render()` s
 | 404 and error pages | `404/index.ts`, `error/index.ts` | `errors.md` |
 | Sign-in | `cossack add auth` | `auth.md` |
 | Dashboard, CMS, tenants | `cossack add dashboard`, `cossack add cms` | `dashboard-cms.md` |
-| Real-time state | `@Page({ transport: 'sse' })` or `'durable-object'` | `realtime.md` |
+| Real-time state | `@Page({ transport: 'sse' })` or `'websocket'` | `realtime.md` |
 | Middleware | `defineServerMiddleware()` and `@Page({ middlewares })` | `decorators.md` |
 | Block leaving a page | `@PreventNavigation()` | |
 | Static page | `@Page({ ssg: true })` | |
@@ -98,10 +98,10 @@ Do not add an API route for your own pages. For read-only data that `render()` s
 |---|---|
 | `this.c` | Hono request context. Server only |
 | `this.user` | The signed-in user. The browser gets only `id`, unless `createApp({ publicUser })` adds fields |
-| `this.env` | Environment bindings. Server only |
+| `this.env` | Environment bindings, typed in `src/env.d.ts`. Server only |
 | `this.isServer` | Whether the code runs on the server |
 | `this.loading` | Number of running calls by method name |
-| `this.props`, `this.children` | Values and content from the parent |
+| `this.props`, `this.children` | Values and content from the parent. `extends Cossack<Props>` types the props |
 
 ## Routes in `src/pages/`
 
@@ -133,7 +133,7 @@ html`
 
 - `init()` with `@State` for read-only data. Use `server$`.
 - Models or `cache` in `@Client()`, `@Shared()` or `render()`. Use them in `@Server()` methods and `server$` loaders.
-- `@Validate` without a state decorator, or without a declared `errors` field. Without the field, no error shows.
+- A form without `post() { return this.form.post(); }`. It then needs JavaScript.
 - `window` or `document` in `@Task`. It also runs during SSR. Use `@ClientTask` or `onMount()`.
 - Arrow-function fields or `.bind(this)` for handlers. Methods are bound already.
 - `addEventListener`. Use `@On`, `@OnWindow` or `@OnDocument`, which clean up themselves.

@@ -26,7 +26,6 @@ import "reflect-metadata";
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
     "useDefineForClassFields": false
   }
 }

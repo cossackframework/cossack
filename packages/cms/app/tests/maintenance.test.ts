@@ -12,7 +12,7 @@ const { networkFor } = await import('../src/cms/index');
 const { runNetworkMaintenance } = await import('../src/cms/maintenance');
 const { currentTenant } = await import('../src/tenants');
 const { getORM } = await import('@/orm/factory');
-const { networkSite } = await import('@cossackframework/cms/server');
+const { networkSite } = await import('@cossackframework/cms/server/internal');
 const { systemPrincipal } = await import('@cossackframework/cms');
 
 const DAY = 24 * 60 * 60_000;
@@ -23,7 +23,7 @@ const site = (id: string, database: string, deletedDaysAgo: number | null) => ({
 
 describe('maintenance outside a request', () => {
     beforeAll(async () => {
-        await networkFor(env as never).main.migrate();
+        await networkFor(env as never).main.schema.migrate();
         await (await getORM(env)).run(async () => {
             await Tenant.insert(site('old', 'pending-old', 31));
             await Tenant.insert(site('recent', 'pending-recent', 5));
@@ -32,7 +32,7 @@ describe('maintenance outside a request', () => {
         });
         const network = networkFor(env as never);
         await network.setEnabled(true, { principal: systemPrincipal('test') });
-        await network.hostOf(networkSite((await (await getORM(env)).run(() => network.sites.get('shop')))!)).migrate();
+        await network.hostOf(networkSite((await (await getORM(env)).run(() => network.sites.get('shop')))!)).schema.migrate();
     });
     afterAll(async () => {
         const network = networkFor(env as never);
@@ -46,7 +46,7 @@ describe('maintenance outside a request', () => {
         const network = networkFor(env as never);
         const shop = network.hostOf(networkSite((await (await getORM(env)).run(() => network.sites.get('shop')))!));
         const tenants: (string | null)[] = [];
-        for (const host of [network.main, shop]) vi.spyOn(host, 'runSchedule').mockImplementation(async () => { tenants.push(currentTenant()?.id ?? null); return undefined as never; });
+        for (const host of [network.main, shop]) vi.spyOn(host.entries, 'runSchedule').mockImplementation(async () => { tenants.push(currentTenant()?.id ?? null); return { published: 0, unpublished: 0 }; });
         await runNetworkMaintenance(env as never);
         expect(errors.mock.calls).toEqual([]);
         expect(tenants).toEqual([null, 'shop']);

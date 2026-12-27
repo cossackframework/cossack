@@ -1,9 +1,10 @@
+import { input } from '@cossackframework/core/input';
 import { expect, it, vi } from 'vitest';
 vi.mock('cloudflare:workers',()=>({WorkflowEntrypoint:class {constructor(_ctx:unknown,protected env:unknown){}}}));
 import {createCloudflareWorkflowProvider} from '../src/workflows/provider';
 import {createCloudflareWorkflow} from '../src/workflows';
 import {defineWorkflow,createWorkflowClient} from '@cossackframework/core/workflows';
-const schema={async parse(value:unknown){if(typeof value!=='number')throw new Error('PRIVATE_INPUT');return value;}};
+const schema=input.number({message:'PRIVATE_INPUT'});
 it('maps only declared provider statuses and never exposes status errors/output',async()=>{
  const instance={status:vi.fn(async()=>({status:'errored',error:{message:'PRIVATE_PROVIDER'},output:'SECRET'})),sendEvent:vi.fn(),pause:vi.fn(),resume:vi.fn(),terminate:vi.fn()};
  const binding={create:vi.fn(),get:vi.fn(async()=>instance)},provider=createCloudflareWorkflowProvider(binding);

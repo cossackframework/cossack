@@ -1,4 +1,5 @@
-import { DEFAULT_ICON_STYLE, ICON_CATEGORIES, iconHref, isIconStyle, type IconStyleName } from '@cossackframework/cms';
+import { ICON_CATEGORIES, type IconStyleName } from '@cossackframework/cms';
+import { DEFAULT_ICON_STYLE, iconHref, isIconStyle } from '@cossackframework/cms/internal';
 import { getRequestContext } from '@cossackframework/core';
 import type { IconEntry } from '@cossackframework/solar-icons/types';
 import type { IconPickerCatalog, SpriteIconEntry } from '@cossackframework/ui';

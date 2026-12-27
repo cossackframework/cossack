@@ -1,8 +1,8 @@
-import { Cossack, Page, State, Store, ClientState, ClientStore, Computed, Client, Server, server$ } from '@cossackframework/core';
+import { Cossack, Page, State, Store, ClientState, ClientStore, Client, Server, server$ } from '@cossackframework/core';
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'http' })
-export default class StateMechanisms extends Cossack<{}, { Resources: 'record' }> {
+export default class StateMechanisms extends Cossack {
     @State() count = 1;
     @State() profile = { name: 'Ada' };
     @Store() cart = { lines: [{ quantity: 1, price: 3 }], tags: [] as string[] };
@@ -10,7 +10,6 @@ export default class StateMechanisms extends Cossack<{}, { Resources: 'record' }
     @ClientState() panelOpen = false;
     @ClientStore() draft = { tags: ['first'] };
 
-    @Computed()
     get total() { return this.cart.lines.reduce((sum, line) => sum + line.quantity * line.price, 0); }
 
     record = server$(async (id: number) => ({ id, label: `Record ${id}` }), {

@@ -6,8 +6,9 @@ import {
   type AuthenticationResponseJSON, type PasskeyConfig, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON,
 } from '@cossackframework/auth/passkeys';
 export { hashPassword, verifyPassword } from '@cossackframework/auth';
-import { In, LessThan, MoreThan, sql } from '@cossackframework/database';
-import { ClientVisibleError, getClientIp, getRequestContext, missingTableHint } from '@cossackframework/core';
+import { In, LessThan, MoreThan, sql, type RowOf } from '@cossackframework/database';
+import { ClientVisibleError, getClientIp, getRequestContext } from '@cossackframework/core';
+import { missingTableHint } from '@cossackframework/core/internal';
 import { renderSVG } from 'uqr';
 import { uuidv7 } from './lib/uuid';
 import { authOptions } from './auth-options';
@@ -75,7 +76,7 @@ export interface PublicUser {
 
 export const NETWORK_ADMIN_ROLE: RoleAssignment = Object.freeze({ id: 'network_admin', name: 'network_admin', permissions: ['*'] }) as RoleAssignment;
 
-function publicUser(u: User, roles: RoleAssignment[] = []): PublicUser {
+function publicUser(u: RowOf<User>, roles: RoleAssignment[] = []): PublicUser {
   const admin = u.networkAdmin === true;
   return { id: u.id, email: u.email, name: u.name ?? '', avatar: u.avatar, meta: u.meta,
     roles: admin ? [...roles.filter((role) => role.id !== NETWORK_ADMIN_ROLE.id), NETWORK_ADMIN_ROLE] : roles, ...(admin ? { networkAdmin: true } : {}) };
@@ -162,7 +163,7 @@ function captureRequestInfo(c: Context): { ip: string | null; userAgent: string 
   return { ip, userAgent, location };
 }
 
-function authSession(row: Session | null): AuthSessionRecord | null {
+function authSession(row: RowOf<Session> | null): AuthSessionRecord | null {
   if (!row || !row.userId || row.kind !== 'auth') return null;
   return { id: row.id, userId: row.userId, kind: 'auth',
     createdAt: row.createdAt.getTime(), expiresAt: row.expiresAt.getTime() };
@@ -321,7 +322,7 @@ async function sessionFingerprint(token: string): Promise<string> {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-const credentials = createCredentialVerifier<User, PublicUser>({
+const credentials = createCredentialVerifier<RowOf<User>, PublicUser>({
   find: email => User.findOne({ where: { email } }),
   passwordHash: user => user.passwordHash,
   user: async user => publicUser(user, await loadUserRoles(user.id)),
@@ -471,7 +472,7 @@ async function createLink(kind: LinkKind, userId: string, ttlMs: number): Promis
   return token;
 }
 
-async function liveLink(kind: LinkKind, token: string): Promise<Session | null> {
+async function liveLink(kind: LinkKind, token: string): Promise<RowOf<Session> | null> {
   if (!LINK_TOKEN.test(token)) return null;
   const row = await Session.findOne({ where: { id: await linkId(kind, token), expiresAt: MoreThan(new Date()) } });
   return row && row.kind === kind ? row : null;
@@ -967,11 +968,11 @@ function sessionOwner(c: Context): { userId: string; currentId: string } {
   return { userId: user.id, currentId };
 }
 
-function validSessionReference(row: Session): boolean {
+function validSessionReference(row: RowOf<Session>): boolean {
   return typeof row.publicId === 'string' && PUBLIC_SESSION_REFERENCE.test(row.publicId) && row.publicId !== row.id;
 }
 
-async function sessionWithReference(row: Session, userId: string): Promise<Session | null> {
+async function sessionWithReference(row: RowOf<Session>, userId: string): Promise<RowOf<Session> | null> {
   if (row.userId !== userId || row.kind !== 'auth' || row.expiresAt.getTime() <= Date.now()) return null;
   if (row.publicId == null) {
     await sql`UPDATE sessions SET public_id = ${crypto.randomUUID()}

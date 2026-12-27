@@ -2,7 +2,8 @@ import { Client, ClientState, Component, Cossack } from '@cossackframework/core'
 import { Checkbox, Field, Input, NativeSelect } from '@cossackframework/ui';
 import { html, type TemplateResult, component } from '@cossackframework/renderer';
 import { isCmsError, type Principal } from '@cossackframework/cms';
-import type { CmsNetwork, NetworkSettings, SiteExportPolicy } from '@cossackframework/cms/server';
+import type { CmsNetwork, NetworkSettings } from '@cossackframework/cms/server';
+import type { SiteExportPolicy } from '@cossackframework/cms/server/internal';
 import type { SettingsDraft } from './settings-draft';
 import { notice } from './ui';
 
@@ -33,7 +34,7 @@ export async function loadNetworkSettings(network: CmsNetwork): Promise<NetworkS
     return {
         enabled, name: settings.name, subdomainSuffix: settings.subdomainSuffix, defaultTheme: settings.defaultTheme,
         defaultPlugins: [...settings.defaultPlugins], defaultLanguage: settings.defaultLanguage, siteExports: settings.siteExports, siteRegistration: settings.siteRegistration, fallbackSuffix: network.subdomainSuffix,
-        themes: network.main.themes().filter(theme => !theme.problems.length && !policy.hiddenThemes.has(theme.name)).map(theme => ({ name: theme.name, label: theme.label })),
+        themes: network.main.themes.all().filter(theme => !theme.problems.length && !policy.hiddenThemes.has(theme.name)).map(theme => ({ name: theme.name, label: theme.label })),
         plugins: status.plugins.filter(plugin => !plugin.themeOnly && !plugin.unrestricted && plugin.network === 'available').map(plugin => plugin.name),
         canAddSites: network.canAddSites, sites: active.total + archived.total,
     };
@@ -70,8 +71,7 @@ export type NetworkSettingsProps = {
 };
 
 @Component()
-export class NetworkSettingsForm extends Cossack {
-    declare props: NetworkSettingsProps;
+export class NetworkSettingsForm extends Cossack<NetworkSettingsProps> {
     @ClientState() private revision = 0;
     private unsubscribe?: () => void;
 

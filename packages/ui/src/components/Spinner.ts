@@ -14,9 +14,7 @@ export type SpinnerProps = Omit<SvgAttributes, 'role' | 'aria-label' | 'aria-lab
 }
 
 @Component()
-export class Spinner extends Cossack {
-    declare props: SpinnerProps;
-
+export class Spinner extends Cossack<SpinnerProps> {
     render() {
         const {
             size = 20,

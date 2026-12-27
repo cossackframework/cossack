@@ -1,4 +1,5 @@
-import { blockIsData, type Block, type BlockDeclaration, type FieldDeclaration, type RichTextDoc, type RichTextNode } from '@cossackframework/cms';
+import { type Block, type BlockDeclaration, type FieldDeclaration, type RichTextDoc, type RichTextNode } from '@cossackframework/cms';
+import { blockIsData } from '@cossackframework/cms/internal';
 
 export interface Replaced<T> { readonly value: T; readonly count: number }
 

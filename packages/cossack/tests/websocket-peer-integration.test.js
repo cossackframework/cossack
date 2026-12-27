@@ -17,7 +17,7 @@ afterEach(async ({ task }) => {
 
 it('keeps Cloudflare socket peer context and shared limits across reconnects and Workers', async () => {
   directory = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-ws-peer-'));
-  const core = fileURLToPath(new URL('../../core/dist/index.js', import.meta.url));
+  const core = fileURLToPath(new URL('../../core/dist/internal.js', import.meta.url));
   const proxy = fileURLToPath(new URL('../../framework/src/transports/websocket.ts', import.meta.url));
   const hono = fileURLToPath(new URL('../../../node_modules/hono/dist/index.js', import.meta.url));
   const auth = fileURLToPath(new URL('../../auth/src/index.ts', import.meta.url));
@@ -242,7 +242,7 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
     [value=>value.status='admin',{status:'Unexpected value.'}],
     [value=>value.note=null,{note:'Expected a string.'}],
     [value=>delete value.nullable,{nullable:'Expected a string.'}],
-    [value=>value.nested.tags=['invalid'],{nested:{tags:{0:'Unexpected value.'}}}],
+    [value=>value.nested.tags=['invalid'],{'nested.tags.0':'Unexpected value.'}],
     [value=>value.canEdit=true,{canEdit:'Unknown field.'}],
     [value=>value.count='13',{_:'Disallowed count.'}],
   ]){
@@ -256,7 +256,7 @@ it('keeps Cloudflare socket peer context and shared limits across reconnects and
   }
   expect(await member.call('policyException',{payload:[raw]})).toMatchObject({type:'error',code:'COSSACK_RPC_INTERNAL_ERROR',message:'Internal Server Error',requestId:expect.any(String)});
   expect((await member.call('inspect')).value.count).toBe(beforeSchema);
-  expect(await member.call('parsed',{payload:[raw]})).toMatchObject({type:'done',value:{...raw,count:3,enabled:false,whenIsDate:true}});
+  expect(await member.call('parsed',{payload:[raw]})).toMatchObject({type:'done',value:{...raw,count:3,enabled:false,when:{$cossack:'date',value:raw.when},whenIsDate:true}});
   expect((await member.call('inspect')).value.count).toBe(beforeSchema+1);
   const waiting=member.call('parsed',{payload:[{...raw,count:'16'}]});
   await vi.waitFor(async()=>expect(await(await server.fetch('/schema-status')).json()).toMatchObject({started:1,aborted:0}));

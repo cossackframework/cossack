@@ -1,4 +1,5 @@
-import { Client, Cossack, CossackService, Server, Service, rpc$, type RpcCall, type RpcYield, type RpcSerialized } from '@cossackframework/core';
+import { Client, Cossack, CossackService, Server, Service, rpc$, type RpcCall, type RpcYield } from '@cossackframework/core';
+import { type RpcSerialized } from '@cossackframework/core/internal';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type Assert<T extends true> = T;
@@ -65,15 +66,14 @@ class ClientPage extends BasePage {
   @Client()
   async consumeResults() {
     const structured = rpc$(this.structured());
-    type StructuredResult = Assert<Equal<Awaited<typeof structured>, { when: string; list: [string, null] }>>;
+    type StructuredResult = Assert<Equal<Awaited<typeof structured>, { when: Date; list: [Date, null] }>>;
     const model = rpc$(this.model());
-    type ModelResult = Assert<Equal<Awaited<typeof model>, { id: number; createdAt: string }>>;
+    type ModelResult = Assert<Equal<Awaited<typeof model>, { id: number; createdAt: Date }>>;
     const json = rpc$(this.customJson());
-    type JsonResult = Assert<Equal<Awaited<typeof json>, { when: string; id: number }>>;
+    type JsonResult = Assert<Equal<Awaited<typeof json>, { when: Date; id: number }>>;
     const dates = rpc$(this.dates());
-    type DateResult = Assert<Equal<Awaited<typeof dates>, string>>;
-    type DateYield = Assert<Equal<RpcYield<typeof dates>, { when: string }>>;
-    // @ts-expect-error JSON dates have no native Date methods.
+    type DateResult = Assert<Equal<Awaited<typeof dates>, Date>>;
+    type DateYield = Assert<Equal<RpcYield<typeof dates>, { when: Date }>>;
     (await structured).when.getTime();
     // @ts-expect-error Model prototype methods do not cross the wire.
     (await model).save();

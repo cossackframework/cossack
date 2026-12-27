@@ -18,7 +18,7 @@ export default class SearchPage extends Cossack {
         const cms = this.c.get('cms');
         const query = (this.c.req.query('q') ?? '').trim().slice(0, 200);
         this.theme = await themeState(cms).catch(() => this.theme);
-        const locale = (await cms.languages()).default;
+        const locale = (await cms.languages.get()).default;
         const base = searchBase('/search', query);
         const found = query ? await searchEntries(cms, query, { locale, page: pageNumber(this.c.req.query('page')), base }) : { entries: [], paging: { page: 1, pages: 1, base }, loose: false };
         this.view = { ...this.view, query, title: query ? `${__('Results for')} “${query}”` : __('Search'), ...found };

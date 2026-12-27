@@ -1,11 +1,12 @@
 import type { Context } from 'hono';
 import type { RedirectStatusCode } from 'hono/utils/http-status';
+import type { RegisteredEnv } from './register';
 import type { User } from './user';
 import type { ServiceScope } from './service-scope';
 import type { CossackContext } from './context';
 
 /** Base class for services that use the request context, the user or `env`. */
-export abstract class CossackService<Env = any> {
+export abstract class CossackService {
     private __cossackServiceScope?: ServiceScope;
 
     public __cossackBindServiceScope(scope: ServiceScope): void {
@@ -22,8 +23,8 @@ export abstract class CossackService<Env = any> {
         return this.__cossackServiceScope?.getRequestContext().user;
     }
 
-    protected get env(): Env {
-        return this.__cossackServiceScope?.getRequestContext().env as Env;
+    protected get env(): RegisteredEnv {
+        return this.__cossackServiceScope?.getRequestContext().env as RegisteredEnv;
     }
 
     protected redirect(url: string, status: RedirectStatusCode = 302): Response {

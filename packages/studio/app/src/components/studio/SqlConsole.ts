@@ -50,9 +50,7 @@ function iconButton(
 }
 
 @Component()
-export class SqlConsole extends Cossack {
-  declare props: SqlConsoleProps;
-
+export class SqlConsole extends Cossack<SqlConsoleProps> {
   render() {
     const result = this.props.output === 'explain'
       ? this.props.explainResult

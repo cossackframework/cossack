@@ -1,3 +1,4 @@
+import { stringifyWire } from '../wire';
 import type { CossackServerRuntime } from '../runtime';
 import type { Cossack } from '../cossack';
 
@@ -53,7 +54,7 @@ export class SseRuntime implements CossackServerRuntime {
     }
 
     broadcastState(partialState: Record<string, any>): void {
-        const data = JSON.stringify(partialState);
+        const data = stringifyWire(partialState);
         const message = `event: state-update\ndata: ${data}\n\n`;
         for (const conn of this.connections) {
             conn.write(message);
@@ -61,7 +62,7 @@ export class SseRuntime implements CossackServerRuntime {
     }
 
     broadcastEvent(eventName: string, payload: any[]): void {
-        const data = JSON.stringify({ eventName, payload });
+        const data = stringifyWire({ eventName, payload });
         const message = `event: event\ndata: ${data}\n\n`;
         for (const conn of this.connections) {
             conn.write(message);
@@ -69,7 +70,7 @@ export class SseRuntime implements CossackServerRuntime {
     }
 
     sendClientAction(_client: unknown, action: string, payload: any[]): void {
-        const data = JSON.stringify({ action, payload });
+        const data = stringifyWire({ action, payload });
         const message = `event: client-action\ndata: ${data}\n\n`;
         for (const conn of this.connections) {
             conn.write(message);

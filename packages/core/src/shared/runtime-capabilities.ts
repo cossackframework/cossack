@@ -3,7 +3,7 @@ export type RuntimeName = 'cloudflare' | 'node' | 'unknown';
 export type CapabilityStatus = 'available' | 'missing-binding' | 'adapter-required' | 'unsupported';
 
 export interface CapabilityRequirement {
-    transports?: readonly ('http' | 'sse' | 'durable-object')[];
+    transports?: readonly ('http' | 'sse' | 'websocket')[];
     realtimeCoordination?: boolean;
     processLocalRealtime?: boolean;
     durableState?: boolean;
@@ -27,7 +27,7 @@ type RequirementSet = Required<Pick<CapabilityRequirement,
 const PROFILES: Record<Exclude<RuntimeName, 'unknown'>, RuntimeProfile> = {
     cloudflare: {
         cloudflareBindings: true,
-        transports: ['http', 'sse', 'durable-object'],
+        transports: ['http', 'sse', 'websocket'],
         realtimeCoordination: true,
         processLocalRealtime: false,
         durableState: true,
@@ -43,7 +43,7 @@ const PROFILES: Record<Exclude<RuntimeName, 'unknown'>, RuntimeProfile> = {
     node: {
         cloudflareBindings: false,
         adapterRequirements: ['scheduledHandlers'],
-        transports: ['http', 'sse', 'durable-object'],
+        transports: ['http', 'sse', 'websocket'],
         realtimeCoordination: false,
         processLocalRealtime: true,
         durableState: false,
@@ -146,7 +146,7 @@ export function evaluateTransportCapability(
     const capability = 'transports';
     if (!supportsTransport(runtime, transport)) return { capability, status: 'unsupported', missingBindings: [] };
     const binding = runtime === 'cloudflare'
-        ? transport === 'sse' ? 'COSSACK_SSE' : transport === 'durable-object' ? 'COSSACK_OBJECT' : undefined
+        ? transport === 'sse' ? 'COSSACK_SSE' : transport === 'websocket' ? 'COSSACK_OBJECT' : undefined
         : undefined;
     const missingBindings = binding && (env?.[binding] === undefined || env?.[binding] === null) ? [binding] : [];
     return { capability, status: missingBindings.length ? 'missing-binding' : 'available', missingBindings };

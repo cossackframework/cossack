@@ -20,8 +20,7 @@ let yields = 0;
 let broken = false;
 
 @Component()
-class Leaf extends Cossack {
-  declare props: { name: string };
+class Leaf extends Cossack<{ name: string }> {
   @ClientState() clicks = 0;
   onMount() {
     if (broken && this.props.name === 'b') throw new Error('leaf failed');

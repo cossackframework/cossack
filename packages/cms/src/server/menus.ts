@@ -3,7 +3,7 @@ import { CmsError } from '../errors';
 import { MENU_LIMITS, MENU_LOCATION, menuProblems, menuSize, normalizeMenu, type MenuItem, type MenuShape, type ResolvedMenuItem } from '../menus';
 import { hasPermission, PERMISSIONS, principalId, type Principal } from '../permissions';
 import type { MenuWriteInput } from '../hooks';
-import { uuidv7 } from '@cossackframework/core';
+import { uuidv7 } from '@cossackframework/core/internal';
 import { readPaged } from './budget';
 
 export interface MenuSummary {

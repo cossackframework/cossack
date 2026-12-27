@@ -15,7 +15,7 @@ describe('SSG scoped services and lifecycle', () => {
   it('shares, shadows, and hydrates layout services with real anonymous request facilities', async () => {
     const disposed: string[] = [];
     @Service()
-    class Counter extends CossackService<{ APP_URL: string }> {
+    class Counter extends CossackService {
       @State() label = 'fresh';
       @State() count = 0;
       snapshot() { return { user: this.user, id: this.c.req.param('id'), url: this.env.APP_URL }; }
@@ -36,15 +36,12 @@ describe('SSG scoped services and lifecycle', () => {
     @Page({ ssg: true, scope: c => `public:${c.req.param('id')}` })
     class PublicPage extends Cossack {
       @Inject(Counter) counter!: Counter;
-      constructor(public constructorCounter: Counter) { super(); }
       async init() {
-        expect(this.counter).toBe(this.constructorCounter);
         expect(this.counter.snapshot()).toEqual({ user: undefined, id: 'alice', url: 'https://site.example.test' });
         this.counter.count++;
       }
       render() { return html`<main>${this.counter.label}:${this.counter.count}</main>`; }
     }
-    Reflect.defineMetadata('design:paramtypes', [Counter], PublicPage);
     const file = '/src/pages/(public)/users/[id]/index.ts';
     const layouts = {
       '/src/pages/layout.ts': { default: RootLayout },
@@ -89,22 +86,6 @@ describe('SSG scoped services and lifecycle', () => {
       undefined, '/src/pages/users/[id]/index.ts')));
     expect(instances[0]).not.toBe(instances[1]);
     expect(outputs.map(output => hydration(output)._layout_stack[0].state.services['0'].id)).toEqual(['alice', 'bob']);
-  });
-
-  it('injects constructor services into App as well as page and layouts', async () => {
-    @Service({ scope: 'transient' })
-    class Branding { title() { return 'build branding'; } }
-    @Page()
-    class BrandedApp extends Cossack {
-      constructor(private branding: Branding) { super(); }
-      head() { return { title: this.branding.title() }; }
-      render() { return html`${this.children}`; }
-    }
-    Reflect.defineMetadata('design:paramtypes', [Branding], BrandedApp);
-    @Page({ ssg: true })
-    class PublicPage extends Cossack { render() { return html`public`; } }
-    const output = await renderSsgPage(PublicPage, '/public', undefined, {}, 'https://site.example.test', BrandedApp);
-    expect(output).toMatch(/<title[^>]*>build branding<\/title>/);
   });
 
   it('cleans renderer-created descendants before releasing their scoped service', async () => {

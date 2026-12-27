@@ -6,7 +6,7 @@ class Event extends BaseEntity {
   @PrimaryGeneratedColumn()
   declare id: number;
 
-  @Column()
+  @Column("varchar")
   declare name: string;
 }
 

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { collectionResource, posts, userPrincipal } from '@cossackframework/cms';
+import { posts, userPrincipal } from '@cossackframework/cms';
+import { collectionResource } from '@cossackframework/cms/internal';
 
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
 vi.stubGlobal('env', (_name: string, fallback: string) => fallback);
@@ -13,9 +14,9 @@ function entryRoom() {
     let record = { id: 'one', rev: 1, createdAt: 1, updatedAt: 1, title: 'Old', slug: 'old', excerpt: 'Old', status: 'draft' } as Record<string, unknown>;
     const resource = collectionResource(posts);
     const cms = {
-        collection: () => posts, collections: () => [posts], resourceById: () => resource,
+        collections: { get: () => posts, all: () => [posts] }, schema: { resource: () => resource },
         resource: () => ({ get: async () => record }),
-        languages: async () => ({ default: 'en', all: ['en'] }), settings: { get: async () => true },
+        languages: { get: async () => ({ default: 'en', all: ['en'] }) }, settings: { get: async () => true },
         taxonomies: { getMany: async () => new Map() }, users: { get: async () => null },
         drafts: { save: vi.fn(async () => undefined), get: async () => null },
     };

@@ -1,4 +1,4 @@
-import { Like, Not, sql } from '@cossackframework/database';
+import { Like, Not, sql, type RowOf } from '@cossackframework/database';
 import { ClientVisibleError, getRequestContext } from '@cossackframework/core';
 import { uuidv7 } from '../lib/uuid';
 import { holdsAll, validPermission } from '../lib/permissions';
@@ -55,7 +55,7 @@ function validatePermissions(permissions: string[], actor?: RoleActor): string[]
   return [...new Set(permissions)].sort();
 }
 
-function toDetail(role: Role): RoleDetail {
+function toDetail(role: RowOf<Role>): RoleDetail {
   return {
     id: role.id,
     name: role.name,

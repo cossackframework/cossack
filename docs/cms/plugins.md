@@ -182,8 +182,7 @@ export class SupportWidget extends Cossack {
 }
 
 @Component()
-export class SupportContact extends Cossack {
-  declare props: { block: { data: { email?: string } } };
+export class SupportContact extends Cossack<{ block: { data: { email?: string } } }> {
   render() {
     return html`<p>Write to ${this.props.block.data.email ?? ''}</p>`;
   }
@@ -209,7 +208,7 @@ Pages, layouts and API routes, as in `src/pages`. They answer only while the plu
 - `pages/api/support/tickets.ts` serves `/api/support/tickets`. See [API routes](../api-routes.md).
 - If the application has the same path, the build fails with `COSSACK_PLUGIN_ROUTE_CONFLICT`.
 
-A page reads the plugin's data through `pluginCms(name)`:
+A page reads the plugin's data through `plugins.for(name)`:
 
 ```ts
 import { Cossack, Page, State } from '@cossackframework/core';
@@ -221,7 +220,7 @@ export default class SupportDesk extends Cossack {
   @State() open = 0;
 
   async init() {
-    const tickets = this.c.get('cms').pluginCms('support-desk').resource('support-desk/tickets');
+    const tickets = this.c.get('cms').plugins.for('support-desk').resource('support-desk/tickets');
     this.open = await tickets.count({ where: { status: 'open' } }, { principal: this.c.get('principal') });
   }
 
@@ -248,7 +247,7 @@ export default class SupportDesk extends Cossack {
 1. Add the plugin with `cossack add plugin` and run `pnpm install`.
 2. Build and deploy the application.
 3. If the plugin has resources or collections, apply the database changes under Tools → Schema.
-4. Open Plugins in the dashboard and grant the plugin. In code, use `cms.grantPlugin(name, principal)`.
+4. Open Plugins in the dashboard and grant the plugin. In code, use `cms.plugins.grant(name, principal)`.
 
 A theme without other features needs no grant. Activate it under Appearance → Themes.
 
@@ -313,4 +312,4 @@ A package can also serve plugins without a copy in your project, like the defaul
 ## Testing a plugin
 
 - Add the packed plugin to a test application. Run `cossack plugins check`, the type check and `vite build`.
-- For hooks and commands, create a host with `createCMS({ db, plugins })`. Each plugin is `{ name, version, manifest, module: { register } }`. Then call `grantPlugin()` and `runCommand()`, or write through a repository.
+- For hooks and commands, create a host with `createCMS({ db, plugins })`. Each plugin is `{ name, version, manifest, module: { register } }`. Then call `cms.plugins.grant()` and `cms.plugins.run()`, or write through a repository.

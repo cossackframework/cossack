@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { describe, expect, it } from 'vitest';
-import { CossackService, getRequestContext, Service, ServiceScope, setRequestContextGetter } from '@cossackframework/core';
+import { CossackService, getRequestContext, Service, ServiceScope } from '@cossackframework/core';
+import { setRequestContextGetter } from '@cossackframework/core/internal';
 import { controlledAsync, withRequestScope } from '../src/server';
 
 describe('withRequestScope (RT-29)', () => {

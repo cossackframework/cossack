@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHookRegistry } from '@cossackframework/core/hooks';
-import { ANONYMOUS, contentModule, createCMS, formsModule, mailBeforeSend, type Block, type CmsHost, type MailMessage, type MailSendInput, type Principal } from '../src/server/index';
+import { ANONYMOUS, contentModule, createCMS, formsModule, mailBeforeSend, type Block, type CmsHost, type MailMessage, type MailSendInput, type Principal } from '../src/server/internal';
 import { live, romedbService } from './helpers';
 
 const admin: Principal = { kind: 'user', id: 'admin-1', roles: ['admin'], permissions: ['*'] };
@@ -23,7 +23,7 @@ describe.skipIf(!live)('site mail', () => {
             db: service.database(), modules: [contentModule, formsModule], hooks, mailFrom: 'site@example.com', siteUrl: 'https://mail.example',
             mail: { send: async message => { sent.push(message); } }, fetch: async () => new Response('ok'),
         });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready({ force: true });
         await cms.settings.update('general', { siteTitle: 'Mail Test', logo: '/media/logo.png', adminEmail: 'admin@example.com' }, { principal: admin });
     }, 60_000);

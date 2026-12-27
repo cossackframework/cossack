@@ -1,5 +1,5 @@
 import { ClientVisibleError, getRequestContext } from '@cossackframework/core';
-import { In, sql, TENANT_DATABASE } from '@cossackframework/database';
+import { In, sql, TENANT_DATABASE, type RowOf } from '@cossackframework/database';
 import { uuidv7 } from '../lib/uuid';
 import { accounts, asMainAccount, currentTenant, forgetTenantHosts, inTenant, mainHost, RESERVED_SLUGS, setTenantRegistrationOn, setTenantsRunning, TENANT_SLUG, tenantRegistrationOn, tenantsEnabled, tenantsRunning, withTenant, type TenantInfo } from '../tenants';
 import * as security from './security';
@@ -240,7 +240,7 @@ export async function addMemberById(tenant: TenantInfo, userId: string, roleName
   await TenantMember.upsert({ tenantId: tenant.id, userId, createdAt: new Date() }, ['tenantId', 'userId']);
 }
 
-async function joinHere(account: User, roleNames: readonly string[]): Promise<void> {
+async function joinHere(account: RowOf<User>, roleNames: readonly string[]): Promise<void> {
   if (await User.exists({ id: account.id })) {
     await User.update({ id: account.id }, { email: account.email, name: account.name, avatar: account.avatar, status: 'active' });
   } else {

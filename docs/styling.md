@@ -27,14 +27,9 @@ Use the classes in your templates, also with expressions:
 ```typescript
 render() {
     return html`
-        <input
-            class="w-full p-2 border rounded ${this.hasError('email') ? 'border-red-500' : 'border-gray-300'}"
-            type="email"
-            .value="${this.email}"
-        />
-        ${this.hasError('email')
-            ? html`<span class="text-red-500 text-sm">${this.getError('email')}</span>`
-            : ''}
+        <button class="px-4 py-2 rounded ${this.active ? 'bg-primary text-primary-foreground' : 'bg-muted'}" @click=${this.toggle}>
+            Notifications
+        </button>
     `;
 }
 ```
@@ -50,9 +45,7 @@ interface ButtonProps {
 }
 
 @Component()
-export class Button extends Cossack {
-    declare props: ButtonProps;
-
+export class Button extends Cossack<ButtonProps> {
     render() {
         const { ...rest } = this.props;
 

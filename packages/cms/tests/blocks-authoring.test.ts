@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockProblems, cloneBlocks, CORE_BLOCKS, manifestProblems } from '../src/index';
+import { blockProblems, cloneBlocks, CORE_BLOCKS, manifestProblems } from '../src/internal';
 
 const base = { schemaVersion: 1, name: 'acme', version: '1.0.0' };
 

@@ -64,6 +64,10 @@ interface ConfigStore
   requirementContext?: Pick<ConfigRequirementContext, 'runtime' | 'environment'>
   variableTypes?: Record<string, VariableType>
   variables?: Record<string, string | number | boolean>
+class ConfigValueError extends Error
+  constructor(errors: Readonly<Record<string, string>>)
+  readonly code: "COSSACK_CONFIG_INVALID"
+  readonly errors: Readonly<Record<string, string>>
 interface CossackConfigRegistry
 interface CossackGeneratedConfigRegistry
 type EnvFunction = (key: string, defaultValue?: string) => string
@@ -76,6 +80,7 @@ function buildConfig(factories: Record<string, unknown>, envFn: EnvFunction): Re
 function config<Path extends DottedPaths<ConfigTree>>(key: Path, defaultValue?: GetByPath<ConfigTree, Path>): GetByPath<ConfigTree, Path>
 function config<T = unknown>(key: UntypedConfigKey, defaultValue?: T): T
 function configVariable<T extends VariableType>(name: string, type: T): VariableValue<T> | undefined
+function defineConfig<S extends Schema>(schema: S, factory: (ctx: { env: EnvFunction }) => Record<string, unknown>): (ctx: { env: EnvFunction }) => InputOf<S>
 function env(key: string, defaultValue?: string): string
 function prepareConfigStore(factories: Record<string, unknown>, envBindings?: Record<string, unknown>, options?: { requirements?: ConfigRequirementCollection; context?: Pick<ConfigRequirementContext, 'runtime' | 'environment'> }): ConfigStore
 function requireBinding<T = unknown>(key: string): T
@@ -340,8 +345,8 @@ type ApiInput<H> = H extends ApiHandler<infer I, any, any> ? I : unknown
 type ApiMethods<M> = M extends { default: infer Default } ? Default extends (...args: any[]) => any ? { '*': Default } : {} : Pick<M, Extract<keyof M, 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'>>
 type ApiOutput<H> = H extends ApiHandler<any, any, infer O> ? O : unknown
 type ApiRawInput<H> = H extends ApiHandler<any, infer R, any> ? R : unknown
-type ApiSchemas = { params?: InputSchema<any, any>; query?: InputSchema<any, any>; body?: InputSchema<any, any> }
-function defineApi<const S extends ApiSchemas = {}, O extends InputSchema<any, any> = never>(definition: Common<S> & { output: O; handler: (context: ApiContext<Parsed<S>>) => InputOf<NoInfer<O>> | Promise<InputOf<NoInfer<O>>> }): ApiHandler<Parsed<S>, Raw<S>, RpcSerialized<InputOf<O>>>
+type ApiSchemas = { params?: Schema; query?: Schema; body?: Schema }
+function defineApi<const S extends ApiSchemas = {}, O extends Schema = never>(definition: Common<S> & { output: O; handler: (context: ApiContext<Parsed<S>>) => InputOf<NoInfer<O>> | Promise<InputOf<NoInfer<O>>> }): ApiHandler<Parsed<S>, Raw<S>, JsonSerialized<InputOf<O>>>
 function defineApi<const S extends ApiSchemas = {}>(definition: Common<S> & { output?: never; handler: (context: ApiContext<Parsed<S>>) => Response | Promise<Response> }): ApiHandler<Parsed<S>, Raw<S>, Response>
 
 # @cossackframework/framework/plugins
@@ -519,7 +524,7 @@ type ConfigRuntime = RuntimeName | 'ssg'
 type ConfigTree = Omit<CossackGeneratedConfigRegistry, keyof CossackConfigRegistry> & CossackConfigRegistry
 type DottedPaths<T, Prefix extends string = ''> = T extends object ? { [K in keyof T & string]: T[K] extends object ? `${Prefix}${K}` | DottedPaths<T[K], `${Prefix}${K}.`> : `${Prefix}${K}` }[keyof T & string] : never
 type GetByPath<T, Path extends string> = Path extends `${infer Head}.${infer Rest}` ? Head extends keyof T ? GetByPath<T[Head], Rest> : unknown : Path extends keyof T ? T[Path] : unknown
-type Parsed<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends InputSchema<any, any> ? InputOf<NonNullable<S[K]>> : never }
+type Parsed<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends Schema ? InputOf<NonNullable<S[K]>> : never }
 type PluginIsolation = { readonly mode: 'isolated'; readonly code?: string; readonly hash?: string; readonly bytes?: number } | { readonly mode: 'app'; readonly reason: string }
 interface PluginManifestData
   readonly name: string
@@ -533,7 +538,7 @@ interface PluginRegistration
   readonly templates: Readonly<Record<string, Record<string, unknown>>>
   readonly ui: Record<string, unknown> | null
   readonly version: string
-type Raw<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends InputSchema<any, any> ? RawInputOf<NonNullable<S[K]>> : never }
+type Raw<S extends ApiSchemas> = { [K in keyof S]: NonNullable<S[K]> extends Schema ? RawInputOf<NonNullable<S[K]>> : never }
 type RenderRootProps = { body: string; initialState?: Record<string, any>; manifest: Record<string, any>; headTags?: HeadTag[]; componentStyles?: readonly ComponentStyle[]; inlineCss?: string; modulePreloads?: string[]; htmlTemplate?: string | ((helpers: TemplateHelpers) => string); lang?: string; localePreloadHref?: string; nonce?: string }
 interface RequirementBase
   required?: boolean

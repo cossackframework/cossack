@@ -38,8 +38,7 @@ type PageEntry = PageControl | { key: string; gap: true };
 type PaginationListener = ((event: ControlEvent<HTMLButtonElement, PointerEvent>) => unknown) | ((event: ControlEvent<HTMLAnchorElement, PointerEvent>) => unknown) | PreventDefaultResult | null | typeof nothing | undefined;
 
 @Component()
-export class Pagination extends Cossack {
-    declare props: PaginationProps;
+export class Pagination extends Cossack<PaginationProps> {
     private root?: HTMLElement;
     private controls = new Map<string, HTMLElement>();
     private generation = 0;

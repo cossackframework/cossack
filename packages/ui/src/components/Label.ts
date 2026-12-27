@@ -10,9 +10,7 @@ export type LabelProps = LabelAttributes & {
 }
 
 @Component()
-export class Label extends Cossack {
-    declare props: LabelProps;
-
+export class Label extends Cossack<LabelProps> {
     render() {
         const { muted = false, ...rest } = this.props;
 

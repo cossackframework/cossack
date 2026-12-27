@@ -37,9 +37,7 @@ interface InsertRowSheetProps {
 }
 
 @Component()
-export class InsertRowSheet extends Cossack {
-  declare props: InsertRowSheetProps;
-
+export class InsertRowSheet extends Cossack<InsertRowSheetProps> {
   render() {
     const { object } = this.props;
     return component(Sheet, {

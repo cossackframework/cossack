@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectionResource, posts, type RecordShape } from '@cossackframework/cms';
+import { posts, type RecordShape } from '@cossackframework/cms';
+import { collectionResource } from '@cossackframework/cms/internal';
 import type { CmsHost } from '@cossackframework/cms/server';
 
 vi.mock('virtual:cossack-plugins', () => ({ default: [] }));
@@ -13,10 +14,10 @@ const resource = collectionResource(posts);
 
 function host(records: RecordShape[], editable: (record: RecordShape) => boolean): CmsHost {
     return {
-        collection: () => posts,
+        collections: { get: () => posts },
         resource: () => ({ list: async () => ({ records }), canUpdate: async (entry: RecordShape) => editable(entry), editable: async (entries: RecordShape[]) => new Set(entries.filter(entry => editable(entry)).map(entry => entry.id)) }),
-        resourceById: () => resource,
-        entryUrls: async (_collection: unknown, entries: readonly RecordShape[]) => new Map(entries.map(entry => [entry.id, `/posts/${String(entry.slug)}`])),
+        schema: { resource: () => resource },
+        entries: { urls: async (_collection: unknown, entries: readonly RecordShape[]) => new Map(entries.map(entry => [entry.id, `/posts/${String(entry.slug)}`])) },
     } as unknown as CmsHost;
 }
 

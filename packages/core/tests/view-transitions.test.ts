@@ -44,7 +44,7 @@ vi.mock('../src/client/navigation', async (importOriginal) => {
 import { supportsViewTransitions, supportsViewTransitionTypes } from '../src/client/navigation';
 import { Cossack } from '../src/shared/cossack';
 
-class TestComponent extends Cossack<{}> {}
+class TestComponent extends Cossack {}
 
 describe('supportsViewTransitions', () => {
   afterEach(() => {

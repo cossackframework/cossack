@@ -2,19 +2,17 @@ import {
     Cossack,
     Page,
     ClientState,
-    State,
-    Store,
-    Client,
-    Validate,
+    createForm,
     HeadContext,
     HeadValue,
 } from '@cossackframework/core';
-import { html, component, bind, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
+import { input } from '@cossackframework/core/input';
+import { html, component, unsafeHTML, type TemplateResult } from '@cossackframework/renderer';
 import {
     Button,
     Input,
     PasswordInput,
-    Label,
+    Field,
     Card,
     CardHeader,
     CardBody,
@@ -22,28 +20,20 @@ import {
     Checkbox,
 } from '@cossackframework/ui';
 
+const login = input.object({
+    email: input.string({ required: true, email: true, message: 'Enter a valid email' }),
+    password: input.string({ required: true, minLength: 8, message: 'At least 8 characters' }),
+});
+
 @Page({ transport: 'http' })
 export default class LoginBlocks extends Cossack {
     @ClientState() tab = 0;
 
-    @State() @Validate({ rules: { required: true, email: true, message: 'Enter a valid email' }, config: { trigger: 'blur' } })
-    email = '';
-    @State() @Validate({ rules: { required: true, minLength: 8, message: 'At least 8 characters' }, config: { trigger: 'blur' } })
-    password = '';
-    @State() name = '';
-    @State() submitted = false;
-    @Store() errors: Record<string, string> = {};
+    // A real page passes a @Server method, so that the password goes to the server.
+    form = createForm(this, login, { id: 'login', values: { email: '', password: '' }, action: ({ email }) => email });
 
     public head(_context: HeadContext): HeadValue {
         return { title: 'Login Blocks' };
-    }
-
-    @Client()
-    async handleSubmit(e: Event) {
-        e.preventDefault();
-        const ok = await this.validateAll();
-        if (!ok) return;
-        this.submitted = true;
     }
 
     render(): TemplateResult {
@@ -68,7 +58,7 @@ export default class LoginBlocks extends Cossack {
                     </div>
                 </div>
 
-                ${this.submitted ? this.successBanner() : null}
+                ${this.form.submitted ? this.successBanner() : null}
 
                 <div class="py-8">
                     ${this.tab === 0 ? this.simpleCard() : null}
@@ -84,45 +74,22 @@ export default class LoginBlocks extends Cossack {
         return html`
             <div class="max-w-sm mx-auto mt-4 p-4 rounded-lg bg-success/10 text-success text-sm flex items-center gap-2">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                Logged in as <strong>${this.email}</strong>
+                Logged in as <strong>${this.form.result}</strong>
                 ${component(Button, {
                     type: 'button', variant: 'ghost', size: 'icon',
                     'aria-label': 'Dismiss success message',
-                    '@click': () => { this.submitted = false; },
+                    '@click': () => this.form.setValue('password', ''),
                 }, '×')}
             </div>
         `;
     }
 
-    private formFields(showName = false): TemplateResult {
+    private formFields(): TemplateResult {
         return html`
-            ${showName ? html`
-                <div>
-                    ${component(Label, { for: 'name' }, 'Name')}
-                    ${component(Input, { type: 'text', id: 'name', '.value': bind(this, 'name') })}
-                </div>
-            ` : null}
-            <div>
-                ${component(Label, { for: 'email' }, 'Email')}
-                ${component(Input, {
-                    type: 'email', id: 'email', placeholder: 'jane@example.com',
-                    variant: this.hasError('email') ? 'error' : 'default',
-                    '.value': bind(this, 'email'),
-                    '@blur': () => this.validateProperty('email', 'blur'),
-                })}
-                ${this.hasError('email') ? html`<p class="text-xs text-destructive mt-1">${this.getError('email')}</p>` : null}
-            </div>
-            <div>
-                ${component(Label, { for: 'password' }, 'Password')}
-                ${component(PasswordInput, {
-                    id: 'password', placeholder: '••••••••',
-                    value: this.password,
-                    onValueChange: (value: string) => { this.password = value; },
-                    'aria-invalid': this.hasError('password'),
-                    '@blur': () => this.validateProperty('password', 'blur'),
-                })}
-                ${this.hasError('password') ? html`<p class="text-xs text-destructive mt-1">${this.getError('password')}</p>` : null}
-            </div>
+            ${component(Field, { label: 'Email', field: this.form.field('email'),
+                control: attributes => component(Input, { ...attributes, type: 'email', placeholder: 'jane@example.com' }) })}
+            ${component(Field, { label: 'Password', field: this.form.field('password'),
+                control: attributes => component(PasswordInput, attributes) })}
             ${component(Button, { type: 'submit', variant: 'default', block: true }, 'Login')}
         `;
     }
@@ -138,7 +105,7 @@ export default class LoginBlocks extends Cossack {
                         </div>
                     `)}
                     ${component(CardBody, {}, html`
-                        <form class="space-y-4" @submit=${(e: Event) => this.handleSubmit(e)}>
+                        <form ...=${this.form.attributes} class="space-y-4">
                             ${this.formFields()}
                             <div class="flex items-center gap-3">
                                 <div class="flex-1 h-px bg-border"></div>
@@ -164,7 +131,7 @@ export default class LoginBlocks extends Cossack {
                         <span class="w-8 h-8 rounded-md bg-primary text-primary-foreground inline-flex items-center justify-center text-sm font-bold">A</span>
                         <span class="text-sm font-semibold">Acme Inc.</span>
                     </div>
-                    <form class="w-full max-w-xs space-y-4" @submit=${(e: Event) => this.handleSubmit(e)}>
+                    <form ...=${this.form.attributes} class="w-full max-w-xs space-y-4">
                         <div>
                             <h2 class="text-xl font-semibold text-foreground">Welcome back</h2>
                             <p class="text-sm text-muted-foreground mt-1">Sign in to continue</p>
@@ -195,7 +162,7 @@ export default class LoginBlocks extends Cossack {
                     </div>
                     ${component(Card, {}, html`
                         ${component(CardBody, {}, html`
-                            <form class="space-y-4" @submit=${(e: Event) => this.handleSubmit(e)}>
+                            <form ...=${this.form.attributes} class="space-y-4">
                                 ${this.formFields()}
                                 <div class="flex items-center justify-between">
                                     <label class="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
@@ -221,7 +188,7 @@ export default class LoginBlocks extends Cossack {
                             <div class="p-8 lg:p-10">
                                 <h2 class="text-xl font-semibold text-foreground">Welcome back</h2>
                                 <p class="text-sm text-muted-foreground mt-1">Sign in to your account</p>
-                                <form class="space-y-4 mt-6" @submit=${(e: Event) => this.handleSubmit(e)}>
+                                <form ...=${this.form.attributes} class="space-y-4 mt-6">
                                     ${this.formFields()}
                                 </form>
                                 <div class="flex items-center gap-3 my-4">
@@ -257,7 +224,7 @@ export default class LoginBlocks extends Cossack {
             ${component(Button, {
                 variant: 'outline', size: 'icon',
                 'aria-label': `Continue with ${provider}`,
-                '@click': () => { this.email = 'social@demo.dev'; this.password = 'password123'; },
+                '@click': () => this.form.reset({ email: 'social@demo.dev', password: 'password123' }),
             }, html`
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="${provider === 'google' ? 'none' : 'currentColor'}">${unsafeHTML(icons[provider])}</svg>
             `)}

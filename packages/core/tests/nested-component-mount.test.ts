@@ -8,8 +8,7 @@ describe('nested component mount inputs', () => {
   it('makes props and children available to onMount(), and leaves the fields of the component alone', () => {
     const mounted: Array<Record<string, unknown>> = [];
 
-    class Child extends Cossack {
-      declare props: { value: string };
+    class Child extends Cossack<{ value: string }> {
       value = 'default';
 
       onMount() {

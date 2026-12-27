@@ -5,13 +5,13 @@ import { validateRpcByteLimit, validateServerMethodTimeout } from './server-meth
 import { validateServerUpload, type ServerUploadOptions } from './upload-stream';
 import { CossackOptions } from './cossack';
 import { createRef } from './ref';
-import { ValidationRule, ValidationConfig, ValidationRulesStore, StoreRuleMap, setValidationRules, flattenRuleTree } from './validation';
 import type { ServiceClass } from './container';
-import type { ArgsSchema, InputSchema, InputOf } from './input-schema';
+import type { ArgsSchema } from './input-schema';
+import type { InputOf, Schema } from './standard-schema';
 import type { ServerActionAuthorizer } from './action-authorization';
 
 export type Middleware = MiddlewareHandler;
-export type CossackTransport = 'durable-object' | 'websocket' | 'http' | 'sse';
+export type CossackTransport = 'http' | 'sse' | 'websocket';
 
 export interface PageOptions {
   middlewares?: Middleware[];
@@ -20,7 +20,7 @@ export interface PageOptions {
   services?: ServiceClass[];
   transport?: CossackTransport;
   ssg?: boolean | SsgOptions;
-  /** Keeps the state of a `durable-object` page in storage. */
+  /** Keeps the state of a `websocket` page in storage. */
   stateful?: boolean;
   /** Raise it when saved state no longer fits the component. Default: 1. */
   stateVersion?: number;
@@ -37,7 +37,15 @@ export interface SsgOptions {
   generateStaticParams?: () => Promise<Record<string, string>[]>;
 }
 
+function checkTransport({ transport }: PageOptions): void {
+  if (transport !== undefined && !['http', 'sse', 'websocket'].includes(transport)) {
+    throw Object.assign(new Error(`[Cossack] Unknown transport ${JSON.stringify(transport)}. Use 'http', 'sse' or 'websocket'.`),
+      { code: 'COSSACK_ROUTE_TRANSPORT_INVALID' });
+  }
+}
+
 export function Page(options: PageOptions = {}): ClassDecorator {
+  checkTransport(options);
   if (Object.prototype.hasOwnProperty.call(options, 'route')) {
     throw Object.assign(new Error('[Cossack] PageOptions.route is not supported. Define the URL through the component file path under src/pages.'),
       { code: 'COSSACK_ROUTE_ALIAS_UNSUPPORTED' });
@@ -64,6 +72,7 @@ export function Page(options: PageOptions = {}): ClassDecorator {
 
 /** Without `transport`, a component uses the connection of the page or layout that holds it. */
 export function Component(options: PageOptions = {}): ClassDecorator {
+  checkTransport(options);
   if (Object.prototype.hasOwnProperty.call(options, 'route')) {
     throw Object.assign(new Error('[Cossack] PageOptions.route is not supported. Define the URL through the component file path under src/pages.'),
       { code: 'COSSACK_ROUTE_ALIAS_UNSUPPORTED' });
@@ -84,21 +93,10 @@ export function Component(options: PageOptions = {}): ClassDecorator {
 
 const noop = () => {};
 
-/** Check the values, because a store field can have the name of a rule, such as `required`. */
-function isValidationRuleMap(rules: Record<string, unknown>): boolean {
-    const values = Object.values(rules);
-    if (values.length === 0) return false;
-    return values.some(v =>
-        v !== null
-        && typeof v === 'object'
-        && !(v instanceof RegExp),
-    );
-}
-
 export interface ServerOptions {
   channel?: string;
-  /** Validates calls from the browser. A direct call on the server skips it. */
-  input?: InputSchema<any, any>;
+  /** A Standard Schema validator. Checks calls from the browser. A direct call on the server skips it. */
+  input?: Schema;
   /** Runs on the server after `input` and before the method. */
   authorize?: ServerActionAuthorizer<any>;
   /** Milliseconds. The server can still finish the work after a timeout. */
@@ -111,7 +109,7 @@ export interface ServerOptions {
   rpc?: false;
 }
 
-export interface ServerInputDecorator<S extends InputSchema<any, any>> {
+export interface ServerInputDecorator<S extends Schema> {
   (target: object, propertyKey: string | symbol, descriptor: TypedPropertyDescriptor<(value: InputOf<S>) => any>): void;
   <Key extends string | symbol>(target: Record<Key, (value: InputOf<S>) => any>, propertyKey: Key): void;
 }
@@ -122,7 +120,7 @@ export interface ServerArgsDecorator<S extends ArgsSchema<any, any>> {
 }
 
 export function Server<S extends ArgsSchema<any, any>>(options: Omit<ServerOptions, 'input' | 'authorize'> & { input: S; authorize?: ServerActionAuthorizer<InputOf<S>> }): ServerArgsDecorator<S>;
-export function Server<S extends InputSchema<any, any>>(options: Omit<ServerOptions, 'input' | 'authorize'> & { input: S; authorize?: ServerActionAuthorizer<InputOf<S>> }): ServerInputDecorator<S>;
+export function Server<S extends Schema>(options: Omit<ServerOptions, 'input' | 'authorize'> & { input: S; authorize?: ServerActionAuthorizer<InputOf<S>> }): ServerInputDecorator<S>;
 export function Server(options?: Omit<ServerOptions, 'input'> & { input?: never }): any;
 export function Server(options: ServerOptions = {}): any {
   return registerServer(options);
@@ -191,6 +189,13 @@ export interface StateOptions {
   old?: boolean | string;
   /** `false` keeps the field out of server calls. The method then sees its initial value. */
   send?: boolean;
+  /** The browser can read the field, but it cannot change the value that server methods get. */
+  locked?: boolean;
+}
+
+function callOptions(options: { send?: boolean; locked?: boolean }, field: string): { send?: false; locked?: true } {
+  if (options.locked && options.send === false) throw new Error(`[Cossack] '${field}' cannot have both locked: true and send: false.`);
+  return { ...(options.send === false ? { send: false } : {}), ...(options.locked ? { locked: true } : {}) };
 }
 
 export function State(options: StateOptions = {}): PropertyDecorator {
@@ -203,7 +208,7 @@ export function State(options: StateOptions = {}): PropertyDecorator {
       channel: options.channel || 'global',
       flash: options.flash,
       old: options.old,
-      ...(options.send === false ? { send: false } : {}),
+      ...callOptions(options, `${target.constructor.name}.${String(propertyKey)}`),
     };
     Reflect.defineMetadata('cossack:state', stateProperties, target.constructor);
   };
@@ -226,6 +231,7 @@ export interface StoreOptions {
   flash?: boolean | string;
   old?: boolean | string;
   send?: boolean;
+  locked?: boolean;
 }
 
 /** State that also reacts to nested changes, such as `this.form.address.zip = x`. */
@@ -239,7 +245,7 @@ export function Store(options: StoreOptions = {}): PropertyDecorator {
       channel: options.channel || 'global',
       flash: options.flash,
       old: options.old,
-      ...(options.send === false ? { send: false } : {}),
+      ...callOptions(options, `${target.constructor.name}.${String(propertyKey)}`),
     };
     Reflect.defineMetadata('cossack:store', storeProperties, target.constructor);
   };
@@ -254,60 +260,6 @@ export function ClientStore(): PropertyDecorator {
 
     (clientStoreProperties as Set<string | symbol>).add(propertyKey);
     Reflect.defineMetadata('cossack:client-store', clientStoreProperties, target.constructor);
-  };
-}
-
-export interface ValidateDecoratorOptions {
-  rules?: ValidationRule | StoreRuleMap;
-  config?: ValidationConfig;
-}
-
-/** Validates a field. For a store, use `storeRules<T>()` to write rules for its fields. */
-export function Validate(options: ValidateDecoratorOptions = {}): PropertyDecorator {
-  return (target: any, propertyKey: string | symbol) => {
-    const propertyName = String(propertyKey);
-
-    const existingRules = Reflect.hasOwnMetadata('cossack:validation', target.constructor)
-      ? Reflect.getOwnMetadata('cossack:validation', target.constructor)
-      : {};
-
-    const config = {
-      trigger: 'all',
-      runOn: 'both',
-      errorProperty: 'errors',
-      ...options.config,
-    };
-
-    const rules = options.rules as Record<string, ValidationRule> | ValidationRule | undefined;
-
-    const isRuleMap = !!(rules && typeof rules === 'object' && isValidationRuleMap(rules as Record<string, unknown>));
-
-    if (isRuleMap) {
-      const flatRules = flattenRuleTree(rules, propertyName);
-      for (const [fullPath, pathRules] of Object.entries(flatRules)) {
-        const existingPathRules = existingRules[fullPath]?.rules || {};
-        existingRules[fullPath] = {
-          rules: { ...existingPathRules, ...pathRules },
-          config,
-        };
-      }
-    } else {
-      const existingPropertyRules = existingRules[propertyName]?.rules || {};
-      const mergedRules = { ...existingPropertyRules, ...(rules as ValidationRule) };
-      existingRules[propertyName] = {
-        rules: mergedRules,
-        config,
-      };
-    }
-
-    Reflect.defineMetadata('cossack:validation', existingRules, target.constructor);
-
-    const validatedProperties = Reflect.hasOwnMetadata('cossack:validated-properties', target.constructor)
-      ? Reflect.getOwnMetadata('cossack:validated-properties', target.constructor)
-      : new Set<string>();
-
-    (validatedProperties as Set<string>).add(propertyName);
-    Reflect.defineMetadata('cossack:validated-properties', validatedProperties, target.constructor);
   };
 }
 
@@ -331,7 +283,6 @@ export function Ref(): PropertyDecorator {
   };
 }
 
-export type CossackLifecycleEvent = 'mount' | 'navigate-complete';
 
 export type HTMLElementEventName =
   | 'click'
@@ -404,10 +355,15 @@ export function OnEvent(eventName: string): MethodDecorator {
   };
 }
 
-/** Listens on the component's own elements. Also takes `mount` and `navigate-complete`. */
+const LIFECYCLE_HOOKS: Record<string, string> = { mount: 'onMount()', 'navigate-complete': 'onNavigateComplete(pathname)' };
+
+/** Listens on the component's own elements. */
 export function On(
-  eventName: CossackLifecycleEvent | HTMLElementEventName | (string & {}),
+  eventName: HTMLElementEventName | (string & {}),
 ): MethodDecorator {
+  if (Object.hasOwn(LIFECYCLE_HOOKS, eventName)) {
+    throw new Error(`[Cossack] @On('${eventName}') is not a DOM event. Define ${LIFECYCLE_HOOKS[eventName]} instead.`);
+  }
   return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
     const domEvents = Reflect.getOwnMetadata('cossack:dom-events', target.constructor) || [];
     domEvents.push({ eventName, propertyKey });
@@ -465,13 +421,6 @@ export function Throttle(ms: number): MethodDecorator {
       : {};
     store[String(propertyKey)] = ms;
     Reflect.defineMetadata('cossack:throttle', store, target.constructor);
-    return descriptor;
-  };
-}
-
-export function Computed(): MethodDecorator {
-  return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {
-    Reflect.defineMetadata('computed', true, target, propertyKey);
     return descriptor;
   };
 }
@@ -573,7 +522,7 @@ export function PreventNavigation(): MethodDecorator {
 
 export function createTypedDecorators<T extends CossackOptions>() {
   type Channel = T['Channels'] | 'global';
-  function typedServer<S extends InputSchema<any, any>>(options: Omit<ServerOptions, 'input' | 'authorize' | 'channel'> & {
+  function typedServer<S extends Schema>(options: Omit<ServerOptions, 'input' | 'authorize' | 'channel'> & {
     channel?: Channel; input: S; authorize?: ServerActionAuthorizer<InputOf<S>>;
   }): ServerInputDecorator<S>;
   function typedServer(options?: Omit<ServerOptions, 'input' | 'channel'> & { channel?: Channel; input?: never }): any;
@@ -584,16 +533,10 @@ export function createTypedDecorators<T extends CossackOptions>() {
   };
 }
 
-export interface ServiceOptions {
-  scope?: 'singleton' | 'transient';
-}
-
-/** Lets a component or service inject this class. */
-export function Service(options: ServiceOptions = {}): ClassDecorator {
+/** Lets a layout declare this class in `services`. */
+export function Service(): ClassDecorator {
   return (target: object) => {
-    Reflect.defineMetadata('cossack:service', {
-      scope: options.scope || 'singleton',
-    }, target);
+    Reflect.defineMetadata('cossack:service', true, target);
   };
 }
 

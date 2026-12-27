@@ -216,8 +216,8 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       line = facts.decoratorLine ?? undefined;
     }
     const requirement: CapabilityUse = { feature: 'page transport', source: { file, line },
-      requires: { transports: [transport as 'http' | 'sse' | 'durable-object'],
-        ...(transport === 'durable-object' && stateful ? { durableState: true } : {}) } };
+      requires: { transports: [transport as 'http' | 'sse' | 'websocket'],
+        ...(transport === 'websocket' && stateful ? { durableState: true } : {}) } };
     return { requirement };
   };
 
@@ -322,13 +322,13 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
         for (const key of pageSources.layoutKeys) {
           const file = resolve(projectRoot, (pageSources.sources[key] ?? key).slice(1));
           const facts = await extractPageOptionsFromAst(readFileSync(file, 'utf8'));
-          if (facts?.method !== 'ast' || facts.options?.transport !== 'durable-object') continue;
+          if (facts?.method !== 'ast' || facts.options?.transport !== 'websocket') continue;
           requirements.push({ feature: 'realtime layout', source: { file, line: facts.decoratorLine ?? undefined },
-            requires: { transports: ['durable-object'], ...(facts.options.stateful === true ? { durableState: true } : {}) } });
+            requires: { transports: ['websocket'], ...(facts.options.stateful === true ? { durableState: true } : {}) } });
         }
         for (const component of scanRealtimeComponents(projectRoot).components) {
           requirements.push({ feature: 'realtime component', source: { file: component.path ?? resolve(projectRoot, component.file.slice(1)), line: component.line },
-            requires: { transports: ['durable-object'] } });
+            requires: { transports: ['websocket'] } });
         }
         const diagnostics = checkCapabilityRequirements(runtime, requirements, bindings);
         const first = diagnostics[0];
@@ -689,7 +689,7 @@ export function cossackPages(options: CossackPagesOptions = {}): Plugin {
       if (file.endsWith('.ts') && !file.endsWith('.d.ts') && applicationSource) {
         let original: string | undefined;
         try { original = readFileSync(file, 'utf8'); } catch { original = undefined; }
-        if (original?.includes('durable-object')) {
+        if (original?.includes('websocket')) {
           const { components } = findRealtimeComponents(original, realtimeFileLabel(projectRoot, file) ?? '/' + relative(projectRoot, file).replaceAll('\\', '/'));
           if (components.length) code += realtimeIdAssignments(components);
         }

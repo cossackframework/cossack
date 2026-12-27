@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { RomeDB } from '@cossackframework/romedb';
-import { CmsNetwork, contentModule, createCMS, field, memorySites, NETWORK_ADMIN, networkSite, systemPrincipal, type Block, type CmsHost, type NetworkSite, type PluginRegistrationLike, type Principal } from '../src/server/index';
+import { CmsNetwork, contentModule, createCMS, field, memorySites, NETWORK_ADMIN, networkSite, systemPrincipal, type Block, type CmsHost, type NetworkSite, type PluginRegistrationLike, type Principal } from '../src/server/internal';
 import { networkPeople, romedbService, live } from './helpers';
 
 const networkAdmin: Principal = { kind: 'user', id: 'root', roles: ['admin', NETWORK_ADMIN], permissions: ['*'] };
@@ -54,11 +54,11 @@ describe.skipIf(!live)('network plugin and theme states', () => {
     beforeAll(async () => {
         other = await service.fresh();
         network = open();
-        expect((await network.main.migrate()).failed).toBeUndefined();
+        expect((await network.main.schema.migrate()).failed).toBeUndefined();
         await network.setEnabled(true, { principal: systemPrincipal('tests') });
         await network.sites.create({ id: 'blog', name: 'Blog', database: 'blog-db', domains: [{ host: 'blog.example.com' }] });
         blog = await siteOf(network);
-        expect((await blog.migrate()).failed).toBeUndefined();
+        expect((await blog.schema.migrate()).failed).toBeUndefined();
         await blog.ready();
     }, 60_000);
 
@@ -78,11 +78,11 @@ describe.skipIf(!live)('network plugin and theme states', () => {
         expect(await network.setPluginState('promo', 'network', { principal: networkAdmin })).toMatchObject({ network: 'network', active: true });
         await blog.ready();
         expect(await promoStatus(blog)).toMatchObject({ network: 'network', active: true, missing: [] });
-        expect(blog.collections().map(collection => collection.name)).toContain('promos');
+        expect(blog.collections.all().map(collection => collection.name)).toContain('promos');
         expect((await blog.fieldGroups.get('promo-shipping'))?.plugin).toBe('promo');
-        expect(Object.keys(blog.resourceById('cms/promos').fields)).toContain('weight');
-        await expect(blog.revokePlugin('promo', siteAdmin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
-        await expect(blog.grantPlugin('promo', siteAdmin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        expect(Object.keys(blog.schema.resource('cms/promos').fields)).toContain('weight');
+        await expect(blog.plugins.revoke('promo', siteAdmin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await expect(blog.plugins.grant('promo', siteAdmin)).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         expect((await blog.db.read([{ rql: "SELECT 1 FROM cms_grants WHERE subject = 'plugin:promo' LIMIT 1" }])).results[0]!.rows).toEqual([]);
     });
 
@@ -102,14 +102,14 @@ describe.skipIf(!live)('network plugin and theme states', () => {
     it('hides a plugin from every site, whatever the site granted', async () => {
         await network.setPluginState('promo', 'available', { principal: networkAdmin });
         expect(await promoStatus(blog)).toMatchObject({ network: 'available', active: false });
-        await blog.grantPlugin('promo', siteAdmin);
-        expect(await blog.pluginActive('promo')).toBe(true);
+        await blog.plugins.grant('promo', siteAdmin);
+        expect(await blog.plugins.active('promo')).toBe(true);
         await network.setPluginState('promo', 'hidden', { principal: networkAdmin });
         expect(await promoStatus(blog)).toMatchObject({ network: 'hidden', active: false, reason: 'Hidden by the network.' });
-        expect(await blog.pluginActive('promo')).toBe(false);
-        await expect(blog.grantPlugin('promo', siteAdmin)).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
+        expect(await blog.plugins.active('promo')).toBe(false);
+        await expect(blog.plugins.grant('promo', siteAdmin)).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
         await network.setPluginState('promo', 'available', { principal: networkAdmin });
-        expect(await blog.pluginActive('promo')).toBe(true);
+        expect(await blog.plugins.active('promo')).toBe(true);
     });
 
     it('asks a network admin to confirm unrestricted access, and a site admin cannot grant it', async () => {
@@ -117,8 +117,8 @@ describe.skipIf(!live)('network plugin and theme states', () => {
         const upgraded = open();
         const site = await siteOf(upgraded);
         await site.ready({ force: true });
-        await expect(site.grantPlugin('vault', systemPrincipal('defaults'))).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
-        await expect(site.grantPlugin('vault', siteAdmin, { unrestricted: true })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
+        await expect(site.plugins.grant('vault', systemPrincipal('defaults'))).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
+        await expect(site.plugins.grant('vault', siteAdmin, { unrestricted: true })).rejects.toMatchObject({ code: 'CMS_FORBIDDEN' });
         await expect(upgraded.setPluginState('vault', 'network', { principal: networkAdmin })).rejects.toMatchObject({ code: 'CMS_CONFLICT' });
         expect(await upgraded.setPluginState('vault', 'network', { principal: networkAdmin, unrestricted: true })).toMatchObject({ network: 'network', unrestricted: true, active: true });
         expect((await upgraded.main.audit.list({ action: 'grant-unrestricted' })).items).toMatchObject([{ actor: 'root', resource: 'cms/plugins', recordId: 'vault' }]);
@@ -127,16 +127,16 @@ describe.skipIf(!live)('network plugin and theme states', () => {
     });
 
     it('hides themes from every site, and a site on a hidden theme falls back', async () => {
-        await blog.activateTheme('plain', siteAdmin);
-        expect(await blog.activeTheme()).toBe('plain');
+        await blog.themes.activate('plain', siteAdmin);
+        expect(await blog.themes.active()).toBe('plain');
         await network.setThemeState('plain', 'hidden', { principal: networkAdmin });
-        expect((await blog.availableThemes()).map(theme => theme.name)).toEqual(['folio']);
-        expect(await blog.activeTheme()).toBe('folio');
-        await expect(blog.activateTheme('plain', siteAdmin)).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
-        expect(blog.themes().map(theme => theme.name)).toContain('plain');
+        expect((await blog.themes.available()).map(theme => theme.name)).toEqual(['folio']);
+        expect(await blog.themes.active()).toBe('folio');
+        await expect(blog.themes.activate('plain', siteAdmin)).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
+        expect(blog.themes.all().map(theme => theme.name)).toContain('plain');
         await expect(network.setThemeState('missing', 'hidden', { principal: networkAdmin })).rejects.toMatchObject({ code: 'CMS_NOT_FOUND' });
         await network.setThemeState('plain', 'available', { principal: networkAdmin });
-        expect(await blog.activeTheme()).toBe('plain');
+        expect(await blog.themes.active()).toBe('plain');
         expect(await network.policy()).toMatchObject({ hiddenThemes: new Set() });
     });
 
@@ -170,15 +170,15 @@ describe.skipIf(!live)('network plugin and theme states', () => {
             { rql: "UPDATE cms_network SET value = $value WHERE key = 'plugins'", params: { $value: JSON.stringify(Object.fromEntries(Object.entries(stored!).filter(([name]) => name !== 'promo' && name !== 'other-plugin'))) } },
             { rql: "UPDATE cms_network SET value = '{}' WHERE key = 'themes'" },
         ]);
-        network.main.expire();
+        network.main.schema.refresh();
     });
 
     it('applies to the main site too, which reads the same table', async () => {
         await network.setPluginState('promo', 'network', { principal: networkAdmin });
         await network.main.ready();
-        expect(await network.main.pluginActive('promo')).toBe(true);
+        expect(await network.main.plugins.active('promo')).toBe(true);
         await network.setPluginState('promo', 'available', { principal: systemPrincipal('tests') });
-        expect(await network.main.pluginActive('promo')).toBe(false);
+        expect(await network.main.plugins.active('promo')).toBe(false);
     });
 
     it('starts new sites with the network\'s theme, plugins and language', async () => {
@@ -191,19 +191,19 @@ describe.skipIf(!live)('network plugin and theme states', () => {
 
         const shop = network.hostOf(networkSite(await network.createSite({ name: 'Shop', host: 'shop.example.com', admin: owner }, { principal: networkAdmin })));
         await shop.ready();
-        expect(await shop.activeTheme()).toBe('folio');
+        expect(await shop.themes.active()).toBe('folio');
         expect(await shop.settings.get('appearance.theme')).toBe('folio');
-        expect(await shop.pluginActive('promo')).toBe(true);
-        expect((await shop.languages()).default).toBe('fr');
+        expect(await shop.plugins.active('promo')).toBe(true);
+        expect((await shop.languages.get()).default).toBe('fr');
 
         await network.setPluginState('promo', 'hidden', { principal: networkAdmin });
         await network.setThemeState('folio', 'hidden', { principal: networkAdmin });
         const news = network.hostOf(networkSite(await network.createSite({ name: 'News', host: 'news.example.com', admin: owner, language: 'de' }, { principal: networkAdmin })));
-        expect((await news.languages()).default).toBe('de');
+        expect((await news.languages.get()).default).toBe('de');
         expect(await news.settings.get('appearance.theme')).toBe('');
-        expect(await news.activeTheme()).toBe('plain');
+        expect(await news.themes.active()).toBe('plain');
         await network.setPluginState('promo', 'available', { principal: networkAdmin });
-        expect(await news.pluginActive('promo')).toBe(false);
+        expect(await news.plugins.active('promo')).toBe(false);
         await expect(network.createSite({ name: 'Bad', host: 'bad.example.com', admin: owner, language: 'Deutsch' }, { principal: networkAdmin })).rejects.toMatchObject({ code: 'CMS_VALIDATION' });
     }, 60_000);
 });

@@ -23,7 +23,7 @@ describe('browser lifecycle helper', () => {
         const scope = new ServiceScope(undefined, [Counter]);
         const result = await render(Component, { state: { public: { name: 'hydrated' } }, serviceScope: scope, ownsServiceScope: true });
         expect(result.container.textContent).toBe('hydrated:4');
-        expect(result.instance.counter).toBe(scope.resolveDeclared(Counter));
+        expect(result.instance.counter).toBe(scope.resolve(Counter));
         await result.type('input', 'edited');
         await result.click('button');
         expect(result.container.textContent).toBe('edited:5');

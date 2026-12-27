@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RESERVED_PATHS } from '@cossackframework/cms/server';
+import { DEFAULT_RESERVED_PATHS } from '@cossackframework/cms/server/internal';
 import { reservedRouteSegments } from '../src/cms/reserved-paths';
 
 describe('reserved first path segments', () => {

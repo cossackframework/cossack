@@ -15,10 +15,10 @@ async function read(root, file) { return fs.readFile(path.join(root, file), 'utf
 async function ownedSnapshot(root) {
   return Object.fromEntries(await Promise.all((await recipeFiles(root)).map(async file => [file, await read(root, file)])));
 }
-async function moduleFrom(source, modules) {
+async function moduleFrom(source, modules, globals = {}) {
   const output = await transform(source, { loader: 'ts', format: 'cjs', tsconfigRaw: { compilerOptions: { experimentalDecorators: true } } });
   const module = { exports: {} };
-  vm.runInNewContext(output.code, { module, exports: module.exports, require(name) {
+  vm.runInNewContext(output.code, { ...globals, module, exports: module.exports, require(name) {
     if (!Object.hasOwn(modules, name)) throw Error(`Unexpected generated dependency ${name}`);
     return modules[name];
   } });
@@ -139,23 +139,21 @@ it('renders private Turnstile config, public hydration, and protected mutation w
   let verification = { success: false }; let verificationCalls = 0;
   const decorator = () => () => {};
   const core = { Cossack: class {}, Page: decorator, Client: decorator, ClientState: decorator, State: decorator, Server: decorator,
-    ActionValidationError: class extends Error {}, createFormController: () => ({ setFieldValue() {}, fieldError() {}, subscribe() { return () => {}; } }),
-    createFormBindings: () => ({ dispose() {}, field() { return {}; }, form() { return {}; } }) };
+    ActionValidationError: class extends Error {}, createForm: () => ({ attributes: {}, field: () => ({}), setValue() {} }) };
   const pageModule = await moduleFrom(await read(root, 'src/pages/contact/index.ts'), {
     '@cossackframework/core': core, '@cossackframework/renderer': { html: () => '', component: () => '' }, '@cossackframework/ui': { Turnstile: class {} },
     '@cossackframework/auth/turnstile': { createTurnstileVerifier(settings) {
       expect(settings).toEqual({ secret: 'PRIVATE_SECRET', expectedHostname: 'forms.test', expectedAction: 'contact' });
       return { async verify(input) { verificationCalls++; expect(input).toEqual({ token: 'provided-token' }); return verification; } };
     } },
-    '@cossackframework/framework/config': { config(name) { requestedConfig.push(name); return { 'turnstile.siteKey': 'public-key', 'turnstile.secret': 'PRIVATE_SECRET', 'turnstile.hostname': 'forms.test' }[name]; } },
     '../../turnstile-input': { contactInput: {} },
-  });
+  }, { config(name) { requestedConfig.push(name); return { 'turnstile.siteKey': 'public-key', 'turnstile.secret': 'PRIVATE_SECRET', 'turnstile.hostname': 'forms.test' }[name]; } });
   const page = new pageModule.default();
   await page.init(); expect(page.siteKey).toBe('public-key');
   requestedConfig.length = 0; page.render(); expect(requestedConfig).toEqual([]);
   await expect(page.send({ message: 'valid message', token: 'provided-token', success: true })).rejects.toBeInstanceOf(core.ActionValidationError);
   verification = { success: true };
-  expect(await page.send({ message: 'valid message', token: 'provided-token' })).toEqual({ accepted: true });
+  expect(await page.send({ message: 'valid message', token: 'provided-token' })).toBeUndefined();
   expect(verificationCalls).toBe(2);
   const source = await read(root, 'src/pages/contact/index.ts');
   expect(source).not.toContain('your-secret-key'); expect(source).not.toContain('PRIVATE_SECRET');

@@ -25,13 +25,13 @@ const userScope = (c: any) => {
   if (!user) throw Object.assign(new Error('Authentication required'), { authorizationCode: 'COSSACK_AUTH_UNAUTHENTICATED' });
   return `user:${user.id}`;
 };
-@Page({ transport: 'durable-object', scope: userScope })
+@Page({ transport: 'websocket', scope: userScope })
 class Inbox extends Cossack {
   @State() count = 0;
   @Server() increment() { return ++this.count; }
   render() { return html`<main>${this.count}</main>`; }
 }
-@Page({ transport: 'durable-object', scope: userScope })
+@Page({ transport: 'websocket', scope: userScope })
 class Notes extends Cossack {
   @State() count = 0;
   @Server() increment() { return ++this.count; }

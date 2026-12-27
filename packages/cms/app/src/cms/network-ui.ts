@@ -1,6 +1,7 @@
 /** `./index` is a stub in the browser. Call these helpers only from `init()` and `post()`. */
 import type { Context } from 'hono';
-import { MAIN_SITE, type CmsHost, type CmsNetwork, type NetworkSite } from '@cossackframework/cms/server';
+import { type CmsHost, type CmsNetwork, type NetworkSite } from '@cossackframework/cms/server';
+import { MAIN_SITE } from '@cossackframework/cms/server/internal';
 import { networkFor, siteUrl, type CmsBindings } from './index';
 
 export function network(c: Context): CmsNetwork {

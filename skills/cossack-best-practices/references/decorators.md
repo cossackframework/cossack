@@ -8,7 +8,7 @@ Import them from `@cossackframework/core`.
 
 | Option | Value |
 |---|---|
-| `transport` | `'http'` (default), `'sse'`, `'durable-object'` |
+| `transport` | `'http'` (default), `'sse'`, `'websocket'` |
 | `scope` | `(c) => string`. Who shares real-time state. See `realtime.md` |
 | `stateful` | `true` saves the state in the Durable Object |
 | `stateVersion`, `migrateState` | Raise the version and convert the state when a saved field is renamed or changes type |
@@ -27,10 +27,9 @@ Import them from `@cossackframework/core`.
 | `@State()` | Synced from the server to the browser. Replace the value to change it |
 | `@Store()` | The same for objects and arrays. Nested changes also update: `this.form.tags.push('new')` |
 | `@ClientState()`, `@ClientStore()` | The same, but never sent to the server |
-| `@Validate({ rules, config })` | Rules for one of the fields above. See `validation.md` |
 | `@Ref()` | A DOM element |
 
-`@State` and `@Store` options: `channel`, `flash` and `old` (see `forms.md`). `@State({ send: false })` keeps a large field out of server calls.
+`@State` and `@Store` options: `channel`, `flash` and `old` (values of the previous request). `@State({ send: false })` keeps a large field out of server calls.
 
 The browser receives every `@State` and `@Store` field, also `private` ones. Do not put secrets in them.
 
@@ -45,8 +44,7 @@ There is no `@Prop()`. Type the props with `declare`, and do not name a prop lik
 
 ```typescript
 @Component()
-export class Badge extends Cossack {
-    declare props: { variant?: 'primary' | 'secondary' };
+export class Badge extends Cossack<{ variant?: 'primary' | 'secondary' }> {
     render() { return html`<span class=${this.props.variant ?? 'primary'}>${this.children}</span>`; }
 }
 ```
@@ -58,9 +56,8 @@ export class Badge extends Cossack {
 | `@Server(options?)` | Runs on the server. The browser calls it as RPC |
 | `@Client()` | Runs in the browser |
 | `@Shared()` | Runs where it is called. For pure functions |
-| `@Computed()` | A derived getter. Not cached |
 | `@Optimistic('method')` | Shows the expected result of a `@Server` method at once |
-| `@On('click')` | An event of the component's own elements. Also `mount` and `navigate-complete` |
+| `@On('click')` | An event of the component's own elements |
 | `@OnDocument(event, options?)`, `@OnWindow(event, options?)` | Options: `throttle` or `debounce` in ms. Removed automatically |
 | `@OnEvent('tasks:changed')` | An event from `this.broadcastEvent()` |
 | `@Task`, `@ServerTask`, `@ClientTask`, `@VisibleTask` | See `tasks.md` |

@@ -1,7 +1,12 @@
 import { registrations } from '#app/auth';
 import type { Context } from 'hono';
-import { ANONYMOUS, applyDashboardMenu, dashboardLinkModuleId, dashboardMenuOf, dashboardNotices as noticesPoint, dashboardNoticesOf, dashboardTaskbar, EMPTY_DASHBOARD_MENU, evaluateRule, hasPermission, isCmsError, isNetworkAdmin, PERMISSIONS, recordTitle, taskbarItemsOf, type DashboardNotice, type Principal, type WriteActor } from '@cossackframework/cms';
-import { MAIN_SITE, type CmsHost } from '@cossackframework/cms/server';
+import {
+    ANONYMOUS, dashboardNotices as noticesPoint, dashboardTaskbar, hasPermission, isCmsError, PERMISSIONS, recordTitle, type DashboardNotice, type Principal,
+    type WriteActor,
+} from '@cossackframework/cms';
+import { applyDashboardMenu, dashboardLinkModuleId, dashboardMenuOf, dashboardNoticesOf, EMPTY_DASHBOARD_MENU, evaluateRule, isNetworkAdmin, taskbarItemsOf } from '@cossackframework/cms/internal';
+import { type CmsHost } from '@cossackframework/cms/server';
+import { MAIN_SITE } from '@cossackframework/cms/server/internal';
 import { icon } from '../cms/icons';
 import { currentCms, networkFor, siteUrl, updateSettings, type CmsBindings } from '../cms/index';
 import { updateAvailable } from '../cms/updates';
@@ -27,7 +32,7 @@ export function pendingComments(c: Context): Promise<number> {
     return remember(c, 'counts.comments', async () => {
         const cms = c.get('cms') as CmsHost;
         const principal: Principal = c.get('principal') ?? ANONYMOUS;
-        if (!hasPermission(principal, PERMISSIONS.moderateComments) || !cms.collections().some(collection => collection.comments)) return 0;
+        if (!hasPermission(principal, PERMISSIONS.moderateComments) || !cms.collections.all().some(collection => collection.comments)) return 0;
         return cms.comments.counts().then(counts => counts.pending).catch(() => 0);
     });
 }
@@ -36,7 +41,7 @@ export function freshSubmissions(c: Context): Promise<number> {
     return remember(c, 'counts.submissions', async () => {
         const cms = c.get('cms') as CmsHost;
         const principal: Principal = c.get('principal') ?? ANONYMOUS;
-        if (!hasPermission(principal, PERMISSIONS.manageSubmissions) || !cms.collections().some(collection => collection.name === 'forms')) return 0;
+        if (!hasPermission(principal, PERMISSIONS.manageSubmissions) || !cms.collections.all().some(collection => collection.name === 'forms')) return 0;
         return cms.forms.all().then(forms => cms.forms.inboxCounts(forms, principal)).then(counts => [...counts.values()].reduce((sum, count) => sum + count.fresh, 0)).catch(() => 0);
     });
 }
@@ -85,14 +90,14 @@ async function buildNavigation(c: Context): Promise<DashboardModule[]> {
     const principal: Principal = c.get('principal') ?? ANONYMOUS;
     const env = c.env as CmsBindings;
     const can = (permission: string) => hasPermission(principal, permission);
-    const hasForms = cms.collections().some(collection => collection.name === 'forms');
-    const formsCreate = hasForms && evaluateRule(cms.resourceById('cms/forms').access.create, principal) !== 'deny';
+    const hasForms = cms.collections.all().some(collection => collection.name === 'forms');
+    const formsCreate = hasForms && evaluateRule(cms.schema.resource('cms/forms').access.create, principal) !== 'deny';
     const showsForms = hasForms && (formsCreate || can('cms/forms:read') || can('cms/forms:update') || can(PERMISSIONS.manageSubmissions));
     const [status, pendingCommentCount, fresh, slotLinks, approveRegistrations, registrations, network, sites, updates] = await Promise.all([
         activationStatus(c),
         pendingComments(c),
         showsForms ? freshSubmissions(c) : 0,
-        cms.slotLinks('dashboard.nav', principal).catch(() => []),
+        cms.plugins.slotLinks('dashboard.nav', principal).catch(() => []),
         can(PERMISSIONS.manageUsers) ? cms.settings.get('general.approveRegistrations').catch(() => false) : false,
         waitingRegistrations(c),
         showsNetwork(c, principal),
@@ -100,10 +105,10 @@ async function buildNavigation(c: Context): Promise<DashboardModule[]> {
         managesUpdates(c, principal).then(async shown => ({ shown, available: shown && await updateAvailable(networkFor(env), updateSettings(env)).catch(() => false) })),
     ]);
     const content: DashboardModule[] = [];
-    const ordered = [...cms.collections()].sort((a, b) => (a.name === 'posts' ? -1 : b.name === 'posts' ? 1 : 0));
+    const ordered = [...cms.collections.all()].sort((a, b) => (a.name === 'posts' ? -1 : b.name === 'posts' ? 1 : 0));
     for (const collection of ordered) {
         if (collection.name === 'forms') continue;
-        const resource = cms.resourceById(`cms/${collection.name}`);
+        const resource = cms.schema.resource(`cms/${collection.name}`);
         const create = evaluateRule(resource.access.create, principal) !== 'deny';
         if (!create && !can(`cms/${collection.name}:update`) && !can(`cms/${collection.name}:read`)) continue;
         const base = `/dashboard/content/${collection.name}`;
@@ -123,14 +128,14 @@ async function buildNavigation(c: Context): Promise<DashboardModule[]> {
             children: [{ label: 'Library', href: '/dashboard/media' }, { label: 'New', href: '/dashboard/media/new' }, { label: 'Summary', href: '/dashboard/media/summary' }] });
     }
     const inactivePlugins = new Set(status.plugins.filter(plugin => !plugin.active).map(plugin => plugin.name));
-    for (const resource of cms.readable(principal)) {
+    for (const resource of cms.schema.readable(principal)) {
         if (resource.owner === 'cms' || inactivePlugins.has(resource.owner)) continue;
         const create = evaluateRule(resource.access.create, principal) !== 'deny';
         const base = `/dashboard/content/${resource.owner}.${resource.name}`;
         content.push({ id: `resource-${resource.owner}-${resource.name}`, label: resource.label ?? resource.id, href: base, icon: icon('widget-4'), authorization: 'authenticated',
             children: [{ label: 'All entries', href: base }, ...(create ? [{ label: 'New', href: `${base}/new` }] : [])] });
     }
-    if (can(PERMISSIONS.moderateComments) && cms.collections().some(collection => collection.comments)) {
+    if (can(PERMISSIONS.moderateComments) && cms.collections.all().some(collection => collection.comments)) {
         content.push({ id: 'comments', label: pendingCommentCount ? `Comments (${pendingCommentCount})` : 'Comments', href: '/dashboard/comments', icon: icon('chat-round-dots'), authorization: { permission: PERMISSIONS.moderateComments } });
     }
     if (showsForms) {
@@ -191,7 +196,7 @@ export async function dashboardStatus(c: Context): Promise<DashboardStatus[]> {
     const can = (permission: string) => hasPermission(principal, permission);
     const context = { principal };
     const items: DashboardStatus[] = [];
-    const reviewed = cms.collections().filter(collection => collection.publishable !== false && can(`cms/${collection.name}:update`));
+    const reviewed = cms.collections.all().filter(collection => collection.publishable !== false && can(`cms/${collection.name}:update`));
     const technical = can(PERMISSIONS.manageSchema) || can(PERMISSIONS.managePlugins);
     const [network, exportRequests, pendingCommentCount, pendingByCollection, unseen, fresh, status, outbox, unconfirmed, slotLinks] = await Promise.all([
         showsNetwork(c, principal),
@@ -203,7 +208,7 @@ export async function dashboardStatus(c: Context): Promise<DashboardStatus[]> {
         technical ? activationStatus(c) : EMPTY_STATUS,
         can(PERMISSIONS.manageSchema) ? cms.outbox.pending({ limit: 100 }).catch(() => []) : [],
         can(PERMISSIONS.manageSchema) ? cms.db.pending.list({ limit: 100 }).catch(() => []) : [],
-        cms.slotLinks('dashboard.taskbar', principal).catch(() => []),
+        cms.plugins.slotLinks('dashboard.taskbar', principal).catch(() => []),
     ]);
     if (network) {
         items.push({ id: 'network', label: 'Network', href: '/dashboard/network' });
@@ -267,9 +272,9 @@ export async function dashboardSearch(c: Context): Promise<{ id: string; label: 
 export async function dashboardFind(c: Context, text: string): Promise<{ id: string; label: string; group: string; href: string }[]> {
     const cms = c.get('cms') as CmsHost;
     const principal: Principal = c.get('principal') ?? ANONYMOUS;
-    const searched = cms.collections().filter(collection => Object.values(cms.resourceById(`cms/${collection.name}`).fields).some(field => field.search));
+    const searched = cms.collections.all().filter(collection => Object.values(cms.schema.resource(`cms/${collection.name}`).fields).some(field => field.search));
     const found = await Promise.all(searched.map(async collection => {
-        const resource = cms.resourceById(`cms/${collection.name}`);
+        const resource = cms.schema.resource(`cms/${collection.name}`);
         try {
             const records = await openMatches(cms, resource.id, await cms.resource(resource.id).search(text, { limit: 5 }, { principal }), principal);
             return records.map(record => {

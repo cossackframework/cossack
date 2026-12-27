@@ -46,7 +46,7 @@ function makeClient(id: string) {
 }
 
 @Page({})
-class QueueComponent extends Cossack<{}> {
+class QueueComponent extends Cossack {
     seen: unknown[] = [];
 
     @Server()
@@ -100,7 +100,7 @@ describe('executeAction serialization (WS context race fix)', () => {
 
     it('always sends action-complete and swallows action errors (error boundary)', async () => {
         @Page({})
-        class ThrowingComponent extends Cossack<{}> {
+        class ThrowingComponent extends Cossack {
             @Server()
             async boom() {
                 throw new Error('kaboom');

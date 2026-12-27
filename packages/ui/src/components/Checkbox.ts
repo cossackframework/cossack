@@ -5,6 +5,8 @@ import { Cossack, Component } from "@cossackframework/core";
 export type CheckboxProps = CheckControlAttributes & {
     /** Omit it to let the browser keep the state. */
     checked?: boolean;
+    /** Set by a field of `createForm()`. */
+    '.checked'?: boolean;
     /** Shows the mixed state. */
     indeterminate?: boolean;
     /** Visible label. Used instead of the children. */
@@ -12,11 +14,9 @@ export type CheckboxProps = CheckControlAttributes & {
 }
 
 @Component()
-export class Checkbox extends Cossack {
-    declare props: CheckboxProps;
-
+export class Checkbox extends Cossack<CheckboxProps> {
     render() {
-        const { checked, indeterminate = false, label, ...rest } = this.props;
+        const { '.checked': bound, checked = bound, indeterminate = false, label, ...rest } = this.props;
 
         const wrapperClasses = classMap({
             "cs-checkbox": true,

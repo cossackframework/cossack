@@ -1,7 +1,8 @@
 import { Client, ClientState, Component, Cossack } from '@cossackframework/core';
 import { component, html, type TemplateResult } from '@cossackframework/renderer';
 import { Badge, Button, Icon, Tabs } from '@cossackframework/ui';
-import { blockId, hiddenKey, type Block, type BlockDeclaration } from '@cossackframework/cms';
+import { blockId, type Block, type BlockDeclaration } from '@cossackframework/cms';
+import { hiddenKey } from '@cossackframework/cms/internal';
 import { presenceChip, presenceOutline, type Someone } from './collab/presence';
 import { controlValue, type BlockOption, type EditorBlock, type EditorField } from './editor';
 import { icon } from './icons';
@@ -30,8 +31,7 @@ export function visibilityTypes(options: readonly BlockOption[]): ReadonlyMap<st
 const WIDTHS: Record<string, string> = { full: 'col-span-6', half: 'col-span-6 sm:col-span-3', third: 'col-span-6 sm:col-span-2' };
 
 @Component()
-export class FieldGroupView extends Cossack {
-    declare props: FieldGroupViewProps;
+export class FieldGroupView extends Cossack<FieldGroupViewProps> {
     @ClientState() private tabs: Record<string, number> = {};
     @ClientState() private collapsed: Record<string, boolean> = {};
 

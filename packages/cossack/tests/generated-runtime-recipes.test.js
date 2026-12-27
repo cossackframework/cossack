@@ -43,8 +43,8 @@ it('runs generated mutation contracts and hydrated resource/mutation UI with fai
   const pageFile = path.join(root, 'src/pages/mutation/index.ts');
   const pageSource = await fs.readFile(pageFile, 'utf8');
   await fs.writeFile(pageFile, pageSource
-    .replace('const inputRules =', "const privateRejection = 'PRIVATE_SCHEMA_REJECTION_SENTINEL';\nfunction acceptMessage(value: string) { return value !== privateRejection; }\nconst inputRules =")
-    .replace('message: input.string(inputRules.message!),', 'message: input.string(inputRules.message!).refine(acceptMessage),'));
+    .replace('const submission =', "const privateRejection = 'PRIVATE_SCHEMA_REJECTION_SENTINEL';\nfunction acceptMessage(value: { message: string }) { return value.message !== privateRejection; }\nconst submission =")
+    .replace('@Server({ input: submission })', '@Server({ input: submission.refine(acceptMessage) })'));
   try { await promisify(execFile)('pnpm', ['exec', 'tsc', '--noEmit'], { cwd: root, timeout: 30000, maxBuffer: 1024 * 1024 }); }
   catch (error) { throw new Error(`Generated recipe types: ${error.stdout}\n${error.stderr}`); }
   await vite(root, []);
@@ -129,7 +129,7 @@ it('runs generated mutation contracts and hydrated resource/mutation UI with fai
     await page.unroute('**/crpc');
     await page.route('**/crpc', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Internal Server Error' }) }));
     await submit.click();
-    await browserExpect(page.getByRole('alert')).toHaveText('Could not submit. Your input is preserved; try again.');
+    await browserExpect(page.getByRole('alert')).toHaveText('Could not submit the form. Try again.');
     await browserExpect(message).toHaveValue('Keep this message.');
     await browserExpect(submit).toBeEnabled();
     await page.unroute('**/crpc');

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { contentModule, createCMS, field, systemPrincipal, userPrincipal, type CmsHost, memoryPeople } from '../src/server/index';
+import { contentModule, createCMS, field, systemPrincipal, userPrincipal, type CmsHost, memoryPeople } from '../src/server/internal';
 import { live, romedbService } from './helpers';
 
 const admin = systemPrincipal('automation tests');
@@ -14,7 +14,7 @@ describe.skipIf(!live)('automations', () => {
         cms = createCMS({ people: memoryPeople(), 
             db: service.database(), modules: [contentModule], mail: { send: async ({ html, ...message }) => { if (mailDown) throw new Error('The mail service is down.'); expect(html).toContain(message.subject); sent.push(message); } }, mailFrom: 'site@example.com', siteUrl: 'https://auto.example',
         });
-        expect((await cms.migrate()).failed).toBeUndefined();
+        expect((await cms.schema.migrate()).failed).toBeUndefined();
         await cms.ready();
     }, 30_000);
 
@@ -65,7 +65,7 @@ describe.skipIf(!live)('automations', () => {
     it('runs as its author: without the fields they may not read, and not once they can no longer act', async () => {
         sent.length = 0;
         mailDown = false;
-        await cms.saveCollection({ name: 'staff', label: 'Staff', singular: 'Person', icon: 'user', path: null, fields: { salary: field.string({ access: { read: 'cms:hr' } }) } }, admin);
+        await cms.collections.save({ name: 'staff', label: 'Staff', singular: 'Person', icon: 'user', path: null, fields: { salary: field.string({ access: { read: 'cms:hr' } }) } }, admin);
         const role = await cms.users.defineRole({ id: 'writer', name: 'Writer', permissions: ['cms:dashboard', 'cms/*'] });
         const writer = await cms.users.create({ email: 'writer@example.com', name: 'Writer', password: 'a long password', roles: [role.id] });
         const editor = (await cms.users.principal(writer.id))!;

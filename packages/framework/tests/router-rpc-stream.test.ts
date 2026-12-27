@@ -2,7 +2,8 @@ import { DEVELOPMENT_RPC_HEADER, parseDevelopmentRpcEvidence, parseDevelopmentSt
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Cossack, CossackService, ClientVisibleError, cookie, flash, flashed, flashInput, old, forwardServiceMethods, getRequestContext, Inject, Page, readRpcStream, Server, Service, State, input } from '@cossackframework/core';
+import { Cossack, CossackService, ClientVisibleError, cookie, flash, flashed, flashInput, old, getRequestContext, Inject, Page, Server, Service, State, input } from '@cossackframework/core';
+import { readRpcStream } from '@cossackframework/core/internal';
 import { html } from '@cossackframework/renderer';
 import { computeRouteIds } from '../src/route-ids';
 import { config } from '../src/config';
@@ -309,7 +310,7 @@ describe.each(['json', 'multipart'] as const)('%s router RPC streaming lifecycle
         expect(frames).toEqual([
             { v: 1, type: 'yield', requestId: response.headers.get('X-Cossack-Request-Id'), value: { owner: 'owner', url: 'https://configured.test', path: endpoint() }, state: { count: 1, _cossack_sse_cursor: cursors[0] } },
             { v: 1, type: 'yield', requestId: response.headers.get('X-Cossack-Request-Id'), value: { owner: 'owner', serviceCount: 2 }, state: { count: 2, _cossack_sse_cursor: cursors[1] } },
-            { v: 1, type: 'done', requestId: response.headers.get('X-Cossack-Request-Id'), value: 'finished', state: { count: 2, _cossack_sse_cursor: cursors[2] } },
+            { v: 1, type: 'done', requestId: response.headers.get('X-Cossack-Request-Id'), value: 'finished', state: { _cossack_sse_cursor: cursors[2] } },
         ]);
         expect(effects).toMatchObject({ runs: 1, closed: 1, components: 1, services: 1 });
     });
@@ -372,18 +373,11 @@ describe.each(['json', 'multipart'] as const)('%s router RPC streaming lifecycle
         expect(body.count).toBe(3);
     });
 
-    it('enforces forwarded and explicit service contracts before executing mutations', async () => {
-        const bootstrap = StreamPage.prototype.bootstrap;
-        vi.spyOn(StreamPage.prototype, 'bootstrap').mockImplementation(async function (this: StreamPage, options) {
-            await bootstrap.call(this, options);
-            forwardServiceMethods(this, this.counter);
-        });
-        for (const response of [await request('guardedService', { payload: [{}] }),
-            await serviceRequest('guardedService', { payload: [{}] })]) {
-            expect(response.status).toBe(400);
-            expect(await response.json()).toMatchObject({ code: 'COSSACK_VALIDATION_FAILED',
-                fieldErrors: { title: expect.any(String) } });
-        }
+    it('validates the input of a service call before it runs', async () => {
+        const response = await serviceRequest('guardedService', { payload: [{}] });
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({ code: 'COSSACK_VALIDATION_FAILED',
+            fieldErrors: { title: expect.any(String) } });
     });
 
     it('awaits ordinary async methods even if an old client requests streaming', async () => {

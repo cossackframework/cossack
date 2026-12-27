@@ -26,9 +26,7 @@ const VARIANTS: Record<NonNullable<NativeSelectProps["variant"]>, string> = {
 };
 
 @Component()
-export class NativeSelect extends Cossack {
-    declare props: NativeSelectProps;
-
+export class NativeSelect extends Cossack<NativeSelectProps> {
     render() {
         const { size = "default", variant = "default", inline = false, ...rest } = this.props;
 

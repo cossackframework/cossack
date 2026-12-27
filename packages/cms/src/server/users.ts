@@ -2,10 +2,13 @@ import { ClientError, type RomeDB, type Value } from '@cossackframework/romedb';
 import { CmsError } from '../errors';
 import { SYSTEM_META } from '../field-groups';
 import { slugify } from '../fields';
-import { NETWORK_ADMIN, userPrincipal, type Principal } from '../permissions';
-import type { MetaCheck } from './taxonomies';
+import { NETWORK_ADMIN, userPrincipal, type Principal, hasPermission, PERMISSIONS, systemPrincipal } from '../permissions';
 import { uniqueFieldOf, type FieldValues } from './field-values';
 import { personPermissions, type PeoplePort, type Person, type PersonRole } from './people';
+import type { HostKernel } from './kernel';
+import { AVATAR_TYPES, mediaUrl } from '../media';
+import { type RegistrationDraft, registrationDraftOf, userBeforeRegister, type UserRef, type UserRegisteredEvent, type UserSignedInEvent } from '../hooks';
+import { sha256Hex } from './tokens';
 
 export function normalizeEmail(email: string): string {
     return String(email ?? '').trim().toLowerCase();
@@ -40,7 +43,6 @@ export interface UserPage {
     readonly total: number;
 }
 
-
 export function inList(prefix: string, values: readonly Value[]): { rql: string; params: { [key: string]: Value } } {
     const params: { [key: string]: Value } = {};
     values.forEach((value, index) => { params[`$${prefix}${index}`] = value; });
@@ -59,23 +61,20 @@ const WRITE = { kind: 'cms.users', retryConflicts: 5 } as const;
 const PER_READ = 200;
 
 export class CmsUsers {
+    readonly #kernel: HostKernel;
     readonly #db: RomeDB;
     readonly #people: PeoplePort;
     readonly #fields: FieldValues;
-    readonly #checkMeta: MetaCheck | undefined;
 
-    constructor(db: RomeDB, options: { people: PeoplePort; fields: FieldValues; checkMeta?: MetaCheck; now?: () => number }) {
-        this.#db = db;
-        this.#people = options.people;
-        this.#fields = options.fields;
-        this.#checkMeta = options.checkMeta;
+    constructor(kernel: HostKernel) {
+        this.#kernel = kernel;
+        this.#db = kernel.db;
+        this.#people = kernel.people;
+        this.#fields = kernel.definitions.userFields;
     }
 
-    async #meta(meta: unknown, previous: { readonly [field: string]: unknown } | null, principal?: Principal): Promise<{ readonly [field: string]: unknown }> {
-        if (this.#checkMeta) return this.#checkMeta(meta, previous, principal);
-        if (meta === undefined) return previous ?? {};
-        if (meta === null || typeof meta !== 'object' || Array.isArray(meta)) throw new CmsError('CMS_VALIDATION', 'Meta must be an object of fields.', { fields: { meta: 'must be an object of fields.' } });
-        return { ...previous, ...(meta as { [field: string]: unknown }) };
+    #meta(meta: unknown, previous: { readonly [field: string]: unknown } | null, principal?: Principal): Promise<{ readonly [field: string]: unknown }> {
+        return this.#kernel.definitions.checkMeta({ kind: 'users' }, meta, previous, principal);
     }
 
     async #slugs(ids: readonly string[]): Promise<Map<string, string>> {
@@ -134,6 +133,11 @@ export class CmsUsers {
     }
 
     async count(): Promise<number> { return this.#people.count(); }
+
+    /** Accounts that belong to this site only. */
+    async countOwn(): Promise<number> { return this.#people.ownCount ? this.#people.ownCount() : this.#people.count(); }
+
+    async adopt(): Promise<{ network: number; site: number; pending: number }> { return await this.#people.adopt?.() ?? { network: 0, site: 0, pending: 0 }; }
 
     async usingFile(fileId: string): Promise<CmsUser[]> {
         const pictures = /^[A-Za-z0-9_-]{1,80}$/.test(fileId) ? await this.#people.withAvatar?.(`/media/${fileId}/`) ?? [] : [];
@@ -267,6 +271,36 @@ export class CmsUsers {
         const users = await this.#users(new Map(page.users.map(person => [person.id, person])));
         return { users: page.users.map(person => users.get(person.id)!), next: offset + page.users.length < page.total && page.users.length > 0 ? String(offset + page.users.length) : null };
     }
+
+    async uploadAvatar(userId: string, file: { name: string; contentType: string; size: number; body: ReadableStream<Uint8Array> }, context: { principal: Principal; signal?: AbortSignal }): Promise<string> {
+        const self = context.principal.kind === 'user' && context.principal.id === userId;
+        if (!self && !hasPermission(context.principal, PERMISSIONS.manageUsers)) throw new CmsError(context.principal.kind === 'anonymous' ? 'CMS_UNAUTHENTICATED' : 'CMS_FORBIDDEN', 'Not allowed to change this picture.');
+        if (!this.#kernel.host.files) throw new CmsError('CMS_UNAVAILABLE', 'File storage is not configured.');
+        if (!AVATAR_TYPES.includes(file.contentType.split(';')[0]!.trim().toLowerCase())) throw new CmsError('CMS_VALIDATION', 'Choose a PNG, JPEG, GIF, WebP or AVIF image.');
+        const user = await this.get(userId);
+        if (!user) throw new CmsError('CMS_NOT_FOUND', 'User not found.');
+        const stored = await this.#kernel.host.files.upload({ ...file, title: `Avatar of ${user.name}` }, { principal: systemPrincipal('avatar'), owner: userId, maxBytes: 5 * 1024 * 1024, ...(context.signal ? { signal: context.signal } : {}) });
+        const url = mediaUrl(stored);
+        await this.update(userId, { avatar: url });
+        return url;
+    }
+
+    async registrationDraft(input: { email: string; name: string; roles: readonly string[]; approval: boolean }, context: { origin: string }): Promise<RegistrationDraft> {
+        const original: RegistrationDraft = { email: input.email, name: input.name, roles: [...input.roles], approval: input.approval, refused: null };
+        const known = new Set((await this.roles({ limit: 200 })).map(role => role.id));
+        const draft = registrationDraftOf(await this.#kernel.hooks.applyFilters(userBeforeRegister, original, context), original, known);
+        if (draft.refused) throw new CmsError('CMS_VALIDATION', draft.refused);
+        return draft;
+    }
+
+    async registered(user: UserRef, state: UserRegisteredEvent['state']): Promise<void> {
+        const event: UserRegisteredEvent = { eventId: `user.registered:${user.id}`, topic: 'user.registered', at: this.#kernel.now(), user: { id: user.id, email: user.email, name: user.name }, state };
+        if (await this.#kernel.host.outbox.enqueue('user.registered', event, { ignoreDuplicate: true })) this.#kernel.host.outbox.written();
+    }
+
+    async signedIn(user: UserRef, sessionId: string): Promise<void> {
+        await this.#kernel.host.outbox.enqueue('user.signed-in', await signedInEvent(this.#kernel, user, sessionId), { ignoreDuplicate: true }).then(inserted => { if (inserted) this.#kernel.host.outbox.written(); });
+    }
 }
 
 function cmsRole(role: PersonRole): CmsRole {
@@ -277,4 +311,8 @@ function fieldError(error: unknown): unknown {
     const name = error instanceof ClientError && error.outcome === 'rolled-back' ? uniqueFieldOf(error.message) : undefined;
     if (name !== undefined) return new CmsError('CMS_CONFLICT', 'Another user has the same value in a unique field.', name ? { fields: { [name]: 'is taken.' } } : {});
     return error;
+}
+
+async function signedInEvent(kernel: HostKernel, user: UserRef, sessionId: string): Promise<UserSignedInEvent> {
+    return { eventId: `user.signed-in:${await sha256Hex(sessionId)}`, topic: 'user.signed-in', at: kernel.now(), user: { id: user.id, email: user.email, name: user.name } };
 }

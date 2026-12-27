@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { setLocaleStoreGetter, type LocaleStore } from '@cossackframework/core';
+import { setLocaleStoreGetter, type LocaleStore } from '@cossackframework/core/internal';
 
 const localeAls = new AsyncLocalStorage<LocaleStore>();
 

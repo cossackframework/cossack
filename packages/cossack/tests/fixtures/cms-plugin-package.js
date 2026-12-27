@@ -68,7 +68,7 @@ export default class SupportDesk extends Cossack {
 
   async init() {
     try {
-      const tickets = this.c.get('cms').pluginCms('support-desk').resource('support-desk/tickets');
+      const tickets = this.c.get('cms').plugins.for('support-desk').resource('support-desk/tickets');
       this.open = (await tickets.list({ where: { status: 'open' }, limit: 100 }, { principal: this.c.get('principal') })).records.length;
     } catch (error) {
       this.error = (error as Error).message;
@@ -97,8 +97,7 @@ export class SupportWidget extends Cossack {
 
 /** Renders the support-desk/contact block on the site. */
 @Component()
-export class SupportContact extends Cossack {
-  declare props: { block: { data: { email?: string } } };
+export class SupportContact extends Cossack<{ block: { data: { email?: string } } }> {
   render() {
     return html\`<p data-testid="support-contact">Write to \${this.props.block.data.email ?? ''}</p>\`;
   }

@@ -1,4 +1,4 @@
-import { placeBlocks } from '@cossackframework/cms';
+import { placeBlocks } from '@cossackframework/cms/internal';
 import type { BlockOption, EditorBlock } from './editor';
 
 const BLOCK_PATH = /\b[Bb]lock ([a-z0-9]{6,32})(?:\.([A-Za-z_][A-Za-z0-9_]*))?(:)?/;

@@ -26,6 +26,7 @@ export default defineConfig({
     lib: {
       entry: {
         index: path.resolve(__dirname, 'src/index.ts'),
+        internal: path.resolve(__dirname, 'src/internal.ts'),
         'storage/index': path.resolve(__dirname, 'src/storage/index.ts'),
         'workflows/index': path.resolve(__dirname, 'src/workflows/index.ts'),
         'jobs/index': path.resolve(__dirname, 'src/jobs/index.ts'),

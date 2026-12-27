@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import {
   transformCossackClass,
   inspectCompilerMethods,
-  injectAutomaticServerMethodMetadata,
+  findUndecoratedHandlers,
   isClientSafeMethod,
   BUILTIN_METHODS,
   stripSsgGenerateStaticParams,
@@ -356,10 +356,6 @@ describe('vite-security-plugin', () => {
       expect(isClientSafeMethod(['@Optimistic(action)'], 'myMethod', BUILTIN_METHODS)).toBe(true);
     });
 
-    it('should mark @Computed decorated methods as client-safe', () => {
-      expect(isClientSafeMethod(['@Computed()'], 'myMethod', BUILTIN_METHODS)).toBe(true);
-    });
-
     it('should mark @Shared decorated methods as client-safe', () => {
       expect(isClientSafeMethod(['@Shared()'], 'myMethod', BUILTIN_METHODS)).toBe(true);
     });
@@ -370,7 +366,6 @@ describe('vite-security-plugin', () => {
 
     it('should mark @On decorated methods as client-safe', () => {
       expect(isClientSafeMethod(['@On("click")'], 'myMethod', BUILTIN_METHODS)).toBe(true);
-      expect(isClientSafeMethod(["@On('mount')"], 'myMethod', BUILTIN_METHODS)).toBe(true);
     });
 
     it('should mark @OnDocument decorated methods as client-safe', () => {
@@ -394,7 +389,7 @@ describe('vite-security-plugin', () => {
       expect(isClientSafeMethod([], 'onNavigateComplete', BUILTIN_METHODS)).toBe(true);
       expect(isClientSafeMethod([], 'escapeHtml', BUILTIN_METHODS)).toBe(true);
       expect(isClientSafeMethod([], 'loadingTemplate', BUILTIN_METHODS)).toBe(true);
-      for (const name of ['clientInit', 'getError', 'hasError', 'validateProperty', 'validateAll', 'clearErrors', 'startViewTransition']) {
+      for (const name of ['clientInit', 'startViewTransition']) {
         expect(isClientSafeMethod([], name, BUILTIN_METHODS)).toBe(true);
       }
     });
@@ -520,11 +515,10 @@ export class TestPage extends Cossack {
       expect(result).toContain("return 'optimistic'");
     });
 
-    it('should keep @Computed decorated getters', () => {
+    it('keeps getters', () => {
       const code = `
 @Page()
 export class TestPage extends Cossack {
-    @Computed()
     get computedGetter() {
       return 'computed';
     }
@@ -893,11 +887,11 @@ export class TestPage extends Cossack {
       expect(result).not.toContain('__registerServerOnlyMethods()');
     });
 
-    it('registers undecorated methods exposed as render handlers for automatic RPC', () => {
+    it('registers server methods that render() uses as event handlers', () => {
       const code = `
 @Page({ transport: 'http' })
 export class CounterPage extends Cossack {
-    increment() {
+    @Server() increment() {
       this.count += 1;
     }
 
@@ -916,11 +910,11 @@ export class CounterPage extends Cossack {
       expect(result).not.toContain('["unreachableHelper"]');
     });
 
-    it('registers undecorated methods used as component handler properties', () => {
+    it('registers server methods used as component handler properties', () => {
       const code = `
 @Page({ transport: 'http' })
 export class CounterPage extends Cossack {
-    increment() {
+    @Server() increment() {
       this.count += 1;
     }
 
@@ -932,35 +926,6 @@ export class CounterPage extends Cossack {
       const result = transformCossackClass(code, 'counter.ts', isClientSafeMethod, BUILTIN_METHODS, true);
       expect(result).toContain('["increment"]');
       expect(result).toContain("__cossack_proxies?.get('increment')");
-    });
-
-    it('injects the same automatic RPC allowlist into the server build without stripping bodies', () => {
-      const code = `
-@Page({ transport: 'http' })
-export class CounterPage extends Cossack {
-    increment() {
-      localStorage.setItem('count', '1');
-    }
-
-    private unreachableHelper() {
-      return 'not remotely callable';
-    }
-
-    render() {
-      return html\`<button @click=\${this.increment}>+</button>\`;
-    }
-}`;
-
-      const result = injectAutomaticServerMethodMetadata(
-        code,
-        'counter.ts',
-        isClientSafeMethod,
-        BUILTIN_METHODS,
-      );
-      expect(result).toContain('["increment"]');
-      expect(result).toContain("localStorage.setItem('count', '1')");
-      expect(result).toContain("return 'not remotely callable'");
-      expect(result).not.toContain('["unreachableHelper"]');
     });
 
     it('does not authorize unrelated bare method references as RPC endpoints', () => {
@@ -984,14 +949,7 @@ export class CounterPage extends Cossack {
         BUILTIN_METHODS,
         true,
       )).toThrow(/passes this\.sensitiveHelper/);
-      const serverResult = injectAutomaticServerMethodMetadata(
-        code,
-        'counter.ts',
-        isClientSafeMethod,
-        BUILTIN_METHODS,
-      );
-
-      expect(serverResult).not.toContain('["sensitiveHelper"]');
+      expect(findUndecoratedHandlers(code, 'counter.ts')).toEqual([]);
     });
   });
 
@@ -1145,10 +1103,10 @@ export class ClassBasedApi extends Cossack {
 
     it('should handle the optimistic-counter pattern', () => {
       const code = `
-import { Cossack, Page, Server, State, ClientState, Optimistic, Computed, Client } from '@cossackframework/core';
+import { Cossack, Page, Server, State, ClientState, Optimistic, Client } from '@cossackframework/core';
 
 @Page({
-    transport: 'durable-object',
+    transport: 'websocket',
 })
 export class OptimisticCounter extends Cossack {
     @State()
@@ -1160,7 +1118,6 @@ export class OptimisticCounter extends Cossack {
     @ClientState()
     private optimisticCount: number = 0;
 
-    @Computed()
     get displayCount() {
         return (this.loading['increment'] > 0) ? this.optimisticCount : this.count;
     }
@@ -2238,44 +2195,6 @@ describe('client result typing (RT-01)', () => {
 
 
 describe('compiler inspection facts', () => {
-  it.each([['server', 'implicit'], ['server', 'explicit'], ['client', 'implicit'], ['client', 'explicit']])('executes %s inherited automatic RPC registration with %s constructors', async (target, mode) => {
-    const code = `
-      class Parent extends Cossack {
-        parentAction() { return 1; }
-        render() { return html\`<button @click=\"\${this.parentAction}\"></button>\`; }
-      }
-      class Child extends Parent {
-        ${mode === 'explicit' ? 'constructor(value) { super(value); }' : ''}
-        childAction() { return 2; }
-        render() { return html\`<button @click=\"\${this.childAction}\"></button>\`; }
-      }
-    `;
-    const transformed = target === 'server'
-      ? injectAutomaticServerMethodMetadata(code, 'inheritance.ts', isClientSafeMethod, new Set(['render']))
-      : transformCossackClass(code, 'inheritance.ts', isClientSafeMethod, new Set(['render']), false);
-    const js = await transformWithOxc(transformed, 'inheritance.ts');
-    class Root {
-      args: unknown[];
-      metadata: Record<string, unknown>;
-      constructor(...args: unknown[]) {
-        this.args = args;
-        this.metadata = Reflect.getMetadata('cossack:server-methods', this.constructor) ?? {};
-      }
-    }
-    const classes = new Function('Cossack', `${js.code}; return { Parent, Child };`)(Root);
-    Reflect.defineMetadata('cossack:server-methods', { parentAction: { timeout: 42, channel: 'private' } }, classes.Parent);
-    const child = new classes.Child('dependency');
-    expect(child.args).toEqual(['dependency']);
-    expect(Object.keys(child.metadata).sort()).toEqual(['childAction', 'parentAction']);
-    expect(child.metadata.parentAction).toMatchObject({ timeout: 42, channel: 'private' });
-    if (target === 'client') child.__cossack_proxies = new Map([['parentAction', () => 10], ['childAction', () => 20]]);
-    expect(child.parentAction()).toBe(target === 'client' ? 10 : 1);
-    expect(child.childAction()).toBe(target === 'client' ? 20 : 2);
-    const parent = new classes.Parent('parent dependency');
-    expect(parent.args).toEqual(['parent dependency']);
-    expect(Object.keys(parent.metadata)).toEqual(['parentAction']);
-  });
-
   it('excludes erased declare fields and marks constructor parameter properties incomplete', () => {
     const result = inspectCompilerMethods('@Page() class Demo { declare value: string; constructor(public value2: string) {} }', 'members.ts');
     expect(result.classes[0].members).toEqual([]);
@@ -2376,8 +2295,8 @@ class Demo extends Core.Cossack {
   });
 
   it('removes private schema declarations and transitive callbacks while preserving shared form rules', async () => {
-    const code = `import { Cossack, Page, Server, input, storeRules, type InputOf } from '@cossackframework/core';
-const shared = storeRules({name:{required:true}});
+    const code = `import { Cossack, Page, Server, input, type InputOf } from '@cossackframework/core';
+const shared = {name:{required:true}};
 const SECRET = 'PRIVATE_VALIDATOR_TOKEN', visible = 'VIEW';
 function check(value:string) { return value !== SECRET; }
 const contract = input.object({name:input.string(shared.name).refine(check)});
@@ -2389,32 +2308,65 @@ type Data = InputOf<typeof contract>;
     const client = transformCossackClass(code, 'schema.ts', isClientSafeMethod, new Set(['render']), false);
     expect(client).not.toContain('PRIVATE_VALIDATOR_TOKEN'); expect(client).not.toContain('function check');
     expect(client).not.toContain('const contract'); expect(client).not.toContain('input.object');
-    expect(client).toContain('visible'); expect(client).toContain('storeRules'); expect(client).toContain('shared.name.required');
+    expect(client).toContain('visible'); expect(client).toContain('shared.name.required');
     const emitted = await transformWithOxc(client, 'schema.ts', {target:'es2022'});
     expect(emitted.code).not.toContain('PRIVATE_VALIDATOR_TOKEN'); expect(emitted.code).not.toContain('contract');
   });
 
+  const strip = (code: string) => transformCossackClass(code, 'schema.ts', isClientSafeMethod, new Set(['render']), false);
   it.each([
     'export const contract = input.string().refine(() => true);',
     'const contract = input.string().refine(() => true); export {contract};',
-    'const contract = input.string().refine(() => true);',
-  ])('rejects exported or client-reachable schema contracts (%#)', declaration => {
-    const code = `import { input, Page, Server } from '@cossackframework/core';
+    'const contract = input.string().refine(() => true); export default contract;',
+  ])('rejects an exported schema that no browser code uses (%#)', declaration => {
+    expect(() => strip(`import { input, Page, Server } from '@cossackframework/core';
 ${declaration}
-@Page() class Demo { @Server({input:contract}) save(value:string) {return value;} render() {return contract;} }`;
-    expect(() => transformCossackClass(code, 'schema.ts', isClientSafeMethod, new Set(['render']), false))
-      .toThrow(/Server input binding/);
+@Page() class Demo { @Server({input:contract}) save(value:string) {return value;} render() {return 'view';} }`)).toThrow(/Server input binding 'contract'/);
   });
 
-  it('retains shared form rules without reintroducing a private action schema', () => {
-    const code = `import {storeRules, input, Page, Server} from '@cossackframework/core';
-const rules = storeRules({name:{required:true}});
-const contract=input.object({name:input.string(rules.name)});
-@Page() class Demo { @Server({input:contract}) save(value:{name:string}) {return value;} render(){return rules.name.required;} }`;
-    const client = transformCossackClass(code, 'rules.ts', isClientSafeMethod, new Set(['render']), false);
-    expect(client).toContain('storeRules'); expect(client).toContain('rules.name.required');
-    expect(client).not.toContain('input.object');
+  it('keeps a schema that a form of the page uses, and removes the one that only a server method uses', () => {
+    const client = strip(`import { createForm, Page, Server } from '@cossackframework/core';
+import * as z from 'zod';
+import { shared, internal } from './schemas';
+const MESSAGE = 'SHARED_MESSAGE', PRIVATE = 'PRIVATE_MESSAGE';
+const contact = z.object({ email: z.email(MESSAGE) });
+const secret = z.object({ code: z.literal(PRIVATE) });
+@Page() class Demo {
+  form = createForm(this, contact, { values: { email: '' }, action: this.save });
+  other = createForm(this, shared, { id: 'other', values: {}, action: this.saveOther });
+  @Server({ input: contact }) save(value: { email: string }) { return value; }
+  @Server({ input: shared }) saveOther(value: {}) { return value; }
+  @Server({ input: secret }) check(value: { code: string }) { return value; }
+  @Server({ input: internal }) sync(value: {}) { return value; }
+  render() { return this.form.error; }
+}`);
+    expect(client).toContain('const contact = z.object'); expect(client).toContain('SHARED_MESSAGE');
+    expect(client).toContain('action: this.save'); expect(client).toMatch(/import \{ shared \} from ["']\.\/schemas["']/);
+    expect(client).not.toContain('PRIVATE'); expect(client).not.toContain('const secret'); expect(client).not.toContain('internal');
+    expect(client).not.toContain('input: contact');
   });
+
+  it('removes unused named imports of a validator, although the form uses others', () => {
+    const client = strip(`import { createForm, Page, Server } from '@cossackframework/core';
+import { object, string, number } from 'valibot';
+const form = object({ name: string() });
+const id = number();
+@Page() class Demo {
+  form = createForm(this, form, { values: { name: '' }, action: this.save });
+  @Server({ input: form }) save(value: { name: string }) { return value; }
+  @Server({ input: id }) remove(value: number) { return value; }
+  render() { return ''; }
+}`);
+    expect(client).toMatch(/import \{ object, string \} from ["']valibot["']/);
+  });
+
+  it('refuses a binding of authorize that browser code uses', () => {
+    expect(() => strip(`import { input, Page, Server } from '@cossackframework/core';
+const isOwner = (user: { id: string }) => user.id === 'PRIVATE_OWNER';
+@Page() class Demo { @Server({input:input.string(),authorize:isOwner}) save(value:string) {return value;} render() {return isOwner({id:'1'});} }`))
+      .toThrow(/Server input binding 'isOwner'/);
+  });
+
   it('removes wholly private imports and rejects a foreign contract module also retained by the client', () => {
     const privateOnly = `import {contract} from './server-contract';
 @Page() class Demo { @Server({input:contract}) save(value:string) {return value;} render(){return 'view';} }`;
@@ -2494,7 +2446,7 @@ class Demo extends Cossack {
   constructor() { throw new Error('must not run'); }
   render() { this.helper(); return html\`<button @click=\"\${this.save}\">Save</button>\`; }
   helper() { return 'CLIENT_HELPER'; }
-  save() { return 'AUTOMATIC_SERVER'; }
+  save() { return 'UNDECORATED_HANDLER'; }
   @Server() explicit() { return 'EXPLICIT_SERVER'; }
   unused() { return 'UNREACHABLE_SERVER'; }
   field = () => 'RETAINED_FIELD';
@@ -2503,7 +2455,7 @@ class Demo extends Cossack {
     expect(facts.diagnostics).toEqual([]);
     const methods = Object.fromEntries(facts.classes[0].methods.map((m) => [m.name, m]));
     expect(methods.helper).toMatchObject({ clientBody: 'retained', rpc: null });
-    expect(methods.save).toMatchObject({ clientBody: 'stripped', rpc: 'automatic' });
+    expect(methods.save).toMatchObject({ clientBody: 'stripped', rpc: null, reason: expect.stringContaining('The build fails') });
     expect(methods.explicit).toMatchObject({ clientBody: 'stripped', rpc: 'explicit' });
     expect(methods.unused).toMatchObject({ clientBody: 'stripped', rpc: null });
     expect(methods.field).toMatchObject({ clientBody: 'retained', rpc: null });
@@ -2511,7 +2463,7 @@ class Demo extends Cossack {
     const transformed = transformCossackClass(code, 'demo.ts', isClientSafeMethod, new Set(['render']), false);
     expect(transformed).toContain('CLIENT_HELPER');
     expect(transformed).toContain('RETAINED_FIELD');
-    for (const body of ['AUTOMATIC_SERVER', 'EXPLICIT_SERVER', 'UNREACHABLE_SERVER']) {
+    for (const body of ['UNDECORATED_HANDLER', 'EXPLICIT_SERVER', 'UNREACHABLE_SERVER']) {
       expect(transformed).not.toContain(body);
     }
   });

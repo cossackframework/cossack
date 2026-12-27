@@ -25,7 +25,7 @@ class Scoped extends CossackService {
 }
 @Page({ services: [Scoped], middlewares: [async (c, next) => { c.set('inheritedGuard', true); await next(); }] }) class Root extends Cossack {}
 @Page({ services: [Scoped] }) class Inner extends Cossack {}
-@Page({ transport: 'durable-object', scope: c => `team:${c.req.param('team')}` })
+@Page({ transport: 'websocket', scope: c => `team:${c.req.param('team')}` })
 class Team extends Cossack {
   @Inject(Scoped) service!: Scoped;
   render() { return html`<main>${this.service.id}</main>`; }

@@ -1,5 +1,4 @@
 import { MetadataError } from "../errors.js";
-import type { LogicalType } from "../schema/types.js";
 import { defaultNamingStrategy, type NamingStrategy } from "./naming.js";
 import { getDraft, inheritedDraft, replacedEntities } from "./store.js";
 import type {
@@ -9,15 +8,6 @@ import type {
   LifecycleEvent,
   RelationMetadata,
 } from "./types.js";
-
-function inferType(reflected: unknown): LogicalType | undefined {
-  if (reflected === String) return "varchar";
-  if (reflected === Number) return "integer";
-  if (reflected === Boolean) return "boolean";
-  if (reflected === Date) return "datetime";
-  if (reflected === Uint8Array || reflected === ArrayBuffer) return "blob";
-  return undefined;
-}
 
 function enumValues(value: import("./types.js").ColumnOptions["enum"]): readonly string[] | undefined {
   if (!value) return undefined;
@@ -87,11 +77,10 @@ export function finalizeMetadata(
         throw new MetadataError(`${item.modelName}.${draft.propertyName} is declared more than once.`);
       }
       propertyNames.add(draft.propertyName);
-      const logicalType = draft.options.type ?? inferType(draft.reflectedType);
+      const logicalType = draft.options.type;
       if (!logicalType) {
         throw new MetadataError(
-          `${item.modelName}.${draft.propertyName} has an ambiguous type. ` +
-          "Specify @Column({ type: ... }) for JSON, decimal, enum, array, union, or custom values.",
+          `${item.modelName}.${draft.propertyName} has no column type. Set it, for example @Column("varchar").`,
         );
       }
       if (draft.options.array && logicalType !== "json" && logicalType !== "enum") {
@@ -126,7 +115,6 @@ export function finalizeMetadata(
         update: draft.options.update ?? true,
         select: draft.options.select ?? true,
         ...draft.flags,
-        ...(draft.reflectedType === undefined ? {} : { reflectedType: draft.reflectedType }),
       });
     });
     const document = item.draft.options.model === "document";
@@ -205,7 +193,7 @@ export function finalizeMetadata(
         inversePrimaryDraft?.propertyName;
       const ownerPrimaryColumn = columns.find((column) => column.propertyName === ownerPrimaryProperty);
       const inverseColumnDraft = targetDraft.columns.find(column => column.propertyName === inversePrimaryProperty);
-      const inversePrimaryType = inverseColumnDraft?.options.type ?? inferType(inverseColumnDraft?.reflectedType);
+      const inversePrimaryType = inverseColumnDraft?.options.type;
       const inversePrimaryColumn = inversePrimaryProperty && inverseColumnDraft
         ? (inverseColumnDraft.options.name ?? naming.columnName(inversePrimaryProperty))
         : undefined;
@@ -270,7 +258,7 @@ export function finalizeMetadata(
       const targetDraft = targetItem?.draft.columns.find(
         (column) => column.propertyName === relation.referencedProperty,
       );
-      const logicalType = targetDraft?.options.type ?? inferType(targetDraft?.reflectedType);
+      const logicalType = targetDraft?.options.type;
       if (!logicalType) {
         throw new MetadataError(
           `Cannot infer join-column type for ${item.modelName}.${relation.propertyName} referencing ${relation.targetEntity}.${relation.referencedProperty ?? "<primary>"}; ` +

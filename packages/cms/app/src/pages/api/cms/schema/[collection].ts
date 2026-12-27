@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { recordSchema } from '@cossackframework/cms';
+import { recordSchema } from '@cossackframework/cms/internal';
 import { apiError, apiHeaders } from '#app/cms/content-api';
 import { routeResource } from '#app/cms/content';
 

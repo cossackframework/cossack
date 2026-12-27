@@ -72,6 +72,7 @@ All exports come from `@cossackframework/framework/config`.
 | `env(key, defaultValue?)` | A variable as a string, or `''` if it is not set. |
 | `binding<T>(key)` | A binding object, such as `binding<D1Database>('DB')`, or `undefined`. |
 | `requireEnv(key)`, `requireBinding<T>(key)` | The same, but they throw `COSSACK_BINDING_MISSING` if the value is missing. |
+| `defineConfig(schema, factory)` | A config file whose [values are checked](#checked-values). |
 | `configVariable(name, type)`, `requireConfigVariable(name, type)` | A variable from [`requirements`](#required-values), converted to its type. |
 
 ## Types
@@ -118,6 +119,26 @@ export default ({ env }) => ({ url: env('SEARCH_URL') });
 - `runtimes` limits a rule, for example to `cloudflare`, `node` or `ssg`.
 
 If a value is missing or has the wrong type, every request fails with a general error, and the server log names the value. On Cloudflare, the build and `cossack config --check --mode <name>` also compare the list with `cloudflare.config.ts`. They cannot see whether a secret is set. On Node.js, only the running server can check the values.
+
+## Checked values
+
+`defineConfig()` checks what the file returns against a schema: [`input`](./validation.md#input-builders), or another [Standard Schema](https://standardschema.dev) validator such as Zod.
+
+```ts
+// src/config/search.ts
+import { defineConfig } from '@cossackframework/framework/config';
+import { input } from '@cossackframework/core/input';
+
+export default defineConfig(input.object({
+    url: input.string({ url: true }),
+    perPage: input.number({ coerce: true, min: 1, max: 100 }),
+}), ({ env }) => ({
+    url: env('SEARCH_URL'),
+    perPage: env('SEARCH_PER_PAGE', '20'),
+}));
+```
+
+`config('search.perPage')` is then a number. If a value is invalid, every request fails with `COSSACK_CONFIG_INVALID`, and the server log names the file and the field. The schema cannot be async.
 
 ## CORS
 

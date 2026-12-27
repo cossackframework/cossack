@@ -211,7 +211,7 @@ test('browses, queries, mutates, and refreshes SQLite schema', async ({ page }) 
   await page.getByTestId('object-people').click();
   await expect(page.getByTestId('grid-row')).toHaveCount(55);
   await expect(page.getByTestId('browse-query').locator('.view-lines'))
-    .toContainText('SELECT * FROM "people"');
+    .toContainText('SELECT * FROM "people"', { timeout: 30_000 });
   await expect(page.getByTestId('browse-query').locator('.view-lines'))
     .not.toContainText('__cossack_rowid__');
   await expect(

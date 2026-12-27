@@ -3,7 +3,7 @@ import {
     blockedCrawlerGroups, blockLayoutProblem, blocksMarkdown, blockStyleAttributes, collectionProblems, collectionSeoProblems, crawlerOf, entryChecks, entryMarkdown, extendCollection, field, posts, renderSeoTemplate, richTextMarkdown, robotsDirectives, robotsTxtLines, schemaGraph, schemaProperties, taxonomyProblems, urlList,
     CORE_BLOCKS, CRAWLER_GROUPS, SCHEMA_PROPERTIES, SCHEMA_TYPES,
     type Block, type SchemaSite,
-} from '../src/index';
+} from '../src/internal';
 
 const site: SchemaSite = { origin: 'https://example.com', name: 'Example', tagline: 'Just a site', locale: 'en', representation: 'organization', publisherName: 'Example Inc', logo: { url: 'https://example.com/logo.png', width: 200, height: 200 }, sameAs: ['https://x.com/example'] };
 

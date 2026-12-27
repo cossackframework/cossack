@@ -15,8 +15,7 @@ describe('component tags in core components', () => {
     class Greeting { text = 'hello'; }
 
     const seen: Record<string, unknown>[] = [];
-    class Child extends Cossack {
-      declare props: { name: string };
+    class Child extends Cossack<{ name: string }> {
       @Inject(Greeting) private greeting!: Greeting;
       onMount() {
         seen.push({ name: this.props.name, children: this.children, parent: this.__parent, greeting: this.greeting });
@@ -45,13 +44,12 @@ describe('component tags in core components', () => {
     expect(seen).toHaveLength(2);
     expect(seen[0]).toMatchObject({ name: 'Ada', children: 'projected', parent: results[0].parent });
     expect(seen[1]).toMatchObject({ name: 'Ada', children: 'projected', parent: results[1].parent });
-    expect(seen[0].greeting).toBe(scope.resolveDeclared(Greeting));
+    expect(seen[0].greeting).toBe(scope.resolve(Greeting));
     expect(seen[1].greeting).toBe(seen[0].greeting);
   });
 
   it('renders a tag child through render() like component()', async () => {
-    class Child extends Cossack {
-      declare props: { value: string };
+    class Child extends Cossack<{ value: string }> {
       render() { return html`<b>${this.props.value}</b>`; }
     }
     const container = document.createElement('div');

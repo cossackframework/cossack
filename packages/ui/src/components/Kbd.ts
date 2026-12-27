@@ -5,9 +5,7 @@ import { Cossack, Component } from "@cossackframework/core";
 export type KbdProps = GlobalAttributes<HTMLElement>;
 
 @Component()
-export class Kbd extends Cossack {
-    declare props: KbdProps;
-
+export class Kbd extends Cossack<KbdProps> {
     render() {
         const classes = classMap({
             "cs-kbd": true,

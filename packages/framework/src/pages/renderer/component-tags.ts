@@ -11,9 +11,7 @@ type TileProps = GlobalAttributes<HTMLElement> & {
 };
 
 @Component()
-class Tile extends Cossack {
-    declare props: TileProps;
-
+class Tile extends Cossack<TileProps> {
     render(): TemplateResult {
         const { heading, tone = 'plain', count, pinned = false, ...rest } = this.props;
         return html`
@@ -36,9 +34,7 @@ const childrenKind = (children: unknown) =>
     children === undefined ? 'none' : isTemplateResult(children) ? 'template' : typeof children;
 
 @Component()
-class Frame extends Cossack {
-    declare props: GlobalAttributes<HTMLElement> & { label: string; footer?: TemplateResult };
-
+class Frame extends Cossack<GlobalAttributes<HTMLElement> & { label: string; footer?: TemplateResult }> {
     render(): TemplateResult {
         const { label, footer, ...rest } = this.props;
         return html`
@@ -52,9 +48,7 @@ class Frame extends Cossack {
 }
 
 @Component()
-class StepCounter extends Cossack {
-    declare props: { label: string; step?: number; onCount?: (count: number) => void };
-
+class StepCounter extends Cossack<{ label: string; step?: number; onCount?: (count: number) => void }> {
     @ClientState()
     count = 0;
 
@@ -75,16 +69,14 @@ class StepCounter extends Cossack {
 }
 
 @Component()
-class InfoNote extends Cossack {
-    declare props: { text: string };
+class InfoNote extends Cossack<{ text: string }> {
     render(): TemplateResult {
         return html`<p class="p-3 rounded-lg bg-blue-50 text-blue-800" data-note="info">${this.props.text}</p>`;
     }
 }
 
 @Component()
-class WarningNote extends Cossack {
-    declare props: { text: string };
+class WarningNote extends Cossack<{ text: string }> {
     render(): TemplateResult {
         return html`<p class="p-3 rounded-lg bg-amber-50 text-amber-800" data-note="warning">${this.props.text}</p>`;
     }

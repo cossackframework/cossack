@@ -1,13 +1,16 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { snapshotRpcFrame, RPC_NATIVE_RESPONSE_HEADER, isActionValidationError, isClientVisibleError, RPC_STREAM_CONTENT_TYPE, RPC_STREAM_MAX_FRAME_BYTES, RpcError, type RpcStreamFrame } from '@cossackframework/core';
+import { isActionValidationError, isClientVisibleError, RpcError } from '@cossackframework/core';
+import { snapshotRpcFrame, RPC_NATIVE_RESPONSE_HEADER, RPC_STREAM_CONTENT_TYPE, RPC_STREAM_MAX_FRAME_BYTES, type RpcStreamFrame } from '@cossackframework/core/internal';
 import { logRpcFailure, type RpcFailureContext } from './rpc-logging.js';
 
 interface RpcStreamOptions {
     result: AsyncIterable<unknown>;
     requestId: string;
     signal: AbortSignal;
-    getState: () => Record<string, unknown>;
+    getState: () => Record<string, unknown> | Promise<Record<string, unknown>>;
     getScopeState?: () => Record<string, unknown>;
+    /** The call runs on the component that owns the shared state. */
+    scopeTarget?: boolean;
     getStateCursor?: () => number | undefined;
     onState?: (state: Record<string, unknown>) => void | Promise<void>;
     cleanup: () => Promise<void>;
@@ -99,8 +102,11 @@ export function createRpcStreamResponse(options: RpcStreamOptions): Response {
     let closed = false;
     let finished = false;
     let cleanupPromise: Promise<void> | undefined;
-    const snapshot = (frame: RpcStreamFrame) => {
-        try { return snapshotRpcFrame(frame); }
+    const snapshot = (frame: RpcStreamFrame, cursor?: number) => {
+        try {
+            const result = snapshotRpcFrame(frame) as Record<string, any>;
+            return cursor === undefined ? result : { ...result, state: { ...result.state, _cossack_sse_cursor: cursor } };
+        }
         catch (cause) {
             if (cause instanceof RpcError) throw cause;
             throw new RpcError('COSSACK_RPC_SERIALIZATION_FAILED', 'Cannot serialize RPC stream value or state.', { cause });
@@ -148,13 +154,12 @@ export function createRpcStreamResponse(options: RpcStreamOptions): Response {
                     const next = await iterator.next();
                     if (closed) return;
                     finished = next.done === true;
-                    const state = options.getState();
+                    const state = await options.getState();
                     await options.onState?.(state);
                     const cursor = options.getStateCursor?.();
                     const frame = snapshot({ v: 1, type: finished ? 'done' : 'yield',
-                        requestId: options.requestId, value: next.value,
-                        state: cursor === undefined ? state : { ...state, _cossack_sse_cursor: cursor },
-                        ...(options.getScopeState ? { scopeState: options.getScopeState() } : {}) });
+                        requestId: options.requestId, value: next.value, state,
+                        ...(options.getScopeState ? { scopeState: options.getScopeState(), scopeTarget: options.scopeTarget } : {}) }, cursor);
                     let bytes = encode(frame);
                     if (finished) await cleanup();
                     if (closed) return;

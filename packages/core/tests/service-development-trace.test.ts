@@ -15,7 +15,7 @@ let session: DevelopmentTraceSession | undefined;
 afterEach(async () => { session?.stop(); session = undefined; await Promise.all(scopes.splice(0).map(scope => scope.disposeAsync())); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function service() {
     const scope = new ServiceScope(undefined, [Counter], { ownerRouteId: 'private-layout', scopeKey: 'private-scope' }); scopes.push(scope);
-    return scope.resolveDeclared(Counter) as any;
+    return scope.resolve(Counter) as any;
 }
 const events = () => session!.snapshot().events.filter((event): event is DevelopmentServiceRpcEvent => event.kind === 'service-rpc');
 function response() {
@@ -46,7 +46,7 @@ it.each(['cancel', 'timeout'] as const)('records one %s terminal even when the r
 it('records serialization failure before dispatch and rejects private response IDs from evidence', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {}); vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"private-error"}', { status: 500, headers: { 'X-Cossack-Request-Id': 'private-id' } })));
     session = startDevelopmentTrace(); const target = service();
-    await expect(target.edit(new Map())).rejects.toMatchObject({ code: 'COSSACK_RPC_SERIALIZATION_FAILED' });
+    await expect(target.edit(new WeakMap())).rejects.toMatchObject({ code: 'COSSACK_RPC_SERIALIZATION_FAILED' });
     expect(fetch).not.toHaveBeenCalled(); expect(events().at(-1)?.outcome).toBe('failed');
     await expect(target.edit()).rejects.toBeDefined();
     expect(events().at(-1)).toMatchObject({ requestId: null, outcome: 'failed' });

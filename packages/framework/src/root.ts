@@ -1,4 +1,5 @@
 import { HeadTag } from '@cossackframework/core';
+import { __stringifyWire } from '@cossackframework/core/internal';
 import { escapeHtml } from '@cossackframework/renderer';
 import { minifyHtml, renderComponentStyles, type ComponentStyle } from '@cossackframework/renderer/server';
 
@@ -19,7 +20,7 @@ export function clientBuild(manifest: Record<string, any> | undefined): string |
 
 /** JSON.stringify does not escape `</script>`, which ends the script element. */
 export const serializeInitialState = (state: unknown): string =>
-    JSON.stringify(state)
+    __stringifyWire(state)
         .replace(/</g, '\\u003c')
         .replace(/>/g, '\\u003e')
         .replace(/&/g, '\\u0026')

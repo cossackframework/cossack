@@ -2,7 +2,8 @@ import { Client, ClientState, Cossack, Page, Server, State, type HeadValue } fro
 import { input } from '@cossackframework/core/input';
 import { Button, Card, CardBody, CardHeader, Field, IconPicker, Input } from '@cossackframework/ui';
 import { component, html, repeat } from '@cossackframework/renderer';
-import { applyDashboardMenu, dashboardLinkModuleId, dashboardMenuOf, dashboardMenuProblems, DASHBOARD_MENU_LIMITS, isCmsError, PERMISSIONS, type DashboardMenu, type DashboardMenuLink } from '@cossackframework/cms';
+import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
+import { applyDashboardMenu, dashboardLinkModuleId, dashboardMenuOf, dashboardMenuProblems, DASHBOARD_MENU_LIMITS, type DashboardMenu, type DashboardMenuLink } from '@cossackframework/cms/internal';
 import { requireAny } from '#app/cms/guards';
 import { iconButton, notice, pageHeader } from '#app/cms/ui';
 import { defaultNavigation } from '#app/dashboard/access';
