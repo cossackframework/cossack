@@ -24,6 +24,8 @@ const page = (options: string) => `
   import sheet from '../../assets/extra.css?url';
   import model from '../../assets/shape.model';
   import plain from '/plain.png?url';
+  import { label } from '#shared/label';
+  import { tone } from 'tone:warm';
   import serverOnly from '../../assets/server-only.png';
   import unused from '../../assets/unused.png';
   @Page({ transport: 'http'${options} })
@@ -35,7 +37,7 @@ const page = (options: string) => `
     render() {
       return html\`<img id="photo" src=\${photo}><img id="dot" src=\${dot}><i id="sheet" title=\${sheet}></i>
         <i id="model" title=\${model}></i><i id="plain" title=\${plain}></i>
-        <img id="init" src=\${this.fromInit}>\`;
+        <img id="init" src=\${this.fromInit}><i id="alias" title=\${label + '-' + tone}></i>\`;
     }
   }
 `;
@@ -68,6 +70,8 @@ async function application() {
         render() { return html\`\${this.children}\`; }
       }
     `,
+    'shared/label.ts': "export const label: string = 'shared';",
+    'shared/tones/warm.ts': "export const tone: string = 'warm';",
     'src/pages/static/index.ts': page(', ssg: true'),
     'src/pages/dynamic/index.ts': page(''),
     'src/client/entry-client.ts': `
@@ -86,10 +90,12 @@ async function application() {
 
 const buildApplication = (root: string, ssr: boolean) => build({
   root, configFile: false, logLevel: 'silent', mode: 'production', assetsInclude: ['**/*.model'],
-  resolve: { alias: {
-    '@cossackframework/framework/client/app': fileURLToPath(new URL('../dist/esm/client/app.js', import.meta.url)),
-    '@': join(root, 'src'),
-  } },
+  resolve: { alias: [
+    { find: '@cossackframework/framework/client/app', replacement: fileURLToPath(new URL('../dist/esm/client/app.js', import.meta.url)) },
+    { find: '#shared', replacement: join(root, 'shared') },
+    { find: /^tone:(.*)$/, replacement: join(root, 'shared/tones/$1.ts') },
+    { find: '@', replacement: join(root, 'src') },
+  ] },
   plugins: [cossackSecurityPlugin({ devWarning: false }), cossackPages({ templateDiagnostics: false }), cossackLang(),
     cossackMiddlewares(), cossackConfig(), cossackSsg({ baseUrl: 'https://site.example.test' })],
   ...(ssr ? { ssr: { noExternal: true as const } } : {}),
@@ -121,6 +127,7 @@ describe('assets in statically generated pages', () => {
     expect(attribute('id=model title')).toBe(built('src/assets/shape.model'));
     expect(attribute('id=dot src')).toBe(`data:image/png;base64,${Buffer.alloc(16, 7).toString('base64')}`);
     expect(attribute('id=plain title')).toBe('/plain.png');
+    expect(attribute('id=alias title') ?? html.match(/id=alias title=([^ >]*)/)?.[1]).toBe('shared-warm');
     expect(html).not.toMatch(/\/src\/|\/@fs\//);
 
     // An asset only server code uses is not in the client build, so static generation writes it.

@@ -1,6 +1,6 @@
 // Do not import the renderer statically here: Vite loads this file with its configuration.
 
-import type { Plugin, PluginOption, InlineConfig, ResolvedConfig } from 'vite';
+import type { Alias, Plugin, PluginOption, InlineConfig, ResolvedConfig } from 'vite';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -100,7 +100,7 @@ export function cossackSsg(options: CossackSsgOptions = {}): Plugin {
 
       // Assets that only server code imports, so the client build has no file for them.
       const serverAssets = new Map<string, string>();
-      const entry = await loadEntry(projectRoot, buildMode, outDir, options.plugins ?? [],
+      const entry = await loadEntry(projectRoot, buildMode, outDir, options.plugins ?? [], resolvedConfig?.resolve?.alias ?? [],
         resolvedConfig && ssgAssets(resolvedConfig, clientAssets, serverAssets));
       const result = await entry.runSsg({ manifest, outDir, baseUrl });
       if (result.outcomes) {
@@ -259,6 +259,7 @@ async function loadEntry(
   mode: string,
   clientDirectory: string,
   applicationPlugins: PluginOption[],
+  aliases: readonly Alias[],
   assets: Plugin | undefined,
 ): Promise<SsgEntryModule> {
   const { runnerImport } = await import('vite');
@@ -294,9 +295,7 @@ async function loadEntry(
     },
     // The runner does not read vite.config.ts, so set the aliases again.
     resolve: {
-      alias: {
-        '@': path.resolve(projectRoot, 'src'),
-      },
+      alias: [...aliases, { find: '@', replacement: path.resolve(projectRoot, 'src') }],
     },
     plugins: [
       assets,
