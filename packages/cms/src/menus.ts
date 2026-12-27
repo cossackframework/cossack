@@ -1,4 +1,4 @@
-import { safeLinkUrl } from './richtext';
+import { safeLinkUrl } from './text';
 import type { FieldView, RenderedBlock } from './theme';
 
 export type MenuItemKind = 'link' | 'entry' | 'archive' | 'term' | 'heading';

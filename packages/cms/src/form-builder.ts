@@ -1,3 +1,4 @@
+import { acceptList, FORM_FILE_LIMIT, FORM_FILE_MAX_MB } from './form-files';
 /** The site's script and the host both validate a submission with this code. */
 import { field, type FieldDeclaration } from './fields';
 import { INPUT_NAME, flattenBlocks, type Block, type BlockCondition, type BlockDeclaration, type ConditionRule, type InputKind } from './blocks';
@@ -7,7 +8,8 @@ import type { CollectionDefinition } from './collections';
 import type { RecordShape } from './records';
 import type { ResourceDeclaration } from './resource';
 import { PERMISSIONS } from './permissions';
-import { fileExtension, fileType, formatBytes } from './media';
+import { fileExtension, fileType } from './media';
+import { formatBytes } from './text';
 
 const NAME = field.string({ max: 40, pattern: INPUT_NAME.source.slice(1, -1), label: 'Field name', description: 'Submissions and exports keep the value under this name. Taken from the label when empty.' });
 const LABEL = field.string({ required: true, max: 200, label: 'Label' });
@@ -28,8 +30,6 @@ const MULTIPLE_SETTINGS: { readonly [name: string]: FieldDeclaration } = {
     addLabel: field.string({ max: 80, default: 'Add another', label: 'Add button' }),
 };
 
-export const FORM_FILE_MAX_MB = 10;
-export const FORM_FILE_LIMIT = 10;
 /** The host reads the whole post into memory, so this bounds one submission. */
 export const FORM_UPLOAD_LIMIT_MB = 25;
 const MB = 1024 * 1024;
@@ -207,10 +207,6 @@ const isFileLike = (entry: unknown): entry is FormFile => !!entry && typeof entr
 export function formFiles(value: unknown): FormFile[] {
     if (!Array.isArray(value)) return [];
     return value.filter(isFileLike).map(file => Object.freeze({ ...(typeof file.id === 'string' ? { id: file.id } : {}), name: file.name, size: file.size, type: file.type }));
-}
-
-export function acceptList(value: unknown): string[] {
-    return typeof value === 'string' ? value.split(',').map(token => token.trim().toLowerCase()).filter(Boolean) : [];
 }
 
 /** The type comes from the extension when the extension is known, not from the browser. */

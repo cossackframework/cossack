@@ -50,11 +50,11 @@ export { parseSettingsDocument, settingsJsonSchema, type SettingsDocument } from
 export type { CmsModule } from './module';
 export type { MenuItem, MenuItemKind, MenuItemView } from './menus';
 export {
-    escapeHtml, richTextEmpty, richTextExcerpt, richTextFromPlain, richTextHtml, richTextPlain, safeImageUrl, safeLinkUrl, type EmbeddedBlock,
+    richTextEmpty, richTextExcerpt, richTextFromPlain, richTextHtml, richTextPlain, safeImageUrl, type EmbeddedBlock,
     type RichTextDoc, type RichTextMark, type RichTextNode, type RichTextRenderOptions,
 } from './richtext';
 export {
-    DEFAULT_PRESETS, presetStyle, themeProblems, type ArchiveContext, type ArchiveTemplate, type ArchiveView, type AuthorView, type BlockContext,
+    DEFAULT_PRESETS, presetStyle, type ArchiveContext, type ArchiveTemplate, type ArchiveView, type AuthorView, type BlockContext,
     type BlockRenderer, type BodyPart, type BrandIcon, type BreadcrumbView, type CommentFormView, type CommentsView, type CommentView, type EntryAuthor,
     type EntryContext, type EntryTemplate, type EntryView, type FieldView, type FormView, type HeadContext, type HeadingView, type InputView,
     type LanguageLink, type LanguageSwitcherOptions, type LayoutContext, type LockedContext, type MediaView, type MembersContext, type MenuOptions,
@@ -69,3 +69,5 @@ export { imageSrcset, imageUrl, placeholderStyle, wideSrcset, type ImageSource }
 export { applyTreeOp, treeHash, treeOps, type TreeOp, type TreeOpsOptions } from './collab';
 export { cacheControl, type CacheHold } from './cache';
 export type { SnippetPart } from './search';
+export { escapeHtml, safeLinkUrl } from './text';
+export { themeProblems } from './theme-check';

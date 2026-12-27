@@ -2,6 +2,12 @@
   "name": "@cossackframework/cms",
   "version": "1.0.0-rc.4",
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./app/src/client/**",
+    "./app/src/middlewares/**",
+    "./app/src/cms/worker.ts"
+  ],
   "description": "Cossack CMS: resources, schema planning, repositories, auth and stores on RomeDB",
   "license": "MIT",
   "keywords": [
