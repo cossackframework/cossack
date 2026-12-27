@@ -11,6 +11,7 @@ function record(file) {
   let size = 0;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, '');
+  fs.writeFileSync(path.join(path.dirname(file), '.gitignore'), '*\n');
   const streams = [[process.stdout, 'out'], [process.stderr, 'err']].map(([stream, name]) => {
     const write = stream.write;
     stream.write = function (chunk, ...rest) {
