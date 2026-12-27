@@ -252,6 +252,7 @@ New: [`cossack check`, `explain`, `call` and `logs`](./cossack-cli.md#cossack-ch
 - An `HTTPException` that a page throws now shows your nearest `404` or `error` page with its status. Before, a browser got the message as text. To keep your own response, pass it as `res`. See [Answer with a status](./errors-handling.md#answer-with-a-status).
 - `@cossackframework/solar-icons` 0.9 has one file for each icon. If you import one style, change `import { EyeIcon } from '@cossackframework/solar-icons/eye/bold'` to `import { EyeIconBold } from '@cossackframework/solar-icons/eye'`. Imports without a style stay the same. Projects from earlier releases have such imports in `src/pages/(public)/layout.ts` and `src/components/Chat.ts`.
 - `cossack generate model` also adds the model to `src/models/index.ts`.
+- Cloudflare: in `public/_headers`, delete the rule for `/assets/*` that sets `Cache-Control` with `immutable`. It also applies to a 404, so a browser that asks for a new script during a deployment can keep the 404 for a year. See [Static assets](./deployment.md#static-assets-and-authentication).
 - Optional: add `"test": "vitest run"` to the scripts in `package.json`. New projects have it, with an example in `src/tests`.
 - Optional: delete `vite.config.dev.ts`. It was only for work on the framework itself. In `scripts/dev.js`, then also remove the lines that use `COSSACK_LOCAL`.
 - Optional: copy the shorter theme script from `src/root.ts` of a new project.

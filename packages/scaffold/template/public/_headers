@@ -10,9 +10,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
-# Long-cache fingerprinted build assets (Vite emits content-hashed filenames).
 # Cloudflare serves /assets/* without running the Worker, so middleware cannot
-# add headers there. Set them here. This rule also applies to the 404 response
-# for a missing file under /assets/.
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# add headers there. Set them here. Do not set a long Cache-Control for them:
+# it also applies to a 404, and a new file can be missing for some seconds after
+# a deployment. By default, the browser checks its copy before each use.
