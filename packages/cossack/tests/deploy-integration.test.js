@@ -30,7 +30,7 @@ it('builds a generated staging app and validates deployment without uploading', 
   await fs.writeFile(path.join(projectDir, 'src/services/RenderCounter.ts'), `
     import { CossackService, Service, State } from '@cossackframework/core';
     @Service()
-    export class RenderCounter extends CossackService<{ APP_URL: string }> {
+    export class RenderCounter extends CossackService {
       @State() count = 0;
       @State() target = '';
       record() { this.count++; this.target = this.env.APP_URL + this.c.req.path; }

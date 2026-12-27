@@ -12,9 +12,7 @@ Without it, the browser sends the form to the page's post() method. */
 }
 
 @Component()
-export class Form extends Cossack {
-    declare props: FormProps;
-
+export class Form extends Cossack<FormProps> {
     private wrapSubmit(submit: (event: ControlEvent<HTMLFormElement, SubmitEvent>) => unknown) {
         return (event: ControlEvent<HTMLFormElement, SubmitEvent>) => {
             event.preventDefault();

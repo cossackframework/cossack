@@ -8,9 +8,7 @@ export type MarkerProps = GlobalAttributes<HTMLDivElement> & {
 };
 
 @Component()
-export class Marker extends Cossack {
-    declare props: MarkerProps;
-
+export class Marker extends Cossack<MarkerProps> {
     render() {
         const { variant = "default", ...rest } = this.props;
         if (!['default', 'unread'].includes(variant)) throw new Error('Marker variant must be default or unread.');

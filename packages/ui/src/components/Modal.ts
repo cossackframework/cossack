@@ -9,8 +9,7 @@ export type ModalProps = DialogControlProps & {
 
 /** Needs aria-label or aria-labelledby. */
 @Component()
-export class Modal extends Cossack {
-    declare props: ModalProps;
+export class Modal extends Cossack<ModalProps> {
     dialogRef: RefObject<HTMLDialogElement> = createRef<HTMLDialogElement>();
     private dialog = new DialogController(() => this.props, () => this.requestUpdate(), { nativeLightDismiss: true });
 

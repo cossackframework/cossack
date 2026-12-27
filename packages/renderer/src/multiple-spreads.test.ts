@@ -226,8 +226,7 @@ describe('event keys in several spreads', () => {
 describe('several spreads in a hydrated component', () => {
   it('merges caller attributes with the component\'s own spread', async () => {
     const clicks: string[] = [];
-    class Action extends CossackElement {
-      declare props: Record<string, unknown>;
+    class Action extends CossackElement<Record<string, unknown>> {
       render() {
         const { label, ...rest } = this.props;
         return html`<button class="action" ...=${rest} ...=${{ class: 'own', type: 'button', '@click': () => clicks.push('own') }}>${label}</button>`;

@@ -45,8 +45,7 @@ There is no `@Prop()`. Type the props with `declare`, and do not name a prop lik
 
 ```typescript
 @Component()
-export class Badge extends Cossack {
-    declare props: { variant?: 'primary' | 'secondary' };
+export class Badge extends Cossack<{ variant?: 'primary' | 'secondary' }> {
     render() { return html`<span class=${this.props.variant ?? 'primary'}>${this.children}</span>`; }
 }
 ```

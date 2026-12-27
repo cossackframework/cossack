@@ -33,9 +33,7 @@ const SIZES: Record<NonNullable<PasswordInputProps["size"]>, string> = {
 };
 
 @Component()
-export class PasswordInput extends Cossack {
-    declare props: PasswordInputProps;
-
+export class PasswordInput extends Cossack<PasswordInputProps> {
     @ClientState() private revealed = false;
     inputRef: RefObject<HTMLInputElement> = createRef<HTMLInputElement>();
     private renderedProps?: PasswordInputProps;

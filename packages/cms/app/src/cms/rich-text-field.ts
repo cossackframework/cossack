@@ -64,8 +64,7 @@ function canonicalDoc(value: unknown): unknown {
 }
 
 @Component()
-export class RichTextField extends Cossack {
-    declare props: RichTextFieldProps;
+export class RichTextField extends Cossack<RichTextFieldProps> {
     @ClientState() private ready = false;
     @ClientState() private failed = '';
     @ClientState() private active: string[] = [];

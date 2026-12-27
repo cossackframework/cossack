@@ -36,9 +36,7 @@ const ICONS: Record<string, IconEntry> = {
 };
 
 @Component()
-export class Alert extends Cossack {
-    declare props: AlertProps;
-
+export class Alert extends Cossack<AlertProps> {
     render() {
         const { variant = "default", accent = false, title, icon, announcement = "assertive", ...rest } = this.props;
         if (!Object.hasOwn(VARIANTS, variant)) throw new Error('Alert requires a supported variant.');

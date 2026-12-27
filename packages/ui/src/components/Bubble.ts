@@ -25,9 +25,7 @@ export type BubbleProps = GlobalAttributes<HTMLDivElement> & {
 };
 
 @Component()
-export class Bubble extends Cossack {
-    declare props: BubbleProps;
-
+export class Bubble extends Cossack<BubbleProps> {
     render() {
         const { variant = "received", shape = "default", time, datetime, reactions = [], reactionsLabel = 'Reactions', ...rest } = this.props;
         if (!['sent', 'received'].includes(variant)) throw new Error('Bubble variant must be sent or received.');

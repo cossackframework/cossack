@@ -8,8 +8,7 @@ export type AspectRatioProps = GlobalAttributes<HTMLDivElement> & {
 };
 
 @Component()
-export class AspectRatio extends Cossack {
-    declare props: AspectRatioProps;
+export class AspectRatio extends Cossack<AspectRatioProps> {
     render() {
         const { ratio = 1, ...rest } = this.props;
         if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio <= 0) throw new Error('AspectRatio ratio must be a positive finite number.');

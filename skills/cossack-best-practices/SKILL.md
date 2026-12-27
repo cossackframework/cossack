@@ -98,10 +98,10 @@ Do not add an API route for your own pages. For read-only data that `render()` s
 |---|---|
 | `this.c` | Hono request context. Server only |
 | `this.user` | The signed-in user. The browser gets only `id`, unless `createApp({ publicUser })` adds fields |
-| `this.env` | Environment bindings. Server only |
+| `this.env` | Environment bindings, typed in `src/env.d.ts`. Server only |
 | `this.isServer` | Whether the code runs on the server |
 | `this.loading` | Number of running calls by method name |
-| `this.props`, `this.children` | Values and content from the parent |
+| `this.props`, `this.children` | Values and content from the parent. `extends Cossack<Props>` types the props |
 
 ## Routes in `src/pages/`
 

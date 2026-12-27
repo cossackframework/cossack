@@ -22,8 +22,7 @@ export type CommandPaletteProps = SharedProps & (
 );
 
 @Component()
-export class CommandPalette extends Cossack {
-    declare props: CommandPaletteProps;
+export class CommandPalette extends Cossack<CommandPaletteProps> {
     @ClientState() private localOpened: boolean | undefined;
     private initialOpened?: boolean;
     private controlled = new ControlledValue<boolean>();

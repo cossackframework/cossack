@@ -38,8 +38,7 @@ function compose<E extends Event>(own: (event: E) => unknown, supplied: Listener
 }
 
 @Component()
-export class InputOTP extends Cossack {
-    declare props: InputOTPProps;
+export class InputOTP extends Cossack<InputOTPProps> {
     @ClientState() private draft: string | undefined;
     private initialValue: string | undefined;
     private boundInput?: HTMLInputElement;

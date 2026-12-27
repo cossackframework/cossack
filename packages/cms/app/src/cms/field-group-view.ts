@@ -30,8 +30,7 @@ export function visibilityTypes(options: readonly BlockOption[]): ReadonlyMap<st
 const WIDTHS: Record<string, string> = { full: 'col-span-6', half: 'col-span-6 sm:col-span-3', third: 'col-span-6 sm:col-span-2' };
 
 @Component()
-export class FieldGroupView extends Cossack {
-    declare props: FieldGroupViewProps;
+export class FieldGroupView extends Cossack<FieldGroupViewProps> {
     @ClientState() private tabs: Record<string, number> = {};
     @ClientState() private collapsed: Record<string, boolean> = {};
 

@@ -28,7 +28,7 @@ export async function writeWorkerResourceAcceptance(root) {
       import { Client, ClientState, ClientStore, Computed, Cossack, Page, Server, State, Optimistic, optimistic, input, server$ } from '@cossackframework/core';
       import { html } from '@cossackframework/renderer';
       import { readResource } from '../../../private-resource';
-      class ResourceBase extends Cossack<{}, {Resources:'record'}> {
+      class ResourceBase extends Cossack {
         @State() inherited = 7;
         @State() id = 1;
       }

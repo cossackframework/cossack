@@ -40,7 +40,7 @@ vi.mock('@cossackframework/renderer', () => {
     };
 });
 
-class TestComponent extends Cossack<{}> {
+class TestComponent extends Cossack {
   @State() count = 0;
   @State({ channel: 'private' }) message = 'initial';
 
@@ -249,7 +249,7 @@ describe('Cossack Core: Client-Side', () => {
 });
 
 describe('redirect() does not double-push history state', () => {
-  class RedirectComponent extends Cossack<{}> {
+  class RedirectComponent extends Cossack {
     render(): TemplateResult {
       return { strings: [], values: [] } as unknown as TemplateResult;
     }

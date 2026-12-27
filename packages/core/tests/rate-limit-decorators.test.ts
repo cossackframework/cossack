@@ -39,7 +39,7 @@ vi.mock('@cossackframework/renderer', () => {
     };
 });
 
-class RateLimitComponent extends Cossack<{}> {
+class RateLimitComponent extends Cossack {
     public debounceCalls: any[][] = [];
     public throttleCalls: any[][] = [];
 

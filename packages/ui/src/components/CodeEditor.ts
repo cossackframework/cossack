@@ -25,8 +25,7 @@ export type CodeEditorProps = {
 
 /** A CodeMirror 6 editor. The browser loads it on first use, and until then a plain box shows the text. */
 @Component()
-export class CodeEditor extends Cossack {
-    declare props: CodeEditorProps;
+export class CodeEditor extends Cossack<CodeEditorProps> {
     @ClientState() private ready = false;
     @ClientState() private failed = false;
     private handle?: CodeEditorHandle;

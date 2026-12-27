@@ -19,9 +19,7 @@ export type AccordionProps = DisclosureProps & {
 };
 
 @Component()
-export class Accordion extends Cossack {
-    declare props: AccordionProps;
-
+export class Accordion extends Cossack<AccordionProps> {
     @ClientState() private internalOpen: boolean = false;
     @ClientState() private userInteracted: boolean = false;
 

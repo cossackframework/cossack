@@ -25,8 +25,7 @@ export type TurnstileProps = {
 };
 
 @Component()
-export class Turnstile extends Cossack {
-    declare props: TurnstileProps;
+export class Turnstile extends Cossack<TurnstileProps> {
     private host?: HTMLElement;
     private client?: TurnstileClient;
     private widget?: string;

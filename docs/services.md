@@ -22,12 +22,8 @@ import {
     Server,
 } from '@cossackframework/core';
 
-interface Env {
-    API_URL: string;
-}
-
 @Service()
-export class DashboardService extends CossackService<Env> {
+export class DashboardService extends CossackService {
     @State() count = 0;
     @Store() filters = { query: '', archived: false };
 
@@ -132,13 +128,13 @@ export default class AdminLayout extends Cossack {}
 
 ## Request-Aware Services
 
-`CossackService<Env>` gives server methods:
+`CossackService` gives server methods:
 
 | Member | Purpose |
 | :--- | :--- |
 | `this.c` | The Hono request context with the Cossack helpers. |
 | `this.user` | The signed-in `User`, or `undefined`. |
-| `this.env` | The runtime bindings, typed by `Env`. |
+| `this.env` | The runtime bindings. See [Environment Bindings](./environment.md#types). |
 | `this.redirect(url, status?)` | Returns a redirect response. |
 
 Do not keep these values in a module-level variable or a singleton, because they belong to one request.

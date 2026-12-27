@@ -92,8 +92,7 @@ function scrollersOf(element: HTMLElement): Element[] {
 }
 
 @Component()
-export class BlockTree extends Cossack {
-    declare props: BlockTreeProps;
+export class BlockTree extends Cossack<BlockTreeProps> {
     @ClientState() private collapsed: Record<string, boolean> = {};
     @ClientState() private pendingRemove: string | null = null;
     @ClientState() private drag: Drag | null = null;

@@ -47,8 +47,7 @@ export type MetaBoxProps = {
 };
 
 @Component()
-export class MetaBox extends Cossack {
-    declare props: MetaBoxProps;
+export class MetaBox extends Cossack<MetaBoxProps> {
     @ClientState() private open: boolean | null = null;
 
     private get key(): string {

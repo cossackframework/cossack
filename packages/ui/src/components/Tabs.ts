@@ -29,8 +29,7 @@ function tabsKeydown(supplied: TabsListProps['@keydown'], own: (event: KeyboardE
 }
 
 @Component()
-export class Tabs extends Cossack {
-    declare props: TabsProps;
+export class Tabs extends Cossack<TabsProps> {
     @ClientState() private localValue: string | undefined;
     @ClientState() private focusedValue: string | undefined;
     private initialValue?: string;

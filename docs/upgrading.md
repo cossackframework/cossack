@@ -9,7 +9,7 @@ description: 'Update a Cossack project, and the changes that each version needs.
 pnpm cossack upgrade
 ```
 
-This updates the Cossack packages. The CMS, the sign-in pages, and the dashboard are part of the packages, so they update with them. Your own files stay as they are. See [`cossack upgrade`](/docs/cossack-cli.md#cossack-upgrade-dir) for the options.
+This updates the Cossack packages. The CMS, the sign-in pages, and the dashboard are part of the packages, so they update with them. See [`cossack upgrade`](/docs/cossack-cli.md#cossack-upgrade-dir) for the options.
 
 ## The workflow
 
@@ -27,6 +27,7 @@ You can also start a CMS upgrade in the dashboard. See [CMS updates](/docs/cms/u
 
 - It sets the versions of the Cossack dependencies and the release's keys in `pnpm-workspace.yaml`, and then installs. Dependencies that you added or pinned stay, except [`hono` and `@cloudflare/vite-plugin`](/docs/cossack-cli.md#cossack-upgrade-dir), which move to the major version that Cossack needs.
 - It adds files that a package needs and your project does not have, such as `src/cms.config.ts`. It never replaces a file, except a [Wrangler configuration](#cloudflare-configuration).
+- From 1.0.0-rc.4 or older, it changes the code in `src` to the [new forms of components](#components-and-pages). Review these changes with `git diff`. It lists the places that you must change yourself.
 - It merges the new version into ejected pages and into plugins from npm. For a plugin from a folder or tarball, run `cossack plugins upgrade <name> --source <new source>`.
 
 Sometimes a release needs a change in your own files. Then the upgrade lists the steps, and the build and `cossack typecheck` fail with `COSSACK_PACKAGE_HOST_OUTDATED` until you make them and set `cossack.template` in `package.json` to the version in the message.
@@ -63,7 +64,7 @@ Cossack now reads `cloudflare.config.ts` and uses the `cf` CLI. It does not read
 pnpm dlx cossack@1.0.0-rc.4 upgrade --tag next
 ```
 
-Use the exact version. For a day after a release, pnpm can run an older version for `cossack@next`, which leaves `wrangler.jsonc` in the project. With `pnpm cossack upgrade --tag next`, run the command twice. The first run only installs the new CLI.
+Use this command and the exact version. For a day after a release, pnpm can run an older version for `cossack@next`. In a project of 1.0.0-rc.2 or older, `pnpm cossack upgrade` installs the packages but leaves `wrangler.jsonc` and your code as they are.
 
 The upgrade writes `cloudflare.config.ts` and deletes `wrangler.jsonc`. In development, `APP_URL` is then `http://localhost:5173`, unless the Wrangler file has environments. It also copies the local data from `.wrangler` to `.cloudflare`, and lists the settings that it could not convert. For `wrangler.toml`, run `npx cf migrate` first.
 
@@ -107,8 +108,13 @@ For the full list, see the [Hono migration guide](https://github.com/honojs/hono
 
 #### Components and pages
 
+`cossack upgrade` makes the changes in this table that say "The upgrade".
+
 | Before | Now |
 | --- | --- |
+| `Cossack<Env, Options>`, `CossackService<Env>` | `Cossack<Props>` and `CossackService`. The type parameter is the type of `this.props`. The upgrade removes the old types. `declare props` still works. |
+| The type of `this.env` in each class | [One type for the project](./environment.md#types) in `src/env.d.ts`. The upgrade writes the file if your code used `Env`. |
+| `Cossack<any, { Resources: 'users' }>` | Nothing to declare. `refresh$('users')` and the other methods check the name against the public fields, so a `private` or `protected` `server$` field is a type error there. The upgrade removes the option. |
 | A prop also set the field with the same name, so `component(Counter, { count: 5 })` changed `this.count` | A prop is only in `this.props`. Read `this.props.count`. To start a field with it, set the field in `onMount()` or read the prop in `render()`. |
 | `this.redirect()` in `init()` or `get()` sent the page with status 200 | It redirects, and the page does not render. A `Response` that `init()` returns is sent too. |
 | `init()` of a static page (`ssg`) could redirect without an effect | The build fails. Remove `ssg` or the redirect. |

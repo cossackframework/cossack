@@ -1,9 +1,7 @@
-export type ServerResourceName<Options, Host> = Options extends { Resources: infer Names extends string }
-    ? Names & keyof Host
-    : string;
+import type { Cossack } from './cossack';
 
-export type ServerResourceValue<Options, Host, Name extends string> =
-    Options extends { Resources: string } ? Host[Name & keyof Host] : unknown;
+/** The name of a public `server$` field. A member of `Cossack` is not one. */
+export type ServerResourceName<Name extends string> = Name extends keyof Cossack ? never : Name;
 
 export type ServerResourceStatus<Value> =
     | { state: 'ready'; hasValue: true; value: Value; stale: false; error?: undefined }

@@ -23,8 +23,7 @@ export type SettingsFileProps = {
 };
 
 @Component()
-export class SettingsFile extends Cossack {
-    declare props: SettingsFileProps;
+export class SettingsFile extends Cossack<SettingsFileProps> {
     @ClientState() private chooser: MediaChooserState = closedChooser();
     @ClientState() private error = '';
     @ClientState() private uploading = false;

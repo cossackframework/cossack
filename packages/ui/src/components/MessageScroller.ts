@@ -29,8 +29,7 @@ function scrollerListener(supplied: unknown, own: (event: Event) => void) {
 }
 
 @Component()
-export class MessageScroller extends Cossack {
-    declare props: MessageScrollerProps;
+export class MessageScroller extends Cossack<MessageScrollerProps> {
     @ClientState() private showJump = false;
     private viewport?: HTMLDivElement;
     private content?: HTMLDivElement;

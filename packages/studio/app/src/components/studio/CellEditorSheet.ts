@@ -55,9 +55,7 @@ const fallbackColumn: StudioColumn = {
 };
 
 @Component()
-export class CellEditorSheet extends Cossack {
-  declare props: CellEditorSheetProps;
-
+export class CellEditorSheet extends Cossack<CellEditorSheetProps> {
   render() {
     const { editor, object } = this.props;
     const column = object?.columns.find(

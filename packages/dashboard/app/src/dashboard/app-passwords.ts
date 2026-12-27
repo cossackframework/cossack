@@ -14,8 +14,7 @@ export type AppPasswordsProps = {
 const date = (value: number | null) => value ? new Date(value).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '—';
 
 @Component()
-export class AppPasswords extends Cossack {
-    declare props: AppPasswordsProps;
+export class AppPasswords extends Cossack<AppPasswordsProps> {
     @ClientState() private name = '';
     @ClientState() private scope: 'read' | 'write' = 'write';
     @ClientState() private expires = '0';

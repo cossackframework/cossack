@@ -175,7 +175,7 @@ describe('layout-scoped services', () => {
 
   it('binds request facilities independently for concurrent request scopes', () => {
     @Service()
-    class RequestService extends CossackService<{ tenant: string }> {
+    class RequestService extends CossackService {
       snapshot() {
         return { user: this.user?.id, tenant: this.env.tenant, path: this.c.req.path };
       }

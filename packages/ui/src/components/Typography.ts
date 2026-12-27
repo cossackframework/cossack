@@ -51,9 +51,7 @@ const TAGS: Record<NonNullable<TypographyProps["variant"]>, string> = {
 };
 
 @Component()
-export class Typography extends Cossack {
-    declare props: TypographyProps;
-
+export class Typography extends Cossack<TypographyProps> {
     render() {
         const { variant = "p", ...rest } = this.props;
         if (!Object.hasOwn(STYLES, variant)) throw new Error('Typography requires a supported variant.');

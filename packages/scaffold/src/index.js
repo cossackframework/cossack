@@ -1195,6 +1195,24 @@ export const { app, createEnv, env } = await nodeApplication({
 `;
 }
 
+function environmentTypes(recipe) {
+  return `import '@cossackframework/core';
+${recipe.adapter === 'node' ? `
+declare global {
+  /** The variables of .env that your code reads. */
+  interface Env {
+    APP_URL: string;
+  }
+}
+` : ''}
+declare module '@cossackframework/core' {
+  interface CossackRegister {
+    env: Env;
+  }
+}
+`;
+}
+
 function blankSeeder() {
   return `import { defineSeeder } from '@cossackframework/database';
 
@@ -1477,6 +1495,7 @@ export async function renderRecipe(recipe, options = {}) {
     }, null, 2) + '\n'),
     capability: 'base',
   });
+  files.set('src/env.d.ts', { content: text(environmentTypes(recipe)), capability: 'base' });
   files.set('src/bootstrap/middlewares.ts', {
     content: text(middlewareRegistry(recipe)),
     capability: 'base',

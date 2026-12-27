@@ -12,8 +12,7 @@ export type HoverCardProps = Omit<GlobalAttributes<HTMLDivElement>, 'id'> & Hove
     contentProps?: Omit<GlobalAttributes<HTMLDivElement>, 'id' | 'role' | 'aria-modal' | 'aria-label'>;
 };
 @Component()
-export class HoverCard extends Cossack {
-    declare props: HoverCardProps;
+export class HoverCard extends Cossack<HoverCardProps> {
     popoverRef: RefObject<HTMLDivElement> = createRef<HTMLDivElement>();
     private wrapper?: HTMLDivElement;
     private hover = new HoverController(() => ({ ...this.props, side: this.props.side ?? 'bottom' }));

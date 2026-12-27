@@ -10,8 +10,7 @@ export type TooltipProps = Omit<GlobalAttributes<HTMLSpanElement>, 'id'> & Hover
     label: string;
 };
 @Component()
-export class Tooltip extends Cossack {
-    declare props: TooltipProps;
+export class Tooltip extends Cossack<TooltipProps> {
     private wrapper?: HTMLSpanElement;
     private hover = new HoverController(() => this.props);
     render() {

@@ -10,9 +10,7 @@ export type InputGroupProps = InputAttributes & {
 }
 
 @Component()
-export class InputGroup extends Cossack {
-    declare props: InputGroupProps;
-
+export class InputGroup extends Cossack<InputGroupProps> {
     render() {
         const { prefix, suffix, ...inputAttrs } = this.props;
 

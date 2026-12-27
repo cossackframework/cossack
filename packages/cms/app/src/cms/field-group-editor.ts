@@ -22,8 +22,7 @@ interface Dialog { id: string; values: Record<string, unknown>; errors: Record<s
 
 
 @Component()
-export class FieldGroupEditor extends Cossack {
-    declare props: FieldGroupEditorProps;
+export class FieldGroupEditor extends Cossack<FieldGroupEditorProps> {
     @ClientState() private dialog: Dialog | null = null;
 
     @Client()

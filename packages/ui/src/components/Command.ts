@@ -34,8 +34,7 @@ export type CommandProps = Omit<DialogControlProps, 'id' | 'aria-label' | 'aria-
 };
 
 @Component()
-export class Command extends Cossack {
-    declare props: CommandProps;
+export class Command extends Cossack<CommandProps> {
     @ClientState() private localOpened: boolean | undefined;
     @ClientState() private searchText = '';
     @ClientState() private activeId: string | undefined;

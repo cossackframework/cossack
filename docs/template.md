@@ -89,9 +89,7 @@ The content between the tags becomes `this.children`. For a named slot, pass a t
 ```typescript
 html`<${Card} footer=${html`<small>Updated today</small>`}><h1>Title</h1></${Card}>`;
 
-class Card extends Cossack {
-  declare props: { footer?: TemplateResult };
-
+class Card extends Cossack<{ footer?: TemplateResult }> {
   render() {
     return html`<div class="card">${this.children}<footer>${this.props.footer}</footer></div>`;
   }

@@ -52,7 +52,7 @@ interface AddressShape {
   state: string;
 }
 
-class BindingsComponent extends Cossack<{}> {
+class BindingsComponent extends Cossack {
   @State({ flash: true }) success: string | undefined;
   @State({ flash: 'errMsg' }) errorAlias: string | undefined;
   @State({ old: true }) name = '';

@@ -5,7 +5,7 @@ interface Product { id: string; name: string; category: string }
 
 /** Replace the loader with your own service or database query. */
 @Page({ transport: 'http' })
-export default class ResourcePage extends Cossack<any, { Resources: 'products' }> {
+export default class ResourcePage extends Cossack {
   @ClientState() category = 'all';
 
   products = server$(async (category: string): Promise<Product[]> => {

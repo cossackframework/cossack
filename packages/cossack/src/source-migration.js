@@ -1,0 +1,144 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import ts from 'typescript-api';
+import { exists } from './fs-utils.js';
+
+const CORE = '@cossackframework/core';
+/** Projects of this release or an older one have the source forms that this file changes. */
+export const LAST_RELEASE_BEFORE_SOURCE_CHANGES = '1.0.0-rc.4';
+
+const ENVIRONMENT_TYPES = `import '${CORE}';
+
+declare module '${CORE}' {
+  interface CossackRegister {
+    env: Env;
+  }
+}
+`;
+
+const parse = (file, text) => ts.createSourceFile(file, text, ts.ScriptTarget.ESNext, true, /x$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+function walk(node, visit) {
+  visit(node);
+  ts.forEachChild(node, child => walk(child, visit));
+}
+
+/** Collects replacements of one source text and applies them from the end. */
+class Edits {
+  list = [];
+  replace(start, end, text) { this.list.push({ start, end, text }); }
+  apply(text) {
+    for (const edit of this.list.sort((a, b) => b.start - a.start || b.end - a.end)) text = text.slice(0, edit.start) + edit.text + text.slice(edit.end);
+    return text;
+  }
+}
+
+/** Local name -> imported name of the named imports from a module. */
+function importedNames(source, module = CORE) {
+  const names = new Map();
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || statement.moduleSpecifier.text !== module) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings && ts.isNamedImports(bindings)) for (const item of bindings.elements) names.set(item.name.text, (item.propertyName ?? item.name).text);
+  }
+  return names;
+}
+
+/** Adds names to the import from core, and removes the given names when nothing uses them any more. */
+export function changeCoreImports(file, text, { add = [], removeUnused = [] }) {
+  const source = parse(file, text);
+  const present = new Set(importedNames(source).values());
+  const missing = [...new Set(add)].filter(name => !present.has(name));
+  const used = new Map();
+  walk(source, node => {
+    if (ts.isIdentifier(node) && !ts.isImportSpecifier(node.parent)) used.set(node.text, (used.get(node.text) ?? 0) + 1);
+  });
+  const drop = item => removeUnused.includes((item.propertyName ?? item.name).text) && !used.has(item.name.text);
+  const edits = new Edits();
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || statement.moduleSpecifier.text !== CORE) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    const kept = bindings.elements.filter(item => !drop(item)).map(item => item.getText(source));
+    const added = statement.importClause.isTypeOnly ? [] : missing.splice(0);
+    if (kept.length === bindings.elements.length && !added.length) continue;
+    const names = [...kept, ...added];
+    if (!names.length && !statement.importClause.name) {
+      const end = text.startsWith('\n', statement.end) ? statement.end + 1 : statement.end;
+      edits.replace(statement.getStart(source), end, '');
+    } else {
+      const lines = text.slice(bindings.getStart(source), bindings.end).includes('\n');
+      edits.replace(bindings.getStart(source), bindings.end, lines ? `{\n${names.map(name => `    ${name},\n`).join('')}}` : `{ ${names.join(', ')} }`);
+    }
+  }
+  const result = edits.apply(text);
+  return missing.length ? `import { ${missing.join(', ')} } from '${CORE}';\n${result}` : result;
+}
+
+const members = (node, name) => {
+  let found = false;
+  walk(node, child => {
+    if (ts.isPropertyAccessExpression(child) && child.expression.kind === ts.SyntaxKind.ThisKeyword && child.name.text === name) found = true;
+  });
+  return found;
+};
+
+/** `Cossack<Env, Options>` and `CossackService<Env>` had other type parameters. */
+function changeTypeArguments(context) {
+  const { source, edits, note, environments } = context;
+  const names = importedNames(source);
+  const declared = new Set();
+  walk(source, node => {
+    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isImportSpecifier(node)) declared.add(node.name.text);
+  });
+  const environment = (type, cls) => {
+    const text = type.getText(source);
+    if (type.kind === ts.SyntaxKind.AnyKeyword || type.kind === ts.SyntaxKind.UnknownKeyword || /^\{\s*\}$/.test(text)) return;
+    const parameters = cls?.typeParameters?.map(parameter => parameter.name.text) ?? [];
+    if (parameters.includes(text)) note(type, `${cls.name?.text ?? 'The class'} passed its type parameter ${text} to the base class as the type of this.env. Remove the parameter, and set the type in src/env.d.ts.`);
+    else if (text === 'Env' && !declared.has('Env')) environments.add('Env');
+    else note(type, `this.env had the type ${text.replace(/\s+/g, ' ')} here. Set one type for the project in src/env.d.ts.`);
+  };
+  walk(source, node => {
+    const reference = ts.isExpressionWithTypeArguments(node) ? node.expression : ts.isTypeReferenceNode(node) ? node.typeName : null;
+    if (!reference || !ts.isIdentifier(reference) || !node.typeArguments?.length) return;
+    const base = names.get(reference.text);
+    if (base !== 'Cossack' && base !== 'CossackService') return;
+    const cls = ts.isHeritageClause(node.parent) && ts.isClassLike(node.parent.parent) ? node.parent.parent : null;
+    const [first] = node.typeArguments;
+    if (cls && base === 'Cossack' && node.typeArguments.length === 1 && !/^(?:Env|any|unknown|\{\s*\})$/.test(first.getText(source)) &&
+      !cls.typeParameters?.some(parameter => parameter.name.text === first.getText(source)) &&
+      members(cls, 'props') && !members(cls, 'env') && !cls.members.some(member => member.name?.getText(source) === 'props')) return;
+    if (cls) environment(first, cls);
+    edits.replace(reference.end, node.end, '');
+  });
+}
+
+/** Plans the changes of `src` for this release. It writes nothing. */
+export async function planSourceMigration(root, planned = new Map()) {
+  const writes = new Map();
+  const notes = [];
+  const environments = new Set();
+  const read = async relative => planned.get(relative) ?? await fs.readFile(path.join(root, relative), 'utf8');
+  const files = [];
+  for (const entry of await fs.readdir(path.join(root, 'src'), { recursive: true, withFileTypes: true }).catch(() => [])) {
+    const relative = path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/');
+    if (entry.isFile() && /(?<!\.d)\.[cm]?tsx?$/.test(entry.name) && !relative.includes('/node_modules/')) files.push(relative);
+  }
+  for (const file of files.sort()) {
+    const text = await read(file);
+    if (!text.includes(CORE)) continue;
+    const source = parse(file, text);
+    if (source.parseDiagnostics?.length) { notes.push(`${file} has a syntax error, so the upgrade did not change it.`); continue; }
+    const edits = new Edits();
+    const note = (node, message) => notes.push(`${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${message}`);
+    changeTypeArguments({ source, edits, note, environments });
+    const next = edits.apply(text);
+    if (next !== text) writes.set(file, next);
+  }
+  if (environments.size && !await exists(path.join(root, 'src/env.d.ts'))) writes.set('src/env.d.ts', ENVIRONMENT_TYPES);
+  return { writes, notes };
+}
+
+export async function applySourceMigration(root, { writes }) {
+  for (const [relative, text] of writes) await fs.writeFile(path.join(root, relative), text);
+}

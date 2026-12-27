@@ -44,8 +44,7 @@ export function languageInput(draft: SettingsDraft, initial: LanguageSettingsDat
 }
 
 @Component()
-export class LanguagesSettings extends Cossack {
-    declare props: LanguagesSettingsProps;
+export class LanguagesSettings extends Cossack<LanguagesSettingsProps> {
     @ClientState() private revision = 0;
     @ClientState() private error = '';
     private unsubscribe?: () => void;

@@ -112,7 +112,7 @@ export async function writeWorkerOptimisticStreams(root) {
         <span id="stream-nested-loading">\${(this.loading.streamService??0)+(this.loading.timedStreamService??0)}</span>
         <span id="stream-nested-preview">\${this.service.previewCount}</span>\`;}
     }
-    @Page({transport:'${transport}'}) export default class StreamPage extends Cossack<Env> {
+    @Page({transport:'${transport}'}) export default class StreamPage extends Cossack {
       @Inject(StreamCounter) service!:StreamCounter;
       @State() count=0;
       @ClientState() previewCount=0;

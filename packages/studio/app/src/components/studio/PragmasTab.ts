@@ -16,9 +16,7 @@ interface PragmasTabProps {
 }
 
 @Component()
-export class PragmasTab extends Cossack {
-  declare props: PragmasTabProps;
-
+export class PragmasTab extends Cossack<PragmasTabProps> {
   render() {
     const supported = ['sqlite', 'turso', 'd1-local', 'd1-remote']
       .includes(this.props.schema.connection.provider);

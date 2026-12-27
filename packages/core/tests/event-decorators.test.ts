@@ -39,7 +39,7 @@ vi.mock('@cossackframework/renderer', () => {
     };
 });
 
-class EventComponent extends Cossack<{}> {
+class EventComponent extends Cossack {
     public domClickCount = 0;
     public docKeyCount = 0;
     public windowResizeCount = 0;
@@ -64,7 +64,7 @@ class EventComponent extends Cossack<{}> {
     }
 }
 
-class LifecycleEventComponent extends Cossack<{}> {
+class LifecycleEventComponent extends Cossack {
     public mountCalls: string[] = [];
     public navigateCalls: string[] = [];
     public domClickCount = 0;

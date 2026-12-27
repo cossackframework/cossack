@@ -31,8 +31,7 @@ export type BlockInserterProps = {
 interface Entry { name: string; variation?: string; label: string; description: string; icon: string; category: BlockCategory; keywords: readonly string[] }
 
 @Component()
-export class BlockInserter extends Cossack {
-    declare props: BlockInserterProps;
+export class BlockInserter extends Cossack<BlockInserterProps> {
     @ClientState() private search = '';
     @ClientState() private recent: string[] = [];
 

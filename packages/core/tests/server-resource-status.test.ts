@@ -16,7 +16,7 @@ class Host extends Cossack {
     second = deferred<number>();
     call = 0;
 
-    status(name: string) { return this.resourceStatus$(name); }
+    status(name: string) { return this.resourceStatus$(name as never); }
 
     usersValue?: number;
     loadUsers(value: number) {
@@ -39,7 +39,7 @@ class Host extends Cossack {
 describe('resourceStatus$ (RT-03)', () => {
     it('starts declared fields through status or refresh before the first render, including inherited fields', async () => {
         const loader = vi.fn(() => 7);
-        class Fields extends Cossack<{}, { Resources: 'item' }> {
+        class Fields extends Cossack {
             static readonly __cossackResourceFields = ['item'];
             get item() { return this.__serverResource('item', loader, { initial: 0 })!; }
             get unrelated() { throw new Error('unrelated getter executed'); }
@@ -99,18 +99,18 @@ describe('resourceStatus$ (RT-03)', () => {
             });
             await Promise.all(host.__serverResourcePending());
             fail = true;
-            await host.refresh$('item');
+            await host.refresh$('item' as never);
             expect(host.status('item')).toMatchObject({ state: 'error', hasValue: true, value: 10 });
             fail = false;
             value = 20;
-            await host.refresh$('item');
+            await host.refresh$('item' as never);
             expect(host.status('item')).toEqual({ state: 'ready', hasValue: true, value: 20, stale: false });
         } finally { log.mockRestore(); await host.destroyAsync(); }
     });
 
     it('binds a hydrated field loader before refresh and uses current dependencies without two loads', async () => {
         const loader = vi.fn((id: number) => id * 10);
-        class Hydrated extends Cossack<{}, { Resources: 'item' }> {
+        class Hydrated extends Cossack {
             static readonly __cossackResourceFields = ['item'];
             @State() id = 1;
             get item() { return this.__serverResource('item', loader, { deps: () => [this.id] as const, initial: 0 })!; }
@@ -146,7 +146,7 @@ describe('resourceStatus$ (RT-03)', () => {
         expect(loader).not.toHaveBeenCalled();
         host.id = 8;
         expect(host.read()).toBe(70);
-        expect(host.resourceStatus$('item')).toMatchObject({ state: 'pending', value: 70, stale: true });
+        expect(host.resourceStatus$('item' as never)).toMatchObject({ state: 'pending', value: 70, stale: true });
         await Promise.all(host.__serverResourcePending());
         expect(host.read()).toBe(80);
         expect(loader.mock.calls).toEqual([[8]]);
@@ -182,20 +182,20 @@ describe('resourceStatus$ (RT-03)', () => {
         const stale = deferred<number>();
         host.__serverResource('item', () => stale.promise, { initial: 1 });
         const oldPending = host.__serverResourcePending();
-        host.invalidate$('item');
+        host.invalidate$('item' as never);
         expect(host.__serverResource('item', () => 9, { initial: 2 })).toBe(2);
         await Promise.all(host.__serverResourcePending());
         stale.resolve(100);
         await Promise.all(oldPending);
         expect(host.status('item')).toMatchObject({ state: 'ready', value: 9 });
-        await expect(host.refresh$('missing')).rejects.toThrow(/Unknown server\$ resource/);
-        expect(() => host.invalidate$('missing')).toThrow(/Unknown server\$ resource/);
-        expect(() => host.resourceStatus$('missing')).toThrow(/Unknown server\$ resource/);
+        await expect(host.refresh$('missing' as never)).rejects.toThrow(/Unknown server\$ resource/);
+        expect(() => host.invalidate$('missing' as never)).toThrow(/Unknown server\$ resource/);
+        expect(() => host.resourceStatus$('missing' as never)).toThrow(/Unknown server\$ resource/);
         await host.destroyAsync();
     });
     it('invalidate$ binds a declared-but-unread field like refresh$/load$/resourceStatus$', async () => {
         const loader = vi.fn(() => 5);
-        class Fields extends Cossack<{}, { Resources: 'item' }> {
+        class Fields extends Cossack {
             static readonly __cossackResourceFields = ['item'];
             get item() { return this.__serverResource('item', loader, { initial: 0 })!; }
         }
@@ -218,8 +218,8 @@ describe('resourceStatus$ (RT-03)', () => {
             loader.mock.calls.length === 2 ? first.promise : second.promise);
         host.__serverResource('item', loader, { deps: () => [7] as const });
         await Promise.all(host.__serverResourcePending());
-        const older = host.refresh$('item');
-        const newer = host.refresh$('item');
+        const older = host.refresh$('item' as never);
+        const newer = host.refresh$('item' as never);
         second.resolve(20);
         await newer;
         first.resolve(10);
@@ -234,7 +234,7 @@ describe('resourceStatus$ (RT-03)', () => {
         host.__serverResource('unsafe', () => fail ? (() => {}) : 1);
         await Promise.all(host.__serverResourcePending());
         fail = true;
-        await host.refresh$('unsafe');
+        await host.refresh$('unsafe' as never);
         expect(host.status('unsafe')).toMatchObject({ state: 'error', value: 1 });
     });
 
@@ -292,7 +292,7 @@ describe('resourceStatus$ (RT-03)', () => {
         host.loadUsers(1);
         host.first.resolve(1);
         await vi.waitFor(() => expect(host.status('users').state).toBe('ready'));
-        void host.refresh$('users');
+        void host.refresh$('users' as never);
         expect(host.status('users')).toMatchObject({ state: 'pending', value: 1, stale: true });
         host.second.resolve(2);
         await vi.waitFor(() => expect(host.status('users')).toMatchObject({ state: 'ready', value: 2 }));
@@ -304,13 +304,13 @@ describe('resourceStatus$ (RT-03)', () => {
         host.loadUsers(1);
         host.first.resolve(9);
         await vi.waitFor(() => expect(host.status('users').state).toBe('ready'));
-        host.invalidate$('users');
+        host.invalidate$('users' as never);
         expect(() => host.status('users')).toThrow(/Unknown server\$ resource/);
     });
 });
 
 describe('load$', () => {
-    class Lead extends Cossack<{}, { Resources: 'lead' }> {
+    class Lead extends Cossack {
         static readonly __cossackResourceFields = ['lead'];
         selectedId = 'a';
         calls: string[] = [];

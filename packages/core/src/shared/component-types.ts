@@ -68,7 +68,6 @@ export interface SerializedComponentState {
 
 export interface CossackOptions {
   Channels?: string;
-  Resources?: string;
 }
 
 export interface CossackRuntimeInfo extends Record<string, unknown> {

@@ -49,9 +49,7 @@ function detectType(name: string): AttachmentType {
 }
 
 @Component()
-export class Attachment extends Cossack {
-    declare props: AttachmentProps;
-
+export class Attachment extends Cossack<AttachmentProps> {
     render() {
         const { name, size, type, thumbnail, thumbnailProps, status, statusVariant = 'neutral',
             removeLabel = `Remove ${name}`, removeProps, onRemove, ...rest } = this.props;

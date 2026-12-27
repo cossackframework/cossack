@@ -51,8 +51,7 @@ export type DataTableProps<Row> = {
 const copyState = (state: DataTableState): DataTableState => ({ ...state, ...(state.sort && { sort: { ...state.sort } }) });
 
 @Component()
-export class DataTable<Row> extends Cossack {
-    declare props: DataTableProps<Row>;
+export class DataTable<Row> extends Cossack<DataTableProps<Row>> {
     private query = new ControlledValue<DataTableState>();
     private picked = new ControlledValue<ReadonlySet<string>>();
 

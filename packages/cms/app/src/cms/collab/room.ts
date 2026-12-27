@@ -124,8 +124,7 @@ export type EntryRoomProps = {
 type ServerBlocksResult = { blocks: Block[]; hash: string };
 
 @Component({ transport: 'durable-object', scope: entryScope, middlewares: [requireEntryEditor] })
-export class EntryRoom extends Cossack {
-    declare props: EntryRoomProps;
+export class EntryRoom extends Cossack<EntryRoomProps> {
     @State() rev = 0;
     @State() dirty = false;
     @State() diverged = false;

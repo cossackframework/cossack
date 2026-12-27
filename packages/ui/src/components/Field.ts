@@ -22,8 +22,7 @@ export type FieldProps = GlobalAttributes<HTMLDivElement> & {
 };
 
 @Component()
-export class Field extends Cossack {
-    declare props: FieldProps;
+export class Field extends Cossack<FieldProps> {
     render() {
         const { label, hint, error, for: htmlFor, required = false, control, ...rest } = this.props;
         if (typeof htmlFor !== 'string' || !htmlFor || /\s/.test(htmlFor)) throw new Error('Field requires a nonempty control ID without whitespace in for.');

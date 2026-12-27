@@ -15,8 +15,7 @@ export class ExampleWidget extends Cossack {
 }
 
 @Component()
-export class ExampleCallout extends Cossack {
-    declare props: { block: { data: { title?: string; text?: string; tone?: string } } };
+export class ExampleCallout extends Cossack<{ block: { data: { title?: string; text?: string; tone?: string } } }> {
     render() {
         const { title, text, tone } = this.props.block.data;
         return html`<aside class="example-callout" data-tone=${tone ?? 'info'}>

@@ -49,8 +49,7 @@ function navigationEvent<E extends Event>(supplied: NavigationListener<E>, own: 
 }
 
 @Component()
-export class NavigationMenu extends Cossack {
-    declare props: NavigationMenuProps;
+export class NavigationMenu extends Cossack<NavigationMenuProps> {
     private root?: HTMLElement;
     private connectedRoot?: HTMLElement;
     private entries = new Map<string, NavigationEntry>();

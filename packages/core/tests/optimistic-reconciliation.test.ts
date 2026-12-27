@@ -7,7 +7,7 @@ afterEach(() => vi.restoreAllMocks());
 
 function fixture() {
     const load = vi.fn((id: number) => ({ id, count: 1 }));
-    class Host extends Cossack<{}, { Resources: 'record' }> {
+    class Host extends Cossack {
         static readonly __cossackResourceFields = ['record'];
         id = 1;
         get record() { return this.__serverResource('record', load, { deps: () => [this.id] as const, initial: { id: 0, count: 0 } })!; }

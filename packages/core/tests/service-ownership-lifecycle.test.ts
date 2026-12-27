@@ -48,7 +48,7 @@ describe('runtime service ownership acceptance', () => {
     const gate = new Promise<void>(resolve => { release = resolve; });
     const disposed: string[] = [];
     @Service()
-    class RequestFacility extends CossackService<{ tenant: string }> {
+    class RequestFacility extends CossackService {
       snapshot() { return { user: this.user?.id, tenant: this.env.tenant, path: this.c.req.path }; }
       async run() { const before = this.snapshot(); await gate; return [before, this.snapshot()]; }
       onDispose() { disposed.push(this.env.tenant); }

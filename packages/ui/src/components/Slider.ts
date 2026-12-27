@@ -18,9 +18,7 @@ export type SliderProps = RangeAttributes & {
 }
 
 @Component()
-export class Slider extends Cossack {
-    declare props: SliderProps;
-
+export class Slider extends Cossack<SliderProps> {
     render() {
         const {
             value = 0,

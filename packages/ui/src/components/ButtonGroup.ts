@@ -10,8 +10,7 @@ export type ButtonGroupProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | '
 };
 
 @Component()
-export class ButtonGroup extends Cossack {
-    declare props: ButtonGroupProps;
+export class ButtonGroup extends Cossack<ButtonGroupProps> {
     render() {
         const { orientation = 'horizontal', label, ...rest } = this.props;
         if (!['horizontal', 'vertical'].includes(orientation) || typeof label !== 'string' || !label.trim()) throw new Error('ButtonGroup requires a nonempty label and horizontal/vertical orientation.');

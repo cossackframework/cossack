@@ -10,9 +10,7 @@ export type ScrollAreaProps = Omit<GlobalAttributes<HTMLDivElement>, 'role' | 'a
 };
 
 @Component()
-export class ScrollArea extends Cossack {
-    declare props: ScrollAreaProps;
-
+export class ScrollArea extends Cossack<ScrollAreaProps> {
     render() {
         const { label, height = "auto", style, tabindex = 0, ...rest } = this.props;
         if (typeof label !== 'string' || !label.trim()) throw new Error('ScrollArea requires a nonempty label.');

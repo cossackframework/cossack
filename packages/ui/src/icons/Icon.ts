@@ -37,8 +37,7 @@ export type IconProps = Omit<SvgAttributes, 'width' | 'height' | 'viewBox' | 'ro
 };
 
 @Component()
-export class Icon extends Cossack {
-    declare props: IconProps;
+export class Icon extends Cossack<IconProps> {
     render() {
         const { entry, variant = 'line', size = 24, label, fill = 'none', ...rest } = this.props;
         if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Icon requires a trusted entry; import an icon from @cossackframework/solar-icons.');

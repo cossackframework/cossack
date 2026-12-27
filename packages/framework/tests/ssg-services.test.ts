@@ -15,7 +15,7 @@ describe('SSG scoped services and lifecycle', () => {
   it('shares, shadows, and hydrates layout services with real anonymous request facilities', async () => {
     const disposed: string[] = [];
     @Service()
-    class Counter extends CossackService<{ APP_URL: string }> {
+    class Counter extends CossackService {
       @State() label = 'fresh';
       @State() count = 0;
       snapshot() { return { user: this.user, id: this.c.req.param('id'), url: this.env.APP_URL }; }

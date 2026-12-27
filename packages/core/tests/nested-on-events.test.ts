@@ -11,8 +11,7 @@ const flush = async () => {
 
 describe('@On on component() children', () => {
     const clicks: string[] = [];
-    class Item extends Cossack {
-        declare props: { name: string };
+    class Item extends Cossack<{ name: string }> {
         @On('click')
         handleClick(event: Event) {
             clicks.push(`${this.props.name}:${(event.target as Element).id}`);

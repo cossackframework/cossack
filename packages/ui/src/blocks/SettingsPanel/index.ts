@@ -42,8 +42,7 @@ export type SettingsPanelProps = SharedProps & (
 );
 
 @Component()
-export class SettingsPanel extends Cossack {
-    declare props: SettingsPanelProps;
+export class SettingsPanel extends Cossack<SettingsPanelProps> {
     @ClientState() private localValues: SettingsValues | undefined;
     private initialValues?: SettingsValues;
     private controlled?: boolean;

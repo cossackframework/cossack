@@ -50,8 +50,7 @@ export type PermalinksSettingsProps = {
 export const permalinkDraft = (data: PermalinkSettingsData): PermalinkSettingsInput => ({ postsAtRoot: data.postsAtRoot, postsBase: data.postsBase, withCategory: data.withCategory, bases: data.bases.map(base => ({ ...base })) });
 
 @Component()
-export class PermalinksSettings extends Cossack {
-    declare props: PermalinksSettingsProps;
+export class PermalinksSettings extends Cossack<PermalinksSettingsProps> {
     @ClientState() private revision = 0;
     private unsubscribe?: () => void;
 

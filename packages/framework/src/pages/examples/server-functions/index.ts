@@ -19,7 +19,7 @@ interface RegionSummary {
 }
 
 @Page({ transport: 'http' })
-export default class ServerFunctionsExample extends Cossack<any, { Resources: 'serverInfo' | 'regionSummary' }> {
+export default class ServerFunctionsExample extends Cossack {
     @ClientState()
     private region: Region = 'asia';
 

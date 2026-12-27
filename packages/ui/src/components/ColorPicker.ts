@@ -17,9 +17,7 @@ export type ColorPickerProps = {
 const HEX = /^#[0-9a-f]{6}$/i;
 
 @Component()
-export class ColorPicker extends Cossack {
-    declare props: ColorPickerProps;
-
+export class ColorPicker extends Cossack<ColorPickerProps> {
     @Client()
     private pick(event: Event) {
         this.props.onChange?.((event.target as HTMLInputElement).value);

@@ -70,8 +70,7 @@ export type NetworkSettingsProps = {
 };
 
 @Component()
-export class NetworkSettingsForm extends Cossack {
-    declare props: NetworkSettingsProps;
+export class NetworkSettingsForm extends Cossack<NetworkSettingsProps> {
     @ClientState() private revision = 0;
     private unsubscribe?: () => void;
 

@@ -491,7 +491,7 @@ cossack specs --schema   # the JSON Schema of the model
 
 ### `cossack upgrade [dir]`
 
-Update the Cossack dependencies and install them. The command keeps your own files. Only a Wrangler configuration file is replaced, with `cloudflare.config.ts`. See [Upgrading](./upgrading.md).
+Update the Cossack dependencies and install them. The command keeps your own files, with two exceptions: it replaces a Wrangler configuration file with `cloudflare.config.ts`, and it changes the code of a project of 1.0.0-rc.4 or older to the new forms. See [Upgrading](./upgrading.md).
 
 ```bash
 cossack upgrade --dry-run

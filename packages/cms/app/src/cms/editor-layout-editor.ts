@@ -45,8 +45,7 @@ export function layoutOfTree(blocks: readonly EditorBlock[]): EditorLayoutDraft 
 const GENERATED_ID = /^[0-9a-f]{12}$/;
 
 @Component()
-export class EditorLayoutEditor extends Cossack {
-    declare props: EditorLayoutEditorProps;
+export class EditorLayoutEditor extends Cossack<EditorLayoutEditorProps> {
     @ClientState() private dialog: Dialog | null = null;
 
     private tree(): EditorBlock[] {

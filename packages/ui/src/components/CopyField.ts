@@ -24,8 +24,7 @@ export type CopyFieldProps = GlobalAttributes<HTMLDivElement> & {
 
 /** A read-only value with a Copy button. When the browser refuses to copy, it selects the text. */
 @Component()
-export class CopyField extends Cossack {
-    declare props: CopyFieldProps;
+export class CopyField extends Cossack<CopyFieldProps> {
     @ClientState() private copied: 'yes' | 'no' | '' = '';
     /** VoiceOver skips a repeated message, so a repeat gets a no-break space. */
     @ClientState() private announced = '';
@@ -101,9 +100,7 @@ export type SecretNoticeProps = Omit<CopyFieldProps, 'label' | 'title'> & {
 
 /** Shows a secret one time, such as an API key. Hide it in `onDone`. */
 @Component()
-export class SecretNotice extends Cossack {
-    declare props: SecretNoticeProps;
-
+export class SecretNotice extends Cossack<SecretNoticeProps> {
     render() {
         const { title, message = 'Copy it now. You will not see it again.', note, onDone, doneLabel = 'Done', id, class: className, style, ...field } = this.props;
         return html`<div class="cs-secret-notice space-y-2 rounded-md border border-success/40 bg-success/5 p-3" ...=${{ id, class: className, style }} role="group" aria-label=${field.label}>

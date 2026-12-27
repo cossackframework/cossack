@@ -54,7 +54,7 @@ afterAll(() => { setActionIdentityScope(null); });
 function gate() { let release!: () => void; const wait = new Promise<void>(resolve => { release = resolve; }); return { wait, release }; }
 
 @Page({})
-class SharedComponent extends Cossack<{}> {
+class SharedComponent extends Cossack {
     seen: unknown[] = [];
     streamGate = gate();
     bStarted = gate();

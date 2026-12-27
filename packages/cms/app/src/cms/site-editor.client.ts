@@ -37,8 +37,7 @@ const rowKey = (doc: string, id: string) => `${doc}\u0000${id}`;
 const DEVICE_LABELS: { readonly [key in Device]: string } = { desktop: 'Desktop', tablet: 'Tablet', phone: 'Phone' };
 
 @Component()
-export class SiteEditor extends Cossack {
-    declare props: SiteEditorProps;
+export class SiteEditor extends Cossack<SiteEditorProps> {
     @ClientState() private form: BlockForm | null = null;
     @ClientState() private embedded: EmbeddedForm | null = null;
     @ClientState() private panel: 'entry' | 'blocks' | 'body' | null = null;

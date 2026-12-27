@@ -18,8 +18,7 @@ const elementsInRange = (instance: CossackElement): string[] => {
 
 describe('component() DOM range', () => {
   const instances: Record<string, CossackElement> = {};
-  class Child extends CossackElement {
-    declare props: { name: string };
+  class Child extends CossackElement<{ name: string }> {
     connectedCallback() { instances[this.props.name] = this; super.connectedCallback(); }
     render() { return html`<span>${this.props.name}</span><b>!</b>`; }
   }

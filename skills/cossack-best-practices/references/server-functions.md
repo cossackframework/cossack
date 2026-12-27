@@ -7,7 +7,7 @@ import { ClientState, Cossack, Page, server$ } from '@cossackframework/core';
 import { User } from '@/models';
 
 @Page()
-export default class UsersPage extends Cossack<any, { Resources: 'users' | 'user' }> {
+export default class UsersPage extends Cossack {
     @ClientState() userId = '42';
 
     users = server$(

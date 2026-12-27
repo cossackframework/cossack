@@ -41,8 +41,7 @@ const TONES: Record<Exclude<StatTone, 'neutral'>, string> = { positive: 'Favorab
 const COLORS: Record<StatTone, string> = { neutral: 'text-muted-foreground', positive: 'text-success-text', negative: 'text-destructive' };
 
 @Component()
-export class DashboardStat extends Cossack {
-    declare props: DashboardStatProps;
+export class DashboardStat extends Cossack<DashboardStatProps> {
     render() {
         const { stats, columns = 4, trendLabels, toneLabels, ...root } = this.props;
         if (!Array.isArray(stats)) throw new Error('DashboardStat requires a stats array.');

@@ -93,9 +93,10 @@ import type {
     CossackRuntimeInfo,
     CossackBoundaryInfo,
 } from './component-types';
+import type { RegisteredEnv } from './register';
 import type { User } from './user';
 import type { RedirectStatusCode } from 'hono/utils/http-status';
-import { ServerResourceSerializationError, type ServerResourceOptions, type ServerResourceName, type ServerResourceValue, type ServerResourceStatus, type ServerResourceReconciliation } from './server-resource';
+import { ServerResourceSerializationError, type ServerResourceOptions, type ServerResourceName, type ServerResourceStatus, type ServerResourceReconciliation } from './server-resource';
 import type { ServiceClass } from './container';
 import type { ServiceScope } from './service-scope';
 
@@ -186,7 +187,7 @@ const navigationDrafts = new WeakMap<object, { constructor: Function; values: Ma
 const rendererScopeAttachments = new WeakMap<ServiceScope, Set<Promise<void>>>();
 const retiringNavigationScopes = new WeakSet<ServiceScope>();
 
-export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends CossackElement {
+export abstract class Cossack<Props extends Record<string, any> = Record<string, any>> extends CossackElement<Props> {
     private _serviceScope?: ServiceScope;
     private _ownsServiceScope = false;
     private _serviceScopeLifetime?: ServiceScope;
@@ -292,20 +293,20 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
 
     /** The loading state, value and error of a `server$` field. */
-    public resourceStatus$<Name extends ServerResourceName<T, this>>(name: Name): ServerResourceStatus<ServerResourceValue<T, this, Name>> {
+    public resourceStatus$<Name extends keyof this & string>(name: ServerResourceName<Name>): ServerResourceStatus<this[Name]> {
         this._bindServerResourceField(name);
         const entry = this._serverResources.get(name);
         if (!entry) {
             throw new Error(`[Cossack] Unknown server$ resource "${name}". Declare it with server$() first.`);
         }
         if (entry.pending) {
-            return { state: 'pending', hasValue: entry.hasValue, value: entry.value, stale: entry.hasValue } as ServerResourceStatus<ServerResourceValue<T, this, Name>>;
+            return { state: 'pending', hasValue: entry.hasValue, value: entry.value, stale: entry.hasValue } as ServerResourceStatus<this[Name]>;
         }
         if (entry.failed) {
-            return { state: 'error', hasValue: entry.hasValue, value: entry.value, error: entry.error, stale: false } as ServerResourceStatus<ServerResourceValue<T, this, Name>>;
+            return { state: 'error', hasValue: entry.hasValue, value: entry.value, error: entry.error, stale: false } as ServerResourceStatus<this[Name]>;
         }
         return { state: entry.resolved ? 'ready' : 'pending', hasValue: entry.hasValue, value: entry.value,
-            stale: entry.hasValue && !entry.resolved } as ServerResourceStatus<ServerResourceValue<T, this, Name>>;
+            stale: entry.hasValue && !entry.resolved } as ServerResourceStatus<this[Name]>;
     }
 
     private _bindServerResourceField(name: string, suppressLoad = false): void {
@@ -321,7 +322,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         }
     }
 
-    public async refresh$<Name extends ServerResourceName<T, this>>(name: Name): Promise<void> {
+    public async refresh$<Name extends keyof this & string>(name: ServerResourceName<Name>): Promise<void> {
         this._bindServerResourceField(name, true);
         const previous = this._serverResources.get(name);
         if (!previous) throw new Error(`[Cossack] Unknown server$ resource "${name}".`);
@@ -335,13 +336,13 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
 
     /** Load a `server$` field that `render()` does not read. Rejects when the load fails. */
-    public async load$<Name extends ServerResourceName<T, this>>(name: Name): Promise<ServerResourceValue<T, this, Name>> {
+    public async load$<Name extends keyof this & string>(name: ServerResourceName<Name>): Promise<this[Name]> {
         for (;;) {
             this._bindServerResourceField(name);
             const entry = this._serverResources.get(name);
             if (!entry) throw new Error(`[Cossack] Unknown server$ resource "${name}". Declare it with server$() first.`);
             if (entry.failed) throw entry.error;
-            if (entry.resolved) return entry.value as ServerResourceValue<T, this, Name>;
+            if (entry.resolved) return entry.value as this[Name];
             if (!entry.pending) throw new Error(`[Cossack] Cannot load server$ resource "${name}" now.`);
             await entry.pending.catch(() => undefined);
             if (this._phase === LifecyclePhase.Destroyed) {
@@ -352,8 +353,8 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
 
     /** After an RPC failure with an unknown result, reload these `server$` fields. */
-    public reconcile$<Name extends ServerResourceName<T, this>>(
-        failure: unknown, name: Name, ...otherNames: Name[]
+    public reconcile$<Name extends keyof this & string>(
+        failure: unknown, name: ServerResourceName<Name>, ...otherNames: ServerResourceName<Name>[]
     ): Promise<ServerResourceReconciliation<Name>> {
         const names = [...new Set([name, ...otherNames])];
         const result = (state: 'not-needed' | 'recovered' | 'disposed' | 'superseded') =>
@@ -399,7 +400,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         return pending;
     }
 
-    public invalidate$<Name extends ServerResourceName<T, this>>(name: Name): void {
+    public invalidate$<Name extends keyof this & string>(name: ServerResourceName<Name>): void {
         this._bindServerResourceField(name, true);
         if (!this._serverResources.delete(name)) throw new Error(`[Cossack] Unknown server$ resource "${name}".`);
         if (!this.isServer) void this.requestUpdate();
@@ -420,7 +421,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     private _c!: Context;
     private _user?: User;
     private _actionIdentity?: { user: User | undefined; context?: Context };
-    private _env!: Env;
+    private _env!: RegisteredEnv;
     private _runtimeInfo?: CossackRuntimeInfo;
 
     protected get c(): Context & CossackContext {
@@ -467,8 +468,8 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
     }
     protected set user(val: User | undefined) { this._user = val; }
 
-    protected get env(): Env { return this._env || this.consume(EnvContext) as Env; }
-    protected set env(val: Env) { this._env = val; }
+    protected get env(): RegisteredEnv { return this._env || this.consume(EnvContext) as RegisteredEnv; }
+    protected set env(val: RegisteredEnv) { this._env = val; }
 
     protected get runtime(): CossackRuntimeInfo {
         return this._runtimeInfo || this.consume(RuntimeContext) || { platform: 'web' };
@@ -485,8 +486,6 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         const root = this.consume(RootContext) as Cossack | undefined;
         return root && root !== this ? root.boundary : undefined;
     }
-
-    public props: Record<string, any> = {};
 
     public activeComponents: Map<string, Cossack> = new Map();
     private _retiredServerComponents: Set<Cossack> = new Set();
@@ -928,7 +927,7 @@ export abstract class Cossack<Env = any, T extends CossackOptions = {}> extends 
         }
         
         this.user = user;
-        this.props = { page };
+        this.props = { page } as unknown as Props;
 
         this._wrapLifecycleMethods();
 

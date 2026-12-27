@@ -19,9 +19,7 @@ interface QueryHistorySheetProps {
 }
 
 @Component()
-export class QueryHistorySheet extends Cossack {
-  declare props: QueryHistorySheetProps;
-
+export class QueryHistorySheet extends Cossack<QueryHistorySheetProps> {
   render() {
     const history = [...this.props.history].sort((left, right) =>
       Number(right.favorite) - Number(left.favorite) ||

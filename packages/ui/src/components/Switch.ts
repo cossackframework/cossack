@@ -8,9 +8,7 @@ export type SwitchProps = CheckControlAttributes & {
 }
 
 @Component()
-export class Switch extends Cossack {
-    declare props: SwitchProps;
-
+export class Switch extends Cossack<SwitchProps> {
     render() {
         const { checked, ...rest } = this.props;
 

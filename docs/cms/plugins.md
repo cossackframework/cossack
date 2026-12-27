@@ -182,8 +182,7 @@ export class SupportWidget extends Cossack {
 }
 
 @Component()
-export class SupportContact extends Cossack {
-  declare props: { block: { data: { email?: string } } };
+export class SupportContact extends Cossack<{ block: { data: { email?: string } } }> {
   render() {
     return html`<p>Write to ${this.props.block.data.email ?? ''}</p>`;
   }

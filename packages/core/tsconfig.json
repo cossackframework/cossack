@@ -12,5 +12,6 @@
     // Let the build script handle output dirs
     "declaration": true
   },
-  "include": ["src", "tests", "worker-configuration.d.ts"]
+  "include": ["src", "tests", "worker-configuration.d.ts"],
+  "exclude": ["tests/fixtures/registered-env"]
 }

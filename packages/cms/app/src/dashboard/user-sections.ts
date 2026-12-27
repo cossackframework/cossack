@@ -28,8 +28,7 @@ export async function userFields(c: Context, userId: string): Promise<UserFields
 interface MetaTarget { field: string; rows: RowPath; key: string; multiple: boolean }
 
 @Component()
-export class UserFields extends Cossack {
-    declare props: { userId: string; data: UserFieldsData };
+export class UserFields extends Cossack<{ userId: string; data: UserFieldsData }> {
     @ClientState() private values: EditorValues | null = null;
     @ClientState() private previews: Record<string, MediaPreview> = {};
     @ClientState() private errors: Record<string, string> = {};

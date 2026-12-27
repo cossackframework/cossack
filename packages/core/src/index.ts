@@ -1,6 +1,7 @@
 export { RPC_JSON_RESPONSE_MAX_BYTES, RPC_RESPONSE_LIMIT_HEADER } from './shared/rpc-json';
 export { RPC_JSON_RESPONSE_LIMIT_MAX_BYTES, collectServerMethodMetadata, serverMethodResponseLimit, validateRpcByteLimit } from './shared/server-method-metadata';
 export * from './shared/cossack';
+export * from './shared/register';
 export * from './shared/decorators';
 export * from './shared/environment';
 export type { User, PublicUserProjection } from './shared/user';

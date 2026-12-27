@@ -19,9 +19,7 @@ interface ButtonProps {
 }
 
 @Component()
-export class Button extends Cossack {
-    declare props: ButtonProps; // Types only
-
+export class Button extends Cossack<ButtonProps> {
     render() {
         const { variant = 'primary', disabled = false, ...rest } = this.props;
 
@@ -33,6 +31,8 @@ export class Button extends Cossack {
     }
 }
 ```
+
+`this.props` has the type in `Cossack<...>`. Without one, every prop is `any`. A generic base class passes the type on: `abstract class Field<Props extends FieldProps> extends Cossack<Props>`.
 
 Use it as a tag. Attributes become props, and the content becomes `this.children`:
 
@@ -50,9 +50,7 @@ A component receives values from its parent in `this.props`. It keeps its own va
 
 ```typescript
 @Component()
-export class FileUploader extends Cossack {
-    declare props: { uploading?: boolean; onUpload?: (file: File) => void };
-
+export class FileUploader extends Cossack<{ uploading?: boolean; onUpload?: (file: File) => void }> {
     @ClientState() selectedFile: File | null = null;
 
     render() {

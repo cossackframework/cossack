@@ -34,7 +34,7 @@ interface Result { rows:Person[]; total:number }
 const filters=defineUrlState({ search:url.string(), page:url.integer({default:1,min:1}), size:url.integer({default:2,min:1,max:50}), direction:url.enum(['none','asc','desc']) });
 const columns:DataTableColumn<Person>[]=[{id:'name',header:'Name',key:'name',sortable:true}];
 @Page({transport:'http'})
-export default class People extends Cossack<any,{Resources:'result'}> {
+export default class People extends Cossack {
   @ClientState() selectedIds:string[]=[];
   get query(){return this.urlState(filters);}
   result=server$(async(search:string,page:number,size:number,direction:string):Promise<Result>=>{

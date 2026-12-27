@@ -12,9 +12,7 @@ export type CheckboxProps = CheckControlAttributes & {
 }
 
 @Component()
-export class Checkbox extends Cossack {
-    declare props: CheckboxProps;
-
+export class Checkbox extends Cossack<CheckboxProps> {
     render() {
         const { checked, indeterminate = false, label, ...rest } = this.props;
 

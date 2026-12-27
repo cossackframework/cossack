@@ -9,8 +9,7 @@ export type SeparatorProps = { decorative?: boolean } & (
 );
 
 @Component()
-export class Separator extends Cossack {
-    declare props: SeparatorProps;
+export class Separator extends Cossack<SeparatorProps> {
     render() {
         const { orientation = 'horizontal', decorative = false, ...rest } = this.props;
         if (!['horizontal', 'vertical'].includes(orientation)) throw new Error('Separator orientation must be horizontal or vertical.');

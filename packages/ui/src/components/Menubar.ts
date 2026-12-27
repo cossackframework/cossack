@@ -26,8 +26,7 @@ type MenubarEntry = { menu: MenuController; trigger?: HTMLButtonElement; panel?:
 
 /** For actions. Use NavigationMenu for links. */
 @Component()
-export class Menubar extends Cossack {
-    declare props: MenubarProps;
+export class Menubar extends Cossack<MenubarProps> {
     private root?: HTMLDivElement;
     private entries = new Map<string, MenubarEntry>();
     private lastFocused?: string;

@@ -40,8 +40,7 @@ type DragSession = {
 };
 
 @Component()
-export class Resizable extends Cossack {
-    declare props: ResizableProps;
+export class Resizable extends Cossack<ResizableProps> {
     @ClientState() private localSize: number | undefined;
     private initialSize?: number;
     private restoreSize?: number;

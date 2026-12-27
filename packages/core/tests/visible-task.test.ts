@@ -60,7 +60,7 @@ class MockIntersectionObserver {
     }
 }
 
-class SingleTargetComponent extends Cossack<{}> {
+class SingleTargetComponent extends Cossack {
     public receivedTarget: any = null;
     public receivedEntry: any = null;
     public callCount = 0;
@@ -77,7 +77,7 @@ class SingleTargetComponent extends Cossack<{}> {
     }
 }
 
-class MultiMatchComponent extends Cossack<{}> {
+class MultiMatchComponent extends Cossack {
     public hitElements: Element[] = [];
 
     @VisibleTask({ selector: '.reveal' })

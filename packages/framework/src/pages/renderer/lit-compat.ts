@@ -29,7 +29,7 @@ const sharedCardStyles = css`
     }
 `;
 
-class StyledCardBase extends Cossack {
+class StyledCardBase extends Cossack<StyledCardProps> {
     static styles: CSSResultGroup = [sharedCardStyles];
 }
 
@@ -66,8 +66,6 @@ class StyledCard extends StyledCardBase {
             }
         `,
     ];
-
-    declare props: StyledCardProps;
 
     render(): TemplateResult {
         return html`

@@ -57,7 +57,7 @@ const isEmptyOutput = (value: unknown): boolean =>
 
 const MAX_RERUNS = 25;
 
-export class CossackElement implements ReactiveControllerHost {
+export class CossackElement<Props extends Record<string, any> = Record<string, any>> implements ReactiveControllerHost {
   public get hydrationMetadata(): HydrationDiagnosticMetadata | undefined { return undefined; }
   static properties: PropertyDeclarations = {};
   static readonly _isCossackElement = true;
@@ -65,7 +65,7 @@ export class CossackElement implements ReactiveControllerHost {
   static styles?: CSSResultGroup;
 
   public children: unknown = null;
-  public props: Record<string, unknown> = {};
+  public props: Props = {} as Props;
 
   public __parent: CossackElement | null = null;
   public _id: string = '';

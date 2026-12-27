@@ -2,7 +2,7 @@ import { Cossack, Page, State, Store, ClientState, ClientStore, Computed, Client
 import { html } from '@cossackframework/renderer';
 
 @Page({ transport: 'http' })
-export default class StateMechanisms extends Cossack<{}, { Resources: 'record' }> {
+export default class StateMechanisms extends Cossack {
     @State() count = 1;
     @State() profile = { name: 'Ada' };
     @Store() cart = { lines: [{ quantity: 1, price: 3 }], tags: [] as string[] };

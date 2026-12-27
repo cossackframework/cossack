@@ -15,8 +15,7 @@ describe('component tags in core components', () => {
     class Greeting { text = 'hello'; }
 
     const seen: Record<string, unknown>[] = [];
-    class Child extends Cossack {
-      declare props: { name: string };
+    class Child extends Cossack<{ name: string }> {
       @Inject(Greeting) private greeting!: Greeting;
       onMount() {
         seen.push({ name: this.props.name, children: this.children, parent: this.__parent, greeting: this.greeting });
@@ -50,8 +49,7 @@ describe('component tags in core components', () => {
   });
 
   it('renders a tag child through render() like component()', async () => {
-    class Child extends Cossack {
-      declare props: { value: string };
+    class Child extends Cossack<{ value: string }> {
       render() { return html`<b>${this.props.value}</b>`; }
     }
     const container = document.createElement('div');

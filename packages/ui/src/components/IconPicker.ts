@@ -57,8 +57,7 @@ function writeRecent(names: string[]): void {
 }
 
 @Component()
-export class IconPicker extends Cossack {
-    declare props: IconPickerProps;
+export class IconPicker extends Cossack<IconPickerProps> {
     @ClientState() private search = "";
     @ClientState() private loaded: Readonly<Record<string, IconEntry>> | null = null;
     @ClientState() private busy = false;

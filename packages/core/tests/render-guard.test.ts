@@ -66,7 +66,7 @@ describe('render-phase guard', () => {
     try {
       enterRender();
       expect(() => assertNotRendering()).not.toThrow();
-      expect(() => new (class extends Cossack<{}> {})().__cossackAssertNotRendering('load')).not.toThrow();
+      expect(() => new (class extends Cossack {})().__cossackAssertNotRendering('load')).not.toThrow();
       expect(warn).toHaveBeenCalledTimes(2);
       exitRender();
     } finally {
@@ -79,7 +79,7 @@ describe('render-phase guard', () => {
     vi.stubEnv('NODE_ENV', 'production');
     enterRender();
     expect(() => assertNotRendering()).toThrowError(/render phase/);
-    expect(() => new (class extends Cossack<{}> {})().__cossackAssertNotRendering('load')).toThrowError(/render phase/);
+    expect(() => new (class extends Cossack {})().__cossackAssertNotRendering('load')).toThrowError(/render phase/);
     exitRender();
   });
 
@@ -128,7 +128,7 @@ describe('render-phase guard — head()', () => {
 
     let observedDuringRender: boolean | null = null;
     @Page({})
-    class GuardProbe extends Cossack<{}> {
+    class GuardProbe extends Cossack {
       render(): TemplateResult | null {
         observedDuringRender = isRendering();
         return null;

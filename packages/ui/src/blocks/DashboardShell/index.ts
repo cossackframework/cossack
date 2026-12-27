@@ -111,9 +111,7 @@ function logo(brand: DashboardShellBrand, size: number, className: string, alt =
 }
 
 @Component()
-export class DashboardShell extends Cossack {
-    declare props: DashboardShellProps;
-
+export class DashboardShell extends Cossack<DashboardShellProps> {
     render(): TemplateResult {
         const props = this.props;
         const labels = { ...LABELS, ...props.labels };

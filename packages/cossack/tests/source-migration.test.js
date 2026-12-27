@@ -1,0 +1,69 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { applySourceMigration, planSourceMigration } from '../src/source-migration.js';
+
+let root;
+const write = async (file, text) => { await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true }); await fs.writeFile(path.join(root, file), text); };
+const read = file => fs.readFile(path.join(root, file), 'utf8');
+/** Migrates one file and returns its text and the notes. */
+async function migrate(text, file = 'src/pages/index.ts') {
+  await write(file, text);
+  const plan = await planSourceMigration(root);
+  await applySourceMigration(root, plan);
+  return { text: await read(file), notes: plan.notes, files: [...plan.writes.keys()] };
+}
+
+beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), 'cossack-source-')); });
+afterEach(() => fs.rm(root, { recursive: true, force: true }));
+
+describe('type arguments', () => {
+  it('drops the environment and the options, and registers the environment once', async () => {
+    const result = await migrate(`import { Cossack, CossackService, server$ } from '@cossackframework/core';
+export default class Users extends Cossack<Env, { Resources: 'users' }> {
+  users = server$(() => [], { initial: [] });
+}
+export class Plain extends Cossack<{}> {}
+export class Service extends CossackService<Env> {}
+let current: Cossack<any>;
+`);
+    expect(result.text).toBe(`import { Cossack, CossackService, server$ } from '@cossackframework/core';
+export default class Users extends Cossack {
+  users = server$(() => [], { initial: [] });
+}
+export class Plain extends Cossack {}
+export class Service extends CossackService {}
+let current: Cossack;
+`);
+    expect(result.notes).toEqual([]);
+    expect(await read('src/env.d.ts')).toContain('interface CossackRegister {\n    env: Env;');
+  });
+
+  it('keeps an argument that a component used as the type of its props', async () => {
+    const text = `import { Cossack } from '@cossackframework/core';
+export class Card extends Cossack<{ heading: string }> { render() { return this.props.heading; } }
+`;
+    expect(await migrate(text)).toEqual({ text, notes: [], files: [] });
+  });
+
+  it('names the environment types that it cannot register', async () => {
+    const result = await migrate(`import { Cossack } from '@cossackframework/core';
+import type { Bindings } from '../types';
+export class Page extends Cossack<Bindings> { init() { return this.env.DB; } }
+export abstract class Base<E> extends Cossack<E> {}
+`);
+    expect(result.text).toContain('class Page extends Cossack {');
+    expect(result.text).toContain('class Base<E> extends Cossack {}');
+    expect(result.notes).toEqual([expect.stringContaining('src/pages/index.ts:3: this.env had the type Bindings'), expect.stringContaining('src/pages/index.ts:4: Base passed its type parameter E')]);
+    expect(result.files).toEqual(['src/pages/index.ts']);
+  });
+
+  it('leaves another class with the same name and an existing env.d.ts', async () => {
+    await write('src/env.d.ts', '// own\n');
+    const own = `import { Page } from '@cossackframework/core';\nclass Cossack<T> {}\nexport class Own extends Cossack<Env> {}\n`;
+    expect((await migrate(own)).text).toBe(own);
+    await migrate(`import { Cossack } from '@cossackframework/core';\nexport class Page extends Cossack<Env> {}\n`);
+    expect(await read('src/env.d.ts')).toBe('// own\n');
+  });
+});
