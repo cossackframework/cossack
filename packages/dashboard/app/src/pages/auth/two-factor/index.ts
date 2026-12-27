@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Alert, Button, Field, Input } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { deleteCookie, getCookie } from 'hono/cookie';
@@ -24,7 +25,7 @@ export default class TwoFactorPage extends Cossack {
         await this.verify(this.code);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 100 })) })
     async verify(code: string) {
         this.error = '';
         const pending = getCookie(this.c, TWO_FACTOR_COOKIE) ?? '';

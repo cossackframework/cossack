@@ -1,5 +1,6 @@
 import { siteMemberCounts } from '#app/cms/network-accounts';
 import { Client, Cossack, Page, Server, State, flashed, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { AlertDialog } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { isCmsError } from '@cossackframework/cms';
@@ -79,7 +80,7 @@ export default class NetworkSites extends Cossack {
         this.pages = Math.max(1, Math.ceil(found.total / PAGE_SIZE));
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 }), input.enum(['archive', 'restore', 'delete'])) })
     async change(id: string, action: 'archive' | 'restore' | 'delete') {
         this.message = '';
         this.error = '';

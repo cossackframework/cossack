@@ -1,4 +1,5 @@
 import { Client, ClientState, Cossack, Page, Server, State, server$, setRequestLocale, type HeadContext, type HeadTag, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { analyticsTags, NO_ANALYTICS, type AnalyticsServices } from '#app/cms/analytics';
 import { blockTags } from '#app/cms/cache';
 import { html } from '@cossackframework/renderer';
@@ -8,6 +9,7 @@ import { areaViews, bindableEntry, bindingScopes, languageLinks, resolvedOptions
 import { getCookie } from 'hono/cookie';
 import { blockOptions } from '#app/cms/content';
 import { areaDraftBlocks, patternDraftBlocks } from '#app/cms/site-editing';
+import type { EditorBlock } from '#app/cms/editor';
 import { siteSession, type AreaDraft, type PatternDraft, type SiteEditingContext } from '#app/cms/site-session';
 import { closeMenusOnFollow, pluginHeads, siteTheme, tagDocument, themeHelpers } from '#app/cms/site-view';
 import { siteTaskbar } from '#app/cms/site-taskbar';
@@ -15,6 +17,12 @@ import { ICON_STYLE_META, iconStyle } from '#app/cms/icons';
 import { taskbar, type TaskbarView } from '#app/cms/taskbar';
 
 import { logout } from '#app/auth';
+
+const draftBlocks = input.array(input.record<EditorBlock>());
+const previewInput = input.args(input.object({
+    areas: input.array(input.object({ name: input.string({ maxLength: 200 }), blocks: draftBlocks })),
+    patterns: input.array(input.object({ id: input.string({ maxLength: 200 }), blocks: draftBlocks })),
+}).nullable());
 
 /** `ssg: false` because the frame comes from the database.
 `server$` rebuilds the taskbar on each client navigation, unlike `@State`. */
@@ -70,7 +78,7 @@ export default class SiteLayout extends Cossack {
         } finally { this.previewing = false; }
     }
 
-    @Server()
+    @Server({ input: previewInput })
     async previewAreas(session: { areas: AreaDraft[]; patterns: PatternDraft[] } | null) {
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');

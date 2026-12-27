@@ -235,7 +235,7 @@ export default class EntriesPage extends Cossack {
         if (!this.error && this.imported) this.message = `${this.imported.created} ${__('created')}, ${this.imported.updated} ${__('updated')}${this.imported.failed.length ? `, ${this.imported.failed.length} ${__('failed')}` : ''}.`;
     }
 
-    @Server()
+    @Server({ input: input.args(input.string()) })
     async importJson(text: string) {
         this.fromRoute();
         this.message = '';
@@ -252,7 +252,7 @@ export default class EntriesPage extends Cossack {
         await this.load();
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 }), input.number({ integer: true, min: 0 }), input.enum(['trash', 'draft'])) })
     async moveTo(id: string, rev: number, status: 'trash' | 'draft') {
         this.fromRoute();
         this.message = '';
@@ -267,7 +267,7 @@ export default class EntriesPage extends Cossack {
         await this.load();
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 }), input.number({ integer: true, min: 0 })) })
     async deleteEntry(id: string, rev: number) {
         this.fromRoute();
         this.message = '';
@@ -282,7 +282,7 @@ export default class EntriesPage extends Cossack {
         await this.load();
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async duplicate(id: string) {
         this.fromRoute();
         this.message = '';
@@ -296,7 +296,7 @@ export default class EntriesPage extends Cossack {
         await this.load();
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 }), input.number({ integer: true, min: 0 })) })
     async runAction(id: string, index: number) {
         this.fromRoute();
         this.message = '';
@@ -391,7 +391,7 @@ export default class EntriesPage extends Cossack {
         await this.applyBulk(entries, key);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 }), input.string({ maxLength: 100 })) })
     async translate(id: string, locale: string) {
         this.fromRoute();
         this.error = '';
@@ -421,7 +421,19 @@ export default class EntriesPage extends Cossack {
     @Client()
     async pickAction(row: Row, action: EntryAction) {
         if (action.confirm) { this.pendingAction = { row, action }; return; }
-        await this.runAction(row.id, row.actions.filter(entry => entry.command).indexOf(action));
+        await this.runCommand(row, action);
+    }
+
+    @Client()
+    async confirmAction() {
+        const pending = this.pendingAction;
+        this.pendingAction = null;
+        if (pending) await this.runCommand(pending.row, pending.action);
+    }
+
+    @Client()
+    private runCommand(row: Row, action: EntryAction) {
+        return this.runAction(row.id, row.actions.filter(entry => entry.command).indexOf(action));
     }
 
     private href(changes: Record<string, string | number>) {
@@ -639,7 +651,7 @@ export default class EntriesPage extends Cossack {
                 cancelLabel: __('Cancel'),
                 actionLabel: this.pendingAction?.action.label || __('Confirm'),
                 actionVariant: this.pendingAction?.action.danger ? 'destructive' : 'primary',
-                onAction: () => { const pending = this.pendingAction; this.pendingAction = null; if (pending) void this.runAction(pending.row.id, pending.row.actions.indexOf(pending.action)); },
+                onAction: () => this.confirmAction(),
                 onOpenChange: () => { this.pendingAction = null; },
             })}
         </div>`;

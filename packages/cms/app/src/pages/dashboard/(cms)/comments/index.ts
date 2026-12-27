@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Avatar, Badge, Button, Card, CardBody, Checkbox, Input, NativeSelect, Pagination, Textarea } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { CmsError, hasPermission, isCmsError, PERMISSIONS, recordTitle } from '@cossackframework/cms';
@@ -91,7 +92,7 @@ export default class CommentsPage extends Cossack {
         this.selected = [];
     }
 
-    @Server()
+    @Server({ input: input.args(input.array(input.string({ minLength: 1, maxLength: 200 })), input.enum([...COMMENT_STATUSES, 'delete'])) })
     async moderate(ids: string[], status: CommentStatus | 'delete') {
         this.error = '';
         this.message = '';
@@ -108,8 +109,8 @@ export default class CommentsPage extends Cossack {
         this.bulk = '';
     }
 
-    @Server()
-    async reply(row: Row, content: string) {
+    @Server({ input: input.args(input.object({ id: input.string({ minLength: 1, maxLength: 200 }), collection: input.string({ maxLength: 200 }), entryId: input.string({ minLength: 1, maxLength: 200 }) }, { unknownKeys: 'strip' }), input.string({ maxLength: 100_000 })) })
+    async reply(row: Pick<Row, 'id' | 'collection' | 'entryId'>, content: string) {
         this.error = '';
         this.message = '';
         try {
@@ -121,7 +122,7 @@ export default class CommentsPage extends Cossack {
         await this.load();
     }
 
-    @Server()
+    @Server({ input: input.args(input.object({ id: input.string({ minLength: 1, maxLength: 200 }), content: input.string({ maxLength: 100_000 }), authorName: input.string({ maxLength: 2000 }), authorEmail: input.string({ maxLength: 2000 }), authorUrl: input.string({ maxLength: 2000 }) })) })
     async saveEdit(edit: { id: string; content: string; authorName: string; authorEmail: string; authorUrl: string }) {
         this.error = '';
         this.message = '';

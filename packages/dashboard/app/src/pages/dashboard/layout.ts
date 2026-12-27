@@ -1,4 +1,5 @@
 import { Cossack, Page, Server, State, Client, server$, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import type { SidebarItem } from '@cossackframework/ui';
 import { DashboardShell, type CommandItem } from '@cossackframework/ui/blocks';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
@@ -76,10 +77,10 @@ export default class DashboardLayout extends Cossack {
         }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 2000 })) })
     async find(text: string) {
         const seen = new Set(this.commands.map((entry) => entry.id));
-        this.found = typeof text === 'string' ? (await dashboardFind(this.c, text.slice(0, 200))).filter((entry) => !seen.has(entry.id)) : [];
+        this.found = (await dashboardFind(this.c, text.slice(0, 200))).filter((entry) => !seen.has(entry.id));
     }
 
     @Client()

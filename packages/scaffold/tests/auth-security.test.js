@@ -87,6 +87,7 @@ function generatedSessionsPage(files, api) {
   const module = { exports: {} };
   new Function('require', 'module', 'exports', code)(name => {
     if (name === '@cossackframework/core') return { Cossack: class {}, Page: () => () => {}, State: () => () => {}, Server: () => () => {} };
+    if (name === '@cossackframework/core/input') return { input };
     if (name === '#app/auth') return api;
     if (name === '#app/dashboard/session-list') return { sessionTable: () => null };
     if (name === '@cossackframework/ui/blocks') return { notice: () => null, pageHeader: () => null };
@@ -110,6 +111,7 @@ function generatedFormPage(files, name, api, bot = { passes: true }, authMethods
     if (name === '@cossackframework/core') return { Cossack: class {}, isClientVisibleError, ClientVisibleError, createForm: () => ({}), flash: vi.fn(),
       Page: decorator, State: decorator, ClientState: decorator, ClientStore: decorator,
       Client: decorator, Server: decorator };
+    if (name === '@cossackframework/core/input') return { input };
     if (name === '#app/auth') return { beginTwoFactor: async () => null, twoFactorAvailable: false, TWO_FACTOR_COOKIE: 'two_factor', ...api };
     if (name === '#app/auth-input') return schemaModule.exports;
     if (name === '#app/auth-bot-check') return { botCheckKey: () => null, passesBotCheck: async () => bot.passes };

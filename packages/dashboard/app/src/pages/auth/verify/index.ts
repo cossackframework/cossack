@@ -1,4 +1,5 @@
 import { Client, Cossack, Page, Server, State } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Alert, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { authSessions, linkAccountEmail, verifyEmail } from '#app/auth';
@@ -25,9 +26,9 @@ export default class VerifyPage extends Cossack {
         await this.confirm(this.token);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 1024 })) })
     async confirm(token: string) {
-        const verified = await verifyEmail(String(token ?? '').trim());
+        const verified = await verifyEmail(token.trim());
         if (!verified) { this.failed = true; return; }
         if (verified.pending) { this.pending = true; return; }
         const { headers } = await authSessions.create(verified.user, this.c);

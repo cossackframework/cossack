@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { notice, pageHeader } from '@cossackframework/ui/blocks';
 import { Card, CardBody, CardHeader, Button } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
@@ -29,7 +30,7 @@ export default class SessionsPage extends Cossack {
         }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async revoke(reference: string) {
         this.error = '';
         try {

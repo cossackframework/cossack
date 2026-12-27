@@ -105,7 +105,7 @@ export default class EditUserPage extends Cossack {
         return id;
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async endSession(reference: string) {
         const id = await this.accessOwner();
         this.sessionsError = (await revokeSessionOf(this.c, id, reference)) ? '' : __('The session could not be ended.');
@@ -121,12 +121,12 @@ export default class EditUserPage extends Cossack {
     }
 
     /** The password acts as this user, not as the administrator who creates it. */
-    @Server()
-    async addToken(name: string, scope: 'read' | 'write', expiresInDays: number): Promise<boolean> {
+    @Server({ input: input.args(input.string({ maxLength: 200 }), input.enum(['read', 'write']), input.number({ integer: true, min: 0, max: 36_500 }).optional()) })
+    async addToken(name: string, scope: 'read' | 'write', expiresInDays?: number): Promise<boolean> {
         const id = await this.accessOwner();
         this.tokensError = '';
         try {
-            this.newToken = await createApiToken(id, name, scope === 'read' ? 'read' : 'write', expiresInDays);
+            this.newToken = await createApiToken(id, name, scope, expiresInDays);
             this.tokens = await listApiTokens(id);
             return true;
         } catch (error) {
@@ -135,7 +135,7 @@ export default class EditUserPage extends Cossack {
         }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async deleteToken(tokenId: string) {
         const id = await this.accessOwner();
         await revokeApiToken(id, tokenId);
@@ -202,7 +202,7 @@ export default class EditUserPage extends Cossack {
         }
     }
 
-    @Server()
+    @Server({ input: input.args(input.file()) })
     async storeAvatar(file: File) {
         return uploadAvatar(await this.editable(), file);
     }

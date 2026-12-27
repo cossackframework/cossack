@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Button, Card, CardBody, Input, NativeSelect, Textarea } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS, recordTitle, type FieldFilter } from '@cossackframework/cms';
@@ -84,8 +85,8 @@ export default class SeoEditorPage extends Cossack {
         if (!this.error) this.message = __('Saved.');
     }
 
-    @Server()
-    async store(row: SeoRow) {
+    @Server({ input: input.args(input.object({ id: input.string({ minLength: 1, maxLength: 200 }), seoTitle: input.string({ maxLength: 100_000 }), description: input.string({ maxLength: 100_000 }), summary: input.string({ maxLength: 100_000 }), rev: input.number({ integer: true, min: 0 }) }, { unknownKeys: 'strip' })) })
+    async store(row: Pick<SeoRow, 'id' | 'seoTitle' | 'description' | 'summary' | 'rev'>) {
         this.error = '';
         const cms = this.c.get('cms');
         try {

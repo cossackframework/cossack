@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Badge, Button, Card, CardBody, Checkbox, Field, Input, CardHeader } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
@@ -44,7 +45,7 @@ export default class TaxonomiesPage extends Cossack {
         await this.create(this.draft);
     }
 
-    @Server()
+    @Server({ input: input.args(input.object({ label: input.string({ maxLength: 2000 }), singular: input.string({ maxLength: 2000 }), hierarchical: input.boolean(), path: input.string({ maxLength: 2000 }) })) })
     async create(draft: TaxonomiesPage['draft']) {
         this.error = '';
         try {

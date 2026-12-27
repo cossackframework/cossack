@@ -31,7 +31,7 @@ export default class AutomationsPage extends Cossack {
         await this.load(this.c.req.query('id') ?? '');
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 200 })) })
     async load(id: string) {
         const cms = this.c.get('cms');
         this.items = await cms.automations.list();

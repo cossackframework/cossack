@@ -1,4 +1,5 @@
 import { Cossack, Page, ClientState, Client, Server, State, Debounce, Throttle, RateLimit } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { html, component } from '@cossackframework/renderer';
 import { Button, Card, Input, Typography } from '@cossackframework/ui';
 
@@ -65,7 +66,7 @@ export default class DebounceDemo extends Cossack {
         this.searchServer((e.target as HTMLInputElement).value);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 200 })) })
     @Debounce(500)
     async searchServer(query: string) {
         this.serverApiCalls++;

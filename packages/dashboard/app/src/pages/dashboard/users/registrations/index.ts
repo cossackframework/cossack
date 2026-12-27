@@ -1,4 +1,5 @@
 import { Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Badge, Button, Card, CardBody } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { approveRegistration, deleteRegistration, registrationApproval, registrations, type Registration } from '#app/auth';
@@ -24,18 +25,18 @@ export default class RegistrationsPage extends Cossack {
         this.waiting = await registrations();
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async approve(id: string) {
         this.message = ''; this.error = '';
-        if (await approveRegistration(String(id))) this.message = 'Approved. They can sign in now and got an email saying so.';
+        if (await approveRegistration(id)) this.message = 'Approved. They can sign in now and got an email saying so.';
         else this.error = 'This account does not wait for approval.';
         this.waiting = await registrations();
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async remove(id: string) {
         this.message = ''; this.error = '';
-        if (await deleteRegistration(String(id))) this.message = 'Deleted the account.';
+        if (await deleteRegistration(id)) this.message = 'Deleted the account.';
         else this.error = 'This account does not wait any more.';
         this.waiting = await registrations();
     }

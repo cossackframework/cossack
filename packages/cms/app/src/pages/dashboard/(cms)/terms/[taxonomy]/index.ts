@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { AlertDialog, Button, Card, CardBody, Field, Icon, Input, NativeSelect, Textarea, CardHeader } from '@cossackframework/ui';
 import { html, component } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS, slugify } from '@cossackframework/cms';
@@ -58,7 +59,7 @@ export default class TermsPage extends Cossack {
         if (!Object.keys(this.errors).length && !this.error) this.message = `${this.taxonomy.singular} ${__('added.')}`;
     }
 
-    @Server()
+    @Server({ input: input.args(input.object({ name: input.string({ maxLength: 2000 }), slug: input.string({ maxLength: 2000 }), parent: input.string({ maxLength: 200 }), description: input.string({ maxLength: 100_000 }), icon: input.string({ maxLength: 200 }) })) })
     async create(draft: Draft) {
         this.errors = {};
         this.error = '';
@@ -74,7 +75,7 @@ export default class TermsPage extends Cossack {
         }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ minLength: 1, maxLength: 200 })) })
     async remove(id: string) {
         this.error = '';
         this.message = '';

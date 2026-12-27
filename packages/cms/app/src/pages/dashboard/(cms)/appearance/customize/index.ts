@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Button, Card, CardBody, CodeEditor, ColorPicker, Field, Input } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { hasPermission, isCmsError, PERMISSIONS, slugify, type Preset } from '@cossackframework/cms';
@@ -8,6 +9,10 @@ import { findSettingsMedia, settingControl, settingInput, settingRows, type Sett
 import { linkButton, notice, pageHeader } from '#app/cms/ui';
 
 interface ColorRow { slug: string; name: string; value: string; themeValue: string }
+
+const preset = { slug: input.string({ maxLength: 2000 }), value: input.string({ maxLength: 20_000 }) };
+const changedPresets = input.array(input.object(preset));
+const addedPresets = input.array(input.object({ ...preset, name: input.string({ maxLength: 2000 }) }));
 
 @Page({ transport: 'http', middlewares: [requireAny(PERMISSIONS.manageAppearance)] })
 export default class CustomizePage extends Cossack {
@@ -111,12 +116,12 @@ export default class CustomizePage extends Cossack {
         if (!this.error) this.message = __('Your changes are live.');
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 2000 }), input.string({ maxLength: 200 })) })
     async findSettingFiles(search: string, kind: string) {
         return findSettingsMedia(this.c.get('cms'), this.c.get('principal'), search, kind);
     }
 
-    @Server()
+    @Server({ input: input.args(input.record<SettingValues>(), changedPresets.optional(), addedPresets.optional(), input.string().optional(), changedPresets.optional(), addedPresets.optional()) })
     async save(values: SettingValues, colors: { slug: string; value: string }[] = [], custom: Preset[] = [], customCss?: string, gradients: { slug: string; value: string }[] = [], customGradients: Preset[] = []) {
         this.error = '';
         this.errors = {};

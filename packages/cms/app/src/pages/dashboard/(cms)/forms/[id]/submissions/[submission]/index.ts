@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Badge, Button, Card, CardBody, Checkbox, Input, NativeSelect, Textarea } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { formatSiteDate, isCmsError, PERMISSIONS, type SubmissionShape } from '@cossackframework/cms';
@@ -42,7 +43,7 @@ export default class SubmissionPage extends Cossack {
         return this.c.get('cms').forms.get(this.c.req.param('id') ?? '');
     }
 
-    @Server()
+    @Server({ input: input.args(input.boolean().optional()) })
     private async load(open = false) {
         const cms = this.c.get('cms');
         const principal = this.c.get('principal');
@@ -87,7 +88,7 @@ export default class SubmissionPage extends Cossack {
         };
     }
 
-    @Server()
+    @Server({ input: input.args(input.enum(['new', 'read', 'spam', 'trash', 'delete'])) })
     async setStatus(status: SubmissionStatus | 'delete') {
         const cms = this.c.get('cms');
         const form = await this.loaded();
@@ -105,7 +106,7 @@ export default class SubmissionPage extends Cossack {
         await this.load();
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 100_000 })) })
     async saveNote(note: string) {
         const cms = this.c.get('cms');
         const form = await this.loaded();
@@ -119,7 +120,7 @@ export default class SubmissionPage extends Cossack {
         } catch (error) { if (!isCmsError(error)) throw error; this.error = error.message; }
     }
 
-    @Server()
+    @Server({ input: input.args(input.record()) })
     async saveValues(draft: Record<string, unknown>) {
         const cms = this.c.get('cms');
         const form = await this.loaded();

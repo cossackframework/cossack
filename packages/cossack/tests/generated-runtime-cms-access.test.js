@@ -112,10 +112,13 @@ const ARGS = {
   'dashboard/(cms)/content/[collection]/[id]/revisions/index.ts': { restore: () => [1] },
   '(site)/[...path]/index.ts': { saveDraft: () => [{ title: 'HACKED-7f3a' }], previewDraft: () => [{ title: 'HACKED-7f3a' }], searchDraftMedia: () => [''] },
   '(site)/layout.ts': { previewAreas: () => [{ areas: [], patterns: [] }] },
+  'dashboard/profile/security/index.ts': {
+    turnOff: () => ['000000'], regenerate: () => ['000000'], deletePasskey: () => ['missing'], addToken: () => ['HACKED-7f3a', 'write', 0], deleteToken: () => ['missing'],
+  },
 };
 const STATE = {
   '(site)/[...path]/index.ts': f => ({ editable: { collection: 'posts', id: f.protectedId }, frameEditable: true,
-    draft: { collection: 'posts', id: f.protectedId, rev: 1, documents: [], view: { blocks: [] } } }),
+    draft: { collection: 'posts', id: f.protectedId, rev: 1, documents: [], view: { blocks: [] }, chooser: { kind: '', search: '', items: [] } } }),
 };
 const IDLE = {
   '(site)/[...path]/index.ts': body => body.draft === null || body.draft === undefined,
@@ -162,12 +165,30 @@ function apiExpectation(route, verb) {
   return undefined;
 }
 
+function closingParenthesis(source, from) {
+  let depth = 1;
+  let at = from;
+  while (depth) {
+    const quoted = /^(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")/.exec(source.slice(at, at + 2000));
+    if (quoted) { at += quoted[0].length; continue; }
+    if (at >= source.length) throw new Error('@Server( without its closing parenthesis');
+    if (source[at] === '(') depth += 1;
+    if (source[at] === ')') depth -= 1;
+    at += 1;
+  }
+  return at;
+}
+
 async function serverMethods(root, manifest) {
   const found = [];
   for (const key of Object.keys(manifest.filePathToId).filter(file => file.endsWith('.ts'))) {
     const source = await fs.readFile(path.join(root, manifest.sources?.[key] ?? key), 'utf8');
     const relative = key.replace(/^\/src\/pages\//, '');
-    for (const match of source.matchAll(/@Server\([^)]*\)\s*(?:(?:public|private|protected|static|override)\s+)*(?:async\s+)?(\w+)\s*\(/g)) found.push({ file: relative, method: match[1] });
+    for (const start of source.matchAll(/@Server\(/g)) {
+      const rest = source.slice(closingParenthesis(source, start.index + start[0].length));
+      const method = /^\s*(?:(?:public|private|protected|static|override)\s+)*(?:async\s+)?(\w+)\s*\(/.exec(rest)?.[1];
+      if (method) found.push({ file: relative, method });
+    }
   }
   return found;
 }
@@ -352,7 +373,7 @@ describe.skipIf(!liveRomeDBTests())('generated CMS access matrix', () => {
           const params = route ? Object.fromEntries(route.parameters.map(parameter => [parameter.name, fill(route.pattern, fixtures, { real })[parameter.name]])) : {};
           const refused = !expected.includes(principal);
           const state = { route: params.collection, id: params.id, collection: params.collection, ...STATE[file]?.(fixtures) };
-          const payload = refused ? ARGS[file]?.[method]?.(fixtures) ?? [] : [];
+          const payload = refused || !MUTATES.test(method) ? ARGS[file]?.[method]?.(fixtures) ?? [] : [];
           const encloses = entry => entry.kind === 'page' && entry.layoutPaths.includes(`/src/pages/${file}`) && !entry.parameters.length;
           const under = file.endsWith('layout.ts') ? (routes.find(entry => encloses(entry) && entry.file === file.replace(/layout\.ts$/, 'index.ts')) ?? routes.find(encloses))?.file : undefined;
           record(principal, `${file} ${method}()`, expected, await callMethod(client, routeIds, file, method, params, state, payload, under, refused));

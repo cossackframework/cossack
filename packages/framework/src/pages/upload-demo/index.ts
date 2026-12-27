@@ -1,5 +1,6 @@
 import { component, html } from '@cossackframework/renderer';
 import { Client, ClientState, ClientVisibleError, Cossack, Page, RpcError, Server, type HeadContext, type HeadValue, type UploadStream } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Alert, Card, Progress, Typography } from '@cossackframework/ui';
 
 const MAX_BYTES = 100 * 1024 * 1024;
@@ -15,7 +16,7 @@ export default class UploadDemo extends Cossack {
         return { title: 'Streamed uploads', description: 'Send a large file to a server method as a stream.' };
     }
 
-    @Server({ upload: { maxBytes: MAX_BYTES } })
+    @Server({ upload: { maxBytes: MAX_BYTES }, input: input.args(input.upload()) })
     async upload(file: UploadStream) {
         // A real page pipes the stream to storage:
         // storage.put(context, key, file.stream(), { size: file.size })

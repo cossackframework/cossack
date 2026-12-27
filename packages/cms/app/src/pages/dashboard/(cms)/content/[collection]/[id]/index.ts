@@ -1040,7 +1040,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
         return routeResource(this.c.get('cms'), this.route).resource.id;
     }
 
-    @Server()
+    @Server({ input: input.args(input.record()) })
     async storeAutosave(values: EditorValues) {
         this.autosavedAt = await this.c.get('cms').autosaves.save(this.resourceId(), this.id, this.c.get('principal'), values);
     }
@@ -1114,7 +1114,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
         catch { this.error = __('Copy the link from the box.'); }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 100 })) })
     async translate(locale: string) {
         const cms = this.c.get('cms');
         this.fromRoute();
@@ -1151,7 +1151,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
         this.set(field, picker.starter ? added : [...this.blocks(field), ...added]);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 200 })) })
     async patternContent(id: string): Promise<Block[] | null> {
         return patternBlocks(this.c.get('cms'), id, this.c.get('principal'));
     }
@@ -1371,7 +1371,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
         this.set(dialog.field, replace(this.blocks(dialog.field)));
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 200 }), input.string({ maxLength: 2000 }), input.string({ maxLength: 200 })) })
     async addTerm(taxonomy: string, name: string, parent: string) {
         const cms = this.c.get('cms');
         try {
@@ -1431,7 +1431,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
         if (url.searchParams.has('saved')) { url.searchParams.delete('saved'); window.history.replaceState(window.history.state, '', url); }
     }
 
-    @Server()
+    @Server({ input: input.args(input.record(), input.enum(['draft', 'publish', 'update', 'trash', 'restore']), input.number({ integer: true, min: 0 })) })
     async save(values: EditorValues, intent: SaveIntent, rev: number) {
         const cms = this.c.get('cms');
         this.errors = {};
@@ -1480,7 +1480,7 @@ After the first save, `/new` keeps the saved ID until the address changes. */
         }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string(), input.number({ integer: true, min: 0 })) })
     async applyJson(text: string, rev: number) {
         const cms = this.c.get('cms');
         this.errors = {};
@@ -1824,11 +1824,10 @@ After the first save, `/new` keeps the saved ID until the address changes. */
         } finally { this.assistantBusy = ''; }
     }
 
-    @Server()
+    @Server({ input: input.args(input.enum(['title', 'excerpt', 'summary']), input.record()) })
     async suggest(kind: 'title' | 'excerpt' | 'summary', values: EditorValues): Promise<string> {
         const cms = this.c.get('cms');
         if (!cms.ai) throw new ClientVisibleError(__('The application has no AI provider.'));
-        if (!['title', 'excerpt', 'summary'].includes(kind)) throw new ClientVisibleError(__('Unknown suggestion.'));
         await this.assertEditor();
         const principal = this.c.get('principal');
         if (!(await cms.attempts.attempt('suggest', principalId(principal), SUGGESTIONS.max, SUGGESTIONS.windowMs))) throw new ClientVisibleError(__('Too many suggestions in a short time. Wait a minute and try again.'));

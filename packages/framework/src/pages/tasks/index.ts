@@ -1,5 +1,6 @@
 import { html, type TemplateResult, component } from '@cossackframework/renderer';
 import { Cossack, Client, Page, Server, State, OnEvent, HeadTag, HeadContext, HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Button } from '@cossackframework/ui';
 import { loggingMiddleware } from '@/middlewares/logging';
 
@@ -35,7 +36,7 @@ export class Tasks extends Cossack {
         }
     }
 
-    @Server({ channel: 'tasks' })
+    @Server({ channel: 'tasks', input: input.args(input.number({ integer: true })) })
     private async deleteTask(taskId: number) {
         await new Promise(resolve => setTimeout(resolve, 1000));
 

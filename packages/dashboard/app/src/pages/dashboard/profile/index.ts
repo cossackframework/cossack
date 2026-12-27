@@ -108,7 +108,7 @@ export default class ProfilePage extends Cossack {
         await this.deleteAccount(this.deletePassword);
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 1024 })) })
     async deleteAccount(password: string) {
         this.deleteError = '';
         try {

@@ -37,7 +37,7 @@ export default class WebhooksPage extends Cossack {
         await this.load(this.c.req.query('id') ?? '');
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 200 })) })
     async load(id: string) {
         const cms = this.c.get('cms');
         this.hooks = await cms.webhooks.list();
@@ -69,7 +69,7 @@ export default class WebhooksPage extends Cossack {
         if (!this.error) this.message = editing ? __('Webhook updated.') : __('Webhook added. Copy its secret to verify deliveries.');
     }
 
-    @Server()
+    @Server({ input: input.args(input.object({ id: input.string({ maxLength: 200 }), name: input.string({ maxLength: 2000 }), url: input.string({ maxLength: 20_000 }), events: input.array(input.string({ maxLength: 200 })), collections: input.array(input.string({ maxLength: 200 })), active: input.boolean() })) })
     async save(form: Form) {
         this.error = '';
         const cms = this.c.get('cms');

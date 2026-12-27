@@ -1,4 +1,5 @@
 import { Cossack, Page, State, Server, Client, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { Badge, Button, Card, CardBody, Checkbox, Input, NativeSelect } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { isCmsError, PERMISSIONS } from '@cossackframework/cms';
@@ -76,7 +77,7 @@ export default class SubmissionsPage extends Cossack {
         this.selected = [];
     }
 
-    @Server()
+    @Server({ input: input.args(input.array(input.string({ minLength: 1, maxLength: 200 })), input.enum([...SUBMISSION_STATUSES, 'delete'])) })
     async apply(ids: string[], action: string) {
         const cms = this.c.get('cms');
         const form = await this.loaded();

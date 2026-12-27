@@ -1,4 +1,5 @@
 import { Client, Cossack, Page, Server, State, type HeadValue } from '@cossackframework/core';
+import { input } from '@cossackframework/core/input';
 import { AlertDialog, Badge } from '@cossackframework/ui';
 import { html, component, type TemplateResult } from '@cossackframework/renderer';
 import { hasPermission, isCmsError, PERMISSIONS } from '@cossackframework/cms';
@@ -86,7 +87,7 @@ export default class FormsPage extends Cossack {
         await this.applyBulk(this.selected, key);
     }
 
-    @Server()
+    @Server({ input: input.args(input.array(input.string({ minLength: 1, maxLength: 200 })), input.enum(['on', 'off', 'publish', 'draft', 'delete'])) })
     async applyBulk(ids: string[], key: string) {
         this.message = '';
         this.error = '';

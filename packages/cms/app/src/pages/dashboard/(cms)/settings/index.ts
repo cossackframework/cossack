@@ -238,7 +238,7 @@ Keep the section in place until the size is stable, for two seconds at most. */
         finally { this.draft.setSaving(false); }
     }
 
-    @Server()
+    @Server({ input: input.args(input.string({ maxLength: 2000 }), input.string({ maxLength: 200 })) })
     async findMedia(search: string, kind: string) { return findSettingsMedia(this.c.get('cms'), this.c.get('principal'), search, kind); }
 
     @Server({ input: input.args(input.record<SaveInput>()) })
