@@ -232,6 +232,19 @@ export const migrations = [...accountMigrations, ...cacheMigrations, createNotes
   return true;
 }
 
+/** The step of docs/upgrading.md for projects that import one style of an icon by its path. */
+async function importIconStyles(root) {
+  let changed = false;
+  for (const file of ['src/components/Chat.ts', 'src/pages/(public)/layout.ts']) {
+    const source = await fs.readFile(path.join(root, file), 'utf8').catch(() => '');
+    const next = source.replace(/\{ (\w+Icon) as (\w+) \} from '(@cossackframework\/solar-icons\/[a-z0-9-]+)\/line'/g, "{ $1Line as $2 } from '$3'");
+    if (next === source) continue;
+    await fs.writeFile(path.join(root, file), next);
+    changed = true;
+  }
+  return changed;
+}
+
 async function snapshot(root) {
   const files = new Map();
   for (const file of await fs.readdir(root, { recursive: true, withFileTypes: true })) {
@@ -338,8 +351,8 @@ async function verifyProject(name, { directory, base, releases, published }) {
       assert.equal(pkg.scripts.own, 'node own.mjs');
       assert.equal(pkg.dependencies['is-odd'], '3.0.1');
 
-      const moved = await movePackagedTables(root);
-      assert.ok(!moved || index === 0, 'The second upgrade needs no change in the project');
+      const moved = await movePackagedTables(root), renamed = await importIconStyles(root);
+      assert.ok(!moved && !renamed || index === 0, 'The second upgrade needs no change in the project');
       if (tooling) {
         await command(root, 'pnpm', ['exec', 'cossack', 'migration', 'up'], env);
         await command(root, 'pnpm', ['exec', 'cossack', 'migration', 'check'], env);
